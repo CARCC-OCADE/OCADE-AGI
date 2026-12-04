@@ -21,3 +21,6 @@ the MIT terms in `legal/upstream/LICENSE.MIT`; separately licensed components
 retain their own notices. Future proprietary code must be explicitly identified
 with ownership/provenance before being added to this scope. This notice does not
 certify exclusive ownership of any additional existing code.
+
+- `apps/desktop/electron/private-files.ts`: original protected native file creation helper.
+- `apps/desktop/electron/private-credential-files.test.ts`: original native credential privacy regressions.

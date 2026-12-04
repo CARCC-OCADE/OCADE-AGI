@@ -13,6 +13,7 @@ import {
   DATA_URL_READ_MIN_MAX_MB
 } from '../../shared/src/data-url-read-max'
 
+import { writePrivateFileExclusiveSync } from './private-files'
 import { shellMessages } from './shell-wording'
 
 const DEFAULT_FETCH_TIMEOUT_MS = 30_000
@@ -144,12 +145,9 @@ function tightenSecretFileMode(filePath, options: SecretFileOptions = {}) {
  * Atomically write a credential file, owner-only wherever the OS expresses
  * permissions as mode bits.
  *
- * On POSIX the file is owner-only from the moment it exists. On Windows this
- * only gets the atomic rename: `tightenSecretFileMode` no-ops there (Node maps
- * chmod to the read-only bit), so the file inherits the userData directory's
- * ACL rather than an explicit owner-only one. Tightening Windows ACLs is being
- * handled once, for the Python `_secure_file`, in PR #77527 — the desktop
- * should follow that rather than start a second ACL story here.
+ * On POSIX the file is owner-only from the moment it exists. Windows creates
+ * the staging file with a protected native DACL before writing any bytes;
+ * Node's chmod mode bits cannot express that protection.
  *
  * The temp-then-rename dance is what makes the mode subtle: `renameSync` keeps
  * the TEMP file's permissions, so writing the temp at the default umask (0644)
@@ -164,8 +162,14 @@ function writeSecretFileAtomic(targetPath, data, options: SecretFileOptions = {}
   const tmp = targetPath + '.tmp'
 
   fsImpl.rmSync(tmp, { force: true })
-  fsImpl.writeFileSync(tmp, data, { encoding: options.encoding, mode: SECRET_FILE_MODE })
-  tightenSecretFileMode(tmp, options)
+
+  if (process.platform === 'win32') {
+    writePrivateFileExclusiveSync(tmp, data, options.encoding)
+  } else {
+    fsImpl.writeFileSync(tmp, data, { encoding: options.encoding, mode: SECRET_FILE_MODE })
+    tightenSecretFileMode(tmp, options)
+  }
+
   fsImpl.renameSync(tmp, targetPath)
 }
 

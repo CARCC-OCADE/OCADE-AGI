@@ -56,6 +56,7 @@ import {
 } from './connection-registry'
 import type { NativeTokenSet } from './native-oauth'
 import type { NativeTokenStoreIo } from './native-token-store'
+import { writePrivateFileExclusiveSync } from './private-files'
 
 export const GATEWAY_CONNECTIONS_FILE = 'gateway-connections.json'
 export const GATEWAY_CONNECTION_TOKENS_FILE = 'gateway-connection-tokens.json'
@@ -222,13 +223,19 @@ function replaceDoc(file: string, doc: unknown, corrupt: boolean, stillOurs: () 
   }
 
   if (corrupt) {
-    fs.copyFileSync(file, `${file}.corrupt-${Date.now()}`)
+    writePrivateFileExclusiveSync(`${file}.corrupt-${Date.now()}`, fs.readFileSync(file))
   }
 
   const temp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${Date.now()}.tmp`)
 
   try {
-    fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
+    writePrivateFileExclusiveSync(temp, `${JSON.stringify(doc, null, 2)}\n`, 'utf8')
+
+    // Native permission setup can outlast a stale-lock takeover. Recheck before publication.
+    if (!stillOurs()) {
+      throw new Error('gateway connections store is busy')
+    }
+
     fs.renameSync(temp, file)
   } catch (error) {
     fs.rmSync(temp, { force: true })
