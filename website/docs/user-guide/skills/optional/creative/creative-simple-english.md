@@ -15,7 +15,7 @@ Rewrite text to ASD-STE100 Simplified Technical English.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/simple-english` |
-| Path | `optional-skills/creative\simple-english` |
+| Path | `optional-skills/creative/simple-english` |
 | Version | `1.2.0` |
 | Author | AminBlg (), ported by OCADE |
 | License | MIT |

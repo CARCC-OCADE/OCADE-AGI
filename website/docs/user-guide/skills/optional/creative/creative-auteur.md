@@ -15,7 +15,7 @@ Design and build cinematic, award-level web pages.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/auteur` |
-| Path | `optional-skills/creative\auteur` |
+| Path | `optional-skills/creative/auteur` |
 | Version | `1.3.1` |
 | Author | agiwhitelist ( upstream agiwhitelist/auteur), ported by OCADE |
 | License | MIT |
