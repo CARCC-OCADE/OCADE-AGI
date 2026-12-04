@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Run Python in this checkout's environment: `scripts/ocade-python ARGS...`.
+#
+# A GitHub Actions job runs the interpreter setup-pm exported as OCADE_PYTHON,
+# so a recipe never re-runs setup on a runner. Anywhere else OCADE_PYTHON may
+# be inherited from a wrapped `ocade` (a release venv without the dev tools),
+# so scripts/run-in-ocade-env applies (and if stale, syncs) the environment
+# `source ./activate` gives a shell.
+set -euo pipefail
+
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ -z "${__OCADE_ACTIVATED:-}" ] && [ -n "${OCADE_PYTHON:-}" ] \
+    && [ -x "$OCADE_PYTHON" ]; then
+    exec "$OCADE_PYTHON" "$@"
+fi
+exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/run-in-ocade-env" python "$@"
