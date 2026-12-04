@@ -1,13 +1,14 @@
 # OCADE production readiness
 
-Date: 2026-12-04. **Not approved for customer launch. Verification is in progress.**
+Date: 2026-12-05. **Not approved for customer launch. Verification is in progress.**
 
 ## GitHub setup
 
 Created public `CARCC-OCADE/OCADE-AGI`; authenticated CARCC-OCADE has ADMIN access.
-Origin targets that repository and the default branch is main. Source has not yet been
-pushed and no remote Actions results exist. Final verified GitHub release SHA is not established.
-Current local committed HEAD: `49037eaeb0a97ad6f40c7d36217de652a8b855ad`; subsequent changes are uncommitted.
+Origin targets that repository and the default branch is main. Reviewed source was pushed and remote main independently verified at
+`752e649f6f8e7a18247648f91e5fed77dae596fd`. Cloud Actions are running and have exposed additional failures.
+Final verified release SHA is not established.
+Initial published baseline: `752e649f6f8e7a18247648f91e5fed77dae596fd`; subsequent remediation is in progress.
 The import baseline is a truthful new history, not recovered upstream authorship history.
 Provider secret scanning and push protection are enabled, as are Dependabot alerts and
 security updates. Non-provider scanning and validity checks remain disabled in GitHub's
@@ -161,3 +162,18 @@ Launch requires complete source/privacy review, remaining advisories and impleme
 failures, all native/cloud tests, live supported workflows, measured reliability targets,
 clean committed source, verified remote checks and reproducible signed release artifacts.
 No unavailable, failed, interrupted or skipped gate counts as passed.
+
+## First cloud verification update
+
+Run 47398390527 found executable modes lost at the Windows import. Recovered 468 actual
+shebang entry points as executable, verified independently in the index. Installer generation
+drift was reproduced and corrected from its authority, including restoration of the verified
+external artifact mirror. Nine focused installer/mirror tests passed with two foreign-platform
+skips. Remote complete-history secret scanning passed. Dependabot has zero open vulnerability
+alerts; blocking OSV still reports the inactive locked chrono maintenance notice. Cloud tests
+are not green and the published baseline is not approved for launch.
+
+Additional desktop focused verification passed 120 tests across five files. The SDK fixture
+now collects correctly and reaches a missing local Windows SDK; no SDK pass is claimed.
+Acceptance now has 2/12 completed equal groups (16.7%): backup/local Git and reviewed public
+source publication. Current full tests, release builds and live feature coverage remain open.

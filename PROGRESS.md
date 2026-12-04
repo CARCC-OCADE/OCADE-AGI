@@ -91,3 +91,13 @@ This section supersedes earlier in-progress counts and authentication blockers.
 - Repaired 100 broken provider-portal references across 42 files to the verified functional external service. Restored the live inherited read-only documentation search index after verifying its ACL and successful query. External resource IDs are not CARCC-owned infrastructure.
 
 Acceptance remains 1/12 complete groups (8.3%). No full Python, current desktop, remote Actions, signed release, live professional-app or complete feature acceptance is claimed.
+
+## Public source and cloud verification — 2026-12-05
+
+- Reviewed source pushed to public main at `752e649f6f8e7a18247648f91e5fed77dae596fd`; independent `git ls-remote` matched the local commit. Full six-commit history Gitleaks scan: 251.68 MB, zero unreviewed findings. Actual remote history secret-scanning job passed.
+- Initial cloud CI run `47398390527` exposed executable modes lost during the Windows source import: direct POSIX entry points could not execute. Recovered 468 executable modes from actual first-line shebangs and independently checked the index mode for each. No test or security gate was disabled.
+- Installer pin generation reproduced drift. The previously invented artifact-mirror domain timed out; the actual external content-addressed mirror returned HTTP 200 for a pinned artifact. Restored that operational service and regenerated both installer fragments from the shared authority. Focused tests: nine passed, two foreign-platform skips.
+- Initial OSV cloud scan correctly blocks on the inactive locked chrono maintenance advisory. Dependabot reports zero open vulnerability alerts. Neither result proves absence of unknown vulnerabilities.
+- Additional desktop reproduction: nine failures across four files, plus a dynamic-import collection failure in a fifth file. Corrected native path handling, deterministic plugin Git checkout configuration, branding fixture case, packaged-main fixture setup and static import resolution. Five affected/sibling files now pass 120 tests. Windows SDK packaging proof now reaches its real dependency and fails because the SDK is absent locally; cloud Windows proof remains required.
+
+Acceptance: 2/12 equal groups complete (16.7%): recoverable backup/local Git baseline and reviewed public source publication. Ten groups remain incomplete. Remote full suites, advisory resolution, live features, signing and launch verification remain open. This percentage measures the fixed acceptance checklist, not estimated product quality.
