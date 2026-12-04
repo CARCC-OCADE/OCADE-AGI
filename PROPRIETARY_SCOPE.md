@@ -9,7 +9,8 @@ owner's instruction. Copies of those marks embedded in generated artwork retain
 that scope; inherited platform composition and icon-generation code do not.
 
 The newly authored `ocade_platform/private_files.py` and
-`tests/ocade_platform/test_private_files.py`, created during the 2026-12-04 remediation,
+`tests/ocade_platform/test_private_files.py`, and the new bridge
+`ui-tui/scripts/private_image.py`, created during the 2026-12-04 remediation,
 are designated original OCADE work under the primary LICENSE at the owner's instruction.
 This designation does not extend to the inherited files that call them, their upstream
 implementation, the operating-system APIs, or the third-party libraries they use.

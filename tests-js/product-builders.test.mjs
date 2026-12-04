@@ -187,7 +187,7 @@ function tuiSource(source) {
   put(source, 'ui-tui/package.json', '{"type":"module"}')
   put(source, 'ui-tui/src/entry.tsx', '#!/usr/bin/env node\nimport { answer } from "@ocade/ink"; console.log(answer);')
   put(source, 'ui-tui/packages/ocade-ink/src/entry-exports.ts', 'import devtools from "react-devtools-core"; devtools.initialize(); export const answer: string = "prepared source";')
-  for (const name of ['gateway_bootstrap.py', 'clipboard_image.py']) {
+  for (const name of ['gateway_bootstrap.py', 'clipboard_image.py', 'private_image.py']) {
     put(source, `ui-tui/scripts/${name}`, `print(${JSON.stringify(name)})\n`)
   }
 }
@@ -201,7 +201,7 @@ test('TUI uses prepared workspace-local tools from an unrelated cwd and publishe
 import { readFileSync } from 'node:fs'
 import { answer } from '@ocade/ink'
 import { pythonHelperPath } from './pythonHelpers'
-console.log(JSON.stringify({ answer, helpers: ['gateway_bootstrap.py', 'clipboard_image.py'].map(name =>
+console.log(JSON.stringify({ answer, helpers: ['gateway_bootstrap.py', 'clipboard_image.py', 'private_image.py'].map(name =>
   readFileSync(pythonHelperPath(name, process.env.OCADE_PYTHON_SRC_ROOT), 'utf8')) }))`)
   dependency(source, 'ui-tui', 'esbuild')
   const out = path.join(base, 'product one')
@@ -218,7 +218,7 @@ console.log(JSON.stringify({ answer, helpers: ['gateway_bootstrap.py', 'clipboar
   })
   expect(JSON.parse(result)).toEqual({
     answer: 'prepared source',
-    helpers: ['gateway_bootstrap.py', 'clipboard_image.py'].map(name => `print(${JSON.stringify(name)})\n`),
+    helpers: ['gateway_bootstrap.py', 'clipboard_image.py', 'private_image.py'].map(name => `print(${JSON.stringify(name)})\n`),
   })
 })
 
@@ -346,7 +346,7 @@ test('TUI freshness invalidates source, configuration and compiler inputs and da
   }
   for (const name of [
     'ui-tui/src/value.ts', 'apps/shared/src/value.ts',
-    'ui-tui/scripts/gateway_bootstrap.py', 'ui-tui/scripts/clipboard_image.py',
+    'ui-tui/scripts/gateway_bootstrap.py', 'ui-tui/scripts/clipboard_image.py', 'ui-tui/scripts/private_image.py',
     'ui-tui/packages/ocade-ink/src/entry-exports.ts',
     'ui-tui/tsconfig.json', 'ui-tui/packages/ocade-ink/tsconfig.json', 'apps/shared/tsconfig.json',
     'ui-tui/package.json', 'ui-tui/packages/ocade-ink/package.json', 'apps/shared/package.json',

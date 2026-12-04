@@ -70,7 +70,7 @@ export async function buildTui(options) {
     // Packaged Python code and the TUI can live in separate store paths.
     const helpers = join(product, 'dist/scripts')
     mkdirSync(helpers)
-    for (const name of ['gateway_bootstrap.py', 'clipboard_image.py']) {
+    for (const name of ['gateway_bootstrap.py', 'clipboard_image.py', 'private_image.py']) {
       cpSync(join(root, 'scripts', name), join(helpers, name))
     }
     writeFileSync(join(product, 'package.json'), JSON.stringify({ type: 'module' }) + '\n')

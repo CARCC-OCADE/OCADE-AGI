@@ -270,17 +270,23 @@ describe('OSC 7577 program resume encoder', () => {
     expect($persistedSessions.get().size).toBe(0)
   })
 
-  it('reports again after SIGCONT (back in the foreground)', () => {
+  it('reports again after SIGCONT on POSIX and does not install a Windows signal listener', () => {
     const probe = mountProbe()
     $programResumeEnabled.set(true)
     patchUiState({ storedSid: 'cont-1' })
     probe.settle()
     expect(probe.writes).toHaveLength(1)
 
+    const listeners = process.listenerCount('SIGCONT')
     process.emit('SIGCONT', 'SIGCONT')
     probe.settle()
-    expect(probe.writes).toHaveLength(2)
-    expect(decodeArgv(probe.writes[1]!)).toEqual(decodeArgv(probe.writes[0]!))
+    if (process.platform === 'win32') {
+      expect(probe.writes).toHaveLength(1)
+      expect(process.listenerCount('SIGCONT')).toBe(listeners)
+    } else {
+      expect(probe.writes).toHaveLength(2)
+      expect(decodeArgv(probe.writes[1]!)).toEqual(decodeArgv(probe.writes[0]!))
+    }
 
     probe.unmount()
     expect(process.listenerCount('SIGCONT')).toBe(0)

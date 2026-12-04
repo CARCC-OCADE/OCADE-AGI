@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,6 +11,34 @@ import { captureDestination } from '../app/submissionDestination.js'
 import { patchUiState, resetUiState } from '../app/uiStore.js'
 import { stageClipboardImage, stageImagePath } from '../lib/imageAttachments.js'
 import { loadPendingInputs } from '../lib/pendingInputs.js'
+
+// POSIX mode bits are synthetic on Windows; verify the actual native ACL instead.
+function assertPrivateImage(path: string) {
+  if (process.platform !== 'win32') {
+    expect(statSync(path).mode & 0o777).toBe(0o600)
+    return
+  }
+  const script = `
+$ErrorActionPreference = 'Stop'
+$acl = [System.IO.File]::GetAccessControl($env:PRIVATE_FILE_UNDER_TEST)
+$user = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$allowed = @($user, 'S-1-5-18', 'S-1-5-32-544')
+if ($acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -notin $allowed) {
+  throw 'Image has an unexpected owner'
+}
+$rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
+if ($rules.Count -eq 0) { throw 'Image has no restrictive access rules' }
+foreach ($rule in $rules) {
+  if ($rule.AccessControlType -eq 'Allow' -and $rule.IdentityReference.Value -notin $allowed -and
+      ([int]$rule.FileSystemRights -band 7) -ne 0) {
+    throw 'Image grants data access to another account'
+  }
+}
+`
+  execFileSync(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+    { env: { ...process.env, PRIVATE_FILE_UNDER_TEST: path }, windowsHide: true, timeout: 10_000 })
+}
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nL8AAAAASUVORK5CYII=', 'base64')
 
@@ -30,7 +59,7 @@ it('stages private immutable local bytes, uploads remote bytes, and never falls 
     const image = await stageImagePath(`"${source}" caption`, gw, captureDestination())
     expect(dirname(image.path)).toBe(join(home, 'cache', 'images'))
     expect(image).toMatchObject({ mime: 'image/png', remainder: 'caption' })
-    expect(statSync(image.path).mode & 0o777).toBe(0o600)
+    assertPrivateImage(image.path)
     writeFileSync(source, 'changed')
     expect(readFileSync(image.path)).toEqual(png)
     expect(request).not.toHaveBeenCalled()
