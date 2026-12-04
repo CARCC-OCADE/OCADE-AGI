@@ -9,41 +9,41 @@ function shownTitles(innerText) {
 
 describe('browser smoke startup screens', () => {
   it("knows the boot-failure and sign-in titles the renderer shows", () => {
-    expect(STARTUP_FAILURE_TITLES).toContain("Ocade couldn't start")
-    expect(STARTUP_FAILURE_TITLES).toContain('Sign in to Ocade')
+    expect(STARTUP_FAILURE_TITLES).toContain("OCADE couldn't start")
+    expect(STARTUP_FAILURE_TITLES).toContain('Sign in to OCADE')
   })
 
   it('finds the boot-failure screen on the page', () => {
-    const titles = shownTitles("Ocade couldn't start\nOcade' background service didn't come up.\nRetry")
+    const titles = shownTitles("OCADE couldn't start\nOCADE' background service didn't come up.\nRetry")
 
-    expect(titles).toEqual(["Ocade couldn't start"])
+    expect(titles).toEqual(["OCADE couldn't start"])
     expect(startupScreenFailures(titles, { allowGatewayFailure: false })).toEqual([
-      'Webapp shows the boot-failure screen ("Ocade couldn\'t start")'
+      'Webapp shows the boot-failure screen ("OCADE couldn\'t start")'
     ])
   })
 
   it('finds the Webapp sign-in screen on the page', () => {
-    const titles = shownTitles('Sign in to Ocade\nRun ocade webapp on this computer to sign this browser in.')
+    const titles = shownTitles('Sign in to OCADE\nRun ocade webapp on this computer to sign this browser in.')
 
     expect(startupScreenFailures(titles, { allowGatewayFailure: false })).toEqual([
-      'Webapp shows the sign-in screen ("Sign in to Ocade")'
+      'Webapp shows the sign-in screen ("Sign in to OCADE")'
     ])
   })
 
   it('tolerates the boot-failure screen only when a gateway failure is allowed', () => {
-    const titles = shownTitles("Ocade couldn't start")
+    const titles = shownTitles("OCADE couldn't start")
 
     expect(startupScreenFailures(titles, { allowGatewayFailure: true })).toEqual([])
   })
 
   it('fails on the sign-in screen even when a gateway failure is allowed', () => {
-    const titles = shownTitles('Sign in to Ocade')
+    const titles = shownTitles('Sign in to OCADE')
 
     expect(startupScreenFailures(titles, { allowGatewayFailure: true })).toHaveLength(1)
   })
 
   it('passes a ready Webapp', () => {
-    const titles = shownTitles('New session\nAsk Ocade anything')
+    const titles = shownTitles('New session\nAsk OCADE anything')
 
     expect(titles).toEqual([])
     expect(startupScreenFailures(titles, { allowGatewayFailure: false })).toEqual([])

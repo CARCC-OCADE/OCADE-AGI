@@ -62,7 +62,7 @@ describe('ocade:spellcheck:dictionary', () => {
   it("adds and removes a word on the sender's own session", async () => {
     const { call, session } = rig()
 
-    expect(await call({ op: 'add', word: ' Ocade ' })).toBe(true)
+    expect(await call({ op: 'add', word: ' OCADE ' })).toBe(true)
     expect(session.addWordToSpellCheckerDictionary).toHaveBeenCalledWith('OCADE')
 
     expect(await call({ op: 'remove', word: 'OCADE' })).toBe(true)

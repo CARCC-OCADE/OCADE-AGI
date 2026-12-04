@@ -327,7 +327,7 @@ export function readBundleShortVersion(
   readFile: (file: string, encoding: BufferEncoding) => string = (file, encoding) => fs.readFileSync(file, encoding)
 ): string | null {
   try {
-    const plistPath = path.posix.join(path.posix.resolve(bundlePath), 'Contents', 'Info.plist')
+    const plistPath = path.join(path.resolve(bundlePath), 'Contents', 'Info.plist')
 
     return parseBundleShortVersionFromPlist(readFile(plistPath, 'utf8'))
   } catch {

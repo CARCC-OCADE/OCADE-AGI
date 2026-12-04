@@ -390,13 +390,14 @@ async function cloneToTemp(gitBin: string, gitUrl: string, subdir: string | null
   const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'ocade-plugin-'))
 
   try {
+    // Preserve reviewed text bytes and link types regardless of the host's Git defaults.
     if (!subdir) {
-      await runGitOrThrow(gitBin, ['clone', '--depth', '1', gitUrl, tmpRoot])
+      await runGitOrThrow(gitBin, ['clone', '--config', 'core.autocrlf=false', '--config', 'core.symlinks=true', '--depth', '1', gitUrl, tmpRoot])
 
       return tmpRoot
     }
 
-    await runGitOrThrow(gitBin, ['clone', '--depth', '1', '--filter=blob:none', '--no-checkout', gitUrl, tmpRoot])
+    await runGitOrThrow(gitBin, ['clone', '--config', 'core.autocrlf=false', '--config', 'core.symlinks=true', '--depth', '1', '--filter=blob:none', '--no-checkout', gitUrl, tmpRoot])
     await runGitOrThrow(gitBin, ['config', 'core.sparseCheckout', 'true'], tmpRoot)
     await fsp.mkdir(path.join(tmpRoot, '.git', 'info'), { recursive: true })
     await fsp.writeFile(path.join(tmpRoot, '.git', 'info', 'sparse-checkout'), sparseCheckoutPattern(subdir), 'utf8')

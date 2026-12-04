@@ -38,6 +38,11 @@ function fixture() {
   delete env.PYTHONPATH
   // The digest hook only needs the manifest to mark the payload as present.
   fs.writeFileSync(path.join(payload, 'manifest.json'), '{}')
+  // Exercise the real unpacked-main readiness guard before the digest hook.
+  const mainDir = path.join(directory, 'resources', 'app.asar.unpacked', 'dist')
+  fs.mkdirSync(mainDir, { recursive: true })
+  fs.writeFileSync(path.join(mainDir, 'electron-main.mjs'), 'const ready = /OCADE_(?:BACKEND|DASHBOARD)_READY/;\n')
+  fs.writeFileSync(path.join(directory, 'resources', 'app.asar'), 'unpacked fixture archive')
   execFileSync(python, ['-c',
     'from pathlib import Path; import sys; from scripts.bundles.payload import record_tools; from pm.store import current_target; root=Path(sys.argv[1]); record_tools(root,Path("pm/lock.json"),current_target(),{"uv":"uv"})',
     payload], { cwd: repo, env, encoding: 'utf8' })
