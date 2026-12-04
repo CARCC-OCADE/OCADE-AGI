@@ -16,6 +16,8 @@ import json
 import os
 from unittest.mock import MagicMock
 
+import pytest
+
 SECRET = "sk-super-secret-should-not-leak"
 CREATE_NO_WINDOW = 0x08000000
 
@@ -199,3 +201,19 @@ def test_doctor_spawn_sanitizes_env_and_hides_console_on_windows(monkeypatch):
     assert report["overall"] == "ok"
     _assert_sanitized(captured)
     assert captured["creationflags"] == CREATE_NO_WINDOW
+
+
+def test_permission_probe_never_spawns_when_environment_sanitization_fails(monkeypatch):
+    from tools.computer_use import cua_backend, permissions
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
+    captured = {}
+
+    def fail_sanitization():
+        raise RuntimeError("environment unavailable")
+
+    monkeypatch.setattr(cua_backend, "sanitized_cua_driver_env", fail_sanitization)
+    monkeypatch.setattr(permissions.subprocess, "run", _capture_run(captured))
+    with pytest.raises(RuntimeError, match="environment unavailable"):
+        permissions._run("unstarted-driver", "doctor", timeout=1)
+    assert not captured

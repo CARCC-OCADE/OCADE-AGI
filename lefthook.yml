@@ -5,11 +5,11 @@
 lefthook: "sh -c 'if test -f scripts/run-lefthook; then exec sh scripts/run-lefthook $0 $*; fi; echo git hooks skipped: this checkout has no scripts/run-lefthook >&2'"
 
 # `just` for the jobs, resolved only for a job whose glob matched (scripts/hook-just), so a
-# commit no job matches never sets up an environment. Absolute: `root:` jobs run in a subdir.
+# commit no job matches never sets up an environment. Relative to each job: `root:` jobs run in a subdir; show-cdup contains no checkout-name spaces.
 # `env -u GIT_DIR`: git exports GIT_DIR to hooks in a linked worktree, and with it set
 # `--show-toplevel` answers the job's cwd (apps/desktop/), not the checkout.
 templates:
-  just: sh "$(env -u GIT_DIR git rev-parse --show-toplevel)/scripts/hook-just"
+  just: sh $(env -u GIT_DIR git rev-parse --show-cdup)scripts/hook-just
 
 pre-commit:
   jobs:

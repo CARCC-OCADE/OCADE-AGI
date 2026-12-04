@@ -2409,7 +2409,7 @@ def _write_env_lines(env_path: Path, lines: list, *, preserve_mode: bool, newlin
         original_mode = stat.S_IMODE(env_path.stat().st_mode) if preserve_mode else None
     except OSError:
         pass
-    fd, tmp_path = mkstemp_beside(env_path, suffix=".tmp", prefix=".env_")
+    fd, tmp_path = mkstemp_beside(env_path, private=True, suffix=".tmp", prefix=".env_")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as f:
             f.writelines(lines)

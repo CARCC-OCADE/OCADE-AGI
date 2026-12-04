@@ -30,6 +30,9 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from ocade_cli.gateway_migrate_backends_host import SystemHost
+from ocade_platform.private_files import open_private_file
+
 from ocade_cli.gateway_migrate_backends_plan import (
     _LEGACY_ENV_DROPIN, _SECRET_KEY, APPLY_STEPS, EXIT_BLOCKED, EXIT_OK, EXIT_UNSUPPORTED, EXIT_USAGE, BackendPlan,
     _forceable, build_plan, format_address, format_plan, is_system_launchd, manual_steps, parse_address,
@@ -165,7 +168,7 @@ def write_private_file(path: Path, data: bytes) -> None:
     path = Path(path)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     tmp.unlink(missing_ok=True)
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    fd = open_private_file(tmp)
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
@@ -585,7 +588,7 @@ def apply(host, plan: BackendPlan, *, detached: bool = False, force_interrupt: b
     gap = (f"old backend retired; {run.data['old_address']} no longer answers" if plan.keep_webapp
            else f"old address unavailable for {outage:.1f}s")
     print(f"\n✓ Migrated: the gateway's Webapp now serves {run.data['new_address']} ({gap}).")
-    print(_LAUNCHD_NOTE if run.data["gateway"].get("kind") == "launchd" else _linger_note(linger))
+    print(_LAUNCHD_NOTE if run.data["gateway"].get("kind") == "launchd" else _linger_note(host, linger))
     from ocade_cli.gateway_migrate_backends_plan import ocade_command
     print("  Sign in again once in each browser/app (new cookies). Undo with: "
           f"{ocade_command(host.home, powershell=os.name == 'nt')} gateway migrate --backends --restore")
@@ -595,13 +598,12 @@ def apply(host, plan: BackendPlan, *, detached: bool = False, force_interrupt: b
 _LAUNCHD_NOTE = "  The gateway is a launchd agent of this user: like the old backend, it starts when you log in."
 
 
-def _linger_note(linger: Optional[bool]) -> str:
+def _linger_note(host: SystemHost, linger: Optional[bool]) -> str:
     if linger is True:
         return "  Lingering is on: the gateway starts at boot without anyone logging in."
     if linger is False:
-        import getpass
         return ("  ⚠ Lingering is OFF: the gateway (like the old backend) starts only when you log in. To serve "
-                f"after a reboot without a login run: sudo loginctl enable-linger {getpass.getuser()}")
+                f"after a reboot without a login run: sudo loginctl enable-linger {host.username()}")
     return "  Lingering state unknown on this host."
 
 
@@ -1803,7 +1805,6 @@ def cmd_restore(host, args) -> int:
 
 def cmd_backends(args) -> None:
     """Dispatch for every ``--backends`` mode beyond the read-only report."""
-    from ocade_cli.gateway_migrate_backends_host import SystemHost
     from ocade_constants import get_ocade_home
     if (err := _usage_error(args)) is not None:
         print(f"✗ {err}", file=sys.stderr)

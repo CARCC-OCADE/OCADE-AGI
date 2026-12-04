@@ -649,7 +649,7 @@ def test_manual_steps_name_the_profile(home, work, spawned, monkeypatch):
     steps = client.get("/api/gateway/migrate/backends/status", params={"profile": "work"}).json()["manual_steps"]
     commands = [s for s in steps if "ocade " in s]
     assert commands and all("ocade -p work " in s for s in commands), steps
-    assert any(str(work / "config.yaml") in s for s in steps)  # paths are left alone
+    assert any(str(work / "config.yaml").replace("\\", "/") in s.replace("\\", "/") for s in steps)  # paths are left alone
 
 
 def test_qualify_adds_the_profile_once_and_leaves_paths_and_units_alone():
@@ -673,8 +673,8 @@ def test_commands_carry_the_engines_root_pin_for_a_profile_outside_the_standard_
     """A home outside ``~/.ocade`` needs ``OCADE_HOME=ROOT ocade -p NAME``: the routes take the engine's
     spelling (``ocade_command``) for every command they offer, and hand the card the ones it shows."""
     monkeypatch.setattr(gateway_migrate_backends_plan, "_is_standard_root", _IS_STANDARD_ROOT)  # a temp root
-    pinned = gateway_migrate_backends_plan.ocade_command(str(work))
-    assert pinned.startswith("OCADE_HOME=") and pinned.endswith(" ocade -p work"), pinned
+    pinned = gateway_migrate_backends_plan.ocade_command(str(work), powershell=os.name == "nt")
+    assert pinned.startswith("$env:OCADE_HOME=" if os.name == "nt" else "OCADE_HOME=") and pinned.endswith(" ocade -p work"), pinned
     client = _client(home, monkeypatch)
     plan = client.get("/api/gateway/migrate/backends/plan?profile=work").json()
     status = client.get("/api/gateway/migrate/backends/status?profile=work").json()

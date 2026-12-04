@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import ocade_yaml as yaml
+from ocade_platform.private_files import private_tempfile
 
 if os.name != "nt":
     import fcntl
@@ -267,7 +268,7 @@ def _publish_path(target_str: str) -> str:
     return os.path.realpath(target_str) if os.path.islink(target_str) else target_str
 
 
-def mkstemp_beside(target: str | Path, **kw: Any) -> tuple[int, str]:
+def mkstemp_beside(target: str | Path, *, private: bool = False, **kw: Any) -> tuple[int, str]:
     """``tempfile.mkstemp`` in the directory :func:`atomic_replace` will rename into.
 
     A temp staged next to a symlink whose target lives on another filesystem turns the publish
@@ -279,12 +280,13 @@ def mkstemp_beside(target: str | Path, **kw: Any) -> tuple[int, str]:
     target_str = str(target)
     link_dir = str(Path(target_str).parent)
     stage_dir = os.path.dirname(_publish_path(target_str)) or link_dir
+    create = private_tempfile if private and os.name == "nt" else None
     try:
-        return tempfile.mkstemp(dir=stage_dir, **kw)
+        return create(stage_dir, **kw) if create else tempfile.mkstemp(dir=stage_dir, **kw)
     except PermissionError:
         if stage_dir == link_dir:
             raise
-        return tempfile.mkstemp(dir=link_dir, **kw)
+        return create(link_dir, **kw) if create else tempfile.mkstemp(dir=link_dir, **kw)
 
 
 def fsync_directory(path: str | Path) -> None:
@@ -416,7 +418,7 @@ def _atomic_write(path: Path, write, *, prefix: str, encoding: str = "utf-8", mo
     if mode is None and not path.exists():
         mode = default_new_file_mode()
     original_owner = preserve_file_owner(path) if preserve_owner else None
-    fd, tmp_path = mkstemp_beside(path, prefix=prefix, suffix=".tmp")
+    fd, tmp_path = mkstemp_beside(path, private=mode == 0o600, prefix=prefix, suffix=".tmp")
     try:
         with os.fdopen(fd, "wb" if binary else "w", encoding=None if binary else encoding) as f:
             if mode is not None and hasattr(os, "fchmod"):

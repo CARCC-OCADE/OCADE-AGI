@@ -7,6 +7,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+from importlib import import_module
 import os
 import stat
 import time
@@ -30,6 +31,27 @@ from tests.ocade_cli.test_gateway_migrate_backends_apply import (
     _nothing_applied,
     _plan,
 )
+
+
+def _assert_private(path):
+    if os.name != "nt":
+        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+        return
+    security = import_module("win32security")
+    api = import_module("win32api")
+    con = import_module("win32con")
+    token = security.OpenProcessToken(api.GetCurrentProcess(), con.TOKEN_QUERY)
+    try:
+        user = security.ConvertSidToStringSid(security.GetTokenInformation(token, security.TokenUser)[0])
+    finally:
+        token.Close()
+    descriptor = security.GetNamedSecurityInfo(str(path), security.SE_FILE_OBJECT,
+                                              security.DACL_SECURITY_INFORMATION)
+    assert descriptor.GetSecurityDescriptorControl()[0] & security.SE_DACL_PROTECTED
+    dacl = descriptor.GetSecurityDescriptorDacl()
+    assert dacl is not None
+    assert {security.ConvertSidToStringSid(dacl.GetAce(i)[-1]) for i in range(dacl.GetAceCount())} == {
+        user, "S-1-5-18", "S-1-5-32-544"}
 
 
 def test_a_run_from_inside_the_old_unit_is_blocked_and_pointed_at_detach(home, capsys, monkeypatch):
@@ -93,7 +115,7 @@ def test_never_prints_a_secret_and_carries_credentials_into_a_private_env(home, 
         assert secret not in out.out and secret not in out.err and secret not in manifest
     env = (home / ".env").read_text(encoding="utf-8")
     assert _PASSWORD in env and _SECRET in env
-    assert stat.S_IMODE((home / ".env").stat().st_mode) == 0o600
+    _assert_private(home / ".env")
     assert "OCADE_DASHBOARD_BASIC_AUTH_PASSWORD" in out.out  # the NAME is reported
 
 
@@ -106,7 +128,7 @@ def test_manifest_exists_before_the_first_change(home):
     manifest = json.loads(engine.manifest_path(home).read_text(encoding="utf-8"))
     for key in ("config", "env"):
         backup = manifest["backups"][key]
-        assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
+        _assert_private(backup)
     assert manifest["old_backend"]["unit"] == "ocade-dashboard.service"
     assert manifest["gateway"]["installed"] is False and manifest["state"] == "done"
 
@@ -171,9 +193,9 @@ def test_the_engines_own_steps_pin_a_ocade_root_that_is_not_the_standard_one(hom
     assert engine.cmd_apply(host, _args()) == engine.EXIT_ROLLBACK_INCOMPLETE
 
     steps = engine.status_payload(host)["manual_steps"]
-    assert steps[0].startswith("OCADE_HOME=") and steps[0].endswith(" gateway stop")
+    assert steps[0].startswith("$env:OCADE_HOME=" if os.name == "nt" else "OCADE_HOME=") and steps[0].endswith(" gateway stop")
     from ocade_cli.gateway_migrate_backends_lock import status_command
-    assert status_command(home).startswith("OCADE_HOME=")
+    assert status_command(home).startswith("$env:OCADE_HOME=" if os.name == "nt" else "OCADE_HOME=")
 
 
 def test_the_gateway_install_output_is_shown_only_when_it_fails(capfd):
@@ -695,6 +717,7 @@ def test_an_unreadable_manifest_is_never_mistaken_for_no_migration(home, capsys,
 
 def test_secret_files_are_private_from_creation(home, monkeypatch):
     os.chmod(home / ".env", 0o640)
+    original_mode = stat.S_IMODE((home / ".env").stat().st_mode)
     host = FakeHost(home)
     host.gateway_lies = True
     monkeypatch.setattr(os, "chmod", lambda *a, **k: None)  # no tightening after the fact counts
@@ -705,18 +728,19 @@ def test_secret_files_are_private_from_creation(home, monkeypatch):
         os.umask(old_umask)
     manifest = engine.read_manifest(home)
     for path in (manifest["backups"]["config"], manifest["backups"]["env"], engine.manifest_path(home)):
-        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600, path
-    assert manifest["backups"]["env_mode"] == 0o640
+        _assert_private(path)
+    assert manifest["backups"]["env_mode"] == original_mode
 
 
 def test_a_rollback_puts_env_back_with_its_own_mode(home):
     os.chmod(home / ".env", 0o640)
+    original_mode = stat.S_IMODE((home / ".env").stat().st_mode)
     host = FakeHost(home)
     host.gateway_lies = True
 
     assert engine.cmd_apply(host, _args()) == engine.EXIT_ROLLED_BACK
 
-    assert stat.S_IMODE((home / ".env").stat().st_mode) == 0o640
+    assert stat.S_IMODE((home / ".env").stat().st_mode) == original_mode
 
 
 # --------------------------------------------------------------------------- where the run itself lives
@@ -1039,6 +1063,7 @@ def test_a_symlinked_env_or_config_is_refused_before_any_change(home, tmp_path, 
     shared = tmp_path / f"shared-{name.strip('.')}"
     shared.write_bytes((home / name).read_bytes())
     os.chmod(shared, 0o644)
+    original_mode = stat.S_IMODE(shared.stat().st_mode)
     (home / name).unlink()
     (home / name).symlink_to(shared)
     host = FakeHost(home)
@@ -1047,7 +1072,7 @@ def test_a_symlinked_env_or_config_is_refused_before_any_change(home, tmp_path, 
 
     assert host.calls == [] and not engine.manifest_path(home).exists()
     assert "is a symbolic link" in capsys.readouterr().out
-    assert (home / name).is_symlink() and stat.S_IMODE(shared.stat().st_mode) == 0o644
+    assert (home / name).is_symlink() and stat.S_IMODE(shared.stat().st_mode) == original_mode
 
 
 def test_restore_refuses_when_a_file_became_a_symlink(home, tmp_path):
@@ -1929,3 +1954,17 @@ def test_a_gateway_that_reports_a_down_state_still_fails_and_rolls_back(home, mo
 
     assert engine.cmd_apply(host, _args()) == engine.EXIT_ROLLED_BACK
     assert host.old["active"] is True
+
+
+def test_migration_linger_instructions_use_the_target_host_account(home, capsys, monkeypatch):
+    import getpass
+
+    def reject_ambient_username():
+        raise AssertionError("must use the migration host identity")
+
+    monkeypatch.setattr(getpass, "getuser", reject_ambient_username)
+    host = FakeHost(home)
+    host.gw.update(installed=True, enabled=True)
+    host.linger_on = False
+    assert engine.cmd_apply(host, _args()) == engine.EXIT_OK
+    assert "sudo loginctl enable-linger u" in capsys.readouterr().out

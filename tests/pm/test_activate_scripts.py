@@ -194,3 +194,24 @@ def test_powershell_activate_exports_and_deactivates(tmp_path: Path):
     # Nothing is committed, so the checkout alone: the bootstrap .venv's packages never leak in.
     assert f"active={root}\n" in result.stdout
     assert "after=caller-original" in result.stdout
+
+
+@pytest.mark.platforms("windows")
+def test_bootstrap_discovers_default_windows_store_with_spaces(tmp_path):
+    root = isolated_checkout(tmp_path)
+    local_appdata = tmp_path / "local appdata with spaces"
+    store = local_appdata / "ocade" / "tools"
+    interpreter = store / "python-fixture" / "python.exe"
+    interpreter.parent.mkdir(parents=True)
+    interpreter.write_text("fixture", encoding="utf-8")
+    env = child_env()
+    env.pop("OCADE_RUNTIME_DIR", None)
+    env.pop("OCADE_HOME", None)
+    env["LOCALAPPDATA"] = str(local_appdata)
+    env["HOME"] = str(tmp_path / "empty home")
+    env["OS"] = "Windows_NT"
+    script = f'. "{posix(root / "scripts/_activation.sh")}"; ocade_bootstrap_python "{posix(root)}"'
+    result = subprocess.run([bash(), "-c", script], env=env, text=True,
+                            capture_output=True, check=False)
+    assert result.returncode == 0, result.stderr
+    assert Path(result.stdout.strip()).resolve() == interpreter.resolve()
