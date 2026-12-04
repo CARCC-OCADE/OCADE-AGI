@@ -41,7 +41,7 @@ LEGACY_INDEX_CACHE_DIR = os.path.join(REPO_ROOT, "skills", "index-cache")
 OUTPUT = os.path.join(REPO_ROOT, "website", "static", "api", "skills.json")
 # Curated artwork ships in website/static/img/catalog/, which the docs site serves
 # from its own host (docusaurus `url` + `baseUrl`); one place to change if it moves.
-CATALOG_ART_URL = "https://ocade-agent.carcc.com/docs/img/catalog/"
+CATALOG_ART_URL = "https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/website/static/img/catalog/"
 META_OUTPUT = os.path.join(REPO_ROOT, "website", "static", "api", "skills-meta.json")
 
 CATEGORY_LABELS = {
@@ -332,7 +332,7 @@ def extract_local_skills():
             rel_id = rel.replace(os.sep, "/")
             install_identifier = (
                 f"official/{rel_id}" if source_label == "optional"
-                else f"Carcc/ocade-agent/skills/{rel_id}"
+                else f"CARCC-OCADE/OCADE-AGI/skills/{rel_id}"
             )
             skills.append({
                 "name": fm.get("name", os.path.basename(root)),

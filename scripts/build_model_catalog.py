@@ -16,8 +16,8 @@ Usage::
 
 Output: ``website/static/api/model-catalog.json``
 
-Live URL (after ``deploy-site.yml`` runs on merge to main):
-``https://ocade.carcc.com/docs/api/model-catalog.json``
+Live URL after publishing the manifest to main:
+``https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/website/static/api/model-catalog.json``
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ def build_catalog() -> dict:
         "updated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "metadata": {
             "source": "ocade repo",
-            "docs": "https://ocade.carcc.com/docs/reference/model-catalog",
+            "docs": "https://github.com/CARCC-OCADE/OCADE-AGI/blob/main/website/docs/reference/model-catalog.md",
         },
         "providers": {
             "openrouter": {
