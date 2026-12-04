@@ -2,15 +2,18 @@ export function getNestedValue(obj: Record<string, unknown>, path: string): unkn
   const parts = path.split(".");
   let cur: unknown = obj;
   for (const p of parts) {
-    if (cur == null || typeof cur !== "object") return undefined;
+    if (cur == null || typeof cur !== "object" || !Object.hasOwn(cur, p)) return undefined;
     cur = (cur as Record<string, unknown>)[p];
   }
   return cur;
 }
 
 export function setNestedValue(obj: Record<string, unknown>, path: string, value: unknown): Record<string, unknown> {
-  const clone = structuredClone(obj);
   const parts = path.split(".");
+  if (parts.some((part) => part === "__proto__" || part === "constructor" || part === "prototype")) {
+    throw new Error("Configuration paths cannot traverse prototype properties");
+  }
+  const clone = structuredClone(obj);
   let cur: Record<string, unknown> = clone;
   for (let i = 0; i < parts.length - 1; i++) {
     if (cur[parts[i]] == null || typeof cur[parts[i]] !== "object") {
