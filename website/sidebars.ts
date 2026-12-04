@@ -720,7 +720,6 @@ const sidebars: SidebarsConfig = {
       label: 'Guides & Tutorials',
       collapsed: true,
       items: [
-        'guides/run-nemotron-3-ultra-free',
         'guides/run-ocade-with-nous-portal',
         'guides/tips',
         'guides/secure-ocade-on-a-work-machine',

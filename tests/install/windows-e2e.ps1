@@ -191,8 +191,8 @@ function Confirm-OldChat([string]$Out) {
     $script:ChatFailure = $false
 }
 
-$RepoUrlHttps = "https://github.com/Carcc/ocade.git"
-$RepoUrlSsh   = "git@github.com:Carcc/ocade.git"
+$RepoUrlHttps = "https://github.com/CARCC-OCADE/OCADE-AGI.git"
+$RepoUrlSsh   = "git@github.com:CARCC-OCADE/OCADE-AGI.git"
 
 function Write-Step([string]$Message) {
     Write-Host ""
@@ -1453,8 +1453,8 @@ function Assert-RedirectIsTransportOnly {
     # `git config --get remote.origin.url`. If the configured URL ever looked
     # like the rehearsal source, channel resolution would fail and this leg
     # would be testing a fork install rather than the real user path.
-    $official = @('https://github.com/Carcc/ocade.git',
-                  'git@github.com:Carcc/ocade.git')
+    $official = @('https://github.com/CARCC-OCADE/OCADE-AGI.git',
+                  'git@github.com:CARCC-OCADE/OCADE-AGI.git')
     $configured = (Invoke-Git @('-C', $InstallDir, 'config', '--get', 'remote.origin.url') | Out-String).Trim()
     Assert-True ($official -contains $configured) "origin stays configured as an official URL (got '$configured')"
     $real = if ($env:OCADE_E2E_REAL_GIT) { $env:OCADE_E2E_REAL_GIT } else { 'git' }

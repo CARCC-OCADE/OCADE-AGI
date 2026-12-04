@@ -120,8 +120,8 @@ def canary(tmp_path, r2_server, monkeypatch):
     env = {**os.environ, "PATH": str(tools) + os.pathsep + os.environ["PATH"],
            "FIXTURE_RELEASE": str(release_state), "FIXTURE_WINDOWS_VERSION": windows_version, "GITHUB_ACTIONS": "true",
            "GITHUB_WORKSPACE": str(clone),
-           "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REPOSITORY": "Carcc/ocade",
-           "GITHUB_WORKFLOW_REF": "Carcc/ocade/.github/workflows/desktop-bundled-release.yml@refs/heads/main",
+           "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REPOSITORY": "CARCC-OCADE/OCADE-AGI",
+           "GITHUB_WORKFLOW_REF": "CARCC-OCADE/OCADE-AGI/.github/workflows/desktop-bundled-release.yml@refs/heads/main",
            "RELEASE_TAG": tag, "TAG": tag, "OCADE_PAYLOAD_TAG": tag,
            "RELEASE_TAG_OBJECT": tag_object,
            "RELEASE_COMMIT": commit, "RELEASE_PHASE": "", "OCADE_DESKTOP_VARIANT": "bundled",
@@ -247,7 +247,7 @@ def test_darwin_channel_record_and_all_macos_record_steps_provision_ruamel(canar
     channel_id = preview_identity("preview", "c" * 16)
     request = {
         "schema": 1, "buildId": "a" * 32, "channel": "preview", "sequence": 7,
-        "repository": "Carcc/ocade", "commit": original_env["RELEASE_COMMIT"],
+        "repository": "CARCC-OCADE/OCADE-AGI", "commit": original_env["RELEASE_COMMIT"],
         "sourceVersion": "0.1.2", "version": "0.0.7", "windowsVersion": "0.0.7.0",
         "identity": channel_id, "bundleEnv": {}, "publicBase": original_env["CLOUDFLARE_R2_PUBLIC_URL"],
     }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The Ocade Cloud "dashboard is moving" modal: shown only when the backend names a web app,
+// The OCADE Cloud "dashboard is moving" modal: shown only when the backend names a web app,
 // dismissed only by its own actions, and "Later" lasts the browser session.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -57,12 +57,12 @@ describe("DashboardMovingModal", () => {
     expect(modal()).toBeNull();
   });
 
-  it("opens as a modal dialog with the retirement date on Ocade Cloud", async () => {
+  it("opens as a modal dialog with the retirement date on OCADE Cloud", async () => {
     await render(<DashboardMovingModal status={cloud} />);
     expect(modal()?.getAttribute("aria-modal")).toBe("true");
     expect(modal()?.textContent).toContain("Your dashboard is moving");
     expect(modal()?.textContent).toContain(
-      "This dashboard moves to the Ocade web app on December 6.",
+      "This dashboard moves to the OCADE web app on December 6.",
     );
     expect(document.activeElement).toBe(button("Open in web app"));
     expect(stateLabel()).toBe("Ready");

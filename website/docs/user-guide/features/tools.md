@@ -37,7 +37,7 @@ High-level categories:
 For the authoritative code-derived registry, see [Built-in Tools Reference](../../reference/tools-reference.md) and [Toolsets Reference](../../reference/toolsets-reference.md).
 
 :::tip Nous Tool Gateway
-Paid [Nous Portal](https://portal.carcc.com) subscribers can use web search, image generation, TTS, and browser automation through the **[Tool Gateway](tool-gateway.md)** — no separate API keys needed. Run `ocade model` to enable it, or configure individual tools with `ocade tools`.
+Paid [Nous Portal](https://portal.nousresearch.com) subscribers can use web search, image generation, TTS, and browser automation through the **[Tool Gateway](tool-gateway.md)** — no separate API keys needed. Run `ocade model` to enable it, or configure individual tools with `ocade tools`.
 :::
 
 ## Using Toolsets

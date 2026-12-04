@@ -109,7 +109,7 @@ describe("entryFromIndexHtml", () => {
     const html =
       '<script>window.__OCADE_SESSION_TOKEN__="t";</script>' +
       '<script type="module" crossorigin src="/ocade/assets/index-Bx1.js"></script>';
-    expect(entryFromIndexHtml(html, "https://host/hermes/sessions")).toBe("https://host/hermes/assets/index-Bx1.js");
+    expect(entryFromIndexHtml(html, "https://host/ocade/sessions")).toBe("https://host/ocade/assets/index-Bx1.js");
     expect(entryFromIndexHtml("<p>gateway error</p>", "https://host/")).toBeNull();
   });
 });

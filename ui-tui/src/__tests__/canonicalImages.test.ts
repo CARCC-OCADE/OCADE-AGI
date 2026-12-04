@@ -16,8 +16,10 @@ import { loadPendingInputs } from '../lib/pendingInputs.js'
 function assertPrivateImage(path: string) {
   if (process.platform !== 'win32') {
     expect(statSync(path).mode & 0o777).toBe(0o600)
+
     return
   }
+
   const script = `
 $ErrorActionPreference = 'Stop'
 $acl = [System.IO.File]::GetAccessControl($env:PRIVATE_FILE_UNDER_TEST)
@@ -35,6 +37,7 @@ foreach ($rule in $rules) {
   }
 }
 `
+
   execFileSync(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
     ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
     { env: { ...process.env, PRIVATE_FILE_UNDER_TEST: path }, windowsHide: true, timeout: 10_000 })

@@ -87,13 +87,16 @@ async function extractClipboardImage(path: string): Promise<boolean> {
 async function stagePrivateWindowsImage(path: string, bytes: Buffer): Promise<void> {
   const root = process.env.OCADE_PYTHON_SRC_ROOT ?? resolve(import.meta.dirname, '../../..')
   const python = process.env.OCADE_PYTHON?.trim() || process.env.PYTHON?.trim() || 'python'
+
   const completion = promisify(execFile)(python, [pythonHelperPath('private_image.py', root), path],
     { cwd: root, env: { ...process.env, PYTHONPATH: root, OCADE_PYTHON_SRC_ROOT: root }, timeout: 15_000, windowsHide: true })
+
   const input = new Promise<void>((resolveInput, rejectInput) => {
     const stream = completion.child.stdin!
     stream.once('error', rejectInput)
     stream.end(bytes, resolveInput)
   })
+
   await Promise.all([completion, input])
 }
 
@@ -137,10 +140,12 @@ export async function stageImagePath(raw: string, gw: GatewayClient, destination
   const directory = join(destination.profileHome, 'cache', 'images')
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const path = join(directory, `${randomUUID()}${ext}`)
+
   if (process.platform === 'win32') {
     await stagePrivateWindowsImage(path, bytes)
   } else {
     const file = await open(path, 'wx', 0o600)
+
     try { await file.writeFile(bytes); await file.sync() } finally { await file.close() }
   }
 

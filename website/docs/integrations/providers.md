@@ -71,7 +71,7 @@ In the `model:` config section, you can use either `default:` or `model:` as the
 
 ### Nous Portal
 
-[Nous Portal](https://portal.carcc.com) is CARCC's unified subscription gateway and **the recommended way to run OCADE**. One OAuth login covers 300+ frontier agentic models (Claude, GPT, Gemini, DeepSeek, Qwen, Kimi, GLM, MiniMax, Grok, ...) plus the [Tool Gateway](../user-guide/features/tool-gateway.md) (web search, image generation, TTS, browser automation) — billed against your Nous subscription instead of separate per-provider accounts.
+[Nous Portal](https://portal.nousresearch.com) is CARCC's unified subscription gateway and **the recommended way to run OCADE**. One OAuth login covers 300+ frontier agentic models (Claude, GPT, Gemini, DeepSeek, Qwen, Kimi, GLM, MiniMax, Grok, ...) plus the [Tool Gateway](../user-guide/features/tool-gateway.md) (web search, image generation, TTS, browser automation) — billed against your Nous subscription instead of separate per-provider accounts.
 
 ```bash
 ocade setup --portal     # fresh install — OAuth + provider + gateway in one command
@@ -79,7 +79,7 @@ ocade model              # existing install — pick "Nous Portal" from the list
 ocade portal info        # inspect login + routing at any time
 ```
 
-Don't have a subscription yet? Get one at [portal.carcc.com/manage-subscription](https://portal.carcc.com/manage-subscription).
+Don't have a subscription yet? Get one at [portal.nousresearch.com/manage-subscription](https://portal.nousresearch.com/manage-subscription).
 
 **For full details:** see the dedicated [Nous Portal integration page](./nous-portal.md) (what's in the subscription, model catalog, troubleshooting) and the step-by-step [Run OCADE with Nous Portal guide](../guides/run-ocade-with-nous-portal.md).
 

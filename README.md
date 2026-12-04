@@ -8,32 +8,21 @@
 
 # OCADE ☤
 
-<p align="center">
-
-  <a href="https://ocade.carcc.com/">OCADE</a> | <a href="https://ocade.carcc.com/">OCADE Desktop</a>
-
-</p>
-
-<p align="center">
 
 
 
 
 
 
+OCADE is a personal AI agent application maintained by CARCC. It combines model APIs,
+tools, skills, session storage and gateway interfaces.
 
+**Development status:** production verification is in progress. This checkout has not
+passed launch acceptance. See [PROGRESS.md](PROGRESS.md) and
+[PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md) for actual results and limitations.
 
-</p>
-
-
-
-**The self-improving AI agent built by CARCC.** It's the only agent with a built-in learning loop — it creates skills from experience, improves them during use, nudges itself to persist knowledge, searches its own past conversations, and builds a deepening model of who you are across sessions. Run it on a $5 VPS, a GPU cluster, or serverless infrastructure that costs nearly nothing when idle. It's not tied to your laptop — talk to it from Telegram while it works on a cloud VM.
-
-
-
-Use any model you want — [Nous Portal](https://portal.carcc.com), OpenRouter, OpenAI, your own endpoint, and [many others](https://ocade.carcc.com/docs/integrations/providers). Switch with `ocade model` — no code changes, no lock-in.
-
-
+Model providers include OpenAI, OpenRouter and configured compatible endpoints. See the
+[provider documentation](website/docs/integrations/providers.md).
 
 <table>
 
@@ -59,75 +48,25 @@ Use any model you want — [Nous Portal](https://portal.carcc.com), OpenRouter, 
 
 
 
-## Quick Install
+## Source setup
 
+Signed customer releases and all supported operating systems have not yet passed release verification.
+Use an isolated development environment while remediation continues.
 
-
-### Linux, macOS, WSL2
-
-
-
-```bash
-
-curl -fsSL https://ocade.carcc.com/install.sh | bash
-
+```sh
+git clone https://github.com/CARCC-OCADE/OCADE-AGI.git
+cd OCADE-AGI
 ```
 
+On Linux, macOS or WSL2, review and run `./setup-ocade.sh` from the checkout.
+On native Windows, review and run `./setup-ocade.ps1` under your organization's approved
+PowerShell policy. Do not bypass security policy or antivirus to install this checkout.
+Setup provisions the pinned toolchain through project PM tooling. Native Windows test and
+installer limitations are recorded in the production report; no successful macOS/Linux run
+or signed release is claimed here.
 
-
-### Windows (native, PowerShell)
-
-
-
-> **Heads up:** Native Windows runs OCADE without WSL — CLI, gateway, TUI, and tools all work natively. If you'd rather use WSL2, the Linux/macOS one-liner above works there too. Found a bug? Please file issues.
-
-
-
-Run this in PowerShell:
-
-
-
-```powershell
-
-iex (irm https://ocade.carcc.com/install.ps1)
-
-```
-
-
-
-The source installer delegates Python 3.14, Node.js, npm, pnpm, ripgrep, FFmpeg,
-
-and Python dependencies to PM. If Git is absent, it stages the verified Git
-
-for Windows archive in OCADE' tool store. It does not replace your system Git.
-
-See [installation methods](https://ocade.carcc.com/docs/getting-started/installation)
-
-for the separate MSIX/App Installer package and its update ownership.
-
-
-
-> **Android / Termux:** A signed APT repository is available for aarch64 devices, with a `stable` channel (tagged releases) and a prerelease `canary` channel. The package includes Python, Node.js, and the TUI. Use the [Termux guide](https://ocade.carcc.com/docs/getting-started/termux), not the desktop/server installer script.
-
->
-
-> **Windows:** Native Windows is fully supported — the PowerShell one-liner above installs everything. If you'd rather use WSL2, the Linux command works there too. Native Windows install lives under `%LOCALAPPDATA%\ocade`; WSL2 installs under `~/.ocade` as on Linux.
-
-
-
-After installation:
-
-
-
-```bash
-
-source ~/.bashrc    # reload shell (or: source ~/.zshrc)
-
-ocade              # start chatting!
-
-```
-
-
+See [installation methods](website/docs/getting-started/installation.md) for implementation
+options. Availability of a particular release channel must be verified separately.
 
 ### Troubleshooting
 
@@ -137,7 +76,7 @@ ocade              # start chatting!
 
 
 
-If your antivirus (Bitdefender, Windows Defender, etc.) quarantines `uv.exe` from the OCADE `bin` folder (`%LOCALAPPDATA%\ocade\bin\uv.exe`), this is a **false positive**. The file is Astral's `uv` — the Rust Python package manager OCADE bundles to manage its Python environment. ML-based antivirus engines commonly flag unsigned Rust binaries that download and install packages.
+If your antivirus (Bitdefender, Windows Defender, etc.) quarantines `uv.exe` from the OCADE `bin` folder (`%LOCALAPPDATA%\ocade\bin\uv.exe`), the filename alone does not establish whether the detection is a false positive. The file is Astral's `uv` — the Rust Python package manager OCADE bundles to manage its Python environment. ML-based antivirus engines commonly flag unsigned Rust binaries that download and install packages.
 
 
 
@@ -181,7 +120,7 @@ Expand-Archive $zip "$env:TEMP\uv_x" -Force
 
 
 
-If attestation says "Verification succeeded" and the last line prints `True`, you're good.
+A valid attestation and matching digest establish artifact provenance. They do not replace security review or authorize bypassing antivirus.
 
 
 
@@ -243,7 +182,7 @@ ocade doctor       # Diagnose any issues
 
 
 
-OCADE works with whatever provider you want — that's not changing. But if you'd rather not collect five separate API keys for the model, web search, image generation, TTS, and a cloud browser, **[Nous Portal](https://portal.carcc.com)** covers all of them under one subscription:
+OCADE works with whatever provider you want — that's not changing. But if you'd rather not collect five separate API keys for the model, web search, image generation, TTS, and a cloud browser, **[Nous Portal](https://portal.nousresearch.com)** covers all of them under one subscription:
 
 
 

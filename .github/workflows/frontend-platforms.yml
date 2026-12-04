@@ -1,0 +1,45 @@
+name: Native frontend contracts
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Native frontend (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pm
+        with:
+          toolchain: all
+          extras: '[]'
+          test-environment: 'true'
+      - name: Install locked workspace
+        run: pnpm install --frozen-lockfile
+      - name: Prepare native Electron runtime and Ink
+        run: |
+          just electron-runtime
+          pnpm --filter ocade-tui run build:ink
+      - name: Desktop native contracts
+        run: pnpm --filter ocade exec vitest run --project electron --maxWorkers=2
+      - name: TUI native contracts
+        if: '!cancelled()'
+        run: pnpm --filter ocade-tui exec vitest run --maxWorkers=2

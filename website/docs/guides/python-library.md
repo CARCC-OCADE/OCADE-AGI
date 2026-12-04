@@ -15,7 +15,7 @@ OCADE isn't just a CLI tool. You can import `AIAgent` directly and use it progra
 Clone OCADE and prepare its source environment through PM. The Bash recipe is:
 
 ```bash
-git clone https://github.com/Carcc/ocade.git
+git clone https://github.com/CARCC-OCADE/OCADE-AGI.git
 cd ocade
 source ./activate
 ```

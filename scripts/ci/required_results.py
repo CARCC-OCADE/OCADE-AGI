@@ -6,10 +6,8 @@ Behavior tests: tests/ci/test_required_results.py
 Input: the JSON ``toJSON(needs)`` of the all-checks-pass job on stdin.
 Failures always fail the gate. A skipped or missing update/E2E consumer also
 fails whenever ``detect.outputs`` selects its lane. Other skips additionally
-fail in release mode unless the job is in :data:`EXCLUDED_JOBS` (the deferred
-Desktop E2E). The PR-only checks are steps of ``repo-guards``, a job that runs
-on every event, so none of them reaches the gate as a skip. The OSV scan is
-advisory in its findings only — its execution is required.
+fail in release mode; no desktop workflow is exempt. The PR-only checks are steps of ``repo-guards``, a job that runs
+on every event, so none of them reaches the gate as a skip. Dependency vulnerability scans have a separate blocking workflow.
 
 ``--allow-superseded`` (pull_request runs only, never release): GitHub can
 deliver the same ``pull_request`` event twice for one push (seen when the push
@@ -41,9 +39,8 @@ import urllib.parse
 import urllib.request
 from typing import Any, Callable
 
-# The deferred Desktop E2E: the only skip a strict run tolerates.
-DEFERRED_JOBS = ("e2e-desktop",)
-EXCLUDED_JOBS = frozenset(DEFERRED_JOBS)
+# Every selected desktop lane is required; release runs allow no deferred jobs.
+EXCLUDED_JOBS = frozenset()
 
 NEEDS_JSON_OUTPUT = "needs-json"
 
@@ -54,6 +51,8 @@ NEEDS_JSON_OUTPUT = "needs-json"
 _UPDATE_CONSUMER_LANES = {
     "tests": ("python", "e2e", "e2e_upgrade"),
     "tests-os": ("python", "desktop_updater", "e2e", "e2e_upgrade"),
+    "e2e-desktop": ("python_prod", "frontend"),
+    "frontend-platforms": ("python_prod", "frontend"),
     "e2e-desktop-update": ("e2e_desktop_update",),
     "remote-backends": ("remote_backends",),
     "catalog-tests": ("catalog",),

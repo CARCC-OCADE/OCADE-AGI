@@ -1395,7 +1395,7 @@ class TestConvertToolsToAnthropicDedup:
 
     Anthropic rejects requests with duplicate tool names.  This guard converts
     a hard failure into a warning log.  See:
-    https://github.com/Carcc/ocade/issues/18478
+    https://github.com/CARCC-OCADE/OCADE-AGI/issues/18478
     """
 
     def _make_openai_tool(self, name: str) -> dict:
@@ -1851,7 +1851,7 @@ def test_oauth_system_prompt_sanitizer_preserves_docs_url():
                     "OCADE by CARCC uses ocade skills. "
                     "Docs: https://ocade.carcc.com/docs ; "
                     "interpreter ~/.ocade/ocade/venv/bin/python ; "
-                    "source github.com/Carcc/ocade ; mail ocade@example.com ; "
+                    "source github.com/CARCC-OCADE/OCADE-AGI ; mail ocade@example.com ; "
                     "skill_view(name='ocade') ; ocade's docs ; built by ocade."
                 ),
             },
@@ -1869,7 +1869,7 @@ def test_oauth_system_prompt_sanitizer_preserves_docs_url():
     # Paths and repo slugs are addresses too: a subagent told to run
     # ``~/.ocade/claude-code/venv/bin/python`` fails on a file that does not exist.
     assert "~/.ocade/ocade/venv/bin/python" in system_text
-    assert "github.com/Carcc/ocade" in system_text
+    assert "github.com/CARCC-OCADE/OCADE-AGI" in system_text
     assert "ocade@example.com" in system_text
     assert "skill_view(name='ocade')" in system_text  # a quoted slug is an identifier
     assert "built by claude-code." in system_text  # a sentence-final dot is prose

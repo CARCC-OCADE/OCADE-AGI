@@ -67,7 +67,7 @@ it("/usage shows main's session totals panel from the owner's session.stats", as
         ['API calls', '11']
       ]
     },
-    { text: expect.stringContaining('900 / 128,000 (1%)') },
+    { text: expect.stringContaining(`900 / ${(128000).toLocaleString()} (1%)`) },
     { text: expect.stringContaining('1') }
   ])
   expect(sys).not.toHaveBeenCalledWith('session totals are not available on the shared gateway yet')

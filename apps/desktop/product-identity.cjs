@@ -11,12 +11,12 @@
 const variants = {
   '': { display: 'OCADE', kebab: 'ocade', pascal: 'OCADE' },
   light: {
-    display: 'Ocade Light',
+    display: 'OCADE Light',
     kebab: 'ocade-light',
     pascal: 'OcadeLight'
   },
   bundled: {
-    display: 'OCADE',
+    display: 'OCADE Bundled',
     kebab: 'ocade-bundled',
     pascal: 'OcadeBundled'
   }

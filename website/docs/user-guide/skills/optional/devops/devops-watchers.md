@@ -81,7 +81,7 @@ Watch a GitHub repo (set `GITHUB_TOKEN` in `${OCADE_HOME:-~/.ocade}/.env` to avo
 
 ```bash
 python $OCADE_HOME/skills/devops/watchers/scripts/watch_github.py \
-  --name ocade-issues --repo Carcc/ocade --scope issues
+  --name ocade-issues --repo CARCC-OCADE/OCADE-AGI --scope issues
 ```
 
 Poll an arbitrary JSON API:

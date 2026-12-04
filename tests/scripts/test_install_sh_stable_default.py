@@ -11,7 +11,7 @@ import subprocess
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-OFFICIAL = "https://github.com/Carcc/ocade.git"
+OFFICIAL = "https://github.com/CARCC-OCADE/OCADE-AGI.git"
 
 pytestmark = pytest.mark.platforms("posix")
 

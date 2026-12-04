@@ -22,13 +22,13 @@ import pytest
 
 @pytest.mark.parametrize("release", [False, True])
 @pytest.mark.parametrize("job", ["tests", "osv-scanner", "repo-guards", "e2e-desktop"])
-@pytest.mark.parametrize("result,ordinary,excluded", [
-    ("success", True, True), ("skipped", False, True), ("failure", False, False),
-    ("cancelled", False, False), ("with-status", False, False),
-    ("action_required", False, False), ("unknown", False, False), (None, False, False),
+@pytest.mark.parametrize("result,ordinary", [
+    ("success", True), ("skipped", False), ("failure", False),
+    ("cancelled", False), ("with-status", False),
+    ("action_required", False), ("unknown", False), (None, False),
 ])
-def test_status_policy(job, result, ordinary, excluded, release):
-    expected = excluded if job == "e2e-desktop" else ordinary
+def test_status_policy(job, result, ordinary, release):
+    expected = ordinary
     if result == "skipped" and not release:
         expected = True
     verdict = evaluate_gate({job: {} if result is None else {"result": result}}, release=release)
@@ -59,10 +59,12 @@ def test_selected_update_consumers_must_succeed(lane, jobs, result):
     assert evaluate_gate(needs)["ok"]
 
 
-def test_release_exclusion_policy():
-    # The PR-only checks are steps of repo-guards, which runs on every event: a release run
-    # where it skipped never ran them at all, so only the deferred Desktop E2E may skip.
-    assert required_results.EXCLUDED_JOBS == {"e2e-desktop"}
+def test_release_does_not_accept_skipped_verification_lanes():
+    verdict = evaluate_gate({name: {"result": "skipped"} for name in
+                             ("e2e-desktop", "repo-guards")}, release=True)
+    assert not verdict["ok"]
+    assert verdict["failed"] == ["e2e-desktop", "repo-guards"]
+    assert not verdict["allowed_skips"]
 
 
 @pytest.mark.parametrize("needs", [{}, None])
@@ -75,7 +77,7 @@ def test_empty_needs_fails_closed(needs, release):
 
 
 @pytest.mark.parametrize("release,results,code,report", [
-    (True, {"detect": "success", "e2e-desktop": "skipped"}, 0, "All checks passed"),
+    (True, {"detect": "success", "e2e-desktop": "skipped"}, 1, "::error::1 job(s) failed: e2e-desktop"),
     (True, {"tests": "skipped", "repo-guards": "skipped", "lint": "failure"},
      1, "::error::3 job(s) failed: lint, repo-guards, tests"),
     (False, {"tests": "failure"}, 1, "::error::1 job(s) failed: tests"),
@@ -326,3 +328,27 @@ def test_release_rejects_allow_superseded(monkeypatch, capsys):
         _run_main(monkeypatch, capsys, _CANCELLED_DETECT, ["--release", "--allow-superseded"],
                   lambda path: None)
     assert exc.value.code == 2
+
+
+def test_release_requires_successful_desktop_workflows():
+    verdict = evaluate_gate({"detect": {"result": "success"},
+                             "e2e-desktop": {"result": "skipped"}}, release=True)
+    assert verdict == {"ok": False, "failed": ["e2e-desktop"], "allowed_skips": []}
+
+
+@pytest.mark.parametrize("lane", ["python_prod", "frontend"])
+def test_selected_desktop_workflow_cannot_be_absent(lane):
+    verdict = evaluate_gate({"detect": {"result": "success", "outputs": {lane: "true"}}})
+    assert not verdict["ok"]
+    assert "e2e-desktop" in verdict["failed"]
+
+
+@pytest.mark.parametrize("result", ["absent", "skipped", "failure", "success"])
+def test_native_frontend_release_gate_cannot_be_omitted(result):
+    needs = {"detect": {"result": "success", "outputs": {"frontend": "true"}},
+             "e2e-desktop": {"result": "success"}}
+    if result != "absent":
+        needs["frontend-platforms"] = {"result": result}
+    verdict = evaluate_gate(needs)
+    assert verdict["ok"] is (result == "success")
+    assert verdict["failed"] == ([] if result == "success" else ["frontend-platforms"])

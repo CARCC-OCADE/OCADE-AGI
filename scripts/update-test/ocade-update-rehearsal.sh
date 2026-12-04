@@ -29,8 +29,8 @@
 
 set -euo pipefail
 
-OFFICIAL_HTTPS="https://github.com/Carcc/ocade.git"
-OFFICIAL_SSH="git@github.com:Carcc/ocade.git"
+OFFICIAL_HTTPS="https://github.com/CARCC-OCADE/OCADE-AGI.git"
+OFFICIAL_SSH="git@github.com:CARCC-OCADE/OCADE-AGI.git"
 DEFAULT_SOURCE="https://github.com/ethernet8023/ocade.git"
 
 SUBCMD=""

@@ -50,7 +50,7 @@ result before hitting Enter.
 mkdir -p ~/.ocade
 docker run -it --rm \
   -v ~/.ocade:/opt/data \
-  carcc/ocade setup
+  CARCC-OCADE/OCADE-AGI setup
 ```
 
 This drops you into the setup wizard, which will prompt you for your API keys and write them to `~/.ocade/.env`. You only need to do this once. It is highly recommended to set up a chat system for the gateway to work with at this point.
@@ -69,7 +69,7 @@ docker run -d \
   --restart unless-stopped \
   -v ~/.ocade:/opt/data \
   -p 8642:8642 \
-  carcc/ocade gateway run
+  CARCC-OCADE/OCADE-AGI gateway run
 ```
 
 Port 8642 exposes the gateway's [OpenAI-compatible API server](./features/api-server.md) and health endpoint. It's optional if you only use chat platforms (Telegram, Discord, etc.), but required if you want the dashboard or external tools to reach the gateway.
@@ -109,7 +109,7 @@ docker run -d \
   -e API_SERVER_HOST=0.0.0.0 \
   -e API_SERVER_KEY="$(openssl rand -hex 32)" \
   -e API_SERVER_CORS_ORIGINS='*' \
-  carcc/ocade gateway run
+  CARCC-OCADE/OCADE-AGI gateway run
 ```
 
 Opening any port on an internet facing machine is a security risk. You should not do it unless you understand the risks.
@@ -126,7 +126,7 @@ docker run -d \
   -p 8642:8642 \
   -p 9119:9119 \
   -e OCADE_DASHBOARD=1 \
-  carcc/ocade gateway run
+  CARCC-OCADE/OCADE-AGI gateway run
 ```
 
 The dashboard is supervised by s6 — if it crashes, `s6-supervise` restarts it. Startup *refusals* are not crashes: when the dashboard exits with a fatal configuration error (e.g. the auth gate refuses a non-loopback bind with no provider registered — exit code 78), the s6 finish script parks the service instead of restarting, and the refusal message appears in `docker logs <container>`. A parked dashboard stays down until the container restarts: fix the configuration, then run `docker restart <container>`. A refusal a restart may clear (a sign-in plugin that failed to load) exits 1 and keeps restarting. Dashboard stdout/stderr is forwarded to `docker logs <container>` (no prefix; the gateway's own output now lives in a per-profile s6-log file — see [Where the logs go](#where-the-logs-go) below — so the two streams don't clash).
@@ -203,7 +203,7 @@ docker run -d \
   -p 9120:9120 \
   -e OCADE_DASHBOARD_BASIC_AUTH_USERNAME=admin \
   -e OCADE_DASHBOARD_BASIC_AUTH_PASSWORD="$(openssl rand -hex 16)" \
-  carcc/ocade gateway run
+  CARCC-OCADE/OCADE-AGI gateway run
 ```
 
 A non-loopback `host` needs one of the [dashboard's auth providers](#running-the-dashboard), and the listener refuses to start without one. Without `public_url`, links printed by `ocade webapp` inside the container use the container's own address, not the published one.
@@ -232,7 +232,7 @@ Cloudflare Tunnel needs no published port, because `cloudflared` dials out; it o
 ```yaml
 services:
   ocade:
-    image: carcc/ocade
+    image: CARCC-OCADE/OCADE-AGI
     command: gateway run
     restart: unless-stopped
     volumes:
@@ -260,7 +260,7 @@ The dashboard (`OCADE_DASHBOARD=1`, port 9119) and the Webapp (port 9120) can ru
 
 A username and password work on both as they are. Nous sign-in needs one more step: a Nous Portal sign-in client is registered with one callback address, and the Webapp signs in with the same `OCADE_DASHBOARD_OAUTH_CLIENT_ID` (or `dashboard.oauth.client_id`) as the dashboard. One client therefore serves one of the two hostnames.
 
-- **Nous sign-in on the Webapp only:** register the client with the Webapp's callback, `https://<webapp host>/auth/callback`, on the Portal's [Local Dashboards](https://portal.carcc.com/local-dashboards) page or with `ocade dashboard register --redirect-uri` (see [Registering a dashboard](features/web-dashboard.md#registering-a-dashboard)). If this install already has a dashboard client, `ocade dashboard register` updates that client in place, which moves the dashboard's callback, and it writes the Webapp's address to `OCADE_DASHBOARD_PUBLIC_URL`.
+- **Nous sign-in on the Webapp only:** register the client with the Webapp's callback, `https://<webapp host>/auth/callback`, on the Portal's [Local Dashboards](https://portal.nousresearch.com/local-dashboards) page or with `ocade dashboard register --redirect-uri` (see [Registering a dashboard](features/web-dashboard.md#registering-a-dashboard)). If this install already has a dashboard client, `ocade dashboard register` updates that client in place, which moves the dashboard's callback, and it writes the Webapp's address to `OCADE_DASHBOARD_PUBLIC_URL`.
 - **Nous sign-in on both:** native Desktop's **Settings → Web Access** registers a client of the Webapp's own (kept in `webapp/sign-in-registration.json`) and leaves the dashboard's alone, but it works only from the Desktop app on the same machine, so a headless container has no command for it yet. Until there is one, register the Nous client for one hostname and sign in on the other with a username and password. Both login pages offer both providers; Nous sign-in fails on the hostname its client was not registered for.
 
 ## Moving a dashboard backend to the gateway {#moving-a-dashboard-backend-to-the-gateway}
@@ -307,7 +307,7 @@ docker exec ocade ocade config set webapp.public_url https://dashboard.example.c
      -v ~/.ocade:/opt/data \
      -p 8642:8642 \
      -p 9119:9119 \
-     carcc/ocade gateway run
+     CARCC-OCADE/OCADE-AGI gateway run
    ```
 
    As with [Upgrading](#upgrading), the data directory is kept and anything installed into the container's own filesystem is not.
@@ -355,7 +355,7 @@ To open an interactive chat session against a running data directory:
 ```sh
 docker run -it --rm \
   -v ~/.ocade:/opt/data \
-  carcc/ocade
+  CARCC-OCADE/OCADE-AGI
 ```
 
 Or if you have already opened a terminal in your running container (via Docker Desktop for instance), just run:
@@ -496,7 +496,7 @@ In those cases, declare one service per profile with distinct `container_name`, 
 ```yaml
 services:
   ocade-work:
-    image: carcc/ocade:latest
+    image: CARCC-OCADE/OCADE-AGI:latest
     container_name: ocade-work
     restart: unless-stopped
     command: gateway run
@@ -506,7 +506,7 @@ services:
       - ~/.ocade-work:/opt/data
 
   ocade-personal:
-    image: carcc/ocade:latest
+    image: CARCC-OCADE/OCADE-AGI:latest
     container_name: ocade-personal
     restart: unless-stopped
     command: gateway run
@@ -547,7 +547,7 @@ docker run -it --rm \
   -v ~/.ocade:/opt/data \
   -e ANTHROPIC_API_KEY="sk-ant-..." \
   -e OPENAI_API_KEY="sk-..." \
-  carcc/ocade
+  CARCC-OCADE/OCADE-AGI
 ```
 
 Direct `-e` flags override values from `.env`. This is useful for CI/CD or secrets-manager integrations where you don't want keys on disk.
@@ -563,7 +563,7 @@ For persistent deployment with both the gateway and dashboard, a `docker-compose
 ```yaml
 services:
   ocade:
-    image: carcc/ocade:latest
+    image: CARCC-OCADE/OCADE-AGI:latest
     container_name: ocade
     restart: unless-stopped
     command: gateway run
@@ -618,7 +618,7 @@ ctl.!default {
 Then build a small derived image with the ALSA PulseAudio plugin installed:
 
 ```dockerfile title="Dockerfile.audio"
-FROM carcc/ocade:latest
+FROM CARCC-OCADE/OCADE-AGI:latest
 
 USER root
 RUN apt-get update \
@@ -687,7 +687,7 @@ docker run -d \
   --restart unless-stopped \
   --memory=4g --cpus=2 \
   -v ~/.ocade:/opt/data \
-  carcc/ocade gateway run
+  CARCC-OCADE/OCADE-AGI gateway run
 ```
 
 ## What the Dockerfile does
@@ -777,7 +777,7 @@ If you must override the entrypoint, add Docker's init as PID 1 so orphans are r
 ```yaml
 services:
   ocade-dashboard:
-    image: carcc/ocade:latest
+    image: CARCC-OCADE/OCADE-AGI:latest
     init: true                                      # docker-init becomes PID 1 and reaps orphans
     entrypoint: ["/opt/ocade/.venv/bin/ocade"]
     command: ["dashboard", "--host", "0.0.0.0", "--port", "9119", "--no-open", "--skip-build"]
@@ -820,13 +820,13 @@ When a migration is needed, OCADE writes timestamped backups next to
 `config.yaml` and `.env` first.
 
 ```sh
-docker pull carcc/ocade:latest
+docker pull CARCC-OCADE/OCADE-AGI:latest
 docker rm -f ocade
 docker run -d \
   --name ocade \
   --restart unless-stopped \
   -v ~/.ocade:/opt/data \
-  carcc/ocade gateway run
+  CARCC-OCADE/OCADE-AGI gateway run
 ```
 
 Or with Docker Compose:
@@ -867,10 +867,10 @@ This is a good fit for tools that are quick to install and used occasionally. Fo
 
 ### Durable installs — build a derived image
 
-When a tool must be available immediately on every container start with no re-install delay, build a new image that inherits from `carcc/ocade` and installs the tool in a layer:
+When a tool must be available immediately on every container start with no re-install delay, build a new image that inherits from `CARCC-OCADE/OCADE-AGI` and installs the tool in a layer:
 
 ```dockerfile
-FROM carcc/ocade:latest
+FROM CARCC-OCADE/OCADE-AGI:latest
 
 USER root
 RUN apt-get update \
@@ -891,7 +891,7 @@ docker run -d \
   my-ocade:latest gateway run
 ```
 
-The entrypoint script and `/opt/data` semantics are inherited unchanged, so the rest of this page still applies. Remember to rebuild the image when pulling a newer upstream `carcc/ocade`.
+The entrypoint script and `/opt/data` semantics are inherited unchanged, so the rest of this page still applies. Remember to rebuild the image when pulling a newer upstream `CARCC-OCADE/OCADE-AGI`.
 
 ### Complex tools or multi-service stacks — run a sidecar container
 
@@ -900,7 +900,7 @@ For tools that bring their own service (a database, a web server, a queue, a hea
 ```yaml
 services:
   ocade:
-    image: carcc/ocade:latest
+    image: CARCC-OCADE/OCADE-AGI:latest
     container_name: ocade
     restart: unless-stopped
     command: gateway run
@@ -958,7 +958,7 @@ services:
             - capabilities: [gpu]
 
   ocade:
-    image: carcc/ocade:latest
+    image: CARCC-OCADE/OCADE-AGI:latest
     container_name: ocade
     restart: unless-stopped
     command: gateway run
@@ -1002,7 +1002,7 @@ docker run -d \
   --name ocade \
   -v ~/.ocade:/opt/data \
   -p 8642:8642 \
-  carcc/ocade gateway run
+  CARCC-OCADE/OCADE-AGI gateway run
 ```
 
 ```yaml
@@ -1021,7 +1021,7 @@ docker run -d \
   --name ocade \
   --network host \
   -v ~/.ocade:/opt/data \
-  carcc/ocade gateway run
+  CARCC-OCADE/OCADE-AGI gateway run
 ```
 
 ```yaml
@@ -1084,7 +1084,7 @@ docker run -d \
   --name ocade \
   -e PUID=1000 -e PGID=10 \
   -v /volume1/docker/ocade:/opt/data \
-  carcc/ocade gateway run
+  CARCC-OCADE/OCADE-AGI gateway run
 ```
 
 `docker exec ocade <cmd>` automatically drops to UID 10000 too — see [`docker exec` automatically drops to the `ocade` user](#docker-exec-automatically-drops-to-the-ocade-user) for details and the per-invocation opt-out.
@@ -1116,7 +1116,7 @@ docker run -d \
   --name ocade \
   --shm-size=1g \
   -v ~/.ocade:/opt/data \
-  carcc/ocade gateway run
+  CARCC-OCADE/OCADE-AGI gateway run
 ```
 
 ### Gateway not reconnecting after network issues
@@ -1131,6 +1131,6 @@ docker restart ocade
 
 ```sh
 docker logs --tail 50 ocade          # Recent logs
-docker run -it --rm carcc/ocade:latest --version   # Verify version
+docker run -it --rm CARCC-OCADE/OCADE-AGI:latest --version   # Verify version
 docker stats ocade                    # Resource usage
 ```

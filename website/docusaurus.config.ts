@@ -312,7 +312,8 @@ const config: Config = {
 
       apiKey: '9629ec26628d1a126535fd5ef408990d',
 
-      indexName: 'ocade docs',
+      // External provider resource ID. A CARCC-owned replacement is not provisioned.
+      indexName: 'hermes docs',
 
       contextualSearch: true,
 

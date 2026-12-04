@@ -1,4 +1,4 @@
-# Entrada para o plugin-catalog do Ocade (Carcc/ocade).
+# Entrada para o plugin-catalog do Ocade (CARCC-OCADE/OCADE-AGI).
 #
 # Destino: plugin-catalog/openalgo-charts.yaml no repositório upstream, via PR.
 # Sem isso o cartão em Settings -> Plugins mostra apenas "on disk" (plugin instalado

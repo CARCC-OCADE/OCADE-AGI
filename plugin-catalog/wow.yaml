@@ -4,7 +4,7 @@
 # Ocade plugin-catalog entry template for `wow`.
 #
 # Render with packaging/catalog/validate_catalog.py --sha <40-hex mirror commit>.
-# The rendered file goes into Carcc/ocade as plugin-catalog/wow.yaml,
+# The rendered file goes into CARCC-OCADE/OCADE-AGI as plugin-catalog/wow.yaml,
 # one file, one commit. Do not edit the rendered copy by hand.
 name: wow
 title: WoW Ocade

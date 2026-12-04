@@ -6,7 +6,7 @@ Usage (via cron with --no-agent):
     ocade cron create ocade-issues \\
       --schedule "*/5 * * * *" --no-agent \\
       --script "$OCADE_HOME/skills/devops/watchers/scripts/watch_github.py" \\
-      --script-args "--name ocade-issues --repo Carcc/ocade --scope issues"
+      --script-args "--name ocade-issues --repo CARCC-OCADE/OCADE-AGI --scope issues"
 
 Set GITHUB_TOKEN (or GH_TOKEN) in the Ocade .env file
 (``${OCADE_HOME:-~/.ocade}/.env``) to avoid the 60 req/hr

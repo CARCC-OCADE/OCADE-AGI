@@ -655,7 +655,7 @@ _OAUTH_SYSTEM_REPLACEMENTS = (
 )
 # The slug is rewritten only as a standalone prose word. Joined to a host, path, repo, mailbox
 # or quoted as an identifier (``ocade.carcc.com``, ``~/.ocade/ocade/venv``,
-# ``Carcc/ocade``, ``skill_view(name='ocade')``) it is an address the model
+# ``CARCC-OCADE/OCADE-AGI``, ``skill_view(name='ocade')``) it is an address the model
 # dereferences, and the rewritten form does not exist (#48860). The OPENING quote marks an
 # identifier; a sentence-final ``.`` or a possessive ``'s`` is prose.
 _OAUTH_SLUG_PATTERN = re.compile(r"""(?<![\w./:@'"`-])ocade(?![\w/@-]|\.\w)""")

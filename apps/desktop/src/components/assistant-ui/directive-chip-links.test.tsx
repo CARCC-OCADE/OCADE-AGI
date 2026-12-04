@@ -8,7 +8,7 @@ import { DirectiveContent } from './directive-text'
 
 const desktopWindow = window as unknown as { ocadeDesktop?: Window['ocadeDesktop'] }
 
-const PR_URL = 'https://github.com/Carcc/ocade/pull/107950'
+const PR_URL = 'https://github.com/CARCC-OCADE/OCADE-AGI/pull/107950'
 
 function installDesktopBridge() {
   const openExternal = vi.fn().mockResolvedValue(undefined)

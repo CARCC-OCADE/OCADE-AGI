@@ -48,7 +48,7 @@ for word, and a test fails the build if the two drift apart.
 ## Opening the PR
 
 1. Add **one** file, `plugin-catalog/<name>.yaml`, to
-   `Carcc/ocade`.
+   `CARCC-OCADE/OCADE-AGI`.
    The fields are documented in the README's
    entry schema
    and in [What's in an entry](../../user-guide/features/plugin-catalog.md#whats-in-an-entry).

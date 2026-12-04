@@ -445,7 +445,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   meta = with lib; {
     description = "AI agent with advanced tool-calling capabilities";
-    homepage = "https://github.com/Carcc/ocade";
+    homepage = "https://github.com/CARCC-OCADE/OCADE-AGI";
     mainProgram = "ocade";
     license = licenses.mit;
     platforms = platforms.unix;

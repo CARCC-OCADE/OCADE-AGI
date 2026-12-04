@@ -21,7 +21,7 @@ test.each([['repository', true, true], ['missing repository', false, true], ['no
     try {
       /** @type {import('app-builder-lib').Metadata} */
       const metadata = { name: 'fixture', version: '1.0.0', description: 'fixture', author: 'Fixture' }
-      if (repository) metadata.repository = 'https://github.com/Carcc/ocade'
+      if (repository) metadata.repository = 'https://github.com/CARCC-OCADE/OCADE-AGI'
       fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify(metadata))
       const info = new Packager({ projectDir: root, config: {} })
       await info.validateConfig()
@@ -32,9 +32,9 @@ test.each([['repository', true, true], ['missing repository', false, true], ['no
         await assert.rejects(getPublishConfigs(packager, null, null, true), /Cannot detect repository/)
       } else {
         const repositoryInfo = await packager.repositoryInfo
-        assert.equal(repositoryInfo.user, 'CARCC')
-        assert.equal(repositoryInfo.project, 'ocade')
-        assert.deepEqual(await getPublishConfigs(packager, null, null, true), [{ owner: 'CARCC', repo: 'ocade', provider: 'github' }])
+        assert.equal(repositoryInfo.user, 'CARCC-OCADE')
+        assert.equal(repositoryInfo.project, 'OCADE-AGI')
+        assert.deepEqual(await getPublishConfigs(packager, null, null, true), [{ owner: 'CARCC-OCADE', repo: 'OCADE-AGI', provider: 'github' }])
       }
     } finally { fs.rmSync(root, { recursive: true, force: true }) }
   }

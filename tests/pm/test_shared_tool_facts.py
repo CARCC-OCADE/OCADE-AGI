@@ -1,4 +1,4 @@
-"""Regression for Carcc/ocade#149497: shared tool-store pins stay usable."""
+"""Regression for CARCC-OCADE/OCADE-AGI#149497: shared tool-store pins stay usable."""
 
 import shutil
 

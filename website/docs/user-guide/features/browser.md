@@ -181,7 +181,7 @@ unaffected.
 ## Cloud browsers
 
 :::tip Nous Subscribers
-If you have a paid [Nous Portal](https://portal.carcc.com) subscription, you can use a cloud browser through the **[Tool Gateway](tool-gateway.md)** without any separate API keys. New installs can run `ocade setup --portal` to log in and turn on every gateway tool at once; existing installs can pick **Nous Subscription** as the browser provider via `ocade model` or `ocade tools`.
+If you have a paid [Nous Portal](https://portal.nousresearch.com) subscription, you can use a cloud browser through the **[Tool Gateway](tool-gateway.md)** without any separate API keys. New installs can run `ocade setup --portal` to log in and turn on every gateway tool at once; existing installs can pick **Nous Subscription** as the browser provider via `ocade model` or `ocade tools`.
 :::
 
 Pick a provider in `ocade tools` → Browser Automation. `browser_exec` then

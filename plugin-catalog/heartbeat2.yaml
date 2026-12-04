@@ -20,10 +20,10 @@ screenshots:
 readme: true
 platforms: [linux, macos]
 known_issues:
-  - "A wake turn that fails at the provider shows Ocade's own failure notice; the plugin cannot suppress it (Carcc/ocade#136749). HeartBeat 2.0 backs all wakes off until a model call on the profile succeeds."
-  - "notify=false silences the final reply; platforms that show tool progress by default (Discord, WhatsApp, Matrix) still show a progress bubble per wake turn unless display.platforms.<p>.tool_progress is off (quiet injection requested upstream: Carcc/ocade#136825)."
-  - "Delivers to messaging-gateway chats (DMs by default, group and topic chats too when dm_only is off) and, on Ocade 0.23 or later, to Desktop and TUI chats, where a wake waits while the app window is closed (after a short grace in which Ocade may still run it unseen) and Ocade still shows a silent turn's text (Carcc/ocade#156465). CLI, API-server (Carcc/ocade#156466) and cron arming are refused."
-  - "When Ocade falls back to another model during a wake turn, its model-fallback notice is posted to the chat, even for a wake that stays silent (Carcc/ocade#137738)."
+  - "A wake turn that fails at the provider shows Ocade's own failure notice; the plugin cannot suppress it (CARCC-OCADE/OCADE-AGI#136749). HeartBeat 2.0 backs all wakes off until a model call on the profile succeeds."
+  - "notify=false silences the final reply; platforms that show tool progress by default (Discord, WhatsApp, Matrix) still show a progress bubble per wake turn unless display.platforms.<p>.tool_progress is off (quiet injection requested upstream: CARCC-OCADE/OCADE-AGI#136825)."
+  - "Delivers to messaging-gateway chats (DMs by default, group and topic chats too when dm_only is off) and, on Ocade 0.23 or later, to Desktop and TUI chats, where a wake waits while the app window is closed (after a short grace in which Ocade may still run it unseen) and Ocade still shows a silent turn's text (CARCC-OCADE/OCADE-AGI#156465). CLI, API-server (CARCC-OCADE/OCADE-AGI#156466) and cron arming are refused."
+  - "When Ocade falls back to another model during a wake turn, its model-fallback notice is posted to the chat, even for a wake that stays silent (CARCC-OCADE/OCADE-AGI#137738)."
 capabilities:
   provides_tools:
     - pulse

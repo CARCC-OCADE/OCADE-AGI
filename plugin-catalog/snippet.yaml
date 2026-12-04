@@ -13,7 +13,7 @@ version: "1.0.0"
 readme: true
 platforms: []
 known_issues:
-  - "Portable ocade mcp login against this package does not start OAuth today (https://github.com/Carcc/ocade/issues/87253). Sign in with ocade mcp add and keep trust: untrusted."
+  - "Portable ocade mcp login against this package does not start OAuth today (https://github.com/CARCC-OCADE/OCADE-AGI/issues/87253). Sign in with ocade mcp add and keep trust: untrusted."
 capabilities:
   provides_tools: []
   provides_hooks: []

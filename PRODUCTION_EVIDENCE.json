@@ -1,0 +1,100 @@
+{
+  "date": "2026-12-04",
+  "receipts": [
+    {
+      "artifact": "npm-audit-after-lock.json",
+      "sha256": "f02487d9a88e6a9e8258e51c65772a229101b1ae6c7de22692c101595c53cb98",
+      "bytes": 283
+    },
+    {
+      "artifact": "all-other-locks-osv.json",
+      "sha256": "27a48b3978ec7f4ae41a6732eb18305cc10d90d484e18aee5046cce846971649",
+      "bytes": 419436
+    },
+    {
+      "artifact": "computer-driver-health.json",
+      "sha256": "cc5a1958e37d02c6b576a9a263936090ccf314a9a73a28efba9aa7f2e5b5d9d6",
+      "bytes": 2117
+    },
+    {
+      "artifact": "backend-native-fixed.log",
+      "sha256": "a6e58de525617ef6ac5f66a4dfdd6f7c1a7254c615f25e35e9801e37726dab8a",
+      "bytes": 15457
+    },
+    {
+      "artifact": "permissions-green-final.log",
+      "sha256": "77a1268d9bd0bce7d401ee6d77dc6c5374a79457a72bc50765451bb6b8b45d5b",
+      "bytes": 1725
+    },
+    {
+      "artifact": "types-security.result.json",
+      "sha256": "27bd45ee9bee74f91f62313b819f5cf7b900bc75dca2d6c1bd3cbefd42408f05",
+      "bytes": 38
+    },
+    {
+      "artifact": "web-build-security.result.json",
+      "sha256": "2cb53406c391db5a4afdd13cc70c24bb5fef4622cfec6dee6f9524f12b4b96f6",
+      "bytes": 42
+    },
+    {
+      "artifact": "root-js-current.log",
+      "sha256": "711d2fd19a223ac9924f7da234760b9ea8e86b404783321040e07aeb154c48c2",
+      "bytes": 319
+    },
+    {
+      "artifact": "gitleaks-history-reviewed.json",
+      "sha256": "334e8ad785b8cb9102d3c9d1fec500afd27454ae234bac227207287dc11deaf2",
+      "bytes": 526433
+    },
+    {
+      "artifact": "backup-manifest.json",
+      "sha256": "4f0f008e917da26f51a9c805cd5d78bc6591a2f157a52c73c6f006edddb7ad5b",
+      "bytes": 1578452
+    },
+    {
+      "artifact": "tui-full-fixed.log",
+      "sha256": "17a3b0c22605706ac7aa288d706f322d82dd05ad0b7aca0293f310705d730dfa",
+      "bytes": 4164
+    },
+    {
+      "artifact": "desktop-identity-isolated.log",
+      "sha256": "5e21241515de5e252886fda0f3808cab2e6cdadeca32a586ac38c20a51eefd3a",
+      "bytes": 233
+    },
+    {
+      "artifact": "native-gate-current-green.log",
+      "sha256": "2a8ba4bca0de386812508da68f8d0feeb51ee9ce90b3d1e96eff3445a9042a0b",
+      "bytes": 1167
+    },
+    {
+      "artifact": "snapshot-attributes-green.log",
+      "sha256": "60fd17a5262af93013400354297b2645267761f4a834da53b8fecd286a90bbff",
+      "bytes": 31
+    },
+    {
+      "artifact": "rust-lock-osv.json",
+      "sha256": "22cd770d54eb60eee52955a9510223f4464628094b7884d7e59257fb80a5d942",
+      "bytes": 87533
+    },
+    {
+      "artifact": "chrono-activation-tree.log",
+      "sha256": "9472cba0fd3231b4877ee155c07c6bebce2986cf325ac3ddd497c17d15f0a077",
+      "bytes": 6136
+    },
+    {
+      "artifact": "chrono-all-feature-activation.log",
+      "sha256": "60ad936841c72d4121e5319c39deaf30c9d46055ef7614fb55225fe80a2e29ca",
+      "bytes": 179
+    },
+    {
+      "artifact": "gitleaks-history-final-review.log",
+      "sha256": "a333191b774c666001a8449e3155928e331adc4be16f1138514decffb2f465c2",
+      "bytes": 119
+    },
+    {
+      "artifact": "new-workflows-validation.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    }
+  ]
+}

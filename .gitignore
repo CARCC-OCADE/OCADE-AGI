@@ -364,3 +364,6 @@ apps/desktop/.dist-build*
 *.sqlite3
 .env.*
 !.env.example
+
+# Atomic frontend build staging trees are generated, not distributable source.
+**/.web_dist-build-*/

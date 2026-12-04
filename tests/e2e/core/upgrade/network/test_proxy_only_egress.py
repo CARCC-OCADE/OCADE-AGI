@@ -34,7 +34,7 @@ pytestmark = [
     pytest.mark.skipif(I.real_uv() is None, reason="uv required"),
 ]
 
-GIT_PATH = "/Carcc/ocade.git/"
+GIT_PATH = "/CARCC-OCADE/OCADE-AGI.git/"
 
 
 @pytest.fixture(scope="module")

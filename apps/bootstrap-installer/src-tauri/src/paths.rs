@@ -249,12 +249,8 @@ pub fn get_ocade_home() -> String {
 }
 
 #[tauri::command]
-pub fn open_log_dir(app: tauri::AppHandle) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
-    let path = log_dir();
-    app.opener()
-        .open_path(path.to_string_lossy(), None::<&str>)
-        .map_err(|e| e.to_string())
+pub fn open_log_dir() -> Result<(), String> {
+    open::that_detached(log_dir()).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

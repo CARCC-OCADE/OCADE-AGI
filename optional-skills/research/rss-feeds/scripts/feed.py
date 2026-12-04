@@ -23,7 +23,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, UTC
 from email.utils import parsedate_to_datetime
 
-USER_AGENT = "ocade/1.0 (rss-feeds skill; +https://github.com/Carcc/ocade)"
+USER_AGENT = "ocade/1.0 (rss-feeds skill; +https://github.com/CARCC-OCADE/OCADE-AGI)"
 TIMEOUT = 20
 NS = {
     "atom": "http://www.w3.org/2005/Atom",

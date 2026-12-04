@@ -73,7 +73,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────
   detect:
     name: Detect affected areas
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 3
     outputs:
       python: ${{ steps.gate-lanes.outputs.python }}
@@ -96,7 +96,7 @@ jobs:
       e2e_desktop_update: ${{ steps.gate-lanes.outputs.e2e_desktop_update }}
       event_name: ${{ github.event_name }}
     steps:
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ inputs.commit }}
           sparse-checkout: |
@@ -199,6 +199,14 @@ jobs:
     with:
       commit: ${{ inputs.commit }}
 
+  frontend-platforms:
+    name: Native frontend contracts
+    needs: detect
+    if: needs.detect.outputs.frontend == 'true' || needs.detect.outputs.python_prod == 'true'
+    uses: ./.github/workflows/frontend-platforms.yml
+    with:
+      commit: ${{ inputs.commit }}
+
   rust-tests:
     name: Rust tests
     needs: detect
@@ -251,14 +259,8 @@ jobs:
     # Tests-only PRs (~17% of commits) skip this 5-minute job — the longest
     # single job in the workflow — while still running the full pytest lanes.
     #
-    # Re-disabled (Sep 2026): the Sep 1 re-enable is still incredibly flaky.
-    # Keep this a bare `if: false`. The earlier
-    # `${{ false && (... || ...) }}` form on this reusable-workflow job made
-    # GitHub's workflow parser fail at startup ("An unexpected error has
-    # occurred") — every ci.yaml run repo-wide dispatched 0 jobs from
-    # 24f5a60ed1 until this line changed. To re-enable, restore:
-    #   if: ${{ needs.detect.outputs.python_prod == 'true' || needs.detect.outputs.frontend == 'true' }}
-    if: false
+    # Full application verification is required whenever its implementation changes.
+    if: needs.detect.outputs.python_prod == 'true' || needs.detect.outputs.frontend == 'true'
     uses: ./.github/workflows/e2e-desktop.yml
     with:
       commit: ${{ inputs.commit }}
@@ -323,10 +325,9 @@ jobs:
   #   Non-release (PR/push): failure fails. Update/E2E consumers selected
   #   by detect.outputs must succeed; only unselected consumers may skip.
   #   Release (inputs.release): strict — every required job must be
-  #   `success`. A skipped required lane fails the gate; only the deferred
-  #   Desktop E2E (e2e-desktop) may skip. The PR-only guards are steps of
+  #   `success`. A skipped required lane fails the gate. The PR-only guards are steps of
   #   repo-guards, which itself runs on every event. The OSV scan's
-  #   findings are advisory, but its execution is required.
+  #   findings block their separate Security scan workflow.
   #
   # Branch protection should require ONLY this check.
   #
@@ -342,13 +343,14 @@ jobs:
   # the live comment poller can list failed jobs in the PR comment.
   # ─────────────────────────────────────────────────────────────────────
   all-checks-pass:
-    name: All required checks pass (v2)
+    name: All required checks pass (v3)
     needs:
       - detect
       - tests
       - tests-os
       - lint
       - js-tests
+      - frontend-platforms
       - rust-tests
       - remote-backends
       - catalog-tests
@@ -371,12 +373,12 @@ jobs:
     permissions:
       contents: read
       actions: read
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
       needs-json: ${{ steps.evaluate.outputs.needs-json }}
     steps:
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ inputs.commit || github.sha }}
       - name: Evaluate job results

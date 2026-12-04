@@ -15,14 +15,14 @@ CARCC operates `carcc.com` and its subdomains. The ones OCADE uses:
 |---|---|
 | [ocade.carcc.com](https://ocade.carcc.com/) | Documentation, Desktop downloads, and the `install.sh` / `install.ps1` installers |
 | `ocade-assets.carcc.com` | Release artifacts: Desktop packages and updates, the Termux APT repository, installer mirrors |
-| [portal.carcc.com](https://portal.carcc.com/) | Nous Portal: account sign-in, subscriptions, billing |
+| [portal.nousresearch.com](https://portal.nousresearch.com/) | Nous Portal: account sign-in, subscriptions, billing |
 | `inference-api.carcc.com` | The Nous inference API OCADE calls when you use the Nous provider (no web page) |
 | carcc.com | CARCC website |
 
 Outside `carcc.com`:
 
-- **GitHub:** the CARCC organization and its ocade repository (source, releases, the Nix flake). Raw files from that repository are served from `raw.githubusercontent.com/Carcc/ocade/...`; that is the same repository, not a separate source. Any other account or repository is not ours.
-- **Docker Hub:** the [`carcc/ocade`](https://hub.docker.com/r/carcc/ocade) image, published by the repository's release workflow (see [Docker](../user-guide/docker.md)). Only the `carcc` namespace is official; images under other names or registries are not.
+- **GitHub:** the CARCC organization and its ocade repository (source, releases, the Nix flake). Raw files from that repository are served from `raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/...`; that is the same repository, not a separate source. Any other account or repository is not ours.
+- **Docker Hub:** the [`CARCC-OCADE/OCADE-AGI`](https://hub.docker.com/r/CARCC-OCADE/OCADE-AGI) image, published by the repository's release workflow (see [Docker](../user-guide/docker.md)). Only the `carcc` namespace is official; images under other names or registries are not.
 - **X (Twitter):** @CARCC
 - **Discord:** discord.gg/CARCC
 
@@ -40,7 +40,7 @@ curl -fsSL https://ocade.carcc.com/install.sh | bash
 iex (irm https://ocade.carcc.com/install.ps1)
 ```
 
-The other supported routes also stay on official sources: Desktop packages download from the [OCADE website](https://ocade.carcc.com/), Termux uses the signed APT repository on `ocade-assets.carcc.com` (see the [Termux guide](./termux.md), not the script above), Nix builds from the GitHub repository (see [Nix & NixOS](./nix-setup.md)), and Docker pulls `carcc/ocade` from Docker Hub. Some guides fetch `install.ps1` straight from the repository at `raw.githubusercontent.com/Carcc/ocade/main/scripts/install.ps1`; it is the same script.
+The other supported routes also stay on official sources: Desktop packages download from the [OCADE website](https://ocade.carcc.com/), Termux uses the signed APT repository on `ocade-assets.carcc.com` (see the [Termux guide](./termux.md), not the script above), Nix builds from the GitHub repository (see [Nix & NixOS](./nix-setup.md)), and Docker pulls `CARCC-OCADE/OCADE-AGI` from Docker Hub. Some guides fetch `install.ps1` straight from the repository at `raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts/install.ps1`; it is the same script.
 
 If an installer, download, image, or "portal" is hosted anywhere other than the sources listed on this page, treat it as untrusted.
 

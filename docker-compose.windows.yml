@@ -11,7 +11,7 @@
 #
 services:
   gateway:
-    image: carcc/ocade:latest
+    image: CARCC-OCADE/OCADE-AGI:latest
     container_name: ocade
     restart: unless-stopped
     volumes:
@@ -22,7 +22,7 @@ services:
     command: ["gateway", "run"]
 
   dashboard:
-    image: carcc/ocade:latest
+    image: CARCC-OCADE/OCADE-AGI:latest
     container_name: ocade-dashboard
     restart: unless-stopped
     depends_on:

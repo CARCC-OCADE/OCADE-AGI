@@ -47,7 +47,7 @@ generated from the same CSS, so neither needs a hand edit. `scripts/check` fails
 are stale or a redesign stylesheet restates a value a token owns, and the page's coverage tests fail
 when a file in `src/components/ui/` is neither shown nor listed as not shown with a reason.
 
-The Nous portal design system (https://portal.carcc.com/ds) is the brand's reference for the
+The Nous portal design system (https://portal.nousresearch.com/ds) is the brand's reference for the
 portal; this app's language shares its spirit (the navy family, one brand blue, a display face for
 names over a plain sans) but is the web app's own reference, with its own names and values. No
 token-for-token parity with the portal is claimed or checked.

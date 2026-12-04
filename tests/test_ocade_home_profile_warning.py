@@ -1,6 +1,6 @@
 """Tests for get_ocade_home() profile-mode fallback warning.
 
-Regression test for https://github.com/Carcc/ocade/issues/18594.
+Regression test for https://github.com/CARCC-OCADE/OCADE-AGI/issues/18594.
 
 When OCADE_HOME is unset but an active_profile file indicates a non-default
 profile is active, get_ocade_home() should:

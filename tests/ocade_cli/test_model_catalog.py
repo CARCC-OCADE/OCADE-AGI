@@ -248,7 +248,7 @@ class TestFallbackChain:
 
     PRIMARY = "https://ocade.carcc.com/docs/api/model-catalog.json"
     FALLBACK = (
-        "https://raw.githubusercontent.com/Carcc/ocade"
+        "https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI"
         "/main/website/static/api/model-catalog.json"
     )
 

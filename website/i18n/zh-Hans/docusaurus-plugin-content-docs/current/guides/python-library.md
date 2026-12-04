@@ -15,7 +15,7 @@ OCADE 不仅仅是一个 CLI 工具。你可以直接导入 `AIAgent`，在自�
 克隆 OCADE 并创建受支持的可编辑开发环境：
 
 ```bash
-git clone https://github.com/Carcc/ocade.git
+git clone https://github.com/CARCC-OCADE/OCADE-AGI.git
 cd ocade
 source ./activate
 ```

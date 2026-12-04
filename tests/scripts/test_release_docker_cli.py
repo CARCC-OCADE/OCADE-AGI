@@ -81,7 +81,7 @@ def test_promotion_reuses_the_receipt_digest_without_rebuilding():
 
     promote_stable('rc.1-v1.2.3', digest, 'v1.2.3', run=run)
     create = next(argv for argv in calls if argv[3] == 'create')
-    assert create[-1] == f'carcc/ocade@{digest}'
+    assert create[-1] == f'CARCC-OCADE/OCADE-AGI@{digest}'
     assert all('build' not in argv for argv in calls)
 
     with pytest.raises(DockerReleaseError, match='versioned tag'):
@@ -106,16 +106,16 @@ def test_promotion_preserves_independent_desktop_digest():
         raise AssertionError(argv)
 
     promote_stable('rc.1-v1.2.3', slim, 'v1.2.3', run=run)
-    assert 'carcc/ocade:rc.1-v1.2.3-desktop' in inspected
+    assert 'CARCC-OCADE/OCADE-AGI:rc.1-v1.2.3-desktop' in inspected
     assert {tuple(cmd[4:]) for cmd in created} == {
-        ('-t', 'carcc/ocade:v1.2.3', '-t', 'carcc/ocade:stable',
-         '-t', 'carcc/ocade:latest', f'carcc/ocade@{slim}'),
-        ('-t', 'carcc/ocade:v1.2.3-desktop', '-t',
-         'carcc/ocade:stable-desktop', '-t',
-         'carcc/ocade:latest-desktop', f'carcc/ocade@{desktop}'),
+        ('-t', 'CARCC-OCADE/OCADE-AGI:v1.2.3', '-t', 'CARCC-OCADE/OCADE-AGI:stable',
+         '-t', 'CARCC-OCADE/OCADE-AGI:latest', f'CARCC-OCADE/OCADE-AGI@{slim}'),
+        ('-t', 'CARCC-OCADE/OCADE-AGI:v1.2.3-desktop', '-t',
+         'CARCC-OCADE/OCADE-AGI:stable-desktop', '-t',
+         'CARCC-OCADE/OCADE-AGI:latest-desktop', f'CARCC-OCADE/OCADE-AGI@{desktop}'),
     }
-    assert 'carcc/ocade:stable-desktop' in inspected
-    assert 'carcc/ocade:latest-desktop' in inspected
+    assert 'CARCC-OCADE/OCADE-AGI:stable-desktop' in inspected
+    assert 'CARCC-OCADE/OCADE-AGI:latest-desktop' in inspected
 
 
 def test_promotion_requires_desktop_version_before_moving_any_alias():
@@ -146,7 +146,7 @@ def test_published_digest_checks_desktop_tag():
         return 'sha256:' + ('e' if argv[4].endswith('-desktop') else 'd') * 64
 
     assert published_digest('v1.2.3', run=run) == 'sha256:' + 'd' * 64
-    assert inspected == ['carcc/ocade:v1.2.3',
-                         'carcc/ocade:v1.2.3-desktop']
+    assert inspected == ['CARCC-OCADE/OCADE-AGI:v1.2.3',
+                         'CARCC-OCADE/OCADE-AGI:v1.2.3-desktop']
     with pytest.raises(DockerReleaseError, match='desktop'):
         published_digest('v1.2.3', run=lambda argv: 'garbage' if argv[4].endswith('-desktop') else 'sha256:' + 'd' * 64)

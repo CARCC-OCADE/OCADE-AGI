@@ -251,10 +251,10 @@ def test_commit_claim_page_lists_all_downloadable_assets_commit_link_and_bundle_
     ]
     bundle_env = {"OCADE_PREVIEW_FULL_CONNECTORS": "1", "OCADE_HOME": None}
     page = render.render_page(
-        COMMIT_TAG, {}, PUBLIC_BASE, repo="Carcc/ocade",
+        COMMIT_TAG, {}, PUBLIC_BASE, repo="CARCC-OCADE/OCADE-AGI",
         commit=COMMIT, bundle_env=bundle_env, commit_files=files,
     )
-    assert f'href="https://github.com/Carcc/ocade/commit/{COMMIT}"' in page
+    assert f'href="https://github.com/CARCC-OCADE/OCADE-AGI/commit/{COMMIT}"' in page
     assert "Bundle environment" in page and "OCADE_PREVIEW_FULL_CONNECTORS" in page and "Unset" in page
     for expected in (".msixbundle", "-win-x64.msix", "-win-arm64.msix",
                      "-mac-arm64.dmg", "-mac-arm64.zip", ".deb"):

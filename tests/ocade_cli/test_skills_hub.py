@@ -680,8 +680,8 @@ def _stub_search(monkeypatch, results):
 
 
 @pytest.mark.parametrize("identifier", [
-    "computer-use", "Carcc/ocade/skills/productivity/pdf",
-    "skills-sh/carcc/ocade/google-workspace", "blender-bpy-enhanced"])
+    "computer-use", "CARCC-OCADE/OCADE-AGI/skills/productivity/pdf",
+    "skills-sh/CARCC-OCADE/OCADE-AGI/google-workspace", "blender-bpy-enhanced"])
 def test_install_by_name_resolves_to_the_skill_it_names(monkeypatch, tmp_path, identifier):
     """`ocade skills install <bundled skill>` failed every time: the name resolved to a stranger's
     same-named hub skill or an ambiguity table, and this repo's own copy was rescanned as community

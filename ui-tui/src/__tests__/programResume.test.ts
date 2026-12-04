@@ -280,6 +280,7 @@ describe('OSC 7577 program resume encoder', () => {
     const listeners = process.listenerCount('SIGCONT')
     process.emit('SIGCONT', 'SIGCONT')
     probe.settle()
+
     if (process.platform === 'win32') {
       expect(probe.writes).toHaveLength(1)
       expect(process.listenerCount('SIGCONT')).toBe(listeners)

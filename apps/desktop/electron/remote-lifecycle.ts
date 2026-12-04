@@ -204,7 +204,7 @@ async function locateOcade(ssh, remoteOcadePath) {
     //   - version checking: `<python> --version` printed "Python x.y.z" instead of
     //     the Ocade version, and
     //   - capability probing: `<python> serve --help` failed entirely.
-    // See https://github.com/Carcc/ocade/issues/74411
+    // See https://github.com/CARCC-OCADE/OCADE-AGI/issues/74411
     return candidate
   }
 

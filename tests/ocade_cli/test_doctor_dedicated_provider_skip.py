@@ -8,7 +8,7 @@ with HTTP 404. The dedicated check at ocade_cli/doctor.py already covers
 Anthropic with the right headers, so the pluggable profile must be
 skipped by `_build_apikey_providers_list()`.
 
-See: Carcc/ocade#22346
+See: CARCC-OCADE/OCADE-AGI#22346
 """
 
 from __future__ import annotations

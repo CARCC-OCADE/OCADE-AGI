@@ -15,7 +15,7 @@ describe('createWindowOpenHandler', () => {
       throw new Error('log failed')
     })
 
-    expect(handler({ url: 'https://github.com/Carcc/ocade' })).toEqual({ action: 'deny' })
+    expect(handler({ url: 'https://github.com/CARCC-OCADE/OCADE-AGI' })).toEqual({ action: 'deny' })
   })
 })
 

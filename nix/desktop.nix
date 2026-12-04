@@ -215,7 +215,7 @@ stdenv.mkDerivation {
 
   meta = with lib; {
     description = "Native Electron desktop shell for OCADE";
-    homepage = "https://github.com/Carcc/ocade";
+    homepage = "https://github.com/CARCC-OCADE/OCADE-AGI";
     license = licenses.mit;
     platforms = platforms.unix;
     mainProgram = "ocade-desktop";

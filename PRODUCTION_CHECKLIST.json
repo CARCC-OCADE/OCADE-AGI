@@ -1,0 +1,375 @@
+{
+  "status": "in progress",
+  "items": [
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/side-by-side.windows.test.mjs [ scripts/side-by-side.windows.test.mjs ]",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/after-pack-digests.test.mjs > afterPack records actual sanitized payload bytes",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/after-pack-digests.test.mjs > afterPack refuses missing or corrupt facts only for a present payload",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/bundle-electron-main.test.mjs > the bundled entry lets desktop.electron_flags choose the ozone platform",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/bundle-electron-main.test.mjs > the bundled entry reads desktop.electron_flags through a suffixed home",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/bundle-electron-main.test.mjs > the bundled entry reads desktop.electron_flags from the parent of a profiles/-rooted OCADE_HOME",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/commit-bundles.windows.test.mjs > commit assembly preserves per-arch packages and rejects Store bundles",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/i18n-keys.test.mjs > the committed locales/_keys.desktop.json matches the English catalog (run `pnpm run i18n:keys`)",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/local-pack-publish.test.mjs > real supplier publish resolution: repository",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/packaged-payload.test.mjs > lets an exact payload copy through afterPack and fails a lossy one, naming each difference",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/payload-sign-cache.test.mjs > native verification binds cached bytes to the publisher and timestamp",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/payload-sign-cache.test.mjs > catalog trust cannot mask the embedded signature",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/run-electron-builder.test.mjs > validate-only admits real prepared inputs without launching tools and rejects unsafe arguments",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/smoke-browser-host-screens.test.mjs > browser smoke startup screens > knows the boot-failure and sign-in titles the renderer shows",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/smoke-browser-host-screens.test.mjs > browser smoke startup screens > finds the boot-failure screen on the page",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/smoke-browser-host-screens.test.mjs > browser smoke startup screens > finds the Webapp sign-in screen on the page",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/smoke-browser-host-screens.test.mjs > browser smoke startup screens > fails on the sign-in screen even when a gateway failure is allowed",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| scripts/stage-native-deps.test.mjs > a missing Linux HUD toolchain leaves no empty package directories",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/appimage-payload.test.ts > cleanup looks for gateway units where `ocade gateway install` writes them",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/channel-build-version.test.ts > actual MSIX manifest writer consumes the channel quad across rollover instead of semver patch",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/command-screenshot-monitor.test.ts > launches the unpacked helper without prompting and delivers only validated capture messages",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/default-plugins-preflight.test.ts > success (exit 0) parses JSON payload and logs a single [default-plugins] line with elapsed time",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/default-plugins-preflight.test.ts > exit 2 ('owed') logs [default-plugins] line and never throws into startup",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/default-plugins-preflight.test.ts > exit 3 ('timeout') logs [default-plugins] line and never throws into startup",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/default-plugins-preflight.test.ts > exit 4 ('skipped') logs [default-plugins] line and never throws into startup",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/default-plugins-preflight.test.ts > crash (non-zero exit without JSON) logs error tail and continues",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/default-plugins-preflight.test.ts > timeout kills a hanging child process and resolves cleanly",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/default-plugins-preflight.test.ts > preflight child observes the exact same env as runGatewayEnsure",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/desktop-plugin-install.test.ts > installDesktopPluginFromGit > installs the commit the dialog reviewed after the branch moved, and refuses one the source lacks",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/desktop-plugin-install.test.ts > installDesktopPluginFromGit > installs a reviewed catalog pin that names an annotated tag at the commit it points at",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/desktop-plugin-install.test.ts > installDesktopPluginFromGit > refuses a desktop tree with a symlinked file inside it and publishes nothing",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/desktop-plugin-install.test.ts > installDesktopPluginFromGit > refuses a desktop tree with a symlinked desktop folder and publishes nothing",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/desktop-plugin-install.test.ts > installDesktopPluginFromGit > keeps the installed plugin when a forced reinstall refuses the new tree",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/gateway-connections-store.test.ts > a v1-only user (connection.json, no connections.json) migrates with the token made plain",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/linux-crash-diagnostics.test.ts > on linux, fatal Chromium output lands in a file under the Ocade logs dir",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/log-rotation.test.ts > truncation really frees the file, and an append-mode writer restarts at 0",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/mac-applications-guard.test.ts > bundle version parsing and comparison > parses CFBundleShortVersionString from XML Info.plist files",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/no-console-git.test.ts > a timed-out git command reaps descendants, including the Windows Python host",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/no-console-git.test.ts > app quit kills a timed git command still running, descendants included",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/no-console-git.test.ts > host script forwards git argv unchanged and sets CREATE_NO_WINDOW",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/packaged-working-directory.test.ts > packaged startup releases the install CWD before main can pass it to resident helpers",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/product-identity.test.ts > light and bundled retain distinct OS markers from the full client",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/spellcheck-dictionary-ipc.test.ts > ocade:spellcheck:dictionary > adds and removes a word on the sender's own session",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/ssh-connection.test.ts > mux forward keeps the ControlPersist master alive until the final forward is cancelled",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/ssh-connection.test.ts > forward() does not classify a signal death with empty stderr as unreachable",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/ssh-connection.test.ts > close() does not report a signal-killed -O exit with empty stderr as unreachable",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/tray-host.test.ts > a registered host is required, and losing its owner reports loss exactly once",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/tray-host.test.ts > dbus-native 0.15 returns the registered flag as a bare boolean",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/tray-host.test.ts > a missing host and a failed query reject without leaving an open bus connection",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/updater/appimage-client.test.ts > relaunchUpdatedAppImage > hands the new image to the after-exit relauncher with launch flags and without this mount",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/updater/appimage-client.test.ts > relaunchUpdatedAppImage > starts the new image without FUSE when this one ran extracted",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/updater/appimage-install.test.ts > keeps the previous AppImage when the cached download disappears before install",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/updater/appimage-install.test.ts > keeps the previous AppImage when replacing the destination fails with the download present",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/updater/appimage-install.test.ts > copies a download from another filesystem beside the AppImage, then swaps it in",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/updater/appimage.test.ts > appImageReplaceable > needs write access to the folder holding the AppImage, not to the file",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/updater/checkout-source.test.ts > carries each install channel from Python publication checks into the source handoff",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/updater/relaunch-waiter-lifecycle.test.ts > a staged registration that throws after Ocade quit still opens the fallback descriptor",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/updater/relaunch-waiter.windows-live.test.ts > real PowerShell waiter control flow > activates only after parent exit and package change (false)",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/updater/relaunch-waiter.windows-live.test.ts > real PowerShell waiter control flow > activates only after parent exit and package change (true)",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/updater/relaunch-waiter.windows-live.test.ts > real PowerShell waiter control flow > tags every line of a multi-line script error with its attempt",
+      "status": "pending"
+    },
+    {
+      "suite": "desktop-native-serial",
+      "failure": "|electron| electron/updater/system-proxy-env.test.ts > update child proxy env from the system proxy (#123387) > extends the user's own NO_PROXY instead of replacing it, and restores it for the relaunched app",
+      "status": "pending"
+    },
+    {
+      "suite": "web-tests-serial",
+      "failure": "src/components/DashboardMovingModal.test.tsx > DashboardMovingModal > opens as a modal dialog with the retirement date on Ocade Cloud",
+      "status": "fixed; focused web run passed 23 tests"
+    },
+    {
+      "suite": "web-tests-serial",
+      "failure": "src/lib/chunk-load-recovery.test.ts > entryFromIndexHtml > resolves the built module entry, base path included",
+      "status": "fixed; focused web run passed 23 tests"
+    },
+    {
+      "suite": "tui-tests-serial",
+      "failure": "src/__tests__/canonicalImages.test.ts > stages private immutable local bytes, uploads remote bytes, and never falls back to a client path",
+      "status": "verified: full suite 2071 passed, 6 existing skips"
+    },
+    {
+      "suite": "tui-tests-serial",
+      "failure": "src/__tests__/canonicalSlashCommands.test.ts > /undo and /retry while a turn runs print main's stop-first text, not the bare reason code",
+      "status": "verified: full suite 2071 passed, 6 existing skips"
+    },
+    {
+      "suite": "tui-tests-serial",
+      "failure": "src/__tests__/canonicalSlashCommands.test.ts > /usage renders main's session totals from session.stats and /tools lists the owner's tools.show",
+      "status": "verified: full suite 2071 passed, 6 existing skips"
+    },
+    {
+      "suite": "tui-tests-serial",
+      "failure": "src/__tests__/canonicalUsageTotals.test.ts > /usage shows main's session totals panel from the owner's session.stats",
+      "status": "verified: full suite 2071 passed, 6 existing skips"
+    },
+    {
+      "suite": "tui-tests-serial",
+      "failure": "src/__tests__/connectorAccounts.test.ts > settled connection lines > tell the user the name the agent chose once an aliased account connects",
+      "status": "verified: full suite 2071 passed, 6 existing skips"
+    },
+    {
+      "suite": "tui-tests-serial",
+      "failure": "src/__tests__/programResume.test.ts > OSC 7577 program resume encoder > reports again after SIGCONT (back in the foreground)",
+      "status": "verified: full suite 2071 passed, 6 existing skips"
+    },
+    {
+      "suite": "tui-tests-serial",
+      "failure": "src/__tests__/programResume.test.ts > OSC 7577 program resume encoder > turning display.program_resume off clears the reported record, even right after SIGCONT",
+      "status": "verified: full suite 2071 passed, 6 existing skips"
+    },
+    {
+      "suite": "tui-tests-serial",
+      "failure": "src/__tests__/slashAttachmentRenderer.test.tsx > keeps the caption and its image token in the composer when the pending-input journal cannot be written",
+      "status": "verified: full suite 2071 passed, 6 existing skips"
+    },
+    {
+      "suite": "tui-tests-serial",
+      "failure": "src/__tests__/slashAttachmentRenderer.test.tsx > keeps `/queue` text in the composer until the pending-input journal holds it",
+      "status": "verified: full suite 2071 passed, 6 existing skips"
+    },
+    {
+      "suite": "tui-tests-serial",
+      "failure": "src/__tests__/slashAttachmentRenderer.test.tsx > a failed attempt write leaves the queue head claimable instead of wedged in flight",
+      "status": "verified: full suite 2071 passed, 6 existing skips"
+    },
+    {
+      "suite": "tui-tests-serial",
+      "failure": "src/__tests__/terminalParity.test.ts > terminalParityHints > suggests IDE setup only for VS Code-family terminals that still need bindings",
+      "status": "verified: full suite 2071 passed, 6 existing skips"
+    }
+  ]
+}

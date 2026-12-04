@@ -70,7 +70,7 @@ class TestCollectInventory:
         monkeypatch.setattr("ocade_cli.config.detect_install_method", lambda *a, **k: "docker")
         monkeypatch.setattr(
             "ocade_cli.config.recommended_update_command_for_method",
-            lambda m: "docker pull carcc/ocade:latest",
+            lambda m: "docker pull CARCC-OCADE/OCADE-AGI:latest",
         )
         plan = ui.collect_runtime_inventory()
         assert plan.install_method == "docker"

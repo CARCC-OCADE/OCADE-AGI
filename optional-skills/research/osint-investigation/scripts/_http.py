@@ -13,7 +13,7 @@ import urllib.request
 
 DEFAULT_UA = (
     "ocade-osint-investigation/0.2 "
-    "(+https://github.com/Carcc/ocade; "
+    "(+https://github.com/CARCC-OCADE/OCADE-AGI; "
     "set OCADE_OSINT_UA env var to identify yourself per "
     "Wikimedia / SEC fair-use guidance)"
 )

@@ -217,7 +217,7 @@ it('/undo and /retry while a turn runs print main\'s stop-first text, not the ba
     slash(`/${command}`)
     await flush()
     expect(sys).toHaveBeenLastCalledWith(
-      `session busy — Ocade is still replying. Stop the current reply first (Stop button, or Ctrl+C in a terminal), then run /${command}.`
+      `session busy — OCADE is still replying. Stop the current reply first (Stop button, or Ctrl+C in a terminal), then run /${command}.`
     )
   }
 
@@ -261,7 +261,7 @@ it("/usage renders main's session totals from session.stats and /tools lists the
         ['API calls', '2']
       ]
     },
-    { text: expect.stringContaining('100 / 128,000 (0%)') }
+    { text: expect.stringContaining(`100 / ${(128000).toLocaleString()} (0%)`) }
   ])
   expect(sys.mock.calls.some(([line]) => /not available on the shared gateway/.test(line))).toBe(false)
   expect(getUiState().usage).toMatchObject({ calls: 2, total: 240, context_max: 128000 })

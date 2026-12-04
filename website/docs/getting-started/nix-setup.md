@@ -63,17 +63,17 @@ No clone needed. Nix fetches, builds, and runs everything:
 
 ```bash
 # Run the desktop app
-nix run github:Carcc/ocade#desktop
+nix run github:CARCC-OCADE/OCADE-AGI#desktop
 
 # Or install persistently
-nix profile install github:Carcc/ocade#desktop
+nix profile install github:CARCC-OCADE/OCADE-AGI#desktop
 
 # run the tui
-nix run github:Carcc/ocade -- setup
-nix run github:Carcc/ocade -- --tui
+nix run github:CARCC-OCADE/OCADE-AGI -- setup
+nix run github:CARCC-OCADE/OCADE-AGI -- --tui
 
 # or install it in your profile
-nix profile install github:Carcc/ocade
+nix profile install github:CARCC-OCADE/OCADE-AGI
 ocade setup
 ocade --tui
 ```
@@ -91,7 +91,7 @@ The `default` package adds ~700 MB to the closure. If you only need messaging pl
 <summary><strong>Running from a local clone</strong></summary>
 
 ```bash
-git clone https://github.com/Carcc/ocade.git
+git clone https://github.com/CARCC-OCADE/OCADE-AGI.git
 cd ocade
 nix develop
 ocade-checkout setup
@@ -116,7 +116,7 @@ This module needs NixOS. OCADE is an agent for one person. If you want an agent 
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    ocade.url = "github:Carcc/ocade";
+    ocade.url = "github:CARCC-OCADE/OCADE-AGI";
   };
 
   outputs = { nixpkgs, ocade, ... }: {
@@ -637,7 +637,7 @@ The option set is the same set that the NixOS module uses. It is `services.ocade
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     home-manager.url = "github:nix-community/home-manager";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
-    ocade.url = "github:Carcc/ocade";
+    ocade.url = "github:CARCC-OCADE/OCADE-AGI";
   };
 }
 ```
@@ -947,7 +947,7 @@ External flakes can override the package directly:
 
 ```nix
 {
-  inputs.ocade.url = "github:Carcc/ocade";
+  inputs.ocade.url = "github:CARCC-OCADE/OCADE-AGI";
   outputs = { ocade, nixpkgs, ... }: {
     nixpkgs.overlays = [ ocade.overlays.default ];
     # Then:

@@ -50,7 +50,7 @@ _UPLOAD_RETRY_STATUSES = frozenset({403, 408, 429, 500, 502, 503, 504})
 
 # Discord's CDN (and other public hosts) 403 urllib's default UA, which
 # silently killed every CDN pass-through download. Always send a descriptive UA.
-_MEDIA_USER_AGENT = "OcadeAgent-Relay/1.0 (+https://github.com/Carcc/ocade)"
+_MEDIA_USER_AGENT = "OcadeAgent-Relay/1.0 (+https://github.com/CARCC-OCADE/OCADE-AGI)"
 
 
 def media_base_url(relay_dial_url: str) -> str:

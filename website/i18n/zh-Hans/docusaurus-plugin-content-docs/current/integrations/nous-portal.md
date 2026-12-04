@@ -6,7 +6,7 @@ description: "一个订阅，300+ 前沿模型，以及 Tool Gateway —— 运�
 
 # Nous Portal
 
-[Nous Portal](https://portal.carcc.com) 是 CARCC 的统一订阅网关，也是**运行 OCADE 的推荐方式**。一次 OAuth 登录，即可替代原本需要手动配置的各模型厂商独立账号、API 密钥和计费关系。
+[Nous Portal](https://portal.nousresearch.com) 是 CARCC 的统一订阅网关，也是**运行 OCADE 的推荐方式**。一次 OAuth 登录，即可替代原本需要手动配置的各模型厂商独立账号、API 密钥和计费关系。
 
 如果你只有时间配置一件事，就配置这个。最快路径：
 
@@ -16,7 +16,7 @@ ocade setup --portal
 
 这条命令会完成 Portal OAuth 认证，让你选择一个 Nous 模型，在 `config.yaml` 中将 Nous 设为推理提供商，并开启 Tool Gateway。完成后即可立即运行 `ocade chat`。
 
-还没有订阅？前往 [portal.carcc.com/manage-subscription](https://portal.carcc.com/manage-subscription) 注册，然后回来运行上面的命令。
+还没有订阅？前往 [portal.nousresearch.com/manage-subscription](https://portal.nousresearch.com/manage-subscription) 注册，然后回来运行上面的命令。
 
 ## 订阅包含的内容
 
@@ -81,7 +81,7 @@ CARCC 自家的 **OCADE 4** 系列（Hermes-4-70B、Hermes-4-405B）通过 Porta
 /model deepseek/deepseek-v3.2          # 高性价比代码模型
 ```
 
-Portal 自身的[模型信息页](https://portal.carcc.com/info)也有相同警告，因此这不是 OCADE 侧的主观意见——这是 CARCC 的官方指导。
+Portal 自身的[模型信息页](https://portal.nousresearch.com/info)也有相同警告，因此这不是 OCADE 侧的主观意见——这是 CARCC 的官方指导。
 
 ## 配置
 
@@ -93,14 +93,14 @@ ocade setup --portal
 
 一次性完成全部配置：
 
-1. 打开浏览器跳转至 portal.carcc.com 进行 OAuth 登录
+1. 打开浏览器跳转至 portal.nousresearch.com 进行 OAuth 登录
 2. 将 refresh token 存储至 `~/.ocade/auth.json`
 3. 让你从精选列表中选择一个 Nous 模型（也可跳过以保留当前模型）
 4. 在 `~/.ocade/config.yaml` 中将 Nous 设为推理提供商（当你选择模型时）
 5. 开启 Tool Gateway（网页、图像、TTS、浏览器路由）
 6. 返回终端，即可运行 `ocade chat`
 
-如果还没有订阅，请先在 [portal.carcc.com/manage-subscription](https://portal.carcc.com/manage-subscription) 注册。
+如果还没有订阅，请先在 [portal.nousresearch.com/manage-subscription](https://portal.nousresearch.com/manage-subscription) 注册。
 
 ### 已有安装——在现有提供商旁添加 Portal
 
@@ -141,7 +141,7 @@ ocade portal open       # 在浏览器中打开订阅管理页面
   Nous Portal
   ───────────
   Auth:    ✓ logged in
-  Portal:  https://portal.carcc.com
+  Portal:  https://portal.nousresearch.com
   Model:   ✓ using Nous as inference provider
 
   Tool Gateway
@@ -194,7 +194,7 @@ Tool Gateway 是按工具单独选择启用的，而非全部或全不。完整�
 
 随时管理套餐、查看用量或升级/取消：
 
-- **网页端：** [portal.carcc.com/manage-subscription](https://portal.carcc.com/manage-subscription)
+- **网页端：** [portal.nousresearch.com/manage-subscription](https://portal.nousresearch.com/manage-subscription)
 - **CLI 快捷方式：** `ocade portal open`（在默认浏览器中打开同一页面）
 
 ## 配置参考

@@ -46,11 +46,11 @@ uv2nix 环境、覆盖包、插件依赖和开发 shell 使用同一个解释器
 
 ```bash
 # 直接运行（首次使用时构建，之后使用缓存）
-nix run github:Carcc/ocade -- setup
-nix run github:Carcc/ocade -- chat
+nix run github:CARCC-OCADE/OCADE-AGI -- setup
+nix run github:CARCC-OCADE/OCADE-AGI -- chat
 
 # 或持久化安装
-nix profile install github:Carcc/ocade
+nix profile install github:CARCC-OCADE/OCADE-AGI
 ocade setup
 ocade chat
 ```
@@ -61,7 +61,7 @@ ocade chat
 <summary><strong>从本地克隆构建</strong></summary>
 
 ```bash
-git clone https://github.com/Carcc/ocade.git
+git clone https://github.com/CARCC-OCADE/OCADE-AGI.git
 cd ocade
 nix build
 ./result/bin/ocade setup
@@ -86,7 +86,7 @@ nix build
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    ocade.url = "github:Carcc/ocade";
+    ocade.url = "github:CARCC-OCADE/OCADE-AGI";
   };
 
   outputs = { nixpkgs, ocade, ... }: {
@@ -696,7 +696,7 @@ services.ocade = {
 
 ```nix
 {
-  inputs.ocade.url = "github:Carcc/ocade";
+  inputs.ocade.url = "github:CARCC-OCADE/OCADE-AGI";
   outputs = { ocade, nixpkgs, ... }: {
     nixpkgs.overlays = [ ocade.overlays.default ];
     # 然后：

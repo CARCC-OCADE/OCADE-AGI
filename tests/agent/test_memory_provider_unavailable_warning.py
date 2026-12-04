@@ -1,4 +1,4 @@
-"""Regression tests for Carcc/ocade#2765.
+"""Regression tests for CARCC-OCADE/OCADE-AGI#2765.
 
 A memory provider configured via ``memory.provider`` but reporting
 ``is_available() == False`` (e.g. missing credentials, or a systemd/gateway

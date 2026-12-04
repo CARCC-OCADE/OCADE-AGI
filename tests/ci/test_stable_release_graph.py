@@ -722,11 +722,11 @@ def test_sandbox_image_ignores_canary_completions_of_stable_release():
     build_if = workflow("sandbox-image.yml")["jobs"]["build"]["if"]
     base = {
         "event_name": "workflow_run",
-        "repository": "Carcc/ocade",
+        "repository": "CARCC-OCADE/OCADE-AGI",
         "event": {
             "workflow_run": {
                 "conclusion": "success",
-                "head_repository": {"full_name": "Carcc/ocade"},
+                "head_repository": {"full_name": "CARCC-OCADE/OCADE-AGI"},
                 "display_title": "Stable release rc.1-v0.23.3",
             }
         },

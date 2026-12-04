@@ -316,7 +316,7 @@ build fails with a hint to install one (`sudo apt install build-essential`).
 Clone the repository and select your branch before preparing dependencies:
 
 ```bash
-git clone https://github.com/Carcc/ocade.git
+git clone https://github.com/CARCC-OCADE/OCADE-AGI.git
 cd ocade
 ```
 

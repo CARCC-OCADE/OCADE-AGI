@@ -62,7 +62,7 @@ const channelRequest = channelBuildRequest()
 
 /** @typedef {import("app-builder-lib").Configuration} Configuration */
 
-const [owner, repo] = (process.env.GITHUB_REPOSITORY || 'Carcc/ocade').split('/')
+const [owner, repo] = (process.env.GITHUB_REPOSITORY || 'CARCC-OCADE/OCADE-AGI').split('/')
 if (!owner || !repo) {
   throw new Error(`invalid GITHUB_REPOSITORY ${process.env.GITHUB_REPOSITORY}`)
 }

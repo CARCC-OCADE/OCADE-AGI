@@ -1,4 +1,4 @@
-# ocade-jetstream — catalog entry for Carcc/ocade.
+# ocade-jetstream — catalog entry for CARCC-OCADE/OCADE-AGI.
 # The sha is the release: bump it (and `version`) in the same PR.
 
 name: ocade-jetstream

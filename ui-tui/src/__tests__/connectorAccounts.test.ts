@@ -98,7 +98,7 @@ describe('settled connection lines', () => {
       targets: [{ ...target, state: 'connected' }]
     } as unknown as ConnectionUpdatePayload)
 
-    expect(lines).toEqual(['gmail (work): connected', 'Ocade named this gmail account work. Rename it anytime.'])
+    expect(lines).toEqual(['gmail (work): connected', 'OCADE named this gmail account work. Rename it anytime.'])
   })
 })
 

@@ -22,6 +22,7 @@ function blockJournal(journal: string) {
   renameSync(journal, saved)
   writeFileSync(journal, 'blocked journal')
   let blocked = true
+
   return () => {
     if (!blocked) { return }
     unlinkSync(journal)
@@ -213,6 +214,7 @@ it('a skill slash command keeps the staged image descriptors through the expande
   const skill = (method: string, params: any) => method === 'slash.exec'
     ? { type: 'skill', name: 'review', message: `SKILL BODY\n\nUser request: ${params.command.replace(/^review\s*/, '')}`, display: `/${params.command}` }
     : undefined
+
   const h = mount(true, skill)
   vi.stubEnv('OCADE_TUI_GATEWAY_URL', '')
   const path = join(h.home, 'shot.png')
@@ -241,6 +243,7 @@ it('keeps the caption and its image token in the composer when the pending-input
   mkdirSync(journal, { recursive: true })
 
   let restoreJournal = () => {}
+
   try {
     await h.submit(`/image ${path}`)
     await vi.waitFor(() => expect(h.composer.state.input).toContain('[[ Image 1 ]]'))
@@ -263,6 +266,7 @@ it('keeps `/queue` text in the composer until the pending-input journal holds it
   mkdirSync(journal, { recursive: true })
 
   const restoreJournal = blockJournal(journal)
+
   try {
     await h.submit('/queue later please')
     expect(h.composer.state.input).toBe('/queue later please')
@@ -280,6 +284,7 @@ it('a failed attempt write leaves the queue head claimable instead of wedged in 
   const journal = join(h.home, 'tui-pending-inputs')
 
   let restoreJournal = () => {}
+
   try {
     h.composer.actions.enqueue('later please')
     restoreJournal = blockJournal(journal)

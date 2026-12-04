@@ -6,7 +6,7 @@ description: "One subscription, 300+ frontier models, and the Tool Gateway — t
 
 # Nous Portal
 
-[Nous Portal](https://portal.carcc.com) is CARCC's unified subscription gateway and **the recommended way to run OCADE**. One OAuth login replaces the juggling act of separate accounts, API keys, and billing relationships across every model lab, search API, image generator, and browser provider you'd otherwise need to wire up by hand. Comparing it with OpenRouter? [Nous Portal vs OpenRouter](https://portal.carcc.com/compare/openrouter) covers pricing, free models and plans with sources.
+[Nous Portal](https://portal.nousresearch.com) is CARCC's unified subscription gateway and **the recommended way to run OCADE**. One OAuth login replaces the juggling act of separate accounts, API keys, and billing relationships across every model lab, search API, image generator, and browser provider you'd otherwise need to wire up by hand. Comparing it with OpenRouter? [Nous Portal vs OpenRouter](https://portal.nousresearch.com/compare/openrouter) covers pricing, free models and plans with sources.
 
 If you only have time to set up one thing, set up this. The fastest path:
 
@@ -16,7 +16,7 @@ ocade setup --portal
 
 That single command runs the Portal OAuth, lets you pick a Nous model, sets Nous as your inference provider in `config.yaml`, and turns on the Tool Gateway. You're ready to `ocade chat` immediately after.
 
-Don't have a subscription yet? [portal.carcc.com/manage-subscription](https://portal.carcc.com/manage-subscription) — sign up, then come back and run the command above.
+Don't have a subscription yet? [portal.nousresearch.com/manage-subscription](https://portal.nousresearch.com/manage-subscription) — sign up, then come back and run the command above.
 
 ## What's in the subscription
 
@@ -85,7 +85,7 @@ They are **not recommended for use inside OCADE**, however. Hermes 4 is tuned fo
 /model deepseek/deepseek-v4-pro        # cost-effective coder
 ```
 
-The Portal's own [model info page](https://portal.carcc.com/info) carries the same warning, so this isn't a OCADE-side opinion — it's the official guidance from CARCC.
+The Portal's own [model info page](https://portal.nousresearch.com/info) carries the same warning, so this isn't a OCADE-side opinion — it's the official guidance from CARCC.
 
 ## Setup
 
@@ -97,14 +97,14 @@ ocade setup --portal
 
 This runs the full setup in one shot:
 
-1. Opens your browser to portal.carcc.com for OAuth login
+1. Opens your browser to portal.nousresearch.com for OAuth login
 2. Stores the refresh token at `~/.ocade/auth.json`
 3. Lets you pick a Nous model from the curated list (or skip to keep your current one)
 4. Sets Nous as your inference provider in `~/.ocade/config.yaml` (when you pick a model)
 5. Turns on the Tool Gateway (web, image, TTS, browser routing)
 6. Returns you to your terminal ready to `ocade chat`
 
-If you don't have a subscription yet, sign up at [portal.carcc.com/manage-subscription](https://portal.carcc.com/manage-subscription) first.
+If you don't have a subscription yet, sign up at [portal.nousresearch.com/manage-subscription](https://portal.nousresearch.com/manage-subscription) first.
 
 ### Existing install — add Portal alongside other providers
 
@@ -146,7 +146,7 @@ ocade portal open       # open the subscription management page in your browser
   Nous Portal
   ───────────
   Auth:    ✓ logged in
-  Portal:  https://portal.carcc.com
+  Portal:  https://portal.nousresearch.com
   Model:   ✓ using Nous as inference provider
 
   Tool Gateway
@@ -199,7 +199,7 @@ The Tool Gateway is opt-in per tool, not all-or-nothing. The managed backends sh
 
 Manage your plan, view usage, or upgrade/cancel at any time:
 
-- **Web:** [portal.carcc.com/manage-subscription](https://portal.carcc.com/manage-subscription)
+- **Web:** [portal.nousresearch.com/manage-subscription](https://portal.nousresearch.com/manage-subscription)
 - **CLI shortcut:** `ocade portal open` (opens the same page in your default browser)
 
 ## Configuration reference

@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 from scripts.releases import r2, semver, stable, versioning
 
-DEFAULT_REPO = "Carcc/ocade"
+DEFAULT_REPO = "CARCC-OCADE/OCADE-AGI"
 
 _ASSET_RE = re.compile(
     r"^(?P<app>OcadeBundled|OcadeLight)-(?P<version>[^-]+)"
