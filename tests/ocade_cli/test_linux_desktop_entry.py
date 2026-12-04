@@ -14,6 +14,8 @@ import pytest
 
 from ocade_cli import linux_desktop_entry as lde
 
+pytestmark = pytest.mark.platforms("linux")
+
 
 @pytest.fixture
 def xdg_home(tmp_path, monkeypatch) -> Path:
@@ -22,7 +24,6 @@ def xdg_home(tmp_path, monkeypatch) -> Path:
     # Isolate the known-wrapper probe too: tests must never see the real
     # ~/.local/bin/ocade on the dev machine.
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setattr(lde.sys, "platform", "linux")
     return data_home
 
 
