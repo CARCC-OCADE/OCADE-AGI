@@ -15,7 +15,7 @@ Design and build cinematic, award-level web pages.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/auteur` |
-| Path | `optional-skills/creative/auteur` |
+| Path | `optional-skills/creative\auteur` |
 | Version | `1.3.1` |
 | Author | agiwhitelist ( upstream agiwhitelist/auteur), ported by OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Design and build cinematic, award-level web pages.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Auteur Skill

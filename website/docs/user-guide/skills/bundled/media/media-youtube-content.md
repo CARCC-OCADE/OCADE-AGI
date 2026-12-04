@@ -15,7 +15,7 @@ YouTube transcripts to summaries, threads, blogs.
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/media/youtube-content` |
+| Path | `skills/media\youtube-content` |
 | Version | `1.0.0` |
 | Author | Teknium (teknium1), OCADE |
 | License | MIT |
@@ -25,7 +25,7 @@ YouTube transcripts to summaries, threads, blogs.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # YouTube Content Tool

@@ -15,7 +15,7 @@ Use when a fetch fails: 403/429, paywall, WAF, bot wall.
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/web/blocked-page-recovery` |
+| Path | `skills/web\blocked-page-recovery` |
 | Version | `1.0.0` |
 | Author | OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Use when a fetch fails: 403/429, paywall, WAF, bot wall.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Blocked-Page Recovery

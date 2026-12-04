@@ -15,7 +15,7 @@ Hyperliquid market data, account history, trade review.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/blockchain/hyperliquid` |
-| Path | `optional-skills/blockchain/hyperliquid` |
+| Path | `optional-skills/blockchain\hyperliquid` |
 | Version | `0.1.0` |
 | Author | Hugo Sequier (Hugo-SEQUIER), OCADE |
 | License | MIT |
@@ -25,7 +25,7 @@ Hyperliquid market data, account history, trade review.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Hyperliquid Skill

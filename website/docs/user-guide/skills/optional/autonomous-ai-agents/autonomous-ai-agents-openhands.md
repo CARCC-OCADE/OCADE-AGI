@@ -15,7 +15,7 @@ Delegate coding to OpenHands CLI (model-agnostic, LiteLLM).
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/autonomous-ai-agents/openhands` |
-| Path | `optional-skills/autonomous-ai-agents/openhands` |
+| Path | `optional-skills/autonomous-ai-agents\openhands` |
 | Version | `0.1.0` |
 | Author | Tim Koepsel (xzessmedia), OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Delegate coding to OpenHands CLI (model-agnostic, LiteLLM).
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # OpenHands CLI

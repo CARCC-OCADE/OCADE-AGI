@@ -15,7 +15,7 @@ Gateway to 400+ genomics and computational biology skills.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/research/bioinformatics` |
-| Path | `optional-skills/research/bioinformatics` |
+| Path | `optional-skills/research\bioinformatics` |
 | Version | `1.0.0` |
 | Author | Teknium (teknium1), OCADE |
 | License | MIT |
@@ -25,7 +25,7 @@ Gateway to 400+ genomics and computational biology skills.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Bioinformatics Skills Gateway

@@ -15,7 +15,7 @@ Record a site's XHR into a HAR, derive an HTTP client.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/web-development/har-derived-api-client` |
-| Path | `optional-skills/web-development/har-derived-api-client` |
+| Path | `optional-skills/web-development\har-derived-api-client` |
 | Version | `0.1.0` |
 | Author | OCADE |
 | License | MIT |
@@ -25,7 +25,7 @@ Record a site's XHR into a HAR, derive an HTTP client.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # HAR-Derived API Client

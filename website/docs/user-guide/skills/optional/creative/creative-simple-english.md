@@ -15,7 +15,7 @@ Rewrite text to ASD-STE100 Simplified Technical English.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/simple-english` |
-| Path | `optional-skills/creative/simple-english` |
+| Path | `optional-skills/creative\simple-english` |
 | Version | `1.2.0` |
 | Author | AminBlg (), ported by OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Rewrite text to ASD-STE100 Simplified Technical English.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Simple English: Write Like an Aerospace Manual

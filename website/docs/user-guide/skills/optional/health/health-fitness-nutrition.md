@@ -15,7 +15,7 @@ Workout planning, macros, and body metrics via wger/USDA.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/health/fitness-nutrition` |
-| Path | `optional-skills/health/fitness-nutrition` |
+| Path | `optional-skills/health\fitness-nutrition` |
 | Version | `1.0.0` |
 | Author | Hailey Marshall (haileymarshall), OCADE |
 | License | MIT |
@@ -25,7 +25,7 @@ Workout planning, macros, and body metrics via wger/USDA.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Fitness & Nutrition

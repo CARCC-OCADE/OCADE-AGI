@@ -13,7 +13,7 @@ import path from 'node:path'
 import { type MockBackendFixture, setupMockBackend, waitForAppReady } from './fixtures'
 import { expect, test } from './test'
 
-const PROBE_SOURCE = path.join(__dirname, '..', 'src', 'contrib', '__fixtures__', 'contract-probe', 'plugin.js')
+const PROBE_SOURCE = path.join(import.meta.dirname, '..', 'src', 'contrib', '__fixtures__', 'contract-probe', 'plugin.js')
 const SHELL_KEY = 'ocade.desktop.agentShell.v1'
 const MODE_KEY = 'ocade.desktop.interfaceMode.v1'
 

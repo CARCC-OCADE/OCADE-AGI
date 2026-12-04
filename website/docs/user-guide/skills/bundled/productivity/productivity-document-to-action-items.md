@@ -15,7 +15,7 @@ Extract cited obligations, deadlines, tasks from documents.
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/productivity/document-to-action-items` |
+| Path | `skills/productivity\document-to-action-items` |
 | Version | `0.1.0` |
 | Author | Ben Barclay (benbarclay), OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Extract cited obligations, deadlines, tasks from documents.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Document to Action Items

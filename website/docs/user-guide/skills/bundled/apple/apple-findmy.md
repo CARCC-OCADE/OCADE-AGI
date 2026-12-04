@@ -15,7 +15,7 @@ Track Apple devices/AirTags via FindMy.app on macOS.
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/apple/findmy` |
+| Path | `skills/apple\findmy` |
 | Version | `1.0.0` |
 | Author | OCADE |
 | License | MIT |
@@ -25,7 +25,7 @@ Track Apple devices/AirTags via FindMy.app on macOS.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Find My (Apple)

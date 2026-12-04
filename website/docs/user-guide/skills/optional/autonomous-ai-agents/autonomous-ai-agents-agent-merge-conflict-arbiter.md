@@ -15,7 +15,7 @@ Neutral arbiter for merge conflicts between two agents.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/autonomous-ai-agents/agent-merge-conflict-arbiter` |
-| Path | `optional-skills/autonomous-ai-agents/agent-merge-conflict-arbiter` |
+| Path | `optional-skills/autonomous-ai-agents\agent-merge-conflict-arbiter` |
 | Version | `1.0.0` |
 | Author | OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Neutral arbiter for merge conflicts between two agents.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Agent Merge-Conflict Arbiter

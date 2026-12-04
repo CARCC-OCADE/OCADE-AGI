@@ -86,7 +86,15 @@ def test_a_short_lived_process_still_completes_its_due_prune(tmp_path):
         assert not doomed.exists() and kept.exists() and shell_entry.exists()
         assert user_shell.poll() is None, "the user's shell was signalled"
         log = log_file.read_text(encoding="utf-8-sig")
-        assert f"kept {str(shell_entry)!r} — live Ocade process pid={user_shell.pid}" in log, log
+        # A Windows venv launcher can retain Popen's PID while its interpreter child
+        # owns the working directory. Require a real live member of that shell's tree.
+        shell_process = psutil.Process(user_shell.pid)
+        owners = [shell_process, *shell_process.children(recursive=True)]
+        assert any(
+            Path(owner.cwd()).resolve() == (shell_entry / "sub").resolve()
+            and f"kept {str(shell_entry)!r} — live Ocade process pid={owner.pid}" in log
+            for owner in owners
+        ), log
     finally:
         user_shell.kill()
         user_shell.wait(timeout=30)

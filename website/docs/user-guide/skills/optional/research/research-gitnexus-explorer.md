@@ -15,7 +15,7 @@ Serve an interactive codebase knowledge graph web UI.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/research/gitnexus-explorer` |
-| Path | `optional-skills/research/gitnexus-explorer` |
+| Path | `optional-skills/research\gitnexus-explorer` |
 | Version | `1.0.0` |
 | Author | OCADE + Teknium |
 | License | MIT |
@@ -26,7 +26,7 @@ Serve an interactive codebase knowledge graph web UI.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # GitNexus Explorer

@@ -15,7 +15,7 @@ Delegate coding tasks to the Blackbox AI multi-model CLI.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/autonomous-ai-agents/blackbox` |
-| Path | `optional-skills/autonomous-ai-agents/blackbox` |
+| Path | `optional-skills/autonomous-ai-agents\blackbox` |
 | Version | `1.0.1` |
 | Author | OCADE (CARCC) |
 | License | MIT |
@@ -26,7 +26,7 @@ Delegate coding tasks to the Blackbox AI multi-model CLI.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Blackbox CLI

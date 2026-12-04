@@ -15,7 +15,7 @@ Drive the desktop background-first; escalate on signal.
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/autonomous-ai-agents/computer-use` |
+| Path | `skills/autonomous-ai-agents\computer-use` |
 | Version | `2.1.0` |
 | Author | Francesco Bonacci (f-trycua), OCADE |
 | License | MIT |
@@ -25,7 +25,7 @@ Drive the desktop background-first; escalate on signal.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Computer Use (universal, any-model, cross-platform)

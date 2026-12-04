@@ -15,7 +15,7 @@ Drug discovery: ChEMBL search, drug-likeness, interactions.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/research/drug-discovery` |
-| Path | `optional-skills/research/drug-discovery` |
+| Path | `optional-skills/research\drug-discovery` |
 | Version | `1.0.0` |
 | Author | bennytimz |
 | License | MIT |
@@ -25,7 +25,7 @@ Drug discovery: ChEMBL search, drug-likeness, interactions.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Drug Discovery & Pharmaceutical Research

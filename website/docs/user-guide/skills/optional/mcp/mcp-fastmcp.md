@@ -15,7 +15,7 @@ Build, test, and deploy Python MCP servers.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/mcp/fastmcp` |
-| Path | `optional-skills/mcp/fastmcp` |
+| Path | `optional-skills/mcp\fastmcp` |
 | Version | `1.0.0` |
 | Author | OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Build, test, and deploy Python MCP servers.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # FastMCP

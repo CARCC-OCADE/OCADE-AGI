@@ -15,7 +15,7 @@ Present property and rental listings as desktop cards.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/productivity/property-listings` |
-| Path | `optional-skills/productivity/property-listings` |
+| Path | `optional-skills/productivity\property-listings` |
 | Version | `0.1.0` |
 | Author | Teknium (teknium1), OCADE |
 | License | MIT |
@@ -25,7 +25,7 @@ Present property and rental listings as desktop cards.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Property Listings Skill

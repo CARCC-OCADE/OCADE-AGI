@@ -1,12 +1,12 @@
 ---
-title: "OCADE — Use, configure, theme, extend, and orchestrate OCADE"
-sidebar_label: "OCADE"
+title: "Ocade — Use, configure, theme, extend, and orchestrate OCADE"
+sidebar_label: "Ocade"
 description: "Use, configure, theme, extend, and orchestrate OCADE"
 ---
 
 {/* This page is auto-generated from the skill's SKILL.md by website/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. */}
 
-# OCADE
+# Ocade
 
 Use, configure, theme, extend, and orchestrate OCADE.
 
@@ -15,7 +15,7 @@ Use, configure, theme, extend, and orchestrate OCADE.
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/autonomous-ai-agents/ocade` |
+| Path | `skills/autonomous-ai-agents\ocade` |
 | Version | `3.3.0` |
 | Author | OCADE + Teknium |
 | License | MIT |
@@ -26,7 +26,7 @@ Use, configure, theme, extend, and orchestrate OCADE.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # OCADE

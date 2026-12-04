@@ -15,7 +15,7 @@ Make a verified AI presenter video from script + image.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/ai-presenter-video` |
-| Path | `optional-skills/creative/ai-presenter-video` |
+| Path | `optional-skills/creative\ai-presenter-video` |
 | Version | `1.0.0` |
 | Author | cclank (), ported by OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Make a verified AI presenter video from script + image.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # AI Presenter Video

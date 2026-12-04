@@ -15,7 +15,7 @@ Embedding database for RAG and semantic search.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/mlops/chroma` |
-| Path | `optional-skills/mlops/chroma` |
+| Path | `optional-skills/mlops\chroma` |
 | Version | `1.0.0` |
 | Author | Orchestra Research |
 | License | MIT |
@@ -26,7 +26,7 @@ Embedding database for RAG and semantic search.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Chroma - Open-Source Embedding Database

@@ -15,7 +15,7 @@ Follow the money via public records and sanctions data.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/research/osint-investigation` |
-| Path | `optional-skills/research/osint-investigation` |
+| Path | `optional-skills/research\osint-investigation` |
 | Version | `0.1.0` |
 | Author | OCADE (adapted from ShinMegamiBoson/OpenPlanter, MIT) |
 | License | MIT |
@@ -26,7 +26,7 @@ Follow the money via public records and sanctions data.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # OSINT Investigation — Public Records Cross-Reference

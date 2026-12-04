@@ -15,7 +15,7 @@ Provision Twilio numbers, SMS/MMS, and AI outbound calls.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/productivity/telephony` |
-| Path | `optional-skills/productivity/telephony` |
+| Path | `optional-skills/productivity\telephony` |
 | Version | `1.0.0` |
 | Author | CARCC |
 | License | MIT |
@@ -26,7 +26,7 @@ Provision Twilio numbers, SMS/MMS, and AI outbound calls.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Telephony — Numbers, Calls, and Texts without Core Tool Changes

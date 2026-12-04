@@ -1,12 +1,12 @@
 ---
-title: "OCADE Skill Authoring — Author in-repo SKILL.md files: frontmatter and structure"
-sidebar_label: "OCADE Skill Authoring"
+title: "Ocade Skill Authoring — Author in-repo SKILL.md files: frontmatter and structure"
+sidebar_label: "Ocade Skill Authoring"
 description: "Author in-repo SKILL.md files: frontmatter and structure"
 ---
 
 {/* This page is auto-generated from the skill's SKILL.md by website/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. */}
 
-# OCADE Skill Authoring
+# Ocade Skill Authoring
 
 Author in-repo SKILL.md files: frontmatter and structure.
 
@@ -15,7 +15,7 @@ Author in-repo SKILL.md files: frontmatter and structure.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/software-development/ocade-skill-authoring` |
-| Path | `optional-skills/software-development/ocade-skill-authoring` |
+| Path | `optional-skills/software-development\ocade-skill-authoring` |
 | Version | `2.0.0` |
 | Author | OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Author in-repo SKILL.md files: frontmatter and structure.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Authoring OCADE Skills (in-repo)

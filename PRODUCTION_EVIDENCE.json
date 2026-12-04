@@ -95,6 +95,56 @@
       "artifact": "new-workflows-validation.log",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "bytes": 0
+    },
+    {
+      "artifact": "desktop-native-credential-red.log",
+      "sha256": "2ea6514eb8a5ad7a267e767c58389c4f9e3391c14347a6d476d116dc20b36827",
+      "bytes": 2237
+    },
+    {
+      "artifact": "desktop-native-credential-green.log",
+      "sha256": "956c6d5f52ba267740fe2a8094965cbb5e406d30ccd7e2e34ee2e88c8f23c84d",
+      "bytes": 247
+    },
+    {
+      "artifact": "desktop-credential-electron-types.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "artifact": "desktop-four-fixed.log",
+      "sha256": "73397ee951b28751134db3c4c0aa74faa49e62e3543bb1301729f1f8c1d1f900",
+      "bytes": 238
+    },
+    {
+      "artifact": "web-nested-prototype-red.log",
+      "sha256": "360563944e4fb12a92aeb72ddbc0b4b644160f98c4a807b4848b3f2b0f0ca61f",
+      "bytes": 2722
+    },
+    {
+      "artifact": "web-nested-prototype-green.log",
+      "sha256": "75dfa8322db5826557f8180636497e142e34c26f8fc8817c2c6d1bb267d8cc78",
+      "bytes": 527
+    },
+    {
+      "artifact": "runtime-source-restoration-proof.log",
+      "sha256": "9280fbf9f3f25dcd416915280c4c8f4c17a4b062d857cb12626cf1978bf31947",
+      "bytes": 2248
+    },
+    {
+      "artifact": "check-icon-structure.log",
+      "sha256": "9a9f94d24a2a36111cbde29c8dea30411072e9f7bf943f9cec0c5750f230a6ae",
+      "bytes": 57
+    },
+    {
+      "artifact": "web-sessions-isolated.log",
+      "sha256": "d3e6d2b41a82fa8a9284f226a6b678dae9228ba6cb53136ed0d1d38ee9eae27f",
+      "bytes": 715
+    },
+    {
+      "artifact": "gitleaks-upload-history.log",
+      "sha256": "6c3bbc35bb97ca1c2a64bad0613ec3dbda43e87f8987d67ba5f8281e5640aabb",
+      "bytes": 181
     }
   ]
 }

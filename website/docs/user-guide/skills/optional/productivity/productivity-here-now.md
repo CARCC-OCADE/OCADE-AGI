@@ -15,7 +15,7 @@ Publish sites to &#123;slug&#125;.here.now and store files in Drives.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/productivity/here-now` |
-| Path | `optional-skills/productivity/here-now` |
+| Path | `optional-skills/productivity\here-now` |
 | Version | `1.15.3` |
 | Author | here.now |
 | License | MIT |
@@ -25,7 +25,7 @@ Publish sites to &#123;slug&#125;.here.now and store files in Drives.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # here.now

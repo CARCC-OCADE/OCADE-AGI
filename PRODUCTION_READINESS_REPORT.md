@@ -177,3 +177,26 @@ Additional desktop focused verification passed 120 tests across five files. The 
 now collects correctly and reaches a missing local Windows SDK; no SDK pass is claimed.
 Acceptance now has 2/12 completed equal groups (16.7%): backup/local Git and reviewed public
 source publication. Current full tests, release builds and live feature coverage remain open.
+
+## Subsequent independently verified corrections
+
+Native desktop credential writes now create protected Windows ACLs before receiving bytes.
+Native regressions failed first; 54 sibling tests and the scoped Electron typecheck passed.
+Full local desktop typecheck timed out and remains unverified. Dashboard path traversal
+regressions failed first; five focused tests pass after validation and own-property lookup.
+
+The initial JavaScript CodeQL scan returned 200 findings, including 117 high and 83 medium
+scanner severities. Two Map dispatch findings were proved false positives and documented
+in GitHub; remaining findings require individual triage. Python analysis remains pending.
+A successful analysis job is not a vulnerability-free result.
+
+Three runtime scratch modules were mistakenly excluded from publication. They are restored
+with their inherited licensing unchanged. Focused source/catalog verification passed 38
+tests with 26 existing platform skips. Clean-cloud source verification is still required.
+Previously credited publication completeness is withdrawn: current acceptance is 1/12
+complete groups (8.3%) until corrected distribution is independently verified.
+
+Generated skill docs were refreshed. Icon structural checks pass locally, but Linux and
+Windows output bytes differ; cause and pixel equivalence remain unverified. Diagnostic
+artifacts preserve the strict failing gate. Full web verification timed out; the isolated
+SessionsPage file passes all five tests unchanged. Customer launch remains blocked.

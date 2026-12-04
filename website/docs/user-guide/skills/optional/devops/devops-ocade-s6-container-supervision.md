@@ -1,12 +1,12 @@
 ---
-title: "OCADE S6 Container Supervision — Modify or debug s6 services in the OCADE Docker image"
-sidebar_label: "OCADE S6 Container Supervision"
+title: "Ocade S6 Container Supervision — Modify or debug s6 services in the OCADE Docker image"
+sidebar_label: "Ocade S6 Container Supervision"
 description: "Modify or debug s6 services in the OCADE Docker image"
 ---
 
 {/* This page is auto-generated from the skill's SKILL.md by website/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. */}
 
-# OCADE S6 Container Supervision
+# Ocade S6 Container Supervision
 
 Modify or debug s6 services in the OCADE Docker image.
 
@@ -15,7 +15,7 @@ Modify or debug s6 services in the OCADE Docker image.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/devops/ocade-s6-container-supervision` |
-| Path | `optional-skills/devops/ocade-s6-container-supervision` |
+| Path | `optional-skills/devops\ocade-s6-container-supervision` |
 | Version | `1.0.0` |
 | Author | OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Modify or debug s6 services in the OCADE Docker image.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # OCADE s6-overlay Container Supervision

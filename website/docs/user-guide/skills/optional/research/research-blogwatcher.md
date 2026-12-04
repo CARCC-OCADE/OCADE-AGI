@@ -15,7 +15,7 @@ Monitor blogs and RSS/Atom feeds via blogwatcher-cli tool.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/research/blogwatcher` |
-| Path | `optional-skills/research/blogwatcher` |
+| Path | `optional-skills/research\blogwatcher` |
 | Version | `2.0.0` |
 | Author | JulienTant (fork of Hyaxia/blogwatcher) |
 | License | MIT |
@@ -25,7 +25,7 @@ Monitor blogs and RSS/Atom feeds via blogwatcher-cli tool.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Blogwatcher

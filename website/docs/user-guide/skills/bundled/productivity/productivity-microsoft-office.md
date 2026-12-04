@@ -15,7 +15,7 @@ Create, read, and edit Word, PowerPoint, and Excel files.
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/productivity/microsoft-office` |
+| Path | `skills/productivity\microsoft-office` |
 | Version | `2.0.0` |
 | Author | CARCC |
 | License | MIT |
@@ -26,7 +26,7 @@ Create, read, and edit Word, PowerPoint, and Excel files.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Microsoft Office Skill

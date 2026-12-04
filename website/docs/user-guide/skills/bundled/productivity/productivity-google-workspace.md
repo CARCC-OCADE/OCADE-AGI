@@ -15,7 +15,7 @@ Gmail, Calendar, Drive, Docs, Sheets via gws CLI or Python.
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/productivity/google-workspace` |
+| Path | `skills/productivity\google-workspace` |
 | Version | `1.2.0` |
 | Author | CARCC |
 | License | MIT |
@@ -26,7 +26,7 @@ Gmail, Calendar, Drive, Docs, Sheets via gws CLI or Python.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Google Workspace

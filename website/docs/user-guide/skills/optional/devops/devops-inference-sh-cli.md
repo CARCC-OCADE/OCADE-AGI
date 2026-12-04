@@ -15,7 +15,7 @@ Run 150+ AI apps (image, video, LLM) via inference.sh CLI.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/devops/inference-sh-cli` |
-| Path | `optional-skills/devops/inference-sh-cli` |
+| Path | `optional-skills/devops\inference-sh-cli` |
 | Version | `1.0.0` |
 | Author | okaris |
 | License | MIT |
@@ -25,7 +25,7 @@ Run 150+ AI apps (image, video, LLM) via inference.sh CLI.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # inference.sh CLI

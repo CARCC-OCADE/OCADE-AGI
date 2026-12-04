@@ -15,7 +15,7 @@ description: "1-3-1 decision briefs: problem, three options, one pick"
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/communication/one-three-one-rule` |
-| Path | `optional-skills/communication/one-three-one-rule` |
+| Path | `optional-skills/communication\one-three-one-rule` |
 | Version | `1.0.0` |
 | Author | Willard Moore |
 | License | MIT |
@@ -25,7 +25,7 @@ description: "1-3-1 decision briefs: problem, three options, one pick"
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # 1-3-1 Communication Rule

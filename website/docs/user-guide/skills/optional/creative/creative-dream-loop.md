@@ -15,7 +15,7 @@ Build stunning 3D scenes via a concept-art fidelity loop.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/dream-loop` |
-| Path | `optional-skills/creative/dream-loop` |
+| Path | `optional-skills/creative\dream-loop` |
 | Version | `1.0.0` |
 | Author | Anshu Chimala (adapted by CARCC) |
 | License | MIT |
@@ -26,7 +26,7 @@ Build stunning 3D scenes via a concept-art fidelity loop.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Dream Loop Skill

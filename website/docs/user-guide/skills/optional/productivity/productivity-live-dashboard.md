@@ -15,7 +15,7 @@ Build self-updating dashboards from live sources.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/productivity/live-dashboard` |
-| Path | `optional-skills/productivity/live-dashboard` |
+| Path | `optional-skills/productivity\live-dashboard` |
 | Version | `0.2.0` |
 | Author | Teknium (teknium1), OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Build self-updating dashboards from live sources.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Live Dashboard

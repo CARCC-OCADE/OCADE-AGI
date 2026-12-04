@@ -15,7 +15,7 @@ Explain an idea as an interactive isometric machine figure.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/anatomy` |
-| Path | `optional-skills/creative/anatomy` |
+| Path | `optional-skills/creative\anatomy` |
 | Version | `1.0.0` |
 | Author | Ryan (wheresryan22), ported to OCADE by CARCC |
 | License | MIT |
@@ -26,7 +26,7 @@ Explain an idea as an interactive isometric machine figure.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Anatomy

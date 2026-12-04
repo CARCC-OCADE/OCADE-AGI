@@ -15,7 +15,7 @@ Build explorable isometric architecture atlases as HTML.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/system-atlas` |
-| Path | `optional-skills/creative/system-atlas` |
+| Path | `optional-skills/creative\system-atlas` |
 | Version | `1.0.0` |
 | Author | Harshyt Goel (adapted by CARCC) |
 | License | MIT |
@@ -26,7 +26,7 @@ Build explorable isometric architecture atlases as HTML.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # System Atlas Skill

@@ -15,7 +15,7 @@ Execute plans via delegate_task subagents (2-stage review).
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/software-development/subagent-driven-development` |
-| Path | `optional-skills/software-development/subagent-driven-development` |
+| Path | `optional-skills/software-development\subagent-driven-development` |
 | Version | `1.1.0` |
 | Author | OCADE (adapted from obra/superpowers) |
 | License | MIT |
@@ -26,7 +26,7 @@ Execute plans via delegate_task subagents (2-stage review).
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Subagent-Driven Development

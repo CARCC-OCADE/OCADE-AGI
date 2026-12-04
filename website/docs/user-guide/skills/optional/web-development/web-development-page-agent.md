@@ -15,7 +15,7 @@ Embed an in-page natural-language GUI copilot in web apps.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/web-development/page-agent` |
-| Path | `optional-skills/web-development/page-agent` |
+| Path | `optional-skills/web-development\page-agent` |
 | Version | `1.0.0` |
 | Author | OCADE |
 | License | MIT |
@@ -25,7 +25,7 @@ Embed an in-page natural-language GUI copilot in web apps.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # page-agent

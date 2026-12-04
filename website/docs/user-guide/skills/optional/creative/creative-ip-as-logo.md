@@ -15,7 +15,7 @@ Design minimal cute IP mascot marks readable at 32px.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/ip-as-logo` |
-| Path | `optional-skills/creative/ip-as-logo` |
+| Path | `optional-skills/creative\ip-as-logo` |
 | Version | `1.0.0` |
 | Author | s1dashu ( upstream s1dashu/ip-as-logo-skill), ported by OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Design minimal cute IP mascot marks readable at 32px.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # IP as Logo Skill

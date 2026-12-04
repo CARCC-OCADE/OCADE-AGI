@@ -354,7 +354,6 @@ apps/desktop/.dist-build*
 /OCADE_MASTER_AUDIT.md
 /REBRAND_REPORT.md
 /OCADE_FINAL_REPORT.md
-/ocade_constants_scratch*.py
 *.egg-info/
 *.key
 *.p12

@@ -15,7 +15,7 @@ Set up Actual Computer (actual.inc) inference in OCADE.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/devops/actual-setup` |
-| Path | `optional-skills/devops/actual-setup` |
+| Path | `optional-skills/devops\actual-setup` |
 | Version | `2.0.0` |
 | Author | shl0ms + OCADE |
 | License | MIT |
@@ -25,7 +25,7 @@ Set up Actual Computer (actual.inc) inference in OCADE.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Actual Computer Setup Skill

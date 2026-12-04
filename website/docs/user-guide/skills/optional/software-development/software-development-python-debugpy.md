@@ -15,7 +15,7 @@ Debug Python: pdb REPL + debugpy remote (DAP).
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/software-development/python-debugpy` |
-| Path | `optional-skills/software-development/python-debugpy` |
+| Path | `optional-skills/software-development\python-debugpy` |
 | Version | `1.0.0` |
 | Author | OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Debug Python: pdb REPL + debugpy remote (DAP).
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Python Debugger (pdb + debugpy)

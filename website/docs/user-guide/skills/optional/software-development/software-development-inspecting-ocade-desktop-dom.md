@@ -1,12 +1,12 @@
 ---
-title: "Inspecting OCADE Desktop Dom — Read the live OCADE desktop DOM/CSS over CDP"
-sidebar_label: "Inspecting OCADE Desktop Dom"
+title: "Inspecting Ocade Desktop Dom — Read the live OCADE desktop DOM/CSS over CDP"
+sidebar_label: "Inspecting Ocade Desktop Dom"
 description: "Read the live OCADE desktop DOM/CSS over CDP"
 ---
 
 {/* This page is auto-generated from the skill's SKILL.md by website/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. */}
 
-# Inspecting OCADE Desktop Dom
+# Inspecting Ocade Desktop Dom
 
 Read the live OCADE desktop DOM/CSS over CDP.
 
@@ -15,7 +15,7 @@ Read the live OCADE desktop DOM/CSS over CDP.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/software-development/inspecting-ocade-desktop-dom` |
-| Path | `optional-skills/software-development/inspecting-ocade-desktop-dom` |
+| Path | `optional-skills/software-development\inspecting-ocade-desktop-dom` |
 | Version | `1.0.0` |
 | Author | OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Read the live OCADE desktop DOM/CSS over CDP.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Inspecting the live OCADE desktop DOM

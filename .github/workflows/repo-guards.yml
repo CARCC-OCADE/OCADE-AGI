@@ -443,5 +443,26 @@ jobs:
       # pure-shape artwork. If the master ever contains <text>, font rendering can differ across
       # OSes — pin fonts via resvg's font_files/font_dirs and commit a known font first.
       - name: Regenerate every icon target, verify structure, diff against committed
+        id: icons
         if: ${{ !cancelled() && steps.setup-pm.outcome == 'success' }}
-        run: just check-icons
+        run: |
+          scripts/ocade-python -c 'import json, platform, zlib; from importlib.metadata import version; print(json.dumps({"python": platform.python_version(), "platform": platform.system(), "pillow": version("Pillow"), "resvg": version("resvg-py"), "zlib": zlib.ZLIB_RUNTIME_VERSION}))' > "$RUNNER_TEMP/icon-renderer.json"
+          just check-icons
+
+      - name: Preserve icon drift evidence
+        if: ${{ failure() && steps.icons.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: icon-drift-${{ github.sha }}
+          retention-days: 3
+          path: |
+            ${{ runner.temp }}/icon-renderer.json
+            apps/desktop/assets/**/*.png
+            apps/desktop/assets/*.ico
+            apps/desktop/assets/*.icns
+            apps/desktop/public/*.png
+            apps/bootstrap-installer/src-tauri/icons/*
+            apps/bootstrap-installer/public/*.png
+            website/static/img/*.png
+            website/static/img/*.ico
+            web/public/*.ico

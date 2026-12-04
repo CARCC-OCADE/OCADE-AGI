@@ -371,5 +371,1219 @@
       "failure": "src/__tests__/terminalParity.test.ts > terminalParityHints > suggests IDE setup only for VS Code-family terminals that still need bindings",
       "status": "verified: full suite 2071 passed, 6 existing skips"
     }
-  ]
+  ],
+  "security_findings": [
+    {
+      "id": 201,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 200,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 199,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 198,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 197,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 196,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 195,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 194,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 193,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 192,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 191,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 190,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 189,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 188,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 187,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 186,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 185,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 184,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 183,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 182,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 181,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 180,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 179,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 178,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 177,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 176,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 175,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 174,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 173,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 172,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 171,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 170,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 169,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 168,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 167,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 166,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 165,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 164,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 163,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 162,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 161,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 160,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 159,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 158,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 157,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 156,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 155,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 154,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 153,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 152,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 151,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 150,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 149,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 148,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 147,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 146,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 145,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 144,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 143,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 142,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 141,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 140,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 139,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 138,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 137,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 136,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 135,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 134,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 133,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 132,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 131,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 130,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 129,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 128,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 127,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 126,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 125,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 124,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 123,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 122,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 121,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 120,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 119,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 118,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 117,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 116,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 115,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 114,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 113,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 112,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 111,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 110,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 109,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 108,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 107,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 106,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 105,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 104,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 103,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 102,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 101,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 100,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 99,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 98,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 97,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 96,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 95,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 94,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 93,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 92,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 91,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 90,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 89,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 88,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 87,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 86,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 85,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 84,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 83,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 82,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 81,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 80,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 79,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 78,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 77,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 76,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 75,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 74,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 73,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 72,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 71,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 70,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 69,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 68,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 67,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 66,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 65,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 64,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 63,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 62,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 61,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 60,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 59,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 58,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "dismissed false positive: native Map values are trusted locally constructed release closures; peer input only selects a key"
+    },
+    {
+      "id": 57,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "dismissed false positive: native Map values are trusted locally constructed release closures; peer input only selects a key"
+    },
+    {
+      "id": 56,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 55,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 54,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 53,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 52,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 51,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 50,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 49,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 48,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 47,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 46,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 45,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 44,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 43,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 42,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 41,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 40,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 39,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 38,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 37,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 36,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 35,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 34,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 33,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 32,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 31,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 30,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 29,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 28,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 27,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 26,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 25,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 24,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 23,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 22,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 21,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 20,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 19,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 18,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 17,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 16,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 15,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 14,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 13,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 12,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 11,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 10,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 9,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 8,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 7,
+      "tool": "CodeQL",
+      "severity": "medium",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 6,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 5,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 4,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 3,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 2,
+      "tool": "CodeQL",
+      "severity": "high",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    },
+    {
+      "id": 1,
+      "tool": "osv-scanner",
+      "severity": "informational",
+      "status": "awaiting implementation triage; scanner finding is not confirmed exploitability"
+    }
+  ],
+  "acceptance": {
+    "completed_groups": 1,
+    "total_groups": 12,
+    "percentage": 8.3,
+    "reason": "Publication completeness withdrawn pending clean-checkout verification of restored runtime modules."
+  }
 }

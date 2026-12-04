@@ -15,7 +15,7 @@ Set up op CLI, sign in, and read or inject secrets.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/security/1password` |
-| Path | `optional-skills/security/1password` |
+| Path | `optional-skills/security\1password` |
 | Version | `1.1.0` |
 | Author | arceus77-7, enhanced by OCADE |
 | License | MIT |
@@ -25,7 +25,7 @@ Set up op CLI, sign in, and read or inject secrets.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # 1Password CLI

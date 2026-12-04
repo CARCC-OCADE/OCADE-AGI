@@ -15,7 +15,7 @@ Build integrated IS/BS/CF financial workbooks in Excel.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/finance/3-statement-model` |
-| Path | `optional-skills/finance/3-statement-model` |
+| Path | `optional-skills/finance\3-statement-model` |
 | Version | `1.0.0` |
 | Author | Anthropic (adapted by CARCC) |
 | License | Apache-2.0 |
@@ -26,7 +26,7 @@ Build integrated IS/BS/CF financial workbooks in Excel.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 ## Environment
@@ -194,7 +194,7 @@ Use a scenario toggle (dropdown) in the Assumptions tab with CHOOSE or INDEX/MAT
 
 ## SEC Filings Data Extraction
 
-If the template specifically requires pulling data from SEC filings (10-K, 10-Q), see references/sec-filings.md for detailed extraction guidance. This reference is only needed when populating templates with public company data from regulatory filings.
+If the template specifically requires pulling data from SEC filings (10-K, 10-Q), see [references/sec-filings.md](https://github.com/Carcc/ocade-agent/blob/main/optional-skills/finance\3-statement-model/references/sec-filings.md) for detailed extraction guidance. This reference is only needed when populating templates with public company data from regulatory filings.
 
 ## Completing Model Templates
 
@@ -327,7 +327,7 @@ This section consolidates all validation checks and audit procedures for complet
 
 ### Core Linkages (Must Always Hold)
 
-See references/formulas.md for all formula details.
+See [references/formulas.md](https://github.com/Carcc/ocade-agent/blob/main/optional-skills/finance\3-statement-model/references/formulas.md) for all formula details.
 
 | Check | Formula | Expected Result |
 |-------|---------|-----------------|
@@ -448,4 +448,4 @@ Many passages below say "use the S&P Kensho MCP / Daloopa MCP / FactSet MCP". Th
 
 ## Attribution
 
-This skill is adapted from Anthropic's Claude for Financial Services plugin suite (Apache-2.0). The Office-JS / Cowork live-Excel paths have been removed; this version targets headless openpyxl via the `excel-author` skill's conventions. Original: 
+This skill is adapted from Anthropic's Claude for Financial Services plugin suite (Apache-2.0). The Office-JS / Cowork live-Excel paths have been removed; this version targets headless openpyxl via the `excel-author` skill's conventions. Original:

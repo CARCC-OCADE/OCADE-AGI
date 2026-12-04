@@ -15,7 +15,7 @@ Build PowerPoint decks headless with python-pptx.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/finance/pptx-author` |
-| Path | `optional-skills/finance/pptx-author` |
+| Path | `optional-skills/finance\pptx-author` |
 | Version | `1.0.0` |
 | Author | Anthropic (adapted by CARCC) |
 | License | Apache-2.0 |
@@ -26,7 +26,7 @@ Build PowerPoint decks headless with python-pptx.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # pptx-author
@@ -219,4 +219,4 @@ A typical banking pitch deck follows this structure. Not prescriptive, but usefu
 
 ## Attribution
 
-Conventions adapted from Anthropic's Claude for Financial Services plugin suite, Apache-2.0 licensed. Original: 
+Conventions adapted from Anthropic's Claude for Financial Services plugin suite, Apache-2.0 licensed. Original:

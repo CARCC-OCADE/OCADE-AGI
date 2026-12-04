@@ -10,14 +10,14 @@ description: "Delegate coding to OpenAI Codex CLI (features, PRs)"
 
 Delegate coding to OpenAI Codex CLI (features, PRs).
 
-Want the full side-by-side? Read [OCADE vs Codex](https://ocade.carcc.com/compare/codex).
+Want the full side-by-side? Read [OCADE vs Codex](https://ocade-agent.carcc.com/compare/codex).
 
 ## Skill metadata
 
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/autonomous-ai-agents/codex` |
+| Path | `skills/autonomous-ai-agents\codex` |
 | Version | `1.0.1` |
 | Author | OCADE |
 | License | MIT |
@@ -28,7 +28,7 @@ Want the full side-by-side? Read [OCADE vs Codex](https://ocade.carcc.com/compar
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Codex CLI

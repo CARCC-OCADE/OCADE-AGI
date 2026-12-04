@@ -15,7 +15,7 @@ Build M&A accretion/dilution workbooks in Excel.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/finance/merger-model` |
-| Path | `optional-skills/finance/merger-model` |
+| Path | `optional-skills/finance\merger-model` |
 | Version | `1.0.0` |
 | Author | Anthropic (adapted by CARCC) |
 | License | Apache-2.0 |
@@ -26,7 +26,7 @@ Build M&A accretion/dilution workbooks in Excel.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 ## Environment
@@ -159,4 +159,4 @@ Many passages below say "use the S&P Kensho MCP / Daloopa MCP / FactSet MCP". Th
 
 ## Attribution
 
-This skill is adapted from Anthropic's Claude for Financial Services plugin suite (Apache-2.0). The Office-JS / Cowork live-Excel paths have been removed; this version targets headless openpyxl via the `excel-author` skill's conventions. Original: 
+This skill is adapted from Anthropic's Claude for Financial Services plugin suite (Apache-2.0). The Office-JS / Cowork live-Excel paths have been removed; this version targets headless openpyxl via the `excel-author` skill's conventions. Original:

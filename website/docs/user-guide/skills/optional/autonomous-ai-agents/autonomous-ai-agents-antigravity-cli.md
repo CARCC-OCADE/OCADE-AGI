@@ -15,7 +15,7 @@ Operate the Antigravity CLI (agy): plugins, auth, sandbox.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/autonomous-ai-agents/antigravity-cli` |
-| Path | `optional-skills/autonomous-ai-agents/antigravity-cli` |
+| Path | `optional-skills/autonomous-ai-agents\antigravity-cli` |
 | Version | `0.2.0` |
 | Author | Tony Simons (asimons81), OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ Operate the Antigravity CLI (agy): plugins, auth, sandbox.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Antigravity CLI (`agy`)

@@ -15,7 +15,7 @@ Remove your info from data-broker sites, by name or phone.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/security/unbroker` |
-| Path | `optional-skills/security/unbroker` |
+| Path | `optional-skills/security\unbroker` |
 | Version | `1.0.0` |
 | Author | SHL0MS (github.com/SHL0MS) |
 | License | MIT |
@@ -26,7 +26,7 @@ Remove your info from data-broker sites, by name or phone.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # unbroker

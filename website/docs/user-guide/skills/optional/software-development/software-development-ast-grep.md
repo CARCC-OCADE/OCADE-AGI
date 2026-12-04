@@ -15,7 +15,7 @@ AST-aware structural code search and rewrite via ast-grep.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/software-development/ast-grep` |
-| Path | `optional-skills/software-development/ast-grep` |
+| Path | `optional-skills/software-development\ast-grep` |
 | Version | `1.0.0` |
 | Author | Yeongyu Kim (code-yeongyu), adapted by OCADE |
 | License | MIT |
@@ -26,7 +26,7 @@ AST-aware structural code search and rewrite via ast-grep.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # ast-grep

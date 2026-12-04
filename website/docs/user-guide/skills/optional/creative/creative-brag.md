@@ -15,7 +15,7 @@ Project launch video via Hyperframes, upstream-maintained.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/brag` |
-| Path | `optional-skills/creative/brag` |
+| Path | `optional-skills/creative\brag` |
 | Version | `0.4.0` |
 | Author | Shunit Haviv Hakimi (shunithaviv) |
 | License | MIT |
@@ -26,7 +26,7 @@ Project launch video via Hyperframes, upstream-maintained.
 ## Reference: full SKILL.md
 
 :::info
-The following is the complete skill definition that OCADE loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
+The following is the complete skill definition that Ocade loads when this skill is triggered. This is what the agent sees as instructions when the skill is active.
 :::
 
 # Brag (upstream-maintained)
@@ -70,4 +70,4 @@ invocation asks for `--full` or `--voice`.
   the GitHub contents API. Set `GITHUB_TOKEN` or sign in with the `gh` CLI
   first; the anonymous limit of 60 requests an hour is too low for this bundle.
 
-Full documentation: 
+Full documentation:
