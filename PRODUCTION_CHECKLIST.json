@@ -1,5 +1,5 @@
 {
-  "status": "in progress; required main checks not green",
+  "status": "in progress; full CI, scanner triage, dependencies and live acceptance incomplete",
   "items": [
     {
       "suite": "desktop-native-serial",
@@ -5711,7 +5711,7 @@
   },
   "latest_cloud_main_sha": "9f6242b8a939002dfa8fce7856db3f0f710a5048",
   "latest_cloud_main_run": 47407253409,
-  "latest_branch_reviewed_sha": "724bb1af7e2298ff5892c4cdd08d027b4933d5d8",
+  "latest_branch_reviewed_sha": "e9e6181880ea5061b0954cccfe132152ecfa37a9",
   "latest_security_counts": {
     "open": 1819,
     "severity": {
@@ -7547,5 +7547,7 @@
     3,
     2,
     1
-  ]
+  ],
+  "latest_branch_ci_run": 47522455646,
+  "latest_branch_ci_failed_jobs": 11
 }

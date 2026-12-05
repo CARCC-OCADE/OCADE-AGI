@@ -211,6 +211,60 @@
       "sha256": "e675855ac4951233f4dfc986d971b4075f9e2fc96f2bfb931ef6c084a77bd6a8",
       "bytes": 217,
       "immutable_private_receipt": "receipts/e675855ac4951233f4dfc986d971b4075f9e2fc96f2bfb931ef6c084a77bd6a8/security-counts-1796475184977357900.json"
+    },
+    {
+      "artifact": "native-frontends-path-identity-1796478304498389300.log",
+      "sha256": "66e83060238098236c7e5e56a48d80fedc453f28bc7e8e692ea3c3455cd40ef7",
+      "bytes": 249,
+      "immutable_private_receipt": "receipts/66e83060238098236c7e5e56a48d80fedc453f28bc7e8e692ea3c3455cd40ef7/native-frontends-path-identity-1796478304498389300.log"
+    },
+    {
+      "artifact": "native-gui-final-1796478530923932300.log",
+      "sha256": "e809169b6386f2260a500bd8513d2130f429be4cd2fe25eb12b83fbfd435a862",
+      "bytes": 1237,
+      "immutable_private_receipt": "receipts/e809169b6386f2260a500bd8513d2130f429be4cd2fe25eb12b83fbfd435a862/native-gui-final-1796478530923932300.log"
+    },
+    {
+      "artifact": "backup-rebrand-red-1796478541181430700.log",
+      "sha256": "99b049f41e4a38fbf6ab06f45832907c2d8d62f8f9ebe816e18c6e806e7483fe",
+      "bytes": 29351,
+      "immutable_private_receipt": "receipts/99b049f41e4a38fbf6ab06f45832907c2d8d62f8f9ebe816e18c6e806e7483fe/backup-rebrand-red-1796478541181430700.log"
+    },
+    {
+      "artifact": "backup-native-final-1796478832148137700.log",
+      "sha256": "668a7825509d90b74eb55873f8fe4b8fbf2ee5859432e90854d0afb1ec220866",
+      "bytes": 1098,
+      "immutable_private_receipt": "receipts/668a7825509d90b74eb55873f8fe4b8fbf2ee5859432e90854d0afb1ec220866/backup-native-final-1796478832148137700.log"
+    },
+    {
+      "artifact": "restore-windows-privacy-red-1796478722328891600.log",
+      "sha256": "03bff7214578ac9b31b4c43ac48a2cff332cde7e971f77fad72c27098bb0fc3b",
+      "bytes": 5412,
+      "immutable_private_receipt": "receipts/03bff7214578ac9b31b4c43ac48a2cff332cde7e971f77fad72c27098bb0fc3b/restore-windows-privacy-red-1796478722328891600.log"
+    },
+    {
+      "artifact": "restore-private-verified-1796478797845031500.log",
+      "sha256": "863afe5da99bf827d84ec0e38688330666d2bae36be9c2f4f20ed4a22fb1a510",
+      "bytes": 1657,
+      "immutable_private_receipt": "receipts/863afe5da99bf827d84ec0e38688330666d2bae36be9c2f4f20ed4a22fb1a510/restore-private-verified-1796478797845031500.log"
+    },
+    {
+      "artifact": "cloud-run-47522455646-failure-inventory-1796477868461957100.json",
+      "sha256": "655c7dc314f713a144df43b96372cd372349d626e2924a97b1541ebeaab01b9a",
+      "bytes": 57159,
+      "immutable_private_receipt": "receipts/655c7dc314f713a144df43b96372cd372349d626e2924a97b1541ebeaab01b9a/cloud-run-47522455646-failure-inventory-1796477868461957100.json"
+    },
+    {
+      "artifact": "cloud-run-47522455646-failure-inventory-1796478276753619600.json",
+      "sha256": "655c7dc314f713a144df43b96372cd372349d626e2924a97b1541ebeaab01b9a",
+      "bytes": 57159,
+      "immutable_private_receipt": "receipts/655c7dc314f713a144df43b96372cd372349d626e2924a97b1541ebeaab01b9a/cloud-run-47522455646-failure-inventory-1796478276753619600.json"
+    },
+    {
+      "artifact": "docker-trigram-branding-proof.json",
+      "sha256": "d95c649858819617454ed5f30208a2e6409e33ac1c77e0a152a7edbc07931be4",
+      "bytes": 94,
+      "immutable_private_receipt": "receipts/d95c649858819617454ed5f30208a2e6409e33ac1c77e0a152a7edbc07931be4/docker-trigram-branding-proof.json"
     }
   ]
 }
