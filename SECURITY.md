@@ -6,8 +6,8 @@ scope for vulnerability reports.
 
 ## 1. Reporting a Vulnerability
 
-Report privately via GitHub Security Advisories
-or **security@carcc.com**. Do not open public issues for
+Report privately through [GitHub private vulnerability reporting](https://github.com/CARCC-OCADE/OCADE-AGI/security/advisories/new).
+Do not open public issues for
 security vulnerabilities. **OCADE does not operate a bug
 bounty program.**
 
