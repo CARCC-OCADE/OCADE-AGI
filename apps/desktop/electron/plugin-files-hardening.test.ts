@@ -29,7 +29,7 @@ const make = () =>
   })
 
 beforeEach(() => {
-  scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-plugin-files-hard-')))
+  scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-plugin-files-hard-')))
   userData = path.join(scratch, 'userData')
   ocadeHome = path.join(scratch, 'home', '.ocade')
   vault = path.join(scratch, 'home', 'Vault')

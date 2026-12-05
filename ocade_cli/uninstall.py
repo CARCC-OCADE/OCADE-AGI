@@ -303,6 +303,7 @@ def _remove_systemd_gateway() -> bool:
 # gateway after the code tree is gone (#62209).
 _LAUNCHD_GATEWAY_PLIST_PATTERNS = (
     "ai.ocade.gateway*.plist",
+    "io.carcc.ocade.gateway*.plist",
     "io.carcc.ocade-agent.gateway*.plist",
 )
 

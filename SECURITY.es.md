@@ -6,8 +6,8 @@ alcance para los informes de vulnerabilidades.
 
 ## 1. Reportar una Vulnerabilidad
 
-Reporta de forma privada a través de GitHub Security Advisories
-o **security@carcc.com**. No abras issues públicos para
+Reporta de forma privada mediante [el canal privado de GitHub](https://github.com/CARCC-OCADE/OCADE-AGI/security/advisories/new).
+No abras issues públicos para
 vulnerabilidades de seguridad. **OCADE no opera un programa de
 recompensas por errores.**
 

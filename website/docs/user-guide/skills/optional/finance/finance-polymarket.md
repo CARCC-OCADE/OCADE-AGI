@@ -15,7 +15,7 @@ Query Polymarket: markets, prices, orderbooks, history.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/finance/polymarket` |
-| Path | `optional-skills/finance\polymarket` |
+| Path | `optional-skills/finance/polymarket` |
 | Version | `1.0.0` |
 | Author | OCADE + Teknium |
 | License | MIT |

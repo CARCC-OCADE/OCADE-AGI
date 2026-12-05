@@ -44,7 +44,7 @@ class SkinConfig:
 def _branding(who: str, symbol: str, goodbye: str, prompt: str = "", help_header: str = "") -> dict[str, str]:
     """Branding block for a "<who> Agent" persona keyed by its glyph."""
     return {
-        "agent_name": f"{who} Agent",
+        "agent_name": who,
         "welcome": f"Welcome to {who} Agent! Type your message or /help for commands.",
         "goodbye": goodbye, "response_label": f" {symbol} {who} ", "prompt_symbol": prompt or symbol,
         "help_header": help_header or f"({symbol}) Available Commands"}

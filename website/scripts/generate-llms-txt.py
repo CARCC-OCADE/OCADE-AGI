@@ -310,7 +310,7 @@ def emit_llms_index() -> str:
         "(Linux, macOS, WSL2)"
     )
     lines.append("")
-    lines.append("Repo: https://github.com/Carcc/ocade-agent")
+    lines.append("Repo: https://github.com/CARCC-OCADE/OCADE-AGI")
     lines.append("")
 
     for section, items in SECTIONS:

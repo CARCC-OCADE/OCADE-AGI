@@ -218,19 +218,19 @@ def test_commit_icons_are_red_and_print_only_the_actual_seven_digit_prefix(gener
         (2, 6, 10, 18, 31, 2, 2), (31, 16, 16, 30, 1, 1, 30),
         (14, 16, 16, 30, 17, 17, 14),
     )
-    # The portrait renders in front of the badge (her hair crosses its lower rows), so a
-    # cell is only judged where the stable icon shows no art at that spot; every glyph
+    # The mark renders in front of the badge, so a cell is only judged where the
+    # stable icon shows the untouched plate, including no antialiased mark coverage; every glyph
     # must still be identified by a majority of its uncovered cells.
     for name in ("icon.png", "icon-dark.png"):
         image = Image.open(first / "apps/desktop/assets" / name).convert("RGB")
         unbadged = Image.open(stable / "apps/desktop/assets" / name).convert("RGB")
-        art = (0, 0, 0) if name == "icon.png" else (255, 255, 255)
+        plate = (255, 255, 255) if name == "icon.png" else (13, 17, 23)
         for digit, rows in enumerate(expected):
             judged = 0
             for y, row in enumerate(rows):
                 for x in range(5):
                     point = (gx + (digit * 6 + x) * 16 + 8, gy + y * 16 + 8)
-                    if unbadged.getpixel(point) == art:
+                    if unbadged.getpixel(point) != plate:
                         continue
                     judged += 1
                     pixel = image.getpixel(point)
@@ -298,10 +298,15 @@ def test_layered_macos_icon_mono_layer_and_flavor_stays_in_the_fill(generate, mo
         assert bottom_row is not None, f"{name}: the girl must reach the plate edge"
     mono = Image.open(stable / "Assets" / "mono.png").convert("RGBA")
     ink_tone = round(module.MONO_INK[0] * 255)
-    tones = {px[0] for px in mono.getdata() if px[3] > 127}
-    assert tones == {ink_tone, 255}, tones
     light_art = Image.open(stable / "Assets" / "art-light.png").convert("RGBA")
     dark_art = Image.open(stable / "Assets" / "art-dark.png").convert("RGBA")
+    tones = {px[0] for px in mono.getdata() if px[3] > 127}
+    # The O mark's black/white variants share a silhouette. White coverage replaces
+    # the same ink coverage; require ink only where it remains visible in the source.
+    light_coverage = light_art.getchannel("A").point(lambda alpha: 255 if alpha > 127 else 0)
+    dark_coverage = dark_art.getchannel("A").point(lambda alpha: 255 if alpha > 127 else 0)
+    visible_ink = ImageChops.subtract(light_coverage, dark_coverage).getbbox() is not None
+    assert tones == ({ink_tone, 255} if visible_ink else {255}), tones
     for x, y in ((canvas // 2, canvas // 2), (canvas // 3, canvas // 3), (2 * canvas // 3, canvas // 2)):
         px = mono.getpixel((x, y))
         if dark_art.getpixel((x, y))[3] > 200:      # the girl's white parts stay white and opaque
@@ -386,7 +391,7 @@ def test_msix_logos_resolve_every_slot_windows_draws(generate, monkeypatch):
         dark = Image.open(appx / f"Square44x44Logo.targetsize-{size}_altform-unplated.png").convert("RGBA")
         light = Image.open(appx / f"Square44x44Logo.targetsize-{size}_altform-lightunplated.png").convert("RGBA")
         assert plain.size == dark.size == light.size == (size, size)
-        edge = (max(1, size // 24), size // 2)  # on the plate, left of the girl
+        edge = (size // 2, size // 2)  # the O counter exposes the plate at every size
         assert light.getpixel(edge)[:3] == plain.getpixel(edge)[:3] == light_plate == (255, 255, 255), size
         dark_plate = dark.getpixel(edge)
         assert dark_plate[3] == 255 and max(dark_plate[:3]) < 60, (size, dark_plate)

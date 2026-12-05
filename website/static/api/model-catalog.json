@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "updated_at": "2026-12-03T09:08:46Z",
+  "updated_at": "2026-12-04T20:12:10Z",
   "metadata": {
-    "source": "ocade-agent repo",
-    "docs": "https://ocade-agent.carcc.com/docs/reference/model-catalog"
+    "source": "ocade repo",
+    "docs": "https://github.com/CARCC-OCADE/OCADE-AGI/blob/main/website/docs/reference/model-catalog.md"
   },
   "providers": {
     "openrouter": {

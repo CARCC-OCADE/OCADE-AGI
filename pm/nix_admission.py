@@ -20,7 +20,7 @@ REMEDY = ("add them to the Nix package (extraPythonPackages for plugin requireme
 class NixPackage:
     """The dependency environment a Nix build closed over: the site directories its stamp names.
 
-    The build writes them (``pythonPath`` in ``nix/ocade-agent.nix``), so what PM admits against
+    The build writes them (``pythonPath`` in ``nix/ocade.nix``), so what PM admits against
     is fixed with the package, whatever ``PYTHONPATH`` the process that asks was started with.
     """
 
@@ -177,7 +177,7 @@ def _extra_requirements(extra: str, installed: dict, seen: set[str]) -> list[str
     from packaging.utils import canonicalize_name
 
     key = canonicalize_name(extra)
-    core = installed.get("ocade-agent")
+    core = installed.get("ocade")
     if core is None:
         return None
     declared = {canonicalize_name(name) for name in core.metadata.get_all("Provides-Extra") or ()}
@@ -192,8 +192,8 @@ def _extra_requirements(extra: str, installed: dict, seen: set[str]) -> list[str
         marker = requirement.marker
         if marker is None or "extra" not in str(marker) or not marker.evaluate({"extra": key}):
             continue
-        if canonicalize_name(requirement.name) == "ocade-agent":
-            # ``all = ["ocade-agent[web]", ...]``: an extra made of other extras.
+        if canonicalize_name(requirement.name) == "ocade":
+            # ``all = ["ocade[web]", ...]``: an extra made of other extras.
             for nested in requirement.extras:
                 wanted.extend(_extra_requirements(nested, installed, seen) or ())
             continue
@@ -212,7 +212,7 @@ def _gated_off(extra: str, installed: dict) -> bool:
     from packaging.utils import canonicalize_name
 
     clause = f'extra == "{canonicalize_name(extra)}"'
-    markers = [Requirement(spec).marker for spec in installed["ocade-agent"].requires or ()]
+    markers = [Requirement(spec).marker for spec in installed["ocade"].requires or ()]
     own = [marker for marker in markers if marker is not None and clause in str(marker)]
     return bool(own) and not any(marker.evaluate({"extra": canonicalize_name(extra)}) for marker in own)
 

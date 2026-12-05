@@ -12,7 +12,7 @@ body:
         - Run `ocade debug share` and paste the links in the Debug Report section below
         - If you're in a chat session, you can use `/debug` instead — it does the same thing
         - Try `ocade update` to get the latest version
-        - Check the [README troubleshooting section](https://github.com/Carcc/ocade-agent#troubleshooting)
+        - Check the [README troubleshooting section](https://github.com/CARCC-OCADE/OCADE-AGI#troubleshooting)
         - For general questions, consider the [CARCC Discord](https://discord.gg/Carcc) for faster help
 
   - type: textarea

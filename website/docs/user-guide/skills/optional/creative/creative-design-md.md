@@ -15,7 +15,7 @@ Author/validate/export Google's DESIGN.md token spec files.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/design-md` |
-| Path | `optional-skills/creative\design-md` |
+| Path | `optional-skills/creative/design-md` |
 | Version | `1.1.0` |
 | Author | OCADE |
 | License | MIT |
