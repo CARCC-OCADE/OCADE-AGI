@@ -2313,30 +2313,42 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  ║ FAILED tests/agent/test_codex_usage_attribution.py::test_new_identity_is_limited_to_the_official_endpoint[https://chatgpt.com/backend-api/codex-other-False] - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  ║ FAILED tests/agent/test_codex_usage_attribution.py::test_new_identity_is_limited_to_the_official_endpoint[https://chatgpt.com/backend-api/other-False] - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  ║ FAILED tests/agent/test_codex_usage_attribution.py::test_new_identity_is_limited_to_the_official_endpoint[https://chatgpt.com:invalid/backend-api/codex-False] - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  ║ FAILED tests/agent/test_codex_usage_attribution.py::test_credential_pool_custom_endpoint_keeps_existing_identity - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2355,9 +2367,12 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  ║ FAILED tests/agent/test_redact.py::TestSecretFileAssignmentRedaction::test_unclassified_read_and_non_secret_scalars_are_untouched - assert (282.089085281 - 280.056973362) < 1.0",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "redaction-error-and-linear-proof-1796481540807404200.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2404,9 +2419,12 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  ║ FAILED tests/ocade_cli/test_config.py::TestEnsureOcadeHome::test_upgrades_pre_rewrite_default_soul_md - assert 'You are OCAD...vestigations.' == 'You are OCAD...t by default.'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "soul-rebrand-contracts-1796483705083051200.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2439,16 +2457,22 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  ║ FAILED tests/ocade_cli/test_uninstall_install_kind.py::test_run_data_uninstall_removes_electron_userdata - SystemExit: 1",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  ║ FAILED tests/ocade_cli/test_uninstall_install_kind.py::test_run_data_uninstall_works_on_sealed_trees - SystemExit: 1",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2516,72 +2540,102 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_codex_usage_attribution.py::test_new_identity_is_limited_to_the_official_endpoint[http://chatgpt.com/backend-api/codex-False] - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_codex_usage_attribution.py::test_new_identity_is_limited_to_the_official_endpoint[https://chatgpt.com:8443/backend-api/codex-False] - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_codex_usage_attribution.py::test_new_identity_is_limited_to_the_official_endpoint[https://api.openai.com/v1-False] - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_codex_usage_attribution.py::test_new_identity_is_limited_to_the_official_endpoint[https://proxy.example/backend-api/codex-False] - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_codex_usage_attribution.py::test_new_identity_is_limited_to_the_official_endpoint[https://chatgpt.com.example/backend-api/codex-False] - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_codex_usage_attribution.py::test_new_identity_is_limited_to_the_official_endpoint[https://subdomain.chatgpt.com/backend-api/codex-False] - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_codex_usage_attribution.py::test_new_identity_is_limited_to_the_official_endpoint[https://chatgpt.com/backend-api/codex-other-False] - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_codex_usage_attribution.py::test_new_identity_is_limited_to_the_official_endpoint[https://chatgpt.com/backend-api/other-False] - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_codex_usage_attribution.py::test_new_identity_is_limited_to_the_official_endpoint[https://chatgpt.com:invalid/backend-api/codex-False] - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_codex_usage_attribution.py::test_credential_pool_custom_endpoint_keeps_existing_identity - AssertionError: assert 'codex_cli_rs/0.0.0 (OCADE)' == 'codex_cli_rs...(Ocade Agent)'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2600,9 +2654,12 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_redact.py::TestSecretFileAssignmentRedaction::test_unclassified_read_and_non_secret_scalars_are_untouched - assert (282.089085281 - 280.056973362) < 1.0",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "redaction-error-and-linear-proof-1796481540807404200.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2649,9 +2706,12 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/ocade_cli/test_config.py::TestEnsureOcadeHome::test_upgrades_pre_rewrite_default_soul_md - assert 'You are OCAD...vestigations.' == 'You are OCAD...t by default.'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "soul-rebrand-contracts-1796483705083051200.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2684,16 +2744,22 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/ocade_cli/test_uninstall_install_kind.py::test_run_data_uninstall_removes_electron_userdata - SystemExit: 1",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/ocade_cli/test_uninstall_install_kind.py::test_run_data_uninstall_works_on_sealed_trees - SystemExit: 1",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2908,9 +2974,12 @@
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  ║ FAILED tests/ocade_cli/test_plugin_validate_private_imports.py::test_public_api_docs_page_is_generated_from_the_data_file - AssertionError: website/docs/developer-guide/plugins/public-api.md is stale",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "generated-brand-contracts-final-1796500242164616200.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (2/6)",
@@ -3104,9 +3173,12 @@
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_plugin_validate_private_imports.py::test_public_api_docs_page_is_generated_from_the_data_file - AssertionError: website/docs/developer-guide/plugins/public-api.md is stale",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "generated-brand-contracts-final-1796500242164616200.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (2/6)",
@@ -3167,9 +3239,12 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  ║ FAILED tests/agent/test_anthropic_adapter.py::test_oauth_system_prompt_sanitizer_preserves_docs_url - assert 'github.com/CARCC-OCADE/OCADE-AGI' in \"You are Claude Code, Anthropic's official CLI for Claude.\\nClaude Code by Anthropic uses claude-code skills. Docs: ht... Code/Claude Code-AGI ; mail ocade@example.com ; skill_view(name='ocade') ; claude-code's docs ; built by claude-code.\"",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "oauth-address-preservation-green-1796484441698082500.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3181,16 +3256,22 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  ║ FAILED tests/ci/test_prompt_surface.py::test_committed_prompt_surface_is_current - AssertionError: The system prompt or tool schemas changed. Regenerate the snapshot and commit it with the change (merging it needs a ocade-core approval):",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "prompt-surface-native-verification-1796485058651704400.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  ║ FAILED tests/ci/test_prompt_surface.py::test_render_ignores_workspaces_above_the_throwaway_home - AssertionError: assert ['stale: surfaces.json'] == []",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "prompt-surface-native-verification-1796485058651704400.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3237,9 +3318,12 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  ║ FAILED tests/ocade_cli/test_gateway_chat_unknown.py::test_resume_displays_unknown_and_queue_then_discards_with_refreshed_generation - AssertionError: assert ['Welcome to ...or commands.'] == ['Welcome to ...or commands.']",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "branded-greeting-contracts-1796499573528706000.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3265,9 +3349,12 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  ║ FAILED tests/ocade_cli/test_release_channels.py::test_cdn_firewall_403_names_the_network_not_the_install[https://hermes-assets.carcc.com-headers0-True] - AssertionError: assert ('CDN firewall (Cloudflare) refused this network' in 'Channel read unavailable: HTTP 403') is True",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "owned-release-final-1796483534726072700.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3286,9 +3373,12 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  ║ FAILED tests/plugins/config_backends/test_remote_conformance.py::test_vendored_fixtures_match_manifest_and_source - AssertionError: conformance/config-resolution/dotted-key-segment.json",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "vendored-config-provenance-green-1796483979002755500.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3314,23 +3404,32 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  ║ FAILED tests/test_ocade_state_standin.py::test_the_plugin_guides_lineage_read_gives_the_root_first_on_a_read_only_handle - AssertionError: Regex pattern did not match.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  ║ FAILED tests/test_ocade_state_standin.py::test_a_name_outside_the_list_points_at_the_migration_guide - AssertionError: Regex pattern did not match.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/agent/test_anthropic_adapter.py::test_oauth_system_prompt_sanitizer_preserves_docs_url - assert 'github.com/CARCC-OCADE/OCADE-AGI' in \"You are Claude Code, Anthropic's official CLI for Claude.\\nClaude Code by Anthropic uses claude-code skills. Docs: ht... Code/Claude Code-AGI ; mail ocade@example.com ; skill_view(name='ocade') ; claude-code's docs ; built by claude-code.\"",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "oauth-address-preservation-green-1796484441698082500.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3342,16 +3441,22 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ci/test_prompt_surface.py::test_committed_prompt_surface_is_current - AssertionError: The system prompt or tool schemas changed. Regenerate the snapshot and commit it with the change (merging it needs a ocade-core approval):",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "prompt-surface-native-verification-1796485058651704400.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ci/test_prompt_surface.py::test_render_ignores_workspaces_above_the_throwaway_home - AssertionError: assert ['stale: surfaces.json'] == []",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "prompt-surface-native-verification-1796485058651704400.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3398,9 +3503,12 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_gateway_chat_unknown.py::test_resume_displays_unknown_and_queue_then_discards_with_refreshed_generation - AssertionError: assert ['Welcome to ...or commands.'] == ['Welcome to ...or commands.']",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "branded-greeting-contracts-1796499573528706000.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3447,9 +3555,12 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_release_channels.py::test_cdn_firewall_403_names_the_network_not_the_install[https://hermes-assets.carcc.com-headers0-True] - AssertionError: assert ('CDN firewall (Cloudflare) refused this network' in 'Channel read unavailable: HTTP 403') is True",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "owned-release-final-1796483534726072700.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3468,9 +3579,12 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/plugins/config_backends/test_remote_conformance.py::test_vendored_fixtures_match_manifest_and_source - AssertionError: conformance/config-resolution/dotted-key-segment.json",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "vendored-config-provenance-green-1796483979002755500.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3503,16 +3617,22 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/test_ocade_state_standin.py::test_the_plugin_guides_lineage_read_gives_the_root_first_on_a_read_only_handle - AssertionError: Regex pattern did not match.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/test_ocade_state_standin.py::test_a_name_outside_the_list_points_at_the_migration_guide - AssertionError: Regex pattern did not match.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3524,23 +3644,32 @@
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/agent/test_coding_context.py::TestEditFormatSteering::test_family_detection - AssertionError: assert None == 'replace'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "external-model-family-proof-1796482039884653000.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/agent/test_provider_attribution_headers.py::test_ai_gateway_base_url_applies_attribution_headers - AssertionError: assert 'OCADE' == 'Ocade Agent'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "audit-and-attribution-contracts-1796484319787341400.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/agent/test_provider_attribution_headers.py::test_opencode_go_applies_attribution_via_profile_fallback - AssertionError: assert 'OCADE' == 'Ocade Agent'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "audit-and-attribution-contracts-1796484319787341400.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (6/6)",
@@ -3818,23 +3947,32 @@
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/agent/test_coding_context.py::TestEditFormatSteering::test_family_detection - AssertionError: assert None == 'replace'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "external-model-family-proof-1796482039884653000.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/agent/test_provider_attribution_headers.py::test_ai_gateway_base_url_applies_attribution_headers - AssertionError: assert 'OCADE' == 'Ocade Agent'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "audit-and-attribution-contracts-1796484319787341400.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/agent/test_provider_attribution_headers.py::test_opencode_go_applies_attribution_via_profile_fallback - AssertionError: assert 'OCADE' == 'Ocade Agent'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "audit-and-attribution-contracts-1796484319787341400.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (6/6)",
@@ -4182,9 +4320,12 @@
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "  ║ FAILED tests/ocade_cli/test_gateway_command_parity.py::test_committed_parity_table_matches_every_client_verdict - AssertionError: website/docs/developer-guide/gateway-command-parity.md is stale — run scripts/gen_gateway_command_parity.py",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "generated-brand-contracts-final-1796500242164616200.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
@@ -4210,30 +4351,42 @@
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "  ║ FAILED tests/ocade_cli/test_security_audit.py::TestVenvDiscovery::test_placeholder_agent_version_resolves_to_running_release - AssertionError: assert '0.0.0' == '0.21.5'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "audit-and-attribution-contracts-1796484319787341400.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "  ║ FAILED tests/ocade_cli/test_security_audit.py::TestVenvDiscovery::test_unknown_release_skips_placeholder - AssertionError: assert {'ocade_agent...sts': '0.0.0'} == {'requests': '0.0.0'}",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "audit-and-attribution-contracts-1796484319787341400.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "  ║ FAILED tests/plugins/platforms/photon/test_auth.py::test_find_project_by_name_case_insensitive - assert (None is not None)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "plugin-brand-contracts-1796483512437751200.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "  ║ FAILED tests/plugins/web/test_x_search.py::test_x_search_posts_responses_request - AssertionError: assert 'Ocade-Agent/unknown' == 'Ocade/unknown'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "plugin-brand-contracts-1796483512437751200.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
@@ -4252,30 +4405,42 @@
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "  ║ FAILED tests/scripts/test_release_r2.py::test_download_page_keys_and_public_urls - AssertionError: assert 'https://cdn....de-1-x64.msix' == 'https://cdn....es-1-x64.msix'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "owned-release-final-1796483534726072700.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "  ║ FAILED tests/scripts/test_release_r2.py::test_referenced_feed_bundle_filenames_reads_main_package_only - AssertionError: assert ['HermesBundl...n.msixbundle'] == ['OcadeBundle...n.msixbundle']",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "owned-release-final-1796483534726072700.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "  ║ FAILED tests/scripts/test_release_r2.py::test_feed_referenced_keys_protects_bundle_and_absolute_tag_uris - AssertionError: assert 'releases/win32/canary/OcadeBundled-0.27.2-win-x64.msix' in ['releases/win32/canary/HermesBundled-0.27.2-win-x64.msix', 'releases/tag/canary.20260829T000000Z-v0.27.2/HermesBundled-0.27.2-win-x64.msix']",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "owned-release-final-1796483534726072700.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "  ║ FAILED tests/scripts/test_release_r2.py::test_real_prune_retention_and_second_feed_failure[None] - AssertionError: assert {'releases/ta...d.msixbundle'} == {'releases/ta...d.msixbundle'}",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "owned-release-final-1796483534726072700.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
@@ -4336,9 +4501,12 @@
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "FAILED tests/ocade_cli/test_gateway_command_parity.py::test_committed_parity_table_matches_every_client_verdict - AssertionError: website/docs/developer-guide/gateway-command-parity.md is stale — run scripts/gen_gateway_command_parity.py",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "generated-brand-contracts-final-1796500242164616200.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
@@ -4364,37 +4532,52 @@
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "FAILED tests/ocade_cli/test_security_audit.py::TestVenvDiscovery::test_placeholder_agent_version_resolves_to_running_release - AssertionError: assert '0.0.0' == '0.21.5'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "audit-and-attribution-contracts-1796484319787341400.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "FAILED tests/ocade_cli/test_security_audit.py::TestVenvDiscovery::test_unknown_release_skips_placeholder - AssertionError: assert {'ocade_agent...sts': '0.0.0'} == {'requests': '0.0.0'}",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "audit-and-attribution-contracts-1796484319787341400.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "FAILED tests/ocade_cli/test_serve_handler_ledger.py::test_committed_ledger_lists_every_live_handler - AssertionError: tests/ocade_cli/serve_handler_ledger.json is stale: run scripts/gen_serve_handler_ledger.py",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "generated-brand-contracts-final-1796500242164616200.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "FAILED tests/plugins/platforms/photon/test_auth.py::test_find_project_by_name_case_insensitive - assert (None is not None)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "plugin-brand-contracts-1796483512437751200.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "FAILED tests/plugins/web/test_x_search.py::test_x_search_posts_responses_request - AssertionError: assert 'Ocade-Agent/unknown' == 'Ocade/unknown'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "plugin-brand-contracts-1796483512437751200.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
@@ -4413,51 +4596,72 @@
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "FAILED tests/scripts/test_release_r2.py::test_independent_sigv4_vectors[PUT-/ocade-releases/OcadeBundled-0.28.0-win-x64.msix-query1-44ce7dd67c959e0d3524ffac1771dfbba87d2b6b4b4e99e42034a8b803f8b072-auto/s3-05ba50acfb54042fac330848af50877e5fb477c4f2063c2f77f9cc80855eb1e9] - AssertionError: assert 'AWS4-HMAC-SH...6d9c4f193c127' == 'AWS4-HMAC-SH...9cc80855eb1e9'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "owned-release-final-1796483534726072700.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "FAILED tests/scripts/test_release_r2.py::test_independent_sigv4_vectors[GET-/ocade-releases-query2-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855-auto/s3-3ec423c452a318664c85fbcc25667ad07201aedce688e3bb6b345b4baaa39d90] - AssertionError: assert 'AWS4-HMAC-SH...2f9e094e60a60' == 'AWS4-HMAC-SH...45b4baaa39d90'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "owned-release-final-1796483534726072700.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "FAILED tests/scripts/test_release_r2.py::test_independent_sigv4_vectors[DELETE-/ocade-releases/OcadeBundled-0.28.0+canary.20260818T000000Z-win-arm64.msix-query3-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855-auto/s3-40dba7bf7356837cf496d950605dfc2c62d82ca2b30aa45c8c0dc8dab7bc1bd1] - AssertionError: assert 'AWS4-HMAC-SH...19a0b5369c4ab' == 'AWS4-HMAC-SH...dc8dab7bc1bd1'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "owned-release-final-1796483534726072700.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "FAILED tests/scripts/test_release_r2.py::test_download_page_keys_and_public_urls - AssertionError: assert 'https://cdn....de-1-x64.msix' == 'https://cdn....es-1-x64.msix'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "owned-release-final-1796483534726072700.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "FAILED tests/scripts/test_release_r2.py::test_referenced_feed_bundle_filenames_reads_main_package_only - AssertionError: assert ['HermesBundl...n.msixbundle'] == ['OcadeBundle...n.msixbundle']",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "owned-release-final-1796483534726072700.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "FAILED tests/scripts/test_release_r2.py::test_feed_referenced_keys_protects_bundle_and_absolute_tag_uris - AssertionError: assert 'releases/win32/canary/OcadeBundled-0.27.2-win-x64.msix' in ['releases/win32/canary/HermesBundled-0.27.2-win-x64.msix', 'releases/tag/canary.20260829T000000Z-v0.27.2/HermesBundled-0.27.2-win-x64.msix']",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "owned-release-final-1796483534726072700.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
       "failure": "FAILED tests/scripts/test_release_r2.py::test_real_prune_retention_and_second_feed_failure[None] - AssertionError: assert {'releases/ta...d.msixbundle'} == {'releases/ta...d.msixbundle'}",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288635
+      "job_id": 145301288635,
+      "evidence": "owned-release-final-1796483534726072700.log",
+      "validation_host": "Windows",
+      "final_main_verified": false
     },
     {
       "suite": "Python tests / Run tests (1/6)",
@@ -5711,7 +5915,7 @@
   },
   "latest_cloud_main_sha": "9f6242b8a939002dfa8fce7856db3f0f710a5048",
   "latest_cloud_main_run": 47407253409,
-  "latest_branch_reviewed_sha": "2e29288b167266b2909df57e8f81493da3b151f8",
+  "latest_branch_reviewed_sha": "f49860e96574378796487f914a1a4f4fec47e9fe",
   "latest_security_counts": {
     "open": 1819,
     "severity": {
@@ -7550,6 +7754,14 @@
   ],
   "latest_branch_ci_run": 47527816913,
   "latest_branch_ci_failed_jobs": 11,
-  "latest_observed_ci_run": 47534768498,
-  "latest_observed_ci_state": "incomplete; at least two native frontend jobs failed before the latest fixes"
+  "latest_observed_ci_run": 47561910462,
+  "latest_observed_ci_state": "queued/incomplete; no final main acceptance",
+  "recorded_checklist_progress": {
+    "total_records": 663,
+    "local_validated_records": 81,
+    "local_validated_percent": 12.22,
+    "final_main_acceptance": "not established; local validation is not release completion"
+  },
+  "deadline_client_date": "2026-12-06",
+  "final_launch_sha": null
 }

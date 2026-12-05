@@ -475,6 +475,114 @@
       "sha256": "a2a5bf2b4632fb003ffb6361f7a720cf8d5399580ad26b548d7f9127282a94da",
       "bytes": 1544,
       "immutable_private_receipt": "receipts/a2a5bf2b4632fb003ffb6361f7a720cf8d5399580ad26b548d7f9127282a94da/prompt-render-1796484103666922800.log"
+    },
+    {
+      "artifact": "native-frontends-native-extraction-final-1796485776283342200.log",
+      "sha256": "4ef0cd4afa63a57d1d731647504bd2622d9098d2e91ce9d0de38d227fbd099f4",
+      "bytes": 246,
+      "immutable_private_receipt": "receipts/4ef0cd4afa63a57d1d731647504bd2622d9098d2e91ce9d0de38d227fbd099f4/native-frontends-native-extraction-final-1796485776283342200.log"
+    },
+    {
+      "artifact": "native-window-binding-proof-1796485743169870400.log",
+      "sha256": "05c7edd20a5792138e122fe5c333634026f22787d8f12dbbf0cfc0ef8da302a1",
+      "bytes": 1235,
+      "immutable_private_receipt": "receipts/05c7edd20a5792138e122fe5c333634026f22787d8f12dbbf0cfc0ef8da302a1/native-window-binding-proof-1796485743169870400.log"
+    },
+    {
+      "artifact": "receipt.json",
+      "sha256": "76b6a540a7fcf2de2574259db719d43b9c787d65aeb0939304b56a94b1cb6e19",
+      "bytes": 321,
+      "immutable_private_receipt": "receipts/76b6a540a7fcf2de2574259db719d43b9c787d65aeb0939304b56a94b1cb6e19/receipt.json"
+    },
+    {
+      "artifact": "root-native-patch-build-contracts-1796499207187848600.log",
+      "sha256": "35ef13bf68f5fb1516a4a334fe589c551ec0ec467e4966793bd803fa53f8c311",
+      "bytes": 4267,
+      "immutable_private_receipt": "receipts/35ef13bf68f5fb1516a4a334fe589c551ec0ec467e4966793bd803fa53f8c311/root-native-patch-build-contracts-1796499207187848600.log"
+    },
+    {
+      "artifact": "root-dependency-patch-mirror-red-1796499172691225100.log",
+      "sha256": "500733814b3456a818970f047b852cd3fb79ad249c403d7f84d0848d7e09280a",
+      "bytes": 1173,
+      "immutable_private_receipt": "receipts/500733814b3456a818970f047b852cd3fb79ad249c403d7f84d0848d7e09280a/root-dependency-patch-mirror-red-1796499172691225100.log"
+    },
+    {
+      "artifact": "dependency-patch-ci-routing-1796499217678988900.log",
+      "sha256": "f90f9f0c8bb3cefee4095c6a3b5c9ac67ab3dac3dee0becddb9d6c5c2d4cdbc5",
+      "bytes": 5395,
+      "immutable_private_receipt": "receipts/f90f9f0c8bb3cefee4095c6a3b5c9ac67ab3dac3dee0becddb9d6c5c2d4cdbc5/dependency-patch-ci-routing-1796499217678988900.log"
+    },
+    {
+      "artifact": "patch-routing-tracked-proof-1796499566424470300.log",
+      "sha256": "2c2a86dd6daff7a39c90d0a405ed7239e6fa4de3bb55c34d285b0efb67dad435",
+      "bytes": 815,
+      "immutable_private_receipt": "receipts/2c2a86dd6daff7a39c90d0a405ed7239e6fa4de3bb55c34d285b0efb67dad435/patch-routing-tracked-proof-1796499566424470300.log"
+    },
+    {
+      "artifact": "canonical-data-uninstall-red-1796499488029810700.log",
+      "sha256": "4bf1c05ad298c18ff59f09c0921e4f619d1fd206d3de4df00bdad8214599debf",
+      "bytes": 12781,
+      "immutable_private_receipt": "receipts/4bf1c05ad298c18ff59f09c0921e4f619d1fd206d3de4df00bdad8214599debf/canonical-data-uninstall-red-1796499488029810700.log"
+    },
+    {
+      "artifact": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "sha256": "a9e5310973e13b802d3eeb636cd251d05f4eeced98334b1bc2194b3080994f47",
+      "bytes": 2103,
+      "immutable_private_receipt": "receipts/a9e5310973e13b802d3eeb636cd251d05f4eeced98334b1bc2194b3080994f47/canonical-uninstall-and-brand-contracts-1796499527001857100.log"
+    },
+    {
+      "artifact": "uninstall-boundary-siblings-1796499721716240400.log",
+      "sha256": "a1d88262c659784983ca6341f220f807049cb684bb75ef787a0bc91b6021b7bd",
+      "bytes": 1273,
+      "immutable_private_receipt": "receipts/a1d88262c659784983ca6341f220f807049cb684bb75ef787a0bc91b6021b7bd/uninstall-boundary-siblings-1796499721716240400.log"
+    },
+    {
+      "artifact": "branded-greeting-contracts-1796499573528706000.log",
+      "sha256": "6208ed37ade34a9067654845e44ff20c129deb0421d1939fee2d8fb1638eff7b",
+      "bytes": 1246,
+      "immutable_private_receipt": "receipts/6208ed37ade34a9067654845e44ff20c129deb0421d1939fee2d8fb1638eff7b/branded-greeting-contracts-1796499573528706000.log"
+    },
+    {
+      "artifact": "generated-brand-contracts-final-1796500242164616200.log",
+      "sha256": "d58d32baee42bb2716216c3f85d72d5766670a563d9655bf6ce81bce806a8ccb",
+      "bytes": 1302,
+      "immutable_private_receipt": "receipts/d58d32baee42bb2716216c3f85d72d5766670a563d9655bf6ce81bce806a8ccb/generated-brand-contracts-final-1796500242164616200.log"
+    },
+    {
+      "artifact": "prompt-surface-native-verification-1796485058651704400.log",
+      "sha256": "ec4bebd593764e47650d666487f1a25af9838a7cb3ff7a361cb935185b98925b",
+      "bytes": 949,
+      "immutable_private_receipt": "receipts/ec4bebd593764e47650d666487f1a25af9838a7cb3ff7a361cb935185b98925b/prompt-surface-native-verification-1796485058651704400.log"
+    },
+    {
+      "artifact": "owned-provider-attribution-1796484896599752000.log",
+      "sha256": "cc523de23e772fc7ff5483e2c7df453000e45d8b79ee357e6783570363910dde",
+      "bytes": 1889,
+      "immutable_private_receipt": "receipts/cc523de23e772fc7ff5483e2c7df453000e45d8b79ee357e6783570363910dde/owned-provider-attribution-1796484896599752000.log"
+    },
+    {
+      "artifact": "electron-typecheck-1796484741001086400.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "immutable_private_receipt": "receipts/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855/electron-typecheck-1796484741001086400.log"
+    },
+    {
+      "artifact": "health-full-direct-1796500341735908500.log",
+      "sha256": "0ac316822f9a94f9c7119548e3b0fd0b02b917565ec7a4393f18286066cc1cce",
+      "bytes": 321,
+      "immutable_private_receipt": "receipts/0ac316822f9a94f9c7119548e3b0fd0b02b917565ec7a4393f18286066cc1cce/health-full-direct-1796500341735908500.log"
+    },
+    {
+      "artifact": "deadline-main-protection.json",
+      "sha256": "a583b618a5a4ef57452ef63d3ba03da693a21022cb367e20a0d162d0fddd85eb",
+      "bytes": 339,
+      "immutable_private_receipt": "receipts/a583b618a5a4ef57452ef63d3ba03da693a21022cb367e20a0d162d0fddd85eb/deadline-main-protection.json"
+    },
+    {
+      "artifact": "tar-advisory-versions.json",
+      "sha256": "48898173dc487921997fa78edde6181953b523fa49f2c9c0142f69dded85aeb2",
+      "bytes": 2868,
+      "immutable_private_receipt": "receipts/48898173dc487921997fa78edde6181953b523fa49f2c9c0142f69dded85aeb2/tar-advisory-versions.json"
     }
   ]
 }

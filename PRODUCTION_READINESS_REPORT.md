@@ -1,6 +1,9 @@
 # OCADE production readiness
 
-Date: 2026-12-05. **Not approved for customer launch. Verification is in progress.**
+Date: 2026-12-06. **Not approved for customer launch. Verification is in progress.**
+
+Latest source checkpoint: `f49860e96574378796487f914a1a4f4fec47e9fe`. **Not production-ready.** 81/663 records locally validated (12.22%); original CI lanes and final-main acceptance pending. See the final deadline checkpoint below; earlier sections are historical evidence.
+
 
 ## GitHub setup
 
@@ -277,3 +280,28 @@ Source checkpoint: `2e29288b167266b2909df57e8f81493da3b151f8`. Acceptance remain
 - Fresh CI run 47534768498 at earlier pushed checkpoint `0dde1dae4a92672f39ae2c2b470282ebbf3b2784` exposed the now-repaired native updater, file-ID and fixture-import failures. That run is not green and is not proof of the latest local checkpoint. OSV run 47534768799 still blocks on the inactive locked chrono maintenance advisory, with no patched upstream version. No ignore or gate waiver was added. Prompt-surface rendering on Windows currently fails because its simulated Linux import selects fcntl; this is a verification limitation requiring repair or native Linux rendering, not a passing snapshot check.
 
 Remaining requirements include exhaustive scanner disposition, native/full-suite acceptance, the concurrent browse race, remaining dependency advisories, release credentials/signing and comprehensive live workflows. All earlier external constraints remain unless explicitly superseded. No zero-vulnerability, 100% completion or production-readiness claim is made.
+
+## Checklist reconciliation — 2026-12-05
+
+Independently attached completed local receipts to 39 previously pending records. 52/663 recorded items (7.84%) now have local validation evidence; this counts checklist records, including repeated failures from different lanes, not unique tests. Original native/CI lanes and final-main acceptance remain pending. Release acceptance stays 2/12 groups (16.7%). No completed-main percentage or 100% production-readiness claim is made.
+
+## Checklist reconciliation — 2026-12-06
+
+Independently attached completed local receipts to 29 previously pending records. 81/663 recorded items (12.22%) now have local validation evidence; this counts checklist records, including repeated failures from different lanes, not unique tests. Original native/CI lanes and final-main acceptance remain pending. Release acceptance stays 2/12 groups (16.7%). No completed-main percentage or 100% production-readiness claim is made.
+
+## Deadline verification checkpoint — 2026-12-06
+
+Source verification checkpoint: `f49860e96574378796487f914a1a4f4fec47e9fe`. This identifies the reviewed code; the evidence-only commit follows it. Main remains `9f6242b8a939002dfa8fce7856db3f0f710a5048`, independently checked against the remote. PR 16 is draft and unmerged. No verified launch commit exists. The requested 100% completion and production-readiness conditions are not satisfied.
+
+- Recorded checklist: 81/663 records (12.22%) have scoped local evidence. Original CI/native lanes and final-main acceptance remain pending. Release acceptance remains 2/12 groups (16.7%); these metrics are not a product-quality score.
+- Fixed tar 8 API incompatibility in the inherited native installer through a lock-bound pnpm patch. Retained tar 8.0.2 and its security protections. A downgrade to tar 7.5.24 was rejected after OSV returned 19 advisory IDs for that version. Public installer CLI contracts now verify completed output bytes and corrupt-archive rejection. Native extraction/staging siblings: 36 passed, one platform skip. Managed patches are included in Docker, Nix and prepared frontend workspaces; a real missing-output regression failed before the workspace-mirroring fix. Frontend builder siblings: 22 passed.
+- Live Windows x64 proof fetched the genuine get-windows 9.3.0 prebuilt, staged a 160,768-byte Windows binary and successfully observed native windows and an active window. SHA-256: `528cf76b3d7b85bcaf9c0fac928b3150bb338de41c9185ce1f06e2a4d998ebbf`. No raw window titles or process metadata were recorded. This verifies window enumeration, not full mouse/keyboard control or professional-application workflows.
+- Data-only uninstall reproduced refusal of the canonical renamed checkout. It now recognizes and preserves both canonical and compatible earlier checkout layouts, retaining the existing ownership/location guards. Native cleanup/branding batch: 105 passed, 18 host skips. Additional uninstall boundary/data siblings: 33 passed, two skips. The skin greeting matches OCADE's product identity; greeting/skin siblings: 21 passed. Fixed remaining state-migration anchor and fixture collisions without dropping foreign-launcher preservation assertions.
+- Deterministic prompt rendering now pins only presentation filters and leaves native Python imports on the real host. Re-rendered the nine surfaces, restored the real external model ID and refreshed metadata. Native prompt-surface contracts: four passed, one Linux-only skip. Scoped provider-origin/adapter siblings: 111 passed, one skip. Electron TypeScript verification exited zero. Current code-health scan: 184 files, zero blocking findings and zero advisory findings; its explained fail-closed logging exception remains visible.
+- Regenerated plugin API, gateway command parity and handler ledger from their owners. Corrected generator branding so regeneration retains OCADE. Three independent generated-contract checks passed. No API route or published import was removed by this refresh.
+- Cloud run 47536785133 at the earlier checkpoint completed with nine failed jobs, so it is not a passing release aggregate. New runs at `4ad4f30195f8e7b481eebc2fa7c66eca0635f639` are active or queued. Nix run 47561910389 independently passed the pnpm dependency-store hash job (145804931982) with the new patch inputs; no fabricated hash was substituted. The full Nix build and fresh complete CI remain pending. OSV run 47561910706 remains failed; the known inactive locked chrono maintenance finding has no upstream patched release and has not been waived.
+- Main branch protection was re-read: administrator enforcement and strict required checks remain enabled; force pushes and branch deletion remain prohibited. Required checks are retained. Full-history and staged secret scans remain part of publication. The primary proprietary license still excludes inherited components; the native installer's mandatory original BSD notice is retained under patches/node-pre-gyp.NOTICE.
+
+Internal remaining work: exhaustive disposition of 1,818 CodeQL candidates, remaining implementation/test failures, dependency maintenance/applicability review, complete native and live-feature acceptance, documentation-route/publication completion and final-main verification. Default main still has two Dependabot alerts; branch fixes do not close those alerts until reviewed changes reach main and are analyzed. Do not infer zero vulnerabilities from scoped passing tests.
+
+External constraints: release-upload credentials blocked by the connector's token-management permissions, signing/Store credentials, production model/integration credentials, unavailable professional applications/hardware and supported interactive OS sessions. The dedicated release endpoint has active HTTPS but its bucket remains empty. No release publication or launch approval is claimed. Scheduling/queued cloud jobs and the deadline do not convert unfinished internal work into an external blocker.
