@@ -1952,7 +1952,7 @@ class RedactingFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         try:
             return self._format_redacted(record)
-        except Exception:
+        except Exception:  # health: allow BLE001 -- privacy boundary; re-raising or logging exposes the original record to stderr
             # StreamHandler.handleError otherwise writes the original record
             # and exception to stderr, bypassing every redaction stage.
             return "OCADE log entry omitted: redaction failed."
