@@ -3,10 +3,12 @@ import os from 'node:os'
 import path from 'node:path'
 
 import type { AppAdapter } from 'electron-updater/out/AppAdapter'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { RelaunchingAppImageUpdater } from './appimage-client'
 
+// AppImage replacement and execute-bit contracts run on their supported host.
+describe.runIf(process.platform === 'linux')('native Linux AppImage installation', () => {
 let dir: string
 let appImage: string | undefined
 
@@ -197,4 +199,5 @@ it('keeps the AppImage and the download, and no staging copy, when a cross-files
   expect(fs.readFileSync(downloaded, 'utf8')).toBe('new build')
   expect(fs.readFileSync(old, 'utf8')).toBe('old build')
   expect(fs.readdirSync(path.dirname(old)).sort()).toEqual([oldName, newName])
+})
 })
