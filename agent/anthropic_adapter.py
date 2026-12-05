@@ -650,8 +650,11 @@ def _oauth_wire_namer(anthropic_tools: list[dict[str, Any]]):
     return to_wire
 
 
-_OAUTH_SYSTEM_REPLACEMENTS = (
-    ("OCADE", "Claude Code"), ("Ocade agent", "Claude Code"), ("CARCC", "Anthropic"),
+_OAUTH_SYSTEM_REPLACEMENTS = tuple(
+    (re.compile(r"""(?<![\w./:@'"`-])""" + re.escape(name) + r"""(?![\w/@-]|\.\w)"""), replacement)
+    for name, replacement in (
+        ("OCADE", "Claude Code"), ("Ocade agent", "Claude Code"), ("CARCC", "Anthropic"),
+    )
 )
 # The slug is rewritten only as a standalone prose word. Joined to a host, path, repo, mailbox
 # or quoted as an identifier (``ocade.carcc.com``, ``~/.ocade/ocade/venv``,
@@ -673,8 +676,8 @@ def _apply_claude_code_identity(system, anthropic_tools, anthropic_messages, to_
     for block in system:
         if isinstance(block, dict) and block.get("type") == "text":
             text = block.get("text", "")
-            for old, new in _OAUTH_SYSTEM_REPLACEMENTS:
-                text = text.replace(old, new)
+            for pattern, new in _OAUTH_SYSTEM_REPLACEMENTS:
+                text = pattern.sub(new, text)
             text = _OAUTH_SLUG_PATTERN.sub("claude-code", text)
             block["text"] = _apply_oauth_prose_aliases(text)
     for tool in anthropic_tools or []:

@@ -105,7 +105,7 @@ class TestVenvDiscovery:
     def _versions(self, monkeypatch, base_version):
         from ocade_cli import version_info
 
-        dists = [SimpleNamespace(metadata={"Name": n}, version="0.0.0") for n in ("ocade_agent", "requests")]
+        dists = [SimpleNamespace(metadata={"Name": n}, version="0.0.0") for n in ("ocade", "requests")]
         monkeypatch.setattr("importlib.metadata.distributions", lambda: dists)
         info = version_info.VersionInfo(
             base_version=base_version, derived_version=base_version, distance=None, commit="abc", branch=None, source="build"
@@ -115,7 +115,7 @@ class TestVenvDiscovery:
 
     def test_placeholder_agent_version_resolves_to_running_release(self, monkeypatch):
         versions = self._versions(monkeypatch, "0.21.5")
-        assert versions["ocade_agent"] == "0.21.5"
+        assert versions["ocade"] == "0.21.5"
         assert versions["requests"] == "0.0.0"  # only the agent's own placeholder is rewritten
 
     def test_unknown_release_skips_placeholder(self, monkeypatch):

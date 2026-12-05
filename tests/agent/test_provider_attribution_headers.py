@@ -26,7 +26,7 @@ def test_ai_gateway_base_url_applies_attribution_headers(mock_openai):
 
     headers = agent._client_kwargs["default_headers"]
     assert headers["HTTP-Referer"] == "https://ocade.carcc.com"
-    assert headers["X-Title"] == "Ocade Agent"
+    assert headers["X-Title"] == "OCADE"
     assert headers["User-Agent"] == f"OcadeAgent/{get_version_info().base_version}"
 
 
@@ -71,7 +71,7 @@ def test_opencode_go_applies_attribution_via_profile_fallback(mock_openai):
 
     headers = agent._client_kwargs["default_headers"]
     assert headers["HTTP-Referer"] == "https://ocade.carcc.com"
-    assert headers["X-Title"] == "Ocade Agent"
+    assert headers["X-Title"] == "OCADE"
     assert headers["User-Agent"] == f"OcadeAgent/{get_version_info().base_version}"
 
 
