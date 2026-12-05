@@ -1532,7 +1532,7 @@ def project_venv_dir(project_root) -> Path | None:
 
 
 def _venv_installs_checkout(venv: Path, root: Path) -> bool:
-    """Is *venv*'s own ``ocade-agent`` installed from *root*?
+    """Is *venv*'s own ``ocade`` installed from *root*?
 
     Where this module was loaded from does not answer that: ``PYTHONPATH=<checkout>
     <other install>/bin/python`` runs one checkout's code on another install's interpreter,
@@ -1547,7 +1547,7 @@ def _venv_installs_checkout(venv: Path, root: Path) -> bool:
 
     from pm.environments import site_packages
 
-    for dist in distributions(name="ocade-agent", path=[str(site_packages(venv))]):
+    for dist in distributions(name="ocade", path=[str(site_packages(venv))]):
         try:
             raw = dist.read_text("direct_url.json")  # windows-footgun: ok — importlib.metadata API, reads utf-8, no encoding=
             url = json.loads(raw or "{}").get("url", "")
