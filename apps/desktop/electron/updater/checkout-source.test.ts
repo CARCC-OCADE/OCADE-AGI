@@ -192,7 +192,11 @@ function buildManifest(
   }
 }
 
-it.each(['stable', 'canary'] as const)('carries %s from Python publication checks into the source handoff', async (channel): Promise<void> => {
+it.each([
+  { channel: 'stable', phase: 'release' },
+  { channel: 'canary', phase: 'release' },
+  { channel: 'canary', phase: 'retirement' }
+] as const)('carries $channel $phase from Python publication checks into the source handoff', async ({ channel, phase }): Promise<void> => {
   const temporary: string = fs.mkdtempSync(path.join(os.tmpdir(), 'checkout-channel-'))
   const origin: string = path.join(temporary, 'origin')
   const root: string = path.join(temporary, 'checkout')
@@ -423,35 +427,38 @@ if not getattr(urllib.request, '_ocade_loopback', False):
       targetSha: sha,
       updateAvailable: true
     })
-    fs.rmSync(scriptDirectory, { recursive: true, force: true })
-    expect(await strategy.apply()).toMatchObject({ manual: true, command: `ocade update --channel ${channel}` })
-    deps.resolveUpdaterBinary = (): string => path.join(temporary, 'frozen-updater')
-    expect(await strategy.apply()).toMatchObject({ manual: true, command: `ocade update --channel ${channel}` })
-    expect(spawned).toHaveLength(0)
-    fs.mkdirSync(scriptDirectory, { recursive: true })
-    fs.writeFileSync(script, '')
-    expect(await strategy.apply()).toMatchObject({ ok: true, handedOff: true })
-    const handoff: (typeof spawned)[number] | undefined = spawned.pop()
-    // The update ran and released its claim; the next apply starts clean.
-    fs.rmSync(markerPath(home), { force: true })
-    expect(handoff?.args).toContain(script)
-    expect(handoff?.args).toContain(channel)
-    expect(handoff?.args).toContain(process.platform === 'win32' ? '-Channel' : '--channel')
-    expect(handoff?.args).not.toContain('--branch')
-    expect(handoff?.args).not.toContain('-Branch')
-    expect(handoff?.command).not.toBe(deps.resolveUpdaterBinary())
-    expect(handoff?.options.env?.OCADE_HOME).toBe(home)
-    expect(handoff?.options.env?.OCADE_INSTALL_ROOT).toBe(root)
-    expect(handoff?.options.env?.PYTHONPATH).toBe('')
-    expect(handoff?.options.env?.PYTHONHOME).toBe('')
-    expect(handoff?.options.env?.OCADE_RUNTIME_DIR).toBeUndefined()
-    deps.resolveUpdaterBinary = (): null => null
-    expect(git(['rev-parse', 'HEAD'], root)).toBe(commits[3])
-    git(['checkout', '--detach', sha], root)
-    expect(await strategy.check()).toMatchObject({ targetSha: sha, updateAvailable: false })
-    git(['checkout', 'feature/gui'], root)
+    if (phase === 'release') {
+      fs.rmSync(scriptDirectory, { recursive: true, force: true })
+      expect(await strategy.apply()).toMatchObject({ manual: true, command: `ocade update --channel ${channel}` })
+      deps.resolveUpdaterBinary = (): string => path.join(temporary, 'frozen-updater')
+      expect(await strategy.apply()).toMatchObject({ manual: true, command: `ocade update --channel ${channel}` })
+      expect(spawned).toHaveLength(0)
+      fs.mkdirSync(scriptDirectory, { recursive: true })
+      fs.writeFileSync(script, '')
+      expect(await strategy.apply()).toMatchObject({ ok: true, handedOff: true })
+      const handoff: (typeof spawned)[number] | undefined = spawned.pop()
+      // The update ran and released its claim; the next apply starts clean.
+      fs.rmSync(markerPath(home), { force: true })
+      expect(handoff?.args).toContain(script)
+      expect(handoff?.args).toContain(channel)
+      expect(handoff?.args).toContain(process.platform === 'win32' ? '-Channel' : '--channel')
+      expect(handoff?.args).not.toContain('--branch')
+      expect(handoff?.args).not.toContain('-Branch')
+      expect(handoff?.command).not.toBe(deps.resolveUpdaterBinary())
+      expect(handoff?.options.env?.OCADE_HOME).toBe(home)
+      expect(handoff?.options.env?.OCADE_INSTALL_ROOT).toBe(root)
+      expect(handoff?.options.env?.PYTHONPATH).toBe('')
+      expect(handoff?.options.env?.PYTHONHOME).toBe('')
+      expect(handoff?.options.env?.OCADE_RUNTIME_DIR).toBeUndefined()
+      deps.resolveUpdaterBinary = (): null => null
+      expect(git(['rev-parse', 'HEAD'], root)).toBe(commits[3])
+      git(['checkout', '--detach', sha], root)
+      expect(await strategy.check()).toMatchObject({ targetSha: sha, updateAvailable: false })
+      git(['checkout', 'feature/gui'], root)
 
-    if (channel === 'canary') {
+    } else {
+      fs.mkdirSync(scriptDirectory, { recursive: true })
+      fs.writeFileSync(script, '')
       // The R2 record, not GitHub metadata, decides availability: retire the
       // canary object and the resolver must fail closed before any handoff.
       responses.delete(`/releases/channels/canary.json`)
