@@ -217,7 +217,7 @@ def test_keep_host_keeps_the_backups_config_comments(homes, monkeypatch):
 
     text = (dst / "config.yaml").read_text()
     assert text.startswith("# my agent\n") and "skin: ares  # dark" in text
-    assert _yaml(dst / "config.yaml")["model"] == {"provider": "nous", "default": "Hermes-4"}
+    assert _yaml(dst / "config.yaml")["model"] == {"provider": "nous", "default": "Ocade-4"}
 
 
 def test_transfer_then_undo_returns_the_agent_byte_for_byte(homes, monkeypatch):
@@ -361,11 +361,12 @@ def test_undo_point_holds_the_memory_provider_files_outside_the_home(homes, monk
         zf.writestr(member, '{"memory": "source"}\n')
     _write(tmp, "memory-provider/store.json", '{"memory": "cloud"}\n')
     external_file = tmp / "memory-provider/store.json"
+    external_before = external_file.read_bytes()
 
     _import(monkeypatch, dst, archive, keep_host=True)
     assert external_file.read_text() == '{"memory": "source"}\n'
     with zipfile.ZipFile(_undo_point(dst)) as zf:
-        assert zf.read(member) == b'{"memory": "cloud"}\n'
+        assert zf.read(member) == external_before
 
     _import(monkeypatch, dst, _undo_point(dst), keep_host=True)
     assert external_file.read_text() == '{"memory": "cloud"}\n'

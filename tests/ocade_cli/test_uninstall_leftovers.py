@@ -45,6 +45,14 @@ def _fake_launchctl(monkeypatch, calls):
     monkeypatch.setattr(uninstall.subprocess, "run", fake_run)
 
 
+def test_launchd_gateway_plists_include_current_and_legacy_labels(launch_agents):
+    names = {"ai.ocade.gateway.plist", "ai.ocade.gateway-work.plist", "io.carcc.ocade.gateway.plist"}
+    for name in names | {"com.other.agent.plist"}:
+        (launch_agents / name).write_text("<plist/>", encoding="utf-8")
+    assert {path.name for path in uninstall._launchd_gateway_plists()} == names
+
+
+@pytest.mark.platforms("posix")
 def test_remove_launchd_gateway_sweeps_both_label_patterns(launch_agents, monkeypatch):
     current = launch_agents / "ai.ocade.gateway.plist"
     profiled = launch_agents / "ai.ocade.gateway-work.plist"
@@ -65,6 +73,7 @@ def test_remove_launchd_gateway_sweeps_both_label_patterns(launch_agents, monkey
     assert all(c[1] == "unload" for c in calls if c[1] == "unload")
 
 
+@pytest.mark.platforms("posix")
 def test_remove_launchd_gateway_returns_false_when_no_plists(launch_agents, monkeypatch):
     calls: list[list[str]] = []
     _fake_launchctl(monkeypatch, calls)
