@@ -583,6 +583,12 @@
       "sha256": "48898173dc487921997fa78edde6181953b523fa49f2c9c0142f69dded85aeb2",
       "bytes": 2868,
       "immutable_private_receipt": "receipts/48898173dc487921997fa78edde6181953b523fa49f2c9c0142f69dded85aeb2/tar-advisory-versions.json"
+    },
+    {
+      "artifact": "cloud-run-47562367403-job-145806333038.log",
+      "sha256": "3bae3d97416c50e598408f491c3c336544f820a850e2627607e1a4e1fc69a32e",
+      "bytes": 40595,
+      "immutable_private_receipt": "receipts/3bae3d97416c50e598408f491c3c336544f820a850e2627607e1a4e1fc69a32e/cloud-run-47562367403-job-145806333038.log"
     }
   ]
 }

@@ -7763,5 +7763,18 @@
     "final_main_acceptance": "not established; local validation is not release completion"
   },
   "deadline_client_date": "2026-12-06",
-  "final_launch_sha": null
+  "final_launch_sha": null,
+  "latest_osv": {
+    "run": 47562367403,
+    "commit": "23c2466cc1f900a4b03c86fdcfe9465aed7e000a",
+    "total_advisories": 32,
+    "packages": 3,
+    "critical": 0,
+    "high": 0,
+    "medium": 6,
+    "low": 25,
+    "unknown": 1,
+    "fixable_advisories": 31,
+    "state": "failed; remediation and verification pending"
+  }
 }
