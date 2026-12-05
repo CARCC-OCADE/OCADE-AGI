@@ -450,10 +450,10 @@ jobs:
           just check-icons
 
       - name: Preserve icon drift evidence
-        if: ${{ failure() && steps.icons.outcome == 'failure' }}
+        if: ${{ always() && steps.icons.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: icon-drift-${{ github.sha }}
+          name: icon-drift-${{ inputs.commit || github.event.pull_request.head.sha || github.sha }}
           retention-days: 3
           path: |
             ${{ runner.temp }}/icon-renderer.json
