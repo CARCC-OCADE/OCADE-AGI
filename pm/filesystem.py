@@ -66,6 +66,31 @@ def native(path: str | os.PathLike[str]) -> str:
     return text.removeprefix(_VERBATIM)
 
 
+def subprocess_path(path: Path) -> str:
+    """Use Windows' existing short alias for a child path, without changing its identity.
+
+    Python build backends receive ordinary paths from uv. On hosts without long-path support,
+    a deep generation or cache can be copied but cannot import its backend or interpreter probe.
+    An alias names the same directory; records and content digests keep their ordinary spelling.
+    Volumes without short aliases retain the supplied path and its normal error behavior.
+    """
+    ordinary = native(path)
+    if os.name != "nt":
+        return ordinary
+    import ctypes
+    from ctypes import wintypes
+
+    get_short_path = ctypes.WinDLL("kernel32", use_last_error=True).GetShortPathNameW
+    get_short_path.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD]
+    get_short_path.restype = wintypes.DWORD
+    required = get_short_path(os.fspath(long_root(path)), None, 0)
+    if not required:
+        return ordinary
+    output = ctypes.create_unicode_buffer(required)
+    copied = get_short_path(os.fspath(long_root(path)), output, required)
+    return native(output.value) if 0 < copied < required else ordinary
+
+
 def lock_fd(fd: int, *, wait: bool, timeout: float | None = None) -> bool:
     """Take the byte lock; ``timeout`` bounds the retry loop (None waits forever, 0 tries once)."""
     deadline = None if timeout is None else time.monotonic() + timeout
