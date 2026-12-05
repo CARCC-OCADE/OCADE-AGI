@@ -87,7 +87,7 @@ class TestBuildAnthropicClient:
             )
             kwargs = mock_sdk.Anthropic.call_args[1]
             headers = kwargs["default_headers"]
-            assert headers["HTTP-Referer"] == "https://ocade.carcc.com"
+            assert headers["HTTP-Referer"] == "https://ocade.in"
             assert headers["X-Title"] == "OCADE"
             from ocade_cli.version_info import get_version_info
             assert headers["User-Agent"] == f"OcadeAgent/{get_version_info().base_version}"

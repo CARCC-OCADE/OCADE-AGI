@@ -407,7 +407,7 @@ def _beta_header(betas: list) -> dict[str, str]:
 def _attribution_headers() -> dict[str, str]:
     """Same client-attribution set sent to OpenRouter / Vercel AI Gateway / Fireworks."""
     return {
-        "HTTP-Referer": "https://ocade.carcc.com", "X-Title": "OCADE",
+        "HTTP-Referer": "https://ocade.in", "X-Title": "OCADE",
         "User-Agent": f"OcadeAgent/{get_version_info().base_version}",
     }
 
