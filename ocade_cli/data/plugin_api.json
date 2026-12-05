@@ -1,10 +1,10 @@
 {
   "_comment": [
-    "The modules and names a plugin may import from Ocade core. `ocade plugins validate` warns on any other",
-    "Ocade import (ocade_cli/plugin_validate_private_imports.py), and scripts/gen_plugin_api_docs.py renders",
+    "The modules and names a plugin may import from OCADE core. `ocade plugins validate` warns on any other",
+    "OCADE import (ocade_cli/plugin_validate_private_imports.py), and scripts/gen_plugin_api_docs.py renders",
     "website/docs/developer-guide/plugins/public-api.md from this file.",
     "A `module` entry allows the module and its non-underscore names; `module:Name` allows that one name.",
-    "Harvested from the Ocade-module imports in the developer-guide and plugin docs, what PluginContext hands",
+    "Harvested from the OCADE-module imports in the developer-guide and plugin docs, what PluginContext hands",
     "out, and the names those pages tell authors to call, raise, return or subclass. Re-harvest when they change."
   ],
   "groups": [
@@ -241,7 +241,7 @@
       ]
     },
     {
-      "source": "plugins/index.md § Check file paths and read YAML with Ocade's own helpers",
+      "source": "plugins/index.md § Check file paths and read YAML with OCADE's own helpers",
       "entries": [
         "agent.file_safety:get_read_block_error",
         "agent.file_safety:raise_if_read_blocked",
@@ -258,25 +258,25 @@
       ]
     },
     {
-      "source": "plugins/index.md § Read a Retry-After header the way Ocade does",
+      "source": "plugins/index.md § Read a Retry-After header the way OCADE does",
       "entries": [
         "agent.retry_utils:parse_retry_after_seconds"
       ]
     },
     {
-      "source": "plugins/index.md § Price a main-endpoint call with the key Ocade uses",
+      "source": "plugins/index.md § Price a main-endpoint call with the key OCADE uses",
       "entries": [
         "agent.aux_accounting:main_endpoint_pricing_key"
       ]
     },
     {
-      "source": "plugins/index.md § Send the Ocade User-Agent header",
+      "source": "plugins/index.md § Send the OCADE User-Agent header",
       "entries": [
         "ocade_cli.version_info:ocade_user_agent"
       ]
     },
     {
-      "source": "plugins/index.md § Call xAI with the credentials Ocade resolves",
+      "source": "plugins/index.md § Call xAI with the credentials OCADE resolves",
       "entries": [
         "ocade_cli.auth_xai:resolve_xai_http_credentials",
         "ocade_cli.auth_xai:has_xai_credentials"
@@ -329,7 +329,7 @@
       ]
     },
     {
-      "source": "plugins/index.md § Read the root Ocade home's config",
+      "source": "plugins/index.md § Read the root OCADE home's config",
       "entries": [
         "ocade_cli.config_effective:load_root_config",
         "ocade_cli.config_effective:RootConfigUnavailable"

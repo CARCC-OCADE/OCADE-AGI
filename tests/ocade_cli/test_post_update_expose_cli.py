@@ -528,8 +528,8 @@ class TestSymlinkSealedLaunchers:
         # …and a live symlink to a different tool.
         other = tmp_path / "other-tool"
         other.write_text("other\n", encoding="utf-8")
-        (link_dir / "ocade").symlink_to(other)
+        (link_dir / "ocade-acp").symlink_to(other)
         result = _launchers._symlink_sealed_launchers(payload_bin)
         assert (link_dir / "ocade").read_text(encoding="utf-8-sig") == "#!/bin/sh\n# pipx launcher\n"
-        assert os.readlink(link_dir / "ocade") == str(other)
-        assert sorted(result["written"]) == ["ocade-acp"]
+        assert os.readlink(link_dir / "ocade-acp") == str(other)
+        assert result["written"] == []
