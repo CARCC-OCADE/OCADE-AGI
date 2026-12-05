@@ -268,6 +268,23 @@ describe('kernel pseudo-filesystems wherever they are mounted', () => {
 })
 
 describe('Ocade data reached by another spelling', () => {
+  it('keeps full-width filesystem identities distinct', async () => {
+    const realStat = fs.promises.stat
+    const base = 2n ** 60n
+    vi.spyOn(fs.promises, 'stat').mockImplementation((async (target: fs.PathLike, options?: fs.StatOptions) => {
+      const stats = await realStat(target, options as never)
+      const key = String(target)
+      if (key === vault || key === ocadeHome) {
+        const inode = base + (key === vault ? 1n : 2n)
+        Object.assign(stats, { dev: options?.bigint ? 1n : 1, ino: options?.bigint ? inode : Number(inode) })
+      }
+      return stats
+    }) as typeof fs.promises.stat)
+
+    expect(await overlapsByIdentity(vault, [ocadeHome])).toBe(false)
+    expect(await overlapsByIdentity(ocadeHome, [ocadeHome])).toBe(true)
+  })
+
   it('compares folders by filesystem identity', async () => {
     expect(await overlapsByIdentity(ocadeHome, [ocadeHome])).toBe(true)
     expect(await overlapsByIdentity(path.join(scratch, 'home'), [ocadeHome])).toBe(true)
