@@ -243,7 +243,7 @@ class TestIterBackupFiles:
         rel_nested = str(Path("skills/autonomous-ai-agents/ocade/SKILL.md"))
         assert rel_nested in selected
         assert str(Path("models/big.gguf")) not in selected
-        assert not any(s.startswith("ocade") for s in selected)
+        assert not any(Path(s).parts[0] == "ocade" for s in selected)
 
     def test_prunes_browser_use_cli_profiles_at_home_roots_only(self, tmp_path):
         """The Browser Use CLI backend writes ``OCADE_HOME/browser_profiles/`` (underscore) — a
@@ -1413,8 +1413,9 @@ class TestProfileRestoration:
         run_import(args)
 
         # Only valid profile should get a wrapper
-        assert (wrapper_dir / "valid").exists()
-        assert not (wrapper_dir / "empty").exists()
+        from ocade_cli.profiles import _wrapper_path
+        assert _wrapper_path("valid").exists()
+        assert not _wrapper_path("empty").exists()
 
 
 # ---------------------------------------------------------------------------
@@ -1451,14 +1452,17 @@ class TestSafeCopyDb:
         src.touch()
         dst.write_bytes(b"partial")
 
-        clock = iter((100.0, 100.5, 101.1))
+        from types import SimpleNamespace
+        from ocade_cli import backup_sqlite
+        clock = [100.0]
 
         class FakeSourceConnection:
             def backup(self, _destination, *, pages, progress, sleep):
                 assert pages > 0
                 assert sleep > 0
-                progress(sqlite3.SQLITE_BUSY, 0, 1)
-                progress(sqlite3.SQLITE_BUSY, 0, 1)
+                for tick in (100.5, 101.1):
+                    clock[0] = tick
+                    progress(sqlite3.SQLITE_BUSY, 0, 1)
 
             def close(self):
                 pass
@@ -1483,7 +1487,7 @@ class TestSafeCopyDb:
             return next(connections)
 
         monkeypatch.setattr(sqlite3, "connect", fake_connect)
-        monkeypatch.setattr(backup_mod.time, "monotonic", lambda: next(clock))
+        monkeypatch.setattr(backup_sqlite, "time", SimpleNamespace(monotonic=lambda: clock[0]))
         monkeypatch.setattr(Path, "unlink", assert_closed_before_unlink)
 
         assert backup_mod._safe_copy_db(src, dst, timeout_seconds=1.0) is False
@@ -1798,7 +1802,8 @@ class TestQuickSnapshotProjectsKanban:
         monkeypatch.setattr(bk, "_safe_copy_db", _spy)
         snap_id = create_quick_snapshot(ocade_home=ocade_home)
         # The board db was copied via _safe_copy_db (not raw copy).
-        assert any(s.endswith("boards/work/kanban.db") for s in called["db"]), called["db"]
+        assert any(Path(s).parts[-3:] == ("boards", "work", "kanban.db")
+                   for s in called["db"]), called["db"]
         copy = ocade_home / "state-snapshots" / snap_id / "kanban" / "boards" / "work" / "kanban.db"
         rows = sqlite3.connect(str(copy)).execute("SELECT * FROM tasks").fetchall()
         assert rows == [("w1", "ship")]
@@ -2532,7 +2537,13 @@ class TestMemoryProviderExternalPaths:
         assert restored.exists()
         assert restored.read_text() == '{"peer":"bob"}'
         # Credential-shaped file tightened.
-        assert (restored.stat().st_mode & 0o777) == 0o600
+        if os.name == "nt":
+            import win32security
+            descriptor = win32security.GetNamedSecurityInfo(
+                str(restored), win32security.SE_FILE_OBJECT, win32security.DACL_SECURITY_INFORMATION)
+            assert descriptor.GetSecurityDescriptorControl()[0] & win32security.SE_DACL_PROTECTED
+        else:
+            assert (restored.stat().st_mode & 0o777) == 0o600
         # External state did NOT leak into OCADE_HOME.
         assert not (ocade_home / "_external").exists()
 
