@@ -100,7 +100,7 @@ test.runIf(process.platform === 'win32')('commit assembly preserves per-arch pac
   const { root, env, commit, release } = fixture(path.dirname(path.dirname(tools.makeappx)))
   try {
     const info = identity(root, env, 'bundled')
-    assert.throws(() => identity(root, env, 'store'), /Store.*stable/)
+    assert.throws(() => identity(root, env, 'store'), /Store.*release tags/)
     const inputs = {}
     for (const arch of ['x64', 'arm64']) {
       const file = makePackage(tools.makeappx, root, release, info, 'bundled', arch, env)
