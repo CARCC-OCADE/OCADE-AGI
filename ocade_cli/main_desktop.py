@@ -164,8 +164,8 @@ def _desktop_packaged_executable_in(release_dir: Path) -> Optional[Path]:
     """
     if sys.platform == "darwin":
         candidates = [
-            exe for app_name in ("OCADE", "Ocade") for exe_name in ("OCADE", "Ocade")
-            for exe in release_dir.glob(f"mac*/{app_name}.app/Contents/MacOS/{exe_name}")
+            exe for exe in release_dir.glob("mac*/*.app/Contents/MacOS/*")
+            if exe.name.casefold() == "ocade" and exe.parents[2].stem.casefold() == "ocade"
         ]
     elif sys.platform == "win32":
         candidates = [

@@ -326,8 +326,6 @@ class TestExposeCli:
         assert _launchers.expose_cli(create=False) == {"ok": True, "written": ["ocade-acp"]}
         assert acp.is_file() and not acp.is_symlink() and os.access(acp, os.X_OK)
         assert not dangling.exists()
-        assert not (extra / "ocade").exists()
-        assert not (wrapper_dir / "ocade").exists()
         if ocade == "foreign":
             assert (extra / "ocade").read_bytes() == foreign
         else:

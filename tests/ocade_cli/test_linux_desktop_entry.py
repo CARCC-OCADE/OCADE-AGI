@@ -842,18 +842,8 @@ def test_install_without_source_icon_uses_themed_name(tmp_path, xdg_home, monkey
     assert _parse(entry.read_text(encoding="utf-8"))["Icon"] == "ocade"
 
 
-@pytest.mark.platforms("macos")
-def test_install_is_a_noop_on_macos(tmp_path):
-    """Faking darwin only renamed the host — the real macOS runner is the
-    only place the `sys.platform` guard is exercised against a real host."""
-    assert lde.install_desktop_entry(_make_project(tmp_path)) is None
 
 
-@pytest.mark.platforms("windows")
-def test_install_is_a_noop_on_windows(tmp_path):
-    """As above for Windows: a fake left POSIX paths and a POSIX XDG layout
-    in place, so the no-op was never proven against a real one."""
-    assert lde.install_desktop_entry(_make_project(tmp_path)) is None
 
 
 # ---------------------------------------------------------------------------

@@ -1138,7 +1138,7 @@ def _is_bundled_payload(root: Path) -> bool:
 
 
 def _symlink_sealed_launchers(payload_bin) -> dict:
-    """Link ~/.local/bin/{ocade,ocade-agent,ocade-acp} at a sealed
+    """Link ~/.local/bin/{ocade,ocade-acp} at a sealed
     bundle's own prebuilt shims (macOS only).
 
     Symlinks, not copies: the shims are signed as part of the app bundle,
