@@ -599,8 +599,7 @@ def _publish_conveniences(root: Path, out_dir: Path, names, *, create: bool = Tr
         if (not create or target.exists() or target.is_symlink()) and not _owns_launcher(target, root):
             continue
         before = target.lstat().st_mtime_ns if target.exists() or target.is_symlink() else None
-        command = ([str(root / ".ocade/bin/ocade"), "--run-module", "run_agent"]
-                   if name == "ocade-agent" else [str(root / ".ocade/bin" / name)])
+        command = [str(root / ".ocade/bin" / name)]
         if _write_shell(target, command) is None:
             raise OSError(f"could not publish launcher {target}")
         published[target] = before != target.lstat().st_mtime_ns
@@ -942,7 +941,7 @@ def expose_cli(project_root: Path | None = None, *, create: bool = True) -> dict
                 dirs.append(directory)
         written = []
         for directory in dirs:
-            published = _publish_conveniences(root, directory, (*WINDOWS_BIN_LAUNCHERS, "ocade-agent"), create=create)
+            published = _publish_conveniences(root, directory, WINDOWS_BIN_LAUNCHERS, create=create)
             written.extend(path.name for path, changed in published.items() if changed)
         return {"ok": True, "written": written}
     except OSError as exc:
@@ -1157,7 +1156,7 @@ def _symlink_sealed_launchers(payload_bin) -> dict:
     written: list[str] = []
     try:
         link_dir.mkdir(parents=True, exist_ok=True)
-        for name in ("ocade", "ocade-agent", "ocade-acp"):
+        for name in WINDOWS_BIN_LAUNCHERS:
             source = payload_bin / name
             if not source.is_file():
                 continue
