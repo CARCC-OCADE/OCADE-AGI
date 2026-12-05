@@ -31,8 +31,15 @@ def _cpu_seconds(fn: Callable[[Any], Any], arg: Any, repeats: int) -> tuple[floa
     best, result = float("inf"), None
     for _ in range(repeats):
         start = time.thread_time()
-        result = fn(arg)
-        best = min(best, time.thread_time() - start)
+        elapsed, calls = 0.0, 0
+        # Windows thread CPU accounting advances in scheduler-sized ticks.
+        # Amortize multiple calls so a zero-tick small input cannot make a
+        # linear implementation appear infinitely slower at the large input.
+        while elapsed < 0.125:
+            result = fn(arg)
+            calls += 1
+            elapsed = time.thread_time() - start
+        best = min(best, elapsed / calls)
     return best, result
 
 

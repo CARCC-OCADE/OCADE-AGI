@@ -143,7 +143,11 @@ def test_bear_800_line_script_still_asks_a_human_in_manual_mode(gate):
 
 
 @pytest.mark.parametrize("command", [TEKNIUM_175, GREP_500], ids=["teknium-175", "grep-500"])
-def test_ordinary_long_scripts_are_not_hard_blocked(command, gate):
+def test_ordinary_long_scripts_are_not_hard_blocked(command, gate, monkeypatch):
+    from approval.detection import parser_budget
+    # Force exhaustion independently of improvements to pure scanner memoization.
+    monkeypatch.setattr(parser_budget, "MAX_SCAN_UNITS", 0)
+    monkeypatch.setattr(parser_budget, "SCAN_UNITS_PER_CHAR", 1)
     assert detect_hardline_command(command) == (False, None)
     callback = MagicMock(return_value="once")
     assert check_all_command_guards(command, "local", approval_callback=callback)["approved"] is True
