@@ -170,7 +170,7 @@ function buildManifest(
       windowsVersion: `0.0.${sequence}.0`,
       identity,
       bundleEnv: {},
-      publicBase: 'https://ocade-assets.carcc.com'
+      publicBase: 'https://releases.ocade.in'
     },
     packages: [
       {
@@ -192,7 +192,7 @@ function buildManifest(
   }
 }
 
-it('carries each install channel from Python publication checks into the source handoff', async (): Promise<void> => {
+it.each(['stable', 'canary'] as const)('carries %s from Python publication checks into the source handoff', async (channel): Promise<void> => {
   const temporary: string = fs.mkdtempSync(path.join(os.tmpdir(), 'checkout-channel-'))
   const origin: string = path.join(temporary, 'origin')
   const root: string = path.join(temporary, 'checkout')
@@ -283,7 +283,10 @@ it('carries each install channel from Python publication checks into the source 
     })
     const address: AddressInfo = server.address() as AddressInfo
     // Redirect only network transport. Selection, config, tag validation and Git are real.
-    fs.cpSync(path.join(repository, 'ocade_cli'), path.join(root, 'ocade_cli'), { recursive: true })
+    fs.cpSync(path.join(repository, 'ocade_cli'), path.join(root, 'ocade_cli'), {
+      recursive: true,
+      filter: (source: string): boolean => !source.split(path.sep).includes('__pycache__') && !source.endsWith('.pyc')
+    })
     fs.writeFileSync(
       path.join(root, 'transport.py'),
       `import sys, os
@@ -299,7 +302,7 @@ def install():
     passthrough = original_build().open
     def local(request, *args, **kwargs):
         parsed = urlsplit(request.full_url if isinstance(request, urllib.request.Request) else request)
-        assert parsed.hostname in ('ocade-assets.carcc.com', 'api.github.com')
+        assert parsed.hostname in ('releases.ocade.in', 'api.github.com')
         url = 'http://127.0.0.1:${address.port}' + parsed.path + ('?' + parsed.query if parsed.query else '')
         # ChannelReader compares response.geturl() against the ORIGINAL request url:
         # wrap so the redirect detector still sees the un-rewritten authority.
@@ -411,75 +414,75 @@ if not getattr(urllib.request, '_ocade_loopback', False):
     fs.mkdirSync(path.join(root, '.ocade', 'bin'), { recursive: true })
     fs.writeFileSync(path.join(root, '.ocade', 'bin', 'ocade.exe'), '')
 
-    for (const channel of ['stable', 'canary'] as const) {
-      await setChannel(channel)
-      const sha: string = commits[channel === 'stable' ? 1 : 2]
-      const checked: unknown = await strategy.check()
-      expect(checked, JSON.stringify({ checked, requests })).toMatchObject({
-        supported: true,
-        channel,
-        targetSha: sha,
-        updateAvailable: true
-      })
-      fs.rmSync(scriptDirectory, { recursive: true, force: true })
-      expect(await strategy.apply()).toMatchObject({ manual: true, command: `ocade update --channel ${channel}` })
-      deps.resolveUpdaterBinary = (): string => path.join(temporary, 'frozen-updater')
-      expect(await strategy.apply()).toMatchObject({ manual: true, command: `ocade update --channel ${channel}` })
-      expect(spawned).toHaveLength(0)
-      fs.mkdirSync(scriptDirectory, { recursive: true })
-      fs.writeFileSync(script, '')
-      expect(await strategy.apply()).toMatchObject({ ok: true, handedOff: true })
-      const handoff: (typeof spawned)[number] | undefined = spawned.pop()
-      // The update ran and released its claim; the next apply starts clean.
-      fs.rmSync(markerPath(home), { force: true })
-      expect(handoff?.args).toContain(script)
-      expect(handoff?.args).toContain(channel)
-      expect(handoff?.args).toContain(process.platform === 'win32' ? '-Channel' : '--channel')
-      expect(handoff?.args).not.toContain('--branch')
-      expect(handoff?.args).not.toContain('-Branch')
-      expect(handoff?.command).not.toBe(deps.resolveUpdaterBinary())
-      expect(handoff?.options.env?.OCADE_HOME).toBe(home)
-      expect(handoff?.options.env?.OCADE_INSTALL_ROOT).toBe(root)
-      expect(handoff?.options.env?.PYTHONPATH).toBe('')
-      expect(handoff?.options.env?.PYTHONHOME).toBe('')
-      expect(handoff?.options.env?.OCADE_RUNTIME_DIR).toBeUndefined()
-      deps.resolveUpdaterBinary = (): null => null
-      expect(git(['rev-parse', 'HEAD'], root)).toBe(commits[3])
-      git(['checkout', '--detach', sha], root)
-      expect(await strategy.check()).toMatchObject({ targetSha: sha, updateAvailable: false })
-      git(['checkout', 'feature/gui'], root)
-    }
-
-    // The R2 record, not GitHub metadata, decides availability: retire the
-    // canary object and the resolver must fail closed before any handoff.
-    responses.delete(`/releases/channels/canary.json`)
-    vi.mocked(deps.stopBackendsForUpdate).mockClear()
-    expect(await strategy.apply()).toMatchObject({ ok: false, error: 'release-unavailable' })
-    expect(deps.stopBackendsForUpdate).not.toHaveBeenCalled()
-    expect(spawned).toHaveLength(0)
-    await setChannel('main')
-    expect(await readSourceUpdate({ python, git: 'git', updateRoot: root, ocadeHome: home })).toMatchObject({
+    await setChannel(channel)
+    const sha: string = commits[channel === 'stable' ? 1 : 2]
+    const checked: unknown = await strategy.check()
+    expect(checked, JSON.stringify({ checked, requests })).toMatchObject({
       supported: true,
-      branch: 'feature/gui',
-      targetSha: commits[3],
-      updateAvailable: false
+      channel,
+      targetSha: sha,
+      updateAvailable: true
     })
-    const count: number = requests.length
-    expect(await strategy.check()).toMatchObject({
-      branch: 'feature/gui',
-      targetSha: commits[3],
-      updateAvailable: false
-    })
-    expect(await strategy.apply()).toMatchObject({ ok: true, handedOff: true })
-    expect(spawned.pop()?.args).toEqual(
-      expect.arrayContaining([process.platform === 'win32' ? '-Branch' : '--branch', 'feature/gui'])
-    )
-    fs.rmSync(markerPath(home), { force: true })
     fs.rmSync(scriptDirectory, { recursive: true, force: true })
-    expect(await strategy.apply()).toMatchObject({ manual: true, command: 'ocade update --branch feature/gui' })
-    // main IS the git branch: re-resolving it reads no channel record and makes no
-    // GitHub or artifact request, so a WAF that 403s the record can't stop the update.
-    expect(requests.slice(count)).toEqual([])
+    expect(await strategy.apply()).toMatchObject({ manual: true, command: `ocade update --channel ${channel}` })
+    deps.resolveUpdaterBinary = (): string => path.join(temporary, 'frozen-updater')
+    expect(await strategy.apply()).toMatchObject({ manual: true, command: `ocade update --channel ${channel}` })
+    expect(spawned).toHaveLength(0)
+    fs.mkdirSync(scriptDirectory, { recursive: true })
+    fs.writeFileSync(script, '')
+    expect(await strategy.apply()).toMatchObject({ ok: true, handedOff: true })
+    const handoff: (typeof spawned)[number] | undefined = spawned.pop()
+    // The update ran and released its claim; the next apply starts clean.
+    fs.rmSync(markerPath(home), { force: true })
+    expect(handoff?.args).toContain(script)
+    expect(handoff?.args).toContain(channel)
+    expect(handoff?.args).toContain(process.platform === 'win32' ? '-Channel' : '--channel')
+    expect(handoff?.args).not.toContain('--branch')
+    expect(handoff?.args).not.toContain('-Branch')
+    expect(handoff?.command).not.toBe(deps.resolveUpdaterBinary())
+    expect(handoff?.options.env?.OCADE_HOME).toBe(home)
+    expect(handoff?.options.env?.OCADE_INSTALL_ROOT).toBe(root)
+    expect(handoff?.options.env?.PYTHONPATH).toBe('')
+    expect(handoff?.options.env?.PYTHONHOME).toBe('')
+    expect(handoff?.options.env?.OCADE_RUNTIME_DIR).toBeUndefined()
+    deps.resolveUpdaterBinary = (): null => null
+    expect(git(['rev-parse', 'HEAD'], root)).toBe(commits[3])
+    git(['checkout', '--detach', sha], root)
+    expect(await strategy.check()).toMatchObject({ targetSha: sha, updateAvailable: false })
+    git(['checkout', 'feature/gui'], root)
+
+    if (channel === 'canary') {
+      // The R2 record, not GitHub metadata, decides availability: retire the
+      // canary object and the resolver must fail closed before any handoff.
+      responses.delete(`/releases/channels/canary.json`)
+      vi.mocked(deps.stopBackendsForUpdate).mockClear()
+      expect(await strategy.apply()).toMatchObject({ ok: false, error: 'release-unavailable' })
+      expect(deps.stopBackendsForUpdate).not.toHaveBeenCalled()
+      expect(spawned).toHaveLength(0)
+      await setChannel('main')
+      expect(await readSourceUpdate({ python, git: 'git', updateRoot: root, ocadeHome: home })).toMatchObject({
+        supported: true,
+        branch: 'feature/gui',
+        targetSha: commits[3],
+        updateAvailable: false
+      })
+      const count: number = requests.length
+      expect(await strategy.check()).toMatchObject({
+        branch: 'feature/gui',
+        targetSha: commits[3],
+        updateAvailable: false
+      })
+      expect(await strategy.apply()).toMatchObject({ ok: true, handedOff: true })
+      expect(spawned.pop()?.args).toEqual(
+        expect.arrayContaining([process.platform === 'win32' ? '-Branch' : '--branch', 'feature/gui'])
+      )
+      fs.rmSync(markerPath(home), { force: true })
+      fs.rmSync(scriptDirectory, { recursive: true, force: true })
+      expect(await strategy.apply()).toMatchObject({ manual: true, command: 'ocade update --branch feature/gui' })
+      // main IS the git branch: re-resolving it reads no channel record and makes no
+      // GitHub or artifact request, so a WAF that 403s the record can't stop the update.
+      expect(requests.slice(count)).toEqual([])
+    }
   } finally {
     vi.restoreAllMocks()
     vi.unstubAllEnvs()

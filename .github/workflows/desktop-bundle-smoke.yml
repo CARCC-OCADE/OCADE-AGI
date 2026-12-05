@@ -5,7 +5,7 @@ on:
   # pushed ref (the ref this is dispatched on): `gh workflow run
   # desktop-bundle-smoke.yml --ref <test-branch> -f platform=win32 -f arch=x64
   # -f format=msix -f sha=<built commit> -f commit-build=true
-  # -f public-base=https://ocade-assets.carcc.com/`. No rebuild per test.
+  # -f public-base=https://releases.ocade.in/`. No rebuild per test.
   workflow_dispatch:
     inputs:
       platform: {required: true, type: string}
@@ -301,9 +301,9 @@ jobs:
     name: Windows install and chat
     needs: validate
     if: inputs.platform == 'win32'
-    runs-on: ${{ inputs.arch == 'arm64' && 'windows-latest-32-arm-core' || 'windows-2025' }}
-    # windows-11-arm runners are much slower (the dependency install alone runs 12+ minutes and
-    # the MSIX leg exceeds 30 total); x64 legs complete in ~14.
+    runs-on: ${{ inputs.arch == 'arm64' && 'windows-11-arm' || 'windows-2025' }}
+    # Use the available standard hosted ARM runner. Its dependency install can take
+    # 12+ minutes and the MSIX leg exceeds 30 total; retain the full 45-minute budget.
     timeout-minutes: 45
     cache-mode: read
     outputs:
