@@ -36,6 +36,7 @@ import tempfile
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 SNAPSHOT = ROOT / "tests" / "fixtures" / "prompt_surface"
@@ -47,7 +48,7 @@ MODELS = {
     "claude": "anthropic/claude-sonnet-4.5",
     "gpt": "openai/gpt-5",
     "gemini": "google/gemini-2.5-pro",
-    "ocade": "carcc/hermes-4-405b",
+    "ocade": "NousResearch/Hermes-4-405B",
 }
 # (surface, platform, model family, cwd is a code workspace). Model names gate guidance blocks
 # and the patch dialect, so the matrix runs on cli; one row per other surface catches its hint
@@ -80,10 +81,8 @@ def _pin_environment() -> None:
     socket.socket.connect = refuse  # type: ignore[method-assign]
     socket.create_connection = refuse  # type: ignore[assignment]
     socket.getaddrinfo = refuse  # type: ignore[assignment]
-    # Third-party packages pick a native backend at import time from ``sys.platform``
-    # (psutil loads ``_pslinux`` and its POSIX-only imports); load them for the real host first.
-    import psutil
-    sys.platform = "linux"  # skills index ``platforms:`` gate
+    # Pin only prompt/index presentation filters. Native imports must retain the real host;
+    # changing global sys.platform makes Windows import POSIX-only fcntl backends.
 
     import ocade_time
     ocade_time.now = lambda: FIXED_NOW  # type: ignore[assignment]
@@ -91,7 +90,11 @@ def _pin_environment() -> None:
     # read credentials, binaries and the tool store, which vary by host and would hide schemas.
     import tools.registry as registry_module
     registry_module._check_fn_cached = lambda _fn: True  # type: ignore[assignment]
+    presentation_sys = SimpleNamespace(**{**vars(sys), "platform": "linux"})
     from agent import skill_utils
+    skill_utils.sys = presentation_sys
+    from agent import prompt_builder
+    prompt_builder.sys = presentation_sys
     skill_utils._ENV_DETECT_CACHE.update({"docker": False, "s6": False})
     # The toolchain probe line reports the host's python/node/pip; it is environment, not code.
     from agent import environment_probe as env_probe

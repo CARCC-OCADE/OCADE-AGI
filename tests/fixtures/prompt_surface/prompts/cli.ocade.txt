@@ -84,7 +84,7 @@ Only proceed without loading a skill if genuinely none are relevant to the task.
 Active Ocade profile: default. Other profiles (if any) live under <OCADE_HOME>/profiles/<name>/. Each profile has its own skills/, plugins/, cron/, and memories/ that affect a different session than this one. Do not modify another profile's skills/plugins/cron/memories unless the user explicitly directs you to.
 
 Conversation started: Thursday, January 15, 2026 (UTC, UTC+00:00)
-Model: carcc/hermes-4-405b
+Model: NousResearch/Hermes-4-405B
 Platform: cli
 
 # Ocade runtime environment
