@@ -30,6 +30,9 @@ overrides:
   vitest: 4.1.12
   '@vitest/mocker': 4.1.12
 
+patchedDependencies:
+  '@mapbox/node-pre-gyp@1.0.11': 2c041e53fa0f0c795bf1afe68cf87797993318abf78819b36d25730e8c80e5cf
+
 importers:
 
   .:
@@ -7462,7 +7465,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@mapbox/node-pre-gyp@1.0.11(encoding@0.1.13)(supports-color@10.2.2)':
+  '@mapbox/node-pre-gyp@1.0.11(patch_hash=2c041e53fa0f0c795bf1afe68cf87797993318abf78819b36d25730e8c80e5cf)(encoding@0.1.13)(supports-color@10.2.2)':
     dependencies:
       detect-libc: 2.1.2
       https-proxy-agent: 5.0.1(supports-color@10.2.2)
@@ -10147,7 +10150,7 @@ snapshots:
 
   get-windows@9.3.0(encoding@0.1.13)(supports-color@10.2.2):
     optionalDependencies:
-      '@mapbox/node-pre-gyp': 1.0.11(encoding@0.1.13)(supports-color@10.2.2)
+      '@mapbox/node-pre-gyp': 1.0.11(patch_hash=2c041e53fa0f0c795bf1afe68cf87797993318abf78819b36d25730e8c80e5cf)(encoding@0.1.13)(supports-color@10.2.2)
       node-addon-api: 8.9.2
       node-gyp: 10.3.1(supports-color@10.2.2)
     transitivePeerDependencies:

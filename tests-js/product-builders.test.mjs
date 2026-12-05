@@ -400,6 +400,16 @@ function webappSource(source) {
   put(source, 'web/package.json', '{"name":"web"}')
 }
 
+test('a prepared Webapp carries its managed dependency patches', async () => {
+  const { mirrorWebappInputs } = await import('../apps/desktop/scripts/build-webapp.mjs')
+  const source = fixture()
+  const workspace = fixture()
+  webappSource(source)
+  put(source, 'patches/native.patch', 'dependency compatibility patch\n')
+  mirrorWebappInputs(source, workspace)
+  expect(readFileSync(path.join(workspace, 'patches/native.patch'), 'utf8')).toBe('dependency compatibility patch\n')
+})
+
 test('the Webapp receipt certifies its checkout inputs, not the workspace it compiled in', async () => {
   const { productCurrent } = await import('../scripts/build/freshness.mjs')
   const { buildWebapp } = await import('../scripts/build/webapp.mjs')

@@ -51,6 +51,7 @@ async function nativeProof() {
     'apps/desktop/assets/msix-manifest.xml',
     ...['before-build', 'gen-msix-manifest', 'mac-sign', 'mac-sign-cache', 'payload-digests', 'write-build-stamp', 'bundle-env', 'utils']
       .map(name => `apps/desktop/scripts/${name}.mjs`),
+    'apps/desktop/scripts/mac-icon.cjs',
     'scripts/msix-shared.mjs', 'scripts/release-content-types.json', 'scripts/build/python.mjs',
     'scripts/bundles/desktop_prepare.py', 'ocade_cli/release_channels.py', 'ocade_cli/__init__.py',
     // desktop_prepare -> scripts.releases.versioning -> semver + ocade_cli.update_channel -> pm:

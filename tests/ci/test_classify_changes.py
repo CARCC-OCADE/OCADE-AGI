@@ -89,6 +89,10 @@ def _lanes(python=False, frontend=False, site=False, scan=False, deps=False, uv_
 
 
 CASES = {
+    "dependency patch → frontend and native build inputs": (
+        ["patches/native.patch"],
+        _lanes(frontend=True, docker=True, nix=True),
+    ),
     # source_build runs it on every source update, and the Desktop build steps
     # through the same compilers (tests/ci/test_update_ci_routing.py).
     "shared JS builder → frontend + both update suites": (
