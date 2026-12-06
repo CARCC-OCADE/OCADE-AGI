@@ -727,6 +727,114 @@
       "sha256": "54176cf84b6ca56537f3904a57646783dc6b59021bd1a6c57a90b609e3ca7910",
       "bytes": 175,
       "scope": "2026-12-06 Linux continuation; original native lanes and final-main acceptance pending"
+    },
+    {
+      "artifact": "secrets-history-current.log",
+      "sha256": "9a906ab49f5773370b3e4f49a979277f155c62eb16a406b13836d1efe3726538",
+      "bytes": 179,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "secrets-new-commit.log",
+      "sha256": "58847813a2ad99ea187cd1f9e2daf59f908987eb6c2d4bb3e2e74244ad3c0714",
+      "bytes": 173,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "osv-hosted-current.log",
+      "sha256": "9500eb172dd27fd7274a78c80524425dc42ca8a1612092b8fc65222ad593441b",
+      "bytes": 36102,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "nix-new-deps-hash.log",
+      "sha256": "685fd05405518e951df005cdd5a0ba1c8e6cb81326c2593a6b856d8642f87670",
+      "bytes": 359762,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "nix-current-flake.log",
+      "sha256": "34c3adbc4334bb4a176a0d47d330fc20b53cbe0dd7a7b5a414d1f94cb2316bf9",
+      "bytes": 2297545,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "termux-current-prebuilt.log",
+      "sha256": "e5991107f0b23712dd2cd1554b1cba20771c64bc91a2dabb3294ceb2e63af36b",
+      "bytes": 280745,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "root-js-final.log",
+      "sha256": "9ed0e18cbb6e191b10dfa328b286eae09dd79c3718bda0d30854400c614f43de",
+      "bytes": 60966,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "approval-and-updater-current.log",
+      "sha256": "95149ae7dbedb8e5cee890924435f181462cd7693cf3c3dc6d49d5ef12b1f6a8",
+      "bytes": 1386,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "approval-budget-hardline-fixed.log",
+      "sha256": "20c4a4dffb14ff40b0a23d02792cb199531bea8c3f53363a185ca1d795ade90c",
+      "bytes": 957,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "approval-incomplete-final.log",
+      "sha256": "16f25bae7d63cdad53f59c193c93d57dc6f2343968b77ab6da0d3c07678fa55f",
+      "bytes": 979,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "followup-check.log",
+      "sha256": "5bedb63938202b978ce29ac379bb9fa54240412276ce114d82184406a4721681",
+      "bytes": 118,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "production-index-migration.json",
+      "sha256": "cbf96d76e4052b11a65bb89ac444a2a2dd99e868e5ed6ed45f81e97731fff196",
+      "bytes": 565,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "production-post-index-0.json",
+      "sha256": "9538badcdf44dce5e9530f9bbefffc3fb4940a563e7cc43b2e2c5fc70225f2be",
+      "bytes": 1557,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "production-post-index-1.json",
+      "sha256": "6578f98001177fc96819abe736585254d035efa93efb1aa5bcb5c497a9eeb614",
+      "bytes": 6786,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "production-post-index-2.json",
+      "sha256": "ba962164e1dd0f1280cb81b052d3a10c5e7bd2531c386ca554edacd6a910eb6f",
+      "bytes": 24355,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "migrations-post-index.json",
+      "sha256": "f9ddd1d7d6cecdccad202ca9a7be9ad51a04c1218010d1b6179e19d584009a18",
+      "bytes": 11837,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "linux-computer-doctor.json",
+      "sha256": "f93ebbd1dc06eb172a0a6dd3ed06d263d055acf6123fa7952fe9e31665b4dbc9",
+      "bytes": 1977,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "tui-final.log",
+      "sha256": "6b45915e44ca90934d7774a9882ec049a8d85a9a51e264e5df37e466d92ce7ea",
+      "bytes": 3959,
+      "scope": "Full prepared Linux TUI run: 269 files, 2076 passed, zero failures/skips"
     }
   ]
 }

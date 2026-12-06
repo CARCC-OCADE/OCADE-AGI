@@ -211,7 +211,7 @@
       "id": "QA-04",
       "requirement": "Security disposition and dependency verification",
       "status": "partial",
-      "evidence_or_blocker": "npm audit zero; filelock/glob remediated locally. OSV network query blocked; CodeQL alert API returns 403; chrono maintenance finding remains."
+      "evidence_or_blocker": "Hosted OSV reduced 32 advisories to one inactive chrono maintenance finding. npm audit zero. CodeQL alert API 403. Full security disposition incomplete."
     },
     {
       "id": "QA-05",
@@ -242,6 +242,12 @@
       "requirement": "Final release commit and production report with verified artifact URLs",
       "status": "pending",
       "evidence_or_blocker": "Report records actual incomplete status; no final launch SHA or installer URLs yet."
+    },
+    {
+      "id": "INFRA-13",
+      "requirement": "Cover operational actor foreign keys with valid indexes",
+      "status": "verified",
+      "evidence_or_blocker": "Production migration 20261206100231 applied; three valid/ready indexes independently queried; performance advisor has no unindexed foreign keys."
     }
   ]
 }

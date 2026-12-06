@@ -2,6 +2,30 @@
 
 ## Production integration continuation — 2026-12-06
 
+Follow-up evidence on pushed repair checkpoint `3a45ad4105e1e2c8e9fb5ff146033f1fc9e11d13`:
+
+- Hosted OSV run `47635677930` independently confirms **31/32 prior advisories resolved**. The sole remaining
+  finding is inactive locked chrono `RUSTSEC-2026-0543`, with no patched release. Gate remains failed; no ignore added.
+- Full local and hosted root JavaScript suites each pass **320 tests, one host skip**. The local signal checks run
+  under a task-local child reaper because the container's PID 1 retains zombies. Assertions and deadlines are unchanged.
+- Full human-only approval suite passes **22 tests**. The fallback matrix now explicitly exhausts its test-local parser
+  budget instead of relying on a historical padding threshold; the production budget is unchanged. All eight matrix
+  cases pass, including their no-callback hard-refusal assertions.
+- Production Supabase migration `20261206100231` adds three actor foreign-key indexes on zero/three-row operational
+  tables, with short lock and statement deadlines. Catalog readback proves each index valid/ready. Performance advisor:
+  zero unindexed foreign keys. No customer records, grants or policies changed. Security advisor still reports existing
+  definer-function review items and disabled leaked-password protection; those are not represented as resolved.
+- Hosted Nix produced the new measured pnpm-store hash; copied that exact value into `nix/pnpm-deps-hash`. The full
+  Nix rerun remains required. Hosted Termux's root tests pass, then its TUI check exposes a stale generated key order;
+  regenerated the two-line ordering change and independently passed `i18n:keys:check`. Full prepared Linux TUI:
+  **269 files, 2,076 passed, zero failed/skipped**. Earlier missing Ink build/Python PATH runs are not counted as passes.
+- Current branch cloud receipts include passing repository guards, docs, bootstrap protocols, Python lints, native macOS
+  frontend contracts, real SSH/Docker integration and Rust tests. Aggregate, full native/Python lanes and security review
+  are still incomplete. PR 16 remains draft; no main merge or new website deployment.
+- The pinned Linux driver launches and reports supported platform/active MCP session, but X11 inspection/injection and
+  capture fail because the display is unreachable. Shared desktop initialization also failed. This is not Linux interactive
+  acceptance and does not demonstrate website-to-computer execution.
+
 Work is direct, without subagents. Source checkpoint on entry: `5fe3b68f0e007db93c634f3253f98bcc58954512`.
 Launch remains unaccepted. The original checklist now has **131/663 records (19.76%)** with scoped local evidence;
 this adds 50 records, including repeated lane failures, not 50 independently completed product features.

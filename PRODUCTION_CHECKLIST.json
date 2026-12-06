@@ -5965,7 +5965,7 @@
   },
   "latest_cloud_main_sha": "9f6242b8a939002dfa8fce7856db3f0f710a5048",
   "latest_cloud_main_run": 47407253409,
-  "latest_branch_reviewed_sha": "f49860e96574378796487f914a1a4f4fec47e9fe",
+  "latest_branch_reviewed_sha": "3a45ad4105e1e2c8e9fb5ff146033f1fc9e11d13",
   "latest_security_counts": {
     "open": 1819,
     "severity": {
@@ -7802,10 +7802,10 @@
     2,
     1
   ],
-  "latest_branch_ci_run": 47527816913,
+  "latest_branch_ci_run": 47635677778,
   "latest_branch_ci_failed_jobs": 11,
-  "latest_observed_ci_run": 47561910462,
-  "latest_observed_ci_state": "queued/incomplete; no final main acceptance",
+  "latest_observed_ci_run": 47635677778,
+  "latest_observed_ci_state": "in progress; scoped jobs green; OSV blocks on chrono; Nix dependency hash and TUI key order corrected locally",
   "recorded_checklist_progress": {
     "total_records": 663,
     "local_validated_records": 131,
@@ -7815,16 +7815,11 @@
   "deadline_client_date": "2026-12-06",
   "final_launch_sha": null,
   "latest_osv": {
-    "run": 47562367403,
-    "commit": "23c2466cc1f900a4b03c86fdcfe9465aed7e000a",
-    "total_advisories": 32,
-    "packages": 3,
-    "critical": 0,
-    "high": 0,
-    "medium": 6,
-    "low": 25,
-    "unknown": 1,
-    "fixable_advisories": 31,
-    "state": "failed; remediation and verification pending"
+    "run_id": 47635677930,
+    "commit": "3a45ad4105e1e2c8e9fb5ff146033f1fc9e11d13",
+    "advisory_count": 1,
+    "remaining": "RUSTSEC-2026-0543: chrono 0.4.45, unmaintained; absent from all-target/all-feature active tree; no patched release; no ignore",
+    "resolved_since_prior": 31,
+    "evidence": "osv-hosted-current.log"
   }
 }
