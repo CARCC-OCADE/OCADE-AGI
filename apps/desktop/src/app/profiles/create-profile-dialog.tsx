@@ -16,12 +16,12 @@ import { Field, FieldHint } from '@/components/ui/field'
 import { SanitizedInput } from '@/components/ui/sanitized-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { createProfile, updateProfileSoul } from '@/ocade'
 import { useI18n } from '@/i18n'
 import { dropBrowserProfilePrefs } from '@/lib/browser-profile-prefs'
 import { AlertTriangle } from '@/lib/icons'
 import { slug } from '@/lib/sanitize'
 import { shellCopy } from '@/lib/shell-copy'
+import { createProfile, updateProfileSoul } from '@/ocade'
 import type { ProfileInfo } from '@/types/ocade'
 
 export function isValidProfileName(name: string): boolean {

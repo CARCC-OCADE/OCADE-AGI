@@ -1,6 +1,6 @@
 import type { OcadeGitBranch, OcadeGitWorktree } from '@/global'
-import type { ProjectInfo, SessionInfo } from '@/ocade'
 import { normalize } from '@/lib/text'
+import type { ProjectInfo, SessionInfo } from '@/ocade'
 
 import { rankSessions } from '../order'
 

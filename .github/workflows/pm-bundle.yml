@@ -73,10 +73,9 @@ jobs:
           - label: win32-x64
             runner: windows-2025
           - label: win32-arm64
-            # 8 cores: the native dependency build is not core-bound. "Prepare native
-            # payload dependencies" took 980 s warm / 1235 s cold on 8 cores, 904 / 1085 s
-            # on 16 and 900-1001 s on 32 (benchmark runs 46730071083, 46771413306).
-            runner: windows-latest-8-core-arm
+            # Use the public native ARM64 runner already verified by tests-os.
+            # The larger-runner label leaves this repository's bundle queued.
+            runner: windows-11-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -8,9 +8,9 @@ import { AssistantRuntimeProvider } from '@assistant-ui/react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { OcadeGateway } from '@/ocade'
 import { useIncrementalExternalStoreRuntime } from '@/lib/incremental-external-store-runtime'
 import { queryClient } from '@/lib/query-client'
+import type { OcadeGateway } from '@/ocade'
 import type * as GatewayStore from '@/store/gateway'
 import { $sessions, _resetSessionOwnerHintsForTests, setSessionOwnerHint } from '@/store/session'
 

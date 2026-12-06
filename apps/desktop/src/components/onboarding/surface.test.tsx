@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { OverlayView } from '@/app/overlays/overlay-view'
-import type * as OcadeApi from '@/ocade'
 import { en } from '@/i18n/en'
+import type * as OcadeApi from '@/ocade'
 import { $desktopOnboarding, type DesktopOnboardingState, type OnboardingContext } from '@/store/onboarding'
 import { markOnboardingDecided } from '@/store/onboarding-presence'
 import { $shellChoice } from '@/store/shell-variant'

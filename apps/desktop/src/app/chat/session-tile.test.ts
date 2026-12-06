@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { OcadeConnection } from '@/global'
-import { getSession } from '@/ocade'
 import { createClientSessionState } from '@/lib/chat-runtime'
+import { getSession } from '@/ocade'
 import { clearSessionDraft, stashSessionDraft } from '@/store/composer'
 import { $gatewaySwitching } from '@/store/gateway-switch'
 import { $activeGatewayProfile, $profiles } from '@/store/profile'

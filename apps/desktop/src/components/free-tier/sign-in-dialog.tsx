@@ -14,9 +14,9 @@ import {
   DialogTitle,
   preventCloseButtonAutoFocus
 } from '@/components/ui/dialog'
-import { getGlobalModelOptions } from '@/ocade'
 import { type Translations, useI18n } from '@/i18n'
 import { CheckCircle2, Loader2 } from '@/lib/icons'
+import { getGlobalModelOptions } from '@/ocade'
 import {
   $freeTierStatus,
   FREE_TIER_MODEL,

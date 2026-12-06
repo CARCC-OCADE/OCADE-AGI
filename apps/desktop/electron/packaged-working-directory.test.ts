@@ -104,9 +104,12 @@ test.skipIf(process.platform !== 'win32')(
               setup(builder) {
                 builder.onResolve({ filter: /^electron$/ }, () => ({ path: 'electron', namespace: 'fixture' }))
                 builder.onResolve({ filter: /^\.\/main$/ }, () => ({ path: 'main', namespace: 'fixture' }))
+                builder.onResolve({ filter: /^\.\/companion\/main$/ }, () => ({ path: 'companion', namespace: 'fixture' }))
                 builder.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path: name }) => ({
                   contents:
-                    name === 'electron'
+                    name === 'companion'
+                      ? 'export function startCompanion() {}'
+                      : name === 'electron'
                       ? `export const app = { isPackaged: ${packaged} }; export const session = {}`
                       : [
                           `import { spawn } from 'node:child_process'`,

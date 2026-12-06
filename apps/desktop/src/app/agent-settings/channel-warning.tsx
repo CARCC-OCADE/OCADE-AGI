@@ -1,6 +1,6 @@
-import type { MessagingPlatformsResponse } from '@/ocade'
 import { AlertTriangle } from '@/lib/icons'
 import { platformStatusTone } from '@/lib/platform-status'
+import type { MessagingPlatformsResponse } from '@/ocade'
 
 import { useOverviewActionsCopy } from './overview-actions-copy'
 

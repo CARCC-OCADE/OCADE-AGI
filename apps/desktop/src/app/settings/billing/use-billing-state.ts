@@ -1,5 +1,5 @@
-import { gaugeScope, gaugeTitle, PAYMENT_PAUSE_REASON } from '@ocade/shared'
 import { useStore } from '@nanostores/react'
+import { gaugeScope, gaugeTitle, PAYMENT_PAUSE_REASON } from '@ocade/shared'
 import { useQuery } from '@tanstack/react-query'
 
 import type { Translations } from '@/i18n'

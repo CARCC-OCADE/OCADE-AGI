@@ -102,14 +102,14 @@
     {
       "id": "COMP-05",
       "requirement": "Tray lifecycle, active status, STOP, Pause, Take Over and Disconnect",
-      "status": "pending",
-      "evidence_or_blocker": "Complete Companion behavior and customer tests pending."
+      "status": "partial",
+      "evidence_or_blocker": "Explicit native tray connection mode implemented with native consent and existing tray-host watcher; mocked UI cancellation verified. Task controls and real lifecycle acceptance remain pending."
     },
     {
       "id": "COMP-06",
       "requirement": "Account pairing, per-device keys, encryption and revocation",
       "status": "partial",
-      "evidence_or_blocker": "Existing production P-256 enrollment protocol located; no new Companion live pairing demonstrated."
+      "evidence_or_blocker": "Production P-256 protocol reused by connection client; independent signature, encrypted restoration, command-refusal and offline revocation contracts pass. Real OS keychains, live account pairing and rotation remain unverified."
     },
     {
       "id": "COMP-07",

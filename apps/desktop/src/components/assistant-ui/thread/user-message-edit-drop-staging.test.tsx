@@ -11,8 +11,8 @@ import {
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { OcadeGateway } from '@/ocade'
 import { useIncrementalExternalStoreRuntime } from '@/lib/incremental-external-store-runtime'
+import type { OcadeGateway } from '@/ocade'
 import { $notifications, clearNotifications } from '@/store/notifications'
 
 import { assistantMessage, stubThreadEnvironment, stubThreadViewportSize, userMessage } from '../test-utils'

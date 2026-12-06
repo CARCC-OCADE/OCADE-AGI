@@ -1,5 +1,5 @@
-import { gaugeTitle } from '@ocade/shared'
 import { useStore } from '@nanostores/react'
+import { gaugeTitle } from '@ocade/shared'
 import { useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router'
 

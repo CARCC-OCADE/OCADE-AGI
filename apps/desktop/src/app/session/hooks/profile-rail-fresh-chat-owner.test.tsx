@@ -1,13 +1,13 @@
-import { type GatewayEvent, registryBackendScopeKey } from '@ocade/shared'
 import { useStore } from '@nanostores/react'
+import { type GatewayEvent, registryBackendScopeKey } from '@ocade/shared'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { useEffect, useMemo, useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 
 import { createSessionRpcDispatcher } from '@/app/contrib/session-rpc-dispatcher'
 import { prepareDefaultNewSession } from '@/app/session/new-session-route'
-import { getSession } from '@/ocade'
 import { stampRowsWithOwningConnection } from '@/lib/session-owner-stamp'
+import { getSession } from '@/ocade'
 import { $defaultProfileRoute } from '@/store/default-profile'
 import {
   activeGateway,

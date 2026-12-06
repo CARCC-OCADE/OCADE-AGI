@@ -14,7 +14,6 @@ import { createGatewayEventDedupe } from '@/app/gateway/gateway-event-dedupe'
 import { reportStartupLatency } from '@/app/gateway/report-startup-latency'
 import { shouldApplyPostBootProgressError } from '@/components/boot-failure-reauth'
 import type { DesktopBootProgress, OcadeConnection, OcadeWindowState } from '@/global'
-import { OcadeGateway } from '@/ocade'
 import { translateNow } from '@/i18n'
 import { bootStepCopy } from '@/lib/boot-copy'
 import { desktopDefaultCwd } from '@/lib/desktop-fs'
@@ -28,6 +27,7 @@ import {
   withPausableTimeout,
   withTimeout
 } from '@/lib/with-timeout'
+import { OcadeGateway } from '@/ocade'
 import {
   $desktopBoot,
   applyDesktopBootProgress,

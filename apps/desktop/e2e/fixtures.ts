@@ -223,6 +223,9 @@ export function buildAppEnv(sandbox: Sandbox, extra: Record<string, string> = {}
     OCADE_DESKTOP_ISOLATED_BACKEND: '1',
     HOME: sandbox.root,
     OCADE_DESKTOP_OCADE_ROOT: REPO_ROOT,
+    // PM keeps CI interpreters outside the checkout. Select the harness runtime
+    // explicitly; source resolution deliberately never guesses a PATH Python.
+    ...(process.env.OCADE_PYTHON ? { OCADE_DESKTOP_PYTHON: process.env.OCADE_PYTHON } : {}),
     OCADE_DESKTOP_APP_NAME: `OcadeE2E-${Date.now()}`,
     // `app.close()` in teardown must exit even when a spec leaves a turn
     // mid-flight — otherwise the quit confirmation waits on a click that no

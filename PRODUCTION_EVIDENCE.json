@@ -1075,6 +1075,86 @@
       "artifact": "pnpm-lock-consistency-final.log",
       "sha256": "341ad4ad62c292615fc09c2c37bf6fea021a80dc95eadd57d271fd1579fe6610",
       "bytes": 127
+    },
+    {
+      "artifact": "companion-connection-tests.log",
+      "sha256": "d76decaa58b7efb6ab0345c0db9eac1358723b1db064334920344b3dc7439f4e",
+      "bytes": 242
+    },
+    {
+      "artifact": "desktop-types-companion-final.log",
+      "sha256": "548266e5c455dce64bae6f3991784a9b9dbd9ab8f16f0913c2990ce1c20d7b77",
+      "bytes": 255
+    },
+    {
+      "artifact": "desktop-build-companion-final.log",
+      "sha256": "cc2d9030845c636670aa012d246d443901e246e2915f69c8f06caaf86d893c98",
+      "bytes": 131773
+    },
+    {
+      "artifact": "desktop-lint-fixed.log",
+      "sha256": "0a837adc52e9e8becb0d22be59ef9f439c30c512ad415942a588e39560bc8368",
+      "bytes": 110941
+    },
+    {
+      "artifact": "shared-check-final.log",
+      "sha256": "0a5ca4ff262b2e3bed37d88e6f2246e6787a67c1af5dddf7fb6d82c8a371965f",
+      "bytes": 1763
+    },
+    {
+      "artifact": "js-check-matrix.json",
+      "sha256": "aeaf9e3a00b1912ee23876dc3747ca05a9466c2d9b7da4216e633a083f447693",
+      "bytes": 1019
+    },
+    {
+      "artifact": "js-check-matrix-tests.log",
+      "sha256": "8793111ca3bac22a2937b929fe38fefdb45783f20a8635efedd85b2d6d603304",
+      "bytes": 223
+    },
+    {
+      "artifact": "ci-matrix-workflow-contracts-final.log",
+      "sha256": "c5b863031c4824c46f6c3bb567599affacac8bc31751c20ed17c99332f5a5b83",
+      "bytes": 1092
+    },
+    {
+      "artifact": "ci-6c697992-jobs-final-shards.json",
+      "sha256": "da126142ba5d51eceaf7ed5751d3d8fdfe6ac105a0407ecb3521fcd52e5ef743",
+      "bytes": 57946
+    },
+    {
+      "artifact": "desktop-e2e-chat-current-label.log",
+      "sha256": "549e3d34103b73f0cb25d8235b62fdabe5b4c19a8060ae6ed0950546da601484",
+      "bytes": 1915
+    },
+    {
+      "artifact": "desktop-e2e-boot-chat-welcome.log",
+      "sha256": "db337955200af7c828f3fe618a70904267c76cc78d625d0a416676652a33e2a4",
+      "bytes": 6313
+    },
+    {
+      "artifact": "root-js-check-companion-reaped.log",
+      "sha256": "30cd00c39cc5c70318f97df054a8f359b184a97eb63cc6e8351952137ac9beb6",
+      "bytes": 82371
+    },
+    {
+      "artifact": "repository-check-companion-final.log",
+      "sha256": "4b8d96dad1b6bab85d9ee871c228bb5a81752492a422593e1cf171adc8f358b4",
+      "bytes": 315
+    },
+    {
+      "artifact": "gitleaks-companion-staged.log",
+      "sha256": "86f5949da75e4a9c7d04babf7e0d2e7365962516b856f3ca4bc194b734cadf91",
+      "bytes": 175
+    },
+    {
+      "artifact": "repository-check-ci-matrix-final.log",
+      "sha256": "199347b885685ecdb86e87321d7108c96a6715ce102dae093b24ae471db61bae",
+      "bytes": 315
+    },
+    {
+      "artifact": "desktop-e2e-full-repaired.log",
+      "sha256": "67ba768d8d9730903eb320aa411bae86052e97dddf29fc8862d727b476560719",
+      "bytes": 42173
     }
   ],
   "updated": "2026-12-07"

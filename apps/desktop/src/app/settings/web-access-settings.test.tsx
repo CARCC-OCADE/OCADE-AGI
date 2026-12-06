@@ -27,10 +27,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { WebAccessStatus } from '@/api/webapp-access'
-import * as ocade from '@/ocade'
 import { I18nProvider } from '@/i18n'
 import { en } from '@/i18n/en'
 import { queryClient } from '@/lib/query-client'
+import * as ocade from '@/ocade'
 import { $notifications, clearNotifications } from '@/store/notifications'
 
 import { WebAccessSettings } from './web-access-settings'

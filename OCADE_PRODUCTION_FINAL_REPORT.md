@@ -6,7 +6,7 @@ it is not a release acceptance certificate.
 | Item | Verified status |
 | --- | --- |
 | Final verified main commit | Not established. Last inspected main: `9f6242b8a939002dfa8fce7856db3f0f710a5048`. |
-| Verified repair checkpoint | `77f21125cd4e7afc91ed8c6ade79f2b3a0184714`, pushed and independently matched with `git ls-remote`. |
+| Verified repair checkpoint | `6c6979927f4b0b4b4f6d16eb3f204e1161683e0f`, pushed and independently matched with `git ls-remote`. |
 | Pull request | [#16](https://github.com/CARCC-OCADE/OCADE-AGI/pull/16), draft and unmerged. |
 | Production website | [ocade.in](https://ocade.in), existing deployment preserved; replacement not deployed. |
 | Supabase | `sazhgaisyhkdbrooycdv`, healthy. Staging was not used. |
@@ -17,20 +17,36 @@ it is not a release acceptance certificate.
 
 ## Checklist and verification
 
-Original checklist: **509/663 records (76.77%)** have scoped verification: 195 local and 314 hosted.
-**154 remain pending.** Passing-file receipts exclude skipped files. Several aggregate CI lanes
+Original checklist: **661/663 records (99.70%)** have scoped verification: 195 local and 466 hosted.
+**2 remain pending.** Passing-file receipts exclude skipped files. Several aggregate CI lanes
 and final-main acceptance remain pending. Release acceptance remains **2/12 groups (16.7%)**.
 Additional integration requirements are in `PRODUCTION_INTEGRATION_REQUIREMENTS.json`; they do not
 increase the original checklist's denominator or imply release completion.
 
 Current local evidence includes 94 Python repair tests, seven notarization contracts, three real packaging
-compatibility tests, 320 root JavaScript tests (one host skip), 22 human-only approval contracts, 61 native
+compatibility tests, 322 root JavaScript tests (one host skip), 22 human-only approval contracts, 61 native
 packaging tests (two host skips), the full desktop native project (4,663 tests, 56 host skips), desktop typechecking, 2,076 TUI tests, 641 dashboard tests with typechecking and lint, and all 23
 repository checks. The later Python repair batch passes 345 tests (nine native skips), and CIMD passes 48 tests.
 The 24-file desktop UI repair batch passes 396 tests; release-notes siblings pass 40 tests.
 The earlier full UI run is recorded as failed, not a complete passing rerun. The complete TUI check passes 2,076 tests with zero lint errors (two warnings).
 `PRODUCTION_EVIDENCE.json` indexes private receipts by hash. `PROGRESS.md` records failed and incomplete runs too.
 A separate real Linux backend exercise opens a scratch editor, captures its tree and screenshot, types and saves text, independently reads the exact file contents and closes the window. Unsupported background input is refused; explicit foreground delivery works. This covers one local editor path, not pairing or website-to-PC execution. Cross-platform signing and live customer journeys remain incomplete.
+
+The latest hosted checkpoint passes Windows/macOS native frontend contracts and Python shards 1/2/3/4/5/6.
+The Linux desktop E2E and aggregate JavaScript jobs timed out and remain failed hosted acceptance.
+The repaired native Linux boot reaches the actual gateway after explicit PM runtime selection; its
+welcome UI is completed through normal controls. All three focused chat E2E tests pass, including
+mock-provider prompt witnesses, transcript completion, steering, queueing and cancellation. The complete
+84-test attempt was stopped at storage exhaustion: 12 passed, seven failed, two interrupted, one skipped
+and 62 not run. Hosted reruns and final-main acceptance are still pending.
+The JavaScript CI repair retains every discovered workspace check and uses eight exhaustive UI shards,
+with a mandatory final aggregate preserving the original required-check name.
+
+An explicit native Companion connection mode is implemented in the existing Electron entry. It requires
+local pairing consent, stores only an encrypted private identity, signs production protocol exchanges,
+rejects broker commands and revokes local access even offline. This is a connection-only development
+phase, not a shipped installer or verified website-to-PC execution. Mock-keystore/native-UI contracts
+do not establish clean-machine acceptance. No remote computer-control capability was launched.
 
 ## Security and infrastructure
 
@@ -57,6 +73,12 @@ The deployed TanStack/Nitro site's editable source is absent from the authoritat
 local dashboard and `website/` is documentation. Replacing the live site with either would not establish
 the requested customer application. Automatic deployment, rollback drills and complete public endpoint
 checks remain pending.
+
+The new complete root JavaScript run failed when storage saturated and its invocation lacked the
+selected OCADE Python interpreter. The earlier 322-test pass remains a prior-checkpoint receipt; a
+correctly provisioned current rerun is required. Full Desktop E2E also has unresolved failures; focused
+passing journeys do not dispose of them. Hosted PM bundles pass on Linux x64/ARM64, macOS ARM64 and
+Windows x64. ARM64 Windows bundle and SDK jobs need reruns on the available native public runner.
 
 ## Remaining work and blockers
 

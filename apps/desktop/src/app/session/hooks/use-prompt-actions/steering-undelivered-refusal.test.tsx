@@ -1,5 +1,5 @@
-import { JsonRpcGatewayError } from '@ocade/shared'
 import { useStore } from '@nanostores/react'
+import { JsonRpcGatewayError } from '@ocade/shared'
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 

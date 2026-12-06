@@ -1,0 +1,236 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
+import { app, dialog, Menu, nativeImage, Notification, safeStorage, shell, Tray } from 'electron'
+
+import { appIconCandidates, resolveAppIcon } from '../app-icon'
+import { resolveDesktopUserData } from '../data-paths'
+import { watchLinuxTrayHost } from '../tray-host'
+
+import { COMPANION_ORIGIN, CompanionClient, type ComputerConnection } from './client'
+import { CompanionError } from './error'
+import { CompanionIdentity } from './identity'
+
+class CompanionTray {
+  private tray: Tray | null = null
+  private client: CompanionClient | null = null
+  private timer: ReturnType<typeof setTimeout> | undefined
+  private stopWatching: (() => void) | undefined
+  private generation = 0
+  private closing = false
+  private operation = false
+  private connection: ComputerConnection | null = null
+  private status = 'Not connected'
+
+  constructor(private readonly identityFile: string) {}
+
+  async start(): Promise<void> {
+    if (process.platform === 'linux') {
+      this.stopWatching = await watchLinuxTrayHost(() => {
+        this.close()
+
+        if (Notification.isSupported()) {
+          new Notification({ title: 'OCADE Companion stopped', body: 'The system tray is unavailable. This computer is offline.' }).show()
+        }
+
+        app.quit()
+      })
+    }
+
+    if (this.closing) { return }
+
+    const icon = resolveAppIcon(appIconCandidates({
+      appRoot: app.getAppPath(), isWindows: process.platform === 'win32', resourcesPath: process.resourcesPath,
+      unpackedPathFor: file => file.replace(/app\.asar(?=[/\\])/, 'app.asar.unpacked')
+    }))
+
+    if (!icon) { throw new CompanionError('The Companion tray icon is missing. Reinstall the verified application.') }
+
+    this.tray = new Tray(nativeImage.createFromPath(icon).resize({ width: 20, height: 20 }))
+    app.on('before-quit', () => this.close())
+
+    try {
+      const identity = CompanionIdentity.open(this.identityFile, safeStorage)
+
+      if (identity?.deviceId) {
+        this.client = new CompanionClient(identity)
+        this.status = 'Reconnecting…'
+        void this.poll()
+      }
+    } catch {
+      this.status = 'Unlock the system keyring, or disconnect and pair again'
+    }
+
+    this.render()
+    app.dock?.hide()
+  }
+
+  private render(): void {
+    if (!this.tray || this.closing) { return }
+
+    this.tray.setToolTip(`OCADE Companion — ${this.status}`)
+    const active = this.connection?.state === 'connected'
+    const work = active && this.connection?.busy && !this.operation
+    this.tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'OCADE Companion', enabled: false },
+      { label: this.status, enabled: false },
+      ...(this.connection?.task ? [{ label: this.connection.task, enabled: false }] : []),
+      { type: 'separator' },
+      { label: this.client ? 'Open pairing / devices…' : 'Connect computer…', enabled: !this.operation,
+        click: () => void this.action(() => this.connect()) },
+      { label: 'Open OCADE', click: () => void this.action(() => shell.openExternal(`${COMPANION_ORIGIN}/ocade-jarvis`)) },
+      { label: 'STOP', enabled: Boolean(work), click: () => void this.action(() => this.control('stop')) },
+      { label: 'Pause / Take Over', enabled: Boolean(work), click: () => void this.action(() => this.control('pause')) },
+      { label: 'Resume', enabled: Boolean(work), click: () => void this.action(() => this.control('resume')) },
+      { type: 'separator' },
+      { label: 'Disconnect', enabled: fs.existsSync(this.identityFile) && !this.operation,
+        click: () => void this.action(() => this.disconnect()) },
+      { label: 'Quit', click: () => app.quit() }
+    ]))
+  }
+
+  private async action(operation: () => Promise<void>): Promise<void> {
+    if (this.operation || this.closing) { return }
+
+    this.operation = true
+    this.render()
+
+    try {
+      await operation()
+    } catch (error) {
+      if (this.closing) { return }
+
+      const message = error instanceof CompanionError ? error.message :
+        'The computer connection could not be updated. Check your connection and unlock the system keyring, then try again.'
+
+      await dialog.showMessageBox({ type: 'error', title: 'OCADE Companion', message })
+    } finally {
+      this.operation = false
+      this.render()
+    }
+  }
+
+  private async connect(): Promise<void> {
+    if (!this.client) {
+      const consent = await dialog.showMessageBox({
+        type: 'question', title: 'Connect this computer',
+        message: 'Pair this computer with your account on ocade.in?',
+        detail: 'Pairing does not grant application or file access. This connection build does not execute remote actions.',
+        buttons: ['Connect', 'Cancel'], defaultId: 1, cancelId: 1
+      })
+
+      if (consent.response !== 0) { return }
+
+      const identity = CompanionIdentity.open(this.identityFile, safeStorage) ?? CompanionIdentity.create(this.identityFile, safeStorage)
+      this.client = new CompanionClient(identity)
+    }
+
+    const offer = await this.client.enroll('OCADE Companion', process.platform, app.getVersion())
+
+    const choice = await dialog.showMessageBox({
+      type: 'info', title: 'Approve this computer', message: 'Confirm this computer on ocade.in.',
+      detail: `Compare the fingerprint shown on the website:\n${offer.fingerprint}\n\nNo passwords or private keys leave this computer.`,
+      buttons: ['Open OCADE', 'Later'], defaultId: 0, cancelId: 1
+    })
+
+    if (choice.response === 0) { await shell.openExternal(offer.url) }
+
+    this.status = 'Waiting for account approval'
+    void this.poll()
+  }
+
+  private async poll(): Promise<void> {
+    clearTimeout(this.timer)
+    const client = this.client
+    const generation = ++this.generation
+
+    if (!client || this.closing) { return }
+
+    let retry = true
+
+    try {
+      const connection = await client.poll()
+
+      if (generation !== this.generation || this.closing) { return }
+
+      this.connection = connection
+      this.status = {
+        pending: 'Waiting for account approval', connected: 'Connected — remote actions unavailable',
+        revoked: 'Access revoked — disconnect before pairing again', expired: 'Pairing expired — disconnect and try again'
+      }[connection.state]
+      retry = connection.state === 'connected' || connection.state === 'pending'
+    } catch {
+      if (generation !== this.generation || this.closing) { return }
+
+      this.connection = null
+      this.status = 'Offline — retrying the connection'
+    }
+
+    this.render()
+
+    if (retry) { this.timer = setTimeout(() => void this.poll(), this.connection ? 3_000 : 15_000) }
+  }
+
+  private async control(control: 'stop' | 'pause' | 'resume'): Promise<void> {
+    await this.client?.control(control)
+    await this.poll()
+  }
+
+  private async disconnect(): Promise<void> {
+    ++this.generation
+    clearTimeout(this.timer)
+    this.connection = null
+    this.status = 'Disconnecting…'
+    this.render()
+    const revoked = this.client ? await this.client.disconnect() : false
+    fs.rmSync(this.identityFile, { force: true })
+    this.client = null
+    this.status = 'Disconnected'
+
+    if (!revoked) {
+      await dialog.showMessageBox({
+        type: 'info', title: 'Disconnected on this computer', message: 'The local connection key was removed.',
+        detail: 'OCADE could not confirm remote revocation. Remove this computer on ocade.in too. Unapproved pairing requests expire automatically.'
+      })
+    }
+  }
+
+  close(): void {
+    if (this.closing) { return }
+
+    this.closing = true
+    ++this.generation
+    clearTimeout(this.timer)
+    this.client?.close()
+    this.stopWatching?.()
+    this.tray?.destroy()
+  }
+}
+
+/** Explicit native mode; ordinary Desktop launch and its canonical gateway are unchanged. */
+export async function startCompanion(): Promise<void> {
+  const directory = path.join(resolveDesktopUserData(app.getPath('userData')), 'companion')
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 })
+  app.setPath('userData', directory)
+
+  if (!app.requestSingleInstanceLock()) {
+    app.quit()
+
+    return
+  }
+
+  await app.whenReady()
+  const companion = new CompanionTray(path.join(directory, 'identity.json'))
+
+  try {
+    await companion.start()
+  } catch (error) {
+    companion.close()
+
+    const message = error instanceof CompanionError ? error.message :
+      'A working system tray is required. Companion did not connect this computer.'
+
+    await dialog.showMessageBox({ type: 'error', title: 'OCADE Companion', message })
+    app.quit()
+  }
+}

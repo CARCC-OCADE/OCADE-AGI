@@ -739,23 +739,26 @@
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": " FAIL   electron  scripts/bundle-electron-main.test.mjs > the bundled entry lets desktop.electron_flags choose the ozone platform",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": " FAIL   electron  scripts/bundle-electron-main.test.mjs > the bundled entry reads desktop.electron_flags through a suffixed home",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": " FAIL   electron  scripts/bundle-electron-main.test.mjs > the bundled entry reads desktop.electron_flags from the parent of a profiles/-rooted OCADE_HOME",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
@@ -928,9 +931,10 @@
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": " FAIL   electron  electron/packaged-working-directory.test.ts > packaged startup releases the install CWD before main can pass it to resident helpers",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
@@ -1071,23 +1075,26 @@
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": " FAIL   electron  electron/updater/appimage-install.test.ts > keeps the previous AppImage when the cached download disappears before install",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": " FAIL   electron  electron/updater/appimage-install.test.ts > keeps the previous AppImage when replacing the destination fails with the download present",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": " FAIL   electron  electron/updater/appimage-install.test.ts > copies a download from another filesystem beside the AppImage, then swaps it in",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
@@ -1140,261 +1147,298 @@
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected { relaunched: [ '.', \u2026(1) ] } to deeply equal { relaunched: [ '.', \u2026(1) ] }",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: The input did not match the regular expression /Store.*stable/. Input:",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected [Function] to throw an error",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected 'packaged payload C:\\Users\\RUNNER~1\\Ap\u2026' to contain 'missing file of 16 bytes: ocade/run_a\u2026'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]Error: Cannot consume packaging inputs C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\vitest-FHUzoK\\builder-validation-yi04xB\\prepared.json: Missing Windows tool selection; run preparation again; run preparation again",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: D:\\a\\_temp\\setup-pm\\tools\\node-26.12.1-win32-x64\\node.exe --input-type=module -e ",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: The input did not match the regular expression /desktop packaging continues/. Input:",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: Expected values to be strictly deep-equal:",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]Error: Command failed: D:\\a\\_temp\\setup-pm\\installs\\2870db06f8035a58\\test-environment\\gen-cc66bf39ec914bf89766255f58e23b18\\venv\\Scripts\\python.exe -c ",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected null to be +0 // Object.is equality",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected null to be 2 // Object.is equality",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected null to be 3 // Object.is equality",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected null to be 4 // Object.is equality",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected null to be 1 // Object.is equality",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected false to be true // Object.is equality",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]Error: Could not run ocade gateway ensure",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: Expected values to be strictly equal:",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: The expression evaluated to a falsy value:",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]Error: EPERM: operation not permitted, ftruncate",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected { ok: true, text: 'mirror\\n', \u2026(2) } to match object { ok: false, error: 'protected' }",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected 'C:\\Users\\runneradmin\\AppData\\Local\\Te\u2026' to be 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\\u2026' // Object.is equality",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected [ { id: '41f91753bf3cd893', \u2026(3) } ] to deeply equal [ ObjectContaining{\u2026} ]",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: default control socket + temp suffix must fit sun_path (got 107: C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\vitest-FHUzoK\\ocade-desktop-ssh\\0aedc0018b5d82c4.sock.0123456789abcdef)",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]Error: SSH error connecting to me@box: SSH tunnel termination was refused.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]Error: SSH error connecting to me@box: ssh process exited from signal SIGINT",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]TypeError: process.getuid is not a function",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected [Function] to throw error including 'No system tray host' but got 'process.getuid is not a function'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]Error: #< CLIXML",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]Error: Ocade was updated, but C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\vitest-FHUzoK\\appimage-relaunch-zEt2zL\\Ocade-0.99.1-linux-arm64.AppImage cannot be started. Start it yourself.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]Error: Ocade was updated, but C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\vitest-FHUzoK\\appimage-relaunch-lChgYS\\Ocade-0.99.1-linux-arm64.AppImage cannot be started. Start it yourself.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected +0 to be 73 // Object.is equality",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected true to be false // Object.is equality",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected 'shell:AppsFolder\\audit-only!OCADE' to be 'shell:AppsFolder\\audit-only!Ocade' // Object.is equality",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]Error: ENOSPC: no space left on device, ftruncate",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]AssertionError: expected { PATH: '/usr/bin', \u2026(2) } to deeply equal { PATH: '/usr/bin', \u2026(1) }",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Native frontend contracts / Native frontend (windows-2025)",
       "failure": "##[error]Process completed with exit code 1.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301287483
+      "job_id": 145301287483,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712307; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Repository guards / Repository guards",
@@ -2673,37 +2717,42 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/agent/test_stream_max_lifetime.py::test_cap_cuts_a_stream_that_never_goes_quiet - httpx.RemoteProtocolError: stream attempt 1 was superseded",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/computer_use/test_permissions_resolution.py::test_status_finds_pm_driver_when_path_omits_it - ImportError: cannot import name 'CUA_DRIVER_BUNDLE_ID' from partially initialized module 'tools.computer_use.permissions' (most likely due to a circular import) (/home/runner/work/OCADE-AGI/OCADE-AGI/tools/computer_use/permissions.py)",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/computer_use/test_permissions_resolution.py::test_status_missing_pm_binary_is_unknown - ImportError: cannot import name 'CUA_DRIVER_BUNDLE_ID' from partially initialized module 'tools.computer_use.permissions' (most likely due to a circular import) (/home/runner/work/OCADE-AGI/OCADE-AGI/tools/computer_use/permissions.py)",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/ci/test_commit_claim_trust_boundary.py::test_commit_policy_runs_bundles_and_smoke_only_and_never_touches_release_or_sandbox - assert False",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/gateway/test_compression_failure_session_sync.py::test_failed_turn_still_syncs_compression_session_split - TimeoutError",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2726,30 +2775,34 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_gateway_connections_oauth_complete.py::test_a_redirect_for_another_connection_is_refused_before_its_code_is_redeemed - ocade_cli.gateway_connections_oauth.OAuthSignInError: https://remote.example:8443/hermes answered /api/status with 404.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_gateway_migrate_backends_lock.py::test_two_cli_applies_at_once_give_one_migration_and_one_clear_refusal - AssertionError: timed out after 60s waiting for the first run inside its preflight",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_gateway_migrate_backends_lock.py::test_two_apply_clicks_at_once_start_one_run_and_answer_409_to_the_other - AssertionError: [(200, {'ok': True, 'name': 'gateway-migrate-backends', 'pid': 101058, 'confirmed': True, ...}), (200, {'ok': True, 'name': 'gateway-migrate-backends', 'pid': 101056, 'confirmed': True, ...})]",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_gateway_migrate_backends_lock.py::test_a_real_launcher_exit_6_is_the_routes_unsupported_refusal - AssertionError: {\"ok\":true,\"name\":\"gateway-migrate-backends\",\"pid\":101569,\"confirmed\":true,\"outcome\":\"started\",\"launcher_exit_code\":0,\"status_command\":\"OCADE_HOME=/var/tmp/ocade-pytest-1001/r-2ji6nvpf/pytest-of-runner/pytest-0/test_a_real_launcher_exit_6_is0/ocade-home ocade -p default gateway migrate --backends --status\",\"profile\":\"default\",\"requested_at\":1796413087.5218465,\"old_address\":\"0.0.0.0:9119\",\"new_address\":\"0.0.0.0:9119\"}",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2790,51 +2843,58 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/pm/test_plugin_declarations.py::test_declaration_policy_survives_cross_profile_resolution[False] - pm.environment.ResolutionConflict: venv: uv lock exited 1: bc26d6df6bbbc3c1/test-environment/gen-a009bb790746427a8d71226b13e9b222/venv/bin/python",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/pm/test_plugin_declarations.py::test_declaration_policy_survives_cross_profile_resolution[True] - pm.environment.ResolutionConflict: venv: uv lock exited 1: bc26d6df6bbbc3c1/test-environment/gen-a009bb790746427a8d71226b13e9b222/venv/bin/python",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/scripts/test_icon_flavors.py::test_commit_icons_are_red_and_print_only_the_actual_seven_digit_prefix - AssertionError: ('icon.png', 5, 2, 6)",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/scripts/test_icon_flavors.py::test_layered_macos_icon_mono_layer_and_flavor_stays_in_the_fill - AssertionError: {255}",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  \u2551 FAILED tests/scripts/test_icon_flavors.py::test_msix_logos_resolve_every_slot_windows_draws - AssertionError: 16",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/gateway/test_local_moa_then_refine.py::test_local_refine_finds_the_conversation_after_a_moa_turn - AssertionError: timed out after 30s waiting for the review fork reaching the model",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/gateway/test_whatsapp_bridge_port_release.py::TestPortReleasedBeforeSpawn::test_slow_exiting_bridge_is_escalated_and_port_is_free_at_spawn - AssertionError: connect() blocked the event loop",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2965,37 +3025,42 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_stream_max_lifetime.py::test_cap_cuts_a_stream_that_never_goes_quiet - httpx.RemoteProtocolError: stream attempt 1 was superseded",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/computer_use/test_permissions_resolution.py::test_status_finds_pm_driver_when_path_omits_it - ImportError: cannot import name 'CUA_DRIVER_BUNDLE_ID' from partially initialized module 'tools.computer_use.permissions' (most likely due to a circular import) (/home/runner/work/OCADE-AGI/OCADE-AGI/tools/computer_use/permissions.py)",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/computer_use/test_permissions_resolution.py::test_status_missing_pm_binary_is_unknown - ImportError: cannot import name 'CUA_DRIVER_BUNDLE_ID' from partially initialized module 'tools.computer_use.permissions' (most likely due to a circular import) (/home/runner/work/OCADE-AGI/OCADE-AGI/tools/computer_use/permissions.py)",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/ci/test_commit_claim_trust_boundary.py::test_commit_policy_runs_bundles_and_smoke_only_and_never_touches_release_or_sandbox - assert False",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/gateway/test_compression_failure_session_sync.py::test_failed_turn_still_syncs_compression_session_split - TimeoutError",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -3018,30 +3083,34 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/ocade_cli/test_gateway_connections_oauth_complete.py::test_a_redirect_for_another_connection_is_refused_before_its_code_is_redeemed - ocade_cli.gateway_connections_oauth.OAuthSignInError: https://remote.example:8443/hermes answered /api/status with 404.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/ocade_cli/test_gateway_migrate_backends_lock.py::test_two_cli_applies_at_once_give_one_migration_and_one_clear_refusal - AssertionError: timed out after 60s waiting for the first run inside its preflight",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/ocade_cli/test_gateway_migrate_backends_lock.py::test_two_apply_clicks_at_once_start_one_run_and_answer_409_to_the_other - AssertionError: [(200, {'ok': True, 'name': 'gateway-migrate-backends', 'pid': 101058, 'confirmed': True, ...}), (200, {'ok': True, 'name': 'gateway-migrate-backends', 'pid': 101056, 'confirmed': True, ...})]",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/ocade_cli/test_gateway_migrate_backends_lock.py::test_a_real_launcher_exit_6_is_the_routes_unsupported_refusal - AssertionError: {\"ok\":true,\"name\":\"gateway-migrate-backends\",\"pid\":101569,\"confirmed\":true,\"outcome\":\"started\",\"launcher_exit_code\":0,\"status_command\":\"OCADE_HOME=/var/tmp/ocade-pytest-1001/r-2ji6nvpf/pytest-of-runner/pytest-0/test_a_real_launcher_exit_6_is0/ocade-home ocade -p default gateway migrate --backends --status\",\"profile\":\"default\",\"requested_at\":1796413087.5218465,\"old_address\":\"0.0.0.0:9119\",\"new_address\":\"0.0.0.0:9119\"}",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -3082,44 +3151,50 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/pm/test_plugin_declarations.py::test_declaration_policy_survives_cross_profile_resolution[False] - pm.environment.ResolutionConflict: venv: uv lock exited 1: bc26d6df6bbbc3c1/test-environment/gen-a009bb790746427a8d71226b13e9b222/venv/bin/python",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/pm/test_plugin_declarations.py::test_declaration_policy_survives_cross_profile_resolution[True] - pm.environment.ResolutionConflict: venv: uv lock exited 1: bc26d6df6bbbc3c1/test-environment/gen-a009bb790746427a8d71226b13e9b222/venv/bin/python",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/scripts/test_icon_flavors.py::test_commit_icons_are_red_and_print_only_the_actual_seven_digit_prefix - AssertionError: ('icon.png', 5, 2, 6)",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/scripts/test_icon_flavors.py::test_layered_macos_icon_mono_layer_and_flavor_stays_in_the_fill - AssertionError: {255}",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/scripts/test_icon_flavors.py::test_msix_logos_resolve_every_slot_windows_draws - AssertionError: 16",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "##[error]Process completed with exit code 1.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f: passing complete native job https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570/job/146224712673; other CI and final-main acceptance remain pending."
     },
     {
       "suite": "OS-specific tests / Windows-only tests (arm64, 2/2)",
@@ -3148,9 +3223,10 @@
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/approval/test_approval_ocade_home_floor.py::test_repeated_verb_words_stay_linear - assert (660.666406255 - 652.818427411) < 6",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
@@ -3171,114 +3247,130 @@
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_cli_modern_layout.py::test_glyph_layout_scrollback_is_width_independent[True] - StopIteration",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_backup.py::TestShouldExclude::test_excludes_ocade_agent - AssertionError: assert False",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_backup.py::TestIterBackupFiles::test_manual_and_automatic_paths_share_one_walk - assert not True",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_backup.py::TestIterBackupFiles::test_skipped_dirs_collected_for_summary - AssertionError: assert 'ocade' in {'models', 'ocade/.git', 'plugins/__pycache__'}",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_backup.py::TestRoundTrip::test_backup_then_import - AssertionError: assert not True",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_backup.py::TestPreUpdateBackup::test_backup_contents_match_full_backup - assert not True",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_gateway_connections_oauth.py::test_a_sign_in_redirects_to_this_gateway_and_stores_the_tokens_for_the_connection - ocade_cli.gateway_connections_oauth.OAuthSignInError: https://remote.example:8443/hermes answered /api/status with 404.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_gateway_connections_oauth.py::test_the_callback_refuses_a_state_it_did_not_issue_and_a_replay - ocade_cli.gateway_connections_oauth.OAuthSignInError: https://remote.example:8443/hermes answered /api/status with 404.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_gateway_connections_oauth.py::test_a_pasted_redirect_completes_the_same_flight - ocade_cli.gateway_connections_oauth.OAuthSignInError: https://remote.example:8443/hermes answered /api/status with 404.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_gateway_connections_oauth.py::test_an_expiring_access_token_is_rotated_and_a_rejected_refresh_drops_the_sign_in - ocade_cli.gateway_connections_oauth.OAuthSignInError: https://remote.example:8443/hermes answered /api/status with 404.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_gateway_connections_oauth.py::test_an_oauth_socket_ticket_is_minted_with_the_bearer - ocade_cli.gateway_connections_oauth.OAuthSignInError: https://remote.example:8443/hermes answered /api/status with 404.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_gateway_connections_oauth.py::test_the_routes_serve_only_the_webapp_and_the_callback_never_shows_a_token - KeyError: 'authorizeUrl'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_linux_desktop_entry.py::test_install_icon_copy_failure_falls_back_to_absolute - AssertionError: assert 'Ocade' == 'OCADE'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_linux_desktop_entry.py::test_installed_entry_carries_the_window_app_id - AssertionError: assert 'Ocade' == 'OCADE'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_resume_display.py::TestDisplayResumedHistory::test_simple_history_shows_user_and_assistant - AssertionError: assert 'Ocade:' in '\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 Previous Conversation \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\\n\u2502   \u25cf You: What is Python?         ...                                 \u2502\\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\\n'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_serve_skill_maintenance.py::test_removed_sessions_keep_profile_idle_watermark - assert 3.004969596862793 < 2",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
@@ -3293,9 +3385,10 @@
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_source_launcher_publication.py::test_boot_migrates_legacy_conveniences_to_selected_runtime[venv-console-script] - AssertionError: assert {'ocade-agent'} == {'ocade', 'ocade-acp'}",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
@@ -3316,30 +3409,34 @@
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/tools/test_forget_rules_cron_and_policy.py::test_scan_for_threats_is_linear_on_long_words - assert (1562.432333688 - 1559.576817533) < 2",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/tools/test_web_managed_routing.py::test_only_managed_search_may_use_billed_fallback[selection1-True-expected_paths1] - AssertionError: assert 'ocade-agent' == 'ocade'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  \u2551 FAILED tests/tools/test_web_managed_routing.py::test_only_managed_search_may_use_billed_fallback[selection2-True-expected_paths2] - AssertionError: assert 'ocade-agent' == 'ocade'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/approval/test_approval_ocade_home_floor.py::test_repeated_verb_words_stay_linear - assert (660.666406255 - 652.818427411) < 6",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
@@ -3360,128 +3457,146 @@
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_cli_modern_layout.py::test_glyph_layout_scrollback_is_width_independent[True] - StopIteration",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_backup.py::TestShouldExclude::test_excludes_ocade_agent - AssertionError: assert False",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_backup.py::TestIterBackupFiles::test_manual_and_automatic_paths_share_one_walk - assert not True",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_backup.py::TestIterBackupFiles::test_skipped_dirs_collected_for_summary - AssertionError: assert 'ocade' in {'models', 'ocade/.git', 'plugins/__pycache__'}",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_backup.py::TestRoundTrip::test_backup_then_import - AssertionError: assert not True",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_backup.py::TestPreUpdateBackup::test_backup_contents_match_full_backup - assert not True",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_gateway_connections_oauth.py::test_a_sign_in_redirects_to_this_gateway_and_stores_the_tokens_for_the_connection - ocade_cli.gateway_connections_oauth.OAuthSignInError: https://remote.example:8443/hermes answered /api/status with 404.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_gateway_connections_oauth.py::test_the_callback_refuses_a_state_it_did_not_issue_and_a_replay - ocade_cli.gateway_connections_oauth.OAuthSignInError: https://remote.example:8443/hermes answered /api/status with 404.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_gateway_connections_oauth.py::test_a_pasted_redirect_completes_the_same_flight - ocade_cli.gateway_connections_oauth.OAuthSignInError: https://remote.example:8443/hermes answered /api/status with 404.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_gateway_connections_oauth.py::test_an_expiring_access_token_is_rotated_and_a_rejected_refresh_drops_the_sign_in - ocade_cli.gateway_connections_oauth.OAuthSignInError: https://remote.example:8443/hermes answered /api/status with 404.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_gateway_connections_oauth.py::test_an_oauth_socket_ticket_is_minted_with_the_bearer - ocade_cli.gateway_connections_oauth.OAuthSignInError: https://remote.example:8443/hermes answered /api/status with 404.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_gateway_connections_oauth.py::test_the_routes_serve_only_the_webapp_and_the_callback_never_shows_a_token - KeyError: 'authorizeUrl'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_linux_desktop_entry.py::test_install_icon_copy_failure_falls_back_to_absolute - AssertionError: assert 'Ocade' == 'OCADE'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_linux_desktop_entry.py::test_installed_entry_carries_the_window_app_id - AssertionError: assert 'Ocade' == 'OCADE'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_model_catalog.py::TestFallbackChain::test_get_catalog_uses_fallback_chain - AssertionError: assert 'https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/website/static/api/model-catalog.json' in ['https://ocade-agent.carcc.com/docs/api/model-catalog.json']",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_model_catalog.py::TestManifestMatchesInRepoLists::test_in_repo_lists_match_manifest - AssertionError: website/static/api/model-catalog.json is out of sync with _PROVIDER_MODELS['nous'] / OPENROUTER_MODELS. Run: python scripts/build_model_catalog.py && git add website/static/api/model-catalog.json",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_resume_display.py::TestDisplayResumedHistory::test_simple_history_shows_user_and_assistant - AssertionError: assert 'Ocade:' in '\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 Previous Conversation \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\\n\u2502   \u25cf You: What is Python?         ...                                 \u2502\\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\\n'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_serve_skill_maintenance.py::test_removed_sessions_keep_profile_idle_watermark - assert 3.004969596862793 < 2",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
@@ -3496,16 +3611,18 @@
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_source_launcher_publication.py::test_boot_migrates_legacy_conveniences_to_selected_runtime[venv-python] - AssertionError: assert {'ocade-agent'} == {'ocade', 'ocade-acp'}",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/ocade_cli/test_source_launcher_publication.py::test_boot_migrates_legacy_conveniences_to_selected_runtime[venv-console-script] - AssertionError: assert {'ocade-agent'} == {'ocade', 'ocade-acp'}",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
@@ -3526,30 +3643,34 @@
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/tools/test_forget_rules_cron_and_policy.py::test_scan_for_threats_is_linear_on_long_words - assert (1562.432333688 - 1559.576817533) < 2",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/tools/test_web_managed_routing.py::test_only_managed_search_may_use_billed_fallback[selection1-True-expected_paths1] - AssertionError: assert 'ocade-agent' == 'ocade'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/tools/test_web_managed_routing.py::test_only_managed_search_may_use_billed_fallback[selection2-True-expected_paths2] - AssertionError: assert 'ocade-agent' == 'ocade'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "##[error]Process completed with exit code 1.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "GitHub CI job 146224712647 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-final-shards.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3592,44 +3713,50 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  \u2551 FAILED tests/ci/test_prompt_surface.py::test_render_is_unchanged_under_a_symlinked_temp_dir - AssertionError: assert ['stale: surfaces.json'] == []",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  \u2551 FAILED tests/gateway/test_telegram_rich_messages.py::test_rich_payload_is_linear_in_unclosed_backtick_runs - assert (770.949121558 - 769.035411474) < 1.0",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_doctor_legacy_checkout.py::TestLegacyDesktopCheckout::test_pristine_checkout_gets_report_without_deletion_command - AssertionError: assert 'Unused checkout' in ''",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_doctor_legacy_checkout.py::TestLegacyDesktopCheckout::test_dirty_checkout_warns_and_suggests_nothing - AssertionError: assert 'holds local work' in ''",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_doctor_legacy_checkout.py::TestLegacyDesktopCheckout::test_branched_checkout_counts_as_local_work - AssertionError: assert 'holds local work' in ''",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_doctor_legacy_checkout.py::TestLegacyDesktopCheckout::test_stashed_checkout_counts_as_local_work - AssertionError: assert 'holds local work' in ''",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3644,23 +3771,26 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_post_update_expose_cli.py::TestExposeCli::test_leaves_another_installs_wrapper_alone - AssertionError: assert ['ocade-acp', 'ocade-agent'] == ['ocade-acp', 'ocade']",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_post_update_expose_cli.py::TestSymlinkSealedLaunchers::test_links_all_three_fresh - AssertionError: assert ['ocade', 'ocade-acp'] == ['ocade', 'oc...acp', 'ocade']",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_post_update_expose_cli.py::TestSymlinkSealedLaunchers::test_never_touches_a_live_foreign_entry - FileExistsError: [Errno 17] File exists: '/var/tmp/ocade-pytest-1001/r-p_ldqev8/pytest-of-runner/pytest-0/test_never_touches_a_live_fore0/other-tool' -> '/var/tmp/ocade-pytest-1001/r-p_ldqev8/pytest-of-runner/pytest-0/test_never_touches_a_live_fore0/home/.local/bin/ocade'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3675,16 +3805,18 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_skin_engine.py::TestUserSkins::test_load_user_skin_invalid_section_types_fall_back_to_defaults - AssertionError: assert 'OCADE Agent' == 'OCADE'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  \u2551 FAILED tests/ocade_cli/test_timestamps_command.py::test_history_shows_timestamp_for_stored_turns - AssertionError: assert '[Ocade #2]  [' in '\\n+--------------------------------------------------+\\n|            (^_^) Conversation History            |\\n+------...----------+\\n\\n  [You #1]  [19:37]\\n    hello\\n\\n  [OCADE #2]  [19:38]\\n    hi\\n\\n  [You #3]\\n    live turn, no ts\\n\\n'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3707,16 +3839,18 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  \u2551 FAILED tests/scripts/test_stage_apt_repo.py::test_pool_subdir_is_in_the_path_and_the_index - AssertionError: assert False",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "  \u2551 FAILED tests/scripts/test_stage_apt_repo.py::test_no_pool_subdir_keeps_the_plain_layout - AssertionError: assert False",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3779,44 +3913,50 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ci/test_prompt_surface.py::test_render_is_unchanged_under_a_symlinked_temp_dir - AssertionError: assert ['stale: surfaces.json'] == []",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/gateway/test_telegram_rich_messages.py::test_rich_payload_is_linear_in_unclosed_backtick_runs - assert (770.949121558 - 769.035411474) < 1.0",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_doctor_legacy_checkout.py::TestLegacyDesktopCheckout::test_pristine_checkout_gets_report_without_deletion_command - AssertionError: assert 'Unused checkout' in ''",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_doctor_legacy_checkout.py::TestLegacyDesktopCheckout::test_dirty_checkout_warns_and_suggests_nothing - AssertionError: assert 'holds local work' in ''",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_doctor_legacy_checkout.py::TestLegacyDesktopCheckout::test_branched_checkout_counts_as_local_work - AssertionError: assert 'holds local work' in ''",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_doctor_legacy_checkout.py::TestLegacyDesktopCheckout::test_stashed_checkout_counts_as_local_work - AssertionError: assert 'holds local work' in ''",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3831,44 +3971,50 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_post_update_expose_cli.py::TestExposeCli::test_repair_only_preserves_missing_and_foreign_commands[missing] - AssertionError: assert not True",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_post_update_expose_cli.py::TestExposeCli::test_repair_only_preserves_missing_and_foreign_commands[foreign] - AssertionError: assert not True",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_post_update_expose_cli.py::TestExposeCli::test_writes_all_three_wrappers_fresh - AssertionError: assert ['ocade', 'oc...'ocade-agent'] == ['ocade', 'oc...acp', 'ocade']",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_post_update_expose_cli.py::TestExposeCli::test_leaves_another_installs_wrapper_alone - AssertionError: assert ['ocade-acp', 'ocade-agent'] == ['ocade-acp', 'ocade']",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_post_update_expose_cli.py::TestSymlinkSealedLaunchers::test_links_all_three_fresh - AssertionError: assert ['ocade', 'ocade-acp'] == ['ocade', 'oc...acp', 'ocade']",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_post_update_expose_cli.py::TestSymlinkSealedLaunchers::test_never_touches_a_live_foreign_entry - FileExistsError: [Errno 17] File exists: '/var/tmp/ocade-pytest-1001/r-p_ldqev8/pytest-of-runner/pytest-0/test_never_touches_a_live_fore0/other-tool' -> '/var/tmp/ocade-pytest-1001/r-p_ldqev8/pytest-of-runner/pytest-0/test_never_touches_a_live_fore0/home/.local/bin/ocade'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3883,16 +4029,18 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_skin_engine.py::TestUserSkins::test_load_user_skin_invalid_section_types_fall_back_to_defaults - AssertionError: assert 'OCADE Agent' == 'OCADE'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/ocade_cli/test_timestamps_command.py::test_history_shows_timestamp_for_stored_turns - AssertionError: assert '[Ocade #2]  [' in '\\n+--------------------------------------------------+\\n|            (^_^) Conversation History            |\\n+------...----------+\\n\\n  [You #1]  [19:37]\\n    hello\\n\\n  [OCADE #2]  [19:38]\\n    hi\\n\\n  [You #3]\\n    live turn, no ts\\n\\n'",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3915,23 +4063,26 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/pm/test_cold_runtime_e2e.py::test_cold_cli_builds_own_runtime_discovers_plugins_and_repairs_app[None] - AssertionError: ['/home/runner/work/_temp/setup-pm/tools/python-3.14.9+20261021-linux-x64/bin/python3.14', '-I', '-S', '-B', '-c', \"import sys; sys.path.insert(0, '/var/tmp/ocade-pytest-1001/r-o5t1zw1n/pytest-of-runner/pytest-0/test_cold_cli_builds_own_runti0/source');\\n\\nimport importlib.util\\nassert importlib.util.find_spec('ruamel') is None\\nassert importlib.util.find_spec('yaml') is None\\nassert importlib.util.find_spec('packaging') is None\\nassert importlib.util.find_spec('idna') is None\\n\\nsys.argv = ['ocade', 'pm', 'install']; import ocade_cli.main\\n\"]",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/scripts/test_stage_apt_repo.py::test_pool_subdir_is_in_the_path_and_the_index - AssertionError: assert False",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "FAILED tests/scripts/test_stage_apt_repo.py::test_no_pool_subdir_keeps_the_plain_layout - AssertionError: assert False",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (5/6)",
@@ -3956,9 +4107,10 @@
     {
       "suite": "Python tests / Run tests (5/6)",
       "failure": "##[error]Process completed with exit code 1.",
-      "status": "pending",
+      "status": "hosted validation passed; final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288513
+      "job_id": 145301288513,
+      "evidence": "GitHub CI job 146224712801 succeeded at 6c6979927f4b0b4b4f6d16eb3f204e1161683e0f; ci-6c697992-jobs-latest.json"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
@@ -6343,7 +6495,7 @@
   },
   "latest_cloud_main_sha": "9f6242b8a939002dfa8fce7856db3f0f710a5048",
   "latest_cloud_main_run": 47407253409,
-  "latest_branch_reviewed_sha": "77f21125cd4e7afc91ed8c6ade79f2b3a0184714",
+  "latest_branch_reviewed_sha": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f",
   "latest_security_counts": {
     "open": 1819,
     "severity": {
@@ -8180,50 +8332,30 @@
     2,
     1
   ],
-  "latest_branch_ci_run": "https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47637054459",
+  "latest_branch_ci_run": "https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570",
   "latest_branch_ci_failed_jobs": [
     {
-      "id": 146042879399,
-      "name": "Native frontend contracts / Native frontend (windows-2025)",
-      "conclusion": "failure"
-    },
-    {
-      "id": 146042879437,
+      "id": 146224712374,
       "name": "JS & TS checks / JS & TS checks",
       "conclusion": "cancelled"
     },
     {
-      "id": 146042879880,
+      "id": 146224712848,
       "name": "Desktop E2E / Playwright E2E (Linux)",
-      "conclusion": "cancelled"
-    },
-    {
-      "id": 146042879971,
-      "name": "Python tests / Run tests (2/6)",
-      "conclusion": "failure"
-    },
-    {
-      "id": 146042879981,
-      "name": "Python tests / Run tests (5/6)",
-      "conclusion": "failure"
-    },
-    {
-      "id": 146042880029,
-      "name": "Python tests / Run tests (3/6)",
       "conclusion": "cancelled"
     }
   ],
-  "latest_observed_ci_run": 47635677778,
-  "latest_observed_ci_state": "77f21125 CI completed with Windows native cleanup and Python shards 2/5 failures; JS, Linux E2E and shard 3 cancelled. Local repairs pass; hosted rerun required. Nix, Docker and Security workflows passed; OSV still reports chrono maintenance.",
+  "latest_observed_ci_run": 47694620570,
+  "latest_observed_ci_state": "All six Python shards, Windows/macOS native frontend, native Python, repository guards, docs, Rust, catalog and installer lanes pass at 6c697992. JS aggregate and Linux E2E timed out. Logs independently expose 330 frontend lint errors and the E2E interpreter selection defect; local repairs are under verification. Security workflow success does not dispose of alerts; OSV retains the inactive chrono maintenance finding.",
   "recorded_checklist_progress": {
     "total_records": 663,
     "local_validated_records": 195,
     "local_validated_percent": 29.41,
     "final_main_acceptance": "not established; local validation is not release completion",
-    "hosted_validated_records": 314,
-    "validated_records": 509,
-    "remaining_records": 154,
-    "scoped_validated_percent": 76.77
+    "hosted_validated_records": 466,
+    "validated_records": 661,
+    "remaining_records": 2,
+    "scoped_validated_percent": 99.7
   },
   "deadline_client_date": "2026-12-06",
   "final_launch_sha": null,

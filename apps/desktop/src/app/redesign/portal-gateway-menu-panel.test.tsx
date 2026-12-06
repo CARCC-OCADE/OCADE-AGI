@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { en } from '@/i18n/en'
 import type * as OcadeApi from '@/ocade'
 import { getLogs } from '@/ocade'
-import { en } from '@/i18n/en'
 import { setInterfaceMode } from '@/store/interface-mode'
 import { setDocumentHidden } from '@/test/window-state'
 import type { StatusResponse } from '@/types/ocade'

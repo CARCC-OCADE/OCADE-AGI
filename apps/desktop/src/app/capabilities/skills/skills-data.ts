@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { getSkills, type ProfileScope, profileScopeKey } from '@/ocade'
 import { normalize } from '@/lib/text'
+import { getSkills, type ProfileScope, profileScopeKey } from '@/ocade'
 import type { OfficialSkillInfo, SkillInfo } from '@/types/ocade'
 
 import { asText, includesQuery } from '../../settings/helpers'

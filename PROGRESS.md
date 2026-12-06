@@ -2,16 +2,56 @@
 
 ## Continuation — 2026-12-07 (Asia/Calcutta)
 
-**509/663 scoped checklist records verified (76.77%); 154 remain pending.** This consists of
-195 local receipts and 314 hosted receipts, not final-main acceptance or 509 completed customer features.
+**661/663 scoped checklist records verified (99.70%); 2 remain pending.** This consists of
+195 local receipts and 466 hosted receipts, not final-main acceptance or 661 completed customer features.
 The separate integration checklist and release acceptance (2/12 groups) remain incomplete.
 
+- Fresh PM bundle jobs pass on Linux x64/ARM64, macOS ARM64 and Windows x64. The Windows ARM64
+  bundle and SDK jobs are queued on larger-runner labels unavailable here. Both now select the same
+  public `windows-11-arm` label independently verified by the passing native Python lanes. Hosted
+  bundle/SDK reruns remain required; these are not signed Companion installer receipts.
+- All 23 repository checks pass again, covering 572 changed files with no health findings.
+- The new full root JavaScript attempt failed: 33 tests failed while workspace storage filled and
+  the selected Python interpreter was omitted from that invocation. It is not counted as passing.
+  Reclaimed the task-owned local Rust toolchain after hosted Rust verification; no repository or
+  customer data was deleted. A correctly provisioned, resource-aware root rerun is required.
+- The live Linux Desktop boot reaches a real gateway and passes preload, ready-state and screenshot
+  checks after the harness follows the welcome/style UI. A stale busy-button expectation was corrected
+  to the implemented accessible redirect label; all three chat E2E tests then pass, including independently
+  witnessed mock-provider prompts, transcript completion, queue and cancellation controls. The complete
+  84-test desktop E2E attempt was stopped at storage exhaustion: 12 passed, seven failed, two interrupted,
+  one skipped and 62 not run. The batch-history selector and unfenced test metadata write are repaired;
+  their focused reruns and remaining failures are pending. This is local Desktop evidence, not website-to-PC acceptance.
+- The hosted JavaScript workflow now discovers every workspace check into mandatory matrix legs and
+  exhaustively partitions Desktop UI into eight Vitest shards, keeping the 30-minute limit and all
+  assertions. A final aggregate preserves the original required-check name and refuses any failed/skipped
+  plan or check set. Matrix behavior tests pass; workflow graph/clean-worktree contracts pass 11 tests.
+- Independently read hosted failure logs: shared exports had three lint errors and Desktop had 327.
+  Existing ESLint sorting fixes clear all 330 errors without changing rules; 921 Desktop warnings and
+  13 shared warnings remain non-blocking. AST comparison confirms 297 renderer/shared files only
+  reorder imports/exports. Shared full check passes 226 tests, types and lint. Companion security/native
+  consent batch passes seven tests with one Windows-only skip. The completed Desktop build includes
+  the explicit connection mode. Real Linux boot/chat verification is now running against the native
+  display, using a task-owned isolated home and mock inference provider.
+- Fresh `6c697992` hosted CI passes native frontend contracts on Windows and macOS, Python shards
+  1/2/3/4/5/6, native Python lanes, Rust, catalog, installer protocols and real SSH/Docker contracts.
+  All six Python shards passed. Linux desktop E2E and the aggregate JavaScript lane timed out;
+  neither is counted as passing. E2E artifacts show the setup screen blocks composer access:
+  CI's PM interpreter lives outside the source checkout, while the fixture did not select it.
+  The fixture now explicitly passes the harness interpreter through the existing developer override.
+- Added an explicit `--companion` native tray connection mode, using the production P-256 protocol,
+  encrypted OS-keyring identity, monotonic signatures, native pairing consent and local key revocation.
+  It advertises no execution capabilities and refuses all remote commands. Contract tests include
+  encrypted restoration, broker-command refusal, insecure-keyring refusal, native consent cancellation
+  and offline disconnect. Live pairing, native keychains, signed installers and task execution remain
+  unverified. This partial implementation is tracked separately from the original 663 records.
+- Root JavaScript check now passes 322 tests with one host skip, plus types and lint.
 - Hosted `77f21125` CI now confirms macOS-only, Windows-only (x64 and both ARM64 shards), Python shards
   1/4/6, catalog, Rust, docs, repository guards, installer protocols and real SSH/Docker tests pass.
   Nix, Docker and Security workflows pass. Scanner execution success does not dispose of CodeQL alerts.
-- Windows native file receipts cover 51 additional records, excluding the separate CWD teardown failure
-  and platform skips. Overall Windows native job is still failed. Teardown now awaits process/pipe closure
-  and retries only cleanup removal; its Windows locking assertion remains. Native rerun is required.
+- Earlier `77f21125` Windows native file receipts covered 51 records while that job failed its CWD
+  teardown. The corrected teardown awaits process/pipe closure and retries only cleanup removal;
+  its Windows locking assertion remains. The fresh `6c697992` Windows native job passes.
 - Repaired fixture input/expectation mismatches and patched the migration collaborator where looked up.
   Corrected the Termux upgrade command to the actual shipped `ocade` package. Seven Python files pass
   345 tests with nine native skips; OAuth CIMD adds 48 passed. Full affected cloud shards must rerun.

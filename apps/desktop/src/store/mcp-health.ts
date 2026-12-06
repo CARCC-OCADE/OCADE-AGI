@@ -22,11 +22,11 @@
 import type { McpServersStatusResult } from '@ocade/shared'
 
 import { $apiRequestScope } from '@/api/client'
-import { getOcadeConfigRecord, setMcpServerEnabled } from '@/ocade'
 import { translateNow } from '@/i18n'
 import { isLoopbackPreviewUrl } from '@/lib/local-preview'
 import { getServers, type McpServerEntry, serverEnabled } from '@/lib/mcp-servers'
 import { persistString, storedString } from '@/lib/storage'
+import { getOcadeConfigRecord, setMcpServerEnabled } from '@/ocade'
 import { requestGatewayForAgent } from '@/store/gateway'
 import { notify, notifyError } from '@/store/notifications'
 import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'

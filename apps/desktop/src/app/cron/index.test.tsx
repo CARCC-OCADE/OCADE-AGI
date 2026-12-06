@@ -4,10 +4,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type * as OcadeApi from '@/ocade'
-import type { CronJob, SessionInfo } from '@/ocade'
 import { en } from '@/i18n/en'
 import { queryClient } from '@/lib/query-client'
+import type * as OcadeApi from '@/ocade'
+import type { CronJob, SessionInfo } from '@/ocade'
 import { $cronFocusJobId, $cronJobs, setCronFocusJobId, setCronJobs } from '@/store/cron'
 import { notifyCronChanged, setChangeEventsAvailable } from '@/store/live-sync'
 import { $shellChoice } from '@/store/shell-variant'

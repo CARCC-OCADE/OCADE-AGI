@@ -75,5 +75,10 @@ if (args) {
     process.once(signal, () => child.kill(signal))
   }
 } else {
-  await import('./main')
+  if (process.argv.includes('--companion')) {
+    const { startCompanion } = await import('./companion/main')
+    await startCompanion()
+  } else {
+    await import('./main')
+  }
 }

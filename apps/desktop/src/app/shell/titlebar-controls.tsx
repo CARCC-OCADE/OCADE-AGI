@@ -1,5 +1,5 @@
-import { compactNumber } from '@ocade/shared'
 import { useStore } from '@nanostores/react'
+import { compactNumber } from '@ocade/shared'
 import { type ComponentProps, type CSSProperties, type MouseEvent, type ReactNode, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
