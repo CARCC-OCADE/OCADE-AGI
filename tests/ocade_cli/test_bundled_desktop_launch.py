@@ -101,7 +101,7 @@ def _host_bundle(tmp_path: Path) -> tuple[Path, Path]:
         repo = _windows_bundle(tmp_path)
         return repo, tmp_path / "OCADE" / "Ocade.exe"
     if sys.platform == "darwin":
-        return _macos_bundle(tmp_path), tmp_path / "Ocade.app/Contents/MacOS/Ocade"
+        return _macos_bundle(tmp_path), tmp_path / "Ocade.app/Contents/MacOS/OCADE"
     repo = _linux_bundle(tmp_path)
     return repo, tmp_path / "linux-unpacked" / "OCADE"
 

@@ -1,0 +1,253 @@
+{
+  "scope": "Additional production integration, website and Companion requirements; separate from original 663 records",
+  "updated": "2026-12-06",
+  "status": "in progress; launch not accepted",
+  "requirements": [
+    {
+      "id": "INFRA-01",
+      "requirement": "Production uses Supabase sazhgaisyhkdbrooycdv exclusively",
+      "status": "partial",
+      "evidence_or_blocker": "Production project inspected; replacement integration has not been deployed."
+    },
+    {
+      "id": "INFRA-02",
+      "requirement": "Recoverable database and storage backup with restore verification",
+      "status": "pending",
+      "evidence_or_blocker": "No destructive database changes made. Restore verification required before removal."
+    },
+    {
+      "id": "INFRA-03",
+      "requirement": "Customer data and schema dependency migration",
+      "status": "pending",
+      "evidence_or_blocker": "40 live public tables and 138 migrations inventoried; customer records retained."
+    },
+    {
+      "id": "INFRA-04",
+      "requirement": "Strict customer isolation through browser and service APIs",
+      "status": "partial",
+      "evidence_or_blocker": "Two non-staff SQL-role checks passed for 21 user_id tables plus profiles; login and JWT validation not covered."
+    },
+    {
+      "id": "INFRA-05",
+      "requirement": "Production authentication, OAuth and session revocation",
+      "status": "pending",
+      "evidence_or_blocker": "Settings and real customer journeys remain to be independently tested."
+    },
+    {
+      "id": "INFRA-06",
+      "requirement": "Private cloud storage access",
+      "status": "partial",
+      "evidence_or_blocker": "Both Supabase buckets are private; full object authorization tests pending."
+    },
+    {
+      "id": "INFRA-07",
+      "requirement": "Cloudflare routes ocade.in and www.ocade.in to ocade-web",
+      "status": "verified",
+      "evidence_or_blocker": "Cloudflare API returned both routes."
+    },
+    {
+      "id": "INFRA-08",
+      "requirement": "Private model bucket has no public domain",
+      "status": "verified",
+      "evidence_or_blocker": "R2 managed access disabled; no custom domains on ocade-private-models."
+    },
+    {
+      "id": "INFRA-09",
+      "requirement": "Correct repository and verified-main automatic deployment",
+      "status": "pending",
+      "evidence_or_blocker": "ocade-web has no Workers Builds trigger. Repository has no Cloudflare application config."
+    },
+    {
+      "id": "INFRA-10",
+      "requirement": "Production frontend source maintained in authoritative repository",
+      "status": "pending",
+      "evidence_or_blocker": "Live application is TanStack/Nitro. Checked-in web is the local dashboard; website is Docusaurus."
+    },
+    {
+      "id": "INFRA-11",
+      "requirement": "DNS, HTTPS, caching and rate limits verified live",
+      "status": "partial",
+      "evidence_or_blocker": "Active DNS zone and API routes inspected; direct HTTPS blocked by workspace network policy."
+    },
+    {
+      "id": "INFRA-12",
+      "requirement": "Monitoring and rollback exercised",
+      "status": "partial",
+      "evidence_or_blocker": "Worker observability and deployment history inspected; rollback not exercised."
+    },
+    {
+      "id": "COMP-01",
+      "requirement": "Signed Windows 10/11 x64 and ARM64 installers",
+      "status": "blocked",
+      "evidence_or_blocker": "Signing credentials and clean interactive Windows acceptance unavailable."
+    },
+    {
+      "id": "COMP-02",
+      "requirement": "Signed and notarized macOS Intel and Apple Silicon installers",
+      "status": "blocked",
+      "evidence_or_blocker": "Signing/notarization credentials and clean interactive macOS acceptance unavailable."
+    },
+    {
+      "id": "COMP-03",
+      "requirement": "Verified Linux installer and supported desktop permissions",
+      "status": "pending",
+      "evidence_or_blocker": "Native desktop and bootstrap reused as implementation starting points; complete installation pending."
+    },
+    {
+      "id": "COMP-04",
+      "requirement": "Bundled runtimes with no customer developer setup",
+      "status": "partial",
+      "evidence_or_blocker": "Existing PM/native bundling retained; finished Companion distribution not established."
+    },
+    {
+      "id": "COMP-05",
+      "requirement": "Tray lifecycle, active status, STOP, Pause, Take Over and Disconnect",
+      "status": "pending",
+      "evidence_or_blocker": "Complete Companion behavior and customer tests pending."
+    },
+    {
+      "id": "COMP-06",
+      "requirement": "Account pairing, per-device keys, encryption and revocation",
+      "status": "partial",
+      "evidence_or_blocker": "Existing production P-256 enrollment protocol located; no new Companion live pairing demonstrated."
+    },
+    {
+      "id": "COMP-07",
+      "requirement": "Local least-privilege application and file enforcement",
+      "status": "pending",
+      "evidence_or_blocker": "Existing execution posture reviewed; full Companion boundary tests required."
+    },
+    {
+      "id": "COMP-08",
+      "requirement": "Duplicate suppression and recovery after connection loss",
+      "status": "pending",
+      "evidence_or_blocker": "Complete end-to-end task execution not demonstrated."
+    },
+    {
+      "id": "COMP-09",
+      "requirement": "Signed updates and rollback",
+      "status": "blocked",
+      "evidence_or_blocker": "Release signing credentials unavailable; update acceptance pending."
+    },
+    {
+      "id": "COMP-10",
+      "requirement": "Uninstall and optional startup consent",
+      "status": "pending",
+      "evidence_or_blocker": "Existing uninstall retained; Companion acceptance pending."
+    },
+    {
+      "id": "WEB-01",
+      "requirement": "Landing, authentication, chat and JARVIS dashboard",
+      "status": "pending",
+      "evidence_or_blocker": "Local dashboard checks passed; public application replacement not completed."
+    },
+    {
+      "id": "WEB-02",
+      "requirement": "Devices, apps/websites, task history and live progress",
+      "status": "pending",
+      "evidence_or_blocker": "Production tables exist; finished integrated flows unverified."
+    },
+    {
+      "id": "WEB-03",
+      "requirement": "Library, memory, settings, usage and billing",
+      "status": "pending",
+      "evidence_or_blocker": "Production tables exist; finished integrated flows unverified."
+    },
+    {
+      "id": "WEB-04",
+      "requirement": "Companion downloads and customer help",
+      "status": "pending",
+      "evidence_or_blocker": "Release bucket has no verified signed Companion publication."
+    },
+    {
+      "id": "WEB-05",
+      "requirement": "Owner/staff administration isolation",
+      "status": "partial",
+      "evidence_or_blocker": "Existing production authority functions inspected; ordinary-customer browser tests pending."
+    },
+    {
+      "id": "ENG-01",
+      "requirement": "Website prompts use existing OCADE intelligence engine",
+      "status": "pending",
+      "evidence_or_blocker": "No website-to-engine-to-device execution demonstrated."
+    },
+    {
+      "id": "ENG-02",
+      "requirement": "Configured providers and Gemini secrets remain server-side",
+      "status": "partial",
+      "evidence_or_blocker": "Existing secret binding names inspected; no credentials extracted or rotated."
+    },
+    {
+      "id": "ENG-03",
+      "requirement": "Task submission, progress, cancellation and verified result delivery",
+      "status": "pending",
+      "evidence_or_blocker": "Full integration and independently observed computer execution required."
+    },
+    {
+      "id": "ENG-04",
+      "requirement": "Preserve tools, skills, memory, schedules and multi-agent capability",
+      "status": "partial",
+      "evidence_or_blocker": "Working core preserved; missing p5.js exporter recovered and contract tests pass."
+    },
+    {
+      "id": "QA-01",
+      "requirement": "New-account signup/login/logout customer journey",
+      "status": "blocked",
+      "evidence_or_blocker": "Live endpoint access and a test-account login flow unavailable in this workspace."
+    },
+    {
+      "id": "QA-02",
+      "requirement": "Clean-machine installation, pairing and real application control",
+      "status": "blocked",
+      "evidence_or_blocker": "Signed artifacts and interactive target OS sessions unavailable."
+    },
+    {
+      "id": "QA-03",
+      "requirement": "Files, documents, cancellation, offline operation and multiple devices",
+      "status": "pending",
+      "evidence_or_blocker": "Full integrated customer tests required."
+    },
+    {
+      "id": "QA-04",
+      "requirement": "Security disposition and dependency verification",
+      "status": "partial",
+      "evidence_or_blocker": "Hosted OSV reduced 32 advisories to one inactive chrono maintenance finding. npm audit zero. CodeQL alert API 403. Full security disposition incomplete."
+    },
+    {
+      "id": "QA-05",
+      "requirement": "All mandatory GitHub checks green on final main",
+      "status": "pending",
+      "evidence_or_blocker": "PR 16 remains draft; latest observed checkpoint CI failed/cancelled."
+    },
+    {
+      "id": "LAUNCH-01",
+      "requirement": "Merge verified changes to protected main",
+      "status": "pending",
+      "evidence_or_blocker": "No merge until all mandatory gates pass."
+    },
+    {
+      "id": "LAUNCH-02",
+      "requirement": "Deploy finished site and publish signed Companion installers",
+      "status": "pending",
+      "evidence_or_blocker": "No new deployment or signed Companion publication."
+    },
+    {
+      "id": "LAUNCH-03",
+      "requirement": "Independently demonstrate live website-to-PC execution",
+      "status": "pending",
+      "evidence_or_blocker": "No production execution acceptance claimed."
+    },
+    {
+      "id": "LAUNCH-04",
+      "requirement": "Final release commit and production report with verified artifact URLs",
+      "status": "pending",
+      "evidence_or_blocker": "Report records actual incomplete status; no final launch SHA or installer URLs yet."
+    },
+    {
+      "id": "INFRA-13",
+      "requirement": "Cover operational actor foreign keys with valid indexes",
+      "status": "verified",
+      "evidence_or_blocker": "Production migration 20261206100231 applied; three valid/ready indexes independently queried; performance advisor has no unindexed foreign keys."
+    }
+  ]
+}

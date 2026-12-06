@@ -4,16 +4,51 @@
  * shares, loopback admin shares, and kernel pseudo-filesystems mounted
  * somewhere a grant can reach.
  */
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createPluginFiles, type PluginFiles } from './plugin-files'
 import { loopbackShare, onPseudoFilesystem, overlapsByIdentity, wslProtectedPath } from './plugin-files-guards'
 
 const posix = process.platform !== 'win32'
+let fixtureRoot = os.tmpdir()
+let volumeRoot: string | undefined
+
+beforeAll(() => {
+  if (process.platform !== 'darwin') {
+    return
+  }
+
+  // The default macOS CI volume is case-insensitive. Exercise the case-sensitive
+  // contract on a real private HFSX volume instead of assuming the host's format.
+  volumeRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-case-volume-')))
+  const image = path.join(volumeRoot, 'fixture.sparseimage')
+  const mount = path.join(volumeRoot, 'mounted')
+  fs.mkdirSync(mount)
+  execFileSync('hdiutil', ['create', '-quiet', '-size', '64m', '-type', 'SPARSE', '-fs', 'HFSX',
+    '-volname', 'OcadeCaseFixture', image], { timeout: 30_000, stdio: 'pipe' })
+  execFileSync('hdiutil', ['attach', '-quiet', '-nobrowse', '-mountpoint', mount, image],
+    { timeout: 30_000, stdio: 'pipe' })
+  fixtureRoot = fs.realpathSync(mount)
+}, 65_000)
+
+afterAll(() => {
+  if (!volumeRoot) {
+    return
+  }
+
+  try {
+    if (fixtureRoot !== os.tmpdir()) {
+      execFileSync('hdiutil', ['detach', '-quiet', fixtureRoot], { timeout: 30_000, stdio: 'pipe' })
+    }
+  } finally {
+    fs.rmSync(volumeRoot, { recursive: true, force: true })
+  }
+}, 35_000)
 
 let scratch: string
 let userData: string
@@ -29,7 +64,7 @@ const make = (platform?: NodeJS.Platform): PluginFiles =>
   })
 
 beforeEach(() => {
-  scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-plugin-files-spell-')))
+  scratch = fs.realpathSync(fs.mkdtempSync(path.join(fixtureRoot, 'ocade-plugin-files-spell-')))
   userData = path.join(scratch, 'userData')
   ocadeHome = path.join(scratch, 'home', '.ocade')
   vault = path.join(scratch, 'home', 'Vault')
@@ -233,6 +268,23 @@ describe('kernel pseudo-filesystems wherever they are mounted', () => {
 })
 
 describe('Ocade data reached by another spelling', () => {
+  it('keeps full-width filesystem identities distinct', async () => {
+    const realStat = fs.promises.stat
+    const base = 2n ** 60n
+    vi.spyOn(fs.promises, 'stat').mockImplementation((async (target: fs.PathLike, options?: fs.StatOptions) => {
+      const stats = await realStat(target, options as never)
+      const key = String(target)
+      if (key === vault || key === ocadeHome) {
+        const inode = base + (key === vault ? 1n : 2n)
+        Object.assign(stats, { dev: options?.bigint ? 1n : 1, ino: options?.bigint ? inode : Number(inode) })
+      }
+      return stats
+    }) as typeof fs.promises.stat)
+
+    expect(await overlapsByIdentity(vault, [ocadeHome])).toBe(false)
+    expect(await overlapsByIdentity(ocadeHome, [ocadeHome])).toBe(true)
+  })
+
   it('compares folders by filesystem identity', async () => {
     expect(await overlapsByIdentity(ocadeHome, [ocadeHome])).toBe(true)
     expect(await overlapsByIdentity(path.join(scratch, 'home'), [ocadeHome])).toBe(true)

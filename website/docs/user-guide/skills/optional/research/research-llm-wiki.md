@@ -15,7 +15,7 @@ Karpathy's LLM Wiki: build/query interlinked markdown KB.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/research/llm-wiki` |
-| Path | `optional-skills/research\llm-wiki` |
+| Path | `optional-skills/research/llm-wiki` |
 | Version | `2.2.0` |
 | Author | OCADE |
 | License | MIT |

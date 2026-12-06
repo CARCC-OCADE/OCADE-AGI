@@ -15,7 +15,7 @@ ASCII art: pyfiglet, cowsay, boxes, image-to-ascii.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/ascii-art` |
-| Path | `optional-skills/creative\ascii-art` |
+| Path | `optional-skills/creative/ascii-art` |
 | Version | `4.0.0` |
 | Author | 0xbyt4, OCADE |
 | License | MIT |

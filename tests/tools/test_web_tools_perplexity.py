@@ -21,7 +21,7 @@ def _assert_ocade_identity_headers(headers):
     plus Perplexity's integration header."""
     from ocade_cli.version_info import get_version_info
 
-    assert headers["HTTP-Referer"] == "https://ocade.carcc.com"
+    assert headers["HTTP-Referer"] == "https://ocade.in"
     assert headers["X-Title"] == "OCADE"
     assert headers["User-Agent"] == f"OcadeAgent/{get_version_info().base_version}"
     assert headers["X-Pplx-Integration"] == "ocade"

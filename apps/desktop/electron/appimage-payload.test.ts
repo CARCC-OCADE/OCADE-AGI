@@ -140,9 +140,9 @@ test('each build gets its own copy key, and a stamp that cannot tell builds apar
 })
 
 test('cleanup looks for gateway units where `ocade gateway install` writes them', (): void => {
-  assert.deepEqual(gatewayUnitDirs({}, '/home/u'), ['/home/u/.config/systemd/user', '/etc/systemd/system'])
+  assert.deepEqual(gatewayUnitDirs({}, '/home/u'), [path.join('/home/u', '.config', 'systemd', 'user'), '/etc/systemd/system'])
   assert.deepEqual(gatewayUnitDirs({ XDG_CONFIG_HOME: '/cfg' }, '/home/u'), [
-    '/cfg/systemd/user',
+    path.join('/cfg', 'systemd', 'user'),
     '/etc/systemd/system'
   ])
 })

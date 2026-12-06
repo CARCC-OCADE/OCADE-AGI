@@ -15,7 +15,7 @@ Read RSS, Atom, JSON feeds; discover feeds behind a page.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/research/rss-feeds` |
-| Path | `optional-skills/research\rss-feeds` |
+| Path | `optional-skills/research/rss-feeds` |
 | Version | `1.0.0` |
 | Author | Teknium (teknium1), OCADE |
 | License | MIT |

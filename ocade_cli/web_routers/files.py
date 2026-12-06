@@ -21,10 +21,12 @@ import subprocess
 import sys
 import tempfile
 import urllib.parse
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePath, PurePosixPath
 from typing import Any, Dict, Optional
 
+import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
@@ -601,25 +603,52 @@ def _media_proxy_host_allowed(host: str) -> bool:
     )
 
 
-async def _media_proxy_get(url: str):
+@dataclass(frozen=True)
+class _MediaProxyResponse:
+    status_code: int
+    headers: dict[str, str]
+    content: bytes
+
+
+async def _read_media_proxy_response(response: httpx.Response) -> _MediaProxyResponse:
+    headers = dict(response.headers)
+    content_type = headers.get("content-type", "").split(";")[0].strip().lower()
+    if response.status_code != 200 or content_type not in _MEDIA_CONTENT_TYPES.values():
+        return _MediaProxyResponse(response.status_code, headers, b"")
+    declared = headers.get("content-length", "").strip()
+    if declared.isdecimal() and int(declared) > _MEDIA_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="File too large")
+    data = bytearray()
+    async for chunk in response.aiter_bytes():
+        if len(data) + len(chunk) > _MEDIA_MAX_BYTES:
+            raise HTTPException(status_code=413, detail="File too large")
+        data.extend(chunk)
+    return _MediaProxyResponse(response.status_code, headers, bytes(data))
+
+
+async def _media_proxy_get(url: str) -> _MediaProxyResponse:
     """GET ``url``, following up to ``_MEDIA_PROXY_MAX_REDIRECTS`` redirects only while each hop
     stays on the allowlist (httpx's ``follow_redirects`` would chase a 30x to any host, e.g. a
-    link-local metadata or RFC1918 address). A redirect still pending after the cap is returned
-    as-is and fails the caller's 200 check."""
-    import httpx
-
-    async with httpx.AsyncClient(timeout=_MEDIA_PROXY_TIMEOUT_S, follow_redirects=False) as client:
-        response = await client.get(url)
-        for _ in range(_MEDIA_PROXY_MAX_REDIRECTS):
-            location = response.headers.get("location")
-            if response.status_code not in _MEDIA_PROXY_REDIRECT_CODES or not location:
-                break
-            url = urllib.parse.urljoin(url, location)
-            hop = urllib.parse.urlparse(url)
-            if hop.scheme not in ("http", "https") or not _media_proxy_host_allowed(hop.hostname or ""):
-                raise HTTPException(status_code=403, detail="Image redirect host not allowed")
-            response = await client.get(url)
-    return response
+    link-local metadata or RFC1918 address). Bound decoded image bytes and the total request
+    duration. A redirect still pending after the cap fails the caller's 200 check."""
+    try:
+        async with asyncio.timeout(_MEDIA_PROXY_TIMEOUT_S):
+            async with httpx.AsyncClient(timeout=_MEDIA_PROXY_TIMEOUT_S, follow_redirects=False) as client:
+                redirects = 0
+                while True:
+                    hop = urllib.parse.urlparse(url)
+                    if hop.scheme not in ("http", "https") or not _media_proxy_host_allowed(hop.hostname or ""):
+                        raise HTTPException(status_code=403, detail="Image redirect host not allowed")
+                    async with client.stream("GET", url) as response:
+                        location = response.headers.get("location")
+                        if (response.status_code in _MEDIA_PROXY_REDIRECT_CODES and location
+                                and redirects < _MEDIA_PROXY_MAX_REDIRECTS):
+                            url = urllib.parse.urljoin(url, location)
+                            redirects += 1
+                            continue
+                        return await _read_media_proxy_response(response)
+    except (TimeoutError, httpx.TimeoutException) as exc:
+        raise HTTPException(status_code=504, detail="Image fetch timed out") from exc
 
 
 @router.get("/api/media/proxy")

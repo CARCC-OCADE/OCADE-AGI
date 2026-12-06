@@ -13,7 +13,7 @@ import urllib.request
 from ocade_cli.update_channel import STABLE_TAG_RE, is_canary_tag
 
 logger = logging.getLogger(__name__)
-_PUBLIC_BASE = "https://hermes-assets.carcc.com"
+_PUBLIC_BASE = "https://releases.ocade.in"
 OFFICIAL_REPOSITORY = "CARCC-OCADE/OCADE-AGI"
 _GITHUB_ORIGIN = re.compile(
     r"^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)"

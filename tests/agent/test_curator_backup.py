@@ -146,6 +146,33 @@ def test_failed_snapshot_sync_prunes_nothing(backup_env, monkeypatch):
 # rollback
 # ---------------------------------------------------------------------------
 
+@pytest.mark.platforms("windows")
+def test_legacy_extract_rejects_drive_absolute_member_before_writing(backup_env, tmp_path, monkeypatch):
+    cb, skills = backup_env["cb"], backup_env["skills"]
+    _write_skill(skills, "current")
+    snapshot = cb.snapshot_skills(reason="archive boundary probe")
+    assert snapshot is not None
+    outside = tmp_path / "outside-skills.txt"
+    with tarfile.open(snapshot / "skills.tar.gz", "w:gz") as archive:
+        member = tarfile.TarInfo(outside.as_posix())
+        member.size = 5
+        archive.addfile(member, io.BytesIO(b"probe"))
+    extract = tarfile.TarFile.extractall
+
+    def legacy_extract(self, path, *args, **kwargs):
+        if "filter" in kwargs:
+            raise TypeError("filter keyword unavailable")
+        return extract(self, path, *args, filter="fully_trusted", **kwargs)
+
+    monkeypatch.setattr(tarfile.TarFile, "extractall", legacy_extract)
+    ok, _, _ = cb.rollback(snapshot.name)
+    try:
+        assert not outside.exists(), "archive wrote beyond the restored skills directory"
+        assert not ok
+        assert (skills / "current" / "SKILL.md").is_file()
+    finally:
+        outside.unlink(missing_ok=True)
+
 
 
 def test_rollback_is_itself_undoable(backup_env):

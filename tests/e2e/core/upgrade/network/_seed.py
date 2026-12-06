@@ -240,7 +240,7 @@ def assert_isolated(inst: Installed) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Release-channel records (the R2 objects under https://hermes-assets.carcc.com/).
+# Release-channel records (the R2 objects under https://releases.ocade.in/).
 # ---------------------------------------------------------------------------
 
 def canonical(value: object) -> bytes:

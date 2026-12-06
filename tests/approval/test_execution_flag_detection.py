@@ -1,5 +1,6 @@
 """Execution-bearing option detection across interpreters and read-only tools."""
 
+import os
 import shutil
 import subprocess
 import time
@@ -24,7 +25,13 @@ def test_real_read_tool_binaries_confirm_option_ownership(
     if shutil.which(argv[0]) is None:
         pytest.skip(f"{argv[0]} is not installed")
 
-    completed = subprocess.run(argv, input=stdin, text=True, capture_output=True, check=False)
+    command = argv
+    if os.name == "nt" and argv[0] == "sort":
+        from ocade_platform.resolver import locate_command
+        bash = locate_command("bash").command
+        assert bash, "The GNU sort contract requires the supported POSIX shell on Windows"
+        command = [*bash, "--noprofile", "--norc", "-c", 'command -p sort "$@"', "sort", *argv[1:]]
+    completed = subprocess.run(command, input=stdin, text=True, capture_output=True, check=False)
 
     assert completed.returncode == expected_returncode
     assert completed.stdout == expected_output

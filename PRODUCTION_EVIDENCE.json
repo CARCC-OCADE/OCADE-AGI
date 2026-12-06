@@ -145,6 +145,696 @@
       "artifact": "gitleaks-upload-history.log",
       "sha256": "6c3bbc35bb97ca1c2a64bad0613ec3dbda43e87f8987d67ba5f8281e5640aabb",
       "bytes": 181
+    },
+    {
+      "artifact": "web-full-trace-1796455927781339700.log",
+      "sha256": "edb130d90c2623f27f96a0fc4e7be8c55c3f53f52ff3cf7769f65810667b2a42",
+      "bytes": 3695119,
+      "immutable_private_receipt": "receipts/edb130d90c2623f27f96a0fc4e7be8c55c3f53f52ff3cf7769f65810667b2a42/web-full-trace-1796455927781339700.log"
+    },
+    {
+      "artifact": "inherited-native-verification-1796474599522817700.log",
+      "sha256": "5d8869e5b05b217b2d75985b3a6e1701d0ce745334669a093fe801c21ebcd08d",
+      "bytes": 4092,
+      "immutable_private_receipt": "receipts/5d8869e5b05b217b2d75985b3a6e1701d0ce745334669a093fe801c21ebcd08d/inherited-native-verification-1796474599522817700.log"
+    },
+    {
+      "artifact": "pm-complete-batch-1796474474786114900.log",
+      "sha256": "49954f6da2aead659b4ed595d1b1294e675e531f24b6928fdfa4845d64349004",
+      "bytes": 9473,
+      "immutable_private_receipt": "receipts/49954f6da2aead659b4ed595d1b1294e675e531f24b6928fdfa4845d64349004/pm-complete-batch-1796474474786114900.log"
+    },
+    {
+      "artifact": "pm-build-final-direct-1796474712156547700.log",
+      "sha256": "19d713de6e0ff987fbbab3cec02716d15834fc197c6907353604255cce99557f",
+      "bytes": 1002,
+      "immutable_private_receipt": "receipts/19d713de6e0ff987fbbab3cec02716d15834fc197c6907353604255cce99557f/pm-build-final-direct-1796474712156547700.log"
+    },
+    {
+      "artifact": "backend-direct-verification-1796475007978188800.log",
+      "sha256": "a2189241bb3b0b7561408f7f34f8cd6ef3b6a31b2f44a26a9483df67e53d10cb",
+      "bytes": 2245,
+      "immutable_private_receipt": "receipts/a2189241bb3b0b7561408f7f34f8cd6ef3b6a31b2f44a26a9483df67e53d10cb/backend-direct-verification-1796475007978188800.log"
+    },
+    {
+      "artifact": "archive-boundary-proof-1796474918933496300.log",
+      "sha256": "af1888466d204c1ffa3fd2ed49588de6a76c309839293266d3569a69ee3293a8",
+      "bytes": 1200,
+      "immutable_private_receipt": "receipts/af1888466d204c1ffa3fd2ed49588de6a76c309839293266d3569a69ee3293a8/archive-boundary-proof-1796474918933496300.log"
+    },
+    {
+      "artifact": "playback-regression-red-1796475238601054200.log",
+      "sha256": "7f0928a5c50c0b433e1d6b44a93f5db434f072665acb1fee8a7919ac871eecb0",
+      "bytes": 2266,
+      "immutable_private_receipt": "receipts/7f0928a5c50c0b433e1d6b44a93f5db434f072665acb1fee8a7919ac871eecb0/playback-regression-red-1796475238601054200.log"
+    },
+    {
+      "artifact": "playback-green-1796475270964512000.log",
+      "sha256": "1d19dacc08876a83485c631fd37c3577da27065af9f6ac32512e8fdd210308c4",
+      "bytes": 227,
+      "immutable_private_receipt": "receipts/1d19dacc08876a83485c631fd37c3577da27065af9f6ac32512e8fdd210308c4/playback-green-1796475270964512000.log"
+    },
+    {
+      "artifact": "critical-reviewed-dispositions-1796455848045206700.json",
+      "sha256": "803ac42748d8d417e934245336fae87b8a348acdfb0172bab5dd8683c584e990",
+      "bytes": 2152,
+      "immutable_private_receipt": "receipts/803ac42748d8d417e934245336fae87b8a348acdfb0172bab5dd8683c584e990/critical-reviewed-dispositions-1796455848045206700.json"
+    },
+    {
+      "artifact": "main-protection-verified-1796455641923847800.json",
+      "sha256": "21a884999ad20509cb17671b9bf2588fd611daa2e3524130d65b9a0c35160f7a",
+      "bytes": 2133,
+      "immutable_private_receipt": "receipts/21a884999ad20509cb17671b9bf2588fd611daa2e3524130d65b9a0c35160f7a/main-protection-verified-1796455641923847800.json"
+    },
+    {
+      "artifact": "security-counts-1796475184977357900.json",
+      "sha256": "e675855ac4951233f4dfc986d971b4075f9e2fc96f2bfb931ef6c084a77bd6a8",
+      "bytes": 217,
+      "immutable_private_receipt": "receipts/e675855ac4951233f4dfc986d971b4075f9e2fc96f2bfb931ef6c084a77bd6a8/security-counts-1796475184977357900.json"
+    },
+    {
+      "artifact": "native-frontends-path-identity-1796478304498389300.log",
+      "sha256": "66e83060238098236c7e5e56a48d80fedc453f28bc7e8e692ea3c3455cd40ef7",
+      "bytes": 249,
+      "immutable_private_receipt": "receipts/66e83060238098236c7e5e56a48d80fedc453f28bc7e8e692ea3c3455cd40ef7/native-frontends-path-identity-1796478304498389300.log"
+    },
+    {
+      "artifact": "native-gui-final-1796478530923932300.log",
+      "sha256": "e809169b6386f2260a500bd8513d2130f429be4cd2fe25eb12b83fbfd435a862",
+      "bytes": 1237,
+      "immutable_private_receipt": "receipts/e809169b6386f2260a500bd8513d2130f429be4cd2fe25eb12b83fbfd435a862/native-gui-final-1796478530923932300.log"
+    },
+    {
+      "artifact": "backup-rebrand-red-1796478541181430700.log",
+      "sha256": "99b049f41e4a38fbf6ab06f45832907c2d8d62f8f9ebe816e18c6e806e7483fe",
+      "bytes": 29351,
+      "immutable_private_receipt": "receipts/99b049f41e4a38fbf6ab06f45832907c2d8d62f8f9ebe816e18c6e806e7483fe/backup-rebrand-red-1796478541181430700.log"
+    },
+    {
+      "artifact": "backup-native-final-1796478832148137700.log",
+      "sha256": "668a7825509d90b74eb55873f8fe4b8fbf2ee5859432e90854d0afb1ec220866",
+      "bytes": 1098,
+      "immutable_private_receipt": "receipts/668a7825509d90b74eb55873f8fe4b8fbf2ee5859432e90854d0afb1ec220866/backup-native-final-1796478832148137700.log"
+    },
+    {
+      "artifact": "restore-windows-privacy-red-1796478722328891600.log",
+      "sha256": "03bff7214578ac9b31b4c43ac48a2cff332cde7e971f77fad72c27098bb0fc3b",
+      "bytes": 5412,
+      "immutable_private_receipt": "receipts/03bff7214578ac9b31b4c43ac48a2cff332cde7e971f77fad72c27098bb0fc3b/restore-windows-privacy-red-1796478722328891600.log"
+    },
+    {
+      "artifact": "restore-private-verified-1796478797845031500.log",
+      "sha256": "863afe5da99bf827d84ec0e38688330666d2bae36be9c2f4f20ed4a22fb1a510",
+      "bytes": 1657,
+      "immutable_private_receipt": "receipts/863afe5da99bf827d84ec0e38688330666d2bae36be9c2f4f20ed4a22fb1a510/restore-private-verified-1796478797845031500.log"
+    },
+    {
+      "artifact": "cloud-run-47522455646-failure-inventory-1796477868461957100.json",
+      "sha256": "655c7dc314f713a144df43b96372cd372349d626e2924a97b1541ebeaab01b9a",
+      "bytes": 57159,
+      "immutable_private_receipt": "receipts/655c7dc314f713a144df43b96372cd372349d626e2924a97b1541ebeaab01b9a/cloud-run-47522455646-failure-inventory-1796477868461957100.json"
+    },
+    {
+      "artifact": "cloud-run-47522455646-failure-inventory-1796478276753619600.json",
+      "sha256": "655c7dc314f713a144df43b96372cd372349d626e2924a97b1541ebeaab01b9a",
+      "bytes": 57159,
+      "immutable_private_receipt": "receipts/655c7dc314f713a144df43b96372cd372349d626e2924a97b1541ebeaab01b9a/cloud-run-47522455646-failure-inventory-1796478276753619600.json"
+    },
+    {
+      "artifact": "docker-trigram-branding-proof.json",
+      "sha256": "d95c649858819617454ed5f30208a2e6409e33ac1c77e0a152a7edbc07931be4",
+      "bytes": 94,
+      "immutable_private_receipt": "receipts/d95c649858819617454ed5f30208a2e6409e33ac1c77e0a152a7edbc07931be4/docker-trigram-branding-proof.json"
+    },
+    {
+      "artifact": "redaction-error-and-linear-proof-1796481540807404200.log",
+      "sha256": "7f9b15cc896c5eeb3bbc6dbbd99436bac8361b9f1776ff33c9cc2baacee525f6",
+      "bytes": 1855,
+      "immutable_private_receipt": "receipts/7f9b15cc896c5eeb3bbc6dbbd99436bac8361b9f1776ff33c9cc2baacee525f6/redaction-error-and-linear-proof-1796481540807404200.log"
+    },
+    {
+      "artifact": "canonical-runtime-discovery-green-1796480016330867700.log",
+      "sha256": "5a0bae61d351308f753fbe7de950348d4f32069df60874f13c4bc5d9de9b9723",
+      "bytes": 1155,
+      "immutable_private_receipt": "receipts/5a0bae61d351308f753fbe7de950348d4f32069df60874f13c4bc5d9de9b9723/canonical-runtime-discovery-green-1796480016330867700.log"
+    },
+    {
+      "artifact": "canonical-runtime-discovery-red-1796479939612739300.log",
+      "sha256": "57e59e7e245a2572d5f0dc0445c608f57611b84175798d632c486de3fa52f028",
+      "bytes": 12348,
+      "immutable_private_receipt": "receipts/57e59e7e245a2572d5f0dc0445c608f57611b84175798d632c486de3fa52f028/canonical-runtime-discovery-red-1796479939612739300.log"
+    },
+    {
+      "artifact": "approval-exhaustion-and-cr-final-1796480281913117400.log",
+      "sha256": "fdc774bc443f5e6c4edb6fadcedeb149497a13ea730f6a7d03d589746d8d71c0",
+      "bytes": 1165,
+      "immutable_private_receipt": "receipts/fdc774bc443f5e6c4edb6fadcedeb149497a13ea730f6a7d03d589746d8d71c0/approval-exhaustion-and-cr-final-1796480281913117400.log"
+    },
+    {
+      "artifact": "approval-cleanup-topic-1796480171188076900.log",
+      "sha256": "6199cdfb36c1ed1eb5cf66ebefaa5f1077565701ee756336182fb3b8e12b27e5",
+      "bytes": 1197,
+      "immutable_private_receipt": "receipts/6199cdfb36c1ed1eb5cf66ebefaa5f1077565701ee756336182fb3b8e12b27e5/approval-cleanup-topic-1796480171188076900.log"
+    },
+    {
+      "artifact": "approval-native-command-contracts-1796481209692830200.log",
+      "sha256": "bd99efcbd7ad53cd2925cbf9f692ae86ccf8100299644706dec630af752af9fd",
+      "bytes": 7530,
+      "immutable_private_receipt": "receipts/bd99efcbd7ad53cd2925cbf9f692ae86ccf8100299644706dec630af752af9fd/approval-native-command-contracts-1796481209692830200.log"
+    },
+    {
+      "artifact": "native-bundle-casing-regression-1796481651530123900.log",
+      "sha256": "0b5d308b58f001a2427ccca74fe426e6623d4c843e94a8d2f6267e5ba8ecb255",
+      "bytes": 1460,
+      "immutable_private_receipt": "receipts/0b5d308b58f001a2427ccca74fe426e6623d4c843e94a8d2f6267e5ba8ecb255/native-bundle-casing-regression-1796481651530123900.log"
+    },
+    {
+      "artifact": "desktop-platform-collection-1796481742081439700.log",
+      "sha256": "53bee01b081b8974517cec933d7fba1b97da81a821cda97edfc662af3d72be55",
+      "bytes": 1342,
+      "immutable_private_receipt": "receipts/53bee01b081b8974517cec933d7fba1b97da81a821cda97edfc662af3d72be55/desktop-platform-collection-1796481742081439700.log"
+    },
+    {
+      "artifact": "launcher-foreign-identity-contracts-1796481894171525000.log",
+      "sha256": "2f43879eb658e450999ed61b78b410bb03bebdd79959c86ce8e04dd9edc6d943",
+      "bytes": 1507,
+      "immutable_private_receipt": "receipts/2f43879eb658e450999ed61b78b410bb03bebdd79959c86ce8e04dd9edc6d943/launcher-foreign-identity-contracts-1796481894171525000.log"
+    },
+    {
+      "artifact": "external-model-family-proof-1796482039884653000.log",
+      "sha256": "1351f5ea89a3c47af0e7491333d029839ce348d4a6331b219357f70e56f801b2",
+      "bytes": 831,
+      "immutable_private_receipt": "receipts/1351f5ea89a3c47af0e7491333d029839ce348d4a6331b219357f70e56f801b2/external-model-family-proof-1796482039884653000.log"
+    },
+    {
+      "artifact": "release-brand-reference-proof-1796480508247080800.log",
+      "sha256": "6332167423d967d43873575b48c3550ac9f0efea5527089107cecce1ce14c490",
+      "bytes": 1235,
+      "immutable_private_receipt": "receipts/6332167423d967d43873575b48c3550ac9f0efea5527089107cecce1ce14c490/release-brand-reference-proof-1796480508247080800.log"
+    },
+    {
+      "artifact": "cloud-run-47527816913-failure-inventory-1796479466162322000.json",
+      "sha256": "5504325e0a0936027a60912a13713f88b9a7e1c99733b8791700ac6ebfe3da9c",
+      "bytes": 5829,
+      "immutable_private_receipt": "receipts/5504325e0a0936027a60912a13713f88b9a7e1c99733b8791700ac6ebfe3da9c/cloud-run-47527816913-failure-inventory-1796479466162322000.json"
+    },
+    {
+      "artifact": "cloud-run-47527816913-failure-inventory-1796480145982541300.json",
+      "sha256": "b414dc3de86178661b19adda2ccbdf54e33a9d36d45e0ca3e02720c5cde1da46",
+      "bytes": 6199,
+      "immutable_private_receipt": "receipts/b414dc3de86178661b19adda2ccbdf54e33a9d36d45e0ca3e02720c5cde1da46/cloud-run-47527816913-failure-inventory-1796480145982541300.json"
+    },
+    {
+      "artifact": "cloud-run-47527816913-failure-inventory-1796481394881757100.json",
+      "sha256": "34a413bd511c2ac52e24d01291d7e56e6d652cb2971eebb0c3d28ec9c62600d9",
+      "bytes": 57079,
+      "immutable_private_receipt": "receipts/34a413bd511c2ac52e24d01291d7e56e6d652cb2971eebb0c3d28ec9c62600d9/cloud-run-47527816913-failure-inventory-1796481394881757100.json"
+    },
+    {
+      "artifact": "cloud-run-47527816913-failure-inventory-1796481593220851600.json",
+      "sha256": "34a413bd511c2ac52e24d01291d7e56e6d652cb2971eebb0c3d28ec9c62600d9",
+      "bytes": 57079,
+      "immutable_private_receipt": "receipts/34a413bd511c2ac52e24d01291d7e56e6d652cb2971eebb0c3d28ec9c62600d9/cloud-run-47527816913-failure-inventory-1796481593220851600.json"
+    },
+    {
+      "artifact": "owned-release-firewall-proof-1796483231587388000.log",
+      "sha256": "ead36856d44d738ee4eae8f7b2343d3f24b6cfec07df5ac51b25e54bcfa397ed",
+      "bytes": 1651,
+      "immutable_private_receipt": "receipts/ead36856d44d738ee4eae8f7b2343d3f24b6cfec07df5ac51b25e54bcfa397ed/owned-release-firewall-proof-1796483231587388000.log"
+    },
+    {
+      "artifact": "native-frontends-owned-release-checkout-1796483025610757300.log",
+      "sha256": "8c4b623f0aadc613a0146f3a7700106d9ed42d5b14cffef12ef1544f8a6df960",
+      "bytes": 234,
+      "immutable_private_receipt": "receipts/8c4b623f0aadc613a0146f3a7700106d9ed42d5b14cffef12ef1544f8a6df960/native-frontends-owned-release-checkout-1796483025610757300.log"
+    },
+    {
+      "artifact": "native-frontends-windows-sdk-fixtures-1796482946389717700.log",
+      "sha256": "9634b69f82b4b33f02821b2cfef49fc6dd29d093e1d53fb0d32981f045899be1",
+      "bytes": 6017,
+      "immutable_private_receipt": "receipts/9634b69f82b4b33f02821b2cfef49fc6dd29d093e1d53fb0d32981f045899be1/native-frontends-windows-sdk-fixtures-1796482946389717700.log"
+    },
+    {
+      "artifact": "browse-setup-budget-red-1796483272115646900.log",
+      "sha256": "9485419c241d7b4d966642f7f9f063c8101df99423243d34f766d46235f20f96",
+      "bytes": 5193,
+      "immutable_private_receipt": "receipts/9485419c241d7b4d966642f7f9f063c8101df99423243d34f766d46235f20f96/browse-setup-budget-red-1796483272115646900.log"
+    },
+    {
+      "artifact": "browse-setup-budget-green-1796483305562764600.log",
+      "sha256": "4d4aa5457f50bf0266b6a12e23722b5edf1ced67212c2d9c9a754a045ef658ec",
+      "bytes": 7172,
+      "immutable_private_receipt": "receipts/4d4aa5457f50bf0266b6a12e23722b5edf1ced67212c2d9c9a754a045ef658ec/browse-setup-budget-green-1796483305562764600.log"
+    },
+    {
+      "artifact": "owned-release-final-1796483534726072700.log",
+      "sha256": "75b4c83e57a3493522577b48393f6e28dcf4650bfb0e610c895b1da389911787",
+      "bytes": 1884,
+      "immutable_private_receipt": "receipts/75b4c83e57a3493522577b48393f6e28dcf4650bfb0e610c895b1da389911787/owned-release-final-1796483534726072700.log"
+    },
+    {
+      "artifact": "plugin-brand-contracts-1796483512437751200.log",
+      "sha256": "0af5700d34387c08645e20a89591819f0758121e22b2d66a301954f54627f0b3",
+      "bytes": 1192,
+      "immutable_private_receipt": "receipts/0af5700d34387c08645e20a89591819f0758121e22b2d66a301954f54627f0b3/plugin-brand-contracts-1796483512437751200.log"
+    },
+    {
+      "artifact": "soul-rebrand-contracts-1796483705083051200.log",
+      "sha256": "1eed009914787c18f9b210c31b793f1e07cb46c412bb571454b3198631f196f8",
+      "bytes": 806,
+      "immutable_private_receipt": "receipts/1eed009914787c18f9b210c31b793f1e07cb46c412bb571454b3198631f196f8/soul-rebrand-contracts-1796483705083051200.log"
+    },
+    {
+      "artifact": "native-frontends-checkout-workflow-final-1796483989723498200.log",
+      "sha256": "e754c2711559734e03723a80569fc9fc617e89f0a021488fc31e5041ee205f28",
+      "bytes": 234,
+      "immutable_private_receipt": "receipts/e754c2711559734e03723a80569fc9fc617e89f0a021488fc31e5041ee205f28/native-frontends-checkout-workflow-final-1796483989723498200.log"
+    },
+    {
+      "artifact": "vendored-config-provenance-green-1796483979002755500.log",
+      "sha256": "de27f3bcc461583e22142f7008498127624dc4640654a6c42262e527d7e98dec",
+      "bytes": 900,
+      "immutable_private_receipt": "receipts/de27f3bcc461583e22142f7008498127624dc4640654a6c42262e527d7e98dec/vendored-config-provenance-green-1796483979002755500.log"
+    },
+    {
+      "artifact": "vendored-config-provenance-red-1796483796185948700.log",
+      "sha256": "77a14811b93a43ce20287201aef1042b128a8098bea237d56614a90260371f0d",
+      "bytes": 5435,
+      "immutable_private_receipt": "receipts/77a14811b93a43ce20287201aef1042b128a8098bea237d56614a90260371f0d/vendored-config-provenance-red-1796483796185948700.log"
+    },
+    {
+      "artifact": "native-frontends-full-width-file-identity-final-1796484633544747600.log",
+      "sha256": "9068dbbe644ad0e42ebaad3df2b171aa59a498ab57820e2d27c28f1fb834534c",
+      "bytes": 249,
+      "immutable_private_receipt": "receipts/9068dbbe644ad0e42ebaad3df2b171aa59a498ab57820e2d27c28f1fb834534c/native-frontends-full-width-file-identity-final-1796484633544747600.log"
+    },
+    {
+      "artifact": "native-frontends-full-width-file-identity-green-1796484609471239500.log",
+      "sha256": "526b4fd27d221c24f2782cf697ffed21f092e3465655918ac3a3b8312b1758c9",
+      "bytes": 1411,
+      "immutable_private_receipt": "receipts/526b4fd27d221c24f2782cf697ffed21f092e3465655918ac3a3b8312b1758c9/native-frontends-full-width-file-identity-green-1796484609471239500.log"
+    },
+    {
+      "artifact": "native-frontends-full-width-file-identity-red-1796484579906778500.log",
+      "sha256": "54d9eb8c67f1d6998bf4953d8e93a1e2d78a7eb5e90f753f11331074d0dc2846",
+      "bytes": 1292,
+      "immutable_private_receipt": "receipts/54d9eb8c67f1d6998bf4953d8e93a1e2d78a7eb5e90f753f11331074d0dc2846/native-frontends-full-width-file-identity-red-1796484579906778500.log"
+    },
+    {
+      "artifact": "oauth-address-preservation-green-1796484441698082500.log",
+      "sha256": "047cb637f8d8258a0416499610a371ae342c2115494348fa9106c1bd2e219837",
+      "bytes": 993,
+      "immutable_private_receipt": "receipts/047cb637f8d8258a0416499610a371ae342c2115494348fa9106c1bd2e219837/oauth-address-preservation-green-1796484441698082500.log"
+    },
+    {
+      "artifact": "oauth-address-preservation-red-1796484424134593300.log",
+      "sha256": "e506630d94bbde5fbcf3f3d9321c8adb1fd1a3fec81d5cb2d3b29b208d1714c1",
+      "bytes": 5837,
+      "immutable_private_receipt": "receipts/e506630d94bbde5fbcf3f3d9321c8adb1fd1a3fec81d5cb2d3b29b208d1714c1/oauth-address-preservation-red-1796484424134593300.log"
+    },
+    {
+      "artifact": "audit-and-attribution-contracts-1796484319787341400.log",
+      "sha256": "9367b54c9c93899aecca9a1f83df0c75d9f3369720e2aafd4e4c033a674d2633",
+      "bytes": 1064,
+      "immutable_private_receipt": "receipts/9367b54c9c93899aecca9a1f83df0c75d9f3369720e2aafd4e4c033a674d2633/audit-and-attribution-contracts-1796484319787341400.log"
+    },
+    {
+      "artifact": "cloud-run-47534768498-failure-inventory-1796484496197132500.json",
+      "sha256": "08acc9423b9b3c861fc778341207ac76230bce89f6983bcc180530136af90470",
+      "bytes": 3728,
+      "immutable_private_receipt": "receipts/08acc9423b9b3c861fc778341207ac76230bce89f6983bcc180530136af90470/cloud-run-47534768498-failure-inventory-1796484496197132500.json"
+    },
+    {
+      "artifact": "cloud-run-47534768799-failure-inventory-1796484054801373400.json",
+      "sha256": "0fde7e35ec89cd942f17d249affaef667bf66c793b5f24e477189c75f5313421",
+      "bytes": 159,
+      "immutable_private_receipt": "receipts/0fde7e35ec89cd942f17d249affaef667bf66c793b5f24e477189c75f5313421/cloud-run-47534768799-failure-inventory-1796484054801373400.json"
+    },
+    {
+      "artifact": "prompt-render-1796484103666922800.log",
+      "sha256": "a2a5bf2b4632fb003ffb6361f7a720cf8d5399580ad26b548d7f9127282a94da",
+      "bytes": 1544,
+      "immutable_private_receipt": "receipts/a2a5bf2b4632fb003ffb6361f7a720cf8d5399580ad26b548d7f9127282a94da/prompt-render-1796484103666922800.log"
+    },
+    {
+      "artifact": "native-frontends-native-extraction-final-1796485776283342200.log",
+      "sha256": "4ef0cd4afa63a57d1d731647504bd2622d9098d2e91ce9d0de38d227fbd099f4",
+      "bytes": 246,
+      "immutable_private_receipt": "receipts/4ef0cd4afa63a57d1d731647504bd2622d9098d2e91ce9d0de38d227fbd099f4/native-frontends-native-extraction-final-1796485776283342200.log"
+    },
+    {
+      "artifact": "native-window-binding-proof-1796485743169870400.log",
+      "sha256": "05c7edd20a5792138e122fe5c333634026f22787d8f12dbbf0cfc0ef8da302a1",
+      "bytes": 1235,
+      "immutable_private_receipt": "receipts/05c7edd20a5792138e122fe5c333634026f22787d8f12dbbf0cfc0ef8da302a1/native-window-binding-proof-1796485743169870400.log"
+    },
+    {
+      "artifact": "receipt.json",
+      "sha256": "76b6a540a7fcf2de2574259db719d43b9c787d65aeb0939304b56a94b1cb6e19",
+      "bytes": 321,
+      "immutable_private_receipt": "receipts/76b6a540a7fcf2de2574259db719d43b9c787d65aeb0939304b56a94b1cb6e19/receipt.json"
+    },
+    {
+      "artifact": "root-native-patch-build-contracts-1796499207187848600.log",
+      "sha256": "35ef13bf68f5fb1516a4a334fe589c551ec0ec467e4966793bd803fa53f8c311",
+      "bytes": 4267,
+      "immutable_private_receipt": "receipts/35ef13bf68f5fb1516a4a334fe589c551ec0ec467e4966793bd803fa53f8c311/root-native-patch-build-contracts-1796499207187848600.log"
+    },
+    {
+      "artifact": "root-dependency-patch-mirror-red-1796499172691225100.log",
+      "sha256": "500733814b3456a818970f047b852cd3fb79ad249c403d7f84d0848d7e09280a",
+      "bytes": 1173,
+      "immutable_private_receipt": "receipts/500733814b3456a818970f047b852cd3fb79ad249c403d7f84d0848d7e09280a/root-dependency-patch-mirror-red-1796499172691225100.log"
+    },
+    {
+      "artifact": "dependency-patch-ci-routing-1796499217678988900.log",
+      "sha256": "f90f9f0c8bb3cefee4095c6a3b5c9ac67ab3dac3dee0becddb9d6c5c2d4cdbc5",
+      "bytes": 5395,
+      "immutable_private_receipt": "receipts/f90f9f0c8bb3cefee4095c6a3b5c9ac67ab3dac3dee0becddb9d6c5c2d4cdbc5/dependency-patch-ci-routing-1796499217678988900.log"
+    },
+    {
+      "artifact": "patch-routing-tracked-proof-1796499566424470300.log",
+      "sha256": "2c2a86dd6daff7a39c90d0a405ed7239e6fa4de3bb55c34d285b0efb67dad435",
+      "bytes": 815,
+      "immutable_private_receipt": "receipts/2c2a86dd6daff7a39c90d0a405ed7239e6fa4de3bb55c34d285b0efb67dad435/patch-routing-tracked-proof-1796499566424470300.log"
+    },
+    {
+      "artifact": "canonical-data-uninstall-red-1796499488029810700.log",
+      "sha256": "4bf1c05ad298c18ff59f09c0921e4f619d1fd206d3de4df00bdad8214599debf",
+      "bytes": 12781,
+      "immutable_private_receipt": "receipts/4bf1c05ad298c18ff59f09c0921e4f619d1fd206d3de4df00bdad8214599debf/canonical-data-uninstall-red-1796499488029810700.log"
+    },
+    {
+      "artifact": "canonical-uninstall-and-brand-contracts-1796499527001857100.log",
+      "sha256": "a9e5310973e13b802d3eeb636cd251d05f4eeced98334b1bc2194b3080994f47",
+      "bytes": 2103,
+      "immutable_private_receipt": "receipts/a9e5310973e13b802d3eeb636cd251d05f4eeced98334b1bc2194b3080994f47/canonical-uninstall-and-brand-contracts-1796499527001857100.log"
+    },
+    {
+      "artifact": "uninstall-boundary-siblings-1796499721716240400.log",
+      "sha256": "a1d88262c659784983ca6341f220f807049cb684bb75ef787a0bc91b6021b7bd",
+      "bytes": 1273,
+      "immutable_private_receipt": "receipts/a1d88262c659784983ca6341f220f807049cb684bb75ef787a0bc91b6021b7bd/uninstall-boundary-siblings-1796499721716240400.log"
+    },
+    {
+      "artifact": "branded-greeting-contracts-1796499573528706000.log",
+      "sha256": "6208ed37ade34a9067654845e44ff20c129deb0421d1939fee2d8fb1638eff7b",
+      "bytes": 1246,
+      "immutable_private_receipt": "receipts/6208ed37ade34a9067654845e44ff20c129deb0421d1939fee2d8fb1638eff7b/branded-greeting-contracts-1796499573528706000.log"
+    },
+    {
+      "artifact": "generated-brand-contracts-final-1796500242164616200.log",
+      "sha256": "d58d32baee42bb2716216c3f85d72d5766670a563d9655bf6ce81bce806a8ccb",
+      "bytes": 1302,
+      "immutable_private_receipt": "receipts/d58d32baee42bb2716216c3f85d72d5766670a563d9655bf6ce81bce806a8ccb/generated-brand-contracts-final-1796500242164616200.log"
+    },
+    {
+      "artifact": "prompt-surface-native-verification-1796485058651704400.log",
+      "sha256": "ec4bebd593764e47650d666487f1a25af9838a7cb3ff7a361cb935185b98925b",
+      "bytes": 949,
+      "immutable_private_receipt": "receipts/ec4bebd593764e47650d666487f1a25af9838a7cb3ff7a361cb935185b98925b/prompt-surface-native-verification-1796485058651704400.log"
+    },
+    {
+      "artifact": "owned-provider-attribution-1796484896599752000.log",
+      "sha256": "cc523de23e772fc7ff5483e2c7df453000e45d8b79ee357e6783570363910dde",
+      "bytes": 1889,
+      "immutable_private_receipt": "receipts/cc523de23e772fc7ff5483e2c7df453000e45d8b79ee357e6783570363910dde/owned-provider-attribution-1796484896599752000.log"
+    },
+    {
+      "artifact": "electron-typecheck-1796484741001086400.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "immutable_private_receipt": "receipts/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855/electron-typecheck-1796484741001086400.log"
+    },
+    {
+      "artifact": "health-full-direct-1796500341735908500.log",
+      "sha256": "0ac316822f9a94f9c7119548e3b0fd0b02b917565ec7a4393f18286066cc1cce",
+      "bytes": 321,
+      "immutable_private_receipt": "receipts/0ac316822f9a94f9c7119548e3b0fd0b02b917565ec7a4393f18286066cc1cce/health-full-direct-1796500341735908500.log"
+    },
+    {
+      "artifact": "deadline-main-protection.json",
+      "sha256": "a583b618a5a4ef57452ef63d3ba03da693a21022cb367e20a0d162d0fddd85eb",
+      "bytes": 339,
+      "immutable_private_receipt": "receipts/a583b618a5a4ef57452ef63d3ba03da693a21022cb367e20a0d162d0fddd85eb/deadline-main-protection.json"
+    },
+    {
+      "artifact": "tar-advisory-versions.json",
+      "sha256": "48898173dc487921997fa78edde6181953b523fa49f2c9c0142f69dded85aeb2",
+      "bytes": 2868,
+      "immutable_private_receipt": "receipts/48898173dc487921997fa78edde6181953b523fa49f2c9c0142f69dded85aeb2/tar-advisory-versions.json"
+    },
+    {
+      "artifact": "cloud-run-47562367403-job-145806333038.log",
+      "sha256": "3bae3d97416c50e598408f491c3c336544f820a850e2627607e1a4e1fc69a32e",
+      "bytes": 40595,
+      "immutable_private_receipt": "receipts/3bae3d97416c50e598408f491c3c336544f820a850e2627607e1a4e1fc69a32e/cloud-run-47562367403-job-145806333038.log"
+    },
+    {
+      "artifact": "repository-inventory.json",
+      "sha256": "29fb549141126f9f67718492c426d611ffe9743765048589a6410bf61dd58318",
+      "bytes": 7354697,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "recovered-exporter-provenance.json",
+      "sha256": "c8f2c92a9a116a50dbddc89dd9add40cbb379e15ab725c9754306f236fbd2647",
+      "bytes": 533,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "ci-regressions-red.log",
+      "sha256": "59ba92d9dacd1c5770ee91c6585fa5abab765adb2e9b2eaf3e5448ce8f573975",
+      "bytes": 119268,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "ci-regressions-after.log",
+      "sha256": "f526a206e3ba04346f310e9e76cb7d8679fba76ae20b5877fa26a9e33ae0ef31",
+      "bytes": 6183,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "notarize-red.log",
+      "sha256": "b6c346ab703f3dfb0ec988559141295270922e5ba0df11337d2625bb11539f13",
+      "bytes": 5703,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "notarize-green.log",
+      "sha256": "43b2fd29330f77ec6b7f4c3b7484a5db081a447031362d39f52605cd8b9a25f4",
+      "bytes": 226,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "packaging-glob.log",
+      "sha256": "dc36a0adc8b7febfe29a1e26ef53c6fbf67833a3fd5be53b45a5635e5b8c5d87",
+      "bytes": 223,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "packaging-lint.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "repository-check.log",
+      "sha256": "e9cc2a34fbed571fbb0c25f905e258a5090cff6652c364299cdf945e4579c25f",
+      "bytes": 315,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "web-check.log",
+      "sha256": "8abec79d2d77a8e10c53c1e6e8eb344bf38dede0c5f6657a322b899beb4ab76b",
+      "bytes": 36063,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "root-js-python-path.log",
+      "sha256": "23cb54131e855f8292ae95074a7f833830da78c7f31d4187cb0c0aa5cc261d49",
+      "bytes": 7974,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "filelock-runtime-smoke.json",
+      "sha256": "02095c625da0bb0ea6f3e88d9134ac1e9f50eae0c5867e240af5bbc8b9cde1fa",
+      "bytes": 202,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "filelock-compatibility.log",
+      "sha256": "0d17364827783f431feca19cbbf924d0a24f9cbadba5c43b7321c877d6cdeffd",
+      "bytes": 125338,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "osv-current.log",
+      "sha256": "9a8f1a8dc17b30785c9c10d3c8af5709cfe75cd2aa70b70fdaac990674d58120",
+      "bytes": 980,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "pnpm-audit-current.json",
+      "sha256": "7ea87363c5e5d630354ff19c98e1549c151d697b35b75c1d8687c7f050b41be8",
+      "bytes": 283,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "production-read-0.json",
+      "sha256": "be611bb0a0cb6e13efb404c0e6686714f34ddaff0b7708702059dc51d454066d",
+      "bytes": 967,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "production-read-1.json",
+      "sha256": "3766a0cd481ea8354e83dfe92947177cbdf6c6c61f7464f7dbf27a487895f19a",
+      "bytes": 9355,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "rls-role-isolation-final.json",
+      "sha256": "f406cd79f715fc494a3f140fcd2771f72a59f0024cc5092fb0f877098183af5f",
+      "bytes": 2711,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "chrono-current-tree.log",
+      "sha256": "c9744075921dde830a7195f08e81c34d25b32a990f4aa0bf9e339261542e741a",
+      "bytes": 44039,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "node-deps-reaped.log",
+      "sha256": "4ab188a09d9eb6c993a9fdb9d9a96abe13d9053a7d8624ec02ef5f30b91940e1",
+      "bytes": 37776,
+      "scope": "2026-12-06 Linux continuation; original native lanes and final-main acceptance pending"
+    },
+    {
+      "artifact": "desktop-packaging-current.log",
+      "sha256": "9e273a27be8612840557fc9227f39e356d174da59198cb7b335cdd9ac96a9941",
+      "bytes": 557,
+      "scope": "2026-12-06 Linux continuation; original native lanes and final-main acceptance pending"
+    },
+    {
+      "artifact": "root-types-current.log",
+      "sha256": "70685b4df7789c854b9e1ceab7d78a6d0f9a0831c11eb0010b7b5fdbe0e50c39",
+      "bytes": 32,
+      "scope": "2026-12-06 Linux continuation; original native lanes and final-main acceptance pending"
+    },
+    {
+      "artifact": "secrets-staged.log",
+      "sha256": "54176cf84b6ca56537f3904a57646783dc6b59021bd1a6c57a90b609e3ca7910",
+      "bytes": 175,
+      "scope": "2026-12-06 Linux continuation; original native lanes and final-main acceptance pending"
+    },
+    {
+      "artifact": "secrets-history-current.log",
+      "sha256": "9a906ab49f5773370b3e4f49a979277f155c62eb16a406b13836d1efe3726538",
+      "bytes": 179,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "secrets-new-commit.log",
+      "sha256": "58847813a2ad99ea187cd1f9e2daf59f908987eb6c2d4bb3e2e74244ad3c0714",
+      "bytes": 173,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "osv-hosted-current.log",
+      "sha256": "9500eb172dd27fd7274a78c80524425dc42ca8a1612092b8fc65222ad593441b",
+      "bytes": 36102,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "nix-new-deps-hash.log",
+      "sha256": "685fd05405518e951df005cdd5a0ba1c8e6cb81326c2593a6b856d8642f87670",
+      "bytes": 359762,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "nix-current-flake.log",
+      "sha256": "34c3adbc4334bb4a176a0d47d330fc20b53cbe0dd7a7b5a414d1f94cb2316bf9",
+      "bytes": 2297545,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "termux-current-prebuilt.log",
+      "sha256": "e5991107f0b23712dd2cd1554b1cba20771c64bc91a2dabb3294ceb2e63af36b",
+      "bytes": 280745,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "root-js-final.log",
+      "sha256": "9ed0e18cbb6e191b10dfa328b286eae09dd79c3718bda0d30854400c614f43de",
+      "bytes": 60966,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "approval-and-updater-current.log",
+      "sha256": "95149ae7dbedb8e5cee890924435f181462cd7693cf3c3dc6d49d5ef12b1f6a8",
+      "bytes": 1386,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "approval-budget-hardline-fixed.log",
+      "sha256": "20c4a4dffb14ff40b0a23d02792cb199531bea8c3f53363a185ca1d795ade90c",
+      "bytes": 957,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "approval-incomplete-final.log",
+      "sha256": "16f25bae7d63cdad53f59c193c93d57dc6f2343968b77ab6da0d3c07678fa55f",
+      "bytes": 979,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "followup-check.log",
+      "sha256": "5bedb63938202b978ce29ac379bb9fa54240412276ce114d82184406a4721681",
+      "bytes": 118,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "production-index-migration.json",
+      "sha256": "cbf96d76e4052b11a65bb89ac444a2a2dd99e868e5ed6ed45f81e97731fff196",
+      "bytes": 565,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "production-post-index-0.json",
+      "sha256": "9538badcdf44dce5e9530f9bbefffc3fb4940a563e7cc43b2e2c5fc70225f2be",
+      "bytes": 1557,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "production-post-index-1.json",
+      "sha256": "6578f98001177fc96819abe736585254d035efa93efb1aa5bcb5c497a9eeb614",
+      "bytes": 6786,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "production-post-index-2.json",
+      "sha256": "ba962164e1dd0f1280cb81b052d3a10c5e7bd2531c386ca554edacd6a910eb6f",
+      "bytes": 24355,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "migrations-post-index.json",
+      "sha256": "f9ddd1d7d6cecdccad202ca9a7be9ad51a04c1218010d1b6179e19d584009a18",
+      "bytes": 11837,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "linux-computer-doctor.json",
+      "sha256": "f93ebbd1dc06eb172a0a6dd3ed06d263d055acf6123fa7952fe9e31665b4dbc9",
+      "bytes": 1977,
+      "scope": "2026-12-06 hosted/local continuation; inspect receipt outcome, not a final-main acceptance"
+    },
+    {
+      "artifact": "tui-final.log",
+      "sha256": "6b45915e44ca90934d7774a9882ec049a8d85a9a51e264e5df37e466d92ce7ea",
+      "bytes": 3959,
+      "scope": "Full prepared Linux TUI run: 269 files, 2076 passed, zero failures/skips"
     }
   ]
 }

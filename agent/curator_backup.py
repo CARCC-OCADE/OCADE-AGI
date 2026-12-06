@@ -18,7 +18,7 @@ import shutil
 import tarfile
 from datetime import datetime, timezone, UTC
 from itertools import chain, count
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from ocade_constants import get_ocade_home
@@ -29,6 +29,13 @@ from ocade_cli.sizefmt import format_bytes
 logger = logging.getLogger(__name__)
 
 DEFAULT_KEEP = 2
+
+
+def _unsafe_archive_path(name: str) -> bool:
+    """Reject rooted and parent-relative archive names under either supported path syntax."""
+    posix, windows = PurePosixPath(name), PureWindowsPath(name)
+    return (posix.is_absolute() or bool(windows.drive or windows.root)
+            or ".." in posix.parts or ".." in windows.parts)
 
 # Never rolled into a snapshot: .hub/ is owned by the skills hub (rolling it back breaks lockfile invariants); .curator_backups
 # is the backup dir itself; .git is repository metadata — rolling it back breaks git tracking, and snapshots that include it grow
@@ -481,7 +488,7 @@ def rollback(backup_id: Optional[str] = None) -> tuple[bool, str, Optional[Path]
         with tarfile.open(archive, "r:gz") as tf:
             # Reject absolute paths and ".." defensively; interpreters with tar filters also get filter='data'.
             for member in tf.getmembers():
-                if member.name.startswith("/") or ".." in Path(member.name).parts:
+                if _unsafe_archive_path(member.name):
                     raise tarfile.TarError(f"refusing to extract unsafe path: {member.name!r}")
             try:
                 tf.extractall(str(skills), filter="data")  # type: ignore[call-arg]

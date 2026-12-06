@@ -172,7 +172,7 @@ class OpenRouterVideoGenProvider(VideoGenProvider):
 
     def _headers(self, api_key: str) -> dict[str, str]:
         return {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
-                "HTTP-Referer": "https://github.com/Carcc/ocade-agent", "X-Title": "OCADE"}
+                "HTTP-Referer": "https://github.com/CARCC-OCADE/OCADE-AGI", "X-Title": "OCADE"}
 
     def _session(self) -> Any:
         import requests

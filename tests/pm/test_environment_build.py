@@ -147,13 +147,15 @@ def test_public_build_installs_all_extras_at_explicit_destination(installable_pr
     from pm.environments import site_packages
 
     site = site_packages(executable.parent.parent)
-    # Bytecode is written at build time, not by the first user request's import (#100461);
-    # checked before anything imports from the environment.
-    assert list(site.glob("*/__pycache__/*.pyc")) or list(site.glob("__pycache__/*.pyc")), \
-        "dependencies were installed without bytecode"
+    # POSIX builds compile eagerly (#100461); Windows intentionally compiles on import
+    # to avoid the native antivirus cost of writing the entire environment (#124268).
+    if os.name != "nt":
+        assert list(site.glob("*/__pycache__/*.pyc")) or list(site.glob("__pycache__/*.pyc")), \
+            "dependencies were installed without bytecode"
     assert _run([str(executable), "-I", "-c",
-                 "import root_app, member_dep, chosen_dep, other_dep; print(root_app.VALUE)"],
+                 "import root_app, base_dep, member_dep, chosen_dep, other_dep; print(root_app.VALUE)"],
                 cwd=tmp_path, env=env) == "installed from the explicit source"
+    assert list(site.glob("base_dep/__pycache__/__init__.*.pyc")), "import did not cache dependency bytecode"
     assert executable.parent.parent == tmp_path / "native environment"
     assert not (tmp_path / "wrong-environment").exists()
     assert "root_app" not in sys.modules
@@ -469,7 +471,7 @@ def test_child_output_is_live_and_keeps_explicit_index_credentials(tmp_path, mon
         "assert os.environ['UV_DEFAULT_INDEX'] == 'https://fixture.invalid/simple'\n"
         "assert not {'UV_PROJECT', 'UV_VENV_SEED', 'UV_SYSTEM_PYTHON'} & os.environ.keys()\n"
         f"assert os.environ['UV_PYTHON'] == {sys.executable!r}\n"
-        f"assert os.environ['UV_CACHE_DIR'] == {str(tmp_path / 'cache')!r}\n"
+        f"assert os.path.samefile(os.environ['UV_CACHE_DIR'], {str(tmp_path / 'cache')!r})\n"
         "print('child-complete', flush=True)\n"
     )
     result = environment._run(["-c", script], cwd=tmp_path, timeout=10)

@@ -530,7 +530,7 @@ def _covered_extras(root: Path, recorded) -> set[str]:
     except (OSError, KeyError, ValueError):
         return set()
     def nested(spec: str):
-        return re.match(r"^ocade-agent\[([^\]]+)\]", spec)
+        return re.match(r"^ocade\[([^\]]+)\]", spec)
 
     def name_of(spec: str) -> str:
         return _canonical(re.split(r"[\s\[<>=!~;@(]", spec, maxsplit=1)[0])

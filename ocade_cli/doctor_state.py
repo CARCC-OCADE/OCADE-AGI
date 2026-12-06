@@ -116,7 +116,7 @@ def check_legacy_desktop_checkout() -> None:
     """Report the unused legacy checkout under an embedded desktop install.
 
     Before the embedded runtime existed, the desktop app installed a git
-    checkout at $OCADE_HOME/ocade-agent. An embedded app never uses it,
+    checkout at $OCADE_HOME/ocade. An embedded app never uses it,
     so it sits on disk (1-2 GB of tree + venv). Doctor only REPORTS the
     checkout and its size — it never suggests a deletion command, and
     never deletes anything itself: a pristineness probe cannot prove no
@@ -135,7 +135,7 @@ def check_legacy_desktop_checkout() -> None:
 
     from ocade_cli.doctor import OCADE_HOME, _DHH
 
-    checkout = OCADE_HOME / "ocade-agent"
+    checkout = OCADE_HOME / "ocade"
     if not (checkout / ".git").exists():
         return
 
@@ -176,13 +176,13 @@ def check_legacy_desktop_checkout() -> None:
 
     if pristine:
         check_warn(
-            f"Unused checkout at {_DHH}/ocade-agent{size_note}",
+            f"Unused checkout at {_DHH}/ocade{size_note}",
             "(the desktop app runs embedded and does not use it; the tree is clean)",
         )
         print("    Review it and decide whether to keep or remove it — doctor does not delete anything.")
     else:
         check_info(
-            f"A checkout exists at {_DHH}/ocade-agent but holds local work "
+            f"A checkout exists at {_DHH}/ocade but holds local work "
             "(changes, a branch, or stashes). The desktop app does not use "
             "it; review it before you remove anything."
         )
