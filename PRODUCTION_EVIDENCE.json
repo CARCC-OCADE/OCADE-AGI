@@ -589,6 +589,144 @@
       "sha256": "3bae3d97416c50e598408f491c3c336544f820a850e2627607e1a4e1fc69a32e",
       "bytes": 40595,
       "immutable_private_receipt": "receipts/3bae3d97416c50e598408f491c3c336544f820a850e2627607e1a4e1fc69a32e/cloud-run-47562367403-job-145806333038.log"
+    },
+    {
+      "artifact": "repository-inventory.json",
+      "sha256": "29fb549141126f9f67718492c426d611ffe9743765048589a6410bf61dd58318",
+      "bytes": 7354697,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "recovered-exporter-provenance.json",
+      "sha256": "c8f2c92a9a116a50dbddc89dd9add40cbb379e15ab725c9754306f236fbd2647",
+      "bytes": 533,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "ci-regressions-red.log",
+      "sha256": "59ba92d9dacd1c5770ee91c6585fa5abab765adb2e9b2eaf3e5448ce8f573975",
+      "bytes": 119268,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "ci-regressions-after.log",
+      "sha256": "f526a206e3ba04346f310e9e76cb7d8679fba76ae20b5877fa26a9e33ae0ef31",
+      "bytes": 6183,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "notarize-red.log",
+      "sha256": "b6c346ab703f3dfb0ec988559141295270922e5ba0df11337d2625bb11539f13",
+      "bytes": 5703,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "notarize-green.log",
+      "sha256": "43b2fd29330f77ec6b7f4c3b7484a5db081a447031362d39f52605cd8b9a25f4",
+      "bytes": 226,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "packaging-glob.log",
+      "sha256": "dc36a0adc8b7febfe29a1e26ef53c6fbf67833a3fd5be53b45a5635e5b8c5d87",
+      "bytes": 223,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "packaging-lint.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "repository-check.log",
+      "sha256": "e9cc2a34fbed571fbb0c25f905e258a5090cff6652c364299cdf945e4579c25f",
+      "bytes": 315,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "web-check.log",
+      "sha256": "8abec79d2d77a8e10c53c1e6e8eb344bf38dede0c5f6657a322b899beb4ab76b",
+      "bytes": 36063,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "root-js-python-path.log",
+      "sha256": "23cb54131e855f8292ae95074a7f833830da78c7f31d4187cb0c0aa5cc261d49",
+      "bytes": 7974,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "filelock-runtime-smoke.json",
+      "sha256": "02095c625da0bb0ea6f3e88d9134ac1e9f50eae0c5867e240af5bbc8b9cde1fa",
+      "bytes": 202,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "filelock-compatibility.log",
+      "sha256": "0d17364827783f431feca19cbbf924d0a24f9cbadba5c43b7321c877d6cdeffd",
+      "bytes": 125338,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "osv-current.log",
+      "sha256": "9a8f1a8dc17b30785c9c10d3c8af5709cfe75cd2aa70b70fdaac990674d58120",
+      "bytes": 980,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "pnpm-audit-current.json",
+      "sha256": "7ea87363c5e5d630354ff19c98e1549c151d697b35b75c1d8687c7f050b41be8",
+      "bytes": 283,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "production-read-0.json",
+      "sha256": "be611bb0a0cb6e13efb404c0e6686714f34ddaff0b7708702059dc51d454066d",
+      "bytes": 967,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "production-read-1.json",
+      "sha256": "3766a0cd481ea8354e83dfe92947177cbdf6c6c61f7464f7dbf27a487895f19a",
+      "bytes": 9355,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "rls-role-isolation-final.json",
+      "sha256": "f406cd79f715fc494a3f140fcd2771f72a59f0024cc5092fb0f877098183af5f",
+      "bytes": 2711,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "chrono-current-tree.log",
+      "sha256": "c9744075921dde830a7195f08e81c34d25b32a990f4aa0bf9e339261542e741a",
+      "bytes": 44039,
+      "scope": "2026-12-06 Linux integration continuation; receipt is not a final-main or release pass"
+    },
+    {
+      "artifact": "node-deps-reaped.log",
+      "sha256": "4ab188a09d9eb6c993a9fdb9d9a96abe13d9053a7d8624ec02ef5f30b91940e1",
+      "bytes": 37776,
+      "scope": "2026-12-06 Linux continuation; original native lanes and final-main acceptance pending"
+    },
+    {
+      "artifact": "desktop-packaging-current.log",
+      "sha256": "9e273a27be8612840557fc9227f39e356d174da59198cb7b335cdd9ac96a9941",
+      "bytes": 557,
+      "scope": "2026-12-06 Linux continuation; original native lanes and final-main acceptance pending"
+    },
+    {
+      "artifact": "root-types-current.log",
+      "sha256": "70685b4df7789c854b9e1ceab7d78a6d0f9a0831c11eb0010b7b5fdbe0e50c39",
+      "bytes": 32,
+      "scope": "2026-12-06 Linux continuation; original native lanes and final-main acceptance pending"
+    },
+    {
+      "artifact": "secrets-staged.log",
+      "sha256": "54176cf84b6ca56537f3904a57646783dc6b59021bd1a6c57a90b609e3ca7910",
+      "bytes": 175,
+      "scope": "2026-12-06 Linux continuation; original native lanes and final-main acceptance pending"
     }
   ]
 }

@@ -2033,30 +2033,34 @@
     {
       "suite": "OS-specific tests / macOS-only tests",
       "failure": "  ║ FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[False-before-args5-False-before] - AssertionError: → Updating /private/var/tmp/ocade-pytest-501/r-ktld8s3x/pytest-of-runner/pytest-0/test_install_lands_on_the_late5/home/.ocade/ocade (main)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288314
+      "job_id": 145301288314,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "OS-specific tests / macOS-only tests",
       "failure": "  ║ FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[True-before-args8-True-release] - AssertionError: → Updating /private/var/tmp/ocade-pytest-501/r-ktld8s3x/pytest-of-runner/pytest-0/test_install_lands_on_the_late8/home/.ocade/ocade (main)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288314
+      "job_id": 145301288314,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "OS-specific tests / macOS-only tests",
       "failure": "  ║ FAILED tests/scripts/test_termux_build_driver.py::test_builder_image_no_push_falls_back_to_digest_pinned_base_image[flag] - AssertionError: assert (1 == 1 and False)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288314
+      "job_id": 145301288314,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "OS-specific tests / macOS-only tests",
       "failure": "  ║ FAILED tests/scripts/test_termux_build_driver.py::test_builder_image_no_push_falls_back_to_digest_pinned_base_image[env] - AssertionError: assert (1 == 1 and False)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288314
+      "job_id": 145301288314,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "OS-specific tests / macOS-only tests",
@@ -2222,51 +2226,58 @@
     {
       "suite": "OS-specific tests / macOS-only tests",
       "failure": "FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[False-None-args0-True-release] - AssertionError: → Cloning https://github.com/CARCC-OCADE/OCADE-AGI.git (main) into /private/var/tmp/ocade-pytest-501/r-ktld8s3x/pytest-of-runner/pytest-0/test_install_lands_on_the_late0/home/.ocade/ocade",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288314
+      "job_id": 145301288314,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "OS-specific tests / macOS-only tests",
       "failure": "FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[False-before-args2-True-release] - AssertionError: → Updating /private/var/tmp/ocade-pytest-501/r-ktld8s3x/pytest-of-runner/pytest-0/test_install_lands_on_the_late2/home/.ocade/ocade (main)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288314
+      "job_id": 145301288314,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "OS-specific tests / macOS-only tests",
       "failure": "FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[False-None-args4-False-None] - AssertionError: → Cloning https://github.com/CARCC-OCADE/OCADE-AGI.git (main) into /private/var/tmp/ocade-pytest-501/r-ktld8s3x/pytest-of-runner/pytest-0/test_install_lands_on_the_late4/home/.ocade/ocade",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288314
+      "job_id": 145301288314,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "OS-specific tests / macOS-only tests",
       "failure": "FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[False-before-args5-False-before] - AssertionError: → Updating /private/var/tmp/ocade-pytest-501/r-ktld8s3x/pytest-of-runner/pytest-0/test_install_lands_on_the_late5/home/.ocade/ocade (main)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288314
+      "job_id": 145301288314,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "OS-specific tests / macOS-only tests",
       "failure": "FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[True-before-args8-True-release] - AssertionError: → Updating /private/var/tmp/ocade-pytest-501/r-ktld8s3x/pytest-of-runner/pytest-0/test_install_lands_on_the_late8/home/.ocade/ocade (main)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288314
+      "job_id": 145301288314,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "OS-specific tests / macOS-only tests",
       "failure": "FAILED tests/scripts/test_termux_build_driver.py::test_builder_image_no_push_falls_back_to_digest_pinned_base_image[flag] - AssertionError: assert (1 == 1 and False)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288314
+      "job_id": 145301288314,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "OS-specific tests / macOS-only tests",
       "failure": "FAILED tests/scripts/test_termux_build_driver.py::test_builder_image_no_push_falls_back_to_digest_pinned_base_image[env] - AssertionError: assert (1 == 1 and False)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288314
+      "job_id": 145301288314,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "OS-specific tests / macOS-only tests",
@@ -2353,16 +2364,18 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  ║ FAILED tests/agent/test_legacy_cli.py::test_metadata_invocations_never_start_an_agent[argv3] - assert 1 in (0, None)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  ║ FAILED tests/agent/test_legacy_cli.py::test_query_and_runner_options_reach_the_agent - AssertionError: assert 2 in (0, None)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2477,16 +2490,18 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  ║ FAILED tests/ocade_cli/test_update_fetch_failure_classifier.py::TestClassifyFetchFailure::test_ssh_publickey_denial_reports_ssh_auth_not_generic - AssertionError: assert 'https://github.com/CARCC-OCADE/OCADE-AGI.git' in '✗ SSH authentication failed — check your SSH key is added to GitHub, or switch `origin` to HTTPS: `git remote set-url origin https://github.com/CARCC-OCADE/OCADE-AGI.git`.'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "  ║ FAILED tests/ocade_cli/test_update_fetch_failure_classifier.py::TestClassifyFetchFailure::test_only_a_checkout_git_rejects_gets_the_installer_repair - assert ('damaged' in \"✗ This Ocade checkout's git data is damaged (git no longer recognizes /var/tmp/ocade-pytest-1001/r-yxa6dhqt/pytest-of..._only_a_checkout_git_rejec0/custom-dir/ocade\\n  fatal: not a git repository (or any of the parent directories): .git\\n\" and 'ocade.carcc.com/install.' in \"✗ This Ocade checkout's git data is damaged (git no longer recognizes /var/tmp/ocade-pytest-1001/r-yxa6dhqt/pytest-of..._only_a_checkout_git_rejec0/custom-dir/ocade\\n  fatal: not a git repository (or any of the parent directories): .git\\n\")",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2640,16 +2655,18 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_legacy_cli.py::test_metadata_invocations_never_start_an_agent[argv3] - assert 1 in (0, None)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/agent/test_legacy_cli.py::test_query_and_runner_options_reach_the_agent - AssertionError: assert 2 in (0, None)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2764,16 +2781,18 @@
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/ocade_cli/test_update_fetch_failure_classifier.py::TestClassifyFetchFailure::test_ssh_publickey_denial_reports_ssh_auth_not_generic - AssertionError: assert 'https://github.com/CARCC-OCADE/OCADE-AGI.git' in '✗ SSH authentication failed — check your SSH key is added to GitHub, or switch `origin` to HTTPS: `git remote set-url origin https://github.com/CARCC-OCADE/OCADE-AGI.git`.'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (3/6)",
       "failure": "FAILED tests/ocade_cli/test_update_fetch_failure_classifier.py::TestClassifyFetchFailure::test_only_a_checkout_git_rejects_gets_the_installer_repair - assert ('damaged' in \"✗ This Ocade checkout's git data is damaged (git no longer recognizes /var/tmp/ocade-pytest-1001/r-yxa6dhqt/pytest-of..._only_a_checkout_git_rejec0/custom-dir/ocade\\n  fatal: not a git repository (or any of the parent directories): .git\\n\" and 'ocade.carcc.com/install.' in \"✗ This Ocade checkout's git data is damaged (git no longer recognizes /var/tmp/ocade-pytest-1001/r-yxa6dhqt/pytest-of..._only_a_checkout_git_rejec0/custom-dir/ocade\\n  fatal: not a git repository (or any of the parent directories): .git\\n\")",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288404
+      "job_id": 145301288404,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (3/6)",
@@ -2991,16 +3010,18 @@
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  ║ FAILED tests/scripts/test_termux_build_driver.py::test_builder_image_no_push_falls_back_to_digest_pinned_base_image[flag] - AssertionError: assert (1 == 1 and False)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "  ║ FAILED tests/scripts/test_termux_build_driver.py::test_builder_image_no_push_falls_back_to_digest_pinned_base_image[env] - AssertionError: assert (1 == 1 and False)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
@@ -3197,16 +3218,18 @@
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/scripts/test_termux_build_driver.py::test_builder_image_no_push_falls_back_to_digest_pinned_base_image[flag] - AssertionError: assert (1 == 1 and False)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
       "failure": "FAILED tests/scripts/test_termux_build_driver.py::test_builder_image_no_push_falls_back_to_digest_pinned_base_image[env] - AssertionError: assert (1 == 1 and False)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288437
+      "job_id": 145301288437,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (2/6)",
@@ -3765,23 +3788,26 @@
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/scripts/test_release_tags.py::test_github_repo_parsed_from_ssh_and_https_urls - AssertionError: assert 'CARCC-OCADE/OCADE-AGI' == 'fork/ocade'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[False-before-args5-False-before] - AssertionError: → Updating /var/tmp/ocade-pytest-1001/r-0ijisj58/pytest-of-runner/pytest-0/test_install_lands_on_the_late5/home/.ocade/ocade (main)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[True-before-args8-True-release] - AssertionError: → Updating /var/tmp/ocade-pytest-1001/r-0ijisj58/pytest-of-runner/pytest-0/test_install_lands_on_the_late8/home/.ocade/ocade (main)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
@@ -3793,58 +3819,66 @@
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/skills/test_p5js_export_frames.py::test_unrestricted_host_keeps_chrome_protections - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify(m.chromeArgs({isRoot: false, inDocker: false, apparmorUserns: false})));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/skills/test_p5js_export_frames.py::test_sandbox_bypass_only_on_hosts_that_need_it[isRoot] - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify(m.chromeArgs({\"isRoot\": true, \"inDocker\": false, \"apparmorUserns\": false})));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/skills/test_p5js_export_frames.py::test_sandbox_bypass_only_on_hosts_that_need_it[inDocker] - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify(m.chromeArgs({\"isRoot\": false, \"inDocker\": true, \"apparmorUserns\": false})));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/skills/test_p5js_export_frames.py::test_sandbox_bypass_only_on_hosts_that_need_it[apparmorUserns] - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify(m.chromeArgs({\"isRoot\": false, \"inDocker\": false, \"apparmorUserns\": true})));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/skills/test_p5js_export_frames.py::test_local_assets_resolve_only_inside_sketch_dir - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify(m.resolveLocalFile(\"/var/tmp/ocade-pytest-1001/r-f7lzgbs5/pytest-of-runner/pytest-0/test_local_assets_resolve_only0/sketch\", m.SKETCH_ORIGIN + \"/sketch.html\")));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/skills/test_p5js_export_frames.py::test_other_origins_pass_through_untouched - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify((() => { const out = {}; m.sketchRequestHandler(\"/var/tmp/ocade-pytest-1001/r-f7lzgbs5/pytest-of-runner/pytest-0/test_other_origins_pass_throug0\")({ url: () => \\'https://cdn.jsdelivr.net/npm/p5/lib/p5.min.js\\', continue: () => { out.continued = true; }, respond: (r) => { out.status = r.status; }}); return out; })()));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/skills/test_p5js_export_frames.py::test_unreadable_asset_fails_only_its_own_request - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify((() => { const out = {}; const url = m.SKETCH_ORIGIN + \"/locked.png\"; m.sketchRequestHandler(\"/var/tmp/ocade-pytest-1001/r-f7lzgbs5/pytest-of-runner/pytest-0/test_unreadable_asset_fails_on0/sketch\")({url: () => url, continue: () => { out.continued = true; }, respond: (r) => { out.status = r.status; out.body = String(r.body); }}); return out; })()));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/skills/test_p5js_export_frames.py::test_local_wasm_is_served_with_the_streaming_mime - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify((() => { const out = {}; m.sketchRequestHandler(\"/var/tmp/ocade-pytest-1001/r-f7lzgbs5/pytest-of-runner/pytest-0/test_local_wasm_is_served_with0\")({ url: () => m.SKETCH_ORIGIN + \\'/engine.wasm\\', continue: () => { out.continued = true; }, respond: (r) => { out.status = r.status; out.contentType = r.contentType; }}); return out; })()));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
@@ -3870,9 +3904,10 @@
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "  ║ FAILED tests/scripts/test_release_artifacts.py::test_windows_executable_is_found_under_its_percent_encoded_msix_part_name - ValueError: Expected exactly one artifact, found []",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
@@ -4068,44 +4103,50 @@
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/scripts/test_release_tags.py::test_github_repo_parsed_from_ssh_and_https_urls - AssertionError: assert 'CARCC-OCADE/OCADE-AGI' == 'fork/ocade'",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[False-None-args0-True-release] - AssertionError: → Cloning https://github.com/CARCC-OCADE/OCADE-AGI.git (main) into /var/tmp/ocade-pytest-1001/r-0ijisj58/pytest-of-runner/pytest-0/test_install_lands_on_the_late0/home/.ocade/ocade",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[False-before-args2-True-release] - AssertionError: → Updating /var/tmp/ocade-pytest-1001/r-0ijisj58/pytest-of-runner/pytest-0/test_install_lands_on_the_late2/home/.ocade/ocade (main)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[False-None-args4-False-None] - AssertionError: → Cloning https://github.com/CARCC-OCADE/OCADE-AGI.git (main) into /var/tmp/ocade-pytest-1001/r-0ijisj58/pytest-of-runner/pytest-0/test_install_lands_on_the_late4/home/.ocade/ocade",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[False-before-args5-False-before] - AssertionError: → Updating /var/tmp/ocade-pytest-1001/r-0ijisj58/pytest-of-runner/pytest-0/test_install_lands_on_the_late5/home/.ocade/ocade (main)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/scripts/test_install_sh_stable_default.py::test_install_lands_on_the_latest_stable_release[True-before-args8-True-release] - AssertionError: → Updating /var/tmp/ocade-pytest-1001/r-0ijisj58/pytest-of-runner/pytest-0/test_install_lands_on_the_late8/home/.ocade/ocade (main)",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
@@ -4117,58 +4158,66 @@
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/skills/test_p5js_export_frames.py::test_unrestricted_host_keeps_chrome_protections - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify(m.chromeArgs({isRoot: false, inDocker: false, apparmorUserns: false})));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/skills/test_p5js_export_frames.py::test_sandbox_bypass_only_on_hosts_that_need_it[isRoot] - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify(m.chromeArgs({\"isRoot\": true, \"inDocker\": false, \"apparmorUserns\": false})));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/skills/test_p5js_export_frames.py::test_sandbox_bypass_only_on_hosts_that_need_it[inDocker] - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify(m.chromeArgs({\"isRoot\": false, \"inDocker\": true, \"apparmorUserns\": false})));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/skills/test_p5js_export_frames.py::test_sandbox_bypass_only_on_hosts_that_need_it[apparmorUserns] - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify(m.chromeArgs({\"isRoot\": false, \"inDocker\": false, \"apparmorUserns\": true})));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/skills/test_p5js_export_frames.py::test_local_assets_resolve_only_inside_sketch_dir - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify(m.resolveLocalFile(\"/var/tmp/ocade-pytest-1001/r-f7lzgbs5/pytest-of-runner/pytest-0/test_local_assets_resolve_only0/sketch\", m.SKETCH_ORIGIN + \"/sketch.html\")));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/skills/test_p5js_export_frames.py::test_other_origins_pass_through_untouched - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify((() => { const out = {}; m.sketchRequestHandler(\"/var/tmp/ocade-pytest-1001/r-f7lzgbs5/pytest-of-runner/pytest-0/test_other_origins_pass_throug0\")({ url: () => \\'https://cdn.jsdelivr.net/npm/p5/lib/p5.min.js\\', continue: () => { out.continued = true; }, respond: (r) => { out.status = r.status; }}); return out; })()));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/skills/test_p5js_export_frames.py::test_unreadable_asset_fails_only_its_own_request - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify((() => { const out = {}; const url = m.SKETCH_ORIGIN + \"/locked.png\"; m.sketchRequestHandler(\"/var/tmp/ocade-pytest-1001/r-f7lzgbs5/pytest-of-runner/pytest-0/test_unreadable_asset_fails_on0/sketch\")({url: () => url, continue: () => { out.continued = true; }, respond: (r) => { out.status = r.status; out.body = String(r.body); }}); return out; })()));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/skills/test_p5js_export_frames.py::test_local_wasm_is_served_with_the_streaming_mime - subprocess.CalledProcessError: Command '['/home/runner/work/_temp/setup-pm/tools/node-26.12.1-linux-x64/bin/node', '-e', 'const m = require(\"/home/runner/work/OCADE-AGI/OCADE-AGI/skills/creative/p5js/scripts/export-frames.js\"); process.stdout.write(JSON.stringify((() => { const out = {}; m.sketchRequestHandler(\"/var/tmp/ocade-pytest-1001/r-f7lzgbs5/pytest-of-runner/pytest-0/test_local_wasm_is_served_with0\")({ url: () => m.SKETCH_ORIGIN + \\'/engine.wasm\\', continue: () => { out.continued = true; }, respond: (r) => { out.status = r.status; out.contentType = r.contentType; }}); return out; })()));']' returned non-zero exit status 1.",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
@@ -4208,9 +4257,10 @@
     {
       "suite": "Python tests / Run tests (6/6)",
       "failure": "FAILED tests/scripts/test_release_artifacts.py::test_windows_executable_is_found_under_its_percent_encoded_msix_part_name - ValueError: Expected exactly one artifact, found []",
-      "status": "pending",
+      "status": "local validation passed; original CI lane and final main acceptance pending",
       "run_id": 47407253409,
-      "job_id": 145301288533
+      "job_id": 145301288533,
+      "evidence": "ci-regressions-after.log: full eight-file Linux run, 94 passed, zero failed; original native lanes remain pending"
     },
     {
       "suite": "Python tests / Run tests (6/6)",
@@ -5930,7 +5980,7 @@
     },
     "open_dependabot_alerts": 2
   },
-  "execution_mode": "single agent; all delegated work has been taken over and rechecked",
+  "execution_mode": "Direct execution; no subagents",
   "open_security_alert_ids": [
     1826,
     1825,
@@ -7758,8 +7808,8 @@
   "latest_observed_ci_state": "queued/incomplete; no final main acceptance",
   "recorded_checklist_progress": {
     "total_records": 663,
-    "local_validated_records": 81,
-    "local_validated_percent": 12.22,
+    "local_validated_records": 131,
+    "local_validated_percent": 19.76,
     "final_main_acceptance": "not established; local validation is not release completion"
   },
   "deadline_client_date": "2026-12-06",

@@ -1,5 +1,50 @@
 # Production execution progress
 
+## Production integration continuation — 2026-12-06
+
+Work is direct, without subagents. Source checkpoint on entry: `5fe3b68f0e007db93c634f3253f98bcc58954512`.
+Launch remains unaccepted. The original checklist now has **131/663 records (19.76%)** with scoped local evidence;
+this adds 50 records, including repeated lane failures, not 50 independently completed product features.
+Original native lanes and final-main acceptance remain pending. Release acceptance remains 2/12 groups (16.7%).
+Additional requirements are tracked separately in `PRODUCTION_INTEGRATION_REQUIREMENTS.json`.
+
+- Inventoried all 25,873 tracked files (281,596,102 bytes) and parsed 2,681 implementation Python modules.
+  This is a source map, not a claim of exhaustive manual review or complete feature acceptance.
+- Fixed official-repository detection in the POSIX installer: its input was lowercased but compared with an uppercase pattern,
+  silently selecting main instead of the stable release. All nine stable-install scenarios now pass.
+- Recovered the p5.js exporter and export guide excluded by the broad `export*` ignore rule, with immutable upstream
+  provenance, original MIT terms and exact hashes. Existing sandbox and file-boundary contracts pass; no new core tool added.
+- Corrected mismatched notarization, encoded-MSIX, push-URL, Termux, attribution and legacy-runner fixtures while retaining
+  their behavioral assertions. Repaired CLI installer guidance using independently fetched canonical GitHub script URLs.
+  The eight-file Python reproduction changed from 21 failed tests to **94 passed**; notarization tests: **7 passed**.
+- PM relocked filelock from 4.2.6 to 4.3.0; PyPI upload date 2026-11-22 satisfies the three-day release quarantine.
+  Fresh trace-upload environment imports huggingface-hub, rejects cross-process lock overlap and reacquires the released lock.
+  Removed glob 7 from the workspace graph using glob 14.0.7 and narrow lock-bound callback/Promise adapters in three
+  packaging dependencies. Actual ASAR archive bytes and async/sync deletion contracts: **3 passed**. No advisory ignore added.
+- Fresh npm registry audit: **zero advisories across 1,190 dependencies**. This is not an OSV or source-code security pass.
+  Local OSV 2.3.8 scans all six authoritative locks but its API query is blocked by the workspace's network policy.
+  The authenticated CLI's CodeQL alert API returns HTTP 403. The inactive locked chrono maintenance finding remains unresolved.
+- Full dashboard check passes: types, **641 tests**, lint zero errors (29 warnings). Repository checker: **23 checks passed**,
+  code health zero blocking/advisory findings. Icon and updater siblings: **17 passed** with the prepared Python on PATH.
+  Full root JS initially reports 311 passed, six failures: two Python-environment failures subsequently pass, while four
+  signal/process-group checks then pass under a proper child reaper (41/41 dependency-preparation tests).
+  No test assertions or timeouts were changed. Eight native packaging files: 61 passed, two host skips.
+  PM compatibility batch passes 24 tests but four additional build cases fail while trying to download tools without a proxy
+  inside the hermetic test environment; this is an incomplete full PM result, not a passing suite.
+- Production Supabase `sazhgaisyhkdbrooycdv` is healthy: 40 public tables, all RLS-enabled; both storage buckets private;
+  138 migrations. Rolled-back SQL-role checks with injected claims pass for two non-staff accounts across 21 readable
+  user_id tables plus profiles. These checks do not verify signup, login, JWT validation or browser isolation.
+  No customer data or schema removed. Backup restore verification is still required before any obsolete-data removal.
+- Cloudflare API confirms both production hostname routes to `ocade-web`, observability and existing deployment history.
+  Private model bucket has managed public access disabled and no custom domains. Existing secret values were neither read
+  nor rotated. The production TanStack/Nitro application is distinct from this repository's local dashboard and Docusaurus site;
+  its editable source and deployment integration have not been established here. No Workers Builds trigger exists.
+
+Internal work remains: complete source/security review, native/full-suite failures, production frontend/engine integration,
+Companion implementation and all live customer acceptance. External constraints include pending network-host approval,
+security-alert API permissions, signing credentials and interactive Windows/macOS test systems. No merge, production
+replacement, signed release, zero-vulnerability claim or website-to-PC acceptance is authorized by these scoped receipts.
+
 Status: active; launch readiness not established. Public upload is gated on a clean secrets/personal-data review.
 
 ## Acceptance tracking
