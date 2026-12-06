@@ -55,6 +55,8 @@ function install(
   fs.mkdirSync(path.dirname(downloaded))
   fs.writeFileSync(old, 'old build', { mode: 0o755 })
   fs.writeFileSync(downloaded, 'new build', { mode: 0o755 })
+  fs.chmodSync(old, 0o755)
+  fs.chmodSync(downloaded, 0o755)
   process.env.APPIMAGE = old
 
   const relaunch = vi.fn()

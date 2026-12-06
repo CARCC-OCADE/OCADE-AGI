@@ -33,36 +33,36 @@ describe('boot copy by host', () => {
   it('drops the Desktop wording in a browser tab (the Webapp)', () => {
     document.documentElement.dataset.ocadeDesktopHost = 'browser'
 
-    expect(bootStepCopy('startingOcadeDesktop')).toBe('Starting Ocade…')
+    expect(bootStepCopy('startingOcadeDesktop')).toBe('Starting OCADE…')
     expect(bootStepCopy('startingDesktopConnection')).toBe('Starting connection')
-    expect(bootReadyCopy()).toBe('Ocade is ready')
+    expect(bootReadyCopy()).toBe('OCADE is ready')
   })
 
   it('drops it before the bridge writes the marker, from the serving globals', () => {
     win.__OCADE_UI_SURFACE__ = 'webapp'
 
-    expect(bootStepCopy('startingOcadeDesktop')).toBe('Starting Ocade…')
-    expect(bootReadyCopy()).toBe('Ocade is ready')
+    expect(bootStepCopy('startingOcadeDesktop')).toBe('Starting OCADE…')
+    expect(bootReadyCopy()).toBe('OCADE is ready')
   })
 
   it('keeps the shipped Desktop wording in native Electron', () => {
-    expect(bootStepCopy('startingOcadeDesktop')).toBe('Starting Ocade Desktop…')
+    expect(bootStepCopy('startingOcadeDesktop')).toBe('Starting OCADE Desktop…')
     expect(bootStepCopy('startingDesktopConnection')).toBe('Starting desktop connection')
-    expect(bootReadyCopy()).toBe('Ocade Desktop is ready')
+    expect(bootReadyCopy()).toBe('OCADE Desktop is ready')
   })
 
   it('keeps the Desktop wording under the Electron preload despite a stale Webapp global', () => {
     win.ocadeDesktop = {}
     win.__OCADE_UI_SURFACE__ = 'webapp'
 
-    expect(bootStepCopy('startingOcadeDesktop')).toBe('Starting Ocade Desktop…')
-    expect(bootReadyCopy()).toBe('Ocade Desktop is ready')
+    expect(bootStepCopy('startingOcadeDesktop')).toBe('Starting OCADE Desktop…')
+    expect(bootReadyCopy()).toBe('OCADE Desktop is ready')
   })
 
   it('follows the host marker written after module import', () => {
-    expect(bootStepCopy('startingOcadeDesktop')).toBe('Starting Ocade Desktop…')
+    expect(bootStepCopy('startingOcadeDesktop')).toBe('Starting OCADE Desktop…')
     document.documentElement.dataset.ocadeDesktopHost = 'browser'
-    expect(bootStepCopy('startingOcadeDesktop')).toBe('Starting Ocade…')
+    expect(bootStepCopy('startingOcadeDesktop')).toBe('Starting OCADE…')
   })
 })
 

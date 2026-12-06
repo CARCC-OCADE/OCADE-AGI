@@ -126,6 +126,7 @@ test.skipIf(process.platform !== 'win32')(
         })
 
         const appExited = once(app, 'exit')
+        const appClosed = once(app, 'close')
         let helperPid: number | undefined
 
         try {
@@ -150,10 +151,12 @@ test.skipIf(process.platform !== 'win32')(
         } finally {
           app.kill()
           killPid(helperPid)
+          // The orphan inherits stdout, so exit alone does not release all of its handles.
+          await appClosed
         }
       }
     } finally {
-      await rm(root, { recursive: true, force: true })
+      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
     }
   }
 )

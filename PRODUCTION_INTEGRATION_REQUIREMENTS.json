@@ -1,6 +1,6 @@
 {
   "scope": "Additional production integration, website and Companion requirements; separate from original 663 records",
-  "updated": "2026-12-06",
+  "updated": "2026-12-07",
   "status": "in progress; launch not accepted",
   "requirements": [
     {
@@ -79,19 +79,19 @@
       "id": "COMP-01",
       "requirement": "Signed Windows 10/11 x64 and ARM64 installers",
       "status": "blocked",
-      "evidence_or_blocker": "Signing credentials and clean interactive Windows acceptance unavailable."
+      "evidence_or_blocker": "Verified access to signing credentials and clean interactive Windows acceptance unavailable."
     },
     {
       "id": "COMP-02",
       "requirement": "Signed and notarized macOS Intel and Apple Silicon installers",
       "status": "blocked",
-      "evidence_or_blocker": "Signing/notarization credentials and clean interactive macOS acceptance unavailable."
+      "evidence_or_blocker": "Verified access to signing/notarization credentials and clean interactive macOS acceptance unavailable."
     },
     {
       "id": "COMP-03",
       "requirement": "Verified Linux installer and supported desktop permissions",
-      "status": "pending",
-      "evidence_or_blocker": "Native desktop and bootstrap reused as implementation starting points; complete installation pending."
+      "status": "partial",
+      "evidence_or_blocker": "Real Linux CuaDriverBackend scratch-editor capture/input/save/readback/close passed; driver doctor ok with actual desktop session. Complete installer and permissions journey remain pending."
     },
     {
       "id": "COMP-04",
@@ -248,6 +248,12 @@
       "requirement": "Cover operational actor foreign keys with valid indexes",
       "status": "verified",
       "evidence_or_blocker": "Production migration 20261206100231 applied; three valid/ready indexes independently queried; performance advisor has no unindexed foreign keys."
+    },
+    {
+      "id": "INFRA-14",
+      "requirement": "Serve self-identifying public OAuth metadata without redirects and complete real authorization",
+      "status": "partial",
+      "evidence_or_blocker": "ocade-oauth-metadata compiled/uploaded; exact deployed source and route read back; workers.dev/preview disabled; handler and 48 CIMD contracts pass. Public HTTPS CONNECT blocked by workspace proxy; real authorization still pending."
     }
   ]
 }

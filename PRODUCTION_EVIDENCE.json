@@ -835,6 +835,247 @@
       "sha256": "6b45915e44ca90934d7774a9882ec049a8d85a9a51e264e5df37e466d92ce7ea",
       "bytes": 3959,
       "scope": "Full prepared Linux TUI run: 269 files, 2076 passed, zero failures/skips"
+    },
+    {
+      "artifact": "desktop-electron-final.log",
+      "sha256": "86f9c3f7be2450cc8a6b31587ce8d77e5ef2bd1ffa4aabbe311bc147e69cf3b8",
+      "bytes": 21784
+    },
+    {
+      "artifact": "desktop-electron-prepared-final.log",
+      "sha256": "8986efb0b2c8eea2787224aa151004a9f2007bb177b33d87fc33160d41835c02",
+      "bytes": 4972
+    },
+    {
+      "artifact": "desktop-electron-results-final.json",
+      "sha256": "455e6332f4c249d48612f7388f3991caeba915f0aca527cb98a72cf2cf7a8c3e",
+      "bytes": 45408
+    },
+    {
+      "artifact": "desktop-permission-fixtures-final.log",
+      "sha256": "6ee18ebd7ba1afc6be08db1c1b659a2ab627ea8ff340d493041034a506e02121",
+      "bytes": 232
+    },
+    {
+      "artifact": "native-helper-fixture-final.log",
+      "sha256": "4b6c614fb1113a63d76b8fc6ecdf83aa120ec6558b2ca969231c8d6458c6ef21",
+      "bytes": 229
+    },
+    {
+      "artifact": "desktop-types-final.log",
+      "sha256": "9a581260978d9feb5ffa9474c6ed4e67870a3b7d3b822fcf871a487d8b8f75bc",
+      "bytes": 1141
+    },
+    {
+      "artifact": "desktop-types-prepared-final.log",
+      "sha256": "548266e5c455dce64bae6f3991784a9b9dbd9ab8f16f0913c2990ce1c20d7b77",
+      "bytes": 255
+    },
+    {
+      "artifact": "linux-computer-doctor-display.json",
+      "sha256": "af218ac0646939787f8e6012fcd144a67c4d2c24215f570331b2b1bee83e4d9d",
+      "bytes": 2134
+    },
+    {
+      "artifact": "linux-computer-doctor-session.json",
+      "sha256": "181db61ece0e53f9566ee67cfedf3ab232fcec9e14ec202a312e91236212f7b5",
+      "bytes": 1836
+    },
+    {
+      "artifact": "linux-backend-discovery.json",
+      "sha256": "520762900e807f07fa1d1d1f6c87147962361d9477d61e2b61b3a9e02bb4a8d2",
+      "bytes": 22104
+    },
+    {
+      "artifact": "linux-editor-execution.json",
+      "sha256": "fd7bffa33d439419b786d291c0747b86f5dd6a4c453166351e4d12943a2dc39b",
+      "bytes": 1735
+    },
+    {
+      "artifact": "linux-editor-foreground.json",
+      "sha256": "1f95e16e1e5405fe0e29da37a6b55e675354278648a4b1876f10d65ad1087e69",
+      "bytes": 4275
+    },
+    {
+      "artifact": "linux-editor-before.png",
+      "sha256": "8315908e3f2a6917a450531693e34350ee76b0edaf5edf44b8829564eb04e565",
+      "bytes": 25668
+    },
+    {
+      "artifact": "linux-editor-after.png",
+      "sha256": "2b9830d54ac722111b83f3d696760618bf305e229fc239d32a9a9c97e5ece457",
+      "bytes": 41194
+    },
+    {
+      "artifact": "driver-editor-check.txt",
+      "sha256": "e0754915b75a3682d6643d18590ee5300823f7520b10e5d354aeb7da1c30dedf",
+      "bytes": 93
+    },
+    {
+      "artifact": "local_editor_smoke.py",
+      "sha256": "3b904440b59b44b91ce2299a71920f4f96811fc9a0ccf6afd77b73f03763764d",
+      "bytes": 1823
+    },
+    {
+      "artifact": "github-secret-access.log",
+      "sha256": "67522825656fb8092ae4db6a436b2aad857054a3f7b587f46c1725d77df82871",
+      "bytes": 54
+    },
+    {
+      "artifact": "github-releases-current.json",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "bytes": 3
+    },
+    {
+      "artifact": "termux-followup.log",
+      "sha256": "1f4f014d9ee939643f6fc1cc2f648ac8df319c9db28210077c9d983935274217",
+      "bytes": 343483
+    },
+    {
+      "artifact": "secrets-followup-commit.log",
+      "sha256": "e4b746c1f92dec674f2e29df1d26a49cd6158c74ff8fa0cdbbcbafeeb3dec7bb",
+      "bytes": 111
+    },
+    {
+      "artifact": "ci-77f21125-final-jobs.json",
+      "sha256": "5755f789b11ff13f573cb33dd4f13b98758f680d965ccfa7eb8dab487f6db787",
+      "bytes": 57950
+    },
+    {
+      "artifact": "windows-frontend-followup.log",
+      "sha256": "34c68f73b4ff901d253680d81aff004ca85fbf28d426afd686f7dddca8360c33",
+      "bytes": 326348
+    },
+    {
+      "artifact": "nix-followup-jobs.json",
+      "sha256": "e91de09a2e6dc5b5e68eb728268505cdae713efa5a909a1c760ae1e159f09686",
+      "bytes": 4074
+    },
+    {
+      "artifact": "desktop-ui-final.log",
+      "sha256": "3462133188ce03c37f72604fb7e94c72a786ef36b33dddc33494f084a7085c4d",
+      "bytes": 1027456
+    },
+    {
+      "artifact": "desktop-ui-results-final.json",
+      "sha256": "91562a8dcd36859022a77c3538abb5a167b3d29c532232d2a60014440986c6c3",
+      "bytes": 251049
+    },
+    {
+      "artifact": "desktop-ui-repair.log",
+      "sha256": "817b1c6395c5b4258929e2af5b3235ea5d3ac0b756ce1cad653121ef2c2249a2",
+      "bytes": 40522
+    },
+    {
+      "artifact": "desktop-ui-final-three.log",
+      "sha256": "26ff6a0e3222728b52083df26b0aabed1832a0df1ca6356ad4c1e654a70620da",
+      "bytes": 19328
+    },
+    {
+      "artifact": "desktop-release-notes-final.log",
+      "sha256": "7d15b0e5f7b670303928c101fcaa7b8a5575e8c92b369b2254df818493a659c0",
+      "bytes": 600
+    },
+    {
+      "artifact": "python-ci-repair.log",
+      "sha256": "f215128af1afe22207a509d93df346ee4a0d406da2bd14bc8cd6c88bba247d8e",
+      "bytes": 2299
+    },
+    {
+      "artifact": "oauth-cimd-fixed.log",
+      "sha256": "515d1a13471ef7a46784a92b3636f236743193d0f40bd7f1c7d5e728b85f503b",
+      "bytes": 893
+    },
+    {
+      "artifact": "oauth-worker-tests.log",
+      "sha256": "985a51418ed5644fdd1c10d1a9d46199000b438a523075fee0e64a61e825bfff",
+      "bytes": 223
+    },
+    {
+      "artifact": "oauth-worker-build.log",
+      "sha256": "65854b5bacbe7c12ebd4a401593698428431784ec0e0b405e660da289d38708e",
+      "bytes": 308
+    },
+    {
+      "artifact": "oauth-worker-bundle.mjs",
+      "sha256": "084331b55a4e37527a41c8aa9aca3e9ea877508a83e1d15063bfd1523e6ebc1f",
+      "bytes": 1735
+    },
+    {
+      "artifact": "oauthUpload.json",
+      "sha256": "a9e6088fa7cb09e65954d7ee52e2a8c9ff5101dbd341c48b6075f21e0d82e27a",
+      "bytes": 1339
+    },
+    {
+      "artifact": "oauthRoute.json",
+      "sha256": "3469113ed203f9d3790bb5c0c5fb20fe1327af0a8e5133e82db25844243b2985",
+      "bytes": 404
+    },
+    {
+      "artifact": "oauthReadback.json",
+      "sha256": "4c154797e24b70cd03a707540daa497a9af83a512a1c59873bd45a0b13cde470",
+      "bytes": 3899
+    },
+    {
+      "artifact": "oauth-public-headers.txt",
+      "sha256": "e849ad449cb1d4a1be1f0040f63738ea6434ddcee3d655cf85f874a27ce3f28d",
+      "bytes": 143
+    },
+    {
+      "artifact": "tui-check-final.log",
+      "sha256": "c996b0cc37686750907c22c8cdffbae13da7a549713cb55f35d271b291ec8fe3",
+      "bytes": 5081
+    },
+    {
+      "artifact": "repository-check-followup.log",
+      "sha256": "b54cf371b8ec46fdcdcd13fb807d6cac5e7dda7a924265f9aea68acd06572c12",
+      "bytes": 821
+    },
+    {
+      "artifact": "desktop-cwd-cleanup-local.log",
+      "sha256": "cbb1ce6ae777767f020a96a11a0786dfdad968760e68b01239d1863def84795a",
+      "bytes": 240
+    },
+    {
+      "artifact": "desktop-ui-repair-final.log",
+      "sha256": "3eb44815ca1ea0451af0850ee9697abcb4f905f0e0285d15956caf1000f3ff66",
+      "bytes": 4943
+    },
+    {
+      "artifact": "desktop-release-notes-verified.log",
+      "sha256": "29ac1070b709061b84c247fcbd808d3287a2ae1da7626d9ecb8fae7572d8f6bb",
+      "bytes": 601
+    },
+    {
+      "artifact": "desktop-types-launch-repairs.log",
+      "sha256": "548266e5c455dce64bae6f3991784a9b9dbd9ab8f16f0913c2990ce1c20d7b77",
+      "bytes": 255
+    },
+    {
+      "artifact": "repository-check-launch-repairs.log",
+      "sha256": "3c244c407d1ff0efd29640ab555123ab0b25a64a945e4d993ca226736cd6819b",
+      "bytes": 821
+    },
+    {
+      "artifact": "root-js-types-launch-repairs.log",
+      "sha256": "70685b4df7789c854b9e1ceab7d78a6d0f9a0831c11eb0010b7b5fdbe0e50c39",
+      "bytes": 32
+    },
+    {
+      "artifact": "python-repair-lint.log",
+      "sha256": "9a6aff993e18ada371555c9923ba21a97b39af86fc845a47a5f4502b4553dcd1",
+      "bytes": 525
+    },
+    {
+      "artifact": "oauth-worker-lint.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "artifact": "pnpm-lock-consistency-final.log",
+      "sha256": "341ad4ad62c292615fc09c2c37bf6fea021a80dc95eadd57d271fd1579fe6610",
+      "bytes": 127
     }
-  ]
+  ],
+  "updated": "2026-12-07"
 }

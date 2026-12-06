@@ -9,8 +9,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "check": "pnpm run typecheck && pnpm run test && pnpm run lint",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
+    "lint": "eslint . ../apps/oauth-metadata/worker.mjs",
+    "lint:fix": "eslint . ../apps/oauth-metadata/worker.mjs --fix",
     "fix": "pnpm run lint:fix"
   },
   "devDependencies": {

@@ -215,7 +215,7 @@ describe('composer context-menu contribution area', () => {
 
     expect(action!.word).toBe('Hermse')
     expect(action!.replaceWord('OCADE')).toBe(true)
-    expect(editor.textContent).toBe('Ocade rocks')
+    expect(editor.textContent).toBe('OCADE rocks')
   })
 
   it('keeps astral-plane letters inside the word', async () => {

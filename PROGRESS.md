@@ -1,6 +1,52 @@
 # Production execution progress
 
+## Continuation — 2026-12-07 (Asia/Calcutta)
+
+**509/663 scoped checklist records verified (76.77%); 154 remain pending.** This consists of
+195 local receipts and 314 hosted receipts, not final-main acceptance or 509 completed customer features.
+The separate integration checklist and release acceptance (2/12 groups) remain incomplete.
+
+- Hosted `77f21125` CI now confirms macOS-only, Windows-only (x64 and both ARM64 shards), Python shards
+  1/4/6, catalog, Rust, docs, repository guards, installer protocols and real SSH/Docker tests pass.
+  Nix, Docker and Security workflows pass. Scanner execution success does not dispose of CodeQL alerts.
+- Windows native file receipts cover 51 additional records, excluding the separate CWD teardown failure
+  and platform skips. Overall Windows native job is still failed. Teardown now awaits process/pipe closure
+  and retries only cleanup removal; its Windows locking assertion remains. Native rerun is required.
+- Repaired fixture input/expectation mismatches and patched the migration collaborator where looked up.
+  Corrected the Termux upgrade command to the actual shipped `ocade` package. Seven Python files pass
+  345 tests with nine native skips; OAuth CIMD adds 48 passed. Full affected cloud shards must rerun.
+- Complete TUI check passes: build, typecheck, generated-key freshness, 2,076 tests, lint zero errors /
+  two warnings. Full desktop UI baseline completed: 16,716 passed / 58 failed; repaired product spelling
+  and restored the omitted release-notes control. The final 24-file repair rerun passes all 396 tests; the release-notes sibling batch passes 40 tests.
+  Latest desktop typechecking and all 23 repository checks also pass.
+- Added the narrow public OAuth metadata Worker: exact-route deployment `ocade-oauth-metadata`, no
+  secrets/bindings or execution capability; application catch-all routes stay on `ocade-web`. Handler
+  contracts and compiled artifact pass. Independent API readback matches every uploaded source byte;
+  workers.dev and preview URLs are disabled. Public HTTPS remains unverified: proxy CONNECT returns 403.
+  Existing Supabase integration secrets and all customer records are preserved.
+
 ## Production integration continuation — 2026-12-06
+
+Latest verification after pushed checkpoint `77f21125cd4e7afc91ed8c6ade79f2b3a0184714`:
+
+- Full Linux desktop native project: **471 files / 4,663 tests passed**, nine files / 56 native-host skips.
+  The task-local subreaper supplies normal child reaping; assertions remain unchanged. Explicit fixture chmod
+  establishes the intended loose/executable permissions independently of the host's restrictive `0077` umask.
+  Corrected the rollback fixture to use the shipped `OCADE.exe` default. Focused batch: 90 passed; native helper: two passed.
+- Desktop typechecking passes with a 4 GB Node heap. The earlier default-heap attempt exhausted Node memory;
+  it is not counted as a pass. Full desktop UI tests are running.
+- Hosted Termux verifies all **2,076 TUI tests** but then exposes 28 import-order lint errors. Applied the existing
+  lint formatter without changing rules; a complete TUI check is rerunning. Hosted Nix dependency hash now passes.
+- A real Linux scratch-editor exercise through `CuaDriverBackend` discovers the window, captures its accessibility
+  tree and screenshot, types text, saves, independently reads the exact file bytes and closes the editor. Background
+  input was correctly refused; the documented foreground route succeeds on this task-owned window. Fresh screenshots
+  independently show the result. With the actual desktop display and session bus, driver doctor reports `ok`.
+  These are local backend checks, **not** Companion pairing or website-to-PC acceptance. Shared CUA initialization still fails.
+- GitHub release listing is empty. Signing-secret metadata is inaccessible (HTTP 403); this does not prove that
+  the account has no signing secrets. No signing capability is verified in the available execution context.
+- Added 54 previously pending native-failure records with positive passing-file receipts: **185/663 (27.90%)**
+  locally validated records. Host-skipped files stay pending; repeated failure records are not distinct product features.
+
 
 Follow-up evidence on pushed repair checkpoint `3a45ad4105e1e2c8e9fb5ff146033f1fc9e11d13`:
 
@@ -27,8 +73,8 @@ Follow-up evidence on pushed repair checkpoint `3a45ad4105e1e2c8e9fb5ff146033f1f
   acceptance and does not demonstrate website-to-computer execution.
 
 Work is direct, without subagents. Source checkpoint on entry: `5fe3b68f0e007db93c634f3253f98bcc58954512`.
-Launch remains unaccepted. The original checklist now has **131/663 records (19.76%)** with scoped local evidence;
-this adds 50 records, including repeated lane failures, not 50 independently completed product features.
+Launch remains unaccepted. The original checklist now has **185/663 records (27.90%)** with scoped local evidence;
+this adds 104 records, including repeated lane failures, not 50 independently completed product features.
 Original native lanes and final-main acceptance remain pending. Release acceptance remains 2/12 groups (16.7%).
 Additional requirements are tracked separately in `PRODUCTION_INTEGRATION_REQUIREMENTS.json`.
 

@@ -35,6 +35,7 @@ class FakeInput extends EventEmitter {
 }
 
 const wait = () => new Promise(resolve => setTimeout(resolve, 70))
+
 let unmount = () => {}
 
 beforeEach(() => {
