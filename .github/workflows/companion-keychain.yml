@@ -71,7 +71,7 @@ jobs:
       - uses: ./.github/actions/setup-pm
         with:
           toolchain: ${{ matrix.platform == 'darwin' && 'all' || 'node' }}
-          extras: '[]'
+          extras: ${{ matrix.platform == 'darwin' && '[]' || '' }}
           test-environment: ${{ matrix.platform == 'darwin' && 'true' || 'false' }}
       - name: Install the locked workspace and Electron runtime
         run: |
