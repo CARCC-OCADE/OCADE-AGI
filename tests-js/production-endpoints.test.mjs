@@ -20,6 +20,12 @@ test('public smoke verifies owned endpoints without credentials and does not fol
     assert.equal(init.redirect, 'manual')
     assert.equal(new Headers(init.headers).has('authorization'), false)
     assert.equal(new Headers(init.headers).has('apikey'), false)
+    if (url.endsWith('/api/jarvis/device')) {
+      const headers = new Headers(init.headers)
+      assert.equal(headers.get('x-ocade-protocol'), '1')
+      assert.equal(headers.has('x-ocade-signature'), false)
+      assert.ok(Math.abs(Date.now() - Number(headers.get('x-ocade-timestamp'))) < 300_000)
+    }
     return publicResponse(url)
   })
   assert.equal(receipt.passed, true)

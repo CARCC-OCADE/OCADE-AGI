@@ -25,13 +25,13 @@
       "id": "INFRA-04",
       "requirement": "Strict customer isolation through browser and service APIs",
       "status": "partial",
-      "evidence_or_blocker": "Two non-staff SQL-role checks passed for 21 user_id tables plus profiles; login and JWT validation not covered."
+      "evidence_or_blocker": "Rolled-back two-user SQL-role isolation checks cover 21 user_id tables and profiles; a real synthetic non-admin GoTrue JWT sees its own profile and no foreign profiles. Complete browser/service-path acceptance remains pending."
     },
     {
       "id": "INFRA-05",
       "requirement": "Production authentication, OAuth and session revocation",
       "status": "pending",
-      "evidence_or_blocker": "Settings and real customer journeys remain to be independently tested."
+      "evidence_or_blocker": "Direct production Supabase login, identity and refresh pass with a synthetic preconfirmed account. Google authorization redirects correctly; GitHub is not configured. Google consent, customer email verification and logout acceptance remain incomplete."
     },
     {
       "id": "INFRA-06",
@@ -67,7 +67,7 @@
       "id": "INFRA-11",
       "requirement": "DNS, HTTPS, caching and rate limits verified live",
       "status": "partial",
-      "evidence_or_blocker": "Active DNS zone and API routes inspected; direct HTTPS blocked by workspace network policy."
+      "evidence_or_blocker": "Six direct credential-free public checks pass: landing, HTTPS, canonical www, metadata, unsigned device 401 and Supabase key boundary 401. Caching/rate-limit acceptance remains pending."
     },
     {
       "id": "INFRA-12",
@@ -175,7 +175,7 @@
       "id": "ENG-02",
       "requirement": "Configured providers and Gemini secrets remain server-side",
       "status": "partial",
-      "evidence_or_blocker": "Existing secret binding names inspected; no credentials extracted or rotated."
+      "evidence_or_blocker": "Existing primary Gemini key remains server-side and generates successfully on pinned Gemini 3.5 Flash Lite through a JWT/permit-protected candidate. Previous default returns UNAVAILABLE. Live replacement and other configured provider/BYOK acceptance remain incomplete."
     },
     {
       "id": "ENG-03",

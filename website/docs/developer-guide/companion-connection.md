@@ -22,6 +22,25 @@ timestamp are covered by each ECDSA signature. Requests use the fixed production
 origin, reject redirects, limit responses and serialize signed exchanges.
 No Supabase service key or model credential belongs in this process.
 
+## Native key storage verification
+
+The `Companion native keychain verification` workflow runs the real identity module
+in three fresh Electron processes: create and sign, restore and sign with a later
+timestamp, then revoke and reject further signing. Public-key verification is
+independent of the signer. The checks also inspect owner-only POSIX permissions or
+the real Windows file ACL. Receipts contain only host architecture, selected
+keychain backend and phase results; identity files are deleted and never uploaded.
+
+Linux uses a separate D-Bus session and an isolated, password-protected GNOME
+keyring. macOS uses a disposable keychain with a test item restricted to the locked
+Electron binary, then restores the prior keychain settings. Windows uses the
+runner's native encryption. The driver requires a disposable CI host and verifies
+the actual OS and architecture against the requested target.
+
+These native checks are implemented but await hosted receipts. They do not prove
+first-install permission dialogs, customer account pairing, signed installation,
+updating or website-to-computer execution.
+
 This phase advertises no execution capabilities and refuses all returned commands.
 Its connection indicator explicitly says remote actions are unavailable. Task
 controls use the existing account-bound broker protocol; complete execution,

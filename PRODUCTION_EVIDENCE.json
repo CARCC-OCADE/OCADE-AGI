@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-04",
+  "date": "2026-12-07",
   "receipts": [
     {
       "artifact": "npm-audit-after-lock.json",
@@ -1335,6 +1335,46 @@
       "artifact": "repository-check-endpoints-staged.log",
       "sha256": "e7527c8670dfc520e02caa09af43cd66973601f169bace1fcea392b6f06f899f",
       "bytes": 315
+    },
+    {
+      "artifact": "direct-supabase-auth-receipt.json",
+      "sha256": "1cd327da65b6bac20b98d9d769c522a990fa3e12b2569dc1a17aa8599c0a59d5",
+      "bytes": 608
+    },
+    {
+      "artifact": "live-gemini-before-receipt.json",
+      "sha256": "6878d0b1ecf3f9ecd8c19c22b15dc97650b0429fc328c88e9513503ec85c73eb",
+      "bytes": 102
+    },
+    {
+      "artifact": "gemini-model-probe-receipt.json",
+      "sha256": "ba652cdf6df34bbe8c34f19fae26a297e1db3a8afddcf1c1d1e263d6409d1872",
+      "bytes": 736
+    },
+    {
+      "artifact": "live-gemini-candidate-receipt.json",
+      "sha256": "b972eb5e0f36f5d861954b87e32b68668090850814301be8f27643c4c9778973",
+      "bytes": 279
+    },
+    {
+      "artifact": "production-public-direct.json",
+      "sha256": "e2662258a412a766c1607ca584ac808463609b518f26e2db7ce0a5e5ea394935",
+      "bytes": 1072
+    },
+    {
+      "artifact": "intelligence-public-final-contracts.log",
+      "sha256": "229e6349c9ca405fd1d3f3f21668fc63c8f5584f220d643542f5e7deed9df3e0",
+      "bytes": 227
+    },
+    {
+      "artifact": "companion-workflow-focused.log",
+      "sha256": "db14d8620acb7524adf777d88d79b9de9c64faa92750496247428944bb6237d1",
+      "bytes": 1298
+    },
+    {
+      "artifact": "intelligence-secret-scan.log",
+      "sha256": "493950867f1b84586250831f9501877763308913e23800f9425c3e4ca755c8e7",
+      "bytes": 79
     }
   ],
   "updated": "2026-12-07"

@@ -6,7 +6,7 @@ it is not a release acceptance certificate.
 | Item | Verified status |
 | --- | --- |
 | Final verified main commit | Not established. Last inspected main: `9f6242b8a939002dfa8fce7856db3f0f710a5048`. |
-| Verified repair checkpoint | `b101377eacc1b83d6a5af2b2de5d90cc9fca7e95`, pushed and independently matched with `git ls-remote`. |
+| Verified repair checkpoint | `ee4baaead5f9453369798a63ba695a0537add5ea`, pushed and independently matched with `git ls-remote`; its required aggregate fails macOS STOP ownership and cancelled test jobs. |
 | Pull request | [#16](https://github.com/CARCC-OCADE/OCADE-AGI/pull/16), draft and unmerged. |
 | Production website | [ocade.in](https://ocade.in), existing deployment preserved; replacement not deployed. |
 | Supabase | `sazhgaisyhkdbrooycdv`, healthy. Staging was not used. |
@@ -14,6 +14,22 @@ it is not a release acceptance certificate.
 | Release endpoint | [releases.ocade.in](https://releases.ocade.in), no verified signed Companion publication. |
 | Installer download links | None verified for OCADE Companion. |
 | Live website-to-PC execution | Not demonstrated. |
+
+## Latest live integration evidence
+
+Production Supabase password login, authenticated identity, refresh and profile isolation pass
+for a synthetic preconfirmed ordinary account. Google authorization redirects correctly;
+real Google consent and customer email verification remain untested. Credentials and sessions
+were sent directly to Supabase, never to Cloudflare Browser Rendering, as the owner required.
+
+Real generation on the previous Gemini default fails with UNAVAILABLE. The existing primary
+key successfully generates with pinned Gemini 3.5 Flash Lite. A separate authenticated candidate
+Edge Function now streams a real “I am OCADE.” answer, token usage and a final event through
+single-use permit enforcement. This candidate is not yet the live intelligence function.
+
+The owner forbids Lovable and R2 changes. Use Cloudflare hosting and production Supabase for
+customer authentication, database and storage. Native keychain and signed installer acceptance
+are still pending; no website-to-PC execution is claimed.
 
 ## Checklist and verification
 
@@ -73,8 +89,8 @@ indexes; catalog checks show all valid and ready, and the performance advisor re
 Cloudflare's private model bucket has no public endpoint enabled. Production routes and observability exist.
 A separate `ocade-oauth-metadata` Worker now serves only the configured public OAuth metadata route.
 Its upload and exact source readback match; workers.dev and preview URLs are disabled. Two handler contracts
-and the compiled bundle pass locally, as do 48 CIMD contracts. Public HTTPS delivery remains blocked by the
-workspace proxy (CONNECT 403), so production OAuth acceptance is still pending. `ocade-web` is preserved.
+and the compiled bundle pass locally, as do 48 CIMD contracts. Hosted run 47747626173 independently confirms public HTTPS metadata delivery (200),
+identity and nosniff. Local direct requests remain blocked. Real OAuth authorization acceptance is still pending. `ocade-web` is preserved.
 The deployed TanStack/Nitro site's editable source is absent from the authoritative checkout; `web/` is a
 local dashboard and `website/` is documentation. Replacing the live site with either would not establish
 the requested customer application. Automatic deployment, rollback drills and complete public endpoint
@@ -93,8 +109,7 @@ Internal unfinished work includes complete security disposition, remaining repro
 frontend/cloud/engine integration, the finished Companion, and independent verification of all customer
 features. These are not reclassified as external blockers.
 
-External constraints currently include production endpoint network access awaiting a completed settings
-confirmation, security-alert API permissions, unverified access to code-signing/notarization credentials and clean interactive
+External constraints currently include security-alert API permissions, unverified access to code-signing/notarization credentials and clean interactive
 Windows/macOS test systems. Signing-secret metadata itself returns HTTP 403; account credentials are not claimed absent.
 Linux driver doctor reports `ok` with the actual display and session-bus environment; shared CUA initialization still fails. No signed installer, finished-site deployment, final launch SHA,
 full platform support or website-to-PC demonstration is claimed.
@@ -116,5 +131,12 @@ gateways, with independent file/RPC witnesses and clean teardown.
 
 The private Worker backup now contains all 144 deployed server modules with individual hashes;
 no source maps or editable customer frontend were recovered. This is not a verified complete
-production restore. Local public HTTP probes remain unavailable; the credential-free hosted
-smoke workflow has not yet provided a public receipt.
+production restore. Local public HTTP probes remain unavailable. Hosted run 47747626173 verifies five public checks,
+including deployed metadata and the database API-key boundary. Its device probe fails with 426 because
+it omitted the required protocol version; corrected protocol/timestamp requests retain a strict 401
+expectation and await fresh hosted verification.
+
+Native keychain verification is now implemented for six actual hosted OS/architecture targets,
+with no passing target claimed yet. It tests real encryption, restored signatures and local revocation
+using disposable test storage; no private identity files enter artifacts. This does not establish
+customer pairing, signed Companion installation, updates or complete platform support.

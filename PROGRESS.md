@@ -1,12 +1,37 @@
 # Production execution progress
 
+## Live integration checks — 7 December, 21:20 IST
+
+- Latest owner constraints: no Lovable; Cloudflare hosts the site; production Supabase
+  owns login, customer data and customer storage. Do not touch R2. Staging remains unused.
+- Direct authenticated requests to production Supabase pass synthetic non-admin login,
+  identity, token refresh and profile isolation. Google is configured and its authorization
+  redirect reaches accounts.google.com. Actual Google consent and email verification are untested.
+  The owner declined credential/session processing through Cloudflare Browser Rendering;
+  authenticated browser checks are not claimed.
+- The original live Gemini default returns 503/UNAVAILABLE. Existing primary credentials
+  successfully generate with pinned Gemini 3.5 Flash Lite. The candidate intelligence handler
+  passes real authenticated SSE generation, usage and final events and answers “I am OCADE.”
+  on a separate JWT-protected verification function. The live function is still unchanged.
+  No provider key was exposed or rotated, and no Google quota was bypassed.
+- Six intelligence boundary contracts pass; typechecking and lint pass. They cover stable
+  branding/history, auth/permit refusal, no key rotation for quota, key-local failover,
+  sources/tool calls/usage, and blocked/truncated streams without false completion.
+- Fresh ee4baaead5 CI passes all 17 JavaScript legs and their aggregate, native Windows SDK,
+  five PM bundle targets, Security, Nix, Docker, Termux and the sandbox image. The overall
+  required aggregate fails: macOS STOP fingerprint mismatch and cancelled Python/E2E jobs.
+- Native keychain fixture/workflow implementation and corrected unsigned public probe are
+  ready for hosted verification. Local workflow/clean-worktree/STOP tests pass 14 tests.
+  Native keychain, signed installer and web-to-PC acceptance are still pending.
+
 ## Continuation — 2026-12-07 (Asia/Calcutta)
 
 **661/663 scoped checklist records verified (99.70%); 2 remain pending.** This consists of
 195 local receipts and 466 hosted receipts, not final-main acceptance or 661 completed customer features.
 The separate integration checklist and release acceptance (2/12 groups) remain incomplete.
 
-- Pushed checkpoint `b101377eacc1b83d6a5af2b2de5d90cc9fca7e95` independently matches origin.
+- Pushed checkpoint `ee4baaead5f9453369798a63ba695a0537add5ea` independently matches origin.
+  All enabled commit hooks pass. Hosted CI for this checkpoint is still running.
   The correctly provisioned complete root JavaScript check passes all 324 tests (one host skip),
   types and lint (zero errors, two warnings). Five live Linux E2E contracts now pass: both
   clarification batch sizes, plugin catalog install/adoption, fenced history refresh and active
@@ -430,3 +455,38 @@ Filelock requires a PM-owned lock update, release-age eligibility review and com
   gateway lifetime is unchanged. The configuration witness now uses the shipped ruamel.yaml parser
   instead of an undeclared PyYAML import. The fresh owner-isolation journey passes and exits cleanly,
   including its reaper; no manual orphan cleanup is needed for this corrected run.
+
+### Public delivery and native-keychain continuation
+
+- Hosted public endpoint run 47747626173 independently verifies the live landing page (200),
+  HTTPS redirect (301), canonical www redirect (308), deployed OAuth metadata identity/nosniff
+  (200) and production Supabase API-key boundary (401). It fails the device probe (426): the
+  probe omitted the current protocol header. Production correctly requires protocol 1 and a fresh
+  timestamp before authentication. The corrected probe supplies both, keeps signatures absent and
+  still requires 401. Its new request-contract assertion is proven red before the correction and all
+  three focused contracts then pass. The first hosted run remains failed; the corrected hosted receipt
+  is pending. No production security check was weakened.
+- Added native OS-keychain verification using the actual identity module, independent signature
+  verification, persistence across fresh Electron processes, file permissions and local revocation.
+  Six standard hosted targets are configured; no target is counted as passing yet. Fixture bundle,
+  Electron typechecking, lint and 11 workflow contracts pass locally. No native keychain is claimed
+  verified by the earlier mock cipher tests. The local host has no GNOME keyring or sudo.
+
+### Recovered customer website source
+
+- Located the existing owned OCADE site source through the connected Lovable read APIs, pinned
+  to commit e53725a25a48508b990135b93c0a6bfa555bb87e (project 3fe938df-e664-403c-b25c-dabeeb0f8858).
+  Its configuration references ocade-web and production Supabase sazhgaisyhkdbrooycdv; the staging
+  project reference is absent. No remote edit, agent delegation or deployment was requested.
+- Complete tree inventory: 992 files. Private text-source recovery is in progress under
+  /workspace/ocade-frontend-recovered, with per-file hashes in the private evidence directory.
+  22 binary/archive assets are excluded from this text pass. The first source checkpoint passes
+  the secrets scan. This is related editable customer-site source, not an assertion that every byte
+  matches the deployed bundle; the intelligence handler differs from the recovered live version.
+- Source AGENTS references a missing PLAN.md and an older documentation-only mission. The latest
+  owner instruction authorizes implementation; no permission pause is inferred from that old scope.
+  Source contracts and licensing still require review before importing code into the public repository.
+- Fresh ee4baaea CI finds a real macOS STOP failure: the exact process-identity guard refuses a
+  mismatched fingerprint for an owned live child. The guard is unchanged. Added failure-only
+  numeric diagnostics and a focused real macOS STOP step to the native keychain workflow; root
+  cause and native rerun remain pending. The Linux Desktop E2E job also times out again.

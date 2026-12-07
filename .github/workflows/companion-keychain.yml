@@ -1,0 +1,124 @@
+name: Companion native keychain verification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/desktop/electron/companion/**'
+      - 'apps/desktop/electron/private-files.ts'
+      - 'apps/desktop/scripts/verify-companion-keychain.mjs'
+      - 'apps/desktop/package.json'
+      - 'terminal_backends/process_registry*.py'
+      - 'ocade_cli/process_identity.py'
+      - 'gateway/status.py'
+      - 'tests/gateway/test_stop_kills_chat_processes.py'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/companion-keychain.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/desktop/electron/companion/**'
+      - 'apps/desktop/electron/private-files.ts'
+      - 'apps/desktop/scripts/verify-companion-keychain.mjs'
+      - 'apps/desktop/package.json'
+      - 'terminal_backends/process_registry*.py'
+      - 'ocade_cli/process_identity.py'
+      - 'gateway/status.py'
+      - 'tests/gateway/test_stop_kills_chat_processes.py'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/companion-keychain.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  native-keychain:
+    name: Native keychain (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+          - os: ubuntu-24.04-arm
+            platform: linux
+            arch: arm64
+          - os: windows-2025
+            platform: win32
+            arch: x64
+          - os: windows-11-arm
+            platform: win32
+            arch: arm64
+          - os: macos-15
+            platform: darwin
+            arch: arm64
+          - os: macos-15-intel
+            platform: darwin
+            arch: x64
+    defaults:
+      run:
+        shell: bash
+    env:
+      KEYCHAIN_EXPECTED_PLATFORM: ${{ matrix.platform }}
+      KEYCHAIN_EXPECTED_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pm
+        with:
+          toolchain: all
+          extras: '[]'
+          test-environment: ${{ matrix.platform == 'darwin' && 'true' || 'false' }}
+      - name: Install the locked workspace and Electron runtime
+        run: |
+          pnpm install --frozen-lockfile
+          just electron-runtime
+      - name: Install Linux native keychain and display dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb dbus libglib2.0-bin gnome-keyring libsecret-1-0 \
+            libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 xdg-utils \
+            libatspi2.0-0 libdrm2 libgbm1 libasound2t64
+      - name: Verify Linux encryption in an isolated Secret Service session
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop
+        run: |
+          export KEYCHAIN_RECEIPT="$RUNNER_TEMP/ocade-native-keychain.json"
+          export KEYCHAIN_SESSION_ROOT
+          KEYCHAIN_SESSION_ROOT=$(mktemp -d)
+          trap 'rm -rf "$KEYCHAIN_SESSION_ROOT"' EXIT
+          xvfb-run -a dbus-run-session -- bash <<'KEYCHAIN_SESSION'
+          set -euo pipefail
+          export XDG_DATA_HOME="$KEYCHAIN_SESSION_ROOT/data"
+          export XDG_RUNTIME_DIR="$KEYCHAIN_SESSION_ROOT/runtime"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR"
+          chmod 700 "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR"
+          unset GNOME_KEYRING_CONTROL
+          printf '%s' "$(openssl rand -hex 24)" | gnome-keyring-daemon --foreground --unlock --components=secrets >"$KEYCHAIN_SESSION_ROOT/keyring.log" 2>&1 &
+          keyring_pid=$!
+          trap 'kill "$keyring_pid" 2>/dev/null || true' EXIT
+          gdbus wait --session --timeout=20 org.freedesktop.secrets
+          node scripts/verify-companion-keychain.mjs --output "$KEYCHAIN_RECEIPT" --expected-platform "$KEYCHAIN_EXPECTED_PLATFORM" --expected-arch "$KEYCHAIN_EXPECTED_ARCH"
+          KEYCHAIN_SESSION
+      - name: Verify Windows or macOS native encryption
+        if: runner.os != 'Linux'
+        working-directory: apps/desktop
+        run: node scripts/verify-companion-keychain.mjs --output "$RUNNER_TEMP/ocade-native-keychain.json" --expected-platform "$KEYCHAIN_EXPECTED_PLATFORM" --expected-arch "$KEYCHAIN_EXPECTED_ARCH"
+      - name: Verify real macOS gateway STOP ownership
+        if: runner.os == 'macOS' && !cancelled()
+        run: scripts/run_tests.sh tests/gateway/test_stop_kills_chat_processes.py
+      - name: Retain public verification results only
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: companion-keychain-${{ matrix.os }}
+          path: ${{ runner.temp }}/ocade-native-keychain.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Check the checkout is clean
+        uses: ./.github/actions/check-clean-worktree

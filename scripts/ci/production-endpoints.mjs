@@ -63,12 +63,13 @@ async function clientMetadata(response) {
 const checks = [
   { name: 'landing', url: ORIGIN, validate: landing },
   { name: 'https-redirect', url: 'http://ocade.in', validate: secureRedirect },
-  { name: 'www-route', url: 'https://www.ocade.in', init: { method: 'HEAD' }, validate: wwwRoute },
+  { name: 'www-route', url: 'https://www.ocade.in', init: () => ({ method: 'HEAD' }), validate: wwwRoute },
   { name: 'oauth-client-metadata', url: `${ORIGIN}/oauth/client-metadata.json`, validate: clientMetadata },
   {
     name: 'unsigned-device-refused', url: `${ORIGIN}/api/jarvis/device`,
-    init: { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ results: [], capabilities: {}, running: [] }) },
+    init: () => ({ method: 'POST', headers: { 'content-type': 'application/json', 'x-ocade-protocol': '1',
+      'x-ocade-timestamp': String(Date.now()) },
+    body: JSON.stringify({ results: [], capabilities: {}, running: [] }) }),
     validate: response => requireCondition(response.status === 401, 'device_authentication_status')
   },
   {
@@ -85,7 +86,7 @@ export async function runEndpointChecks(transport = fetch) {
     let response
     let error
     try {
-      response = await transport(check.url, { ...check.init, redirect: 'manual', signal: AbortSignal.timeout(20_000) })
+      response = await transport(check.url, { ...check.init?.(), redirect: 'manual', signal: AbortSignal.timeout(20_000) })
       await check.validate(response)
     } catch (cause) {
       error = cause instanceof ProbeFailure ? cause.message : 'request_or_response_failed'
