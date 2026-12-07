@@ -70,7 +70,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pm
         with:
-          toolchain: all
+          toolchain: ${{ matrix.platform == 'darwin' && 'all' || 'node' }}
           extras: '[]'
           test-environment: ${{ matrix.platform == 'darwin' && 'true' || 'false' }}
       - name: Install the locked workspace and Electron runtime
@@ -84,6 +84,15 @@ jobs:
           sudo apt-get install -y -qq xvfb dbus libglib2.0-bin gnome-keyring libsecret-1-0 \
             libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 xdg-utils \
             libatspi2.0-0 libdrm2 libgbm1 libasound2t64
+      - name: Install the verified Chromium sandbox with protected ownership
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop
+        run: |
+          sandbox_source=$(node -p "require('node:path').join(require('node:path').dirname(require('electron')), 'chrome-sandbox')")
+          sandbox_root=$(sudo mktemp -d /usr/local/lib/ocade-keychain-sandbox.XXXXXX)
+          sudo chmod 755 "$sandbox_root"
+          sudo install -o root -g root -m 4755 "$sandbox_source" "$sandbox_root/chrome-sandbox"
+          echo "CHROME_DEVEL_SANDBOX=$sandbox_root/chrome-sandbox" >> "$GITHUB_ENV"
       - name: Verify Linux encryption in an isolated Secret Service session
         if: runner.os == 'Linux'
         working-directory: apps/desktop

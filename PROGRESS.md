@@ -1,5 +1,28 @@
 # Production execution progress
 
+## Production model repair — 7 December, 21:35 IST
+
+- Pushed repair `139771cdb3d58e2fdb4f36b33a3878f8514edaa5` independently matches origin.
+  Production `ocade-intelligence` version 15 is deployed with JWT verification enabled.
+  Every executable file returned by deployment readback matches the committed source exactly.
+- Direct live inference passes with real token usage and final output. Anonymous calls return
+  401; replayed permits return 409. The permit is durably claimed, finalized and charged once.
+- The actual ocade.in browser login form signs in the synthetic ordinary account through
+  Supabase directly. Chat returns “I am OCADE.” through the real live function. Both messages
+  persist in Supabase and the history restores the answer after reload. Sign out returns 204,
+  survives reload and hides the account's private history. The root route starts a fresh
+  composer on reload; restoring a conversation uses its history entry.
+- Hosted Deno frozen-lock verification and all six public endpoint checks pass at this commit.
+  All 23 local repository checks pass across 614 changed files, without health findings.
+- Both macOS Intel and ARM64 native keychain jobs pass, including the focused real STOP tests.
+  Windows x64 fails restoration after the fixture's immediate app.exit; the fixture now uses
+  the product's graceful app.quit lifecycle and explicitly isolates sessionData. Linux fails
+  because the downloaded Chromium sandbox helper lacks installation ownership. The workflow
+  now installs the locked helper into a root-owned directory instead of disabling sandboxing.
+  These corrections await hosted verification; Windows ARM64 has not completed.
+- Login, inference and history evidence do not establish Google consent, customer email
+  verification, secure BYOK, signed installers or website-to-PC execution. Launch is not accepted.
+
 ## Live integration checks — 7 December, 21:20 IST
 
 - Latest owner constraints: no Lovable; Cloudflare hosts the site; production Supabase

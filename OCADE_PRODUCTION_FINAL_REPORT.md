@@ -6,7 +6,7 @@ it is not a release acceptance certificate.
 | Item | Verified status |
 | --- | --- |
 | Final verified main commit | Not established. Last inspected main: `9f6242b8a939002dfa8fce7856db3f0f710a5048`. |
-| Verified repair checkpoint | `ee4baaead5f9453369798a63ba695a0537add5ea`, pushed and independently matched with `git ls-remote`; its required aggregate fails macOS STOP ownership and cancelled test jobs. |
+| Verified repair checkpoint | `139771cdb3d58e2fdb4f36b33a3878f8514edaa5`, pushed and independently matched; fresh required CI remains incomplete. |
 | Pull request | [#16](https://github.com/CARCC-OCADE/OCADE-AGI/pull/16), draft and unmerged. |
 | Production website | [ocade.in](https://ocade.in), existing deployment preserved; replacement not deployed. |
 | Supabase | `sazhgaisyhkdbrooycdv`, healthy. Staging was not used. |
@@ -19,13 +19,13 @@ it is not a release acceptance certificate.
 
 Production Supabase password login, authenticated identity, refresh and profile isolation pass
 for a synthetic preconfirmed ordinary account. Google authorization redirects correctly;
-real Google consent and customer email verification remain untested. Credentials and sessions
+real Google consent and customer email verification remain untested. The actual browser login, real online chat, history reopening from Supabase, logout and signed-out reload also pass for the synthetic account. Credentials and sessions
 were sent directly to Supabase, never to Cloudflare Browser Rendering, as the owner required.
 
 Real generation on the previous Gemini default fails with UNAVAILABLE. The existing primary
 key successfully generates with pinned Gemini 3.5 Flash Lite. A separate authenticated candidate
 Edge Function now streams a real “I am OCADE.” answer, token usage and a final event through
-single-use permit enforcement. This candidate is not yet the live intelligence function.
+single-use permit enforcement. Production version 15 now runs this repair with JWT verification enabled. Every executable file in deployment readback matches source. Live inference passes; anonymous requests return 401 and permit replay returns 409. The permit is finalized and charged once.
 
 The owner forbids Lovable and R2 changes. Use Cloudflare hosting and production Supabase for
 customer authentication, database and storage. Native keychain and signed installer acceptance

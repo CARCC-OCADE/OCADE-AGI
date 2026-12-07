@@ -64,6 +64,7 @@ async function main(): Promise<void> {
   const state = path.join(root, 'electron-state')
   fs.mkdirSync(state, { recursive: true, mode: 0o700 })
   app.setPath('userData', state)
+  app.setPath('sessionData', state)
 
   if (process.platform === 'linux') { app.commandLine.appendSwitch('password-store', 'gnome-libsecret') }
   await app.whenReady()
@@ -104,7 +105,7 @@ async function main(): Promise<void> {
 
   assert.ok(Object.hasOwn(phases, phase), 'Unknown keychain verification phase')
   phases[phase]()
-  process.stdout.write(`${JSON.stringify({ phase, backend, passed: true })}\n`, () => app.exit(0))
+  process.stdout.write(`${JSON.stringify({ phase, backend, passed: true })}\n`, () => app.quit())
 }
 
 void main().catch(error => {
