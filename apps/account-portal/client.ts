@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
-import { type Computer, COMPUTER_STATUS_LABEL, computerStatus, parseLimit, percentage, resetTime, type StaffLimits, type UsageView, windowName } from './view'
+import { computerCard as drawComputer, renderUsage as drawUsage } from './render'
+import { type Computer, parseLimit, type StaffLimits, type UsageView } from './view'
 
 function element<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id)
@@ -17,30 +18,6 @@ let client: SupabaseClient
 let refreshing = false
 let busy = false
 
-function renderUsage(view: UsageView): void {
-  text('plan', view.unlimited ? 'Unlimited product usage · provider limits apply' : view.plan === 'pro' ? 'Pro · ₹1,888 / month' : 'Free')
-  const cards = element('windows')
-  cards.replaceChildren()
-
-  for (const entry of view.windows) {
-    const card = document.createElement('article'); card.className = 'card'
-    const heading = document.createElement('h3'); heading.textContent = windowName(entry.kind)
-    const remaining = document.createElement('strong'); remaining.textContent = entry.unlimited ? 'Unlimited' : `${percentage(entry.remainingPercentage)} left`
-    const used = document.createElement('p'); used.textContent = entry.unlimited ? 'Independent allowance' : `${percentage(entry.usedPercentage)} used`
-    const reset = document.createElement('p'); reset.textContent = `Resets ${resetTime(entry.resetsAt)}`
-    card.append(heading, remaining, used)
-
-    if (!entry.unlimited) {
-      const progress = document.createElement('progress'); progress.max = 100; progress.value = entry.usedPercentage!
-      progress.setAttribute('aria-label', `${windowName(entry.kind)} percentage used`); card.append(progress)
-    }
-
-    card.append(reset); cards.append(card)
-  }
-
-  show('usage', true)
-}
-
 async function refreshKeys(): Promise<void> {
   const { data, error } = await client.functions.invoke('ocade-provider-keys', { method: 'GET' })
 
@@ -55,26 +32,6 @@ async function refreshKeys(): Promise<void> {
   show('keys', true)
   text('key-status', data.configured ? `Personal key connected · ending ${data.lastFour}` : 'Using OCADE included access.')
   show('remove-key', data.configured === true)
-}
-
-function computerCard(computer: Computer): HTMLElement {
-  const card = document.createElement('article'); card.className = 'card'
-  const heading = document.createElement('h3'); heading.textContent = computer.name
-  const status = computerStatus(computer, Date.now())
-  const state = document.createElement('strong'); state.textContent = COMPUTER_STATUS_LABEL[status]
-  const detail = document.createElement('p')
-  detail.textContent = [computer.platform, computer.softwareVersion].filter(Boolean).join(' · ') || 'OCADE Companion'
-  card.append(heading, state, detail)
-
-  if (status !== 'revoked') {
-    const revoke = document.createElement('button'); revoke.type = 'button'; revoke.className = 'secondary'; revoke.textContent = 'Revoke this computer'
-    revoke.addEventListener('click', () => {
-      if (window.confirm(`Revoke ${computer.name}? It will stop receiving anything from OCADE.`)) {void revokeComputer(computer, revoke)}
-    })
-    card.append(revoke)
-  }
-
-  return card
 }
 
 async function revokeComputer(computer: Computer, button: HTMLButtonElement): Promise<void> {
@@ -102,7 +59,9 @@ async function refreshComputers(): Promise<void> {
   }
 
   const rows = element('computer-rows')
-  rows.replaceChildren(...(data as Computer[]).map(computerCard))
+  rows.replaceChildren(...(data as Computer[]).map(computer => drawComputer(document, computer, Date.now(), button => {
+    if (window.confirm(`Revoke ${computer.name}? It will stop receiving anything from OCADE.`)) {void revokeComputer(computer, button)}
+  })))
 
   if (data.length === 0) {
     text('computer-message', 'No computers are paired yet. Install OCADE Companion and choose Connect computer to pair one.')
@@ -189,7 +148,7 @@ async function refresh(): Promise<void> {
     const usage = await client.rpc('ocade_my_usage')
 
     if (usage.error || !usage.data) {throw new Error('Usage unavailable')}
-    renderUsage(usage.data as UsageView); text('notice', '')
+    drawUsage(document, usage.data as UsageView); text('notice', '')
     await refreshKeys()
     await refreshComputers()
     await refreshStaff()

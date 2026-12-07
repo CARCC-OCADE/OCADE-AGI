@@ -77,3 +77,12 @@ test('the computers section ships hidden until the account RPC answers', async (
   const html = await (await worker.fetch(new Request(origin + '/account/usage'), env)).text()
   expect(html).toMatch(/<section id="computers" hidden>/)
 })
+
+test('the help section is static, makes no download claims, and keeps legal links', async () => {
+  const html = await (await worker.fetch(new Request(origin + '/account/usage'), env)).text()
+  expect(html).toContain('<section id="help">')
+  expect(html).toContain('href="/terms"')
+  expect(html).toContain('href="/privacy"')
+  expect(html).not.toMatch(/\.(exe|msi|dmg|pkg|appimage|deb)\b/i)
+  expect(html).toContain('does not run actions on your computer yet')
+})
