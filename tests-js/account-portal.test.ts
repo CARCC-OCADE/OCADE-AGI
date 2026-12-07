@@ -43,3 +43,19 @@ test('the portal uses same-origin static scripts, private configuration caching 
   expect((await worker.fetch(new Request(origin + '/account/private'), env)).status).toBe(404)
   expect(await (await worker.fetch(new Request(origin + '/account/usage', { method: 'HEAD' }), env)).text()).toBe('')
 })
+
+test('staff limit fields accept whole numbers, allow plan defaults only where the database does, and reject the rest', async () => {
+  const { parseLimit } = await import('../apps/account-portal/view')
+  expect(parseLimit('28', true)).toBe(28)
+  expect(parseLimit('0', true)).toBe(0)
+  expect(parseLimit('1000000', false)).toBe(1_000_000)
+  expect(parseLimit(' ', false)).toBeNull()
+  for (const bad of ['', '-1', '1.5', '1e3', '1000001', 'abc']) {
+    expect(() => parseLimit(bad, true), bad).toThrow()
+  }
+})
+
+test('the owner staff section ships hidden and is populated only after the owner-only RPC answers', async () => {
+  const html = await (await worker.fetch(new Request(origin + '/account/usage'), env)).text()
+  expect(html).toMatch(/<section id="staff" hidden>/)
+})

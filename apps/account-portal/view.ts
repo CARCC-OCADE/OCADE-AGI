@@ -28,3 +28,33 @@ export function resetTime(value: string): string {
 
   return date.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 }
+
+export interface StaffLimits {
+  user_id: string
+  email: string
+  role: string
+  chat_session_limit: number | null
+  work_session_limit: number | null
+  shared_session_limit: number | null
+  weekly_limit: number | null
+  offline_session_limit: number | null
+}
+export const LIMIT_MAX = 1_000_000
+
+/** Parse one limit field: empty is "plan default" (null) only when the database allows it. */
+export function parseLimit(value: string, required: boolean): number | null {
+  const trimmed = value.trim()
+
+  if (trimmed === '') {
+    if (required) {throw new Error('A required limit is missing')}
+
+    return null
+  }
+
+  if (!/^\d{1,7}$/.test(trimmed)) {throw new Error('Limits must be whole numbers')}
+  const number = Number(trimmed)
+
+  if (number > LIMIT_MAX) {throw new Error('Limit is too large')}
+
+  return number
+}

@@ -1,0 +1,82 @@
+name: Deploy account portal
+
+# Deploys the ocade-account Worker (ocade.in/account/*) from verified main only. Needs the
+# repository secrets CLOUDFLARE_API_TOKEN (Workers Scripts:Edit + Workers Routes:Edit, this zone only)
+# and CLOUDFLARE_ACCOUNT_ID. Without them the deploy step is skipped with a warning, never faked.
+# The Worker's SUPABASE_* bindings are preserved with --keep-vars; no R2 or secret bindings exist.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/account-portal/**'
+      - '.github/workflows/deploy-account-portal.yml'
+  workflow_dispatch:
+    inputs:
+      rollback:
+        description: 'Roll the Worker back to its previous deployment instead of deploying'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-account-portal
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pm
+        with:
+          toolchain: node
+      - name: Install and check
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir apps/account-portal check
+          pnpm --dir apps/account-portal build
+      - name: Detect Cloudflare credentials
+        id: cf
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Cloudflare secrets are not configured; the account portal was built but NOT deployed."
+          fi
+      - name: Deploy
+        if: steps.cf.outputs.ready == 'true' && !inputs.rollback
+        working-directory: apps/account-portal
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm run deploy
+      - name: Roll back
+        if: steps.cf.outputs.ready == 'true' && inputs.rollback
+        working-directory: apps/account-portal
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler rollback --message "workflow rollback ${{ github.run_id }}" --yes
+      - name: Verify live portal
+        if: steps.cf.outputs.ready == 'true'
+        run: |
+          sleep 15
+          curl -fsS --retry 4 --retry-delay 5 -o /tmp/usage.html -D /tmp/usage.headers https://ocade.in/account/usage
+          grep -qi '^content-security-policy:' /tmp/usage.headers
+          grep -q '<section id="usage"' /tmp/usage.html
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST https://ocade.in/account/usage)
+          test "$code" = 405

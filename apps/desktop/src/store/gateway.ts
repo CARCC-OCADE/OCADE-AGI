@@ -839,11 +839,7 @@ async function reconnectSecondary(entry: Secondary): Promise<void> {
       entry.stalledDials += 1
 
       if (entry.stalledDials >= SECONDARY_STALLED_DIAL_BUDGET) {
-        console.warn(
-          '[gateway] parking scope=%s after %d stalled dials; the next open or wake nudge redials it',
-          entry.scope,
-          entry.stalledDials
-        )
+        console.warn('[gateway] parking scope=%s after %d stalled dials; next open or wake redials it', entry.scope, entry.stalledDials)
         entry.wantOpen = false
         entry.stalledDials = 0
       }
