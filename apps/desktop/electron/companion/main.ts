@@ -11,6 +11,15 @@ import { COMPANION_ORIGIN, CompanionClient, type ComputerConnection } from './cl
 import { CompanionError } from './error'
 import { CompanionIdentity } from './identity'
 
+// Electron honours login-item `args` only on Windows; elsewhere the item would start the full
+// Desktop, so consented startup is offered on Windows alone.
+const STARTUP_ARGS = ['--companion']
+const STARTUP_SUPPORTED = process.platform === 'win32'
+
+function startsAtLogin(): boolean {
+  return STARTUP_SUPPORTED && app.getLoginItemSettings({ args: STARTUP_ARGS }).openAtLogin
+}
+
 class CompanionTray {
   private tray: Tray | null = null
   private client: CompanionClient | null = null
@@ -82,6 +91,8 @@ class CompanionTray {
       { label: 'STOP', enabled: Boolean(work), click: () => void this.action(() => this.control('stop')) },
       { label: 'Pause / Take Over', enabled: Boolean(work), click: () => void this.action(() => this.control('pause')) },
       { label: 'Resume', enabled: Boolean(work), click: () => void this.action(() => this.control('resume')) },
+      ...(STARTUP_SUPPORTED ? [{ label: 'Start when I sign in', type: 'checkbox' as const, checked: startsAtLogin(),
+        enabled: Boolean(this.client) && !this.operation, click: () => void this.action(() => this.toggleStartup()) }] : []),
       { type: 'separator' },
       { label: 'Disconnect', enabled: fs.existsSync(this.identityFile) && !this.operation,
         click: () => void this.action(() => this.disconnect()) },
@@ -139,6 +150,23 @@ class CompanionTray {
     void this.poll()
   }
 
+  private async toggleStartup(): Promise<void> {
+    if (startsAtLogin()) {
+      app.setLoginItemSettings({ openAtLogin: false, args: STARTUP_ARGS })
+
+      return
+    }
+
+    const consent = await dialog.showMessageBox({
+      type: 'question', title: 'Start OCADE Companion at sign-in',
+      message: 'Start OCADE Companion automatically when you sign in to this computer?',
+      detail: 'It stays in the system tray, uses only this paired account, and this build executes no remote actions. You can turn this off here at any time.',
+      buttons: ['Start at sign-in', 'Cancel'], defaultId: 1, cancelId: 1
+    })
+
+    if (consent.response === 0) { app.setLoginItemSettings({ openAtLogin: true, args: STARTUP_ARGS }) }
+  }
+
   private async poll(): Promise<void> {
     clearTimeout(this.timer)
     const client = this.client
@@ -184,6 +212,9 @@ class CompanionTray {
     this.render()
     const revoked = this.client ? await this.client.disconnect() : false
     fs.rmSync(this.identityFile, { force: true })
+
+    if (STARTUP_SUPPORTED) { app.setLoginItemSettings({ openAtLogin: false, args: STARTUP_ARGS }) }
+
     this.client = null
     this.status = 'Disconnected'
 

@@ -76,6 +76,7 @@ async function main(): Promise<void> {
   const witnessFile = path.join(root, 'public-witness.json')
 
   const checkpoint = (name: string) => process.stdout.write(`${JSON.stringify({ phase, checkpoint: name })}\n`)
+
   const phases: Record<string, () => void> = {
     create() {
       assert.equal(CompanionIdentity.open(file, safeStorage), null)

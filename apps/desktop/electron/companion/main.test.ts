@@ -9,6 +9,7 @@ const native = vi.hoisted(() => ({
   menu: [] as { label?: string; enabled?: boolean; click?: () => void }[],
   quit: undefined as (() => void) | undefined,
   destroyed: false,
+  startup: false,
   consent: vi.fn(async () => ({ response: 1 })),
   openExternal: vi.fn(),
   encryptionAvailable: vi.fn(() => false)
@@ -22,7 +23,9 @@ vi.mock('electron', () => ({
     requestSingleInstanceLock: () => true,
     whenReady: async () => {},
     on: (_event: string, callback: () => void) => { native.quit = callback },
-    quit: () => native.quit?.()
+    quit: () => native.quit?.(),
+    getLoginItemSettings: () => ({ openAtLogin: native.startup }),
+    setLoginItemSettings: (settings: { openAtLogin: boolean }) => { native.startup = settings.openAtLogin }
   },
   Tray: class {
     setToolTip() {}
@@ -57,6 +60,29 @@ test('native connection startup requires consent and cancelling leaves no identi
     expect(fs.readdirSync(native.directory)).toEqual([])
     native.menu.find(item => item.label === 'Quit')!.click!()
     expect(native.destroyed).toBe(true)
+  } finally {
+    native.quit?.()
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('consented startup is offered only where it can launch the Companion, off by default, and needs consent to enable', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-companion-startup-'))
+  native.directory = root
+  native.startup = false
+
+  try {
+    await startCompanion()
+    const item = native.menu.find(entry => entry.label === 'Start when I sign in')
+
+    if (process.platform !== 'win32') {
+      expect(item).toBeUndefined()
+    } else {
+      expect(item).toBeDefined()
+      expect(item!.enabled).toBe(false)
+    }
+
+    expect(native.startup).toBe(false)
   } finally {
     native.quit?.()
     fs.rmSync(root, { recursive: true, force: true })
