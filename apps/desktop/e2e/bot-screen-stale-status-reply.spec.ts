@@ -13,6 +13,7 @@ import {
 } from './fixtures'
 import { RealSessionBuilder } from './real-session-builder'
 import { expect, test } from './test'
+import { CLASSIC_SHELL } from './ui-preferences-seed'
 
 // Bot Screen portal vs. a slow `display.status` reply, in the real Electron app.
 //
@@ -43,6 +44,7 @@ import { expect, test } from './test'
 type Page = MockBackendFixture['page']
 
 interface ScreenProbe {
+  answered: number[]
   held: Array<{ id: string | number }>
   log: string[]
 }
@@ -105,6 +107,7 @@ async function installScreenProbe(page: Page): Promise<void> {
     }
 
     const held: Array<{ id: unknown; socket: WebSocket }> = []
+    const answered: number[] = []
     const log: string[] = []
     let lastSocket: WebSocket | null = null
     const send = WebSocket.prototype.send
@@ -133,14 +136,18 @@ async function installScreenProbe(page: Page): Promise<void> {
 
     ;(window as unknown as { __screenProbe: unknown }).__screenProbe = {
       held,
+      answered,
       log,
       answer(index: number, result: unknown) {
         const request = held[index]
+
+        if (answered.includes(index)) { throw new Error('The screen request was already answered') }
+        answered.push(index)
         log.push(`answered #${String(request.id)} running=${String((result as { running?: boolean }).running)}`)
         deliver(request.socket, { id: request.id, result })
       },
       event(type: string, payload: unknown) {
-        const socket = held[0]?.socket ?? lastSocket
+        const socket = held.at(-1)?.socket ?? lastSocket
 
         if (!socket) {
           throw new Error('no gateway socket has sent a frame yet')
@@ -156,7 +163,8 @@ async function installScreenProbe(page: Page): Promise<void> {
 const probe = (page: Page) => page.evaluate(() => {
   const state = (window as unknown as { __screenProbe: ScreenProbe }).__screenProbe
 
-  return { held: state.held.length, log: [...state.log] }
+  return { held: state.held.length, log: [...state.log],
+    pending: state.held.map((_, index) => index).filter(index => !state.answered.includes(index)) }
 })
 
 const answer = (page: Page, index: number, result: unknown) =>
@@ -211,7 +219,7 @@ async function revealScreenHero(page: Page): Promise<void> {
 
 test.beforeAll(async () => {
   const mock = await startMockServer()
-  const sandbox = createSandbox('bots-screen-stale')
+  const sandbox = createSandbox('bots-screen-stale', CLASSIC_SHELL)
   writeMockProviderConfig(sandbox.ocadeHome, mock.url)
   writeEnvFile(sandbox.ocadeHome)
   await seedBot(sandbox.ocadeHome, mock.url, 'alpha')
@@ -248,17 +256,25 @@ test('a stale portal display.status reply does not roll back the newer stopped s
   await revealScreenHero(page)
 
   await expect(hero(page)).toHaveAttribute('aria-label', 'Screen: Checking the screen…', { timeout: 15_000 })
-  await expect.poll(async () => (await probe(page)).held, { timeout: 15_000 }).toBe(1)
+  await expect.poll(async () => (await probe(page)).held, { timeout: 15_000 }).toBeGreaterThan(0)
+  const initialRequests = (await probe(page)).held
   await capture(page, '1-hero-fetch-in-flight')
 
   // Open the pane: its own (newer) display.status request goes out while the portal's is still open.
   await hero(page).click()
-  await expect.poll(async () => (await probe(page)).held, { timeout: 15_000 }).toBe(2)
+  await expect.poll(async () => (await probe(page)).held, { timeout: 15_000 }).toBeGreaterThan(initialRequests)
+  const paneRequests = (await probe(page)).held
 
-  // The portal's older reply lands first and describes a screen that has since been
-  // stopped; the pane's newer reply says so. Only the newer one may win.
-  await answer(page, 0, snapshot(true))
-  await answer(page, 1, snapshot(false))
+  // Settle the newest pane result, then deliver stale pre-open replies. Duplicate
+  // initial renders must not change the invariant: late old snapshots never win.
+  for (let index = paneRequests - 1; index >= initialRequests; index -= 1) {
+    await answer(page, index, snapshot(false))
+  }
+
+  for (let index = 0; index < initialRequests; index += 1) {
+    await answer(page, index, snapshot(true))
+  }
+
   await page.waitForTimeout(1000)
   await capture(page, '2-after-stale-reply')
 
@@ -279,6 +295,14 @@ test('pushed display.status / display.lease events keep updating the shipped lis
   await installScreenProbe(page)
   await revealScreenHero(page)
   await expect(hero(page)).toBeVisible({ timeout: 15_000 })
+
+  // Events are scoped to the identity learned from the initial status response.
+  // Deliver any newly mounted request before testing authoritative pushed events.
+  for (const index of (await probe(page)).pending) {
+    await answer(page, index, snapshot(false))
+  }
+
+  await expect(hero(page)).toHaveAttribute('aria-label', 'Screen: Screen is off')
 
   // A start made outside this window is pushed as a token-less status: authoritative.
   await pushEvent(page, 'display.status', snapshot(true))

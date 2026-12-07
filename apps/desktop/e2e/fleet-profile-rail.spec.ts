@@ -12,7 +12,7 @@
  * repo's Python venv (`.venv`) must exist for both backends.
  */
 
-import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
+import { type ChildProcess, spawn } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as net from 'node:net'
 import * as path from 'node:path'
@@ -28,7 +28,9 @@ import {
   type Sandbox,
   waitForAppReady
 } from './fixtures'
+import { resolveTestPython } from './python'
 import { type ElectronApplication, expect, type Page, test } from './test'
+import { CLASSIC_SHELL } from './ui-preferences-seed'
 
 const DESKTOP_ROOT = path.resolve(import.meta.dirname, '..')
 const REPO_ROOT = path.resolve(DESKTOP_ROOT, '..', '..')
@@ -41,22 +43,6 @@ interface RemoteGateway {
   url: string
   home: string
   close: () => Promise<void>
-}
-
-function findOcadeBinary(): string {
-  const venv = path.join(REPO_ROOT, '.venv', 'bin', 'ocade')
-
-  if (fs.existsSync(venv)) {
-    return venv
-  }
-
-  const result = spawnSync('which', ['ocade'], { encoding: 'utf8' })
-
-  if (result.status === 0 && result.stdout.trim()) {
-    return result.stdout.trim()
-  }
-
-  throw new Error('ocade binary not found: create the repo venv (uv sync) or put ocade on PATH')
 }
 
 async function freePort(): Promise<number> {
@@ -86,7 +72,8 @@ function seedProfiles(home: string, names: string[]): void {
  * registry entry can carry a plaintext token envelope.
  */
 async function startRemoteGateway(root: string, mockUrl: string, profiles: string[]): Promise<RemoteGateway> {
-  const home = path.join(root, 'homelab-home')
+  const fakeHome = path.join(root, 'homelab-system-home')
+  const home = path.join(fakeHome, '.ocade')
   fs.mkdirSync(home, { recursive: true })
   writeMockProviderConfig(home, mockUrl)
   writeEnvFile(home)
@@ -96,13 +83,15 @@ async function startRemoteGateway(root: string, mockUrl: string, profiles: strin
   const url = `http://127.0.0.1:${port}`
 
   const child: ChildProcess = spawn(
-    findOcadeBinary(),
-    ['serve', '--host', '127.0.0.1', '--port', String(port), '--skip-build'],
+    resolveTestPython(),
+    ['-m', 'ocade_cli.main', 'serve', '--host', '127.0.0.1', '--port', String(port), '--skip-build'],
     {
       cwd: REPO_ROOT,
       detached: true,
       env: {
         ...process.env,
+        HOME: fakeHome,
+        PYTHONPATH: REPO_ROOT,
         OCADE_HOME: home,
         OCADE_DASHBOARD_SESSION_TOKEN: REMOTE_TOKEN
       },
@@ -207,7 +196,7 @@ const rail = (page: Page) => page.locator('[data-slot="profile-rail"]')
 const gatewayGroup = (page: Page, id: string) =>
   rail(page).locator(`[data-slot="profile-rail-gateway"][data-connection-id="${id}"]`)
 
-const activeGatewayLabel = (page: Page) => page.getByRole('button', { name: /^Machines: / })
+const activeGatewayLabel = (page: Page) => page.getByRole('button', { name: /^Registered gateways: / })
 
 async function groupOrder(page: Page): Promise<Array<[string, boolean]>> {
   return rail(page)
@@ -235,7 +224,7 @@ test.describe('fleet profile rail — two registered gateways', () => {
   test.beforeAll(async () => {
     test.setTimeout(240_000)
     mock = await startMockServer()
-    sandbox = createSandbox('fleet')
+    sandbox = createSandbox('fleet', CLASSIC_SHELL)
     writeMockProviderConfig(sandbox.ocadeHome, mock.url)
     writeEnvFile(sandbox.ocadeHome)
     // A named profile on This device too, so the active group has a square
@@ -266,7 +255,7 @@ test.describe('fleet profile rail — two registered gateways', () => {
 
   test('lays both gateways on one strip, active gateway in its registry slot', async () => {
     // The statusbar readout names the gateway the workspace is on.
-    await expect(activeGatewayLabel(page)).toHaveAttribute('aria-label', 'Machines: This device', { timeout: 60_000 })
+    await expect(activeGatewayLabel(page)).toHaveAttribute('aria-label', 'Registered gateways: This device', { timeout: 60_000 })
 
     // The remote gateway's group appears once the roster has enumerated it.
     const homelab = gatewayGroup(page, REMOTE_ID)
@@ -307,7 +296,7 @@ test.describe('fleet profile rail — two registered gateways', () => {
       .click()
 
     // The workspace follows the agent: statusbar readout flips to Homelab…
-    await expect(activeGatewayLabel(page)).toHaveAttribute('aria-label', `Machines: ${REMOTE_LABEL}`, {
+    await expect(activeGatewayLabel(page)).toHaveAttribute('aria-label', `Registered gateways: ${REMOTE_LABEL}`, {
       timeout: 120_000
     })
 
@@ -348,7 +337,7 @@ test.describe('fleet profile rail — two registered gateways', () => {
     test.setTimeout(180_000)
     await gatewayGroup(page, 'local').getByRole('button', { name: 'research · This device' }).click()
 
-    await expect(activeGatewayLabel(page)).toHaveAttribute('aria-label', 'Machines: This device', { timeout: 120_000 })
+    await expect(activeGatewayLabel(page)).toHaveAttribute('aria-label', 'Registered gateways: This device', { timeout: 120_000 })
     const local = gatewayGroup(page, 'local')
     await expect(local).toHaveAttribute('data-active', 'true', { timeout: 30_000 })
     await expect(local.getByRole('button', { name: 'research', exact: true })).toHaveAttribute('aria-pressed', 'true', {

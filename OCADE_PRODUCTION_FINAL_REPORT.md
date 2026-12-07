@@ -6,7 +6,7 @@ it is not a release acceptance certificate.
 | Item | Verified status |
 | --- | --- |
 | Final verified main commit | Not established. Last inspected main: `9f6242b8a939002dfa8fce7856db3f0f710a5048`. |
-| Verified repair checkpoint | `6c6979927f4b0b4b4f6d16eb3f204e1161683e0f`, pushed and independently matched with `git ls-remote`. |
+| Verified repair checkpoint | `b101377eacc1b83d6a5af2b2de5d90cc9fca7e95`, pushed and independently matched with `git ls-remote`. |
 | Pull request | [#16](https://github.com/CARCC-OCADE/OCADE-AGI/pull/16), draft and unmerged. |
 | Production website | [ocade.in](https://ocade.in), existing deployment preserved; replacement not deployed. |
 | Supabase | `sazhgaisyhkdbrooycdv`, healthy. Staging was not used. |
@@ -28,12 +28,14 @@ compatibility tests, 322 root JavaScript tests (one host skip), 22 human-only ap
 packaging tests (two host skips), the full desktop native project (4,663 tests, 56 host skips), desktop typechecking, 2,076 TUI tests, 641 dashboard tests with typechecking and lint, and all 23
 repository checks. The later Python repair batch passes 345 tests (nine native skips), and CIMD passes 48 tests.
 The 24-file desktop UI repair batch passes 396 tests; release-notes siblings pass 40 tests.
-The earlier full UI run is recorded as failed, not a complete passing rerun. The complete TUI check passes 2,076 tests with zero lint errors (two warnings).
+The earlier full local UI run failed; the later hosted checkpoint passes all eight exhaustive UI shards. The complete TUI check passes 2,076 tests with zero lint errors (two warnings).
 `PRODUCTION_EVIDENCE.json` indexes private receipts by hash. `PROGRESS.md` records failed and incomplete runs too.
 A separate real Linux backend exercise opens a scratch editor, captures its tree and screenshot, types and saves text, independently reads the exact file contents and closes the window. Unsupported background input is refused; explicit foreground delivery works. This covers one local editor path, not pairing or website-to-PC execution. Cross-platform signing and live customer journeys remain incomplete.
 
-The latest hosted checkpoint passes Windows/macOS native frontend contracts and Python shards 1/2/3/4/5/6.
-The Linux desktop E2E and aggregate JavaScript jobs timed out and remain failed hosted acceptance.
+The earlier `6c697992` hosted checkpoint passes Windows/macOS native frontend contracts and all six Python shards.
+The later `b101377e` checkpoint passes every JavaScript matrix leg and the required aggregate, including
+all eight Desktop UI shards. Linux desktop E2E remains cancelled. Python shard 2 fails a stale workflow
+step-name assertion; its corrected cache-cleanup contract passes locally, with hosted rerun pending.
 The repaired native Linux boot reaches the actual gateway after explicit PM runtime selection; its
 welcome UI is completed through normal controls. All three focused chat E2E tests pass, including
 mock-provider prompt witnesses, transcript completion, steering, queueing and cancellation. The complete
@@ -41,6 +43,10 @@ mock-provider prompt witnesses, transcript completion, steering, queueing and ca
 and 62 not run. Hosted reruns and final-main acceptance are still pending.
 The JavaScript CI repair retains every discovered workspace check and uses eight exhaustive UI shards,
 with a mandatory final aggregate preserving the original required-check name.
+
+Six additional real Linux E2E cases now pass for stale/pushed display status and two-gateway profile selection.
+A new bounded public-endpoint workflow is implemented with three behavior contracts; actual public HTTP
+receipts remain pending. It tests no customer login or remote execution.
 
 An explicit native Companion connection mode is implemented in the existing Electron entry. It requires
 local pairing consent, stores only an encrypted private identity, signs production protocol exchanges,
@@ -75,10 +81,11 @@ the requested customer application. Automatic deployment, rollback drills and co
 checks remain pending.
 
 The new complete root JavaScript run failed when storage saturated and its invocation lacked the
-selected OCADE Python interpreter. The earlier 322-test pass remains a prior-checkpoint receipt; a
-correctly provisioned current rerun is required. Full Desktop E2E also has unresolved failures; focused
+selected OCADE Python interpreter. The earlier 322-test pass remains a prior-checkpoint receipt; the
+correctly provisioned current rerun passes 324 tests, types and lint. Full Desktop E2E also has unresolved failures; focused
 passing journeys do not dispose of them. Hosted PM bundles pass on Linux x64/ARM64, macOS ARM64 and
-Windows x64. ARM64 Windows bundle and SDK jobs need reruns on the available native public runner.
+Windows x64 and Windows ARM64. Both the PM bundle workflow and Windows SDK workflow now pass on
+the available native public runner; this does not establish signed Companion installation acceptance.
 
 ## Remaining work and blockers
 
@@ -91,3 +98,23 @@ confirmation, security-alert API permissions, unverified access to code-signing/
 Windows/macOS test systems. Signing-secret metadata itself returns HTTP 403; account credentials are not claimed absent.
 Linux driver doctor reports `ok` with the actual display and session-bus environment; shared CUA initialization still fails. No signed installer, finished-site deployment, final launch SHA,
 full platform support or website-to-PC demonstration is claimed.
+
+## Latest continuation receipts
+
+All 1,932 Desktop UI files pass across eight hosted shards at `b101377e`; all 17 JavaScript
+matrix legs and the aggregate pass. Native Windows SDK and all five PM bundle targets pass.
+The umbrella CI remains failed: Python shard 2 has the repaired stale step-name assertion,
+three sibling shards and Linux Desktop E2E were cancelled. No final-main acceptance is claimed.
+
+Six live Linux display/profile-rail cases and two mock-provider cross-gateway cases pass.
+The updated group approval journey independently verifies command visibility, no pre-consent
+approval, a single task-fenced approval and a reply delivered in the room. A broader root
+JavaScript run has 326 passed, two failed and one host skip; the corrected three-file focused
+rerun passes all 36 contracts. Complete E2E lint and types pass; E2E is now part of the normal
+Desktop lint gate. The owner-isolation journey passes repeated A → B → A configuration cycles across two real
+gateways, with independent file/RPC witnesses and clean teardown.
+
+The private Worker backup now contains all 144 deployed server modules with individual hashes;
+no source maps or editable customer frontend were recovered. This is not a verified complete
+production restore. Local public HTTP probes remain unavailable; the credential-free hosted
+smoke workflow has not yet provided a public receipt.

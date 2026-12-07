@@ -79,6 +79,14 @@ const noPortalArbitrary = {
 export default [
   ...shared,
   {
+    files: ['e2e/**/*.ts'],
+    rules: {
+      // Playwright inspects destructured parameters to select fixtures. Empty
+      // parameters deliberately request none; empty variable patterns remain errors.
+      'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }]
+    }
+  },
+  {
     // Desktop is an Electron renderer — it legitimately uses browser globals
     // (window, document, etc). Re-add them here; the shared config omits
     // globals.browser so terminal-only workspaces (ui-tui) don't get them.

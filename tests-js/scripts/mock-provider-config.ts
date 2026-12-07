@@ -69,7 +69,7 @@ export function writeMockProviderConfig(
     providers: { ...config.providers },
     custom_providers: [
       ...(config.custom_providers ?? []).filter(entry => entry?.name !== MOCK_PROVIDER_NAME),
-      { name: MOCK_PROVIDER_NAME, base_url: `${url}/v1`, key_env: 'OPENAI_API_KEY' },
+      { name: MOCK_PROVIDER_NAME, base_url: `${url}/v1`, key_env: 'MOCK_API_KEY' },
     ],
     auxiliary: { ...config.auxiliary, title_generation: { ...config.auxiliary?.title_generation, enabled: false } },
     approvals: { ...config.approvals, mode: 'off' },

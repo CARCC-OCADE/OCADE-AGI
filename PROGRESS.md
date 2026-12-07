@@ -6,15 +6,34 @@
 195 local receipts and 466 hosted receipts, not final-main acceptance or 661 completed customer features.
 The separate integration checklist and release acceptance (2/12 groups) remain incomplete.
 
-- Fresh PM bundle jobs pass on Linux x64/ARM64, macOS ARM64 and Windows x64. The Windows ARM64
-  bundle and SDK jobs are queued on larger-runner labels unavailable here. Both now select the same
-  public `windows-11-arm` label independently verified by the passing native Python lanes. Hosted
-  bundle/SDK reruns remain required; these are not signed Companion installer receipts.
+- Pushed checkpoint `b101377eacc1b83d6a5af2b2de5d90cc9fca7e95` independently matches origin.
+  The correctly provisioned complete root JavaScript check passes all 324 tests (one host skip),
+  types and lint (zero errors, two warnings). Five live Linux E2E contracts now pass: both
+  clarification batch sizes, plugin catalog install/adoption, fenced history refresh and active
+  connection version identity. Legacy profile-rail/Bot Mode fixtures now explicitly select the
+  supported classic shell; default dashboard chat/onboarding tests keep the current presentation.
+  Six further real Linux contracts pass: both stale/pushed display-status cases and all four
+  two-gateway profile-rail cases. The gateway-owned approval journey and repeated provider-owner
+  configuration across two gateways also pass; complete hosted E2E acceptance remains pending.
+- Fresh hosted checkpoint `b101377e` passes every mandatory JavaScript matrix leg and its aggregate,
+  including all eight exhaustive Desktop UI shards. PM bundles pass on all five targets, including
+  native Windows ARM64; Windows bundle SDK also passes. These are not signed Companion installers.
+  Python shard 2 exposes a stale workflow-step display-name assertion after the matrix split. The
+  corrected test locates the execution step by its workspace input and still executes the real cache
+  cleanup against restored fixture trees; its local regression passes. Workflow graph and clean-worktree
+  contracts pass 11 tests. Linux E2E remains cancelled; other Python shards are still being collected.
+- Added a bounded, credential-free public endpoint smoke workflow and receipt for canonical HTTPS,
+  metadata identity, unsigned device rejection and Supabase API-key enforcement. Three behavior
+  contracts pass. This does not establish login, OAuth authorization, RLS isolation or website-to-PC execution.
+- Recovered and inventoried all 144 deployed Worker modules (4,350,166 bytes) into a private
+  backup, with a hash for each module. There are no source maps; this preserves compiled server
+  artifacts, not the editable customer application, browser assets or a verified complete restore.
+  The deployed intelligence function was also recovered privately and scanned without exposing keys.
 - All 23 repository checks pass again, covering 572 changed files with no health findings.
 - The new full root JavaScript attempt failed: 33 tests failed while workspace storage filled and
   the selected Python interpreter was omitted from that invocation. It is not counted as passing.
   Reclaimed the task-owned local Rust toolchain after hosted Rust verification; no repository or
-  customer data was deleted. A correctly provisioned, resource-aware root rerun is required.
+  customer data was deleted. The later correctly provisioned root rerun passes all 324 tests.
 - The live Linux Desktop boot reaches a real gateway and passes preload, ready-state and screenshot
   checks after the harness follows the welcome/style UI. A stale busy-button expectation was corrected
   to the implemented accessible redirect label; all three chat E2E tests then pass, including independently
@@ -380,3 +399,34 @@ External constraints: release-upload credentials blocked by the connector's toke
 OSV run 47562367403 on pushed checkpoint `23c2466cc1f900a4b03c86fdcfe9465aed7e000a` reports **32 advisories across three packages: six medium, 25 low and one unknown**. Its 31 fixable findings concern filelock 4.2.6 (30 advisory IDs; most name 4.3.0 as the fix) and glob 7.2.3 (one ID); chrono 0.4.45 remains the unmaintained/no-patched-release finding. Earlier scoped zero/chrono-only results are historical and do not establish current dependency safety.
 
 Filelock requires a PM-owned lock update, release-age eligibility review and compatibility/security verification. Glob requires compatible remediation or a precise evidence-supported applicability disposition. No advisory is waived and no untested last-minute dependency update is presented as a fix. These are unfinished internal requirements. The required OSV gate remains failed; CodeQL review and full CI remain incomplete. This lockfile scan's absence of critical/high entries does not establish absence of critical/high source-code findings.
+
+### Current verification limits
+
+- Local credential-free public HTTP probes return unavailable for all six endpoints; no public HTTP
+  pass is claimed. The hosted smoke workflow is intended to provide independent network evidence.
+- A broader lint invocation found 66 E2E fixture errors. Formatting/import fixes remove 46; Page
+  annotations now use normal type imports and the Playwright callback uses a non-React name.
+  The E2E-only empty-pattern rule permits destructured function parameters because Playwright
+  inspects them to request no fixtures; empty variable patterns remain errors. E2E is now included
+  in the ordinary Desktop lint gate. Complete E2E lint and typechecking pass.
+- The latest group run passes unavailable-lender refusal and real mock-provider peer completion after
+  Desktop exit/reopen. Five real-provider cases retain their existing missing-key skips. The approval
+  journey initially failed on stale accessible names and the superseded room protocol. Its repaired
+  live rerun passes with the actual task-fenced gateway approval protocol. Provider-owner setup also
+  passes both A → B → A cycles, including independent configuration-file and RPC receipts.
+
+- The latest 55-file root JavaScript run passes 326 tests with one host skip and fails two tests.
+  One assertion still expected the old mock key name; the other hit a two-second cold-server startup
+  limit under native-build load. The mock readiness witness remains mandatory, now bounded at ten
+  seconds inside the existing twenty-second wrapper limit. All three affected files then pass all
+  36 contracts, including actual Python provider resolution and public endpoint checks. Full hosted
+  acceptance still requires a fresh run. The live group approval rerun now passes: the exact command
+  is visible, no approval precedes consent, one fenced groups.approve is sent and a reply lands in
+  the room. The older approval.respond expectation described the superseded room protocol.
+
+- Provider-owner fixture teardown now uses the existing scoped gateway reaper for both actual
+  homes and preserves the run ownership marker in its allowlist. Failed old runs left detached
+  gateways/session buses; only the positively identified test-owned orphans were stopped. Production
+  gateway lifetime is unchanged. The configuration witness now uses the shipped ruamel.yaml parser
+  instead of an undeclared PyYAML import. The fresh owner-isolation journey passes and exits cleanly,
+  including its reaper; no manual orphan cleanup is needed for this corrected run.

@@ -1155,6 +1155,186 @@
       "artifact": "desktop-e2e-full-repaired.log",
       "sha256": "67ba768d8d9730903eb320aa411bae86052e97dddf29fc8862d727b476560719",
       "bytes": 42173
+    },
+    {
+      "artifact": "root-js-check-companion-provisioned.log",
+      "sha256": "2b386b8c4303d9fbfee0a840168120ccd523db920b48237fe957830681081e62",
+      "bytes": 61555
+    },
+    {
+      "artifact": "desktop-e2e-scoped-fixtures.log",
+      "sha256": "2854458711efd80ebbae2ca68ececff1a8dfcd8710b29a4d494dddb823436141",
+      "bytes": 3572
+    },
+    {
+      "artifact": "desktop-legacy-fixtures-types.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "artifact": "desktop-legacy-fixtures-lint.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "artifact": "intelligence-source-secrets.log",
+      "sha256": "1e36fca6448f7ebe307c23322d271b6c988d2d7ed0032fd8b301fae228429049",
+      "bytes": 143
+    },
+    {
+      "artifact": "desktop-e2e-screen-rail-fixed.log",
+      "sha256": "10b8f4aa779c427b43f86fabe7e1ebc787f90dba3bf3426aba0b1f57e1ab9aa8",
+      "bytes": 4411
+    },
+    {
+      "artifact": "workflow-endpoint-checks.log",
+      "sha256": "9fc8817ba0c5c4b594496d3fd1f7fc1a7aafec7f13d5ee8d96d6190900dfdc3d",
+      "bytes": 1084
+    },
+    {
+      "artifact": "vitest-cache-order-contract.log",
+      "sha256": "a081017f394b2a04060a2d26da065d13880f673c8f72d8fa5fbf1d23330f673d",
+      "bytes": 911
+    },
+    {
+      "artifact": "b101-sdk-jobs.json",
+      "sha256": "1648d86efa3daa62a60a4f5ce85d408454f61d040351e7e682a9e6d4382871f5",
+      "bytes": 337
+    },
+    {
+      "artifact": "b101-pm-bundle-jobs.json",
+      "sha256": "0cae74dae2bd89f6d5e3c06a6dfb3550b86625693c85199f8bfc9859a1cafe43",
+      "bytes": 753
+    },
+    {
+      "artifact": "b101-ui-shard-summaries.json",
+      "sha256": "3eb7807ce98559f777578a298e1865fbc5660c0e0239e67cb75aa426b910db60",
+      "bytes": 1483
+    },
+    {
+      "artifact": "worker-module-inventory.json",
+      "sha256": "05208d577643a6507855a49f24db03b5ed39e791ee048fb95a06f1238abb7406",
+      "bytes": 24135
+    },
+    {
+      "artifact": "production-worker-backup-secrets.log",
+      "sha256": "31dbac3538a21bcc3589a015274f515371f35285ef89f7bece89d22d281301fa",
+      "bytes": 144
+    },
+    {
+      "artifact": "production-public-local.json",
+      "sha256": "5da875b0aadb95f14a44fa838a613cc2d428b45b7492ab4739e1667bec7892dd",
+      "bytes": 1352
+    },
+    {
+      "artifact": "production-endpoints-contracts.log",
+      "sha256": "78adb8cb9e55db603302d8fb39204987b3e540a100c9961a84c48962f6d34944",
+      "bytes": 223
+    },
+    {
+      "artifact": "mock-provider-key-contract.log",
+      "sha256": "16530ea7c0e67dd6fe9a7a5f88918f131767a227d168794cee62d8fdc6d57511",
+      "bytes": 225
+    },
+    {
+      "artifact": "desktop-group-runtime-types.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "artifact": "b101-ci-jobs-final.json",
+      "sha256": "cf9ce0ab6698791333f086dc18b2212057ca9ab267f752dd89538da2b2245285",
+      "bytes": 10800
+    },
+    {
+      "artifact": "desktop-e2e-group-approval-label.log",
+      "sha256": "9c9281c2226386ff524c9ebb543e90acabb9fb04f4f6380cc649988ea3338c5d",
+      "bytes": 4283
+    },
+    {
+      "artifact": "desktop-e2e-group-approval-composer.log",
+      "sha256": "16d8bd9c72f08b0b165ff2de725a6cfa8ab29cd38bca93e7ecf0ec9e90ce6d0e",
+      "bytes": 4501
+    },
+    {
+      "artifact": "root-js-endpoint-check.log",
+      "sha256": "a645db18f9217b76e8d8c50e748a52dc0e0b9ab94ae90c5e088fb8e8a11667a6",
+      "bytes": 63360
+    },
+    {
+      "artifact": "root-js-endpoint-focused.log",
+      "sha256": "9ef6eef870af6b422ea22a942d2b6de305b21ae3ebb87288ff9e7c6e0402f3cc",
+      "bytes": 228
+    },
+    {
+      "artifact": "root-js-endpoint-lint.log",
+      "sha256": "722439fbc033d4cf0db4be29be5d5af998fba861367ad3b04bc0ce41d75608a1",
+      "bytes": 799
+    },
+    {
+      "artifact": "repository-check-endpoints.log",
+      "sha256": "db194a8617d5e79fe67b124dd40133655c2a94927a72a18b200d24dc9d847bba",
+      "bytes": 315
+    },
+    {
+      "artifact": "desktop-e2e-lint-verified.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "artifact": "desktop-e2e-types-verified.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "artifact": "desktop-e2e-provider-owner-ruamel.log",
+      "sha256": "9dfbd2835c4e8cae252991f87871efcaa8fc3e06ab12b28c12adc1f4c4d98801",
+      "bytes": 4940
+    },
+    {
+      "artifact": "desktop-e2e-group-runtime-fixed.log",
+      "sha256": "197aa2027ebdb331d0140b6baf4043a47eb06852436fc100850c7b149d533193",
+      "bytes": 14652
+    },
+    {
+      "artifact": "desktop-e2e-approval-owner-final.log",
+      "sha256": "af0971c29bb17559aa19a4bfa62f6c2477ebd91704fd5d6db40ae2081e7c584c",
+      "bytes": 7948
+    },
+    {
+      "artifact": "desktop-e2e-lint-autofix.log",
+      "sha256": "51e2f4fdce7fb4ae6b782c03a0a66e7b4d3f93f8b29e05da0cb5b3ba18578e57",
+      "bytes": 2810
+    },
+    {
+      "artifact": "desktop-group-runtime-lint.log",
+      "sha256": "f7f9a6b3d29bf2bb398ddfe0ee0c7bd3b97ee959f8ba6857d584d8d4eac335fa",
+      "bytes": 9610
+    },
+    {
+      "artifact": "desktop-e2e-provider-owner-final.log",
+      "sha256": "5a905eb6f693592d543226be22505cf5dd7eef3ced8a3ac930c29f95dee0971f",
+      "bytes": 348
+    },
+    {
+      "artifact": "provider-owner-lint-final.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "artifact": "gitleaks-production-checkpoint.log",
+      "sha256": "4cfef910d8630c3a3d6a0c2ab6fa568bcc34745d9cebc2027d87d3d4b6e31cb8",
+      "bytes": 108
+    },
+    {
+      "artifact": "production-worker-backup.json",
+      "sha256": "3032272d09e6a799ddd4cfc5119418fd1f3d0091bb23420f1342768cccc5354f",
+      "bytes": 4767296
+    },
+    {
+      "artifact": "repository-check-endpoints-staged.log",
+      "sha256": "e7527c8670dfc520e02caa09af43cd66973601f169bace1fcea392b6f06f899f",
+      "bytes": 315
     }
   ],
   "updated": "2026-12-07"

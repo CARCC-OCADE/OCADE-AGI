@@ -62,6 +62,11 @@ check-js:
 check-js-ci:
     node .github/scripts/run-workspace-checks.mjs
 
+# Read-only production HTTP checks; no account or provider credentials
+[group('check')]
+production-smoke:
+    node scripts/ci/production-endpoints.mjs
+
 # Fail when the committed icons differ from the generator's output (scripts/ci/check_icons.sh)
 [group('check')]
 check-icons:

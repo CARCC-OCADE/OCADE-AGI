@@ -6495,7 +6495,7 @@
   },
   "latest_cloud_main_sha": "9f6242b8a939002dfa8fce7856db3f0f710a5048",
   "latest_cloud_main_run": 47407253409,
-  "latest_branch_reviewed_sha": "6c6979927f4b0b4b4f6d16eb3f204e1161683e0f",
+  "latest_branch_reviewed_sha": "b101377eacc1b83d6a5af2b2de5d90cc9fca7e95",
   "latest_security_counts": {
     "open": 1819,
     "severity": {
@@ -8335,14 +8335,34 @@
   "latest_branch_ci_run": "https://github.com/CARCC-OCADE/OCADE-AGI/actions/runs/47694620570",
   "latest_branch_ci_failed_jobs": [
     {
-      "id": 146224712374,
-      "name": "JS & TS checks / JS & TS checks",
+      "id": 146371602580,
+      "name": "Desktop E2E / Playwright E2E (Linux)",
       "conclusion": "cancelled"
     },
     {
-      "id": 146224712848,
-      "name": "Desktop E2E / Playwright E2E (Linux)",
+      "id": 146371602714,
+      "name": "Python tests / Run tests (3/6)",
       "conclusion": "cancelled"
+    },
+    {
+      "id": 146371602747,
+      "name": "Python tests / Run tests (6/6)",
+      "conclusion": "cancelled"
+    },
+    {
+      "id": 146371602771,
+      "name": "Python tests / Run tests (4/6)",
+      "conclusion": "cancelled"
+    },
+    {
+      "id": 146371602927,
+      "name": "Python tests / Run tests (2/6)",
+      "conclusion": "failure"
+    },
+    {
+      "id": 146385489152,
+      "name": "All required checks pass (v3)",
+      "conclusion": "failure"
     }
   ],
   "latest_observed_ci_run": 47694620570,
