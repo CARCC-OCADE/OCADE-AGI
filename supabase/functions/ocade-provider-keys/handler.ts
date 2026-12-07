@@ -24,15 +24,47 @@ function refusal(request: Request): Response | null {
 
   if (request.method === 'POST' && !request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) {return reply(415, { error: 'content_type_required' })}
 
-  if (Number(request.headers.get('Content-Length')) > 2048) {return reply(413, { error: 'request_too_large' })}
+  if (Number(request.headers.get('Content-Length')) > MAX_BODY_BYTES) {return reply(413, { error: 'request_too_large' })}
 
   return null
 }
 
-async function saveKey(request: Request, deps: KeyDependencies, userId: string): Promise<Response> {
-  const text = await request.text()
+const MAX_BODY_BYTES = 2048
 
-  if (new TextEncoder().encode(text).length > 2048) {return reply(413, { error: 'request_too_large' })}
+/** Stop reading at the cap so a chunked body without Content-Length cannot be buffered whole. */
+async function readBounded(request: Request): Promise<string | null> {
+  if (!request.body) {return ''}
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+
+  for (;;) {
+    const { done, value } = await reader.read()
+
+    if (done) {break}
+    total += value.length
+
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel()
+
+      return null
+    }
+
+    chunks.push(value)
+  }
+
+  const bytes = new Uint8Array(total)
+  let offset = 0
+
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length }
+
+  return new TextDecoder().decode(bytes)
+}
+
+async function saveKey(request: Request, deps: KeyDependencies, userId: string): Promise<Response> {
+  const text = await readBounded(request)
+
+  if (text === null) {return reply(413, { error: 'request_too_large' })}
   let body: unknown
 
   try { body = JSON.parse(text) } catch { return reply(400, { error: 'invalid_json' }) }

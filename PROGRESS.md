@@ -580,3 +580,5 @@ Filelock requires a PM-owned lock update, release-age eligibility review and com
 - Companion: opt-in Windows startup (consent dialog, off by default, removed on Disconnect). Tray controls audited. Not pushed until in-flight CI on d2354018 settles.
 - nix/pnpm-deps-hash: Nix is present but flake inputs 403 through this session's GitHub scope; owner/CI must run `nix run .#update-pnpm-lockfile`. Windows-ARM keychain: job log unreadable here; not diagnosed.
 - E2E lanes skip by applicability on this PR; a stable-release-candidate dispatch is needed to force them. Skipped is not PASS.
+
+- Account portal: 'Your computers' list + revoke (production RPCs recorded as 20261207191706, rolled-back SQL test passing); provider-keys body read bounded to 2048 bytes with test. Not deployed.

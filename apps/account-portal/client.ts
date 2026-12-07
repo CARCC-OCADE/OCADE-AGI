@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
-import { parseLimit, percentage, resetTime, type StaffLimits, type UsageView, windowName } from './view'
+import { type Computer, COMPUTER_STATUS_LABEL, computerStatus, parseLimit, percentage, resetTime, type StaffLimits, type UsageView, windowName } from './view'
 
 function element<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id)
@@ -55,6 +55,60 @@ async function refreshKeys(): Promise<void> {
   show('keys', true)
   text('key-status', data.configured ? `Personal key connected · ending ${data.lastFour}` : 'Using OCADE included access.')
   show('remove-key', data.configured === true)
+}
+
+function computerCard(computer: Computer): HTMLElement {
+  const card = document.createElement('article'); card.className = 'card'
+  const heading = document.createElement('h3'); heading.textContent = computer.name
+  const status = computerStatus(computer, Date.now())
+  const state = document.createElement('strong'); state.textContent = COMPUTER_STATUS_LABEL[status]
+  const detail = document.createElement('p')
+  detail.textContent = [computer.platform, computer.softwareVersion].filter(Boolean).join(' · ') || 'OCADE Companion'
+  card.append(heading, state, detail)
+
+  if (status !== 'revoked') {
+    const revoke = document.createElement('button'); revoke.type = 'button'; revoke.className = 'secondary'; revoke.textContent = 'Revoke this computer'
+    revoke.addEventListener('click', () => {
+      if (window.confirm(`Revoke ${computer.name}? It will stop receiving anything from OCADE.`)) {void revokeComputer(computer, revoke)}
+    })
+    card.append(revoke)
+  }
+
+  return card
+}
+
+async function revokeComputer(computer: Computer, button: HTMLButtonElement): Promise<void> {
+  button.disabled = true
+
+  try {
+    const { data, error } = await client.rpc('ocade_revoke_my_computer', { p_device: computer.id })
+
+    if (error) {throw new Error('Refused')}
+    text('computer-message', data === true ? `${computer.name} was revoked.` : `${computer.name} was already revoked.`)
+    await refreshComputers()
+  } catch {
+    text('computer-message', 'The computer could not be revoked. Refresh and retry.')
+    button.disabled = false
+  }
+}
+
+async function refreshComputers(): Promise<void> {
+  const { data, error } = await client.rpc('ocade_my_computers')
+
+  if (error || !Array.isArray(data)) {
+    show('computers', false)
+
+    return
+  }
+
+  const rows = element('computer-rows')
+  rows.replaceChildren(...(data as Computer[]).map(computerCard))
+
+  if (data.length === 0) {
+    text('computer-message', 'No computers are paired yet. Install OCADE Companion and choose Connect computer to pair one.')
+  }
+
+  show('computers', true)
 }
 
 const STAFF_FIELDS = [
@@ -137,6 +191,7 @@ async function refresh(): Promise<void> {
     if (usage.error || !usage.data) {throw new Error('Usage unavailable')}
     renderUsage(usage.data as UsageView); text('notice', '')
     await refreshKeys()
+    await refreshComputers()
     await refreshStaff()
   } catch { text('notice', 'Account details could not be loaded. Please refresh or sign in again.') }
   finally { refreshing = false }

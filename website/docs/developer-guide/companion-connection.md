@@ -9,7 +9,10 @@ This mode is under development; it is not a published customer installer and doe
 not execute remote instructions.
 
 The native process owns pairing and the tray. It opens no renderer window and
-creates no startup registration. Connect requires a local consent dialog before
+creates no startup registration by default. On Windows only, the tray offers an opt-in
+"Start when I sign in" item: it is off by default, asks for explicit consent, launches
+with `--companion`, and Disconnect removes it (Electron login-item arguments are not
+supported on macOS or Linux, so no startup item is offered there). Connect requires a local consent dialog before
 generating a P-256 device key. The private key is encrypted through Electron
 `safeStorage`, stored with the existing private-file writer and never sent to the
 server. An unavailable keyring, including Linux `basic_text`, prevents pairing.

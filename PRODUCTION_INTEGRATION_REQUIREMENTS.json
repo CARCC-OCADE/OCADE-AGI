@@ -144,8 +144,8 @@
     {
       "id": "WEB-02",
       "requirement": "Devices, apps/websites, task history and live progress",
-      "status": "pending",
-      "evidence_or_blocker": "Production tables exist; finished integrated flows unverified."
+      "status": "partial",
+      "evidence_or_blocker": "Account portal 'Your computers' list and self-revoke added (additive production RPCs ocade_my_computers / ocade_revoke_my_computer, recorded migration 20261207191706; rolled-back SQL test passes: own-only listing, no key material, foreign revoke refused, anon denied). Not deployed to ocade.in/account; revocation sets revoked_at only (broker task cancellation on revoke unverified). Apps/websites, task history and live progress surfaces remain unbuilt."
     },
     {
       "id": "WEB-03",

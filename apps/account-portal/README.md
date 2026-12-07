@@ -10,3 +10,5 @@ Run `pnpm --dir apps/account-portal check` and `pnpm --dir apps/account-portal b
 Deploy the generated Worker with only SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY plain-text
 bindings. Never bind a service role or Gemini key. Route only ocade.in/account/* and disable
 workers.dev/previews. No storage binding, especially R2, is needed.
+
+The portal also lists the account's paired computers (`ocade_my_computers`) and can revoke one (`ocade_revoke_my_computer`), and, for owners only, edits staff usage limits (`ocade_owner_staff_limits` / `ocade_set_staff_usage_limits`). Every RPC authenticates the caller in the database; the Worker holds no service credential.

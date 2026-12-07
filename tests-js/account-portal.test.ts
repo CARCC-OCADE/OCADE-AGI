@@ -50,6 +50,7 @@ test('staff limit fields accept whole numbers, allow plan defaults only where th
   expect(parseLimit('0', true)).toBe(0)
   expect(parseLimit('1000000', false)).toBe(1_000_000)
   expect(parseLimit(' ', false)).toBeNull()
+
   for (const bad of ['', '-1', '1.5', '1e3', '1000001', 'abc']) {
     expect(() => parseLimit(bad, true), bad).toThrow()
   }
@@ -58,4 +59,21 @@ test('staff limit fields accept whole numbers, allow plan defaults only where th
 test('the owner staff section ships hidden and is populated only after the owner-only RPC answers', async () => {
   const html = await (await worker.fetch(new Request(origin + '/account/usage'), env)).text()
   expect(html).toMatch(/<section id="staff" hidden>/)
+})
+
+test('computer status reflects revocation, first connection and recent contact only', async () => {
+  const { computerStatus } = await import('../apps/account-portal/view')
+  const now = Date.parse('2026-12-07T12:00:00Z')
+  const base = { id: 'x', name: 'Laptop', platform: 'win32', kind: 'agent', softwareVersion: '1', createdAt: '2026-12-01T00:00:00Z' }
+  expect(computerStatus({ ...base, lastSeenAt: null, revokedAt: null }, now)).toBe('never-connected')
+  expect(computerStatus({ ...base, lastSeenAt: '2026-12-07T11:59:30Z', revokedAt: null }, now)).toBe('online')
+  expect(computerStatus({ ...base, lastSeenAt: '2026-12-07T11:50:00Z', revokedAt: null }, now)).toBe('offline')
+  expect(computerStatus({ ...base, lastSeenAt: 'garbage', revokedAt: null }, now)).toBe('offline')
+  expect(computerStatus({ ...base, lastSeenAt: '2026-12-07T11:59:59Z', revokedAt: '2026-12-07T11:00:00Z' }, now)).toBe('revoked')
+  expect(computerStatus({ ...base, lastSeenAt: '2026-12-08T12:00:00Z', revokedAt: null }, now)).toBe('offline')
+})
+
+test('the computers section ships hidden until the account RPC answers', async () => {
+  const html = await (await worker.fetch(new Request(origin + '/account/usage'), env)).text()
+  expect(html).toMatch(/<section id="computers" hidden>/)
 })

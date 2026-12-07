@@ -58,3 +58,26 @@ export function parseLimit(value: string, required: boolean): number | null {
 
   return number
 }
+
+export interface Computer {
+  id: string
+  name: string
+  platform: string | null
+  kind: string | null
+  softwareVersion: string | null
+  createdAt: string
+  lastSeenAt: string | null
+  revokedAt: string | null
+}
+export const ONLINE_WINDOW_MS = 2 * 60 * 1000
+
+export function computerStatus(computer: Computer, now: number): 'revoked' | 'online' | 'offline' | 'never-connected' {
+  if (computer.revokedAt) {return 'revoked'}
+
+  if (!computer.lastSeenAt) {return 'never-connected'}
+  const seen = new Date(computer.lastSeenAt).getTime()
+
+  return Number.isFinite(seen) && now - seen <= ONLINE_WINDOW_MS && now >= seen - ONLINE_WINDOW_MS ? 'online' : 'offline'
+}
+
+export const COMPUTER_STATUS_LABEL = { revoked: 'Revoked', online: 'Online', offline: 'Offline', 'never-connected': 'Waiting for first connection' } as const

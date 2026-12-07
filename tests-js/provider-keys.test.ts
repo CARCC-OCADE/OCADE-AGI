@@ -89,8 +89,30 @@ test('the official Supabase browser SDK can preflight its client-info header', a
   const preflight = new Request('https://sazhgaisyhkdbrooycdv.supabase.co/functions/v1/ocade-provider-keys', {
     method: 'OPTIONS', headers: { Origin: 'https://ocade.in', 'Access-Control-Request-Headers': 'authorization,apikey,content-type,x-client-info' }
   })
+
   const response = await handleProviderKeys(preflight, dependencies())
 
   expect(response.status).toBe(204)
   expect(response.headers.get('Access-Control-Allow-Headers')).toContain('x-client-info')
+})
+
+test('a chunked body past the cap is refused without being buffered or validated', async () => {
+  const deps = dependencies()
+  let pulled = 0
+
+  const stream = new ReadableStream<Uint8Array>({ pull(controller) {
+    pulled += 1
+    controller.enqueue(new Uint8Array(1024).fill(97))
+
+    if (pulled > 50) {controller.close()}
+  } })
+
+  const chunked = new Request('https://sazhgaisyhkdbrooycdv.supabase.co/functions/v1/ocade-provider-keys', {
+    method: 'POST', headers: { Origin: 'https://ocade.in', Authorization: 'Bearer fixture-token', 'Content-Type': 'application/json' },
+    body: stream, duplex: 'half'
+  } as RequestInit)
+
+  expect((await handleProviderKeys(chunked, deps)).status).toBe(413)
+  expect(pulled).toBeLessThan(10)
+  expect(deps.validate).not.toHaveBeenCalled()
 })
