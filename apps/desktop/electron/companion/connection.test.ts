@@ -163,3 +163,15 @@ test.runIf(process.platform === 'linux')('refuses the insecure Linux password-st
   expect(() => CompanionIdentity.create(file, cipher)).toThrow(/keyring/)
   expect(fs.existsSync(file)).toBe(false)
 })
+
+test('opening an absent identity yields none, and a symlinked identity file is refused', () => {
+  const file = identityPath()
+  const cipher = new TestKeystore()
+  expect(CompanionIdentity.open(file, cipher)).toBeNull()
+
+  CompanionIdentity.create(file, cipher)
+  const link = `${file}.link`
+  fs.symlinkSync(file, link)
+  expect(() => CompanionIdentity.open(link, cipher)).toThrow(/not valid|ELOOP/)
+  expect(CompanionIdentity.open(file, cipher)).not.toBeNull()
+})

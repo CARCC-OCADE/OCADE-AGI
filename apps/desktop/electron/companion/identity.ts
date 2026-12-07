@@ -25,14 +25,26 @@ export function isDeviceId(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
 }
 
-function readRecord(file: string): IdentityRecord {
-  const stat = fs.lstatSync(file)
+function readRecordText(file: string): string {
+  // Read through one descriptor so the type/size checks and the read see the same file.
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0))
 
-  if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 32_768) {
-    throw new CompanionError('The Companion identity file is not valid.')
+  try {
+    const stat = fs.fstatSync(fd)
+    const link = fs.lstatSync(file)
+
+    if (!stat.isFile() || link.isSymbolicLink() || link.ino !== stat.ino || link.dev !== stat.dev || stat.size > 32_768) {
+      throw new CompanionError('The Companion identity file is not valid.')
+    }
+
+    return fs.readFileSync(fd, 'utf8')
+  } finally {
+    fs.closeSync(fd)
   }
+}
 
-  const value = JSON.parse(fs.readFileSync(file, 'utf8'))
+function readRecord(file: string): IdentityRecord {
+  const value = JSON.parse(readRecordText(file))
 
   if (value?.version !== 1 || !(value.deviceId === null || isDeviceId(value.deviceId)) ||
       typeof value.publicKey !== 'string' || !/^[A-Za-z0-9_-]{80,200}$/.test(value.publicKey) ||
@@ -61,12 +73,19 @@ export class CompanionIdentity {
   ) {}
 
   static open(file: string, cipher: DeviceCipher): CompanionIdentity | null {
-    if (!fs.existsSync(file)) {
-      return null
+    let record: IdentityRecord
+
+    try {
+      record = readRecord(file)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return null
+      }
+
+      throw error
     }
 
     requireCipher(cipher)
-    const record = readRecord(file)
 
     const privateKey = createPrivateKey({
       key: Buffer.from(cipher.decryptString(Buffer.from(record.encryptedPrivateKey, 'base64')), 'base64'),

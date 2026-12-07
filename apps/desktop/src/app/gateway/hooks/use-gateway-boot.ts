@@ -215,7 +215,7 @@ async function openWebappTabProfile(desktop: Window['ocadeDesktop'], primary: st
     // files and the terminal, which fall back to the address's profile, follow it.
     await desktop.profile?.remember?.(normalizeProfileKey(profile))
   } catch (error) {
-    console.warn(`[gateway] could not open this tab on profile "${profile}"; it stays on "${primary}"`, error)
+    console.warn('[gateway] could not open this tab on profile %s; it stays on %s', profile, primary, error)
   }
 }
 
