@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
-import { computerCard as drawComputer, renderUsage as drawUsage } from './render'
+import { computerCard as drawComputer, renderUsage as drawUsage, hasUnsavedStaffEdits, STAFF_FIELDS, staffRow } from './render'
 import { type Computer, parseLimit, type StaffLimits, type UsageView } from './view'
 
 function element<T extends HTMLElement>(id: string): T {
@@ -70,39 +70,11 @@ async function refreshComputers(): Promise<void> {
   show('computers', true)
 }
 
-const STAFF_FIELDS = [
-  ['chat_session_limit', 'Online Chat / session', true],
-  ['work_session_limit', 'OCADE WORK / session', true],
-  ['shared_session_limit', 'Shared session', false],
-  ['weekly_limit', 'Weekly online', false],
-  ['offline_session_limit', 'Offline Chat / session', false]
-] as const
-
-function staffRow(entry: StaffLimits): HTMLElement {
-  const form = document.createElement('form'); form.className = 'card staff-row'
-  const heading = document.createElement('h3'); heading.textContent = `${entry.email} · ${entry.role}`
-  form.append(heading)
-  const inputs = new Map<string, HTMLInputElement>()
-
-  for (const [field, label, required] of STAFF_FIELDS) {
-    const wrapper = document.createElement('label'); wrapper.textContent = label
-    const input = document.createElement('input'); input.type = 'text'; input.inputMode = 'numeric'; input.required = required
-    input.maxLength = 7; input.value = entry[field] === null ? '' : String(entry[field]); inputs.set(field, input)
-    input.addEventListener('input', () => { form.dataset.dirty = 'true' })
-    wrapper.append(input); form.append(wrapper)
-  }
-
-  const save = document.createElement('button'); save.type = 'submit'; save.textContent = 'Save limits'; form.append(save)
-  form.addEventListener('submit', event => { event.preventDefault(); void saveStaff(entry, form, inputs, save) })
-
-  return form
-}
-
-async function saveStaff(entry: StaffLimits, form: HTMLElement, inputs: Map<string, HTMLInputElement>, save: HTMLButtonElement): Promise<void> {
+async function saveStaff(entry: StaffLimits, form: HTMLElement, values: Record<string, string>, save: HTMLButtonElement): Promise<void> {
   save.disabled = true
 
   try {
-    const [chat, work, shared, weekly, offline] = STAFF_FIELDS.map(([field, , required]) => parseLimit(inputs.get(field)!.value, required))
+    const [chat, work, shared, weekly, offline] = STAFF_FIELDS.map(([field, , required]) => parseLimit(values[field], required))
     const { error } = await client.rpc('ocade_set_staff_usage_limits', { target_user: entry.user_id, chat_session: chat, work_session: work, shared_session: shared, weekly, offline_session: offline })
 
     if (error) {throw new Error('Refused')}
@@ -123,9 +95,9 @@ async function refreshStaff(): Promise<void> {
   }
 
   // A focus-triggered refresh must not wipe limits the owner is still typing.
-  if (element('staff-rows').querySelector('[data-dirty="true"]')) {return}
+  if (hasUnsavedStaffEdits(document)) {return}
 
-  element('staff-rows').replaceChildren(...(data as StaffLimits[]).map(staffRow))
+  element('staff-rows').replaceChildren(...(data as StaffLimits[]).map(entry => staffRow(document, entry, (form, values, save) => { void saveStaff(entry, form, values, save) })))
   text('staff-message', data.length === 0 ? 'No staff accounts to configure.' : '')
   show('staff', true)
 }

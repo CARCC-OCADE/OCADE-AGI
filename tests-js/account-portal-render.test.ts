@@ -50,3 +50,25 @@ test('a revoked computer offers no revoke button; an active one delegates revoca
   expect(revoked.textContent).toContain('Revoked')
   expect(revoked.querySelector('button')).toBeNull()
 })
+
+test('a staff form hands raw field text to the saver, and typing marks it unsaved until saved', async () => {
+  const { hasUnsavedStaffEdits, staffRow } = await import('../apps/account-portal/render')
+  document.body.innerHTML = '<div id="staff-rows"></div>'
+
+  const entry = { user_id: 'u', email: 'ops@example.invalid', role: 'operations', chat_session_limit: 5, work_session_limit: 6,
+    shared_session_limit: null, weekly_limit: 7, offline_session_limit: null }
+
+  const onSave = vi.fn()
+  const form = staffRow(document, entry, onSave)
+  document.getElementById('staff-rows')!.append(form)
+  expect(hasUnsavedStaffEdits(document)).toBe(false)
+  const inputs = form.querySelectorAll('input')
+  expect(inputs).toHaveLength(5)
+  expect([...inputs].map(input => input.value)).toEqual(['5', '6', '', '7', ''])
+  expect(inputs[0]!.required && inputs[1]!.required && !inputs[2]!.required).toBe(true)
+  inputs[0]!.value = '9'
+  inputs[0]!.dispatchEvent(new Event('input'))
+  expect(hasUnsavedStaffEdits(document)).toBe(true)
+  form.dispatchEvent(new Event('submit', { cancelable: true }))
+  expect(onSave).toHaveBeenCalledWith(form, { chat_session_limit: '9', work_session_limit: '6', shared_session_limit: '', weekly_limit: '7', offline_session_limit: '' }, expect.any(HTMLButtonElement))
+})
