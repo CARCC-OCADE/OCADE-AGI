@@ -12,7 +12,7 @@ function reply(status: number, value: unknown): Response {
   return Response.json(value, { status, headers: {
     'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
     'Access-Control-Allow-Origin': 'https://ocade.in', 'Vary': 'Origin',
-    'Access-Control-Allow-Headers': 'authorization,apikey,content-type',
+    'Access-Control-Allow-Headers': 'authorization,apikey,content-type,x-client-info',
     'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS'
   } })
 }

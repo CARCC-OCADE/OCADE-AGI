@@ -1460,6 +1460,41 @@
       "artifact": "source-handoff-findings-classification.json",
       "sha256": "de3d5eed1cd9d4938e03318feeb4b106635c1c17961024b71b0bf759a009061e",
       "bytes": 2571
+    },
+    {
+      "artifact": "account-portal-candidate-browser-receipt.json",
+      "sha256": "38678826769fe57696c6e80bb45aa941d2f9fa6ce33b6bbb6c0ae4988a47ef9d",
+      "bytes": 726
+    },
+    {
+      "artifact": "account-portal-live-browser-receipt.json",
+      "sha256": "a9323d2fe564d5161274356e730ce4bd09c65104bec5d0d50dbf4aa7c09a6c7f",
+      "bytes": 727
+    },
+    {
+      "artifact": "account-portal-revoke-receipt.json",
+      "sha256": "edaf589cbc85be5c14feb7f6e7cd520bf58f7c8a8ea11faa7c98e3c40f441e54",
+      "bytes": 135
+    },
+    {
+      "artifact": "account-portal-repository-check.log",
+      "sha256": "fd490094c49bc01e88dc80f5255d1b818af5a97c78a5a7168fe0b4c39fabeedb",
+      "bytes": 315
+    },
+    {
+      "artifact": "account-provider-cors-green.log",
+      "sha256": "ce1b9951b247a7f8a72deadeae2d342d2e6f56d75af470095d4a52dea99c17b8",
+      "bytes": 228
+    },
+    {
+      "artifact": "provider-sdk-cors-red.log",
+      "sha256": "1ebc1cfebf9acebd01e205c1810b4ac8bf104decc04a66bcc84edcdc736f4470",
+      "bytes": 1113
+    },
+    {
+      "artifact": "account-portal-build.log",
+      "sha256": "f9dc6a7c9a15d0a48f069c6e9d89568af669ca05dba337f08614b1b9a6689974",
+      "bytes": 142
     }
   ],
   "updated": "2026-12-07"

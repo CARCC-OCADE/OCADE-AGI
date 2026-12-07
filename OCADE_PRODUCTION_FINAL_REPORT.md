@@ -11,7 +11,8 @@ There is no verified final release commit, signed Companion installer or demonst
 | Website | [ocade.in](https://ocade.in), existing Cloudflare `ocade-web` deployment. The complete customer frontend has not been rebuilt or redeployed. |
 | Database/auth/storage | Production Supabase `sazhgaisyhkdbrooycdv`. Staging was not used. |
 | Intelligence | Production `ocade-intelligence` version 16, JWT verification enabled; bundle `4a6a59f495b119e96a1fb209b83ad4beef6774f80e34350133ae761db47d8095`. |
-| BYOK | `ocade-provider-keys` version 1, JWT plus owner/authorized-test restriction; bundle `756a83c481ac74f65a278344f460a44cb264befba9ba79e500593155a6670362`. Internal preview, not customer acceptance. |
+| BYOK | `ocade-provider-keys` version 2, JWT plus owner/authorized-test restriction; bundle `0bee42a9a29bec58504961c11d08d3d9a66d9cda97c07743a5e6704ad2707e6b`. Internal preview, not customer acceptance. |
+| Account portal | [Usage and protected key settings](https://ocade.in/account/usage), Cloudflare `ocade-account`, narrow account route only; public browser acceptance passes. |
 | Companion downloads | No verified signed customer installer links. |
 | Actual remote PC execution | Not demonstrated. The new Companion foundation refuses all remote commands. |
 
@@ -65,7 +66,7 @@ Provider quotas are not bypassed, and exact Google project quotas are not availa
 
 `ocade_my_usage()` authenticates the caller and returns percentages, reset times and unlimited state without raw usage counts.
 **The existing main customer interface still displays legacy raw-count labels and old plan allowances.**
-It must consume the new view/policy. Clean-device offline accounting and positive owner/staff administration journeys remain unverified.
+The separate live account portal consumes the new view and passes percentage/reset-time browser acceptance. Main-app labels and navigation still require integration. Clean-device offline accounting and positive owner/staff administration journeys remain unverified.
 Payment collection and subscription acceptance are not established.
 
 ## BYOK and Companion security
@@ -74,17 +75,18 @@ Customer keys use the existing encrypted Supabase Vault. Public metadata is owne
 only service-role RPCs can decrypt or mutate keys. Replacement and revocation remove old encrypted secrets.
 Real database encryption/isolation/replacement/revocation checks pass using rolled-back test data.
 The API validates against a fixed Google endpoint, rejects unauthorized/foreign-origin requests, suppresses internal errors,
-handles PostgREST's empty void responses, and never returns a full key. Customer-facing BYOK settings and a dedicated valid-key journey are unfinished.
+handles PostgREST's empty void responses, and never returns a full key. The live account portal exposes owner/test-only key settings. Real invalid-key refusal, input clearing, no key persistence, masked display and key revocation pass in the browser. A dedicated valid-key journey and general customer enablement remain unfinished.
 
 Native Companion identities use P-256, OS encryption, protected files, signed/replay-fenced HTTPS exchanges,
 explicit consent and visible tray controls. No runtime developer setup is claimed solved by the connection foundation.
 Both Intel and ARM macOS keychain jobs pass. Windows x64 now passes restoration and revocation after graceful shutdown.
-Both Linux architectures and Windows x64 pass the current native keychain run. Both Intel and ARM macOS pass too. Windows ARM64 still times out during protected PowerShell file creation even at the bounded 30-second deadline; this requires diagnosis, not another unsupported pass claim.
+All six configured native targets pass at `1c9cd923a96a779a01d06a2c039843f5dd1f3ac1`: Windows x64/ARM64, macOS Intel/Apple Silicon and Linux x64/ARM64 (run 47879111183). The ARM diagnostic probe enumerates access rules directly as security identifiers, avoiding account-name resolution. ACL checks and the bounded writer deadline remain intact. This verifies native identity storage/restoration/signing/revocation, not full installers or PC control.
 No signed installer, pairing acceptance, complete uninstall/update journey or authorized remote task execution is claimed.
 
 ## Validation and security
 
-- All 23 repository checks pass across 619 changed measured files with zero blocking/advisory health findings.
+- All 23 repository checks pass across 625 changed measured files with zero blocking/advisory health findings. Portal types/lint/build and 12 focused portal/provider contracts pass.
+- A fresh complete JavaScript rerun reports four signal-handling fixture failures; it is not accepted as green. The earlier full passing run below applies only to its earlier checkpoint.
 - Full root JavaScript run: 57 files, 341 passed and one host skip, plus types and lint (zero errors/two existing warnings).
   The final void-response/preview changes separately pass 14 focused contracts, Deno checks and TypeScript checks.
 - Companion connection/native-consent contracts pass five tests. Hosted native receipts are platform-specific.
@@ -98,7 +100,7 @@ No signed installer, pairing acceptance, complete uninstall/update journey or au
 ## Recovery, source and remaining limitations
 
 Independent catalog readback confirms 42 public tables, all 42 with RLS enabled.
-The tagged synthetic test account is deleted. Independent readback confirms six original auth users, zero customer credential rows and zero encrypted fixture secrets. Its old auth/user and key-management requests are denied; private credential/session files are removed.
+All tagged synthetic test accounts are deleted, including the two latest portal fixtures. Independent readback confirms six original auth users, zero customer credential rows and zero encrypted fixture secrets. Its old auth/user and key-management requests are denied; private credential/session files are removed.
 No obsolete customer schema or records were deleted. Complete database/storage restore verification is unfinished.
 
 Private evidence includes all 144 exported deployed Worker modules and executable intelligence source backups.
@@ -106,7 +108,7 @@ These do not constitute a verified complete website/database/storage restore. Th
 is incomplete: 500 previously recovered text files are local; do not use Lovable to obtain more. Reuse authorized Cloudflare
 exports and existing OCADE code, recover/reconstruct missing source, and bring a buildable customer app into the authoritative repository.
 
-Still unfinished: canonical engine integration, customer BYOK UI/valid-key verification, percentage usage UI,
+Still unfinished: canonical engine integration, general customer BYOK/valid-key verification, main-app percentage usage integration,
 full signup/Google consent, staff management acceptance, payments, signed/runnable Companion installers,
 web-to-PC permissions/execution/recovery, clean Windows/macOS/Linux journeys, security disposition,
 verified-main CI/merge, automatic Cloudflare deployment/rollback and complete customer launch.
@@ -117,7 +119,9 @@ That approach was abandoned and never deployed. No such route is present in the 
 
 ## Handoff artifacts
 
-The repair code is pushed at `bdee7e804f8cebeb8eb9e8664cc3af40fc169c8e`. The final live v16 canary returns 200 with real tokens, usage and the OCADE identity; all seven executable files match production readback exactly.
+Prior repair checkpoint is `bdee7e804f8cebeb8eb9e8664cc3af40fc169c8e`; native six-target checkpoint is `1c9cd923a96a779a01d06a2c039843f5dd1f3ac1`. Resolve the branch tip for the account-portal follow-up. The final live v16 canary returns 200 with real tokens, usage and the OCADE identity; all seven executable files match production readback exactly.
 Current hosted receipts also pass Deno frozen verification, public endpoint smoke, Windows SDK, Termux and the sandbox image. Required CI and OSV remain incomplete/failed; no merge or launch is accepted.
 
 A local handoff archive, `/workspace/ocade-evidence/OCADE_PARTIAL_SOURCE_HANDOFF.tar.gz`, contains 645 recovered frontend/export files with individual hashes. It is a partial source aid, not a full website/database backup. Fourteen raw scanner flags were reviewed as synthetic request identifiers, a browser-storage key, deterministic test data and intentionally public Supabase client keys; no scanner rule was disabled. The archive excludes private test evidence and credential/session files.
+
+Account portal deployment: `d4d0ea41558f470c94899a5da1b91e1e`; route ID `7c1a40053bf9426d839d345903658310`. Public HTML and hashed client JS independently match the locally tested bundle. Client SHA256: `3965c33642d8cfbaf73024212abed9ff11ddddb46a82da45df0fa7c31a3c0635`. Roll back only this route to the existing root Worker routing if needed. Existing ocade-web, OAuth metadata and R2 resources were not modified.

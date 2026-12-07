@@ -1,6 +1,16 @@
 # Production execution progress
 
-## Final deadline checkpoint — 7 December, 22:47 IST
+## Account portal and six native targets — 7 December, 23:19 IST
+
+- Deployed narrow Cloudflare `ocade-account` at https://ocade.in/account/usage. Root customer app stays on ocade-web. Worker contains public assets/publishable configuration only; no secret or storage binding. workers.dev and previews are disabled.
+- Actual public-browser cross-tab login works through the existing Supabase login. Free percentage-only usage, reset times, trusted-test unlimited state and rejection of editable metadata escalation pass. Owner/test-only BYOK preview passes invalid-key refusal, input clearing, no browser key persistence, masked display and confirmed deletion/included-access restoration. Valid customer-key inference and general BYOK access remain incomplete.
+- Official Supabase SDK preflight regression is proven red/green; provider-key API v2 adds x-client-info without changing identity/owner restrictions. Production bundle is `0bee42a9a29bec58504961c11d08d3d9a66d9cda97c07743a5e6704ad2707e6b`.
+- All six native keychain jobs pass at 1c9cd923 in run 47879111183, including Windows ARM64. Probe enumerates ACLs directly as SIDs, retaining permission/encryption checks and writer bounds. This does not verify signed installers or remote PC control.
+- All 23 repository checks pass across 625 measured files. Portal types/lint/build and 12 focused portal/provider contracts pass. Fresh complete JS rerun has signal-handling fixture failures; do not overwrite the earlier scoped passing receipt with a false current pass.
+- Two new tagged synthetic users and private credential/session files are removed. Readback preserves six original users, 42/42 RLS tables, zero credential rows and zero provider fixture secrets.
+- Counts remain 661/663 historical scoped records and 8/50 launch requirements verified: two original and 42 launch requirements remain. Main unchanged, PR16 draft, commercial launch not accepted.
+
+## Earlier checkpoint — 7 December, 22:47 IST
 
 - Verified pushed code checkpoint `bdee7e804f8cebeb8eb9e8664cc3af40fc169c8e`; main is unchanged and PR #16 stays draft.
 - Production v16 returns 200 with actual model tokens/usage and “I am OCADE.” All seven executable

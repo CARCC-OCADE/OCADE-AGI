@@ -84,3 +84,13 @@ test('PostgREST void operations succeed without parsing a nonexistent JSON body'
   expect(new Headers(request.headers).has('Authorization')).toBe(false)
   expect(new Headers(request.headers).get('apikey')).toBe('sb_secret_fixture')
 })
+
+test('the official Supabase browser SDK can preflight its client-info header', async () => {
+  const preflight = new Request('https://sazhgaisyhkdbrooycdv.supabase.co/functions/v1/ocade-provider-keys', {
+    method: 'OPTIONS', headers: { Origin: 'https://ocade.in', 'Access-Control-Request-Headers': 'authorization,apikey,content-type,x-client-info' }
+  })
+  const response = await handleProviderKeys(preflight, dependencies())
+
+  expect(response.status).toBe(204)
+  expect(response.headers.get('Access-Control-Allow-Headers')).toContain('x-client-info')
+})

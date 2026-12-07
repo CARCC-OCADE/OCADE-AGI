@@ -43,7 +43,7 @@
       "id": "INFRA-07",
       "requirement": "Cloudflare routes ocade.in and www.ocade.in to ocade-web",
       "status": "verified",
-      "evidence_or_blocker": "Cloudflare API returned both routes."
+      "evidence_or_blocker": "Existing root/www routes remain on ocade-web; narrow ocade.in/account/* now serves verified ocade-account. OAuth metadata retains its separate route. No R2 binding changes."
     },
     {
       "id": "INFRA-08",
@@ -283,7 +283,7 @@
       "id": "QUOTA-05",
       "requirement": "All customer usage displays show percentages and reset times rather than raw counts",
       "status": "partial",
-      "evidence_or_blocker": "Authenticated ocade_my_usage returns percentage-only windows with reset timestamps. The existing main website still renders legacy raw-count labels and must be integrated."
+      "evidence_or_blocker": "Live /account/usage consumes percentage-only authenticated RPC: used/remaining/reset times, four Free windows and trusted unlimited test state pass real browser checks. Legacy main-app labels still require replacement; requirement remains incomplete."
     },
     {
       "id": "QUOTA-06",

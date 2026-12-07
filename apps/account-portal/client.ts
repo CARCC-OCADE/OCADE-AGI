@@ -1,0 +1,121 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+
+import { percentage, resetTime, type UsageView, windowName } from './view'
+
+function element<T extends HTMLElement>(id: string): T {
+  const node = document.getElementById(id)
+
+  if (!node) {throw new Error('Account interface unavailable')}
+
+  return node as T
+}
+
+function text(id: string, value: string): void { element(id).textContent = value }
+
+function show(id: string, visible: boolean): void { element(id).hidden = !visible }
+let client: SupabaseClient
+let refreshing = false
+let busy = false
+
+function renderUsage(view: UsageView): void {
+  text('plan', view.unlimited ? 'Unlimited product usage · provider limits apply' : view.plan === 'pro' ? 'Pro · ₹1,888 / month' : 'Free')
+  const cards = element('windows')
+  cards.replaceChildren()
+
+  for (const entry of view.windows) {
+    const card = document.createElement('article'); card.className = 'card'
+    const heading = document.createElement('h3'); heading.textContent = windowName(entry.kind)
+    const remaining = document.createElement('strong'); remaining.textContent = entry.unlimited ? 'Unlimited' : `${percentage(entry.remainingPercentage)} left`
+    const used = document.createElement('p'); used.textContent = entry.unlimited ? 'Independent allowance' : `${percentage(entry.usedPercentage)} used`
+    const reset = document.createElement('p'); reset.textContent = `Resets ${resetTime(entry.resetsAt)}`
+    card.append(heading, remaining, used)
+
+    if (!entry.unlimited) {
+      const progress = document.createElement('progress'); progress.max = 100; progress.value = entry.usedPercentage!
+      progress.setAttribute('aria-label', `${windowName(entry.kind)} percentage used`); card.append(progress)
+    }
+
+    card.append(reset); cards.append(card)
+  }
+
+  show('usage', true)
+}
+
+async function refreshKeys(): Promise<void> {
+  const { data, error } = await client.functions.invoke('ocade-provider-keys', { method: 'GET' })
+
+  if (error) {
+    show('keys', false)
+
+    if (!(error.context instanceof Response && error.context.status === 401)) {text('notice', 'Usage loaded. Personal key settings are temporarily unavailable.')}
+
+    return
+  }
+
+  show('keys', true)
+  text('key-status', data.configured ? `Personal key connected · ending ${data.lastFour}` : 'Using OCADE included access.')
+  show('remove-key', data.configured === true)
+}
+
+async function refresh(): Promise<void> {
+  if (refreshing) {return}
+  refreshing = true
+
+  try {
+    const { data, error } = await client.auth.getUser()
+
+    if (error || !data.user) {
+      show('usage', false); show('keys', false); show('signin', true)
+      text('account', ''); text('notice', 'Sign in in the new tab, then return here. Your account refreshes automatically.');
+
+ return
+    }
+
+    show('signin', false); text('account', data.user.email ?? 'Signed in')
+    const usage = await client.rpc('ocade_my_usage')
+
+    if (usage.error || !usage.data) {throw new Error('Usage unavailable')}
+    renderUsage(usage.data as UsageView); text('notice', '')
+    await refreshKeys()
+  } catch { text('notice', 'Account details could not be loaded. Please refresh or sign in again.') }
+  finally { refreshing = false }
+}
+
+async function updateKey(method: 'POST' | 'DELETE'): Promise<void> {
+  if (busy) {return}
+  busy = true
+  element<HTMLButtonElement>('save-key').disabled = true
+  element<HTMLButtonElement>('remove-key').disabled = true
+  const input = element<HTMLInputElement>('provider-key')
+  const key = input.value.trim()
+  input.value = ''
+
+  try {
+    const result = await client.functions.invoke('ocade-provider-keys', { method, ...(method === 'POST' ? { body: { key } } : {}) })
+
+    if (result.error) {throw new Error('Key operation refused')}
+    text('key-message', method === 'POST' ? 'Your key is connected.' : 'Personal key disconnected. Included access is now selected.')
+    await refreshKeys()
+  } catch { text('key-message', 'The request could not be confirmed. Refresh key status before retrying.'); await refreshKeys() }
+  finally { busy = false; element<HTMLButtonElement>('save-key').disabled = false; element<HTMLButtonElement>('remove-key').disabled = false }
+}
+
+async function boot(): Promise<void> {
+  const response = await fetch('/account/config', { credentials: 'omit', cache: 'no-store' })
+
+  if (!response.ok) {throw new Error('Configuration unavailable')}
+  const config = await response.json()
+
+  if (config.url !== 'https://sazhgaisyhkdbrooycdv.supabase.co' || !config.publishableKey?.startsWith('sb_publishable_')) {throw new Error('Invalid configuration')}
+  client = createClient(config.url, config.publishableKey, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true } })
+  element('refresh').addEventListener('click', () => { void refresh() })
+  element('key-form').addEventListener('submit', event => { event.preventDefault(); void updateKey('POST') })
+  element('remove-key').addEventListener('click', () => {
+    if (window.confirm('Disconnect your personal key and return to OCADE included access?')) {void updateKey('DELETE')}
+  })
+  window.addEventListener('focus', () => { void refresh() })
+  client.auth.onAuthStateChange(() => { setTimeout(() => { void refresh() }, 0) })
+  await refresh()
+}
+
+void boot().catch(() => { text('notice', 'Account settings are temporarily unavailable.'); show('signin', true) })
