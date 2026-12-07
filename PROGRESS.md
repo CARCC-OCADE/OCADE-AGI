@@ -8,6 +8,7 @@
 - All six native keychain jobs pass at 1c9cd923 in run 47879111183, including Windows ARM64. Probe enumerates ACLs directly as SIDs, retaining permission/encryption checks and writer bounds. This does not verify signed installers or remote PC control.
 - All 23 repository checks pass across 625 measured files. Portal types/lint/build and 12 focused portal/provider contracts pass. Fresh complete JS rerun has signal-handling fixture failures; do not overwrite the earlier scoped passing receipt with a false current pass.
 - Two new tagged synthetic users and private credential/session files are removed. Readback preserves six original users, 42/42 RLS tables, zero credential rows and zero provider fixture secrets.
+- Updated the installer lock with verified official Cargo: serde_json 1.0.154 → 1.0.157 addresses two newly reported advisories; locked/offline resolution and metadata pass. Hosted scan/build remains required. Chrono remains unresolved.
 - Counts remain 661/663 historical scoped records and 8/50 launch requirements verified: two original and 42 launch requirements remain. Main unchanged, PR16 draft, commercial launch not accepted.
 
 ## Earlier checkpoint — 7 December, 22:47 IST

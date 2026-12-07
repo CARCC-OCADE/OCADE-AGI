@@ -1495,6 +1495,36 @@
       "artifact": "account-portal-build.log",
       "sha256": "f9dc6a7c9a15d0a48f069c6e9d89568af669ca05dba337f08614b1b9a6689974",
       "bytes": 142
+    },
+    {
+      "artifact": "account-portal-final-repository-check.log",
+      "sha256": "68b21153df99d76f5038b2722a59ad8d7bba41b9bda5996cfa3146e485a5e94a",
+      "bytes": 315
+    },
+    {
+      "artifact": "account-portal-env-recheck.log",
+      "sha256": "6073fe434680308515fe29a8fe63293043a48eee3b0c2d27ea3b83662b76d732",
+      "bytes": 7974
+    },
+    {
+      "artifact": "account-portal-npm-audit.json",
+      "sha256": "5f2d370341673a56969152f5094a66cbcee8da714b627883c77c896fec0ed9d2",
+      "bytes": 283
+    },
+    {
+      "artifact": "provider-keys-v2-source-match.json",
+      "sha256": "10a8372ea9c1a397799069c0beb3c13a1ad990f855a9a7b6d0ca7ece96daab99",
+      "bytes": 414
+    },
+    {
+      "artifact": "serde-json-update.log",
+      "sha256": "d23c82835e8a15de354340e40a734a44a04795b25571d5cd6472a032e7e0cde4",
+      "bytes": 144
+    },
+    {
+      "artifact": "serde-json-frozen-resolve.log",
+      "sha256": "a0b59056ab8e149feb8e01b6231a5331184d792a1c8e97e0076fa50f122d7a47",
+      "bytes": 70
     }
   ],
   "updated": "2026-12-07"

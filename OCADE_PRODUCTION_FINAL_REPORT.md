@@ -92,8 +92,7 @@ No signed installer, pairing acceptance, complete uninstall/update journey or au
 - Companion connection/native-consent contracts pass five tests. Hosted native receipts are platform-specific.
 - All 17 JavaScript CI legs passed at `139771cd`; final repair-tip required CI remains incomplete.
   Earlier full macOS STOP ownership failure, Linux Desktop E2E timeout and cancelled shards are not erased by focused passes.
-- npm audit previously reported zero workspace advisories. OSV dropped from 32 findings to one inactive chrono maintenance advisory
-  with no patched upstream release; it remains unresolved. Default main still reports five Dependabot alerts.
+- npm audit previously reported zero workspace advisories. The latest hosted OSV scan reports three advisories: chrono RUSTSEC-2026-0543 and two newly published serde_json findings, RUSTSEC-2026-0649/0650. Cargo now resolves serde_json 1.0.157, the scanner-reported fixed version; locked/offline metadata and repeat resolution pass. Fresh hosted security/build acceptance is pending. Chrono has no reported patched release and remains unresolved. Default main still reports five Dependabot alerts.
   Security-alert API access returns 403, so zero unresolved confirmed findings cannot be certified.
 - New Supabase source scan finds no secrets. No service-role, Gemini, signing or private credentials are committed or shipped to customers.
 
@@ -125,3 +124,5 @@ Current hosted receipts also pass Deno frozen verification, public endpoint smok
 A local handoff archive, `/workspace/ocade-evidence/OCADE_PARTIAL_SOURCE_HANDOFF.tar.gz`, contains 645 recovered frontend/export files with individual hashes. It is a partial source aid, not a full website/database backup. Fourteen raw scanner flags were reviewed as synthetic request identifiers, a browser-storage key, deterministic test data and intentionally public Supabase client keys; no scanner rule was disabled. The archive excludes private test evidence and credential/session files.
 
 Account portal deployment: `d4d0ea41558f470c94899a5da1b91e1e`; route ID `7c1a40053bf9426d839d345903658310`. Public HTML and hashed client JS independently match the locally tested bundle. Client SHA256: `3965c33642d8cfbaf73024212abed9ff11ddddb46a82da45df0fa7c31a3c0635`. Roll back only this route to the existing root Worker routing if needed. Existing ocade-web, OAuth metadata and R2 resources were not modified.
+
+The first complete account-portal JS run had eight failures (340 passes/one skip). The npm package guard is fixed; the four affected non-signal files pass all 36 tests with the selected OCADE Python interpreter. Signal diagnostics show expected installer exit/restoration, but the container retains an orphan sleep as a zombie under PID1 and killpg(0) still sees it. A fresh complete run uses a private child-subreaper wrapper to provide ordinary init reaping, with every assertion intact; its final receipt must be inspected. No test change or skip was committed.
