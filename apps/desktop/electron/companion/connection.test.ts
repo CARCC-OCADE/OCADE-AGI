@@ -172,6 +172,6 @@ test('opening an absent identity yields none, and a symlinked identity file is r
   CompanionIdentity.create(file, cipher)
   const link = `${file}.link`
   fs.symlinkSync(file, link)
-  expect(() => CompanionIdentity.open(link, cipher)).toThrow(/not valid|ELOOP/)
+  expect(() => CompanionIdentity.open(link, cipher)).toThrow(/not valid/)
   expect(CompanionIdentity.open(file, cipher)).not.toBeNull()
 })

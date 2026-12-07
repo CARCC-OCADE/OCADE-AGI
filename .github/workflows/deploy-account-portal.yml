@@ -3,6 +3,7 @@ name: Deploy account portal
 # Deploys the ocade-account Worker (ocade.in/account/*) from verified main only. Needs the
 # repository secrets CLOUDFLARE_API_TOKEN (Workers Scripts:Edit + Workers Routes:Edit, this zone only)
 # and CLOUDFLARE_ACCOUNT_ID. Without them the deploy step is skipped with a warning, never faked.
+# compatibility_date in wrangler.jsonc is not read back from the live Worker (API read exposes only name/id).
 # The Worker's SUPABASE_* bindings are preserved with --keep-vars; no R2 or secret bindings exist.
 
 on:
@@ -45,7 +46,8 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm --dir apps/account-portal check
-          pnpm --dir apps/account-portal build
+          pnpm --dir apps/account-portal build | tee /tmp/build.json
+          echo "SCRIPT_PATH=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/build.json","utf8").trim().split("\n").pop()).scriptPath)')" >> "$GITHUB_ENV"
       - name: Detect Cloudflare credentials
         id: cf
         env:
@@ -77,6 +79,6 @@ jobs:
           sleep 15
           curl -fsS --retry 4 --retry-delay 5 -o /tmp/usage.html -D /tmp/usage.headers https://ocade.in/account/usage
           grep -qi '^content-security-policy:' /tmp/usage.headers
-          grep -q '<section id="usage"' /tmp/usage.html
+          grep -q "$SCRIPT_PATH" /tmp/usage.html
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST https://ocade.in/account/usage)
           test "$code" = 405

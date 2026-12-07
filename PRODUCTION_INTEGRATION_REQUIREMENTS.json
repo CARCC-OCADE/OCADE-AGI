@@ -211,7 +211,7 @@
       "id": "QA-04",
       "requirement": "Security disposition and dependency verification",
       "status": "partial",
-      "evidence_or_blocker": "CodeQL on 87752879 reported 13 high/4 medium: production-code items fixed in 904a4472 (tainted format strings, Companion identity file race, URL-anchor test) plus mock-provider-config race; remaining flagged items are test-only fixtures (product-builders.test.mjs races, network-data-to-file in test smoke scripts) and need CodeQL re-run/owner disposition. chrono RUSTSEC-2026-0543 is informational 'unmaintained' (all versions), present only as an uncompiled optional dependency in Cargo.lock (cargo tree -i chrono over all targets prints nothing; pulled via serde_with<-tauri-utils); no patched release exists; no OSV ignore added; OSV still fails pending owner decision. Dependabot/code-scanning alert APIs return 403."
+      "evidence_or_blocker": "CodeQL on 87752879 reported 13 high/4 medium: production-code items fixed in 904a4472 (tainted format strings, Companion identity file race, URL-anchor test) plus mock-provider-config race; test-fixture file races in product-builders.test.mjs and mock-provider-config also rewritten to descriptor-based access; four 'network data written to file' warnings in test smoke scripts remain; CodeQL has NOT been re-run on the fixes. chrono RUSTSEC-2026-0543 is informational 'unmaintained' (all versions), present only as an uncompiled optional dependency in Cargo.lock (cargo tree -i chrono over all targets prints nothing; pulled via serde_with<-tauri-utils); no patched release exists; no OSV ignore added; OSV still fails pending owner decision. Dependabot/code-scanning alert APIs return 403."
     },
     {
       "id": "QA-05",
@@ -295,7 +295,7 @@
       "id": "QUOTA-07",
       "requirement": "Only owners can configure staff usage limits through a complete administration flow",
       "status": "partial",
-      "evidence_or_blocker": "Added public.ocade_owner_staff_limits (additive, owner-only; applied to production) with a rolled-back production SQL test (supabase/tests/owner_staff_limits.sql) covering owner list/edit, non-staff target refusal, staff/customer denial; account portal gains an owner-only staff limits editor with strict numeric validation (unit-tested). NOT deployed to ocade.in/account and no live owner-browser acceptance yet."
+      "evidence_or_blocker": "Added public.ocade_owner_staff_limits (additive, owner-only; applied to production) with a rolled-back production SQL test (supabase/tests/owner_staff_limits.sql) covering owner list/edit, non-staff target refusal, staff/customer denial; account portal gains an owner-only staff limits editor with strict numeric validation (unit-tested). NOT deployed to ocade.in/account and no live owner-browser acceptance yet. Empty Weekly/Offline means no limit; Shared overrides Chat/WORK (UI copy matches policy functions). Migration recorded in production as 20261207182336; security advisor shows the same SECURITY DEFINER/authenticated WARN pattern as sibling staff RPCs, owner gate matches ocade_set_staff_usage_limits (no aal2 check, as the setter)."
     },
     {
       "id": "QUOTA-08",

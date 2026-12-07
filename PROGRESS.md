@@ -568,3 +568,11 @@ Filelock requires a PM-owned lock update, release-age eligibility review and com
   mismatched fingerprint for an owned live child. The guard is unchanged. Added failure-only
   numeric diagnostics and a focused real macOS STOP step to the native keychain workflow; root
   cause and native rerun remain pending. The Linux Desktop E2E job also times out again.
+
+### 2026-12-07 continuation (evidence)
+
+- CodeQL (87752879: 13 high/4 medium) production-code findings fixed: tainted format strings in gateway/profile/boot logging, Companion identity read via one descriptor (symlink/inode checked, errors mapped to CompanionError), URL-anchor test, descriptor-based test fixtures. Local: Companion/gateway/boot UI tests, tests-js (account-portal, product-builders) pass; electron/tests-js typecheck, eslint and health check pass. CodeQL re-run pending.
+- Production Supabase: additive `ocade_owner_staff_limits` (recorded 20261207182336) with rolled-back SQL test `supabase/tests/owner_staff_limits.sql` passing and zero residue. Account portal gained an owner-only staff limits editor (not deployed).
+- Deploy workflow `deploy-account-portal.yml` + `wrangler.jsonc` committed, never run (Cloudflare secrets unconfirmed; skips with warning). No R2, no Lovable.
+- chrono RUSTSEC-2026-0543: uncompiled optional lockfile dependency, informational, unpatched; no ignore added.
+- Unresolved: nix pnpm-deps-hash, complete required CI on new tip, Windows ARM keychain, signing, Google/email signup, BYOK valid-key, Companion command path (still refuses all commands).

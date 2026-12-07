@@ -27,7 +27,17 @@ export function isDeviceId(value: unknown): value is string {
 
 function readRecordText(file: string): string {
   // Read through one descriptor so the type/size checks and the read see the same file.
-  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0))
+  let fd: number
+
+  try {
+    fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw error
+    }
+
+    throw new CompanionError('The Companion identity file is not valid.')
+  }
 
   try {
     const stat = fs.fstatSync(fd)

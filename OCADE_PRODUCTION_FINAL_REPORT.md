@@ -134,7 +134,7 @@ Final local JS rerun completes successfully with the required Python environment
 Environment note: `/workspace` and its recovered-source/evidence files were NOT available in this session; no evidence from them is re-verified here.
 
 Done and verified this session:
-- CodeQL on `87752879`: 13 high / 4 medium. Fixed production-code findings in `904a4472` (user values moved out of console format strings in gateway/profile/boot code, Companion identity read through one descriptor with symlink/inode checks, URL-anchor test matcher, mock-provider-config existence race). Desktop UI tests (companion + gateway lifecycle + boot overlay) pass, tests-js and electron typecheck pass, eslint 0 errors, `scripts/check --only health` passes. CodeQL has NOT been re-run to green; remaining flagged items are test-only fixtures.
+- CodeQL on `87752879`: 13 high / 4 medium. Fixed production-code findings in `904a4472` (user values moved out of console format strings in gateway/profile/boot code, Companion identity read through one descriptor with symlink/inode checks, URL-anchor test matcher, mock-provider-config existence race). Desktop UI tests (companion + gateway lifecycle + boot overlay) pass, tests-js and electron typecheck pass, eslint 0 errors, `scripts/check --only health` passes. CodeQL has NOT been re-run to green; test-fixture races were also converted to descriptor-based access in the following commit, four test-script 'network data to file' warnings remain.
 - Production Supabase `sazhgaisyhkdbrooycdv`: additive migration `owner_staff_limits_listing` (`public.ocade_owner_staff_limits`, owner-only, anon denied). Rolled-back SQL test passed; zero fixture residue.
 - Account portal: owner-only staff usage-limit editor (not deployed), deploy/rollback workflow and `wrangler.jsonc` (never run).
 
@@ -144,3 +144,5 @@ Not done / unresolved (not PASS):
 - Owner/secret-dependent: Cloudflare deploy token, signing/notarization, real Google/email signup, valid-key BYOK, payments, Dependabot/code-scanning alert APIs (403).
 - Companion least-privilege enforcement, duplicate suppression/recovery, uninstall/startup consent, canonical-engine task path, customer frontend source recovery, backups/restore verification, clean-machine installs on Windows/macOS/Linux, and live website-to-PC execution remain unimplemented or unverified. The Companion still refuses every remote command.
 - Not production-ready; PR16 remains draft and unmerged.
+
+Additional: `pnpm deps hash` and `nix flake check` already failed on 87752879 (stale `nix/pnpm-deps-hash`; Nix unavailable here to recompute) - unresolved internal work. Supabase advisors: leaked-password protection disabled (owner dashboard setting), 16 RLS-no-policy INFO tables (service-only by design, unverified), SECURITY DEFINER-executable WARNs consistent with existing RPC pattern.

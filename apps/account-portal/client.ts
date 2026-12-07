@@ -75,16 +75,17 @@ function staffRow(entry: StaffLimits): HTMLElement {
     const wrapper = document.createElement('label'); wrapper.textContent = label
     const input = document.createElement('input'); input.type = 'text'; input.inputMode = 'numeric'; input.required = required
     input.maxLength = 7; input.value = entry[field] === null ? '' : String(entry[field]); inputs.set(field, input)
+    input.addEventListener('input', () => { form.dataset.dirty = 'true' })
     wrapper.append(input); form.append(wrapper)
   }
 
   const save = document.createElement('button'); save.type = 'submit'; save.textContent = 'Save limits'; form.append(save)
-  form.addEventListener('submit', event => { event.preventDefault(); void saveStaff(entry, inputs, save) })
+  form.addEventListener('submit', event => { event.preventDefault(); void saveStaff(entry, form, inputs, save) })
 
   return form
 }
 
-async function saveStaff(entry: StaffLimits, inputs: Map<string, HTMLInputElement>, save: HTMLButtonElement): Promise<void> {
+async function saveStaff(entry: StaffLimits, form: HTMLElement, inputs: Map<string, HTMLInputElement>, save: HTMLButtonElement): Promise<void> {
   save.disabled = true
 
   try {
@@ -92,6 +93,7 @@ async function saveStaff(entry: StaffLimits, inputs: Map<string, HTMLInputElemen
     const { error } = await client.rpc('ocade_set_staff_usage_limits', { target_user: entry.user_id, chat_session: chat, work_session: work, shared_session: shared, weekly, offline_session: offline })
 
     if (error) {throw new Error('Refused')}
+    form.dataset.dirty = ''
     text('staff-message', `Saved limits for ${entry.email}.`)
   } catch (error) {
     text('staff-message', error instanceof Error && error.message !== 'Refused' ? error.message : 'The limits could not be saved. Refresh and retry.')
@@ -106,6 +108,9 @@ async function refreshStaff(): Promise<void> {
 
     return
   }
+
+  // A focus-triggered refresh must not wipe limits the owner is still typing.
+  if (element('staff-rows').querySelector('[data-dirty="true"]')) {return}
 
   element('staff-rows').replaceChildren(...(data as StaffLimits[]).map(staffRow))
   text('staff-message', data.length === 0 ? 'No staff accounts to configure.' : '')
