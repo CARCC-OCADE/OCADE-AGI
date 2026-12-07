@@ -32,6 +32,6 @@ jobs:
         env:
           DENO_DIR: ${{ runner.temp }}/ocade-deno-cache
           DENO_NO_UPDATE_CHECK: '1'
-        run: npm exec --yes --package=deno@2.1.4 -- deno check --config supabase/functions/deno.json supabase/functions/ocade-intelligence/index.ts
+        run: npm exec --yes --package=deno@2.1.4 -- deno check --config supabase/functions/deno.json supabase/functions/ocade-intelligence/index.ts supabase/functions/ocade-provider-keys/index.ts
       - name: Check the checkout is clean
         uses: ./.github/actions/check-clean-worktree

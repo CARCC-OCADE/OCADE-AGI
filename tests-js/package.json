@@ -9,8 +9,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "check": "pnpm run typecheck && pnpm run test && pnpm run lint",
-    "lint": "eslint . ../apps/oauth-metadata/worker.mjs ../scripts/ci/production-endpoints.mjs ../supabase/functions/ocade-intelligence/*.ts",
-    "lint:fix": "eslint . ../apps/oauth-metadata/worker.mjs ../scripts/ci/production-endpoints.mjs ../supabase/functions/ocade-intelligence/*.ts --fix",
+    "lint": "eslint . ../apps/oauth-metadata/worker.mjs ../scripts/ci/production-endpoints.mjs ../supabase/functions/ocade-intelligence/*.ts ../supabase/functions/ocade-provider-keys/*.ts",
+    "lint:fix": "eslint . ../apps/oauth-metadata/worker.mjs ../scripts/ci/production-endpoints.mjs ../supabase/functions/ocade-intelligence/*.ts ../supabase/functions/ocade-provider-keys/*.ts --fix",
     "fix": "pnpm run lint:fix"
   },
   "devDependencies": {

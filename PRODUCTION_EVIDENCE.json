@@ -1375,6 +1375,76 @@
       "artifact": "intelligence-secret-scan.log",
       "sha256": "493950867f1b84586250831f9501877763308913e23800f9425c3e4ca755c8e7",
       "bytes": 79
+    },
+    {
+      "artifact": "live-gemini-production-receipt.json",
+      "sha256": "c2c51de636019825395c28071d4807cea9abf9e8c1c65d5f55b4761685f0efc7",
+      "bytes": 266
+    },
+    {
+      "artifact": "production-intelligence-boundary-receipt.json",
+      "sha256": "54044bdbbc793ff8d4d64d30cc4d8ec09dd246fba5772c48fc0c07029fb7becd",
+      "bytes": 89
+    },
+    {
+      "artifact": "local-browser-login-receipt.json",
+      "sha256": "68e3b0d1e2349812e8685b4a76a79e249328d10c23c2e54b9d84004a59519031",
+      "bytes": 683
+    },
+    {
+      "artifact": "website-chat-receipt.json",
+      "sha256": "581efc088eacff27575168194a0423c47aed9cffb8e437a155dfb138c810471e",
+      "bytes": 286
+    },
+    {
+      "artifact": "website-history-logout-receipt.json",
+      "sha256": "06ab278eed9169f124e1320fc025e35064fbf458e9780786539b3b44dd791657",
+      "bytes": 213
+    },
+    {
+      "artifact": "byok-candidate-api-receipt.json",
+      "sha256": "acc62b31f38f472ca627202a10851c6680249b2b61d595742597cb488d6a22f2",
+      "bytes": 221
+    },
+    {
+      "artifact": "live-gemini-byok-refusal-receipt.json",
+      "sha256": "fc93b3888e5e999e591522005f4d725334c32e51faf6a43499727079b1f9f9de",
+      "bytes": 187
+    },
+    {
+      "artifact": "live-gemini-byok-default-receipt.json",
+      "sha256": "9cc1a5fd6893ccd5aa7356b420092206ed5d7e5a7a6c86627e89df5b90ef0f60",
+      "bytes": 279
+    },
+    {
+      "artifact": "byok-revocation-fixed-receipt.json",
+      "sha256": "43bff7acdb20f5497366de9916214ed8825ec3722f57aac3b262cdaf7a0f3ce5",
+      "bytes": 43
+    },
+    {
+      "artifact": "byok-final-contracts.log",
+      "sha256": "416876e690e7f7ac5bd391acc2cff69cd3761f5440efcf41b8d9d497c7357867",
+      "bytes": 228
+    },
+    {
+      "artifact": "byok-final-deno.log",
+      "sha256": "fc5df9cb5a5550dff18fe14a494d7a6677d0525266635ffba5a5c638fb3a2dd4",
+      "bytes": 187
+    },
+    {
+      "artifact": "byok-quotas-repository-check.log",
+      "sha256": "4fa12321b5a3b46072662948f0f19ddaa8165360cb09ee2f6c7fbe954cc4b415",
+      "bytes": 315
+    },
+    {
+      "artifact": "final-root-js-byok.log",
+      "sha256": "931d04a35592118551b169cf2d683552da44b61dc415c171533546ad9d2612aa",
+      "bytes": 61675
+    },
+    {
+      "artifact": "byok-quota-secret-scan.log",
+      "sha256": "d2b455339b8b6635a83e09d727e79d5785b22bb87d5bde2916451703bdd5d969",
+      "bytes": 81
     }
   ],
   "updated": "2026-12-07"

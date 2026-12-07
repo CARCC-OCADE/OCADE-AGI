@@ -31,7 +31,7 @@
       "id": "INFRA-05",
       "requirement": "Production authentication, OAuth and session revocation",
       "status": "pending",
-      "evidence_or_blocker": "Direct production Supabase login, identity and refresh pass with a synthetic preconfirmed account. Google authorization redirects correctly; GitHub is not configured. Google consent, customer email verification and logout acceptance remain incomplete."
+      "evidence_or_blocker": "Actual local browser login, session persistence, real online chat, Supabase history restoration and logout pass with a synthetic preconfirmed ordinary account. Google redirects correctly. Customer email verification and real Google consent remain untested."
     },
     {
       "id": "INFRA-06",
@@ -175,7 +175,7 @@
       "id": "ENG-02",
       "requirement": "Configured providers and Gemini secrets remain server-side",
       "status": "partial",
-      "evidence_or_blocker": "Existing primary Gemini key remains server-side and generates successfully on pinned Gemini 3.5 Flash Lite through a JWT/permit-protected candidate. Previous default returns UNAVAILABLE. Live replacement and other configured provider/BYOK acceptance remain incomplete."
+      "evidence_or_blocker": "Production intelligence v16 uses pinned Gemini 3.5 Flash Lite with existing server-side keys. Owner/test-only encrypted BYOK API is deployed. Invalid-key refusal/no corporate fallback, storage isolation and revocation pass; a valid customer BYOK journey and customer settings UI remain unverified."
     },
     {
       "id": "ENG-03",
@@ -254,6 +254,54 @@
       "requirement": "Serve self-identifying public OAuth metadata without redirects and complete real authorization",
       "status": "partial",
       "evidence_or_blocker": "ocade-oauth-metadata compiled/uploaded; exact deployed source and route read back; workers.dev/preview disabled; handler and 48 CIMD contracts pass. Public HTTPS CONNECT blocked by workspace proxy; real authorization still pending."
+    },
+    {
+      "id": "QUOTA-01",
+      "requirement": "Server enforces Free Chat 28 and Work 8 separately, with shared weekly 228",
+      "status": "verified",
+      "evidence_or_blocker": "Actual public permit function passes rolled-back boundary tests, including forged caller limits and cross-surface weekly exhaustion."
+    },
+    {
+      "id": "QUOTA-02",
+      "requirement": "Server configures Pro at INR 1888 monthly, shared online session 88 and weekly 828",
+      "status": "verified",
+      "evidence_or_blocker": "Actual public permit function stops combined Chat/Work at 88 and weekly 828; authenticated percentage view reports monthlyPriceInr 1888. Payment collection is separate acceptance."
+    },
+    {
+      "id": "QUOTA-03",
+      "requirement": "Offline Chat has an independent Free 100 or Pro unlimited allowance",
+      "status": "partial",
+      "evidence_or_blocker": "Server lease-budget guard passes independent-limit checks and is wired into the allocator. Clean paired-device allocation, local counters and offline customer journeys remain unverified."
+    },
+    {
+      "id": "QUOTA-04",
+      "requirement": "Retries and finalization deduct online usage once",
+      "status": "verified",
+      "evidence_or_blocker": "Actual public permit/transport/finalize paths reuse reservations, reject duplicate execution and settle one charge; live inference also settles one charge."
+    },
+    {
+      "id": "QUOTA-05",
+      "requirement": "All customer usage displays show percentages and reset times rather than raw counts",
+      "status": "partial",
+      "evidence_or_blocker": "Authenticated ocade_my_usage returns percentage-only windows with reset timestamps. The existing main website still renders legacy raw-count labels and must be integrated."
+    },
+    {
+      "id": "QUOTA-06",
+      "requirement": "Owner usage is unlimited",
+      "status": "verified",
+      "evidence_or_blocker": "The existing owner resolves unlimited under the live policy; existing owner/grant authority is retained."
+    },
+    {
+      "id": "QUOTA-07",
+      "requirement": "Only owners can configure staff usage limits through a complete administration flow",
+      "status": "partial",
+      "evidence_or_blocker": "RLS-protected limits and owner-only setter exist; custom limits resolve and staff self-escalation is rejected. Positive owner UI and customer-journey acceptance remain pending."
+    },
+    {
+      "id": "QUOTA-08",
+      "requirement": "Authorized test accounts have unlimited product usage without bypassing provider quotas",
+      "status": "verified",
+      "evidence_or_blocker": "Server-only app_metadata authorizes the synthetic test account; its genuine JWT usage view is unlimited. Editable user_metadata cannot grant the exception; provider HTTP limits remain enforced."
     }
   ]
 }

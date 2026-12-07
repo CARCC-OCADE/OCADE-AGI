@@ -4,9 +4,9 @@ import { handleOnlineIntelligence } from "./edge-handler.ts";
 import {
   DEFAULT_ONLINE_MODEL,
   PROVIDER_KEY_ENVIRONMENT,
-  PROVIDER_KEY_SLOTS,
   type ProviderKeySlot,
 } from "./online-models.ts";
+import { ProviderCredentials } from "./provider-credentials.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 
@@ -61,7 +61,6 @@ const PROVIDER_KEYS: Record<ProviderKeySlot, string> = {
   tertiary: Deno.env.get(PROVIDER_KEY_ENVIRONMENT.tertiary) ?? "",
 };
 
-const CONFIGURED_SLOTS = PROVIDER_KEY_SLOTS.filter((slot) => PROVIDER_KEYS[slot].length > 0);
 const GEMINI_MODEL = DEFAULT_ONLINE_MODEL;
 
 const allowedOrigins = new Set(
@@ -71,16 +70,15 @@ const allowedOrigins = new Set(
     .filter(Boolean),
 );
 
-Deno.serve((request) =>
-  handleOnlineIntelligence(request, {
+Deno.serve((request) => {
+  const credentials = new ProviderCredentials(PROVIDER_KEYS);
+
+  return handleOnlineIntelligence(request, {
     allowedOrigins,
-    providerReady: Boolean(
-      SUPABASE_URL &&
-      SUPABASE_PUBLISHABLE_KEY &&
-      SUPABASE_SERVICE_ROLE_KEY &&
-      CONFIGURED_SLOTS.length > 0,
-    ),
-    providerSlots: CONFIGURED_SLOTS,
+    get providerReady() {
+      return Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY && SUPABASE_SERVICE_ROLE_KEY && credentials.ready);
+    },
+    get providerSlots() { return credentials.slots; },
     /*
      * One structured health line per request -- PLAN.md Phase 16.
      *
@@ -101,7 +99,23 @@ Deno.serve((request) =>
 
       const { data, error } = await auth.auth.getUser(token);
 
-      return error || !data.user ? null : { userId: data.user.id };
+      if (error || !data.user) {return null;}
+
+      try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ocade_read_provider_key`, {
+          method: "POST", headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, "Content-Type": "application/json",
+            ...(!SUPABASE_SERVICE_ROLE_KEY.startsWith("sb_secret_") ? { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` } : {}) },
+          body: JSON.stringify({ p_user_id: data.user.id }), signal: AbortSignal.timeout(10000),
+        });
+
+        if (!response.ok) {throw new Error("Credential selection unavailable");}
+        const key: unknown = await response.json();
+
+        if (key !== null && typeof key !== "string") {throw new Error("Credential selection unavailable");}
+        credentials.selectCustomer(key);
+      } catch { credentials.unavailable(); }
+
+      return { userId: data.user.id };
     },
     async claimPermit({ userId, permit }) {
       const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ocade_claim_generation_transport`, {
@@ -166,7 +180,7 @@ Deno.serve((request) =>
           method: "POST",
           // The slot the handler chose. The key itself never leaves this file,
           // and never appears in a log line, a response or an error.
-          headers: { "Content-Type": "application/json", "x-goog-api-key": PROVIDER_KEYS[slot] },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": credentials.forSlot(slot) },
           body: JSON.stringify(body),
           signal,
         },
@@ -190,5 +204,5 @@ Deno.serve((request) =>
 
       return response;
     },
-  }),
-);
+  });
+});

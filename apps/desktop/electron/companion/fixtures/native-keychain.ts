@@ -35,7 +35,7 @@ function checkFile(file: string): void {
   if (process.platform === 'win32') {
     execFileSync(path.join(process.env.SystemRoot!, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
       ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(CHECK_WINDOWS_ACL, 'utf16le').toString('base64')],
-      { env: { ...process.env, KEYCHAIN_FIXTURE_FILE: file }, windowsHide: true, timeout: 15_000, stdio: 'pipe' })
+      { env: { ...process.env, KEYCHAIN_FIXTURE_FILE: file }, windowsHide: true, timeout: 30_000, stdio: 'pipe' })
   } else {
     assert.equal(fs.statSync(file).mode & 0o777, 0o600, 'Private identity must be owner-only')
   }

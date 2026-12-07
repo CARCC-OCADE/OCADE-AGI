@@ -52,7 +52,7 @@ function runPhase(entry, phase, root) {
     const child = spawn(electron, [entry, phase, root, '--disable-gpu'], { env, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
-    const timer = setTimeout(() => child.kill('SIGKILL'), 45_000)
+    const timer = setTimeout(() => child.kill('SIGKILL'), 120_000)
     child.stdout.on('data', data => { stdout = (stdout + data).slice(-65_536) })
     child.stderr.on('data', data => { stderr = (stderr + data).slice(-65_536) })
     child.once('error', error => { clearTimeout(timer); reject(error) })

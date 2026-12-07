@@ -1,5 +1,34 @@
 # Production execution progress
 
+## Approved quotas and protected BYOK — 7 December, 22:30 IST
+
+- Production intelligence is now version 16, with the same verified bundle as the protected
+  candidate. Owner/test-only key-management API version 1 is deployed. Customer BYOK UI and a
+  dedicated valid customer-key journey remain incomplete; ordinary customer access stays disabled.
+- Encrypted Vault round-trip/isolation/replacement/revocation tests pass. Actual invalid-key
+  requests refuse without using company credentials; revocation removes encrypted test secrets;
+  default model inference works again afterward. A real empty-204 transport bug is fixed.
+- Approved business policy is enforced by actual public Supabase permit functions: Free 28 Chat /
+  8 Work separately, weekly shared 228; Pro shared online 88 and weekly 828, INR 1888/month in
+  the usage view; independent Offline 100/unlimited guards. Rolled-back boundary tests also prove
+  duplicate execution/charge prevention and rejection of staff self-escalation. Owner and
+  server-authorized test exceptions are unlimited; editable customer metadata cannot grant them.
+- The new authenticated usage API returns percentages/reset times, but the main frontend still
+  displays legacy raw counts and old allowance labels. Offline customer-device allocation and
+  positive owner/staff UI acceptance remain pending.
+- Integration tracking adds the eight newly approved quota requirements: five backend requirements
+  verified, three incomplete. Combined scope is now 50 requirements: eight verified, 42 unfinished.
+  Original historical 663 counts remain 661 scoped / two aggregate records unfinished.
+- Full root JavaScript check passes 341 tests / one host skip, types and lint. Final transport and
+  preview changes separately pass 14 contracts, types and frozen Deno checks. All 23 repository
+  checks pass across 619 measured files. No secrets found in the new Supabase source scan.
+- Windows x64 native keychain verification passes. Linux proper-runtime installation and Windows
+  ARM cold-start corrections are implemented and await hosted rerun; no unsupported pass is claimed.
+- A temporary company-key copy route was rejected by automatic approval review and abandoned;
+  it was never deployed. Existing company keys remain server-side and unchanged. No R2 or staging
+  resources were touched, and no customer records were deleted. One tagged synthetic auth account
+  remains for final cleanup. Commercial launch is still not accepted.
+
 ## Production model repair — 7 December, 21:35 IST
 
 - Pushed repair `139771cdb3d58e2fdb4f36b33a3878f8514edaa5` independently matches origin.
