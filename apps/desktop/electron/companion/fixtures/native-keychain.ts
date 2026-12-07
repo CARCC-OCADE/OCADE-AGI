@@ -20,8 +20,8 @@ $ErrorActionPreference = 'Stop'
 $acl = Get-Acl -LiteralPath $env:KEYCHAIN_FIXTURE_FILE
 if (!$acl.AreAccessRulesProtected) { throw 'Identity ACL inherits permissions' }
 $allowed = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18', 'S-1-5-32-544')
-foreach ($rule in $acl.Access) {
-  $sid = $rule.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
+foreach ($rule in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+  $sid = $rule.IdentityReference.Value
   if ($rule.AccessControlType -eq 'Allow' -and $sid -notin $allowed) { throw 'Identity ACL allows another principal' }
 }
 `
@@ -75,12 +75,17 @@ async function main(): Promise<void> {
   const file = path.join(root, 'identity.json')
   const witnessFile = path.join(root, 'public-witness.json')
 
+  const checkpoint = (name: string) => process.stdout.write(`${JSON.stringify({ phase, checkpoint: name })}\n`)
   const phases: Record<string, () => void> = {
     create() {
       assert.equal(CompanionIdentity.open(file, safeStorage), null)
+      checkpoint('identity-create')
       const identity = CompanionIdentity.create(file, safeStorage)
+      checkpoint('device-register')
       identity.setDeviceId(randomUUID())
+      checkpoint('sign')
       fs.writeFileSync(witnessFile, JSON.stringify(signedWitness(identity)), { mode: 0o600 })
+      checkpoint('inspect-acl')
       checkFile(file)
     },
     restore() {
@@ -91,6 +96,7 @@ async function main(): Promise<void> {
       assert.equal(restored.deviceId, previous.deviceId)
       assert.equal(restored.publicKey, previous.publicKey)
       assert.ok(restored.timestamp > previous.timestamp, 'Restart must preserve the replay fence')
+      checkpoint('inspect-acl')
       checkFile(file)
     },
     revoke() {

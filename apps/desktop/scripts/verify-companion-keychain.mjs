@@ -59,6 +59,9 @@ function runPhase(entry, phase, root) {
     child.once('close', code => {
       clearTimeout(timer)
       if (code !== 0) {
+        const checkpoints = stdout.split('\n').map(line => { try { return JSON.parse(line) } catch { return null } })
+          .filter(value => value?.phase === phase && ['identity-create', 'device-register', 'sign', 'inspect-acl'].includes(value?.checkpoint))
+        console.error(`Native keychain last checkpoint: ${checkpoints.at(-1)?.checkpoint ?? 'startup'}`)
         console.error(stderr)
         reject(new Error(`Native keychain phase ${phase} failed`))
         return
