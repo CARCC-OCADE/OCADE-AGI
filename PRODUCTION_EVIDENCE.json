@@ -1525,6 +1525,16 @@
       "artifact": "serde-json-frozen-resolve.log",
       "sha256": "a0b59056ab8e149feb8e01b6231a5331184d792a1c8e97e0076fa50f122d7a47",
       "bytes": 70
+    },
+    {
+      "artifact": "account-portal-full-js-reaped.log",
+      "sha256": "20b70924e923aeb7f044b8b529fac9f429adf803fe76d809a51b3ea3ca69f62d",
+      "bytes": 61856
+    },
+    {
+      "artifact": "patched-installer-osv-receipt.json",
+      "sha256": "0565498d2a50943966b858942d2a2a29a4217b4fe23f51b39e4d8debf49ad0c1",
+      "bytes": 358
     }
   ],
   "updated": "2026-12-07"
