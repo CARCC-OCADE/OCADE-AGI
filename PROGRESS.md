@@ -8,8 +8,7 @@
 - Synthetic auth cleanup is complete. Independent checks show six original users, 42/42 public
   tables with RLS, zero key records and zero encrypted fixture secrets. Old test auth/key access
   is rejected, and credential/session files are removed.
-- Current native receipts pass Linux x64, Linux ARM64, Windows x64 and Intel macOS. ARM macOS is
-  queued; Windows ARM still times out during protected PowerShell creation and is not passed.
+- Current native receipts pass Linux x64, Linux ARM64, Windows x64 and both macOS architectures. Windows ARM still times out during protected PowerShell creation and is not passed.
 - Handoff prompt/report are refreshed. A hash-manifest partial-source archive is prepared for
   Claude; it contains no private auth/test-evidence files. Scanner flags were reviewed as
   non-secret request/storage identifiers, deterministic test data and public client keys.

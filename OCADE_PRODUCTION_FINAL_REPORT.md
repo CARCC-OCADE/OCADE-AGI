@@ -79,7 +79,7 @@ handles PostgREST's empty void responses, and never returns a full key. Customer
 Native Companion identities use P-256, OS encryption, protected files, signed/replay-fenced HTTPS exchanges,
 explicit consent and visible tray controls. No runtime developer setup is claimed solved by the connection foundation.
 Both Intel and ARM macOS keychain jobs pass. Windows x64 now passes restoration and revocation after graceful shutdown.
-Both Linux architectures and Windows x64 pass the current native keychain run. Intel macOS passes too; ARM macOS is queued. Windows ARM64 still times out during protected PowerShell file creation even at the bounded 30-second deadline; this requires diagnosis, not another unsupported pass claim.
+Both Linux architectures and Windows x64 pass the current native keychain run. Both Intel and ARM macOS pass too. Windows ARM64 still times out during protected PowerShell file creation even at the bounded 30-second deadline; this requires diagnosis, not another unsupported pass claim.
 No signed installer, pairing acceptance, complete uninstall/update journey or authorized remote task execution is claimed.
 
 ## Validation and security
