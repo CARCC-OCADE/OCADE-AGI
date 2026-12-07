@@ -582,3 +582,5 @@ Filelock requires a PM-owned lock update, release-age eligibility review and com
 - E2E lanes skip by applicability on this PR; a stable-release-candidate dispatch is needed to force them. Skipped is not PASS.
 
 - Account portal: 'Your computers' list + revoke (production RPCs recorded as 20261207191706, rolled-back SQL test passing); provider-keys body read bounded to 2048 bytes with test. Not deployed.
+
+- Portal render module + jsdom tests (12 passing), Help section, staff editor extraction. UI shard 3/8 regression (gateway.test.ts) fixed locally.

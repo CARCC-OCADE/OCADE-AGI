@@ -146,3 +146,10 @@ Not done / unresolved (not PASS):
 - Not production-ready; PR16 remains draft and unmerged.
 
 Additional: `pnpm deps hash` and `nix flake check` already failed on 87752879 (stale `nix/pnpm-deps-hash`; Nix unavailable here to recompute) - unresolved internal work. Supabase advisors: leaked-password protection disabled (owner dashboard setting), 16 RLS-no-policy INFO tables (service-only by design, unverified), SECURITY DEFINER-executable WARNs consistent with existing RPC pattern.
+
+## Continuation 2 (coding-only pass)
+
+- CodeQL on 21579340: high alerts cleared; 4 medium (test-script network-data-to-file warnings) remain; result `neutral`.
+- Desktop UI shard 3/8 failed on 21579340 because the format-string fix changed the shape of a logged line; the test now reads the full logged line (same contract) - local gateway/profile tests pass, full UI project run pending.
+- Added: portal 'Your computers' list/revoke (production RPCs `ocade_my_computers`, `ocade_revoke_my_computer`, SQL test passing), Help section, render module with 12 portal tests, bounded BYOK body read, opt-in Windows startup for the Companion. None deployed to ocade.in.
+- Still not done: Companion execution path, canonical-engine task integration, customer frontend, installers, native Windows-ARM/nix-hash CI failures, signing and live customer journeys. Not production-ready.
