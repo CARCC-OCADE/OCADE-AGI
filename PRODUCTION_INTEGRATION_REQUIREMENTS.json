@@ -103,7 +103,7 @@
       "id": "COMP-05",
       "requirement": "Tray lifecycle, active status, STOP, Pause, Take Over and Disconnect",
       "status": "partial",
-      "evidence_or_blocker": "Explicit native tray connection mode implemented with native consent and existing tray-host watcher; mocked UI cancellation verified. Task controls and real lifecycle acceptance remain pending."
+      "evidence_or_blocker": "Explicit native tray connection mode implemented with native consent and existing tray-host watcher; mocked UI cancellation verified. Task controls and real lifecycle acceptance remain pending. Audit 2026-12-07: tray menu already has status/task, STOP, Pause/Take Over, Resume, Disconnect; real-OS tray behaviour unverified; execution still refused."
     },
     {
       "id": "COMP-06",
@@ -132,8 +132,8 @@
     {
       "id": "COMP-10",
       "requirement": "Uninstall and optional startup consent",
-      "status": "pending",
-      "evidence_or_blocker": "Existing uninstall retained; Companion acceptance pending."
+      "status": "partial",
+      "evidence_or_blocker": "Windows-only opt-in 'Start when I sign in' tray item (off by default, consent dialog, cleared on Disconnect) with a contract test on Linux (item absent) ; Electron login-item args are Windows-only so macOS/Linux need a dedicated helper/service. Installer uninstall cleanup and clean-machine tests unverified."
     },
     {
       "id": "WEB-01",

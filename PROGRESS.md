@@ -576,3 +576,7 @@ Filelock requires a PM-owned lock update, release-age eligibility review and com
 - Deploy workflow `deploy-account-portal.yml` + `wrangler.jsonc` committed, never run (Cloudflare secrets unconfirmed; skips with warning). No R2, no Lovable.
 - chrono RUSTSEC-2026-0543: uncompiled optional lockfile dependency, informational, unpatched; no ignore added.
 - Unresolved: nix pnpm-deps-hash, complete required CI on new tip, Windows ARM keychain, signing, Google/email signup, BYOK valid-key, Companion command path (still refuses all commands).
+
+- Companion: opt-in Windows startup (consent dialog, off by default, removed on Disconnect). Tray controls audited. Not pushed until in-flight CI on d2354018 settles.
+- nix/pnpm-deps-hash: Nix is present but flake inputs 403 through this session's GitHub scope; owner/CI must run `nix run .#update-pnpm-lockfile`. Windows-ARM keychain: job log unreadable here; not diagnosed.
+- E2E lanes skip by applicability on this PR; a stable-release-candidate dispatch is needed to force them. Skipped is not PASS.
