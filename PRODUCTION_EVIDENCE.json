@@ -1445,6 +1445,21 @@
       "artifact": "byok-quota-secret-scan.log",
       "sha256": "d2b455339b8b6635a83e09d727e79d5785b22bb87d5bde2916451703bdd5d969",
       "bytes": 81
+    },
+    {
+      "artifact": "live-gemini-v16-receipt.json",
+      "sha256": "8ed7ac167b44dcc510e6e8f4d2a308a15afe3a00cef56b6540ffd690d5f3d052",
+      "bytes": 266
+    },
+    {
+      "artifact": "synthetic-account-cleanup-receipt.json",
+      "sha256": "c4f041d9f5fcf7aece9c4c01984d2e3e21fe1e93174f58506de497ff84ee53d7",
+      "bytes": 104
+    },
+    {
+      "artifact": "source-handoff-findings-classification.json",
+      "sha256": "de3d5eed1cd9d4938e03318feeb4b106635c1c17961024b71b0bf759a009061e",
+      "bytes": 2571
     }
   ],
   "updated": "2026-12-07"

@@ -6,7 +6,7 @@ There is no verified final release commit, signed Companion installer or demonst
 | Item | Actual status |
 | --- | --- |
 | Main | `9f6242b8a939002dfa8fce7856db3f0f710a5048`, independently read from origin. |
-| Repair branch | `fix/production-verification`; most recent published checkpoint before this report: `1aa635860e2badb371723bd2c01b49444774fac1`. Resolve the current branch tip for later work. |
+| Repair branch | `fix/production-verification`; verified code checkpoint: `bdee7e804f8cebeb8eb9e8664cc3af40fc169c8e`. Resolve the current branch tip for later work. |
 | PR | [#16](https://github.com/CARCC-OCADE/OCADE-AGI/pull/16), draft and unmerged. Branch protection and security gates remain enabled. |
 | Website | [ocade.in](https://ocade.in), existing Cloudflare `ocade-web` deployment. The complete customer frontend has not been rebuilt or redeployed. |
 | Database/auth/storage | Production Supabase `sazhgaisyhkdbrooycdv`. Staging was not used. |
@@ -79,7 +79,7 @@ handles PostgREST's empty void responses, and never returns a full key. Customer
 Native Companion identities use P-256, OS encryption, protected files, signed/replay-fenced HTTPS exchanges,
 explicit consent and visible tray controls. No runtime developer setup is claimed solved by the connection foundation.
 Both Intel and ARM macOS keychain jobs pass. Windows x64 now passes restoration and revocation after graceful shutdown.
-Linux sandbox installation and Windows ARM64 cold PowerShell startup corrections await fresh hosted verification.
+Both Linux architectures and Windows x64 pass the current native keychain run. Intel macOS passes too; ARM macOS is queued. Windows ARM64 still times out during protected PowerShell file creation even at the bounded 30-second deadline; this requires diagnosis, not another unsupported pass claim.
 No signed installer, pairing acceptance, complete uninstall/update journey or authorized remote task execution is claimed.
 
 ## Validation and security
@@ -97,9 +97,8 @@ No signed installer, pairing acceptance, complete uninstall/update journey or au
 
 ## Recovery, source and remaining limitations
 
-There are 42 public tables after additive key/staff-limit structures, with RLS on the new tables.
-Six original auth users are retained; one tagged synthetic ordinary test account remains pending final cleanup.
-Its credentials/sessions are private workspace fixtures. Test key rows and encrypted fixture secrets are removed.
+Independent catalog readback confirms 42 public tables, all 42 with RLS enabled.
+The tagged synthetic test account is deleted. Independent readback confirms six original auth users, zero customer credential rows and zero encrypted fixture secrets. Its old auth/user and key-management requests are denied; private credential/session files are removed.
 No obsolete customer schema or records were deleted. Complete database/storage restore verification is unfinished.
 
 Private evidence includes all 144 exported deployed Worker modules and executable intelligence source backups.
@@ -115,3 +114,10 @@ Signing-secret access and security-alert permissions remain external constraints
 
 Automatic approval review rejected a proposed temporary route that copied a company key into a test Vault record.
 That approach was abandoned and never deployed. No such route is present in the production code.
+
+## Handoff artifacts
+
+The repair code is pushed at `bdee7e804f8cebeb8eb9e8664cc3af40fc169c8e`. The final live v16 canary returns 200 with real tokens, usage and the OCADE identity; all seven executable files match production readback exactly.
+Current hosted receipts also pass Deno frozen verification, public endpoint smoke, Windows SDK, Termux and the sandbox image. Required CI and OSV remain incomplete/failed; no merge or launch is accepted.
+
+A local handoff archive, `/workspace/ocade-evidence/OCADE_PARTIAL_SOURCE_HANDOFF.tar.gz`, contains 645 recovered frontend/export files with individual hashes. It is a partial source aid, not a full website/database backup. Fourteen raw scanner flags were reviewed as synthetic request identifiers, a browser-storage key, deterministic test data and intentionally public Supabase client keys; no scanner rule was disabled. The archive excludes private test evidence and credential/session files.
