@@ -54,8 +54,8 @@
     {
       "id": "INFRA-09",
       "requirement": "Correct repository and verified-main automatic deployment",
-      "status": "pending",
-      "evidence_or_blocker": "ocade-web has no Workers Builds trigger. Repository has no Cloudflare application config."
+      "status": "partial",
+      "evidence_or_blocker": "Workflow .github/workflows/deploy-account-portal.yml and apps/account-portal/wrangler.jsonc (main-only deploy/rollback, --keep-vars, workers_dev/previews off, route ocade.in/account/*) are committed but NEVER RUN: repository secrets CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID are not confirmed (Actions secrets API refused from this session) and the step skips with a warning without them. ocade-web has no verified-main deploy and its customer source is not in the repository (needs owner)."
     },
     {
       "id": "INFRA-10",
@@ -211,7 +211,7 @@
       "id": "QA-04",
       "requirement": "Security disposition and dependency verification",
       "status": "partial",
-      "evidence_or_blocker": "Hosted OSV reduced 32 advisories to one inactive chrono maintenance finding. npm audit zero. CodeQL alert API 403. Full security disposition incomplete."
+      "evidence_or_blocker": "CodeQL on 87752879 reported 13 high/4 medium: production-code items fixed in 904a4472 (tainted format strings, Companion identity file race, URL-anchor test) plus mock-provider-config race; remaining flagged items are test-only fixtures (product-builders.test.mjs races, network-data-to-file in test smoke scripts) and need CodeQL re-run/owner disposition. chrono RUSTSEC-2026-0543 is informational 'unmaintained' (all versions), present only as an uncompiled optional dependency in Cargo.lock (cargo tree -i chrono over all targets prints nothing; pulled via serde_with<-tauri-utils); no patched release exists; no OSV ignore added; OSV still fails pending owner decision. Dependabot/code-scanning alert APIs return 403."
     },
     {
       "id": "QA-05",
@@ -295,7 +295,7 @@
       "id": "QUOTA-07",
       "requirement": "Only owners can configure staff usage limits through a complete administration flow",
       "status": "partial",
-      "evidence_or_blocker": "RLS-protected limits and owner-only setter exist; custom limits resolve and staff self-escalation is rejected. Positive owner UI and customer-journey acceptance remain pending."
+      "evidence_or_blocker": "Added public.ocade_owner_staff_limits (additive, owner-only; applied to production) with a rolled-back production SQL test (supabase/tests/owner_staff_limits.sql) covering owner list/edit, non-staff target refusal, staff/customer denial; account portal gains an owner-only staff limits editor with strict numeric validation (unit-tested). NOT deployed to ocade.in/account and no live owner-browser acceptance yet."
     },
     {
       "id": "QUOTA-08",
