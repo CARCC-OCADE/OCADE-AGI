@@ -1,6 +1,9 @@
 name: Diagnose role revocation (temporary)
 on:
   workflow_dispatch:
+  push:
+    branches: ['claude/eloquent-rubin-11ersh']
+    paths: ['.github/workflows/diag-role-revocation.yml']
 permissions:
   contents: read
 jobs:
