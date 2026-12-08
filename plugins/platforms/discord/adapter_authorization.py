@@ -29,6 +29,8 @@ class DiscordAuthorizationMixin:
             return roles, guild_id
 
         roles, guild_id = policy()
+        import os as _os, sys as _sys  # DIAG-TEMP
+        if _os.environ.get('OCADE_DIAG_ROLES'): print('DIAG entry policy', sorted(roles), guild_id, file=_sys.stderr)  # DIAG-TEMP
         if not roles or guild_id is None or self._client is None:
             return False
         try:
@@ -49,6 +51,7 @@ class DiscordAuthorizationMixin:
         from ocade_constants import get_ocade_home
         with _profile_runtime_scope(get_ocade_home()):
             current_policy = policy()
+        if _os.environ.get('OCADE_DIAG_ROLES'): print('DIAG exit policy', sorted(current_policy[0]), current_policy[1], 'client_same', self._client is client, file=_sys.stderr)  # DIAG-TEMP
         if self._client is not client or current_policy != (roles, guild_id):
             return False
         return (member.id == uid and member.guild.id == int(guild_id)
