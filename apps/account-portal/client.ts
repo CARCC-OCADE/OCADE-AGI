@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
-import { computerCard as drawComputer, renderUsage as drawUsage, hasUnsavedStaffEdits, STAFF_FIELDS, staffRow } from './render'
-import { type Computer, parseLimit, type StaffLimits, type UsageView } from './view'
+import { clearAccountView, computerCard as drawComputer, renderUsage as drawUsage, hasUnsavedStaffEdits, STAFF_FIELDS, staffRow } from './render'
+import { type Computer, isConnectionFailure, parseLimit, RefreshGate, type StaffLimits, type UsageView } from './view'
 
 function element<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id)
@@ -15,11 +15,13 @@ function text(id: string, value: string): void { element(id).textContent = value
 
 function show(id: string, visible: boolean): void { element(id).hidden = !visible }
 let client: SupabaseClient
-let refreshing = false
+const gate = new RefreshGate()
 let busy = false
 
-async function refreshKeys(): Promise<void> {
+async function refreshKeys(token?: number): Promise<void> {
   const { data, error } = await client.functions.invoke('ocade-provider-keys', { method: 'GET' })
+
+  if (token !== undefined && !gate.current(token)) {return}
 
   if (error) {
     show('keys', false)
@@ -35,22 +37,28 @@ async function refreshKeys(): Promise<void> {
 }
 
 async function revokeComputer(computer: Computer, button: HTMLButtonElement): Promise<void> {
+  const account = gate.account
   button.disabled = true
 
   try {
     const { data, error } = await client.rpc('ocade_revoke_my_computer', { p_device: computer.id })
 
+    if (account !== gate.account) {return}
+
     if (error) {throw new Error('Refused')}
     text('computer-message', data === true ? `${computer.name} was revoked.` : `${computer.name} was already revoked.`)
     await refreshComputers()
   } catch {
+    if (account !== gate.account) {return}
     text('computer-message', 'The computer could not be revoked. Refresh and retry.')
     button.disabled = false
   }
 }
 
-async function refreshComputers(): Promise<void> {
+async function refreshComputers(token?: number): Promise<void> {
   const { data, error } = await client.rpc('ocade_my_computers')
+
+  if (token !== undefined && !gate.current(token)) {return}
 
   if (error || !Array.isArray(data)) {
     show('computers', false)
@@ -71,22 +79,28 @@ async function refreshComputers(): Promise<void> {
 }
 
 async function saveStaff(entry: StaffLimits, form: HTMLElement, values: Record<string, string>, save: HTMLButtonElement): Promise<void> {
+  const account = gate.account
   save.disabled = true
 
   try {
     const [chat, work, shared, weekly, offline] = STAFF_FIELDS.map(([field, , required]) => parseLimit(values[field], required))
     const { error } = await client.rpc('ocade_set_staff_usage_limits', { target_user: entry.user_id, chat_session: chat, work_session: work, shared_session: shared, weekly, offline_session: offline })
 
+    if (account !== gate.account) {return}
+
     if (error) {throw new Error('Refused')}
     form.dataset.dirty = ''
     text('staff-message', `Saved limits for ${entry.email}.`)
   } catch (error) {
+    if (account !== gate.account) {return}
     text('staff-message', error instanceof Error && error.message !== 'Refused' ? error.message : 'The limits could not be saved. Refresh and retry.')
   } finally { save.disabled = false }
 }
 
-async function refreshStaff(): Promise<void> {
+async function refreshStaff(token?: number): Promise<void> {
   const { data, error } = await client.rpc('ocade_owner_staff_limits')
+
+  if (token !== undefined && !gate.current(token)) {return}
 
   if (error || !Array.isArray(data)) {
     show('staff', false)
@@ -102,35 +116,51 @@ async function refreshStaff(): Promise<void> {
   show('staff', true)
 }
 
-async function refresh(): Promise<void> {
-  if (refreshing) {return}
-  refreshing = true
+async function refresh(supersede = false): Promise<void> {
+  const token = gate.begin(supersede)
+
+  if (token === null) {return}
 
   try {
     const { data, error } = await client.auth.getUser()
 
-    if (error || !data.user) {
-      show('usage', false); show('keys', false); show('signin', true)
-      text('account', ''); text('notice', 'Sign in in the new tab, then return here. Your account refreshes automatically.');
+    if (!gate.current(token)) {return}
 
- return
+    // Offline is not signed out: keep what is shown and say the connection is the problem.
+    if (isConnectionFailure(error)) {
+      text('notice', 'You appear to be offline, or OCADE cannot be reached. What you see may be out of date. Reconnect and choose Refresh.')
+
+      return
     }
 
+    if (error || !data.user) {
+      gate.switched(null)
+      clearAccountView(document); show('signin', true)
+      text('notice', 'Sign in in the new tab, then return here. Your account refreshes automatically.')
+
+      return
+    }
+
+    // Another account must never see the previous one's details, drafts or unsaved key.
+    if (gate.switched(data.user.id)) {clearAccountView(document)}
     show('signin', false); text('account', data.user.email ?? 'Signed in')
     const usage = await client.rpc('ocade_my_usage')
 
+    if (!gate.current(token)) {return}
+
     if (usage.error || !usage.data) {throw new Error('Usage unavailable')}
     drawUsage(document, usage.data as UsageView); text('notice', '')
-    await refreshKeys()
-    await refreshComputers()
-    await refreshStaff()
-  } catch { text('notice', 'Account details could not be loaded. Please refresh or sign in again.') }
-  finally { refreshing = false }
+    await refreshKeys(token)
+    await refreshComputers(token)
+    await refreshStaff(token)
+  } catch { if (gate.current(token)) {text('notice', 'Account details could not be loaded. Please refresh or sign in again.')} }
+  finally { gate.end(token) }
 }
 
 async function updateKey(method: 'POST' | 'DELETE'): Promise<void> {
   if (busy) {return}
   busy = true
+  const account = gate.account
   element<HTMLButtonElement>('save-key').disabled = true
   element<HTMLButtonElement>('remove-key').disabled = true
   const input = element<HTMLInputElement>('provider-key')
@@ -140,10 +170,12 @@ async function updateKey(method: 'POST' | 'DELETE'): Promise<void> {
   try {
     const result = await client.functions.invoke('ocade-provider-keys', { method, ...(method === 'POST' ? { body: { key } } : {}) })
 
+    if (account !== gate.account) {return}
+
     if (result.error) {throw new Error('Key operation refused')}
     text('key-message', method === 'POST' ? 'Your key is connected.' : 'Personal key disconnected. Included access is now selected.')
     await refreshKeys()
-  } catch { text('key-message', 'The request could not be confirmed. Refresh key status before retrying.'); await refreshKeys() }
+  } catch { if (account === gate.account) { text('key-message', 'The request could not be confirmed. Refresh key status before retrying.'); await refreshKeys() } }
   finally { busy = false; element<HTMLButtonElement>('save-key').disabled = false; element<HTMLButtonElement>('remove-key').disabled = false }
 }
 
@@ -161,7 +193,7 @@ async function boot(): Promise<void> {
     if (window.confirm('Disconnect your personal key and return to OCADE included access?')) {void updateKey('DELETE')}
   })
   window.addEventListener('focus', () => { void refresh() })
-  client.auth.onAuthStateChange(() => { setTimeout(() => { void refresh() }, 0) })
+  client.auth.onAuthStateChange(() => { setTimeout(() => { void refresh(true) }, 0) })
   await refresh()
 }
 

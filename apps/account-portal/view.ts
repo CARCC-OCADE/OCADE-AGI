@@ -81,3 +81,52 @@ export function computerStatus(computer: Computer, now: number): 'revoked' | 'on
 }
 
 export const COMPUTER_STATUS_LABEL = { revoked: 'Revoked', online: 'Online', offline: 'Offline', 'never-connected': 'Waiting for first connection' } as const
+
+/**
+ * Orders account refreshes. A refresh started by a sign-in, sign-out or account change supersedes
+ * any refresh still in flight, whose late responses must not repaint the page; an ordinary
+ * refresh (focus, Refresh button) never interrupts one that is already running.
+ */
+export class RefreshGate {
+  private generation = 0
+  private running = false
+  private userId: string | null | undefined
+  private epoch = 0
+
+  begin(supersede: boolean): number | null {
+    if (this.running && !supersede) { return null }
+
+    this.running = true
+
+    return ++this.generation
+  }
+
+  current(token: number): boolean { return token === this.generation }
+
+  end(token: number): void {
+    if (this.current(token)) { this.running = false }
+  }
+
+  /** Changes whenever the signed-in account changes; an action started under another value must not paint. */
+  get account(): number { return this.epoch }
+
+  /** True when this account differs from the one last seen; sign-out (null) counts as a change. */
+  switched(userId: string | null): boolean {
+    const changed = this.userId !== undefined && this.userId !== userId
+
+    this.userId = userId
+
+    if (changed) { this.epoch++ }
+
+    return changed
+  }
+}
+
+/** A request that never reached Supabase (offline, DNS, timeout) says nothing about who is signed in. */
+export function isConnectionFailure(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) { return false }
+
+  const { name, status } = error as { name?: unknown; status?: unknown }
+
+  return name === 'AuthRetryableFetchError' || status === 0
+}
