@@ -10,6 +10,7 @@ import { watchLinuxTrayHost } from '../tray-host'
 import { COMPANION_ORIGIN, CompanionClient, type ComputerConnection } from './client'
 import { CompanionError } from './error'
 import { CompanionIdentity } from './identity'
+import { readRunMode, type RunMode, shouldQuitAfterTask, writeRunMode } from './run-mode'
 
 // Electron honours login-item `args` only on Windows; elsewhere the item would start the full
 // Desktop, so consented startup is offered on Windows alone.
@@ -31,7 +32,10 @@ class CompanionTray {
   private connection: ComputerConnection | null = null
   private status = 'Not connected'
 
-  constructor(private readonly identityFile: string) {}
+  private mode: RunMode
+  private wasBusy = false
+
+  constructor(private readonly identityFile: string, private readonly modeFile: string) { this.mode = readRunMode(modeFile) }
 
   async start(): Promise<void> {
     if (process.platform === 'linux') {
@@ -94,6 +98,9 @@ class CompanionTray {
       ...(STARTUP_SUPPORTED ? [{ label: 'Start when I sign in', type: 'checkbox' as const, checked: startsAtLogin(),
         enabled: Boolean(this.client) && !this.operation, click: () => void this.action(() => this.toggleStartup()) }] : []),
       { type: 'separator' },
+      { label: 'Stay in tray: always on', type: 'radio' as const, checked: this.mode === 'always-on', click: () => this.setMode('always-on') },
+      { label: 'Leave tray after each task', type: 'radio' as const, checked: this.mode === 'per-task', click: () => this.setMode('per-task') },
+      { type: 'separator' },
       { label: 'Disconnect', enabled: fs.existsSync(this.identityFile) && !this.operation,
         click: () => void this.action(() => this.disconnect()) },
       { label: 'Quit', click: () => app.quit() }
@@ -150,6 +157,12 @@ class CompanionTray {
     void this.poll()
   }
 
+  private setMode(mode: RunMode): void {
+    this.mode = mode
+    writeRunMode(this.modeFile, mode)
+    this.render()
+  }
+
   private async toggleStartup(): Promise<void> {
     if (startsAtLogin()) {
       app.setLoginItemSettings({ openAtLogin: false, args: STARTUP_ARGS })
@@ -181,7 +194,16 @@ class CompanionTray {
 
       if (generation !== this.generation || this.closing) { return }
 
+      const quitNow = shouldQuitAfterTask(this.mode, this.wasBusy, connection.busy)
+      this.wasBusy = connection.state === 'connected' && connection.busy
       this.connection = connection
+
+      if (quitNow) {
+        app.quit()
+
+        return
+      }
+
       this.status = {
         pending: 'Waiting for account approval', connected: 'Connected — remote actions unavailable',
         revoked: 'Access revoked — disconnect before pairing again', expired: 'Pairing expired — disconnect and try again'
@@ -251,7 +273,7 @@ export async function startCompanion(): Promise<void> {
   }
 
   await app.whenReady()
-  const companion = new CompanionTray(path.join(directory, 'identity.json'))
+  const companion = new CompanionTray(path.join(directory, 'identity.json'), path.join(directory, 'run-mode.json'))
 
   try {
     await companion.start()
