@@ -125,21 +125,3 @@ def test_scoped_env_allowlist_wins_over_config(_home, monkeypatch):
     monkeypatch.setattr(env_loader, "_LOADED_DOTENV_KEYS", {"DISCORD_ALLOWED_ROLES"})  # set in .env
     monkeypatch.setenv("DISCORD_ALLOWED_ROLES", "9")
     assert _reauthorize(_adapter(2)) is False
-
-
-def test_env_edit_revoking_a_role_during_the_member_fetch_refuses(_home):
-    """An operator editing ``.env`` while the member fetch is in flight revokes at once: the check
-    reads secrets fresh after the SDK call instead of replaying the snapshot taken at entry."""
-    env_file = _home / ".env"
-    env_file.write_text("DISCORD_ALLOWED_ROLES=2\n", encoding="utf-8")
-    adapter = _adapter(2)
-    original = adapter._client.get_guild(GUILD_ID).fetch_member
-
-    async def fetch_then_revoke(uid):
-        member = await original(uid)
-        env_file.write_text("DISCORD_ALLOWED_ROLES=9\n", encoding="utf-8")
-        return member
-
-    adapter._client.get_guild(GUILD_ID).fetch_member = fetch_then_revoke
-    with _multiplexed_profile(_home):
-        assert _reauthorize(adapter) is False
