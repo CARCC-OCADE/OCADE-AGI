@@ -6,6 +6,7 @@ import {
 
 import { type MockBackendFixture, setupMockBackend, waitForAppReady } from './fixtures'
 import { expect, test } from './test'
+import { CLASSIC_SHELL } from './ui-preferences-seed'
 
 // #92760 "thinks then never speaks": when a member's backend fails the turn
 // (bad credentials, provider refusal), the gateway keeps the failed turn under
@@ -64,7 +65,7 @@ async function createRoom(page: MockBackendFixture['page']) {
 }
 
 test.beforeEach(async () => {
-  fixture = await setupMockBackend()
+  fixture = await setupMockBackend({ uiPreferences: CLASSIC_SHELL })
   await waitForAppReady(fixture, 120_000)
 })
 

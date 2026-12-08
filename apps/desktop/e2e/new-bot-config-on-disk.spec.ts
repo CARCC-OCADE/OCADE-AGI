@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { type MockBackendFixture, setupMockBackend, waitForAppReady } from './fixtures'
 import { expect, test } from './test'
+import { CLASSIC_SHELL } from './ui-preferences-seed'
 
 // A bot created from the New Bot dialog WITHOUT a clone source (the "inherited
 // from launch profile" path) must land on disk with a usable `model:` block in
@@ -26,11 +27,11 @@ async function openBots(page: Page): Promise<void> {
 }
 
 test.beforeAll(async () => {
-  fixture = await setupMockBackend()
+  fixture = await setupMockBackend({ uiPreferences: CLASSIC_SHELL })
   await waitForAppReady(fixture, 120_000)
 })
 
-// eslint-disable-next-line no-empty-pattern
+ 
 test.afterEach(async ({}, info) => {
   if (!fixture) {
     return
