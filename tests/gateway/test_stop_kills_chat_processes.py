@@ -73,7 +73,8 @@ async def test_stop_kills_a_process_a_subagent_handed_back_to_this_chat(monkeypa
             f"now={process_registry._safe_host_start_time(mine.pid)} "
             f"alive={process_registry._is_host_pid_alive(mine.pid)} "
             f"ours={process_registry._host_pid_is_ours(mine.pid, mine.host_start_time)} "
-            f"handle_running={mine.process.poll() is None}"
+            f"handle_running={mine.process.poll() is None} returncode={mine.process.returncode} "
+            f"exit_code={mine.exit_code} output={str(getattr(mine, 'output_buffer', ''))[-200:]!r}"
         )
         assert _status(mine_sid) == ["exited"]
         assert _status(other_sid) == ["running"]
