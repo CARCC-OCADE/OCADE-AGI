@@ -14,9 +14,9 @@ function posixSplit(input: string): string[] {
     const c = input[i]
 
     if (quoted) {
-      if (c === '"') quoted = false
-      else if (c === '\\' && (input[i + 1] === '\\' || input[i + 1] === '"')) current += input[++i]
-      else current += c
+      if (c === '"') {quoted = false}
+      else if (c === '\\' && (input[i + 1] === '\\' || input[i + 1] === '"')) {current += input[++i]}
+      else {current += c}
     } else if (c === '"') {
       quoted = true
       inWord = true
@@ -24,7 +24,7 @@ function posixSplit(input: string): string[] {
       current += input[++i] ?? ''
       inWord = true
     } else if (/\s/.test(c)) {
-      if (inWord) words.push(current)
+      if (inWord) {words.push(current)}
       current = ''
       inWord = false
     } else {
@@ -33,8 +33,9 @@ function posixSplit(input: string): string[] {
     }
   }
 
-  if (quoted) throw new Error('unbalanced quote')
-  if (inWord) words.push(current)
+  if (quoted) {throw new Error('unbalanced quote')}
+
+  if (inWord) {words.push(current)}
 
   return words
 }
