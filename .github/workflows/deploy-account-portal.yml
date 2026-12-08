@@ -20,7 +20,7 @@ on:
         default: false
         type: boolean
       preflight:
-        description: 'Check the Cloudflare token and rollback readiness only; never deploys or rolls back'
+        description: 'Run the preflight gate only; never deploys or rolls back'
         required: false
         default: false
         type: boolean
@@ -64,19 +64,25 @@ jobs:
           else
             echo "::warning::Cloudflare secrets are not configured; the account portal was built but NOT deployed."
           fi
-      - name: Preflight (read-only, prints pass or fail only)
-        if: steps.cf.outputs.ready == 'true' && inputs.preflight
+      - name: Preflight gate (read-only, prints pass or fail only)
+        if: steps.cf.outputs.ready == 'true'
         working-directory: apps/account-portal
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")
-          echo "token verify: HTTP $code"
-          test "$code" = 200
+          # Runs before every deploy or rollback: a bad token or a missing rollback target stops the job here.
+          verified=no
+          for endpoint in "accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify" "user/tokens/verify"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/$endpoint")
+            echo "token verify (${endpoint%%/*}): HTTP $code"
+            if [ "$code" = 200 ]; then verified=yes; break; fi
+          done
+          test "$verified" = yes
           count=$(npm exec --yes --package=wrangler@4.166.0 -- wrangler deployments list --json 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d).length))')
-          echo "previous deployments available for rollback: $count"
-          test "$count" -ge 2
+          echo "deployments available for rollback: $count"
+          # A deploy needs the live version to roll back to (1); a rollback needs one more (2).
+          test "$count" -ge "${{ inputs.rollback && 2 || 1 }}"
       - name: Deploy
         if: steps.cf.outputs.ready == 'true' && !inputs.rollback && !inputs.preflight
         working-directory: apps/account-portal
