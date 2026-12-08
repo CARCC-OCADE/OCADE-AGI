@@ -1160,7 +1160,7 @@ def _processes_with_ocade_home_under(roots) -> list[int]:
             continue
         try:
             home = proc.environ().get("OCADE_HOME")
-        except (psutil.Error, OSError):
+        except (psutil.Error, OSError, SystemError):  # macOS: psutil leaks SystemError when KERN_PROCARGS2 is denied
             continue
         if not home:
             continue
