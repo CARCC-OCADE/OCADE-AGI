@@ -86,3 +86,9 @@ test('the help section is static, makes no download claims, and keeps legal link
   expect(html).not.toMatch(/\.(exe|msi|dmg|pkg|appimage|deb)\b/i)
   expect(html).toContain('does not run actions on your computer yet')
 })
+
+test('the Connect button is only the pairing link and offers no download', async () => {
+  const html = await (await worker.fetch(new Request(origin + '/account/usage'), env)).text()
+  expect(html).toContain('href="ocade-companion://connect"')
+  expect(html).toContain('nothing to download here')
+})

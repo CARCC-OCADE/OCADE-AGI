@@ -21,6 +21,11 @@ function startsAtLogin(): boolean {
   return STARTUP_SUPPORTED && app.getLoginItemSettings({ args: STARTUP_ARGS }).openAtLogin
 }
 
+/** Only the exact pairing link counts; any other argument, host or scheme is ignored. */
+export function isConnectLink(argument: string): boolean {
+  return argument === 'ocade-companion://connect'
+}
+
 class CompanionTray {
   private tray: Tray | null = null
   private client: CompanionClient | null = null
@@ -105,6 +110,11 @@ class CompanionTray {
         click: () => void this.action(() => this.disconnect()) },
       { label: 'Quit', click: () => app.quit() }
     ]))
+  }
+
+  /** A website Connect button opens this link; the same consent dialog as the tray item still runs. */
+  openConnectLink(): void {
+    if (!this.client) { void this.action(() => this.connect()) }
   }
 
   private async action(operation: () => Promise<void>): Promise<void> {
@@ -266,6 +276,8 @@ export async function startCompanion(): Promise<void> {
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 })
   app.setPath('userData', directory)
 
+  const connectLink = (args: readonly string[]) => args.some(isConnectLink)
+
   if (!app.requestSingleInstanceLock()) {
     app.quit()
 
@@ -275,8 +287,13 @@ export async function startCompanion(): Promise<void> {
   await app.whenReady()
   const companion = new CompanionTray(path.join(directory, 'identity.json'), path.join(directory, 'run-mode.json'))
 
+  app.setAsDefaultProtocolClient('ocade-companion')
+  app.on('second-instance', (_event, args) => { if (connectLink(args)) { companion.openConnectLink() } })
+
   try {
     await companion.start()
+
+    if (connectLink(process.argv)) { companion.openConnectLink() }
   } catch (error) {
     companion.close()
 

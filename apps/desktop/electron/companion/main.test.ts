@@ -22,7 +22,8 @@ vi.mock('electron', () => ({
     getAppPath: () => path.resolve(import.meta.dirname, '../..'),
     requestSingleInstanceLock: () => true,
     whenReady: async () => {},
-    on: (_event: string, callback: () => void) => { native.quit = callback },
+    on: (event: string, callback: () => void) => { if (event === 'before-quit') { native.quit = callback } },
+    setAsDefaultProtocolClient: () => true,
     quit: () => native.quit?.(),
     getLoginItemSettings: () => ({ openAtLogin: native.startup }),
     setLoginItemSettings: (settings: { openAtLogin: boolean }) => { native.startup = settings.openAtLogin }
@@ -86,5 +87,14 @@ test('consented startup is offered only where it can launch the Companion, off b
   } finally {
     native.quit?.()
     fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('only the exact pairing link is accepted from the website', async () => {
+  const { isConnectLink } = await import('./main')
+  expect(isConnectLink('ocade-companion://connect')).toBe(true)
+
+  for (const other of ['ocade-companion://connect?x=1', 'ocade-companion://run', 'https://ocade.in', '--companion']) {
+    expect(isConnectLink(other)).toBe(false)
   }
 })
