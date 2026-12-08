@@ -8,6 +8,7 @@ import { openSession } from '@/app/open-session'
 import { commandFocusedTerminal, wordEraseFocusedTerminal } from '@/app/right-sidebar/terminal/terminal-context-menu'
 import { openConnectionDoneLink } from '@/components/assistant-ui/connector-tool'
 import { $diskPluginsScanPending } from '@/contrib/runtime-loader'
+import { formatBlueprintSlot } from '@/lib/blueprint-slot'
 import { resolveDeepLinkAction } from '@/lib/deeplink-routes'
 import { pathFromOcadeDeepLink, resolveOcadeOpenPath } from '@/lib/ocade-open-target'
 import { storedSessionIdForNotification } from '@/lib/session-ids'
@@ -550,11 +551,7 @@ export function useDesktopIntegrations({
 
       if (action.type === 'composer-blueprint') {
         const slots = Object.entries(action.params || {})
-          .map(([k, v]) => {
-            const sval = /\s/.test(v) ? `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : v
-
-            return `${k}=${sval}`
-          })
+          .map(([k, v]) => formatBlueprintSlot(k, v))
           .join(' ')
 
         const command = `/blueprint ${action.name}${slots ? ' ' + slots : ''}`
