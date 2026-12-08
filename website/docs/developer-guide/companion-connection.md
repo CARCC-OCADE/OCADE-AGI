@@ -59,3 +59,8 @@ keyrings, and cancellation of the native consent dialog. Mock native UI and test
 keystores do not establish OS-keychain or clean-machine acceptance. Signed
 installers, live account pairing, key rotation, updates, startup consent and
 website-to-computer execution still require verification before customer release.
+
+## Tray run mode and website pairing link
+
+- The tray offers **Stay in tray: always on** (default) and **Leave tray after each task**. The choice is stored in `run-mode.json` beside the identity file. Per-task mode quits the Companion when a task it was showing ends. The current build executes no remote actions, so this only takes effect once a task state is reported.
+- `ocade-companion://connect` (the portal's "Connect this computer" link) starts the Companion if needed and opens the same consent dialog as the tray item. It never pairs without that dialog, and any other link is ignored. Protocol registration needs an installed build; no installer is published yet.
