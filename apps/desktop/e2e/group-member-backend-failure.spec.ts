@@ -55,7 +55,7 @@ async function createRoom(page: MockBackendFixture['page']) {
   await dialog.getByRole('textbox', { name: 'Group name' }).fill(ROOM)
   await dialog.getByRole('button', { name: 'Create group (2)' }).click()
 
-  const groupTab = page.getByRole('tab', { name: new RegExp(`${ROOM} Close`) })
+  const groupTab = page.getByRole('tab', { name: ROOM, exact: true })
   const groupComposer = page.getByRole('textbox', { name: `Message ${ROOM}` }).filter({ visible: true })
   await expect(groupTab).toBeVisible({ timeout: 20_000 })
   await expect(groupTab).toHaveAttribute('aria-selected', 'true')
@@ -86,7 +86,7 @@ test('a member whose backend fails the turn is reported at once, not read as bus
   // The gateway has failed the turn; the room must say so within the base
   // turn timeout instead of extending the deadline on the retained snapshot.
   const activity = page.getByRole('button', { name: /^Activity/ })
-  const groupTab = page.getByRole('tab', { name: new RegExp(`${ROOM} Close`) })
+  const groupTab = page.getByRole('tab', { name: ROOM, exact: true })
 
   await expect(async () => {
     // A just-created bot's background intro turn can front that bot's chat
@@ -126,7 +126,7 @@ test('a member that fails after pre-tool text is reported, and that text is not 
   await groupComposer.press('Enter')
 
   const activity = page.getByRole('button', { name: /^Activity/ })
-  const groupTab = page.getByRole('tab', { name: new RegExp(`${ROOM} Close`) })
+  const groupTab = page.getByRole('tab', { name: ROOM, exact: true })
 
   await expect(async () => {
     if ((await groupTab.getAttribute('aria-selected')) !== 'true') {

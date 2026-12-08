@@ -90,7 +90,7 @@ async function createRoom(page: MockBackendFixture['page']) {
   await dialog.getByRole('textbox', { name: 'Group name' }).fill('Programmer, Reviewer')
   await dialog.getByRole('button', { name: 'Create group (2)' }).click()
 
-  const groupTab = page.getByRole('tab', { name: /Programmer, Reviewer Close/ })
+  const groupTab = page.getByRole('tab', { name: 'Programmer, Reviewer', exact: true })
   const groupComposer = page.getByRole('textbox', { name: 'Message Programmer, Reviewer' }).filter({ visible: true })
   await expect(groupTab).toBeVisible({ timeout: 20_000 })
   await expect(groupTab).toHaveAttribute('aria-selected', 'true')

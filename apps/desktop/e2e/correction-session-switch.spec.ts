@@ -11,7 +11,6 @@ import { CORRECTION_SWITCH_TRIGGER, MOCK_REPLY } from '../../../tests-js/scripts
 
 import { type MockBackendFixture, setupMockBackend, waitForAppReady } from './fixtures'
 import { expect, type Page, test } from './test'
-import { CLASSIC_SHELL } from './ui-preferences-seed'
 
 const OTHER_SESSION_PROMPT = 'E2E persisted session used for a warm resume.'
 const ORIGINAL_PROMPT = `${CORRECTION_SWITCH_TRIGGER}: original prompt must remain singular after a correction.`
@@ -184,7 +183,6 @@ test.describe('correction session switch', () => {
 
   test.beforeEach(async () => {
     fixture = await setupMockBackend({
-      uiPreferences: CLASSIC_SHELL,
       mockServer: { holdFirstStreamForPrompt: INFERENCE_SWITCH_TRIGGER },
     })
     await waitForAppReady(fixture, 120_000)
