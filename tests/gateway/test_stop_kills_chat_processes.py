@@ -68,13 +68,13 @@ async def test_stop_kills_a_process_a_subagent_handed_back_to_this_chat(monkeypa
     other = process_registry.spawn_local("sleep 300", session_key=other_sid)
     try:
         reply = await runner._handle_stop_command(event)
-        assert "background process" in str(reply), {
-            "reply": reply,
-            "pid": mine.pid,
-            "recorded_start": mine.host_start_time,
-            "current_start": process_registry._safe_host_start_time(mine.pid),
-            "owned_handle_running": mine.process.poll() is None,
-        }
+        assert "background process" in str(reply), (
+            f"reply={reply!r} pid={mine.pid} recorded={mine.host_start_time} "
+            f"now={process_registry._safe_host_start_time(mine.pid)} "
+            f"alive={process_registry._is_host_pid_alive(mine.pid)} "
+            f"ours={process_registry._host_pid_is_ours(mine.pid, mine.host_start_time)} "
+            f"handle_running={mine.process.poll() is None}"
+        )
         assert _status(mine_sid) == ["exited"]
         assert _status(other_sid) == ["running"]
     finally:
