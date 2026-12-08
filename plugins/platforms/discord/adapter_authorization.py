@@ -29,8 +29,6 @@ class DiscordAuthorizationMixin:
             return roles, guild_id
 
         roles, guild_id = policy()
-        import os as _os, sys as _sys  # DIAG-TEMP
-        if _os.environ.get('OCADE_DIAG_ROLES'): print('DIAG entry policy', sorted(roles), guild_id, file=_sys.stderr)  # DIAG-TEMP
         if not roles or guild_id is None or self._client is None:
             return False
         try:
@@ -45,13 +43,17 @@ class DiscordAuthorizationMixin:
             member = await asyncio.wait_for(guild.fetch_member(uid), timeout=10)
         except (HTTPException, TimeoutError, OSError):
             return False
-        # The entry-time ContextVar contains a secret snapshot. Reload the same
-        # transport home after SDK I/O so an intervening .env edit is visible too.
+        # The entry-time scope carries a prepared secret snapshot that only Ocade's own .env writes
+        # retire, so re-binding the home would replay it. Read the secrets fresh (off the loop) and
+        # bind those: an operator's .env edit during SDK I/O revokes this check. A failed read
+        # propagates and the caller refuses; it never falls back to the snapshot.
         from gateway.run import _profile_runtime_scope
         from ocade_constants import get_ocade_home
-        with _profile_runtime_scope(get_ocade_home()):
+        from tui_gateway.launch_profile_policy import owner_secret_scope
+        home = get_ocade_home()
+        fresh_secrets = await asyncio.to_thread(owner_secret_scope, home)
+        with _profile_runtime_scope(home, fresh_secrets):
             current_policy = policy()
-        if _os.environ.get('OCADE_DIAG_ROLES'): print('DIAG exit policy', sorted(current_policy[0]), current_policy[1], 'client_same', self._client is client, file=_sys.stderr)  # DIAG-TEMP
         if self._client is not client or current_policy != (roles, guild_id):
             return False
         return (member.id == uid and member.guild.id == int(guild_id)
