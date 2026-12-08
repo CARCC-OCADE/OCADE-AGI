@@ -19,9 +19,9 @@ import type {
   DesktopVersionInfo,
   OcadeConnection
 } from '@/global'
-import { checkOcadeUpdate, getActionStatus, updateOcade } from '@/ocade'
 import { translateNow } from '@/i18n'
 import { persistString, storedString } from '@/lib/storage'
+import { checkOcadeUpdate, getActionStatus, updateOcade } from '@/ocade'
 import { cloudOwnsUpdates, updateTargetFor } from '@/store/cloud-updates'
 import { $connectionsRegistry, refreshConnectionsRegistry } from '@/store/connections'
 import { reconnectGateway } from '@/store/gateway-reconnect'

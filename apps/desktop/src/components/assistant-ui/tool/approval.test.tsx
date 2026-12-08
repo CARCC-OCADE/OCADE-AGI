@@ -4,8 +4,8 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { RICH_INPUT_SLOT } from '@/app/chat/composer/rich-editor'
-import type { OcadeGateway } from '@/ocade'
 import { handleApprovalKey, releaseApprovalKey } from '@/lib/keybinds/approval-keys'
+import type { OcadeGateway } from '@/ocade'
 import { $gateway } from '@/store/gateway'
 import {
   $approvalRequest,
@@ -577,7 +577,7 @@ describe('folder and site approval cards', () => {
     expect(respond).not.toHaveBeenCalled()
     const field = reasonField()
     expect(document.activeElement).toBe(field)
-    expect(field.placeholder).toBe('Tell Ocade why (optional)')
+    expect(field.placeholder).toBe('Tell OCADE why (optional)')
     expect(field.maxLength).toBe(500)
     // While the field is open the card offers Cancel and Deny only.
     expect(screen.getAllByRole('button').map(button => button.textContent?.replace('↵', '').trim())).toEqual([

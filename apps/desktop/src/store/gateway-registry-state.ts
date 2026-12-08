@@ -1,7 +1,7 @@
 import { atom } from 'nanostores'
 
-import type { OcadeGateway } from '@/ocade'
 import { initialGatewayProfile } from '@/lib/platform'
+import type { OcadeGateway } from '@/ocade'
 import type { RegistryConfig } from '@/store/gateway-registry-config'
 import type { Secondary } from '@/store/gateway-socket-entry'
 

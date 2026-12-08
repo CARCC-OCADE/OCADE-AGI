@@ -11,6 +11,8 @@ import * as net from 'node:net'
 import * as path from 'node:path'
 
 import { createSandbox, findElectron, type Sandbox } from './fixtures'
+import { resolveTestPython } from './python'
+import { stopSandboxGatewayDaemons } from './run-tmp-reaper'
 import {
   _electron,
   collectErrorBanners,
@@ -20,6 +22,7 @@ import {
   type Page,
   test
 } from './test'
+import { CLASSIC_SHELL, seedUiPreferences } from './ui-preferences-seed'
 
 const DESKTOP_ROOT = path.resolve(import.meta.dirname, '..')
 const REPO_ROOT = path.resolve(DESKTOP_ROOT, '..', '..')
@@ -55,7 +58,7 @@ function isolatedEnv(home: string, ocadeHome: string): Record<string, string> {
     ELECTRON_OZONE_PLATFORM_HINT: 'x11'
   }
 
-  for (const key of ['DISPLAY', 'XAUTHORITY', 'TEST_WORKER_INDEX', 'SYSTEMROOT', 'WINDIR']) {
+  for (const key of ['DISPLAY', 'XAUTHORITY', 'TEST_WORKER_INDEX', 'SYSTEMROOT', 'WINDIR', 'OCADE_E2E_RUN_TMP']) {
     if (process.env[key]) {
       env[key] = process.env[key]!
     }
@@ -68,18 +71,6 @@ function isolatedEnv(home: string, ocadeHome: string): Record<string, string> {
   }
 
   return env
-}
-
-function pythonBinary(): string {
-  const python =
-    process.env.OCADE_DESKTOP_PYTHON ??
-    path.join(REPO_ROOT, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
-
-  if (!fs.existsSync(python)) {
-    throw new Error('Set OCADE_DESKTOP_PYTHON to an isolated dependency-complete interpreter')
-  }
-
-  return python
 }
 
 function verifyImports(python: string, env: Record<string, string>): string {
@@ -125,7 +116,7 @@ function configModel(python: string, env: Record<string, string>, home: string):
     python,
     [
       '-c',
-      'import json, pathlib, sys, yaml; print(json.dumps(yaml.safe_load(pathlib.Path(sys.argv[1]).read_text())["model"]))',
+      'import json, pathlib, sys; from ruamel.yaml import YAML; print(json.dumps(YAML(typ="safe").load(pathlib.Path(sys.argv[1]).read_text())["model"]))',
       path.join(home, 'config.yaml')
     ],
     { cwd: REPO_ROOT, env, encoding: 'utf8', timeout: 10_000 }
@@ -242,14 +233,17 @@ const gatewayGroup = (page: Page, id: string) =>
 async function selectGateway(page: Page, id: string, label: string, profile: string): Promise<void> {
   const group = gatewayGroup(page, id)
   await expect(group).toBeVisible({ timeout: 60_000 })
-  await group.getByRole('button', { name: `${profile} · ${label}`, exact: true }).click()
-  await expect(page.getByRole('button', { name: `Machines: ${label}`, exact: true })).toHaveAttribute(
+  const target = id === 'local' && profile === 'default'
+    ? group.locator('[data-slot="profile-rail-local-device"]')
+    : group.getByRole('button', { name: `${profile} · ${label}`, exact: true })
+  await target.click()
+  await expect(page.getByRole('button', { name: `Registered gateways: ${label}`, exact: true })).toHaveAttribute(
     'aria-label',
-    `Machines: ${label}`,
+    `Registered gateways: ${label}`,
     { timeout: 90_000 }
   )
   await expect(group).toHaveAttribute('data-active', 'true')
-  await expect(group.getByRole('button', { name: profile, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(group.getByRole('button', { name: profile === 'default' ? 'OCADE' : profile, exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-slot="statusbar"]').getByText('ready', { exact: true })).toBeVisible({
     timeout: 60_000
   })
@@ -270,7 +264,7 @@ test('Settings provider setup stays on its gateway/profile across A → B → A'
   const sandbox: Sandbox = { ...original, ocadeHome: path.join(localHome, '.ocade') }
   const remoteOcadeHome = path.join(remoteHome, '.ocade')
   const remoteProfileHome = path.join(remoteOcadeHome, 'profiles', PROFILE)
-  const python = pythonBinary()
+  const python = resolveTestPython()
   const localEnv = isolatedEnv(localHome, sandbox.ocadeHome)
   const remoteEnv = isolatedEnv(remoteHome, remoteOcadeHome)
   const receipts: RpcReceipt[] = []
@@ -297,6 +291,7 @@ test('Settings provider setup stays on its gateway/profile across A → B → A'
   try {
     const endpointUrl = `http://127.0.0.1:${await listen(endpoint)}`
     seedConfig(sandbox.ocadeHome, endpointUrl, 'local-sentinel')
+    seedUiPreferences(sandbox.ocadeHome, CLASSIC_SHELL)
     seedConfig(remoteOcadeHome, endpointUrl, 'remote-default-sentinel')
     seedConfig(remoteProfileHome, endpointUrl, 'remote-before-setup')
     await test
@@ -446,6 +441,8 @@ test('Settings provider setup stays on its gateway/profile across A → B → A'
     }
 
     await new Promise<void>(resolve => endpoint.close(() => resolve()))
+    stopSandboxGatewayDaemons(sandbox.root, sandbox.ocadeHome)
+    stopSandboxGatewayDaemons(sandbox.root, remoteOcadeHome)
     sandbox.cleanup()
   }
 })

@@ -9,7 +9,7 @@
         "monitoring": {
           "gateway_health_export": {
             "resource_attributes": {
-              "service.name": "ocade",
+              "service.name": "hermes",
               "deployment.environment.name": "prod"
             }
           }
@@ -54,7 +54,7 @@
       "monitoring": {
         "gateway_health_export": {
           "resource_attributes": {
-            "service.name": "ocade",
+            "service.name": "hermes",
             "deployment.environment.name": "staging"
           }
         }

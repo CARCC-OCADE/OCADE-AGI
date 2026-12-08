@@ -21,7 +21,6 @@ import { codiconIcon } from '@/components/ui/codicon'
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { HighlightMatches } from '@/components/ui/highlight-matches'
 import { KbdCombo } from '@/components/ui/kbd'
-import { getOcadeConfigRecord, listAllProfileSessions } from '@/ocade'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useI18n } from '@/i18n'
 import { sessionTitle } from '@/lib/chat-runtime'
@@ -61,6 +60,7 @@ import {
 import { getServers } from '@/lib/mcp-servers'
 import { normalize } from '@/lib/text'
 import { cn } from '@/lib/utils'
+import { getOcadeConfigRecord, listAllProfileSessions } from '@/ocade'
 import { $repoWorktrees } from '@/store/coding-status'
 import {
   $commandPaletteOpen,

@@ -693,12 +693,31 @@ async function pidIsOurDashboard(
     ' raw=open(f"/proc/{pid}/cmdline","rb").read()\n' +
     ' args=[x.decode("utf-8","surrogateescape") for x in raw.split(b"\\0") if x]\n' +
     'except OSError:\n' +
-    ' try:\n' +
-    '  line=subprocess.check_output(["ps","-ww","-o","command=","-p",str(pid)],text=True).strip()\n' +
-    ' except subprocess.CalledProcessError:\n' +
-    '  # pid already gone — a dead process is FOREIGN, not a transport error\n' +
-    '  print("FOREIGN");sys.exit(0)\n' +
-    ' args=shlex.split(line)\n' +
+    ' if sys.platform=="darwin":\n' +
+    // ps renders argv without preserving boundaries around paths with spaces.
+    // Darwin KERN_PROCARGS2 supplies argc and NUL-delimited arguments instead.
+    '  import ctypes\n' +
+    '  try:\n' +
+    '   query=ctypes.CDLL(None,use_errno=True).sysctl\n' +
+    '   query.argtypes=[ctypes.POINTER(ctypes.c_int),ctypes.c_uint,ctypes.c_void_p,ctypes.POINTER(ctypes.c_size_t),ctypes.c_void_p,ctypes.c_size_t]\n' +
+    '   query.restype=ctypes.c_int\n' +
+    '   size=ctypes.c_size_t(min(max(os.sysconf("SC_ARG_MAX"),4096),4*1024*1024))\n' +
+    '   buffer=ctypes.create_string_buffer(size.value)\n' +
+    '   mib=(ctypes.c_int*3)(1,49,pid)\n' +
+    '   if query(mib,3,buffer,ctypes.byref(size),None,0)!=0:raise OSError(ctypes.get_errno())\n' +
+    '   raw=buffer.raw[:size.value];argc=int.from_bytes(raw[:4],sys.byteorder,signed=True)\n' +
+    '   if argc<1 or argc>len(raw):raise ValueError("Invalid argument count")\n' +
+    '   fields=raw[4:].split(b"\\0",1)[1].lstrip(b"\\0").split(b"\\0",argc)\n' +
+    '   if len(fields)<=argc:raise ValueError("Truncated argument vector")\n' +
+    '   args=[x.decode("utf-8","surrogateescape") for x in fields[:argc]]\n' +
+    '  except (OSError,ValueError,IndexError,AttributeError):print("FOREIGN");sys.exit(0)\n' +
+    ' else:\n' +
+    '  try:\n' +
+    '   line=subprocess.check_output(["ps","-ww","-o","command=","-p",str(pid)],text=True).strip()\n' +
+    '  except subprocess.CalledProcessError:\n' +
+    '   # pid already gone — a dead process is FOREIGN, not a transport error\n' +
+    '   print("FOREIGN");sys.exit(0)\n' +
+    '  args=shlex.split(line)\n' +
     'ok=False\n' +
     'try:\n' +
     // A profile literally named "serve" puts the value token before the

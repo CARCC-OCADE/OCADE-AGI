@@ -94,7 +94,7 @@ test('provider reconfiguration preserves feed, plugins, history and explicit fix
       // Exactly one entry, repointed at the second URL: reconfiguring must not
       // stack duplicates. The readiness ladder reads model.base_url (above),
       // not this list; the entry names the same endpoint for `custom:<name>`.
-      custom_providers: [{ name: 'Mock', base_url: 'http://127.0.0.1:9001/v1', key_env: 'OPENAI_API_KEY' }],
+      custom_providers: [{ name: 'Mock', base_url: 'http://127.0.0.1:9001/v1', key_env: 'MOCK_API_KEY' }],
       auxiliary: { title_generation: { enabled: false } }, approvals: { mode: 'smart' }, display: { interim_assistant_messages: true },
       onboarding: { run: false },
       stt: { provider: 'local', enabled: false },

@@ -1,7 +1,7 @@
 """Read plugin build declarations without importing CLI configuration or plugin code."""
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 import re
@@ -134,7 +134,7 @@ def applicable_requirements(specs: tuple[str, ...] | list[str]) -> tuple[str, ..
     from packaging.utils import canonicalize_name
 
     return tuple(spec for spec in specs
-                 if not (req := Requirement(spec)).url and canonicalize_name(req.name) != "ocade-agent")
+                 if not (req := Requirement(spec)).url and canonicalize_name(req.name) != "ocade")
 
 
 def unsupported_requirements(specs: tuple[str, ...] | list[str]) -> tuple[str, ...]:
@@ -459,13 +459,32 @@ def _parse_core_base_closure(
     )
 
 
+def _site_distribution_metadata(paths: list[str]) -> Iterator[tuple[str | None, str | None]]:
+    """Read archive metadata with owned handles, never importlib's process-wide zip cache."""
+    from email import message_from_bytes
+    import importlib.metadata
+    import zipfile
+
+    for entry in paths:
+        path = Path(entry)
+        if path.is_dir():
+            for dist in importlib.metadata.distributions(path=[entry]):
+                yield dist.metadata.get("Name"), dist.version
+        elif path.is_file():
+            with zipfile.ZipFile(path) as archive:
+                for name in archive.namelist():
+                    if name.count("/") == 1 and name.endswith(".dist-info/METADATA"):
+                        metadata = message_from_bytes(archive.read(name))
+                        yield metadata.get("Name"), metadata.get("Version")
+
+
 def _read_site_packages_distributions(site_dir: Path) -> dict[str, frozenset[str]] | None:
     """Read installed distribution versions from a ``site-packages`` directory and the paths its
     ``.pth`` files add (what the environment's interpreter imports from).
 
     Returns ``None`` if *site_dir* is missing or unreadable so callers fail conservatively.
     """
-    import importlib.metadata
+    import zipfile
     from packaging.utils import canonicalize_name
     from packaging.version import InvalidVersion, Version
 
@@ -475,9 +494,7 @@ def _read_site_packages_distributions(site_dir: Path) -> dict[str, frozenset[str
         if not site_dir.is_dir():
             return None
         found: dict[str, set[str]] = {}
-        for dist in importlib.metadata.distributions(path=site_import_paths(site_dir)):
-            raw_name = dist.metadata.get("Name") if dist.metadata is not None else None
-            raw_version = dist.version
+        for raw_name, raw_version in _site_distribution_metadata(site_import_paths(site_dir)):
             if not raw_name or not raw_version:
                 continue
             try:
@@ -485,7 +502,7 @@ def _read_site_packages_distributions(site_dir: Path) -> dict[str, frozenset[str
             except InvalidVersion:
                 continue
             found.setdefault(canonicalize_name(raw_name), set()).add(raw_version)
-    except (OSError, UnicodeDecodeError):
+    except (OSError, UnicodeDecodeError, zipfile.BadZipFile):
         return None
     return {name: frozenset(vers) for name, vers in found.items()}
 
@@ -708,7 +725,7 @@ def _optional_dependencies_install(document: dict, *, project_root: Path | None,
         closure = read_core_base_closure(root, target_env=env, root_extras=(extra,))
         # uv evaluates an extra's specs with ``extra`` bound to that extra's name, and unlike
         # base dependencies (stripped by ``applicable_requirements``) optional-dependencies keep
-        # ``ocade-agent[x]`` intact for ``uv sync --all-packages --extra <name>``.
+        # ``ocade[x]`` intact for ``uv sync --all-packages --extra <name>``.
         if _unsatisfied_specs([str(spec) for spec in specs], closure, has_uv_sources=has_uv_sources,
                               env={**env, "extra": str(key)}, allow_marker_skip=allow_marker_skip,
                               include_core_extras=True):
@@ -820,11 +837,11 @@ def _unsatisfied_specs(
             unsatisfied.append(spec)
             continue
         name = canonicalize_name(req.name)
-        if name == "ocade-agent":
-            # In optional-dependencies (``include_core_extras=True``), ``ocade-agent[x]``
+        if name == "ocade":
+            # In optional-dependencies (``include_core_extras=True``), ``ocade[x]``
             # survives into the generated member and activates core extra ``x`` through the
             # workspace root. In base dependencies, ``applicable_requirements`` strips every
-            # ``ocade-agent`` requirement so it is inert.
+            # ``ocade`` requirement so it is inert.
             if include_core_extras and req.extras:
                 unsatisfied.append(spec)
             continue

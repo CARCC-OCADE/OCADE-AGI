@@ -21,6 +21,7 @@ import type { Page } from '@playwright/test'
 
 import { buildAppEnv, createSandbox, launchDesktop } from './fixtures'
 import { allowErrorBanners, expect, test } from './test'
+import { CLASSIC_SHELL } from './ui-preferences-seed'
 
 interface FakeSocket {
   send: (data: string) => void
@@ -153,7 +154,7 @@ test('client version label follows a switch to another connection', async () => 
   allowErrorBanners()
   const a = await startFakeGateway('A', { ok: true, status: 'ok', version: '0.21.5' })
   const b = await startFakeGateway('B', { ok: true, status: 'ok', version: '0.22.1', displayVersion: '0.22.1+72' })
-  const sandbox = createSandbox('version-label')
+  const sandbox = createSandbox('version-label', CLASSIC_SHELL)
   fs.writeFileSync(
     path.join(sandbox.userDataDir, 'connections.json'),
     JSON.stringify({

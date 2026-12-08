@@ -74,6 +74,7 @@ _MARKER_CHECKS = {
     "state.db": _is_ocade_state_db,
     # The installer's checkout lives in the home it created (``plan_data_removal`` keeps it).
     "ocade-agent/ocade_cli/__init__.py": lambda path: True,
+    "ocade/ocade_cli/__init__.py": lambda path: True,
     _DATA_REMOVED_RECORD: lambda path: True,
 }
 
@@ -160,9 +161,10 @@ def plan_data_removal(home: Path, project: Path, userdata: Path | None = None) -
         except NotBundledApp as exc:
             raise ValueError(str(exc)) from exc
     # The canonical source installation may coexist with the invoking package.
-    canonical = home / "ocade-agent"
-    if (canonical / "ocade_cli" / "__init__.py").is_file():
-        protected.add(canonical)
+    for name in ("ocade", "ocade-agent"):
+        canonical = home / name
+        if (canonical / "ocade_cli" / "__init__.py").is_file():
+            protected.add(canonical)
     remove: list[Path] = []
     keep: set[Path] = set()
 

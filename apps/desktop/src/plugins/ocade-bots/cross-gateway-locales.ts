@@ -30,7 +30,7 @@ export const CROSS_GATEWAY_GROUP_LOCALES = {
     pickBots: max => `Pick 2–${max} bots.`,
     gatewayMembership: 'Membership is saved with this group chat on its computer.',
     checkingPeers: 'Checking that every computer in this group chat is ready…',
-    peerCheckFailed: (connection, local = false) => `Could not check ${local ? 'this device' : connection}. Make sure Ocade is running there, then retry.`,
+    peerCheckFailed: (connection, local = false) => `Could not check ${local ? 'this device' : connection}. Make sure OCADE is running there, then retry.`,
     ownerUpdateRequired: place => `Ocade on ${place} is too old to run group chats. Update Ocade there, then retry.`,
     ownerCannotSeatPeers: place => `Ocade on ${place} can’t seat bots from other computers yet. Update Ocade there and run its gateway (ocade gateway run), then retry.`,
     peerRouteMissing: 'A selected bot’s computer isn’t connected. Reconnect it, then retry.',

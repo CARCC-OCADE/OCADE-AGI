@@ -2,8 +2,8 @@ import type { Unstable_TriggerItem } from '@assistant-ui/core'
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { OcadeGateway } from '@/ocade'
 import { queryClient } from '@/lib/query-client'
+import type { OcadeGateway } from '@/ocade'
 import type * as GatewayStore from '@/store/gateway'
 import { _resetSessionOwnerHintsForTests, setSessionOwnerHint } from '@/store/session'
 

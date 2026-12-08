@@ -28,7 +28,7 @@ export function writePrivateFileExclusiveSync(file: string, data: string | NodeJ
     const bytes = typeof data === 'string' ? Buffer.from(data, encoding) : Buffer.from(data.buffer, data.byteOffset, data.byteLength)
     execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
       ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(CREATE_PRIVATE_FILE, 'utf16le').toString('base64')],
-      { env: { ...process.env, _OCADE_PRIVATE_FILE_TARGET: file }, input: bytes, windowsHide: true, timeout: 15_000, maxBuffer: 64 * 1024, stdio: ['pipe', 'pipe', 'pipe'] })
+      { env: { ...process.env, _OCADE_PRIVATE_FILE_TARGET: file }, input: bytes, windowsHide: true, timeout: 30_000, maxBuffer: 64 * 1024, stdio: ['pipe', 'pipe', 'pipe'] })
 
     return
   }

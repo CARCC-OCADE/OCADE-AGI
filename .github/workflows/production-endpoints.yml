@@ -1,0 +1,38 @@
+name: Production public endpoint smoke
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'scripts/ci/production-endpoints.mjs'
+      - 'tests-js/production-endpoints.test.mjs'
+      - '.github/workflows/production-endpoints.yml'
+  schedule:
+    - cron: '0 0 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  public-endpoints:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-pm
+        with:
+          toolchain: node
+      - name: Verify public responses and unauthenticated protection
+        run: node scripts/ci/production-endpoints.mjs --output "$RUNNER_TEMP/ocade-public-endpoints.json"
+      - name: Retain credential-free verification receipt
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ocade-public-endpoints
+          path: ${{ runner.temp }}/ocade-public-endpoints.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Check the checkout is clean
+        uses: ./.github/actions/check-clean-worktree

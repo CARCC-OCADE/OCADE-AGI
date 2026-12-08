@@ -203,7 +203,7 @@ it('starts in the current agent with multiple agents without opening the picker'
 it('opens a chat with the picked agent at once and leaves the button on its own agent', () => {
   render(<SimplifiedNewSession onFallback={vi.fn()} sessions={[]} />)
   openPicker()
-  fireEvent.click(screen.getByRole('option', { name: /^Ocade ·/ }))
+  fireEvent.click(screen.getByRole('option', { name: /^OCADE ·/ }))
   expect(profile.newSessionInAgent).toHaveBeenCalledExactlyOnceWith({ connectionId: 'alpha', profile: 'default' })
   expect(screen.queryByRole('listbox')).toBeNull()
   // The pick did not re-target the button or the shortcut: both still use the viewed chat's agent.
@@ -266,7 +266,7 @@ it('uses a hidden chat’s exact tile owner and preserves its remote profile map
     targetProfile: 'default'
   })
   openPicker()
-  fireEvent.click(screen.getByRole('option', { name: /^Ocade ·/ }))
+  fireEvent.click(screen.getByRole('option', { name: /^OCADE ·/ }))
   expect(profile.newSessionInAgent).toHaveBeenLastCalledWith({ connectionId: 'alpha', profile: 'default' })
 })
 

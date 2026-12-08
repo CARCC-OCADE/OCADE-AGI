@@ -1,6 +1,6 @@
 import type { Translations } from '@/i18n'
-import { servedByOcadeCloud } from '@/lib/ocade-cloud-host'
 import { Archive, CloudUpload, type IconComponent } from '@/lib/icons'
+import { servedByOcadeCloud } from '@/lib/ocade-cloud-host'
 
 export const BACKUP_SETTINGS_HREF = '/settings?tab=backup'
 

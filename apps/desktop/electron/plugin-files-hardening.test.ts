@@ -29,7 +29,7 @@ const make = () =>
   })
 
 beforeEach(() => {
-  scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-plugin-files-hard-')))
+  scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-plugin-files-hard-')))
   userData = path.join(scratch, 'userData')
   ocadeHome = path.join(scratch, 'home', '.ocade')
   vault = path.join(scratch, 'home', 'Vault')
@@ -393,7 +393,7 @@ describe('Ocade data mounted inside a granted folder', () => {
     fs.mkdirSync(mounted)
     fs.writeFileSync(path.join(mounted, 'config.yaml'), 'mirror\n')
     const id = await grantVault()
-    const home = fs.statSync(ocadeHome)
+    const home = fs.statSync(ocadeHome, { bigint: true })
     const original = fs.promises.stat.bind(fs.promises) as (target: fs.PathLike, options?: never) => Promise<fs.Stats>
 
     vi.spyOn(fs.promises, 'stat').mockImplementation((async (target: fs.PathLike, options?: never) => {

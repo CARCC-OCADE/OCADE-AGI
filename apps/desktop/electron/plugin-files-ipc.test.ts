@@ -10,7 +10,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { registerPluginFilesIpc } from './plugin-files-ipc'
 
-const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-plugin-files-ipc-')))
+const scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-plugin-files-ipc-')))
 const ocadeHome = path.join(scratch, '.ocade')
 const vault = path.join(scratch, 'Vault')
 fs.mkdirSync(ocadeHome)

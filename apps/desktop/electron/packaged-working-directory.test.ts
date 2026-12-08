@@ -104,10 +104,13 @@ test.skipIf(process.platform !== 'win32')(
               setup(builder) {
                 builder.onResolve({ filter: /^electron$/ }, () => ({ path: 'electron', namespace: 'fixture' }))
                 builder.onResolve({ filter: /^\.\/main$/ }, () => ({ path: 'main', namespace: 'fixture' }))
+                builder.onResolve({ filter: /^\.\/companion\/main$/ }, () => ({ path: 'companion', namespace: 'fixture' }))
                 builder.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path: name }) => ({
                   contents:
-                    name === 'electron'
-                      ? `export const app = { isPackaged: ${packaged} }`
+                    name === 'companion'
+                      ? 'export function startCompanion() {}'
+                      : name === 'electron'
+                      ? `export const app = { isPackaged: ${packaged} }; export const session = {}`
                       : [
                           `import { spawn } from 'node:child_process'`,
                           `spawn(process.env.FIXTURE_NODE, ['-e', ${JSON.stringify(HELPER)}], { detached: true, stdio: ['ignore', 'inherit', 'ignore'] })`,
@@ -126,6 +129,7 @@ test.skipIf(process.platform !== 'win32')(
         })
 
         const appExited = once(app, 'exit')
+        const appClosed = once(app, 'close')
         let helperPid: number | undefined
 
         try {
@@ -150,10 +154,12 @@ test.skipIf(process.platform !== 'win32')(
         } finally {
           app.kill()
           killPid(helperPid)
+          // The orphan inherits stdout, so exit alone does not release all of its handles.
+          await appClosed
         }
       }
     } finally {
-      await rm(root, { recursive: true, force: true })
+      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
     }
   }
 )

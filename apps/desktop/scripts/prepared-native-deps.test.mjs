@@ -17,7 +17,7 @@ test('beforePack refuses absent native preparation rather than staging from npm'
 })
 
 test('native consumption copies admitted modules and helpers, rejecting changed sources, targets or bytes', async () => {
-  const source = fs.mkdtempSync(path.join(os.tmpdir(), 'prepared-native-'))
+  const source = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'prepared-native-')))
   try {
     const app = path.join(source, 'apps/desktop')
     const out = path.join(app, 'build/native-deps')
@@ -31,6 +31,7 @@ test('native consumption copies admitted modules and helpers, rejecting changed 
     const helper = 'native/linux-x64/hud-modifier-monitor'
     fs.mkdirSync(path.dirname(path.join(out, helper)), { recursive: true })
     fs.writeFileSync(path.join(out, helper), 'helper fixture', { mode: 0o755 })
+    if (process.platform !== 'win32') fs.chmodSync(path.join(out, helper), 0o755)
     const selection = { source, nativeDeps: out, platform: 'linux', arch: 'x64', nativeToolchain: 'compiler-a' }
     const record = () => native.recordNativeInputs({ ...selection, out })
     record()

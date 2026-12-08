@@ -30,6 +30,9 @@ act/
 .uv-cache/
 compose.ocade.local.yml
 export*
+# Executable and documentation required by the bundled p5.js renderer.
+!skills/creative/p5js/scripts/export-frames.js
+!skills/creative/p5js/references/export-pipeline.md
 __pycache__/model_tools.cpython-310.pyc
 __pycache__/web_tools.cpython-310.pyc
 logs/

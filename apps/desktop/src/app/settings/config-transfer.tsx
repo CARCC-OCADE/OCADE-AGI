@@ -1,9 +1,9 @@
 import type { RefObject } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { getOcadeConfigDefaults, getOcadeConfigRecord, saveOcadeConfig } from '@/ocade'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
+import { getOcadeConfigDefaults, getOcadeConfigRecord, saveOcadeConfig } from '@/ocade'
 import { confirm } from '@/store/confirm'
 import { notifyError } from '@/store/notifications'
 import { usePortalShell } from '@/store/shell-variant'

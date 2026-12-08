@@ -10,15 +10,36 @@ on:
         default: ''
 
 jobs:
+  plan:
+    name: Discover workspace checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.checks.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: ./.github/actions/setup-pm
+        with:
+          toolchain: node
+      - name: Discover every check and partition the desktop UI suite
+        id: checks
+        run: |
+          matrix=$(node .github/scripts/run-workspace-checks.mjs --matrix)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+      - name: Check the checkout is clean
+        uses: ./.github/actions/check-clean-worktree
+
   check:
-    name: JS & TS checks
-    # One 16-core job replaces a 14-leg matrix (32 cores measured only 4%
-    # faster, 8 cores 64% slower). The matrix spread about 612s of check
-    # payload over 4-core runners. It paid about 371s of repeated setup to do
-    # it: 14 checkouts, 14 node installs, 14 node_modules restores.
-    #
-    # One larger runner installs one time. vitest, tsc and eslint each size
-    # their own worker pool from the core count.
+    name: JS & TS checks (${{ matrix.pkg }}, ${{ matrix.script }} ${{ matrix.shard }})
+    needs: plan
+    # Standard hosted runners cannot finish the 1,932-file UI corpus alongside
+    # every other workspace within 30 minutes. Keep all assertions and the job
+    # deadline; run independent checks and eight exhaustive Vitest UI shards.
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -111,34 +132,46 @@ jobs:
       # import @whiskeysockets/baileys, so install its own lockfile first;
       # --ignore-scripts because the tests need no native build.
       - name: Install WhatsApp bridge dependencies
+        if: matrix.pkg == 'tests-js'
         uses: ./.github/actions/retry
         with:
           command: just js-install-whatsapp-bridge
       - name: Run WhatsApp bridge node tests
+        if: matrix.pkg == 'tests-js'
         run: just test-whatsapp-bridge
 
-      # Every check runs at the same time. The step fails only after all of
-      # them finish. There are two reasons this is not ``pnpm -r run check``.
-      #
-      #   * ``-r`` stops at the first workspace that fails. A
-      #     run then reports one failure, where the matrix this replaced
-      #     reported every failure together.
-      #   * The unit of work is a CHECK, and not a workspace. apps/desktop is
-      #     most of the payload, and its own ``check`` is a serial && chain.
-      #     A spread across workspaces alone leaves that chain as the long
-      #     pole. This expands the ``check:*`` sub-scripts of a package, so
-      #     its lint, ui, electron and plugin suites all run together. That
-      #     is the same selection rule the old matrix job used.
-      #
-      # Discovery is ``pnpm ls -r --depth -1 --json``. A new package or a new
-      # ``check:*`` script needs no change here. An empty list is an error and
-      # not an empty run, because an empty run reports green after it checks
-      # nothing.
-      - name: Run all workspace checks
-        run: just check-js-ci
+      # Discovery retains check:* expansion and includes new workspaces. Every
+      # matrix leg is mandatory; failure never cancels its independent siblings.
+      - name: Run discovered workspace check
+        env:
+          CHECK_WORKSPACE: ${{ matrix.pkg }}
+          CHECK_SCRIPT: ${{ matrix.script }}
+          CHECK_SHARD: ${{ matrix.shard }}
+        run: |
+          if [ -n "$CHECK_SHARD" ]; then
+            pnpm --dir "$CHECK_WORKSPACE" run "$CHECK_SCRIPT" "--shard=$CHECK_SHARD"
+          else
+            pnpm --dir "$CHECK_WORKSPACE" run "$CHECK_SCRIPT"
+          fi
       - name: Check the checkout is clean
         # Last step of every job (tests/ci/test_clean_worktree_check.py): a test or CI step that
         # leaves an untracked or modified file in the checkout is reported here. Runs only when
         # every earlier step passed: a step that failed midway can leave its own temp files
         # (a half-extracted download, a worktree its later cleanup never removed).
         uses: ./.github/actions/check-clean-worktree
+
+  complete:
+    # Preserve the original required-check name while requiring every matrix leg.
+    name: JS & TS checks
+    needs: [plan, check]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require discovery and every workspace shard to pass
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          CHECK_RESULT: ${{ needs.check.result }}
+        run: |
+          test "$PLAN_RESULT" = success
+          test "$CHECK_RESULT" = success

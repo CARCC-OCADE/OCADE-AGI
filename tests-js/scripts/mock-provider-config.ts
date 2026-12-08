@@ -37,6 +37,19 @@ export function validateMockUrl(value: string): string {
 }
 
 /** Merge only test-owned settings. Do not replace the update feed or plugins. */
+/** Read without a prior existence check, so the read cannot race a concurrent writer. */
+function readIfPresent(file: string): string {
+  try {
+    return fs.readFileSync(file, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return ''
+    }
+
+    throw error
+  }
+}
+
 export function writeMockProviderConfig(
   ocadeHome: string,
   mockUrl: string,
@@ -47,7 +60,7 @@ export function writeMockProviderConfig(
   const url = validateMockUrl(mockUrl)
   fs.mkdirSync(ocadeHome, { recursive: true })
   const configPath = path.join(ocadeHome, 'config.yaml')
-  const config = configSchema.parse(fs.existsSync(configPath) ? yaml.load(fs.readFileSync(configPath, 'utf8')) ?? {} : {})
+  const config = configSchema.parse(yaml.load(readIfPresent(configPath)) ?? {})
   const extra = configSchema.parse(extraConfig ? yaml.load(extraConfig) ?? {} : {})
   const display = section.parse(extraDisplayConfig ? yaml.load(extraDisplayConfig) ?? {} : {})
 
@@ -69,7 +82,7 @@ export function writeMockProviderConfig(
     providers: { ...config.providers },
     custom_providers: [
       ...(config.custom_providers ?? []).filter(entry => entry?.name !== MOCK_PROVIDER_NAME),
-      { name: MOCK_PROVIDER_NAME, base_url: `${url}/v1`, key_env: 'OPENAI_API_KEY' },
+      { name: MOCK_PROVIDER_NAME, base_url: `${url}/v1`, key_env: 'MOCK_API_KEY' },
     ],
     auxiliary: { ...config.auxiliary, title_generation: { ...config.auxiliary?.title_generation, enabled: false } },
     approvals: { ...config.approvals, mode: 'off' },
@@ -96,7 +109,7 @@ export function writeEnvFile(ocadeHome: string, apiKey = 'e2e-mock-key', mockUrl
   }
 
   const envPath = path.join(ocadeHome, '.env')
-  const prior = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : ''
+  const prior = readIfPresent(envPath)
   const reps = new Map<string, string>([['MOCK_API_KEY', `MOCK_API_KEY=${apiKey}`]])
 
   if (mockUrl) {

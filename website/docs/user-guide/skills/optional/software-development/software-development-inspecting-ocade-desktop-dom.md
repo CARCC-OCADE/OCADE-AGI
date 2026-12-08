@@ -15,7 +15,7 @@ Read the live OCADE desktop DOM/CSS over CDP.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/software-development/inspecting-ocade-desktop-dom` |
-| Path | `optional-skills/software-development\inspecting-ocade-desktop-dom` |
+| Path | `optional-skills/software-development/inspecting-ocade-desktop-dom` |
 | Version | `1.0.0` |
 | Author | OCADE |
 | License | MIT |

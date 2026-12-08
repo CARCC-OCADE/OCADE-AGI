@@ -67,7 +67,6 @@ export { fileUrlToNativePath } from './file-url'
 export { compactNumber } from './format'
 export { type FuzzyMatch, fuzzyRank, fuzzyScore, fuzzyScoreMulti, type RankedItem } from './fuzzy'
 export * from './gateway-events'
-export { OCADE_CLOUD_MANAGED, isOcadeCloudUrl } from './ocade-cloud'
 export {
   applyDocumentLocale,
   type EndonymLocale,
@@ -107,6 +106,7 @@ export {
   type WebSocketLike
 } from './json-rpc-gateway'
 export { modelSearchText } from './model-search-text'
+export { isOcadeCloudUrl, OCADE_CLOUD_MANAGED } from './ocade-cloud'
 export {
   formatUsageMultiplier,
   gaugeScope,
@@ -223,9 +223,9 @@ export {
   GatewayReauthRequiredError,
   type GatewayWsConnection,
   type GatewayWsUrlResult,
-  type OcadeWebSocketUrlOptions,
   isGatewayReauthRequired,
   normalizeBasePath,
+  type OcadeWebSocketUrlOptions,
   resolveGatewayWsUrl,
   type ResolveGatewayWsUrlDeps,
   type WebSocketAuthParam

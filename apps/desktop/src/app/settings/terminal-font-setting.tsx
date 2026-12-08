@@ -7,8 +7,8 @@ import {
   TERMINAL_FONT_SUGGESTIONS
 } from '@/app/right-sidebar/terminal/terminal-font'
 import { Button } from '@/components/ui/button'
-import { saveOcadeConfig } from '@/ocade'
 import { useI18n } from '@/i18n'
+import { saveOcadeConfig } from '@/ocade'
 import { notifyError } from '@/store/notifications'
 import type { OcadeConfigRecord } from '@/types/ocade'
 

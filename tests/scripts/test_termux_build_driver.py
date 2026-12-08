@@ -270,4 +270,4 @@ def test_builder_image_no_push_falls_back_to_digest_pinned_base_image(tmp_path, 
     image = result.stdout.splitlines()[-1]
     assert image == f"termux/termux-docker@{termux_docker_digest()}", image
     calls = docker_log.read_text(encoding="utf-8").splitlines()
-    assert len(calls) == 1 and calls[0].startswith("manifest inspect ghcr.io/carcc/hermes-termux-builder:")
+    assert len(calls) == 1 and calls[0].startswith("manifest inspect ghcr.io/carcc/ocade-termux-builder:")

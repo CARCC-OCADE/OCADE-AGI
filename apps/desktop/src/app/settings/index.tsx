@@ -12,7 +12,6 @@ import { useI18n } from '@/i18n'
 import { DOCS_URL } from '@/lib/docs'
 import { openExternalLink } from '@/lib/external-link'
 import { triggerHaptic } from '@/lib/haptics'
-import { servedByOcadeCloud } from '@/lib/ocade-cloud-host'
 import {
   Archive,
   BarChart3,
@@ -37,6 +36,7 @@ import {
 } from '@/lib/icons'
 import { isEditableTarget } from '@/lib/keybinds/combo'
 import { typeToFocusChar } from '@/lib/keybinds/composer-focus-keys'
+import { servedByOcadeCloud } from '@/lib/ocade-cloud-host'
 import { cn } from '@/lib/utils'
 import { $commandPaletteOpen, openCommandPalettePage } from '@/store/command-palette'
 import { $activeConnectionId } from '@/store/connections'

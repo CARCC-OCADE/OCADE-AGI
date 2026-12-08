@@ -453,6 +453,7 @@ test.runIf(process.platform !== 'win32')(
     withTempDir(dir => {
       const target = path.join(dir, 'connection.json')
       fs.writeFileSync(`${target}.tmp`, 'stale', { mode: 0o666 })
+      fs.chmodSync(`${target}.tmp`, 0o666)
       assert.notEqual(modeOf(`${target}.tmp`), SECRET_FILE_MODE)
 
       writeSecretFileAtomic(target, 'fresh')
@@ -571,6 +572,7 @@ test.runIf(process.platform !== 'win32')(
       })
 
       fs.writeFileSync(target, legacy, { mode: 0o644 })
+      fs.chmodSync(target, 0o644)
       assert.equal(modeOf(target), 0o644)
 
       assert.equal(tightenSecretFileMode(target), true)
@@ -597,6 +599,7 @@ test.runIf(process.platform !== 'win32')(
       })
 
       fs.writeFileSync(target, legacyPlain, { mode: 0o644 })
+      fs.chmodSync(target, 0o644)
 
       tightenSecretFileMode(target)
 
@@ -1057,7 +1060,7 @@ test('resolveReadableFileForIpc blocks relocated Ocade stores read through their
 })
 
 test('sensitiveFileBlockReason re-resolves relocated Ocade stores at most once per window', () => {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-desktop-creds-ttl-'))
+  const tempDir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-desktop-creds-ttl-')))
   const ocadeHome = path.join(tempDir, 'ocade-home')
   const vaultDir = path.join(tempDir, 'data', 'vault')
   const notes = path.join(tempDir, 'project', 'notes.md')

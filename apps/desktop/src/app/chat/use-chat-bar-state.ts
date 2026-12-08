@@ -3,9 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import type * as React from 'react'
 import { useMemo } from 'react'
 
-import type { OcadeGateway } from '@/ocade'
 import { quickModelOptions } from '@/lib/chat-runtime'
 import { currentModelCapabilities, modelOptionsQueryKey, requestModelOptions } from '@/lib/model-options'
+import type { OcadeGateway } from '@/ocade'
 
 import type { ChatBarState } from './composer/types'
 

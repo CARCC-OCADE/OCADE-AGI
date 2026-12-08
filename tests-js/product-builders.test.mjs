@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, symlinkSync, statSync, utimesSync } from 'node:fs'
+import { closeSync, constants, copyFileSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, symlinkSync, utimesSync, openSync, fstatSync, ftruncateSync, writeSync, futimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
@@ -133,13 +133,22 @@ test('existing npm build directories can be rebuilt without adopting arbitrary o
 })
 
 test('web compiles with prepared icons and workspace-local tools without writing source or tsbuildinfo', async () => {
-  const { readdirSync, lstatSync } = await import('node:fs')
+  function entry(file) {
+    let fd
+    try {
+      fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+    } catch (error) {
+      if (error.code === 'ELOOP' || error.code === 'EISDIR') return 'directory or link'
+      throw error
+    }
+    try {
+      return fstatSync(fd).isFile() ? readFileSync(fd).toString('base64') : 'directory or link'
+    } finally {
+      closeSync(fd)
+    }
+  }
   function snapshot(dir) {
-    return Object.fromEntries(readdirSync(dir, { recursive: true }).sort().map(name => {
-      const file = path.join(dir, name)
-      const stat = lstatSync(file)
-      return [name, stat.isFile() ? readFileSync(file).toString('base64') : 'directory or link']
-    }))
+    return Object.fromEntries(readdirSync(dir, { recursive: true }).sort().map(name => [name, entry(path.join(dir, name))]))
   }
   const base = fixture()
   const source = path.join(base, 'source with spaces')
@@ -334,15 +343,20 @@ test('TUI freshness invalidates source, configuration and compiler inputs and da
   const current = () => productCurrent({ source, product: 'tui', out: path.join(out, 'dist') })
   expect(current()).toBe(true)
   for (const [name, from, to] of sameLengthChanges) {
-    const file = path.join(source, name), previous = readFileSync(file, 'utf8'), before = statSync(file)
-    expect(previous).toContain(from)
-    writeFileSync(file, previous.replace(from, to))
-    utimesSync(file, preservedTimes, preservedTimes)
-    expect([statSync(file).size, statSync(file).mtimeMs]).toEqual([before.size, before.mtimeMs])
-    expect(current(), `same-size and same-mtime change in ${name}`).toBe(false)
-    writeFileSync(file, previous)
-    utimesSync(file, preservedTimes, preservedTimes)
-    expect(current(), `restored ${name}`).toBe(true)
+    // One descriptor for read, edit and restore: no check-then-use window on the path.
+    const fd = openSync(path.join(source, name), 'r+')
+    try {
+      const previous = readFileSync(fd, 'utf8'), before = fstatSync(fd)
+      const overwrite = text => { ftruncateSync(fd, 0); writeSync(fd, text, 0); futimesSync(fd, preservedTimes, preservedTimes) }
+      expect(previous).toContain(from)
+      overwrite(previous.replace(from, to))
+      expect([fstatSync(fd).size, fstatSync(fd).mtimeMs]).toEqual([before.size, before.mtimeMs])
+      expect(current(), `same-size and same-mtime change in ${name}`).toBe(false)
+      overwrite(previous)
+      expect(current(), `restored ${name}`).toBe(true)
+    } finally {
+      closeSync(fd)
+    }
   }
   for (const name of [
     'ui-tui/src/value.ts', 'apps/shared/src/value.ts',
@@ -354,7 +368,12 @@ test('TUI freshness invalidates source, configuration and compiler inputs and da
     'scripts/build/tui.mjs', 'scripts/build/frontend-common.mjs', 'scripts/build/freshness.mjs',
   ]) {
     const file = path.join(source, name)
-    const previous = existsSync(file) ? readFileSync(file) : null
+    let previous = null
+    try {
+      previous = readFileSync(file)
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+    }
     put(source, name, 'changed input')
     expect(current(), name).toBe(false)
     if (previous) writeFileSync(file, previous)
@@ -399,6 +418,16 @@ function webappSource(source) {
   put(source, 'apps/shared/src/value.ts', 'export const answer: string = "browser renderer";')
   put(source, 'web/package.json', '{"name":"web"}')
 }
+
+test('a prepared Webapp carries its managed dependency patches', async () => {
+  const { mirrorWebappInputs } = await import('../apps/desktop/scripts/build-webapp.mjs')
+  const source = fixture()
+  const workspace = fixture()
+  webappSource(source)
+  put(source, 'patches/native.patch', 'dependency compatibility patch\n')
+  mirrorWebappInputs(source, workspace)
+  expect(readFileSync(path.join(workspace, 'patches/native.patch'), 'utf8')).toBe('dependency compatibility patch\n')
+})
 
 test('the Webapp receipt certifies its checkout inputs, not the workspace it compiled in', async () => {
   const { productCurrent } = await import('../scripts/build/freshness.mjs')

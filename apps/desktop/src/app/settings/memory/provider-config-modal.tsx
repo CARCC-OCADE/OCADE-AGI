@@ -11,10 +11,10 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import type { ProfileScope } from '@/ocade'
-import { saveMemoryProviderConfig } from '@/ocade'
 import { ExternalLink, Loader2, Save, SlidersHorizontal } from '@/lib/icons'
 import { shellCopy } from '@/lib/shell-copy'
+import type { ProfileScope } from '@/ocade'
+import { saveMemoryProviderConfig } from '@/ocade'
 import { notify, notifyError } from '@/store/notifications'
 import { $activeGatewayProfile } from '@/store/profile'
 import type { MemoryProviderConfig, MemoryProviderField } from '@/types/ocade'

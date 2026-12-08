@@ -10,13 +10,13 @@ import {
   type SidebarProjectTree
 } from '@/app/chat/sidebar/projects/workspace-groups'
 import type { OcadeGitBaseBranch, OcadeGitBranch } from '@/global'
-import { getOcadeConfig, ocadeApi, type OcadeGateway, type SessionInfo } from '@/ocade'
 import { translateNow } from '@/i18n'
 import { desktopDefaultCwd, isDesktopFsRemoteMode, selectDesktopPaths, writeDesktopFileText } from '@/lib/desktop-fs'
 import { desktopGit, desktopGitFor, type GitOwnerRoute } from '@/lib/desktop-git'
 import { isMissingRestEndpoint, isMissingRpcMethod } from '@/lib/gateway-rpc'
 import { isUnderPath } from '@/lib/path-compare'
 import { stampRowsWithOwningConnection } from '@/lib/session-owner-stamp'
+import { getOcadeConfig, ocadeApi, type OcadeGateway, type SessionInfo } from '@/ocade'
 import { revealFile } from '@/store/file-actions'
 import {
   $gateway,

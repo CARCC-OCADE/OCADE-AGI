@@ -1,8 +1,8 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
 
-import { getLogs } from '@/ocade'
 import { startCompletionPoll } from '@/lib/completion-poll'
+import { getLogs } from '@/ocade'
 import { $activeGatewayProfile } from '@/store/profile'
 
 import { useSettingsOwner } from '../../settings/profile-scope'

@@ -136,7 +136,7 @@ class TestFireworksAuxiliary:
         client, _model, kwargs = self._resolve("fireworks")
         assert client is not None
         headers = kwargs.get("default_headers", {})
-        assert headers["HTTP-Referer"] == "https://ocade.carcc.com"
+        assert headers["HTTP-Referer"] == "https://ocade.in"
         assert headers["X-Title"] == "OCADE"
         assert kwargs["base_url"] == "https://api.fireworks.ai/inference/v1"
 

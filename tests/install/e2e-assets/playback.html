@@ -321,13 +321,29 @@ async function loadZip(url) {
   // file opened locally) cannot fetch them. The page then becomes the
   // download-and-drop path — a normal link click DOES carry the user's
   // GitHub session.
-  statusEl.innerHTML =
-    `<div>Download the zip from here: <a href="${url}" style="color:#58a6ff" id="egg">${url.split('/').pop()}</a></div>` +
-    `<div>then drop it anywhere on this page<br>(or click anywhere on the page to pick the file).</div>`;
+  let artifact;
+  try {
+    artifact = new URL(url, location.href);
+    if (!['http:', 'https:'].includes(artifact.protocol)) throw new Error('unsupported artifact URL');
+  } catch {
+    fail('Artifact links must use HTTP or HTTPS. Drop a zip file to open it locally.');
+    return false;
+  }
+  const download = document.createElement('div');
+  const link = document.createElement('a');
+  link.href = artifact.href;
+  link.style.color = '#58a6ff';
+  link.id = 'egg';
+  link.textContent = url.split('/').pop();
+  download.append('Download the zip from here: ', link);
+  const instructions = document.createElement('div');
+  instructions.append('then drop it anywhere on this page', document.createElement('br'),
+    '(or click anywhere on the page to pick the file).');
+  statusEl.replaceChildren(download, instructions);
   statusEl.onclick = (e) => {
     fileInput.click()
   };
-  egg.onclick = (e) => {
+  link.onclick = (e) => {
     e.stopPropagation();
   }
   return false;

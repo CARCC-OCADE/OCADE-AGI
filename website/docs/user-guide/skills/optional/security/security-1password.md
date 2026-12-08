@@ -15,7 +15,7 @@ Set up op CLI, sign in, and read or inject secrets.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/security/1password` |
-| Path | `optional-skills/security\1password` |
+| Path | `optional-skills/security/1password` |
 | Version | `1.1.0` |
 | Author | arceus77-7, enhanced by OCADE |
 | License | MIT |

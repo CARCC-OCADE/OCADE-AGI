@@ -582,8 +582,8 @@ def render_desktop_entry(exec_command: str, icon: str) -> str:
     return (
         "[Desktop Entry]\n"
         "Type=Application\n"
-        "Name=Ocade\n"
-        "GenericName=Ocade Desktop\n"
+        "Name=OCADE\n"
+        "GenericName=OCADE Desktop\n"
         "Comment=Launch Ocade Desktop\n"
         f"Exec={exec_command}\n"
         f"Icon={icon}\n"
@@ -781,7 +781,7 @@ def _alias_legacy_desktop_entry(applications_dir: Path, exec_command: str, icon:
         text = legacy.read_text(encoding="utf-8-sig")
     except OSError:
         return False
-    if not any(line.strip() == "Name=Ocade" for line in text.splitlines()):
+    if not any(line.strip() in {"Name=OCADE", "Name=Ocade"} for line in text.splitlines()):
         return False
     alias_contents = _render_legacy_alias_entry(exec_command, icon)
     if text == alias_contents:

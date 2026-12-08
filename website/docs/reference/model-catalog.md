@@ -6,17 +6,17 @@ description: Remotely-hosted manifest driving curated model picker lists for Ope
 
 # Model Catalog
 
-OCADE fetches curated model lists for **OpenRouter** and **Nous Portal** from a JSON manifest hosted alongside the docs site. This lets maintainers update picker lists without shipping a new `ocade` release.
+OCADE fetches curated model lists for **OpenRouter** and **Nous Portal** from the published repository manifest. This lets maintainers update picker lists without shipping a new `ocade` release.
 
 When the manifest is unreachable (offline, network blocked, hosting failure), OCADE silently falls back to the in-repo snapshot that ships with the CLI. The manifest never breaks the picker — worst case you see whatever list was bundled with your installed version.
 
 ## Live manifest URL
 
 ```
-https://ocade.carcc.com/docs/api/model-catalog.json
+https://github.com/CARCC-OCADE/OCADE-AGI/raw/refs/heads/main/website/static/api/model-catalog.json
 ```
 
-Published on every merge to `main` via the existing `deploy-site.yml` GitHub Pages pipeline. The source of truth lives in the repo at `website/static/api/model-catalog.json`.
+Published when `website/static/api/model-catalog.json` is merged to `main`. The direct raw-content endpoint is the fallback; no separate website deployment is required.
 
 ## Schema
 

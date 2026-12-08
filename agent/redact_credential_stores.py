@@ -13,7 +13,9 @@ _SECRET_CFG_NAMES = r"(?:api[ _.\-]?key|token|secret|passwd|password|credential|
 # context lines) and ``     8\tline`` (cat -n / nl: right-aligned number + TAB). Callers put the ONLY
 # leading ``[ \t]*`` in front of it — stacking a second whitespace run around an optional gutter made
 # the anchored passes quadratic on long indented lines (2s per 5k spaces).
-_LINE_NUMBER_GUTTER = r"(?:[0-9]+(?:[|:\-]|\t)[ \t]*)?"
+# A following INI delimiter may also consume whitespace; never give its
+# failed alternatives a fresh scan from every position in this indentation.
+_LINE_NUMBER_GUTTER = r"(?:[0-9]++(?:[|:\-]|\t)[ \t]*+)?"
 
 # AWS ``credential_process`` (``~/.aws/config`` / ``~/.aws/credentials``) holds the helper command that
 # fetches the credential, not the secret. Only the key of such a line below an INI ``[section]`` header is
@@ -73,7 +75,7 @@ _CREDENTIAL_STORE_RES = (
 # (_CFG_SECRET_WORD_RE): ``run{NAMES}run`` backtracked O(n^2) on a long keyword line with no ``=``.
 # ``(?<=api) (?=key)`` keeps the one key spelling with a space, ``api key = X``, in the key run.
 _INI_ASSIGN = (
-    rf"(^[ \t]*{_LINE_NUMBER_GUTTER}([A-Za-z0-9_.\-]*+(?:(?<=api) (?=key)[A-Za-z0-9_.\-]*+)?+)"
+    rf"(^[ \t]*+{_LINE_NUMBER_GUTTER}([A-Za-z0-9_.\-]*+(?:(?<=api) (?=key)[A-Za-z0-9_.\-]*+)?+)"
     r"(?:[ \t]++D[ \t]*+|D[ \t]++|D(?=\S+[ \t]+[^\s#])))(\S(?:[^\r\n]*\S)?)"
 )
 _INI_SPACED_ASSIGN_RE = re.compile(_INI_ASSIGN.replace("D", "="), re.IGNORECASE | re.MULTILINE)

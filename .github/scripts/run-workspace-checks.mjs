@@ -19,10 +19,28 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
-import { join, relative } from 'node:path'
+import { join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const IS_CI = Boolean(process.env.GITHUB_ACTIONS)
 const PNPM = 'pnpm'
+
+/**
+ * Expand the complete discovered check set into bounded hosted-runner units.
+ * @param {{pkg: string, script: string}[]} units
+ * @param {number} shardCount
+ */
+export function matrixUnits(units, shardCount = 8) {
+  if (!units.length || !Number.isSafeInteger(shardCount) || shardCount < 1) {
+    throw new Error('A check matrix requires checks and a positive integer shard count')
+  }
+
+  return {
+    include: units.flatMap(unit => unit.pkg === 'apps/desktop' && unit.script === 'check:test:ui'
+      ? Array.from({ length: shardCount }, (_, index) => ({ ...unit, shard: `${index + 1}/${shardCount}` }))
+      : [{ ...unit, shard: '' }]),
+  }
+}
 
 /** @returns {{pkg: string, script: string}[]} */
 function discoverUnits() {
@@ -97,6 +115,11 @@ async function main() {
     return
   }
 
+  if (argv.includes('--matrix')) {
+    console.log(JSON.stringify(matrixUnits(units)))
+    return
+  }
+
   const flagIdx = argv.indexOf('--concurrency')
   const concurrency = Math.max(
     1,
@@ -147,4 +170,4 @@ async function main() {
   console.log(`\nall ${results.length} checks passed`)
 }
 
-await main()
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) await main()

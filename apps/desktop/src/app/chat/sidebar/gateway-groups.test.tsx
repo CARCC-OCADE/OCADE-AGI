@@ -102,7 +102,7 @@ it('keeps equal profile names on separate gateways and routes section creation a
   expect(within(gateway).getByText('OCADE')).toBeTruthy()
   expect(within(gateway).getByText('work')).toBeTruthy()
   expect(gateway.querySelectorAll('[data-gateway-group]')).toHaveLength(2)
-  fireEvent.click(within(gateway).getAllByRole('button', { name: 'New session in Ocade' })[0])
+  fireEvent.click(within(gateway).getAllByRole('button', { name: 'New session in OCADE' })[0])
   expect($newChatRoute.get()).toMatchObject({ connectionId: 'remote-1', profile: 'default' })
   fireEvent.click(screen.getByText('cloud-1 session'))
   expect(resume).toHaveBeenLastCalledWith(
@@ -110,7 +110,7 @@ it('keeps equal profile names on separate gateways and routes section creation a
     expect.objectContaining({ connection_id: 'cloud-1', profile: 'default' })
   )
   const group = within(gateway).getByText('OCADE').closest('[data-gateway-group]')!
-  fireEvent.click(within(group as HTMLElement).getByRole('button', { name: 'Hide Ocade sessions' }))
+  fireEvent.click(within(group as HTMLElement).getByRole('button', { name: 'Hide OCADE sessions' }))
   expect(screen.queryByText('remote-1 session')).toBeNull()
   expect(screen.getByText('Work session')).toBeTruthy()
   fireEvent.click(within(gateway).getByRole('button', { name: 'Hide Homelab sessions' }))

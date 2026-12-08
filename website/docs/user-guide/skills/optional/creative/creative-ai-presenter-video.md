@@ -15,7 +15,7 @@ Make a verified AI presenter video from script + image.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/ai-presenter-video` |
-| Path | `optional-skills/creative\ai-presenter-video` |
+| Path | `optional-skills/creative/ai-presenter-video` |
 | Version | `1.0.0` |
 | Author | cclank (), ported by OCADE |
 | License | MIT |

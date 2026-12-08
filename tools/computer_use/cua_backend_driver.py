@@ -16,6 +16,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger("tools.computer_use.cua_backend")
 
+CUA_DRIVER_BUNDLE_ID = "com.trycua.driver"  # Shared by native signature and TCC checks.
+
 # PM owns the pinned binary; an explicit override remains externally owned.
 _CUA_DRIVER_CMD_ENV = "OCADE_CUA_DRIVER_CMD"
 _CUA_DRIVER_DEFAULT_CMD = "cua-driver"

@@ -5,8 +5,8 @@ vi.mock('@/ocade', () => ({
   saveOcadeConfig: vi.fn(async () => undefined)
 }))
 
-import { saveOcadeConfig } from '@/ocade'
 import { isVoiceStopCommand } from '@/lib/voice-stop-word'
+import { saveOcadeConfig } from '@/ocade'
 
 import {
   $bargeInEnabled,

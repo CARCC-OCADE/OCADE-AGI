@@ -2,7 +2,6 @@ import { LOCAL_CONNECTION_ID, registryBackendScopeKey } from '@ocade/shared'
 import { atom, batch, computed } from 'nanostores'
 
 import type { OcadeConnection } from '@/global'
-import { getProfiles, ocadeApi, setApiRequestProfile, STARTUP_REQUEST_TIMEOUT_MS } from '@/ocade'
 import { hostHas } from '@/lib/host-capabilities'
 import { persistStore } from '@/lib/persist-store'
 import { initialGatewayProfile } from '@/lib/platform'
@@ -18,6 +17,7 @@ import {
   storedStringRecord
 } from '@/lib/storage'
 import { withTimeout } from '@/lib/with-timeout'
+import { getProfiles, ocadeApi, setApiRequestProfile, STARTUP_REQUEST_TIMEOUT_MS } from '@/ocade'
 import { registryConnectionKind } from '@/store/connection-registry-state'
 import {
   $gateway,
@@ -671,7 +671,7 @@ async function resolveConnectionForProfile(profile: string): Promise<OcadeConnec
       `Timed out resolving the connection descriptor for profile "${profile}"`
     )
   } catch (err) {
-    console.warn(`[profile] descriptor lookup for "${profile}" failed; keeping the previous connection`, err)
+    console.warn('[profile] descriptor lookup for %s failed; keeping the previous connection', profile, err)
 
     return null
   }
@@ -840,7 +840,9 @@ async function resolveConnectionForAgent(connectionId: string, profile: string):
     )
   } catch (err) {
     console.warn(
-      `[profile] descriptor lookup for agent "${connectionId}:${profile}" failed; keeping the previous connection`,
+      '[profile] descriptor lookup for agent %s:%s failed; keeping the previous connection',
+      connectionId,
+      profile,
       err
     )
 

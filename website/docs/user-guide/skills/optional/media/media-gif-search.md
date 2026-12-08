@@ -15,7 +15,7 @@ Search/download GIFs from Tenor via curl + jq.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/media/gif-search` |
-| Path | `optional-skills/media\gif-search` |
+| Path | `optional-skills/media/gif-search` |
 | Version | `1.1.0` |
 | Author | OCADE |
 | License | MIT |
@@ -103,4 +103,4 @@ Each result has multiple formats under `.media_formats`:
 
 - URL-encode the query: spaces as `+`, special chars as `%XX`
 - For sending in chat, `tinygif` URLs are lighter weight
-- GIF URLs can be used directly in markdown: `![alt](https://github.com/Carcc/ocade-agent/blob/main/optional-skills/media\gif-search/url)`
+- GIF URLs can be used directly in markdown: `![alt](https://github.com/CARCC-OCADE/OCADE-AGI/blob/main/optional-skills/media/gif-search/url)`

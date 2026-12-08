@@ -1,0 +1,307 @@
+{
+  "scope": "Additional production integration, website and Companion requirements; separate from original 663 records",
+  "updated": "2026-12-07",
+  "status": "in progress; launch not accepted",
+  "requirements": [
+    {
+      "id": "INFRA-01",
+      "requirement": "Production uses Supabase sazhgaisyhkdbrooycdv exclusively",
+      "status": "partial",
+      "evidence_or_blocker": "Production project inspected; replacement integration has not been deployed."
+    },
+    {
+      "id": "INFRA-02",
+      "requirement": "Recoverable database and storage backup with restore verification",
+      "status": "pending",
+      "evidence_or_blocker": "No destructive database changes made. Restore verification required before removal."
+    },
+    {
+      "id": "INFRA-03",
+      "requirement": "Customer data and schema dependency migration",
+      "status": "pending",
+      "evidence_or_blocker": "40 live public tables and 138 migrations inventoried; customer records retained."
+    },
+    {
+      "id": "INFRA-04",
+      "requirement": "Strict customer isolation through browser and service APIs",
+      "status": "partial",
+      "evidence_or_blocker": "Rolled-back two-user SQL-role isolation checks cover 21 user_id tables and profiles; a real synthetic non-admin GoTrue JWT sees its own profile and no foreign profiles. Complete browser/service-path acceptance remains pending."
+    },
+    {
+      "id": "INFRA-05",
+      "requirement": "Production authentication, OAuth and session revocation",
+      "status": "pending",
+      "evidence_or_blocker": "Actual local browser login, session persistence, real online chat, Supabase history restoration and logout pass with a synthetic preconfirmed ordinary account. Google redirects correctly. Customer email verification and real Google consent remain untested."
+    },
+    {
+      "id": "INFRA-06",
+      "requirement": "Private cloud storage access",
+      "status": "partial",
+      "evidence_or_blocker": "Both Supabase buckets are private; full object authorization tests pending."
+    },
+    {
+      "id": "INFRA-07",
+      "requirement": "Cloudflare routes ocade.in and www.ocade.in to ocade-web",
+      "status": "verified",
+      "evidence_or_blocker": "Existing root/www routes remain on ocade-web; narrow ocade.in/account/* now serves verified ocade-account. OAuth metadata retains its separate route. No R2 binding changes."
+    },
+    {
+      "id": "INFRA-08",
+      "requirement": "Private model bucket has no public domain",
+      "status": "verified",
+      "evidence_or_blocker": "R2 managed access disabled; no custom domains on ocade-private-models."
+    },
+    {
+      "id": "INFRA-09",
+      "requirement": "Correct repository and verified-main automatic deployment",
+      "status": "partial",
+      "evidence_or_blocker": "Workflow .github/workflows/deploy-account-portal.yml and apps/account-portal/wrangler.jsonc (main-only deploy/rollback, --keep-vars, workers_dev/previews off, route ocade.in/account/*) are committed but NEVER RUN: repository secrets CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID are not confirmed (Actions secrets API refused from this session) and the step skips with a warning without them. ocade-web has no verified-main deploy and its customer source is not in the repository (needs owner)."
+    },
+    {
+      "id": "INFRA-10",
+      "requirement": "Production frontend source maintained in authoritative repository",
+      "status": "pending",
+      "evidence_or_blocker": "Live application is TanStack/Nitro. Checked-in web is the local dashboard; website is Docusaurus."
+    },
+    {
+      "id": "INFRA-11",
+      "requirement": "DNS, HTTPS, caching and rate limits verified live",
+      "status": "partial",
+      "evidence_or_blocker": "Six direct credential-free public checks pass: landing, HTTPS, canonical www, metadata, unsigned device 401 and Supabase key boundary 401. Caching/rate-limit acceptance remains pending."
+    },
+    {
+      "id": "INFRA-12",
+      "requirement": "Monitoring and rollback exercised",
+      "status": "partial",
+      "evidence_or_blocker": "Worker observability and deployment history inspected; rollback not exercised."
+    },
+    {
+      "id": "COMP-01",
+      "requirement": "Signed Windows 10/11 x64 and ARM64 installers",
+      "status": "blocked",
+      "evidence_or_blocker": "Verified access to signing credentials and clean interactive Windows acceptance unavailable."
+    },
+    {
+      "id": "COMP-02",
+      "requirement": "Signed and notarized macOS Intel and Apple Silicon installers",
+      "status": "blocked",
+      "evidence_or_blocker": "Verified access to signing/notarization credentials and clean interactive macOS acceptance unavailable."
+    },
+    {
+      "id": "COMP-03",
+      "requirement": "Verified Linux installer and supported desktop permissions",
+      "status": "partial",
+      "evidence_or_blocker": "Real Linux CuaDriverBackend scratch-editor capture/input/save/readback/close passed; driver doctor ok with actual desktop session. Complete installer and permissions journey remain pending."
+    },
+    {
+      "id": "COMP-04",
+      "requirement": "Bundled runtimes with no customer developer setup",
+      "status": "partial",
+      "evidence_or_blocker": "Existing PM/native bundling retained; finished Companion distribution not established."
+    },
+    {
+      "id": "COMP-05",
+      "requirement": "Tray lifecycle, active status, STOP, Pause, Take Over and Disconnect",
+      "status": "partial",
+      "evidence_or_blocker": "Explicit native tray connection mode implemented with native consent and existing tray-host watcher; mocked UI cancellation verified. Task controls and real lifecycle acceptance remain pending. Audit 2026-12-07: tray menu already has status/task, STOP, Pause/Take Over, Resume, Disconnect; real-OS tray behaviour unverified; execution still refused."
+    },
+    {
+      "id": "COMP-06",
+      "requirement": "Account pairing, per-device keys, encryption and revocation",
+      "status": "partial",
+      "evidence_or_blocker": "Production P-256 protocol reused by connection client; independent signature, encrypted restoration, command-refusal and offline revocation contracts pass. Real OS keychains, live account pairing and rotation remain unverified."
+    },
+    {
+      "id": "COMP-07",
+      "requirement": "Local least-privilege application and file enforcement",
+      "status": "pending",
+      "evidence_or_blocker": "Existing execution posture reviewed; full Companion boundary tests required."
+    },
+    {
+      "id": "COMP-08",
+      "requirement": "Duplicate suppression and recovery after connection loss",
+      "status": "pending",
+      "evidence_or_blocker": "Complete end-to-end task execution not demonstrated."
+    },
+    {
+      "id": "COMP-09",
+      "requirement": "Signed updates and rollback",
+      "status": "blocked",
+      "evidence_or_blocker": "Release signing credentials unavailable; update acceptance pending."
+    },
+    {
+      "id": "COMP-10",
+      "requirement": "Uninstall and optional startup consent",
+      "status": "partial",
+      "evidence_or_blocker": "Windows-only opt-in 'Start when I sign in' tray item (off by default, consent dialog, cleared on Disconnect) with a contract test on Linux (item absent) ; Electron login-item args are Windows-only so macOS/Linux need a dedicated helper/service. Installer uninstall cleanup and clean-machine tests unverified."
+    },
+    {
+      "id": "WEB-01",
+      "requirement": "Landing, authentication, chat and JARVIS dashboard",
+      "status": "pending",
+      "evidence_or_blocker": "Local dashboard checks passed; public application replacement not completed."
+    },
+    {
+      "id": "WEB-02",
+      "requirement": "Devices, apps/websites, task history and live progress",
+      "status": "partial",
+      "evidence_or_blocker": "Account portal 'Your computers' list and self-revoke added (additive production RPCs ocade_my_computers / ocade_revoke_my_computer, recorded migration 20261207191706; rolled-back SQL test passes: own-only listing, no key material, foreign revoke refused, anon denied). Not deployed to ocade.in/account; revocation sets revoked_at only (broker task cancellation on revoke unverified). Apps/websites, task history and live progress surfaces remain unbuilt."
+    },
+    {
+      "id": "WEB-03",
+      "requirement": "Library, memory, settings, usage and billing",
+      "status": "pending",
+      "evidence_or_blocker": "Production tables exist; finished integrated flows unverified."
+    },
+    {
+      "id": "WEB-04",
+      "requirement": "Companion downloads and customer help",
+      "status": "pending",
+      "evidence_or_blocker": "Release bucket has no verified signed Companion publication."
+    },
+    {
+      "id": "WEB-05",
+      "requirement": "Owner/staff administration isolation",
+      "status": "partial",
+      "evidence_or_blocker": "Existing production authority functions inspected; ordinary-customer browser tests pending."
+    },
+    {
+      "id": "ENG-01",
+      "requirement": "Website prompts use existing OCADE intelligence engine",
+      "status": "pending",
+      "evidence_or_blocker": "No website-to-engine-to-device execution demonstrated."
+    },
+    {
+      "id": "ENG-02",
+      "requirement": "Configured providers and Gemini secrets remain server-side",
+      "status": "partial",
+      "evidence_or_blocker": "Production intelligence v16 uses pinned Gemini 3.5 Flash Lite with existing server-side keys. Owner/test-only encrypted BYOK API is deployed. Invalid-key refusal/no corporate fallback, storage isolation and revocation pass; a valid customer BYOK journey and customer settings UI remain unverified."
+    },
+    {
+      "id": "ENG-03",
+      "requirement": "Task submission, progress, cancellation and verified result delivery",
+      "status": "pending",
+      "evidence_or_blocker": "Full integration and independently observed computer execution required."
+    },
+    {
+      "id": "ENG-04",
+      "requirement": "Preserve tools, skills, memory, schedules and multi-agent capability",
+      "status": "partial",
+      "evidence_or_blocker": "Working core preserved; missing p5.js exporter recovered and contract tests pass."
+    },
+    {
+      "id": "QA-01",
+      "requirement": "New-account signup/login/logout customer journey",
+      "status": "blocked",
+      "evidence_or_blocker": "Live endpoint access and a test-account login flow unavailable in this workspace."
+    },
+    {
+      "id": "QA-02",
+      "requirement": "Clean-machine installation, pairing and real application control",
+      "status": "blocked",
+      "evidence_or_blocker": "Signed artifacts and interactive target OS sessions unavailable."
+    },
+    {
+      "id": "QA-03",
+      "requirement": "Files, documents, cancellation, offline operation and multiple devices",
+      "status": "pending",
+      "evidence_or_blocker": "Full integrated customer tests required."
+    },
+    {
+      "id": "QA-04",
+      "requirement": "Security disposition and dependency verification",
+      "status": "partial",
+      "evidence_or_blocker": "CodeQL on 87752879 reported 13 high/4 medium: production-code items fixed in 904a4472 (tainted format strings, Companion identity file race, URL-anchor test) plus mock-provider-config race; test-fixture file races in product-builders.test.mjs and mock-provider-config also rewritten to descriptor-based access; four 'network data written to file' warnings in test smoke scripts remain; CodeQL has NOT been re-run on the fixes. chrono RUSTSEC-2026-0543 is informational 'unmaintained' (all versions), present only as an uncompiled optional dependency in Cargo.lock (cargo tree -i chrono over all targets prints nothing; pulled via serde_with<-tauri-utils); no patched release exists; no OSV ignore added; OSV still fails pending owner decision. Dependabot/code-scanning alert APIs return 403."
+    },
+    {
+      "id": "QA-05",
+      "requirement": "All mandatory GitHub checks green on final main",
+      "status": "pending",
+      "evidence_or_blocker": "PR 16 remains draft; latest observed checkpoint CI failed/cancelled."
+    },
+    {
+      "id": "LAUNCH-01",
+      "requirement": "Merge verified changes to protected main",
+      "status": "pending",
+      "evidence_or_blocker": "No merge until all mandatory gates pass."
+    },
+    {
+      "id": "LAUNCH-02",
+      "requirement": "Deploy finished site and publish signed Companion installers",
+      "status": "pending",
+      "evidence_or_blocker": "No new deployment or signed Companion publication."
+    },
+    {
+      "id": "LAUNCH-03",
+      "requirement": "Independently demonstrate live website-to-PC execution",
+      "status": "pending",
+      "evidence_or_blocker": "No production execution acceptance claimed."
+    },
+    {
+      "id": "LAUNCH-04",
+      "requirement": "Final release commit and production report with verified artifact URLs",
+      "status": "pending",
+      "evidence_or_blocker": "Report records actual incomplete status; no final launch SHA or installer URLs yet."
+    },
+    {
+      "id": "INFRA-13",
+      "requirement": "Cover operational actor foreign keys with valid indexes",
+      "status": "verified",
+      "evidence_or_blocker": "Production migration 20261206100231 applied; three valid/ready indexes independently queried; performance advisor has no unindexed foreign keys."
+    },
+    {
+      "id": "INFRA-14",
+      "requirement": "Serve self-identifying public OAuth metadata without redirects and complete real authorization",
+      "status": "partial",
+      "evidence_or_blocker": "ocade-oauth-metadata compiled/uploaded; exact deployed source and route read back; workers.dev/preview disabled; handler and 48 CIMD contracts pass. Public HTTPS CONNECT blocked by workspace proxy; real authorization still pending."
+    },
+    {
+      "id": "QUOTA-01",
+      "requirement": "Server enforces Free Chat 28 and Work 8 separately, with shared weekly 228",
+      "status": "verified",
+      "evidence_or_blocker": "Actual public permit function passes rolled-back boundary tests, including forged caller limits and cross-surface weekly exhaustion."
+    },
+    {
+      "id": "QUOTA-02",
+      "requirement": "Server configures Pro at INR 1888 monthly, shared online session 88 and weekly 828",
+      "status": "verified",
+      "evidence_or_blocker": "Actual public permit function stops combined Chat/Work at 88 and weekly 828; authenticated percentage view reports monthlyPriceInr 1888. Payment collection is separate acceptance."
+    },
+    {
+      "id": "QUOTA-03",
+      "requirement": "Offline Chat has an independent Free 100 or Pro unlimited allowance",
+      "status": "partial",
+      "evidence_or_blocker": "Server lease-budget guard passes independent-limit checks and is wired into the allocator. Clean paired-device allocation, local counters and offline customer journeys remain unverified."
+    },
+    {
+      "id": "QUOTA-04",
+      "requirement": "Retries and finalization deduct online usage once",
+      "status": "verified",
+      "evidence_or_blocker": "Actual public permit/transport/finalize paths reuse reservations, reject duplicate execution and settle one charge; live inference also settles one charge."
+    },
+    {
+      "id": "QUOTA-05",
+      "requirement": "All customer usage displays show percentages and reset times rather than raw counts",
+      "status": "partial",
+      "evidence_or_blocker": "Live /account/usage consumes percentage-only authenticated RPC: used/remaining/reset times, four Free windows and trusted unlimited test state pass real browser checks. Legacy main-app labels still require replacement; requirement remains incomplete."
+    },
+    {
+      "id": "QUOTA-06",
+      "requirement": "Owner usage is unlimited",
+      "status": "verified",
+      "evidence_or_blocker": "The existing owner resolves unlimited under the live policy; existing owner/grant authority is retained."
+    },
+    {
+      "id": "QUOTA-07",
+      "requirement": "Only owners can configure staff usage limits through a complete administration flow",
+      "status": "partial",
+      "evidence_or_blocker": "Added public.ocade_owner_staff_limits (additive, owner-only; applied to production) with a rolled-back production SQL test (supabase/tests/owner_staff_limits.sql) covering owner list/edit, non-staff target refusal, staff/customer denial; account portal gains an owner-only staff limits editor with strict numeric validation (unit-tested). NOT deployed to ocade.in/account and no live owner-browser acceptance yet. Empty Weekly/Offline means no limit; Shared overrides Chat/WORK (UI copy matches policy functions). Migration recorded in production as 20261207182336; security advisor shows the same SECURITY DEFINER/authenticated WARN pattern as sibling staff RPCs, owner gate matches ocade_set_staff_usage_limits (no aal2 check, as the setter)."
+    },
+    {
+      "id": "QUOTA-08",
+      "requirement": "Authorized test accounts have unlimited product usage without bypassing provider quotas",
+      "status": "verified",
+      "evidence_or_blocker": "Server-only app_metadata authorizes the synthetic test account; its genuine JWT usage view is unlimited. Editable user_metadata cannot grant the exception; provider HTTP limits remain enforced."
+    }
+  ]
+}

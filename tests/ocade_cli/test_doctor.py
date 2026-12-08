@@ -87,7 +87,7 @@ class TestDoctorPlatformHints:
 
         hint = doctor_platform._sqlite_upgrade_hint()
 
-        assert "docker pull CARCC-OCADE/OCADE-AGI:latest" in hint
+        assert "docker pull carcc/ocade-agent:latest" in hint
         assert "ocade update" not in hint
 
 

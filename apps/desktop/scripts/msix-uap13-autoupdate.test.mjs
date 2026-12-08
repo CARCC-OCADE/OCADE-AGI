@@ -70,7 +70,7 @@ function attributes(xml, tag) {
   return Object.fromEntries([...element[0].matchAll(/(\w+)="([^"]*)"/g)].map(([, key, value]) => [key, value]))
 }
 
-const assets = 'https://hermes-assets.carcc.com'
+const assets = 'https://releases.ocade.in'
 
 // Stable promotion points its feed at the receipt-bound archive copy of the bundle; canary
 // publication keeps its copy beside the feed (scripts/bundles/release_artifacts.py).
@@ -135,7 +135,7 @@ test('Store, commit, dev, light, and channel-request builds strictly exclude uap
   expect(fs.existsSync(staleAi)).toBe(false)
 
   // Eligibility gate rejects every non-sideload-release mode.
-  const base = 'https://hermes-assets.carcc.com'
+  const base = 'https://releases.ocade.in'
   expect(sideloadAutoUpdateFeed({ tag: 'v0.27.1', store: true, light: false, channelRequest: null, publicUrl: base, variant: 'store' })).toBeNull()
   expect(sideloadAutoUpdateFeed({ tag: 'v0.27.1', store: false, light: true, channelRequest: null, publicUrl: base, variant: 'light' })).toBeNull()
   expect(sideloadAutoUpdateFeed({ tag: 'commit.20260907T001800Z-v0.27.1', store: false, light: false, channelRequest: null, publicUrl: base, variant: 'bundled' })).toBeNull()
@@ -179,7 +179,7 @@ test('uap13:AutoUpdate lands before the closing </Properties> at any indentation
     /<uap13:AutoUpdate>\s*<uap13:AppInstaller File="app\\resources\\Update\.appinstaller" \/>\s*<\/uap13:AutoUpdate>\s*<\/Properties>/
   )
   // A closing tag that does not start its line has no place to insert: refuse rather than drop the element.
-  const inline = template.replace(/\n[ \t]*<\/Properties>/, '</Properties>')
+  const inline = template.replace(/\r?\n[ \t]*<\/Properties>/, '</Properties>')
   expect(inline).not.toBe(template)
   expect(() => embedAutoUpdateManifest(inline)).toThrow('</Properties>')
 })
@@ -200,7 +200,7 @@ test('electron-builder win.extraResources includes Update.appinstaller only for 
     return req(configPath)
   }
 
-  const base = 'https://hermes-assets.carcc.com'
+  const base = 'https://releases.ocade.in'
   const hasAi = cfg => cfg.win.extraResources.some(r => r.to === 'Update.appinstaller')
 
   expect(hasAi(loadConfig({ OCADE_DESKTOP_VARIANT: 'bundled', OCADE_PAYLOAD_TAG: 'v0.27.1', CLOUDFLARE_R2_PUBLIC_URL: base }))).toBe(true)

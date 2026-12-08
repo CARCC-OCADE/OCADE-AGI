@@ -614,7 +614,7 @@ class TestProjectVenvDirOutOfTree:
         from pm.environments import site_packages
         ocade_constants.venv_python_path(venv).parent.mkdir(parents=True)
         ocade_constants.venv_python_path(venv).write_text("", encoding="utf-8")
-        dist_info = site_packages(venv) / "ocade_agent-0.0.0.dist-info"
+        dist_info = site_packages(venv) / "ocade-0.0.0.dist-info"
         dist_info.mkdir(parents=True)
         (dist_info / "METADATA").write_text("Name: ocade\nVersion: 0.0.0\n", encoding="utf-8")
         (dist_info / "direct_url.json").write_text(

@@ -15,7 +15,7 @@ Present property and rental listings as desktop cards.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/productivity/property-listings` |
-| Path | `optional-skills/productivity\property-listings` |
+| Path | `optional-skills/productivity/property-listings` |
 | Version | `0.1.0` |
 | Author | Teknium (teknium1), OCADE |
 | License | MIT |

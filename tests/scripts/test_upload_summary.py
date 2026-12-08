@@ -7,7 +7,7 @@ from scripts.releases import r2, upload_summary
 from scripts.releases.r2_scope import R2Scope
 
 
-BASE = "https://hermes-assets.carcc.com"
+BASE = "https://releases.ocade.in"
 KEY = "releases/commit/" + "a" * 40 + "/OcadeBundled-1.2.3-win-x64.msix"
 
 

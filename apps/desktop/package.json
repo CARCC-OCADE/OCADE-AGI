@@ -116,9 +116,9 @@
 
     "typecheck": "tsc -p . --noEmit && tsc -p tsconfig.electron.json --noEmit && tsc -p tsconfig.e2e.json --noEmit && tsc --ignoreConfig --allowJs --checkJs --noEmit --skipLibCheck --module nodenext --moduleResolution nodenext --target es2022 electron-builder.config.cjs",
 
-    "lint": "eslint src/ electron/",
+    "lint": "eslint src/ electron/ e2e/",
 
-    "lint:fix": "eslint src/ electron/ --fix",
+    "lint:fix": "eslint src/ electron/ e2e/ --fix",
 
     "fmt": "prettier --write 'src/**/*.{ts,tsx}' 'electron/**/*.ts' 'vite.config.ts'",
 
@@ -238,7 +238,7 @@
 
     "dnd-core": "14.0.1",
 
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
 
     "driver.js": "1.9.0",
 

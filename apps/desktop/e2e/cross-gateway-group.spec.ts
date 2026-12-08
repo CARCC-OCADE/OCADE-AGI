@@ -24,7 +24,9 @@ import { writeEnvFile, writeMockProviderConfig } from '../../../tests-js/scripts
 import { startMockServer } from '../../../tests-js/scripts/mock-server'
 
 import { buildAppEnv, createSandbox, launchDesktop, type MockBackendFixture, type Sandbox, waitForAppReady } from './fixtures'
+import { resolveTestPython } from './python'
 import { type ElectronApplication, expect, type Page, test } from './test'
+import { CLASSIC_SHELL } from './ui-preferences-seed'
 
 const DESKTOP_ROOT = path.resolve(import.meta.dirname, '..')
 const REPO_ROOT = path.resolve(DESKTOP_ROOT, '..', '..')
@@ -76,7 +78,7 @@ async function startRemoteGateway(root: string, mockUrl: string, config = MULTIP
   provision(home, mockUrl, config)
   const port = await freePort()
   const url = `http://127.0.0.1:${port}`
-  const python = process.env.CROSS_GATEWAY_PYTHON || path.join(REPO_ROOT, '.venv', 'bin', 'python')
+  const python = resolveTestPython(process.env.CROSS_GATEWAY_PYTHON)
 
   const child: ChildProcess = spawn(python, ['-m', 'ocade_cli.main', 'serve', '--host', '127.0.0.1', '--port', String(port), '--skip-build'], {
     cwd: REPO_ROOT,
@@ -198,7 +200,7 @@ interface RoomEvent { kind: string; actor: Record<string, unknown>; payload: Rec
 
 /** The owner's authoritative room event log, read straight from its state.db (works with Electron closed). */
 function roomEvents(home: string, name: string): RoomEvent[] {
-  const query = spawnSync('python3', ['-c', [
+  const query = spawnSync(resolveTestPython(), ['-c', [
     'import json, sqlite3, sys',
     'c = sqlite3.connect("file:" + sys.argv[1] + "/state.db?mode=ro", uri=True)',
     'rows = c.execute("select e.kind, e.actor_json, e.payload_json, e.created_at from hosted_room_events e join hosted_rooms r using(room_id) where r.name = ? order by e.seq", (sys.argv[2],))',
@@ -228,7 +230,7 @@ function expectOnePerMemberRound(replies: RoomEvent[], profiles: string[]): void
 
 /** Assistant rows containing `snippet`, per state.db under `home` (root and each profile). */
 function assistantRows(home: string, snippet: string): Record<string, number> {
-  const query = spawnSync('python3', ['-c', [
+  const query = spawnSync(resolveTestPython(), ['-c', [
     'import glob, json, os, sqlite3, sys',
     'out = {}',
     'for db in glob.glob(sys.argv[1] + "/state.db") + glob.glob(sys.argv[1] + "/profiles/*/state.db"):',
@@ -267,7 +269,7 @@ test.describe('cross-gateway group chat without a lender', () => {
   test.beforeAll(async () => {
     test.setTimeout(300_000)
     mock = await startMockServer()
-    sandbox = createSandbox('xgw')
+    sandbox = createSandbox('xgw', CLASSIC_SHELL)
     writeMockProviderConfig(sandbox.ocadeHome, mock.url, undefined, MULTIPLEX)
     writeEnvFile(sandbox.ocadeHome, undefined, mock.url)
     // Homelab is a plain `ocade serve`: no gateway is lending its bots.
@@ -309,7 +311,7 @@ test.describe('cross-gateway group chat without a lender', () => {
     await expect(create).toBeDisabled()
     await page.keyboard.press('Escape')
     const stored = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ocade.plugin.ocade-bots.group-chats') || '{}')))
-    const hosted = spawnSync('python3', ['-c', 'import sqlite3,sys; c=sqlite3.connect("file:"+sys.argv[1]+"/state.db?mode=ro",uri=True); print(c.execute("select count(*) from hosted_rooms").fetchone()[0])', sandbox.ocadeHome], { encoding: 'utf8' }).stdout.trim()
+    const hosted = spawnSync(resolveTestPython(), ['-c', 'import sqlite3,sys; c=sqlite3.connect("file:"+sys.argv[1]+"/state.db?mode=ro",uri=True); print(c.execute("select count(*) from hosted_rooms").fetchone()[0])', sandbox.ocadeHome], { encoding: 'utf8' }).stdout.trim()
     console.log('PROBE_RESULT leg5 rooms after', JSON.stringify({ localStorage: stored, ownerHostedRooms: hosted }))
     expect(stored).not.toContain('No lender')
     expect(hosted).toBe('0')
@@ -377,7 +379,7 @@ test.describe('every new group chat runs on a gateway (real model turns)', () =>
   test.beforeAll(async () => {
     test.setTimeout(300_000)
     mock = await startMockServer()
-    sandbox = createSandbox('xgw-real')
+    sandbox = createSandbox('xgw-real', CLASSIC_SHELL)
     provision(sandbox.ocadeHome, mock.url, MULTIPLEX)
     provision(path.join(sandbox.ocadeHome, 'profiles', 'scribe'), mock.url)
     lender = await startPeerGateway(sandbox.root, mock.url, LENT_PROFILE)
@@ -628,7 +630,7 @@ async function startPeerGateway(root: string, mockUrl: string, lent = '') {
     provision(profileHome, mockUrl, ['approvals:', '  mode: manual', ''].join(NL))
   }
 
-  const python = process.env.CROSS_GATEWAY_PYTHON || path.join(REPO_ROOT, '.venv', 'bin', 'python')
+  const python = resolveTestPython(process.env.CROSS_GATEWAY_PYTHON)
 
   const child = spawn(python, ['-m', 'ocade_cli.main', 'gateway', 'run'], {
     cwd: REPO_ROOT,
@@ -673,7 +675,7 @@ async function startPeerGateway(root: string, mockUrl: string, lent = '') {
 
 /** Read the authoritative event log while no Electron process is running. */
 function peerRoomLog(home: string, name: string): Array<{ kind: string; payload: Record<string, unknown> }> {
-  const query = spawnSync('python3', ['-c', [
+  const query = spawnSync(resolveTestPython(), ['-c', [
     'import json, sqlite3, sys',
     'c = sqlite3.connect("file:" + sys.argv[1] + "/state.db?mode=ro", uri=True)',
     'rows = c.execute("select e.kind, e.payload_json from hosted_room_events e join hosted_rooms r using(room_id) where r.name = ? order by e.seq", (sys.argv[2],))',
@@ -694,7 +696,7 @@ test('mock: gateway peers finish a held turn after Electron quits and reopen onc
   const peerReply = 'HOMELAB_PERSISTENT_REPLY'
   const localModel = await startMockServer({ holdFirstCompletionContaining: marker, replyForPrompt: () => localReply })
   const peerModel = await startMockServer({ holdFirstCompletionContaining: marker, replyForPrompt: () => peerReply })
-  const sandbox = createSandbox('peer-gateway')
+  const sandbox = createSandbox('peer-gateway', CLASSIC_SHELL)
   let remote: Awaited<ReturnType<typeof startPeerGateway>> | undefined
   let app: ElectronApplication | undefined
 

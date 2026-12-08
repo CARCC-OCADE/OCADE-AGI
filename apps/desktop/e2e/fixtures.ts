@@ -112,7 +112,7 @@ export interface Sandbox {
   cleanup: () => void
 }
 
-export function createSandbox(prefix: string): Sandbox {
+export function createSandbox(prefix: string, uiPreferences?: Record<string, string>): Sandbox {
   // Canonical path: the backend resolves OCADE_HOME, so a symlinked tmpdir (macOS /var, a
   // symlinked scratch dir) would otherwise make every OCADE_HOME match against the sandbox miss.
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `ocade-e2e-${prefix}-${Math.random()}`)))
@@ -121,6 +121,8 @@ export function createSandbox(prefix: string): Sandbox {
 
   fs.mkdirSync(ocadeHome, { recursive: true })
   fs.mkdirSync(userDataDir, { recursive: true })
+
+  if (uiPreferences) { seedUiPreferences(ocadeHome, uiPreferences) }
 
   // Write a fixed window-state.json so the Electron window opens at a
   // consistent size — helps with visual regression screenshots.  The
@@ -223,6 +225,10 @@ export function buildAppEnv(sandbox: Sandbox, extra: Record<string, string> = {}
     OCADE_DESKTOP_ISOLATED_BACKEND: '1',
     HOME: sandbox.root,
     OCADE_DESKTOP_OCADE_ROOT: REPO_ROOT,
+    // PM keeps CI interpreters outside the checkout. Select the harness runtime
+    // explicitly; source resolution deliberately never guesses a PATH Python.
+    ...((process.env.OCADE_DESKTOP_PYTHON ?? process.env.OCADE_PYTHON)
+      ? { OCADE_DESKTOP_PYTHON: process.env.OCADE_DESKTOP_PYTHON ?? process.env.OCADE_PYTHON } : {}),
     OCADE_DESKTOP_APP_NAME: `OcadeE2E-${Date.now()}`,
     // `app.close()` in teardown must exit even when a spec leaves a turn
     // mid-flight — otherwise the quit confirmation waits on a click that no
@@ -327,6 +333,8 @@ export interface MockBackendFixture {
 }
 
 export interface MockBackendOptions {
+  /** Explicit presentation for contracts belonging to the supported classic fallback. */
+  uiPreferences?: Record<string, string>
   /**
    * Script and stream behavior for the mock inference server.
    */
@@ -356,7 +364,7 @@ export async function setupMockBackend(options: MockBackendOptions = {}): Promis
   const mock = await startMockServer(options.mockServer)
 
   // 2. Create sandbox + write config
-  const sandbox = createSandbox('mock')
+  const sandbox = createSandbox('mock', options.uiPreferences)
   writeMockProviderConfig(
     sandbox.ocadeHome,
     mock.url,

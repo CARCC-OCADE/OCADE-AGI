@@ -127,6 +127,9 @@ describe('AboutSettings', (): void => {
     expect(screen.getByText(en.updates.latestBodyBackend)).toBeTruthy()
     expect(checkBackendUpdates).toHaveBeenCalledTimes(1)
     expect(screen.getAllByRole('link', { name: en.updates.releaseNotes })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: en.updates.releaseNotes }).getAttribute('href')).toBe(
+      'https://github.com/CARCC-OCADE/OCADE-AGI/releases'
+    )
 
     $connection.set({ ...connection('remote'), baseUrl: 'http://other-gateway:9119' })
     rerender(<AboutSettings />)
@@ -135,7 +138,7 @@ describe('AboutSettings', (): void => {
     expect(checkBackendUpdates).toHaveBeenCalledTimes(2)
   })
 
-  it('hides the Ocade Cloud backend update card and never checks it', (): void => {
+  it('hides the OCADE Cloud backend update card and never checks it', (): void => {
     $connection.set({ ...connection('remote'), baseUrl: 'https://lab.agents.carcc.com', remoteKind: 'cloud' })
     render(<AboutSettings />)
 

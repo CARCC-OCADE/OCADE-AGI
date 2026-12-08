@@ -3,11 +3,11 @@ import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { DelegationRouting, ProfileScope } from '@/ocade'
 import { useI18n } from '@/i18n'
 import type { DelegationRoutingTranslations } from '@/i18n/types_delegation_routing'
 import { AlertTriangle, Check, GitFork, Plug, SlidersHorizontal } from '@/lib/icons'
 import { cn } from '@/lib/utils'
+import type { DelegationRouting, ProfileScope } from '@/ocade'
 import { $settingsRequestProfile } from '@/store/settings-scope'
 
 import { useOwnerCatalog } from '../delegation-model-provider-field'

@@ -189,7 +189,7 @@ export async function onPseudoFilesystem(target: string): Promise<boolean> {
 }
 
 const identity = async (target: string): Promise<null | string> => {
-  const stat = await fs.promises.stat(target).catch(() => null)
+  const stat = await fs.promises.stat(target, { bigint: true }).catch(() => null)
 
   return stat ? `${stat.dev}:${stat.ino}` : null
 }
