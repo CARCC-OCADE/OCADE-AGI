@@ -17,6 +17,7 @@ from typing import List, Any, Optional
 _firecrawl_client = _firecrawl_client_config = _parallel_client = _async_parallel_client = _exa_client = None
 
 from plugins.web.firecrawl.provider import _is_tool_gateway_ready, check_firecrawl_api_key
+from tools import managed_tool_gateway
 from tools.debug_helpers import DebugSession
 from tools.tool_backend_helpers import OCADE_MANAGED_PROVIDER, read_selection, selection_exists
 from utils.url_safety import async_is_safe_url
@@ -170,8 +171,8 @@ def _managed_web_search() -> bool:
     backend = _autodetect_backend()
     if backend == "firecrawl":
         return not (_has_env("FIRECRAWL_API_KEY") or _has_env("FIRECRAWL_API_URL")) and _is_tool_gateway_ready()
-    from tools.managed_tool_gateway import peek_ocade_access_token, resolve_free_search_gateway
-    return backend is None and resolve_free_search_gateway(token_reader=peek_ocade_access_token) is not None
+    return backend is None and managed_tool_gateway.resolve_free_search_gateway(
+        token_reader=managed_tool_gateway.peek_ocade_access_token) is not None
 
 
 def _get_search_backend() -> str:

@@ -8,6 +8,7 @@ from contextvars import ContextVar
 from typing import Any, Dict, Iterator, List, NamedTuple, Optional
 from utils import base_url_hostname, is_truthy_value
 from ocade_cli.fallback_config import scoped_fallback_chain
+from ocade_cli.providers import ocade_api_mode
 
 logger = logging.getLogger("agent.subagents.spawn")  # log-record parity with the origin module
 
@@ -618,7 +619,6 @@ def _resolve_child_runtime(
     if override_api_mode is not None:
         effective_api_mode = override_api_mode
     elif (effective_provider or "").strip().lower() in _OCADE_PROVIDERS:
-        from ocade_cli.providers import ocade_api_mode
         effective_api_mode = ocade_api_mode(effective_model)
     elif effective_provider != _parent_provider:
         effective_api_mode = None  # force re-derivation from provider's defaults

@@ -29,6 +29,7 @@ from ocade_constants import get_ocade_home, ocade_home_key
 from tools.browser_harness_dirs import (
     daemon_env, daemon_identity, harness_current_target, harness_pid_file, namespace_harness_dirs)
 from browser.lightpanda import merge_sane_path
+from tools.tool_backend_helpers import OCADE_MANAGED_PROVIDER
 from utils import is_truthy_value
 
 logger = logging.getLogger(__name__)
@@ -222,10 +223,6 @@ def _use_gateway(browser_cfg: dict) -> bool:
     holds no credentials in managed mode (#108310)."""
     if is_truthy_value(browser_cfg.get("use_gateway"), default=False):
         return True
-    try:
-        from tools.tool_backend_helpers import OCADE_MANAGED_PROVIDER
-    except Exception:  # pragma: no cover — helper ships with the package
-        return False
     return str(browser_cfg.get("cloud_provider") or "").strip().lower() == OCADE_MANAGED_PROVIDER
 
 
