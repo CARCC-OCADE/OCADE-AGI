@@ -63,3 +63,16 @@ describe("production bundle", () => {
     }
   });
 });
+
+describe("static host headers", () => {
+  it("ships a _headers file with frame, sniffing and referrer policy", () => {
+    const headers = readFileSync(join(outDir, "_headers"), "utf8");
+    expect(headers).toContain("Content-Security-Policy: frame-ancestors 'none'");
+    expect(headers).toContain("X-Content-Type-Options: nosniff");
+    expect(headers).toContain("Referrer-Policy: strict-origin-when-cross-origin");
+  });
+
+  it("keeps the build-time CSP meta tag, which the _headers file does not replace", () => {
+    expect(readFileSync(join(outDir, "index.html"), "utf8")).toContain('http-equiv="Content-Security-Policy"');
+  });
+});
