@@ -75,15 +75,15 @@ async function observe(page: Page): Promise<Observed> {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify([
-          { id: "dev-1", name: "Studio Mac", platform: "darwin", status: "online", last_seen_at: null },
+          { id: "dev-1", name: "Studio Mac", platform: "macos", last_seen_at: null },
         ]),
       });
     }
-    if (url.includes("/functions/v1/ocade-device-pair")) {
+    if (url.includes("/functions/v1/ocade-device-pair/start")) {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ device: { id: "dev-2", name: "Office PC" } }),
+        body: JSON.stringify({ code: "482915", expires_at: new Date(Date.now() + 600_000).toISOString() }),
       });
     }
     if (url.includes("/functions/v1/ocade-provider-keys")) {
@@ -94,7 +94,15 @@ async function observe(page: Page): Promise<Observed> {
       });
     }
     if (url.includes("/functions/v1/ocade-account-delete")) {
-      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ deleted: true }) });
+      return route.fulfill({
+        status: 202,
+        contentType: "application/json",
+        body: JSON.stringify({
+          status: "deletion_scheduled",
+          deletion_requested_at: "2026-12-09T10:00:00.000Z",
+          purge_after: "2026-12-10T10:00:00.000Z",
+        }),
+      });
     }
     return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
   });
@@ -183,18 +191,21 @@ test.describe("signed in", () => {
     expectClean(observed);
   });
 
-  test("connect computer pairs with a spaced code and lists devices from the mocked table", async ({ page }) => {
+  test("connect computer requests a code with the user's token and shows it", async ({ page }) => {
     const observed = await observe(page);
     await page.goto("/connect");
     await expect(page.getByRole("listitem").filter({ hasText: "Studio Mac" })).toBeVisible();
-    await expectEveryFieldLabelled(page);
 
-    await page.getByLabel("Six-digit pairing code").fill("482 915");
-    await page.getByRole("button", { name: "Pair computer" }).click();
-    await expect(page.getByRole("status")).toContainText("Paired Office PC.");
+    await page.getByRole("button", { name: "Get a pairing code" }).click();
+    await expect(page.getByText("482 915")).toBeVisible();
 
-    const pair = observed.mockedRequests.find((request) => request.url.includes("/functions/v1/ocade-device-pair"));
-    expect(pair?.body).toEqual({ code: "482915" });
+    const start = observed.mockedRequests.find((request) => request.url.includes("/functions/v1/ocade-device-pair/start"));
+    expect(start?.method).toBe("POST");
+    expect(start?.body).toBeNull();
+
+    // Only columns that exist on jarvis_devices are requested.
+    const list = observed.mockedRequests.find((request) => request.url.includes("/rest/v1/jarvis_devices"));
+    expect(decodeURIComponent(list?.url ?? "")).toContain("select=id,name,platform,last_seen_at");
     expectClean(observed);
   });
 
@@ -229,7 +240,7 @@ test.describe("signed in", () => {
 
     await page.getByLabel("Instruction").fill("Summarise my inbox");
     await page.getByRole("button", { name: "Send" }).click();
-    await expect(page.getByRole("alert")).toContainText("task backend is not deployed");
+    await expect(page.getByRole("alert")).toContainText("not available yet");
     expectClean(observed);
   });
 });

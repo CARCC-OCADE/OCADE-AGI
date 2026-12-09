@@ -20,6 +20,8 @@ export default defineConfig({
     env: {
       VITE_SUPABASE_URL: MOCK_SUPABASE_URL,
       VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_mock_for_smoke_tests",
+      // The browser routes accept only the site origin; the test build serves from loopback.
+      VITE_SITE_ORIGIN: `http://127.0.0.1:${PORT}`,
     },
   },
 });

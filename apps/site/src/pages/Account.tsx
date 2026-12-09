@@ -1,46 +1,51 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
-import { ACCOUNT_DELETE_CONFIRMATION, FUNCTION_ACCOUNT_DELETE, type AccountDeleteRequest } from "../lib/contracts";
-import { supabase } from "../lib/supabase";
+import { rememberDeletionNotice } from "../lib/deletion-notice";
+import { ACCOUNT_DELETE_CONFIRMATION } from "../lib/contracts";
+import { edgeTargetFrom, EdgeError } from "../lib/edge";
+import { deleteAccount } from "../lib/edge-api";
+import { isOnSiteOrigin } from "../lib/origin";
+import { supabaseConfig } from "../lib/supabase";
 
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : "Something went wrong. Try again.";
+/** Recovery text for each refusal the delete route can return. Never blames the user. */
+function describeDeleteFailure(err: unknown): string {
+  const code = err instanceof EdgeError ? err.code : "";
+  switch (code) {
+    case "second_factor_required":
+    case "reauthentication_required":
+      return "Confirm it is you before deleting. Sign out, sign in again, then retry. Your account is unchanged.";
+    case "authentication_required":
+    case "unauthenticated":
+      return "Your session has ended. Sign in again, then retry. Your account is unchanged.";
+    case "origin_not_allowed":
+      return "Account deletion works only from ocade.in. Open OCADE there, then retry.";
+    default:
+      return "We could not schedule the deletion. Your account is unchanged. Try again in a few minutes.";
+  }
 }
 
 export function Account() {
-  const { session } = useAuth();
-  const navigate = useNavigate();
+  const { session, endSession } = useAuth();
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const confirmed = confirmation === ACCOUNT_DELETE_CONFIRMATION;
 
-  async function signOut() {
-    if (!supabase) return;
-    setBusy(true);
-    // The default scope can fail offline and leave the session in place; fall back to this device only.
-    const { error: signOutError } = await supabase.auth.signOut();
-    if (signOutError) await supabase.auth.signOut({ scope: "local" });
-    setBusy(false);
-    navigate("/", { replace: true });
-  }
-
-  async function deleteAccount(event: FormEvent<HTMLFormElement>) {
+  async function onDeleteSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!supabase || !confirmed) return;
+    if (!supabaseConfig || !session || !confirmed || !isOnSiteOrigin(window.location.origin)) return;
     setBusy(true);
     setError(null);
-    const body: AccountDeleteRequest = { confirmation: ACCOUNT_DELETE_CONFIRMATION };
-    const { error: invokeError } = await supabase.functions.invoke(FUNCTION_ACCOUNT_DELETE, { body });
-    if (invokeError) {
+    try {
+      const scheduled = await deleteAccount(edgeTargetFrom(supabaseConfig), session.access_token);
+      // Deletion is scheduled, not finished: the server keeps the account for the grace period.
+      rememberDeletionNotice(scheduled.purgeAfter);
+    } catch (deleteError) {
       setBusy(false);
-      setError(`Account not deleted. ${messageOf(invokeError)}`);
+      setError(describeDeleteFailure(deleteError));
       return;
     }
-    // The server has removed the user; drop the local session without a server round trip.
-    await supabase.auth.signOut({ scope: "local" });
-    navigate("/", { replace: true });
+    await endSession();
   }
 
   return (
@@ -49,7 +54,7 @@ export function Account() {
       <p>
         Signed in as <strong>{session?.user.email ?? "unknown address"}</strong>.
       </p>
-      <button type="button" className="button" onClick={signOut} disabled={busy}>
+      <button type="button" className="button" onClick={() => void endSession()} disabled={busy}>
         Sign out
       </button>
 
@@ -59,7 +64,7 @@ export function Account() {
           This permanently removes your OCADE account, paired computers and stored provider keys. It cannot be
           undone.
         </p>
-        <form onSubmit={deleteAccount} className="stack">
+        <form onSubmit={onDeleteSubmit} className="stack">
           <label htmlFor="delete-confirm">Type {ACCOUNT_DELETE_CONFIRMATION} to confirm</label>
           <input
             id="delete-confirm"

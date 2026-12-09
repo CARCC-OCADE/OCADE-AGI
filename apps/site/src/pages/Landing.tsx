@@ -1,8 +1,14 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { clearDeletionNotice, peekDeletionNotice } from "../lib/deletion-notice";
 
 export function Landing() {
+  const [notice] = useState(() => peekDeletionNotice());
+  // Shown once: the notice is forgotten when the home page is left. StrictMode's extra mount keeps the text it already rendered.
+  useEffect(() => () => clearDeletionNotice(), []);
   return (
     <section className="hero">
+      {notice ? <p role="status">{notice}</p> : null}
       <h1>Your personal AI agent, on your terms.</h1>
       <p>
         OCADE runs one agent across your computer and the web. Use OCADE Managed models, or bring your own

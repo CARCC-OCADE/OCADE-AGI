@@ -1,26 +1,32 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "../auth/AuthProvider";
 import { COMPANION_DOWNLOAD_URL } from "../lib/companion";
-import {
-  DEVICE_COLUMNS,
-  FUNCTION_DEVICE_PAIR,
-  type DevicePairRequest,
-  type DevicePairResponse,
-  type JarvisDevice,
-} from "../lib/contracts";
-import { normalizePairCode } from "../lib/pair-code";
-import { supabase } from "../lib/supabase";
+import { DEVICE_COLUMNS, type JarvisDevice } from "../lib/contracts";
+import { edgeTargetFrom, EdgeError } from "../lib/edge";
+import { startDevicePairing, type PairingCode } from "../lib/edge-api";
+import { isOnSiteOrigin, SITE_ORIGIN } from "../lib/origin";
+import { supabase, supabaseConfig } from "../lib/supabase";
 
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : "Something went wrong. Try again.";
+function describePairingFailure(err: unknown): string {
+  if (err instanceof EdgeError && err.code === "authentication_required") {
+    return "Your session has ended. Sign in again to get a pairing code.";
+  }
+  return "We could not create a pairing code. Check your connection, then try again.";
+}
+
+function formatCode(code: string): string {
+  return `${code.slice(0, 3)} ${code.slice(3)}`;
 }
 
 export function ConnectComputer() {
-  const [code, setCode] = useState("");
-  const [status, setStatus] = useState<string | null>(null);
+  const { session } = useAuth();
+  const [pairing, setPairing] = useState<PairingCode | null>(null);
+  const [expired, setExpired] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [devices, setDevices] = useState<JarvisDevice[] | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const onSiteOrigin = isOnSiteOrigin(window.location.origin);
 
   useEffect(() => {
     if (!supabase) return;
@@ -33,7 +39,7 @@ export function ConnectComputer() {
       .then(({ data, error: queryError }) => {
         if (cancelled) return;
         if (queryError) {
-          setError(`Could not load your computers. ${queryError.message}`);
+          setError("We could not load your computers. Reload the page to try again.");
           setDevices([]);
           return;
         }
@@ -44,30 +50,28 @@ export function ConnectComputer() {
     };
   }, [reloadKey]);
 
-  async function pair(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!supabase) return;
-    const normalized = normalizePairCode(code);
-    if (!normalized) {
-      setError("Enter the six-digit code shown by OCADE on your computer. Spaces and dashes are fine.");
-      setStatus(null);
-      return;
-    }
+  // The code stops working at its expiry; flip the page to "get a new code" at that moment.
+  useEffect(() => {
+    if (!pairing) return;
+    const remaining = pairing.expiresAt.getTime() - Date.now();
+    setExpired(remaining <= 0);
+    if (remaining <= 0) return;
+    const timer = window.setTimeout(() => setExpired(true), remaining);
+    return () => window.clearTimeout(timer);
+  }, [pairing]);
+
+  async function getCode() {
+    if (!supabaseConfig || !session) return;
     setBusy(true);
     setError(null);
-    setStatus(null);
-    const body: DevicePairRequest = { code: normalized };
-    const { data, error: invokeError } = await supabase.functions.invoke<DevicePairResponse>(FUNCTION_DEVICE_PAIR, {
-      body,
-    });
-    setBusy(false);
-    setCode("");
-    if (invokeError || !data) {
-      setError(`Pairing failed. ${invokeError ? messageOf(invokeError) : "No device was returned."}`);
-      return;
+    try {
+      setPairing(await startDevicePairing(edgeTargetFrom(supabaseConfig), session.access_token));
+    } catch (err) {
+      setPairing(null);
+      setError(describePairingFailure(err));
+    } finally {
+      setBusy(false);
     }
-    setStatus(`Paired ${data.device.name}.`);
-    setReloadKey((key) => key + 1);
   }
 
   return (
@@ -80,31 +84,39 @@ export function ConnectComputer() {
           </a>{" "}
           and install it on the computer you want to use.
         </li>
-        <li>Open the companion. It shows a six-digit pairing code.</li>
-        <li>Enter that code below.</li>
+        <li>Get a pairing code below.</li>
+        <li>Enter the code in the companion on that computer.</li>
       </ol>
 
-      <form onSubmit={pair} className="stack">
-        <label htmlFor="pair-code">Six-digit pairing code</label>
-        <input
-          id="pair-code"
-          name="pairCode"
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          aria-describedby="pair-code-hint"
-        />
-        <p id="pair-code-hint" className="hint">
-          Six digits. Spaces and dashes are ignored.
+      {!onSiteOrigin ? (
+        <p role="alert" className="notice">
+          Pairing codes can only be created from {SITE_ORIGIN}. Open OCADE there to continue.
         </p>
-        <button type="submit" className="button primary" disabled={busy}>
-          Pair computer
-        </button>
-      </form>
+      ) : (
+        <section className="stack" aria-labelledby="code-heading">
+          <h2 id="code-heading">Pairing code</h2>
+          {pairing && !expired ? (
+            <>
+              <p className="code">
+                {formatCode(pairing.code)}
+              </p>
+              <p className="hint">
+                Enter it in the companion before {pairing.expiresAt.toLocaleTimeString()}. A code works once.
+              </p>
+            </>
+          ) : pairing && expired ? (
+            <p role="status">This code has expired. Get a new code to pair a computer.</p>
+          ) : (
+            <p className="hint">Get a code, then enter it in the companion on your computer.</p>
+          )}
+          <div className="actions">
+            <button type="button" className="button primary" onClick={getCode} disabled={busy}>
+              {pairing && !expired ? "Get a new code" : "Get a pairing code"}
+            </button>
+          </div>
+        </section>
+      )}
 
-      {status ? <p role="status">{status}</p> : null}
       {error ? (
         <p role="alert" className="notice">
           {error}
@@ -116,17 +128,20 @@ export function ConnectComputer() {
         {devices === null ? (
           <p role="status">Loading computers...</p>
         ) : devices.length === 0 ? (
-          <p>No computers yet. Pair one with the code above.</p>
+          <p>No computers yet. Get a pairing code above, then enter it in the companion.</p>
         ) : (
           <ul className="device-list">
             {devices.map((device) => (
               <li key={device.id}>
-                <strong>{device.name}</strong> ({device.platform}), {device.status}
+                <strong>{device.name}</strong> ({device.platform})
                 {device.last_seen_at ? `, last seen ${new Date(device.last_seen_at).toLocaleString()}` : ""}
               </li>
             ))}
           </ul>
         )}
+        <button type="button" className="button" onClick={() => setReloadKey((key) => key + 1)}>
+          Refresh list
+        </button>
       </section>
     </section>
   );
