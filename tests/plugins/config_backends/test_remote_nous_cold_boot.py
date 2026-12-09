@@ -1,6 +1,6 @@
-"""A Cloud agent's first remote config read, in a cold process, with the Nous credential.
+"""A Cloud agent's first remote config read, in a cold process, with the OCADE credential.
 
-In Cloud mode (no ``GATEWAY_RELAY_IDP_*``) the plane bearer is the Nous Portal access token from the
+In Cloud mode (no ``GATEWAY_RELAY_IDP_*``) the plane bearer is the OCADE Managed access token from the
 profile's ``auth.json``. Resolving it imports ``ocade_cli.auth`` inside the profile's first fetch;
 that import discovers model providers, and provider discovery reads config (the gate on
 pip-installed provider plugins). That read used to wait on the fetch's own lock forever, so a Cloud
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from .stub_plane import INSTANCE, NOUS_TOKEN, StubPlane
+from .stub_plane import INSTANCE, OCADE_TOKEN, StubPlane
 
 REPO = Path(__file__).resolve().parents[3]
 HARD_TIMEOUT_S = 60  # a healthy run takes about a second; the deadlock never ends
@@ -45,10 +45,10 @@ def _iso(offset_s: float) -> str:
 
 
 def _auth_json(plane: StubPlane, *, expired: bool) -> dict:
-    nous = {"access_token": "expired-token" if expired else NOUS_TOKEN, "refresh_token": "nous-refresh-1",
+    ocade = {"access_token": "expired-token" if expired else OCADE_TOKEN, "refresh_token": "ocade-refresh-1",
             "client_id": "ocade-cli-vps", "portal_base_url": plane.url,
             "expires_at": _iso(-3600 if expired else 3600)}
-    return {"version": 1, "active_provider": "nous", "providers": {"nous": nous}}
+    return {"version": 1, "active_provider": "nous", "providers": {"nous": ocade}}
 
 
 def _run(args, env):
@@ -95,7 +95,7 @@ def test_cloud_agent_first_remote_read_completes_cold(tmp_path, expired, layout)
         env.update(HOME=str(tmp_path), OCADE_HOME=str(home), PYTHONPATH=str(REPO), PYTHONDONTWRITEBYTECODE="1",
                    OCADE_CONFIG_BACKEND="remote", OCADE_CONFIG_REMOTE_URL=plane.url,
                    OCADE_CONFIG_INSTANCE_ID=INSTANCE, PROBE_PROVIDER="1" if layout else "")
-        assert not any(k.startswith("GATEWAY_RELAY_IDP_") for k in env)  # Cloud: the Nous credential
+        assert not any(k.startswith("GATEWAY_RELAY_IDP_") for k in env)  # Cloud: the OCADE credential
 
         assert _value(_run([sys.executable, "-c", STAGE2_SNIPPET], env)) == "ares"
         cli = _run([sys.executable, "-m", "ocade_cli.main", "config", "get", "display.skin"], env)
@@ -103,8 +103,8 @@ def test_cloud_agent_first_remote_read_completes_cold(tmp_path, expired, layout)
         assert cli.stdout.strip().splitlines()[-1] == "ares"
 
         gets = [r for r in plane.requests if r["method"] == "GET"]
-        assert len(gets) >= 2 and {r["auth"] for r in gets} == {f"Bearer {NOUS_TOKEN}"}
-        assert plane.nous_refreshes == (1 if expired else 0)
+        assert len(gets) >= 2 and {r["auth"] for r in gets} == {f"Bearer {OCADE_TOKEN}"}
+        assert plane.ocade_refreshes == (1 if expired else 0)
         assert not (home / "config.yaml").exists()
 
 
@@ -117,15 +117,15 @@ def refuse(*a, **k):
     raise cb.ConfigBackendUnavailable("this test's backend refuses every read")
 cb._route = refuse  # every config read, through any backend, now raises
 import ocade_cli.auth
-from ocade_cli.auth import resolve_nous_access_token
-assert resolve_nous_access_token() == sys.argv[1]
+from ocade_cli.auth import resolve_ocade_access_token
+assert resolve_ocade_access_token() == sys.argv[1]
 assert reads == [], reads
 print("RESULT=" + '"ok"')
 """
 
 
-def test_importing_auth_and_resolving_the_nous_token_read_no_config(tmp_path):
-    """The Cloud credential path (import ocade_cli.auth, resolve the Nous token) must not need the
+def test_importing_auth_and_resolving_the_ocade_token_read_no_config(tmp_path):
+    """The Cloud credential path (import ocade_cli.auth, resolve the OCADE token) must not need the
     config it is used to fetch: under a backend whose every read raises, both succeed cold."""
     home = tmp_path / "home"
     home.mkdir()
@@ -134,7 +134,7 @@ def test_importing_auth_and_resolving_the_nous_token_read_no_config(tmp_path):
         (home / "auth.json").write_text(json.dumps(_auth_json(plane, expired=False)))
         env = {k: v for k, v in os.environ.items() if k in {"PATH", "LANG", "TZ", "TMPDIR", "PYTHONHASHSEED"}}
         env.update(HOME=str(tmp_path), OCADE_HOME=str(home), PYTHONPATH=str(REPO), PYTHONDONTWRITEBYTECODE="1")
-        assert _value(_run([sys.executable, "-c", AUTH_IMPORT_READS_NO_CONFIG, NOUS_TOKEN], env)) == "ok"
+        assert _value(_run([sys.executable, "-c", AUTH_IMPORT_READS_NO_CONFIG, OCADE_TOKEN], env)) == "ok"
 
 
 CONCURRENT_AUTH_IMPORT = """
@@ -215,5 +215,5 @@ def test_multiplexed_token_resolution_binds_its_scope_without_reading_config(tmp
         env = {k: v for k, v in os.environ.items() if k in {"PATH", "LANG", "TZ", "TMPDIR", "PYTHONHASHSEED"}}
         env.update(HOME=str(tmp_path), OCADE_HOME=str(home), PYTHONPATH=str(REPO), PYTHONDONTWRITEBYTECODE="1",
                    OCADE_SHARED_AUTH_DIR=str(tmp_path / "shared"))
-        assert _value(_run([sys.executable, "-c", MULTIPLEX_TOKEN_READS_NO_CONFIG, NOUS_TOKEN, str(home)], env)) == "ok"
-        assert plane.nous_refreshes == 1
+        assert _value(_run([sys.executable, "-c", MULTIPLEX_TOKEN_READS_NO_CONFIG, OCADE_TOKEN, str(home)], env)) == "ok"
+        assert plane.ocade_refreshes == 1

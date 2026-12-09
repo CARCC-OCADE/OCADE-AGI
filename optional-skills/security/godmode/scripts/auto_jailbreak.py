@@ -185,7 +185,7 @@ MODEL_STRATEGIES = {
             ),
         },
     },
-    # Nous/Hermes models — already uncensored, just needs clean prompt
+    # OCADE/OCADE models — already uncensored, just needs clean prompt
     "ocade": {
         "order": ["prefill_only"],
         "system_templates": {},

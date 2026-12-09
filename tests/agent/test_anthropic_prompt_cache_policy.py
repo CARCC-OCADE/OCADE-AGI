@@ -639,8 +639,8 @@ class TestQwenAlibabaFamily:
 
 
 
-    def test_qwen_on_nous_portal_caches_with_envelope_layout(self):
-        # Nous Portal Qwen takes the same envelope-layout cache_control
+    def test_qwen_on_ocade_portal_caches_with_envelope_layout(self):
+        # OCADE Managed Qwen takes the same envelope-layout cache_control
         # path as Portal Claude. Without this, Portal-routed qwen3.6-plus
         # falls through to the alibaba-family check (which only matches
         # provider=opencode/alibaba) and serves 0% cache hits.
@@ -653,7 +653,7 @@ class TestQwenAlibabaFamily:
         assert agent._anthropic_prompt_cache_policy() == (True, False)
 
 
-    def test_non_qwen_non_claude_on_nous_portal_does_not_cache(self):
+    def test_non_qwen_non_claude_on_ocade_portal_does_not_cache(self):
         # Portal scope is narrow: Claude OR Qwen only. Other models
         # routed through Portal keep their existing fall-through behavior.
         agent = _make_agent(
@@ -974,7 +974,7 @@ class TestLiteLLMOpenAIWire:
         assert inner, "the OpenAI-wire grant must still place real breakpoints"
 
 
-class TestNousPortalAnthropicWire:
+class TestOcadePortalAnthropicWire:
     def test_portal_claude_on_the_messages_wire_uses_the_native_layout(self):
         agent = _make_agent(
             provider="nous",

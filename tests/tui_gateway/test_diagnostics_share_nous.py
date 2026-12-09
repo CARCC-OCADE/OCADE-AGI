@@ -1,8 +1,8 @@
-"""diagnostics.share_nous RPC — Desktop "Send Diagnostics" upload path.
+"""diagnostics.share_ocade RPC — Desktop "Send Diagnostics" upload path.
 
 Contract pinned:
-* Reuses the CLI ``--nous`` pipeline (collect_share_bundle → build_nous_bundle
-  → share_to_nous) with redaction FORCED on — the client cannot disable it.
+* Reuses the CLI ``--ocade`` pipeline (collect_share_bundle → build_ocade_bundle
+  → share_to_ocade) with redaction FORCED on — the client cannot disable it.
 * ``error_context`` and ``extra_files`` are redacted server-side, labels
   sanitized, sizes capped.
 * Upload failures return a structured ``{ok: False, error}`` envelope, never a
@@ -20,8 +20,8 @@ from tui_gateway import server
 
 
 def _handler():
-    fn = server._methods.get("diagnostics.share_nous")
-    assert fn is not None, "diagnostics.share_nous not registered"
+    fn = server._methods.get("diagnostics.share_ocade")
+    assert fn is not None, "diagnostics.share_ocade not registered"
     return fn
 
 
@@ -40,7 +40,7 @@ def captured_upload(monkeypatch, tmp_path):
 
     import ocade_cli.diagnostics_upload as du
 
-    monkeypatch.setattr(du, "share_to_nous", _fake_share)
+    monkeypatch.setattr(du, "share_to_ocade", _fake_share)
     return captured
 
 
@@ -48,7 +48,7 @@ def _envelope(blob: bytes) -> dict:
     return json.loads(gzip.decompress(blob).decode("utf-8"))
 
 
-def test_share_nous_uploads_redacted_bundle(captured_upload):
+def test_share_ocade_uploads_redacted_bundle(captured_upload):
     result = _handler()("rid-1", {})
     payload = result["result"]
 
@@ -62,7 +62,7 @@ def test_share_nous_uploads_redacted_bundle(captured_upload):
     assert "report" in envelope["files"]
 
 
-def test_share_nous_attaches_redacted_error_context(captured_upload):
+def test_share_ocade_attaches_redacted_error_context(captured_upload):
     secret = "sk-abc123def456ghi789jkl012mno345pqr678"
     result = _handler()(
         "rid-2",
@@ -76,7 +76,7 @@ def test_share_nous_attaches_redacted_error_context(captured_upload):
     assert secret not in context, "secret leaked through error_context redaction"
 
 
-def test_share_nous_client_text_gets_upload_safe_log_redaction(captured_upload):
+def test_share_ocade_client_text_gets_upload_safe_log_redaction(captured_upload):
     """Client artifacts must ride the SAME redactor as backend logs
     (redact_debug_support_text): secrets AND email addresses — not just the bare
     secret pass, which leaves emails through (review finding on #92020)."""
@@ -182,7 +182,7 @@ def test_redacted_support_egress_scrubs_structured_values_and_errors(
             + " --header X-API-Key Basic [REDACTED]"
         )
 
-    monkeypatch.setattr(du, "share_to_nous", _fail)
+    monkeypatch.setattr(du, "share_to_ocade", _fail)
     failure = _handler()("rid-structured-error", {})["result"]
     assert failure["ok"] is False
     assert canaries["error"] not in failure["error"]
@@ -215,12 +215,12 @@ def test_redacted_support_egress_scrubs_structured_values_and_errors(
         assert key not in real_redact(leaky)
 
 
-def test_share_nous_linkless_success_is_a_failure(monkeypatch):
+def test_share_ocade_linkless_success_is_a_failure(monkeypatch):
     """ok:true with neither view_url nor id would strand the user with an
     unreferencable upload — surface it as a structured failure instead."""
     import ocade_cli.diagnostics_upload as du
 
-    monkeypatch.setattr(du, "share_to_nous", lambda blob: {})
+    monkeypatch.setattr(du, "share_to_ocade", lambda blob: {})
 
     result = _handler()("rid-2c", {})
     payload = result["result"]
@@ -228,7 +228,7 @@ def test_share_nous_linkless_success_is_a_failure(monkeypatch):
     assert payload["error"]
 
 
-def test_share_nous_extra_files_sanitized_and_redacted(captured_upload):
+def test_share_ocade_extra_files_sanitized_and_redacted(captured_upload):
     secret = "sk-abc123def456ghi789jkl012mno345pqr678"
     result = _handler()(
         "rid-3",
@@ -255,13 +255,13 @@ def test_share_nous_extra_files_sanitized_and_redacted(captured_upload):
     assert "client/empty" not in files
 
 
-def test_share_nous_upload_failure_is_structured(monkeypatch):
+def test_share_ocade_upload_failure_is_structured(monkeypatch):
     import ocade_cli.diagnostics_upload as du
 
     def _boom(blob: bytes) -> dict:
         raise RuntimeError("NAS unavailable")
 
-    monkeypatch.setattr(du, "share_to_nous", _boom)
+    monkeypatch.setattr(du, "share_to_ocade", _boom)
 
     result = _handler()("rid-4", {})
     payload = result["result"]

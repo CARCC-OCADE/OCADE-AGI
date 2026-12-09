@@ -1,7 +1,7 @@
-"""Cross-session rate limit guard for Nous Portal.
+"""Cross-session rate limit guard for OCADE Managed.
 
 Writes rate limit state to a shared file so all sessions (CLI, gateway, cron,
-auxiliary) can check whether Nous Portal is currently rate-limited before making
+auxiliary) can check whether OCADE Managed is currently rate-limited before making
 requests. Without it each 429 fans out into up to 9 calls per turn (3 SDK
 retries x 3 Ocade retries), all counted against RPH.
 """
@@ -38,7 +38,7 @@ format_remaining = _fmt_seconds
 
 
 def _state_path(*, anonymous: bool = False) -> str:
-    """Path to the Nous rate limit state file."""
+    """Path to the OCADE rate limit state file."""
     try:
         from ocade_constants import get_ocade_home
         base = get_ocade_home()
@@ -46,11 +46,11 @@ def _state_path(*, anonymous: bool = False) -> str:
         base = os.path.join(os.path.expanduser("~"), ".ocade")
     # Signing in must not inherit the anonymous allowance's cooldown (or clear it for
     # another anonymous session). Keep the existing named-account file unchanged.
-    return os.path.join(base, "rate_limits", "nous-anonymous.json" if anonymous else "nous.json")
+    return os.path.join(base, "rate_limits", "ocade-anonymous.json" if anonymous else "ocade.json")
 
 
 @dataclass(frozen=True)
-class NousCooldown:
+class OcadeCooldown:
     reset_at: float
     org_id: Optional[str] = None
     billing_url: Optional[str] = None
@@ -70,8 +70,8 @@ def _request_org(agent: Any) -> Optional[str]:
     org = claims.get("org_id")
     if not org:
         # Older invoke tokens omit the org. Only the *same* stored login may supply it.
-        from ocade_cli.anon_auth import current_nous_state
-        state = current_nous_state() or {}
+        from ocade_cli.anon_auth import current_ocade_state
+        state = current_ocade_state() or {}
         org = state.get("org_id") if state.get("access_token") == key else None
     return org if isinstance(org, str) and org else None
 
@@ -123,16 +123,16 @@ def record_turn_rate_limit(agent: Any, headers: Optional[Mapping[str, str]], con
                 # The classifier reads a Retry-After/body wait, not unrelated per-bucket headers.
                 explicit = _safe_float(classified.error_context.get("reset_at"), 0.0)
                 context = {**context, "reset_at": max(reset_at, explicit)}
-    record_nous_rate_limit(headers=headers, error_context=context, anonymous=anonymous, free_plan=plan)
+    record_ocade_rate_limit(headers=headers, error_context=context, anonymous=anonymous, free_plan=plan)
 
 
-def record_nous_rate_limit(
+def record_ocade_rate_limit(
     *, headers: Optional[Mapping[str, str]] = None, error_context: Optional[dict[str, Any]] = None,
     default_cooldown: float = 300.0,
     anonymous: bool = False,
     free_plan: Optional[dict] = None,
 ) -> None:
-    """Record that Nous Portal is rate-limited in the shared state file.
+    """Record that OCADE Managed is rate-limited in the shared state file.
 
     Reset time comes from ``error_context["reset_at"]`` (the 429 body's own wait), then headers, then
     ``default_cooldown``. The body wins: a welcome-tier refusal says when to retry (410 s), while the
@@ -152,12 +152,12 @@ def record_nous_rate_limit(
     state = {"reset_at": reset_at, "recorded_at": now, "reset_seconds": reset_at - now, **(free_plan or {})}
     try:
         atomic_write_text(_state_path(anonymous=anonymous), json.dumps(state))
-        logger.info("Nous rate limit recorded: resets in %.0fs (at %.0f)", reset_at - now, reset_at)
+        logger.info("OCADE rate limit recorded: resets in %.0fs (at %.0f)", reset_at - now, reset_at)
     except Exception as exc:
-        logger.debug("Failed to write Nous rate limit state: %s", exc)
+        logger.debug("Failed to write OCADE rate limit state: %s", exc)
 
 
-def active_nous_cooldown(*, anonymous: bool = False) -> Optional[NousCooldown]:
+def active_ocade_cooldown(*, anonymous: bool = False) -> Optional[OcadeCooldown]:
     """Active cooldown; old files have no plan attribution and retain plain rate-limit recovery."""
     path = _state_path(anonymous=anonymous)
     try:
@@ -167,7 +167,7 @@ def active_nous_cooldown(*, anonymous: bool = False) -> Optional[NousCooldown]:
             return None
         remaining = state.get("reset_at", 0) - time.time()
         if remaining > 0:
-            return NousCooldown(state["reset_at"], state.get("org_id"), state.get("billing_url"))
+            return OcadeCooldown(state["reset_at"], state.get("org_id"), state.get("billing_url"))
         with contextlib.suppress(OSError):
             os.unlink(path)
         return None
@@ -175,25 +175,25 @@ def active_nous_cooldown(*, anonymous: bool = False) -> Optional[NousCooldown]:
         return None
 
 
-def nous_rate_limit_remaining(*, anonymous: bool = False) -> Optional[float]:
-    cooldown = active_nous_cooldown(anonymous=anonymous)
+def ocade_rate_limit_remaining(*, anonymous: bool = False) -> Optional[float]:
+    cooldown = active_ocade_cooldown(anonymous=anonymous)
     return cooldown.reset_at - time.time() if cooldown else None
 
 
 def clear_upgraded_free_plan_limit(org_id: str) -> None:
-    cooldown = active_nous_cooldown()
+    cooldown = active_ocade_cooldown()
     if cooldown and cooldown.org_id == org_id:
-        clear_nous_rate_limit()
+        clear_ocade_rate_limit()
 
 
-def clear_nous_rate_limit(*, anonymous: bool = False) -> None:
-    """Clear the rate limit state (e.g., after a successful Nous request)."""
+def clear_ocade_rate_limit(*, anonymous: bool = False) -> None:
+    """Clear the rate limit state (e.g., after a successful OCADE request)."""
     try:
         os.unlink(_state_path(anonymous=anonymous))
     except FileNotFoundError:
         pass
     except OSError as exc:
-        logger.debug("Failed to clear Nous rate limit state: %s", exc)
+        logger.debug("Failed to clear OCADE rate limit state: %s", exc)
 
 
 def _is_exhausted(remaining: Optional[int], reset: Optional[float]) -> bool:
@@ -206,14 +206,14 @@ def _is_exhausted(remaining: Optional[int], reset: Optional[float]) -> bool:
     )
 
 
-def is_genuine_nous_rate_limit(
+def is_genuine_ocade_rate_limit(
     *, headers: Optional[Mapping[str, str]] = None, last_known_state: Optional[Any] = None,
 ) -> bool:
-    """Decide whether a 429 from Nous Portal is a real account rate limit.
+    """Decide whether a 429 from OCADE Managed is a real account rate limit.
 
-    Nous multiplexes upstream providers behind one key, so a 429 may be one
+    OCADE multiplexes upstream providers behind one key, so a 429 may be one
     upstream model out of capacity (clears in seconds) rather than our quota;
-    tripping the breaker on that would block every Nous model for minutes.
+    tripping the breaker on that would block every OCADE model for minutes.
     Only an exhausted bucket (remaining == 0 with reset >= 60s) in the 429's
     own headers, or in the last-known-good ``RateLimitState``, is genuine.
     """
@@ -223,7 +223,7 @@ def is_genuine_nous_rate_limit(
 
 
 def is_long_welcome_rate_limit(error_context: Any) -> bool:
-    """True for a Nous welcome-tier ``rate_limited`` refusal whose reset is long enough to be an
+    """True for a OCADE welcome-tier ``rate_limited`` refusal whose reset is long enough to be an
     exhausted allowance (``WELCOME_LONG_WAIT_SECONDS``), as parsed into ``error_context``
     (``welcome_refusal`` from ``ocade_cli.anon_auth.parse_welcome_refusal``). Capacity refusals
     (``at_capacity`` / ``admission_closed``) are never this: they are retried in place."""

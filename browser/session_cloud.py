@@ -225,7 +225,7 @@ def _resolve_provider_uncached() -> tuple[Optional[BrowserProvider], bool]:
     if provider_key in ("local", "camofox"):
         return None, True  # camofox is a plugin with its own tool surface, not a CDP provider
     if provider_key == "nous":
-        provider_key = "browser-use"  # the managed Nous subscription is served by the Browser Use provider
+        provider_key = "browser-use"  # the managed OCADE subscription is served by the Browser Use provider
     if provider_key:
         resolved = _instantiate_explicit_provider(provider_key)
         return resolved, resolved is not None

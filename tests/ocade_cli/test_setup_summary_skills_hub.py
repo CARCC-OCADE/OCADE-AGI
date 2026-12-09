@@ -16,7 +16,7 @@ def _summary_with_path(tmp_path, monkeypatch, capsys, bin_dir) -> str:
     for key in _GITHUB_ENV:
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("PATH", str(bin_dir))  # only the fake gh (or nothing) is resolvable
-    monkeypatch.setattr("ocade_cli.nous_subscription.get_nous_portal_account_info", lambda *a, **k: None)
+    monkeypatch.setattr("ocade_cli.ocade_subscription.get_ocade_portal_account_info", lambda *a, **k: None)
     monkeypatch.setattr("agent.auxiliary_client.get_available_vision_backends", list)
     _print_setup_summary(load_config(), tmp_path)
     return capsys.readouterr().out

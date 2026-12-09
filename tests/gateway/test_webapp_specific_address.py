@@ -202,7 +202,7 @@ BOUND = "100.64.1.5"
 
 def _specific_webapp(monkeypatch, tmp_path, *, registered=None, public_url=""):
     """A gateway serving the Webapp on *BOUND* (and loopback) behind sign-in, after Web Access Start
-    registered Nous sign-in for the callback *registered* (None: never); the listener stood in."""
+    registered OCADE sign-in for the callback *registered* (None: never); the listener stood in."""
     import asyncio
     import json
     from types import SimpleNamespace
@@ -266,8 +266,8 @@ def test_a_registration_for_another_address_never_sends_the_browser_there_and_sa
     registered_origin = registered.removesuffix("/auth/callback")
     assert link["url"] == f"http://{BOUND}:9555/"
     assert link["note"] == (
-        f"Nous sign-in that Settings → Web Access registered returns to {registered_origin}, but the Webapp now "
-        f"listens on http://{BOUND}:9555, so Nous sign-in cannot finish there. Sign in with a password provider, "
+        f"OCADE sign-in that Settings → Web Access registered returns to {registered_origin}, but the Webapp now "
+        f"listens on http://{BOUND}:9555, so OCADE sign-in cannot finish there. Sign in with a password provider, "
         f"or set {changed} back to that address and restart the gateway.")
 
 
@@ -300,8 +300,8 @@ def test_a_loopback_socket_that_cannot_bind_is_named_with_the_oss_reason(monkeyp
 @pytest.mark.parametrize(("registered", "note"), [
     (f"http://{BOUND}/auth/callback", None),  # the same address: no port is port 80
     ("http://192.168.1.20/auth/callback",
-     "Nous sign-in that Settings → Web Access registered returns to http://192.168.1.20:80, but the Webapp now "
-     f"listens on http://{BOUND}:80, so Nous sign-in cannot finish there. Sign in with a password provider, "
+     "OCADE sign-in that Settings → Web Access registered returns to http://192.168.1.20:80, but the Webapp now "
+     f"listens on http://{BOUND}:80, so OCADE sign-in cannot finish there. Sign in with a password provider, "
      "or set webapp.host back to that address and restart the gateway."),
 ])
 def test_a_registered_callback_with_no_port_is_port_80(tmp_path, registered, note):
@@ -357,7 +357,7 @@ def test_ocade_webapp_prints_the_note_before_opening_the_address(monkeypatch, tm
     from ocade_cli import webapp_launcher as launcher
 
     link = {"url": f"http://{BOUND}:9555/", "private": False, "expires_in_seconds": None, "sign_in": True,
-            "note": "Nous sign-in that Settings → Web Access registered returns to elsewhere."}
+            "note": "OCADE sign-in that Settings → Web Access registered returns to elsewhere."}
     home = _home(tmp_path, f"webapp:\n  enabled: true\n  host: {BOUND}\n  port: 9555\n")
     monkeypatch.setenv("OCADE_HOME", str(home))
     monkeypatch.setattr(launcher, "_ensure", lambda _target: None)

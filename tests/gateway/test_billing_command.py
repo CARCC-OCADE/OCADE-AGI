@@ -3,7 +3,7 @@
 import asyncio
 from unittest.mock import patch
 
-from agent.account_usage_nous import CreditsView
+from agent.account_usage_ocade import CreditsView
 from agent.subscription_view import SubscriptionState
 from tests.agent.test_credits_view import _make_gateway_stub
 
@@ -22,7 +22,7 @@ _VIEW = CreditsView(logged_in=True, balance_lines=("Balance: $12.34",), identity
 
 def _reply(handler: str, args: str = "") -> str:
     stub = _make_gateway_stub()
-    with patch("agent.account_usage_nous.build_credits_view", return_value=_VIEW):
+    with patch("agent.account_usage_ocade.build_credits_view", return_value=_VIEW):
         return asyncio.run(getattr(stub, handler)(_Event(args)))
 
 
@@ -48,13 +48,13 @@ _PORTAL = "https://portal.example.test"
 
 
 def test_billing_upgrade_reports_a_portal_outage_not_a_logout():
-    from ocade_cli.nous_billing import BillingLookupFailure
+    from ocade_cli.ocade_billing import BillingLookupFailure
 
     outage = _upgrade_reply(SubscriptionState(logged_in=False, error="HTTP 503", failure=BillingLookupFailure.RETRYABLE))
     logged_out = _upgrade_reply(SubscriptionState(logged_in=False))
     assert outage != logged_out
-    assert "Nous Portal" not in outage and "billing service" in outage
-    assert "Not logged into Nous Portal" in logged_out
+    assert "OCADE Managed" not in outage and "billing service" in outage
+    assert "Not logged into OCADE Managed" in logged_out
 
 
 def test_billing_upgrade_gives_a_team_member_no_personal_plan_link():

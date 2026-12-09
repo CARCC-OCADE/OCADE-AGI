@@ -15,8 +15,8 @@ CARCC operates `carcc.com` and its subdomains. The ones OCADE uses:
 |---|---|
 | [ocade.carcc.com](https://ocade.carcc.com/) | Documentation, Desktop downloads, and the `install.sh` / `install.ps1` installers |
 | `ocade-assets.carcc.com` | Release artifacts: Desktop packages and updates, the Termux APT repository, installer mirrors |
-| [portal.nousresearch.com](https://portal.nousresearch.com/) | Nous Portal: account sign-in, subscriptions, billing |
-| `inference-api.carcc.com` | The Nous inference API OCADE calls when you use the Nous provider (no web page) |
+| [portal.nousresearch.com](https://portal.nousresearch.com/) | OCADE Managed: account sign-in, subscriptions, billing |
+| `inference-api.carcc.com` | The OCADE inference API OCADE calls when you use the OCADE provider (no web page) |
 | carcc.com | CARCC website |
 
 Outside `carcc.com`:

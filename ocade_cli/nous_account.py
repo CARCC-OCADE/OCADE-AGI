@@ -1,4 +1,4 @@
-"""Normalized Nous Portal account entitlement helpers."""
+"""Normalized OCADE Managed account entitlement helpers."""
 
 from __future__ import annotations
 
@@ -12,10 +12,10 @@ from dataclasses import dataclass, field, fields
 from datetime import datetime, timezone, UTC
 from typing import Any, Literal, Optional
 
-from ocade_cli.nous_billing import BillingLookupFailure, classify_billing_lookup_failure
+from ocade_cli.ocade_billing import BillingLookupFailure, classify_billing_lookup_failure
 
 
-NousAccountInfoSource = Literal["jwt", "account_api", "inference_key", "none", "error"]
+OcadeAccountInfoSource = Literal["jwt", "account_api", "inference_key", "none", "error"]
 
 # Free tool-pool coverage categories, byte-aligned with the Portal's TOOL_COVERAGE_CATEGORIES
 # (minted into `tool_access.coverage` on the JWT and /api/oauth/account). `fal-video` is
@@ -23,15 +23,15 @@ NousAccountInfoSource = Literal["jwt", "account_api", "inference_key", "none", "
 TOOL_COVERAGE_CATEGORIES = ("firecrawl", "fal", "fal-video", "openai-audio", "browser-use", "modal")
 
 _ACCOUNT_INFO_CACHE_TTL = 60
-_account_info_cache: tuple[str, float, NousPortalAccountInfo] | None = None
+_account_info_cache: tuple[str, float, OcadePortalAccountInfo] | None = None
 _ACCOUNT_INFO_CACHE_LOCK = threading.Lock()
-# Who ``_account_info_cache`` belongs to (portal + JWT user/org), for ``cached_nous_portal_account_info``:
+# Who ``_account_info_cache`` belongs to (portal + JWT user/org), for ``cached_ocade_portal_account_info``:
 # that read must survive a token refresh, which changes the cache key above.
 _account_info_identity: Optional[str] = None
 
 
 @dataclass(frozen=True)
-class NousPortalSubscriptionInfo:
+class OcadePortalSubscriptionInfo:
     plan: Optional[str] = None
     tier: Optional[int] = None
     monthly_charge: Optional[float] = None
@@ -42,7 +42,7 @@ class NousPortalSubscriptionInfo:
 
 
 @dataclass(frozen=True)
-class NousPaidServiceAccessInfo:
+class OcadePaidServiceAccessInfo:
     allowed: Optional[bool] = None
     paid_access: Optional[bool] = None
     reason: Optional[str] = None
@@ -62,7 +62,7 @@ class NousPaidServiceAccessInfo:
 
 
 @dataclass(frozen=True)
-class NousUsageWindowInfo:
+class OcadeUsageWindowInfo:
     """Portal ``usage_window`` block: a usage-window plan's allowances (``gauges``, the server's list in
     display order; see agent/usage_gauges.py), auto top-up, a paused reason while the plan's renewal is
     unpaid, and the plan's picks. Absent from the account body for every other account."""
@@ -80,7 +80,7 @@ class NousUsageWindowInfo:
 
 
 @dataclass(frozen=True)
-class NousToolAccessInfo:
+class OcadeToolAccessInfo:
     """Free tool-pool entitlement (Portal ``tool_access``), decoupled from paid/billing access.
 
     ``enabled``: a positive pool balance is live and not gated off; ``coverage``: tool category ->
@@ -93,11 +93,11 @@ class NousToolAccessInfo:
 
 _ANON_ACCOUNT_TIER = "anonymous"
 # Every billing / top-up / entitlement surface says exactly this for the free tier (R-USR-1).
-FREE_TIER_NEEDS_ACCOUNT = "This needs a Nous account. Run `ocade auth upgrade`."
-FREE_TIER_NEEDS_ACCOUNT_CHAT = "This needs a Nous account. Use /login to sign in."
+FREE_TIER_NEEDS_ACCOUNT = "This needs a OCADE account. Run `ocade auth upgrade`."
+FREE_TIER_NEEDS_ACCOUNT_CHAT = "This needs a OCADE account. Use /login to sign in."
 
 
-def _is_anonymous_tier(account_info: Optional[NousPortalAccountInfo]) -> bool:
+def _is_anonymous_tier(account_info: Optional[OcadePortalAccountInfo]) -> bool:
     return account_info is not None and account_info.is_anonymous_tier
 
 
@@ -109,9 +109,9 @@ def _normalize_tier(value: object) -> str:
 
 
 @dataclass(frozen=True)
-class NousPortalAccountInfo:
+class OcadePortalAccountInfo:
     logged_in: bool
-    source: NousAccountInfoSource
+    source: OcadeAccountInfoSource
     fresh: bool
     user_id: Optional[str] = None
     org_id: Optional[str] = None
@@ -119,7 +119,7 @@ class NousPortalAccountInfo:
     org_name: Optional[str] = None
     client_id: Optional[str] = None
     product_id: Optional[str] = None
-    nous_client: Optional[str] = None
+    ocade_client: Optional[str] = None
     portal_base_url: Optional[str] = None
     inference_base_url: Optional[str] = None
     inference_credential_present: bool = False
@@ -127,18 +127,18 @@ class NousPortalAccountInfo:
     expires_at: Optional[datetime] = None
     email: Optional[str] = None
     privy_did: Optional[str] = None
-    subscription: Optional[NousPortalSubscriptionInfo] = None
+    subscription: Optional[OcadePortalSubscriptionInfo] = None
     paid_service_access: Optional[bool] = None
-    paid_service_access_info: Optional[NousPaidServiceAccessInfo] = None
-    tool_access: Optional[NousToolAccessInfo] = None
+    paid_service_access_info: Optional[OcadePaidServiceAccessInfo] = None
+    tool_access: Optional[OcadeToolAccessInfo] = None
     # Portal ``usage_window`` (account API only): None for every account not on a usage-window plan.
-    usage_window: Optional[NousUsageWindowInfo] = None
+    usage_window: Optional[OcadeUsageWindowInfo] = None
     raw_claims: Optional[dict[str, Any]] = None
     raw_account: Optional[dict[str, Any]] = None
     error: Optional[str] = None
     # Set with ``source="error"``: whether the failed lookup was a refused credential or an outage.
     failure: Optional[BillingLookupFailure] = None
-    # NAS account tier claim; ``"anonymous"`` is the free tier (no Nous account behind it).
+    # NAS account tier claim; ``"anonymous"`` is the free tier (no OCADE account behind it).
     account_tier: Optional[str] = None
     # Portal ``managed_tools`` (JWT claim and account API): the portal has enabled connectors for
     # this account. ``None`` = the portal did not say (a token minted before the claim shipped).
@@ -150,7 +150,7 @@ class NousPortalAccountInfo:
 
     @property
     def is_anonymous_tier(self) -> bool:
-        """The free tier: no Nous account, so no billing, credits, or entitlement to speak of.
+        """The free tier: no OCADE account, so no billing, credits, or entitlement to speak of.
         Compared case- and whitespace-insensitively — the claim is wire data."""
         return _normalize_tier(self.account_tier) == _ANON_ACCOUNT_TIER
 
@@ -174,27 +174,27 @@ class NousPortalAccountInfo:
         return self.managed_tools is True
 
 
-def nous_portal_billing_url(account_info: Optional[NousPortalAccountInfo] = None) -> str:
-    """Return the billing URL for a normalized Nous account snapshot."""
+def ocade_portal_billing_url(account_info: Optional[OcadePortalAccountInfo] = None) -> str:
+    """Return the billing URL for a normalized OCADE account snapshot."""
     try:
-        from ocade_cli.auth import DEFAULT_NOUS_PORTAL_URL
+        from ocade_cli.auth import DEFAULT_OCADE_PORTAL_URL
     except Exception:
-        DEFAULT_NOUS_PORTAL_URL = "https://portal.nousresearch.com"
+        DEFAULT_OCADE_PORTAL_URL = "https://portal.nousresearch.com"
 
     base = account_info.portal_base_url if account_info is not None else None
     if not _nonblank(base):
-        base = DEFAULT_NOUS_PORTAL_URL
+        base = DEFAULT_OCADE_PORTAL_URL
     return f"{base.rstrip('/')}/billing"
 
 
-def nous_portal_topup_url(account_info: Optional[NousPortalAccountInfo] = None) -> str:
+def ocade_portal_topup_url(account_info: Optional[OcadePortalAccountInfo] = None) -> str:
     """Portal top-up URL (``?topup=open`` auto-opens the top-up modal).
 
     Prefers the org-pinned ``{base}/orgs/{slug}/billing`` (skips the legacy shim's multi-org
     re-resolution); falls back to ``{base}/billing`` when ``org_slug`` is null — never
     ``/orgs/None/billing``.
     """
-    base = nous_portal_billing_url(account_info)[: -len("/billing")]
+    base = ocade_portal_billing_url(account_info)[: -len("/billing")]
     slug = getattr(account_info, "org_slug", None) if account_info is not None else None
     if _nonblank(slug):
         from urllib.parse import quote
@@ -203,7 +203,7 @@ def nous_portal_topup_url(account_info: Optional[NousPortalAccountInfo] = None) 
     return f"{base}/billing?topup=open"
 
 
-def format_usage_window_block_guidance(account_info: Optional[NousPortalAccountInfo]) -> Optional[str]:
+def format_usage_window_block_guidance(account_info: Optional[OcadePortalAccountInfo]) -> Optional[str]:
     """Next step after a usage-window 402: the credits step from :func:`agent.plan_limits.credits_action`
     (turn on Keep going, add credits, or both), plus the auto top-up nudge when it is off. None for every
     account not on a usage-window plan, so the credit-grant guidance is unchanged. A paused plan points
@@ -217,28 +217,28 @@ def format_usage_window_block_guidance(account_info: Optional[NousPortalAccountI
         # A paused plan bills credits whatever the setting says: no credits is why this 402 came.
         from agent.usage_gauges import paused_for_payment
         fix = "Update your card to restore included usage" if paused_for_payment(paused) else "Included usage is paused"
-        return f"{fix}, or add credits to keep going now: {nous_portal_billing_url(account_info)}"
+        return f"{fix}, or add credits to keep going now: {ocade_portal_billing_url(account_info)}"
     from agent.plan_limits import ADD_CREDITS_AND_KEEP_GOING, USE_CREDITS, credits_action
     purchased = getattr(account_info.paid_service_access_info, "purchased_credits_remaining", None)
     action = credits_action(getattr(window, "keep_going_on_credits", None),
                             int(purchased * 1_000_000) if isinstance(purchased, (int, float)) else None)
     if action == USE_CREDITS:
-        return f"Turn on Keep going in /billing topup to use your credits now: {nous_portal_billing_url(account_info)}"
+        return f"Turn on Keep going in /billing topup to use your credits now: {ocade_portal_billing_url(account_info)}"
     if action == ADD_CREDITS_AND_KEEP_GOING:
         # With the setting off the gateway refuses whatever the balance, so a top-up alone won't do.
-        return f"Add credits and turn on Keep going in /billing topup to keep going now: {nous_portal_billing_url(account_info)}"
-    lines = [f"Add credits to keep going now: {nous_portal_topup_url(account_info)}"]
+        return f"Add credits and turn on Keep going in /billing topup to keep going now: {ocade_portal_billing_url(account_info)}"
+    lines = [f"Add credits to keep going now: {ocade_portal_topup_url(account_info)}"]
     if getattr(window, "auto_top_up_enabled", None) is False:
         lines.append("Turn on auto top-up in the same place so this doesn't stop you next time.")
     return "\n".join(lines)
 
 
-def format_nous_portal_entitlement_message(
-    account_info: Optional[NousPortalAccountInfo], *, capability: str = "this feature",
+def format_ocade_portal_entitlement_message(
+    account_info: Optional[OcadePortalAccountInfo], *, capability: str = "this feature",
     include_refresh_hint: bool = True, coverage_category: Optional[str] = None,
     in_chat: bool = False,
 ) -> Optional[str]:
-    """User-facing guidance for a missing Nous tool-gateway entitlement; ``None`` when entitled.
+    """User-facing guidance for a missing OCADE tool-gateway entitlement; ``None`` when entitled.
 
     Entitled = paid access OR a live free pool that covers it (normalized fields, not price:
     purchased credits without a subscription count as paid, an exhausted paid subscription does
@@ -248,7 +248,7 @@ def format_nous_portal_entitlement_message(
     """
     if _is_anonymous_tier(account_info):
         return FREE_TIER_NEEDS_ACCOUNT_CHAT if in_chat else FREE_TIER_NEEDS_ACCOUNT
-    billing_url = nous_portal_billing_url(account_info)
+    billing_url = ocade_portal_billing_url(account_info)
 
     if account_info is not None:
         if coverage_category is not None:
@@ -256,29 +256,29 @@ def format_nous_portal_entitlement_message(
                 return None
             if account_info.tool_gateway_entitled:
                 return (
-                    f"{capability} isn't included with your current Nous Portal access. "
+                    f"{capability} isn't included with your current OCADE Managed access. "
                     f"Add credits or a subscription to enable it at {billing_url}."
                 )
         elif account_info.tool_gateway_entitled:
             return None
     if account_info is None:
         return (
-            f"Ocade could not verify your Nous Portal entitlement, so {capability} is unavailable. "
+            f"Ocade could not verify your OCADE Managed entitlement, so {capability} is unavailable. "
             f"Run `ocade model` to refresh your login, or check billing at {billing_url}."
         )
     if not account_info.logged_in:
         if account_info.inference_credential_present:
             return (
-                f"Nous inference credentials are configured, but Ocade cannot verify your Nous Portal "
+                f"OCADE inference credentials are configured, but Ocade cannot verify your OCADE Managed "
                 f"paid access for {capability}. Log in with `ocade model` to enable Portal-managed "
                 f"features. Billing and credits are managed at {billing_url}."
             )
         return (
-            f"Log in to Nous Portal to use {capability}: run `ocade model`. "
+            f"Log in to OCADE Managed to use {capability}: run `ocade model`. "
             f"Billing and credits are managed at {billing_url}."
         )
     if account_info.paid_service_access is None:
-        detail = f"Ocade could not verify your Nous Portal paid access, so {capability} is unavailable."
+        detail = f"Ocade could not verify your OCADE Managed paid access, so {capability} is unavailable."
         if account_info.error:
             detail += f" Account lookup failed: {account_info.error}."
         if include_refresh_hint:
@@ -288,8 +288,8 @@ def format_nous_portal_entitlement_message(
     reason = access.reason if access else None
     if reason == "account_missing":
         return (
-            f"Ocade could not find a Nous Portal account or organisation for this login, so {capability} "
-            f"is unavailable. Run `ocade model` to authenticate again; if the problem persists, contact Nous support."
+            f"Ocade could not find a OCADE Managed account or organisation for this login, so {capability} "
+            f"is unavailable. Run `ocade model` to authenticate again; if the problem persists, contact OCADE support."
         )
     if reason == "no_usable_credits" or account_info.paid_service_access is False:
         message = _no_paid_access_message(account_info, capability, billing_url, in_chat=in_chat)
@@ -297,17 +297,17 @@ def format_nous_portal_entitlement_message(
             message += " If you recently bought credits, run `ocade model` to refresh Ocade."
         return message
     return (
-        f"Your Nous Portal account does not currently have paid service access, "
+        f"Your OCADE Managed account does not currently have paid service access, "
         f"so {capability} is unavailable. Add credits or update billing at {billing_url}."
     )
 
 
 def _no_paid_access_message(
-    account_info: NousPortalAccountInfo, capability: str, billing_url: str, *, in_chat: bool = False,
+    account_info: OcadePortalAccountInfo, capability: str, billing_url: str, *, in_chat: bool = False,
 ) -> str:
     if _is_anonymous_tier(account_info):
         return FREE_TIER_NEEDS_ACCOUNT_CHAT if in_chat else FREE_TIER_NEEDS_ACCOUNT
-    access = account_info.paid_service_access_info or NousPaidServiceAccessInfo()
+    access = account_info.paid_service_access_info or OcadePaidServiceAccessInfo()
     active, paid = access.has_active_subscription, access.active_subscription_is_paid
     labelled = (
         ("usable", access.total_usable_credits),
@@ -324,40 +324,40 @@ def _no_paid_access_message(
         elif cap is not None:
             cap_detail = f" Your organisation's per-member spend cap is ${cap:.2f}."
         return (
-            f"Your Nous Portal access is paused because you've exceeded the per-member spend cap set by "
+            f"Your OCADE Managed access is paused because you've exceeded the per-member spend cap set by "
             f"your organisation.{cap_detail}{credit_detail} Ask your organisation admin to raise the "
             f"member spend cap at {billing_url}, then run `ocade model` to refresh."
         )
     if active and paid:
         return (
-            f"Your Nous Portal credits are exhausted{credit_detail}, so {capability} is unavailable. "
+            f"Your OCADE Managed credits are exhausted{credit_detail}, so {capability} is unavailable. "
             f"Top up or renew credits at {billing_url}."
         )
     if active and paid is False:
         return (
-            f"Your current Nous Portal plan does not include paid service access, "
+            f"Your current OCADE Managed plan does not include paid service access, "
             f"so {capability} is unavailable. Upgrade or add credits at {billing_url}."
         )
     if active is False:
         return (
-            f"Your Nous Portal account has no active subscription or usable credits{credit_detail}, "
+            f"Your OCADE Managed account has no active subscription or usable credits{credit_detail}, "
             f"so {capability} is unavailable. Subscribe or add credits at {billing_url}."
         )
     return (
-        f"Your Nous Portal account has no usable paid credits{credit_detail}, so "
+        f"Your OCADE Managed account has no usable paid credits{credit_detail}, so "
         f"{capability} is unavailable. Add credits or update billing at {billing_url}."
     )
 
 
-def reset_nous_portal_account_info_cache() -> None:
+def reset_ocade_portal_account_info_cache() -> None:
     """Clear the short-lived account-info cache used by tests."""
     global _account_info_cache, _account_info_identity
     _account_info_cache = None
     _account_info_identity = None
 
 
-def get_nous_portal_account_info(*, force_fresh: bool = False, min_jwt_ttl_seconds: int = 60) -> NousPortalAccountInfo:
-    """Normalized Nous Portal account entitlement.
+def get_ocade_portal_account_info(*, force_fresh: bool = False, min_jwt_ttl_seconds: int = 60) -> OcadePortalAccountInfo:
+    """Normalized OCADE Managed account entitlement.
 
     A valid unexpired OAuth JWT serves as a local snapshot (UX gating only; the server stays
     authoritative). ``force_fresh=True`` always calls ``/api/oauth/account`` and bypasses the cache.
@@ -379,7 +379,7 @@ def get_nous_portal_account_info(*, force_fresh: bool = False, min_jwt_ttl_secon
         return (
             _info_from_oauth_pool(force_fresh, min_jwt_ttl_seconds, portal_base_url)
             or _info_from_inference_key_pool(portal_base_url)
-            or NousPortalAccountInfo(logged_in=False, source="none", fresh=False, portal_base_url=portal_base_url)
+            or OcadePortalAccountInfo(logged_in=False, source="none", fresh=False, portal_base_url=portal_base_url)
         )
     if not force_fresh:
         jwt_info = _info_from_valid_jwt(access_token, state, portal_base_url, min_jwt_ttl_seconds)
@@ -388,7 +388,7 @@ def get_nous_portal_account_info(*, force_fresh: bool = False, min_jwt_ttl_secon
     return _fresh_account_info(state, force_fresh, portal_base_url)
 
 
-def nous_policy_present() -> Optional[bool]:
+def ocade_policy_present() -> Optional[bool]:
     """Whether the caller's org carries a restrictive model/provider policy.
 
     ``None`` is unknown (older mint / unreadable claim) and must not be reported as "no policy".
@@ -405,7 +405,7 @@ def nous_policy_present() -> Optional[bool]:
         return None
 
 
-def cached_nous_portal_account_info(*, any_age: bool = False) -> Optional[NousPortalAccountInfo]:
+def cached_ocade_portal_account_info(*, any_age: bool = False) -> Optional[OcadePortalAccountInfo]:
     """The account snapshot in the 60s cache, or None when empty/expired. Never a fresh fetch, never raises —
     for UI chrome that must not add a round trip (the pickers) after a flow has already fetched the account.
     ``any_age`` returns the last snapshot even past the TTL, for callers that read only the plan's shape
@@ -424,7 +424,7 @@ def cached_nous_portal_account_info(*, any_age: bool = False) -> Optional[NousPo
             return None
         return info
     except Exception:
-        logging.getLogger(__name__).debug("Cached Nous account info unreadable", exc_info=True)
+        logging.getLogger(__name__).debug("Cached OCADE account info unreadable", exc_info=True)
         return None
 
 
@@ -442,7 +442,7 @@ def _account_identity(access_token: str, portal_base_url: Optional[str]) -> str:
 
 
 def _current_account_identity() -> Optional[str]:
-    """``_account_identity`` for the persisted Nous login, without a refresh or network call. None
+    """``_account_identity`` for the persisted OCADE login, without a refresh or network call. None
     when logged out."""
     from ocade_cli.auth import get_provider_auth_state
 
@@ -453,14 +453,14 @@ def _current_account_identity() -> Optional[str]:
     return _account_identity(access_token, _portal_base_url(state))
 
 
-def nous_policy_notice(*, removed: bool) -> str:
+def ocade_policy_notice(*, removed: bool) -> str:
     """One-line notice for a list the org's policy narrowed, else ``""``.
 
     Blocked models are omitted, which reads as "unsupported"; this says which it is without
     enumerating them. ``removed`` must reflect whether the filter actually dropped anything — the
     catalog read fails open, so the claim alone would label a full list as filtered.
     """
-    if not removed or nous_policy_present() is not True:
+    if not removed or ocade_policy_present() is not True:
         return ""
     return (
         "Your organization restricts which models are available — "
@@ -468,13 +468,13 @@ def nous_policy_notice(*, removed: bool) -> str:
     )
 
 
-def _fresh_account_info(state: dict[str, Any], force_fresh: bool, portal_base_url: Optional[str]) -> NousPortalAccountInfo:
+def _fresh_account_info(state: dict[str, Any], force_fresh: bool, portal_base_url: Optional[str]) -> OcadePortalAccountInfo:
     global _account_info_cache, _account_info_identity
 
     try:
-        from ocade_cli.auth import get_provider_auth_state, resolve_nous_access_token
+        from ocade_cli.auth import get_provider_auth_state, resolve_ocade_access_token
 
-        access_token = resolve_nous_access_token()
+        access_token = resolve_ocade_access_token()
         refreshed_state = get_provider_auth_state("nous") or state
         portal_base_url = _portal_base_url(refreshed_state) or portal_base_url
         digest = hashlib.sha256(access_token.encode("utf-8")).hexdigest()
@@ -498,10 +498,10 @@ def _fresh_account_info(state: dict[str, Any], force_fresh: bool, portal_base_ur
                            portal_base_url=portal_base_url, account_tier=_coerce_str(state.get("account_tier")))
 
 
-def stored_token_account_info() -> Optional[NousPortalAccountInfo]:
-    """The portal account read with the profile's stored Nous token as it is: None when signed out, a guest
+def stored_token_account_info() -> Optional[OcadePortalAccountInfo]:
+    """The portal account read with the profile's stored OCADE token as it is: None when signed out, a guest
     without inference, or a token about to expire. Never refreshes: a refresh writes the auth store, and a
-    balance read for a session on another provider must not touch the Nous credential."""
+    balance read for a session on another provider must not touch the OCADE credential."""
     from ocade_cli.anon_auth import guest_without_free_tier, held_connectors_token
     from ocade_cli.auth import get_provider_auth_state
     state = get_provider_auth_state("nous") or {}
@@ -510,15 +510,15 @@ def stored_token_account_info() -> Optional[NousPortalAccountInfo]:
     return _info_from_fetched_account(token, state, _portal_base_url(state))
 
 
-def _info_from_inference_key_pool(portal_base_url: Optional[str]) -> Optional[NousPortalAccountInfo]:
-    """Return an explicit unknown-entitlement snapshot for opaque Nous keys."""
+def _info_from_inference_key_pool(portal_base_url: Optional[str]) -> Optional[OcadePortalAccountInfo]:
+    """Return an explicit unknown-entitlement snapshot for opaque OCADE keys."""
     try:
-        entry = _select_nous_pool_entry()
+        entry = _select_ocade_pool_entry()
         if entry is None:
             return None
         if not _nonblank(getattr(entry, "runtime_api_key", None) or getattr(entry, "access_token", "")):
             return None
-        return NousPortalAccountInfo(
+        return OcadePortalAccountInfo(
             logged_in=False, source="inference_key", fresh=False,
             portal_base_url=getattr(entry, "portal_base_url", None) or portal_base_url,
             inference_base_url=_pool_entry_inference_url(entry),
@@ -532,9 +532,9 @@ def _info_from_inference_key_pool(portal_base_url: Optional[str]) -> Optional[No
 
 def _info_from_oauth_pool(
     force_fresh: bool, min_jwt_ttl_seconds: int, portal_base_url: Optional[str]
-) -> Optional[NousPortalAccountInfo]:
+) -> Optional[OcadePortalAccountInfo]:
     try:
-        entry = _select_nous_pool_entry()
+        entry = _select_ocade_pool_entry()
     except Exception:
         return None
     if entry is None or not _pool_entry_is_portal_oauth(entry):
@@ -561,9 +561,9 @@ def _info_from_oauth_pool(
 
 def _info_from_fetched_account(
     access_token: str, state: dict[str, Any], portal_base_url: Optional[str]
-) -> NousPortalAccountInfo:
+) -> OcadePortalAccountInfo:
     """Call ``/api/oauth/account`` and normalize; empty or ``error`` payloads become error infos."""
-    payload = _fetch_nous_account_info(access_token, portal_base_url)
+    payload = _fetch_ocade_account_info(access_token, portal_base_url)
     tier = _coerce_str(state.get("account_tier"))
     if not payload:
         return _error_info(error="empty_account_response", logged_in=True, failure=BillingLookupFailure.RETRYABLE,
@@ -580,7 +580,7 @@ def _pool_entry_inference_url(entry: Any) -> Optional[str]:
     return getattr(entry, "inference_base_url", None) or getattr(entry, "runtime_base_url", None) or getattr(entry, "base_url", None)
 
 
-def _select_nous_pool_entry() -> Optional[Any]:
+def _select_ocade_pool_entry() -> Optional[Any]:
     """Pool entry with the latest agent-key expiry, then access expiry, then lowest priority."""
     from agent.credential_pool import load_pool
 
@@ -606,7 +606,7 @@ def _pool_entry_is_portal_oauth(entry: Any) -> bool:
     return auth_type.startswith("oauth") or bool(getattr(entry, "refresh_token", None))
 
 
-def _fetch_nous_account_info(access_token: str, portal_base_url: Optional[str] = None) -> dict[str, Any]:
+def _fetch_ocade_account_info(access_token: str, portal_base_url: Optional[str] = None) -> dict[str, Any]:
     base = (portal_base_url or "https://portal.nousresearch.com").rstrip("/")
     headers = {"Authorization": f"Bearer {access_token}", "Accept": "application/json"}
     req = urllib.request.Request(f"{base}/api/oauth/account", headers=headers)
@@ -617,7 +617,7 @@ def _fetch_nous_account_info(access_token: str, portal_base_url: Optional[str] =
 
 def _info_from_valid_jwt(
     token: str, state: dict[str, Any], portal_base_url: Optional[str], min_jwt_ttl_seconds: int
-) -> Optional[NousPortalAccountInfo]:
+) -> Optional[OcadePortalAccountInfo]:
     try:
         from ocade_cli.auth import _decode_jwt_claims
     except Exception:
@@ -629,17 +629,17 @@ def _info_from_valid_jwt(
     if exp is None or exp <= time.time() + max(0, int(min_jwt_ttl_seconds)):
         return None
     paid_access = _coerce_bool(claims.get("paid_access"))
-    access_info = NousPaidServiceAccessInfo(
+    access_info = OcadePaidServiceAccessInfo(
         allowed=paid_access, paid_access=paid_access, organisation_id=_coerce_str(claims.get("org_id")),
         subscription_tier=_coerce_num(claims.get("subscription_tier"), int),
     )
-    return NousPortalAccountInfo(
+    return OcadePortalAccountInfo(
         logged_in=True, source="jwt", fresh=False,
         user_id=_coerce_str(claims.get("sub")),
         org_id=_coerce_str(claims.get("org_id")),
         client_id=_coerce_str(claims.get("client_id") or state.get("client_id")),
         product_id=_coerce_str(claims.get("product_id")),
-        nous_client=_coerce_str(claims.get("nous_client")),
+        ocade_client=_coerce_str(claims.get("ocade_client")),
         portal_base_url=portal_base_url,
         inference_base_url=_coerce_str(state.get("inference_base_url")),
         inference_credential_present=True,
@@ -655,14 +655,14 @@ def _info_from_valid_jwt(
 
 def _info_from_account_payload(
     payload: dict[str, Any], *, state: dict[str, Any], portal_base_url: Optional[str]
-) -> NousPortalAccountInfo:
+) -> OcadePortalAccountInfo:
     user = _dict_or_empty(payload.get("user"))
     organisation = _dict_or_empty(payload.get("organisation"))
-    access = _coerced_dataclass(NousPaidServiceAccessInfo, payload.get("paid_service_access"))
+    access = _coerced_dataclass(OcadePaidServiceAccessInfo, payload.get("paid_service_access"))
     paid_access = None
     if access is not None:
         paid_access = access.allowed if access.allowed is not None else access.paid_access
-    return NousPortalAccountInfo(
+    return OcadePortalAccountInfo(
         logged_in=True, source="account_api", fresh=True,
         org_id=_coerce_str(organisation.get("id")) or (access.organisation_id if access else None),
         org_slug=_coerce_str(organisation.get("slug")),
@@ -677,7 +677,7 @@ def _info_from_account_payload(
         subscription=_subscription_from_payload(payload.get("subscription")),
         paid_service_access=paid_access, paid_service_access_info=access,
         tool_access=_tool_access_from_value(payload.get("tool_access")),
-        usage_window=_coerced_dataclass(NousUsageWindowInfo, payload.get("usage_window")),
+        usage_window=_coerced_dataclass(OcadeUsageWindowInfo, payload.get("usage_window")),
         raw_account=dict(payload),
         account_tier=_coerce_str(payload.get("account_tier")) or _coerce_str(user.get("account_tier"))
         or _coerce_str(state.get("account_tier")),
@@ -685,7 +685,7 @@ def _info_from_account_payload(
     )
 
 
-def _tool_access_from_value(value: Any) -> Optional[NousToolAccessInfo]:
+def _tool_access_from_value(value: Any) -> Optional[OcadeToolAccessInfo]:
     """Parse a Portal ``tool_access`` object (JWT claim or account API).
 
     Fails closed: a non-object yields ``None``; only literal ``true`` counts for ``enabled`` and
@@ -694,7 +694,7 @@ def _tool_access_from_value(value: Any) -> Optional[NousToolAccessInfo]:
     if not isinstance(value, dict):
         return None
     coverage = {k: v is True for k, v in _dict_or_empty(value.get("coverage")).items() if isinstance(k, str)}
-    return NousToolAccessInfo(enabled=value.get("enabled") is True, coverage=coverage)
+    return OcadeToolAccessInfo(enabled=value.get("enabled") is True, coverage=coverage)
 
 
 def _coerced_dataclass(cls, value: Any):
@@ -702,18 +702,18 @@ def _coerced_dataclass(cls, value: Any):
     return cls(**{f.name: _COERCERS[f.type](value.get(f.name)) for f in fields(cls)}) if isinstance(value, dict) else None
 
 
-def _subscription_from_payload(value: Any) -> Optional[NousPortalSubscriptionInfo]:
-    return _coerced_dataclass(NousPortalSubscriptionInfo, value)
+def _subscription_from_payload(value: Any) -> Optional[OcadePortalSubscriptionInfo]:
+    return _coerced_dataclass(OcadePortalSubscriptionInfo, value)
 
 
 def _error_info(
     *, error: object, logged_in: bool, failure: BillingLookupFailure, portal_base_url: Optional[str] = None,
     raw_account: Optional[dict[str, Any]] = None, account_tier: Optional[str] = None,
-) -> NousPortalAccountInfo:
+) -> OcadePortalAccountInfo:
     """A failed-lookup snapshot. ``account_tier`` is carried through when the caller still holds the
-    stored state, so a guest whose lookup failed still gets the "needs a Nous account" copy rather
+    stored state, so a guest whose lookup failed still gets the "needs a OCADE account" copy rather
     than billing or re-login guidance."""
-    return NousPortalAccountInfo(
+    return OcadePortalAccountInfo(
         logged_in=logged_in, source="error", fresh=False, portal_base_url=portal_base_url,
         raw_account=raw_account, error=str(error), failure=failure, account_tier=account_tier,
     )
@@ -727,16 +727,16 @@ def _dict_or_empty(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def resolve_nous_portal_base_url() -> str:
-    from ocade_cli.auth import _nous_portal_base_url, get_provider_auth_state
+def resolve_ocade_portal_base_url() -> str:
+    from ocade_cli.auth import _ocade_portal_base_url, get_provider_auth_state
 
-    return _nous_portal_base_url(get_provider_auth_state("nous") or {})
+    return _ocade_portal_base_url(get_provider_auth_state("nous") or {})
 
 
 def _portal_base_url(state: dict[str, Any]) -> Optional[str]:
-    from ocade_cli.auth_nous import _nous_portal_env_override
+    from ocade_cli.auth_ocade import _ocade_portal_env_override
 
-    value = _nous_portal_env_override() or state.get("portal_base_url")
+    value = _ocade_portal_env_override() or state.get("portal_base_url")
     return value.strip().rstrip("/") if _nonblank(value) else None
 
 

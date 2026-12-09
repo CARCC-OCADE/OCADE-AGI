@@ -2395,12 +2395,12 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
         try:
             from ocade_cli.config import load_config
             from ocade_cli.tools_config import (
-                _get_effective_configurable_toolsets, _toolset_has_keys, get_nous_subscription_features)
+                _get_effective_configurable_toolsets, _toolset_has_keys, get_ocade_subscription_features)
             from tools.toolsets import _get_platform_tools
             from tools.toolsets import resolve_toolset
             config = load_config()
             enabled_toolsets = _get_platform_tools(config, "api_server", include_default_mcp_servers=False)
-            features = get_nous_subscription_features(config)
+            features = get_ocade_subscription_features(config)
             data: list[dict[str, Any]] = []
             for name, label, desc in _get_effective_configurable_toolsets():
                 try:

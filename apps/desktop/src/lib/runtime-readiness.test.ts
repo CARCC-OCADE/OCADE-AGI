@@ -69,13 +69,13 @@ describe('interpretRuntimeReadiness', () => {
       {
         setup: { provider_configured: false },
         setupError: null,
-        runtime: { error: 'No usable credentials found for nous.', ok: false },
+        runtime: { error: 'No usable credentials found for ocade.', ok: false },
         runtimeError: null
       },
       { requestedProvider: 'nous' }
     )
 
-    expect(result.reason).toBe('No usable credentials found for nous.')
+    expect(result.reason).toBe('No usable credentials found for ocade.')
   })
 
   it('uses explicit fallback when both checks are missing', () => {

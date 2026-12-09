@@ -12,16 +12,16 @@ from agent.auxiliary_reasoning_floor import _FLOORED_ROUTES
 from agent.title_generator import _TITLE_RESPONSE_FORMAT
 
 
-def _mock_nous_mandatory_caps(monkeypatch, model: str) -> None:
+def _mock_ocade_mandatory_caps(monkeypatch, model: str) -> None:
     monkeypatch.setattr(
-        "ocade_cli.models_reasoning_caps.nous_model_reasoning_capabilities",
+        "ocade_cli.models_reasoning_caps.ocade_model_reasoning_capabilities",
         lambda m: {"supports_reasoning": True, "supported_efforts": ["xhigh", "high", "medium", "low"], "mandatory": True}
         if m == model else None,
     )
 
 
-def test_title_generation_on_mandatory_nous_model_drops_task_extra_body_reasoning_effort(monkeypatch):
-    _mock_nous_mandatory_caps(monkeypatch, "google/gemini-4-neon")
+def test_title_generation_on_mandatory_ocade_model_drops_task_extra_body_reasoning_effort(monkeypatch):
+    _mock_ocade_mandatory_caps(monkeypatch, "google/gemini-4-neon")
     monkeypatch.setattr(
         aux, "_get_auxiliary_task_config",
         lambda _task: {"provider": "auto", "model": "", "extra_body": {"reasoning_effort": "xhigh"}},
@@ -223,7 +223,7 @@ def test_inherited_custom_endpoint_extra_body_reasoning_effort_does_not_conflict
 
 
 def test_no_reasoning_config_preserves_explicit_extra_body_controls():
-    nous_kwargs = aux._build_call_kwargs(
+    ocade_kwargs = aux._build_call_kwargs(
         provider="nous",
         model="google/gemini-4-neon",
         messages=[{"role": "user", "content": "hi"}],
@@ -232,8 +232,8 @@ def test_no_reasoning_config_preserves_explicit_extra_body_controls():
         base_url="https://inference-api.nousresearch.com/v1",
         task="compression",
     )
-    assert nous_kwargs["extra_body"]["reasoning_effort"] == "xhigh"
-    assert "reasoning" not in nous_kwargs["extra_body"]
+    assert ocade_kwargs["extra_body"]["reasoning_effort"] == "xhigh"
+    assert "reasoning" not in ocade_kwargs["extra_body"]
 
     deepseek_kwargs = aux._build_call_kwargs(
         provider="deepseek",

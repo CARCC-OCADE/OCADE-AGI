@@ -1,4 +1,4 @@
-"""Tests for normalized Nous Portal account entitlement helpers."""
+"""Tests for normalized OCADE Managed account entitlement helpers."""
 
 from __future__ import annotations
 
@@ -9,13 +9,13 @@ from typing import Any
 
 import pytest
 
-from ocade_cli.nous_account import (
-    NousPaidServiceAccessInfo,
-    NousPortalAccountInfo,
-    format_nous_portal_entitlement_message,
-    get_nous_portal_account_info,
-    nous_portal_topup_url,
-    reset_nous_portal_account_info_cache,
+from ocade_cli.ocade_account import (
+    OcadePaidServiceAccessInfo,
+    OcadePortalAccountInfo,
+    format_ocade_portal_entitlement_message,
+    get_ocade_portal_account_info,
+    ocade_portal_topup_url,
+    reset_ocade_portal_account_info_cache,
 )
 
 
@@ -89,9 +89,9 @@ def _account_payload(
 
 @pytest.fixture(autouse=True)
 def _reset_cache():
-    reset_nous_portal_account_info_cache()
+    reset_ocade_portal_account_info_cache()
     yield
-    reset_nous_portal_account_info_cache()
+    reset_ocade_portal_account_info_cache()
 
 
 
@@ -156,12 +156,12 @@ def _reset_cache():
 def test_fresh_account_payload_normalization(monkeypatch, payload, expected_paid):
     token = _jwt({"sub": "user_123", "org_id": "org_123", "exp": int(time.time()) + 900})
     monkeypatch.setattr("ocade_cli.auth.get_provider_auth_state", lambda provider: _state(token))
-    monkeypatch.setattr("ocade_cli.auth.resolve_nous_access_token", lambda: "fresh-token")
-    monkeypatch.setattr("ocade_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
+    monkeypatch.setattr("ocade_cli.auth.resolve_ocade_access_token", lambda: "fresh-token")
+    monkeypatch.setattr("ocade_cli.ocade_account._fetch_ocade_account_info", lambda *a, **kw: payload)
 
-    info = get_nous_portal_account_info(force_fresh=True)
+    info = get_ocade_portal_account_info(force_fresh=True)
 
-    assert isinstance(info, NousPortalAccountInfo)
+    assert isinstance(info, OcadePortalAccountInfo)
     assert info.source == "account_api"
     assert info.fresh is True
     assert info.email == "alice@example.test"
@@ -176,7 +176,7 @@ def test_no_oauth_token_reports_inference_key_present(monkeypatch):
     monkeypatch.setattr("ocade_cli.auth.get_provider_auth_state", lambda provider: {})
 
     class _Entry:
-        label = "manual-nous"
+        label = "manual-ocade"
         access_token = ""
         agent_key = "opaque-runtime-key"
         agent_key_expires_at = "2099-01-01T00:00:00+00:00"
@@ -202,12 +202,12 @@ def test_no_oauth_token_reports_inference_key_present(monkeypatch):
 
     monkeypatch.setattr("agent.credential_pool.load_pool", lambda provider: _Pool())
 
-    info = get_nous_portal_account_info()
+    info = get_ocade_portal_account_info()
 
     assert info.logged_in is False
     assert info.source == "inference_key"
     assert info.inference_credential_present is True
-    assert info.credential_source == "pool:manual-nous"
+    assert info.credential_source == "pool:manual-ocade"
     assert info.paid_service_access is None
 
 
@@ -227,7 +227,7 @@ def test_pool_oauth_entry_force_fresh_uses_account_api(monkeypatch):
         purchased_credits=3,
     )
     monkeypatch.setattr("ocade_cli.auth.get_provider_auth_state", lambda provider: {})
-    monkeypatch.setattr("ocade_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
+    monkeypatch.setattr("ocade_cli.ocade_account._fetch_ocade_account_info", lambda *a, **kw: payload)
 
     class _Entry:
         label = "dashboard device_code"
@@ -259,7 +259,7 @@ def test_pool_oauth_entry_force_fresh_uses_account_api(monkeypatch):
 
     monkeypatch.setattr("agent.credential_pool.load_pool", lambda provider: _Pool())
 
-    info = get_nous_portal_account_info(force_fresh=True)
+    info = get_ocade_portal_account_info(force_fresh=True)
 
     assert info.logged_in is True
     assert info.source == "account_api"
@@ -286,10 +286,10 @@ def test_member_spend_cap_exceeded_message(monkeypatch):
     )
     token = _jwt({"sub": "user_123", "org_id": "org_123", "exp": int(time.time()) + 900})
     monkeypatch.setattr("ocade_cli.auth.get_provider_auth_state", lambda provider: _state(token))
-    monkeypatch.setattr("ocade_cli.auth.resolve_nous_access_token", lambda: "fresh-token")
-    monkeypatch.setattr("ocade_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
+    monkeypatch.setattr("ocade_cli.auth.resolve_ocade_access_token", lambda: "fresh-token")
+    monkeypatch.setattr("ocade_cli.ocade_account._fetch_ocade_account_info", lambda *a, **kw: payload)
 
-    info = get_nous_portal_account_info(force_fresh=True)
+    info = get_ocade_portal_account_info(force_fresh=True)
 
     assert info.paid_service_access is False
     assert info.paid_service_access_info is not None
@@ -297,7 +297,7 @@ def test_member_spend_cap_exceeded_message(monkeypatch):
     assert info.paid_service_access_info.member_spend_cap_usd == 500.0
     assert info.paid_service_access_info.member_spend_usd == 520.51
 
-    msg = format_nous_portal_entitlement_message(info, capability="Nous model access")
+    msg = format_ocade_portal_entitlement_message(info, capability="OCADE model access")
     assert msg is not None
     # Must mention spend cap, not "no active subscription or usable credits"
     assert "spend cap" in msg
@@ -321,11 +321,11 @@ def test_member_spend_cap_exceeded_without_amounts(monkeypatch):
     )
     token = _jwt({"sub": "user_123", "org_id": "org_123", "exp": int(time.time()) + 900})
     monkeypatch.setattr("ocade_cli.auth.get_provider_auth_state", lambda provider: _state(token))
-    monkeypatch.setattr("ocade_cli.auth.resolve_nous_access_token", lambda: "fresh-token")
-    monkeypatch.setattr("ocade_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
+    monkeypatch.setattr("ocade_cli.auth.resolve_ocade_access_token", lambda: "fresh-token")
+    monkeypatch.setattr("ocade_cli.ocade_account._fetch_ocade_account_info", lambda *a, **kw: payload)
 
-    info = get_nous_portal_account_info(force_fresh=True)
-    msg = format_nous_portal_entitlement_message(info, capability="Nous model access")
+    info = get_ocade_portal_account_info(force_fresh=True)
+    msg = format_ocade_portal_entitlement_message(info, capability="OCADE model access")
     assert msg is not None
     assert "spend cap" in msg
     assert "no active subscription" not in msg
@@ -338,30 +338,30 @@ def test_member_spend_cap_exceeded_without_amounts(monkeypatch):
 
 def test_cached_snapshot_is_only_served_to_the_login_that_fetched_it(monkeypatch):
     """A profile/login switch must never read another account's cached snapshot, even ``any_age``."""
-    from ocade_cli.nous_account import cached_nous_portal_account_info
+    from ocade_cli.ocade_account import cached_ocade_portal_account_info
 
     payload = _account_payload(allowed=True, subscription=None, subscription_credits=0, purchased_credits=5)
     auth_state = {"state": _state("token-a")}
     monkeypatch.setattr("ocade_cli.auth.get_provider_auth_state", lambda provider: auth_state["state"])
-    monkeypatch.setattr("ocade_cli.auth.resolve_nous_access_token", lambda: auth_state["state"]["access_token"])
-    monkeypatch.setattr("ocade_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
+    monkeypatch.setattr("ocade_cli.auth.resolve_ocade_access_token", lambda: auth_state["state"]["access_token"])
+    monkeypatch.setattr("ocade_cli.ocade_account._fetch_ocade_account_info", lambda *a, **kw: payload)
 
-    info = get_nous_portal_account_info(force_fresh=True)
-    assert cached_nous_portal_account_info() is info
-    assert cached_nous_portal_account_info(any_age=True) is info
+    info = get_ocade_portal_account_info(force_fresh=True)
+    assert cached_ocade_portal_account_info() is info
+    assert cached_ocade_portal_account_info(any_age=True) is info
 
     auth_state["state"] = _state("token-b")  # another login
-    assert cached_nous_portal_account_info() is None
-    assert cached_nous_portal_account_info(any_age=True) is None
+    assert cached_ocade_portal_account_info() is None
+    assert cached_ocade_portal_account_info(any_age=True) is None
 
     auth_state["state"] = {}  # logged out
-    assert cached_nous_portal_account_info(any_age=True) is None
+    assert cached_ocade_portal_account_info(any_age=True) is None
 
 
 def test_cached_snapshot_survives_a_token_refresh_but_not_an_account_or_org_switch(monkeypatch):
     """A refresh (new token, same user + org) between the fetch and a picker's read must not hide the
     snapshot: ``ocade model`` refreshes runtime credentials right after its account fetch."""
-    from ocade_cli.nous_account import cached_nous_portal_account_info
+    from ocade_cli.ocade_account import cached_ocade_portal_account_info
 
     def token(sub: str, org: str, n: int) -> str:
         return _jwt({"sub": sub, "org_id": org, "exp": int(time.time()) + 900, "jti": f"t{n}"})
@@ -369,19 +369,19 @@ def test_cached_snapshot_survives_a_token_refresh_but_not_an_account_or_org_swit
     payload = _account_payload(allowed=True, subscription=None, subscription_credits=0, purchased_credits=5)
     auth_state = {"state": _state(token("user_a", "org_a", 1))}
     monkeypatch.setattr("ocade_cli.auth.get_provider_auth_state", lambda provider: auth_state["state"])
-    monkeypatch.setattr("ocade_cli.auth.resolve_nous_access_token", lambda: auth_state["state"]["access_token"])
-    monkeypatch.setattr("ocade_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
+    monkeypatch.setattr("ocade_cli.auth.resolve_ocade_access_token", lambda: auth_state["state"]["access_token"])
+    monkeypatch.setattr("ocade_cli.ocade_account._fetch_ocade_account_info", lambda *a, **kw: payload)
 
-    info = get_nous_portal_account_info(force_fresh=True)
+    info = get_ocade_portal_account_info(force_fresh=True)
 
     auth_state["state"] = _state(token("user_a", "org_a", 2))  # refreshed token, same account
-    assert cached_nous_portal_account_info() is info
+    assert cached_ocade_portal_account_info() is info
 
     auth_state["state"] = _state(token("user_a", "org_b", 3))  # same user, other org
-    assert cached_nous_portal_account_info(any_age=True) is None
+    assert cached_ocade_portal_account_info(any_age=True) is None
 
     auth_state["state"] = _state(token("user_b", "org_a", 4))  # other user
-    assert cached_nous_portal_account_info(any_age=True) is None
+    assert cached_ocade_portal_account_info(any_age=True) is None
 
 
 # ── org slug/name parsing + top-up URL builder ──────────────────────────────

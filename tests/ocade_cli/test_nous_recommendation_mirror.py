@@ -1,5 +1,5 @@
-"""Nous recommendations come from each Portal's static mirror (the Portal itself when the mirror has
-no copy or stalls), and the gateway's background refresh fetches them only for a profile with a Nous
+"""OCADE recommendations come from each Portal's static mirror (the Portal itself when the mirror has
+no copy or stalls), and the gateway's background refresh fetches them only for a profile with a OCADE
 account."""
 import json
 import threading
@@ -38,7 +38,7 @@ def server(monkeypatch):
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
     from ocade_cli import models
-    monkeypatch.setattr(models, "NOUS_RECOMMENDED_MODELS_MIRROR", f"http://127.0.0.1:{httpd.server_port}/dynamic")
+    monkeypatch.setattr(models, "OCADE_RECOMMENDED_MODELS_MIRROR", f"http://127.0.0.1:{httpd.server_port}/dynamic")
     yield state
     release.set()
     httpd.shutdown()
@@ -50,9 +50,9 @@ def server(monkeypatch):
     ("https://portal.staging-nousresearch.com/", "portal.staging-nousresearch.com"),
 ])
 def test_recommendations_come_from_the_portal_hosts_mirror(server, portal, host):
-    from ocade_cli.models import fetch_nous_recommended_models
+    from ocade_cli.models import fetch_ocade_recommended_models
 
-    assert fetch_nous_recommended_models(portal, force_refresh=True) == PAYLOAD
+    assert fetch_ocade_recommended_models(portal, force_refresh=True) == PAYLOAD
     assert server["seen"] == [f"/dynamic/{host}/api/nous/recommended-models"]
 
 
@@ -62,9 +62,9 @@ def test_a_portal_the_mirror_cannot_serve_is_asked_directly(server, monkeypatch,
 
     server["mirror_stalls"] = mirror_stalls
     monkeypatch.setattr(models, "is_loopback_host", lambda _host: False)  # treat the local server as remote
-    portal = models.NOUS_RECOMMENDED_MODELS_MIRROR.removesuffix("/dynamic")
+    portal = models.OCADE_RECOMMENDED_MODELS_MIRROR.removesuffix("/dynamic")
     started = time.monotonic()
-    assert models.fetch_nous_recommended_models(portal, timeout=10.0, force_refresh=True) == PAYLOAD
+    assert models.fetch_ocade_recommended_models(portal, timeout=10.0, force_refresh=True) == PAYLOAD
     # A stalled mirror costs its own short timeout, not the caller's whole budget.
     assert time.monotonic() - started < 6.0
     host = portal.removeprefix("http://")
@@ -77,9 +77,9 @@ def test_a_portal_the_mirror_cannot_serve_is_asked_directly(server, monkeypatch,
     ({"providers": {"nous": {"access_token": "a", "portal_base_url": "https://portal.staging-nousresearch.com"}}},
      None, "portal.staging-nousresearch.com"),
     ({"credential_pool": {"nous": [{"access_token": "a"}]}}, None, "portal.nousresearch.com"),
-    (None, "sk-nous-test", "portal.nousresearch.com"),
+    (None, "sk-ocade-test", "portal.nousresearch.com"),
 ], ids=["no-account", "guest", "signed-in", "pooled", "api-key-env"])
-def test_gateway_refresh_fetches_recommendations_only_for_a_nous_account(server, monkeypatch, auth_store, env_key, host):
+def test_gateway_refresh_fetches_recommendations_only_for_a_ocade_account(server, monkeypatch, auth_store, env_key, host):
     from ocade_cli import model_catalog, models
 
     monkeypatch.setattr(model_catalog, "get_catalog", lambda **_kw: {})
@@ -87,7 +87,7 @@ def test_gateway_refresh_fetches_recommendations_only_for_a_nous_account(server,
     if auth_store is not None:
         (get_ocade_home() / "auth.json").write_text(json.dumps(auth_store), encoding="utf-8")
     if env_key is not None:
-        monkeypatch.setenv("NOUS_API_KEY", env_key)
+        monkeypatch.setenv("OCADE_API_KEY", env_key)
 
     model_catalog.refresh_catalogs()
 

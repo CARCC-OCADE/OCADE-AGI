@@ -381,7 +381,7 @@ def test_vertex_default_model_estimates_cached_usage(monkeypatch):
 
 
 def test_curated_google_flash_models_resolve_official_snapshot_pricing(monkeypatch):
-    """Every ``google/gemini-*-flash`` model curated for the OpenRouter and Nous
+    """Every ``google/gemini-*-flash`` model curated for the OpenRouter and OCADE
     pickers must also bill through the Google official-docs snapshot on the
     direct Gemini and Vertex routes — a model pickable via the aggregators but
     ``unknown`` to Google-route accounting is a catalog/pricing drift.

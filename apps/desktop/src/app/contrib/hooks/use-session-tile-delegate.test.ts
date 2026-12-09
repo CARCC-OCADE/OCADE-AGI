@@ -869,7 +869,7 @@ describe('useSessionTileDelegate resumeTile', () => {
 
 describe('useSessionTileDelegate switchSessionModel', () => {
   it('answers applied only after a guarded target is confirmed, and never on "keep current model"', async () => {
-    const asked = { key: 'model', session_id: 'rt-1', value: 'example/model-a --provider nous --session' }
+    const asked = { key: 'model', session_id: 'rt-1', value: 'example/model-a --provider ocade --session' }
 
     const requestGateway = vi.fn(async (_method: string, params: Record<string, unknown>) =>
       params.confirm_expensive_model ? {} : { confirm_message: 'Large model', confirm_required: true }

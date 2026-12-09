@@ -1,4 +1,4 @@
-"""Nous free tier: the browser challenge the account service may put in front of a token exchange.
+"""OCADE free tier: the browser challenge the account service may put in front of a token exchange.
 
 NAS can answer ``POST /api/anonymous/token`` with **428** ``challenge_required`` and a list of
 challenges. Ocade implements exactly one primitive, ``browser-v1``: *open this portal URL, poll
@@ -64,7 +64,7 @@ _MESSAGE_MAX_CHARS = 300
 # instead of each parking for another full wait (boot fires a burst of token reads).
 _GAVE_UP_COOLDOWN_SECONDS = 30.0
 
-CHALLENGE_COPY = "Nous needs to run a quick check before starting your free session."
+CHALLENGE_COPY = "OCADE needs to run a quick check before starting your free session."
 
 T = TypeVar("T")
 
@@ -175,7 +175,7 @@ def parse_browser_challenge(payload: dict[str, Any], portal_base_url: str) -> Op
             continue
         url = entry.get("url")
         if not isinstance(url, str) or not url.isprintable() or not _same_origin(url, portal_base_url):
-            logger.info("Nous free tier: ignoring a challenge URL outside the portal origin")
+            logger.info("OCADE free tier: ignoring a challenge URL outside the portal origin")
             continue
         return BrowserChallenge(
             url=url, required=entry.get("required") is not False,
@@ -409,7 +409,7 @@ def wait_for_challenge(exc: AnonChallengeRequired) -> bool:
     Called under the profile's work lock. A caller that queued behind another finds the ticket
     already settled on its first status read and returns without presenting anything."""
     from ocade_cli.auth import _resolve_verify
-    from ocade_cli.auth_nous import _nous_http_client
+    from ocade_cli.auth_ocade import _ocade_http_client
     if _gave_up_recently():
         return False
     challenge = exc.challenge
@@ -418,7 +418,7 @@ def wait_for_challenge(exc: AnonChallengeRequired) -> bool:
     # the mint's own verify, so this is the context the 428 exchange just used, not a narrowing.
     verify = _resolve_verify(auth_state=exc.auth_state)
     told_interactive = False
-    with _nous_http_client(10.0, verify) as client:
+    with _ocade_http_client(10.0, verify) as client:
         if _poll_status(client, exc.portal_base_url, exc.anon_token) not in _WAITING:
             return True
         challenge = exc.challenge = _record(challenge, new_attempt=True)

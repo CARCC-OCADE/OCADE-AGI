@@ -306,9 +306,9 @@ COMMAND_REGISTRY: list[CommandDef] = [
                gateway_only=True, busy_policy="dispatch", desktop="messaging"),
     CommandDef("usage", "Show token usage and rate limits; `reset` redeems a banked Codex limit reset", "Info",
                args_hint="[reset [--force]]"),
-    CommandDef("login", "Sign in with a Nous account (keeps your connectors)", "Info",
+    CommandDef("login", "Sign in with a OCADE account (keeps your connectors)", "Info",
                busy_policy="dispatch", desktop="settings"),
-    CommandDef("billing", "Your Nous balance and plan; `topup` adds credits, `upgrade` changes your plan", "Info",
+    CommandDef("billing", "Your OCADE balance and plan; `topup` adds credits, `upgrade` changes your plan", "Info",
                args_hint="[topup|upgrade]", subcommands=("topup", "upgrade")),
     CommandDef("insights", "Show usage insights and analytics", "Info",
                args_hint="[days]", desktop="advanced"),
@@ -327,7 +327,7 @@ COMMAND_REGISTRY: list[CommandDef] = [
                busy_policy="dispatch", execute="version"),
     CommandDef("debug", "Debug report (versions, config keys, error counts; no log text): shows the privacy notice; /debug upload shares links",
                "Info",
-               args_hint="[upload|nous upload|local]"),
+               args_hint="[upload|ocade upload|local]"),
 
     # Exit
     CommandDef("quit", "Exit the CLI (use --delete to also remove session history)", "Exit",

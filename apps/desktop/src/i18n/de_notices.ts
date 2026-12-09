@@ -51,7 +51,7 @@ export const deNotices = {
     sendPrompt: 'Vorherige Nachricht senden'
   },
   billingBlock: {
-    titleNous: 'Keine Nous-Credits mehr',
+    titleOcade: 'Keine OCADE-Credits mehr',
     titleProvider: provider => `Keine Credits mehr — ${provider}`,
     fallbackMessage: 'Auf Ihrem Konto sind keine Credits mehr übrig. Fügen Sie Credits hinzu, um fortzufahren.',
     openBilling: 'Billing öffnen',

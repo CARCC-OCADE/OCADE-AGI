@@ -10,7 +10,7 @@ from unittest.mock import patch, MagicMock, AsyncMock
 import pytest
 
 from agent.auxiliary_client import (
-    _NOUS_MODEL,
+    _OCADE_MODEL,
     CodexAuxiliaryClient,
     get_text_auxiliary_client,
     get_available_vision_backends,
@@ -21,7 +21,7 @@ from agent.auxiliary_client import (
     async_call_llm,
     _build_call_kwargs,
     _resolve_codex_credential_and_base,
-    _refresh_nous_recommended_model,
+    _refresh_ocade_recommended_model,
     _normalize_aux_provider,
     _try_payment_fallback,
     _try_openrouter,
@@ -64,7 +64,7 @@ def _clean_env(monkeypatch):
     """Strip provider env vars so each test starts clean."""
     for key in (
         "OPENROUTER_API_KEY", "OPENAI_BASE_URL", "OPENAI_API_KEY",
-        "OPENAI_MODEL", "LLM_MODEL", "NOUS_INFERENCE_BASE_URL",
+        "OPENAI_MODEL", "LLM_MODEL", "OCADE_INFERENCE_BASE_URL",
         "ANTHROPIC_API_KEY", "ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN",
         "NVIDIA_API_KEY", "NVIDIA_BASE_URL",
     ):
@@ -267,7 +267,7 @@ class TestMoaAggregatorSharedResolution:
                                     "model": "anthropic/claude-opus-4.8",
                                 },
                             },
-                            "nous-mix": {
+                            "ocade-mix": {
                                 "enabled": True,
                                 "reference_models": [
                                     {"provider": "nous", "model": "hermes-4-70b"}
@@ -437,8 +437,8 @@ class TestBuildCallKwargsMaxTokens:
         assert "max_tokens" not in kw3
 
 
-class TestNousTagsScoping:
-    def test_tags_injected_when_provider_is_nous(self):
+class TestOcadeTagsScoping:
+    def test_tags_injected_when_provider_is_ocade(self):
         import agent.auxiliary_client as aux
 
         kwargs = aux._build_call_kwargs(
@@ -447,14 +447,14 @@ class TestNousTagsScoping:
             messages=[{"role": "user", "content": "hi"}],
         )
 
-        assert kwargs["extra_body"]["tags"] == aux._nous_portal_tags()
+        assert kwargs["extra_body"]["tags"] == aux._ocade_portal_tags()
 
-    def test_tags_not_injected_for_non_nous_provider_when_main_is_nous(self):
+    def test_tags_not_injected_for_non_ocade_provider_when_main_is_ocade(self):
         import agent.auxiliary_client as aux
 
         with aux.scoped_runtime_main({
             "provider": "nous", "model": "Hermes-4",
-            "base_url": "https://inference-api.nousresearch.com/v1", "api_key": "nous-key",
+            "base_url": "https://inference-api.nousresearch.com/v1", "api_key": "ocade-key",
         }):
             kwargs = aux._build_call_kwargs(
                 provider="gemini",
@@ -809,7 +809,7 @@ class TestResolveProviderClientUniversalModelFallback:
     ``(None, None)`` on an empty model — both lack a catalog default
     because their accepted-model lists drift on the backend.  That
     silent failure caused ``_resolve_auto_route`` to drop to its Step-2
-    fallback chain (OpenRouter / Nous / etc.), so aux tasks billed
+    fallback chain (OpenRouter / OCADE / etc.), so aux tasks billed
     against the wrong subscription.
     """
 
@@ -1150,7 +1150,7 @@ class TestGetTextAuxiliaryClient:
         monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
         monkeypatch.delenv("OPENAI_API_KEY", raising=False)
         monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-        with patch("agent.auxiliary_client._read_nous_auth", return_value=None), \
+        with patch("agent.auxiliary_client._read_ocade_auth", return_value=None), \
              patch("agent.auxiliary_client._resolve_codex_credential_and_base",
                    return_value=(None, "https://chatgpt.com/backend-api/codex")), \
              patch("agent.auxiliary_client._resolve_api_key_provider", return_value=(None, None)):
@@ -1161,8 +1161,8 @@ class TestGetTextAuxiliaryClient:
     def test_custom_endpoint_uses_codex_wrapper_when_runtime_requests_responses_api(self):
         with patch("agent.auxiliary_client._resolve_custom_runtime",
                    return_value=("https://api.openai.com/v1", "sk-test", "codex_responses")), \
-             patch("agent.auxiliary_client._read_nous_auth", return_value=None), \
-             patch("agent.auxiliary_client._resolve_nous_runtime_api", return_value=None), \
+             patch("agent.auxiliary_client._read_ocade_auth", return_value=None), \
+             patch("agent.auxiliary_client._resolve_ocade_runtime_api", return_value=None), \
              patch("agent.auxiliary_client._read_main_model", return_value="gpt-5.3-codex"), \
              patch("agent.auxiliary_client.OpenAI") as mock_openai:
             client, model = get_text_auxiliary_client()
@@ -1181,7 +1181,7 @@ class TestVisionClientFallback:
         """Active provider appears in available backends when credentials exist."""
         monkeypatch.setenv("ANTHROPIC_API_KEY", "***")
         with (
-            patch("agent.auxiliary_client._read_nous_auth", return_value=None),
+            patch("agent.auxiliary_client._read_ocade_auth", return_value=None),
             patch("agent.auxiliary_client._read_main_provider", return_value="anthropic"),
             patch("agent.auxiliary_client._read_main_model", return_value="claude-sonnet-4"),
             patch("agent.anthropic_adapter.build_anthropic_client", return_value=MagicMock()),
@@ -1226,7 +1226,7 @@ class TestVisionClientFallback:
 
 class TestAuxiliaryPoolAwareness:
 
-    def test_try_nous_refreshes_stale_pool_entry(self):
+    def test_try_ocade_refreshes_stale_pool_entry(self):
         stale_token = _jwt_with_claims({
             "scope": "inference:invoke",
             "exp": int(time.time() - 60),
@@ -1261,15 +1261,15 @@ class TestAuxiliaryPoolAwareness:
         with (
             patch("agent.auxiliary_client.load_pool", return_value=pool),
             patch("agent.auxiliary_client.OpenAI") as mock_openai,
-            patch("ocade_cli.models.get_nous_recommended_aux_model", return_value=None),
+            patch("ocade_cli.models.get_ocade_recommended_aux_model", return_value=None),
         ):
-            from agent.auxiliary_client import _try_nous
+            from agent.auxiliary_client import _try_ocade
 
-            client, model = _try_nous()
+            client, model = _try_ocade()
 
         assert pool.refreshed is True
         assert client is not None
-        assert model == _NOUS_MODEL
+        assert model == _OCADE_MODEL
         assert mock_openai.call_args.kwargs["api_key"] == fresh_token
         assert mock_openai.call_args.kwargs["base_url"] == "https://inference.pool.example/v1"
 
@@ -1277,24 +1277,24 @@ class TestAuxiliaryPoolAwareness:
 
 
 
-    def test_call_llm_retries_nous_after_401(self):
+    def test_call_llm_retries_ocade_after_401(self):
         class _Auth401(Exception):
             status_code = 401
 
         stale_client = MagicMock()
         stale_client.base_url = "https://inference-api.nousresearch.com/v1"
-        stale_client.chat.completions.create.side_effect = _Auth401("stale nous key")
+        stale_client.chat.completions.create.side_effect = _Auth401("stale ocade key")
 
         fresh_client = MagicMock()
         fresh_client.base_url = "https://inference-api.nousresearch.com/v1"
         fresh_client.chat.completions.create.return_value = {"ok": True}
 
         with (
-            patch("agent.auxiliary_client._resolve_task_provider_model", return_value=("nous", "nous-model", None, None, None)),
-            patch("agent.auxiliary_client._get_cached_client", return_value=(stale_client, "nous-model")),
+            patch("agent.auxiliary_client._resolve_task_provider_model", return_value=("nous", "ocade-model", None, None, None)),
+            patch("agent.auxiliary_client._get_cached_client", return_value=(stale_client, "ocade-model")),
             patch("agent.auxiliary_client.OpenAI", return_value=fresh_client),
             patch("agent.auxiliary_client._validate_llm_response", side_effect=lambda resp, _task, **_kw: resp),
-            patch("agent.auxiliary_client._resolve_nous_runtime_api", return_value=("fresh-agent-key", "https://inference-api.nousresearch.com/v1")),
+            patch("agent.auxiliary_client._resolve_ocade_runtime_api", return_value=("fresh-agent-key", "https://inference-api.nousresearch.com/v1")),
         ):
             result = call_llm(
                 task="compression",
@@ -1351,8 +1351,8 @@ class TestAuxiliaryPoolAwareness:
 # ── Payment / credit exhaustion fallback ─────────────────────────────────
 
 
-class TestRefreshNousRecommendedModel:
-    """_refresh_nous_recommended_model picks a fresh model after a stale 404."""
+class TestRefreshOcadeRecommendedModel:
+    """_refresh_ocade_recommended_model picks a fresh model after a stale 404."""
 
 
 
@@ -1360,20 +1360,20 @@ class TestRefreshNousRecommendedModel:
         def _boom(**kw):
             raise RuntimeError("portal down")
         monkeypatch.setattr(
-            "ocade_cli.models.get_nous_recommended_aux_model", _boom)
-        out = _refresh_nous_recommended_model(
+            "ocade_cli.models.get_ocade_recommended_aux_model", _boom)
+        out = _refresh_ocade_recommended_model(
             vision=False, stale_model="some/dead-model")
-        assert out == _NOUS_MODEL
+        assert out == _OCADE_MODEL
 
     def test_returns_none_when_no_distinct_alternative(self, monkeypatch):
         """When the failed model IS the default and the Portal has nothing
         else, there's no usable alternative."""
         monkeypatch.setattr(
-            "ocade_cli.models.get_nous_recommended_aux_model",
-            lambda **kw: _NOUS_MODEL,
+            "ocade_cli.models.get_ocade_recommended_aux_model",
+            lambda **kw: _OCADE_MODEL,
         )
-        out = _refresh_nous_recommended_model(
-            vision=False, stale_model=_NOUS_MODEL)
+        out = _refresh_ocade_recommended_model(
+            vision=False, stale_model=_OCADE_MODEL)
         assert out is None
 
 
@@ -1399,11 +1399,11 @@ class TestTryPaymentFallback:
         fails never hops to another logged-in account (test_auxiliary_auto_never_guesses_provider)."""
         mock_client = MagicMock()
         with patch("agent.auxiliary_client._try_openrouter", return_value=(None, None)), \
-             patch("agent.auxiliary_client._try_nous", return_value=(mock_client, "nous-model")), \
+             patch("agent.auxiliary_client._try_ocade", return_value=(mock_client, "ocade-model")), \
              patch("agent.auxiliary_client._read_main_provider", return_value="auto"):
             client, model, label = _try_payment_fallback("openrouter", task="compression")
         assert client is mock_client
-        assert model == "nous-model"
+        assert model == "ocade-model"
         assert label == "nous"
 
 
@@ -1411,11 +1411,11 @@ class TestTryPaymentFallback:
     def test_codex_not_in_fallback_chain(self):
         """Codex is deliberately NOT a fallback rung (shifting model allow-list).
 
-        When OR/Nous/custom/api-key all fail, payment-fallback returns None —
+        When OR/OCADE/custom/api-key all fail, payment-fallback returns None —
         Codex is never tried with a guessed model.
         """
         with patch("agent.auxiliary_client._try_openrouter", return_value=(None, None)), \
-             patch("agent.auxiliary_client._try_nous", return_value=(None, None)), \
+             patch("agent.auxiliary_client._try_ocade", return_value=(None, None)), \
              patch("agent.auxiliary_client._try_custom_endpoint", return_value=(None, None)), \
              patch("agent.auxiliary_client._resolve_api_key_provider", return_value=(None, None)), \
              patch("agent.auxiliary_client._read_main_provider", return_value="auto"):
@@ -2483,7 +2483,7 @@ class TestAuxiliaryTaskExtraBody:
     def test_profile_projection_receives_wire_clamped_effort(self, monkeypatch):
         """Profiles clamp only against their own narrower sets (or a catalog that may be cold), so
         ``ultra`` must already be a wire level when the projection sees it — the MoA aggregator on
-        an OpenRouter/Nous slot 400'd otherwise (#112010)."""
+        an OpenRouter/OCADE slot 400'd otherwise (#112010)."""
         import agent.auxiliary_client as aux
 
         seen = {}
@@ -4149,14 +4149,14 @@ class TestOpenRouterExplicitApiKey:
             )
 
 
-def test_pool_runtime_base_url_uses_nous_env_override(monkeypatch):
+def test_pool_runtime_base_url_uses_ocade_env_override(monkeypatch):
     entry = SimpleNamespace(
         provider="nous",
         runtime_base_url="https://inference-api.nousresearch.com/v1",
         inference_base_url="https://inference-api.nousresearch.com/v1",
         base_url="https://inference-api.nousresearch.com/v1",
     )
-    monkeypatch.setenv("NOUS_INFERENCE_BASE_URL", "https://ai.wildebeest-newton.ts.net/v1")
+    monkeypatch.setenv("OCADE_INFERENCE_BASE_URL", "https://ai.wildebeest-newton.ts.net/v1")
 
     assert _pool_runtime_base_url(entry) == "https://ai.wildebeest-newton.ts.net/v1"
 
@@ -4234,17 +4234,17 @@ class TestAuxUnhealthyCache:
             _try_payment_fallback,
             _mark_provider_unhealthy,
         )
-        nous_client = MagicMock()
+        ocade_client = MagicMock()
         # Mark BOTH the failed provider (openrouter) and a sibling (custom)
-        # unhealthy. The chain should still find nous.
+        # unhealthy. The chain should still find ocade.
         _mark_provider_unhealthy("local/custom")
         with patch("agent.auxiliary_client._read_main_provider", return_value="auto"), \
              patch("agent.auxiliary_client._try_openrouter") as or_try, \
-             patch("agent.auxiliary_client._try_nous", return_value=(nous_client, "n-model")), \
+             patch("agent.auxiliary_client._try_ocade", return_value=(ocade_client, "n-model")), \
              patch("agent.auxiliary_client._try_custom_endpoint") as custom_try, \
              patch("agent.auxiliary_client._resolve_api_key_provider", return_value=(None, None)):
             client, _model, label = _try_payment_fallback("openrouter", task="compression")
-        assert client is nous_client
+        assert client is ocade_client
         assert label == "nous"
         # OR is skipped via skip_chain_labels (failed provider), custom via unhealthy cache.
         or_try.assert_not_called()
@@ -4281,17 +4281,17 @@ class TestAuxUnhealthyCache:
         err.status_code = 402
         primary_client.chat.completions.create.side_effect = err
 
-        nous_client = MagicMock()
-        nous_resp = MagicMock()
-        nous_resp.choices = [MagicMock(message=MagicMock(content="ok"))]
-        nous_client.chat.completions.create.return_value = nous_resp
+        ocade_client = MagicMock()
+        ocade_resp = MagicMock()
+        ocade_resp.choices = [MagicMock(message=MagicMock(content="ok"))]
+        ocade_client.chat.completions.create.return_value = ocade_resp
 
         with patch("agent.auxiliary_client._get_cached_client",
                     return_value=(primary_client, "google/gemini-3-flash-preview")), \
              patch("agent.auxiliary_client._resolve_task_provider_model",
                     return_value=("auto", "google/gemini-3-flash-preview", None, None, None)), \
              patch("agent.auxiliary_client._try_payment_fallback",
-                    return_value=(nous_client, "n-model", "nous")), \
+                    return_value=(ocade_client, "n-model", "nous")), \
              patch("agent.auxiliary_client._build_call_kwargs",
                     return_value={"model": "n-model", "messages": [{"role": "user", "content": "hi"}]}):
             assert _is_provider_unhealthy("openrouter") is False
@@ -4396,7 +4396,7 @@ class TestAuxiliaryMaxTokensParam:
         with (
             patch("agent.auxiliary_client._current_custom_base_url",
                   return_value="https://openrouter.ai/api/v1"),
-            patch("agent.auxiliary_client._read_nous_auth", return_value=None),
+            patch("agent.auxiliary_client._read_ocade_auth", return_value=None),
         ):
             assert auxiliary_max_tokens_param(4096) == {"max_tokens": 4096}
 
@@ -4410,7 +4410,7 @@ class TestAuxiliaryMaxTokensParam:
         with (
             patch("agent.auxiliary_client._current_custom_base_url",
                   return_value="https://my-gateway.example.com/v1"),
-            patch("agent.auxiliary_client._read_nous_auth", return_value=None),
+            patch("agent.auxiliary_client._read_ocade_auth", return_value=None),
         ):
             assert auxiliary_max_tokens_param(4096, model="") == {"max_tokens": 4096}
             assert auxiliary_max_tokens_param(4096, model=None) == {"max_tokens": 4096}

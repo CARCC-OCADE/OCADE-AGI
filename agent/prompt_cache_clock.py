@@ -321,7 +321,7 @@ _ID_FAMILY = re.compile(r"^([A-Za-z]+)[-_]")
 
 def response_upstream(response: Any) -> Optional[str]:
     """Which upstream served ``response``, as far as the wire tells: a field the gateway names it in,
-    else the family of the response id (Nous serves one Claude model from two upstreams, ``chatcmpl-*``
+    else the family of the response id (OCADE serves one Claude model from two upstreams, ``chatcmpl-*``
     and ``gen-*`` ids, and each keeps its own cache). None when the reply carries neither."""
     for name in _UPSTREAM_FIELDS:
         value = getattr(response, name, None)

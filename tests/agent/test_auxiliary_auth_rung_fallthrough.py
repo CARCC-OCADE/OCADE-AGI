@@ -3,10 +3,10 @@
 Both auth-refresh rungs in ``agent/auxiliary_client.py`` perform their retry with a
 bare ``yield`` inside a ``return`` statement:
 
-    if aux_errors.auth_refresh(failure.verdict) and client_is_nous:
-        step = _refreshed_nous_step(...)
+    if aux_errors.auth_refresh(failure.verdict) and client_is_ocade:
+        step = _refreshed_ocade_step(...)
         if step is not None:
-            return (yield step), None          # nous rung
+            return (yield step), None          # ocade rung
     ...
             return (yield _LadderStep(
                 "retry_same_provider", ...)), None   # generic credential rung
@@ -15,7 +15,7 @@ bare ``yield`` inside a ``return`` statement:
 rung's accept predicate claims the error -- so the caller can fall through to the next
 rung. A failure no later rung acts on (``aux_errors.ladder_accepts``) re-raises on purpose.
 Used this way no exception is caught: when the
-refreshed client also fails (e.g. an out-of-credit 404 on a stale Nous runtime token),
+refreshed client also fails (e.g. an out-of-credit 404 on a stale OCADE runtime token),
 the error escapes ``_aux_recovery_ladder`` and ``_ladder_provider_fallback`` never
 runs -- the configured ``auxiliary.<task>.fallback_chain`` is silently skipped. The
 rung right below (credential-pool rotation) documents the intended behavior with "then
@@ -24,7 +24,7 @@ fall through to the provider fallback" and guards its retry with try/except.
 The first test drives the real ladder generator with a scripted driver. The second
 exercises the real path end to end: a temp ``OCADE_HOME`` whose ``config.yaml``
 declares a ``fallback_chain``, the real client construction and HTTP layer against a
-local endpoint, with only the credential sources stubbed (the Nous portal account
+local endpoint, with only the credential sources stubbed (the OCADE portal account
 probe and the runtime-credential fetch are external boundaries).
 """
 
@@ -42,7 +42,7 @@ import agent.auxiliary_client as aux
 
 AUX_MODEL = "z-ai/glm-5.3-flash"
 FALLBACK_MODEL = "fallback-model"
-NOUS_HOST = "inference-api.nousresearch.com"
+OCADE_HOST = "inference-api.nousresearch.com"
 
 
 class _ApiError(Exception):
@@ -105,7 +105,7 @@ def hermetic(monkeypatch):
         return "chain-response"
 
     monkeypatch.setattr(aux, "_recoverable_pool_provider", lambda *a, **kw: None)
-    monkeypatch.setattr(aux, "_nous_portal_account_has_fresh_paid_access", lambda: False)
+    monkeypatch.setattr(aux, "_ocade_portal_account_has_fresh_paid_access", lambda: False)
     monkeypatch.setattr(aux, "_ladder_provider_fallback", _fake_provider_fallback)
     return chain_calls
 
@@ -118,7 +118,7 @@ def test_post_refresh_retry_owns_the_ladder_outcome(
         rung, retry_succeeds, monkeypatch, hermetic):
     """A failed retry resumes the ladder; a successful one returns its response."""
     if rung == "nous":
-        monkeypatch.setattr(aux, "_refresh_nous_auxiliary_client",
+        monkeypatch.setattr(aux, "_refresh_ocade_auxiliary_client",
                             lambda **kwargs: (_FakeClient(), AUX_MODEL))
         expected_step, expected_base = "call", (f"https://{NOUS_HOST}/v1")
     else:
@@ -258,11 +258,11 @@ def test_explicit_provider_auth_never_uses_an_unconfigured_fallback(monkeypatch)
 
 
 @pytest.fixture
-def nous_ladder_endpoint(monkeypatch):
-    """A local endpoint that answers the Nous host, recording every request.
+def ocade_ladder_endpoint(monkeypatch):
+    """A local endpoint that answers the OCADE host, recording every request.
 
     The routing decision that selects the auth-refresh rung matches on the base URL
-    host, so the endpoint is addressed as the real Nous host and ``getaddrinfo`` is
+    host, so the endpoint is addressed as the real OCADE host and ``getaddrinfo`` is
     redirected to the loopback server.
     """
     aux.shutdown_cached_clients()
@@ -270,13 +270,13 @@ def nous_ladder_endpoint(monkeypatch):
     requests = []
     resolve_address = socket.getaddrinfo
 
-    def local_nous_address(host, *args, **kwargs):
-        if host in (NOUS_HOST, NOUS_HOST.encode()):
+    def local_ocade_address(host, *args, **kwargs):
+        if host in (OCADE_HOST, OCADE_HOST.encode()):
             host = "127.0.0.1"
         return resolve_address(host, *args, **kwargs)
 
-    monkeypatch.setattr(socket, "getaddrinfo", local_nous_address)
-    monkeypatch.setenv("NO_PROXY", f"127.0.0.1,localhost,{NOUS_HOST}")
+    monkeypatch.setattr(socket, "getaddrinfo", local_ocade_address)
+    monkeypatch.setenv("NO_PROXY", f"127.0.0.1,localhost,{OCADE_HOST}")
 
     class Handler(BaseHTTPRequestHandler):
         def _send(self, status, payload):
@@ -338,9 +338,9 @@ def nous_ladder_endpoint(monkeypatch):
 
 
 def test_auth_refresh_retry_failure_reaches_the_configured_chain_over_http(
-        tmp_path, monkeypatch, nous_ladder_endpoint):
+        tmp_path, monkeypatch, ocade_ladder_endpoint):
     """End to end: the configured chain must serve the retry the refresh could not."""
-    host_url, requests = nous_ladder_endpoint
+    host_url, requests = ocade_ladder_endpoint
     local_url = "http://127.0.0.1:{}".format(host_url.rsplit(":", 1)[1])
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
     monkeypatch.setenv("AUX_FB_KEY", "fallback-test-key")
@@ -362,10 +362,10 @@ def test_auth_refresh_retry_failure_reaches_the_configured_chain_over_http(
     }
     (tmp_path / "config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
     # Credential boundaries: the account probe and the runtime-credential fetch.
-    monkeypatch.setattr(aux, "_nous_portal_account_has_fresh_paid_access", lambda: False)
+    monkeypatch.setattr(aux, "_ocade_portal_account_has_fresh_paid_access", lambda: False)
     monkeypatch.setattr(
-        aux, "_resolve_nous_runtime_api",
-        lambda **kwargs: ("fresh-nous-key", host_url + "/v1"),
+        aux, "_resolve_ocade_runtime_api",
+        lambda **kwargs: ("fresh-ocade-key", host_url + "/v1"),
     )
 
     response = aux.call_llm(
@@ -385,7 +385,7 @@ def test_auth_refresh_retry_failure_reaches_the_configured_chain_over_http(
 
 def test_exhausted_ladder_raises_the_narrowed_error(monkeypatch, hermetic):
     """No chain answers: the retry's own failure surfaces, not the healed 401."""
-    monkeypatch.setattr(aux, "_refresh_nous_auxiliary_client",
+    monkeypatch.setattr(aux, "_refresh_ocade_auxiliary_client",
                         lambda **kwargs: (_FakeClient(), AUX_MODEL))
 
     def _no_chain(failure, route, **_kw):

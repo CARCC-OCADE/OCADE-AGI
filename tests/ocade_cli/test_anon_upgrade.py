@@ -102,13 +102,13 @@ def portal(monkeypatch, tmp_path):
     monkeypatch.setenv("OCADE_PORTAL_BASE_URL", PORTAL)
     monkeypatch.setenv("OCADE_ANON_API_SECRET", "test-secret")
     monkeypatch.setenv("OCADE_SHARED_AUTH_DIR", str(tmp_path / "shared-store"))
-    for var in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "NOUS_API_KEY"):
+    for var in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "OCADE_API_KEY"):
         monkeypatch.delenv(var, raising=False)
-    from ocade_cli import auth_nous
+    from ocade_cli import auth_ocade
 
     def _client(timeout_seconds, verify):
         return httpx.Client(transport=httpx.MockTransport(fake.handler), base_url=PORTAL)
-    monkeypatch.setattr(auth_nous, "_nous_http_client", _client)
+    monkeypatch.setattr(auth_ocade, "_ocade_http_client", _client)
     real_client = httpx.Client
 
     class _RoutedClient(real_client):
@@ -178,24 +178,24 @@ class TestUpgrade:
         logins = []
         monkeypatch.setattr(model_setup_flows, "_run_login", lambda login_fn, *args: logins.append(args))
 
-        model_setup_flows._model_flow_nous({})
+        model_setup_flows._model_flow_ocade({})
 
         assert len(logins) == 1
         assert anon_auth.UPGRADE_HINT not in capsys.readouterr().out
 
     def test_the_terminal_device_login_prints_what_moved(self, portal, monkeypatch, capsys):
         import argparse
-        from ocade_cli import auth_nous
+        from ocade_cli import auth_ocade
         from ocade_cli.auth import PROVIDER_REGISTRY
         anon_auth.ensure_portal_identity(explicit=True)
         account = {"access_token": _jwt(sub="nas_user:9", client_id="ocade-cli", account_tier="free", email=EMAIL),
                    "refresh_token": REFRESH_TOKEN, "portal_base_url": PORTAL, "inference_base_url": INFERENCE,
                    "client_id": "ocade-cli", "expires_in": 900}
-        monkeypatch.setattr(auth_nous, "_offer_shared_nous_import", lambda timeout: None)
-        monkeypatch.setattr(auth_nous, "_nous_device_code_login", lambda **kw: dict(account))
-        monkeypatch.setattr(auth_nous, "_pick_nous_model_after_login", lambda *a: None)
+        monkeypatch.setattr(auth_ocade, "_offer_shared_ocade_import", lambda timeout: None)
+        monkeypatch.setattr(auth_ocade, "_ocade_device_code_login", lambda **kw: dict(account))
+        monkeypatch.setattr(auth_ocade, "_pick_ocade_model_after_login", lambda *a: None)
 
-        auth_nous._login_nous(argparse.Namespace(no_browser=True, timeout=15.0), PROVIDER_REGISTRY["nous"])
+        auth_ocade._login_ocade(argparse.Namespace(no_browser=True, timeout=15.0), PROVIDER_REGISTRY["nous"])
 
         assert f"Your apps moved to {EMAIL}: Gmail." in capsys.readouterr().out
         assert len(portal.claims) == 1
@@ -210,11 +210,11 @@ def free_account(monkeypatch):
     free list are the only network egress the default pick has, stubbed at their seams."""
     from ocade_cli import models as m
     from ocade_cli import models_pricing as mp
-    monkeypatch.setattr(m, "check_nous_free_tier", lambda **kw: True)
-    monkeypatch.setattr(m, "fetch_nous_recommended_models", lambda *a, **kw: {
+    monkeypatch.setattr(m, "check_ocade_free_tier", lambda **kw: True)
+    monkeypatch.setattr(m, "fetch_ocade_recommended_models", lambda *a, **kw: {
         "freeRecommendedModels": [{"modelName": FREE_PICK}]})
     monkeypatch.setattr(mp, "get_pricing_for_provider", lambda *a, **kw: {})
-    monkeypatch.setattr(mp, "nous_policy_allowed_ids", lambda **kw: None)
+    monkeypatch.setattr(mp, "ocade_policy_allowed_ids", lambda **kw: None)
 
 
 def _write_model_config(model_cfg: dict) -> None:
@@ -257,7 +257,7 @@ class TestSignInCompletionSettlesTheModel:
         _write_model_config({"provider": "nous", "default": anon_auth.GUEST_MODEL, "base_url": WELCOME})
         def _portal_down():
             raise RuntimeError("recommended models unavailable")
-        monkeypatch.setattr(m, "recommended_nous_default_model", _portal_down)
+        monkeypatch.setattr(m, "recommended_ocade_default_model", _portal_down)
         assert anon_auth.upgrade_guest(_args()) == 0
         model_cfg = _model_config()
         assert "default" not in model_cfg

@@ -30,7 +30,7 @@ const idle: DesktopOnboardingState = {
   configured: true,
   flow: { status: 'idle' },
   mode: 'oauth',
-  providers: [makeOAuthProvider('nous', 'Nous Portal')],
+  providers: [makeOAuthProvider('nous', 'OCADE Managed')],
   reason: null,
   requested: false,
   firstRunSkipped: false,

@@ -366,7 +366,7 @@ describe('limit reset (#98852)', () => {
 })
 
 describe('out of credits (not a window plan)', () => {
-  it('offers Billing, then another provider, for Nous and other providers alike', () => {
+  it('offers Billing, then another provider, for OCADE and other providers alike', () => {
     for (const provider of ['nous', 'example']) {
       const surface = parseErrorSurface({ code: 'billing', layer: 'billing', provider, retryable: false })
 

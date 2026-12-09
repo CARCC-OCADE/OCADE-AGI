@@ -1,4 +1,4 @@
-"""Desktop (dashboard API) Nous sign-in: the plain device-code login, then the free tier's handoff.
+"""Desktop (dashboard API) OCADE sign-in: the plain device-code login, then the free tier's handoff.
 
 ``POST /api/providers/oauth/nous/start`` hands the renderer the device page and code; the poller
 takes the token grant, persists the account, moves a replaced free tier's apps, and settles the
@@ -77,8 +77,8 @@ def test_status_routes_report_the_free_tier(portal, monkeypatch):
     assert portal_status["free_tier"] is True
     assert portal_status["account_tier"] == "anonymous"
     providers = client.get("/api/providers/oauth", headers=HEADERS).json()["providers"]
-    nous = next(p for p in providers if p["id"] == "nous")
-    assert nous["status"]["free_tier"] is True
+    ocade = next(p for p in providers if p["id"] == "nous")
+    assert ocade["status"]["free_tier"] is True
 
 
 def test_a_connector_only_guest_is_not_reported_as_the_free_tier(portal, monkeypatch):
@@ -86,8 +86,8 @@ def test_a_connector_only_guest_is_not_reported_as_the_free_tier(portal, monkeyp
     anon_auth.ensure_portal_identity(explicit=True)
     assert client.get("/api/portal", headers=HEADERS).json()["free_tier"] is False
     providers = client.get("/api/providers/oauth", headers=HEADERS).json()["providers"]
-    nous = next(p for p in providers if p["id"] == "nous")
-    assert not nous["status"].get("free_tier")
+    ocade = next(p for p in providers if p["id"] == "nous")
+    assert not ocade["status"].get("free_tier")
 
 
 def test_a_sign_in_cancelled_while_waiting_stops_the_token_poll_and_persists_nothing(portal, free_account):

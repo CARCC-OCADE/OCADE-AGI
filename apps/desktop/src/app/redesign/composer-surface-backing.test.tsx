@@ -3,7 +3,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { $shellChoice } from '@/store/shell-variant'
 import { type ThemeContextValue, ThemeProvider, useTheme } from '@/themes/context'
-import { nousTheme } from '@/themes/presets'
+import { ocadeTheme } from '@/themes/presets'
 import { installUserTheme, removeUserTheme } from '@/themes/user-themes'
 
 import { ComposerSurfaceBacking } from './composer-surface-backing'
@@ -19,7 +19,7 @@ afterEach(() => {
 
 it('keeps the normal shell across real light, dark and custom skins, with classic rollback', () => {
   $shellChoice.set(null)
-  installUserTheme({ ...nousTheme, name: customName, label: 'Custom shell test' })
+  installUserTheme({ ...ocadeTheme, name: customName, label: 'Custom shell test' })
   let appearance!: ThemeContextValue
 
   function Surface({ guidedChat = false }) {

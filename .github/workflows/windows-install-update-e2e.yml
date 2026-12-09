@@ -138,7 +138,7 @@ jobs:
           OCADE_TEST_FILE_RETRIES: '0'
           OPENROUTER_API_KEY: ''
           OPENAI_API_KEY: ''
-          NOUS_API_KEY: ''
+          OCADE_API_KEY: ''
 
       - name: Every crash cell ran
         if: matrix.shard == 'test_crash_cells.py'

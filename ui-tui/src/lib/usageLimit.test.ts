@@ -197,7 +197,7 @@ describe('usageLimitDialog', () => {
 
     expect(dialog.title).toBe('Limit reached')
     expect(dialog.confirmLabel).toBe('Switch to Model Free (free)')
-    expect(dialog.switchValue).toBe('example/model-free:free --provider nous --session')
+    expect(dialog.switchValue).toBe('example/model-free:free --provider ocade --session')
     expect(dialog.detail).toBe("You've hit your daily limit · resets 15:56\nOr add credits with /billing topup.")
   })
 

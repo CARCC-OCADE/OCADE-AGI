@@ -1,7 +1,7 @@
-"""Live A/B of the Nous hourly-expiry stampede, no real network.
+"""Live A/B of the OCADE hourly-expiry stampede, no real network.
 
 Local server: accepts bearer FRESH, returns 401 {"type":"authentication_error", "Your API key is invalid,
-blocked or out of funds..."} for any other bearer. resolve_nous_runtime_credentials is patched to return
+blocked or out of funds..."} for any other bearer. resolve_ocade_runtime_credentials is patched to return
 FRESH (standing in for the auth store the keepalive/peers have refreshed). N agents are built holding a
 STALE JWT that expires in 30 s and each fires one API call concurrently. Count 401s the server saw.
 
@@ -53,9 +53,9 @@ srv = ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serv
 base = f"http://127.0.0.1:{srv.server_address[1]}/v1"
 
 import ocade_cli.auth as auth_mod
-auth_mod.resolve_nous_runtime_credentials = lambda **kw: {"api_key": FRESH, "base_url": base}
-import ocade_cli.nous_auth_keepalive as ka
-ka.start_nous_auth_keepalive = lambda **kw: None  # thread itself is out of scope here; we test adoption
+auth_mod.resolve_ocade_runtime_credentials = lambda **kw: {"api_key": FRESH, "base_url": base}
+import ocade_cli.ocade_auth_keepalive as ka
+ka.start_ocade_auth_keepalive = lambda **kw: None  # thread itself is out of scope here; we test adoption
 
 from run_agent import AIAgent
 

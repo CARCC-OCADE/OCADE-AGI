@@ -314,7 +314,7 @@ class GatewayModelCommandsMixin:
             t("gateway.model.switched", model=format_model_for_display(result.new_model)),
             t("gateway.model.provider_label", provider=result.provider_label or result.target_provider),
         ]
-        # Provider-aware chain: Codex OAuth, Nous and profile live-catalog caps win over the raw models.dev entry.
+        # Provider-aware chain: Codex OAuth, OCADE and profile live-catalog caps win over the raw models.dev entry.
         mi = result.model_info
         model_cfg: dict = {}
         config_ctx = None
@@ -798,7 +798,7 @@ class GatewayModelCommandsMixin:
 
     async def _accept_usage_limit_switch(self, event: MessageEvent, model_id: str, *,
                                          offer: Optional[tuple[str, int]] = None) -> str:
-        """The tap: switch this session to *model_id* on Nous, then re-send the refused message.
+        """The tap: switch this session to *model_id* on OCADE, then re-send the refused message.
         ``offer`` is the refused turn's ``(session_key, run_generation)``."""
         from gateway.run import _ocade_home
         source = await asyncio.to_thread(self._normalize_source_for_session_key, event.source)

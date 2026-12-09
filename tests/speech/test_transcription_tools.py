@@ -1667,7 +1667,7 @@ class TestExplicitOpenaiSelectionError:
 
     When ``_resolve_openai_audio_client_config()`` raises its
     selection-specific ValueError (managed openai-audio gateway unavailable,
-    with the ``ocade tools`` remediation for managed-Nous users), the old
+    with the ``ocade tools`` remediation for managed-OCADE users), the old
     boolean probe flattened it into False — the log said "no API key" and
     the transcription result returned the all-provider install hint,
     pointing operators at unrelated setup instead of their managed route.
@@ -1692,7 +1692,7 @@ class TestExplicitOpenaiSelectionError:
         hint."""
         self._no_openai_credentials(monkeypatch)
         monkeypatch.setattr(
-            "tools.tool_backend_helpers.managed_nous_tools_enabled", lambda: True
+            "tools.tool_backend_helpers.managed_ocade_tools_enabled", lambda: True
         )
         monkeypatch.setattr(
             "speech.transcription.transcriber._load_stt_config", dict
@@ -1700,7 +1700,7 @@ class TestExplicitOpenaiSelectionError:
         with patch("speech.transcription.transcriber._HAS_OPENAI", True), \
              patch("speech.transcription.transcriber._HAS_FASTER_WHISPER", False), \
              patch(
-                 "tools.tool_backend_helpers.nous_tool_gateway_unavailable_message",
+                 "tools.tool_backend_helpers.ocade_tool_gateway_unavailable_message",
                  lambda what: f"managed route down for {what}; run `ocade tools`",
              ):
             from speech.transcription.transcriber import _dispatch_stt_provider

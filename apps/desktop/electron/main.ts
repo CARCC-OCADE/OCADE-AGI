@@ -6726,7 +6726,7 @@ function installMediaPermissions() {
 //   * WebSocket upgrades require a single-use ``?ticket=`` minted at
 //     ``POST /api/auth/ws-ticket`` (cookie-authed). The legacy ``?token=``
 //     path is unconditionally rejected by gated gateways.
-//   * Nous Portal now issues a 24h ROTATING, reuse-detected refresh token
+//   * OCADE Managed now issues a 24h ROTATING, reuse-detected refresh token
 //     alongside the ~15-min access token (Portal NAS #293 / ocade #37247).
 //     Both are set as HttpOnly cookies (``ocade_session_at`` ~15 min,
 //     ``ocade_session_rt`` 24h). When the AT cookie lapses but the RT cookie
@@ -7480,7 +7480,7 @@ async function freshGatewayWsUrl(profile, webContentsId) {
 // --- Ocade Cloud discovery + silent per-agent sign-in (cloud-auto-discovery
 // Phase 3) ---------------------------------------------------------------
 //
-// The "cloud" connection mode lets a user sign in to the Nous portal ONCE in
+// The "cloud" connection mode lets a user sign in to the OCADE portal ONCE in
 // the OAuth session partition, then (a) discover their hosted agents and (b)
 // connect to any of them with no second interactive sign-in. Both ride the one
 // portal session cookie living in `persist:ocade-remote-oauth`:

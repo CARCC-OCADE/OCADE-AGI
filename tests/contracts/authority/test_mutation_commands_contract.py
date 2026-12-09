@@ -132,15 +132,15 @@ def test_a_history_claim_on_a_row_without_claimable_history_refuses(backend, sco
     assert store.sessions.get("s-cold").title == "t"
 
 
-def test_a_history_claim_ignores_the_desktop_nous_account_label(backend, scope_a):
+def test_a_history_claim_ignores_the_desktop_ocade_account_label(backend, scope_a):
     store = backend.open(scope_a)
     epoch = store.runtime.begin_epoch(instance_id="instance-cmd")
     claim = rt.ClaimHistory(rt.HistoryActor("default", "user-1", None, True))
-    store.sessions.create(NewSession(session_id="s-nous", source="desktop", user_id="nous:alice"))
+    store.sessions.create(NewSession(session_id="s-ocade", source="desktop", user_id="nous:alice"))
     store.sessions.create(NewSession(session_id="s-bob", source="desktop", user_id="bob"))
-    # CONTRACT: the Nous account Desktop stamps on its chats names no owner, so another subject may claim the row; any other user id is an owner the subject must match.
-    store.runtime.mutate(epoch, principal_id="p", session_id="s-nous", request_id="claim", expected_revision=0, command=rt.Rename("t"), history=claim, owner=None)
-    assert store.sessions.get("s-nous").title == "t"
+    # CONTRACT: the OCADE account Desktop stamps on its chats names no owner, so another subject may claim the row; any other user id is an owner the subject must match.
+    store.runtime.mutate(epoch, principal_id="p", session_id="s-ocade", request_id="claim", expected_revision=0, command=rt.Rename("t"), history=claim, owner=None)
+    assert store.sessions.get("s-ocade").title == "t"
     with pytest.raises(ProofRejected):
         store.runtime.mutate(epoch, principal_id="p", session_id="s-bob", request_id="claim", expected_revision=0, command=rt.Rename("t"), history=claim, owner=None)
     assert store.sessions.get("s-bob").title is None

@@ -15,7 +15,7 @@ export const enBilling: BillingTranslations = {
     sendPrompt: 'Send previous prompt'
   },
   billingBlock: {
-    titleNous: 'Out of Nous credits',
+    titleOcade: 'Out of OCADE credits',
     titleProvider: provider => `Out of credits — ${provider}`,
     fallbackMessage: 'Your account is out of credits. Add credits to keep going.',
     openBilling: 'Open billing',

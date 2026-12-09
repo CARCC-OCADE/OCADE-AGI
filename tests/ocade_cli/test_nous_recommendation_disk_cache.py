@@ -47,8 +47,8 @@ def portal():
 
 def fetch_in_new_process(home, base, *, force=False):
     result = subprocess.run(
-        [sys.executable, "-c", "from ocade_cli.models import fetch_nous_recommended_models; "
-         "import json, sys; print(json.dumps(fetch_nous_recommended_models(sys.argv[1], force_refresh=sys.argv[2] == 'True')))",
+        [sys.executable, "-c", "from ocade_cli.models import fetch_ocade_recommended_models; "
+         "import json, sys; print(json.dumps(fetch_ocade_recommended_models(sys.argv[1], force_refresh=sys.argv[2] == 'True')))",
          base, str(force)],
         cwd=Path(__file__).resolve().parents[2],
         env={**os.environ, "OCADE_HOME": str(home)},
@@ -70,7 +70,7 @@ def test_process_restarts_reuse_fresh_disk_but_force_and_expiry_fetch(tmp_path, 
     assert second and second != first
     assert len(requests) == 2
 
-    path = home / "cache" / "nous_recommended_cache.json"
+    path = home / "cache" / "ocade_recommended_cache.json"
     disk = json.loads(path.read_text(encoding="utf-8"))
     disk[base]["ts"] = time.time() - 3600
     path.write_text(json.dumps(disk), encoding="utf-8")
@@ -110,14 +110,14 @@ def test_disk_cache_is_scoped_to_home_and_portal(tmp_path, portal):
     assert len(requests) == 3
 
     # The same process can switch profiles under the multiplex gateway too.
-    from ocade_cli.models import fetch_nous_recommended_models, _nous_recommended_cache
+    from ocade_cli.models import fetch_ocade_recommended_models, _ocade_recommended_cache
     from ocade_constants import set_ocade_home_override, reset_ocade_home_override
-    _nous_recommended_cache.clear()
+    _ocade_recommended_cache.clear()
     for home, expected in [(a, first), (b, {"paidRecommendedModels": [{"modelName": "model-2"}]}), (a, first)]:
         token = set_ocade_home_override(home)
         try:
-            assert fetch_nous_recommended_models(base) == expected
+            assert fetch_ocade_recommended_models(base) == expected
         finally:
             reset_ocade_home_override(token)
     assert len(requests) == 3
-    _nous_recommended_cache.clear()
+    _ocade_recommended_cache.clear()

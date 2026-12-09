@@ -23,7 +23,7 @@ TCD_... python3 run.py qwen/qwen3.8-27b 3
 python3 run.py --report
 ```
 
-Inference defaults to the Nous Portal agent key, read fresh from `$OCADE_HOME/auth.json` for every
+Inference defaults to the OCADE Managed agent key, read fresh from `$OCADE_HOME/auth.json` for every
 cell and passed as a `custom` provider; set `TCD_INFERENCE_URL` + `TCD_INFERENCE_KEY` for another endpoint.
 
 ## Sandboxed multi-arm battery (manage_connections only)

@@ -373,7 +373,7 @@ By default the reviewer is routed like any other subagent: on `delegation.model`
 ```yaml
 auxiliary:
   review:
-    provider: openrouter               # or nous, anthropic, a direct base_url, ...
+    provider: openrouter               # or ocade, anthropic, a direct base_url, ...
     model: anthropic/claude-opus-4.6   # a strong reviewer model
 ```
 

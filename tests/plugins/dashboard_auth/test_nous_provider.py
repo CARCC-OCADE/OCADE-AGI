@@ -1,4 +1,4 @@
-"""Tests for the bundled Nous dashboard-auth plugin.
+"""Tests for the bundled OCADE dashboard-auth plugin.
 
 Covers four shapes from Phase 4 of ``.ocade/plans/2026-05-21-dashboard-oauth-auth.md``:
 
@@ -29,7 +29,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-import plugins.dashboard_auth.nous as nous_plugin
+import plugins.dashboard_auth.ocade as ocade_plugin
 from ocade_cli.dashboard_auth import (
     InvalidCodeError,
     ProviderError,
@@ -110,7 +110,7 @@ def _mint_token(
         headers={"kid": rsa_keypair["kid"]},
     )
 
-def _patched_jwks(provider: nous_plugin.NousDashboardAuthProvider, rsa_keypair):
+def _patched_jwks(provider: ocade_plugin.OcadeDashboardAuthProvider, rsa_keypair):
     """Patch the provider's JWKS client to return our fixture key."""
     fake_key = MagicMock()
     fake_key.key = serialization.load_pem_private_key(
@@ -126,11 +126,11 @@ def _patched_jwks(provider: nous_plugin.NousDashboardAuthProvider, rsa_keypair):
 
 class TestConstruction:
     def test_protocol_compliance(self):
-        assert_protocol_compliance(nous_plugin.NousDashboardAuthProvider)
+        assert_protocol_compliance(ocade_plugin.OcadeDashboardAuthProvider)
 
     def test_rejects_malformed_client_id(self):
         with pytest.raises(ValueError, match="agent:"):
-            nous_plugin.NousDashboardAuthProvider(
+            ocade_plugin.OcadeDashboardAuthProvider(
                 client_id="ocade-dashboard", portal_url="https://x"
             )
 
@@ -143,27 +143,27 @@ class TestPluginRegister:
         monkeypatch.delenv("OCADE_DASHBOARD_OAUTH_CLIENT_ID", raising=False)
         monkeypatch.delenv("OCADE_DASHBOARD_PORTAL_URL", raising=False)
         ctx = MagicMock()
-        nous_plugin.register(ctx)
+        ocade_plugin.register(ctx)
         ctx.register_dashboard_auth_provider.assert_not_called()
         # Skip reason is surfaced for the gate's fail-closed message.
-        assert "OCADE_DASHBOARD_OAUTH_CLIENT_ID" in nous_plugin.LAST_SKIP_REASON
+        assert "OCADE_DASHBOARD_OAUTH_CLIENT_ID" in ocade_plugin.LAST_SKIP_REASON
 
     def test_registers_with_default_portal_url_when_only_client_id_set(
         self, monkeypatch
     ):
         """Phase 7 follow-up: OCADE_DASHBOARD_PORTAL_URL is optional —
-        defaults to the production Nous Portal. The user shouldn't have
+        defaults to the production OCADE Managed. The user shouldn't have
         to set it for the common production deployment path."""
         monkeypatch.setenv("OCADE_DASHBOARD_OAUTH_CLIENT_ID", "agent:inst1")
         monkeypatch.delenv("OCADE_DASHBOARD_PORTAL_URL", raising=False)
         ctx = MagicMock()
-        nous_plugin.register(ctx)
+        ocade_plugin.register(ctx)
         ctx.register_dashboard_auth_provider.assert_called_once()
         registered = ctx.register_dashboard_auth_provider.call_args.args[0]
-        assert isinstance(registered, nous_plugin.NousDashboardAuthProvider)
+        assert isinstance(registered, ocade_plugin.OcadeDashboardAuthProvider)
         assert registered._portal_url == "https://portal.nousresearch.com"
         # Skip reason cleared on successful registration.
-        assert nous_plugin.LAST_SKIP_REASON == ""
+        assert ocade_plugin.LAST_SKIP_REASON == ""
 
     def test_empty_portal_url_env_uses_default(self, monkeypatch):
         """Explicit empty string still falls back to the production
@@ -172,7 +172,7 @@ class TestPluginRegister:
         monkeypatch.setenv("OCADE_DASHBOARD_OAUTH_CLIENT_ID", "agent:inst1")
         monkeypatch.setenv("OCADE_DASHBOARD_PORTAL_URL", "")
         ctx = MagicMock()
-        nous_plugin.register(ctx)
+        ocade_plugin.register(ctx)
         registered = ctx.register_dashboard_auth_provider.call_args.args[0]
         assert registered._portal_url == "https://portal.nousresearch.com"
 
@@ -218,7 +218,7 @@ class TestConfigYamlSource:
         monkeypatch.delenv("OCADE_DASHBOARD_PORTAL_URL", raising=False)
         patch_config({"client_id": "agent:from-config"})
         ctx = MagicMock()
-        nous_plugin.register(ctx)
+        ocade_plugin.register(ctx)
         ctx.register_dashboard_auth_provider.assert_called_once()
         registered = ctx.register_dashboard_auth_provider.call_args.args[0]
         assert registered._client_id == "agent:from-config"
@@ -233,7 +233,7 @@ class TestConfigYamlSource:
         monkeypatch.setenv("OCADE_DASHBOARD_OAUTH_CLIENT_ID", "agent:from-env")
         patch_config({"client_id": "agent:from-config"})
         ctx = MagicMock()
-        nous_plugin.register(ctx)
+        ocade_plugin.register(ctx)
         registered = ctx.register_dashboard_auth_provider.call_args.args[0]
         assert registered._client_id == "agent:from-env", (
             "env var must override config.yaml — Fly secret injection "
@@ -247,7 +247,7 @@ class TestConfigYamlSource:
 class TestStartLogin:
     @pytest.fixture
     def provider(self):
-        return nous_plugin.NousDashboardAuthProvider(
+        return ocade_plugin.OcadeDashboardAuthProvider(
             client_id="agent:inst1", portal_url="https://portal.example.com"
         )
 
@@ -324,7 +324,7 @@ class TestStartLogin:
 class TestCompleteLogin:
     @pytest.fixture
     def provider(self, rsa_keypair):
-        p = nous_plugin.NousDashboardAuthProvider(
+        p = ocade_plugin.OcadeDashboardAuthProvider(
             client_id="agent:inst123", portal_url="https://portal.example.com"
         )
         _patched_jwks(p, rsa_keypair)
@@ -431,7 +431,7 @@ class TestCompleteLogin:
 class TestVerifySession:
     @pytest.fixture
     def provider(self, rsa_keypair):
-        p = nous_plugin.NousDashboardAuthProvider(
+        p = ocade_plugin.OcadeDashboardAuthProvider(
             client_id="agent:inst123", portal_url="https://portal.example.com"
         )
         _patched_jwks(p, rsa_keypair)
@@ -474,7 +474,7 @@ class TestVerifySession:
     ):
         import logging
         token = _mint_token(rsa_keypair, oauth_contract_version=None)
-        with caplog.at_level(logging.WARNING, logger="plugins.dashboard_auth.nous"):
+        with caplog.at_level(logging.WARNING, logger="plugins.dashboard_auth.ocade"):
             session = provider.verify_session(access_token=token)
         assert session is not None
         assert any(
@@ -499,7 +499,7 @@ class TestVerifySession:
 class TestRefreshAndRevoke:
     @pytest.fixture
     def provider(self, rsa_keypair):
-        p = nous_plugin.NousDashboardAuthProvider(
+        p = ocade_plugin.OcadeDashboardAuthProvider(
             client_id="agent:inst123", portal_url="https://portal.example.com"
         )
         _patched_jwks(p, rsa_keypair)

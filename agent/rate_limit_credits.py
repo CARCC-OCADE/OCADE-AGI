@@ -8,7 +8,7 @@ import logging
 import os
 from typing import Any
 
-from agent.credits_tracker import is_nous_route
+from agent.credits_tracker import is_ocade_route
 from utils import is_truthy_value
 
 # Same logger name as the origin module so log records / caplog filters are unchanged.
@@ -52,8 +52,8 @@ class RateLimitCreditsMixin:
         """Return the last captured RateLimitState, or None."""
         return self._rate_limit_state
 
-    def _capture_nous_model_switch(self, http_response: Any) -> None:
-        """Record the Nous gateway's ``x-nous-model-switch`` header (a named account asked for the
+    def _capture_ocade_model_switch(self, http_response: Any) -> None:
+        """Record the OCADE gateway's ``x-nous-model-switch`` header (a named account asked for the
         free tier's model; the gateway served its backing model and named it). Applied between
         calls by ``ocade_cli.anon_auth.apply_model_switch``. Fail-open."""
         headers = _response_headers(http_response)
@@ -109,10 +109,10 @@ class RateLimitCreditsMixin:
         if state is None:
             if dev:
                 logger.info("credits ▸ response had no valid x-nous-credits-* headers "
-                            "(miss — producer off / non-Nous path / >TTL stale)")
+                            "(miss — producer off / non-OCADE path / >TTL stale)")
             return
 
-        if state.is_usage_window and not is_nous_route(self):
+        if state.is_usage_window and not is_ocade_route(self):
             return  # window headers from any other upstream are ignored (no window UI, no Keep going button)
         if state.is_usage_window and not any(k.lower() == "x-nous-credits-purchased-micros" for k in headers):
             # A refused request's headers omit the top-up balance: keep the last known one, not "no credits".
@@ -200,12 +200,12 @@ class RateLimitCreditsMixin:
             logger.warning("credits notice evaluation/emit failed", exc_info=True)
 
     def _reconcile_credits_after_switch(self) -> None:
-        """A ``/model`` switch moved the route. Credits lines describe the Nous account, so off Nous every shown
+        """A ``/model`` switch moved the route. Credits lines describe the OCADE account, so off OCADE every shown
         line is cleared and the state is dropped (nothing on the new route would ever clear them: its replies
-        carry no ``x-nous-credits-*`` headers, and a return to Nous re-seeds). Still on Nous: the policy re-runs
+        carry no ``x-nous-credits-*`` headers, and a return to OCADE re-seeds). Still on OCADE: the policy re-runs
         for the new model (a free model lifts the depleted line). Never raises."""
         try:
-            if is_nous_route(self):
+            if is_ocade_route(self):
                 self._emit_credits_notices()
                 return
             from agent.credits_tracker import clear_off_route_notices, new_credits_latch

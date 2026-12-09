@@ -3196,7 +3196,7 @@ output_dir: ./outputs/lora-out
 
 Example 4 (yaml):
 ```yaml
-base_model: Carcc/Nous-Hermes-llama-1b-v1
+base_model: Carcc/OCADE-llama-1b-v1
 
 load_in_8bit: true
 adapter: lora

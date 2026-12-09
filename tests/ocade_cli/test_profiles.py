@@ -166,7 +166,7 @@ class TestCreateProfile:
         """
         default_home = profile_env / ".ocade"
         (default_home / "config.yaml").write_text(
-            "model:\n  provider: nous\n  default: some/model\n", encoding="utf-8"
+            "model:\n  provider: ocade\n  default: some/model\n", encoding="utf-8"
         )
 
         profile_dir = create_profile("coder", no_alias=True)
@@ -203,7 +203,7 @@ class TestCreateProfile:
         """
         default_home = profile_env / ".ocade"
         (default_home / "config.yaml").write_text(
-            "model:\n  provider: nous\n  default: some/model\n", encoding="utf-8"
+            "model:\n  provider: ocade\n  default: some/model\n", encoding="utf-8"
         )
         profile_dir = create_profile("coder", no_alias=True)
 

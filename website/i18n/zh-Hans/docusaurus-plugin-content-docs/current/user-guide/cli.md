@@ -25,7 +25,7 @@ ocade chat -q "Hello"
 ocade chat --model "anthropic/claude-sonnet-4"
 
 # 使用指定提供商
-ocade chat --provider nous        # 使用 Nous Portal
+ocade chat --provider ocade        # 使用 OCADE Managed
 ocade chat --provider openrouter  # 强制使用 OpenRouter
 
 # 使用指定工具集

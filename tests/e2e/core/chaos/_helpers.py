@@ -115,7 +115,7 @@ def hermetic_env(home: Path, ocade_home: Path, tag: str) -> dict[str, str]:
         k: v for k, v in os.environ.items()
         if not (
             k.endswith(("_API_KEY", "_TOKEN", "_SECRET"))
-            or k.startswith(("OCADE_", "OPENROUTER", "ANTHROPIC", "OPENAI", "NOUS_"))
+            or k.startswith(("OCADE_", "OPENROUTER", "ANTHROPIC", "OPENAI", "OCADE_"))
             or k in {"PYTEST_CURRENT_TEST"}
         )
     }

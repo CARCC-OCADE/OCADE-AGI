@@ -769,7 +769,7 @@ def test_gateway_runtime_precedence():
     # Top-level truthy keys next.
     assert gateway_runtime({"provider": "top", "base_url": "", "api_mode": "chat"}) == GatewayRuntime(provider="top", api_mode="chat")
     # The billing provider fills a missing top-level provider, also beside other top-level keys.
-    assert gateway_runtime({}, billing_provider=" nous ") == GatewayRuntime(provider="nous")
+    assert gateway_runtime({}, billing_provider=" ocade ") == GatewayRuntime(provider="nous")
     assert gateway_runtime({"base_url": "https://z"}, billing_provider="nous") == GatewayRuntime(provider="nous", base_url="https://z")
     assert gateway_runtime({"provider": "top"}, billing_provider="nous") == GatewayRuntime(provider="top")
     # Bare buckets are not identities.

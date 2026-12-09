@@ -23,7 +23,7 @@ export interface WebAccessTranslations {
   restartNeeded: string
   unavailable: string
   notRunningDetail: string
-  needsNous: string
+  needsOcade: string
   runningLan: string
   runningPublic: string
   runningLocal: string

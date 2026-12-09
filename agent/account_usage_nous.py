@@ -1,7 +1,7 @@
-"""``/usage``'s Nous account views: the portal fetch, the credits and usage-window snapshot (window bars,
+"""``/usage``'s OCADE account views: the portal fetch, the credits and usage-window snapshot (window bars,
 Keep going and billing hints), the off-route section and the ``/billing topup`` balance view.
 
-Kept apart from ``agent.account_usage`` (snapshot types and the other providers' fetchers): only Nous
+Kept apart from ``agent.account_usage`` (snapshot types and the other providers' fetchers): only OCADE
 reads the portal account. Late-imports the facade's snapshot types.
 """
 
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from typing import TypeGuard
 
     from agent.account_usage import AccountUsageSnapshot, AccountUsageWindow
-    from ocade_cli.nous_billing import BillingLookupFailure
+    from ocade_cli.ocade_billing import BillingLookupFailure
 
 logger = logging.getLogger(__name__)
 
@@ -41,13 +41,13 @@ def _is_finite_num(v: Any) -> TypeGuard[float]:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
-def _nous_snapshot(windows: list, details: list, tail: list, *, source: str, plan: Optional[str] = None,
+def _ocade_snapshot(windows: list, details: list, tail: list, *, source: str, plan: Optional[str] = None,
                    usage_window: bool = False) -> Optional[AccountUsageSnapshot]:
-    """Nous snapshot with *tail* lines appended, or None when there is nothing to show."""
+    """OCADE snapshot with *tail* lines appended, or None when there is nothing to show."""
     from agent.account_usage import _snapshot
     if not windows and not details:
         return None
-    return _snapshot("nous", source, windows, details + tail, title="Nous credits", plan=plan, usage_window=usage_window)
+    return _snapshot("nous", source, windows, details + tail, title="OCADE credits", plan=plan, usage_window=usage_window)
 
 
 def _bp_window(label: str, used_bp: Any, resets_at_ms: Any) -> Optional[AccountUsageWindow]:
@@ -74,7 +74,7 @@ def _window_top_tier_line(reset_at: Optional[datetime], keep_going_on_credits: A
     return f"{_WINDOW_TOP_TIER_USED_UP}{resets}{tail}"
 
 
-_WINDOW_KEEP_GOING_OFF_STATUS = "Keep going on credits: off. Nous sessions wait for the reset."
+_WINDOW_KEEP_GOING_OFF_STATUS = "Keep going on credits: off. OCADE sessions wait for the reset."
 _WINDOW_KEEP_GOING_OFF_LINE = "Keep going on credits: off. Ocade waits for the reset (turn on in /billing topup)."
 _WINDOW_KEEP_GOING_ON_LINE = "Keep going on credits: on. Uses your credits when included usage runs out."
 
@@ -111,13 +111,13 @@ def _usage_window_rows(gauges: Any, *, paused_reason: Any, keep_going_on_credits
     return out, lines
 
 
-def build_nous_credits_snapshot(account_info, *, cta: bool = True) -> Optional[AccountUsageSnapshot]:
-    """NousPortalAccountInfo → /usage snapshot: dollar magnitudes + renewal date + portal CTA, plus a ``% used``
+def build_ocade_credits_snapshot(account_info, *, cta: bool = True) -> Optional[AccountUsageSnapshot]:
+    """OcadePortalAccountInfo → /usage snapshot: dollar magnitudes + renewal date + portal CTA, plus a ``% used``
     gauge when the portal supplies ``monthly_credits``. A usage-window account (``usage_window`` present) shows
     its allowances as percent used, the large-model line and its top-up balance instead. Fail-open → None."""
     from agent.account_usage import AccountUsageWindow
     try:
-        from ocade_cli.nous_account import nous_portal_topup_url
+        from ocade_cli.ocade_account import ocade_portal_topup_url
         if account_info is None or not getattr(account_info, "logged_in", False):
             return None
         access = getattr(account_info, "paid_service_access_info", None)
@@ -140,7 +140,7 @@ def build_nous_credits_snapshot(account_info, *, cta: bool = True) -> Optional[A
             if sub is not None and (period_end := getattr(sub, "current_period_end", None)):
                 from agent.billing_usage import format_renews
                 details.append(f"Renews: {format_renews(period_end) or period_end}")
-            return _nous_snapshot(windows, details, ["Top up via /billing topup"] if cta else [], source="portal-account",
+            return _ocade_snapshot(windows, details, ["Top up via /billing topup"] if cta else [], source="portal-account",
                                   plan=getattr(sub, "plan", None) if sub is not None else None, usage_window=True)
         # Gauge needs a positive cap AND a finite remaining <= cap (numeric fields, NOT a server *_usd); used =
         # cap - remaining clamped [0,100] so debt reads 100%. NaN/Inf (json.loads accepts bare NaN → "$nan") and
@@ -168,15 +168,15 @@ def build_nous_credits_snapshot(account_info, *, cta: bool = True) -> Optional[A
                 details.append(f"Renews: {period_end}")
         if getattr(account_info, "paid_service_access", None) is False:
             details.append(_DEPLETED_LINE)
-        tail = [f"Top up: {nous_portal_topup_url(account_info)}", "(or run /billing topup)"] if cta else []
-        return _nous_snapshot(windows, details, tail,
+        tail = [f"Top up: {ocade_portal_topup_url(account_info)}", "(or run /billing topup)"] if cta else []
+        return _ocade_snapshot(windows, details, tail,
                               source="portal-account", plan=getattr(sub, "plan", None) if sub is not None else None)
     except (AttributeError, TypeError):
         return None
 
 
-def _nous_logged_in() -> bool:
-    """Cheap local auth-state check: a Nous access token is present. Fail-open False."""
+def _ocade_logged_in() -> bool:
+    """Cheap local auth-state check: a OCADE access token is present. Fail-open False."""
     try:
         from ocade_cli.auth import get_provider_auth_state
         tok = (get_provider_auth_state("nous") or {}).get("access_token")
@@ -197,12 +197,12 @@ def _fetch_portal_account(timeout: float, *, stored_token_only: bool = False):
     token, never refreshing it (``stored_token_account_info``)."""
     import contextvars
     from functools import partial
-    from ocade_cli.nous_account import get_nous_portal_account_info, stored_token_account_info
+    from ocade_cli.ocade_account import get_ocade_portal_account_info, stored_token_account_info
     from agent.daemon_pool import DaemonThreadPoolExecutor
 
     context = contextvars.copy_context()
     pool = DaemonThreadPoolExecutor(max_workers=1)
-    read = stored_token_account_info if stored_token_only else partial(get_nous_portal_account_info, force_fresh=True)
+    read = stored_token_account_info if stored_token_only else partial(get_ocade_portal_account_info, force_fresh=True)
     future = pool.submit(context.run, read)
     try:
         return future.result(timeout=timeout)
@@ -256,28 +256,28 @@ def apply_header_gauge(snapshot: Optional[AccountUsageSnapshot], credits_state: 
     return replace(snapshot, windows=tuple(windows), details=details)
 
 
-def nous_credits_lines(*, markdown: bool = False, timeout: float = 10.0, credits_state: Any = None,
-                       nous_route: bool = True) -> list[str]:
-    """Rendered Nous-credits /usage lines, or [] when there's nothing to show. Independent of any live agent
+def ocade_credits_lines(*, markdown: bool = False, timeout: float = 10.0, credits_state: Any = None,
+                       ocade_route: bool = True) -> list[str]:
+    """Rendered OCADE-credits /usage lines, or [] when there's nothing to show. Independent of any live agent
     (logged-in gate, then a bounded portal fetch); shared by CLI ``_show_usage`` and the TUI ``session.usage`` RPC.
     Fail-open: any hiccup or timeout → []. OCADE_DEV_CREDITS_FIXTURE renders from the fixture instead of the portal.
     ``credits_state`` is the last response's header gauge; when it is ahead of the portal, the bars use it."""
-    return nous_credits_view(markdown=markdown, timeout=timeout, credits_state=credits_state, nous_route=nous_route)[0]
+    return ocade_credits_view(markdown=markdown, timeout=timeout, credits_state=credits_state, ocade_route=ocade_route)[0]
 
 
-def nous_credits_view(*, markdown: bool = False, timeout: float = 10.0, credits_state: Any = None,
-                      nous_route: bool = True) -> tuple[list[str], bool]:
-    """``nous_credits_lines`` plus whether they are the usage-window layout (callers keep today's
-    presentation for everyone else). ``nous_route=False`` (a session on another provider): the stored
+def ocade_credits_view(*, markdown: bool = False, timeout: float = 10.0, credits_state: Any = None,
+                      ocade_route: bool = True) -> tuple[list[str], bool]:
+    """``ocade_credits_lines`` plus whether they are the usage-window layout (callers keep today's
+    presentation for everyone else). ``ocade_route=False`` (a session on another provider): the stored
     token only, never refreshed, and no top-up lines. Fail-open → ``([], False)``."""
-    lines, is_window, _account = _nous_account_view(markdown=markdown, timeout=timeout, credits_state=credits_state,
-                                                    nous_route=nous_route)
+    lines, is_window, _account = _ocade_account_view(markdown=markdown, timeout=timeout, credits_state=credits_state,
+                                                    ocade_route=ocade_route)
     return lines, is_window
 
 
-def _nous_account_view(*, markdown: bool, timeout: float, credits_state: Any,
-                       nous_route: bool) -> tuple[list[str], bool, Any]:
-    """``nous_credits_view`` plus the account it read (None: the dev fixture, signed out or a failed read)."""
+def _ocade_account_view(*, markdown: bool, timeout: float, credits_state: Any,
+                       ocade_route: bool) -> tuple[list[str], bool, Any]:
+    """``ocade_credits_view`` plus the account it read (None: the dev fixture, signed out or a failed read)."""
     from agent.account_usage import render_account_usage_lines
     try:
         from agent.credits_tracker import dev_fixture_credits_state
@@ -288,11 +288,11 @@ def _nous_account_view(*, markdown: bool, timeout: float, credits_state: Any,
     if fixture is not None:
         snapshot = _snapshot_from_credits_state(fixture)
         return render_account_usage_lines(snapshot, markdown=markdown), bool(snapshot and snapshot.usage_window), None
-    if not _nous_logged_in():
+    if not _ocade_logged_in():
         return [], False, None
     try:
-        account = _fetch_portal_account(timeout, stored_token_only=not nous_route)
-        snapshot = apply_header_gauge(build_nous_credits_snapshot(account, cta=nous_route), credits_state)
+        account = _fetch_portal_account(timeout, stored_token_only=not ocade_route)
+        snapshot = apply_header_gauge(build_ocade_credits_snapshot(account, cta=ocade_route), credits_state)
         return render_account_usage_lines(snapshot, markdown=markdown), bool(snapshot and snapshot.usage_window), account
     except Exception:
         # Fail-open; breadcrumb so a dead /usage credits block is diagnosable.
@@ -300,42 +300,42 @@ def _nous_account_view(*, markdown: bool, timeout: float, credits_state: Any,
         return [], False, None
 
 
-def nous_credits_usage_fields(agent: Any = None, *, nous_route: bool = True) -> dict[str, Any]:
-    """The ``session.usage`` fields for the Nous credits block: ``credits_lines`` (when there are any) and
-    ``credits_usage_window`` for the usage-window layout. Reads *agent*'s live credits headers; off a Nous
-    route the lines are :func:`nous_usage_lines`' separate section. Never raises."""
+def ocade_credits_usage_fields(agent: Any = None, *, ocade_route: bool = True) -> dict[str, Any]:
+    """The ``session.usage`` fields for the OCADE credits block: ``credits_lines`` (when there are any) and
+    ``credits_usage_window`` for the usage-window layout. Reads *agent*'s live credits headers; off a OCADE
+    route the lines are :func:`ocade_usage_lines`' separate section. Never raises."""
     try:
-        lines, is_window = nous_credits_view(credits_state=getattr(agent, "_credits_state", None) if agent else None,
-                                             nous_route=nous_route)
+        lines, is_window = ocade_credits_view(credits_state=getattr(agent, "_credits_state", None) if agent else None,
+                                             ocade_route=ocade_route)
     except Exception:
         logger.debug("credits ▸ /usage fields unavailable", exc_info=True)
         return {}
-    lines = lines if nous_route or not lines else [NOUS_OTHER_ROUTE_HEADING, *lines]
+    lines = lines if ocade_route or not lines else [OCADE_OTHER_ROUTE_HEADING, *lines]
     return ({"credits_lines": lines} | ({"credits_usage_window": True} if is_window else {})) if lines else {}
 
 
-# Heads the Nous section of a session another provider runs, so it never reads as that provider's balance.
-NOUS_OTHER_ROUTE_HEADING = "Nous Portal balance (a separate account: this session runs on another provider)"
+# Heads the OCADE section of a session another provider runs, so it never reads as that provider's balance.
+OCADE_OTHER_ROUTE_HEADING = "OCADE Managed balance (a separate account: this session runs on another provider)"
 
 
-def nous_usage_lines(*, nous_route: bool, markdown: bool = False, credits_state: Any = None) -> list[str]:
-    """``/usage``'s Nous section, after the active provider's block: the balance whenever Nous is signed
-    in on this profile, whatever provider runs the session. Off a Nous route it carries its own heading,
+def ocade_usage_lines(*, ocade_route: bool, markdown: bool = False, credits_state: Any = None) -> list[str]:
+    """``/usage``'s OCADE section, after the active provider's block: the balance whenever OCADE is signed
+    in on this profile, whatever provider runs the session. Off a OCADE route it carries its own heading,
     reads with the stored token only and has no top-up lines: that session spends another provider's
     quota, so a top-up nudge would point at the wrong account (a depleted balance keeps its status line)."""
-    lines = nous_credits_lines(markdown=markdown, credits_state=credits_state, nous_route=nous_route)
-    if nous_route or not lines:
+    lines = ocade_credits_lines(markdown=markdown, credits_state=credits_state, ocade_route=ocade_route)
+    if ocade_route or not lines:
         return lines
-    return [f"**{NOUS_OTHER_ROUTE_HEADING}**" if markdown else NOUS_OTHER_ROUTE_HEADING, *lines]
+    return [f"**{OCADE_OTHER_ROUTE_HEADING}**" if markdown else OCADE_OTHER_ROUTE_HEADING, *lines]
 
 
-def nous_usage_view(*, nous_route: bool, credits_state: Any = None) -> tuple[list[str], Any]:
-    """:func:`nous_usage_lines` and, on a Nous route, the same read's dollar model
+def ocade_usage_view(*, ocade_route: bool, credits_state: Any = None) -> tuple[list[str], Any]:
+    """:func:`ocade_usage_lines` and, on a OCADE route, the same read's dollar model
     (``agent.billing_usage.UsageModel``: the classic CLI's two-bar block), so ``/usage`` reads the account once."""
-    lines, _window, account = _nous_account_view(markdown=False, timeout=10.0, credits_state=credits_state,
-                                                 nous_route=nous_route)
-    if not nous_route:
-        return ([NOUS_OTHER_ROUTE_HEADING, *lines] if lines else []), None
+    lines, _window, account = _ocade_account_view(markdown=False, timeout=10.0, credits_state=credits_state,
+                                                 ocade_route=ocade_route)
+    if not ocade_route:
+        return ([OCADE_OTHER_ROUTE_HEADING, *lines] if lines else []), None
     from agent.billing_usage import _dev_fixture_usage_model, usage_model_from_account
     return lines, _dev_fixture_usage_model() or usage_model_from_account(account)
 
@@ -359,7 +359,7 @@ def _snapshot_from_credits_state(state) -> Optional[AccountUsageSnapshot]:
                 details.append(f"Top-up credits: ${state.purchased_usd}")
             if getattr(state, "paid_access", True) is False and not window_lines:
                 details.append(_DEPLETED_LINE)
-            return _nous_snapshot(windows, details, ["(dev fixture — OCADE_DEV_CREDITS_FIXTURE)"], source="dev-fixture",
+            return _ocade_snapshot(windows, details, ["(dev fixture — OCADE_DEV_CREDITS_FIXTURE)"], source="dev-fixture",
                                   usage_window=True)
         uf = getattr(state, "used_fraction", None)
         sub_usd = getattr(state, "subscription_usd", None)
@@ -375,7 +375,7 @@ def _snapshot_from_credits_state(state) -> Optional[AccountUsageSnapshot]:
                 details.append(f"{label}: ${value}")
         if getattr(state, "paid_access", True) is False:
             details.append(_DEPLETED_LINE)
-        return _nous_snapshot(windows, details, ["(dev fixture — OCADE_DEV_CREDITS_FIXTURE)"], source="dev-fixture")
+        return _ocade_snapshot(windows, details, ["(dev fixture — OCADE_DEV_CREDITS_FIXTURE)"], source="dev-fixture")
     except (AttributeError, TypeError):
         return None
 
@@ -400,23 +400,23 @@ def build_credits_view(*, markdown: bool = False, timeout: float = 10.0) -> Cred
     Fail-open → ``CreditsView(logged_in=False)``, with ``failure`` set when the portal fetch failed."""
     from agent.account_usage import render_account_usage_lines
     not_logged_in = CreditsView(logged_in=False)
-    if not _nous_logged_in():
+    if not _ocade_logged_in():
         return not_logged_in
     try:
         account = _fetch_portal_account(timeout)
     except Exception as exc:
         logger.debug("credits ▸ /billing topup portal fetch failed (fail-open)", exc_info=True)
-        from ocade_cli.nous_billing import classify_billing_lookup_failure
+        from ocade_cli.ocade_billing import classify_billing_lookup_failure
         return CreditsView(logged_in=False, failure=classify_billing_lookup_failure(exc))
     if account is None or not getattr(account, "logged_in", False):
         return not_logged_in
     # A failed lookup keeps logged_in (the token is held) but carries no balance: not a $0 view.
     if account.source == "error":
         return CreditsView(logged_in=False, failure=account.failure)
-    from ocade_cli.nous_account import nous_portal_topup_url
+    from ocade_cli.ocade_account import ocade_portal_topup_url
     balance_lines = [
         line
-        for line in render_account_usage_lines(build_nous_credits_snapshot(account), markdown=markdown)
+        for line in render_account_usage_lines(build_ocade_credits_snapshot(account), markdown=markdown)
         if not line.lstrip().startswith(("Top up:", "Top up via", "(or run"))
     ]
     who = [str(v) for v in (getattr(account, "email", None),) if v]
@@ -425,6 +425,6 @@ def build_credits_view(*, markdown: bool = False, timeout: float = 10.0) -> Cred
         who.append(f"org {org_name}")
     return CreditsView(
         logged_in=True, balance_lines=tuple(balance_lines),
-        identity_line=("Topping up as " + " / ".join(who)) if who else None, topup_url=nous_portal_topup_url(account),
+        identity_line=("Topping up as " + " / ".join(who)) if who else None, topup_url=ocade_portal_topup_url(account),
         depleted=getattr(account, "paid_service_access", None) is False,
     )

@@ -1,7 +1,7 @@
-"""Unit tests for scripts/docker_rebootstrap_nous_session.py.
+"""Unit tests for scripts/docker_rebootstrap_ocade_session.py.
 
 The boot-time re-seed is the load-bearing "does not clobber a healthy session"
-guard: it may overwrite the on-disk Nous provider entry when that entry is
+guard: it may overwrite the on-disk OCADE provider entry when that entry is
 provably terminal (quarantine marker + no usable tokens), or when an
 orchestrator seed is demonstrably newer. Older/incomparable seeds must no-op.
 These are pure-stdlib tmp_path tests (no container build).
@@ -17,13 +17,13 @@ import pytest
 
 # Import the stdlib-only boot helper by path (it lives under scripts/, not an
 # installed package) — mirrors the repo's other scripts/-helper tests.
-_SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "docker_rebootstrap_nous_session.py"
-_spec = importlib.util.spec_from_file_location("docker_rebootstrap_nous_session", _SCRIPT)
+_SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "docker_rebootstrap_ocade_session.py"
+_spec = importlib.util.spec_from_file_location("docker_rebootstrap_ocade_session", _SCRIPT)
 mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(mod)
 
 
-def _terminal_nous_state():
+def _terminal_ocade_state():
     """On-disk shape after a terminal quarantine: tokens cleared, marker set."""
     return {
         "portal_base_url": "https://portal.example.com",
@@ -36,7 +36,7 @@ def _terminal_nous_state():
     }
 
 
-def _healthy_nous_state():
+def _healthy_ocade_state():
     return {
         "portal_base_url": "https://portal.example.com",
         "client_id": "ocade-cli-vps",
@@ -67,7 +67,7 @@ _FRESH_SEED = json.dumps({
 @pytest.mark.platforms("posix")  # a reseed takes the store lock, which is flock
 def test_reseeds_terminal_entry(tmp_path):
     """Terminal on-disk entry + valid seed → providers.nous replaced."""
-    auth = _write_auth(tmp_path, {"nous": _terminal_nous_state()})
+    auth = _write_auth(tmp_path, {"nous": _terminal_ocade_state()})
     result = mod.reseed_if_terminal(auth, _FRESH_SEED)
     assert result == "reseeded"
     store = json.loads(Path(auth).read_text())
@@ -77,7 +77,7 @@ def test_reseeds_terminal_entry(tmp_path):
 
 def test_does_not_clobber_healthy_entry(tmp_path):
     """LOAD-BEARING: a healthy (live-token) entry must never be overwritten."""
-    auth = _write_auth(tmp_path, {"nous": _healthy_nous_state()})
+    auth = _write_auth(tmp_path, {"nous": _healthy_ocade_state()})
     result = mod.reseed_if_terminal(auth, _FRESH_SEED)
     assert result == "not_terminal"
     store = json.loads(Path(auth).read_text())
@@ -87,7 +87,7 @@ def test_does_not_clobber_healthy_entry(tmp_path):
 
 def test_marker_but_live_token_is_not_terminal(tmp_path):
     """Stale marker + a live token present → NOT terminal (don't clobber)."""
-    state = _terminal_nous_state()
+    state = _terminal_ocade_state()
     state["refresh_token"] = "somehow-live"
     auth = _write_auth(tmp_path, {"nous": state})
     assert mod.reseed_if_terminal(auth, _FRESH_SEED) == "not_terminal"
@@ -95,7 +95,7 @@ def test_marker_but_live_token_is_not_terminal(tmp_path):
 
 def test_timezone_less_local_timestamp_is_incomparable(tmp_path):
     auth = _write_auth(tmp_path, {"nous": {
-        **_healthy_nous_state(),
+        **_healthy_ocade_state(),
         "obtained_at": "2026-07-14T19:00:00",
     }})
     seed = json.dumps({
@@ -125,7 +125,7 @@ def test_stale_temp_from_a_killed_prior_run_does_not_block_reseed(tmp_path):
     the next re-seed fail (main() swallows the exception, so the recovery path would be dead)."""
     home = tmp_path / "home"
     home.mkdir()
-    auth = _write_auth(home, {"nous": _terminal_nous_state()})
+    auth = _write_auth(home, {"nous": _terminal_ocade_state()})
     stale = Path(f"{auth}.rebootstrap.{os.getpid()}.tmp")
     stale.write_text("{torn", encoding="utf-8")
 
@@ -150,7 +150,7 @@ def test_declines_while_another_process_holds_the_auth_store_lock(tmp_path, monk
     fcntl = pytest.importorskip("fcntl")
 
     monkeypatch.setattr(mod, "LOCK_TIMEOUT_SECONDS", 0.2)
-    auth = _write_auth(tmp_path, {"nous": _terminal_nous_state()})
+    auth = _write_auth(tmp_path, {"nous": _terminal_ocade_state()})
     before = Path(auth).read_text()
 
     # flock is per open file description, so a second descriptor conflicts even in-process.
@@ -170,7 +170,7 @@ def test_declines_while_another_process_holds_the_auth_store_lock(tmp_path, monk
 def test_existing_lock_uncontended_still_reseeds(tmp_path):
     """A store some Ocade process already locked keeps its auth.lock; with nobody holding it the
     re-seed takes it and proceeds."""
-    auth = _write_auth(tmp_path, {"nous": _terminal_nous_state()})
+    auth = _write_auth(tmp_path, {"nous": _terminal_ocade_state()})
     Path(auth).with_suffix(".lock").write_text("")
     assert mod.reseed_if_terminal(auth, _FRESH_SEED) == "reseeded"
     assert json.loads(Path(auth).read_text())["providers"]["nous"]["refresh_token"] == "FRESH-rt"
@@ -191,7 +191,7 @@ def test_declines_against_the_real_ocade_cli_auth_lock(tmp_path, monkeypatch):
     pytest.importorskip("fcntl")
 
     monkeypatch.setattr(mod, "LOCK_TIMEOUT_SECONDS", 0.2)
-    auth = _write_auth(tmp_path, {"nous": _terminal_nous_state()})
+    auth = _write_auth(tmp_path, {"nous": _terminal_ocade_state()})
     before = Path(auth).read_text()
 
     with auth_mod._auth_store_lock(target_path=Path(auth)):
@@ -205,7 +205,7 @@ def test_declines_against_the_real_ocade_cli_auth_lock(tmp_path, monkeypatch):
 def test_uncontended_reseed_is_unchanged(tmp_path):
     """The lock must not change the feature: with nothing holding it, a terminal entry is
     still replaced."""
-    auth = _write_auth(tmp_path, {"nous": _terminal_nous_state()})
+    auth = _write_auth(tmp_path, {"nous": _terminal_ocade_state()})
     assert mod.reseed_if_terminal(auth, _FRESH_SEED) == "reseeded"
     store = json.loads(Path(auth).read_text())
     assert store["providers"]["nous"]["refresh_token"] == "FRESH-rt"
@@ -250,7 +250,7 @@ def test_first_writer_race_keeps_the_concurrent_ocade_write(tmp_path):
 
     home = tmp_path / "home"
     home.mkdir()
-    auth = _write_auth(home, {"nous": _terminal_nous_state()})
+    auth = _write_auth(home, {"nous": _terminal_ocade_state()})
     assert not (home / "auth.lock").exists()
     sync = str(tmp_path / "sync")
     env = {k: v for k, v in os.environ.items() if not k.startswith("OCADE_")}
@@ -285,7 +285,7 @@ def test_read_only_existing_lock_is_still_taken(tmp_path, monkeypatch):
     agreed lock: the re-seed takes it and proceeds, and a holder of it still excludes the re-seed."""
     fcntl = pytest.importorskip("fcntl")
     monkeypatch.setattr(mod, "LOCK_TIMEOUT_SECONDS", 0.2)
-    auth = _write_auth(tmp_path, {"nous": _terminal_nous_state()})
+    auth = _write_auth(tmp_path, {"nous": _terminal_ocade_state()})
     lock = Path(auth).with_suffix(".lock")
     lock.write_text(" ")
     lock.chmod(0o444)
@@ -301,7 +301,7 @@ def test_read_only_existing_lock_is_still_taken(tmp_path, monkeypatch):
 def _symlinked_homes(tmp_path):
     shared = tmp_path / "shared"
     shared.mkdir()
-    store = Path(_write_auth(shared, {"nous": _terminal_nous_state()}))
+    store = Path(_write_auth(shared, {"nous": _terminal_ocade_state()}))
     homes = []
     for name in ("home-a", "home-b"):
         home = tmp_path / name

@@ -1085,7 +1085,7 @@ export default function SystemPage() {
       {/* ── Portal ────────────────────────────────────────────────── */}
       <section className="flex flex-col gap-3">
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
-          <Globe className="h-4 w-4" /> Nous Portal
+          <Globe className="h-4 w-4" /> OCADE Managed
         </H2>
         <Card>
           <CardContent className="flex flex-col gap-3 py-4">
@@ -1438,7 +1438,7 @@ export default function SystemPage() {
                   <span className="text-xs text-muted-foreground max-w-prose">
                     Uploads a summary (versions, config key names, error counts; no log lines or message text)
                     to a public paste and returns a link for the Ocade team. Pastes auto-delete after 6 hours.
-                    Full logs go only to private storage via <code>ocade debug share --nous</code>.
+                    Full logs go only to private storage via <code>ocade debug share --ocade</code>.
                   </span>
                 </div>
               </div>

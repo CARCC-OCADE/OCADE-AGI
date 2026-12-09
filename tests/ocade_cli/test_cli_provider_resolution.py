@@ -441,7 +441,7 @@ def test_ensure_runtime_credentials_records_quota_vs_bad_key(monkeypatch, tmp_pa
 
 
 
-def test_model_flow_nous_does_not_restore_stale_custom_api_key(tmp_path, monkeypatch):
+def test_model_flow_ocade_does_not_restore_stale_custom_api_key(tmp_path, monkeypatch):
     import ocade_yaml as yaml
 
     config_home = tmp_path / "ocade"
@@ -470,23 +470,23 @@ def test_model_flow_nous_does_not_restore_stale_custom_api_key(tmp_path, monkeyp
     monkeypatch.setattr(
         "ocade_cli.auth.get_provider_auth_state",
         lambda provider: {
-            "access_token": "nous-token",
+            "access_token": "ocade-token",
             "portal_base_url": "https://portal.example.com",
         },
     )
     monkeypatch.setattr(
-        "ocade_cli.auth.resolve_nous_runtime_credentials",
+        "ocade_cli.auth.resolve_ocade_runtime_credentials",
         lambda *args, **kwargs: {
             "base_url": "https://inference-api.nousresearch.com/v1",
-            "api_key": "nous-key",
+            "api_key": "ocade-key",
         },
     )
     monkeypatch.setattr(
-        "ocade_cli.models.get_curated_nous_model_ids",
+        "ocade_cli.models.get_curated_ocade_model_ids",
         lambda: [selected_model],
     )
     monkeypatch.setattr("ocade_cli.models_pricing.get_pricing_for_provider", lambda provider: {})
-    monkeypatch.setattr("ocade_cli.models.check_nous_free_tier", lambda **kwargs: False)
+    monkeypatch.setattr("ocade_cli.models.check_ocade_free_tier", lambda **kwargs: False)
     monkeypatch.setattr(
         "ocade_cli.models.union_with_portal_paid_recommendations",
         lambda model_ids, pricing, portal_url: (model_ids, pricing),
@@ -496,11 +496,11 @@ def test_model_flow_nous_does_not_restore_stale_custom_api_key(tmp_path, monkeyp
         lambda *args, **kwargs: selected_model,
     )
     monkeypatch.setattr(
-        "ocade_cli.nous_subscription.prompt_enable_tool_gateway",
+        "ocade_cli.ocade_subscription.prompt_enable_tool_gateway",
         lambda config: None,
     )
 
-    ocade_main._model_flow_nous(stale_config, current_model="glm-5.2")
+    ocade_main._model_flow_ocade(stale_config, current_model="glm-5.2")
 
     config = yaml.safe_load(config_path.read_text()) or {}
     model = config.get("model")
@@ -749,7 +749,7 @@ def test_model_flow_custom_persists_selected_api_mode(monkeypatch):
     assert saved_env[key_env] == "test-key"
 
 
-def test_cmd_model_forwards_nous_login_tls_options(monkeypatch):
+def test_cmd_model_forwards_ocade_login_tls_options(monkeypatch):
     monkeypatch.setattr(ocade_main, "_require_tty", lambda *a: None)
     monkeypatch.setattr(
         "ocade_cli.config.load_config",
@@ -775,7 +775,7 @@ def test_cmd_model_forwards_nous_login_tls_options(monkeypatch):
         captured["ca_bundle"] = login_args.ca_bundle
         captured["insecure"] = login_args.insecure
 
-    monkeypatch.setattr("ocade_cli.auth._login_nous", _fake_login)
+    monkeypatch.setattr("ocade_cli.auth._login_ocade", _fake_login)
 
     ocade_main.cmd_model(
         SimpleNamespace(

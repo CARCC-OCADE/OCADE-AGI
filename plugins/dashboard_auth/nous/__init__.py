@@ -1,6 +1,6 @@
-"""NousDashboardAuthProvider — Nous Portal OAuth (authorization-code + PKCE).
+"""OcadeDashboardAuthProvider — OCADE Managed OAuth (authorization-code + PKCE).
 
-Implements ``nous-account-service/docs/agent-dashboard-oauth-contract.md``; registers only
+Implements ``ocade-account-service/docs/agent-dashboard-oauth-contract.md``; registers only
 when a client_id (``dashboard.oauth.client_id`` / ``OCADE_DASHBOARD_OAUTH_CLIENT_ID``, shape
 ``agent:{instance_id}``) is configured. Access tokens are RS256 JWTs verified against the
 Portal JWKS with ``aud`` = bare client_id. Portal issues a 24h *rotating* refresh token with
@@ -34,7 +34,7 @@ from plugins.dashboard_auth._shared import (
     verify_jwt)
 
 logger = logging.getLogger(__name__)
-_TAG = "dashboard-auth-nous"
+_TAG = "dashboard-auth-ocade"
 
 _DEFAULT_PORTAL_URL = "https://portal.nousresearch.com"
 _SCOPE = "agent_dashboard:access"  # contract C3
@@ -43,11 +43,11 @@ _EXPECTED_CONTRACT_VERSION = 1  # contract C11
 LAST_SKIP_REASON: str = ""  # cleared on every register() so restarts don't leak stale reasons
 
 
-class NousDashboardAuthProvider(JwtOAuthProvider):
-    """Nous Portal OAuth via authorization-code + PKCE (S256)."""
+class OcadeDashboardAuthProvider(JwtOAuthProvider):
+    """OCADE Managed OAuth via authorization-code + PKCE (S256)."""
 
     name = "nous"
-    display_name = "Nous Portal"
+    display_name = "OCADE Managed"
     supports_peer_pass = True
     single_account = True  # Portal admits only the account that registered this agent client
 
@@ -136,7 +136,7 @@ class NousDashboardAuthProvider(JwtOAuthProvider):
         contract_version = claims.get("oauth_contract_version")
         if contract_version is None:
             logger.warning(
-                "Nous Portal token missing oauth_contract_version claim (contract says it should be %d); proceeding anyway.",
+                "OCADE Managed token missing oauth_contract_version claim (contract says it should be %d); proceeding anyway.",
                 _EXPECTED_CONTRACT_VERSION)
         elif contract_version != _EXPECTED_CONTRACT_VERSION:
             raise ProviderError(
@@ -162,7 +162,7 @@ def _load_config_oauth_section() -> dict:
 
 
 def _settings() -> dict:
-    """Resolve NousDashboardAuthProvider kwargs; the skip reason names BOTH configuration surfaces."""
+    """Resolve OcadeDashboardAuthProvider kwargs; the skip reason names BOTH configuration surfaces."""
     section = _load_config_oauth_section()
     own = listener_client.current()  # a plugin reload while the listener uses its own client keeps it
     if own is not None:
@@ -173,7 +173,7 @@ def _settings() -> dict:
     if not client_id:
         raise SkipRegistration(
             "OCADE_DASHBOARD_OAUTH_CLIENT_ID is not set (and dashboard.oauth.client_id "
-            "in config.yaml is empty). The Nous Portal provisions this env var (shape "
+            "in config.yaml is empty). The OCADE Managed provisions this env var (shape "
             "'agent:{instance_id}') when it deploys a OCADE instance — set it to "
             "your provisioned client id (either as an env var or under "
             "dashboard.oauth.client_id in config.yaml), or pass --insecure to skip the "
@@ -181,7 +181,7 @@ def _settings() -> dict:
     if not client_id.startswith("agent:"):
         raise SkipRegistration(
             f"OCADE_DASHBOARD_OAUTH_CLIENT_ID={client_id!r} doesn't match the contract "
-            f"shape 'agent:{{instance_id}}'. The Nous Portal provisions this value at deploy "
+            f"shape 'agent:{{instance_id}}'. The OCADE Managed provisions this value at deploy "
             f"time; check your Fly app's secrets or override with the value from the Portal admin UI.",
             level="warning")
     return {"client_id": client_id, "portal_url": portal_url,
@@ -190,11 +190,11 @@ def _settings() -> dict:
 
 
 def register(ctx) -> None:
-    """Register ``NousDashboardAuthProvider`` when a client_id is configured."""
+    """Register ``OcadeDashboardAuthProvider`` when a client_id is configured."""
     global LAST_SKIP_REASON
     listener_client.offer(_swap_provider)
     LAST_SKIP_REASON = ""
-    kwargs, LAST_SKIP_REASON = register_provider(ctx, logger, _TAG, NousDashboardAuthProvider, _settings)
+    kwargs, LAST_SKIP_REASON = register_provider(ctx, logger, _TAG, OcadeDashboardAuthProvider, _settings)
     if kwargs is not None:
         logger.info(
             "dashboard-auth-nous: registered provider (client_id=%s, portal=%s, token_leeway=%ss)",
@@ -207,7 +207,7 @@ def _swap_provider() -> Callable[[], None]:
     from ocade_cli.dashboard_auth.registry import (
         register_global_provider, restore_registration, snapshot_registration)
 
-    previous = snapshot_registration(NousDashboardAuthProvider.name)
-    provider = NousDashboardAuthProvider(**_settings())
+    previous = snapshot_registration(OcadeDashboardAuthProvider.name)
+    provider = OcadeDashboardAuthProvider(**_settings())
     register_global_provider(provider)
-    return lambda: restore_registration(NousDashboardAuthProvider.name, provider, previous)
+    return lambda: restore_registration(OcadeDashboardAuthProvider.name, provider, previous)

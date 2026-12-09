@@ -212,8 +212,8 @@ class CLIBillingMixin:
             return False
         print(f"  {t('cli.billing.opening_browser_remote_spending')}")
         try:
-            from ocade_cli.auth import step_up_nous_billing_scope
-            granted = step_up_nous_billing_scope(open_browser=True)
+            from ocade_cli.auth import step_up_ocade_billing_scope
+            granted = step_up_ocade_billing_scope(open_browser=True)
         except Exception as exc:
             print(f"  {t('cli.billing.couldnt_allow_remote_spending', error=exc)}")
             return False
@@ -248,10 +248,10 @@ class CLIBillingMixin:
         if not self._open_url_in_browser(url):
             print(f"  {t('cli.billing.open_this_url', url=url)}")
 
-    # ── /usage — Nous balance block ──
+    # ── /usage — OCADE balance block ──
 
-    def _print_nous_balance(self, usage, lines: list[str]) -> bool:
-        """Nous dollar balance block (two bars) from *usage* (``UsageModel`` or None), else *lines* (the
+    def _print_ocade_balance(self, usage, lines: list[str]) -> bool:
+        """OCADE dollar balance block (two bars) from *usage* (``UsageModel`` or None), else *lines* (the
         usage-window layout, or an owner that sent no model); True if anything printed. Reads nothing."""
         from cli import _cprint, _b, _d
         if usage is not None and usage.available:
@@ -286,7 +286,7 @@ class CLIBillingMixin:
         return True
 
     def _print_usage_cta(self) -> None:
-        """The `/usage` call-to-action; mirrors the TUI's ``USAGE_CTA``. Nous-account only."""
+        """The `/usage` call-to-action; mirrors the TUI's ``USAGE_CTA``. OCADE-account only."""
         self._dim(t("cli.billing.usage_cta"))
 
     # ── /billing upgrade — view plan + change it (CLI surface) ──
@@ -487,7 +487,7 @@ class CLIBillingMixin:
         """Preview → effect → confirm+apply. ``allow_stepup=False`` (post-grant replay) never re-prompts a step-up."""
         from cli import _cprint, _b, _d
         from agent.subscription_view import is_upgrade, subscription_change_preview_from_payload, subscription_manage_url
-        from ocade_cli.nous_billing import BillingError, BillingScopeRequired, post_subscription_preview
+        from ocade_cli.ocade_billing import BillingError, BillingScopeRequired, post_subscription_preview
         self._dim(t("cli.subscription.checking_change"))
         try:
             payload = post_subscription_preview(subscription_type_id=tier_id)
@@ -577,7 +577,7 @@ class CLIBillingMixin:
     def _subscription_apply(self, state, action, idempotency_key=None, *, allow_stepup=True):
         """Run ("upgrade"|"schedule", tier_id) / ("cancel"|"resume", None); scope denial → step-up + ONE replay, same key."""
         from cli import _cprint
-        from ocade_cli.nous_billing import (
+        from ocade_cli.ocade_billing import (
             BillingError, BillingTransient, BillingRemoteSpendingRevoked, BillingScopeRequired, BillingSessionRevoked,
             delete_subscription_pending_change, post_subscription_upgrade, put_subscription_pending_change)
         kind, arg = action
@@ -637,7 +637,7 @@ class CLIBillingMixin:
         self._ok(t("cli.billing.remote_spending_allowed"))
         # Bust the 30s token cache (it still holds the pre-grant token; _request only busts on 401).
         try:
-            from ocade_cli import nous_billing as _nb
+            from ocade_cli import ocade_billing as _nb
             _nb.invalidate_cached_token()
         except Exception:
             pass
@@ -892,7 +892,7 @@ class CLIBillingMixin:
     def _billing_submit_and_poll(self, state, amount, key, *, missing_msg, status_msg, on_scope=None):
         """POST the charge, then poll. ``on_scope`` handles a scope denial (first submit); else it renders."""
         from cli import _cprint, _d
-        from ocade_cli.nous_billing import BillingError, BillingScopeRequired, post_charge
+        from ocade_cli.ocade_billing import BillingError, BillingScopeRequired, post_charge
         try:
             result = post_charge(amount_usd=amount, idempotency_key=key)
         except BillingError as exc:
@@ -912,7 +912,7 @@ class CLIBillingMixin:
         """Poll loop: 2s interval, 5-min cap, cancellable. settled = ledger truth."""
         import time as _time
         from agent.billing_view import format_money, parse_money
-        from ocade_cli.nous_billing import BillingError, BillingTransient, get_charge_status
+        from ocade_cli.ocade_billing import BillingError, BillingTransient, get_charge_status
         deadline = _time.time() + 300
         while _time.time() < deadline:
             try:
@@ -945,7 +945,7 @@ class CLIBillingMixin:
 
     def _billing_render_charge_error(self, state, exc):
         """Submit-time BillingError. Order matters: revoked/session before code lookups; Transient before scope."""
-        from ocade_cli.nous_billing import BillingTransient, BillingRemoteSpendingRevoked, BillingSessionRevoked
+        from ocade_cli.ocade_billing import BillingTransient, BillingRemoteSpendingRevoked, BillingSessionRevoked
         code = exc.error
         portal_url = exc.portal_url or state.portal_url
         if isinstance(exc, BillingRemoteSpendingRevoked) or code == "remote_spending_revoked":
@@ -1085,11 +1085,11 @@ class CLIBillingMixin:
 
     def _billing_patch_auto_top_up(self, state, **kwargs) -> bool:
         """PATCH auto-top-up; scope denials → step-up, other errors → renderer. True on success."""
-        from ocade_cli.nous_billing import patch_auto_top_up
+        from ocade_cli.ocade_billing import patch_auto_top_up
         return self._billing_patch(state, patch_auto_top_up, **kwargs)
 
     def _billing_patch(self, state, call, **kwargs) -> bool:
-        from ocade_cli.nous_billing import BillingError, BillingScopeRequired
+        from ocade_cli.ocade_billing import BillingError, BillingScopeRequired
         try:
             call(**kwargs)
         except BillingScopeRequired:
@@ -1122,7 +1122,7 @@ class CLIBillingMixin:
     def _billing_set_keep_going(self, state, turn_on: bool, *, allow_stepup: bool) -> None:
         """PATCH the setting. A scope denial runs the step-up, then sends the same change ONCE (no card or
         org Remote Spending check: the setting is not a charge, and turning it off must always work)."""
-        from ocade_cli.nous_billing import BillingError, BillingScopeRequired, patch_keep_going_on_credits
+        from ocade_cli.ocade_billing import BillingError, BillingScopeRequired, patch_keep_going_on_credits
         try:
             patch_keep_going_on_credits(enabled=turn_on)
         except BillingScopeRequired as exc:

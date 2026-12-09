@@ -247,7 +247,7 @@ def _custom_entry_field_reader(cfg: dict, provider: str):
 
 # Refresh-free login snapshots (the ones the "Auth Providers" section prints): doctor never refreshes a token.
 _OAUTH_STATUS_GETTERS = {
-    "nous": "get_nous_auth_status_local", "openai-codex": "get_codex_auth_status",
+    "nous": "get_ocade_auth_status_local", "openai-codex": "get_codex_auth_status",
     "minimax-oauth": "get_minimax_oauth_auth_status", "xai-oauth": "get_xai_oauth_auth_status",
 }
 

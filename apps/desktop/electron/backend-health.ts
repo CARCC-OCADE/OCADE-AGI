@@ -109,7 +109,7 @@ export function isServerSideHttpError(error: unknown): {
 }
 
 /**
- * The one factory for the actionable Nous Cloud agent-is-down error, shared by
+ * The one factory for the actionable OCADE Cloud agent-is-down error, shared by
  * both startup boundaries that can observe a server-side HTTP fault:
  *
  *  - OAuth WS-ticket mint (buildRemoteConnection → mintGatewayWsTicket), which
@@ -121,8 +121,8 @@ export function isServerSideHttpError(error: unknown): {
  * isCloudBackendDown, statusCode, detail, and the original cause. The renderer
  * overlay keys on isCloudBackendDown/statusCode; main owns the classification.
  */
-export function makeNousCloudBackendDownError(baseUrl: string, error: unknown): Error | null {
-  if (!isNousCloudAgentUrl(baseUrl)) {
+export function makeOcadeCloudBackendDownError(baseUrl: string, error: unknown): Error | null {
+  if (!isOcadeCloudAgentUrl(baseUrl)) {
     return null
   }
 
@@ -137,14 +137,14 @@ export function makeNousCloudBackendDownError(baseUrl: string, error: unknown): 
   try {
     hostname = new URL(baseUrl).hostname
   } catch {
-    // baseUrl is known to parse (isNousCloudAgentUrl already did); keep the raw
+    // baseUrl is known to parse (isOcadeCloudAgentUrl already did); keep the raw
     // value as a last resort rather than throwing.
   }
 
   const detail = error instanceof Error ? error.message : String(error ?? '')
 
   const err = new Error(
-    `Nous Cloud agent ${hostname} is down ` +
+    `OCADE Cloud agent ${hostname} is down ` +
       `(HTTP ${serverError.statusCode}: server-side fault). ` +
       'Check https://portal.nousresearch.com for backend status, ' +
       shellMessages.switchToLocalMode() +
@@ -162,12 +162,12 @@ export function makeNousCloudBackendDownError(baseUrl: string, error: unknown): 
 }
 
 /**
- * True when the backend URL points at a Nous-managed Ocade Cloud instance
+ * True when the backend URL points at a OCADE-managed Ocade Cloud instance
  * (e.g. ares-3009.agents.nousresearch.com, or its staging twin). These are
  * hosted machines the user cannot restart themselves — a 503 from one means
  * the server is down and the recovery path is Portal/Discord/wait.
  */
-export function isNousCloudAgentUrl(baseUrl: string): boolean {
+export function isOcadeCloudAgentUrl(baseUrl: string): boolean {
   return isOcadeCloudUrl(baseUrl)
 }
 
@@ -318,13 +318,13 @@ export async function waitForOcadeReady(baseUrl: string, options: OcadeReadyOpti
 
   const detail = lastError instanceof Error ? lastError.message : 'timeout'
 
-  // When a Nous-managed cloud agent returns a server-side HTTP error
+  // When a OCADE-managed cloud agent returns a server-side HTTP error
   // (502/503/504), the backend server itself is down — the user cannot
   // restart it and the generic "did not become ready" message is opaque.
   // Surface an actionable error instead (#85335). This is the SAME factory
   // buildRemoteConnection uses at the OAuth WS-ticket-mint boundary, so both
   // startup paths produce the identical Cloud-down shape.
-  const cloudError = makeNousCloudBackendDownError(baseUrl, lastError)
+  const cloudError = makeOcadeCloudBackendDownError(baseUrl, lastError)
 
   if (cloudError !== null) {
     throw cloudError

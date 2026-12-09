@@ -1,11 +1,11 @@
-"""Tests for the local-only Nous session classifier exposed on /api/status."""
+"""Tests for the local-only OCADE session classifier exposed on /api/status."""
 
 import base64
 import json
 import time
 
 from ocade_cli import auth
-from ocade_cli import auth_nous
+from ocade_cli import auth_ocade
 
 
 def _invoke_jwt(*, seconds: int = 3600) -> str:
@@ -19,7 +19,7 @@ def _invoke_jwt(*, seconds: int = 3600) -> str:
             _encode(
                 {
                     "sub": "test-user",
-                    "scope": auth.DEFAULT_NOUS_SCOPE,
+                    "scope": auth.DEFAULT_OCADE_SCOPE,
                     "exp": int(time.time() + seconds),
                 }
             ),
@@ -33,15 +33,15 @@ def _fail_if_live_auth_is_used(*args, **kwargs):
 
 
 def _block_live_auth(monkeypatch):
-    monkeypatch.setattr(auth, "get_nous_auth_status", _fail_if_live_auth_is_used)
+    monkeypatch.setattr(auth, "get_ocade_auth_status", _fail_if_live_auth_is_used)
     monkeypatch.setattr(
         auth,
-        "resolve_nous_runtime_credentials",
+        "resolve_ocade_runtime_credentials",
         _fail_if_live_auth_is_used,
     )
     monkeypatch.setattr(
-        auth_nous,
-        "resolve_nous_runtime_credentials",
+        auth_ocade,
+        "resolve_ocade_runtime_credentials",
         _fail_if_live_auth_is_used,
     )
 
@@ -50,7 +50,7 @@ def _block_live_auth(monkeypatch):
 
 
 
-# ── get_nous_auth_status_local — refresh-free display snapshot ──
+# ── get_ocade_auth_status_local — refresh-free display snapshot ──
 
 
 def test_local_status_not_logged_in_after_terminal_quarantine(monkeypatch):
@@ -66,7 +66,7 @@ def test_local_status_not_logged_in_after_terminal_quarantine(monkeypatch):
     )
     _block_live_auth(monkeypatch)
 
-    status = auth.get_nous_auth_status_local()
+    status = auth.get_ocade_auth_status_local()
     assert status["logged_in"] is False
     assert status["relogin_required"] is True
     assert status["error_code"] == "invalid_grant"
@@ -79,11 +79,11 @@ def test_local_status_repeated_polling_never_uses_live_auth(monkeypatch):
         lambda provider: {
             "access_token": _invoke_jwt(),
             "refresh_token": "rt",
-            "scope": auth.DEFAULT_NOUS_SCOPE,
+            "scope": auth.DEFAULT_OCADE_SCOPE,
         },
     )
     _block_live_auth(monkeypatch)
 
     assert all(
-        auth.get_nous_auth_status_local()["logged_in"] for _ in range(10)
+        auth.get_ocade_auth_status_local()["logged_in"] for _ in range(10)
     )

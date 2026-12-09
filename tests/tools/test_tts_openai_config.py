@@ -47,12 +47,12 @@ class TestResolveOpenaiAudioClientConfig:
             )
 
 
-    def test_nous_selection_overrides_config_credentials(self):
+    def test_ocade_selection_overrides_config_credentials(self):
         """A stored 'nous' selection (or legacy use_gateway: true) routes
         managed even when direct credentials are present."""
         config = {"openai": {"api_key": "cfg-key", "base_url": "http://localhost:4003/v1"}}
         managed = SimpleNamespace(
-            nous_user_token="managed-token",
+            ocade_user_token="managed-token",
             gateway_origin="https://openai-audio-gateway.nousresearch.com",
         )
 
@@ -66,7 +66,7 @@ class TestResolveOpenaiAudioClientConfig:
                 True,
             )
 
-    def test_nous_selection_unentitled_raises_selection_error(self):
+    def test_ocade_selection_unentitled_raises_selection_error(self):
         """Selected managed route + unavailable gateway = honest error naming
         the selection, never a silent fall back to direct credentials."""
         config = {"openai": {"api_key": "cfg-key"}}
@@ -95,7 +95,7 @@ class TestResolveOpenaiAudioClientConfig:
              patch.object(tts_tool_openai, "read_selection", return_value=None), \
              patch.object(tts_tool_openai, "resolve_openai_audio_api_key", return_value=""), \
              patch.object(tts_tool_openai, "resolve_managed_tool_gateway", return_value=None), \
-             patch.object(tts_tool_openai, "managed_nous_tools_enabled", return_value=False):
+             patch.object(tts_tool_openai, "managed_ocade_tools_enabled", return_value=False):
             with pytest.raises(ValueError) as exc:
                 tts_tool_openai._resolve_openai_audio_client_config()
 

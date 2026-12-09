@@ -1,24 +1,24 @@
-"""Regression tests for the Nous Portal env-override bypassing the host
-allowlist, mirroring the existing NOUS_INFERENCE_BASE_URL /
-_ALLOWED_NOUS_INFERENCE_HOSTS treatment.
+"""Regression tests for the OCADE Managed env-override bypassing the host
+allowlist, mirroring the existing OCADE_INFERENCE_BASE_URL /
+_ALLOWED_OCADE_INFERENCE_HOSTS treatment.
 
-Real incident (2026-07): a hosted agent provisioned by nous-account-service
+Real incident (2026-07): a hosted agent provisioned by ocade-account-service
 on the `staging` Vercel environment is stamped with
 ``OCADE_PORTAL_BASE_URL=https://portal.staging-nousresearch.com`` in its
 container env (the documented dev/staging override), while its bootstrap
 ``auth.json`` ALSO persists ``portal_base_url`` to the same staging host.
 
-Before this fix, ``resolve_nous_access_token`` / ``resolve_nous_runtime_
+Before this fix, ``resolve_ocade_access_token`` / ``resolve_ocade_runtime_
 credentials`` read ``state.get("portal_base_url")`` FIRST via a plain ``or``
 chain, so whenever the stored state had ANY value the env vars were never
 even consulted — and whichever value won (state or env) was then run through
-``_NOUS_PORTAL_ALLOWED_HOSTS``, which only recognised the production host.
+``_OCADE_PORTAL_ALLOWED_HOSTS``, which only recognised the production host.
 The staging host was silently rewritten back to prod on every refresh, so a
 staging-issued refresh token got replayed against the PROD token endpoint.
 Prod correctly rejected that with ``invalid_grant``, which triggered
-``_quarantine_nous_oauth_state`` and wiped the entire credential pool.
+``_quarantine_ocade_oauth_state`` and wiped the entire credential pool.
 
-The correct fix (mirroring ``_nous_inference_env_override()``): the env
+The correct fix (mirroring ``_ocade_inference_env_override()``): the env
 override is a TRUSTED value the operator/deployment set themselves — it must
 win outright (even over a stored value) and bypass the allowlist entirely.
 The allowlist exists only to reject an untrusted NETWORK-provided value
@@ -32,12 +32,12 @@ import json
 import logging
 
 from ocade_cli.auth import (
-    DEFAULT_NOUS_PORTAL_URL,
+    DEFAULT_OCADE_PORTAL_URL,
 )
 
 
 class TestResolveAccessTokenEnvOverrideWins:
-    """End-to-end: resolve_nous_access_token must use the env override for
+    """End-to-end: resolve_ocade_access_token must use the env override for
     the refresh call, bypassing the allowlist, even when state also has a
     portal_base_url set (the exact incident shape)."""
 
@@ -63,7 +63,7 @@ class TestResolveAccessTokenEnvOverrideWins:
         return auth_file
 
     def _run_and_capture(self, monkeypatch, auth):
-        from ocade_cli import auth_nous
+        from ocade_cli import auth_ocade
         seen_portal_urls = []
 
         # The resolve memo is module-level state; clear it so each test's
@@ -80,7 +80,7 @@ class TestResolveAccessTokenEnvOverrideWins:
             }
 
         monkeypatch.setattr(auth, "_refresh_access_token", _fake_refresh)
-        monkeypatch.setattr(auth_nous, "_refresh_access_token", _fake_refresh)
+        monkeypatch.setattr(auth_ocade, "_refresh_access_token", _fake_refresh)
 
         caplog_records = []
         logger = logging.getLogger("ocade_cli.auth")
@@ -88,7 +88,7 @@ class TestResolveAccessTokenEnvOverrideWins:
         handler.emit = lambda record: caplog_records.append(record.getMessage())
         logger.addHandler(handler)
         try:
-            auth.resolve_nous_access_token()
+            auth.resolve_ocade_access_token()
         finally:
             logger.removeHandler(handler)
         return seen_portal_urls, caplog_records
@@ -125,10 +125,10 @@ class TestResolveAccessTokenEnvOverrideWins:
 
         monkeypatch.setenv("OCADE_HOME", str(tmp_path))
         monkeypatch.delenv("OCADE_PORTAL_BASE_URL", raising=False)
-        monkeypatch.delenv("NOUS_PORTAL_BASE_URL", raising=False)
-        self._write_auth_file(tmp_path, stored_portal_url=DEFAULT_NOUS_PORTAL_URL)
+        monkeypatch.delenv("OCADE_PORTAL_BASE_URL", raising=False)
+        self._write_auth_file(tmp_path, stored_portal_url=DEFAULT_OCADE_PORTAL_URL)
 
         seen_portal_urls, records = self._run_and_capture(monkeypatch, auth)
 
-        assert seen_portal_urls == [DEFAULT_NOUS_PORTAL_URL]
+        assert seen_portal_urls == [DEFAULT_OCADE_PORTAL_URL]
         assert not any("ignoring invalid portal_base_url" in msg for msg in records)

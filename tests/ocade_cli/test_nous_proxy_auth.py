@@ -1,4 +1,4 @@
-"""Nous proxy authentication regressions."""
+"""OCADE proxy authentication regressions."""
 
 from __future__ import annotations
 
@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from ocade_cli.proxy.adapters.nous_portal import NousPortalAdapter
+from ocade_cli.proxy.adapters.ocade_portal import OcadePortalAdapter
 
 
-def test_nous_proxy_uses_global_auth_when_profile_has_no_nous_state(tmp_path, monkeypatch):
+def test_ocade_proxy_uses_global_auth_when_profile_has_no_ocade_state(tmp_path, monkeypatch):
     """Regression for #98098: proxy readiness follows profile/global auth fallback."""
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     global_home = tmp_path / ".ocade"
@@ -25,11 +25,11 @@ def test_nous_proxy_uses_global_auth_when_profile_has_no_nous_state(tmp_path, mo
         },
     }))
 
-    assert NousPortalAdapter().is_authenticated()
+    assert OcadePortalAdapter().is_authenticated()
 
 
-def test_nous_proxy_prefers_profile_auth_over_global_fallback(tmp_path, monkeypatch):
-    """A profile's Nous state continues to shadow the global fallback."""
+def test_ocade_proxy_prefers_profile_auth_over_global_fallback(tmp_path, monkeypatch):
+    """A profile's OCADE state continues to shadow the global fallback."""
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     global_home = tmp_path / ".ocade"
     profile_home = global_home / "profiles" / "proxy-worker"
@@ -48,7 +48,7 @@ def test_nous_proxy_prefers_profile_auth_over_global_fallback(tmp_path, monkeypa
         },
     }))
 
-    assert NousPortalAdapter()._read_state()["access_token"] == "profile-access"
+    assert OcadePortalAdapter()._read_state()["access_token"] == "profile-access"
 
 
 _ROOT_LOGIN = """
@@ -71,7 +71,7 @@ def test_root_login_after_a_proxy_refresh_failure_survives(tmp_path, monkeypatch
     import sys
     import threading
 
-    from ocade_cli.proxy.adapters import nous_portal
+    from ocade_cli.proxy.adapters import ocade_portal
 
     class _Portal(http.server.BaseHTTPRequestHandler):
         hits = []
@@ -107,7 +107,7 @@ def test_root_login_after_a_proxy_refresh_failure_survives(tmp_path, monkeypatch
         "providers": {"nous": {"access_token": "dead-access", "refresh_token": "dead-refresh"}},
     }))
     new_login = {"access_token": "fresh-access", "refresh_token": "fresh-refresh"}
-    real_resolve = nous_portal.resolve_nous_runtime_credentials
+    real_resolve = ocade_portal.resolve_ocade_runtime_credentials
 
     quarantined_in_transaction = []
 
@@ -121,15 +121,15 @@ def test_root_login_after_a_proxy_refresh_failure_survives(tmp_path, monkeypatch
                 [sys.executable, "-c", _ROOT_LOGIN, json.dumps(new_login)], check=True,
                 env={**os.environ, "OCADE_HOME": str(global_home)}, cwd=str(Path(__file__).parents[2]))
 
-    monkeypatch.setattr(nous_portal, "resolve_nous_runtime_credentials", _resolve_then_root_login)
+    monkeypatch.setattr(ocade_portal, "resolve_ocade_runtime_credentials", _resolve_then_root_login)
     try:
         with pytest.raises(RuntimeError, match="refresh token revoked"):
-            NousPortalAdapter().get_credential()
+            OcadePortalAdapter().get_credential()
     finally:
         server.shutdown()
 
     assert _Portal.hits == ["/api/oauth/token"]  # the loopback portal, not a real one, saw the refresh
     assert quarantined_in_transaction == [None]  # the resolver retired the dead grant in the root store
-    root_nous = json.loads((global_home / "auth.json").read_text())["providers"]["nous"]
-    assert root_nous["refresh_token"] == "fresh-refresh"
+    root_ocade = json.loads((global_home / "auth.json").read_text())["providers"]["nous"]
+    assert root_ocade["refresh_token"] == "fresh-refresh"
     assert "nous" not in json.loads((profile_home / "auth.json").read_text()).get("providers", {})

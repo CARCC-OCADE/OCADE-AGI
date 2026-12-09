@@ -331,7 +331,7 @@ describe('createGatewayEventHandler', () => {
     expect(getTurnState().todos).toEqual([])
   })
 
-  it('opens a billing confirm dialog routing Nous to /topup', () => {
+  it('opens a billing confirm dialog routing OCADE to /topup', () => {
     const appended: Msg[] = []
     const ctx = buildCtx(appended)
     const onEvent = createGatewayEventHandler(ctx)
@@ -340,11 +340,11 @@ describe('createGatewayEventHandler', () => {
       payload: {
         billing: {
           billing_url: null,
-          is_nous: true,
+          is_ocade: true,
           message: 'out of credits',
           model: 'm',
           provider: 'nous',
-          provider_label: 'Nous Portal'
+          provider_label: 'OCADE Managed'
         },
         text: 'Billing or credits exhausted: ...'
       },
@@ -367,7 +367,7 @@ describe('createGatewayEventHandler', () => {
       payload: {
         billing: {
           billing_url: 'https://openrouter.ai/settings/credits',
-          is_nous: false,
+          is_ocade: false,
           message: 'out of credits',
           model: 'm',
           provider: 'openrouter',

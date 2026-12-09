@@ -1,4 +1,4 @@
-"""The gateway warns a profile's home channels before its Nous Portal sign-in runs out (#135518)."""
+"""The gateway warns a profile's home channels before its OCADE Managed sign-in runs out (#135518)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 from gateway.config import Platform
-from gateway.nous_grant_notice import send_nous_grant_notices
+from gateway.ocade_grant_notice import send_ocade_grant_notices
 from tests.fakes.providers.catalog_oauth import make_jwt
 
 
@@ -48,12 +48,12 @@ def test_an_expiring_grant_warns_the_home_channel_once_a_day(tmp_path, monkeypat
     runner = _Runner(tmp_path)
 
     _sign_in(tmp_path, approved_days_ago=5)
-    asyncio.run(send_nous_grant_notices(runner))
+    asyncio.run(send_ocade_grant_notices(runner))
     assert runner.sent == []  # a healthy grant is silent
 
     _sign_in(tmp_path, approved_days_ago=28)
-    asyncio.run(send_nous_grant_notices(runner))
-    asyncio.run(send_nous_grant_notices(runner))  # the hourly re-check, or a restart, the same day
+    asyncio.run(send_ocade_grant_notices(runner))
+    asyncio.run(send_ocade_grant_notices(runner))  # the hourly re-check, or a restart, the same day
     assert len(runner.sent) == 1
     assert "/login" in runner.sent[0] and "ocade auth add nous" in runner.sent[0]
 
@@ -65,10 +65,10 @@ def test_the_portal_reported_horizon_decides_whether_to_warn(tmp_path, monkeypat
     runner = _Runner(tmp_path)
 
     _sign_in(tmp_path, approved_days_ago=28, horizon_days=30)  # day 28, but the Portal slid it
-    asyncio.run(send_nous_grant_notices(runner))
+    asyncio.run(send_ocade_grant_notices(runner))
     assert runner.sent == []
 
     _sign_in(tmp_path, horizon_days=2)  # no recorded approval time
-    asyncio.run(send_nous_grant_notices(runner))
-    asyncio.run(send_nous_grant_notices(runner))
+    asyncio.run(send_ocade_grant_notices(runner))
+    asyncio.run(send_ocade_grant_notices(runner))
     assert len(runner.sent) == 1

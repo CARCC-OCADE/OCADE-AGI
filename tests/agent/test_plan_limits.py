@@ -242,12 +242,12 @@ def test_free_picks_come_from_this_profiles_own_portal_entry(monkeypatch):
     calling profile's own Portal picks, else its own disk copy; another profile's entry never answers."""
     from ocade_cli import models as m
     portal = "https://portal.example.test"
-    monkeypatch.setattr(m, "_resolve_nous_portal_url", lambda: portal)
+    monkeypatch.setattr(m, "_resolve_ocade_portal_url", lambda: portal)
     other = {"freeRecommendedModels": [{"modelName": "other/profile:free"}]}
     mine = {"freeRecommendedModels": [{"modelName": "mine/model:free"}]}
-    monkeypatch.setattr(m, "_nous_recommended_cache", {})
-    m._nous_recommended_cache[("other-profile", portal)] = (other, 0.0)
+    monkeypatch.setattr(m, "_ocade_recommended_cache", {})
+    m._ocade_recommended_cache[("other-profile", portal)] = (other, 0.0)
     assert _REAL_PORTAL_FREE_MODELS() == []  # this profile holds nothing, in memory or on disk
-    m._nous_recommended_cache[(m._pricing_profile_key(), portal)] = (mine, 0.0)
-    m._nous_recommended_cache[("other-profile", "https://other-portal.test")] = (other, 0.0)
+    m._ocade_recommended_cache[(m._pricing_profile_key(), portal)] = (mine, 0.0)
+    m._ocade_recommended_cache[("other-profile", "https://other-portal.test")] = (other, 0.0)
     assert _REAL_PORTAL_FREE_MODELS() == ["mine/model:free"]

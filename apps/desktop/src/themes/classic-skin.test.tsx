@@ -7,7 +7,7 @@ import { $shellChoice } from '@/store/shell-variant'
 import type { useTheme } from './context'
 import { skinToDesktopTheme } from './skin'
 
-// These cases pin the CLASSIC shell's default skin (Nous); the redesign's own
+// These cases pin the CLASSIC shell's default skin (OCADE); the redesign's own
 // default (Portal) is covered in shell-default-skin.test.tsx.
 beforeEach(() => $shellChoice.set(false))
 afterEach(() => $shellChoice.set(null))
@@ -82,7 +82,7 @@ describe('Classic OCADE is an explicit Desktop pick, never inferred from stock c
   it.each([
     ['display.skin: default', stockDefaultSkin],
     ['display.skin unset', null]
-  ])('a stock user (%s) with no Desktop pick paints Nous on boot, connect and relaunch', async (_label, local) => {
+  ])('a stock user (%s) with no Desktop pick paints OCADE on boot, connect and relaunch', async (_label, local) => {
     let run = await launch(local)
     expect(run.bootPaint).toBe('nous')
     run.connect()
@@ -96,7 +96,7 @@ describe('Classic OCADE is an explicit Desktop pick, never inferred from stock c
     expect(paintedSkin()).toBe('nous')
   })
 
-  it('a Classic pick paints gold/navy (dark mode) and survives connect, reconnect and relaunch; a later Nous pick sticks', async () => {
+  it('a Classic pick paints gold/navy (dark mode) and survives connect, reconnect and relaunch; a later OCADE pick sticks', async () => {
     let run = await launch(stockDefaultSkin)
     expect(run.api.theme?.availableThemes.find(t => t.name === 'classic')?.label).toBe('Classic OCADE')
 
@@ -123,7 +123,7 @@ describe('Classic OCADE is an explicit Desktop pick, never inferred from stock c
     expect(paintedSkin()).toBe('nous')
   })
 
-  it('/skin gold and /skin ocade select Classic; /skin default stays the Desktop default (Nous)', async () => {
+  it('/skin gold and /skin ocade select Classic; /skin default stays the Desktop default (OCADE)', async () => {
     const run = await launch(stockDefaultSkin)
 
     act(() => void run.api.skin?.('gold'))

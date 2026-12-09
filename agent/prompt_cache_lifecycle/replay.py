@@ -52,8 +52,8 @@ _EFFORT_OFF = frozenset({"none", "disabled", "off"})
 
 def _requests_effort(api_kwargs: dict[str, Any]) -> bool:
     """Whether a Chat Completions request asks for reasoning, in any shape the transports emit:
-    ``extra_body.reasoning`` (``{"enabled", "effort"}``, OpenRouter/Nous profile path), top-level
-    ``reasoning_effort`` (the custom/OpenAI-compatible profiles, Nous via ``provider: custom``) or
+    ``extra_body.reasoning`` (``{"enabled", "effort"}``, OpenRouter/OCADE profile path), top-level
+    ``reasoning_effort`` (the custom/OpenAI-compatible profiles, OCADE via ``provider: custom``) or
     ``extra_body.reasoning_effort`` (``request_overrides``). Effort ``none`` or disabled is not a request."""
     extra = api_kwargs.get("extra_body") or {}
     reasoning = extra.get("reasoning") if isinstance(extra, dict) else None
@@ -66,7 +66,7 @@ def _requests_effort(api_kwargs: dict[str, Any]) -> bool:
 def replay_output_cap(model: str) -> int:
     """The smallest output cap the replay may carry: OpenAI's GPT-5 family and o-series refuse an
     output cap below 16 (``max_output_tokens`` minimum, also behind Chat Completions gateways that
-    translate to Responses: Nous Portal answers 400 "Expected a value >= 16" to a cap of 1)."""
+    translate to Responses: OCADE Managed answers 400 "Expected a value >= 16" to a cap of 1)."""
     return 16 if _OPENAI_REASONING_MODEL.search((model or "").lower()) else 1
 
 

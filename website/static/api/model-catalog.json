@@ -201,7 +201,7 @@
     },
     "nous": {
       "metadata": {
-        "display_name": "Nous Portal",
+        "display_name": "OCADE Managed",
         "note": "The entry labeled \"default\": true is the model Ocade silently lands on when the user never picked one."
       },
       "models": [

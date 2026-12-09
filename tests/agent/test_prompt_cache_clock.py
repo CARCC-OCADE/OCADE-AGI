@@ -140,8 +140,8 @@ def test_the_cache_moves_with_the_full_route_and_dies_at_compaction(monkeypatch)
     assert _ends(agent)[2] == 1_300.0
 
 
-def test_nous_ceiling_is_data_on_the_wire_and_in_the_clock(tmp_path, monkeypatch):
-    """Nous Portal keeps 1h for Claude, so 1h goes on the wire there (``custom`` at the Portal host
+def test_ocade_ceiling_is_data_on_the_wire_and_in_the_clock(tmp_path, monkeypatch):
+    """OCADE Managed keeps 1h for Claude, so 1h goes on the wire there (``custom`` at the Portal host
     too) and the clock declares it. A route ceiling is still a config entry: ``{nous: 5m}`` clamps
     the wire and the clock."""
     from agent.prompt_caching import effective_cache_ttl

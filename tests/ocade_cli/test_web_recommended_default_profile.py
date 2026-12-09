@@ -1,6 +1,6 @@
-"""``GET /api/model/recommended-default?provider=nous`` answers for the requested profile.
+"""``GET /api/model/recommended-default?provider=ocade`` answers for the requested profile.
 
-The Nous branch returned before the route entered the profile scope, so ``?profile=b`` got the
+The OCADE branch returned before the route entered the profile scope, so ``?profile=b`` got the
 tier read, Portal URL and caches of the profile that launched the dashboard, and an unknown
 profile answered 200 instead of the scope's 404. Only the Portal account read is stubbed.
 """
@@ -22,10 +22,10 @@ def client(_isolate_ocade_home, monkeypatch):
     (freebie / "config.yaml").write_text("model: {}\n", encoding="utf-8")
 
     from ocade_constants import get_ocade_home
-    from ocade_cli import nous_account
+    from ocade_cli import ocade_account
 
     # The launch profile's account is paid, the "freebie" profile's is free tier.
-    monkeypatch.setattr(nous_account, "get_nous_portal_account_info", lambda **_k: SimpleNamespace(
+    monkeypatch.setattr(ocade_account, "get_ocade_portal_account_info", lambda **_k: SimpleNamespace(
         is_free_tier=get_ocade_home().name == "freebie"))
 
     from ocade_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
@@ -35,7 +35,7 @@ def client(_isolate_ocade_home, monkeypatch):
     return c
 
 
-def test_nous_recommendation_reads_the_requested_profile(client):
+def test_ocade_recommendation_reads_the_requested_profile(client):
     launch = client.get("/api/model/recommended-default", params={"provider": "nous"})
     named = client.get("/api/model/recommended-default",
                        params={"provider": "nous", "profile": "freebie"})

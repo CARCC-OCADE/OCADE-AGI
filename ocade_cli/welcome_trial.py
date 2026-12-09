@@ -3,7 +3,7 @@
 Two surfaces may claim it: the backend the desktop spawned on this machine, and first-run ``ocade
 setup`` when a person answers it in a real terminal (``_CLAIM_SURFACES``; never a container, CI, a
 piped or spawned run). Either way only when this OS user has never used Ocade here (``install_state``)
-and with no provider and no Nous identity yet. The claim
+and with no provider and no OCADE identity yet. The claim
 mints a guest stamped with ``WELCOME_CLAIM_FLAG`` in the mint's own write and writes the OS user's
 marker, so the trial is never claimed twice for that user. Another OS account on the same computer is
 a separate first install. A claim that is lost later (the guest is reaped, ``auth.json`` is
@@ -26,10 +26,10 @@ from ocade_cli import anon_auth
 logger = logging.getLogger("ocade_cli.auth")
 
 
-def _has_nous_identity() -> bool:
-    from ocade_cli.auth_nous import _read_shared_nous_state
+def _has_ocade_identity() -> bool:
+    from ocade_cli.auth_ocade import _read_shared_ocade_state
 
-    return anon_auth.current_nous_state() is not None or _read_shared_nous_state() is not None
+    return anon_auth.current_ocade_state() is not None or _read_shared_ocade_state() is not None
 
 
 def provider_configured() -> bool:
@@ -93,7 +93,7 @@ def _surface_blocked(ask: _Ask) -> bool:
 _CLAIM_BLOCKERS: tuple[tuple[str, Callable[[_Ask], bool]], ...] = (
     ("surface", _surface_blocked),
     ("guests are switched off", lambda _ask: not anon_auth.guest_allowed()),
-    ("a Nous identity exists", lambda _ask: _has_nous_identity()),
+    ("a OCADE identity exists", lambda _ask: _has_ocade_identity()),
     ("a provider is configured",
      lambda ask: provider_configured() if ask.configured is None else ask.configured),
     ("Ocade was used on this machine", lambda ask: _machine_is_used(ask.assume_fresh)),
@@ -135,7 +135,7 @@ def claim_desktop_free_tier(*, assume_fresh: bool = False, force: bool = False,
                 str(failure.get("error_code") or anon_auth.ANON_SERVER_ERROR),
                 retry_after=failure.get("retry_after"))
         install_state.mark_machine_used()
-    logger.info("Nous free tier: welcome trial claimed on this machine")
+    logger.info("OCADE free tier: welcome trial claimed on this machine")
     return state
 
 
@@ -143,16 +143,16 @@ def settle_interrupted_claim() -> bool:
     """A claim cut off between its guest write and its marker write leaves the reservation behind.
     The stamped guest is the claim, so the reservation goes: kept, it would let a second trial through
     once that guest is reaped or deleted. Runs before every claim and at serve boot; True when it did."""
-    from ocade_cli.auth_nous import _read_shared_nous_state
+    from ocade_cli.auth_ocade import _read_shared_ocade_state
     from ocade_cli.install_state import mark_machine_used, trial_reserved
 
     if not trial_reserved():
         return False
-    stores = (anon_auth.current_nous_state(), _read_shared_nous_state())
+    stores = (anon_auth.current_ocade_state(), _read_shared_ocade_state())
     if not any(anon_auth.is_guest_state(s) and s.get(anon_auth.WELCOME_CLAIM_FLAG) is True for s in stores):
         return False
     mark_machine_used()
-    logger.info("Nous free tier: an interrupted welcome-trial claim was settled")
+    logger.info("OCADE free tier: an interrupted welcome-trial claim was settled")
     return True
 
 

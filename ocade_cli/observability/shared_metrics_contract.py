@@ -323,7 +323,7 @@ PLATFORM_HEALTH_MARK = PLATFORM_HEALTH_METRIC = "ocade.platform.health"
 PLATFORM_DELIVERY_MARK = PLATFORM_DELIVERY_METRIC = "ocade.platform.delivery"
 REPLY_LATENCY_MARK = REPLY_LATENCY_METRIC = "ocade.gateway.reply_latency"
 CRON_RUN_MARK = CRON_RUN_METRIC = "ocade.cron.run"
-# Plugin platforms are named only when Nous ships them (plugins/platforms/) or the installer proved a
+# Plugin platforms are named only when OCADE ships them (plugins/platforms/) or the installer proved a
 # plugin-catalog install (shared_metrics_catalog.platform_metric_name); every other one is ``plugin``.
 _PLATFORM_CATALOGS = ("bundled_platform_names", "catalog_platform_names")
 GATEWAY_PLATFORMS = _CatalogValues(*_PLATFORM_CATALOGS, extra=_CORE_GATEWAY_PLATFORMS)
@@ -366,7 +366,7 @@ RAM_BUCKETS = frozenset({
 GPU_CLASSES = frozenset({"amd", "apple_silicon", "intel", "none", "nvidia", "unknown"})
 YES_NO = frozenset({"no", "yes"})
 # Who hosts the install, from OCADE_HOSTING (set by the hosting platform); anything else is self-hosted.
-HOSTINGS = frozenset({"nous_cloud", "self_hosted"})
+HOSTINGS = frozenset({"ocade_cloud", "self_hosted"})
 _INSTALL_V4_SNAPSHOT_DIMENSIONS = {
     "behind_bucket": BEHIND_BUCKETS, "gpu_class": GPU_CLASSES, "local_model_provider_used": YES_NO,
     "ram_bucket": RAM_BUCKETS, "release_channel": RELEASE_CHANNELS, "version_age_bucket": VERSION_AGE_BUCKETS,

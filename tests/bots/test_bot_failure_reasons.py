@@ -19,7 +19,7 @@ FIXTURE_NO_PROVIDER = (
     "agent init failed: No LLM provider configured. Run `ocade model` to select "
     "a provider, or run `ocade setup` for first-time configuration."
 )
-FIXTURE_NO_TOKEN = "agent init failed: No access token found for Nous Portal login."
+FIXTURE_NO_TOKEN = "agent init failed: No access token found for OCADE Managed login."
 # Target-scope spawn refusals, verbatim from a relay ledger (the named-secret spelling is built live).
 FIXTURE_TARGET_SCOPE = (
     "Ocade could not read this profile's API key (an internal profile-scoping bug on the "

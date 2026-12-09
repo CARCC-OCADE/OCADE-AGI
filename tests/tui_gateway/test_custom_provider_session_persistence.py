@@ -327,7 +327,7 @@ class TestBareCustomNoBaseUrlHealsFromConfig:
 #
 # The config-provider fallback above only heals when ``config.model.provider``
 # still points at the custom entry. A user whose global default is a built-in
-# provider (e.g. Nous) but who switched THIS session to a self-hosted model
+# provider (e.g. OCADE) but who switched THIS session to a self-hosted model
 # gets no heal: the bare provider is dropped, resume falls back to the default
 # provider, and the default provider's endpoint 404s with "Model '<x>' not
 # found" (the b200/ocade-ultra-sft report). The stored MODEL NAME is the one
@@ -339,7 +339,7 @@ ULTRA_URL = "http://b200-cluster:30090/v1"
 ULTRA_CONFIG = {
     # Global default deliberately points at a BUILT-IN provider — the config
     # fallback must not fire; only the model lookup can recover the entry.
-    "model": {"default": "some-nous-model", "provider": "nous"},
+    "model": {"default": "some-ocade-model", "provider": "nous"},
     "providers": {
         "ocade-ultra": {
             "api": ULTRA_URL,
@@ -350,7 +350,7 @@ ULTRA_CONFIG = {
 }
 
 ULTRA_LEGACY_CONFIG = {
-    "model": {"default": "some-nous-model", "provider": "nous"},
+    "model": {"default": "some-ocade-model", "provider": "nous"},
     "custom_providers": [
         {
             "name": "ocade-ultra",
@@ -503,7 +503,7 @@ class TestOverridesHaveRoutableProvider:
 # Room plumbing sessions are per-member scratch conversations inside a group
 # chat (desktop Bot Mode). They must ALWAYS rebuild from the member profile's
 # current config: restoring the stored model/provider pin from an old row is
-# what left room bots stuck on a stale provider (e.g. "out of Nous credits"
+# what left room bots stuck on a stale provider (e.g. "out of OCADE credits"
 # after the profile was switched to ollama-cloud) while the same bots worked
 # fine in DMs. The stored-runtime restore stays intact for normal 1:1 chats.
 #
@@ -512,7 +512,7 @@ class TestOverridesHaveRoutableProvider:
 # "Group:" title shape kept as a legacy fallback for rows created by older
 # desktop builds that never sent the marker.
 #
-# Regression: GH #89497 (room bots hang then report "out of Nous credits").
+# Regression: GH #89497 (room bots hang then report "out of OCADE credits").
 
 
 class TestRoomPlumbingRuntimeOverrides:
@@ -606,7 +606,7 @@ class TestFollowProfileConfigRuntimeOverrides:
         launch, secondary = tmp_path / "a", tmp_path / "b"
         for home, model in ((launch, "launch/model"), (secondary, "profile/default")):
             home.mkdir()
-            (home / "config.yaml").write_text(f"model:\n  default: {model}\n  provider: nous\n", encoding="utf-8")
+            (home / "config.yaml").write_text(f"model:\n  default: {model}\n  provider: ocade\n", encoding="utf-8")
             (home / ".env").write_text("", encoding="utf-8")
         stored = "20260919-000000-botc"
         db = open_persistence(profile_scope(home=secondary))
@@ -662,7 +662,7 @@ class TestFollowProfileConfigRuntimeOverrides:
             assert record["model_override"]["model"] == "zai/glm-5.1"
             assert record["composer_override_profile"] == {"model": "profile/default", "provider": "nous"}
 
-            (secondary / "config.yaml").write_text("model:\n  default: profile/new-default\n  provider: nous\n", encoding="utf-8")
+            (secondary / "config.yaml").write_text("model:\n  default: profile/new-default\n  provider: ocade\n", encoding="utf-8")
             assert resume().get("model_override") is None
         finally:
             db.close()
@@ -680,7 +680,7 @@ class TestFollowProfileConfigRuntimeOverrides:
         launch, secondary = tmp_path / "a", tmp_path / "b"
         for home, model in ((launch, "launch/model"), (secondary, "profile/default")):
             home.mkdir()
-            (home / "config.yaml").write_text(f"model:\n  default: {model}\n  provider: nous\n")
+            (home / "config.yaml").write_text(f"model:\n  default: {model}\n  provider: ocade\n")
             (home / ".env").write_text("")
         monkeypatch.setenv("OCADE_HOME", str(launch))
         monkeypatch.setattr(server, "_ocade_home", str(launch))
@@ -741,7 +741,7 @@ class TestFollowProfileConfigRuntimeOverrides:
         assert "model_override" not in session
         assert session["composer_override_profile"] is None
         apply_switch.assert_called_once_with(
-            "sid", session, "profile/new-default --provider nous",
+            "sid", session, "profile/new-default --provider ocade",
             confirm_expensive_model=True, pin_session_override=False, persist_override=False,
             count_switch=False,
         )
@@ -862,7 +862,7 @@ class TestFollowProfileConfigRuntimeOverrides:
 # _persist_live_session_runtime updated the model column separately. Resume
 # then read the fresh model from the column but the STALE provider/endpoint
 # from model_config, silently routing the chat to the wrong provider (e.g. a
-# VeniceAI/empero endpoint under a model that should run on Nous). The sibling
+# VeniceAI/empero endpoint under a model that should run on OCADE). The sibling
 # CLI path (_persist_model_switch_to_session) already deletes stale keys with
 # or-None; the gateway writer must drop them too, not merely omit the write.
 

@@ -300,9 +300,9 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
                           {provider.badge}
                         </Badge>
                       )}
-                      {provider.requires_nous_auth && (
+                      {provider.requires_ocade_auth && (
                         <Badge tone="outline" className="text-xs">
-                          Nous Portal
+                          OCADE Managed
                         </Badge>
                       )}
                     </div>

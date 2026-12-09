@@ -289,7 +289,7 @@ function HostedLead({ card, connectElement, onOpenAdmin, onVerb, orgDisabledCoun
 function HostedFoot({ card }: PartProps) {
   const { t } = useI18n()
 
-  return card.ways.hosted ? <FootLine>{t.connectorsPage.dialog.nousLine}</FootLine> : null
+  return card.ways.hosted ? <FootLine>{t.connectorsPage.dialog.ocadeLine}</FootLine> : null
 }
 
 function LocalFoot({ advanced, cost }: PartProps) {

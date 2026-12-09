@@ -12,8 +12,8 @@ from agent.account_usage import (
     fetch_account_usage,
     render_account_usage_lines,
 )
-from agent.account_usage_nous import _fetch_portal_account
-from agent.billing_usage import fetch_nous_account as _billing_fetch_nous_account
+from agent.account_usage_ocade import _fetch_portal_account
+from agent.billing_usage import fetch_ocade_account as _billing_fetch_ocade_account
 from providers.base import ProviderProfile
 
 
@@ -320,7 +320,7 @@ def test_plugin_usage_hook_failure_never_reaches_threading_excepthook(monkeypatc
     assert escaped == []
 
 
-@pytest.mark.parametrize("fetch", [_fetch_portal_account, _billing_fetch_nous_account])
+@pytest.mark.parametrize("fetch", [_fetch_portal_account, _billing_fetch_ocade_account])
 def test_fetch_portal_account_is_wall_clock_bounded(monkeypatch, fetch):
     """A portal that accepts the connection but never answers must release the
     caller at ``timeout``, not when the wedged worker finishes on its own
@@ -333,7 +333,7 @@ def test_fetch_portal_account_is_wall_clock_bounded(monkeypatch, fetch):
         return object()
 
     monkeypatch.setattr(
-        "ocade_cli.nous_account.get_nous_portal_account_info", hanging_portal_fetch
+        "ocade_cli.ocade_account.get_ocade_portal_account_info", hanging_portal_fetch
     )
     started = time.monotonic()
     try:
@@ -355,7 +355,7 @@ def test_fetch_portal_account_returns_value_and_keeps_caller_context(monkeypatch
         return sentinel
 
     monkeypatch.setattr(
-        "ocade_cli.nous_account.get_nous_portal_account_info", probing_portal_fetch
+        "ocade_cli.ocade_account.get_ocade_portal_account_info", probing_portal_fetch
     )
     token = marker.set("profile-scope")
     try:

@@ -259,7 +259,7 @@ class BillingBlock(Payload):
     provider_label: str
     model: str
     billing_url: str | None
-    is_nous: bool
+    is_ocade: bool
     message: str
     unverified: bool | None = None
 
@@ -524,7 +524,7 @@ class NotificationShowPayload(Payload):
 
 class NotificationClearPayload(Payload):
     """``scope`` names what ended. ``session``: the emitting session no longer needs the notice (it left the
-    Nous route, or its free model suppresses the line). ``account``: the account recovered, for every session
+    OCADE route, or its free model suppresses the line). ``account``: the account recovered, for every session
     of this backend/profile. A client showing one notice per key for many sessions withdraws only those claims
     and dismisses once no owner remains. Absent (older gateways): the notice is withdrawn outright."""
 

@@ -314,9 +314,9 @@ lease-only rAF and capture), overlapping operations, cancellation and plugin
 completion values in a disposable profile. Add `--minimized` with a running
 window manager to exercise actual iconification rather than hiding the window.
 
-## Nous free tier: state is pulled, never latched in the renderer
+## OCADE free tier: state is pulled, never latched in the renderer
 
-The free tier (a Nous identity with no account, `ocade_cli/anon_auth.py`) reaches the renderer
+The free tier (a OCADE identity with no account, `ocade_cli/anon_auth.py`) reaches the renderer
 through one JSON-RPC pair: `free_tier.status` (has_guest, enabled, available,
 notice_pending, model, label) read from local auth state with zero network, and
 `free_tier.ack_notice`, which persists the one-time notice flag on the identity itself. The
@@ -329,7 +329,7 @@ older backend that answers at once is not hammered). On completion it reports `r
 `account_email`, `model` and `handoff_status` (what the replaced free tier's apps did, with the
 backend's own copy in `lines`); a move still retrying is followed through the
 `/api/providers/oauth/nous/handoff` long-poll until it settles or the dialog closes. Every entry
-point (Billing, status chip, ready screen) opens the one free-tier sign-in dialog, and a Nous sign-in
+point (Billing, status chip, ready screen) opens the one free-tier sign-in dialog, and a OCADE sign-in
 from the onboarding picker that moved apps shows the same result screen once onboarding leaves the
 screen (onboarding paints above every dialog). Never branch on
 provider display names: the picker row carries `free_tier_row`, status cards carry `free_tier`.

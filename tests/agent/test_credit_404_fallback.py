@@ -1,4 +1,4 @@
-"""Regression for #115702: a paid Nous model behind an empty credit balance answers HTTP 404
+"""Regression for #115702: a paid OCADE model behind an empty credit balance answers HTTP 404
 ``insufficient_credits_for_paid_model``. The code must classify as billing (fallback chain armed,
 no retry burn) and the resulting switch must be a WARNING naming the failing profile and remedy.
 """

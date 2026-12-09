@@ -13,7 +13,7 @@ import pytest
 
 from ocade_cli.proxy.adapters import ADAPTERS, get_adapter
 from ocade_cli.proxy.adapters.base import UpstreamAdapter, UpstreamCredential
-from ocade_cli.proxy.adapters.nous_portal import NousPortalAdapter
+from ocade_cli.proxy.adapters.ocade_portal import OcadePortalAdapter
 from ocade_cli.proxy.adapters.xai import XAIGrokAdapter
 
 
@@ -29,21 +29,21 @@ from ocade_cli.proxy.adapters.xai import XAIGrokAdapter
 
 
 # ---------------------------------------------------------------------------
-# NousPortalAdapter
+# OcadePortalAdapter
 # ---------------------------------------------------------------------------
 
 
-def _write_auth_store(ocade_home: Path, nous_state: dict[str, Any]) -> Path:
-    """Write an auth.json with the given nous state into a hermetic OCADE_HOME."""
+def _write_auth_store(ocade_home: Path, ocade_state: dict[str, Any]) -> Path:
+    """Write an auth.json with the given ocade state into a hermetic OCADE_HOME."""
     auth_path = ocade_home / "auth.json"
     auth_path.write_text(json.dumps({
         "version": 1,
-        "providers": {"nous": nous_state},
+        "providers": {"nous": ocade_state},
     }))
     return auth_path
 
 
-def test_nous_adapter_never_waits_on_a_free_tier_challenge_under_its_lock(tmp_path, monkeypatch):
+def test_ocade_adapter_never_waits_on_a_free_tier_challenge_under_its_lock(tmp_path, monkeypatch):
     """Every proxied request queues on the adapter lock, so the credential read inside it is a
     background caller: a browser challenge is announced and raised, never waited on."""
     from ocade_cli import anon_challenge
@@ -56,12 +56,12 @@ def test_nous_adapter_never_waits_on_a_free_tier_challenge_under_its_lock(tmp_pa
         return {"api_key": "k", "expires_at": "2099-01-01T00:00:00Z",
                 "base_url": "https://inference-api.nousresearch.com/v1"}
 
-    with patch("ocade_cli.proxy.adapters.nous_portal.resolve_nous_runtime_credentials", side_effect=resolve):
-        NousPortalAdapter().get_credential()
+    with patch("ocade_cli.proxy.adapters.ocade_portal.resolve_ocade_runtime_credentials", side_effect=resolve):
+        OcadePortalAdapter().get_credential()
     assert seen == [True]
 
 
-def test_nous_adapter_concurrent_refresh_serialized(tmp_path, monkeypatch):
+def test_ocade_adapter_concurrent_refresh_serialized(tmp_path, monkeypatch):
     """Two parallel get_credential() calls must serialize through the lock."""
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
     _write_auth_store(tmp_path, {
@@ -95,7 +95,7 @@ def test_nous_adapter_concurrent_refresh_serialized(tmp_path, monkeypatch):
         finally:
             in_flight.clear()
 
-    adapter = NousPortalAdapter()
+    adapter = OcadePortalAdapter()
     results: list = []
     errors: list = []
 
@@ -106,7 +106,7 @@ def test_nous_adapter_concurrent_refresh_serialized(tmp_path, monkeypatch):
             errors.append(exc)
 
     with patch(
-        "ocade_cli.proxy.adapters.nous_portal.resolve_nous_runtime_credentials",
+        "ocade_cli.proxy.adapters.ocade_portal.resolve_ocade_runtime_credentials",
         side_effect=serializing_refresh,
     ):
         threads = [threading.Thread(target=worker) for _ in range(3)]

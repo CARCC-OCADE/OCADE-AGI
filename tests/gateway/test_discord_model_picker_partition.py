@@ -1,5 +1,5 @@
 """Regression test: Discord /model picker must surface ALL models for a
-provider whose list exceeds 25 entries (e.g. Nous curated + Portal free
+provider whose list exceeds 25 entries (e.g. OCADE curated + Portal free
 recommendations), not silently truncate the tail at 25 options.
 
 Discord caps a single Select at 25 options and a View at 5 action rows. The
@@ -30,7 +30,7 @@ def _all_options(view: ModelPickerView):
     return out
 
 
-def test_nous_free_models_render_across_partitioned_selects():
+def test_ocade_free_models_render_across_partitioned_selects():
     # 37 models: 32 curated + 5 free Portal recommendations appended at the tail
     # (the real-world shape that was getting clipped at 25 on Discord).
     models = [
@@ -79,7 +79,7 @@ def test_nous_free_models_render_across_partitioned_selects():
         providers=[
             {
                 "slug": "nous",
-                "name": "Nous Portal",
+                "name": "OCADE Managed",
                 "models": list(models),
                 "total_models": len(models),
                 "is_current": True,
@@ -162,7 +162,7 @@ def test_a_multiplier_row_carries_its_chip_as_the_option_description():
     second line (``15×`` / ``Free``); every other row and every other account has no description."""
     view = ModelPickerView(
         providers=[{
-            "slug": "nous", "name": "Nous Portal", "models": ["example/model-b", "example/model-free:free"],
+            "slug": "nous", "name": "OCADE Managed", "models": ["example/model-b", "example/model-free:free"],
             "total_models": 2, "is_current": True,
             "model_labels": {"example/model-b": "15×"},
         }],

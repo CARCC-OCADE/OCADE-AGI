@@ -1,4 +1,4 @@
-"""Background keepalive for long-lived Nous Portal sessions."""
+"""Background keepalive for long-lived OCADE Managed sessions."""
 
 from __future__ import annotations
 
@@ -9,12 +9,12 @@ from typing import Optional
 
 from ocade_cli.auth import (
     ACCESS_TOKEN_REFRESH_SKEW_SECONDS,
-    NOUS_INVOKE_JWT_MIN_TTL_SECONDS,
+    OCADE_INVOKE_JWT_MIN_TTL_SECONDS,
     AuthError,
     _agent_key_is_usable,
     _is_expiring,
     get_provider_auth_state,
-    resolve_nous_runtime_credentials,
+    resolve_ocade_runtime_credentials,
 )
 
 logger = logging.getLogger(__name__)
@@ -26,12 +26,12 @@ logger = logging.getLogger(__name__)
 # 2. The refresh must fire while the tick can still act on it: refresh triggers only within a skew
 #    window of expiry, so the keepalive widens that window to "will this credential outlive my
 #    next tick?" instead of the request path's 120s. Ticking faster alone never closes the gap.
-NOUS_AUTH_KEEPALIVE_INTERVAL_SECONDS = 15 * 60
-NOUS_AUTH_KEEPALIVE_MIN_INTERVAL_SECONDS = 60
+OCADE_AUTH_KEEPALIVE_INTERVAL_SECONDS = 15 * 60
+OCADE_AUTH_KEEPALIVE_MIN_INTERVAL_SECONDS = 60
 # Ticks per credential lifetime: four keeps refresh comfortably ahead of expiry without chatter.
-NOUS_AUTH_KEEPALIVE_TICKS_PER_LIFETIME = 4
-NOUS_AUTH_KEEPALIVE_INITIAL_DELAY_SECONDS = 60
-NOUS_AUTH_KEEPALIVE_INTERVAL_CONFIG_KEY = "keepalive_interval_seconds"
+OCADE_AUTH_KEEPALIVE_TICKS_PER_LIFETIME = 4
+OCADE_AUTH_KEEPALIVE_INITIAL_DELAY_SECONDS = 60
+OCADE_AUTH_KEEPALIVE_INTERVAL_CONFIG_KEY = "keepalive_interval_seconds"
 
 _keepalive_lock = threading.Lock()
 _keepalive_stop = threading.Event()
@@ -42,12 +42,12 @@ def _timeout_seconds(value: Optional[float]) -> float:
     if value is not None:
         return float(value)
     try:
-        return float(os.getenv("OCADE_NOUS_TIMEOUT_SECONDS", "15"))
+        return float(os.getenv("OCADE_TIMEOUT_SECONDS", "15"))
     except (TypeError, ValueError):
         return 15.0
 
 
-def _nous_config() -> dict:
+def _ocade_config() -> dict:
     """The ``nous:`` section of config.yaml, or {} on any failure (config loader imported lazily)."""
     try:
         from ocade_cli.config import load_config
@@ -59,29 +59,29 @@ def _nous_config() -> dict:
 
 
 def _interval_seconds(value: Optional[int]) -> int:
-    """Tick interval: explicit argument, then ``nous.keepalive_interval_seconds`` in config.yaml,
+    """Tick interval: explicit argument, then ``ocade.keepalive_interval_seconds`` in config.yaml,
     then the module default. Non-positive disables the keepalive thread (the documented way off).
     """
     if value is not None:
         try:
             return int(value)
         except (TypeError, ValueError):
-            return NOUS_AUTH_KEEPALIVE_INTERVAL_SECONDS
-    raw = _nous_config().get(NOUS_AUTH_KEEPALIVE_INTERVAL_CONFIG_KEY)
+            return OCADE_AUTH_KEEPALIVE_INTERVAL_SECONDS
+    raw = _ocade_config().get(OCADE_AUTH_KEEPALIVE_INTERVAL_CONFIG_KEY)
     if raw is None or (isinstance(raw, str) and not raw.strip()):
-        return NOUS_AUTH_KEEPALIVE_INTERVAL_SECONDS
+        return OCADE_AUTH_KEEPALIVE_INTERVAL_SECONDS
     try:
         return int(float(raw))
     except (TypeError, ValueError):
         logger.warning(
-            "Ignoring invalid nous.%s=%r; using %ds",
-            NOUS_AUTH_KEEPALIVE_INTERVAL_CONFIG_KEY, raw, NOUS_AUTH_KEEPALIVE_INTERVAL_SECONDS,
+            "Ignoring invalid ocade.%s=%r; using %ds",
+            OCADE_AUTH_KEEPALIVE_INTERVAL_CONFIG_KEY, raw, OCADE_AUTH_KEEPALIVE_INTERVAL_SECONDS,
         )
-        return NOUS_AUTH_KEEPALIVE_INTERVAL_SECONDS
+        return OCADE_AUTH_KEEPALIVE_INTERVAL_SECONDS
 
 
 def _observed_lifetime_seconds() -> Optional[int]:
-    """Server-issued lifetime (seconds) of the current Nous credentials; the shorter of the access
+    """Server-issued lifetime (seconds) of the current OCADE credentials; the shorter of the access
     token and the invoke agent key governs. None when nothing usable is stored.
     """
     state = get_provider_auth_state("nous") or {}
@@ -100,8 +100,8 @@ def _tick_seconds(configured_interval: int, lifetime: Optional[int]) -> int:
     """Tick fast enough to refresh several times per credential lifetime."""
     if not lifetime or lifetime <= 0:
         return configured_interval
-    derived = lifetime // NOUS_AUTH_KEEPALIVE_TICKS_PER_LIFETIME
-    return max(NOUS_AUTH_KEEPALIVE_MIN_INTERVAL_SECONDS, min(configured_interval, derived))
+    derived = lifetime // OCADE_AUTH_KEEPALIVE_TICKS_PER_LIFETIME
+    return max(OCADE_AUTH_KEEPALIVE_MIN_INTERVAL_SECONDS, min(configured_interval, derived))
 
 
 def _refresh_horizon_seconds(tick_seconds: int, floor_seconds: int) -> int:
@@ -117,21 +117,21 @@ def _entry_state(entry: object) -> dict:
 
 def _refresh_selected_pool_entry(*, min_key_ttl_seconds: int, min_access_ttl_seconds: Optional[int] = None) -> Optional[bool]:
     """Refresh the current pool entry when stale. True = usable/refreshed; False = pool exists but
-    no usable entry; None = no Nous pool.
+    no usable entry; None = no OCADE pool.
     """
     try:
         from agent.credential_pool import load_pool
 
         pool = load_pool("nous")
     except Exception as exc:
-        logger.debug("Nous auth keepalive: credential pool unavailable: %s", exc)
+        logger.debug("OCADE auth keepalive: credential pool unavailable: %s", exc)
         return None
     if not pool or not pool.has_credentials():
         return None
     try:
         entry = pool.select()
     except Exception as exc:
-        logger.debug("Nous auth keepalive: credential pool selection failed: %s", exc)
+        logger.debug("OCADE auth keepalive: credential pool selection failed: %s", exc)
         return False
     if entry is None:
         return False
@@ -142,15 +142,15 @@ def _refresh_selected_pool_entry(*, min_key_ttl_seconds: int, min_access_ttl_sec
     if access_expiring or not key_usable:
         if pool.try_refresh_current() is None:
             return False
-        logger.debug("Nous auth keepalive: refreshed credential pool entry")
+        logger.debug("OCADE auth keepalive: refreshed credential pool entry")
     return True
 
 
-def refresh_nous_auth_keepalive_once(
-    *, min_key_ttl_seconds: int = NOUS_INVOKE_JWT_MIN_TTL_SECONDS,
+def refresh_ocade_auth_keepalive_once(
+    *, min_key_ttl_seconds: int = OCADE_INVOKE_JWT_MIN_TTL_SECONDS,
     min_access_ttl_seconds: Optional[int] = None, timeout_seconds: Optional[float] = None,
 ) -> bool:
-    """Refresh Nous auth once if credentials are configured (pool entry first, then singleton state)."""
+    """Refresh OCADE auth once if credentials are configured (pool entry first, then singleton state)."""
     # This runs in a bare daemon thread, so it does not inherit a request's ContextVars. Once a
     # gateway multiplexes profiles, even the launch profile must bind its own scope before a
     # credential read; otherwise the fail-closed routing reader warns on every tick.
@@ -165,7 +165,7 @@ def refresh_nous_auth_keepalive_once(
         state = get_provider_auth_state("nous")
         if not state:
             return False
-        # Mid-life twin of start_nous_auth_keepalive's guard (a guest minted after the thread
+        # Mid-life twin of start_ocade_auth_keepalive's guard (a guest minted after the thread
         # started): its tokens are minted on demand, and an inference mint here would put a guest
         # who only uses connectors through the free-inference challenge every tick.
         from ocade_cli.anon_auth import is_guest_state
@@ -176,14 +176,14 @@ def refresh_nous_auth_keepalive_once(
             # desktop (so it can clear before a token is needed) but never waited on here.
             from ocade_cli.anon_challenge import background_caller
             with background_caller():
-                resolve_nous_runtime_credentials(timeout_seconds=_timeout_seconds(timeout_seconds))
-            logger.debug("Nous auth keepalive: refreshed singleton auth state")
+                resolve_ocade_runtime_credentials(timeout_seconds=_timeout_seconds(timeout_seconds))
+            logger.debug("OCADE auth keepalive: refreshed singleton auth state")
             return True
         except Exception as exc:
             if isinstance(exc, AuthError) and exc.relogin_required:
-                logger.info("Nous auth keepalive requires re-login: %s", exc)
+                logger.info("OCADE auth keepalive requires re-login: %s", exc)
             else:
-                logger.debug("Nous auth keepalive failed: %s", exc)
+                logger.debug("OCADE auth keepalive failed: %s", exc)
             return False
 
 
@@ -198,19 +198,19 @@ def _keepalive_loop(
         # stale in exactly the case the keepalive exists to cover.
         tick = _tick_seconds(interval_seconds, _observed_lifetime_seconds())
         horizon = _refresh_horizon_seconds(tick, min_key_ttl_seconds)
-        refresh_nous_auth_keepalive_once(
+        refresh_ocade_auth_keepalive_once(
             min_key_ttl_seconds=horizon, min_access_ttl_seconds=horizon, timeout_seconds=timeout_seconds
         )
         stop_event.wait(tick)
 
 
-def start_nous_auth_keepalive(
+def start_ocade_auth_keepalive(
     *, interval_seconds: Optional[int] = None,
-    initial_delay_seconds: int = NOUS_AUTH_KEEPALIVE_INITIAL_DELAY_SECONDS,
-    min_key_ttl_seconds: int = NOUS_INVOKE_JWT_MIN_TTL_SECONDS, timeout_seconds: Optional[float] = None,
+    initial_delay_seconds: int = OCADE_AUTH_KEEPALIVE_INITIAL_DELAY_SECONDS,
+    min_key_ttl_seconds: int = OCADE_INVOKE_JWT_MIN_TTL_SECONDS, timeout_seconds: Optional[float] = None,
 ) -> Optional[threading.Thread]:
-    """Start the process-wide Nous auth keepalive thread (idempotent; None when disabled)."""
-    # Free-tier handoff retries run in every long-lived Nous process, guest or not and keepalive or
+    """Start the process-wide OCADE auth keepalive thread (idempotent; None when disabled)."""
+    # Free-tier handoff retries run in every long-lived OCADE process, guest or not and keepalive or
     # not: a CLI sign-in in another process may have left a move this one has to finish.
     from ocade_cli.guest_handoff import start_worker
     start_worker()
@@ -222,7 +222,7 @@ def start_nous_auth_keepalive(
     from ocade_cli.anon_auth import is_guest_state
     try:
         if is_guest_state(get_provider_auth_state("nous")):
-            logger.debug("Nous auth keepalive skipped: free tier has no refresh token")
+            logger.debug("OCADE auth keepalive skipped: free tier has no refresh token")
             return None
     except Exception:
         pass
@@ -232,7 +232,7 @@ def start_nous_auth_keepalive(
             return _keepalive_thread
         _keepalive_stop.clear()
         _keepalive_thread = threading.Thread(
-            target=_keepalive_loop, args=(_keepalive_stop,), daemon=True, name="nous-auth-keepalive",
+            target=_keepalive_loop, args=(_keepalive_stop,), daemon=True, name="ocade-auth-keepalive",
             kwargs={
                 "interval_seconds": int(interval_seconds),
                 "initial_delay_seconds": max(0, int(initial_delay_seconds)),
@@ -241,11 +241,11 @@ def start_nous_auth_keepalive(
             },
         )
         _keepalive_thread.start()
-        logger.debug("Nous auth keepalive started")
+        logger.debug("OCADE auth keepalive started")
         return _keepalive_thread
 
 
-def stop_nous_auth_keepalive(timeout: float = 5.0) -> None:
+def stop_ocade_auth_keepalive(timeout: float = 5.0) -> None:
     """Stop the keepalive thread. Intended for graceful shutdown/tests."""
     from ocade_cli.guest_handoff import stop_worker
     stop_worker(timeout)

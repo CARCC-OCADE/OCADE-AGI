@@ -5,8 +5,8 @@ prompt: the prompt-token delta of a request carrying a ~400-token reasoning trac
 byte-identical request without it, plus a canary-recall question. Stdlib HTTP only; it measures
 the WIRE, not Ocade. See README.md for the method and how to read the matrix.
 
-    python evals/reasoning_replay/harness.py models --route nous
-    python evals/reasoning_replay/harness.py run --route nous --models x-ai/grok-4.7 --out DIR
+    python evals/reasoning_replay/harness.py models --route ocade
+    python evals/reasoning_replay/harness.py run --route ocade --models x-ai/grok-4.7 --out DIR
     python evals/reasoning_replay/harness.py run --route custom --kind chat \\
         --base-url https://api.deepseek.com/v1 --key-env DEEPSEEK_API_KEY --models deepseek-chat --out DIR
     python evals/reasoning_replay/harness.py report --out DIR
@@ -30,9 +30,9 @@ HOME = Path(os.environ.get("OCADE_HOME") or Path.home() / ".ocade")
 AUTH_JSON = HOME / "auth.json"
 DOTENV = HOME / ".env"
 
-# name -> (kind, base_url, credential source). "nous-auth" reads auth.json at call time.
+# name -> (kind, base_url, credential source). "ocade-auth" reads auth.json at call time.
 ROUTES = {
-    "nous": ("chat", "https://inference-api.carcc.com/v1", "nous-auth"),
+    "nous": ("chat", "https://inference-api.carcc.com/v1", "ocade-auth"),
     "openai-chat": ("chat", "https://api.openai.com/v1", "OPENAI_API_KEY"),
     "openai-responses": ("responses", "https://api.openai.com/v1", "OPENAI_API_KEY"),
     "xai-chat": ("chat", "https://api.x.ai/v1", "XAI_API_KEY"),
@@ -110,7 +110,7 @@ def _dotenv() -> dict:
     return env
 
 
-def _nous_key() -> str:
+def _ocade_key() -> str:
     n = (json.loads(AUTH_JSON.read_text(encoding="utf-8-sig")).get("providers") or {}).get("nous") or {}
     return n.get("agent_key") or n.get("access_token") or ""
 
@@ -144,8 +144,8 @@ class Client:
         self.budget, self.prices, self.env = budget, prices, _dotenv()
 
     def _key(self) -> str:
-        if self.cred == "nous-auth":
-            return _nous_key()
+        if self.cred == "ocade-auth":
+            return _ocade_key()
         return os.environ.get(self.cred) or self.env.get(self.cred, "") if self.cred else ""
 
     def post(self, path: str, body: dict, model: str, tag: str) -> tuple[int, dict, float]:
@@ -155,7 +155,7 @@ class Client:
         status, j = 0, {}
         for attempt in range(6):
             key = self._key()
-            if self.cred == "nous-auth" and key == last_key:
+            if self.cred == "ocade-auth" and key == last_key:
                 time.sleep(15)  # live install rotates the key; give it a chance, then re-read
                 key = self._key()
             url = self.base + path
@@ -178,7 +178,7 @@ class Client:
                 j = {"_raw": raw[:2000]}
             if isinstance(j, list):  # Gemini wraps some errors in a one-element list
                 j = j[0] if j and isinstance(j[0], dict) else {"_raw": raw[:2000]}
-            if status == 401 and self.cred == "nous-auth" and last_key is None:
+            if status == 401 and self.cred == "ocade-auth" and last_key is None:
                 last_key = key
                 continue
             if status in (0, 429, 500, 502, 503, 504, 529) and attempt < 5:
@@ -691,14 +691,14 @@ def read_calls(out: Path) -> list:
 
 # ---------------------------------------------------------------- models / prices
 
-def nous_catalog() -> list:
+def ocade_catalog() -> list:
     req = urllib.request.Request("https://inference-api.carcc.com/v1/models",
-                                 headers={"Authorization": "Bearer " + _nous_key()})
+                                 headers={"Authorization": "Bearer " + _ocade_key()})
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read())["data"]
 
 
-def nous_selection(catalog: list) -> tuple[list, list]:
+def ocade_selection(catalog: list) -> tuple[list, list]:
     """Reasoning-capable, text-out, non-alias, non-batch ids sorted by output price; plus skips."""
     keep, skip = [], []
     for m in catalog:
@@ -945,7 +945,7 @@ def main() -> None:
     a = ap.parse_args()
 
     if a.cmd == "models":
-        keep, skip = nous_selection(nous_catalog())
+        keep, skip = ocade_selection(ocade_catalog())
         print(json.dumps({"test": keep, "skip": skip}, indent=1))
         return
     out = Path(a.out)
@@ -959,15 +959,15 @@ def main() -> None:
     else:
         kind, base, cred = ROUTES[a.route]
         base, cred = a.base_url or base, a.key_env or cred
-    catalog = nous_catalog() if (a.route == "nous" or a.models.startswith("portal")) else []
+    catalog = ocade_catalog() if (a.route == "nous" or a.models.startswith("portal")) else []
     if not catalog:
         try:
-            catalog = nous_catalog()  # used only as a price table for vendor ids
+            catalog = ocade_catalog()  # used only as a price table for vendor ids
         except (urllib.error.URLError, OSError, ValueError, KeyError):
             catalog = []
     models = [x for x in a.models.split(",") if x]
     if a.models.startswith("portal"):
-        sel, _ = nous_selection(catalog)
+        sel, _ = ocade_selection(catalog)
         cap = float(a.models.split(":", 1)[1]) if ":" in a.models else 1e9
         prices = {m["id"]: float((m.get("pricing") or {}).get("completion") or 0) * 1e6 for m in catalog}
         models = [x for x in sel if prices.get(x, 0) <= cap]

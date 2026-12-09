@@ -69,7 +69,7 @@ export const enCatalog: CatalogTranslations = {
   tierLabels: { official: 'Official', verified: 'Verified', community: 'Community' },
   tiers: {
     official: { title: 'Official Plugins', blurb: 'Built and maintained by CARCC.' },
-    verified: { title: 'Verified Plugins', blurb: 'From the company behind the integration, verified by Nous.' }
+    verified: { title: 'Verified Plugins', blurb: 'From the company behind the integration, verified by OCADE.' }
   },
   moreToExplore: 'More to explore',
   moreToExploreBlurb: 'Smaller corners of the catalog, all in one place.',

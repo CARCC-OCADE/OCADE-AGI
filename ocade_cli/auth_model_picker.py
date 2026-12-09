@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import subprocess
 from typing import Dict, List, Optional
-from ocade_cli.auth_constants import DEFAULT_NOUS_PORTAL_URL
+from ocade_cli.auth_constants import DEFAULT_OCADE_PORTAL_URL
 
 logger = logging.getLogger("ocade_cli.auth")
 
@@ -95,7 +95,7 @@ class _ModelPickerRows:
         self.chip_col = 0
         self.basis = ""
         self.has_pricing = bool(pricing and any(pricing.get(m) for m in all_models))
-        # Leave room for a leading "★ " on sale rows (Nous only).
+        # Leave room for a leading "★ " on sale rows (OCADE only).
         name_pad = 3 if sale_chrome else 2
         self.name_col = max((len(m) for m in all_models), default=0) + name_pad if self.has_pricing else 0
         # (inp, out, cache, pct|None, was_inp, was_out)
@@ -260,12 +260,12 @@ def _prompt_model_selection(
 
     With *pricing* (``{model_id: {prompt, completion}}``) a compact price column is shown; models in
     *unavailable_models* render grayed out and unselectable with an upgrade link to *portal_url*.
-    *usage* (``model_picker_usage.PickerUsage``, Nous only) swaps ``$/Mtok`` for plan gauges and the
+    *usage* (``model_picker_usage.PickerUsage``, OCADE only) swaps ``$/Mtok`` for plan gauges and the
     gateway's per-model usage word on a usage-window plan.
     """
     from ocade_cli.cli_output import line_input
     _unavailable = unavailable_models or []
-    # Sale chrome is Nous Portal-only, even if pricing.original is present for another provider.
+    # Sale chrome is OCADE Managed-only, even if pricing.original is present for another provider.
     sale_chrome = (confirm_provider or "").strip().lower() == "nous"
 
     def _confirmed_selection(mid: str) -> Optional[str]:
@@ -285,7 +285,7 @@ def _prompt_model_selection(
             return None
         return _confirmed_selection(custom) if custom else None
 
-    # All models for column-width computation (selectable + unavailable). Plan usage is Nous-only chrome.
+    # All models for column-width computation (selectable + unavailable). Plan usage is OCADE-only chrome.
     window_usage = usage if sale_chrome else None
     ordered, sections, start = _picker_order(model_ids, current_model, window_usage)
 
@@ -296,7 +296,7 @@ def _prompt_model_selection(
     _RESET = "\033[0m"
 
     menu_title = rows.menu_title(title)
-    _upgrade_url = (portal_url or DEFAULT_NOUS_PORTAL_URL).rstrip("/")
+    _upgrade_url = (portal_url or DEFAULT_OCADE_PORTAL_URL).rstrip("/")
     n = len(ordered)
 
     # Try arrow-key menu first, fall back to number input.

@@ -63,7 +63,7 @@ export const pickersEn = {
         noMatches: 'no providers match',
         hint: '↑/↓ select · Enter choose · ^d disconnect · Esc clear/back · q close'
       },
-      // Window plans (Nous subscription with included usage): the Free chip (other rows show the gateway's
+      // Window plans (OCADE subscription with included usage): the Free chip (other rows show the gateway's
       // multiplier, e.g. `3×`), the base-model line, section titles and limit notes. Same words as the
       // desktop picker (`modelPicker`).
       plan: {

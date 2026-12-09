@@ -1,11 +1,11 @@
-"""Regression tests for Nous Portal inference_base_url host-allowlist validation.
+"""Regression tests for OCADE Managed inference_base_url host-allowlist validation.
 
 A poisoned ``inference_base_url`` from a Portal refresh response (network
 MITM, malicious response injection) would otherwise be persisted to
 auth.json and forwarded with the user's legitimate invoke JWT
 bearer on every subsequent proxy request, exfiltrating their inference
 budget and opening a response-injection channel into the IDE / chat
-client. ``_validate_nous_inference_url_from_network()`` blocks any URL
+client. ``_validate_ocade_inference_url_from_network()`` blocks any URL
 outside the allowlist at the source.
 
 These tests verify:
@@ -14,7 +14,7 @@ These tests verify:
 2. Each of the two NETWORK call sites in ``auth.py`` calls the validator
    rather than the unrestricted ``_optional_base_url`` helper.
 3. The proxy adapter applies the validator as belt-and-suspenders.
-4. The env-var override path (``NOUS_INFERENCE_BASE_URL``) is NOT
+4. The env-var override path (``OCADE_INFERENCE_BASE_URL``) is NOT
    gated by the validator — that's the documented dev/staging escape
    hatch.
 """
@@ -24,8 +24,8 @@ from __future__ import annotations
 import logging
 
 from ocade_cli.auth import (
-    DEFAULT_NOUS_INFERENCE_URL,
-    _validate_nous_inference_url_from_network,
+    DEFAULT_OCADE_INFERENCE_URL,
+    _validate_ocade_inference_url_from_network,
 )
 
 class TestValidatorRules:
@@ -33,13 +33,13 @@ class TestValidatorRules:
     def test_attacker_host_rejected(self, caplog):
         with caplog.at_level(logging.WARNING, logger="ocade_cli.auth"):
             assert (
-                _validate_nous_inference_url_from_network("https://attacker.com/v1")
+                _validate_ocade_inference_url_from_network("https://attacker.com/v1")
                 is None
             )
         assert any("attacker.com" in rec.message for rec in caplog.records)
 
     def test_default_inference_url_is_in_allowlist(self):
-        """Sanity check: DEFAULT_NOUS_INFERENCE_URL must itself validate.
+        """Sanity check: DEFAULT_OCADE_INFERENCE_URL must itself validate.
 
         If anyone retargets the default away from
         ``inference-api.nousresearch.com``, they MUST update the allowlist
@@ -47,8 +47,8 @@ class TestValidatorRules:
         Portal's own legitimate default and break every install.
         """
         assert (
-            _validate_nous_inference_url_from_network(DEFAULT_NOUS_INFERENCE_URL)
-            == DEFAULT_NOUS_INFERENCE_URL.rstrip("/")
+            _validate_ocade_inference_url_from_network(DEFAULT_OCADE_INFERENCE_URL)
+            == DEFAULT_OCADE_INFERENCE_URL.rstrip("/")
         )
 
 class TestCallSiteWiring:
@@ -57,10 +57,10 @@ class TestCallSiteWiring:
     These are not behaviour-end-to-end tests (the surrounding code is
     several hundred lines per site with extensive HTTP mocking
     requirements). They're text-grep contracts: if anyone replaces
-    ``_validate_nous_inference_url_from_network`` with the un-validated
+    ``_validate_ocade_inference_url_from_network`` with the un-validated
     ``_optional_base_url`` again, the test catches it.
 
-    Each site lives inside ``resolve_nous_runtime_credentials`` and one
+    Each site lives inside ``resolve_ocade_runtime_credentials`` and one
     helper (``_extend_state_from_refresh``). The shape we guard against
     is ``<helper>_url = _optional_base_url(<payload>.get("inference_base_url"))``
     — that's what the unsafe pre-fix code looked like, and the only
@@ -69,19 +69,19 @@ class TestCallSiteWiring:
     """
 
     def _read_auth_source(self):
-        # The Nous refresh sites live in auth_nous.py (split out of auth.py);
+        # The OCADE refresh sites live in auth_ocade.py (split out of auth.py);
         # read both so the guard tolerates relocation but still fires on deletion.
         import ocade_cli.auth as _auth_mod
-        import ocade_cli.auth_nous as _nous_mod
+        import ocade_cli.auth_ocade as _ocade_mod
         from pathlib import Path
         return "".join(
-            Path(m.__file__).read_text(encoding="utf-8") for m in (_auth_mod, _nous_mod)
+            Path(m.__file__).read_text(encoding="utf-8") for m in (_auth_mod, _ocade_mod)
         )
 
 class TestEnvOverrideNotGated:
     """The documented dev/staging env-var override must keep working.
 
-    ``NOUS_INFERENCE_BASE_URL`` is read by ``resolve_nous_runtime_credentials``
+    ``OCADE_INFERENCE_BASE_URL`` is read by ``resolve_ocade_runtime_credentials``
     via ``os.getenv`` — that path doesn't pass through the validator
     (env values are trusted because the user set them themselves).
     Verify the env-var read site does NOT consult the validator, so a
@@ -99,27 +99,27 @@ class TestHealsPoisonedStoredValue:
     ``if refreshed_url:`` and otherwise left the poisoned value in place,
     so the "falling back to default" warning was logged but never
     actually took effect — every subsequent call kept hitting the dead
-    staging endpoint (real incident: opus-4.8 routed to nous, nous pinned
+    staging endpoint (real incident: opus-4.8 routed to ocade, ocade pinned
     to staging, every request + the aux compression call 401'd).
     """
 
     def test_refresh_resets_rejected_url_to_default(self, monkeypatch):
         from ocade_cli import auth
-        import ocade_cli.auth_nous as ocade_cli_auth_nous
+        import ocade_cli.auth_ocade as ocade_cli_auth_ocade
 
         poisoned = "https://stg-inference-api.nousresearch.com/v1"
         state = {
             "access_token": "tok",
             "refresh_token": "rtok",
             "client_id": "ocade-cli",
-            "portal_base_url": auth.DEFAULT_NOUS_PORTAL_URL,
+            "portal_base_url": auth.DEFAULT_OCADE_PORTAL_URL,
             "inference_base_url": poisoned,
         }
 
         # Force the refresh branch and return another rejected (staging) URL,
         # exercising the validator-returns-None heal path.
-        monkeypatch.setattr(auth, "_nous_invoke_jwt_status", lambda *a, **k: "needs_refresh")
-        monkeypatch.setattr(ocade_cli_auth_nous, "_nous_invoke_jwt_status", lambda *a, **k: "needs_refresh")
+        monkeypatch.setattr(auth, "_ocade_invoke_jwt_status", lambda *a, **k: "needs_refresh")
+        monkeypatch.setattr(ocade_cli_auth_ocade, "_ocade_invoke_jwt_status", lambda *a, **k: "needs_refresh")
         monkeypatch.setattr(
             auth,
             "_refresh_access_token",
@@ -131,7 +131,7 @@ class TestHealsPoisonedStoredValue:
             },
         )
         monkeypatch.setattr(
-            ocade_cli_auth_nous,
+            ocade_cli_auth_ocade,
             "_refresh_access_token",
             lambda **k: {
                 "access_token": "newtok",
@@ -141,20 +141,20 @@ class TestHealsPoisonedStoredValue:
             },
         )
         # Skip the JWT usability assertions (orthogonal to URL healing).
-        monkeypatch.setattr(auth, "_assert_nous_inference_jwt_usable", lambda *a, **k: None)
-        monkeypatch.setattr(ocade_cli_auth_nous, "_assert_nous_inference_jwt_usable", lambda *a, **k: None)
-        monkeypatch.setattr(auth, "_select_nous_invoke_jwt", lambda *a, **k: None)
-        monkeypatch.setattr(ocade_cli_auth_nous, "_select_nous_invoke_jwt", lambda *a, **k: None)
+        monkeypatch.setattr(auth, "_assert_ocade_inference_jwt_usable", lambda *a, **k: None)
+        monkeypatch.setattr(ocade_cli_auth_ocade, "_assert_ocade_inference_jwt_usable", lambda *a, **k: None)
+        monkeypatch.setattr(auth, "_select_ocade_invoke_jwt", lambda *a, **k: None)
+        monkeypatch.setattr(ocade_cli_auth_ocade, "_select_ocade_invoke_jwt", lambda *a, **k: None)
 
-        result = auth.refresh_nous_oauth_from_state(state, force_refresh=True)
+        result = auth.refresh_ocade_oauth_from_state(state, force_refresh=True)
 
-        assert result["inference_base_url"] == auth.DEFAULT_NOUS_INFERENCE_URL, (
+        assert result["inference_base_url"] == auth.DEFAULT_OCADE_INFERENCE_URL, (
             "rejected Portal URL must heal to the production default, "
             f"got {result['inference_base_url']!r}"
         )
 
 class TestEnvOverrideWins:
-    """``NOUS_INFERENCE_BASE_URL`` must win over the stored value for the
+    """``OCADE_INFERENCE_BASE_URL`` must win over the stored value for the
     URL used to build the inference client / returned to callers.
 
     This is the documented dev/staging escape hatch. The breakage it
@@ -171,12 +171,12 @@ class TestEnvOverrideWins:
     STAGING = "https://stg-inference-api.nousresearch.com/v1"
 
     def _patch_no_refresh(self, monkeypatch, auth, state):
-        import ocade_cli.auth_nous as ocade_cli_auth_nous
+        import ocade_cli.auth_ocade as ocade_cli_auth_ocade
         import contextlib
 
         # No refresh fires: the stored access token is a usable invoke JWT.
-        monkeypatch.setattr(auth, "_nous_invoke_jwt_status", lambda *a, **k: None)
-        monkeypatch.setattr(ocade_cli_auth_nous, "_nous_invoke_jwt_status", lambda *a, **k: None)
+        monkeypatch.setattr(auth, "_ocade_invoke_jwt_status", lambda *a, **k: None)
+        monkeypatch.setattr(ocade_cli_auth_ocade, "_ocade_invoke_jwt_status", lambda *a, **k: None)
         monkeypatch.setattr(
             auth, "_auth_store_lock", lambda *a, **k: contextlib.nullcontext()
         )
@@ -190,22 +190,22 @@ class TestEnvOverrideWins:
         monkeypatch.setattr(auth, "_save_provider_state", lambda *a, **k: None)
         monkeypatch.setattr(auth, "_save_provider_state_to_source", lambda *a, **k: None)
         monkeypatch.setattr(auth, "_save_auth_store", lambda *a, **k: None)
-        monkeypatch.setattr(auth, "_write_shared_nous_state", lambda *a, **k: None)
-        monkeypatch.setattr(ocade_cli_auth_nous, "_write_shared_nous_state", lambda *a, **k: None)
-        monkeypatch.setattr(auth, "_sync_nous_pool_from_auth_store", lambda *a, **k: None)
-        monkeypatch.setattr(ocade_cli_auth_nous, "_sync_nous_pool_from_auth_store", lambda *a, **k: None)
+        monkeypatch.setattr(auth, "_write_shared_ocade_state", lambda *a, **k: None)
+        monkeypatch.setattr(ocade_cli_auth_ocade, "_write_shared_ocade_state", lambda *a, **k: None)
+        monkeypatch.setattr(auth, "_sync_ocade_pool_from_auth_store", lambda *a, **k: None)
+        monkeypatch.setattr(ocade_cli_auth_ocade, "_sync_ocade_pool_from_auth_store", lambda *a, **k: None)
         monkeypatch.setattr(auth, "_resolve_verify", lambda *a, **k: True)
-        monkeypatch.setattr(auth, "_assert_nous_inference_jwt_usable", lambda *a, **k: None)
-        monkeypatch.setattr(ocade_cli_auth_nous, "_assert_nous_inference_jwt_usable", lambda *a, **k: None)
-        monkeypatch.setattr(auth, "_select_nous_invoke_jwt", lambda *a, **k: None)
-        monkeypatch.setattr(ocade_cli_auth_nous, "_select_nous_invoke_jwt", lambda *a, **k: None)
+        monkeypatch.setattr(auth, "_assert_ocade_inference_jwt_usable", lambda *a, **k: None)
+        monkeypatch.setattr(ocade_cli_auth_ocade, "_assert_ocade_inference_jwt_usable", lambda *a, **k: None)
+        monkeypatch.setattr(auth, "_select_ocade_invoke_jwt", lambda *a, **k: None)
+        monkeypatch.setattr(ocade_cli_auth_ocade, "_select_ocade_invoke_jwt", lambda *a, **k: None)
 
     def _base_state(self, auth, stored):
         return {
             "access_token": "tok",
             "refresh_token": "rtok",
             "client_id": "ocade-cli",
-            "portal_base_url": auth.DEFAULT_NOUS_PORTAL_URL,
+            "portal_base_url": auth.DEFAULT_OCADE_PORTAL_URL,
             "inference_base_url": stored,
             "agent_key": "ak-123",
         }
@@ -215,13 +215,13 @@ class TestEnvOverrideWins:
         back into the stored state (auth.json)."""
         from ocade_cli import auth
 
-        state = self._base_state(auth, auth.DEFAULT_NOUS_INFERENCE_URL)
+        state = self._base_state(auth, auth.DEFAULT_OCADE_INFERENCE_URL)
         self._patch_no_refresh(monkeypatch, auth, state)
-        monkeypatch.setenv("NOUS_INFERENCE_BASE_URL", self.STAGING)
+        monkeypatch.setenv("OCADE_INFERENCE_BASE_URL", self.STAGING)
 
-        auth.resolve_nous_runtime_credentials()
+        auth.resolve_ocade_runtime_credentials()
 
-        assert state["inference_base_url"] == auth.DEFAULT_NOUS_INFERENCE_URL, (
+        assert state["inference_base_url"] == auth.DEFAULT_OCADE_INFERENCE_URL, (
             "env override leaked into persisted state — it must stay a "
             f"runtime overlay, got {state['inference_base_url']!r}"
         )
@@ -234,17 +234,17 @@ class TestEnvOverrideWins:
 
         state = self._base_state(auth, self.STAGING)
         self._patch_no_refresh(monkeypatch, auth, state)
-        monkeypatch.delenv("NOUS_INFERENCE_BASE_URL", raising=False)
+        monkeypatch.delenv("OCADE_INFERENCE_BASE_URL", raising=False)
 
-        result = auth.resolve_nous_runtime_credentials()
-        assert result["base_url"] == auth.DEFAULT_NOUS_INFERENCE_URL, (
+        result = auth.resolve_ocade_runtime_credentials()
+        assert result["base_url"] == auth.DEFAULT_OCADE_INFERENCE_URL, (
             "poisoned stored URL must heal to the production default on the "
             f"no-refresh read path, got {result['base_url']!r}"
         )
 
 class TestProxyAdapterEnvOverride:
-    """The Nous proxy adapter is the second chokepoint: it re-validates the
-    base_url returned by resolve_nous_runtime_credentials() against the prod
+    """The OCADE proxy adapter is the second chokepoint: it re-validates the
+    base_url returned by resolve_ocade_runtime_credentials() against the prod
     allowlist. That re-validation must not clobber a legitimate
-    NOUS_INFERENCE_BASE_URL staging override.
+    OCADE_INFERENCE_BASE_URL staging override.
     """

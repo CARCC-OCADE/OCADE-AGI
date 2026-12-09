@@ -1,11 +1,11 @@
-"""Tests for the get_nous_auth_status() process-level cache.
+"""Tests for the get_ocade_auth_status() process-level cache.
 
-The cache avoids re-validating Nous credentials on every menu paint —
+The cache avoids re-validating OCADE credentials on every menu paint —
 `ocade tools` → "All Platforms" used to fire ~31 OAuth refresh POSTs
 against portal.nousresearch.com during one render. The cache is keyed
 on auth.json path + mtime so profile switches stay isolated while
 login/logout flows invalidate naturally; tests and other writers can
-also call invalidate_nous_auth_status_cache().
+also call invalidate_ocade_auth_status_cache().
 """
 
 from __future__ import annotations
@@ -23,14 +23,14 @@ def _seed_auth_file(tmp_path):
     auth.write_text(json.dumps({"providers": {}}), encoding="utf-8")
     return auth
 
-def test_get_nous_auth_status_caches_consecutive_calls(tmp_path, monkeypatch):
+def test_get_ocade_auth_status_caches_consecutive_calls(tmp_path, monkeypatch):
     """A second call within the TTL skips re-computing the snapshot."""
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
     _seed_auth_file(tmp_path)
 
     from ocade_cli import auth as auth_mod
 
-    auth_mod.invalidate_nous_auth_status_cache()
+    auth_mod.invalidate_ocade_auth_status_cache()
 
     call_count = {"n": 0}
 
@@ -38,18 +38,18 @@ def test_get_nous_auth_status_caches_consecutive_calls(tmp_path, monkeypatch):
         call_count["n"] += 1
         return {"logged_in": False, "source": "auth_store", "call": call_count["n"]}
 
-    with patch.object(auth_mod, "_compute_nous_auth_status", side_effect=fake_compute):
-        first = auth_mod.get_nous_auth_status()
-        second = auth_mod.get_nous_auth_status()
-        third = auth_mod.get_nous_auth_status()
+    with patch.object(auth_mod, "_compute_ocade_auth_status", side_effect=fake_compute):
+        first = auth_mod.get_ocade_auth_status()
+        second = auth_mod.get_ocade_auth_status()
+        third = auth_mod.get_ocade_auth_status()
 
     assert call_count["n"] == 1, (
-        f"_compute_nous_auth_status was called {call_count['n']}× — "
+        f"_compute_ocade_auth_status was called {call_count['n']}× — "
         "cache is not deduplicating within TTL."
     )
     # Each call returns a copy so callers can't mutate the cached dict.
     assert first == second == third
     first["mutated"] = True
-    assert "mutated" not in auth_mod.get_nous_auth_status()
+    assert "mutated" not in auth_mod.get_ocade_auth_status()
 
-    auth_mod.invalidate_nous_auth_status_cache()
+    auth_mod.invalidate_ocade_auth_status_cache()

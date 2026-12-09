@@ -56,8 +56,8 @@ def test_named_errors_do_not_offer_anonymous_recovery(api_key, base_url, case):
 
 
 def guard_for(agent):
-    from agent.turn_api_call import nous_rate_limit_guard
-    return nous_rate_limit_guard(
+    from agent.turn_api_call import ocade_rate_limit_guard
+    return ocade_rate_limit_guard(
         agent, _retry=None, api_messages=[], messages=[], conversation_history=[],
         active_system_prompt="system", retry_count=0, compression_attempts=0, api_call_count=0,
     )
@@ -65,8 +65,8 @@ def guard_for(agent):
 
 def test_signing_in_does_not_inherit_anonymous_cooldown(tmp_path, monkeypatch):
     from agent.agent_runtime_helpers import extract_api_error_context
-    from agent.nous_rate_guard import clear_nous_rate_limit, nous_rate_limit_remaining, record_nous_rate_limit
-    from agent.turn_recovery import _is_genuine_nous_rate_limit
+    from agent.ocade_rate_guard import clear_ocade_rate_limit, ocade_rate_limit_remaining, record_ocade_rate_limit
+    from agent.turn_recovery import _is_genuine_ocade_rate_limit
 
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
     guest = agent_for(make_jwt(), WELCOME)
@@ -74,7 +74,7 @@ def test_signing_in_does_not_inherit_anonymous_cooldown(tmp_path, monkeypatch):
     error.status_code = 429
     error.body = {"status": 429, "message": "refused", "reason": "rate_limited", "retry_after": 600}
     classified = classify_api_error(error, provider="nous", base_url=WELCOME, api_key=guest.api_key)
-    assert _is_genuine_nous_rate_limit(guest, error, extract_api_error_context(error), classified)
+    assert _is_genuine_ocade_rate_limit(guest, error, extract_api_error_context(error), classified)
     blocked = guard_for(guest)
     assert blocked.action == "return"
     assert build_error_surface_from_result(blocked.result)["code"] == "free_tier_rate_limited"
@@ -82,18 +82,18 @@ def test_signing_in_does_not_inherit_anonymous_cooldown(tmp_path, monkeypatch):
     # Keep the old welcome URL deliberately: the changed credential owns the boundary.
     guest.api_key = make_jwt(account_tier="free", client_id="ocade-cli")
     assert guard_for(guest).action == "fallthrough"
-    record_nous_rate_limit(headers={"retry-after": "300"})
+    record_ocade_rate_limit(headers={"retry-after": "300"})
     named_blocked = guard_for(guest)
     assert named_blocked.action == "return"
     assert "free_tier" not in named_blocked.result
-    clear_nous_rate_limit()
-    assert nous_rate_limit_remaining() is None
-    assert nous_rate_limit_remaining(anonymous=True) > 0
+    clear_ocade_rate_limit()
+    assert ocade_rate_limit_remaining() is None
+    assert ocade_rate_limit_remaining(anonymous=True) > 0
 
 
 def _quota_429(agent, *, exhausted=True):
     from agent.agent_runtime_helpers import extract_api_error_context
-    from agent.turn_recovery import _is_genuine_nous_rate_limit
+    from agent.turn_recovery import _is_genuine_ocade_rate_limit
 
     error = Exception("rate limit")
     error.status_code = 429
@@ -103,7 +103,7 @@ def _quota_429(agent, *, exhausted=True):
         "x-ratelimit-remaining-requests": "80", "x-ratelimit-reset-requests": "12",
     })
     classified = classify_api_error(error, provider=agent.provider, base_url=agent.base_url, api_key=agent.api_key)
-    return _is_genuine_nous_rate_limit(agent, error, extract_api_error_context(error), classified)
+    return _is_genuine_ocade_rate_limit(agent, error, extract_api_error_context(error), classified)
 
 
 def test_free_model_limit_pins_the_subscription_and_clears_only_on_its_upgrade(monkeypatch):
@@ -113,7 +113,7 @@ def test_free_model_limit_pins_the_subscription_and_clears_only_on_its_upgrade(m
     # An account with no subscription is Free even if the picker only lists paid plans.
     payload = {"org": {"id": "org_acme"}, "current": None,
                "tiers": [{"tierId": "plus", "tierOrder": 1, "name": "Plus", "dollarsPerMonthDisplay": "20"}]}
-    monkeypatch.setattr("ocade_cli.nous_billing.get_subscription_state", lambda **_: payload)
+    monkeypatch.setattr("ocade_cli.ocade_billing.get_subscription_state", lambda **_: payload)
     agent = agent_for(make_jwt(account_tier="free", client_id="ocade-cli", org_id="org_acme"), NAMED)
     assert not _quota_429(agent, exhausted=False)  # upstream capacity
     assert guard_for(agent).action == "fallthrough"
@@ -151,37 +151,37 @@ def test_auxiliary_anonymous_cooldown_does_not_outlive_signing_in(tmp_path, monk
     """An anonymous cooldown marks the provider unhealthy only briefly: a named sign-in
     mid-cooldown must not inherit the anonymous allowance's wait."""
     import agent.auxiliary_client as aux
-    from agent.nous_rate_guard import record_nous_rate_limit
+    from agent.ocade_rate_guard import record_ocade_rate_limit
 
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
-    record_nous_rate_limit(headers={"retry-after": "600"}, anonymous=True)
+    record_ocade_rate_limit(headers={"retry-after": "600"}, anonymous=True)
     runtime = [make_jwt(), WELCOME]
-    monkeypatch.setattr(aux, "_read_nous_auth", dict)
-    monkeypatch.setattr(aux, "_resolve_nous_runtime_api", lambda **kw: tuple(runtime))
+    monkeypatch.setattr(aux, "_read_ocade_auth", dict)
+    monkeypatch.setattr(aux, "_resolve_ocade_runtime_api", lambda **kw: tuple(runtime))
     unhealthy = []
     monkeypatch.setattr(aux, "_mark_provider_unhealthy", lambda *a, **kw: unhealthy.append(kw.get("ttl")))
     client = object()
     monkeypatch.setattr(aux, "_create_openai_client", lambda **kw: client)
     monkeypatch.setattr(aux, "_aux_probe_active", lambda: True)
-    assert aux._try_nous() == (None, None)
+    assert aux._try_ocade() == (None, None)
     assert unhealthy and all(ttl <= 60 for ttl in unhealthy)
     runtime[:] = [make_jwt(account_tier="free", client_id="ocade-cli"), NAMED]
-    assert aux._try_nous()[0] is client
+    assert aux._try_ocade()[0] is client
 
 
 @pytest.mark.parametrize("tier", ["anonymous", "free"])
 def test_401_diagnostics_follow_request_identity_on_welcome_host(tier, capsys, monkeypatch):
     import agent.conversation_loop as loop
-    from agent.turn_recovery import _print_nous_401_diagnostics
+    from agent.turn_recovery import _print_ocade_401_diagnostics
 
-    monkeypatch.setattr(loop, "_print_nous_entitlement_guidance", lambda *a: False)
-    _print_nous_401_diagnostics(agent_for(make_jwt(account_tier=tier), WELCOME), Exception("unauthorized"))
+    monkeypatch.setattr(loop, "_print_ocade_entitlement_guidance", lambda *a: False)
+    _print_ocade_401_diagnostics(agent_for(make_jwt(account_tier=tier), WELCOME), Exception("unauthorized"))
     output = capsys.readouterr().out
     assert ("Ocade couldn't start a new one" in output) == (tier == "anonymous")
     assert ("ocade auth add nous" in output) == (tier != "anonymous")
 
 
-def test_anonymous_claim_does_not_classify_other_providers_as_nous():
+def test_anonymous_claim_does_not_classify_other_providers_as_ocade():
     error = Exception("refused")
     error.status_code = 429
     error.body = {"reason": "rate_limited", "retry_after": 600}

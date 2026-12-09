@@ -1,7 +1,7 @@
 """Strict tool-provider selection: the `ocade tools` choice always wins.
 
 Policy (owner decision): the provider string stored in config.yaml is what
-runs at call time. "nous" → managed Nous Tool Gateway only; a vendor name →
+runs at call time. "nous" → managed OCADE Tool Gateway only; a vendor name →
 that vendor direct with the user's own credentials; no key ever written →
 today's credential autodetect. Credential presence must NEVER select or
 reroute; a selected-but-broken provider produces an honest error naming the
@@ -22,7 +22,7 @@ from tools import tool_backend_helpers as tbh
 
 
 MANAGED = SimpleNamespace(
-    nous_user_token="managed-token",
+    ocade_user_token="managed-token",
     gateway_origin="https://gateway.nousresearch.com",
 )
 
@@ -47,11 +47,11 @@ class TestReadSelection:
         with self._with_raw({"image_gen": {"provider": "fal"}}):
             assert tbh.read_selection("image_gen") == "fal"
 
-    def test_nous_provider_returned(self):
+    def test_ocade_provider_returned(self):
         with self._with_raw({"image_gen": {"provider": "nous"}}):
             assert tbh.read_selection("image_gen") == "nous"
 
-    def test_legacy_use_gateway_true_maps_to_nous(self):
+    def test_legacy_use_gateway_true_maps_to_ocade(self):
         """Old configs stored use_gateway: true beside a vendor name — only
         the managed picker row ever wrote it, so it means 'nous'."""
         with self._with_raw({"video_gen": {"provider": "fal", "use_gateway": True}}):
@@ -99,7 +99,7 @@ class TestReadSelection:
 
 
 class TestImageFalStrictSelection:
-    def test_nous_selection_routes_managed_even_with_fal_key(self):
+    def test_ocade_selection_routes_managed_even_with_fal_key(self):
         from tools import image_generation_tool as it
 
         with patch.object(it, "read_selection", return_value="nous"), \
@@ -108,7 +108,7 @@ class TestImageFalStrictSelection:
             assert it._resolve_managed_fal_gateway() is MANAGED
         gw.assert_called_once_with("fal-queue")
 
-    def test_nous_selection_unentitled_raises_selection_error(self):
+    def test_ocade_selection_unentitled_raises_selection_error(self):
         from tools import image_generation_tool as it
 
         with patch.object(it, "read_selection", return_value="nous"), \
@@ -116,7 +116,7 @@ class TestImageFalStrictSelection:
              patch.object(it, "resolve_managed_tool_gateway", return_value=None):
             with pytest.raises(ValueError) as exc:
                 it._resolve_managed_fal_gateway()
-        assert "image_gen is configured to use nous" in str(exc.value)
+        assert "image_gen is configured to use ocade" in str(exc.value)
         assert "ocade tools" in str(exc.value)
 
     def test_fal_selection_missing_key_errors_without_managed_call(self):
@@ -173,7 +173,7 @@ class TestImageFalStrictSelection:
 
 
 class TestVideoFalStrictSelection:
-    def test_nous_selection_routes_managed_even_with_fal_key(self):
+    def test_ocade_selection_routes_managed_even_with_fal_key(self):
         from plugins.video_gen import fal as vf
 
         with patch("tools.tool_backend_helpers.read_selection", return_value="nous"), \
@@ -207,7 +207,7 @@ class TestVideoFalStrictSelection:
 
 
 class TestSttStrictSelection:
-    def test_nous_selection_beats_direct_openai_key(self):
+    def test_ocade_selection_beats_direct_openai_key(self):
         from speech.transcription import transcriber as tt
 
         with patch.object(tt, "_load_stt_config", return_value={"openai": {"api_key": "sk-direct"}}), \
@@ -251,7 +251,7 @@ class TestBrowserUseStrictSelection:
 
         return BrowserUseBrowserProvider()
 
-    def test_nous_selection_routes_managed_even_with_direct_key(self):
+    def test_ocade_selection_routes_managed_even_with_direct_key(self):
         provider = self._provider()
         with patch("plugins.browser.browser_use.provider.get_secret", return_value="bu-key"), \
              patch("tools.tool_backend_helpers.read_selection", return_value="nous"), \
@@ -286,11 +286,11 @@ class TestBrowserUseStrictSelection:
 
 
 class TestWriteProviderConfig:
-    def test_managed_row_writes_nous_and_clears_legacy_flag(self):
+    def test_managed_row_writes_ocade_and_clears_legacy_flag(self):
         from ocade_cli.tools_config import _write_provider_config
 
         config = {"tts": {"provider": "edge", "use_gateway": False}}
-        provider = {"name": "Nous Subscription", "tts_provider": "openai"}
+        provider = {"name": "OCADE Subscription", "tts_provider": "openai"}
         _write_provider_config(provider, config, managed_feature="tts")
         assert config["tts"]["provider"] == "nous"
         assert "use_gateway" not in config["tts"]
@@ -304,11 +304,11 @@ class TestWriteProviderConfig:
         assert config["web"]["backend"] == "keenable"
         assert "use_gateway" not in config["web"]
 
-    def test_managed_image_row_persists_nous_provider(self):
+    def test_managed_image_row_persists_ocade_provider(self):
         from ocade_cli.tools_config import _write_provider_config
 
         config = {}
-        provider = {"name": "Nous Subscription", "imagegen_backend": "fal"}
+        provider = {"name": "OCADE Subscription", "imagegen_backend": "fal"}
         _write_provider_config(provider, config, managed_feature="image_gen")
         assert config["image_gen"]["provider"] == "nous"
         assert "use_gateway" not in config["image_gen"]

@@ -197,7 +197,7 @@ def test_resolve_credentials_quarantines_dead_tokens_on_terminal_refresh_failure
     clear access_token/refresh_token/expires_* from auth.json and write a
     last_auth_error marker, so subsequent calls fail fast with not_logged_in
     instead of replaying the dead refresh token over the network.
-    Mirrors Nous / xAI-OAuth / Codex-OAuth quarantine pattern.
+    Mirrors OCADE / xAI-OAuth / Codex-OAuth quarantine pattern.
     """
     stale_state = {
         "access_token": "dead-access-token",
@@ -661,7 +661,7 @@ def test_concurrent_refresh_rotates_token_once_and_keeps_login(tmp_path, monkeyp
 
 def test_aux_refresh_preserves_active_provider(tmp_path, monkeypatch):
     """An aux-triggered refresh rewrites credentials, not the user's provider
-    choice: ``auth.json.active_provider`` stays ``nous`` (review case B'; the
+    choice: ``auth.json.active_provider`` stays ``ocade`` (review case B'; the
     rule ``_save_provider_state_to_source`` already documents)."""
     from ocade_cli.auth import build_minimax_oauth_token_provider, get_active_provider
 

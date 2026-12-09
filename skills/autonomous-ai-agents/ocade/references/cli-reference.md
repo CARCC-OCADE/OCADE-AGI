@@ -108,7 +108,7 @@ ocade profile migrate-identity A B   Retry a completed rename's session/routing 
 
 ```
 ocade auth                 Interactive credential manager
-ocade auth add [PROVIDER]  Add OAuth or API-key credential (nous, openai-codex, qwen-oauth, …)
+ocade auth add [PROVIDER]  Add OAuth or API-key credential (ocade, openai-codex, qwen-oauth, …)
 ocade auth list|remove P IDX|reset PROVIDER|status
 ```
 Multiple credentials per provider form a pool that rotates automatically and skips exhausted keys.
@@ -119,7 +119,7 @@ Multiple credentials per provider form a pool that rotates automatically and ski
 ocade desktop / gui        Native desktop app
 ocade dashboard            Web admin panel + embedded chat (--stop / --status)
 ocade proxy                OpenAI-compatible local proxy backed by an OAuth provider
-ocade portal               Quick setup / sign in via Nous Portal
+ocade portal               Quick setup / sign in via OCADE Managed
 ocade kanban <verb>        Multi-agent work-queue board
 ocade project              Named multi-folder workspaces (see references/projects-and-folders.md)
 ocade skin list|use|set    Switch/tweak skins (see references/themes.md)

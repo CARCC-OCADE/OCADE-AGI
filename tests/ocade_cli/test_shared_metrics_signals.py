@@ -310,7 +310,7 @@ def test_cancel_or_lapsed_code_is_never_a_failure_and_poller_errors_keep_their_c
     flow = setup_metrics.begin_oauth_setup("openai-codex", None)  # web start route: cancelled pre-response
     setup_metrics.finish_provider_setup(flow, "failed", setup_metrics.setup_failure_class(KeyboardInterrupt()))
 
-    class Pending:  # the real Nous poll loop running out of time on authorization_pending
+    class Pending:  # the real OCADE poll loop running out of time on authorization_pending
         status_code = 400
 
         def json(self):
@@ -385,7 +385,7 @@ def _guest_sign_in(token_status, token_body):
         clock = [0.0]
         fake_time = SimpleNamespace(monotonic=lambda: clock[0], sleep=lambda s: clock.__setitem__(0, clock[0] + max(s, 1)))
         monkeypatch.setattr(auth_device_flow, "time", fake_time)
-        monkeypatch.setattr(anon_auth, "current_nous_state", lambda: {
+        monkeypatch.setattr(anon_auth, "current_ocade_state", lambda: {
             "auth_method": anon_auth.ANON_AUTH_METHOD, "anon_token": "t", "portal_base_url": "https://p"})
         monkeypatch.setattr(anon_auth, "_anon_headers", dict)
         replies = {
@@ -427,7 +427,7 @@ def _codex_start(status, body):
     (_codex_start(503, "<html>503</html>"), ("failed", "network")),
     (_guest_sign_in(400, {"error": "authorization_pending"}), ("abandoned", "none")),
     (_guest_sign_in(503, "<html>503 unavailable</html>"), ("failed", "network")),
-], ids=["nous-pending", "nous-503", "xai-denied", "xai-expired", "xai-refused", "codex-401", "codex-down",
+], ids=["ocade-pending", "ocade-503", "xai-denied", "xai-expired", "xai-refused", "codex-401", "codex-down",
         "codex-503", "guest-pending", "guest-503"])
 def test_wire_failures_keep_the_producers_class_to_the_recorded_end(marks, monkeypatch, producer, ending):
     """Real poll loops / start route / free-tier sign-in against wire responses: a lapse or a decline

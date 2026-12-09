@@ -2035,10 +2035,10 @@ class TestServerInjectedParameterRejection:
 
 
 
-# ── Test: Nous welcome tier (free tier) refusals ───────────────────────
+# ── Test: OCADE welcome tier (free tier) refusals ───────────────────────
 
-class TestNousWelcomeTier:
-    """The Nous gateway's welcome-tier contract: a structured 429 body carries ``reason`` /
+class TestOcadeWelcomeTier:
+    """The OCADE gateway's welcome-tier contract: a structured 429 body carries ``reason`` /
     ``retry_after`` / ``alternates`` / ``upgrade_url``; a 400/403 names the wrong host or a
     dark tier in its message. The parsed refusal rides ``error_context``."""
 

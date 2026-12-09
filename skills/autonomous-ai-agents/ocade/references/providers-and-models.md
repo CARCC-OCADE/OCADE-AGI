@@ -10,7 +10,7 @@ Full docs: https://ocade.carcc.com/docs/integrations/providers
 |----------|------|----------------|
 | openrouter | API key | `OPENROUTER_API_KEY` |
 | anthropic | API key | `ANTHROPIC_API_KEY` (also `CLAUDE_CODE_OAUTH_TOKEN`) |
-| nous | OAuth device code | `ocade auth add nous` (or `NOUS_API_KEY`) |
+| ocade | OAuth device code | `ocade auth add nous` (or `OCADE_API_KEY`) |
 | openai-codex | OAuth | `ocade auth add openai-codex` |
 | qwen-oauth | OAuth (discontinued) | Existing `~/.qwen/oauth_creds.json` only; new users pick `alibaba-token-plan`, `alibaba-coding-plan` or `alibaba` |
 | minimax-oauth | OAuth | `ocade auth add minimax-oauth` |

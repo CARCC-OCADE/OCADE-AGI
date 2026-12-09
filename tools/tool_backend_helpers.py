@@ -16,35 +16,35 @@ _DEFAULT_MODAL_MODE = "auto"
 _VALID_MODAL_MODES = {"auto", "direct", "managed"}
 
 
-def managed_nous_tools_enabled(*, force_fresh: bool = False) -> bool:
-    """Coarse gate: entitled to the Nous Tool Gateway (paid Portal access OR a live free
+def managed_ocade_tools_enabled(*, force_fresh: bool = False) -> bool:
+    """Coarse gate: entitled to the OCADE Tool Gateway (paid Portal access OR a live free
     pool). Fails closed on unknown/error — never blocks startup. Callers narrow per category
     via ``tool_gateway_entitled_for``; ``force_fresh`` is for flows needing a just-bought grant."""
     try:
-        from ocade_cli.nous_account import get_nous_portal_account_info
+        from ocade_cli.ocade_account import get_ocade_portal_account_info
         # Branched call, not ``force_fresh=force_fresh``: tests stub the reader with zero-arg lambdas.
-        account_info = (get_nous_portal_account_info(force_fresh=True) if force_fresh
-                        else get_nous_portal_account_info())
+        account_info = (get_ocade_portal_account_info(force_fresh=True) if force_fresh
+                        else get_ocade_portal_account_info())
         return bool(account_info.logged_in) and account_info.tool_gateway_entitled
     except Exception:
         return False
 
 
-def nous_tool_gateway_unavailable_message(capability: str = "the Nous Tool Gateway", *,
+def ocade_tool_gateway_unavailable_message(capability: str = "the OCADE Tool Gateway", *,
                                           force_fresh: bool = False) -> str:
-    """Return account-aware guidance for an unavailable Nous Tool Gateway path."""
+    """Return account-aware guidance for an unavailable OCADE Tool Gateway path."""
     try:
-        from ocade_cli.nous_account import (
-            format_nous_portal_entitlement_message, get_nous_portal_account_info)
-        message = format_nous_portal_entitlement_message(
-            get_nous_portal_account_info(force_fresh=force_fresh), capability=capability,
+        from ocade_cli.ocade_account import (
+            format_ocade_portal_entitlement_message, get_ocade_portal_account_info)
+        message = format_ocade_portal_entitlement_message(
+            get_ocade_portal_account_info(force_fresh=force_fresh), capability=capability,
             in_chat=True)
         if message:
             return message
     except Exception:
         pass
     return (f"{capability} is unavailable. Run `ocade model` to refresh your "
-            "Nous Portal login and billing status.")
+            "OCADE Managed login and billing status.")
 
 
 def normalize_browser_cloud_provider(value: object | None) -> str:
@@ -88,7 +88,7 @@ def resolve_modal_backend_state(modal_mode: object | None, *, has_direct: bool,
     prefers managed when available, else direct."""
     requested_mode = coerce_modal_mode(modal_mode)
     if managed_enabled is None:
-        managed_enabled = managed_nous_tools_enabled()
+        managed_enabled = managed_ocade_tools_enabled()
     managed_ok = managed_enabled and managed_ready
     exclusive = {"managed": "managed" if managed_ok else None,
                  "direct": "direct" if has_direct else None}
@@ -199,9 +199,9 @@ def resolve_openai_audio_api_key() -> str:
             or resolve_provider_secret("OPENAI_API_KEY", "openai-api"))
 
 
-# Provider value the managed "Nous Subscription" picker rows write for every category;
+# Provider value the managed "OCADE Subscription" picker rows write for every category;
 # any other name = that vendor direct; no key = legacy autodetect.
-NOUS_MANAGED_PROVIDER = "nous"
+OCADE_MANAGED_PROVIDER = "nous"
 # Per-capability keys that also count as "this category has been configured".
 _EXTRA_SELECTION_KEYS = {"web": ("search_backend", "extract_backend")}
 _DEFAULT_NAME_KEYS = ("provider", "backend", "cloud_provider")
@@ -246,7 +246,7 @@ def read_selection(section: str) -> str | None:
     if raw is None:
         return None
     if is_truthy_value(raw.get("use_gateway")):
-        return NOUS_MANAGED_PROVIDER
+        return OCADE_MANAGED_PROVIDER
     for key in _SELECTION_NAME_KEYS.get(section, _DEFAULT_NAME_KEYS):
         text = str(raw.get(key)).strip().lower() if raw.get(key) is not None else ""
         if text:
@@ -260,7 +260,7 @@ def read_web_capability_selection(capability: Optional[str] = None) -> str | Non
     """Stored selection that decides ONE web capability (``"search"`` / ``"extract"``):
     ``web.<capability>_backend`` when set (``"nous"`` = managed gateway, a vendor name =
     that vendor direct), else the shared :func:`read_selection`. Lets search and extract
-    each choose between the user's own key and the Nous Tool Gateway."""
+    each choose between the user's own key and the OCADE Tool Gateway."""
     if capability:
         raw = _raw_section("web") or {}
         pin = str(raw.get(f"{capability}_backend") or "").strip().lower()

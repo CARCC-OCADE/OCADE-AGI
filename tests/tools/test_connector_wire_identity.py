@@ -87,7 +87,7 @@ def test_correlation_ids_go_only_with_send_consent(send):
         return
     assert first["x-nous-ocade-turn"] == "turn-1" and first["x-nous-ocade-tool-call"] == "call-1"
     assert first["x-request-id"] != second["x-request-id"]  # one id per HTTP attempt
-    assert not any(k.startswith("x-ocade-") for k in first)  # the gateway strips only x-nous-
+    assert not any(k.startswith("x-ocade-") for k in first)  # the gateway strips only x-ocade-
 
 
 def test_session_header_is_the_conversation_root(monkeypatch):

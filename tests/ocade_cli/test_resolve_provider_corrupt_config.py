@@ -28,7 +28,7 @@ def _clean_inference_env(monkeypatch):
         "ANTHROPIC_API_KEY",
         "ANTHROPIC_TOKEN",
         "CLAUDE_CODE_OAUTH_TOKEN",
-        "NOUS_API_KEY",
+        "OCADE_API_KEY",
         "OCADE_INFERENCE_PROVIDER",
     ):
         monkeypatch.delenv(key, raising=False)

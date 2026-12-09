@@ -15,9 +15,9 @@ from ocade_cli import models_reasoning_caps
 
 
 def _patch_catalog(monkeypatch, caps_by_model, *, provider="nous"):
-    """Point the Nous/OpenRouter catalog readers at a fixed capability map."""
+    """Point the OCADE/OpenRouter catalog readers at a fixed capability map."""
     monkeypatch.setattr(models_mod, "model_supports_fast_mode", lambda model: False)
-    monkeypatch.setattr(models_reasoning_caps, "warm_nous_reasoning_caps_async", lambda: None)
+    monkeypatch.setattr(models_reasoning_caps, "warm_ocade_reasoning_caps_async", lambda: None)
     monkeypatch.setattr(models_reasoning_caps, "warm_openrouter_reasoning_caps_async", lambda: None)
     monkeypatch.setattr(
         models_reasoning_caps,
@@ -144,12 +144,12 @@ def test_openrouter_uses_its_own_catalog(monkeypatch):
 def test_catalog_failure_never_breaks_the_picker(monkeypatch):
     """A raising catalog reader degrades to "unknown", not to a broken payload."""
     monkeypatch.setattr(models_mod, "model_supports_fast_mode", lambda model: False)
-    monkeypatch.setattr(models_reasoning_caps, "warm_nous_reasoning_caps_async", lambda: None)
+    monkeypatch.setattr(models_reasoning_caps, "warm_ocade_reasoning_caps_async", lambda: None)
 
     def _boom(model, **kw):
         raise RuntimeError("catalog exploded")
 
-    monkeypatch.setattr(models_reasoning_caps, "nous_model_reasoning_capabilities", _boom)
+    monkeypatch.setattr(models_reasoning_caps, "ocade_model_reasoning_capabilities", _boom)
     rows = [{"slug": "nous", "models": ["deepseek/deepseek-v4-pro"]}]
     inv._apply_capabilities(rows)
 

@@ -11,7 +11,7 @@ Proven here:
   the FULL conversation (system prompt, turn 1's prompt and answer, turn 2's prompt) and is
   reported as the model that served the turn;
 * a primary whose credentials cannot be resolved walks ``fallback_providers`` at
-  resolution time: a Nous Portal OAuth refresh answered with 5xx (an ``AuthError``) does,
+  resolution time: a OCADE Managed OAuth refresh answered with 5xx (an ``AuthError``) does,
   and one that cannot connect at all (an outage: connection refused) must too (#120608).
 """
 
@@ -108,7 +108,7 @@ def test_persistent_primary_503_is_answered_by_fallback_with_full_conversation(t
     assert len(answers) == 1, db_messages(h, run.session_id)
 
 
-# Nous Portal credential-resolution outage (#120608) ------------------------------------
+# OCADE Managed credential-resolution outage (#120608) ------------------------------------
 
 
 def _jwt(claims: dict) -> str:
@@ -117,8 +117,8 @@ def _jwt(claims: dict) -> str:
     return f"{seg({'alg': 'none', 'typ': 'JWT'})}.{seg(claims)}.sig"
 
 
-def _expired_nous_auth() -> dict:
-    """An auth.json whose Nous invoke JWT expired an hour ago but whose refresh token is fine:
+def _expired_ocade_auth() -> dict:
+    """An auth.json whose OCADE invoke JWT expired an hour ago but whose refresh token is fine:
     the next turn must redeem it against the Portal before any inference call."""
     past = int(time.time()) - 3600
     iso = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(past))
@@ -185,11 +185,11 @@ def test_primary_credential_resolution_failure_falls_back(tmp_path, portal_kind:
             "OCADE_PORTAL_BASE_URL": portal_url,
             # Nothing may reach a real vendor host; the loopback fakes stay direct.
             "HTTPS_PROXY": dead, "HTTP_PROXY": dead, "NO_PROXY": "127.0.0.1,localhost",
-            "OCADE_NOUS_TIMEOUT_SECONDS": "5",
+            "OCADE_TIMEOUT_SECONDS": "5",
         }
         cfg = {"model": {"provider": "nous", "default": "Hermes-4-70B", "context_length": 128000},
                "fallback_providers": _fallback_entry(fallback)}
-        h = Home(tmp_path).write(cfg, {"OPENAI_API_KEY": "sk-fake"}, auth=_expired_nous_auth())
+        h = Home(tmp_path).write(cfg, {"OPENAI_API_KEY": "sk-fake"}, auth=_expired_ocade_auth())
         run = bounded_turn(h, PROMPT, TURN_BUDGET, env=env)
         fallback_mains = fallback.main_requests()
 

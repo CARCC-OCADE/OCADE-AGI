@@ -73,7 +73,7 @@ const operations: Array<{
   },
   {
     name: 'disconnect provider',
-    request: { path: '/api/providers/oauth/nous', method: 'DELETE' },
+    request: { path: '/api/providers/oauth/ocade', method: 'DELETE' },
     run: scope => disconnectOAuthProvider('nous', scope)
   },
   { name: 'model info', request: { path: '/api/model/info' }, run: getGlobalModelInfo },

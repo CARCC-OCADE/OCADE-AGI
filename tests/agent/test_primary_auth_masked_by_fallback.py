@@ -150,7 +150,7 @@ def _quota_exhausted():
 def _out_of_credits():
     from ocade_cli.auth import AuthError
 
-    return AuthError("Your Nous Portal account has no usable credits.", provider="nous", code="no_usable_credits")
+    return AuthError("Your OCADE Managed account has no usable credits.", provider="nous", code="no_usable_credits")
 
 
 def _config_error(code):

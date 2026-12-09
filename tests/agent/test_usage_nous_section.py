@@ -1,10 +1,10 @@
-"""``/usage`` shows the active provider's block, then the Nous balance whenever Nous is signed in.
+"""``/usage`` shows the active provider's block, then the OCADE balance whenever OCADE is signed in.
 
-On a Claude session the Nous balance printed inside the Claude block with "/topup to add to your
-balance", which read as a Claude balance. Hiding it lost a balance the user holds, so the Nous
-section now always follows a signed-in profile's provider block: off a Nous route it has its own
+On a Claude session the OCADE balance printed inside the Claude block with "/topup to add to your
+balance", which read as a Claude balance. Hiding it lost a balance the user holds, so the OCADE
+section now always follows a signed-in profile's provider block: off a OCADE route it has its own
 heading, no top-up nudge, and is read with the stored token only (a /usage read never refreshes
-the Nous credential the session is not running on).
+the OCADE credential the session is not running on).
 """
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from agent.account_usage_nous import NOUS_OTHER_ROUTE_HEADING, nous_usage_lines
-from tests.ocade_cli.test_nous_account import _account_payload, _jwt
+from agent.account_usage_ocade import OCADE_OTHER_ROUTE_HEADING, ocade_usage_lines
+from tests.ocade_cli.test_ocade_account import _account_payload, _jwt
 
 _PAYLOAD = _account_payload(allowed=True, subscription=None, subscription_credits=0, purchased_credits=7.75)
 
@@ -35,17 +35,17 @@ def portal(monkeypatch):
         seen["tokens"].append(token)
         return _PAYLOAD
     monkeypatch.setattr("ocade_cli.auth.get_provider_auth_state", lambda provider: state if seen.get("signed_in", True) else {})
-    monkeypatch.setattr("ocade_cli.auth.resolve_nous_access_token", refresh)
-    monkeypatch.setattr("ocade_cli.nous_account._fetch_nous_account_info", fetch)
+    monkeypatch.setattr("ocade_cli.auth.resolve_ocade_access_token", refresh)
+    monkeypatch.setattr("ocade_cli.ocade_account._fetch_ocade_account_info", fetch)
     monkeypatch.delenv("OCADE_DEV_CREDITS_FIXTURE", raising=False)
     return seen, state
 
 
-def test_another_providers_session_gets_the_labelled_nous_balance_without_topup_actions(portal):
+def test_another_providers_session_gets_the_labelled_ocade_balance_without_topup_actions(portal):
     seen, state = portal
-    lines = nous_usage_lines(nous_route=False)
-    assert lines[0] == NOUS_OTHER_ROUTE_HEADING and "Top-up credits: $7.75" in lines
+    lines = ocade_usage_lines(ocade_route=False)
+    assert lines[0] == OCADE_OTHER_ROUTE_HEADING and "Top-up credits: $7.75" in lines
     assert not any("/billing topup" in line or line.startswith("Top up:") for line in lines), lines
     assert seen == {"tokens": [state["access_token"]], "refreshed": 0}  # the stored token, never refreshed
-    assert "(or run /billing topup)" in nous_usage_lines(nous_route=True)
+    assert "(or run /billing topup)" in ocade_usage_lines(ocade_route=True)
 

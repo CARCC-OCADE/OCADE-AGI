@@ -139,7 +139,7 @@ def _row_cwd(policy: Mapping[str, Any]) -> Any:
 
 
 def legacy_account_label(row: Mapping[str, Any]) -> bool:
-    """Whether the row's user is the Desktop Nous-account stamp, a label and not an owner."""
+    """Whether the row's user is the Desktop OCADE-account stamp, a label and not an owner."""
     user_id = row.get("user_id")
     return row["source"] == "desktop" and isinstance(user_id, str) and user_id.startswith("nous:")
 
@@ -214,7 +214,7 @@ def _reserved_row(handle: Any, binding: NewSessionBinding, receipt: dict[str, An
 
 
 def _owner_user(row: Mapping[str, Any]) -> Any:
-    """The row's owner identity; the Desktop Nous-account label is none."""
+    """The row's owner identity; the Desktop OCADE-account label is none."""
     return None if legacy_account_label(row) else row.get("user_id")
 
 

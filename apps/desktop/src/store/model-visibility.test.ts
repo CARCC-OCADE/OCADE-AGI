@@ -48,7 +48,7 @@ describe('model visibility', () => {
   })
 
   it('shows a model that appeared after the user curated its provider, unless the provider is hidden', () => {
-    // User curated claude-sub (kept sonnet, hid haiku) and hid all of nous; then a plugin update adds opus.
+    // User curated claude-sub (kept sonnet, hid haiku) and hid all of ocade; then a plugin update adds opus.
     const stored = new Set([modelVisibilityKey('claude-sub', 'sonnet'), emptyProviderSentinelKey('nous')])
 
     const known = new Set([
@@ -137,13 +137,13 @@ describe('toggleModelVisibility', () => {
   })
 
   it('keeps a hidden provider hidden when a different provider is toggled (regression for #43485)', () => {
-    // Hide ALL of nous — its sentinel is now stored.
+    // Hide ALL of ocade — its sentinel is now stored.
     let stored: Set<string> | null = null
     stored = apply(stored, 'nous', 'ocade-x')
     stored = apply(stored, 'nous', 'ocade-y')
     expect(stored.has(emptyProviderSentinelKey('nous'))).toBe(true)
 
-    // Toggle a model in another provider. nous must NOT snap back on.
+    // Toggle a model in another provider. ocade must NOT snap back on.
     stored = apply(stored, 'openai', 'gpt-a')
 
     expect(stored.has(emptyProviderSentinelKey('nous'))).toBe(true)
@@ -165,7 +165,7 @@ describe('toggleModelVisibility', () => {
   })
 
   it('re-enabling one model of a hidden-all provider restores ONLY that model, not the curated defaults', () => {
-    // openai hidden-all, nous untouched.
+    // openai hidden-all, ocade untouched.
     let stored: Set<string> | null = new Set([emptyProviderSentinelKey('openai')])
 
     stored = apply(stored, 'openai', 'gpt-a')
@@ -242,13 +242,13 @@ describe('featured defaults', () => {
   })
 
   it('defaults to the featured shortlist when a provider publishes one', () => {
-    const nous = featuredProvider(
+    const ocade = featuredProvider(
       'nous',
       ['anthropic/opus', 'anthropic/haiku', 'google/gemini', 'x-ai/grok'],
       ['anthropic/opus', 'google/gemini', 'x-ai/grok']
     )
 
-    const visible = defaultVisibleKeys([nous])
+    const visible = defaultVisibleKeys([ocade])
 
     // Featured are visible; the non-featured model is hidden by default.
     expect(visible.has(modelVisibilityKey('nous', 'anthropic/opus'))).toBe(true)
@@ -390,7 +390,7 @@ describe('setProviderVisibility', () => {
   it('leaves other providers untouched (their sentinels survive)', () => {
     const stored = new Set([emptyProviderSentinelKey('nous')])
 
-    // Turn openai fully on; nous must stay hidden.
+    // Turn openai fully on; ocade must stay hidden.
     const next = setProviderVisibility(stored, providers, 'openai', true)
 
     expect(next.has(emptyProviderSentinelKey('nous'))).toBe(true)

@@ -1,4 +1,4 @@
-"""Nous Portal OAuth: device-code login, refresh, shared-store mirroring, JWT selection, status.
+"""OCADE Managed OAuth: device-code login, refresh, shared-store mirroring, JWT selection, status.
 
 Split out of ``ocade_cli/auth.py``; origin helpers are imported lazily inside each function
 so ``ocade_cli.auth.<name>`` patches still intercept (and no import cycle).
@@ -20,11 +20,11 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, FrozenSet, List, Optional
 from urllib.parse import urlparse
 from ocade_cli.auth_codex import _pool_entries
 from ocade_cli.auth_constants import (
-    _decode_jwt_claims, AUTH_LOCK_TIMEOUT_SECONDS, AuthError, DEFAULT_NOUS_CLIENT_ID,
-    DEFAULT_NOUS_INFERENCE_URL, DEFAULT_NOUS_PORTAL_URL, DEFAULT_NOUS_SCOPE, DEFAULT_NOUS_WELCOME_URL,
-    DEVICE_AUTH_POLL_INTERVAL_CAP_SECONDS, NOUS_AUTH_PATH_INVOKE_JWT, NOUS_BILLING_MANAGE_SCOPE,
-    NOUS_DEVICE_CODE_SOURCE, NOUS_INFERENCE_INVOKE_SCOPE, NOUS_INVOKE_JWT_MIN_TTL_SECONDS,
-    WELCOME_CLAIM_FLAG, _nous_err, httpx)
+    _decode_jwt_claims, AUTH_LOCK_TIMEOUT_SECONDS, AuthError, DEFAULT_OCADE_CLIENT_ID,
+    DEFAULT_OCADE_INFERENCE_URL, DEFAULT_OCADE_PORTAL_URL, DEFAULT_OCADE_SCOPE, DEFAULT_OCADE_WELCOME_URL,
+    DEVICE_AUTH_POLL_INTERVAL_CAP_SECONDS, OCADE_AUTH_PATH_INVOKE_JWT, OCADE_BILLING_MANAGE_SCOPE,
+    OCADE_DEVICE_CODE_SOURCE, OCADE_INFERENCE_INVOKE_SCOPE, OCADE_INVOKE_JWT_MIN_TTL_SECONDS,
+    WELCOME_CLAIM_FLAG, _ocade_err, httpx)
 from ocade_cli.guest_handoff import drain, note_replacement, result_lines
 from ocade_cli.auth_store_read import read_store_text
 
@@ -41,14 +41,14 @@ def _unusable_invoke_jwt_error(reason: str, *, no_refresh_token: bool = False) -
     """Shared ``relogin=True`` error for an access token that is not a usable inference JWT.
 
     With no refresh token the failure is a state-shape one (nothing to redeem), so it carries the
-    terminal ``nous_auth_missing_refresh_token`` code the pool recognises instead of the JWT
+    terminal ``ocade_auth_missing_refresh_token`` code the pool recognises instead of the JWT
     ``reason``, which would bench the row as a transient outage (#113718).
     """
     detail = " and no refresh token is available" if no_refresh_token else ""
-    return _nous_err(
-        f"Nous Portal access token is not a usable inference JWT ({reason}){detail}. "
+    return _ocade_err(
+        f"OCADE Managed access token is not a usable inference JWT ({reason}){detail}. "
         f"{_UNUSABLE_JWT_RELOGIN}",
-        "nous_auth_missing_refresh_token" if no_refresh_token else reason, relogin=True)
+        "ocade_auth_missing_refresh_token" if no_refresh_token else reason, relogin=True)
 
 
 def _token_fingerprint(token: Any) -> Optional[str]:
@@ -72,12 +72,12 @@ def _iso_after(now: datetime, ttl_seconds: int) -> str:
     return datetime.fromtimestamp(now.timestamp() + ttl_seconds, tz=UTC).isoformat()
 
 
-# Nous agent-key slots; a fresh login persists them as None, quarantine strips them.
-_NOUS_EMPTY_AGENT_KEY_FIELDS: dict[str, Any] = {
+# OCADE agent-key slots; a fresh login persists them as None, quarantine strips them.
+_OCADE_EMPTY_AGENT_KEY_FIELDS: dict[str, Any] = {
     "agent_key": None, "agent_key_id": None, "agent_key_expires_at": None,
     "agent_key_expires_in": None, "agent_key_reused": None, "agent_key_obtained_at": None}
 
-_NOUS_STALE_PORTAL_HOSTS: frozenset[str] = frozenset({"api.nousresearch.com"})
+_OCADE_STALE_PORTAL_HOSTS: frozenset[str] = frozenset({"api.nousresearch.com"})
 
 #: The fallback deadline for a Portal that does not report one: there the device-code grant
 #: hard-expires 30 days after the human approved it and a rotation does NOT extend it (#135518).
@@ -85,44 +85,44 @@ _NOUS_STALE_PORTAL_HOSTS: frozenset[str] = frozenset({"api.nousresearch.com"})
 #: recorded the approval time and a headless gateway reported itself healthy until the refused
 #: refresh quarantined it. A Portal that sends ``refresh_token_expires_in`` with each token
 #: response (its refresh-session horizon, which slides on rotation) replaces this estimate.
-NOUS_DEVICE_CODE_GRANT_LIFETIME_DAYS = 30
+OCADE_DEVICE_CODE_GRANT_LIFETIME_DAYS = 30
 
-#: How far ahead of the deadline ``ocade auth status nous`` flags the grant, so an operator
+#: How far ahead of the deadline ``ocade auth status ocade`` flags the grant, so an operator
 #: sees the expiry while a re-login is still possible unattended.
-_NOUS_GRANT_EXPIRY_WARN_SECONDS = 3 * 24 * 3600
+_OCADE_GRANT_EXPIRY_WARN_SECONDS = 3 * 24 * 3600
 
 
-def _apply_nous_grant_expiry(status: dict[str, Any], state: dict[str, Any]) -> None:
-    """Set the device-code grant deadline on a Nous status snapshot, in place.
+def _apply_ocade_grant_expiry(status: dict[str, Any], state: dict[str, Any]) -> None:
+    """Set the device-code grant deadline on a OCADE status snapshot, in place.
 
     The deadline is not derivable from anything else on the snapshot: the access token keeps
     rotating, so ``logged_in`` stays true right up to the refused refresh that IS the outage
-    (#135518). Every surface that reports Nous status calls this, so none of them can report
+    (#135518). Every surface that reports OCADE status calls this, so none of them can report
     a healthy login while the grant it belongs to is days from dead. Each call replaces what an
     earlier one set, so a state that adopted a renewed grant (or has none) leaves no stale warning.
     """
     for key in ("grant_obtained_at", "grant_expires_at", "grant_expiring"):
         status.pop(key, None)
-    grant_expires_at = nous_grant_expires_at(state)
+    grant_expires_at = ocade_grant_expires_at(state)
     if not grant_expires_at:
         return
     if state.get("grant_obtained_at"):
         status["grant_obtained_at"] = state.get("grant_obtained_at")
     status["grant_expires_at"] = grant_expires_at
-    if nous_grant_expiring(state):
+    if ocade_grant_expiring(state):
         status["grant_expiring"] = True
 
 
-def nous_grant_expiring(state: Any) -> bool:
+def ocade_grant_expiring(state: Any) -> bool:
     """Whether *state*'s device-code grant has a known deadline inside the warning window (or past it).
     Such a sign-in is due for a fresh approval: importing or keeping it renews nothing."""
     from ocade_cli.auth import _is_expiring
 
-    grant_expires_at = nous_grant_expires_at(state)
-    return bool(grant_expires_at) and _is_expiring(grant_expires_at, _NOUS_GRANT_EXPIRY_WARN_SECONDS)
+    grant_expires_at = ocade_grant_expires_at(state)
+    return bool(grant_expires_at) and _is_expiring(grant_expires_at, _OCADE_GRANT_EXPIRY_WARN_SECONDS)
 
 
-def nous_grant_expires_at(state: Any) -> Optional[str]:
+def ocade_grant_expires_at(state: Any) -> Optional[str]:
     """When *state*'s sign-in dies, or ``None`` when unknown.
 
     The Portal's own horizon (``refresh_expires_at``, from the last token response) wins: it is
@@ -146,64 +146,64 @@ def nous_grant_expires_at(state: Any) -> Optional[str]:
         return None
     return _iso_after(
         datetime.fromtimestamp(started, tz=UTC),
-        NOUS_DEVICE_CODE_GRANT_LIFETIME_DAYS * 24 * 3600)
+        OCADE_DEVICE_CODE_GRANT_LIFETIME_DAYS * 24 * 3600)
 
 
 def _portal_entitlement_message(capability: str) -> str:
     """Portal entitlement notice for *capability* (fresh account data), "" when unavailable."""
-    from ocade_cli.nous_account import (
-        format_nous_portal_entitlement_message, get_nous_portal_account_info)
-    account_info = get_nous_portal_account_info(force_fresh=True)
-    return format_nous_portal_entitlement_message(account_info, capability=capability) or ""
+    from ocade_cli.ocade_account import (
+        format_ocade_portal_entitlement_message, get_ocade_portal_account_info)
+    account_info = get_ocade_portal_account_info(force_fresh=True)
+    return format_ocade_portal_entitlement_message(account_info, capability=capability) or ""
 
 
-def _format_nous_entitlement_auth_error(error: AuthError) -> str:
+def _format_ocade_entitlement_auth_error(error: AuthError) -> str:
     with suppress(Exception):
-        if message := _portal_entitlement_message("Nous model access"):
+        if message := _portal_entitlement_message("OCADE model access"):
             return message
-    return f"{error} Check credits or billing in Nous Portal, then retry."
+    return f"{error} Check credits or billing in OCADE Managed, then retry."
 
 
-def _migrate_stale_nous_portal_url(providers: dict[str, Any]) -> None:
-    nous = providers.get("nous")
-    if not isinstance(nous, dict):
+def _migrate_stale_ocade_portal_url(providers: dict[str, Any]) -> None:
+    ocade = providers.get("nous")
+    if not isinstance(ocade, dict):
         return
-    stored = (nous.get("portal_base_url") or "").strip()
-    if stored and urlparse(stored).hostname in _NOUS_STALE_PORTAL_HOSTS:
+    stored = (ocade.get("portal_base_url") or "").strip()
+    if stored and urlparse(stored).hostname in _OCADE_STALE_PORTAL_HOSTS:
         logger.warning(
-            "auth: migrating stale nous portal_base_url %s -> %s", stored, DEFAULT_NOUS_PORTAL_URL)
-        nous["portal_base_url"] = DEFAULT_NOUS_PORTAL_URL
+            "auth: migrating stale ocade portal_base_url %s -> %s", stored, DEFAULT_OCADE_PORTAL_URL)
+        ocade["portal_base_url"] = DEFAULT_OCADE_PORTAL_URL
 
 
-# Allowlist of hosts the Nous Portal proxy will forward inference JWTs to — a bearer sent anywhere
+# Allowlist of hosts the OCADE Managed proxy will forward inference JWTs to — a bearer sent anywhere
 # else would leak. Consulted only for URLs from the NETWORK side (Portal refresh responses);
-# the NOUS_INFERENCE_BASE_URL env override bypasses it (documented dev/staging escape hatch, the
+# the OCADE_INFERENCE_BASE_URL env override bypasses it (documented dev/staging escape hatch, the
 # user set it themselves).
-_ALLOWED_NOUS_INFERENCE_HOSTS: frozenset[str] = frozenset({
+_ALLOWED_OCADE_INFERENCE_HOSTS: frozenset[str] = frozenset({
     "inference-api.nousresearch.com",
     # Free-tier (anonymous) host: serves the single ``nous/welcome`` model.
     "welcome-api.nousresearch.com"})
 
-def _nous_inference_host_allowed(hostname: Optional[str]) -> bool:
+def _ocade_inference_host_allowed(hostname: Optional[str]) -> bool:
     """Production hosts always; otherwise only the host the operator named in
-    ``NOUS_INFERENCE_BASE_URL``.
+    ``OCADE_INFERENCE_BASE_URL``.
 
     A non-production Portal's refresh response names that environment's inference gateway. The
     Portal-returned value is network provenance, so it does not get bearer-receive authority on
-    its own — not even for a Nous-owned host: the operator's explicit override is the authority,
+    its own — not even for a OCADE-owned host: the operator's explicit override is the authority,
     and the network value is accepted exactly when it agrees with it. Then the persisted endpoint,
     the pricing scope and the proxy all follow the environment the operator chose, and the
     per-turn "refusing inference URL host" warning stops.
     """
-    if hostname in _ALLOWED_NOUS_INFERENCE_HOSTS:
+    if hostname in _ALLOWED_OCADE_INFERENCE_HOSTS:
         return True
     if not hostname:
         return False
-    override = _nous_inference_env_override()
+    override = _ocade_inference_env_override()
     return override is not None and urlparse(override).hostname == hostname
 
 
-def _validate_nous_inference_url_from_network(url: Optional[str]) -> Optional[str]:
+def _validate_ocade_inference_url_from_network(url: Optional[str]) -> Optional[str]:
     """Validate a Portal-returned inference URL against the host allowlist.
 
     Defense-in-depth: a compromised refresh response (MITM, response injection) could otherwise
@@ -220,7 +220,7 @@ def _validate_nous_inference_url_from_network(url: Optional[str]) -> Optional[st
         logger.warning(
             "nous: refusing non-https inference URL scheme %r from Portal response", parsed.scheme)
         return None
-    if not _nous_inference_host_allowed(parsed.hostname):
+    if not _ocade_inference_host_allowed(parsed.hostname):
         logger.warning(
             "nous: refusing inference URL host %r from Portal response "
             "(not in allowlist); falling back to default",
@@ -230,8 +230,8 @@ def _validate_nous_inference_url_from_network(url: Optional[str]) -> Optional[st
 
 
 def _scoped_operator_override(*names: str) -> Optional[str]:
-    """The first set operator routing override among ``names`` (``NOUS_INFERENCE_BASE_URL``,
-    ``OCADE_PORTAL_BASE_URL`` / its ``NOUS_PORTAL_BASE_URL`` alias), resolved through the profile
+    """The first set operator routing override among ``names`` (``OCADE_INFERENCE_BASE_URL``,
+    ``OCADE_PORTAL_BASE_URL`` / its ``OCADE_PORTAL_BASE_URL`` alias), resolved through the profile
     secret scope, or None.
 
     ``get_secret`` already reads ``os.environ`` for a single-profile process, so the only time it
@@ -257,8 +257,8 @@ def _scoped_operator_override(*names: str) -> Optional[str]:
         return None
 
 
-def _nous_inference_env_override() -> Optional[str]:
-    """User-set ``NOUS_INFERENCE_BASE_URL`` override (trailing slash stripped) or None.
+def _ocade_inference_env_override() -> Optional[str]:
+    """User-set ``OCADE_INFERENCE_BASE_URL`` override (trailing slash stripped) or None.
 
     Documented dev/staging escape hatch; the env source is trusted, so unlike Portal-returned URLs
     it is intentionally NOT gated by the network host allowlist. Read through the profile-aware
@@ -266,39 +266,39 @@ def _nous_inference_env_override() -> Optional[str]:
     profile's process-wide value (#65941).
     """
     from ocade_cli.auth import _optional_base_url
-    return _optional_base_url(_scoped_operator_override("NOUS_INFERENCE_BASE_URL"))
+    return _optional_base_url(_scoped_operator_override("OCADE_INFERENCE_BASE_URL"))
 
 
-def _nous_portal_env_override() -> Optional[str]:
-    """``OCADE_PORTAL_BASE_URL`` / ``NOUS_PORTAL_BASE_URL`` override or None.
+def _ocade_portal_env_override() -> Optional[str]:
+    """``OCADE_PORTAL_BASE_URL`` / ``OCADE_PORTAL_BASE_URL`` override or None.
 
     Documented dev/staging escape hatch (e.g. hosted agents on the staging Portal). Trusted env
-    source: must NOT be gated by ``_NOUS_PORTAL_ALLOWED_HOSTS``, which rejects untrusted
+    source: must NOT be gated by ``_OCADE_PORTAL_ALLOWED_HOSTS``, which rejects untrusted
     NETWORK-provided values persisted to auth.json, not operator config. Read through the
-    profile secret scope like ``_nous_inference_env_override``: it is reached on every routed
-    turn (``_nous_effective_routing``), and a raw environ read would POST a multiplexed
+    profile secret scope like ``_ocade_inference_env_override``: it is reached on every routed
+    turn (``_ocade_effective_routing``), and a raw environ read would POST a multiplexed
     secondary's refresh token to the DEFAULT profile's Portal.
     """
     from ocade_cli.auth import _optional_base_url
-    return _optional_base_url(_scoped_operator_override("OCADE_PORTAL_BASE_URL", "NOUS_PORTAL_BASE_URL"))
+    return _optional_base_url(_scoped_operator_override("OCADE_PORTAL_BASE_URL", "OCADE_PORTAL_BASE_URL"))
 
 
-def _nous_portal_base_url(state: dict[str, Any]) -> str:
-    """OCADE_PORTAL_BASE_URL / NOUS_PORTAL_BASE_URL is the trusted operator override and wins
+def _ocade_portal_base_url(state: dict[str, Any]) -> str:
+    """OCADE_PORTAL_BASE_URL / OCADE_PORTAL_BASE_URL is the trusted operator override and wins
     OUTRIGHT, bypassing the host allowlist (which exists to reject an untrusted network-provided
     value, not one the operator configured). Otherwise the stored/default value, allowlist-gated."""
-    env_portal_override = _nous_portal_env_override()
+    env_portal_override = _ocade_portal_env_override()
     if env_portal_override:
         return env_portal_override.rstrip("/")
-    from ocade_cli.auth import _NOUS_PORTAL_ALLOWED_HOSTS, _optional_base_url
-    portal_base_url = _optional_base_url(state.get("portal_base_url")) or DEFAULT_NOUS_PORTAL_URL
+    from ocade_cli.auth import _OCADE_PORTAL_ALLOWED_HOSTS, _optional_base_url
+    portal_base_url = _optional_base_url(state.get("portal_base_url")) or DEFAULT_OCADE_PORTAL_URL
     portal_base_url = portal_base_url.rstrip("/")
     host = urlparse(portal_base_url).hostname
-    if host and host not in _NOUS_PORTAL_ALLOWED_HOSTS:
+    if host and host not in _OCADE_PORTAL_ALLOWED_HOSTS:
         logger.warning(
             "auth: ignoring invalid portal_base_url %r (host %r not in allowlist), using default",
             portal_base_url, host)
-        return DEFAULT_NOUS_PORTAL_URL
+        return DEFAULT_OCADE_PORTAL_URL
     return portal_base_url
 
 
@@ -313,7 +313,7 @@ def _scope_values(raw_scope: Any) -> set[str]:
     return scopes
 
 
-def _nous_jwt_deadline(claims: dict[str, Any], obtained_at: Any = None) -> Optional[float]:
+def _ocade_jwt_deadline(claims: dict[str, Any], obtained_at: Any = None) -> Optional[float]:
     """When a JWT stops working, on THIS machine's clock (epoch seconds), or None without ``exp``.
 
     ``exp`` is the issuer's clock. A PC clock running ahead read a fresh 15-minute token as already
@@ -330,9 +330,9 @@ def _nous_jwt_deadline(claims: dict[str, Any], obtained_at: Any = None) -> Optio
     return float(exp)
 
 
-def _nous_invoke_jwt_status(
+def _ocade_invoke_jwt_status(
     token: Any, *, scope: Any = None, expires_at: Any = None, obtained_at: Any = None,
-    min_ttl_seconds: int = NOUS_INVOKE_JWT_MIN_TTL_SECONDS) -> Optional[str]:
+    min_ttl_seconds: int = OCADE_INVOKE_JWT_MIN_TTL_SECONDS) -> Optional[str]:
     """Return None when the token can be used for inference, else a reason. *obtained_at* is when
     the token arrived (local clock), so expiry is judged by the token's lifetime, not the clock."""
     from ocade_cli.auth import _is_expiring
@@ -341,33 +341,33 @@ def _nous_invoke_jwt_status(
         return "access_token_not_jwt"
     scopes = (_scope_values(scope) | _scope_values(claims.get("scope"))
               | _scope_values(claims.get("scp")))
-    if NOUS_INFERENCE_INVOKE_SCOPE not in scopes:
+    if OCADE_INFERENCE_INVOKE_SCOPE not in scopes:
         return "missing_inference_invoke_scope"
-    deadline = _nous_jwt_deadline(claims, obtained_at)
+    deadline = _ocade_jwt_deadline(claims, obtained_at)
     skew = max(0, int(min_ttl_seconds))
     if deadline is not None:
         return "invoke_jwt_expiring" if deadline <= (time.time() + skew) else None
     return "invoke_jwt_expiry_unknown_or_expiring" if _is_expiring(expires_at, skew) else None
 
 
-def _nous_invoke_jwt_is_usable(
+def _ocade_invoke_jwt_is_usable(
     token: Any, *, scope: Any = None, expires_at: Any = None, obtained_at: Any = None,
-    min_ttl_seconds: int = NOUS_INVOKE_JWT_MIN_TTL_SECONDS) -> bool:
-    from ocade_cli.auth import _nous_invoke_jwt_status
-    return _nous_invoke_jwt_status(
+    min_ttl_seconds: int = OCADE_INVOKE_JWT_MIN_TTL_SECONDS) -> bool:
+    from ocade_cli.auth import _ocade_invoke_jwt_status
+    return _ocade_invoke_jwt_status(
         token, scope=scope, expires_at=expires_at, obtained_at=obtained_at,
         min_ttl_seconds=min_ttl_seconds) is None
 
 
 def _state_invoke_jwt_status(state: dict[str, Any], token: Any) -> Optional[str]:
-    """``_nous_invoke_jwt_status`` for *token* using *state*'s scope / expires_at (patchable)."""
-    from ocade_cli.auth import _nous_invoke_jwt_status
-    return _nous_invoke_jwt_status(
+    """``_ocade_invoke_jwt_status`` for *token* using *state*'s scope / expires_at (patchable)."""
+    from ocade_cli.auth import _ocade_invoke_jwt_status
+    return _ocade_invoke_jwt_status(
         token, scope=state.get("scope"), expires_at=state.get("expires_at"),
         obtained_at=state.get("obtained_at"))
 
 
-def _assert_nous_inference_jwt_usable(state: dict[str, Any], *, access_token: Any = None) -> None:
+def _assert_ocade_inference_jwt_usable(state: dict[str, Any], *, access_token: Any = None) -> None:
     token = state.get("access_token") if access_token is None else access_token
     reason = _state_invoke_jwt_status(state, token)
     if reason is not None:
@@ -383,16 +383,16 @@ def _remaining_ttl(expires_at: Any, fallback_expires_in: Any) -> int:
     return _coerce_ttl_seconds(fallback_expires_in)
 
 
-def _nous_jwt_expires_at(
+def _ocade_jwt_expires_at(
     token: Any, fallback_expires_at: Any = None, obtained_at: Any = None) -> Optional[str]:
-    deadline = _nous_jwt_deadline(_decode_jwt_claims(token), obtained_at)
+    deadline = _ocade_jwt_deadline(_decode_jwt_claims(token), obtained_at)
     if deadline is not None:
         with suppress(Exception):
             return datetime.fromtimestamp(deadline, tz=UTC).isoformat()
     return fallback_expires_at if isinstance(fallback_expires_at, str) else None
 
 
-def _set_nous_agent_key_from_invoke_jwt(
+def _set_ocade_agent_key_from_invoke_jwt(
     state: dict[str, Any], *, obtained_at: Optional[str] = None) -> None:
     from ocade_cli.auth import _nonempty_str
     access_token = state.get("access_token")
@@ -402,7 +402,7 @@ def _set_nous_agent_key_from_invoke_jwt(
     if not obtained_at:
         reuse = state.get("agent_key") == access_token and _nonempty_str(existing_obtained_at)
         obtained_at = existing_obtained_at if reuse else (state.get("obtained_at") or datetime.now(UTC).isoformat())
-    expires_at = _nous_jwt_expires_at(access_token, state.get("expires_at"), state.get("obtained_at"))
+    expires_at = _ocade_jwt_expires_at(access_token, state.get("expires_at"), state.get("obtained_at"))
     expires_in = _remaining_ttl(expires_at, state.get("expires_in"))
     if expires_at:
         state["expires_at"] = expires_at
@@ -412,33 +412,33 @@ def _set_nous_agent_key_from_invoke_jwt(
         agent_key_expires_in=expires_in, agent_key_reused=False, agent_key_obtained_at=obtained_at)
 
 
-def _select_nous_invoke_jwt(
+def _select_ocade_invoke_jwt(
     state: dict[str, Any], *, access_token: Any = None, sequence_id: Optional[str] = None) -> None:
     from ocade_cli.auth import _nonempty_str
     if _nonempty_str(access_token):
         state["access_token"] = access_token
-    _set_nous_agent_key_from_invoke_jwt(state)
-    logger.debug("Nous inference auth: using NAS invoke JWT")
+    _set_ocade_agent_key_from_invoke_jwt(state)
+    logger.debug("OCADE inference auth: using NAS invoke JWT")
     _oauth_trace(
-        "nous_invoke_jwt_selected", sequence_id=sequence_id,
+        "ocade_invoke_jwt_selected", sequence_id=sequence_id,
         access_token_fp=_token_fingerprint(state.get("access_token")))
 
 
 # Derived from expires_at/JWT exp and tick down between reads; persisting only these changes makes
 # auth.json noisy and defeats the mtime-keyed auth-status cache.
-_NOUS_EFFECTIVE_STATE_IGNORED_KEYS = frozenset({"expires_in", "agent_key_expires_in"})
+_OCADE_EFFECTIVE_STATE_IGNORED_KEYS = frozenset({"expires_in", "agent_key_expires_in"})
 
 
-def _nous_effective_provider_state(state: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in state.items() if k not in _NOUS_EFFECTIVE_STATE_IGNORED_KEYS}
+def _ocade_effective_provider_state(state: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in state.items() if k not in _OCADE_EFFECTIVE_STATE_IGNORED_KEYS}
 
 
-NOUS_SHARED_STORE_FILENAME = "nous_auth.json"
-_nous_shared_lock_holder = threading.local()
+OCADE_SHARED_STORE_FILENAME = "nous_auth.json"
+_ocade_shared_lock_holder = threading.local()
 
 
-def _nous_shared_auth_dir() -> Path:
-    """Directory of the shared Nous token store: ``OCADE_SHARED_AUTH_DIR`` or ``<root>/shared/``.
+def _ocade_shared_auth_dir() -> Path:
+    """Directory of the shared OCADE token store: ``OCADE_SHARED_AUTH_DIR`` or ``<root>/shared/``.
 
     Outside any named profile so all profiles share it (``ocade --profile X auth add nous --type
     oauth`` one-tap imports it). Written on login AND every runtime refresh so the refresh_token
@@ -451,42 +451,42 @@ def _nous_shared_auth_dir() -> Path:
     return get_default_ocade_root() / "shared"
 
 
-def _nous_shared_store_path() -> Path:
-    path = _nous_shared_auth_dir() / NOUS_SHARED_STORE_FILENAME
+def _ocade_shared_store_path() -> Path:
+    path = _ocade_shared_auth_dir() / OCADE_SHARED_STORE_FILENAME
     # Seat belt (mirrors the _auth_file_path() guard): under pytest, refuse a path under the real
     # user's Ocade root so a test that forgot OCADE_SHARED_AUTH_DIR fails loudly instead of
     # corrupting cross-profile state.
     if os.environ.get("PYTEST_CURRENT_TEST"):
         from ocade_constants import get_default_ocade_root
         real_home_shared = (
-            get_default_ocade_root() / "shared" / NOUS_SHARED_STORE_FILENAME).resolve(strict=False)
+            get_default_ocade_root() / "shared" / OCADE_SHARED_STORE_FILENAME).resolve(strict=False)
         try:
             resolved = path.resolve(strict=False)
         except Exception:
             resolved = path
         if resolved == real_home_shared:
             raise RuntimeError(
-                f"Refusing to touch real user shared Nous auth store during test run: "
+                f"Refusing to touch real user shared OCADE auth store during test run: "
                 f"{path}. Set OCADE_SHARED_AUTH_DIR to a tmp_path in your test fixture.")
     return path
 
 
 @contextmanager
-def _nous_shared_store_lock(timeout_seconds: float = AUTH_LOCK_TIMEOUT_SECONDS):
-    """Cross-profile lock for the shared Nous OAuth store.
+def _ocade_shared_store_lock(timeout_seconds: float = AUTH_LOCK_TIMEOUT_SECONDS):
+    """Cross-profile lock for the shared OCADE OAuth store.
 
     Lock ordering invariant: if both this and ``_auth_store_lock`` need to be held, acquire
     ``_auth_store_lock`` FIRST. All runtime refresh paths follow this order.
     """
     from ocade_cli.auth import _file_lock
     try:
-        lock_path = _nous_shared_store_path().with_suffix(".lock")
+        lock_path = _ocade_shared_store_path().with_suffix(".lock")
     except RuntimeError:
         yield  # No OCADE_HOME yet (pre-setup): fall through without locking.
         return
     with _file_lock(
-        lock_path, _nous_shared_lock_holder, timeout_seconds,
-        f"Timed out waiting for shared Nous auth lock ({lock_path})"):
+        lock_path, _ocade_shared_lock_holder, timeout_seconds,
+        f"Timed out waiting for shared OCADE auth lock ({lock_path})"):
         yield
 
 
@@ -494,8 +494,8 @@ def _shared_lock_timeout(timeout_seconds: float) -> float:
     return max(timeout_seconds + 5.0, AUTH_LOCK_TIMEOUT_SECONDS)
 
 
-# OAuth fields mirrored between a profile's Nous state and the shared cross-profile store.
-_NOUS_SHARED_STATE_KEYS = (
+# OAuth fields mirrored between a profile's OCADE state and the shared cross-profile store.
+_OCADE_SHARED_STATE_KEYS = (
     "access_token", "refresh_token", "token_type", "scope", "client_id", "portal_base_url",
     "inference_base_url", "obtained_at", "expires_at",
     # The device-code grant's own approval time; rotates with the grant, never with the token.
@@ -508,7 +508,7 @@ _NOUS_SHARED_STATE_KEYS = (
 _SHARED_RENEWAL_KEY = "renewal"
 
 
-def _nous_state_order(a: dict[str, Any], b: dict[str, Any]) -> Optional[int]:
+def _ocade_state_order(a: dict[str, Any], b: dict[str, Any]) -> Optional[int]:
     """1 when *a* holds the later-ISSUED token pair than *b*, -1 the earlier, 0 tied, None unstamped.
 
     The forked-grant heal's ordering (``auth_oauth_grants.oauth_pair_order``): JWT ``iat``, then
@@ -521,79 +521,79 @@ def _nous_state_order(a: dict[str, Any], b: dict[str, Any]) -> Optional[int]:
     return oauth_pair_order(a, b)
 
 
-def _same_known_nous_identity(a: dict[str, Any], b: dict[str, Any]) -> bool:
+def _same_known_ocade_identity(a: dict[str, Any], b: dict[str, Any]) -> bool:
     """True when *a* and *b* are provably the same identity. An account whose access token carries no
     JWT ``sub`` is UNKNOWN, never "the same" as another unknown one."""
-    identity = _nous_identity(a)
-    return identity[1] not in (None, "") and identity == _nous_identity(b)
+    identity = _ocade_identity(a)
+    return identity[1] not in (None, "") and identity == _ocade_identity(b)
 
 
-def _merge_shared_nous_oauth_state(state: dict[str, Any]) -> bool:
-    """Adopt the shared store's OAuth tokens into a profile-local Nous state when they are NEWER.
+def _merge_shared_ocade_oauth_state(state: dict[str, Any]) -> bool:
+    """Adopt the shared store's OAuth tokens into a profile-local OCADE state when they are NEWER.
 
     An older shared copy (a failed shared write after this profile refreshed) never overwrites the
     profile: its refresh token is already redeemed, and replaying it trips the Portal's reuse
     detection (forced re-login). When the profile is the newer one it is pushed to the shared
     store instead, so sibling profiles stop reading the stale copy. Caller holds the shared lock.
     """
-    from ocade_cli.auth import _nonempty_str, _read_shared_nous_state
-    shared = _read_shared_nous_state() or {}
+    from ocade_cli.auth import _nonempty_str, _read_shared_ocade_state
+    shared = _read_shared_ocade_state() or {}
     renewed = shared.get(_SHARED_RENEWAL_KEY)
-    if isinstance(renewed, dict) and _nous_identity(renewed) == _nous_identity(state):
+    if isinstance(renewed, dict) and _ocade_identity(renewed) == _ocade_identity(state):
         shared = renewed
     shared_refresh = shared.get("refresh_token")
     if not _nonempty_str(shared_refresh):
         return False  # a free-tier identity has no refresh token; nothing to merge into an OAuth state
     refresh_changed = shared_refresh.strip() != str(state.get("refresh_token") or "").strip()
-    order = _nous_state_order(shared, state)
+    order = _ocade_state_order(shared, state)
     # A quarantined profile has no access token, so its identity reads as unknown: it must still
     # recover from a sibling's re-login (ca6513542d5), so an empty profile adopts on order alone.
-    known_same = _same_known_nous_identity(shared, state)
+    known_same = _same_known_ocade_identity(shared, state)
     same = known_same or not _nonempty_str(state.get("access_token"))
     # Unstamped on both sides: no evidence either way, keep the legacy "a different token wins".
     # Never across identities: a profile signed in as one account keeps it (profiles are islands).
     if not (same and (order == 1 or (order is None and refresh_changed))):
         if order == -1 and refresh_changed and known_same:
             _oauth_trace(
-                "nous_shared_store_older_than_profile",
+                "ocade_shared_store_older_than_profile",
                 shared_refresh_token_fp=_token_fingerprint(shared_refresh),
                 refresh_token_fp=_token_fingerprint(state.get("refresh_token")))
-            _write_shared_nous_state(state, renewal=True)
+            _write_shared_ocade_state(state, renewal=True)
         return False
     # A copy without expiry metadata keeps this profile's only when it rotates the SAME grant: a
     # sibling's new approval is a new grant, and inheriting the old one's deadline warns it expires.
-    same_grant = _same_nous_grant(shared, state)
-    for key in _NOUS_SHARED_STATE_KEYS:
+    same_grant = _same_ocade_grant(shared, state)
+    for key in _OCADE_SHARED_STATE_KEYS:
         value = shared.get(key)
         if value not in {None, ""}:
             state[key] = value
-        elif key in _NOUS_GRANT_EXPIRY_KEYS and not same_grant:
+        elif key in _OCADE_GRANT_EXPIRY_KEYS and not same_grant:
             state.pop(key, None)
     return True
 
 
 #: Per-grant expiry metadata: true of one Portal approval, never of a later one.
-_NOUS_GRANT_EXPIRY_KEYS = frozenset({"grant_obtained_at", "refresh_expires_at"})
+_OCADE_GRANT_EXPIRY_KEYS = frozenset({"grant_obtained_at", "refresh_expires_at"})
 
 
-def _same_nous_grant(a: dict[str, Any], b: dict[str, Any]) -> bool:
+def _same_ocade_grant(a: dict[str, Any], b: dict[str, Any]) -> bool:
     """True when *a* and *b* are provably rotations of one Portal grant: the access token's ``sid``
     (the refresh session, stable across rotation, new on every approval) is known and equal."""
     sid = _decode_jwt_claims(a.get("access_token")).get("sid")
     return sid not in (None, "") and sid == _decode_jwt_claims(b.get("access_token")).get("sid")
 
 
-def _nous_shared_shape(src: dict[str, Any]) -> dict[str, Any]:
+def _ocade_shared_shape(src: dict[str, Any]) -> dict[str, Any]:
     """The defaulted OAuth core (tokens + routing + expiry) shared across profiles."""
     return {
         "access_token": src.get("access_token"), "refresh_token": src.get("refresh_token"),
         "token_type": src.get("token_type") or "Bearer",
-        "scope": src.get("scope") or DEFAULT_NOUS_SCOPE,
-        "client_id": src.get("client_id") or DEFAULT_NOUS_CLIENT_ID,
-        "portal_base_url": src.get("portal_base_url") or DEFAULT_NOUS_PORTAL_URL,
+        "scope": src.get("scope") or DEFAULT_OCADE_SCOPE,
+        "client_id": src.get("client_id") or DEFAULT_OCADE_CLIENT_ID,
+        "portal_base_url": src.get("portal_base_url") or DEFAULT_OCADE_PORTAL_URL,
         # A guest's route defaults to the welcome host: the paid host cross-refuses its JWT.
         "inference_base_url": src.get("inference_base_url") or (
-            DEFAULT_NOUS_WELCOME_URL if src.get("auth_method") == "anonymous" else DEFAULT_NOUS_INFERENCE_URL),
+            DEFAULT_OCADE_WELCOME_URL if src.get("auth_method") == "anonymous" else DEFAULT_OCADE_INFERENCE_URL),
         "obtained_at": src.get("obtained_at"), "expires_at": src.get("expires_at"),
         # WELCOME_CLAIM_FLAG travels too: an adopted connector guest that lost it would read as pre-trial.
         **{k: src[k] for k in ("grant_obtained_at", "refresh_expires_at", "auth_method", "account_tier",
@@ -602,8 +602,8 @@ def _nous_shared_shape(src: dict[str, Any]) -> dict[str, Any]:
            if src.get(k) not in (None, "")}}
 
 
-def _nous_identity(state: dict[str, Any]) -> tuple[str, Any]:
-    """Who a Nous state is: the guest's ``anon_`` credential, else the account's JWT subject (which,
+def _ocade_identity(state: dict[str, Any]) -> tuple[str, Any]:
+    """Who a OCADE state is: the guest's ``anon_`` credential, else the account's JWT subject (which,
     unlike the refresh token, survives a refresh)."""
     from ocade_cli.anon_auth import is_guest_state
     if is_guest_state(state):
@@ -618,18 +618,18 @@ def _shared_copy_is_newer(held: Optional[dict[str, Any]], state: dict[str, Any],
     if held is None or is_guest_state(state):
         return False
     copy = held if same else held.get(_SHARED_RENEWAL_KEY)
-    if not isinstance(copy, dict) or not _same_known_nous_identity(copy, state):
+    if not isinstance(copy, dict) or not _same_known_ocade_identity(copy, state):
         return False
-    return _nous_state_order(copy, state) == 1
+    return _ocade_state_order(copy, state) == 1
 
 
-def _write_shared_nous_state(state: dict[str, Any], *, renewal: bool) -> None:
-    """Persist a minimal copy of the Nous OAuth state to the shared store.
+def _write_shared_ocade_state(state: dict[str, Any], *, renewal: bool) -> None:
+    """Persist a minimal copy of the OCADE OAuth state to the shared store.
 
     The store holds one identity, which profiles adopt or import. Only a sign-in (or a mint) changes
     it, so only a sign-in can replace a guest there. A *renewal* (a token refresh) of another
     identity is kept beside it under ``renewal``: siblings on that account read their next
-    single-use refresh token from there (``_merge_shared_nous_oauth_state``).
+    single-use refresh token from there (``_merge_shared_ocade_oauth_state``).
     Best-effort: failures are logged and swallowed; per-profile auth.json stays the source of truth.
     """
     from ocade_cli.auth import _nonempty_str, _save_private_json
@@ -640,42 +640,42 @@ def _write_shared_nous_state(state: dict[str, Any], *, renewal: bool) -> None:
     if not is_guest and not (_nonempty_str(refresh_token) and _nonempty_str(state.get("access_token"))):
         return
     shared = {
-        "_schema": 1, **_nous_shared_shape(state),
+        "_schema": 1, **_ocade_shared_shape(state),
         "updated_at": datetime.now(UTC).isoformat()}
     try:
-        with _nous_shared_store_lock():
-            path = _nous_shared_store_path()
-            held = _read_shared_nous_state()
-            same = held is not None and _nous_identity(held) == _nous_identity(state)
+        with _ocade_shared_store_lock():
+            path = _ocade_shared_store_path()
+            held = _read_shared_ocade_state()
+            same = held is not None and _ocade_identity(held) == _ocade_identity(state)
             if renewal and _shared_copy_is_newer(held, state, same=same):
                 _oauth_trace(
-                    "nous_shared_store_write_skipped_older", path=str(path),
+                    "ocade_shared_store_write_skipped_older", path=str(path),
                     refresh_token_fp=_token_fingerprint(refresh_token))
                 return
             if renewal and held is not None and not same:
-                shared = {**held, _SHARED_RENEWAL_KEY: _nous_shared_shape(state)}
+                shared = {**held, _SHARED_RENEWAL_KEY: _ocade_shared_shape(state)}
             else:
                 note_replacement(held, state)
                 if same and _SHARED_RENEWAL_KEY in held:
                     shared[_SHARED_RENEWAL_KEY] = held[_SHARED_RENEWAL_KEY]
             _save_private_json(path, shared, sort_keys=True)
         _oauth_trace(
-            "nous_shared_store_written", path=str(path),
+            "ocade_shared_store_written", path=str(path),
             refresh_token_fp=_token_fingerprint(refresh_token))
     except Exception as exc:
         # WARNING, not DEBUG: a store that is never written leaves every profile on its own
         # rotating refresh token, and siblings then revoke each other with no trace in the logs.
-        logger.warning("Failed to write shared Nous auth store: %s", exc)
+        logger.warning("Failed to write shared OCADE auth store: %s", exc)
 
 
-def _read_shared_nous_state() -> Optional[dict[str, Any]]:
-    """Shared Nous OAuth state when present and well-formed, else None.
+def _read_shared_ocade_state() -> Optional[dict[str, Any]]:
+    """Shared OCADE OAuth state when present and well-formed, else None.
 
     None (missing / unreadable / malformed / lacking tokens) means "fall through to device-code".
     """
     from ocade_cli.auth import _nonempty_str
     try:
-        path = _nous_shared_store_path()
+        path = _ocade_shared_store_path()
     except RuntimeError:
         return None  # Test seat belt tripped — treat as missing
     if not path.is_file():
@@ -683,7 +683,7 @@ def _read_shared_nous_state() -> Optional[dict[str, Any]]:
     try:
         payload = json.loads(read_store_text(path))
     except (OSError, ValueError) as exc:
-        logger.debug("Shared Nous auth store at %s is unreadable: %s", path, exc)
+        logger.debug("Shared OCADE auth store at %s is unreadable: %s", path, exc)
         return None
     if not isinstance(payload, dict):
         return None
@@ -692,14 +692,14 @@ def _read_shared_nous_state() -> Optional[dict[str, Any]]:
     return payload if has_tokens else None
 
 
-def _clear_shared_nous_state(reason: str) -> None:
-    """Remove the shared Nous OAuth store after a terminal token failure."""
+def _clear_shared_ocade_state(reason: str) -> None:
+    """Remove the shared OCADE OAuth store after a terminal token failure."""
     try:
-        with _nous_shared_store_lock():
-            _nous_shared_store_path().unlink(missing_ok=True)
-        _oauth_trace("nous_shared_store_cleared", reason=reason)
+        with _ocade_shared_store_lock():
+            _ocade_shared_store_path().unlink(missing_ok=True)
+        _oauth_trace("ocade_shared_store_cleared", reason=reason)
     except Exception as exc:
-        logger.debug("Failed to clear shared Nous auth store: %s", exc)
+        logger.debug("Failed to clear shared OCADE auth store: %s", exc)
 
 
 def _quarantine_forensics(state: dict[str, Any], error: AuthError, reason: str) -> dict[str, Any]:
@@ -707,7 +707,7 @@ def _quarantine_forensics(state: dict[str, Any], error: AuthError, reason: str) 
 
     NEVER include a raw token/agent_key (credential-shaped literals get corrupted in logs). The
     12-char SHA-256 prefix correlates to NAS's refreshTokenHash without leaking the secret;
-    provenance is client_id + agent_key_id (Nous state has no session_id).
+    provenance is client_id + agent_key_id (OCADE state has no session_id).
     """
     from ocade_cli.auth import _auth_file_path
     forensic: dict[str, Any] = {
@@ -740,7 +740,7 @@ def _quarantine_forensics(state: dict[str, Any], error: AuthError, reason: str) 
     return forensic
 
 
-def _quarantine_nous_oauth_state(state: dict[str, Any], error: AuthError, *, reason: str) -> None:
+def _quarantine_ocade_oauth_state(state: dict[str, Any], error: AuthError, *, reason: str) -> None:
     """Keep routing metadata but remove dead OAuth material so it is not replayed.
 
     Only for terminal errors (``*_refresh_failed`` = HTTP 400/401/403 invalid_grant / revoked /
@@ -748,66 +748,66 @@ def _quarantine_nous_oauth_state(state: dict[str, Any], error: AuthError, *, rea
     transient 429/5xx never quarantine.
     """
     from ocade_cli.auth import (
-        _FLAT_OAUTH_TOKEN_KEYS, _last_auth_error_marker, invalidate_nous_auth_status_cache)
+        _FLAT_OAUTH_TOKEN_KEYS, _last_auth_error_marker, invalidate_ocade_auth_status_cache)
     # Forensics BEFORE clearing token material: a hosted agent quarantined here is otherwise only
     # visible as a later "No access token found" WARNING, too late to root-cause. Managed log
     # drains may be WARNING-only, so this MUST be logger.warning.
     logger.warning(
-        "Nous OAuth state quarantined (terminal auth death): %s",
+        "OCADE OAuth state quarantined (terminal auth death): %s",
         json.dumps(_quarantine_forensics(state, error, reason), sort_keys=True, ensure_ascii=False))
-    for key in (*_FLAT_OAUTH_TOKEN_KEYS, *_NOUS_EMPTY_AGENT_KEY_FIELDS):
+    for key in (*_FLAT_OAUTH_TOKEN_KEYS, *_OCADE_EMPTY_AGENT_KEY_FIELDS):
         state.pop(key, None)
     state["last_auth_error"] = _last_auth_error_marker("nous", error, reason=reason)
-    _clear_shared_nous_state(reason)
-    invalidate_nous_auth_status_cache()
+    _clear_shared_ocade_state(reason)
+    invalidate_ocade_auth_status_cache()
 
 
-def _quarantine_nous_pool_entries(
+def _quarantine_ocade_pool_entries(
     auth_store: dict[str, Any], error: AuthError, *, reason: str) -> bool:
-    """Remove singleton-seeded Nous pool entries that contain dead OAuth state."""
+    """Remove singleton-seeded OCADE pool entries that contain dead OAuth state."""
     entries = _pool_entries(auth_store, "nous")
     if entries is None:
         return False
-    singleton_sources = {NOUS_DEVICE_CODE_SOURCE, f"manual:{NOUS_DEVICE_CODE_SOURCE}"}
+    singleton_sources = {OCADE_DEVICE_CODE_SOURCE, f"manual:{OCADE_DEVICE_CODE_SOURCE}"}
     retained = [
         e for e in entries if not (isinstance(e, dict) and e.get("source") in singleton_sources)]
     removed = len(retained) != len(entries)
     if removed:
         auth_store["credential_pool"]["nous"] = retained
-        _oauth_trace("nous_pool_device_code_quarantined", reason=reason, error_code=error.code)
+        _oauth_trace("ocade_pool_device_code_quarantined", reason=reason, error_code=error.code)
     return removed
 
 
-def _try_import_shared_nous_state(*, timeout_seconds: float = 15.0) -> Optional[dict[str, Any]]:
-    """Rehydrate Nous OAuth state from the shared store via a forced refresh.
+def _try_import_shared_ocade_state(*, timeout_seconds: float = 15.0) -> Optional[dict[str, Any]]:
+    """Rehydrate OCADE OAuth state from the shared store via a forced refresh.
 
-    Returns auth_state ready for ``persist_nous_credentials()``; None on any failure (expired
+    Returns auth_state ready for ``persist_ocade_credentials()``; None on any failure (expired
     token, portal unreachable) so the caller falls through to device-code.
     """
     from ocade_cli.auth import (
-        _read_shared_nous_state, _write_shared_nous_state, refresh_nous_oauth_from_state,
-        _is_terminal_nous_refresh_error)
+        _read_shared_ocade_state, _write_shared_ocade_state, refresh_ocade_oauth_from_state,
+        _is_terminal_ocade_refresh_error)
     try:
-        with _nous_shared_store_lock(timeout_seconds=_shared_lock_timeout(timeout_seconds)):
-            shared = _read_shared_nous_state()
+        with _ocade_shared_store_lock(timeout_seconds=_shared_lock_timeout(timeout_seconds)):
+            shared = _read_shared_ocade_state()
             if not shared:
                 return None
-            # Full state dict so refresh_nous_oauth_from_state has every field it needs.
+            # Full state dict so refresh_ocade_oauth_from_state has every field it needs.
             state: dict[str, Any] = {
-                **_nous_shared_shape(shared), "agent_key": None, "agent_key_expires_at": None,
+                **_ocade_shared_shape(shared), "agent_key": None, "agent_key_expires_at": None,
                 "tls": {"insecure": False, "ca_bundle": None}}
-            refreshed = refresh_nous_oauth_from_state(
+            refreshed = refresh_ocade_oauth_from_state(
                 state, timeout_seconds=timeout_seconds, force_refresh=True,
-                on_state_update=lambda updated, _reason: _write_shared_nous_state(updated, renewal=True))
-            _write_shared_nous_state(refreshed, renewal=True)
+                on_state_update=lambda updated, _reason: _write_shared_ocade_state(updated, renewal=True))
+            _write_shared_ocade_state(refreshed, renewal=True)
     except Exception as exc:
         is_auth = isinstance(exc, AuthError)
         _oauth_trace(
-            "nous_shared_import_failed", error_type=type(exc).__name__,
+            "ocade_shared_import_failed", error_type=type(exc).__name__,
             **({"error_code": getattr(exc, "code", None)} if is_auth else {}))
-        if is_auth and _is_terminal_nous_refresh_error(exc):
-            _clear_shared_nous_state("shared_import_terminal_refresh_failure")
-        logger.debug("Shared Nous import failed: %s", exc)
+        if is_auth and _is_terminal_ocade_refresh_error(exc):
+            _clear_shared_ocade_state("shared_import_terminal_refresh_failure")
+        logger.debug("Shared OCADE import failed: %s", exc)
         return None
     return refreshed
 
@@ -822,11 +822,11 @@ def _refresh_access_token(
     if response.status_code == 200:
         payload = response.json()
         if "access_token" not in payload:
-            raise _nous_err("Refresh response missing access_token", "invalid_token", relogin=True)
+            raise _ocade_err("Refresh response missing access_token", "invalid_token", relogin=True)
         return payload
     if 500 <= response.status_code <= 599:
         raise AuthError(
-            f"Nous Portal is temporarily unavailable (HTTP {response.status_code}).",
+            f"OCADE Managed is temporarily unavailable (HTTP {response.status_code}).",
             provider="nous", code="temporarily_unavailable", retryable=True)
     # Vercel's Security Checkpoint in front of the Portal answers non-browser clients with a
     # 403 (``x-vercel-mitigated: deny``) or 429 (``challenge``) page (#120602). That is the edge
@@ -836,7 +836,7 @@ def _refresh_access_token(
     if mitigated:
         from agent.retry_utils import parse_retry_after_seconds
         raise AuthError(
-            f"Nous Portal's edge firewall challenged the token refresh (HTTP {response.status_code}, "
+            f"OCADE Managed's edge firewall challenged the token refresh (HTTP {response.status_code}, "
             f"x-vercel-mitigated={mitigated}). Credentials kept; try again shortly.",
             provider="nous", code="upstream_blocked", retryable=True,
             retry_after=parse_retry_after_seconds(response.headers))
@@ -862,41 +862,41 @@ def _refresh_access_token(
     # server retired the original and revoked the whole session chain as a token-theft signal.
     if code == "refresh_token_reused" or "reuse" in description.lower():
         description = (
-            "Nous Portal detected refresh-token reuse and revoked this session.\n"
+            "OCADE Managed detected refresh-token reuse and revoked this session.\n"
             "This usually means an external process (monitoring script, "
             "custom self-heal hook, or another Ocade install sharing "
             "~/.ocade/auth.json) called POST /api/oauth/token with Ocade's "
             "refresh token without persisting the rotated token back.\n"
-            "Nous refresh tokens are single-use — only Ocade may call the "
+            "OCADE refresh tokens are single-use — only Ocade may call the "
             "refresh endpoint. For health checks, use `ocade auth status` "
             "instead.\n"
             "Re-authenticate with: ocade auth add nous")
         relogin = True
-    raise _nous_err(description, code, relogin=relogin)
+    raise _ocade_err(description, code, relogin=relogin)
 
 
-def _refresh_nous_or_quarantine(
+def _refresh_ocade_or_quarantine(
     *, client: httpx.Client, auth_store: dict[str, Any], state: dict[str, Any],
     portal_base_url: str, client_id: str, refresh_token: str, reason: str,
     persist: Callable[[], None]) -> dict[str, Any]:
     """Redeem the refresh token; on terminal failure quarantine state + pool, persist, re-raise."""
-    from ocade_cli.auth import _refresh_access_token, _is_terminal_nous_refresh_error
+    from ocade_cli.auth import _refresh_access_token, _is_terminal_ocade_refresh_error
     try:
         return _refresh_access_token(
             client=client, portal_base_url=portal_base_url, client_id=client_id,
             refresh_token=refresh_token)
     except AuthError as exc:
-        if _is_terminal_nous_refresh_error(exc):
-            _quarantine_nous_oauth_state(state, exc, reason=reason)
-            _quarantine_nous_pool_entries(auth_store, exc, reason=reason)
+        if _is_terminal_ocade_refresh_error(exc):
+            _quarantine_ocade_oauth_state(state, exc, reason=reason)
+            _quarantine_ocade_pool_entries(auth_store, exc, reason=reason)
             persist()
         raise
 
 
-def _apply_nous_refreshed_tokens(
+def _apply_ocade_refreshed_tokens(
     state: dict[str, Any], refreshed: dict[str, Any], refresh_token: str, *,
     inference_base_url: Optional[str] = None) -> None:
-    """Write a successful Nous token-refresh payload into *state* (tokens + expiry fields).
+    """Write a successful OCADE token-refresh payload into *state* (tokens + expiry fields).
 
     *inference_base_url*, when given, is the healed network-provenance URL to persist alongside
     the rotated tokens (key order in auth.json is preserved from the original login shape).
@@ -915,7 +915,7 @@ def _apply_nous_refreshed_tokens(
     state["expires_at"] = _iso_after(now, access_ttl)
     # A Portal that reports its refresh-session horizon re-reports it on every rotation (it
     # slides there); one that does not leaves the last known value, or none, in place.
-    refresh_expires_at = nous_refresh_expires_at(refreshed, now)
+    refresh_expires_at = ocade_refresh_expires_at(refreshed, now)
     if refresh_expires_at:
         state["refresh_expires_at"] = refresh_expires_at
     # grant_obtained_at is deliberately NOT derived here and NOT re-stamped: it dates the
@@ -926,10 +926,10 @@ def _apply_nous_refreshed_tokens(
 
 
 #: Longest refresh-session horizon taken from a token response; beyond it the value is invalid.
-_NOUS_REFRESH_HORIZON_MAX_SECONDS = 10 * 366 * 86400
+_OCADE_REFRESH_HORIZON_MAX_SECONDS = 10 * 366 * 86400
 
 
-def nous_refresh_expires_at(token_data: dict[str, Any], now: datetime) -> Optional[str]:
+def ocade_refresh_expires_at(token_data: dict[str, Any], now: datetime) -> Optional[str]:
     """The refresh-session horizon a token response reports (``refresh_token_expires_in``), as ISO.
 
     Optional metadata, read after the Portal has already redeemed the old refresh token: an absent,
@@ -940,21 +940,21 @@ def nous_refresh_expires_at(token_data: dict[str, Any], now: datetime) -> Option
     if reported is None or isinstance(reported, bool):
         return None
     ttl = _coerce_ttl_seconds(reported)
-    return _iso_after(now, ttl) if 0 < ttl <= _NOUS_REFRESH_HORIZON_MAX_SECONDS else None
+    return _iso_after(now, ttl) if 0 < ttl <= _OCADE_REFRESH_HORIZON_MAX_SECONDS else None
 
 
-def _healed_nous_inference_url(refreshed: dict[str, Any]) -> str:
+def _healed_ocade_inference_url(refreshed: dict[str, Any]) -> str:
     """Validated network-provenance inference URL from a refresh payload, healed to the default.
 
     A Portal URL rejected by the allowlist resets to the production default instead of leaving a
     previously-persisted bad host (e.g. a stale staging URL) in place — otherwise a poisoned
     auth.json re-validates to None on every refresh and silently re-uses the dead endpoint.
     """
-    url = _validate_nous_inference_url_from_network(refreshed.get("inference_base_url"))
-    return url or DEFAULT_NOUS_INFERENCE_URL
+    url = _validate_ocade_inference_url_from_network(refreshed.get("inference_base_url"))
+    return url or DEFAULT_OCADE_INFERENCE_URL
 
 
-def _nous_http_client(timeout_seconds: float, verify: Any) -> httpx.Client:
+def _ocade_http_client(timeout_seconds: float, verify: Any) -> httpx.Client:
     return httpx.Client(
         timeout=httpx.Timeout(timeout_seconds), headers={"Accept": "application/json"},
         verify=verify)
@@ -968,12 +968,12 @@ def _model_priority(mid: str) -> tuple:
     return (rank, mid)
 
 
-def fetch_nous_models(
+def fetch_ocade_models(
     *, inference_base_url: str, api_key: str, timeout_seconds: float = 15.0,
     verify: bool | str = True) -> list[str]:
-    """Fetch available model IDs from the Nous inference API."""
+    """Fetch available model IDs from the OCADE inference API."""
     from ocade_cli.auth import _nonempty_str
-    with _nous_http_client(timeout_seconds, verify) as client:
+    with _ocade_http_client(timeout_seconds, verify) as client:
         response = client.get(
             f"{inference_base_url.rstrip('/')}/models",
             headers={"Authorization": f"Bearer {api_key}"})
@@ -984,7 +984,7 @@ def fetch_nous_models(
             description = str(err.get("error_description") or err.get("error") or description)
         except Exception as e:
             logger.debug("Could not parse error response JSON: %s", e)
-        raise _nous_err(description, "models_fetch_failed")
+        raise _ocade_err(description, "models_fetch_failed")
     data = response.json().get("data")
     if not isinstance(data, list):
         return []
@@ -1001,25 +1001,25 @@ def fetch_nous_models(
 def _agent_key_is_usable(state: dict[str, Any], min_ttl_seconds: int) -> bool:
     from ocade_cli.auth import _nonempty_str
     key = state.get("agent_key")
-    return _nonempty_str(key) and _nous_invoke_jwt_is_usable(
+    return _nonempty_str(key) and _ocade_invoke_jwt_is_usable(
         key, scope=state.get("scope"), expires_at=state.get("agent_key_expires_at"),
         obtained_at=state.get("agent_key_obtained_at"), min_ttl_seconds=max(0, int(min_ttl_seconds)))
 
 
-def refresh_nous_oauth_pure(
+def refresh_ocade_oauth_pure(
     access_token: str, refresh_token: str, client_id: str, portal_base_url: str,
-    inference_base_url: str, *, token_type: str = "Bearer", scope: str = DEFAULT_NOUS_SCOPE,
+    inference_base_url: str, *, token_type: str = "Bearer", scope: str = DEFAULT_OCADE_SCOPE,
     obtained_at: Optional[str] = None, expires_at: Optional[str] = None,
     agent_key: Optional[str] = None, agent_key_expires_at: Optional[str] = None,
     timeout_seconds: float = 15.0, insecure: Optional[bool] = None, ca_bundle: Optional[str] = None,
     force_refresh: bool = False,
     on_state_update: Optional[Callable[[dict[str, Any], str], None]] = None) -> dict[str, Any]:
-    """Refresh Nous OAuth state without mutating auth.json directly.
+    """Refresh OCADE OAuth state without mutating auth.json directly.
 
     ``on_state_update`` fires after a successful access-token refresh so callers owning persistent
     state can save the rotated refresh token before later validation can fail.
     """
-    return refresh_nous_oauth_from_state(
+    return refresh_ocade_oauth_from_state(
         {
             "access_token": access_token, "refresh_token": refresh_token, "client_id": client_id,
             "portal_base_url": portal_base_url, "inference_base_url": inference_base_url,
@@ -1031,30 +1031,30 @@ def refresh_nous_oauth_pure(
         on_state_update=on_state_update)
 
 
-def refresh_nous_oauth_from_state(
+def refresh_ocade_oauth_from_state(
     src: dict[str, Any], *, timeout_seconds: float = 15.0, force_refresh: bool = False,
     on_state_update: Optional[Callable[[dict[str, Any], str], None]] = None) -> dict[str, Any]:
-    """Refresh Nous OAuth from a state dict (defaults filled in) without mutating auth.json."""
+    """Refresh OCADE OAuth from a state dict (defaults filled in) without mutating auth.json."""
     from ocade_cli.auth import (
-        _assert_nous_inference_jwt_usable, _refresh_access_token, _resolve_verify,
-        _select_nous_invoke_jwt)
+        _assert_ocade_inference_jwt_usable, _refresh_access_token, _resolve_verify,
+        _select_ocade_invoke_jwt)
     tls = src.get("tls") or {}
     insecure, ca_bundle = tls.get("insecure"), tls.get("ca_bundle")
     state: dict[str, Any] = {
         "access_token": src.get("access_token", ""), "refresh_token": src.get("refresh_token", ""),
-        "client_id": src.get("client_id") or DEFAULT_NOUS_CLIENT_ID,
-        "portal_base_url": (src.get("portal_base_url") or DEFAULT_NOUS_PORTAL_URL).rstrip("/"),
+        "client_id": src.get("client_id") or DEFAULT_OCADE_CLIENT_ID,
+        "portal_base_url": (src.get("portal_base_url") or DEFAULT_OCADE_PORTAL_URL).rstrip("/"),
         "inference_base_url": (
-            src.get("inference_base_url") or DEFAULT_NOUS_INFERENCE_URL).rstrip("/"),
+            src.get("inference_base_url") or DEFAULT_OCADE_INFERENCE_URL).rstrip("/"),
         "token_type": src.get("token_type") or "Bearer",
-        "scope": src.get("scope") or DEFAULT_NOUS_SCOPE,
+        "scope": src.get("scope") or DEFAULT_OCADE_SCOPE,
         "obtained_at": src.get("obtained_at"), "expires_at": src.get("expires_at"),
         "grant_obtained_at": src.get("grant_obtained_at"),
         "refresh_expires_at": src.get("refresh_expires_at"),
         "agent_key": src.get("agent_key"), "agent_key_expires_at": src.get("agent_key_expires_at"),
         "tls": {"insecure": bool(insecure), "ca_bundle": ca_bundle}}
     verify = _resolve_verify(insecure=insecure, ca_bundle=ca_bundle, auth_state=state)
-    with _nous_http_client(timeout_seconds or 15.0, verify) as client:
+    with _ocade_http_client(timeout_seconds or 15.0, verify) as client:
         current_invoke_jwt_status = _state_invoke_jwt_status(state, state.get("access_token"))
         if force_refresh or current_invoke_jwt_status is not None:
             refresh_token_value = state.get("refresh_token")
@@ -1062,63 +1062,63 @@ def refresh_nous_oauth_from_state(
                 if current_invoke_jwt_status is not None:
                     raise _unusable_invoke_jwt_error(
                         current_invoke_jwt_status, no_refresh_token=True)
-                raise _nous_err(
-                    "No refresh token is available for Nous Portal.", "nous_auth_missing_refresh_token",
+                raise _ocade_err(
+                    "No refresh token is available for OCADE Managed.", "ocade_auth_missing_refresh_token",
                     relogin=True)
             refreshed = _refresh_access_token(
                 client=client, portal_base_url=state["portal_base_url"],
                 client_id=state["client_id"], refresh_token=refresh_token_value)
-            _apply_nous_refreshed_tokens(
+            _apply_ocade_refreshed_tokens(
                 state, refreshed, refresh_token_value,
-                inference_base_url=_healed_nous_inference_url(refreshed))
+                inference_base_url=_healed_ocade_inference_url(refreshed))
             if on_state_update is not None:
                 on_state_update(dict(state), "post_refresh_access_token")
-        _assert_nous_inference_jwt_usable(state)
-        _select_nous_invoke_jwt(state)
+        _assert_ocade_inference_jwt_usable(state)
+        _select_ocade_invoke_jwt(state)
     return state
 
 
-def persist_nous_credentials(creds: dict[str, Any], *, label: Optional[str] = None):
-    """Persist Nous OAuth credentials as the singleton provider state.
+def persist_ocade_credentials(creds: dict[str, Any], *, label: Optional[str] = None):
+    """Persist OCADE OAuth credentials as the singleton provider state.
 
-    Nous credentials are read from ``providers.nous`` (401 recovery, pool seeding) AND
-    ``credential_pool.nous`` (runtime ``pool.select()``); a pool-only write broke expiry recovery.
+    OCADE credentials are read from ``providers.nous`` (401 recovery, pool seeding) AND
+    ``credential_pool.ocade`` (runtime ``pool.select()``); a pool-only write broke expiry recovery.
     So: write the singleton, mirror to the shared store, then ``load_pool("nous")`` upserts the
     canonical ``device_code`` entry in place. ``label`` rides in the singleton so re-seeding keeps
     it.
     """
-    from ocade_cli.auth import _save_active_provider_state, _write_shared_nous_state
+    from ocade_cli.auth import _save_active_provider_state, _write_shared_ocade_state
     from agent.credential_pool import load_pool
     state = dict(creds)
     if label and str(label).strip():
         state["label"] = str(label).strip()
     _save_active_provider_state("nous", state)
-    _write_shared_nous_state(state, renewal=False)
+    _write_shared_ocade_state(state, renewal=False)
     pool = load_pool("nous")
-    return next((e for e in pool.entries() if e.source == NOUS_DEVICE_CODE_SOURCE), None)
+    return next((e for e in pool.entries() if e.source == OCADE_DEVICE_CODE_SOURCE), None)
 
 
-def _sync_nous_pool_from_auth_store() -> None:
+def _sync_ocade_pool_from_auth_store() -> None:
     """Best-effort pool reseed after providers.nous changes; never fail login."""
     try:
         from agent.credential_pool import load_pool
         load_pool("nous")
     except Exception as exc:
-        logger.debug("Failed to sync Nous credential pool from auth store: %s", exc)
+        logger.debug("Failed to sync OCADE credential pool from auth store: %s", exc)
 
 
-def _nous_effective_routing(state: dict[str, Any]) -> tuple[str, str, str, str]:
+def _ocade_effective_routing(state: dict[str, Any]) -> tuple[str, str, str, str]:
     """``(portal_url, stored_inference_url, effective_inference_url, client_id)`` from *state*.
 
     The stored inference URL is re-validated network-provenance (persisted); the effective one
-    layers the runtime-only ``NOUS_INFERENCE_BASE_URL`` override on top and is never persisted.
+    layers the runtime-only ``OCADE_INFERENCE_BASE_URL`` override on top and is never persisted.
     """
-    from ocade_cli.auth import _NOUS_PORTAL_ALLOWED_HOSTS, _optional_base_url
-    portal_url = (_optional_base_url(state.get("portal_base_url")) or DEFAULT_NOUS_PORTAL_URL).rstrip("/")
+    from ocade_cli.auth import _OCADE_PORTAL_ALLOWED_HOSTS, _optional_base_url
+    portal_url = (_optional_base_url(state.get("portal_base_url")) or DEFAULT_OCADE_PORTAL_URL).rstrip("/")
     # A persisted/stale portal_base_url is where the refresh token gets POSTed — reject any host
     # outside the allowlist so a poisoned value can't exfiltrate the bearer, healing to the
     # default. Trusted operator env overrides bypass this network-value gate.
-    env_portal_override = _nous_portal_env_override()
+    env_portal_override = _ocade_portal_env_override()
     if env_portal_override:
         portal_url = env_portal_override.rstrip("/")
     else:
@@ -1126,26 +1126,26 @@ def _nous_effective_routing(state: dict[str, Any]) -> tuple[str, str, str, str]:
         portal_host, scheme = parsed_portal_url.hostname, parsed_portal_url.scheme
         trusted_scheme = scheme == "https" or (
             scheme == "http" and portal_host in {"localhost", "127.0.0.1"})
-        if not portal_host or portal_host not in _NOUS_PORTAL_ALLOWED_HOSTS or not trusted_scheme:
+        if not portal_host or portal_host not in _OCADE_PORTAL_ALLOWED_HOSTS or not trusted_scheme:
             logger.warning(
                 "auth: ignoring invalid portal_base_url %r "
                 "(host %r or scheme not allowed), using default",
                 portal_url, portal_host)
-            portal_url = DEFAULT_NOUS_PORTAL_URL
+            portal_url = DEFAULT_OCADE_PORTAL_URL
     # A guest never falls back to the paid host: the gateway cross-refuses an anonymous JWT there
     # (400 naming the welcome host), so an absent or disallowed URL heals to the welcome literal.
     from ocade_cli.anon_auth import is_guest_state
     stored_inference_url = (
-        _validate_nous_inference_url_from_network(
+        _validate_ocade_inference_url_from_network(
             _optional_base_url(state.get("inference_base_url")))
-        or (DEFAULT_NOUS_WELCOME_URL if is_guest_state(state) else DEFAULT_NOUS_INFERENCE_URL))
+        or (DEFAULT_OCADE_WELCOME_URL if is_guest_state(state) else DEFAULT_OCADE_INFERENCE_URL))
     return (
-        portal_url, stored_inference_url, _nous_inference_env_override() or stored_inference_url,
-        str(state.get("client_id") or DEFAULT_NOUS_CLIENT_ID))
+        portal_url, stored_inference_url, _ocade_inference_env_override() or stored_inference_url,
+        str(state.get("client_id") or DEFAULT_OCADE_CLIENT_ID))
 
 
-class _NousRuntimeResolve:
-    """Working set for one ``resolve_nous_runtime_credentials`` call.
+class _OcadeRuntimeResolve:
+    """Working set for one ``resolve_ocade_runtime_credentials`` call.
 
     Holds the token pair + routing tuple that shared-store merges / refreshes replace mid-flight.
     ``persist`` skips writes where only derived TTL countdowns changed (keeps the mtime-keyed
@@ -1167,32 +1167,32 @@ class _NousRuntimeResolve:
 
     def _reload_routing(self) -> None:
         (self.portal_base_url, self.stored_inference_base_url, self.inference_base_url,
-         self.client_id) = _nous_effective_routing(self.state)
+         self.client_id) = _ocade_effective_routing(self.state)
 
     def persist(self, reason: str) -> None:
-        from ocade_cli.auth import _save_provider_state_to_source, _write_shared_nous_state
+        from ocade_cli.auth import _save_provider_state_to_source, _write_shared_ocade_state
         state = self.state
-        persisted = _nous_effective_provider_state(self._persisted_state)
-        if _nous_effective_provider_state(state) == persisted:
-            _oauth_trace("nous_state_persist_skipped", sequence_id=self.sequence_id, reason=reason)
+        persisted = _ocade_effective_provider_state(self._persisted_state)
+        if _ocade_effective_provider_state(state) == persisted:
+            _oauth_trace("ocade_state_persist_skipped", sequence_id=self.sequence_id, reason=reason)
             return
         try:
             _save_provider_state_to_source(self.auth_store, "nous", state, self._source_path)
         except Exception as exc:
             _oauth_trace(
-                "nous_state_persist_failed", sequence_id=self.sequence_id, reason=reason,
+                "ocade_state_persist_failed", sequence_id=self.sequence_id, reason=reason,
                 error_type=type(exc).__name__)
             raise
         _oauth_trace(
-            "nous_state_persisted", sequence_id=self.sequence_id, reason=reason,
+            "ocade_state_persisted", sequence_id=self.sequence_id, reason=reason,
             refresh_token_fp=_token_fingerprint(state.get("refresh_token")),
             access_token_fp=_token_fingerprint(state.get("access_token")))
         self._persisted_state = dict(state)
         self.persisted_any = True
-        _write_shared_nous_state(state, renewal=True)
+        _write_shared_ocade_state(state, renewal=True)
 
     def shared_lock(self):
-        return _nous_shared_store_lock(timeout_seconds=_shared_lock_timeout(self.timeout_seconds))
+        return _ocade_shared_store_lock(timeout_seconds=_shared_lock_timeout(self.timeout_seconds))
 
     def has_access_token(self) -> bool:
         return isinstance(self.access_token, str) and bool(self.access_token)
@@ -1202,7 +1202,7 @@ class _NousRuntimeResolve:
 
     def merge_shared(self) -> bool:
         """Adopt fresher shared-store tokens (caller holds the shared lock). True when merged."""
-        if not _merge_shared_nous_oauth_state(self.state):
+        if not _merge_shared_ocade_oauth_state(self.state):
             return False
         self.access_token = self.state.get("access_token")
         self.refresh_token = self.state.get("refresh_token")
@@ -1233,7 +1233,7 @@ class _NousRuntimeResolve:
         _oauth_trace(
             "refresh_start", sequence_id=self.sequence_id, reason=refresh_reason,
             refresh_token_fp=_token_fingerprint(self.refresh_token))
-        refreshed = _refresh_nous_or_quarantine(
+        refreshed = _refresh_ocade_or_quarantine(
             client=client, auth_store=self.auth_store, state=self.state,
             portal_base_url=self.portal_base_url, client_id=self.client_id,
             refresh_token=self.refresh_token, reason="runtime_access_refresh_failure",
@@ -1241,10 +1241,10 @@ class _NousRuntimeResolve:
         previous_refresh_token = self.refresh_token
         # The validated, network-provenance URL is what gets persisted (with the rotated tokens,
         # so a later JWT validation failure cannot leave the stores on stale metadata). The
-        # NOUS_INFERENCE_BASE_URL env override is layered on for the client/return value only.
-        self.stored_inference_base_url = _healed_nous_inference_url(refreshed)
-        self.inference_base_url = _nous_inference_env_override() or self.stored_inference_base_url
-        _apply_nous_refreshed_tokens(
+        # OCADE_INFERENCE_BASE_URL env override is layered on for the client/return value only.
+        self.stored_inference_base_url = _healed_ocade_inference_url(refreshed)
+        self.inference_base_url = _ocade_inference_env_override() or self.stored_inference_base_url
+        _apply_ocade_refreshed_tokens(
             self.state, refreshed, self.refresh_token,
             inference_base_url=self.stored_inference_base_url)
         self.access_token = self.state["access_token"]
@@ -1266,7 +1266,7 @@ class _NousRuntimeResolve:
                 refresh_guest_state(self.state, client, purpose="inference")
                 self.access_token = self.state["access_token"]
                 self.stored_inference_base_url = self.state.get("inference_base_url") or self.stored_inference_base_url
-                self.inference_base_url = _nous_inference_env_override() or self.stored_inference_base_url
+                self.inference_base_url = _ocade_inference_env_override() or self.stored_inference_base_url
                 self.persist("guest_exchange")
             return
         if not self.has_access_token():
@@ -1274,8 +1274,8 @@ class _NousRuntimeResolve:
                 if self.merge_shared():
                     self.persist("runtime_shared_merge_missing_access_token")
         if not self.has_access_token():
-            raise _nous_err(
-                "No access token found for Nous Portal login.", "nous_auth_missing_access_token", relogin=True)
+            raise _ocade_err(
+                "No access token found for OCADE Managed login.", "ocade_auth_missing_access_token", relogin=True)
         invoke_jwt_status = self.invoke_jwt_status()
         self.skip_refresh_if_peer_rotated()
         if not (self.force_refresh or invoke_jwt_status is not None):
@@ -1289,11 +1289,11 @@ class _NousRuntimeResolve:
                 self.refresh(client, invoke_jwt_status)
 
 
-def resolve_nous_runtime_credentials(
+def resolve_ocade_runtime_credentials(
     *, timeout_seconds: float = 15.0, insecure: Optional[bool] = None,
     ca_bundle: Optional[str] = None, force_refresh: bool = False,
     stale_access_token: Optional[str] = None) -> dict[str, Any]:
-    """Resolve Nous inference credentials for runtime use (refreshing under the auth-store lock).
+    """Resolve OCADE inference credentials for runtime use (refreshing under the auth-store lock).
 
     A guest whose ``anon_`` credential NAS no longer knows (reaped or claimed) is retired and never
     replaced here: the welcome trial is claimed once per OS user, so that user goes on to sign-in or
@@ -1304,7 +1304,7 @@ def resolve_nous_runtime_credentials(
     try:
         # A free-tier exchange may be answered with a browser challenge; it is worked here, after
         # the exchange's locks have unwound, and the exchange is then run once more.
-        return run_with_challenge(lambda: _resolve_nous_runtime_credentials(
+        return run_with_challenge(lambda: _resolve_ocade_runtime_credentials(
             timeout_seconds=timeout_seconds, insecure=insecure, ca_bundle=ca_bundle,
             force_refresh=force_refresh, stale_access_token=stale_access_token))
     except AnonCredentialDead as dead_exc:
@@ -1314,38 +1314,38 @@ def resolve_nous_runtime_credentials(
         raise
 
 
-def _resolve_nous_runtime_credentials(
+def _resolve_ocade_runtime_credentials(
     *, timeout_seconds: float = 15.0, insecure: Optional[bool] = None,
     ca_bundle: Optional[str] = None, force_refresh: bool = False,
     stale_access_token: Optional[str] = None) -> dict[str, Any]:
-    """Resolve Nous inference credentials for runtime use (refreshing under the auth-store lock).
+    """Resolve OCADE inference credentials for runtime use (refreshing under the auth-store lock).
 
     ``stale_access_token`` is the bearer that just failed upstream (401): with ``force_refresh``,
     the refresh POST is skipped if the store (re-read under the lock) already holds a *different*
     usable token — a peer won the rotation; adopt it rather than invalidate a sibling's token.
     """
     from ocade_cli.auth import (
-        _assert_nous_inference_jwt_usable, _auth_file_path, _provider_state_transaction,
-        _resolve_verify, _select_nous_invoke_jwt, _sync_nous_pool_from_auth_store,
+        _assert_ocade_inference_jwt_usable, _auth_file_path, _provider_state_transaction,
+        _resolve_verify, _select_ocade_invoke_jwt, _sync_ocade_pool_from_auth_store,
         _tls_state_from_verify)
     with _provider_state_transaction("nous") as (auth_store, state, state_source_path):
         if not state:
-            raise _nous_err("Ocade is not logged into Nous Portal.", "nous_auth_missing", relogin=True)
+            raise _ocade_err("Ocade is not logged into OCADE Managed.", "ocade_auth_missing", relogin=True)
         from ocade_cli.anon_auth import guest_without_free_tier
         if guest_without_free_tier(state):
             # Not terminal (no relogin): the identity stays for connectors.
-            raise _nous_err("Ocade is not logged into Nous Portal.", "nous_auth_missing")
-        run = _NousRuntimeResolve(
+            raise _ocade_err("Ocade is not logged into OCADE Managed.", "ocade_auth_missing")
+        run = _OcadeRuntimeResolve(
             auth_store, state, state_source_path, force_refresh=force_refresh,
             stale_access_token=stale_access_token, timeout_seconds=timeout_seconds)
         verify = _resolve_verify(insecure=insecure, ca_bundle=ca_bundle, auth_state=state)
         _oauth_trace(
-            "nous_runtime_credentials_start", sequence_id=run.sequence_id,
+            "ocade_runtime_credentials_start", sequence_id=run.sequence_id,
             refresh_token_fp=_token_fingerprint(state.get("refresh_token")))
-        with _nous_http_client(timeout_seconds or 15.0, verify) as client:
+        with _ocade_http_client(timeout_seconds or 15.0, verify) as client:
             run.ensure_usable_access_token(client)
-            _assert_nous_inference_jwt_usable(state, access_token=run.access_token)
-            _select_nous_invoke_jwt(
+            _assert_ocade_inference_jwt_usable(state, access_token=run.access_token)
+            _select_ocade_invoke_jwt(
                 state, access_token=run.access_token, sequence_id=run.sequence_id)
             # Persist routing and TLS metadata for non-interactive refresh — the validated,
             # network-provenance URL, NEVER the env override (a runtime-only overlay; persisting
@@ -1354,36 +1354,36 @@ def _resolve_nous_runtime_credentials(
                 portal_base_url=run.portal_base_url, client_id=run.client_id,
                 inference_base_url=run.stored_inference_base_url,
                 tls=_tls_state_from_verify(verify))
-        run.persist("resolve_nous_runtime_credentials_final")
+        run.persist("resolve_ocade_runtime_credentials_final")
     if run.persisted_any:
-        _sync_nous_pool_from_auth_store()
+        _sync_ocade_pool_from_auth_store()
     api_key = state.get("agent_key")
     if not isinstance(api_key, str) or not api_key:
-        raise _nous_err("Failed to resolve a Nous inference API key", "server_error")
+        raise _ocade_err("Failed to resolve a OCADE inference API key", "server_error")
     expires_at = state.get("agent_key_expires_at")
     return {
         "provider": "nous", "base_url": run.inference_base_url, "api_key": api_key,
         "key_id": state.get("agent_key_id"), "expires_at": expires_at,
         "expires_in": _remaining_ttl(expires_at, state.get("agent_key_expires_in")),
-        "source": NOUS_AUTH_PATH_INVOKE_JWT,
+        "source": OCADE_AUTH_PATH_INVOKE_JWT,
         # Public semantic source label; the concrete store is exposed separately for diagnostics.
         # Refresh persistence uses state_source_path internally and must not overload this field.
-        "auth_path": NOUS_AUTH_PATH_INVOKE_JWT,
+        "auth_path": OCADE_AUTH_PATH_INVOKE_JWT,
         "state_path": str(state_source_path or _auth_file_path())}
 
 
-def _empty_nous_auth_status() -> dict[str, Any]:
+def _empty_ocade_auth_status() -> dict[str, Any]:
     return {
         "logged_in": False, "portal_base_url": None, "inference_base_url": None,
         "access_expires_at": None, "agent_key_expires_at": None, "has_refresh_token": False,
         "inference_credential_present": False, "credential_source": None}
 
 
-def _snapshot_nous_pool_status() -> dict[str, Any]:
+def _snapshot_ocade_pool_status() -> dict[str, Any]:
     """Best-effort status from the credential pool.
 
     Fallback only: the auth-store provider state is the runtime source of truth because it is what
-    ``resolve_nous_runtime_credentials()`` refreshes.
+    ``resolve_ocade_runtime_credentials()`` refreshes.
     """
     from ocade_cli.auth import _parse_iso_timestamp
     try:
@@ -1393,14 +1393,14 @@ def _snapshot_nous_pool_status() -> dict[str, Any]:
         entries = [e for e in pool.entries() if getattr(e, "auth_method", None) != "anonymous"] if (
             pool and pool.has_credentials()) else []
         if not entries:
-            return _empty_nous_auth_status()
+            return _empty_ocade_auth_status()
         entry = max(entries, key=lambda e: (
             _parse_iso_timestamp(getattr(e, "agent_key_expires_at", None)) or 0.0,
             _parse_iso_timestamp(getattr(e, "expires_at", None)) or 0.0,
             -int(getattr(e, "priority", 0) or 0)))
         attr = lambda name, default=None: getattr(entry, name, default)
         if not attr("runtime_api_key"):
-            return _empty_nous_auth_status()
+            return _empty_ocade_auth_status()
         access_token, refresh_token = attr("access_token"), attr("refresh_token")
         auth_type = str(attr("auth_type", "") or "").strip().lower()
         is_portal_oauth = bool(access_token) and (
@@ -1409,7 +1409,7 @@ def _snapshot_nous_pool_status() -> dict[str, Any]:
         return {
             "logged_in": is_portal_oauth,
             "portal_base_url": (
-                (attr("portal_base_url") or DEFAULT_NOUS_PORTAL_URL) if is_portal_oauth else None),
+                (attr("portal_base_url") or DEFAULT_OCADE_PORTAL_URL) if is_portal_oauth else None),
             "inference_base_url": (
                 attr("inference_base_url") or attr("runtime_base_url") or attr("base_url")),
             "access_token": access_token if is_portal_oauth else None,
@@ -1418,12 +1418,12 @@ def _snapshot_nous_pool_status() -> dict[str, Any]:
             "has_refresh_token": bool(refresh_token), "inference_credential_present": True,
             "credential_source": f"pool:{label}", "source": f"pool:{label}"}
     except Exception:
-        return _empty_nous_auth_status()
+        return _empty_ocade_auth_status()
 
 
-def _nous_status_from_state(
+def _ocade_status_from_state(
     state: dict[str, Any], *, logged_in: bool, source: str) -> dict[str, Any]:
-    """Auth-store-backed Nous status snapshot (shared by the live and refresh-free variants)."""
+    """Auth-store-backed OCADE status snapshot (shared by the live and refresh-free variants)."""
     from ocade_cli.anon_auth import is_guest_state
     access_token = state.get("access_token")
     account_tier = state.get("account_tier")
@@ -1440,26 +1440,26 @@ def _nous_status_from_state(
         "free_tier": is_guest_state(state)}
 
 
-def _compute_nous_auth_status() -> dict[str, Any]:
-    """Uncached implementation of get_nous_auth_status(). See that function."""
+def _compute_ocade_auth_status() -> dict[str, Any]:
+    """Uncached implementation of get_ocade_auth_status(). See that function."""
     from ocade_cli.anon_auth import guest_without_free_tier
-    from ocade_cli.auth import get_provider_auth_state, resolve_nous_runtime_credentials
+    from ocade_cli.auth import get_provider_auth_state, resolve_ocade_runtime_credentials
     state = get_provider_auth_state("nous")
     if not state or guest_without_free_tier(state):
-        return _snapshot_nous_pool_status()
-    base_status = _nous_status_from_state(
+        return _snapshot_ocade_pool_status()
+    base_status = _ocade_status_from_state(
         state, logged_in=bool(state.get("access_token")), source="auth_store")
     # Read the grant deadline off the pre-refresh state: the refresh below rewrites
     # obtained_at, and the deadline must not move with it (#135518).
-    _apply_nous_grant_expiry(base_status, state)
+    _apply_ocade_grant_expiry(base_status, state)
     try:
         # A status paint must not park on (or open a browser for) a free-tier challenge.
         from ocade_cli.anon_challenge import background_caller
         with background_caller():
-            creds = resolve_nous_runtime_credentials()
+            creds = resolve_ocade_runtime_credentials()
         refreshed_state = get_provider_auth_state("nous") or state
         if refreshed_state is not state:
-            _apply_nous_grant_expiry(base_status, refreshed_state)
+            _apply_ocade_grant_expiry(base_status, refreshed_state)
         base_status.update({
             "logged_in": True,
             "portal_base_url": (
@@ -1496,10 +1496,10 @@ def _terminal_quarantine_marker(state: dict[str, Any]) -> Optional[dict[str, Any
     return None
 
 
-def get_nous_auth_status_local() -> dict[str, Any]:
-    """Refresh-free Nous auth snapshot for read-only display surfaces.
+def get_ocade_auth_status_local() -> dict[str, Any]:
+    """Refresh-free OCADE auth snapshot for read-only display surfaces.
 
-    NEVER calls ``resolve_nous_runtime_credentials()`` (no refresh POST / single-use token spent);
+    NEVER calls ``resolve_ocade_runtime_credentials()`` (no refresh POST / single-use token spent);
     ``logged_in`` = usable invoke JWT, or a refresh token not terminally quarantined — not proof
     the server still accepts it.
     """
@@ -1510,12 +1510,12 @@ def get_nous_auth_status_local() -> dict[str, Any]:
     except Exception:
         state = None
     if not state or guest_without_free_tier(state):
-        return _snapshot_nous_pool_status()
+        return _snapshot_ocade_pool_status()
     jwt_reason = _state_invoke_jwt_status(state, state.get("access_token"))
     last_err = _terminal_quarantine_marker(state)
     logged_in = (jwt_reason is None) or (bool(state.get("refresh_token")) and last_err is None)
-    status = _nous_status_from_state(state, logged_in=logged_in, source="auth_store_local")
-    _apply_nous_grant_expiry(status, state)
+    status = _ocade_status_from_state(state, logged_in=logged_in, source="auth_store_local")
+    _apply_ocade_grant_expiry(status, state)
     if last_err is not None:
         status.update(
             relogin_required=True, error_code=last_err.get("code"),
@@ -1523,16 +1523,16 @@ def get_nous_auth_status_local() -> dict[str, Any]:
     return status
 
 
-# Enum values reported on the dashboard /api/status as ``nous_session_valid``. NAS's health sweep
+# Enum values reported on the dashboard /api/status as ``ocade_session_valid``. NAS's health sweep
 # re-mints the bootstrap session ONLY on "terminal"; "valid" and "unknown" are no-ops. Keep this
 # set small and stable — NAS parses it permissively, so new members are non-breaking but rare.
-NOUS_SESSION_VALID = "valid"
-NOUS_SESSION_TERMINAL = "terminal"
-NOUS_SESSION_UNKNOWN = "unknown"
+OCADE_SESSION_VALID = "valid"
+OCADE_SESSION_TERMINAL = "terminal"
+OCADE_SESSION_UNKNOWN = "unknown"
 
 
-def get_nous_session_validity() -> str:
-    """Classify the Nous bootstrap session for the dashboard /api/status probe.
+def get_ocade_session_validity() -> str:
+    """Classify the OCADE bootstrap session for the dashboard /api/status probe.
 
     Local auth-store state only; polled frequently, so it never resolves or refreshes. ANTI-FLAP:
     only a *terminal* failure maps to "terminal" — a rotation blip, network error, or expiring
@@ -1544,17 +1544,17 @@ def get_nous_session_validity() -> str:
     except Exception:
         state = None
     if not state:
-        return NOUS_SESSION_UNKNOWN
+        return OCADE_SESSION_UNKNOWN
     # The persisted quarantine marker (`last_auth_error.relogin_required=True`, written when the
     # refresh path clears dead tokens) is the strongest, most stable terminal signal — report
     # "terminal" even after the in-memory AuthError is long gone.
     if _terminal_quarantine_marker(state) is not None:
-        return NOUS_SESSION_TERMINAL
+        return OCADE_SESSION_TERMINAL
     if _state_invoke_jwt_status(state, state.get("access_token")) is None:
-        return NOUS_SESSION_VALID
+        return OCADE_SESSION_VALID
     # Missing, malformed, expired, or merely expiring credentials are not proof of a terminal
     # session. Runtime paths own refreshes; the health endpoint stays side-effect free.
-    return NOUS_SESSION_UNKNOWN
+    return OCADE_SESSION_UNKNOWN
 
 
 def _pool_first_oauth_status(
@@ -1606,22 +1606,22 @@ def _pool_first_oauth_status(
         return {"logged_in": False, "auth_store": str(_auth_file_path()), "error": str(exc)}
 
 
-def _nous_device_code_login(
+def _ocade_device_code_login(
     *, portal_base_url: Optional[str] = None, inference_base_url: Optional[str] = None,
     client_id: Optional[str] = None, scope: Optional[str] = None, open_browser: bool = True,
     timeout_seconds: float = 15.0, insecure: bool = False, ca_bundle: Optional[str] = None,
     on_verification: Optional[Callable[[str, str], None]] = None) -> dict[str, Any]:
-    """Run the Nous device-code flow and return full OAuth state without persisting."""
+    """Run the OCADE device-code flow and return full OAuth state without persisting."""
     from ocade_cli.auth import (
         PROVIDER_REGISTRY, _coerce_ttl_seconds, _is_remote_session, _optional_base_url,
         _poll_for_token, _print_device_code_instructions, _request_device_code,
-        _tls_state_from_verify, format_auth_error, refresh_nous_oauth_from_state)
+        _tls_state_from_verify, format_auth_error, refresh_ocade_oauth_from_state)
     pconfig = PROVIDER_REGISTRY["nous"]
     portal_base_url = (
-        portal_base_url or os.getenv("OCADE_PORTAL_BASE_URL") or os.getenv("NOUS_PORTAL_BASE_URL")
+        portal_base_url or os.getenv("OCADE_PORTAL_BASE_URL") or os.getenv("OCADE_PORTAL_BASE_URL")
         or pconfig.portal_base_url).rstrip("/")
     requested_inference_url = (
-        inference_base_url or os.getenv("NOUS_INFERENCE_BASE_URL")
+        inference_base_url or os.getenv("OCADE_INFERENCE_BASE_URL")
         or pconfig.inference_base_url).rstrip("/")
     client_id = client_id or pconfig.client_id
     scope = scope or pconfig.scope
@@ -1634,7 +1634,7 @@ def _nous_device_code_login(
         print("TLS verification: disabled (--insecure)")
     elif ca_bundle:
         print(f"TLS verification: custom CA bundle ({ca_bundle})")
-    with _nous_http_client(timeout_seconds, verify) as client:
+    with _ocade_http_client(timeout_seconds, verify) as client:
         device_data = _request_device_code(
             client=client, portal_base_url=portal_base_url, client_id=client_id, scope=scope)
         verification_url = str(device_data["verification_uri_complete"])
@@ -1657,7 +1657,7 @@ def _nous_device_code_login(
     now = datetime.now(UTC)
     token_expires_in = _coerce_ttl_seconds(token_data.get("expires_in", 0))
     resolved_inference_url = (
-        _validate_nous_inference_url_from_network(_optional_base_url(token_data.get("inference_base_url")))
+        _validate_ocade_inference_url_from_network(_optional_base_url(token_data.get("inference_base_url")))
         or requested_inference_url)
     if resolved_inference_url != requested_inference_url:
         print(f"Using portal-provided inference URL: {resolved_inference_url}")
@@ -1673,14 +1673,14 @@ def _nous_device_code_login(
         # access token is refreshed, so the approval time is recorded separately from
         # ``obtained_at`` and never rewritten by a refresh (#135518).
         "grant_obtained_at": now.isoformat(),
-        "refresh_expires_at": nous_refresh_expires_at(token_data, now),
-        **_NOUS_EMPTY_AGENT_KEY_FIELDS}
+        "refresh_expires_at": ocade_refresh_expires_at(token_data, now),
+        **_OCADE_EMPTY_AGENT_KEY_FIELDS}
     try:
-        return refresh_nous_oauth_from_state(
+        return refresh_ocade_oauth_from_state(
             auth_state, timeout_seconds=timeout_seconds, force_refresh=False)
     except AuthError as exc:
         if exc.code == "subscription_required":
-            portal_url = auth_state.get("portal_base_url", DEFAULT_NOUS_PORTAL_URL).rstrip("/")
+            portal_url = auth_state.get("portal_base_url", DEFAULT_OCADE_PORTAL_URL).rstrip("/")
             print()
             print(format_auth_error(exc))
             print(f"  Subscribe here: {portal_url}/billing")
@@ -1690,26 +1690,26 @@ def _nous_device_code_login(
         raise
 
 
-def _mirror_nous_state_best_effort(auth_state: dict[str, Any]) -> None:
-    """Mirror to the shared store + reseed the pool, swallowing all errors (same as _login_nous)."""
-    from ocade_cli.auth import _sync_nous_pool_from_auth_store, _write_shared_nous_state
+def _mirror_ocade_state_best_effort(auth_state: dict[str, Any]) -> None:
+    """Mirror to the shared store + reseed the pool, swallowing all errors (same as _login_ocade)."""
+    from ocade_cli.auth import _sync_ocade_pool_from_auth_store, _write_shared_ocade_state
     with suppress(Exception):
-        _write_shared_nous_state(auth_state, renewal=False)
+        _write_shared_ocade_state(auth_state, renewal=False)
     with suppress(Exception):
-        _sync_nous_pool_from_auth_store()
+        _sync_ocade_pool_from_auth_store()
 
 
-def step_up_nous_billing_scope(
+def step_up_ocade_billing_scope(
     *, open_browser: bool = True, timeout_seconds: float = 15.0,
     on_verification: Optional[Callable[[str, str], None]] = None) -> bool:
     """Re-run the device flow requesting ``billing:manage`` (step-up on 403 insufficient_scope).
 
     The user must be ADMIN/OWNER and select "Allow Remote Spending" in the portal, else the
-    server silently downscopes and this returns False. Persists like ``_login_nous`` minus the
+    server silently downscopes and this returns False. Persists like ``_login_ocade`` minus the
     model picker.
     """
     from ocade_cli.auth import (
-        PROVIDER_REGISTRY, _nous_device_code_login, _save_active_provider_state,
+        PROVIDER_REGISTRY, _ocade_device_code_login, _save_active_provider_state,
         get_provider_auth_state)
     prior = get_provider_auth_state("nous") or {}
     pconfig = PROVIDER_REGISTRY["nous"]
@@ -1718,31 +1718,31 @@ def step_up_nous_billing_scope(
     _raw_scope = prior.get("scope")
     prior_scope = _raw_scope.split() if isinstance(_raw_scope, str) else []
     requested = list(dict.fromkeys([
-        *(prior_scope or [NOUS_INFERENCE_INVOKE_SCOPE]), NOUS_BILLING_MANAGE_SCOPE]))
-    auth_state = _nous_device_code_login(
+        *(prior_scope or [OCADE_INFERENCE_INVOKE_SCOPE]), OCADE_BILLING_MANAGE_SCOPE]))
+    auth_state = _ocade_device_code_login(
         portal_base_url=prior.get("portal_base_url") or None,
         inference_base_url=prior.get("inference_base_url") or None,
         client_id=prior.get("client_id") or pconfig.client_id, scope=" ".join(requested),
         open_browser=open_browser, timeout_seconds=timeout_seconds, on_verification=on_verification)
     _save_active_provider_state("nous", auth_state)
-    _mirror_nous_state_best_effort(auth_state)
+    _mirror_ocade_state_best_effort(auth_state)
     drain()  # a step-up that replaced the free tier hands its apps over
     # Every caller replays the refused billing action next: drop the billing client's 30s token cache
     # here (not per caller) so that replay sends the new token, not the pre-approval one (403 again).
     try:
-        from ocade_cli.nous_billing import invalidate_cached_token
+        from ocade_cli.ocade_billing import invalidate_cached_token
         invalidate_cached_token()
     except Exception:
         logger.debug("Billing token cache invalidation failed", exc_info=True)
     from ocade_cli.anon_auth import settle_after_upgrade
     settle_after_upgrade(auth_state)  # a step-up that replaced the free tier moves its config too
     granted = auth_state.get("scope")
-    return isinstance(granted, str) and NOUS_BILLING_MANAGE_SCOPE in granted.split()
+    return isinstance(granted, str) and OCADE_BILLING_MANAGE_SCOPE in granted.split()
 
 
-def _pick_nous_model_after_login(
+def _pick_ocade_model_after_login(
     auth_state: dict[str, Any], inference_base_url: str) -> Optional[str]:
-    """Fetch the curated Nous model list (tier/policy-filtered) and run the interactive picker.
+    """Fetch the curated OCADE model list (tier/policy-filtered) and run the interactive picker.
 
     Returns the selected model id, or None when the user skipped / nothing was selectable.
     Raises on any fetch failure so the caller can print the "Login succeeded, but..." notice.
@@ -1750,21 +1750,21 @@ def _pick_nous_model_after_login(
     from ocade_cli.auth import _prompt_model_selection
     runtime_key = auth_state.get("agent_key") or auth_state.get("access_token")
     if not isinstance(runtime_key, str) or not runtime_key:
-        raise _nous_err("No runtime API key available to fetch models", "invalid_token")
+        raise _ocade_err("No runtime API key available to fetch models", "invalid_token")
     from ocade_cli.models import (
-        get_curated_nous_model_ids,
-        check_nous_free_tier,
-        partition_nous_models_by_tier,
-        union_with_nous_on_sale_models,
+        get_curated_ocade_model_ids,
+        check_ocade_free_tier,
+        partition_ocade_models_by_tier,
+        union_with_ocade_on_sale_models,
         union_with_portal_free_recommendations,
         union_with_portal_paid_recommendations,
     )
     from ocade_cli.models_pricing import (
         get_pricing_for_provider,
-        nous_policy_allowed_ids,
-        restrict_to_nous_policy,
+        ocade_policy_allowed_ids,
+        restrict_to_ocade_policy,
     )
-    model_ids = get_curated_nous_model_ids()
+    model_ids = get_curated_ocade_model_ids()
     _portal = auth_state.get("portal_base_url", "")
     print()
     unavailable_models: list = []
@@ -1773,12 +1773,12 @@ def _pick_nous_model_after_login(
     if model_ids:
         pricing = get_pricing_for_provider("nous")
         # Force fresh account data so recent credit purchases are reflected immediately.
-        free_tier = check_nous_free_tier(force_fresh=True)
+        free_tier = check_ocade_free_tier(force_fresh=True)
         # Narrow before the tier split, so a rescued id still has to pass the free/paid predicate.
-        _policy_allowed = nous_policy_allowed_ids()
+        _policy_allowed = ocade_policy_allowed_ids()
         if free_tier:
             with suppress(Exception):
-                unavailable_message = _portal_entitlement_message("paid Nous models")
+                unavailable_message = _portal_entitlement_message("paid OCADE models")
         # The Portal's free/paidRecommendedModels endpoint is the source of truth for what's
         # available *right now*: newly-launched models show without a CLI release.
         union = (
@@ -1787,20 +1787,20 @@ def _pick_nous_model_after_login(
         model_ids, pricing = union(model_ids, pricing, _portal)
         if not free_tier:
             # Paid users also see every model on sale right now (same rule as `ocade model`).
-            model_ids = union_with_nous_on_sale_models(model_ids, pricing)
+            model_ids = union_with_ocade_on_sale_models(model_ids, pricing)
         _before_policy = model_ids
-        model_ids = restrict_to_nous_policy(model_ids, _policy_allowed, rescue_empty=True)
+        model_ids = restrict_to_ocade_policy(model_ids, _policy_allowed, rescue_empty=True)
         _policy_narrowed = model_ids != _before_policy
         if free_tier:
-            model_ids, unavailable_models = partition_nous_models_by_tier(
+            model_ids, unavailable_models = partition_ocade_models_by_tier(
                 model_ids, pricing, free_tier=True)
     if model_ids:
-        from ocade_cli.nous_account import nous_policy_notice
-        _policy_notice = nous_policy_notice(removed=_policy_narrowed)
+        from ocade_cli.ocade_account import ocade_policy_notice
+        _policy_notice = ocade_policy_notice(removed=_policy_narrowed)
         if _policy_notice:
             print(_policy_notice)
-        from ocade_cli.model_picker_usage import featured_first, nous_picker_usage
-        _usage = nous_picker_usage(warm=True)
+        from ocade_cli.model_picker_usage import featured_first, ocade_picker_usage
+        _usage = ocade_picker_usage(warm=True)
         # Window plans: every model is usable; the plan's featured picks lead the list.
         if _usage is not None:
             model_ids = featured_first(model_ids, _usage.featured_model_ids)
@@ -1813,39 +1813,39 @@ def _pick_nous_model_after_login(
             confirm_base_url=inference_base_url, confirm_api_key=runtime_key,
             usage=_usage)
     if unavailable_models:
-        _url = (_portal or DEFAULT_NOUS_PORTAL_URL).rstrip("/")
+        _url = (_portal or DEFAULT_OCADE_PORTAL_URL).rstrip("/")
         print("No free models currently available.")
         print(unavailable_message or f"Upgrade at {_url} to access paid models.")
     else:
-        print("No curated models available for Nous Portal.")
+        print("No curated models available for OCADE Managed.")
     return None
 
 
-def _offer_shared_nous_import(timeout_seconds: float) -> Optional[dict[str, Any]]:
-    """Codex-style auto-import: offer to rehydrate a Nous credential from another profile.
+def _offer_shared_ocade_import(timeout_seconds: float) -> Optional[dict[str, Any]]:
+    """Codex-style auto-import: offer to rehydrate a OCADE credential from another profile.
 
     Checks the shared store before launching a fresh device-code flow. Returns the refreshed
     auth state when the user accepted and the import succeeded, else None.
     """
-    from ocade_cli.auth import _prompt_yes_no, _read_shared_nous_state
+    from ocade_cli.auth import _prompt_yes_no, _read_shared_ocade_state
     from ocade_cli.anon_auth import is_guest_state
-    shared = _read_shared_nous_state()
-    if not shared or is_guest_state(shared) or nous_grant_expiring(shared):
+    shared = _read_shared_ocade_state()
+    if not shared or is_guest_state(shared) or ocade_grant_expiring(shared):
         # A free-tier identity is not an OAuth credential to import; a real sign-in replaces it
-        # (persist_nous_credentials overwrites the singleton and the shared store). A grant about to
+        # (persist_ocade_credentials overwrites the singleton and the shared store). A grant about to
         # expire renews nothing when imported: the fresh device code below starts a new one.
         return None
     try:
-        shared_path = _nous_shared_store_path()
+        shared_path = _ocade_shared_store_path()
     except RuntimeError:
         shared_path = None
     print()
-    print(f"Found existing Nous OAuth credentials at {shared_path}" if shared_path
-          else "Found existing shared Nous OAuth credentials")
+    print(f"Found existing OCADE OAuth credentials at {shared_path}" if shared_path
+          else "Found existing shared OCADE OAuth credentials")
     if not _prompt_yes_no("Import these credentials? [Y/n]: ", default="y"):
         return None
-    print("Rehydrating Nous session from shared credentials...")
-    auth_state = _try_import_shared_nous_state(timeout_seconds=timeout_seconds)
+    print("Rehydrating OCADE session from shared credentials...")
+    auth_state = _try_import_shared_ocade_state(timeout_seconds=timeout_seconds)
     if auth_state is None:
         print("Could not refresh shared credentials — falling back to device-code login.")
     return auth_state
@@ -1863,20 +1863,20 @@ def _restore_active_provider(prior_active_provider: Any) -> None:
         _save_auth_store(auth_store)
 
 
-def _login_nous(args, pconfig: ProviderConfig) -> None:
-    """Nous Portal device authorization flow."""
+def _login_ocade(args, pconfig: ProviderConfig) -> None:
+    """OCADE Managed device authorization flow."""
     from ocade_cli.auth import (
-        _auth_store_lock, _load_auth_store, _nous_device_code_login, _save_active_provider_state,
-        _save_model_choice, _sync_nous_pool_from_auth_store, _update_config_for_provider,
-        _write_shared_nous_state, format_auth_error)
+        _auth_store_lock, _load_auth_store, _ocade_device_code_login, _save_active_provider_state,
+        _save_model_choice, _sync_ocade_pool_from_auth_store, _update_config_for_provider,
+        _write_shared_ocade_state, format_auth_error)
     timeout_seconds = getattr(args, "timeout", None) or 15.0
     ca_bundle = (
         getattr(args, "ca_bundle", None) or os.getenv("OCADE_CA_BUNDLE")
         or os.getenv("SSL_CERT_FILE"))
     try:
-        auth_state = _offer_shared_nous_import(timeout_seconds)
+        auth_state = _offer_shared_ocade_import(timeout_seconds)
         if auth_state is None:
-            auth_state = _nous_device_code_login(
+            auth_state = _ocade_device_code_login(
                 portal_base_url=getattr(args, "portal_url", None),
                 inference_base_url=getattr(args, "inference_url", None),
                 client_id=getattr(args, "client_id", None) or pconfig.client_id,
@@ -1891,9 +1891,9 @@ def _login_nous(args, pconfig: ProviderConfig) -> None:
             prior_active_provider = _load_auth_store().get("active_provider")
         saved_to = _save_active_provider_state("nous", auth_state)
         # Mirror to the shared store so other profiles can one-tap import (best-effort inside).
-        _write_shared_nous_state(auth_state, renewal=False)
+        _write_shared_ocade_state(auth_state, renewal=False)
         handoff = drain()  # a replaced free tier hands its apps over once both saves land
-        _sync_nous_pool_from_auth_store()
+        _sync_ocade_pool_from_auth_store()
         from ocade_cli.anon_auth import settle_after_upgrade
         settle_after_upgrade(auth_state)  # a config left on the free tier's route moves to the account
         print()
@@ -1904,30 +1904,30 @@ def _login_nous(args, pconfig: ProviderConfig) -> None:
         # Pick the model BEFORE writing the provider to config.yaml so config is never half-updated.
         selected_model = None
         try:
-            selected_model = _pick_nous_model_after_login(auth_state, inference_base_url)
+            selected_model = _pick_ocade_model_after_login(auth_state, inference_base_url)
         except Exception as exc:
             message = format_auth_error(exc) if isinstance(exc, AuthError) else str(exc)
             print()
             print(f"Login succeeded, but could not fetch available models. Reason: {message}")
         # No model (Skip, fetch failed, nothing curated): keep the previous provider rather than
-        # switch to Nous with a mismatched model; the Nous tokens stay saved for future use.
+        # switch to OCADE with a mismatched model; the OCADE tokens stay saved for future use.
         if not selected_model:
             _restore_active_provider(prior_active_provider)
             print()
-            print("No provider change. Nous credentials saved for future use.")
-            print("  Run `ocade model` again to switch to Nous Portal.")
+            print("No provider change. OCADE credentials saved for future use.")
+            print("  Run `ocade model` again to switch to OCADE Managed.")
             return
         config_path = _update_config_for_provider(
             "nous", inference_base_url, default_model=selected_model)
         _save_model_choice(selected_model)
         print(f"Default model set to: {selected_model}")
-        print(f"  Config updated: {config_path} (model.provider=nous)")
+        print(f"  Config updated: {config_path} (model.provider=ocade)")
     except KeyboardInterrupt:
         print("\nLogin cancelled.")
         raise SystemExit(130)
     except Exception as exc:
         from ocade_cli.auth_error_copy import sign_in_failure_lines
-        logger.debug("nous login failed: %r", exc)
+        logger.debug("ocade login failed: %r", exc)
         print()
         for line in sign_in_failure_lines(exc, service_host=_portal_host(getattr(args, "portal_url", None))):
             print(line)
@@ -1935,4 +1935,4 @@ def _login_nous(args, pconfig: ProviderConfig) -> None:
 
 
 def _portal_host(portal_url: Optional[str]) -> str:
-    return urlparse(portal_url or DEFAULT_NOUS_PORTAL_URL).hostname or "portal.nousresearch.com"
+    return urlparse(portal_url or DEFAULT_OCADE_PORTAL_URL).hostname or "portal.nousresearch.com"

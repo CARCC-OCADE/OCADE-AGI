@@ -89,8 +89,8 @@ def test_add_priority_places_reauthenticated_row_in_multi_entry_pool(monkeypatch
     rows = _rows()
     rows[1]["source"] = "device_code"
     write_credential_pool("nous", rows)
-    monkeypatch.setattr(auth_commands.auth_mod, "_read_shared_nous_state", lambda: None)
-    monkeypatch.setattr(auth_commands.auth_mod, "_nous_device_code_login", lambda **_kwargs: {
+    monkeypatch.setattr(auth_commands.auth_mod, "_read_shared_ocade_state", lambda: None)
+    monkeypatch.setattr(auth_commands.auth_mod, "_ocade_device_code_login", lambda **_kwargs: {
         "access_token": "fixture-renewed", "refresh_token": "fixture-renewed-refresh",
         "agent_key": "fixture-agent-key", "expires_at": time.time() + 3600,
     })
@@ -112,7 +112,7 @@ def test_refresh_rejects_ambiguous_and_non_oauth_targets():
     write_credential_pool("openrouter", rows[:1])
     with pytest.raises(SystemExit, match="not a refreshable"):
         auth_commands.auth_refresh_command(SimpleNamespace(provider="openrouter", target=None))
-    # Nous's resolver refreshes only its singleton, never an independent pool grant.
+    # OCADE's resolver refreshes only its singleton, never an independent pool grant.
     write_credential_pool("nous", _rows())
     before = read_credential_pool("nous")
     with pytest.raises(SystemExit, match="not a refreshable"):

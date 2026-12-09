@@ -208,7 +208,7 @@ describe('useStatusSnapshot', () => {
     const requestGatewayMock = vi.fn(
       async (method: string) =>
         (method === 'setup.runtime_check'
-          ? { error: 'No usable credentials found for nous.', ok: false }
+          ? { error: 'No usable credentials found for ocade.', ok: false }
           : { provider_configured: true }) as never
     )
 
@@ -220,7 +220,7 @@ describe('useStatusSnapshot', () => {
 
     expect(result.current.inferenceStatus).toMatchObject({
       ready: false,
-      reason: expect.stringContaining('No usable credentials found for nous.'),
+      reason: expect.stringContaining('No usable credentials found for ocade.'),
       source: 'runtime_check'
     })
   })
@@ -564,7 +564,7 @@ describe('useStatusSnapshot', () => {
 
     const requestGateway = vi.fn(async (method: string) => {
       if (method === 'setup.runtime_check') {
-        return (healthy ? { ok: true } : { error: 'No usable credentials found for nous.', ok: false }) as never
+        return (healthy ? { ok: true } : { error: 'No usable credentials found for ocade.', ok: false }) as never
       }
 
       return { provider_configured: healthy } as never
@@ -583,7 +583,7 @@ describe('useStatusSnapshot', () => {
     await act(async () => {
       $desktopOnboarding.set({
         ...$desktopOnboarding.get(),
-        flow: { status: 'success', provider: { id: 'nous', name: 'Nous' } as never }
+        flow: { status: 'success', provider: { id: 'nous', name: 'OCADE' } as never }
       })
       await vi.advanceTimersByTimeAsync(0)
     })
@@ -608,7 +608,7 @@ describe('useStatusSnapshot', () => {
     await act(async () => {
       $desktopOnboarding.set({
         ...$desktopOnboarding.get(),
-        flow: { status: 'starting', provider: { id: 'nous', name: 'Nous' } as never }
+        flow: { status: 'starting', provider: { id: 'nous', name: 'OCADE' } as never }
       })
       await vi.advanceTimersByTimeAsync(0)
     })

@@ -10,7 +10,7 @@ import { everforestTheme, midnightTheme } from './presets'
 import type { DesktopTheme } from './types'
 import { installUserTheme } from './user-themes'
 
-// These cases pin the CLASSIC shell's default skin (Nous); the redesign's own
+// These cases pin the CLASSIC shell's default skin (OCADE); the redesign's own
 // default (Portal) is covered in shell-default-skin.test.tsx.
 beforeEach(() => $shellChoice.set(false))
 afterEach(() => $shellChoice.set(null))
@@ -366,7 +366,7 @@ describe('ThemeProvider theme typography (#41766)', () => {
     cleanup()
   })
 
-  // The merged typography is DEFAULT ← nous ← theme, so a user theme that sets
+  // The merged typography is DEFAULT ← ocade ← theme, so a user theme that sets
   // only the new knobs still inherits the font stacks.
   const bigTypeTheme: DesktopTheme = {
     ...midnightTheme,

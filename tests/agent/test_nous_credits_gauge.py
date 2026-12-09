@@ -1,17 +1,17 @@
-"""Tests for the Nous-credits subscription % gauge in build_nous_credits_snapshot.
+"""Tests for the OCADE-credits subscription % gauge in build_ocade_credits_snapshot.
 
 Covers the monthly_credits denominator path added when the portal /api/oauth/account
 subscription block began carrying `monthly_credits`. Magnitudes-only fallback, clamp,
 and the non-finite / rollover guards (surfaced by adversarial review) are all asserted.
 """
-from ocade_cli.nous_account import (
-    NousPortalAccountInfo,
-    NousPaidServiceAccessInfo,
-    NousPortalSubscriptionInfo,
+from ocade_cli.ocade_account import (
+    OcadePortalAccountInfo,
+    OcadePaidServiceAccessInfo,
+    OcadePortalSubscriptionInfo,
     _subscription_from_payload,
 )
 from agent.account_usage import render_account_usage_lines
-from agent.account_usage_nous import build_nous_credits_snapshot
+from agent.account_usage_ocade import build_ocade_credits_snapshot
 
 
 def _acct(**kwargs):
@@ -19,7 +19,7 @@ def _acct(**kwargs):
     kwargs.setdefault("source", "account_api")
     kwargs.setdefault("fresh", True)
     kwargs.setdefault("portal_base_url", "https://portal.nousresearch.com")
-    return NousPortalAccountInfo(**kwargs)
+    return OcadePortalAccountInfo(**kwargs)
 
 
 def _window(snap):
@@ -39,12 +39,12 @@ def test_parser_captures_monthly_credits():
 
 
 def test_gauge_present_with_monthly_credits():
-    snap = build_nous_credits_snapshot(_acct(
+    snap = build_ocade_credits_snapshot(_acct(
         paid_service_access=True,
-        subscription=NousPortalSubscriptionInfo(
+        subscription=OcadePortalSubscriptionInfo(
             plan="Ultra", monthly_credits=220, credits_remaining=219.27341839,
             current_period_end="2026-06-28"),
-        paid_service_access_info=NousPaidServiceAccessInfo(
+        paid_service_access_info=OcadePaidServiceAccessInfo(
             subscription_credits_remaining=219.27, total_usable_credits=219.27),
     ))
     w = _window(snap)
@@ -66,10 +66,10 @@ def test_gauge_present_with_monthly_credits():
 def test_nan_remaining_no_window_no_nan_string():
     """json.loads parses bare NaN by default; isinstance(nan, float) is True.
     The gauge must reject it rather than render '$nan' + a false 100% used."""
-    snap = build_nous_credits_snapshot(_acct(
+    snap = build_ocade_credits_snapshot(_acct(
         paid_service_access=True,
-        subscription=NousPortalSubscriptionInfo(monthly_credits=220, credits_remaining=float("nan")),
-        paid_service_access_info=NousPaidServiceAccessInfo(purchased_credits_remaining=5.0),
+        subscription=OcadePortalSubscriptionInfo(monthly_credits=220, credits_remaining=float("nan")),
+        paid_service_access_info=OcadePaidServiceAccessInfo(purchased_credits_remaining=5.0),
     ))
     assert _window(snap) is None
     assert "$nan" not in "\n".join(render_account_usage_lines(snap)).lower()
@@ -84,5 +84,5 @@ def test_nan_remaining_no_window_no_nan_string():
 
 
 def test_failopen_none_and_logged_out():
-    assert build_nous_credits_snapshot(None) is None
-    assert build_nous_credits_snapshot(_acct(logged_in=False)) is None
+    assert build_ocade_credits_snapshot(None) is None
+    assert build_ocade_credits_snapshot(_acct(logged_in=False)) is None

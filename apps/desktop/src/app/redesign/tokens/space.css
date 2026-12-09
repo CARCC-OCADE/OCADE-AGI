@@ -171,7 +171,7 @@
   --portal-settings-nav-gap: 0.25rem;
   --portal-settings-related-gap: 1.25rem;
   --portal-settings-link-width: 17.125rem;
-  /* Its title is Nous/Identity: 30px on a 36px line (16292:16363). The rows start 122px down: Figma's
+  /* Its title is OCADE/Identity: 30px on a 36px line (16292:16363). The rows start 122px down: Figma's
      "// META INFO" caption under the title is placeholder copy and not built, its room is kept. */
   --portal-settings-nav-title-line: 2.25rem;
   --portal-settings-nav-head-gap: 3.5rem;

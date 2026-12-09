@@ -108,7 +108,7 @@ class GatewayLoginCommandsMixin:
             if live is not None:
                 live.cancelled = True
 
-        state = await self._run_login_blocking(anon_auth.current_nous_state)
+        state = await self._run_login_blocking(anon_auth.current_ocade_state)
         if anon_auth.holds_signed_in_account(state):
             return anon_auth.UPGRADE_ALREADY_SIGNED_IN
 

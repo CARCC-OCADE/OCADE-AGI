@@ -140,7 +140,7 @@ def test_an_unknown_environment_refuses_only_a_value_that_depends_on_one(home, c
     ("OCADE_DASHBOARD_FILES_ROOT", False),  # not read by any sign-in provider
     ("OCADE_DASHBOARD_BASIC_AUTH_SECRET", True),  # basic: the session-signing key
     ("OCADE_DASHBOARD_OIDC_CLIENT_SECRET", True),  # self-hosted OIDC
-    ("OCADE_DASHBOARD_OAUTH_CLIENT_ID", True),  # Nous Portal
+    ("OCADE_DASHBOARD_OAUTH_CLIENT_ID", True),  # OCADE Managed
 ])
 def test_only_a_template_in_a_sign_in_setting_is_refused(home, capsys, key, refused):
     _dotenv(home, f"{key}=${{SOMEVAR}}\n")

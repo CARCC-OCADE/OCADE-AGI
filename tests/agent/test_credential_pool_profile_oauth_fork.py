@@ -157,10 +157,10 @@ def test_strip_helper_drops_device_code_blocks_and_reports(tmp_path):
     assert "openai-codex" not in store["providers"] and "nous" in store["providers"]
 
 
-def test_strip_helper_drops_cloned_nous_refresh_grant(tmp_path, fleet):
-    """Nous refresh tokens rotate on use: a cloned pool row or providers block is a fork (#121649).
+def test_strip_helper_drops_cloned_ocade_refresh_grant(tmp_path, fleet):
+    """OCADE refresh tokens rotate on use: a cloned pool row or providers block is a fork (#121649).
 
-    agent_key-only nous rows carry no single-use grant and must survive both strip and heal.
+    agent_key-only ocade rows carry no single-use grant and must survive both strip and heal.
     """
     from agent.credential_pool import load_pool
     from ocade_cli.auth import heal_forked_single_use_oauth_grants, strip_cloned_single_use_oauth_grants
@@ -179,14 +179,14 @@ def test_strip_helper_drops_cloned_nous_refresh_grant(tmp_path, fleet):
     store = json.loads((pdir / "auth.json").read_text())
     assert (summary["pool"], summary["providers"]) == (["nous"], ["nous"])
     assert store["credential_pool"]["nous"] == [ak_row] and "nous" not in store["providers"]
-    # Mixed shape: the surviving ak row keeps the profile "owning" nous, so the next load must
+    # Mixed shape: the surviving ak row keeps the profile "owning" ocade, so the next load must
     # not re-seed root's single-use RT from the global-root providers fallback (fork again).
     fleet["use"](pdir)
     load_pool("nous")
     rows = json.loads((pdir / "auth.json").read_text())["credential_pool"]["nous"]
     assert all(row.get("refresh_token") != "RT1" for row in rows), rows
 
-    # Heal: a fork living only in the providers block (flat nous tokens, shared RT) is dropped.
+    # Heal: a fork living only in the providers block (flat ocade tokens, shared RT) is dropped.
     (fleet["root"] / "auth.json").write_text(json.dumps({"version": 1, "providers": {"nous": dict(grant)}}))
     kid = _profile(fleet, "nousfork")
     (kid / "auth.json").write_text(json.dumps({"version": 1, "providers": {"nous": dict(grant)}}))

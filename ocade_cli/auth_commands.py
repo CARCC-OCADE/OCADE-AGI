@@ -380,7 +380,7 @@ def _ask(prompt: str, reader: Callable[[str], str] | None = None) -> str | None:
         return None
 
 
-def _add_nous_oauth_credential(args, provider: str) -> PooledCredential:
+def _add_ocade_oauth_credential(args, provider: str) -> PooledCredential:
     """``ocade auth add nous --type oauth``: shared-credential import, else device-code login."""
     custom_label = (getattr(args, "label", None) or "").strip() or None
     timeout = getattr(args, "timeout", None) or 15.0
@@ -390,7 +390,7 @@ def _add_nous_oauth_credential(args, provider: str) -> PooledCredential:
         # subsequent load_pool("nous").
         from ocade_cli.anon_auth import settle_after_upgrade
         from ocade_cli.guest_handoff import drain, result_lines
-        entry = auth_mod.persist_nous_credentials(creds, label=custom_label)
+        entry = auth_mod.persist_ocade_credentials(creds, label=custom_label)
         handoff = drain()  # a replaced free tier hands its apps over once the save lands
         settle_after_upgrade(creds)  # a config left on the free tier's route moves to the account
         shown_label = entry.label if entry is not None else label_from_token(
@@ -400,31 +400,31 @@ def _add_nous_oauth_credential(args, provider: str) -> PooledCredential:
             print(f"  {line}")
         return entry
 
-    # Codex-style auto-import: a shared Nous credential at <ocade-root>/shared/nous_auth.json
+    # Codex-style auto-import: a shared OCADE credential at <ocade-root>/shared/nous_auth.json
     # (written by any previous login) makes `ocade --profile <name> auth add nous --type oauth`
     # a one-tap operation for multi-profile users.
     from ocade_cli.anon_auth import is_guest_state
-    from ocade_cli.auth_nous import nous_grant_expiring
+    from ocade_cli.auth_ocade import ocade_grant_expiring
 
     # A shared grant about to expire renews nothing when imported: ask for a fresh approval instead.
-    if ((shared := auth_mod._read_shared_nous_state()) and not is_guest_state(shared)
-            and not nous_grant_expiring(shared)):
+    if ((shared := auth_mod._read_shared_ocade_state()) and not is_guest_state(shared)
+            and not ocade_grant_expiring(shared)):
         try:
-            found = f"Found existing Nous OAuth credentials at {auth_mod._nous_shared_store_path()}"
+            found = f"Found existing OCADE OAuth credentials at {auth_mod._ocade_shared_store_path()}"
         except RuntimeError:
-            found = "Found existing shared Nous OAuth credentials"
+            found = "Found existing shared OCADE OAuth credentials"
         print()
         print(found)
         do_import = _ask("Import these credentials? [Y/n]: ")
         if do_import is None or do_import.lower() in {"", "y", "yes"}:
-            print("Rehydrating Nous session from shared credentials...")
-            rehydrated = auth_mod._try_import_shared_nous_state(timeout_seconds=timeout)
+            print("Rehydrating OCADE session from shared credentials...")
+            rehydrated = auth_mod._try_import_shared_ocade_state(timeout_seconds=timeout)
             if rehydrated is not None:
                 return _persist(rehydrated, "Imported")
             # Expired refresh_token, portal down, etc. — fall through to device-code.
             print("Could not refresh shared credentials — falling back to device-code login.")
 
-    creds = auth_mod._nous_device_code_login(
+    creds = auth_mod._ocade_device_code_login(
         portal_base_url=getattr(args, "portal_url", None),
         inference_base_url=getattr(args, "inference_url", None),
         client_id=getattr(args, "client_id", None), scope=getattr(args, "scope", None),
@@ -509,7 +509,7 @@ def _add_credential(args, provider: str, pool, requested_type: str) -> PooledCre
     if requested_type == AUTH_TYPE_API_KEY:
         return _add_api_key_credential(args, provider, pool)
     if provider == "nous":
-        return _add_nous_oauth_credential(args, provider)
+        return _add_ocade_oauth_credential(args, provider)
 
     spec = _OAUTH_ADD_SPECS.get(provider)
     if spec is None:
@@ -756,10 +756,10 @@ def auth_refresh_command(args) -> None:
         raise SystemExit(
             f"{provider} credential #{index} ({matched.label}) is not a refreshable OAuth "
             f"credential.")
-    # Nous's resolver is singleton-bound, not an independent-account refresher.
+    # OCADE's resolver is singleton-bound, not an independent-account refresher.
     if provider == "nous" and matched.source != "device_code":
         raise SystemExit(
-            f"nous credential #{index} ({matched.label}) is not a refreshable OAuth "
+            f"ocade credential #{index} ({matched.label}) is not a refreshable OAuth "
             "credential: only the device_code singleton supports refresh. "
             "Reauthenticate with `ocade auth add nous --type oauth`.")
     refreshed = pool.try_refresh_matching(credential_id=matched.id)
@@ -789,7 +789,7 @@ def _moved_auth_hint(action: str, provider: str) -> str:
 def auth_status_command(args) -> None:
     provider = _typed_provider(getattr(args, "provider", "") or "")
     if not provider:
-        raise SystemExit("Provider is required. Example: `ocade auth status nous`.")
+        raise SystemExit("Provider is required. Example: `ocade auth status ocade`.")
     if dispatch_plugin_auth("status", args, provider):
         return
     if moved := _moved_auth_hint("status", provider):
@@ -825,7 +825,7 @@ def auth_status_command(args) -> None:
     # is the refused refresh that takes the instance down (#135518).
     if status.get("grant_expiring"):
         approved = status.get("grant_obtained_at")
-        origin = f"device-code grant, approved {approved}" if approved else "reported by Nous Portal"
+        origin = f"device-code grant, approved {approved}" if approved else "reported by OCADE Managed"
         print(f"  grant expires: {status.get('grant_expires_at')} ({origin}) — "
               f"re-login soon with `ocade auth add {provider} --type oauth`")
 
@@ -1067,7 +1067,7 @@ def _interactive_strategy() -> None:
 
 
 def auth_upgrade_command(args) -> None:
-    """``ocade auth upgrade``: sign the free tier into a Nous account, keeping its connectors."""
+    """``ocade auth upgrade``: sign the free tier into a OCADE account, keeping its connectors."""
     from ocade_cli.anon_auth import upgrade_guest
     code = upgrade_guest(args)
     if code:

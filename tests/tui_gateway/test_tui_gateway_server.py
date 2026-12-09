@@ -4248,7 +4248,7 @@ def test_config_sync_switches_unpinned_session(monkeypatch):
     assert calls == [
         (
             "sid",
-            "new/model --provider nous",
+            "new/model --provider ocade",
             {
                 "confirm_expensive_model": True,
                 "pin_session_override": False,
@@ -4330,7 +4330,7 @@ def test_config_sync_switches_when_only_provider_differs(monkeypatch):
 
     server._sync_agent_model_with_config("sid", session)
 
-    assert calls == ["old/model --provider nous"]
+    assert calls == ["old/model --provider ocade"]
 
 
 def test_config_sync_failure_emits_error_once_per_edit(monkeypatch):
@@ -4431,7 +4431,7 @@ def test_apply_model_switch_persist_override_false_never_persists(monkeypatch):
     session = {"agent": None}
 
     out = server._apply_model_switch(
-        "sid", session, "new/model --provider nous", persist_override=False
+        "sid", session, "new/model --provider ocade", persist_override=False
     )
 
     assert out["value"] == "new/model"
@@ -16863,13 +16863,13 @@ def test_model_options_does_not_overwrite_curated_models(monkeypatch):
     Regression: earlier versions of this handler unconditionally replaced
     each provider's curated ``models`` field with ``provider_model_ids()``
     (live /models catalog).  That pulled in hundreds of non-agentic models
-    for providers like Nous whose /models endpoint returns image/video
+    for providers like OCADE whose /models endpoint returns image/video
     generators, rerankers, embeddings, and TTS models alongside chat models.
     """
     curated_providers = [
         {
             "slug": "nous",
-            "name": "Nous",
+            "name": "OCADE",
             "models": ["moonshotai/kimi-k2.5", "anthropic/claude-opus-4.7"],
             "total_models": 30,
             "source": "built-in",
@@ -16896,13 +16896,13 @@ def test_model_options_does_not_overwrite_curated_models(monkeypatch):
 
     assert "result" in resp, resp
     providers = resp["result"]["providers"]
-    nous = next((p for p in providers if p.get("slug") == "nous"), None)
-    assert nous is not None
-    assert nous["models"] == [
+    ocade = next((p for p in providers if p.get("slug") == "nous"), None)
+    assert ocade is not None
+    assert ocade["models"] == [
         "moonshotai/kimi-k2.5",
         "anthropic/claude-opus-4.7",
     ]
-    assert nous["total_models"] == 30
+    assert ocade["total_models"] == 30
     # Handler must not consult the live catalog — curated is the truth.
     live_fetch.assert_not_called()
 
@@ -19468,7 +19468,7 @@ class _BillingHeaders:
 def test_billing_error_serialization_preserves_server_code(
     status, error, retry_after
 ):
-    import ocade_cli.nous_billing as nb
+    import ocade_cli.ocade_billing as nb
 
     headers = _BillingHeaders({"Retry-After": str(retry_after)}) if retry_after else None
     with pytest.raises(nb.BillingTransient) as ei:
@@ -19482,7 +19482,7 @@ def test_billing_error_serialization_preserves_server_code(
 
 
 def test_billing_rate_limit_without_error_defaults_wire_code():
-    import ocade_cli.nous_billing as nb
+    import ocade_cli.ocade_billing as nb
 
     exc = nb.BillingRateLimited("slow down", status=429, retry_after=10)
 
@@ -19501,7 +19501,7 @@ def _sub_rpc(method, params):
 
 
 def test_subscription_preview_serializes_quote(monkeypatch):
-    import ocade_cli.nous_billing as nb
+    import ocade_cli.ocade_billing as nb
 
     monkeypatch.setattr(
         nb,
@@ -19533,7 +19533,7 @@ def test_subscription_preview_requires_tier():
 
 
 def test_subscription_preview_scope_error_maps_to_step_up(monkeypatch):
-    import ocade_cli.nous_billing as nb
+    import ocade_cli.ocade_billing as nb
 
     def _raise(subscription_type_id):
         raise nb.BillingScopeRequired("billing:manage required")
@@ -19545,7 +19545,7 @@ def test_subscription_preview_scope_error_maps_to_step_up(monkeypatch):
 
 
 def test_subscription_change_cancellation(monkeypatch):
-    import ocade_cli.nous_billing as nb
+    import ocade_cli.ocade_billing as nb
 
     seen = {}
 
@@ -19562,7 +19562,7 @@ def test_subscription_change_cancellation(monkeypatch):
 
 
 def test_subscription_change_tier_downgrade(monkeypatch):
-    import ocade_cli.nous_billing as nb
+    import ocade_cli.ocade_billing as nb
 
     seen = {}
 
@@ -19584,7 +19584,7 @@ def test_subscription_change_requires_tier_or_cancel():
 
 
 def test_subscription_upgrade_echoes_status_and_idempotency(monkeypatch):
-    import ocade_cli.nous_billing as nb
+    import ocade_cli.ocade_billing as nb
 
     seen = {}
 
@@ -19602,7 +19602,7 @@ def test_subscription_upgrade_echoes_status_and_idempotency(monkeypatch):
 
 
 def test_subscription_upgrade_requires_action_surfaces_recovery(monkeypatch):
-    import ocade_cli.nous_billing as nb
+    import ocade_cli.ocade_billing as nb
 
     monkeypatch.setattr(
         nb,

@@ -51,7 +51,7 @@ export const esNotices = {
     sendPrompt: 'Enviar el mensaje anterior'
   },
   billingBlock: {
-    titleNous: 'Sin créditos de Nous',
+    titleOcade: 'Sin créditos de OCADE',
     titleProvider: provider => `Sin créditos — ${provider}`,
     fallbackMessage: 'Tu cuenta se quedó sin créditos. Añade créditos para continuar.',
     openBilling: 'Abrir facturación',

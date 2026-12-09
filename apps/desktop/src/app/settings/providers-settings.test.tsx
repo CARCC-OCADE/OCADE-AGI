@@ -57,7 +57,7 @@ function provider(id: string, loggedIn: boolean, patch: Partial<OAuthProvider> =
     docs_url: '',
     flow: 'device_code',
     id,
-    name: id === 'nous' ? 'Nous Portal' : 'MiniMax',
+    name: id === 'nous' ? 'OCADE Managed' : 'MiniMax',
     status: {
       logged_in: loggedIn
     },
@@ -168,9 +168,9 @@ describe('ProvidersSettings', () => {
       await renderProvidersSettings()
       expect(getEnvVars).toHaveBeenCalledWith('beta')
       expect(listOAuthProviders).toHaveBeenCalledWith('beta')
-      fireEvent.click(await screen.findByText('Nous Portal'))
+      fireEvent.click(await screen.findByText('OCADE Managed'))
       expect(startManualProviderOAuth).toHaveBeenCalledWith('nous', 'beta')
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove Nous Portal' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove OCADE Managed' }))
       fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
       await waitFor(() => expect(disconnectOAuthProvider).toHaveBeenCalledWith('nous', 'beta'))
     } finally {
@@ -193,10 +193,10 @@ describe('ProvidersSettings', () => {
     expect(getEnvVars).toHaveBeenCalledWith(owner)
     expect(listOAuthProviders).toHaveBeenCalledWith(owner)
 
-    fireEvent.click(await screen.findByText('Nous Portal'))
+    fireEvent.click(await screen.findByText('OCADE Managed'))
     expect(startManualProviderOAuth).toHaveBeenCalledWith('nous', owner)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove Nous Portal' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove OCADE Managed' }))
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Disconnect' }))
     await waitFor(() => expect(disconnectOAuthProvider).toHaveBeenCalledWith('nous', owner))
   })
@@ -251,9 +251,9 @@ describe('ProvidersSettings', () => {
 
       expect((await screen.findAllByText(hint)).length).toBeGreaterThan(0)
       // The default profile owns that login: no destructive action may be offered here.
-      expect(screen.queryByRole('button', { name: 'Remove Nous Portal' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Remove OCADE Managed' })).toBeNull()
 
-      fireEvent.click(screen.getByText('Nous Portal'))
+      fireEvent.click(screen.getByText('OCADE Managed'))
       expect(startManualProviderOAuth).toHaveBeenCalledWith('nous', 'beta')
     } finally {
       $settingsScopeOverride.set(null)
@@ -291,7 +291,7 @@ describe('ProvidersSettings', () => {
   it('disconnects a connected provider account and refreshes the accounts list', async () => {
     await renderProvidersSettings()
 
-    const remove = await screen.findByRole('button', { name: 'Remove Nous Portal' })
+    const remove = await screen.findByRole('button', { name: 'Remove OCADE Managed' })
     await act(async () => {
       fireEvent.click(remove)
     })
@@ -312,7 +312,7 @@ describe('ProvidersSettings', () => {
     await renderProvidersSettings()
 
     await act(async () => {
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove Nous Portal' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove OCADE Managed' }))
     })
 
     await act(async () => {

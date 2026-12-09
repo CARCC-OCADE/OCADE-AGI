@@ -166,7 +166,7 @@ SCENARIOS: list[tuple[str, str, dict[str, str]]] = [
         "",
         {
             "TOOL_GATEWAY_DOMAIN": "nousresearch.com",
-            "TOOL_GATEWAY_USER_TOKEN": "nous-token",
+            "TOOL_GATEWAY_USER_TOKEN": "ocade-token",
         },
     ),
 ]

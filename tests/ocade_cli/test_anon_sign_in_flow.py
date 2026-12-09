@@ -97,7 +97,7 @@ def test_an_expired_code_yields_timed_out_and_keeps_the_enriched_detail(portal):
 
     assert state.kind == "timed_out"
     assert state.copy == anon_auth.UPGRADE_TIMED_OUT
-    assert state.detail == auth_device_flow._nous_device_auth_timeout_message(PORTAL)
+    assert state.detail == auth_device_flow._ocade_device_auth_timeout_message(PORTAL)
     assert portal.token_grants == 0
     assert _auth_bytes() == before
 
@@ -123,10 +123,10 @@ def test_the_portal_override_is_read_inside_the_profile_scope(portal, free_accou
         finally:
             in_scope.pop()
 
-    from ocade_cli import auth_nous
+    from ocade_cli import auth_ocade
     reads = []
-    real_override = auth_nous._nous_portal_env_override
-    monkeypatch.setattr(auth_nous, "_nous_portal_env_override",
+    real_override = auth_ocade._ocade_portal_env_override
+    monkeypatch.setattr(auth_ocade, "_ocade_portal_env_override",
                         lambda: (reads.append(bool(in_scope)), real_override())[1])
 
     assert _drain(scope=_scope)[-1].kind == "completed"
@@ -172,9 +172,9 @@ def test_a_transport_error_yields_failed_without_leaking_the_detail_into_chat_co
 def test_a_persist_failure_yields_failed_rather_than_raising(portal, free_account, monkeypatch):
     _seed_free_tier()
     settles = []
-    from ocade_cli import auth_nous
+    from ocade_cli import auth_ocade
     monkeypatch.setattr(
-        auth_nous, "persist_nous_credentials", lambda *a, **kw: (_ for _ in ()).throw(OSError("read-only home")))
+        auth_ocade, "persist_ocade_credentials", lambda *a, **kw: (_ for _ in ()).throw(OSError("read-only home")))
     monkeypatch.setattr(anon_auth, "settle_after_upgrade", lambda state: settles.append(state) or {})
 
     states = _drain()
@@ -188,10 +188,10 @@ def test_a_persist_failure_yields_failed_rather_than_raising(portal, free_accoun
 def test_a_settle_failure_yields_failed_rather_than_raising(portal, free_account, monkeypatch):
     _seed_free_tier()
     persists = []
-    from ocade_cli import auth_nous
-    real_persist = auth_nous.persist_nous_credentials
+    from ocade_cli import auth_ocade
+    real_persist = auth_ocade.persist_ocade_credentials
     monkeypatch.setattr(
-        auth_nous, "persist_nous_credentials",
+        auth_ocade, "persist_ocade_credentials",
         lambda state, **kw: (persists.append(state), real_persist(state, **kw))[1])
 
     def _boom(state):
@@ -225,10 +225,10 @@ def test_already_signed_in_short_circuits_before_any_network_unless_replacing(po
 def _quarantined_account() -> dict:
     """A signed-in account after the Portal refused its refresh (the real quarantine writer)."""
     from ocade_cli.auth import AuthError
-    from ocade_cli.auth_nous import _quarantine_nous_oauth_state
+    from ocade_cli.auth_ocade import _quarantine_ocade_oauth_state
     state = {"auth_method": "oauth_device_code", "portal_base_url": PORTAL, "client_id": "ocade-cli",
              "access_token": "dead-at", "refresh_token": "dead-rt", "expires_at": "2026-01-01T00:00:00+00:00"}
-    _quarantine_nous_oauth_state(
+    _quarantine_ocade_oauth_state(
         state, AuthError("Invalid refresh token", provider="nous", code="invalid_grant", relogin_required=True),
         reason="runtime_access_refresh_failure")
     return state
@@ -329,14 +329,14 @@ def test_persistence_happens_only_after_the_token_grant(portal, free_account):
 
 
 def test_a_token_without_a_scope_keeps_the_requested_scope(portal, free_account, monkeypatch):
-    from ocade_cli import auth_nous
+    from ocade_cli import auth_ocade
     from ocade_cli.auth import PROVIDER_REGISTRY
     real_poll = auth_device_flow._poll_for_token
     monkeypatch.setattr(auth_device_flow, "_poll_for_token",
                         lambda **kw: {k: v for k, v in real_poll(**kw).items() if k != "scope"})
     saved = []
-    real_persist = auth_nous.persist_nous_credentials
-    monkeypatch.setattr(auth_nous, "persist_nous_credentials",
+    real_persist = auth_ocade.persist_ocade_credentials
+    monkeypatch.setattr(auth_ocade, "persist_ocade_credentials",
                         lambda state, **kw: (saved.append(state), real_persist(state, **kw))[1])
 
     assert _drain()[-1].kind == "completed"
@@ -347,8 +347,8 @@ def test_the_ca_bundle_is_honoured_for_the_whole_sign_in(portal, free_account, m
     import certifi
     monkeypatch.setenv("OCADE_CA_BUNDLE", certifi.where())
     seen = []
-    from ocade_cli import auth_nous
-    real_client = auth_nous._nous_http_client
+    from ocade_cli import auth_ocade
+    real_client = auth_ocade._ocade_http_client
 
     def _recording(timeout_seconds, verify):
         seen.append(verify)
@@ -395,7 +395,7 @@ def test_the_scope_is_entered_for_the_precondition_and_the_persist_but_never_aro
 ])
 def test_a_refused_portal_inference_url_is_not_stored(portal, free_account, monkeypatch, portal_url):
     # The URL receives the account bearer: off-allowlist / non-https falls back to the registry default.
-    monkeypatch.delenv("NOUS_INFERENCE_BASE_URL", raising=False)
+    monkeypatch.delenv("OCADE_INFERENCE_BASE_URL", raising=False)
     from ocade_cli.auth import PROVIDER_REGISTRY
     from ocade_cli.config import load_config
     _seed_free_tier()
@@ -411,7 +411,7 @@ def test_a_refused_portal_inference_url_is_not_stored(portal, free_account, monk
 
 
 def test_an_allowlisted_portal_inference_url_is_stored(portal, free_account, monkeypatch):
-    monkeypatch.delenv("NOUS_INFERENCE_BASE_URL", raising=False)
+    monkeypatch.delenv("OCADE_INFERENCE_BASE_URL", raising=False)
     _seed_free_tier()
     portal.token_inference_url = "https://inference-api.nousresearch.com:8443/v2"
 
@@ -422,18 +422,18 @@ def test_an_allowlisted_portal_inference_url_is_stored(portal, free_account, mon
 
 
 def test_the_inference_url_override_is_read_inside_the_profile_scope(portal, free_account, monkeypatch):
-    # The NOUS_INFERENCE_BASE_URL exception is a profile secret: a multiplexed host (desktop serve)
+    # The OCADE_INFERENCE_BASE_URL exception is a profile secret: a multiplexed host (desktop serve)
     # resolves it only inside the sign-in's scope, so the allowlist check has to run there too.
     from agent.secret_scope import (
         reset_multiplex_context, reset_secret_scope, set_multiplex_context, set_secret_scope)
     staging = "https://inference-api.staging.example/v1"
-    monkeypatch.delenv("NOUS_INFERENCE_BASE_URL", raising=False)
+    monkeypatch.delenv("OCADE_INFERENCE_BASE_URL", raising=False)
     _seed_free_tier()
     portal.token_inference_url = staging
 
     @contextlib.contextmanager
     def _scope():
-        token = set_secret_scope({"NOUS_INFERENCE_BASE_URL": staging})
+        token = set_secret_scope({"OCADE_INFERENCE_BASE_URL": staging})
         try:
             yield None
         finally:

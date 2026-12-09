@@ -54,7 +54,7 @@ describe('staleAuxFingerprint', () => {
   })
 
   it('normalizes the main provider casing and surrounding whitespace', () => {
-    expect(staleAuxFingerprint('  Nous ', slots([]))).toBe(staleAuxFingerprint('nous', slots([])))
+    expect(staleAuxFingerprint('  OCADE ', slots([]))).toBe(staleAuxFingerprint('nous', slots([])))
   })
 })
 

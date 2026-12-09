@@ -110,7 +110,7 @@ def failed_turn_notice(turn_messages: Any) -> str:
 
 
 def provider_label_for(provider: Any) -> str:
-    """Human-friendly provider name for chat copy (``"OpenRouter"``, ``"Nous Portal"``…)."""
+    """Human-friendly provider name for chat copy (``"OpenRouter"``, ``"OCADE Managed"``…)."""
     from ocade_cli.models import provider_label
 
     return provider_label(str(provider or ""))
@@ -418,7 +418,7 @@ _ONE_OFF_COPY: dict[str, str] = {
         "I ran out of steps for this turn ({limit} tool calls) before finishing, and couldn't "
         "produce a summary. Send `continue` to keep going, or raise `max_iterations` in your config."
     ),
-    "nous_rate_limit": (
+    "ocade_rate_limit": (
         "Wait for the reset and send /retry, or switch models with /model. To avoid waits, add "
         "a backup provider with `ocade fallback add`."
     ),

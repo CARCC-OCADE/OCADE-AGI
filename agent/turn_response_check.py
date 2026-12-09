@@ -214,12 +214,12 @@ def check_api_response(
     start_prompt_cache_warming(agent, api_kwargs, response)
 
     _retry.has_retried_429 = False
-    # Clearing Nous rate-limit state proves the limit reset so other sessions may resume.
+    # Clearing OCADE rate-limit state proves the limit reset so other sessions may resume.
     if agent.provider == "nous":
         try:
-            from agent.nous_rate_guard import clear_nous_rate_limit
+            from agent.ocade_rate_guard import clear_ocade_rate_limit
             from ocade_cli.anon_auth import is_anonymous_agent
-            clear_nous_rate_limit(anonymous=is_anonymous_agent(agent))
+            clear_ocade_rate_limit(anonymous=is_anonymous_agent(agent))
         except Exception:
             pass
     from agent import relay_llm

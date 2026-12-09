@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 
-import { makeNousCloudBackendDownError, makeReauthRequiredError, makeUnsignedOauthError } from './backend-health'
+import { makeOcadeCloudBackendDownError, makeReauthRequiredError, makeUnsignedOauthError } from './backend-health'
 import { migrateV1ToRegistry } from './connection-registry'
 import { encryptDesktopSecret } from './hardening'
 import { oauthTicketFailureAuthMessage } from './native-auth-decisions'
@@ -35,7 +35,7 @@ const KEEPS: Record<string, string> = {
 function cloudDownMessage(): string {
   const error = Object.assign(new Error('upstream unavailable'), { statusCode: 503 })
 
-  return makeNousCloudBackendDownError('https://ares-3009.agents.carcc.com', error)!.message
+  return makeOcadeCloudBackendDownError('https://ares-3009.agents.carcc.com', error)!.message
 }
 
 function plainTextRefusal(): string {

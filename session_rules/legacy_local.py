@@ -1,4 +1,4 @@
-"""The legacy-history rules the store applies when it binds or authorizes unrouted pre-authority local history: the login subject parser, the login label Desktop stamps, the owner rule, the client-app label rule, the Nous account label, the login-owner test and the legacy-row check.
+"""The legacy-history rules the store applies when it binds or authorizes unrouted pre-authority local history: the login subject parser, the login label Desktop stamps, the owner rule, the client-app label rule, the OCADE account label, the login-owner test and the legacy-row check.
 
 The owner rule decides whether a stored owner stamp (a history binding's subject, a routeless row's ``user_id``) belongs to a caller. Ocade is single-user: every sign-in acts as the host owner's own OS subject, so the login stamps older builds stored (``auth:v1:[provider, issuer, user]`` subjects, the ``<provider>:<user>`` labels a served dashboard stamped) read as the owner's, while a ``local`` stamp names an OS user and matches this machine's account only. The host data it reads arrives as an ``OwnerRule``; without one (None) only an equal stamp or the subject's own login label is its owner, and no label is a client app's.
 
@@ -150,7 +150,7 @@ def legacy_creation_source(row, rule: Optional[OwnerRule]) -> str:
 
 
 def legacy_account_label(row):
-    # main's Desktop stamped the signed-in Nous account on its chats. That is a label, not a route or
+    # main's Desktop stamped the signed-in OCADE account on its chats. That is a label, not a route or
     # an authenticated owner, so it does not block adoption of an otherwise unrouted Desktop row.
     user_id = row.get('user_id')
     return row['source'] == 'desktop' and isinstance(user_id, str) and user_id.startswith('nous:')

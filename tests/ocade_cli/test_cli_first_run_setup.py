@@ -279,7 +279,7 @@ def test_empty_key_error_names_actual_provider(monkeypatch, capsys):
 # ---------------------------------------------------------------------------
 
 
-def _bench_nous_pool(monkeypatch, **entry_fields):
+def _bench_ocade_pool(monkeypatch, **entry_fields):
     import time
     from agent.credential_pool import STATUS_EXHAUSTED, CredentialPool, PooledCredential
 
@@ -311,11 +311,11 @@ def test_benched_credential_prints_cooldown_instead_of_wizard(monkeypatch, capsy
     shell.requested_provider = "nous"
 
     def _raise(**kwargs):
-        raise AuthError("Ocade is not logged into Nous Portal.", provider="nous",
-                        code="nous_auth_missing", relogin_required=True)
+        raise AuthError("Ocade is not logged into OCADE Managed.", provider="nous",
+                        code="ocade_auth_missing", relogin_required=True)
 
     monkeypatch.setattr("ocade_cli.runtime_provider.resolve_runtime_provider", _raise)
-    _bench_nous_pool(monkeypatch, last_error_code=429, last_error_reason="rate_limited")
+    _bench_ocade_pool(monkeypatch, last_error_code=429, last_error_reason="rate_limited")
     _forbid_wizard(monkeypatch, shell)
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
 
@@ -327,12 +327,12 @@ def test_benched_credential_prints_cooldown_instead_of_wizard(monkeypatch, capsy
     assert headline.endswith(t("cli.startup.credential_cooling_down", provider="nous",
                          cause=t("cli.startup.cooldown_cause_rate_limit"), minutes=1))
     assert t("cli.startup.cooldown_cause_token_refresh") not in out
-    assert "not logged into Nous Portal" in out
+    assert "not logged into OCADE Managed" in out
     assert "re-authenticate" not in out and "ocade model" not in out
 
 
 def test_auth_json_only_login_explains_instead_of_wizard(monkeypatch, capsys, tmp_path):
-    """auth.json-only shape: logged into Nous but no ``model.provider`` (requested "auto"). The
+    """auth.json-only shape: logged into OCADE but no ``model.provider`` (requested "auto"). The
     ladder swallows the AuthError and falls through to a keyless OpenRouter fallback; the gate
     must still explain the real failure rather than treat the profile as a blank install.
     Control: the resolver's ``no_provider_configured`` still reaches the wizard."""
@@ -345,13 +345,13 @@ def test_auth_json_only_login_explains_instead_of_wizard(monkeypatch, capsys, tm
     for key in [k for k in os.environ if k.endswith("_API_KEY")]:
         monkeypatch.delenv(key, raising=False)
 
-    def _nous_fail():
-        raise AuthError("Ocade is not logged into Nous Portal.", provider="nous",
-                        code="nous_auth_missing", relogin_required=True)
+    def _ocade_fail():
+        raise AuthError("Ocade is not logged into OCADE Managed.", provider="nous",
+                        code="ocade_auth_missing", relogin_required=True)
 
     monkeypatch.setattr(rp, "resolve_provider", lambda *a, **kw: "nous")
     monkeypatch.setitem(rp._OAUTH_RUNTIME_PROVIDERS, "nous",
-                        dataclasses.replace(rp._OAUTH_RUNTIME_PROVIDERS["nous"], resolve=_nous_fail))
+                        dataclasses.replace(rp._OAUTH_RUNTIME_PROVIDERS["nous"], resolve=_ocade_fail))
 
     cli = _import_cli()
     shell = _make_shell(cli, monkeypatch)
@@ -363,7 +363,7 @@ def test_auth_json_only_login_explains_instead_of_wizard(monkeypatch, capsys, tm
 
     shell._maybe_offer_first_run_setup()
     out = capsys.readouterr().out
-    assert "not logged into Nous Portal" in out
+    assert "not logged into OCADE Managed" in out
     assert t("cli.startup.first_run_no_provider") not in out
 
     offered = []

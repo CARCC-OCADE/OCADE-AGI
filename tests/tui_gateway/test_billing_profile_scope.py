@@ -31,10 +31,10 @@ def _jwt(label):
 
 def _home(home, label, *, expired):
     home.mkdir(parents=True)
-    (home / "config.yaml").write_text("model:\n  provider: nous\n  default: fixture-model\n")
+    (home / "config.yaml").write_text("model:\n  provider: ocade\n  default: fixture-model\n")
     (home / ".env").write_text(
         f"OCADE_PORTAL_BASE_URL=https://{label}-portal.invalid\n"
-        f"NOUS_INFERENCE_BASE_URL=https://{label}-inference.invalid/v1\n"
+        f"OCADE_INFERENCE_BASE_URL=https://{label}-inference.invalid/v1\n"
     )
     (home / "auth.json").write_text(json.dumps({"version": 1, "providers": {"nous": {
         "access_token": _jwt(label), "refresh_token": f"{label}-refresh",
@@ -56,18 +56,18 @@ def runtime(request, tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
     from agent import billing_usage, billing_view, secret_scope, subscription_view
-    from ocade_cli import auth, nous_account, nous_billing
+    from ocade_cli import auth, ocade_account, ocade_billing
     from tui_gateway import launch_profile_policy, server
 
-    for key in ("OCADE_PORTAL_BASE_URL", "NOUS_PORTAL_BASE_URL", "NOUS_INFERENCE_BASE_URL",
+    for key in ("OCADE_PORTAL_BASE_URL", "OCADE_PORTAL_BASE_URL", "OCADE_INFERENCE_BASE_URL",
                 "OCADE_DEV_BILLING_FIXTURE", "OCADE_DEV_SUBSCRIPTION_FIXTURE", "OCADE_DEV_CREDITS_FIXTURE"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(launch_profile_policy, "_snapshot", None)
     monkeypatch.setattr(server, "_ocade_home", str(launch))
     monkeypatch.setattr(server, "_served_profile_homes", set())
     monkeypatch.setattr(auth, "_RESOLVE_TOKEN_CACHE", {})
-    monkeypatch.setattr(nous_billing, "_token_cache", {})
-    nous_account.reset_nous_portal_account_info_cache()
+    monkeypatch.setattr(ocade_billing, "_token_cache", {})
+    ocade_account.reset_ocade_portal_account_info_cache()
     previous = secret_scope.is_multiplex_active()
     launch_profile_policy.activate_multi_profile_hosting()
     calls = []
@@ -77,7 +77,7 @@ def runtime(request, tmp_path, monkeypatch):
         label = "secondary" if request.url.host == "secondary-portal.invalid" else "launch"
         if request.url.path.endswith("/token"):
             return httpx.Response(200, json={
-                # Nous deliberately mirrors refreshed OAuth tokens across profiles.
+                # OCADE deliberately mirrors refreshed OAuth tokens across profiles.
                 "access_token": _jwt("shared-account"), "refresh_token": "shared-rotated",
                 "expires_in": 3600, "scope": "inference:invoke",
                 "inference_base_url": f"https://{label}-inference.invalid/v1",
@@ -140,7 +140,7 @@ def test_reads_keep_scope_and_route_every_request(runtime, caplog, monkeypatch, 
     params = {} if profile == "launch" else {"profile": "secondary"}
     # A sibling's later ambient edit must not override the frozen launch scope or the selected profile.
     monkeypatch.setenv("OCADE_PORTAL_BASE_URL", "https://ambient-other.invalid")
-    monkeypatch.setenv("NOUS_INFERENCE_BASE_URL", "https://ambient-other-inference.invalid/v1")
+    monkeypatch.setenv("OCADE_INFERENCE_BASE_URL", "https://ambient-other-inference.invalid/v1")
     ambient = dict(os.environ)
     with caplog.at_level(logging.WARNING):
         result = _call(runtime.server, method, params)
@@ -203,7 +203,7 @@ def test_step_up_binds_the_profile_before_starting_the_external_flow(runtime, mo
     def external_device_flow(**kwargs):
         seen.append((get_ocade_home(), get_secret("OCADE_PORTAL_BASE_URL")))
         return True
-    monkeypatch.setattr(auth, "step_up_nous_billing_scope", external_device_flow)
+    monkeypatch.setattr(auth, "step_up_ocade_billing_scope", external_device_flow)
     result = _call(runtime.server, "billing.step_up", {} if profile == "launch" else {"profile": profile})
     assert result == {"ok": True, "granted": True}, result
     assert seen == [(runtime.homes[profile], f"https://{profile}-portal.invalid")]

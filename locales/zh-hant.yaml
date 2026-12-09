@@ -330,7 +330,7 @@ gateway:
 
     auto_delete: "⏱ 貼上的內容將於 6 小時後自動刪除。"
 
-    full_logs_hint: "如需上傳完整紀錄，請在 CLI 中使用 `ocade debug share --nous`。"
+    full_logs_hint: "如需上傳完整紀錄，請在 CLI 中使用 `ocade debug share --ocade`。"
 
     share_hint: "請將這些連結分享給 Ocade 團隊以取得支援。"
 
@@ -342,7 +342,7 @@ gateway:
 
     upload_hint_local: "未上傳任何內容。傳送 `/debug upload` 可上傳摘要報告，或傳送 `/debug local` 在此檢視。"
 
-    nous_refused: "未上傳任何內容。此處無法使用 Nous 私人上傳：請在終端機執行 `ocade debug share --nous`，或使用桌面應用程式中的 Send diagnostics。`/debug upload` 則會將摘要上傳到公開的貼上服務。"
+    ocade_refused: "未上傳任何內容。此處無法使用 OCADE 私人上傳：請在終端機執行 `ocade debug share --ocade`，或使用桌面應用程式中的 Send diagnostics。`/debug upload` 則會將摘要上傳到公開的貼上服務。"
 
   deny:
 
@@ -1174,7 +1174,7 @@ gateway:
 
   credits:
 
-    not_logged_in: "未登入 Nous Portal。登入後即可查看額度餘額並儲值。"
+    not_logged_in: "未登入 OCADE Managed。登入後即可查看額度餘額並儲值。"
 
   verbose:
 
@@ -1796,9 +1796,9 @@ gateway:
 
     db_unavailable: "⚠️ 工作階段資料庫無法使用 — 訊息可能不會被儲存，且 /resume 將是空的。原因：{cause}。{action}"
 
-  nous_grant:
+  ocade_grant:
 
-    expiring: "⚠️ 此閘道的 Nous Portal 登入將於 {when} 到期（約 {days} 天後）。之後，這裡的 Nous 模型與 Tool Gateway 工具將無法使用。如需續期，請私訊我傳送 /login，或在主機上執行 `ocade auth add nous --type oauth`。"
+    expiring: "⚠️ 此閘道的 OCADE Managed 登入將於 {when} 到期（約 {days} 天後）。之後，這裡的 OCADE 模型與 Tool Gateway 工具將無法使用。如需續期，請私訊我傳送 /login，或在主機上執行 `ocade auth add nous --type oauth`。"
 
   cron_store:
 
@@ -1980,7 +1980,7 @@ gateway:
 
     team_account: "此帳戶屬於 {org}。團隊共用同一份餘額 · 使用 /billing topup 儲值。"
 
-    header: "💳 **Nous 餘額**"
+    header: "💳 **OCADE 餘額**"
 
     portal_link: "在入口網站管理帳務：{url}"
 
@@ -3348,7 +3348,7 @@ slash:
 
   login:
 
-    description: "使用 Nous 帳號登入（保留你的連接器）"
+    description: "使用 OCADE 帳號登入（保留你的連接器）"
 
   backup:
 
@@ -3356,7 +3356,7 @@ slash:
 
   billing:
 
-    description: "你的 Nous 餘額與方案；`topup` 儲值額度，`upgrade` 變更方案"
+    description: "你的 OCADE 餘額與方案；`topup` 儲值額度，`upgrade` 變更方案"
 
   platforms:
 
@@ -3454,7 +3454,7 @@ cli:
 
     load_failed_label: "無法載入帳務資訊"
 
-    not_logged_in: "尚未登入 Nous Portal。"
+    not_logged_in: "尚未登入 OCADE Managed。"
 
     run_portal_then: "執行 `ocade portal` 登入，然後 {cmd}。"
 
@@ -4988,7 +4988,7 @@ cli:
 
     first_run_no_provider: "☤ 尚未設定推論提供方 — 現在來設定吧。"
 
-    first_run_pick_provider: "你將選擇一個提供方（Nous Portal OAuth 最快，不需要 API 金鑰）和一個模型。"
+    first_run_pick_provider: "你將選擇一個提供方（OCADE Managed OAuth 最快，不需要 API 金鑰）和一個模型。"
 
     first_run_prompt: "現在就設定提供方？[Y/n]："
 
@@ -5042,7 +5042,7 @@ cli:
 
     reasoning_more_lines: "…（還有 {count} 行 — 執行 /reasoning full 可完整顯示）"
 
-    billing_cta_nous: "執行 [bold]/billing topup[/] 儲值額度，或 [bold]/billing upgrade[/] 變更方案。"
+    billing_cta_ocade: "執行 [bold]/billing topup[/] 儲值額度，或 [bold]/billing upgrade[/] 變更方案。"
 
     billing_cta_provider: "透過 {provider} 儲值額度"
 
@@ -7724,7 +7724,7 @@ tips:
 
   t307: "credential_pool_strategies.<provider>: round_robin 會平均輪替金鑰，取代預設的 fill_first。"
 
-  t308: "針對單一工具設定 use_gateway: true，可將 web、image、tts 或 browser 經由你的 Nous 訂閱路由 — 不需額外金鑰。"
+  t308: "針對單一工具設定 use_gateway: true，可將 web、image、tts 或 browser 經由你的 OCADE 訂閱路由 — 不需額外金鑰。"
 
   t309: "provider_routing.data_collection: deny 會在 OpenRouter 上排除會儲存資料的提供方。"
 
@@ -7890,7 +7890,7 @@ tips:
 
 
 
-# Window plans (Nous subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
+# Window plans (OCADE subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
 
 plan_usage:
 

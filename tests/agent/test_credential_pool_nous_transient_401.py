@@ -1,24 +1,24 @@
-"""A Nous 401 on a still-valid agent key must not kill the turn in ~1.5 s.
+"""A OCADE 401 on a still-valid agent key must not kill the turn in ~1.5 s.
 
-Nov 1 2026 incident: Nous answered ``401 {"error": "authentication required"}`` in bursts for
+Nov 1 2026 incident: OCADE answered ``401 {"error": "authentication required"}`` in bursts for
 unexpired agent keys. Two invariants pinned here:
 
 1. The forced refresh after a 401 compares the store against the bearer the request actually
    sent. A pool row that is older than the agent's key (the pre-expiry adoption swaps the agent's
    key without touching its pool row) must not "adopt" the store's key when that key IS the one
    that just failed: that replayed the dead bearer with no refresh at all.
-2. One Nous 401 episode redeems the refresh token at most once; later 401s on the fresh,
+2. One OCADE 401 episode redeems the refresh token at most once; later 401s on the fresh,
    unexpired key back off and retry instead of re-minting or giving up after three tries.
 """
 
 import time
 
 import ocade_cli.auth as auth_mod
-from ocade_cli import auth_nous
+from ocade_cli import auth_ocade
 from agent.agent_runtime_helpers import _recover_auth_failure
 from agent.credential_pool import load_pool
 
-from tests.ocade_cli.test_auth_nous_provider import _invoke_jwt, _setup_nous_auth
+from tests.ocade_cli.test_auth_ocade_provider import _invoke_jwt, _setup_ocade_auth
 
 
 def _future(seconds: int) -> str:
@@ -26,8 +26,8 @@ def _future(seconds: int) -> str:
 
 
 def _seed(ocade_home, token: str, refresh_token: str) -> None:
-    _setup_nous_auth(ocade_home, access_token=token, refresh_token=refresh_token,
-                     scope=auth_mod.DEFAULT_NOUS_SCOPE, expires_at=_future(3000), expires_in=3000)
+    _setup_ocade_auth(ocade_home, access_token=token, refresh_token=refresh_token,
+                     scope=auth_mod.DEFAULT_OCADE_SCOPE, expires_at=_future(3000), expires_in=3000)
 
 
 def _count_refresh_posts(monkeypatch) -> list[str]:
@@ -36,10 +36,10 @@ def _count_refresh_posts(monkeypatch) -> list[str]:
     def _fake_refresh_access_token(*, client, portal_base_url, client_id, refresh_token):
         posts.append(refresh_token)
         return {"access_token": _invoke_jwt(seconds=3600), "refresh_token": f"rt-minted-{len(posts)}",
-                "expires_in": 3600, "token_type": "Bearer", "scope": auth_mod.DEFAULT_NOUS_SCOPE}
+                "expires_in": 3600, "token_type": "Bearer", "scope": auth_mod.DEFAULT_OCADE_SCOPE}
 
     monkeypatch.setattr(auth_mod, "_refresh_access_token", _fake_refresh_access_token)
-    monkeypatch.setattr(auth_nous, "_refresh_access_token", _fake_refresh_access_token)
+    monkeypatch.setattr(auth_ocade, "_refresh_access_token", _fake_refresh_access_token)
     return posts
 
 
@@ -51,7 +51,7 @@ def test_forced_refresh_never_adopts_the_bearer_that_just_failed(tmp_path, monke
     pool = load_pool("nous")  # this process's pool row: the older key
     (entry,) = pool.entries()
     # Another agent in the process adopted the rotated key from the store; the request sent it
-    # and Nous rejected it.
+    # and OCADE rejected it.
     failing = _invoke_jwt(seconds=3000)
     _seed(ocade_home, failing, "rt-current")
     posts = _count_refresh_posts(monkeypatch)
@@ -111,7 +111,7 @@ def test_one_refresh_per_episode_then_bounded_backoff(tmp_path, monkeypatch):
             error_context={"message": "authentication required"}, api_key_hint=agent.api_key,
             credential_id=entry.id, rotate_and_swap=lambda *_a: False)
 
-    # Nous keeps refusing a key that is valid: refresh once, then three backoff retries.
+    # OCADE keeps refusing a key that is valid: refresh once, then three backoff retries.
     outcomes = [_on_401()[0] for _ in range(5)]
 
     assert outcomes == [True, True, True, True, False], outcomes
@@ -120,7 +120,7 @@ def test_one_refresh_per_episode_then_bounded_backoff(tmp_path, monkeypatch):
         "backoff retries must keep the freshly minted key, not re-mint")
 
 
-def test_a_served_response_does_not_hand_back_the_spent_nous_refresh(tmp_path, monkeypatch):
+def test_a_served_response_does_not_hand_back_the_spent_ocade_refresh(tmp_path, monkeypatch):
     from agent import credential_auth_recovery
     monkeypatch.setenv("OCADE_HOME", str(tmp_path / "ocade"))
     monkeypatch.setenv("OCADE_SHARED_AUTH_DIR", str(tmp_path / "shared"))
@@ -141,4 +141,4 @@ def test_a_served_response_does_not_hand_back_the_spent_nous_refresh(tmp_path, m
     credential_auth_recovery.end_auth_episodes(agent)
     assert _on_401()[0] is True
 
-    assert len(posts) == 1, "a served response must not re-open the turn's one forced Nous refresh"
+    assert len(posts) == 1, "a served response must not re-open the turn's one forced OCADE refresh"

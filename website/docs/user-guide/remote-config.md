@@ -29,7 +29,7 @@ cannot select the backend, because the backend is what serves config.
 
 The agent authenticates as itself:
 
-- **OCADE Cloud**: the Nous access token in the profile's `auth.json`.
+- **OCADE Cloud**: the OCADE access token in the profile's `auth.json`.
 - **On-prem**: an OAuth2 client-credentials token from your identity provider,
   configured in `.env` with `GATEWAY_RELAY_IDP_TOKEN_URL`,
   `GATEWAY_RELAY_IDP_CLIENT_ID`, `GATEWAY_RELAY_IDP_CLIENT_SECRET`, and
@@ -39,7 +39,7 @@ These values, and the `OCADE_CONFIG_*` variables above, must come from
 `auth.json`, a `.env` file (the profile's, the project `.env` a OCADE command
 loads, or the managed one), or the process environment. If a `secrets:` source
 (1Password, Bitwarden, a command) supplies any of them, OCADE refuses to
-start. The same holds for `OCADE_PORTAL_BASE_URL`, `NOUS_PORTAL_BASE_URL` and
+start. The same holds for `OCADE_PORTAL_BASE_URL`, `OCADE_PORTAL_BASE_URL` and
 `OCADE_SHARED_AUTH_DIR` (they decide where the Cloud token is read and sent).
 A multi-profile process (gateway, dashboard) that serves a profile whose
 `secrets:` source supplies one of these names refuses to serve that profile.

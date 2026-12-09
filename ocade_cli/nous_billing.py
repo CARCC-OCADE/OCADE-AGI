@@ -1,7 +1,7 @@
-"""Nous Portal Remote Spending HTTP client.
+"""OCADE Managed Remote Spending HTTP client.
 
 Thin, fail-loud client for the ``/api/billing/*`` endpoints the terminal billing screens drive.
-``nous_account.py`` owns read-only entitlement/balance; this module owns the *write* side: buy
+``ocade_account.py`` owns read-only entitlement/balance; this module owns the *write* side: buy
 credits, poll a charge, configure auto-reload, change plan. Money is decimal, never float: the
 server emits decimal STRINGS (``"142.5"``), parsed with :class:`decimal.Decimal` by callers.
 """
@@ -132,9 +132,9 @@ def classify_billing_lookup_failure(exc: BaseException) -> BillingLookupFailure:
 
 def resolve_portal_base_url(state: Optional[dict[str, Any]] = None) -> str:
     """Resolve the portal base URL with login-time precedence: env, stored state, default."""
-    from ocade_cli.auth_nous import _nous_portal_env_override
+    from ocade_cli.auth_ocade import _ocade_portal_env_override
 
-    env = _nous_portal_env_override()
+    env = _ocade_portal_env_override()
     for candidate in (env, state.get("portal_base_url") if state else None):
         if isinstance(candidate, str) and candidate.strip():
             return candidate.strip().rstrip("/")
@@ -152,7 +152,7 @@ def _absolutize_portal_url(portal_url: Optional[str]) -> Optional[str]:
     return urllib.parse.urljoin(resolve_portal_base_url().rstrip("/") + "/", portal_url)
 
 
-# Short-lived cache for the resolved (token, base): `resolve_nous_access_token` takes two
+# Short-lived cache for the resolved (token, base): `resolve_ocade_access_token` takes two
 # cross-process file locks + reads two files per call, wasteful for the 2s charge poll loop
 # (~150 calls per purchase). The resolver only returns tokens with >=120s of life (its refresh
 # skew), so a 30s cache can never hand back an about-to-expire token; a 401 still surfaces.
@@ -172,7 +172,7 @@ def invalidate_cached_token() -> None:
 
 def _billing_not_logged_in(exc: Optional[BaseException] = None) -> BillingAuthError:
     """Build the canonical 'not logged in' BillingAuthError (single source)."""
-    err = BillingAuthError("Not logged into Nous Portal — run `ocade portal` to log in.", status=401, error="invalid_token")
+    err = BillingAuthError("Not logged into OCADE Managed — run `ocade portal` to log in.", status=401, error="invalid_token")
     if exc is not None:
         err.__cause__ = exc
     return err
@@ -196,7 +196,7 @@ def _resolve_token_and_base(*, use_cache: bool = True) -> tuple[str, str]:
         state = {}
     base = resolve_portal_base_url(state)
     try:
-        from ocade_cli.auth import AuthError, resolve_nous_access_token
+        from ocade_cli.auth import AuthError, resolve_ocade_access_token
     except ImportError:
         # auth module unavailable — fall back to the raw stored token.
         token = state.get("access_token")
@@ -204,7 +204,7 @@ def _resolve_token_and_base(*, use_cache: bool = True) -> tuple[str, str]:
             raise _billing_not_logged_in()
     else:
         try:
-            token = resolve_nous_access_token()
+            token = resolve_ocade_access_token()
         except AuthError as exc:
             raise _billing_not_logged_in(exc) from exc
     resolved = (token.strip(), base)
@@ -318,11 +318,11 @@ def _request(
         _raise_for_error(exc.code, payload, getattr(exc, "headers", None))
         raise  # unreachable; _raise_for_error always raises
     except urllib.error.URLError as exc:
-        raise BillingError(f"Could not reach Nous Portal: {exc.reason}", error="network_error") from exc
+        raise BillingError(f"Could not reach OCADE Managed: {exc.reason}", error="network_error") from exc
     except TimeoutError as exc:
         # urlopen() wraps CONNECT-phase timeouts in URLError, but a timeout during resp.read()
         # surfaces as a bare TimeoutError — normalize to the typed-BillingError contract.
-        raise BillingError("Could not reach Nous Portal: timed out", error="network_error") from exc
+        raise BillingError("Could not reach OCADE Managed: timed out", error="network_error") from exc
 
 
 # --- Endpoints ---

@@ -87,14 +87,14 @@ The single most important setup step. Use `ocade model` to walk through the choi
 ocade model
 ```
 
-:::tip Easiest path: Nous Portal
+:::tip Easiest path: OCADE Managed
 One subscription covers 300+ models plus the [Tool Gateway](../user-guide/features/tool-gateway.md) (web search, image generation, TTS, cloud browser). On a fresh install:
 
 ```bash
 ocade setup --portal
 ```
 
-That logs you in, sets Nous as your provider, and turns on the Tool Gateway in one command.
+That logs you in, sets OCADE as your provider, and turns on the Tool Gateway in one command.
 :::
 
 :::info Setup modes
@@ -103,7 +103,7 @@ Coming from OpenClaw, Claude Code, Codex CLI or Cursor? When a fresh `ocade setu
 On a fresh install, `ocade setup` asks one question, **How do you want to power OCADE?**, then gives everything else its recommended default and prints where to go next:
 
 - **Free, start now**: no account and no API key. Runs on the free `nous/welcome` model, once per OS user, when you answer setup yourself in a terminal (never in a container, CI or a scripted run). Shown only when it is available.
-- **Sign in to Nous Portal**: OAuth login, 300+ models plus the [Tool Gateway](../user-guide/features/tool-gateway.md) tools, billed to your [Nous Portal subscription](../integrations/nous-portal.md).
+- **Sign in to OCADE Managed**: OAuth login, 300+ models plus the [Tool Gateway](../user-guide/features/tool-gateway.md) tools, billed to your [OCADE Managed subscription](../integrations/ocade-portal.md).
 - **Use my own API key or a subscription**: the `ocade model` picker, including ChatGPT/Codex and OpenCode Go subscription logins, Claude, OpenRouter, local models and every other provider.
 - **Full Setup**: walk through every provider, tool, and option yourself.
 - **Blank Slate**: everything starts **off** except the bare minimum needed to run an agent: **provider & model, the File Operations toolset, and the Terminal toolset**. No web, browser, code execution, vision, memory, delegation, cron, skills, plugins, or MCP servers — and compression, checkpoints, smart routing, and memory capture are all disabled. After the minimal baseline is applied, you choose one of two paths: **start with everything disabled** (finish now with the minimal agent), or **walk through all configurations** (opt in to tools, skills, plugins, MCP, and messaging). Pick this when you want a minimal, fully-controlled agent and intend to enable only exactly what you need.
@@ -117,7 +117,7 @@ Good defaults:
 
 | Provider | What it is | How to set up |
 |----------|-----------|---------------|
-| **Nous Portal** | Subscription-based, zero-config | OAuth login via `ocade model` |
+| **OCADE Managed** | Subscription-based, zero-config | OAuth login via `ocade model` |
 | **OpenAI Codex** | ChatGPT or Codex subscription, uses Codex models | Device code auth via `ocade model` → **ChatGPT or Codex Subscription** |
 | **Anthropic** | Claude models directly — Max plan + extra usage credits (OAuth), or API key for pay-per-token | `ocade model` → OAuth login (requires Max + extra credits), or an Anthropic API key |
 | **OpenRouter** | Multi-provider routing across many models | Enter your API key |

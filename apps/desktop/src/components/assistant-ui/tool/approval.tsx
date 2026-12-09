@@ -231,7 +231,7 @@ export function ApprovalQueue({
       }}
       surfaceClassName={cn(
         'rounded-xl border bg-(--ui-chat-surface-background)',
-        floating ? 'border-(--stroke-nous) shadow-nous' : 'border-(--ui-stroke-secondary)'
+        floating ? 'border-(--stroke-ocade) shadow-ocade' : 'border-(--ui-stroke-secondary)'
       )}
       swipeDirections={['left']}
     >

@@ -461,9 +461,9 @@ test('resolvedConnectionId reuses the exact URL envelope and rejects weak or dup
         headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-b' } }
       },
       {
-        id: 'cloud-nous',
+        id: 'cloud-ocade',
         kind: 'cloud',
-        label: 'Nous cloud',
+        label: 'OCADE cloud',
         url: sharedUrl,
         authMode: 'oauth',
         headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-cloud' } },
@@ -511,7 +511,7 @@ test('resolvedConnectionId reuses the exact URL envelope and rejects weak or dup
       org: 'nous',
       remoteKind: 'cloud'
     }),
-    'cloud-nous'
+    'cloud-ocade'
   )
   assert.equal(
     resolvedConnectionId(registry, {

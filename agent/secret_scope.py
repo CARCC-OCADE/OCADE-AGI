@@ -241,7 +241,7 @@ _GLOBAL_ENV_EXACT = frozenset({
     # Ocade runtime / deployment
     "OCADE_HOME", "OCADE_PROFILE", "OCADE_GATEWAY_LOCK_DIR",
     "OCADE_MAX_ITERATIONS", "OCADE_API_TIMEOUT",
-    "OCADE_REDACT_SECRETS", "OCADE_NOUS_TIMEOUT_SECONDS",
+    "OCADE_REDACT_SECRETS", "OCADE_TIMEOUT_SECONDS",
     "_OCADE_GATEWAY",
     # Managed-scope bootstrap: launch-only (see ocade_constants.LAUNCH_ONLY_ENV_KEYS) —
     # every process must resolve the SAME directory or a routed child silently loses

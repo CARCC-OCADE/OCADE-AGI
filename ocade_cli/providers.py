@@ -145,7 +145,7 @@ _HOST_IDENTITY_ALIAS_EXCEPTIONS = frozenset({"openai"})
 # -- Display labels for providers not in the models.dev catalog ---------------
 
 _LABEL_OVERRIDES: dict[str, str] = {
-    "moa": "Mixture of Agents", "nous": "Nous Portal", "openai-codex": "ChatGPT or Codex Subscription",
+    "moa": "Mixture of Agents", "nous": "OCADE Managed", "openai-codex": "ChatGPT or Codex Subscription",
     "stepfun": "StepFun Step Plan", "xiaomi": "Xiaomi MiMo", "gmi": "GMI Cloud",
     "upstage": "Upstage Solar", "actual": "Actual Computer", "tencent-tokenhub": "Tencent TokenHub",
     "nebius-token-factory": "Nebius Token Factory", "tencent-tokenplan": "Tencent TokenPlan", "lmstudio": "LM Studio",
@@ -293,7 +293,7 @@ def _plugin_alias_owner(canonical: str) -> str:
 
 def get_provider(name: str, *, allow_network: bool = True) -> Optional[ProviderDef]:
     """Look up a built-in provider by id or alias: models.dev catalog merged with the Ocade overlay;
-    Ocade-only overlay (nous, openai-codex, …); plugin provider profiles with a concrete endpoint."""
+    Ocade-only overlay (ocade, openai-codex, …); plugin provider profiles with a concrete endpoint."""
     canonical = _plugin_alias_owner(normalize_provider(name))
     from ocade_cli.left_core_migration import provider_left_core
     if provider_left_core(canonical):  # its plugin is not loaded: models.dev must not stand in for it
@@ -440,11 +440,11 @@ def host_mandated_api_mode(base_url: str = "") -> Optional[str]:
     return None
 
 
-def nous_api_mode(model: str = "") -> str:
-    """Wire protocol for a Nous Portal model. Portal serves its ``anthropic/*`` catalog on a native
+def ocade_api_mode(model: str = "") -> str:
+    """Wire protocol for a OCADE Managed model. Portal serves its ``anthropic/*`` catalog on a native
     Messages route alongside OpenAI-compatible chat/completions for everything else.
 
-    ``anthropic/*`` rides chat/completions by default for now (``nous.anthropic_wire``). Measured
+    ``anthropic/*`` rides chat/completions by default for now (``ocade.anthropic_wire``). Measured
     2026-09-06, 20 concurrent sessions x 6 tool calls on Fable 5.1, same account and hour: the
     native route re-wrote the previous turn on 14-20% of consecutive calls (4 runs; the cache read
     stopped at the prior breakpoint with byte-identical prefixes), chat/completions 0 of 320 pairs.
@@ -452,17 +452,17 @@ def nous_api_mode(model: str = "") -> str:
     (Carcc/api#227 carries the diagnostics); flip the default back to ``native`` when it is
     fixed. Cost of ``chat``: prior-turn thinking travels as OpenAI-style reasoning fields instead of
     signed native blocks, and cache_control scopes are translated by the portal's adapter.
-    Empty/unknown model defaults to ``chat_completions`` (the historical Nous transport)."""
+    Empty/unknown model defaults to ``chat_completions`` (the historical OCADE transport)."""
     if str(model or "").strip().lower().startswith("anthropic/"):
-        # ``auto`` starts on chat too: it is safe on every upstream, and ``agent/nous_wire.py``
+        # ``auto`` starts on chat too: it is safe on every upstream, and ``agent/ocade_wire.py``
         # promotes the session to native from the first response when the upstream allows it.
-        return "anthropic_messages" if _nous_anthropic_wire() == "native" else "chat_completions"
+        return "anthropic_messages" if _ocade_anthropic_wire() == "native" else "chat_completions"
     return "chat_completions"
 
 
-def _nous_anthropic_wire() -> str:
-    """``nous.anthropic_wire``: ``"chat"`` (default), ``"native"``, or ``"auto"`` (chat, then per-session
-    promotion decided from the first response; see ``agent/nous_wire.py``). Anything else reads as ``chat``."""
+def _ocade_anthropic_wire() -> str:
+    """``ocade.anthropic_wire``: ``"chat"`` (default), ``"native"``, or ``"auto"`` (chat, then per-session
+    promotion decided from the first response; see ``agent/ocade_wire.py``). Anything else reads as ``chat``."""
     try:
         from ocade_cli.config import load_config_readonly
         value = str(((load_config_readonly().get("nous") or {}).get("anthropic_wire")) or "chat").strip().lower()
@@ -472,7 +472,7 @@ def _nous_anthropic_wire() -> str:
 
 
 def determine_api_mode(provider: str, base_url: str = "", model: str = "") -> str:
-    """API mode (wire protocol) for a provider/endpoint: host-mandated mode, then Nous dual-wire
+    """API mode (wire protocol) for a provider/endpoint: host-mandated mode, then OCADE dual-wire
     (model-derived — the overlay alone says openai_chat and would pin Claude on the wrong wire),
     then the known provider's transport, then bedrock, else ``chat_completions``."""
     if is_actual_route(provider, base_url):
@@ -480,8 +480,8 @@ def determine_api_mode(provider: str, base_url: str = "", model: str = "") -> st
     mandated = host_mandated_api_mode(base_url)
     if mandated is not None:
         return mandated
-    if (provider or "").strip().lower() in {"nous", "nous-portal", "carcc"}:
-        return nous_api_mode(model)
+    if (provider or "").strip().lower() in {"nous", "ocade-portal", "carcc"}:
+        return ocade_api_mode(model)
     pdef = get_provider(provider)
     if pdef is not None:
         if pdef.transport in TRANSPORT_TO_API_MODE:

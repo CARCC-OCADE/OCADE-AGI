@@ -2,7 +2,7 @@
 
 ``user_agent()`` goes on every request. The correlation headers name the conversation, turn and tool
 call, so they go only to connector routes and only when the profile has opted in to sending
-telemetry. The gateway strips every ``x-nous-`` header before it calls a vendor.
+telemetry. The gateway strips every ``x-ocade-`` header before it calls a vendor.
 """
 
 from __future__ import annotations

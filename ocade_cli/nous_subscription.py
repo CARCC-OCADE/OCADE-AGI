@@ -1,4 +1,4 @@
-"""Helpers for Nous subscription managed-tool capabilities."""
+"""Helpers for OCADE subscription managed-tool capabilities."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from typing import Dict, Iterable, Optional, Set
 
 from ocade_cli.config import get_env_value, load_config
-from ocade_cli.nous_account import (
-    NousPortalAccountInfo, format_nous_portal_entitlement_message, get_nous_portal_account_info,
+from ocade_cli.ocade_account import (
+    OcadePortalAccountInfo, format_ocade_portal_entitlement_message, get_ocade_portal_account_info,
 )
 from tools.managed_tool_gateway import is_managed_tool_gateway_ready
 from utils import is_truthy_value
@@ -26,7 +26,7 @@ class _FeatureSpec:
 
     label: str
     included_by_default: bool
-    # Tool-pool coverage category (nous_account.TOOL_COVERAGE_CATEGORIES) gating per backend:
+    # Tool-pool coverage category (ocade_account.TOOL_COVERAGE_CATEGORIES) gating per backend:
     # the free pool funds image but NOT video; STT shares TTS's "openai-audio" category.
     coverage: str
     gateway: str  # managed gateway probed for readiness (video rides image's fal-queue)
@@ -34,7 +34,7 @@ class _FeatureSpec:
     section_field: Optional[tuple[str, str]] = None
     offer_label: str = ""
     direct_label: str = ""
-    # Direct-credential env vars that stop apply_nous_managed_defaults switching the category to
+    # Direct-credential env vars that stop apply_ocade_managed_defaults switching the category to
     # managed (tts/stt also honour resolve_openai_audio_api_key()).
     default_direct_env: tuple[str, ...] = ()
 
@@ -85,7 +85,7 @@ def _uses_gateway(section: object) -> bool:
 
 def _selected_provider(section: object, name_key: str = "provider") -> Optional[str]:
     """Stored provider for a section (``read_selection`` semantics): ``"nous"`` for the managed
-    selection (stored ``nous`` or legacy ``use_gateway: true``), a vendor name for BYOK, else None."""
+    selection (stored ``ocade`` or legacy ``use_gateway: true``), a vendor name for BYOK, else None."""
     if not isinstance(section, dict):
         return None
     if _uses_gateway(section):
@@ -95,13 +95,13 @@ def _selected_provider(section: object, name_key: str = "provider") -> Optional[
 
 
 @dataclass(frozen=True)
-class NousFeatureState:
+class OcadeFeatureState:
     key: str
     label: str
     included_by_default: bool
     available: bool
     active: bool
-    managed_by_nous: bool
+    managed_by_ocade: bool
     direct_override: bool
     toolset_enabled: bool
     current_provider: str = ""
@@ -109,19 +109,19 @@ class NousFeatureState:
 
 
 @dataclass(frozen=True)
-class NousSubscriptionFeatures:
+class OcadeSubscriptionFeatures:
     subscribed: bool
-    nous_auth_present: bool
-    provider_is_nous: bool
-    features: dict[str, NousFeatureState]
-    account_info: Optional[NousPortalAccountInfo] = None
+    ocade_auth_present: bool
+    provider_is_ocade: bool
+    features: dict[str, OcadeFeatureState]
+    account_info: Optional[OcadePortalAccountInfo] = None
 
-    def __getattr__(self, name: str) -> NousFeatureState:  # ``features.web`` -> per-key state
+    def __getattr__(self, name: str) -> OcadeFeatureState:  # ``features.web`` -> per-key state
         if name in _FEATURE_ORDER:
             return self.features[name]
         raise AttributeError(name)
 
-    def items(self) -> Iterable[NousFeatureState]:
+    def items(self) -> Iterable[OcadeFeatureState]:
         return (self.features[key] for key in _FEATURE_ORDER)
 
 
@@ -139,8 +139,8 @@ def _ensure_section(config: dict[str, object], key: str) -> dict[str, object]:
     return value
 
 
-def _select_nous(config: dict[str, object], key: str, model: Optional[str] = None) -> None:
-    """Store the managed ``nous`` selection in the ``key`` section (field per _GATEWAY_SECTION_FIELDS)."""
+def _select_ocade(config: dict[str, object], key: str, model: Optional[str] = None) -> None:
+    """Store the managed ``ocade`` selection in the ``key`` section (field per _GATEWAY_SECTION_FIELDS)."""
     section_key, field = _GATEWAY_SECTION_FIELDS[key]
     section = _ensure_section(config, section_key)
     section[field] = "nous"
@@ -153,7 +153,7 @@ def _norm(value: object, default: str = "") -> str:
     return str(value or default).strip().lower()
 
 
-def _provider_is_nous(config: dict[str, object]) -> bool:
+def _provider_is_ocade(config: dict[str, object]) -> bool:
     return _norm(_section(config, "model").get("provider")) == "nous"
 
 
@@ -243,21 +243,21 @@ def _any_env(*names: str) -> bool:
     return any(get_env_value(name) for name in names)
 
 
-def _account_info_or_none(**kwargs) -> Optional[NousPortalAccountInfo]:
-    """``get_nous_portal_account_info(**kwargs)``, failing closed to ``None`` on any error."""
+def _account_info_or_none(**kwargs) -> Optional[OcadePortalAccountInfo]:
+    """``get_ocade_portal_account_info(**kwargs)``, failing closed to ``None`` on any error."""
     try:
-        return get_nous_portal_account_info(**kwargs)
+        return get_ocade_portal_account_info(**kwargs)
     except Exception:
         return None
 
 
-def _state(key: str, **fields) -> NousFeatureState:
+def _state(key: str, **fields) -> OcadeFeatureState:
     spec = _FEATURES[key]
-    fields.setdefault("direct_override", fields["active"] and not fields["managed_by_nous"])
-    return NousFeatureState(key, spec.label, spec.included_by_default, **fields)
+    fields.setdefault("direct_override", fields["active"] and not fields["managed_by_ocade"])
+    return OcadeFeatureState(key, spec.label, spec.included_by_default, **fields)
 
 
-def _web_feature(web_cfg: dict[str, object], tool_enabled: bool, managed: bool, web_gw: bool, direct_firecrawl: bool) -> NousFeatureState:
+def _web_feature(web_cfg: dict[str, object], tool_enabled: bool, managed: bool, web_gw: bool, direct_firecrawl: bool) -> OcadeFeatureState:
     # Per-capability overrides decide the active search/extract backend independently of web.backend.
     backend, search_backend, extract_backend = (_norm(web_cfg.get(k)) for k in ("backend", "search_backend", "extract_backend"))
     # The "nous" selection is serviced by Firecrawl — normalize so downstream vendor checks hold.
@@ -278,33 +278,33 @@ def _web_feature(web_cfg: dict[str, object], tool_enabled: bool, managed: bool, 
     active = web_managed or direct.get(backend) or direct.get(search_backend) or (extract_backend in ("tavily", "perplexity") and direct[extract_backend])
     return _state(
         "web", available=bool(managed or any(direct.values())), active=bool(tool_enabled and active),
-        managed_by_nous=web_managed, toolset_enabled=tool_enabled,
+        managed_by_ocade=web_managed, toolset_enabled=tool_enabled,
         current_provider=backend or search_backend or extract_backend or "",
         explicit_configured=bool(backend or search_backend or extract_backend),
     )
 
 
 def managed_image_partner(config: dict[str, object]) -> Optional[str]:
-    """Partner the image request is dispatched to (``"FAL"``, ``"Krea"`` or ``"Nous Portal"``);
+    """Partner the image request is dispatched to (``"FAL"``, ``"Krea"`` or ``"OCADE Managed"``);
     ``None`` when a direct vendor owns it. Reads the stored values the way the runtime dispatcher
     does, so the label and the route cannot disagree."""
     from tools.image_generation_managed import FAL, KREA, PORTAL, managed_route
 
     section = _section(config, "image_gen")
-    return {FAL: "FAL", KREA: "Krea", PORTAL: "Nous Portal"}.get(
+    return {FAL: "FAL", KREA: "Krea", PORTAL: "OCADE Managed"}.get(
         managed_route(section.get("provider"), section.get("model")))
 
 
-def _fal_feature(key: str, tool_enabled: bool, direct: bool, managed: bool, selected: Optional[str]) -> NousFeatureState:
+def _fal_feature(key: str, tool_enabled: bool, direct: bool, managed: bool, selected: Optional[str]) -> OcadeFeatureState:
     # image_gen / video_gen: same FAL_KEY, independently gated managed availability.
     fal_managed = tool_enabled and managed and not direct
     if selected not in (None, "nous") or (selected is None and direct):
         label = "FAL"
     else:
-        label = "Nous Subscription" if (fal_managed or selected == "nous") else ""
+        label = "OCADE Subscription" if (fal_managed or selected == "nous") else ""
     return _state(
         key, available=bool(managed or direct), active=bool(tool_enabled and (fal_managed or direct)),
-        managed_by_nous=fal_managed, toolset_enabled=tool_enabled, current_provider=label,
+        managed_by_ocade=fal_managed, toolset_enabled=tool_enabled, current_provider=label,
         explicit_configured=selected is not None or direct,
     )
 
@@ -317,10 +317,10 @@ def _audio_provider(cfg: dict[str, object], default: str, gw: bool) -> str:
 def _audio_features(
     tts_cfg: dict[str, object], stt_cfg: dict[str, object], tts_tool_enabled: bool,
     managed: dict[str, bool], selected: dict[str, Optional[str]], use_gateway: dict[str, bool],
-) -> tuple[NousFeatureState, NousFeatureState]:
+) -> tuple[OcadeFeatureState, OcadeFeatureState]:
     tts_gw, stt_gw = use_gateway["tts"], use_gateway["stt"]
-    # STT default is "local" (faster-whisper, needs a pip install); Nous subscribers are routed to the
-    # managed audio gateway by apply_nous_managed_defaults. The "nous" selection is serviced by OpenAI
+    # STT default is "local" (faster-whisper, needs a pip install); OCADE subscribers are routed to the
+    # managed audio gateway by apply_ocade_managed_defaults. The "nous" selection is serviced by OpenAI
     # — normalize so downstream vendor checks hold.
     tts_current = _audio_provider(tts_cfg, "edge", tts_gw)
     stt_current = _audio_provider(stt_cfg, "local", stt_gw)
@@ -333,7 +333,7 @@ def _audio_features(
     }.get(tts_current, False))
     tts = _state(
         "tts", available=tts_available, active=bool(tts_tool_enabled and tts_available),
-        managed_by_nous=tts_tool_enabled and tts_current == "openai" and managed["tts"] and not direct_openai_tts,
+        managed_by_ocade=tts_tool_enabled and tts_current == "openai" and managed["tts"] and not direct_openai_tts,
         toolset_enabled=tts_tool_enabled, current_provider=_provider_label("tts", tts_current),
         # Mirrors the stored selection so status/picker markers stay in lockstep with dispatch.
         explicit_configured=selected["tts"] is not None and selected["tts"] != "edge",
@@ -347,7 +347,7 @@ def _audio_features(
     }.get(stt_current, False))
     stt = _state(
         "stt", available=stt_available, active=stt_available, toolset_enabled=True,
-        managed_by_nous=stt_current == "openai" and managed["stt"] and not direct_openai_stt,
+        managed_by_ocade=stt_current == "openai" and managed["stt"] and not direct_openai_stt,
         current_provider=_provider_label("stt", stt_current), explicit_configured=selected["stt"] is not None,
     )
     return tts, stt
@@ -355,7 +355,7 @@ def _audio_features(
 
 def _browser_feature(
     browser_cfg: dict[str, object], tool_enabled: bool, managed: bool, browser_gw: bool, direct_firecrawl: bool,
-) -> NousFeatureState:
+) -> OcadeFeatureState:
     """Resolve browser availability using the same precedence as runtime."""
     explicit = "cloud_provider" in browser_cfg
     provider = normalize_browser_cloud_provider(browser_cfg.get("cloud_provider") if explicit else None)
@@ -382,12 +382,12 @@ def _browser_feature(
     else:
         current, available, managed_now = "local", bool(local_runnable), False
     return _state(
-        "browser", available=available, active=bool(tool_enabled and available), managed_by_nous=managed_now,
+        "browser", available=available, active=bool(tool_enabled and available), managed_by_ocade=managed_now,
         toolset_enabled=tool_enabled, current_provider=_provider_label("browser", current), explicit_configured=explicit,
     )
 
 
-def _modal_feature(terminal_cfg: dict[str, object], tool_enabled: bool, managed: bool, managed_tools_flag: bool) -> NousFeatureState:
+def _modal_feature(terminal_cfg: dict[str, object], tool_enabled: bool, managed: bool, managed_tools_flag: bool) -> OcadeFeatureState:
     terminal_backend = _norm(terminal_cfg.get("backend"), "local")
     modal_mode = coerce_modal_mode(terminal_cfg.get("modal_mode"))
     direct_modal = has_direct_modal_credentials()
@@ -404,21 +404,21 @@ def _modal_feature(terminal_cfg: dict[str, object], tool_enabled: bool, managed:
         managed_now = direct_override = active = False
         available = bool({"managed": managed, "direct": direct_modal}.get(modal_mode, managed or direct_modal))
     return _state(
-        "modal", available=available, active=active, managed_by_nous=managed_now, direct_override=direct_override,
+        "modal", available=available, active=active, managed_by_ocade=managed_now, direct_override=direct_override,
         toolset_enabled=tool_enabled, current_provider="Modal" if is_modal else terminal_backend or "local",
         explicit_configured=is_modal,
     )
 
 
-def get_nous_subscription_features(config: Optional[dict[str, object]] = None, *, force_fresh: bool = False) -> NousSubscriptionFeatures:
+def get_ocade_subscription_features(config: Optional[dict[str, object]] = None, *, force_fresh: bool = False) -> OcadeSubscriptionFeatures:
     if config is None:
         config = load_config() or {}
-    provider_is_nous = _provider_is_nous(config)
+    provider_is_ocade = _provider_is_ocade(config)
     account_info = _account_info_or_none(**({"force_fresh": True} if force_fresh else {}))
     # Coarse "entitled to any managed tool" gate: paid access OR a live free tool pool. Per-backend
     # availability is then narrowed by coverage (the pool funds image but not video, etc.).
-    nous_auth_present = bool(account_info and account_info.logged_in)
-    managed_tools_flag = nous_auth_present and account_info.tool_gateway_entitled
+    ocade_auth_present = bool(account_info and account_info.logged_in)
+    managed_tools_flag = ocade_auth_present and account_info.tool_gateway_entitled
     enabled = {key: _toolset_enabled(config, key) for key in ("web", "image_gen", "video_gen", "tts", "browser", "terminal")}
     # Stored selections (strict model): "nous" = managed gateway; vendor name = that vendor direct;
     # None = never configured (autodetect). Lockstep with tool_backend_helpers.read_selection: a
@@ -443,7 +443,7 @@ def get_nous_subscription_features(config: Optional[dict[str, object]] = None, *
     fal_configured = fal_key_is_configured()
     tts, stt = _audio_features(_section(config, "tts"), _section(config, "stt"), enabled["tts"], managed, selected, use_gateway)
 
-    def _fal(key: str) -> NousFeatureState:
+    def _fal(key: str) -> OcadeFeatureState:
         return _fal_feature(key, enabled[key], fal_configured and not use_gateway[key], managed[key], selected[key])
 
     features = {  # insertion order == _FEATURE_ORDER
@@ -457,9 +457,9 @@ def get_nous_subscription_features(config: Optional[dict[str, object]] = None, *
         ),
         "modal": _modal_feature(_section(config, "terminal"), enabled["terminal"], managed["modal"], managed_tools_flag),
     }
-    return NousSubscriptionFeatures(
-        subscribed=provider_is_nous or nous_auth_present, nous_auth_present=nous_auth_present,
-        provider_is_nous=provider_is_nous, features=features, account_info=account_info,
+    return OcadeSubscriptionFeatures(
+        subscribed=provider_is_ocade or ocade_auth_present, ocade_auth_present=ocade_auth_present,
+        provider_is_ocade=provider_is_ocade, features=features, account_info=account_info,
     )
 
 
@@ -475,10 +475,10 @@ def _krea_image_default(config: dict[str, object], account_info) -> Optional[str
     return MANAGED_IMAGE_DEFAULT_KREA_MODEL
 
 
-def apply_nous_managed_defaults(config: dict[str, object], *, enabled_toolsets: Optional[Iterable[str]] = None, force_fresh: bool = False) -> set[str]:
-    features = get_nous_subscription_features(config, force_fresh=force_fresh)
+def apply_ocade_managed_defaults(config: dict[str, object], *, enabled_toolsets: Optional[Iterable[str]] = None, force_fresh: bool = False) -> set[str]:
+    features = get_ocade_subscription_features(config, force_fresh=force_fresh)
     account_info = features.account_info
-    if not (account_info and account_info.logged_in and account_info.tool_gateway_entitled and features.provider_is_nous):
+    if not (account_info and account_info.logged_in and account_info.tool_gateway_entitled and features.provider_is_ocade):
         return set()
 
     selected_toolsets = set(enabled_toolsets or ())
@@ -496,7 +496,7 @@ def apply_nous_managed_defaults(config: dict[str, object], *, enabled_toolsets: 
                 continue
         elif key not in selected_toolsets:
             continue
-        _select_nous(config, key)
+        _select_ocade(config, key)
         changed.add(key)
     # Video gen is not funded by the free tool pool: only wire managed video for entitled (paid) users.
     for key, category in (("image_gen", None), ("video_gen", "fal-video")):
@@ -504,7 +504,7 @@ def apply_nous_managed_defaults(config: dict[str, object], *, enabled_toolsets: 
             model = None
             if key == "image_gen" and not features.features[key].explicit_configured:
                 model = _krea_image_default(config, account_info)
-            _select_nous(config, key, model=model)
+            _select_ocade(config, key, model=model)
             changed.add(key)
     return changed
 
@@ -537,7 +537,7 @@ def _get_gateway_direct_credentials() -> dict[str, bool]:
 
 def get_gateway_eligible_tools(config: Optional[dict[str, object]] = None, *, force_fresh: bool = False) -> tuple[list[str], list[str], list[str], list[str]]:
     """(unconfigured, has_direct, explicit_configured, already_managed) tool key lists: no credentials
-    and no explicit non-nous selection (safe to pre-check) / own API keys / explicit non-nous selection
+    and no explicit non-ocade selection (safe to pre-check) / own API keys / explicit non-ocade selection
     stored (e.g. keyless SearXNG) even with nothing to detect / ``use_gateway`` explicitly set."""
     # Entitlement gates the offer (paid OR live free pool) and says which categories are covered.
     account_info = _account_info_or_none(force_fresh=force_fresh)
@@ -545,7 +545,7 @@ def get_gateway_eligible_tools(config: Optional[dict[str, object]] = None, *, fo
         return [], [], [], []
     if config is None:
         config = load_config() or {}
-    if not _provider_is_nous(config):
+    if not _provider_is_ocade(config):
         return [], [], [], []
     direct = _get_gateway_direct_credentials()
     unconfigured, has_direct, explicit_configured, already_managed = [], [], [], []
@@ -572,7 +572,7 @@ def apply_gateway_defaults(config: dict[str, object], tool_keys: list[str], acco
         _ensure_section(config, key)
     changed = [key for key in _ALL_GATEWAY_KEYS if key in tool_keys]  # table order: config key order
     for key in changed:
-        _select_nous(config, key, model=_krea_image_default(config, account_info) if key == "image_gen" else None)
+        _select_ocade(config, key, model=_krea_image_default(config, account_info) if key == "image_gen" else None)
     return set(changed)
 
 
@@ -592,13 +592,13 @@ def prompt_enable_tool_gateway(config: dict[str, object], *, force_fresh: bool =
     pool_only = bool(
         account_info and account_info.paid_service_access is not True and account_info.tool_access is not None and account_info.tool_access.enabled
     )
-    source_label = "free tool pool" if pool_only else "Nous subscription"
+    source_label = "free tool pool" if pool_only else "OCADE subscription"
 
     # Unconfigured tools first (pre-checked for new users), then tools with the user's own key
     # (unchecked). Tools previously offered and left unchecked are recorded in
     # ``tool_gateway_declined_tools`` and never pre-checked again (no re-fire on every model swap).
     # Acceptance used to be sticky while refusal was not, so the identical pre-checked checklist re-fired on
-    # every Nous model swap. See #92647.
+    # every OCADE model swap. See #92647.
     declined_raw = config.get("tool_gateway_declined_tools")
     declined: set[str] = {str(k) for k in declined_raw} if isinstance(declined_raw, list) else set()
     offer_keys: list[str] = list(unconfigured) + list(has_direct)
@@ -607,8 +607,8 @@ def prompt_enable_tool_gateway(config: dict[str, object], *, force_fresh: bool =
     ]
     pre_selected = [i for i, k in enumerate(unconfigured) if k not in declined]
     title = (
-        "Your free Nous tool pool — pick the tools to enable:" if pool_only
-        else "Your Nous subscription includes the Tool Gateway — pick the tools to enable:"
+        "Your free OCADE tool pool — pick the tools to enable:" if pool_only
+        else "Your OCADE subscription includes the Tool Gateway — pick the tools to enable:"
     )
     try:
         chosen_idx = prompt_checklist(title, labels, pre_selected)
@@ -630,11 +630,11 @@ def prompt_enable_tool_gateway(config: dict[str, object], *, force_fresh: bool =
     return changed
 
 
-# Inline Nous Portal login for the Tool Gateway picker (`ocade tools`)
+# Inline OCADE Managed login for the Tool Gateway picker (`ocade tools`)
 
 
-def ensure_nous_portal_access(*, capability: str = "the Nous Tool Gateway", coverage_category: Optional[str] = None) -> bool:
-    """Make sure the user is entitled to the Nous Tool Gateway, logging in if needed.
+def ensure_ocade_portal_access(*, capability: str = "the OCADE Tool Gateway", coverage_category: Optional[str] = None) -> bool:
+    """Make sure the user is entitled to the OCADE Tool Gateway, logging in if needed.
 
     Only performs the device-code OAuth (when not logged in) and refreshes entitlement — no model
     or provider switch. Entitlement is paid access OR a live free pool; with ``coverage_category``
@@ -648,13 +648,13 @@ def ensure_nous_portal_access(*, capability: str = "the Nous Tool Gateway", cove
 
     info = _account_info_or_none(force_fresh=True)
     if not _entitled(info) and (info is None or not info.logged_in):
-        if not _run_nous_portal_login_only(capability=capability):
+        if not _run_ocade_portal_login_only(capability=capability):
             return False
         info = _account_info_or_none(force_fresh=True)
     if _entitled(info):
         return True
     # Logged in but not entitled for this capability — neutral billing guidance, do not enable.
-    message = format_nous_portal_entitlement_message(info, capability=capability, coverage_category=coverage_category)
+    message = format_ocade_portal_entitlement_message(info, capability=capability, coverage_category=coverage_category)
     for line in (message or "").splitlines():
         print(f"  {line}")
     return False
@@ -668,36 +668,36 @@ def _confirm(prompt: str) -> Optional[bool]:
         return None
 
 
-def _run_nous_portal_login_only(*, capability: str) -> bool:
-    """Run the Nous Portal device-code OAuth and persist credentials only (no model selection, no
+def _run_ocade_portal_login_only(*, capability: str) -> bool:
+    """Run the OCADE Managed device-code OAuth and persist credentials only (no model selection, no
     provider switch, no Tool Gateway bulk prompt). ``False`` if the user declined or the flow failed."""
     try:
         from ocade_cli import auth
     except Exception as exc:  # pragma: no cover - defensive
-        print(f"  Could not start Nous Portal login: {exc}")
+        print(f"  Could not start OCADE Managed login: {exc}")
         return False
     print()
-    print(f"  {capability} requires a Nous Portal login.")
-    proceed = _confirm("  Log in to Nous Portal now? [Y/n]: ")
+    print(f"  {capability} requires a OCADE Managed login.")
+    proceed = _confirm("  Log in to OCADE Managed now? [Y/n]: ")
     if proceed is None:
         print()
         return False
     if not proceed:
-        print("  Skipped Nous Portal login.")
+        print("  Skipped OCADE Managed login.")
         return False
     try:
-        # Snapshot active_provider so a tool-config login never silently switches inference to Nous.
+        # Snapshot active_provider so a tool-config login never silently switches inference to OCADE.
         with auth._auth_store_lock():
             prior_active_provider = auth._load_auth_store().get("active_provider")
         auth_state = None
         # Interrupting the import question defaults to importing.
         from ocade_cli.anon_auth import is_guest_state
 
-        shared = auth._read_shared_nous_state()
-        if shared and not is_guest_state(shared) and _confirm("  Found existing Nous OAuth credentials. Import them? [Y/n]: ") is not False:
-            auth_state = auth._try_import_shared_nous_state(timeout_seconds=15.0)
+        shared = auth._read_shared_ocade_state()
+        if shared and not is_guest_state(shared) and _confirm("  Found existing OCADE OAuth credentials. Import them? [Y/n]: ") is not False:
+            auth_state = auth._try_import_shared_ocade_state(timeout_seconds=15.0)
         if auth_state is None:
-            auth_state = auth._nous_device_code_login()
+            auth_state = auth._ocade_device_code_login()
         from ocade_cli.anon_auth import settle_after_upgrade
         from ocade_cli.guest_handoff import drain, result_lines
         with auth._auth_store_lock():
@@ -708,11 +708,11 @@ def _run_nous_portal_login_only(*, capability: str) -> bool:
             else:
                 auth_store.pop("active_provider", None)
             auth._save_auth_store(auth_store)
-        auth._write_shared_nous_state(auth_state, renewal=False)
+        auth._write_shared_ocade_state(auth_state, renewal=False)
         handoff = drain()  # a replaced free tier hands its apps over once both saves land
-        auth._sync_nous_pool_from_auth_store()
+        auth._sync_ocade_pool_from_auth_store()
         settle_after_upgrade(auth_state)  # a config left on the free tier's route moves to the account
-        print("  Nous Portal login successful.")
+        print("  OCADE Managed login successful.")
         for line in (line for view in handoff for line in result_lines(view)):
             print(f"  {line}")
         return True
@@ -720,8 +720,8 @@ def _run_nous_portal_login_only(*, capability: str) -> bool:
         print("\n  Login cancelled.")
         return False
     except SystemExit:
-        # _nous_device_code_login raises SystemExit on subscription_required (guidance already printed).
+        # _ocade_device_code_login raises SystemExit on subscription_required (guidance already printed).
         return False
     except Exception as exc:
-        print(f"  Nous Portal login failed: {exc}")
+        print(f"  OCADE Managed login failed: {exc}")
         return False

@@ -133,7 +133,7 @@ authentication; manage sign-in from the registered connection controls.
          remote gateway. When editing, *"Leave blank to keep the saved
          token."*
        - **Sign in** (the OAuth path) — the common browser sign-in path, not
-         limited to Nous Portal. The app probes the entered gateway URL and
+         limited to OCADE Managed. The app probes the entered gateway URL and
          normally labels the action **Sign in with `<provider>`**. If all
          advertised providers are password-based, it keeps the generic
          **Sign in** label, which opens the backend's `/login` page in an app

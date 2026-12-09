@@ -67,13 +67,13 @@ def _run_switch(
         )
 
 
-def test_bare_mimo_stays_on_nous_when_xiaomi_credentials_missing():
+def test_bare_mimo_stays_on_ocade_when_xiaomi_credentials_missing():
     result = _run_switch(raw_input="mimo-v2.5", current_provider="nous")
 
     assert result.success is True, result.error_message
     assert result.target_provider == "nous"
     assert result.new_model == "xiaomi/mimo-v2.5"
-    assert result.api_key == "nous-token"
+    assert result.api_key == "ocade-token"
 
 
 def test_bare_mimo_stays_on_openrouter_when_xiaomi_credentials_missing():

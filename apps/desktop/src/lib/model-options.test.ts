@@ -142,7 +142,7 @@ describe('requestModelOptions', () => {
     const gatewayPayload = {
       model: 'chrome-model',
       provider: 'nous',
-      providers: [{ models: ['chrome-model'], name: 'Nous', slug: 'nous' }]
+      providers: [{ models: ['chrome-model'], name: 'OCADE', slug: 'nous' }]
     }
 
     const routedPayload = {

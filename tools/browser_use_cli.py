@@ -216,22 +216,22 @@ def _read_browser_cfg() -> dict:
 
 
 def _use_gateway(browser_cfg: dict) -> bool:
-    """True when the browser section selects the Nous Tool Gateway — by the current ``ocade tools``
-    picker row (``cloud_provider: nous``) or the pre-picker ``use_gateway: true`` flag. Reading only
+    """True when the browser section selects the OCADE Tool Gateway — by the current ``ocade tools``
+    picker row (``cloud_provider: ocade``) or the pre-picker ``use_gateway: true`` flag. Reading only
     the legacy flag missed every picker-configured gateway, and the direct-API branch it fell into
     holds no credentials in managed mode (#108310)."""
     if is_truthy_value(browser_cfg.get("use_gateway"), default=False):
         return True
     try:
-        from tools.tool_backend_helpers import NOUS_MANAGED_PROVIDER
+        from tools.tool_backend_helpers import OCADE_MANAGED_PROVIDER
     except Exception:  # pragma: no cover — helper ships with the package
         return False
-    return str(browser_cfg.get("cloud_provider") or "").strip().lower() == NOUS_MANAGED_PROVIDER
+    return str(browser_cfg.get("cloud_provider") or "").strip().lower() == OCADE_MANAGED_PROVIDER
 
 
 def is_legacy_browser_use_cloud_config(browser_cfg: dict) -> bool:
     """True for pre-CLI direct-API Browser Use cloud configs: no cloud_provider (or ``browser-use``), not the
-    Nous gateway, and BROWSER_USE_API_KEY set; the CLI then reaches Browser Use cloud natively."""
+    OCADE gateway, and BROWSER_USE_API_KEY set; the CLI then reaches Browser Use cloud natively."""
     if not isinstance(browser_cfg, dict):
         return False
     provider = str(browser_cfg.get("cloud_provider") or "").strip().lower()
@@ -420,7 +420,7 @@ def _resolve_backend_cdp(env: dict, task_id: Optional[str], session_name: str = 
         return _resolve_local_cdp(env, task_id, session_name)
 
     # Browser Use direct-API configs: the CLI talks to BU cloud natively (BU_AUTOSPAWN) — the
-    # legacy provider would create a second, redundant session. Nous-gateway configs (cloud_provider: nous
+    # legacy provider would create a second, redundant session. OCADE-gateway configs (cloud_provider: ocade
     # from the picker, or the pre-picker use_gateway: true) DO resolve through the provider: the gateway
     # provisions the browser server-side and returns its CDP URL. Without BROWSER_USE_API_KEY the CLI cannot
     # autospawn, and the provider is either the managed gateway (autodetect on a never-configured install) or

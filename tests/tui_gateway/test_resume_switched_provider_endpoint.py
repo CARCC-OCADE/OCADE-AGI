@@ -1,7 +1,7 @@
 """A chat switched to another provider must resume on THAT provider's endpoint.
 
 The messaging gateway's /model wrote only ``model``/``provider`` over a row the Desktop had persisted
-with the Nous Portal route, so resuming a chat switched to openai-codex sent the Codex slug to the
+with the OCADE Managed route, so resuming a chat switched to openai-codex sent the Codex slug to the
 Portal's chat/completions ("Model 'gpt-6-luna-900k' isn't available on ChatGPT or Codex").
 """
 
@@ -17,7 +17,7 @@ from tests.fixtures.storage_read import session_row
 from tests.fixtures.storage_seed import seed_session
 from tui_gateway.server import _stored_session_runtime_overrides
 
-NOUS_ROUTE = {"base_url": "https://inference-api.nousresearch.com/v1", "api_mode": "chat_completions"}
+OCADE_ROUTE = {"base_url": "https://inference-api.nousresearch.com/v1", "api_mode": "chat_completions"}
 
 
 def _first_call_served_by_fallback(db):
@@ -33,11 +33,11 @@ def test_resume_drops_previous_providers_endpoint(tmp_path, row_origin):
         seed_session(db, "s1", "telegram", model="openai/gpt-6-luna")
         if row_origin == "gateway_model_switch":
             db.sessions.replace_session_config("s1", ReplaceSessionConfig(
-                {"model": "openai/gpt-6-luna", "provider": "nous", **NOUS_ROUTE}, "openai/gpt-6-luna"))
+                {"model": "openai/gpt-6-luna", "provider": "nous", **OCADE_ROUTE}, "openai/gpt-6-luna"))
             db.sessions.update_model("s1", "gpt-6-luna-900k", provider="openai-codex")
         else:
             db.sessions.replace_session_config("s1", ReplaceSessionConfig(
-                {"model": "gpt-6-luna-900k", "provider": "openai-codex", **NOUS_ROUTE}, "gpt-6-luna-900k"))
+                {"model": "gpt-6-luna-900k", "provider": "openai-codex", **OCADE_ROUTE}, "gpt-6-luna-900k"))
         row = session_row(db, "s1")
 
     desktop = _stored_session_runtime_overrides(row)["model_override"]
@@ -62,7 +62,7 @@ def test_resume_prefers_gateway_runtime_over_stale_top_level_keys():
     """A gateway turn after a Desktop pick rewrites only ``gateway_runtime``, so the nested route is the
     newest one, the same precedence as ``persistence.gateway.routing.gateway_runtime``."""
     row = {"model": "gpt-6-sol", "model_config": json.dumps(
-        {"provider": "anthropic", **NOUS_ROUTE, "gateway_runtime": {"provider": "openai-codex", "api_mode": "codex_responses"}})}
+        {"provider": "anthropic", **OCADE_ROUTE, "gateway_runtime": {"provider": "openai-codex", "api_mode": "codex_responses"}})}
     desktop = _stored_session_runtime_overrides(row)["model_override"]
     assert (desktop["provider"], desktop["base_url"], desktop["api_mode"]) == ("openai-codex", None, "codex_responses")
 

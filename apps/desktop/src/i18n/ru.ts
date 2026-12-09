@@ -357,7 +357,7 @@ export const ruOverrides = {
   },
   settings: {
     memoryLayers: ruMemoryLayers,
-    // Window plans (Nous subscription with included usage). Other billing strings: overlay-gaps.json.
+    // Window plans (OCADE subscription with included usage). Other billing strings: overlay-gaps.json.
     billing: {
       keepGoingOnCredits: {
         title: 'Продолжать за кредиты',
@@ -1138,7 +1138,7 @@ export const ruOverrides = {
       cloudLoadingAgents: 'Загрузка ваших агентов…',
       cloudNoAgents: {
         before: 'Агенты на этом аккаунте не найдены. Создайте агента в',
-        linkText: 'портале Nous',
+        linkText: 'портале OCADE',
         after: ', затем обновите страницу.'
       },
       cloudRefresh: 'Обновить',
@@ -1415,13 +1415,13 @@ export const ruOverrides = {
       activeBackend: 'Активен',
       activeBackendHint: 'Это ваш активный бэкенд',
       useBackend: 'Использовать этот бэкенд',
-      nousIncluded: 'Входит в подписку Nous — войдите в Nous Portal, чтобы активировать.',
-      nousAuthNeededTitle: 'Войдите в Nous Portal',
-      nousAuthNeededMessage: provider => `${provider} сохранён, но не активируется, пока вы не войдёте в Nous Portal.`,
-      nousAuthSignIn: 'Войти',
-      nousAuthDoneTitle: 'Nous Portal подключён',
-      nousAuthDoneMessage: 'Ваши бэкенды по подписке теперь активны.',
-      nousAuthFailed: 'Вход в Nous Portal не завершён',
+      ocadeIncluded: 'Входит в подписку OCADE — войдите в OCADE Managed, чтобы активировать.',
+      ocadeAuthNeededTitle: 'Войдите в OCADE Managed',
+      ocadeAuthNeededMessage: provider => `${provider} сохранён, но не активируется, пока вы не войдёте в OCADE Managed.`,
+      ocadeAuthSignIn: 'Войти',
+      ocadeAuthDoneTitle: 'OCADE Managed подключён',
+      ocadeAuthDoneMessage: 'Ваши бэкенды по подписке теперь активны.',
+      ocadeAuthFailed: 'Вход в OCADE Managed не завершён',
       noApiKeyRequired: 'API-ключ не требуется.',
       postSetupHint: step =>
         `Этому бэкенду нужна однократная установка (${step}). Выполняется на этой машине — может занять несколько минут.`,
@@ -1480,11 +1480,11 @@ export const ruOverrides = {
   skillDeepLink: ruSkillDeepLink,
   skills: {
     inventoryScopeHint:
-      'Установки относятся к выбранным агенту и компьютеру. Включение инструментов и индивидуальные переопределения задаются в настройках агента. Учётные записи размещённых коннекторов общие для агентов, использующих одну учётную запись Nous.',
+      'Установки относятся к выбранным агенту и компьютеру. Включение инструментов и индивидуальные переопределения задаются в настройках агента. Учётные записи размещённых коннекторов общие для агентов, использующих одну учётную запись OCADE.',
     agentScopeHint:
       'Изменения применяются только к этому агенту. В существующих беседах сохраняются текущие инструменты.',
     toolSecretsHint:
-      'Ключи API, адреса подключения и провайдеры, используемые этим агентом. Авторизация у провайдеров может быть общей для нескольких агентов; учётные записи размещённых коннекторов общие для агентов, использующих одну учётную запись Nous.',
+      'Ключи API, адреса подключения и провайдеры, используемые этим агентом. Авторизация у провайдеров может быть общей для нескольких агентов; учётные записи размещённых коннекторов общие для агентов, использующих одну учётную запись OCADE.',
     openAgentSettings: 'Настройки профиля',
     openToolLibrary: 'Открыть библиотеку инструментов',
     remotePluginHint:
@@ -1979,8 +1979,8 @@ export const ruOverrides = {
       qrAlt: (platform: string) => `QR-код общего бота ${platform}`,
       managed: 'Под управлением Team Gateway',
       managedNote: (platform: string) => `На этом экземпляре сообщения идут через Team Gateway, поэтому шлюз отключает прямое подключение ${platform} при каждом запуске. Чтобы использовать его вместе с ретранслятором, задайте GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true в окружении шлюза (прямое подключение не даёт экземпляру масштабироваться до нуля и может доставлять сообщения дважды).`,
-      managedIntro: 'Аккаунты этого агента привязываются в Nous Portal.',
-      openPortal: 'Привязать аккаунты в Nous Portal',
+      managedIntro: 'Аккаунты этого агента привязываются в OCADE Managed.',
+      openPortal: 'Привязать аккаунты в OCADE Managed',
       noNewAccount: (platform: string) =>
         `Код больше не активен, и новый аккаунт не появился. Если вашего аккаунта ${platform} нет в списке, получите новый код и попробуйте снова.`
     },
@@ -3239,7 +3239,7 @@ export const ruOverrides = {
     loadFailed: 'Не удалось загрузить модели',
     noAuthenticatedProviders: 'Нет провайдеров с аутентификацией.',
     pro: 'Pro',
-    proNeedsSubscription: 'Модели Pro требуют платной подписки Nous.',
+    proNeedsSubscription: 'Модели Pro требуют платной подписки OCADE.',
     free: 'Free',
     freeTier: 'Бесплатный тариф',
     priceTitle: 'Цена вход / выход за миллион токенов',
@@ -4033,7 +4033,7 @@ export const ruOverrides = {
   freeTier: {
     offer: {
       heading: 'Продолжайте с OCADE',
-      body: 'Вы пользуетесь бесплатным лимитом. Если продолжите работать с OCADE, скоро начнёте упираться в ограничения. Войдите с бесплатной учётной записью Nous, чтобы получить больший лимит.',
+      body: 'Вы пользуетесь бесплатным лимитом. Если продолжите работать с OCADE, скоро начнёте упираться в ограничения. Войдите с бесплатной учётной записью OCADE, чтобы получить больший лимит.',
       signIn: 'Войти',
       notNow: 'Не сейчас'
     }

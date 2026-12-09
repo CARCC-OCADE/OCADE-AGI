@@ -1,29 +1,29 @@
-"""Nous Portal provider profile."""
+"""OCADE Managed provider profile."""
 
 from typing import Any
 
-from agent.portal_tags import get_affinity_scope, get_conversation_context, nous_portal_tags
+from agent.portal_tags import get_affinity_scope, get_conversation_context, ocade_portal_tags
 from agent.transports.codex import _cache_scope_from_session_id
 from providers import register_provider
 from providers.base import ProviderProfile
 
 
-class NousProfile(ProviderProfile):
-    """Nous Portal — product tags, reasoning with Nous-specific omission."""
+class OcadeProfile(ProviderProfile):
+    """OCADE Managed — product tags, reasoning with OCADE-specific omission."""
 
     def resolve_aux_model(self, *, vision: bool = False) -> str:
         """Portal's tier-aware ``/api/nous/recommended-models`` pick (cached, offline-safe)."""
         try:
-            from ocade_cli.models import get_nous_recommended_aux_model
+            from ocade_cli.models import get_ocade_recommended_aux_model
 
-            return get_nous_recommended_aux_model(vision=vision) or ""
+            return get_ocade_recommended_aux_model(vision=vision) or ""
         except Exception:
             return ""
 
     def build_extra_body(
         self, *, session_id: str | None = None, data_use: frozenset[str] = frozenset(), **context,
     ) -> dict[str, Any]:
-        body: dict[str, Any] = {"tags": nous_portal_tags(session_id=session_id)}
+        body: dict[str, Any] = {"tags": ocade_portal_tags(session_id=session_id)}
         # Top-level session_id = sticky routing key, so Anthropic-style cache
         # breakpoints stay warm on one upstream instance. Resolved like the
         # ``conversation=`` tag: declared scope, then the ambient lineage ROOT
@@ -42,11 +42,11 @@ class NousProfile(ProviderProfile):
         """True when ``reasoning: {enabled: false}`` would 400 on *model*. Cache-only catalog
         lookup; unknown/cold (warmer kicked) and no-reasoning routes both answer True (omit > 400)."""
         try:
-            from ocade_cli.models_reasoning_caps import nous_model_reasoning_capabilities, warm_nous_reasoning_caps_async
+            from ocade_cli.models_reasoning_caps import ocade_model_reasoning_capabilities, warm_ocade_reasoning_caps_async
 
-            caps = nous_model_reasoning_capabilities(model)
+            caps = ocade_model_reasoning_capabilities(model)
             if caps is None:
-                warm_nous_reasoning_caps_async()
+                warm_ocade_reasoning_caps_async()
                 return True
         except Exception:
             return True
@@ -68,9 +68,9 @@ class NousProfile(ProviderProfile):
         return {"reasoning": rc}, {}
 
 
-nous = NousProfile(
-    name="nous", aliases=("nous-portal", "nousresearch", "carcc"), env_vars=("NOUS_API_KEY",),
-    display_name="Nous Portal", description="External Nous Research model service",
+ocade = OcadeProfile(
+    name="nous", aliases=("ocade-portal", "nousresearch", "carcc"), env_vars=("OCADE_API_KEY",),
+    display_name="OCADE Managed", description="External Nous Research model service",
     signup_url="https://nousresearch.com/", fallback_models=("hermes-3-405b", "hermes-3-70b"),
     base_url="https://inference-api.nousresearch.com/v1", auth_type="oauth_device_code",
     # The Portal keeps (and bills) Claude's 1h tier: a 1h entry still read back after 25 idle minutes,
@@ -81,4 +81,4 @@ nous = NousProfile(
     prompt_cache_markers_from_catalog=True,
 )
 
-register_provider(nous)
+register_provider(ocade)

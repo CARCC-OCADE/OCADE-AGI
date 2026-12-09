@@ -91,7 +91,7 @@ class TestEligibility:
         assert web_tools_rescue._rescue_eligible(KeenableWebSearchProvider()) is False
 
     def test_gateway_selected_ring_vendor_is_eligible_without_direct_key(self, monkeypatch):
-        # The persisted Nous route uses its subscriber token, not the keyless ring — eligible.
+        # The persisted OCADE route uses its subscriber token, not the keyless ring — eligible.
         # The same keyless Firecrawl selected directly DID walk the ring — not eligible.
         monkeypatch.setattr(
             "agent.web_search_provider.get_provider_env", lambda name: ""

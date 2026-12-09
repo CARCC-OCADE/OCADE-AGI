@@ -1,6 +1,6 @@
 import logging
 
-from ocade_cli import nous_auth_keepalive as keepalive
+from ocade_cli import ocade_auth_keepalive as keepalive
 
 # Both lifetimes have been observed on real installs.
 OBSERVED_LIFETIMES_SECONDS = (3594, 899)
@@ -16,10 +16,10 @@ def test_refresh_always_fires_before_expiry_for_observed_lifetimes():
     """
     for lifetime in OBSERVED_LIFETIMES_SECONDS:
         tick = keepalive._tick_seconds(
-            keepalive.NOUS_AUTH_KEEPALIVE_INTERVAL_SECONDS, lifetime
+            keepalive.OCADE_AUTH_KEEPALIVE_INTERVAL_SECONDS, lifetime
         )
         horizon = keepalive._refresh_horizon_seconds(
-            tick, keepalive.NOUS_INVOKE_JWT_MIN_TTL_SECONDS
+            tick, keepalive.OCADE_INVOKE_JWT_MIN_TTL_SECONDS
         )
 
         # Walk the ticks and find the first one that refreshes.
@@ -40,31 +40,31 @@ def test_refresh_always_fires_before_expiry_for_observed_lifetimes():
 
 def test_interval_precedence_and_disable(monkeypatch):
     def _config(section):
-        monkeypatch.setattr(keepalive, "_nous_config", lambda: section)
+        monkeypatch.setattr(keepalive, "_ocade_config", lambda: section)
 
     # An absent section leaves the module default in place.
     _config({})
     assert (
         keepalive._interval_seconds(None)
-        == keepalive.NOUS_AUTH_KEEPALIVE_INTERVAL_SECONDS
+        == keepalive.OCADE_AUTH_KEEPALIVE_INTERVAL_SECONDS
     )
 
-    _config({keepalive.NOUS_AUTH_KEEPALIVE_INTERVAL_CONFIG_KEY: 600})
+    _config({keepalive.OCADE_AUTH_KEEPALIVE_INTERVAL_CONFIG_KEY: 600})
     assert keepalive._interval_seconds(None) == 600
     # An explicit argument still outranks config.yaml.
     assert keepalive._interval_seconds(300) == 300
 
     # A malformed value falls back to the default rather than disabling.
-    _config({keepalive.NOUS_AUTH_KEEPALIVE_INTERVAL_CONFIG_KEY: "not-a-number"})
+    _config({keepalive.OCADE_AUTH_KEEPALIVE_INTERVAL_CONFIG_KEY: "not-a-number"})
     assert (
         keepalive._interval_seconds(None)
-        == keepalive.NOUS_AUTH_KEEPALIVE_INTERVAL_SECONDS
+        == keepalive.OCADE_AUTH_KEEPALIVE_INTERVAL_SECONDS
     )
 
     # Zero remains the documented way to turn the keepalive off.
-    _config({keepalive.NOUS_AUTH_KEEPALIVE_INTERVAL_CONFIG_KEY: 0})
+    _config({keepalive.OCADE_AUTH_KEEPALIVE_INTERVAL_CONFIG_KEY: 0})
     assert keepalive._interval_seconds(None) == 0
-    assert keepalive.start_nous_auth_keepalive() is None
+    assert keepalive.start_ocade_auth_keepalive() is None
 
 
 def test_keepalive_refreshes_stale_pool_entry(monkeypatch):
@@ -91,7 +91,7 @@ def test_keepalive_refreshes_stale_pool_entry(monkeypatch):
     pool = _Pool()
     monkeypatch.setattr("agent.credential_pool.load_pool", lambda provider: pool)
 
-    assert keepalive.refresh_nous_auth_keepalive_once() is True
+    assert keepalive.refresh_ocade_auth_keepalive_once() is True
     assert pool.refreshed is True
 
 
@@ -102,7 +102,7 @@ def test_keepalive_falls_back_to_singleton_state(monkeypatch):
         def has_credentials(self):
             return False
 
-    def _resolve_nous_runtime_credentials(**kwargs):
+    def _resolve_ocade_runtime_credentials(**kwargs):
         calls.append(kwargs)
         return {
             "provider": "nous",
@@ -118,23 +118,23 @@ def test_keepalive_falls_back_to_singleton_state(monkeypatch):
     )
     monkeypatch.setattr(
         keepalive,
-        "resolve_nous_runtime_credentials",
-        _resolve_nous_runtime_credentials,
+        "resolve_ocade_runtime_credentials",
+        _resolve_ocade_runtime_credentials,
     )
 
-    assert keepalive.refresh_nous_auth_keepalive_once(timeout_seconds=15.0) is True
+    assert keepalive.refresh_ocade_auth_keepalive_once(timeout_seconds=15.0) is True
     assert calls == [{"timeout_seconds": 15.0}]
 
 
 def test_keepalive_binds_launch_scope_for_multiplexed_singleton_refresh(tmp_path, monkeypatch, caplog):
     """The daemon tick must not lose the launch profile's routing secrets."""
     from agent.secret_scope import is_multiplex_active, set_multiplex_active
-    from ocade_cli.auth_nous import _nous_inference_env_override, _nous_portal_env_override
+    from ocade_cli.auth_ocade import _ocade_inference_env_override, _ocade_portal_env_override
 
     launch_home = tmp_path / ".ocade"
     launch_home.mkdir()
     (launch_home / ".env").write_text(
-        "NOUS_INFERENCE_BASE_URL=https://inference.example/v1\n"
+        "OCADE_INFERENCE_BASE_URL=https://inference.example/v1\n"
         "OCADE_PORTAL_BASE_URL=https://portal.example\n",
         encoding="utf-8",
     )
@@ -146,15 +146,15 @@ def test_keepalive_binds_launch_scope_for_multiplexed_singleton_refresh(tmp_path
     seen = []
 
     def _resolve(**kwargs):
-        seen.append((_nous_inference_env_override(), _nous_portal_env_override(), kwargs))
+        seen.append((_ocade_inference_env_override(), _ocade_portal_env_override(), kwargs))
         return {"provider": "nous"}
 
-    monkeypatch.setattr(keepalive, "resolve_nous_runtime_credentials", _resolve)
+    monkeypatch.setattr(keepalive, "resolve_ocade_runtime_credentials", _resolve)
     previous_multiplex = is_multiplex_active()
     set_multiplex_active(True)
     try:
         with caplog.at_level(logging.WARNING):
-            assert keepalive.refresh_nous_auth_keepalive_once(timeout_seconds=15.0) is True
+            assert keepalive.refresh_ocade_auth_keepalive_once(timeout_seconds=15.0) is True
     finally:
         set_multiplex_active(previous_multiplex)
 
@@ -171,7 +171,7 @@ def test_keepalive_binds_launch_scope_for_multiplexed_pool_refresh(tmp_path, mon
     launch_home = tmp_path / ".ocade"
     launch_home.mkdir()
     (launch_home / ".env").write_text(
-        "NOUS_INFERENCE_BASE_URL=https://inference.example/v1\n", encoding="utf-8"
+        "OCADE_INFERENCE_BASE_URL=https://inference.example/v1\n", encoding="utf-8"
     )
     monkeypatch.setenv("OCADE_HOME", str(launch_home))
     seen = []
@@ -188,7 +188,7 @@ def test_keepalive_binds_launch_scope_for_multiplexed_pool_refresh(tmp_path, mon
             return True
 
         def select(self):
-            seen.append((current_secret_scope() or {}).get("NOUS_INFERENCE_BASE_URL"))
+            seen.append((current_secret_scope() or {}).get("OCADE_INFERENCE_BASE_URL"))
             return _Entry()
 
         def try_refresh_current(self):
@@ -198,7 +198,7 @@ def test_keepalive_binds_launch_scope_for_multiplexed_pool_refresh(tmp_path, mon
     previous_multiplex = is_multiplex_active()
     set_multiplex_active(True)
     try:
-        assert keepalive.refresh_nous_auth_keepalive_once() is True
+        assert keepalive.refresh_ocade_auth_keepalive_once() is True
     finally:
         set_multiplex_active(previous_multiplex)
 

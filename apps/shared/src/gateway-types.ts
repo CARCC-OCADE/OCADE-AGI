@@ -356,8 +356,8 @@ export interface SessionUsageResponse {
   credits_usage_window?: boolean
   input?: number
   model?: string
-  // The route is Nous inference: the /topup CTA applies (the balance shows whenever Nous is signed in).
-  nous_route?: boolean
+  // The route is OCADE inference: the /topup CTA applies (the balance shows whenever OCADE is signed in).
+  ocade_route?: boolean
   output?: number
   total?: number
   // Shared dollar usage model (two-bar view) so /usage renders the same bars

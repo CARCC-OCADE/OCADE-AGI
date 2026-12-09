@@ -43,7 +43,7 @@ def _valid_manifest() -> dict:
                 ],
             },
             "nous": {
-                "metadata": {"display_name": "Nous Portal"},
+                "metadata": {"display_name": "OCADE Managed"},
                 "models": [
                     {"id": "anthropic/claude-opus-4.7"},
                     {"id": "moonshotai/kimi-k2.6"},
@@ -317,10 +317,10 @@ class TestCuratedAccessors:
         ]
 
 
-    def test_nous_returns_none_when_catalog_empty(self, isolated_home):
+    def test_ocade_returns_none_when_catalog_empty(self, isolated_home):
         from ocade_cli import model_catalog
         with patch.object(model_catalog, "_fetch_manifest", return_value=None):
-            assert model_catalog.get_curated_nous_models() is None
+            assert model_catalog.get_curated_ocade_models() is None
 
 
 class TestDefaultModelFromCache:
@@ -443,7 +443,7 @@ class TestIntegrationWithModelsModule:
 
 
 
-    def test_picker_nous_row_uses_curated_list(self, tmp_path, monkeypatch):
+    def test_picker_ocade_row_uses_curated_list(self, tmp_path, monkeypatch):
         """The /model picker surfaces the curated ``_PROVIDER_MODELS["nous"]``
         list in curated order — matching the ``ocade model`` CLI — not the live
         ``/v1/models`` catalog or the manifest. Portal free/paid recommendations
@@ -458,7 +458,7 @@ class TestIntegrationWithModelsModule:
         # ``_hermetic_environment`` OCADE_HOME directly instead.
         import importlib
         from ocade_cli import model_catalog
-        from ocade_cli.models import get_curated_nous_model_ids
+        from ocade_cli.models import get_curated_ocade_model_ids
         importlib.reload(model_catalog)
         try:
             from ocade_cli.model_switch_providers import list_picker_providers
@@ -476,27 +476,27 @@ class TestIntegrationWithModelsModule:
             # Stub the Portal recommendation union so the row is deterministic
             # (the curated list alone) and never touches the network. ``expected``
             # is computed from the same source the picker uses internally
-            # (``curated["nous"] = get_curated_nous_model_ids()``), so the test
+            # (``curated["nous"] = get_curated_ocade_model_ids()``), so the test
             # stays an invariant — it can't rot as the curated/manifest list grows.
             with patch.object(
                 model_catalog, "_fetch_manifest", return_value=_valid_manifest()
-            ), patch("ocade_cli.models.check_nous_free_tier", return_value=False), patch(
+            ), patch("ocade_cli.models.check_ocade_free_tier", return_value=False), patch(
                 "ocade_cli.models.union_with_portal_free_recommendations",
                 side_effect=lambda ids, *a, **k: (ids, {}),
             ), patch(
                 "ocade_cli.models.union_with_portal_paid_recommendations",
                 side_effect=lambda ids, *a, **k: (ids, {}),
             ):
-                expected = get_curated_nous_model_ids()
+                expected = get_curated_ocade_model_ids()
                 picker = list_picker_providers(
                     current_provider="nous", max_models=99
                 )
         finally:
             model_catalog.reset_cache()
 
-        nous_row = next((r for r in picker if r["slug"] == "nous"), None)
-        assert nous_row is not None, "nous row must appear when authed"
-        assert nous_row["models"] == expected
+        ocade_row = next((r for r in picker if r["slug"] == "nous"), None)
+        assert ocade_row is not None, "ocade row must appear when authed"
+        assert ocade_row["models"] == expected
 
     def test_picker_max_models_cap_semantics(self, tmp_path, monkeypatch):
         """The cap argument has three distinct meanings on the real slicing
@@ -507,7 +507,7 @@ class TestIntegrationWithModelsModule:
         """
         import importlib
         from ocade_cli import model_catalog
-        from ocade_cli.models import get_curated_nous_model_ids
+        from ocade_cli.models import get_curated_ocade_model_ids
         importlib.reload(model_catalog)
         try:
             from ocade_cli.model_switch import list_authenticated_providers
@@ -524,14 +524,14 @@ class TestIntegrationWithModelsModule:
             )
             with patch.object(
                 model_catalog, "_fetch_manifest", return_value=_valid_manifest()
-            ), patch("ocade_cli.models.check_nous_free_tier", return_value=False), patch(
+            ), patch("ocade_cli.models.check_ocade_free_tier", return_value=False), patch(
                 "ocade_cli.models.union_with_portal_free_recommendations",
                 side_effect=lambda ids, *a, **k: (ids, {}),
             ), patch(
                 "ocade_cli.models.union_with_portal_paid_recommendations",
                 side_effect=lambda ids, *a, **k: (ids, {}),
             ):
-                expected = get_curated_nous_model_ids()
+                expected = get_curated_ocade_model_ids()
                 full = list_picker_providers(current_provider="nous", max_models=None)
                 one = list_picker_providers(current_provider="nous", max_models=1)
                 # 0 is exercised on list_authenticated_providers (the slug-only
@@ -543,20 +543,20 @@ class TestIntegrationWithModelsModule:
         finally:
             model_catalog.reset_cache()
 
-        def _nous(rows):
+        def _ocade(rows):
             return next((r for r in rows if r["slug"] == "nous"), None)
 
         # Only meaningful when the curated list actually exceeds 1 entry.
-        assert len(expected) > 1, "test needs a multi-model curated nous list"
+        assert len(expected) > 1, "test needs a multi-model curated ocade list"
 
-        full_row = _nous(full)
+        full_row = _ocade(full)
         assert full_row is not None and full_row["models"] == expected
 
-        # The Nous row is already curated, so an int cap never trims it (its free tier sits last).
-        one_row = _nous(one)
+        # The OCADE row is already curated, so an int cap never trims it (its free tier sits last).
+        one_row = _ocade(one)
         assert one_row is not None and one_row["models"] == expected
 
-        zero_row = _nous(zero)
+        zero_row = _ocade(zero)
         # 0 means an empty model list — NOT unlimited. total_models still real.
         assert zero_row is not None
         assert zero_row["models"] == []
@@ -706,13 +706,13 @@ class TestManifestMatchesInRepoLists:
             "git add website/static/api/model-catalog.json"
         )
 
-    def test_nous_lists_portal_served_muse_spark_but_not_contributor_twins(self):
+    def test_ocade_lists_portal_served_muse_spark_but_not_contributor_twins(self):
         """The Portal serves plain muse-spark; only the -contributor twins are OpenRouter-only."""
         from ocade_cli.models_catalog_static import _PROVIDER_MODELS, OPENROUTER_MODELS
 
-        nous = _PROVIDER_MODELS["nous"]
+        ocade = _PROVIDER_MODELS["nous"]
         twins = [m for m, _ in OPENROUTER_MODELS if m.startswith("meta/muse-spark-") and m.endswith("-contributor")]
         assert twins
         for twin in twins:
-            assert twin.removesuffix("-contributor") in nous
-            assert twin not in nous
+            assert twin.removesuffix("-contributor") in ocade
+            assert twin not in ocade

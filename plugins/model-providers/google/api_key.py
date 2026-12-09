@@ -20,7 +20,7 @@ _GEMINI_FREE_TIER_NOTICE = (
     "   an agent session.", "",
     "   To use Gemini with Ocade, enable billing on your Google Cloud project and regenerate",
     "   the key in a billing-enabled project: https://aistudio.google.com/apikey", "",
-    "   Alternatives with workable free usage: DeepSeek, OpenRouter (free models), Groq, Nous.", "",
+    "   Alternatives with workable free usage: DeepSeek, OpenRouter (free models), Groq, OCADE.", "",
     "Not saving Gemini as the default provider.")
 
 

@@ -14,8 +14,8 @@ from typing import Iterable
 logger = logging.getLogger(__name__)
 
 # Env vars whose provider is not declared in PROVIDER_REGISTRY by that var but whose credential
-# the pool holds under this id (OpenRouter's flow synthesizes its pconfig; Nous logs in by OAuth).
-_POOL_FOR_UNDECLARED_ENV = {"OPENROUTER_API_KEY": "openrouter", "NOUS_API_KEY": "nous"}
+# the pool holds under this id (OpenRouter's flow synthesizes its pconfig; OCADE logs in by OAuth).
+_POOL_FOR_UNDECLARED_ENV = {"OPENROUTER_API_KEY": "openrouter", "OCADE_API_KEY": "nous"}
 
 
 def pool_provider_for_env(env_var: str) -> str:

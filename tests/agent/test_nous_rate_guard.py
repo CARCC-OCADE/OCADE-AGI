@@ -1,4 +1,4 @@
-"""Tests for agent/nous_rate_guard.py — cross-session Nous Portal rate limit guard."""
+"""Tests for agent/ocade_rate_guard.py — cross-session OCADE Managed rate limit guard."""
 
 import json
 import os
@@ -19,14 +19,14 @@ def rate_guard_env(tmp_path, monkeypatch):
     return ocade_home
 
 
-class TestRecordNousRateLimit:
+class TestRecordOcadeRateLimit:
     """Test recording rate limit state."""
 
     def test_records_with_header_reset(self, rate_guard_env):
-        from agent.nous_rate_guard import record_nous_rate_limit, _state_path
+        from agent.ocade_rate_guard import record_ocade_rate_limit, _state_path
 
         headers = {"x-ratelimit-reset-requests-1h": "1800"}
-        record_nous_rate_limit(headers=headers)
+        record_ocade_rate_limit(headers=headers)
 
         path = _state_path()
         assert os.path.exists(path)
@@ -39,10 +39,10 @@ class TestRecordNousRateLimit:
 
 
     def test_falls_back_to_error_context_reset_at(self, rate_guard_env):
-        from agent.nous_rate_guard import record_nous_rate_limit, _state_path
+        from agent.ocade_rate_guard import record_ocade_rate_limit, _state_path
 
         future_reset = time.time() + 900
-        record_nous_rate_limit(
+        record_ocade_rate_limit(
             headers=None,
             error_context={"reset_at": future_reset},
         )
@@ -55,9 +55,9 @@ class TestRecordNousRateLimit:
     def test_the_429_bodys_wait_outranks_the_hourly_window_end(self, rate_guard_env):
         # A welcome-tier fair-share 429 said retry after 410 s; the hourly bucket's reset header (its
         # window end, ~1 h) turned that into an hour-long block on the next turns.
-        from agent.nous_rate_guard import record_nous_rate_limit, _state_path
+        from agent.ocade_rate_guard import record_ocade_rate_limit, _state_path
 
-        record_nous_rate_limit(
+        record_ocade_rate_limit(
             headers={"x-ratelimit-remaining-requests-1h": "37", "x-ratelimit-reset-requests-1h": "3594"},
             error_context={"reset_at": time.time() + 410},
             anonymous=True,
@@ -68,9 +68,9 @@ class TestRecordNousRateLimit:
         assert state["reset_seconds"] == pytest.approx(410, abs=2)
 
     def test_custom_default_cooldown(self, rate_guard_env):
-        from agent.nous_rate_guard import record_nous_rate_limit, _state_path
+        from agent.ocade_rate_guard import record_ocade_rate_limit, _state_path
 
-        record_nous_rate_limit(headers=None, default_cooldown=120.0)
+        record_ocade_rate_limit(headers=None, default_cooldown=120.0)
 
         with open(_state_path(), encoding="utf-8-sig") as f:
             state = json.load(f)
@@ -78,20 +78,20 @@ class TestRecordNousRateLimit:
 
 
 
-class TestNousRateLimitRemaining:
+class TestOcadeRateLimitRemaining:
     """Test checking remaining rate limit time."""
 
 
     def test_returns_remaining_seconds_when_active(self, rate_guard_env):
-        from agent.nous_rate_guard import record_nous_rate_limit, nous_rate_limit_remaining
+        from agent.ocade_rate_guard import record_ocade_rate_limit, ocade_rate_limit_remaining
 
-        record_nous_rate_limit(headers={"x-ratelimit-reset-requests-1h": "600"})
-        remaining = nous_rate_limit_remaining()
+        record_ocade_rate_limit(headers={"x-ratelimit-reset-requests-1h": "600"})
+        remaining = ocade_rate_limit_remaining()
         assert remaining is not None
         assert 595 < remaining <= 605  # ~600 seconds, allowing for test execution time
 
     def test_returns_none_when_expired(self, rate_guard_env):
-        from agent.nous_rate_guard import nous_rate_limit_remaining, _state_path
+        from agent.ocade_rate_guard import ocade_rate_limit_remaining, _state_path
 
         # Write an already-expired state
         path = _state_path()
@@ -100,28 +100,28 @@ class TestNousRateLimitRemaining:
         with open(path, "w", encoding="utf-8") as f:
             json.dump({"reset_at": time.time() - 10, "recorded_at": time.time() - 100}, f)
 
-        assert nous_rate_limit_remaining() is None
+        assert ocade_rate_limit_remaining() is None
         # File should be cleaned up
         assert not os.path.exists(_state_path())
 
 
 
-class TestClearNousRateLimit:
+class TestClearOcadeRateLimit:
     """Test clearing rate limit state."""
 
     def test_clears_existing_file(self, rate_guard_env):
-        from agent.nous_rate_guard import (
-            record_nous_rate_limit,
-            clear_nous_rate_limit,
-            nous_rate_limit_remaining,
+        from agent.ocade_rate_guard import (
+            record_ocade_rate_limit,
+            clear_ocade_rate_limit,
+            ocade_rate_limit_remaining,
             _state_path,
         )
 
-        record_nous_rate_limit(headers={"retry-after": "600"})
-        assert nous_rate_limit_remaining() is not None
+        record_ocade_rate_limit(headers={"retry-after": "600"})
+        assert ocade_rate_limit_remaining() is not None
 
-        clear_nous_rate_limit()
-        assert nous_rate_limit_remaining() is None
+        clear_ocade_rate_limit()
+        assert ocade_rate_limit_remaining() is None
         assert not os.path.exists(_state_path())
 
 
@@ -135,19 +135,19 @@ class TestParseResetSeconds:
     """Test header parsing for reset times."""
 
     def test_case_insensitive_headers(self, rate_guard_env):
-        from agent.nous_rate_guard import _parse_reset_seconds
+        from agent.ocade_rate_guard import _parse_reset_seconds
 
         headers = {"X-Ratelimit-Reset-Requests-1h": "1200"}
         assert _parse_reset_seconds(headers) == 1200.0
 
     def test_returns_none_for_empty_headers(self):
-        from agent.nous_rate_guard import _parse_reset_seconds
+        from agent.ocade_rate_guard import _parse_reset_seconds
 
         assert _parse_reset_seconds(None) is None
         assert _parse_reset_seconds({}) is None
 
     def test_ignores_zero_values(self):
-        from agent.nous_rate_guard import _parse_reset_seconds
+        from agent.ocade_rate_guard import _parse_reset_seconds
 
         headers = {"x-ratelimit-reset-requests-1h": "0"}
         assert _parse_reset_seconds(headers) is None
@@ -157,35 +157,35 @@ class TestParseResetSeconds:
 class TestAuxiliaryClientIntegration:
     """Test that the auxiliary client respects the rate guard."""
 
-    def test_try_nous_skips_when_rate_limited(self, rate_guard_env, monkeypatch):
-        from agent.nous_rate_guard import record_nous_rate_limit
+    def test_try_ocade_skips_when_rate_limited(self, rate_guard_env, monkeypatch):
+        from agent.ocade_rate_guard import record_ocade_rate_limit
 
         # Record a rate limit
-        record_nous_rate_limit(headers={"retry-after": "600"})
+        record_ocade_rate_limit(headers={"retry-after": "600"})
 
-        # Mock _read_nous_auth to return valid creds (would normally succeed)
+        # Mock _read_ocade_auth to return valid creds (would normally succeed)
         import agent.auxiliary_client as aux
-        monkeypatch.setattr(aux, "_read_nous_auth", lambda: {
+        monkeypatch.setattr(aux, "_read_ocade_auth", lambda: {
             "access_token": "test-token",
             "inference_base_url": "https://api.nous.test/v1",
         })
 
-        monkeypatch.setattr(aux, "_resolve_nous_runtime_api", lambda **kw: None)
-        result = aux._try_nous()
+        monkeypatch.setattr(aux, "_resolve_ocade_runtime_api", lambda **kw: None)
+        result = aux._try_ocade()
         assert result == (None, None)
 
 
 
-class TestIsGenuineNousRateLimit:
+class TestIsGenuineOcadeRateLimit:
     """Tell a real account-level 429 apart from an upstream-capacity 429.
 
-    Nous Portal multiplexes upstreams (DeepSeek, Kimi, MiMo, Ocade).
+    OCADE Managed multiplexes upstreams (DeepSeek, Kimi, MiMo, Ocade).
     A 429 from an upstream out of capacity should NOT trip the
     cross-session breaker; a real user-quota 429 should.
     """
 
     def test_exhausted_hourly_bucket_in_429_headers_is_genuine(self):
-        from agent.nous_rate_guard import is_genuine_nous_rate_limit
+        from agent.ocade_rate_guard import is_genuine_ocade_rate_limit
 
         headers = {
             "x-ratelimit-limit-requests-1h": "800",
@@ -195,15 +195,15 @@ class TestIsGenuineNousRateLimit:
             "x-ratelimit-remaining-requests": "198",
             "x-ratelimit-reset-requests": "40",
         }
-        assert is_genuine_nous_rate_limit(headers=headers) is True
+        assert is_genuine_ocade_rate_limit(headers=headers) is True
 
     def test_a_welcome_host_429_with_exhausted_buckets_trips_the_breaker(
         self, rate_guard_env, monkeypatch,
     ):
-        from agent.nous_rate_guard import (
-            is_genuine_nous_rate_limit,
-            nous_rate_limit_remaining,
-            record_nous_rate_limit,
+        from agent.ocade_rate_guard import (
+            is_genuine_ocade_rate_limit,
+            ocade_rate_limit_remaining,
+            record_ocade_rate_limit,
         )
 
         headers = {
@@ -211,9 +211,9 @@ class TestIsGenuineNousRateLimit:
             "x-ratelimit-remaining-requests-1h": "0",
             "x-ratelimit-reset-requests-1h": "600",
         }
-        assert is_genuine_nous_rate_limit(headers=headers) is True
-        record_nous_rate_limit(headers=headers)
-        assert nous_rate_limit_remaining() > 0
+        assert is_genuine_ocade_rate_limit(headers=headers) is True
+        record_ocade_rate_limit(headers=headers)
+        assert ocade_rate_limit_remaining() > 0
         verdict, _buffered, statuses = TestWelcomeRouteCopy._drive_guard(
             "https://welcome-api.nousresearch.com/v1", monkeypatch
         )
@@ -221,11 +221,11 @@ class TestIsGenuineNousRateLimit:
         assert "/login" in statuses[0]
 
     def test_bare_429_with_no_headers_is_upstream(self):
-        from agent.nous_rate_guard import is_genuine_nous_rate_limit
+        from agent.ocade_rate_guard import is_genuine_ocade_rate_limit
 
-        assert is_genuine_nous_rate_limit(headers=None) is False
-        assert is_genuine_nous_rate_limit(headers={}) is False
-        assert is_genuine_nous_rate_limit(
+        assert is_genuine_ocade_rate_limit(headers=None) is False
+        assert is_genuine_ocade_rate_limit(headers={}) is False
+        assert is_genuine_ocade_rate_limit(
             headers={"content-type": "application/json"}
         ) is False
 
@@ -234,7 +234,7 @@ class TestIsGenuineNousRateLimit:
     def test_last_known_state_all_healthy_stays_upstream(self):
         # Prior state was healthy; bare 429 arrives; should be treated
         # as upstream capacity.
-        from agent.nous_rate_guard import is_genuine_nous_rate_limit
+        from agent.ocade_rate_guard import is_genuine_ocade_rate_limit
         from agent.rate_limit_tracker import parse_rate_limit_headers
 
         prior_headers = {
@@ -252,7 +252,7 @@ class TestIsGenuineNousRateLimit:
             "x-ratelimit-reset-tokens-1h": "2000",
         }
         last_state = parse_rate_limit_headers(prior_headers, provider="nous")
-        assert is_genuine_nous_rate_limit(
+        assert is_genuine_ocade_rate_limit(
             headers=None, last_known_state=last_state
         ) is False
 
@@ -263,10 +263,10 @@ class TestWelcomeRouteCopy:
     def _drive_guard(base_url, monkeypatch):
         from types import SimpleNamespace
 
-        from agent import nous_rate_guard
-        from agent.turn_api_call import nous_rate_limit_guard
+        from agent import ocade_rate_guard
+        from agent.turn_api_call import ocade_rate_limit_guard
 
-        monkeypatch.setattr(nous_rate_guard, "active_nous_cooldown", lambda **kw: nous_rate_guard.NousCooldown(time.time() + 600))
+        monkeypatch.setattr(ocade_rate_guard, "active_ocade_cooldown", lambda **kw: ocade_rate_guard.OcadeCooldown(time.time() + 600))
         buffered = []
         statuses = []
         agent = SimpleNamespace(
@@ -282,7 +282,7 @@ class TestWelcomeRouteCopy:
         )
         from agent.status_output import StatusOutputMixin
         agent._buffer_diagnostic_status = StatusOutputMixin._buffer_diagnostic_status.__get__(agent)
-        verdict = nous_rate_limit_guard(
+        verdict = ocade_rate_limit_guard(
             agent,
             _retry=None,
             api_messages=[],
@@ -307,7 +307,7 @@ class TestWelcomeRouteCopy:
         assert statuses == [f"⏳ {expected}"]
         assert expected in verdict.result["final_response"]
         assert "/login" in expected
-        assert "Nous Portal" not in expected
+        assert "OCADE Managed" not in expected
         assert buffered == [f"⏳ {expected} Trying fallback..."]
 
 
@@ -324,7 +324,7 @@ class TestRateGuardStateEncoding:
     def test_read_uses_utf8_under_non_utf8_locale(self, rate_guard_env, monkeypatch):
         import builtins
 
-        from agent.nous_rate_guard import nous_rate_limit_remaining, _state_path
+        from agent.ocade_rate_guard import ocade_rate_limit_remaining, _state_path
 
         path = _state_path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -358,5 +358,5 @@ class TestRateGuardStateEncoding:
 
         monkeypatch.setattr(builtins, "open", guarded_open)
 
-        remaining = nous_rate_limit_remaining()
+        remaining = ocade_rate_limit_remaining()
         assert remaining is not None and remaining > 0

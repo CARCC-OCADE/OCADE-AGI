@@ -148,7 +148,7 @@ def test_a_successful_turn_completes_without_a_surface():
 
 
 _FALLBACK_SIGNED_OUT = {'failure_reason': 'auth', 'failure_retryable': False, 'error': 'HTTP 401: Not logged in',
-                        'primary_auth_failure': {'provider': 'nous', 'error': 'No access token found for Nous Portal login.',
+                        'primary_auth_failure': {'provider': 'nous', 'error': 'No access token found for OCADE Managed login.',
                                                  'relogin': 'ocade portal'}}
 _DIRECTSDK = {'provider': 'claude-subscription-directsdk-experimental', 'model': 'claude-opus-5-5'}
 
@@ -159,7 +159,7 @@ def test_a_turn_whose_primary_login_lapsed_offers_the_primary_sign_in(reason):
     failure = {**_FALLBACK_SIGNED_OUT, 'failure_reason': reason}
     surface = _complete(*_authority_turn(Platform.LOCAL, failure, identity=_DIRECTSDK))['error_surface']
     assert (surface['layer'], surface['auth_kind'], surface['provider']) == ('auth', 'oauth', 'nous')
-    assert surface['provider_label'] == 'Nous Portal'
+    assert surface['provider_label'] == 'OCADE Managed'
 
 
 def test_a_messaging_turn_whose_primary_login_lapsed_also_names_the_primary():

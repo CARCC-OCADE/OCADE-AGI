@@ -42,7 +42,7 @@ _CANARY_TAG_RE = re.compile(
 # Commit claims use the same stamped grammar, but retain the SHA badge identity.
 _COMMIT_TAG_RE = re.compile(_CANARY_TAG_RE.pattern.replace("canary", "commit"))
 
-# The nous dark background (#0d1117) — fixed dark tile/background everywhere.
+# The ocade dark background (#0d1117) — fixed dark tile/background everywhere.
 DARK_HEX = "#0d1117"
 DARK_RGB = (13, 17, 23)
 BORDER_FRACTION = 0.0407747197

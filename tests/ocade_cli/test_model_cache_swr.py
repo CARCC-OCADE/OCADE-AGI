@@ -207,7 +207,7 @@ class TestProviderModelsSWR:
             mod._spawn_swr_refresh("openrouter")
             mod._spawn_swr_refresh("openrouter")  # deduped
             mod._spawn_swr_refresh("nous")
-        assert started == ["model-cache-swr-openrouter", "model-cache-swr-nous"]
+        assert started == ["model-cache-swr-openrouter", "model-cache-swr-ocade"]
 
     def test_swr_refresh_writes_cache_and_clears_inflight(self):
         import ocade_cli.models as mod

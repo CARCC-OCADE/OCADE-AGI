@@ -1,4 +1,4 @@
-"""Tests for the ocade_cli.nous_billing HTTP client's response handling.
+"""Tests for the ocade_cli.ocade_billing HTTP client's response handling.
 
 Focus: a 2xx response with a NON-JSON body (e.g. a reverse-proxy / SPA fallback
 HTML page when a route isn't actually serving the billing API) must surface as a
@@ -13,7 +13,7 @@ import json
 
 import pytest
 
-from ocade_cli import nous_billing as nb
+from ocade_cli import ocade_billing as nb
 
 
 class _FakeResp(io.BytesIO):
@@ -174,7 +174,7 @@ def test_billing_token_cache_is_scoped_per_profile_home(monkeypatch, tmp_path):
     monkeypatch.setattr(nb, "_token_cache", {}, raising=False)
     monkeypatch.setattr(auth, "get_provider_auth_state", lambda provider: {})
     monkeypatch.setattr(
-        auth, "resolve_nous_access_token",
+        auth, "resolve_ocade_access_token",
         lambda **kw: f"tok-{ocade_constants.get_ocade_home().name}")
     a, b = tmp_path / "a", tmp_path / "b"
     a.mkdir(); b.mkdir()

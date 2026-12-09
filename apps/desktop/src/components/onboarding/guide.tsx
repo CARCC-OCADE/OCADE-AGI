@@ -64,7 +64,7 @@ export function SetupGuideOffer() {
   return (
     <section
       aria-label={t.firstRun.guide.title}
-      className="fixed bottom-4 end-4 z-(--z-onboarding) grid max-w-sm gap-3 rounded-xl bg-popover p-4 text-popover-foreground shadow-nous"
+      className="fixed bottom-4 end-4 z-(--z-onboarding) grid max-w-sm gap-3 rounded-xl bg-popover p-4 text-popover-foreground shadow-ocade"
     >
       <div className="flex items-start justify-between gap-3">
         <h2 className="font-medium">{t.firstRun.guide.title}</h2>

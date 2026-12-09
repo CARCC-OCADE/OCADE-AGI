@@ -58,7 +58,7 @@ def test_max_turns_and_fallback_chain_follow_routed_profile(two_homes, monkeypat
     assert refresh() == [{"provider": "openrouter", "model": "A/fallback"}]
 
 
-def test_aux_nous_auth_reads_routed_profile_auth_json(two_homes, monkeypatch):
+def test_aux_ocade_auth_reads_routed_profile_auth_json(two_homes, monkeypatch):
     a, b = two_homes
     import agent.auxiliary_client as aux
 
@@ -69,8 +69,8 @@ def test_aux_nous_auth_reads_routed_profile_auth_json(two_homes, monkeypatch):
         }), encoding="utf-8")
     monkeypatch.setattr(aux, "_select_pool_entry", lambda _provider: (False, None))
 
-    assert (aux._read_nous_auth() or {}).get("access_token") == "TOKEN_A"
-    assert (_under(b, aux._read_nous_auth) or {}).get("access_token") == "TOKEN_B"
+    assert (aux._read_ocade_auth() or {}).get("access_token") == "TOKEN_A"
+    assert (_under(b, aux._read_ocade_auth) or {}).get("access_token") == "TOKEN_B"
 
 
 def _write_hook(home: Path, name: str) -> None:

@@ -1,7 +1,7 @@
-"""Tests for Nous fallback local-availability suppression.
+"""Tests for OCADE fallback local-availability suppression.
 
-Blocker if Nous token material is missing locally: the fallback chain
-should not repeatedly attempt Nous resolution; it must skip and continue
+Blocker if OCADE token material is missing locally: the fallback chain
+should not repeatedly attempt OCADE resolution; it must skip and continue
 to the next provider.
 """
 
@@ -41,9 +41,9 @@ def _mock_client(base_url="https://chatgpt.com/backend-api/codex", api_key="fb-k
     return mock
 
 
-class TestNousFallbackLocalAvailability:
-    def test_missing_nous_token_is_skipped_once(self):
-        """Nous fallback is skipped when no access/refresh token is stored."""
+class TestOcadeFallbackLocalAvailability:
+    def test_missing_ocade_token_is_skipped_once(self):
+        """OCADE fallback is skipped when no access/refresh token is stored."""
         agent = _make_agent(
             fallback_model=[
                 {"provider": "nous", "model": "anthropic/claude-sonnet-4.6"},
@@ -62,8 +62,8 @@ class TestNousFallbackLocalAvailability:
         assert agent.model == "gpt-5.5"
 
 
-    def test_present_nous_token_allows_activation(self):
-        """Nous is considered when token material exists."""
+    def test_present_ocade_token_allows_activation(self):
+        """OCADE is considered when token material exists."""
         agent = _make_agent(
             fallback_model=[
                 {"provider": "nous", "model": "anthropic/claude-sonnet-4.6"},

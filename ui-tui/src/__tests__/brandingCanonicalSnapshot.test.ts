@@ -25,7 +25,7 @@ const snapshot = {
     desktop_protocol: 'ocade-gateway-v1',
     lazy: true,
     mcp_servers: [
-      { connected: true, name: 'nous-support', status: 'connected', tools: 6, transport: 'http' },
+      { connected: true, name: 'ocade-support', status: 'connected', tools: 6, transport: 'http' },
       { connected: false, disabled: true, name: 'linear', status: 'disabled', tools: 0, transport: 'stdio' }
     ],
     model: 'anthropic/claude-opus-5.5',

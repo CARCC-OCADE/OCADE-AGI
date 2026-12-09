@@ -634,10 +634,10 @@ class TestValidateOpenRouterVariantSuffixes:
         assert result.get("corrected_model") is None
 
 
-class TestValidateRequestedModelNousPortalRecommendations:
-    """Regression tests for issue #71312: the Nous Telegram picker (and any
+class TestValidateRequestedModelOcadePortalRecommendations:
+    """Regression tests for issue #71312: the OCADE Telegram picker (and any
     other messaging-platform /model validation, since they all share
-    validate_requested_model()) rejected models that are live Nous Portal
+    validate_requested_model()) rejected models that are live OCADE Managed
     recommendations (/api/nous/recommended-models) but not yet in the
     hardcoded curated catalog -- even though `ocade chat` already accepts
     these via union_with_portal_free/paid_recommendations() at model-list
@@ -654,7 +654,7 @@ class TestValidateRequestedModelNousPortalRecommendations:
         ],
     }
 
-    def _validate_nous(self, model, api_models=None, portal_payload=None, portal_raises=False):
+    def _validate_ocade(self, model, api_models=None, portal_payload=None, portal_raises=False):
         api_models = api_models if api_models is not None else ["inclusionai/ling-2.6-flash"]
         probe_payload = {
             "models": api_models,
@@ -671,8 +671,8 @@ class TestValidateRequestedModelNousPortalRecommendations:
 
         with patch("ocade_cli.models.fetch_api_models", return_value=api_models), \
              patch("ocade_cli.models.probe_api_models", return_value=probe_payload), \
-             patch("ocade_cli.models.fetch_nous_recommended_models", side_effect=_fetch_portal), \
-             patch("ocade_cli.models._resolve_nous_portal_url", return_value="https://portal.nousresearch.com"), \
+             patch("ocade_cli.models.fetch_ocade_recommended_models", side_effect=_fetch_portal), \
+             patch("ocade_cli.models._resolve_ocade_portal_url", return_value="https://portal.nousresearch.com"), \
              patch("ocade_cli.models._model_in_provider_catalog", return_value=False):
             return validate_requested_model(model, "nous")
 
@@ -680,27 +680,27 @@ class TestValidateRequestedModelNousPortalRecommendations:
         """The exact scenario from #71312: a free-tier Portal recommendation
         missing from the curated catalog and the live /v1/models listing
         must be accepted, not rejected."""
-        result = self._validate_nous("inclusionai/ling-3.0-flash:free")
+        result = self._validate_ocade("inclusionai/ling-3.0-flash:free")
         assert result["accepted"] is True
         assert result["persist"] is True
         assert "Portal recommendation" in (result["message"] or "")
 
     def test_paid_portal_recommendation_accepted(self):
-        result = self._validate_nous("inclusionai/ling-3.0-pro")
+        result = self._validate_ocade("inclusionai/ling-3.0-pro")
         assert result["accepted"] is True
 
     def test_model_absent_from_portal_and_catalog_still_rejected(self):
         """A model that's genuinely nowhere (not live, not curated, not a
         Portal recommendation) must still be rejected -- this fallback
         tier must not make validation permissive for everything."""
-        result = self._validate_nous("totally-made-up-model-xyz")
+        result = self._validate_ocade("totally-made-up-model-xyz")
         assert result["accepted"] is False
         assert result["recognized"] is False
 
     def test_portal_fetch_failure_falls_through_to_rejection_not_crash(self):
         """A network/parse failure fetching the Portal feed must not crash
         validation -- it degrades to the existing rejection path."""
-        result = self._validate_nous(
+        result = self._validate_ocade(
             "inclusionai/ling-3.0-flash:free", portal_raises=True
         )
         assert result["accepted"] is False  # fails closed, doesn't crash
@@ -719,15 +719,15 @@ class TestValidateRequestedModelNousPortalRecommendations:
             ],
             "paidRecommendedModels": [],
         }
-        assert self._validate_nous("5", portal_payload=payload)["accepted"] is False
-        result = self._validate_nous(
+        assert self._validate_ocade("5", portal_payload=payload)["accepted"] is False
+        result = self._validate_ocade(
             "inclusionai/ling-3.0-flash:free", portal_payload=payload
         )
         assert result["accepted"] is True
 
-    def test_non_nous_provider_does_not_consult_portal_feed(self):
-        """This fallback tier is Nous-specific; a non-Nous provider must
-        not have its rejection changed by (or trigger a call to) the Nous
+    def test_non_ocade_provider_does_not_consult_portal_feed(self):
+        """This fallback tier is OCADE-specific; a non-OCADE provider must
+        not have its rejection changed by (or trigger a call to) the OCADE
         Portal feed."""
         probe_payload = {
             "models": ["some/other-model"],
@@ -742,7 +742,7 @@ class TestValidateRequestedModelNousPortalRecommendations:
         with patch("ocade_cli.models.provider_model_ids", return_value=["some/other-model"]), \
              patch("ocade_cli.models.fetch_api_models", return_value=["some/other-model"]), \
              patch("ocade_cli.models.probe_api_models", return_value=probe_payload), \
-             patch("ocade_cli.models.fetch_nous_recommended_models") as mock_portal, \
+             patch("ocade_cli.models.fetch_ocade_recommended_models") as mock_portal, \
              patch("ocade_cli.models._model_in_provider_catalog", return_value=False):
             result = validate_requested_model("inclusionai/ling-3.0-flash:free", "openrouter")
         mock_portal.assert_not_called()

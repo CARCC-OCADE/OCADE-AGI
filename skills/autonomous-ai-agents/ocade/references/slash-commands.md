@@ -94,13 +94,13 @@ it. New commands land often; `/help` in-session is always authoritative.
 /profile                 Active profile info
 /platforms               Platform connection status
 /journey (/learning)     Learned skills + memories timeline (CLI)
-/billing [topup|upgrade] Nous balance; topup adds credits, upgrade changes plan
+/billing [topup|upgrade] OCADE balance; topup adds credits, upgrade changes plan
 /copy [N]                Copy last response to clipboard (CLI)
 /paste                   Attach clipboard image (CLI)
 /image <path>            Attach a local image file (CLI)
 /update                  Update OCADE to latest
 /version (/v)            Show version
-/debug [upload|nous upload|local]  Privacy notice; `upload` uploads debug report
+/debug [upload|ocade upload|local]  Privacy notice; `upload` uploads debug report
 ```
 
 ### Exit

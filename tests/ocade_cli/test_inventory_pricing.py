@@ -1,7 +1,7 @@
 """Tests for inventory._apply_pricing — the pricing/tier enrichment that
 
 feeds the desktop GUI model picker (and onboarding) so it can show $/Mtok
-columns + Free/Pro badges and gate paid models on free Nous accounts, the
+columns + Free/Pro badges and gate paid models on free OCADE accounts, the
 same way the `ocade model` CLI picker does.
 """
 
@@ -18,9 +18,9 @@ from ocade_cli import models_pricing
 
 def _patch_pricing(monkeypatch, *, free_tier, pricing, unavailable=None):
     monkeypatch.setattr(models_pricing, "get_pricing_for_provider", lambda slug, **kw: pricing.get(slug, {}))
-    monkeypatch.setattr(models_mod, "check_nous_free_tier", lambda *, force_fresh=False: free_tier)
+    monkeypatch.setattr(models_mod, "check_ocade_free_tier", lambda *, force_fresh=False: free_tier)
     monkeypatch.setattr(
-        models_mod, "partition_nous_models_by_tier",
+        models_mod, "partition_ocade_models_by_tier",
         lambda ids, pr, free_tier: (
             [m for m in ids if m not in (unavailable or [])],
             list(unavailable or []),
@@ -118,7 +118,7 @@ def test_apply_pricing_window_plan_drops_prices_and_stamps_plan_usage(monkeypatc
         }},
     )
     monkeypatch.setattr(
-        "ocade_cli.model_picker_usage.nous_picker_usage",
+        "ocade_cli.model_picker_usage.ocade_picker_usage",
         lambda **_kw: __import__("ocade_cli.model_picker_usage", fromlist=["picker_usage_from_account"]).picker_usage_from_account(
             {"logged_in": True, "subscription": {"plan": "Window Plan"},
              "usage_window": usage_window(day_used_bp=1000, week_used_bp=500, top_tier_used_bp=0,
@@ -146,7 +146,7 @@ def test_apply_pricing_credit_grant_keeps_prices_and_stamps_plan_usage(monkeypat
         pricing={"nous": {"a/m": {"prompt": "0.000001", "completion": "0.000005"}}},
     )
     monkeypatch.setattr(
-        "ocade_cli.model_picker_usage.nous_picker_usage",
+        "ocade_cli.model_picker_usage.ocade_picker_usage",
         lambda **_kw: __import__("ocade_cli.model_picker_usage", fromlist=["picker_usage_from_account"]).picker_usage_from_account(
             {"logged_in": True,
              "subscription": {"plan": "Credit Plan", "monthly_credits": 20, "credits_remaining": 8},
@@ -217,11 +217,11 @@ def test_model_options_cold_pricing_fetch_runs_off_the_request_path(monkeypatch)
             thread.join(timeout=2)
 
 
-def test_cold_nous_entitlement_keeps_models_unselectable(monkeypatch):
+def test_cold_ocade_entitlement_keeps_models_unselectable(monkeypatch):
     """A cold nonblocking response must not expose paid models fail-open."""
     monkeypatch.setattr(models_pricing, "get_pricing_for_provider", lambda *_args, **_kwargs: {}
     )
-    monkeypatch.setattr(models_mod, "get_cached_nous_free_tier", lambda: None)
+    monkeypatch.setattr(models_mod, "get_cached_ocade_free_tier", lambda: None)
     rows = [{"slug": "nous", "models": ["free/model", "paid/model"]}]
 
     inv._apply_pricing(rows, cached_only=True)
@@ -232,9 +232,9 @@ def test_cold_nous_entitlement_keeps_models_unselectable(monkeypatch):
     # surface must say why, without clobbering an existing auth warning.
     assert "entitlement" in rows[0]["warning"]
 
-    rows = [{"slug": "nous", "models": ["m"], "warning": "paste NOUS_API_KEY to activate"}]
+    rows = [{"slug": "nous", "models": ["m"], "warning": "paste OCADE_API_KEY to activate"}]
     inv._apply_pricing(rows, cached_only=True)
-    assert rows[0]["warning"] == "paste NOUS_API_KEY to activate"
+    assert rows[0]["warning"] == "paste OCADE_API_KEY to activate"
 
 
 def test_prewarm_preserves_context_and_runs_once_per_profile(tmp_path, monkeypatch):
@@ -349,7 +349,7 @@ def test_prewarm_endpoint_rotation_starts_a_new_worker(tmp_path, monkeypatch):
     monkeypatch.setattr(models_pricing, "_pricing_cache", {})
     monkeypatch.setattr(models_pricing, "_pricing_cache_retry_after", {})
     monkeypatch.setattr(models_pricing, "_pricing_provider_cache_keys", {})
-    monkeypatch.setattr(models_pricing, "_resolve_nous_pricing_credentials",
+    monkeypatch.setattr(models_pricing, "_resolve_ocade_pricing_credentials",
         lambda: ("", active_endpoint["value"]),
     )
 
@@ -402,8 +402,8 @@ def test_prewarm_endpoint_rotation_starts_a_new_worker(tmp_path, monkeypatch):
         reset_ocade_home_override(token)
 
 
-def test_prewarm_nous_rotation_when_another_provider_is_current(tmp_path, monkeypatch):
-    """Nous endpoint identity must not depend on Nous being selected."""
+def test_prewarm_ocade_rotation_when_another_provider_is_current(tmp_path, monkeypatch):
+    """OCADE endpoint identity must not depend on OCADE being selected."""
     from ocade_constants import (
         reset_ocade_home_override,
         set_ocade_home_override,
@@ -422,10 +422,10 @@ def test_prewarm_nous_rotation_when_another_provider_is_current(tmp_path, monkey
     monkeypatch.setattr(models_pricing, "_pricing_cache", {})
     monkeypatch.setattr(models_pricing, "_pricing_cache_retry_after", {})
     monkeypatch.setattr(models_pricing, "_pricing_provider_cache_keys", {})
-    monkeypatch.setattr(models_pricing, "get_cached_nous_inference_base_url",
+    monkeypatch.setattr(models_pricing, "get_cached_ocade_inference_base_url",
         lambda: active_endpoint["value"],
     )
-    monkeypatch.setattr(models_pricing, "_resolve_nous_pricing_credentials",
+    monkeypatch.setattr(models_pricing, "_resolve_ocade_pricing_credentials",
         lambda: ("", active_endpoint["value"]),
     )
 
@@ -641,7 +641,7 @@ def test_cached_only_dynamic_pricing_is_profile_scoped(tmp_path, monkeypatch):
     monkeypatch.setattr(models_pricing, "_pricing_cache_retry_after", {})
     monkeypatch.setattr(models_pricing, "_pricing_provider_cache_keys", {})
     active_endpoint = {"value": endpoint_a}
-    monkeypatch.setattr(models_pricing, "_resolve_nous_pricing_credentials",
+    monkeypatch.setattr(models_pricing, "_resolve_ocade_pricing_credentials",
         lambda: ("", active_endpoint["value"]),
     )
     monkeypatch.setattr(models_pricing, "fetch_models_with_pricing",

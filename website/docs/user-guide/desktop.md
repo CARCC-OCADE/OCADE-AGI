@@ -137,8 +137,8 @@ serves instead; that requires the same sign-in. A proxy in another container or 
 cannot reach that loopback address: see [Docker → Behind a tunnel or reverse proxy](./docker.md#webapp-behind-a-proxy).
 `ocade webapp` then opens the Webapp's address, where you sign in with
 your dashboard account: `webapp.public_url` when set; on the LAN, the address **Web Access → Start**
-registered Nous sign-in for, while it is still this machine's address and the Webapp's port; on an
-IP address you set, that address (if Web Access registered Nous sign-in for another address, the
+registered OCADE sign-in for, while it is still this machine's address and the Webapp's port; on an
+IP address you set, that address (if Web Access registered OCADE sign-in for another address, the
 command says that sign-in cannot finish there); else the loopback address (a password provider, or sign-in you set up by hand for that address). One-use
 links serve only a Webapp that needs no sign-in. HTTPS is strongly recommended remotely.
 
@@ -185,7 +185,7 @@ or subagent runs, stay read-only.
 ### Open it from your phone or another computer
 
 In the native app, **Settings → Web Access** turns the Webapp on for other devices, behind sign-in with
-your Nous account (Providers → Accounts). It appears only in the native app on its local connection,
+your OCADE account (Providers → Accounts). It appears only in the native app on its local connection,
 and only that app can change it: a browser signed in over the network cannot.
 
 - **This network:** devices on the same Wi-Fi open `http://<this computer's address>:<port>`, where the
@@ -198,7 +198,7 @@ and only that app can change it: a browser signed in over the network cannot.
   from your router directly.
 
 **Start** builds the Webapp if it is missing or out of date (the same build `ocade webapp` runs, which
-can take a few minutes the first time), registers its sign-in address with your Nous account when that
+can take a few minutes the first time), registers its sign-in address with your OCADE account when that
 address changed, saves the `webapp:` settings and restarts the gateway, which reads them when it
 starts. Until it is done the pane names the step it is on and how long Start has run, also in a
 pane opened during it. While a chat is running the gateway refuses to restart: the pane shows
@@ -208,10 +208,10 @@ the chat ends. **Stop** turns the Webapp off the same way. A Webapp you turned o
 
 Web Access changes only the `webapp:` settings and keeps your `webapp.port`. It leaves
 `dashboard.public_url` alone, so a standalone dashboard you publish separately keeps its own address.
-Its Nous sign-in uses a sign-in client of its own, which the first Start registers with your Nous
+Its OCADE sign-in uses a sign-in client of its own, which the first Start registers with your OCADE
 account and keeps in the gateway's home (`webapp/sign-in-registration.json`). Start never reads or
 writes `OCADE_DASHBOARD_OAUTH_CLIENT_ID` in `.env`, so turning Web Access on never changes the
-standalone dashboard's Nous sign-in. A standalone profile with its own gateway serves its Webapp on a
+standalone dashboard's OCADE sign-in. A standalone profile with its own gateway serves its Webapp on a
 port of its own: when its `webapp.port` is unset, the first Start picks the first free port above 9120
 that no other profile uses and saves it as that profile's `webapp.port`, so its address stays the same
 after restarts. A `webapp.port` you set is always kept. `ocade update` rebuilds the Webapp
@@ -964,7 +964,7 @@ failed** — provider/model, custom endpoint, streaming connection,
 authentication, billing, gateway, local runtime, or disk — instead of a
 generic error toast. The card offers recovery actions matched to the failure:
 
-- **View plans** — if your signed-in Nous account reaches its free-model limit,
+- **View plans** — if your signed-in OCADE account reaches its free-model limit,
   this opens **Manage Subscription** in your browser without leaving the chat.
   After an upgrade, return to the chat and choose **Send previous prompt** to
   continue. Returning alone never resends it. To wait instead, choose **Send
@@ -988,12 +988,12 @@ generic error toast. The card offers recovery actions matched to the failure:
   or Cloud connection the button reads **Open Desktop logs**: it opens the
   local Desktop-side logs (transport evidence), since the failed turn's
   gateway/agent logs live on the remote machine.
-- **Send diagnostics** — uploads a redacted debug bundle to Nous-internal
+- **Send diagnostics** — uploads a redacted debug bundle to OCADE-internal
   storage after an explicit consent prompt (same pipeline as
-  `ocade debug share --nous`; secrets are always redacted, the bundle is
-  viewable by Nous staff only and auto-deletes after 14 days). On success you
+  `ocade debug share --ocade`; secrets are always redacted, the bundle is
+  viewable by OCADE staff only and auto-deletes after 14 days). On success you
   get a private view link to paste into your support thread, plus quick links
-  to GitHub Issues, Nous Portal Support, and Discord. On a remote or Cloud
+  to GitHub Issues, OCADE Managed Support, and Discord. On a remote or Cloud
   connection the backend bundles its own agent/gateway logs and the local
   Desktop log is attached alongside, so support sees both halves.
 - **Copy error details** — copies a compact plain-text summary (layer, code,

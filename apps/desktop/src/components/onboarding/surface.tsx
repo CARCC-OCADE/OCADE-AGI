@@ -59,7 +59,7 @@ export function OnboardingSurface({ bare, children, leaving, manual }: Onboardin
       <div
         className={cn(
           'onboarding-card relative w-full max-w-[45rem] transition-all duration-500 ease-out',
-          bare ? '' : 'overflow-hidden rounded-xl border border-(--stroke-nous) bg-(--ui-chat-bubble-background) shadow-nous',
+          bare ? '' : 'overflow-hidden rounded-xl border border-(--stroke-ocade) bg-(--ui-chat-bubble-background) shadow-ocade',
           leaving && !bare ? '-translate-y-1 scale-[0.985] opacity-0 blur-[2px]' : 'translate-y-0 scale-100 opacity-100 blur-0'
         )}
       >

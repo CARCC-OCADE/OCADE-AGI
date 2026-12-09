@@ -11,15 +11,15 @@ from __future__ import annotations
 
 import pytest
 
-from agent.account_usage_nous import build_credits_view
-from ocade_cli.nous_account import NousPortalAccountInfo, NousPaidServiceAccessInfo
+from agent.account_usage_ocade import build_credits_view
+from ocade_cli.ocade_account import OcadePortalAccountInfo, OcadePaidServiceAccessInfo
 
-def _account(**kwargs) -> NousPortalAccountInfo:
+def _account(**kwargs) -> OcadePortalAccountInfo:
     kwargs.setdefault("logged_in", True)
     kwargs.setdefault("source", "account_api")
     kwargs.setdefault("fresh", True)
     kwargs.setdefault("portal_base_url", "https://portal.example.test")
-    return NousPortalAccountInfo(**kwargs)
+    return OcadePortalAccountInfo(**kwargs)
 
 @pytest.fixture
 def _logged_in_account(monkeypatch):
@@ -31,7 +31,7 @@ def _logged_in_account(monkeypatch):
 
     def _install(account):
         monkeypatch.setattr(
-            "ocade_cli.nous_account.get_nous_portal_account_info",
+            "ocade_cli.ocade_account.get_ocade_portal_account_info",
             lambda *a, **kw: account,
         )
 
@@ -46,7 +46,7 @@ def test_view_built_with_org_pinned_url_and_identity(_logged_in_account):
             org_name="Acme Inc",
             email="alice@example.test",
             paid_service_access=True,
-            paid_service_access_info=NousPaidServiceAccessInfo(
+            paid_service_access_info=OcadePaidServiceAccessInfo(
                 purchased_credits_remaining=30.0,
                 total_usable_credits=30.0,
             ),
@@ -81,7 +81,7 @@ def _make_gateway_stub():
 def test_topup_reports_a_failed_account_fetch_as_unreachable_not_an_empty_balance(_logged_in_account):
     import asyncio
 
-    from ocade_cli.nous_billing import BillingLookupFailure
+    from ocade_cli.ocade_billing import BillingLookupFailure
 
     _logged_in_account(_account(source="error", fresh=False, error="HTTP Error 503: Service Unavailable",
                                 failure=BillingLookupFailure.RETRYABLE))

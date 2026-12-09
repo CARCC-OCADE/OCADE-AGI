@@ -1,4 +1,4 @@
-"""Nous Portal upstream adapter."""
+"""OCADE Managed upstream adapter."""
 
 from __future__ import annotations
 
@@ -8,13 +8,13 @@ from typing import Any, Dict, FrozenSet, Optional
 
 from ocade_cli.anon_challenge import background_caller
 from ocade_cli.auth import (
-    DEFAULT_NOUS_INFERENCE_URL,
+    DEFAULT_OCADE_INFERENCE_URL,
     _load_auth_store,
     _load_provider_state,
     _auth_store_lock,
-    _nous_inference_env_override,
-    _validate_nous_inference_url_from_network,
-    resolve_nous_runtime_credentials,
+    _ocade_inference_env_override,
+    _validate_ocade_inference_url_from_network,
+    resolve_ocade_runtime_credentials,
 )
 from ocade_cli.proxy.adapters.base import UpstreamAdapter, UpstreamCredential
 
@@ -25,11 +25,11 @@ logger = logging.getLogger(__name__)
 _ALLOWED_PATHS: frozenset[str] = frozenset({"/chat/completions", "/completions", "/embeddings", "/models"})
 
 
-class NousPortalAdapter(UpstreamAdapter):
-    """Proxy upstream for the Nous Portal inference API."""
+class OcadePortalAdapter(UpstreamAdapter):
+    """Proxy upstream for the OCADE Managed inference API."""
 
     def __init__(self) -> None:
-        # In-process serialization; cross-process refresh/persistence is resolve_nous_runtime_credentials().
+        # In-process serialization; cross-process refresh/persistence is resolve_ocade_runtime_credentials().
         self._lock = threading.Lock()
 
     @property
@@ -38,7 +38,7 @@ class NousPortalAdapter(UpstreamAdapter):
 
     @property
     def display_name(self) -> str:
-        return "Nous Portal"
+        return "OCADE Managed"
 
     @property
     def allowed_paths(self) -> frozenset[str]:
@@ -57,7 +57,7 @@ class NousPortalAdapter(UpstreamAdapter):
     ) -> Optional[UpstreamCredential]:
         if status_code != 401:
             return None
-        logger.info("proxy: Nous upstream rejected bearer; force-refreshing invoke JWT")
+        logger.info("proxy: OCADE upstream rejected bearer; force-refreshing invoke JWT")
         return self._get_credential(force_refresh=True, stale_access_token=failed_credential.bearer)
 
     def _get_credential(
@@ -65,40 +65,40 @@ class NousPortalAdapter(UpstreamAdapter):
     ) -> UpstreamCredential:
         with self._lock:
             if self._read_state() is None:
-                raise RuntimeError("Not logged into Nous Portal. Run `ocade auth add nous` first.")
+                raise RuntimeError("Not logged into OCADE Managed. Run `ocade auth add nous` first.")
             try:
                 # Every proxied request queues on self._lock: a free-tier browser challenge is
                 # announced and raised, never waited on while holding it.
                 with background_caller():
-                    refreshed = resolve_nous_runtime_credentials(
+                    refreshed = resolve_ocade_runtime_credentials(
                         force_refresh=force_refresh, stale_access_token=stale_access_token or None
                     )
             except Exception as exc:
                 # A terminal refresh failure was already quarantined by the resolver, inside the
                 # store transaction that owns the grant. Writing *state* back here would replace a
                 # sign-in that landed since with this pre-refresh snapshot.
-                raise RuntimeError(f"Failed to refresh Nous Portal credentials: {exc}") from exc
+                raise RuntimeError(f"Failed to refresh OCADE Managed credentials: {exc}") from exc
             runtime_key = refreshed.get("api_key")
             if not runtime_key:
                 raise RuntimeError(
-                    "Nous Portal refresh did not return a usable inference JWT. "
+                    "OCADE Managed refresh did not return a usable inference JWT. "
                     "Try `ocade auth add nous` to re-authenticate."
                 )
-            # The returned base_url already honors the NOUS_INFERENCE_BASE_URL override (documented
+            # The returned base_url already honors the OCADE_INFERENCE_BASE_URL override (documented
             # dev/staging hatch); validating it against the prod allowlist would reject a legit
             # staging URL. So: env override wins, else network-validate the returned URL, else the
             # production default (defense-in-depth against a future source-layer bypass).
             base_url = (
-                _nous_inference_env_override()
-                or _validate_nous_inference_url_from_network(refreshed.get("base_url"))
-                or DEFAULT_NOUS_INFERENCE_URL
+                _ocade_inference_env_override()
+                or _validate_ocade_inference_url_from_network(refreshed.get("base_url"))
+                or DEFAULT_OCADE_INFERENCE_URL
             ).rstrip("/")
             return UpstreamCredential(bearer=runtime_key, base_url=base_url, expires_at=refreshed.get("expires_at"))
 
     # auth.json access — kept local so ocade_cli.auth's public surface does not grow.
 
     def _read_state(self) -> Optional[dict[str, Any]]:
-        """Nous state from the profile's own store, else the global root it borrows (the #100339
+        """OCADE state from the profile's own store, else the global root it borrows (the #100339
         heal drops a profile's cloned grant on purpose, #98098)."""
         try:
             with _auth_store_lock():
@@ -109,4 +109,4 @@ class NousPortalAdapter(UpstreamAdapter):
         return dict(state) if isinstance(state, dict) else None
 
 
-__all__ = ["NousPortalAdapter"]
+__all__ = ["OcadePortalAdapter"]

@@ -9,7 +9,7 @@ description: "Practical advice to get the most out of OCADE — prompt tips, CLI
 A quick-wins collection of practical tips that make you immediately more effective with OCADE. Each section targets a different aspect — scan the headers and jump to what's relevant.
 
 :::tip Confused which model to pick?
-Run `ocade setup --portal` — you get 300+ models including Claude, GPT-5, and Gemini under one subscription. See [Nous Portal](../integrations/nous-portal.md).
+Run `ocade setup --portal` — you get 300+ models including Claude, GPT-5, and Gemini under one subscription. See [OCADE Managed](../integrations/ocade-portal.md).
 :::
 
 ---

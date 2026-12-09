@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
-title: "Run OCADE with Nous Portal"
+title: "Run OCADE with OCADE Managed"
 description: "Start-to-finish walkthrough: subscribe, set up, switch models, enable gateway tools, and verify routing"
 ---
 
-# Run OCADE with Nous Portal
+# Run OCADE with OCADE Managed
 
-This guide walks you through running OCADE on a [Nous Portal](https://portal.nousresearch.com) subscription end to end — from signing up to verifying that every tool routes correctly. If you just want the overview of what the Portal is and what's in the subscription, see the [Nous Portal integration page](../integrations/nous-portal.md). This page is the task script.
+This guide walks you through running OCADE on a [OCADE Managed](https://portal.nousresearch.com) subscription end to end — from signing up to verifying that every tool routes correctly. If you just want the overview of what the Portal is and what's in the subscription, see the [OCADE Managed integration page](../integrations/ocade-portal.md). This page is the task script.
 
 ## Prerequisites
 
@@ -32,7 +32,7 @@ This single command does five things:
 
 1. Opens your browser to portal.nousresearch.com for OAuth login
 2. Stores the refresh token at `~/.ocade/auth.json`
-3. Sets `model.provider: nous` in `~/.ocade/config.yaml`
+3. Sets `model.provider: ocade` in `~/.ocade/config.yaml`
 4. Picks a default agentic model (`anthropic/claude-sonnet-4.6` or similar)
 5. Turns on the Tool Gateway for web search, image generation, TTS, and browser automation
 
@@ -63,21 +63,21 @@ ocade portal info
 You should see:
 
 ```
-  Nous Portal
+  OCADE Managed
   ───────────
   Auth:    ✓ logged in
   Portal:  https://portal.nousresearch.com
-  Model:   ✓ using Nous as inference provider
+  Model:   ✓ using OCADE as inference provider
 
   Tool Gateway
   ────────────
-  Web search & extract  via Nous Portal
-  Image generation      via Nous Portal
-  Text-to-speech        via Nous Portal
-  Browser automation    via Nous Portal
+  Web search & extract  via OCADE Managed
+  Image generation      via OCADE Managed
+  Text-to-speech        via OCADE Managed
+  Browser automation    via OCADE Managed
 ```
 
-If any line shows something other than "via Nous Portal" or the auth line says "not logged in", jump to [Troubleshooting](#troubleshooting) below.
+If any line shows something other than "via OCADE Managed" or the auth line says "not logged in", jump to [Troubleshooting](#troubleshooting) below.
 
 ## 4. Run your first conversation
 
@@ -122,21 +122,21 @@ ocade config set model.default anthropic/claude-sonnet-4.6
 
 Hermes-4-70B and Hermes-4-405B are available on the Portal at deep discounts, but they're **chat/reasoning models**, not tool-call-tuned. They will struggle with multi-step agent loops. Use them for conversation/research work through the [subscription proxy](../user-guide/features/subscription-proxy.md) from non-agent tools. For OCADE itself, stick to the frontier agentic models above.
 
-The Portal's own [info page](https://portal.nousresearch.com/info) carries this warning too — it's the official Nous guidance, not just a OCADE-side opinion.
+The Portal's own [info page](https://portal.nousresearch.com/info) carries this warning too — it's the official OCADE guidance, not just a OCADE-side opinion.
 
 ## 6. (Optional) Customize Tool Gateway routing
 
-The gateway is opt-in per tool, not all-or-nothing. If you already have a Browserbase account and want to keep using it while routing web search and image generation through Nous, that's supported:
+The gateway is opt-in per tool, not all-or-nothing. If you already have a Browserbase account and want to keep using it while routing web search and image generation through OCADE, that's supported:
 
 ```bash
 ocade tools
-# → Web search       → "Nous Subscription"     (recommended)
-# → Image generation → "Nous Subscription"     (recommended)
+# → Web search       → "OCADE Subscription"     (recommended)
+# → Image generation → "OCADE Subscription"     (recommended)
 # → Browser          → "Browserbase"           (your existing key)
-# → TTS              → "Nous Subscription"     (recommended)
+# → TTS              → "OCADE Subscription"     (recommended)
 ```
 
-These rows appear in `ocade tools` even before you've logged into Nous Portal — if you pick "Nous Subscription" without an active session, OCADE runs the Portal login inline (without changing your inference provider or your other tools).
+These rows appear in `ocade tools` even before you've logged into OCADE Managed — if you pick "OCADE Subscription" without an active session, OCADE runs the Portal login inline (without changing your inference provider or your other tools).
 
 Verify your mix with:
 
@@ -144,7 +144,7 @@ Verify your mix with:
 ocade portal tools
 ```
 
-You'll see per-tool routing — `via Nous Portal` for the ones routed through the subscription, and the partner name (`browserbase`, `firecrawl`, etc.) for the ones using your own keys.
+You'll see per-tool routing — `via OCADE Managed` for the ones routed through the subscription, and the partner name (`browserbase`, `firecrawl`, etc.) for the ones using your own keys.
 
 ## 7. (Optional) Enable voice mode
 
@@ -152,7 +152,7 @@ Because the Tool Gateway includes OpenAI TTS, [voice mode](../user-guide/feature
 
 ```bash
 ocade setup tts
-# → pick "Nous Subscription" for TTS
+# → pick "OCADE Subscription" for TTS
 # → pick a speech-to-text backend (local faster-whisper is free, no setup)
 ```
 
@@ -172,7 +172,7 @@ The cron job runs unattended, calls the model + web search + summarization all t
 
 ## Profiles and multi-user setups
 
-If you use [OCADE profiles](../user-guide/profiles.md) (e.g. a separate config per project), each profile is an independent credential island: a profile that has never signed in to the Portal fails closed instead of adopting another profile's session. Sign in once per profile with `ocade -p <name> portal` — when a shared Portal session already exists on the machine it offers to import it without a browser round-trip, and from then on the shared token store keeps that profile's token current. See [Profile setup](../integrations/nous-portal.md#profile-setup).
+If you use [OCADE profiles](../user-guide/profiles.md) (e.g. a separate config per project), each profile is an independent credential island: a profile that has never signed in to the Portal fails closed instead of adopting another profile's session. Sign in once per profile with `ocade -p <name> portal` — when a shared Portal session already exists on the machine it offers to import it without a browser round-trip, and from then on the shared token store keeps that profile's token current. See [Profile setup](../integrations/ocade-portal.md#profile-setup).
 
 For team setups where multiple humans share a machine, each human has their own Portal account → each home directory holds its own `~/.ocade/auth.json` → no token sharing across users. This is the right boundary.
 
@@ -188,33 +188,33 @@ ocade portal
 
 If your browser doesn't open or the callback fails, you're likely on a remote/headless host — see [OAuth over SSH](./oauth-over-ssh.md) for the port-forwarding workarounds.
 
-### "Model: currently openrouter" (or some other provider) instead of "using Nous as inference provider"
+### "Model: currently openrouter" (or some other provider) instead of "using OCADE as inference provider"
 
 Your local config drifted. The OAuth worked but `model.provider` is still pointing at a different provider. Fix:
 
 ```bash
-ocade config set model.provider nous
+ocade config set model.provider ocade
 ```
 
 Or interactively:
 
 ```bash
 ocade model
-# pick Nous Portal
+# pick OCADE Managed
 ```
 
 Re-verify with `ocade portal info`.
 
-### Tool Gateway tools showing partner names instead of "via Nous Portal"
+### Tool Gateway tools showing partner names instead of "via OCADE Managed"
 
 Per-tool config is overriding the gateway. Run:
 
 ```bash
 ocade tools
-# pick "Nous Subscription" for any tool you want gateway-routed
+# pick "OCADE Subscription" for any tool you want gateway-routed
 ```
 
-Some users intentionally mix — e.g. routing web through Nous but using their own Browserbase key for browser. If that's intentional, leave it alone. If not, this command fixes it.
+Some users intentionally mix — e.g. routing web through OCADE but using their own Browserbase key for browser. If that's intentional, leave it alone. If not, this command fixes it.
 
 ### "Re-authentication required" mid-session
 
@@ -241,14 +241,14 @@ If a model is genuinely unavailable, open an issue — most gaps are routing con
 
 `ocade portal info` will tell you whether you're actually routing through the Portal or some other provider. Common causes:
 
-- `model.provider` set to `openrouter`/`anthropic`/etc. instead of `nous`
+- `model.provider` set to `openrouter`/`anthropic`/etc. instead of `ocade`
 - An OAuth refresh failure that fell back to a different configured provider
 - Multiple OCADE profiles where you're using the wrong one (check `ocade profile list`)
 
 ### Want to revoke and start clean
 
 ```bash
-ocade auth logout nous       # wipes the local refresh token
+ocade auth logout ocade       # wipes the local refresh token
 # Then re-run setup or remove the subscription from the Portal web UI
 ```
 
@@ -268,7 +268,7 @@ That's the deal. If you're using more than two of those backends anyway, the sub
 
 ## See also
 
-- **[Nous Portal integration page](../integrations/nous-portal.md)** — Overview of what's in the subscription
+- **[OCADE Managed integration page](../integrations/ocade-portal.md)** — Overview of what's in the subscription
 - **[Tool Gateway](../user-guide/features/tool-gateway.md)** — Full details on every gateway-routed tool
 - **[Subscription proxy](../user-guide/features/subscription-proxy.md)** — Use your Portal subscription from non-OCADE tools
 - **[Voice mode](../user-guide/features/voice-mode.md)** — Set up voice conversations on the Portal subscription

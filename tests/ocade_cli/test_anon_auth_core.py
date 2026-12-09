@@ -1,4 +1,4 @@
-"""Nous free tier core: identity lifecycle, token-acquisition seam, routing pin, opt-out.
+"""OCADE free tier core: identity lifecycle, token-acquisition seam, routing pin, opt-out.
 
 Behaviour contracts on the public seams (``ensure_portal_identity``, ``resolve_provider``,
 ``resolve_runtime_provider``, ``normalize_model_for_provider``), driven through a fake portal so
@@ -24,9 +24,9 @@ def portal(monkeypatch, tmp_path):
     return install_portal(monkeypatch, tmp_path)
 
 
-def _write_config(monkeypatch, **nous):
+def _write_config(monkeypatch, **ocade):
     home = Path(os.environ["OCADE_HOME"])
-    (home / "config.yaml").write_text("nous:\n" + "".join(f"  {k}: {str(v).lower()}\n" for k, v in nous.items()))
+    (home / "config.yaml").write_text("nous:\n" + "".join(f"  {k}: {str(v).lower()}\n" for k, v in ocade.items()))
     from ocade_cli import config as cfg_mod
     for attr in ("_config_cache", "_cached_config"):
         if hasattr(cfg_mod, attr):
@@ -98,7 +98,7 @@ class TestIdentityLifecycle:
 class TestExplicitProvision:
     """``ensure_portal_identity(explicit=True)`` is the creator under both the welcome-trial claim and
     the connectors path. It mints once; every later caller adopts that identity through the shared
-    store, so two callers never create two identities. ``nous.guest: false`` still wins."""
+    store, so two callers never create two identities. ``ocade.guest: false`` still wins."""
 
     def test_provision_mints_once_then_everything_adopts(self, portal, monkeypatch, tmp_path):
         assert anon_auth.is_guest_state(claimed_trial(monkeypatch))
@@ -179,16 +179,16 @@ class TestRouteFallback:
         assert runtime["base_url"].rstrip("/") == WELCOME
 
     def test_guest_state_without_url_never_resolves_to_the_paid_host(self, portal):
-        from ocade_cli.auth_nous import _nous_effective_routing
+        from ocade_cli.auth_ocade import _ocade_effective_routing
         guest = {"auth_method": "anonymous", "anon_token": "anon_x"}
-        _portal, stored, effective, _client = _nous_effective_routing(guest)
+        _portal, stored, effective, _client = _ocade_effective_routing(guest)
         assert stored.rstrip("/") == WELCOME and effective.rstrip("/") == WELCOME
-        _portal, stored, _effective, _client = _nous_effective_routing({"refresh_token": "r"})
+        _portal, stored, _effective, _client = _ocade_effective_routing({"refresh_token": "r"})
         assert stored.rstrip("/") == "https://inference-api.nousresearch.com/v1"
 
     def test_shared_store_shape_keeps_a_guest_on_the_welcome_host(self, portal):
-        from ocade_cli.auth_nous import _nous_shared_shape
-        shape = _nous_shared_shape({"auth_method": "anonymous", "anon_token": "anon_x"})
+        from ocade_cli.auth_ocade import _ocade_shared_shape
+        shape = _ocade_shared_shape({"auth_method": "anonymous", "anon_token": "anon_x"})
         assert shape["inference_base_url"].rstrip("/") == WELCOME
 
 
@@ -202,8 +202,8 @@ class TestTokenAcquisitionSeam:
             store["providers"]["nous"]["expires_at"] = "2000-01-01T00:00:00+00:00"
             _save_auth_store(store)
         portal.calls.clear()
-        from ocade_cli.auth_nous import resolve_nous_runtime_credentials
-        creds = resolve_nous_runtime_credentials()
+        from ocade_cli.auth_ocade import resolve_ocade_runtime_credentials
+        creds = resolve_ocade_runtime_credentials()
         paths = [p for _, p in portal.calls]
         assert paths == ["/api/anonymous/token"]
         assert "/api/oauth/token" not in paths
@@ -215,21 +215,21 @@ class TestTokenAcquisitionSeam:
         error surfaces; inference never mints a replacement."""
         first = claimed_trial(monkeypatch)
         portal.dead_tokens.add(first["anon_token"])
-        from ocade_cli.auth_nous import resolve_nous_runtime_credentials
+        from ocade_cli.auth_ocade import resolve_ocade_runtime_credentials
         with pytest.raises(anon_auth.AnonCredentialDead):
-            resolve_nous_runtime_credentials(force_refresh=True)
+            resolve_ocade_runtime_credentials(force_refresh=True)
         assert "nous" not in _load_auth_store().get("providers", {})
         assert portal.minted == 1
 
     def test_tool_gateway_token_path_reexchanges(self, portal):
         anon_auth.ensure_portal_identity(explicit=True)
-        from ocade_cli.auth import _auth_store_lock, _save_auth_store, resolve_nous_access_token
+        from ocade_cli.auth import _auth_store_lock, _save_auth_store, resolve_ocade_access_token
         with _auth_store_lock():
             store = _load_auth_store()
             store["providers"]["nous"]["expires_at"] = "2000-01-01T00:00:00+00:00"
             _save_auth_store(store)
         portal.calls.clear()
-        token = resolve_nous_access_token()
+        token = resolve_ocade_access_token()
         assert token
         assert [p for _, p in portal.calls] == ["/api/anonymous/token"]
 
@@ -267,8 +267,8 @@ class TestLogout:
     def test_logout_of_real_account_clears_shared_store(self, portal, tmp_path):
         from types import SimpleNamespace
         from ocade_cli.auth import logout_command
-        from ocade_cli.auth_nous import persist_nous_credentials
-        persist_nous_credentials({"access_token": _jwt(client_id="ocade-cli", account_tier="free"),
+        from ocade_cli.auth_ocade import persist_ocade_credentials
+        persist_ocade_credentials({"access_token": _jwt(client_id="ocade-cli", account_tier="free"),
                                   "refresh_token": "rt-1", "expires_at": "2030-01-01T00:00:00+00:00",
                                   "auth_method": "oauth_device_code"})
         assert _shared_store(tmp_path).get("refresh_token") == "rt-1"
@@ -356,8 +356,8 @@ class TestBootstrapNeverCreates:
         """status, provider resolution and the connector bearer are reads: with no identity they
         answer 'nothing' and touch no network."""
         monkeypatch.setattr("agent.bedrock_adapter.has_aws_credentials", lambda *_a, **_kw: False)
-        from tools.managed_tool_gateway import read_nous_access_token
-        assert read_nous_access_token() is None
+        from tools.managed_tool_gateway import read_ocade_access_token
+        assert read_ocade_access_token() is None
         with pytest.raises(anon_auth.AuthError):
             resolve_provider("auto")
         from ocade_cli.main import _has_any_provider_configured
@@ -371,8 +371,8 @@ class TestIdentityOfRecordIsTheSharedStore:
     def test_stale_profile_guest_adopts_a_newer_shared_account(self, portal, tmp_path):
         anon_auth.ensure_portal_identity(explicit=True)
         # A sibling profile signed in: the shared store now holds a real account.
-        from ocade_cli.auth_nous import _write_shared_nous_state
-        _write_shared_nous_state({"access_token": _jwt(client_id="ocade-cli", account_tier="free"),
+        from ocade_cli.auth_ocade import _write_shared_ocade_state
+        _write_shared_ocade_state({"access_token": _jwt(client_id="ocade-cli", account_tier="free"),
                                   "refresh_token": "rt-sibling", "expires_at": "2030-01-01T00:00:00+00:00",
                                   "auth_method": "oauth_device_code"}, renewal=False)
         state = anon_auth.ensure_portal_identity(explicit=True)
@@ -382,13 +382,13 @@ class TestIdentityOfRecordIsTheSharedStore:
         assert _shared_store(tmp_path)["refresh_token"] == "rt-sibling", "the profile must never overwrite the shared account"
 
     def test_shared_guest_never_replaces_a_profile_account(self, portal, tmp_path):
-        from ocade_cli.auth_nous import _write_shared_nous_state, persist_nous_credentials
-        persist_nous_credentials({"access_token": _jwt(client_id="ocade-cli", account_tier="free"),
+        from ocade_cli.auth_ocade import _write_shared_ocade_state, persist_ocade_credentials
+        persist_ocade_credentials({"access_token": _jwt(client_id="ocade-cli", account_tier="free"),
                                   "refresh_token": "rt-account", "expires_at": "2030-01-01T00:00:00+00:00",
                                   "auth_method": "oauth_device_code"})
         # A sibling's guest lands in the store afterwards (a mint, or this profile's own shared write
         # having failed); the account's refreshes are then only kept beside it.
-        _write_shared_nous_state({"auth_method": anon_auth.ANON_AUTH_METHOD, "anon_token": "anon_sibling",
+        _write_shared_ocade_state({"auth_method": anon_auth.ANON_AUTH_METHOD, "anon_token": "anon_sibling",
                                   "account_tier": "anonymous"}, renewal=False)
         before_minted = portal.minted
         state = anon_auth.ensure_portal_identity(explicit=True)
@@ -399,14 +399,14 @@ class TestIdentityOfRecordIsTheSharedStore:
 
     def test_shared_guest_never_replaces_an_account_awaiting_relogin(self, portal, tmp_path):
         from ocade_cli.auth import _auth_store_lock, _save_auth_store
-        from ocade_cli.auth_nous import _write_shared_nous_state
-        _write_shared_nous_state({"auth_method": anon_auth.ANON_AUTH_METHOD, "anon_token": "anon_sibling",
+        from ocade_cli.auth_ocade import _write_shared_ocade_state
+        _write_shared_ocade_state({"auth_method": anon_auth.ANON_AUTH_METHOD, "anon_token": "anon_sibling",
                                   "account_tier": "anonymous"}, renewal=False)
         with _auth_store_lock():
             store = _load_auth_store()
             store.setdefault("providers", {})["nous"] = {
                 "auth_method": "oauth_device_code", "portal_base_url": PORTAL,
-                "last_auth_error": {"relogin_required": True, "code": "nous_refresh_failed", "provider": "nous"}}
+                "last_auth_error": {"relogin_required": True, "code": "ocade_refresh_failed", "provider": "nous"}}
             _save_auth_store(store)
         state = anon_auth.ensure_portal_identity(explicit=True)
         assert state["auth_method"] == "oauth_device_code"
@@ -417,16 +417,16 @@ class TestIdentityOfRecordIsTheSharedStore:
         first = claimed_trial(monkeypatch)
         assert anon_auth.is_guest_state(first) and "access_token" not in first
         assert [p for _, p in portal.calls] == ["/api/anonymous/create"], "mint alone; exchange is lazy"
-        from ocade_cli.auth_nous import resolve_nous_runtime_credentials
-        creds = resolve_nous_runtime_credentials()
+        from ocade_cli.auth_ocade import resolve_ocade_runtime_credentials
+        creds = resolve_ocade_runtime_credentials()
         assert creds["api_key"]
         assert portal.minted == 1, "a stored credential is exchanged, never re-minted"
         assert [p for _, p in portal.calls].count("/api/anonymous/token") == 1
 
     def test_clearing_a_dead_guest_leaves_a_sibling_identity_alone(self, portal, tmp_path):
         anon_auth.ensure_portal_identity(explicit=True)
-        from ocade_cli.auth_nous import _write_shared_nous_state
-        _write_shared_nous_state({"access_token": _jwt(client_id="ocade-cli"), "refresh_token": "rt-sibling",
+        from ocade_cli.auth_ocade import _write_shared_ocade_state
+        _write_shared_ocade_state({"access_token": _jwt(client_id="ocade-cli"), "refresh_token": "rt-sibling",
                                   "expires_at": "2030-01-01T00:00:00+00:00", "auth_method": "oauth_device_code"},
                                  renewal=False)
         anon_auth.clear_dead_guest("test")
@@ -435,8 +435,8 @@ class TestIdentityOfRecordIsTheSharedStore:
 
     def test_lock_order_is_profile_then_shared(self, portal, monkeypatch):
         order = []
-        from ocade_cli import auth as auth_mod, auth_nous
-        real_profile, real_shared = auth_mod._auth_store_lock, auth_nous._nous_shared_store_lock
+        from ocade_cli import auth as auth_mod, auth_ocade
+        real_profile, real_shared = auth_mod._auth_store_lock, auth_ocade._ocade_shared_store_lock
         from contextlib import contextmanager
 
         @contextmanager
@@ -451,7 +451,7 @@ class TestIdentityOfRecordIsTheSharedStore:
             with real_shared(*a, **k):
                 yield
         monkeypatch.setattr(auth_mod, "_auth_store_lock", profile)
-        monkeypatch.setattr(auth_nous, "_nous_shared_store_lock", shared)
+        monkeypatch.setattr(auth_ocade, "_ocade_shared_store_lock", shared)
         anon_auth.ensure_portal_identity(explicit=True)
         assert order[:2] == ["profile", "shared"]
 
@@ -460,10 +460,10 @@ class TestConnectorTokenPath:
     def test_opt_out_hides_the_free_tier_from_connectors_including_cached_tokens(self, portal, monkeypatch):
         anon_auth.ensure_portal_identity(explicit=True)
         from tools import managed_tool_gateway as mtg
-        assert mtg.read_nous_access_token()  # now a cached, valid JWT exists
+        assert mtg.read_ocade_access_token()  # now a cached, valid JWT exists
         _write_config(monkeypatch, guest=False)
-        assert mtg.peek_nous_access_token() is None
-        assert mtg.read_nous_access_token() is None
+        assert mtg.peek_ocade_access_token() is None
+        assert mtg.read_ocade_access_token() is None
 
     def test_connector_path_replaces_a_dead_credential_once(self, portal):
         first = anon_auth.ensure_portal_identity(explicit=True)
@@ -475,13 +475,13 @@ class TestConnectorTokenPath:
             _save_auth_store(store)
         portal.dead_tokens.add(first["anon_token"])
         from tools import managed_tool_gateway as mtg
-        token = mtg.read_nous_access_token()
+        token = mtg.read_ocade_access_token()
         assert token and token != _jwt(exp=1)
         assert _load_auth_store()["providers"]["nous"]["anon_token"] != first["anon_token"]
         assert portal.minted == 2
 
 
-@pytest.mark.parametrize("service_name", ["Hermes Agent", "OCADE", "Ocade Agent"])
+@pytest.mark.parametrize("service_name", ["OCADE Agent", "OCADE", "Ocade Agent"])
 def test_named_account_refusal_keeps_external_wire_identity(service_name):
     message = f"This endpoint serves anonymous {service_name} accounts only. Use your signed-in account."
     assert anon_auth.welcome_route_refusal(400, message) == "named_on_welcome_host"

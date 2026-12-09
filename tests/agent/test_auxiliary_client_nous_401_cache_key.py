@@ -1,4 +1,4 @@
-"""A Nous 401 refresh must replace the auxiliary client under the SAME cache key
+"""A OCADE 401 refresh must replace the auxiliary client under the SAME cache key
 ``call_llm`` acquired it with (model dimension #56889, task dimension #58894).
 Otherwise the expired client is never evicted and every auxiliary call 401s,
 refreshes, and retries forever (#91023).
@@ -14,7 +14,7 @@ import pytest
 import agent.auxiliary_client as ac
 
 
-NOUS_BASE_URL = "https://inference-api.nousresearch.com/v1"
+OCADE_BASE_URL = "https://inference-api.nousresearch.com/v1"
 
 
 @pytest.fixture(autouse=True)
@@ -30,10 +30,10 @@ class _Auth401(Exception):
     status_code = 401
 
 
-def _nous_mock_client(*, async_mode, raises=None, returns=None):
+def _ocade_mock_client(*, async_mode, raises=None, returns=None):
     """A stand-in OpenAI client whose ``chat.completions.create`` 401s or returns."""
     client = MagicMock()
-    client.base_url = NOUS_BASE_URL
+    client.base_url = OCADE_BASE_URL
     create = AsyncMock() if async_mode else MagicMock()
     if raises is not None:
         create.side_effect = raises
@@ -59,8 +59,8 @@ def test_call_llm_auto_provider_evicts_stale_client_end_to_end(monkeypatch):
     stale-absence assertion fails.
     """
     task = "compression"
-    stale = _nous_mock_client(async_mode=False, raises=_Auth401("stale creds"))
-    fresh = _nous_mock_client(async_mode=False, returns={"ok": True})
+    stale = _ocade_mock_client(async_mode=False, raises=_Auth401("stale creds"))
+    fresh = _ocade_mock_client(async_mode=False, returns={"ok": True})
 
     # Force the default auto path and make the primary acquisition build `stale`.
     monkeypatch.setattr(
@@ -69,12 +69,12 @@ def test_call_llm_auto_provider_evicts_stale_client_end_to_end(monkeypatch):
     )
     monkeypatch.setattr(
         ac, "resolve_provider_client",
-        lambda *a, **k: (stale, "nous-model"),
+        lambda *a, **k: (stale, "ocade-model"),
     )
     # The 401 refresh rebuilds a fresh client from refreshed runtime creds.
     monkeypatch.setattr(
-        ac, "_resolve_nous_runtime_api",
-        lambda *, force_refresh=False, stale_access_token=None: ("fresh-key", NOUS_BASE_URL),
+        ac, "_resolve_ocade_runtime_api",
+        lambda *, force_refresh=False, stale_access_token=None: ("fresh-key", OCADE_BASE_URL),
     )
     monkeypatch.setattr(
         ac, "_create_openai_client",
@@ -110,8 +110,8 @@ async def test_async_call_llm_auto_provider_evicts_stale_client_end_to_end(monke
     """
     task = "session_search"
     main_runtime = {"provider": "nous", "model": "Hermes-4-405B"}
-    stale = _nous_mock_client(async_mode=True, raises=_Auth401("stale creds"))
-    fresh = _nous_mock_client(async_mode=True, returns={"ok": True})
+    stale = _ocade_mock_client(async_mode=True, raises=_Auth401("stale creds"))
+    fresh = _ocade_mock_client(async_mode=True, returns={"ok": True})
 
     monkeypatch.setattr(
         ac, "_resolve_task_provider_model",
@@ -119,18 +119,18 @@ async def test_async_call_llm_auto_provider_evicts_stale_client_end_to_end(monke
     )
     monkeypatch.setattr(
         ac, "resolve_provider_client",
-        lambda *a, **k: (stale, "nous-model"),
+        lambda *a, **k: (stale, "ocade-model"),
     )
     monkeypatch.setattr(
-        ac, "_resolve_nous_runtime_api",
-        lambda *, force_refresh=False, stale_access_token=None: ("fresh-key", NOUS_BASE_URL),
+        ac, "_resolve_ocade_runtime_api",
+        lambda *, force_refresh=False, stale_access_token=None: ("fresh-key", OCADE_BASE_URL),
     )
     # Async refresh builds a sync client then wraps it; patch the wrap to `fresh`.
     monkeypatch.setattr(
         ac, "_create_openai_client",
         lambda *, api_key, base_url, **kwargs: MagicMock(),
     )
-    monkeypatch.setattr(ac, "_to_async_client", lambda *a, **k: (fresh, "nous-model"))
+    monkeypatch.setattr(ac, "_to_async_client", lambda *a, **k: (fresh, "ocade-model"))
     monkeypatch.setattr(ac, "_validate_llm_response", lambda resp, _task: resp)
 
     result = await ac.async_call_llm(

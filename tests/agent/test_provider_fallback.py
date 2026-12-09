@@ -207,16 +207,16 @@ class TestFallbackChainAdvancement:
             assert mock_rpc.call_args.kwargs["explicit_api_key"] == "env-secret"
 
 
-    def test_nous_anthropic_fallback_uses_the_messages_wire(self, monkeypatch):
+    def test_ocade_anthropic_fallback_uses_the_messages_wire(self, monkeypatch):
         """Portal Claude fallbacks must not stay on chat_completions when the native wire is selected.
 
-        ``resolve_provider_client`` still returns an OpenAI client for Nous;
+        ``resolve_provider_client`` still returns an OpenAI client for OCADE;
         activation has to re-derive api_mode from the model and rebuild the
         Anthropic client — otherwise the turn POSTs /chat/completions. The wire
-        is opt-in since 2026-09-06 (``nous.anthropic_wire``, see ``nous_api_mode``).
+        is opt-in since 2026-09-06 (``ocade.anthropic_wire``, see ``ocade_api_mode``).
         """
         from ocade_cli import providers as _providers
-        monkeypatch.setattr(_providers, "_nous_anthropic_wire", lambda: "native")
+        monkeypatch.setattr(_providers, "_ocade_anthropic_wire", lambda: "native")
         portal = "https://inference-api.nousresearch.com/v1"
         fbs = [
             {
@@ -265,7 +265,7 @@ class TestFallbackChainAdvancement:
         assert rebuilt["base_url"] == portal
         assert agent._anthropic_client is not None
 
-    def test_nous_non_anthropic_fallback_stays_on_chat_completions(self):
+    def test_ocade_non_anthropic_fallback_stays_on_chat_completions(self):
         portal = "https://inference-api.nousresearch.com/v1"
         fbs = [{"provider": "nous", "model": "hermes-4-405b"}]
         agent = _make_agent(fallback_model=fbs)

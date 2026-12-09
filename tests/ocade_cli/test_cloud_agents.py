@@ -1,7 +1,7 @@
 """``GET /api/cloud/agents``: the Webapp lists the signed-in account's Ocade Cloud agents through
-this install's own Nous sign-in, since a browser tab holds no portal session of its own.
+this install's own OCADE sign-in, since a browser tab holds no portal session of its own.
 
-A real HTTP server stands in for Nous Portal; the route, the token resolution and the HTTP client
+A real HTTP server stands in for OCADE Managed; the route, the token resolution and the HTTP client
 are the production ones.
 """
 
@@ -108,4 +108,4 @@ def test_signed_out_install_is_told_to_sign_in_not_a_server_error(client, tmp_pa
     # Not 401: that status means "your dashboard session was refused" to every dashboard client.
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "portal_signin_required"
-    assert "Sign in to Nous Portal" in response.json()["detail"]["message"]
+    assert "Sign in to OCADE Managed" in response.json()["detail"]["message"]

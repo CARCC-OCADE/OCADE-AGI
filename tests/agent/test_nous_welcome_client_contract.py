@@ -1,4 +1,4 @@
-"""The client side of the Nous welcome tier's gateway contract: auxiliary calls on the welcome
+"""The client side of the OCADE welcome tier's gateway contract: auxiliary calls on the welcome
 host use its one model, the ``x-nous-model-switch`` header moves a session off ``nous/welcome``,
 and refusal copy names the way forward (never guest / anonymous / claim)."""
 
@@ -21,34 +21,34 @@ class TestAuxiliaryOnWelcomeHost:
     @pytest.fixture(autouse=True)
     def _isolate(self):
         import agent.auxiliary_client as ac
-        with patch.object(ac, "_read_nous_auth", return_value={"auth_method": "anonymous"}), \
-             patch.object(ac, "nous_rate_limit_remaining", return_value=None, create=True):
+        with patch.object(ac, "_read_ocade_auth", return_value={"auth_method": "anonymous"}), \
+             patch.object(ac, "ocade_rate_limit_remaining", return_value=None, create=True):
             yield
 
     def test_text_aux_on_welcome_host_pins_the_welcome_model(self):
         import agent.auxiliary_client as ac
-        with patch.object(ac, "_resolve_nous_runtime_api", return_value=("jwt", WELCOME)), \
+        with patch.object(ac, "_resolve_ocade_runtime_api", return_value=("jwt", WELCOME)), \
              patch.object(ac, "_create_openai_client", return_value="client") as create, \
-             patch("ocade_cli.models.get_nous_recommended_aux_model") as recommended:
-            client, model = ac._try_nous()
+             patch("ocade_cli.models.get_ocade_recommended_aux_model") as recommended:
+            client, model = ac._try_ocade()
         assert (client, model) == ("client", anon_auth.GUEST_MODEL)
         assert create.call_args.kwargs["base_url"] == WELCOME
         recommended.assert_not_called()   # the Portal's pick would be a guaranteed 429 model_not_free
 
     def test_vision_aux_on_welcome_host_uses_the_same_model(self):
         import agent.auxiliary_client as ac
-        with patch.object(ac, "_resolve_nous_runtime_api", return_value=("jwt", WELCOME)), \
+        with patch.object(ac, "_resolve_ocade_runtime_api", return_value=("jwt", WELCOME)), \
              patch.object(ac, "_create_openai_client", return_value="client"), \
-             patch("ocade_cli.models.get_nous_recommended_aux_model") as recommended:
-            assert ac._try_nous(vision=True) == ("client", anon_auth.GUEST_MODEL)
+             patch("ocade_cli.models.get_ocade_recommended_aux_model") as recommended:
+            assert ac._try_ocade(vision=True) == ("client", anon_auth.GUEST_MODEL)
         recommended.assert_not_called()
 
     def test_paid_host_keeps_the_portal_recommendation(self):
         import agent.auxiliary_client as ac
-        with patch.object(ac, "_resolve_nous_runtime_api", return_value=("jwt", PAID)), \
+        with patch.object(ac, "_resolve_ocade_runtime_api", return_value=("jwt", PAID)), \
              patch.object(ac, "_create_openai_client", return_value="client"), \
-             patch("ocade_cli.models.get_nous_recommended_aux_model", return_value="some/free-model"):
-            client, model = ac._try_nous()
+             patch("ocade_cli.models.get_ocade_recommended_aux_model", return_value="some/free-model"):
+            client, model = ac._try_ocade()
         assert (client, model) == ("client", "some/free-model")
 
 
@@ -63,12 +63,12 @@ class TestModelSwitchHeader:
         agent = _agent()
         assert anon_auth.note_model_switch(agent, {"X-Nous-Model-Switch": "z-ai/glm-5.3-flash"}) == "z-ai/glm-5.3-flash"
         assert agent.model == "nous/welcome"
-        assert agent._nous_pending_model_switch == ("nous/welcome", "z-ai/glm-5.3-flash")
+        assert agent._ocade_pending_model_switch == ("nous/welcome", "z-ai/glm-5.3-flash")
 
     def test_no_header_records_nothing(self):
         agent = _agent()
         assert anon_auth.note_model_switch(agent, {"content-type": "application/json"}) is None
-        assert getattr(agent, "_nous_pending_model_switch", None) is None
+        assert getattr(agent, "_ocade_pending_model_switch", None) is None
 
     def test_apply_moves_the_session_and_the_config_default(self, monkeypatch):
         agent = _agent()
@@ -80,9 +80,9 @@ class TestModelSwitchHeader:
                             lambda provider, url, default_model=None, **kw: writes.append((provider, url, default_model)))
         assert anon_auth.apply_model_switch(agent) == "z-ai/glm-5.3-flash"
         assert agent.model == "z-ai/glm-5.3-flash"
-        assert agent._nous_model_switch == ("nous/welcome", "z-ai/glm-5.3-flash")   # what the gateway cache check reads
+        assert agent._ocade_model_switch == ("nous/welcome", "z-ai/glm-5.3-flash")   # what the gateway cache check reads
         assert writes == [("nous", PAID, "z-ai/glm-5.3-flash")]
-        assert agent._nous_pending_model_switch is None
+        assert agent._ocade_pending_model_switch is None
         assert agent.statuses and "z-ai/glm-5.3-flash" in agent.statuses[0]
         assert anon_auth.apply_model_switch(agent) is None   # one application per header
 
@@ -110,9 +110,9 @@ class TestModelSwitchHeader:
             model = "nous/welcome"
             provider = "nous"
         a = _Agent()
-        a._capture_nous_model_switch(SimpleNamespace(headers={"x-nous-model-switch": "z-ai/glm-5.3-flash"}))
-        assert a._nous_pending_model_switch == ("nous/welcome", "z-ai/glm-5.3-flash")
-        a._capture_nous_model_switch(None)   # fail-open
+        a._capture_ocade_model_switch(SimpleNamespace(headers={"x-nous-model-switch": "z-ai/glm-5.3-flash"}))
+        assert a._ocade_pending_model_switch == ("nous/welcome", "z-ai/glm-5.3-flash")
+        a._capture_ocade_model_switch(None)   # fail-open
 
 
 # ── Refusal copy ──────────────────────────────────────────────────────────────────────────────────

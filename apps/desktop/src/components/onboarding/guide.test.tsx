@@ -28,7 +28,7 @@ const transport = vi.hoisted(() => ({ request: vi.fn(), ready: false }))
 
 vi.mock('@/ocade', async importOriginal => ({
   ...(await importOriginal<typeof OcadeApi>()),
-  listOAuthProviders: vi.fn(async () => ({ providers: [makeOAuthProvider('nous', 'Nous Portal')] })),
+  listOAuthProviders: vi.fn(async () => ({ providers: [makeOAuthProvider('nous', 'OCADE Managed')] })),
   getGlobalModelOptions: vi.fn(async () => ({ providers: [] }))
 }))
 vi.mock('@/store/onboarding-scope', async importOriginal => ({
@@ -69,7 +69,7 @@ beforeEach(() => {
     configured: false,
     flow: { status: 'idle' },
     mode: 'oauth',
-    providers: [makeOAuthProvider('nous', 'Nous Portal')],
+    providers: [makeOAuthProvider('nous', 'OCADE Managed')],
     reason: null,
     requested: false,
     firstRunSkipped: false,

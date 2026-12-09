@@ -1,4 +1,4 @@
-"""The guest handoff step: a Nous account replacing the free tier moves the free tier's apps into it.
+"""The guest handoff step: a OCADE account replacing the free tier moves the free tier's apps into it.
 
 Driven end to end through Ocade' real writers, stores and HTTP client against a fake account
 service (``anon_portal.FakePortal`` plus the claim and token-refresh routes).
@@ -66,8 +66,8 @@ class ClaimPortal(FakePortal):
 
 
 def holds_auth_locks() -> bool:
-    from ocade_cli import auth, auth_nous
-    if getattr(auth_nous._nous_shared_lock_holder, "depth", 0):
+    from ocade_cli import auth, auth_ocade
+    if getattr(auth_ocade._ocade_shared_lock_holder, "depth", 0):
         return True
     with auth._auth_target_lock_holders_guard:
         holders = list(auth._auth_target_lock_holders.values())
@@ -103,8 +103,8 @@ def _only_record() -> dict:
 # --- Writer coverage: every way an account replaces the guest records the move -------------------
 
 def _save(account):
-    from ocade_cli.auth import persist_nous_credentials
-    persist_nous_credentials(account)
+    from ocade_cli.auth import persist_ocade_credentials
+    persist_ocade_credentials(account)
 
 
 def _persist(account):
@@ -116,41 +116,41 @@ def _persist(account):
 
 def _step_up(account, monkeypatch):
     from ocade_cli import auth
-    monkeypatch.setattr(auth, "_nous_device_code_login", lambda **_kw: account)
-    auth.step_up_nous_billing_scope(open_browser=False)
+    monkeypatch.setattr(auth, "_ocade_device_code_login", lambda **_kw: account)
+    auth.step_up_ocade_billing_scope(open_browser=False)
 
 
-def _login_nous(account, monkeypatch):
-    from ocade_cli import auth, auth_nous
-    monkeypatch.setattr(auth, "_nous_device_code_login", lambda **_kw: account)
-    monkeypatch.setattr(auth_nous, "_pick_nous_model_after_login", lambda *_a: None)
-    auth_nous._login_nous(SimpleNamespace(), auth.PROVIDER_REGISTRY["nous"])
+def _login_ocade(account, monkeypatch):
+    from ocade_cli import auth, auth_ocade
+    monkeypatch.setattr(auth, "_ocade_device_code_login", lambda **_kw: account)
+    monkeypatch.setattr(auth_ocade, "_pick_ocade_model_after_login", lambda *_a: None)
+    auth_ocade._login_ocade(SimpleNamespace(), auth.PROVIDER_REGISTRY["nous"])
 
 
 def _subscription_login(account, monkeypatch):
-    from ocade_cli import auth, nous_subscription
-    monkeypatch.setattr(auth, "_nous_device_code_login", lambda **_kw: account)
-    monkeypatch.setattr(nous_subscription, "_confirm", lambda _p: True)
-    assert nous_subscription._run_nous_portal_login_only(capability="Web search")
+    from ocade_cli import auth, ocade_subscription
+    monkeypatch.setattr(auth, "_ocade_device_code_login", lambda **_kw: account)
+    monkeypatch.setattr(ocade_subscription, "_confirm", lambda _p: True)
+    assert ocade_subscription._run_ocade_portal_login_only(capability="Web search")
 
 
 def _sibling_adoption(account, monkeypatch, tmp_path):
     """Another profile signed in (account in the shared store); this one adopts it on next use."""
     import os
-    from ocade_cli import anon_auth, auth_nous
+    from ocade_cli import anon_auth, auth_ocade
     mine, sibling = os.environ["OCADE_HOME"], tmp_path / "sibling-profile"
     sibling.mkdir()
     monkeypatch.setenv("OCADE_HOME", str(sibling))
-    auth_nous._write_shared_nous_state(account, renewal=False)
+    auth_ocade._write_shared_ocade_state(account, renewal=False)
     monkeypatch.setenv("OCADE_HOME", mine)
     anon_auth.ensure_portal_identity(explicit=True)
 
 
 WRITERS = {
-    "persist_nous_credentials": lambda a, mp, tp: _persist(a),
-    "step_up_nous_billing_scope": lambda a, mp, tp: _step_up(a, mp),
-    "_login_nous": lambda a, mp, tp: _login_nous(a, mp),
-    "nous_subscription_login": lambda a, mp, tp: _subscription_login(a, mp),
+    "persist_ocade_credentials": lambda a, mp, tp: _persist(a),
+    "step_up_ocade_billing_scope": lambda a, mp, tp: _step_up(a, mp),
+    "_login_ocade": lambda a, mp, tp: _login_ocade(a, mp),
+    "ocade_subscription_login": lambda a, mp, tp: _subscription_login(a, mp),
     "shared_store_adoption": _sibling_adoption,
 }
 
@@ -390,14 +390,14 @@ def test_gone_on_a_first_attempt_reads_as_neutral(portal):
 
 
 def test_a_long_lived_process_with_a_guest_still_runs_the_handoff_worker(portal, monkeypatch):
-    from ocade_cli import guest_handoff, nous_auth_keepalive
-    monkeypatch.setattr(nous_auth_keepalive, "get_provider_auth_state",
+    from ocade_cli import guest_handoff, ocade_auth_keepalive
+    monkeypatch.setattr(ocade_auth_keepalive, "get_provider_auth_state",
                         lambda _p: {"auth_method": "anonymous", "anon_token": "anon_x"})
     try:
-        nous_auth_keepalive.start_nous_auth_keepalive()
+        ocade_auth_keepalive.start_ocade_auth_keepalive()
         assert guest_handoff._worker_thread is not None and guest_handoff._worker_thread.is_alive()
     finally:
-        nous_auth_keepalive.stop_nous_auth_keepalive()
+        ocade_auth_keepalive.stop_ocade_auth_keepalive()
     assert guest_handoff._worker_thread is None
 
 

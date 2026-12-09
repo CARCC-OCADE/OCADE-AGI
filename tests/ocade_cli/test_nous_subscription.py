@@ -1,9 +1,9 @@
-"""Tests for Nous subscription feature detection."""
+"""Tests for OCADE subscription feature detection."""
 
 import pytest
 
-from ocade_cli.nous_account import NousPortalAccountInfo, NousToolAccessInfo
-from ocade_cli import nous_subscription as ns
+from ocade_cli.ocade_account import OcadePortalAccountInfo, OcadeToolAccessInfo
+from ocade_cli import ocade_subscription as ns
 from tools import tool_backend_helpers
 from tools.image_generation_catalog import DEFAULT_MODEL as FAL_DEFAULT_MODEL
 
@@ -18,8 +18,8 @@ _POOL_COVERAGE = {
 }
 
 
-def _account(*, logged_in: bool, paid: bool | None = None) -> NousPortalAccountInfo:
-    return NousPortalAccountInfo(
+def _account(*, logged_in: bool, paid: bool | None = None) -> OcadePortalAccountInfo:
+    return OcadePortalAccountInfo(
         logged_in=logged_in,
         source="jwt" if logged_in else "none",
         fresh=False,
@@ -27,39 +27,39 @@ def _account(*, logged_in: bool, paid: bool | None = None) -> NousPortalAccountI
     )
 
 
-def _pool_account() -> NousPortalAccountInfo:
+def _pool_account() -> OcadePortalAccountInfo:
     """A $0 subscriber with a live free tool pool (no paid access)."""
-    return NousPortalAccountInfo(
+    return OcadePortalAccountInfo(
         logged_in=True,
         source="jwt",
         fresh=False,
         paid_service_access=False,
-        tool_access=NousToolAccessInfo(enabled=True, coverage=_POOL_COVERAGE),
+        tool_access=OcadeToolAccessInfo(enabled=True, coverage=_POOL_COVERAGE),
     )
 
 
-def test_get_nous_subscription_features_recognizes_direct_exa_backend(monkeypatch):
+def test_get_ocade_subscription_features_recognizes_direct_exa_backend(monkeypatch):
     env = {"EXA_API_KEY": "exa-test"}
 
     monkeypatch.setattr(ns, "get_env_value", lambda name: env.get(name, ""))
     monkeypatch.setattr(
-        ns, "get_nous_portal_account_info", lambda: _account(logged_in=False)
+        ns, "get_ocade_portal_account_info", lambda: _account(logged_in=False)
     )
     monkeypatch.setattr(ns, "_toolset_enabled", lambda config, key: key == "web")
     monkeypatch.setattr(ns, "_has_browser_harness", lambda: False)
     monkeypatch.setattr(ns, "resolve_openai_audio_api_key", lambda: "")
     monkeypatch.setattr(ns, "has_direct_modal_credentials", lambda: False)
 
-    features = ns.get_nous_subscription_features({"web": {"backend": "exa"}})
+    features = ns.get_ocade_subscription_features({"web": {"backend": "exa"}})
 
     assert features.web.available is True
     assert features.web.active is True
-    assert features.web.managed_by_nous is False
+    assert features.web.managed_by_ocade is False
     assert features.web.direct_override is True
     assert features.web.current_provider == "exa"
 
 
-def test_get_nous_subscription_features_recognizes_keyless_tavily_backend(monkeypatch):
+def test_get_ocade_subscription_features_recognizes_keyless_tavily_backend(monkeypatch):
     """Selecting Tavily in setup/tools counts as available with no API key.
 
     Mirrors tools.web_tools._is_backend_available('tavily'): keyless is
@@ -69,18 +69,18 @@ def test_get_nous_subscription_features_recognizes_keyless_tavily_backend(monkey
     """
     monkeypatch.setattr(ns, "get_env_value", lambda name: "")
     monkeypatch.setattr(
-        ns, "get_nous_portal_account_info", lambda: _account(logged_in=False)
+        ns, "get_ocade_portal_account_info", lambda: _account(logged_in=False)
     )
     monkeypatch.setattr(ns, "_toolset_enabled", lambda config, key: key == "web")
     monkeypatch.setattr(ns, "_has_browser_harness", lambda: False)
     monkeypatch.setattr(ns, "resolve_openai_audio_api_key", lambda: "")
     monkeypatch.setattr(ns, "has_direct_modal_credentials", lambda: False)
 
-    features = ns.get_nous_subscription_features({"web": {"backend": "tavily"}})
+    features = ns.get_ocade_subscription_features({"web": {"backend": "tavily"}})
 
     assert features.web.available is True
     assert features.web.active is True
-    assert features.web.managed_by_nous is False
+    assert features.web.managed_by_ocade is False
     assert features.web.direct_override is True
     assert features.web.current_provider == "tavily"
     assert features.web.explicit_configured is True
@@ -89,14 +89,14 @@ def test_get_nous_subscription_features_recognizes_keyless_tavily_backend(monkey
 def test_keyless_tavily_search_backend_without_shared_backend(monkeypatch):
     monkeypatch.setattr(ns, "get_env_value", lambda name: "")
     monkeypatch.setattr(
-        ns, "get_nous_portal_account_info", lambda: _account(logged_in=False)
+        ns, "get_ocade_portal_account_info", lambda: _account(logged_in=False)
     )
     monkeypatch.setattr(ns, "_toolset_enabled", lambda config, key: key == "web")
     monkeypatch.setattr(ns, "_has_browser_harness", lambda: False)
     monkeypatch.setattr(ns, "resolve_openai_audio_api_key", lambda: "")
     monkeypatch.setattr(ns, "has_direct_modal_credentials", lambda: False)
 
-    features = ns.get_nous_subscription_features(
+    features = ns.get_ocade_subscription_features(
         {"web": {"search_backend": "tavily"}}
     )
 
@@ -108,14 +108,14 @@ def test_keyless_tavily_search_backend_without_shared_backend(monkeypatch):
 def test_unconfigured_web_without_keys_is_unavailable(monkeypatch):
     monkeypatch.setattr(ns, "get_env_value", lambda name: "")
     monkeypatch.setattr(
-        ns, "get_nous_portal_account_info", lambda: _account(logged_in=False)
+        ns, "get_ocade_portal_account_info", lambda: _account(logged_in=False)
     )
     monkeypatch.setattr(ns, "_toolset_enabled", lambda config, key: key == "web")
     monkeypatch.setattr(ns, "_has_browser_harness", lambda: False)
     monkeypatch.setattr(ns, "resolve_openai_audio_api_key", lambda: "")
     monkeypatch.setattr(ns, "has_direct_modal_credentials", lambda: False)
 
-    features = ns.get_nous_subscription_features({})
+    features = ns.get_ocade_subscription_features({})
 
     assert features.web.available is False
     assert features.web.active is False
@@ -126,7 +126,7 @@ def _stub_browser_probes(monkeypatch, *, harness, chromium):
     module attributes is enough)."""
     monkeypatch.setattr(ns, "get_env_value", lambda name: "")
     monkeypatch.setattr(
-        ns, "get_nous_portal_account_info", lambda: _account(logged_in=False)
+        ns, "get_ocade_portal_account_info", lambda: _account(logged_in=False)
     )
     monkeypatch.setattr(ns, "_toolset_enabled", lambda config, key: key == "browser")
     monkeypatch.setattr("tools.browser_use_cli._find_cli", lambda: ["harness"] if harness else None)
@@ -147,13 +147,13 @@ def test_local_browser_unavailable_without_chromium(monkeypatch):
     """
     _stub_browser_probes(monkeypatch, harness=True, chromium=False)
 
-    features = ns.get_nous_subscription_features(
+    features = ns.get_ocade_subscription_features(
         {"browser": {"cloud_provider": "local"}}
     )
 
     assert features.browser.available is False
     assert features.browser.active is False
-    assert features.browser.managed_by_nous is False
+    assert features.browser.managed_by_ocade is False
     assert features.browser.current_provider == "Local browser"
 
 
@@ -165,7 +165,7 @@ def test_local_browser_unavailable_without_chromium(monkeypatch):
 def test_local_browser_availability_follows_engine_and_chromium(monkeypatch, harness, chromium, engine, available):
     _stub_browser_probes(monkeypatch, harness=harness, chromium=chromium)
 
-    features = ns.get_nous_subscription_features(
+    features = ns.get_ocade_subscription_features(
         {"browser": {"cloud_provider": "local", "engine": engine}}
     )
 
@@ -197,14 +197,14 @@ def test_logged_in_entitled_account_yields_a_state_for_every_feature(monkeypatch
     those with no config selection field (modal). Regression: the managed-availability
     table indexed the selection map by every feature key and raised KeyError('modal'),
     crashing `ocade status`, `ocade tools`, and the dashboard toolsets API."""
-    monkeypatch.setattr(ns, "get_nous_portal_account_info", lambda **kw: _pool_account())
+    monkeypatch.setattr(ns, "get_ocade_portal_account_info", lambda **kw: _pool_account())
     monkeypatch.setattr(ns, "is_managed_tool_gateway_ready", lambda gateway: True)
     monkeypatch.setattr(ns, "get_env_value", lambda name: "")
     monkeypatch.setattr(ns, "_has_browser_harness", lambda: False)
     monkeypatch.setattr(ns, "resolve_openai_audio_api_key", lambda: "")
     monkeypatch.setattr(ns, "has_direct_modal_credentials", lambda: False)
 
-    result = ns.get_nous_subscription_features({"model": {"provider": "nous"}})
+    result = ns.get_ocade_subscription_features({"model": {"provider": "nous"}})
 
     assert set(result.features) == set(ns._FEATURES)
     assert result.modal.available is True  # entitled + gateway ready → managed modal is offered
@@ -215,7 +215,7 @@ def test_logged_in_entitled_account_yields_a_state_for_every_feature(monkeypatch
     [
         ({"provider": "nous", "model": "krea-2-medium"}, "Krea"),
         ({"model": FAL_DEFAULT_MODEL}, "FAL"),
-        ({"provider": "nous", "model": "openai/gpt-image-2"}, "Nous Portal"),
+        ({"provider": "nous", "model": "openai/gpt-image-2"}, "OCADE Managed"),
         ({"model": "openai/gpt-image-2"}, "FAL"),
         ({"use_gateway": True, "model": "openai/gpt-image-2"}, "FAL"),  # managed-model routing ignores legacy use_gateway
         ({"provider": "openai", "model": "gpt-image-2"}, None),
@@ -224,13 +224,13 @@ def test_logged_in_entitled_account_yields_a_state_for_every_feature(monkeypatch
 def test_managed_image_partner_follows_the_stored_model(image_cfg, partner):
     """The partner is the gateway the runtime dispatcher routes to (tools.image_generation_managed.
     managed_route): the stored model decides under the managed pick, Portal ids only with an
-    explicit ``nous``; a direct vendor owns its model id."""
+    explicit ``ocade``; a direct vendor owns its model id."""
     assert ns.managed_image_partner({"image_gen": image_cfg}) == partner
 
 
 def test_prompt_enable_tool_gateway_pool_offers_covered_tools_only(monkeypatch):
     """Pool user's checklist lists web/image/tts/browser and never video."""
-    monkeypatch.setattr(ns, "get_nous_portal_account_info", lambda **kw: _pool_account())
+    monkeypatch.setattr(ns, "get_ocade_portal_account_info", lambda **kw: _pool_account())
     monkeypatch.setattr(
         ns,
         "_get_gateway_direct_credentials",
@@ -248,11 +248,11 @@ def test_prompt_enable_tool_gateway_pool_offers_covered_tools_only(monkeypatch):
 
 def test_get_gateway_eligible_tools_treats_explicit_backend_as_configured(monkeypatch):
     """A keyless local backend (e.g. searxng) has no credentials to detect,
-    but an explicit non-nous selection must still keep it out of
+    but an explicit non-ocade selection must still keep it out of
     'unconfigured' — regression for #92647, where it was pre-checked and a
-    single Enter during `ocade model` overwrote it to `web.backend: nous`.
+    single Enter during `ocade model` overwrote it to `web.backend: ocade`.
     """
-    monkeypatch.setattr(ns, "get_nous_portal_account_info", lambda **kw: _account(logged_in=True, paid=True))
+    monkeypatch.setattr(ns, "get_ocade_portal_account_info", lambda **kw: _account(logged_in=True, paid=True))
     monkeypatch.setattr(
         ns,
         "_get_gateway_direct_credentials",
@@ -272,11 +272,11 @@ def test_get_gateway_eligible_tools_treats_browser_use_selection_as_explicit(mon
     """An explicit BYOK `browser.cloud_provider: browser-use` selection must
     land in explicit_configured, not unconfigured/has_direct — the same
     protection as searxng above. This is distinct from the gateway's own
-    managed selection, which is always stored as `cloud_provider: nous`
+    managed selection, which is always stored as `cloud_provider: ocade`
     (see apply_gateway_defaults); "browser-use" only appears here when the
     user picked it directly, so it must never be treated as up for grabs.
     """
-    monkeypatch.setattr(ns, "get_nous_portal_account_info", lambda **kw: _account(logged_in=True, paid=True))
+    monkeypatch.setattr(ns, "get_ocade_portal_account_info", lambda **kw: _account(logged_in=True, paid=True))
     monkeypatch.setattr(
         ns,
         "_get_gateway_direct_credentials",
@@ -296,9 +296,9 @@ def test_get_gateway_eligible_tools_treats_browser_use_selection_as_explicit(mon
 
 def test_prompt_enable_tool_gateway_not_entitled_does_not_crash(monkeypatch):
     """The unconditional call site in model_setup_flows (no try/except) must
-    not raise when a Nous account is logged in but not entitled to the Tool
+    not raise when a OCADE account is logged in but not entitled to the Tool
     Gateway (i.e. an ordinary non-paid, non-pool account)."""
-    monkeypatch.setattr(ns, "get_nous_portal_account_info", lambda **kw: _account(logged_in=True, paid=False))
+    monkeypatch.setattr(ns, "get_ocade_portal_account_info", lambda **kw: _account(logged_in=True, paid=False))
 
     config = {"model": {"provider": "nous"}}
     assert ns.prompt_enable_tool_gateway(config) == set()
@@ -306,9 +306,9 @@ def test_prompt_enable_tool_gateway_not_entitled_does_not_crash(monkeypatch):
 
 def test_prompt_enable_tool_gateway_never_offers_explicit_backend(monkeypatch):
     """The checklist itself must not list (let alone pre-check) a tool with
-    an explicit non-nous selection, so it can never be silently overwritten
+    an explicit non-ocade selection, so it can never be silently overwritten
     by an accidental Enter."""
-    monkeypatch.setattr(ns, "get_nous_portal_account_info", lambda **kw: _account(logged_in=True, paid=True))
+    monkeypatch.setattr(ns, "get_ocade_portal_account_info", lambda **kw: _account(logged_in=True, paid=True))
     monkeypatch.setattr(
         ns,
         "_get_gateway_direct_credentials",
@@ -347,7 +347,7 @@ def test_prompt_enable_tool_gateway_persists_decline(monkeypatch):
     """Submitting the checklist with a tool left unchecked records it in
     tool_gateway_declined_tools and never pre-checks it again (#92647:
     acceptance was sticky, refusal was not)."""
-    monkeypatch.setattr(ns, "get_nous_portal_account_info", lambda **kw: _account(logged_in=True, paid=True))
+    monkeypatch.setattr(ns, "get_ocade_portal_account_info", lambda **kw: _account(logged_in=True, paid=True))
     monkeypatch.setattr(
         ns,
         "_get_gateway_direct_credentials",
@@ -380,7 +380,7 @@ def test_prompt_enable_tool_gateway_persists_decline(monkeypatch):
 def test_prompt_enable_tool_gateway_choosing_declined_tool_clears_decline(monkeypatch):
     """Opting in to a previously-declined tool removes it from the decline
     list, so state tracks the user's latest explicit choice."""
-    monkeypatch.setattr(ns, "get_nous_portal_account_info", lambda **kw: _account(logged_in=True, paid=True))
+    monkeypatch.setattr(ns, "get_ocade_portal_account_info", lambda **kw: _account(logged_in=True, paid=True))
     monkeypatch.setattr(
         ns,
         "_get_gateway_direct_credentials",
@@ -404,19 +404,19 @@ def test_prompt_enable_tool_gateway_choosing_declined_tool_clears_decline(monkey
     assert chosen_key not in config["tool_gateway_declined_tools"]
 
 
-def test_apply_nous_managed_defaults_writes_video_gen_config(monkeypatch):
-    """apply_nous_managed_defaults must store the managed 'nous' selection
-    when a Nous subscriber selects video_gen without a direct FAL_KEY."""
-    monkeypatch.setattr(tool_backend_helpers, "managed_nous_tools_enabled", lambda **kw: True)
+def test_apply_ocade_managed_defaults_writes_video_gen_config(monkeypatch):
+    """apply_ocade_managed_defaults must store the managed 'nous' selection
+    when a OCADE subscriber selects video_gen without a direct FAL_KEY."""
+    monkeypatch.setattr(tool_backend_helpers, "managed_ocade_tools_enabled", lambda **kw: True)
     monkeypatch.delenv("FAL_KEY", raising=False)
     monkeypatch.setattr(ns, "fal_key_is_configured", lambda: False)
     monkeypatch.setattr(
-        ns, "get_nous_portal_account_info",
+        ns, "get_ocade_portal_account_info",
         lambda **kw: _account(logged_in=True, paid=True),
     )
 
     config = {"model": {"provider": "nous"}}
-    changed = ns.apply_nous_managed_defaults(
+    changed = ns.apply_ocade_managed_defaults(
         config, enabled_toolsets=["video_gen"],
     )
 
@@ -426,11 +426,11 @@ def test_apply_nous_managed_defaults_writes_video_gen_config(monkeypatch):
 
 
 def _defaults_for(monkeypatch, account, config):
-    monkeypatch.setattr(tool_backend_helpers, "managed_nous_tools_enabled", lambda **kw: True)
+    monkeypatch.setattr(tool_backend_helpers, "managed_ocade_tools_enabled", lambda **kw: True)
     monkeypatch.delenv("FAL_KEY", raising=False)
     monkeypatch.setattr(ns, "fal_key_is_configured", lambda: False)
-    monkeypatch.setattr(ns, "get_nous_portal_account_info", lambda **kw: account)
-    ns.apply_nous_managed_defaults(config, enabled_toolsets=["image_gen"])
+    monkeypatch.setattr(ns, "get_ocade_portal_account_info", lambda **kw: account)
+    ns.apply_ocade_managed_defaults(config, enabled_toolsets=["image_gen"])
     return config["image_gen"]
 
 
@@ -467,5 +467,5 @@ def test_configured_image_section_is_left_alone(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# ensure_nous_portal_access — inline login gate for `ocade tools`
+# ensure_ocade_portal_access — inline login gate for `ocade tools`
 # ---------------------------------------------------------------------------

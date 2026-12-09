@@ -3,7 +3,7 @@
 A browser tab's ``/api/ws`` reaches the gateway through the dashboard mount (``chat_ws.gateway_ws``),
 not the native ticket path (``gateway/run_api.py``) that wraps the socket in ``owner_scope``. The
 authority answers ``-32601`` for ``billing.state``, so the frame falls back to the legacy handler,
-which reads the Nous Portal override through the socket's scope: unbound, a multiplexed gateway
+which reads the OCADE Managed override through the socket's scope: unbound, a multiplexed gateway
 refused the read (``UnscopedSecretError`` -> "no profile secret scope on a multiplexed call") and the
 token went to the default Portal. ``dispatch_legacy`` binds a non-launch ticket's profile; a
 launch-profile socket relies on ``gateway_ws``'s own scope.
@@ -38,7 +38,7 @@ def _jwt(label):
 
 def _home(home, label):
     home.mkdir(parents=True, exist_ok=True)
-    (home / "config.yaml").write_text("model:\n  provider: nous\n  default: fixture-model\n")
+    (home / "config.yaml").write_text("model:\n  provider: ocade\n  default: fixture-model\n")
     (home / ".env").write_text(f"OCADE_PORTAL_BASE_URL=https://{label}-portal.invalid\n")
     (home / "auth.json").write_text(json.dumps({"version": 1, "providers": {"nous": {
         "access_token": _jwt(label), "refresh_token": f"{label}-refresh",
@@ -55,7 +55,7 @@ def gateway(tmp_path, monkeypatch):
     from gateway.config import GatewayConfig
     from gateway.session import SessionStore
     from gateway.session_authority import SessionAuthority
-    from ocade_cli import auth, nous_account, nous_billing
+    from ocade_cli import auth, ocade_account, ocade_billing
     from tui_gateway import launch_profile_policy, server
 
     launch, b = tmp_path / "launch", tmp_path / "launch" / "profiles" / "b"
@@ -64,15 +64,15 @@ def gateway(tmp_path, monkeypatch):
     monkeypatch.setenv("OCADE_HOME", str(launch))
     monkeypatch.setenv("OCADE_SHARED_AUTH_DIR", str(tmp_path / "shared-auth"))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    for key in ("OCADE_PORTAL_BASE_URL", "NOUS_PORTAL_BASE_URL", "NOUS_INFERENCE_BASE_URL",
+    for key in ("OCADE_PORTAL_BASE_URL", "OCADE_PORTAL_BASE_URL", "OCADE_INFERENCE_BASE_URL",
                 "OCADE_DEV_BILLING_FIXTURE", "OCADE_DEV_SUBSCRIPTION_FIXTURE", "OCADE_DEV_CREDITS_FIXTURE"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(launch_profile_policy, "_snapshot", None)
     monkeypatch.setattr(server, "_ocade_home", str(launch))
     monkeypatch.setattr(server, "_served_profile_homes", set())
     monkeypatch.setattr(auth, "_RESOLVE_TOKEN_CACHE", {})
-    monkeypatch.setattr(nous_billing, "_token_cache", {})
-    nous_account.reset_nous_portal_account_info_cache()
+    monkeypatch.setattr(ocade_billing, "_token_cache", {})
+    ocade_account.reset_ocade_portal_account_info_cache()
     previous = secret_scope.is_multiplex_active()
     launch_profile_policy.activate_multi_profile_hosting()
 

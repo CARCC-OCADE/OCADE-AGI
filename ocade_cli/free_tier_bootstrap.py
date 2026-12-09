@@ -34,7 +34,7 @@ class SetupRecord:
     provider_configured: bool      # some provider can carry inference (free tier included)
     inference_provider: str        # ``resolve_provider("auto")``'s answer, "" when nothing resolves
     free_tier_account: bool        # the identity that exists is a guest that carries inference here
-    has_identity: bool             # a Nous identity (free tier or account) is on disk
+    has_identity: bool             # a OCADE identity (free tier or account) is on disk
     other_providers: bool          # the inventory found something usable BESIDES the free tier
     error: str = ""                # why the last trial claim failed, when it did; "" otherwise
     # The mint memo's verdict, verbatim (``anon_auth.MintFailure.as_payload``):
@@ -179,7 +179,7 @@ def _build_record(*, other: bool) -> SetupRecord:
     """One inventory pass into a record. Reads only: no identity is created here."""
     from ocade_cli import anon_auth
 
-    state: Optional[dict[str, Any]] = anon_auth.current_nous_state()
+    state: Optional[dict[str, Any]] = anon_auth.current_ocade_state()
     failure: dict[str, Any] = {} if state else (anon_auth.last_mint_failure() or {})
     free_tier_account = anon_auth.free_inference_active(state) if state else False
     return SetupRecord(

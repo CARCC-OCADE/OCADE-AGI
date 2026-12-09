@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
-from ocade_cli.nous_account import NousPortalAccountInfo
+from ocade_cli.ocade_account import OcadePortalAccountInfo
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -68,17 +68,17 @@ def _restore_tool_and_agent_modules():
 
 
 @pytest.fixture(autouse=True)
-def _enable_managed_nous_tools(monkeypatch):
-    """Ensure managed_nous_tools_enabled() returns True even after module reloads.
+def _enable_managed_ocade_tools(monkeypatch):
+    """Ensure managed_ocade_tools_enabled() returns True even after module reloads.
 
     The _install_fake_tools_package() helper resets and reimports tool modules,
     so a simple monkeypatch on tool_backend_helpers doesn't survive.  We patch
     the *source* modules that the reimported modules will import from — both
-    ocade_cli.nous_account — so the function body returns True.
+    ocade_cli.ocade_account — so the function body returns True.
     """
     monkeypatch.setattr(
-        "ocade_cli.nous_account.get_nous_portal_account_info",
-        lambda: NousPortalAccountInfo(
+        "ocade_cli.ocade_account.get_ocade_portal_account_info",
+        lambda: OcadePortalAccountInfo(
             logged_in=True,
             source="jwt",
             fresh=False,
@@ -106,7 +106,7 @@ def _install_fake_tools_package():
     )
     # Keep unrelated imports real; only replace the collaborators this fixture
     # isolates. tools.browser_tool imports redact_cdp_url;
-    # ocade_cli.auth (imported transitively by nous_account /
+    # ocade_cli.auth (imported transitively by ocade_account /
     # tool_backend_helpers) imports sanitize_borrowed_credential_payload.
     sys.modules["agent.redact"] = types.SimpleNamespace(
         redact_cdp_url=lambda value: str(value),
@@ -220,7 +220,7 @@ def test_browser_use_explicit_local_mode_stays_local_even_when_managed_gateway_i
     env.pop("BROWSER_USE_API_KEY", None)
     env.update({
         "OCADE_HOME": str(tmp_path),
-        "TOOL_GATEWAY_USER_TOKEN": "nous-token",
+        "TOOL_GATEWAY_USER_TOKEN": "ocade-token",
         "BROWSER_USE_GATEWAY_URL": "http://127.0.0.1:3009",
     })
 
@@ -240,7 +240,7 @@ def test_browserbase_does_not_use_gateway_only_configuration():
     env.pop("BROWSERBASE_API_KEY", None)
     env.pop("BROWSERBASE_PROJECT_ID", None)
     env.update({
-        "TOOL_GATEWAY_USER_TOKEN": "nous-token",
+        "TOOL_GATEWAY_USER_TOKEN": "ocade-token",
         "BROWSERBASE_GATEWAY_URL": "http://127.0.0.1:3009",
     })
 

@@ -40,7 +40,7 @@ def _write_config(home: Path, text: str) -> None:
 def providers(tmp_path, monkeypatch):
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
     monkeypatch.delenv("OCADE_PET_IMAGE_PROVIDER", raising=False)
-    _write_config(tmp_path, "image_gen:\n  provider: nous\n  model: krea-3\n")
+    _write_config(tmp_path, "image_gen:\n  provider: ocade\n  model: krea-3\n")
     output = tmp_path / "generated.png"
     Image.new("RGBA", (8, 8), "blue").save(output)
     monkeypatch.setattr(imagegen, "_discover", lambda: None)
@@ -53,7 +53,7 @@ def providers(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("prefer", [None, "nous"])
-def test_nous_krea_model_routes_draft_and_row_to_krea(providers, prefer):
+def test_ocade_krea_model_routes_draft_and_row_to_krea(providers, prefer):
     sprite = imagegen.resolve_provider(prefer=prefer)
     assert (sprite.name, sprite.provider) == ("nous", providers.krea)
     imagegen.generate("a pet", provider=sprite)
@@ -64,7 +64,7 @@ def test_nous_krea_model_routes_draft_and_row_to_krea(providers, prefer):
     assert providers.krea.calls[1]["reference_images"] == [str(providers.output)]
 
 
-def test_krea_unavailable_skips_nous_and_keeps_scanning(providers):
+def test_krea_unavailable_skips_ocade_and_keeps_scanning(providers):
     providers.krea.available = False
     assert imagegen.resolve_provider().provider is providers.openai
     assert "nous" not in [row["name"] for row in imagegen.list_sprite_providers()]
@@ -80,15 +80,15 @@ def test_krea_unavailable_skips_nous_and_keeps_scanning(providers):
     ("config", "prefer"),
     [
         # Another backend picked while the stored model is a Krea id.
-        ("image_gen:\n  provider: nous\n  model: krea-3\n", "openrouter"),
-        ("image_gen:\n  provider: nous\n  model: krea-3\n", "openai"),
-        ("image_gen:\n  provider: nous\n  model: krea-3\n", "krea"),
-        # Nous without a Krea model keeps the Portal's own chain (env, image_gen.nous.model).
-        ("image_gen:\n  provider: nous\n  model: fal-ai/flux-2/klein/9b\n", None),
+        ("image_gen:\n  provider: ocade\n  model: krea-3\n", "openrouter"),
+        ("image_gen:\n  provider: ocade\n  model: krea-3\n", "openai"),
+        ("image_gen:\n  provider: ocade\n  model: krea-3\n", "krea"),
+        # OCADE without a Krea model keeps the Portal's own chain (env, image_gen.ocade.model).
+        ("image_gen:\n  provider: ocade\n  model: fal-ai/flux-2/klein/9b\n", None),
         ("image_gen:\n  provider: fal\n  model: fal-ai/flux-2/klein/9b\n", None),
         # A key with no value, or a non-mapping value, must not crash the resolver.
         ("image_gen:\n", None),
-        ("image_gen: nous\n", None),
+        ("image_gen: ocade\n", None),
     ],
 )
 def test_other_choices_keep_their_own_model_resolution(providers, config, prefer):

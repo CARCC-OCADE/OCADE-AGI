@@ -25,7 +25,7 @@ from ocade_cli.dashboard_auth import (
 
 _log = logging.getLogger(__name__)
 
-# JWKS Cache-Control max-age (nous contract C7); self-hosted mirrors it.
+# JWKS Cache-Control max-age (ocade contract C7); self-hosted mirrors it.
 JWKS_CACHE_SECONDS = 300
 # How long a failed JWKS fetch is answered from memory before the next fetch (see make_jwks_client).
 JWKS_FAILURE_BACKOFF_SECONDS = 30

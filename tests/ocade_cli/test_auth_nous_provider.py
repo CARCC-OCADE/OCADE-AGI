@@ -1,4 +1,4 @@
-"""Regression tests for Nous OAuth refresh and inference JWT interactions."""
+"""Regression tests for OCADE OAuth refresh and inference JWT interactions."""
 
 import base64
 import json
@@ -85,7 +85,7 @@ class TestResolveVerifyFallback:
 
 
 class TestDefaultVerifyAfterAnInstallRotation:
-    """The Nous credential exchange can be the first TLS client a long-lived gateway builds
+    """The OCADE credential exchange can be the first TLS client a long-lived gateway builds
     after the package manager replaced the environment certifi was imported from (#137255).
 
     It must never hand httpx a bundle path that no longer exists.
@@ -116,7 +116,7 @@ class TestDefaultVerifyAfterAnInstallRotation:
             assert transport._pool._ssl_context.verify_mode == ssl.CERT_REQUIRED
 
 
-def _setup_nous_auth(
+def _setup_ocade_auth(
     ocade_home: Path,
     *,
     access_token: str = "",
@@ -176,22 +176,22 @@ def test_fresh_invoke_jwt_is_usable_when_the_local_clock_runs_ahead():
     """Regression for #157720 / #148580: a 15-minute token received just now stays usable on a PC
     whose clock is 20 minutes fast (its ``exp`` is already in that clock's past), and still expires
     after its issued lifetime, measured from when it arrived."""
-    from ocade_cli.auth import _nous_invoke_jwt_status
+    from ocade_cli.auth import _ocade_invoke_jwt_status
 
     issuer_now = time.time() - 20 * 60  # the issuer's clock; ours runs 20 minutes ahead
     token = _jwt_with_claims({"sub": "u", "scope": "inference:invoke",
                               "iat": int(issuer_now), "exp": int(issuer_now) + 900})
     received = datetime.fromtimestamp(time.time() - 5, tz=UTC).isoformat()
-    assert _nous_invoke_jwt_status(token, obtained_at=received) is None
+    assert _ocade_invoke_jwt_status(token, obtained_at=received) is None
     long_ago = datetime.fromtimestamp(time.time() - 900, tz=UTC).isoformat()
-    assert _nous_invoke_jwt_status(token, obtained_at=long_ago) == "invoke_jwt_expiring"
+    assert _ocade_invoke_jwt_status(token, obtained_at=long_ago) == "invoke_jwt_expiring"
     # An old agent key is judged by its own arrival, never the newer access token's.
     from ocade_cli.auth import _agent_key_is_usable
     assert not _agent_key_is_usable(
         {"agent_key": token, "agent_key_obtained_at": long_ago, "obtained_at": received}, 120)
 
 
-def test_resolve_nous_runtime_credentials_prefers_invoke_jwt_and_mirrors(
+def test_resolve_ocade_runtime_credentials_prefers_invoke_jwt_and_mirrors(
     tmp_path,
     monkeypatch,
 ):
@@ -199,20 +199,20 @@ def test_resolve_nous_runtime_credentials_prefers_invoke_jwt_and_mirrors(
 
     ocade_home = tmp_path / "ocade"
     token = _invoke_jwt(seconds=3600)
-    _setup_nous_auth(
+    _setup_ocade_auth(
         ocade_home,
         access_token=token,
-        scope=auth_mod.DEFAULT_NOUS_SCOPE,
+        scope=auth_mod.DEFAULT_OCADE_SCOPE,
         expires_at=_future_iso(3600),
         expires_in=3600,
     )
     monkeypatch.setenv("OCADE_HOME", str(ocade_home))
 
-    creds = auth_mod.resolve_nous_runtime_credentials()
+    creds = auth_mod.resolve_ocade_runtime_credentials()
 
     assert creds["api_key"] == token
-    assert creds["source"] == auth_mod.NOUS_AUTH_PATH_INVOKE_JWT
-    assert creds["auth_path"] == auth_mod.NOUS_AUTH_PATH_INVOKE_JWT
+    assert creds["source"] == auth_mod.OCADE_AUTH_PATH_INVOKE_JWT
+    assert creds["auth_path"] == auth_mod.OCADE_AUTH_PATH_INVOKE_JWT
 
     payload = json.loads((ocade_home / "auth.json").read_text())
     singleton = payload["providers"]["nous"]
@@ -222,14 +222,14 @@ def test_resolve_nous_runtime_credentials_prefers_invoke_jwt_and_mirrors(
     pool_entries = payload["credential_pool"]["nous"]
     assert len(pool_entries) == 1
     assert pool_entries[0]["agent_key"] == token
-    assert pool_entries[0]["source"] == auth_mod.NOUS_DEVICE_CODE_SOURCE
+    assert pool_entries[0]["source"] == auth_mod.OCADE_DEVICE_CODE_SOURCE
 
-def test_resolve_nous_runtime_credentials_invoke_jwt_is_idempotent(
+def test_resolve_ocade_runtime_credentials_invoke_jwt_is_idempotent(
     tmp_path,
     monkeypatch,
 ):
     import ocade_cli.auth as auth_mod
-    from ocade_cli import auth_nous
+    from ocade_cli import auth_ocade
 
     ocade_home = tmp_path / "ocade"
     ocade_home.mkdir(parents=True, exist_ok=True)
@@ -237,7 +237,7 @@ def test_resolve_nous_runtime_credentials_invoke_jwt_is_idempotent(
     expires_at = datetime.fromtimestamp(exp, tz=UTC).isoformat()
     token = _jwt_with_claims({
         "sub": "test-user",
-        "scope": auth_mod.DEFAULT_NOUS_SCOPE,
+        "scope": auth_mod.DEFAULT_OCADE_SCOPE,
         "exp": exp,
     })
     original_obtained_at = "2026-04-17T22:00:10+00:00"
@@ -250,7 +250,7 @@ def test_resolve_nous_runtime_credentials_invoke_jwt_is_idempotent(
                 "inference_base_url": "https://inference-api.nousresearch.com/v1",
                 "client_id": "ocade-cli",
                 "token_type": "Bearer",
-                "scope": auth_mod.DEFAULT_NOUS_SCOPE,
+                "scope": auth_mod.DEFAULT_OCADE_SCOPE,
                 "access_token": token,
                 "refresh_token": "refresh-token",
                 "obtained_at": "2026-02-01T00:00:00+00:00",
@@ -277,23 +277,23 @@ def test_resolve_nous_runtime_credentials_invoke_jwt_is_idempotent(
 
     sync_calls = []
 
-    monkeypatch.setattr(auth_mod, "_write_shared_nous_state", _unexpected_shared_write)
-    monkeypatch.setattr(auth_nous, "_write_shared_nous_state", _unexpected_shared_write)
+    monkeypatch.setattr(auth_mod, "_write_shared_ocade_state", _unexpected_shared_write)
+    monkeypatch.setattr(auth_ocade, "_write_shared_ocade_state", _unexpected_shared_write)
     monkeypatch.setattr(
         auth_mod,
-        "_sync_nous_pool_from_auth_store",
+        "_sync_ocade_pool_from_auth_store",
         lambda: sync_calls.append(True),
     )
     monkeypatch.setattr(
-        auth_nous,
-        "_sync_nous_pool_from_auth_store",
+        auth_ocade,
+        "_sync_ocade_pool_from_auth_store",
         lambda: sync_calls.append(True),
     )
 
-    creds = auth_mod.resolve_nous_runtime_credentials()
+    creds = auth_mod.resolve_ocade_runtime_credentials()
 
     assert creds["api_key"] == token
-    assert creds["source"] == auth_mod.NOUS_AUTH_PATH_INVOKE_JWT
+    assert creds["source"] == auth_mod.OCADE_AUTH_PATH_INVOKE_JWT
     assert auth_path.read_text() == before_content
     assert auth_path.stat().st_mtime_ns == before_mtime
     assert sync_calls == []
@@ -303,7 +303,7 @@ def test_resolve_nous_runtime_credentials_invoke_jwt_is_idempotent(
         == original_obtained_at
     )
 
-def test_resolve_nous_runtime_credentials_reauths_when_invoke_scope_missing(
+def test_resolve_ocade_runtime_credentials_reauths_when_invoke_scope_missing(
     tmp_path,
     monkeypatch,
 ):
@@ -315,7 +315,7 @@ def test_resolve_nous_runtime_credentials_reauths_when_invoke_scope_missing(
         "scope": "inference:mint_agent_key",
         "exp": int(time.time() + 3600),
     })
-    _setup_nous_auth(
+    _setup_ocade_auth(
         ocade_home,
         access_token=token,
         refresh_token="",
@@ -326,33 +326,33 @@ def test_resolve_nous_runtime_credentials_reauths_when_invoke_scope_missing(
     monkeypatch.setenv("OCADE_HOME", str(ocade_home))
 
     with pytest.raises(AuthError) as exc:
-        auth_mod.resolve_nous_runtime_credentials()
+        auth_mod.resolve_ocade_runtime_credentials()
 
     # No refresh token to redeem: the terminal state-shape code, with the JWT reason in the message.
-    assert exc.value.code == "nous_auth_missing_refresh_token"
+    assert exc.value.code == "ocade_auth_missing_refresh_token"
     assert "missing_inference_invoke_scope" in str(exc.value)
     assert exc.value.relogin_required is True
     payload = json.loads((ocade_home / "auth.json").read_text())
     assert payload["providers"]["nous"]["agent_key"] is None
     assert "credential_pool" not in payload or not payload["credential_pool"].get("nous")
 
-def test_nous_inference_auth_logs_do_not_include_secret_values(
+def test_ocade_inference_auth_logs_do_not_include_secret_values(
     tmp_path,
     monkeypatch,
     caplog,
 ):
     import ocade_cli.auth as auth_mod
-    from ocade_cli import auth_nous
+    from ocade_cli import auth_ocade
 
     ocade_home = tmp_path / "ocade"
     token = _invoke_jwt(seconds=3600)
     refreshed_token = _invoke_jwt(seconds=7200)
     refresh_token = "refresh-secret-token"
-    _setup_nous_auth(
+    _setup_ocade_auth(
         ocade_home,
         access_token=token,
         refresh_token=refresh_token,
-        scope=auth_mod.DEFAULT_NOUS_SCOPE,
+        scope=auth_mod.DEFAULT_OCADE_SCOPE,
         expires_at=_future_iso(3600),
         expires_in=3600,
     )
@@ -365,14 +365,14 @@ def test_nous_inference_auth_logs_do_not_include_secret_values(
             "refresh_token": "refresh-new",
             "expires_in": 7200,
             "token_type": "Bearer",
-            "scope": auth_mod.DEFAULT_NOUS_SCOPE,
+            "scope": auth_mod.DEFAULT_OCADE_SCOPE,
         }
 
     monkeypatch.setattr(auth_mod, "_refresh_access_token", _fake_refresh_access_token)
-    monkeypatch.setattr(auth_nous, "_refresh_access_token", _fake_refresh_access_token)
+    monkeypatch.setattr(auth_ocade, "_refresh_access_token", _fake_refresh_access_token)
 
     caplog.set_level(logging.DEBUG, logger="ocade_cli.auth")
-    auth_mod.resolve_nous_runtime_credentials(
+    auth_mod.resolve_ocade_runtime_credentials(
         force_refresh=True,
     )
 
@@ -387,23 +387,23 @@ def test_nous_inference_auth_logs_do_not_include_secret_values(
     assert refreshed_token not in logged
     assert refresh_token not in logged
 
-def test_get_nous_auth_status_checks_credential_pool(tmp_path, monkeypatch):
-    """get_nous_auth_status() should find Nous credentials in the pool
-    even when the auth store has no Nous provider entry — this is the
+def test_get_ocade_auth_status_checks_credential_pool(tmp_path, monkeypatch):
+    """get_ocade_auth_status() should find OCADE credentials in the pool
+    even when the auth store has no OCADE provider entry — this is the
     case when login happened via the dashboard device-code flow which
     saves to the pool only.
     """
-    from ocade_cli.auth import get_nous_auth_status
+    from ocade_cli.auth import get_ocade_auth_status
 
     ocade_home = tmp_path / "ocade"
     ocade_home.mkdir(parents=True, exist_ok=True)
-    # Empty auth store — no Nous provider entry
+    # Empty auth store — no OCADE provider entry
     (ocade_home / "auth.json").write_text(json.dumps({
         "version": 1, "providers": {},
     }))
     monkeypatch.setenv("OCADE_HOME", str(ocade_home))
 
-    # Seed the credential pool with a Nous entry
+    # Seed the credential pool with a OCADE entry
     from agent.credential_pool import PooledCredential, load_pool
     pool = load_pool("nous")
     token = _invoke_jwt(seconds=3600)
@@ -423,15 +423,15 @@ def test_get_nous_auth_status_checks_credential_pool(tmp_path, monkeypatch):
     })
     pool.add_entry(entry)
 
-    status = get_nous_auth_status()
+    status = get_ocade_auth_status()
     assert status["logged_in"] is True
     assert "example.com" in str(status.get("portal_base_url", ""))
 
-def test_get_nous_auth_status_empty_returns_not_logged_in(tmp_path, monkeypatch):
-    """get_nous_auth_status() returns logged_in=False when both pool
+def test_get_ocade_auth_status_empty_returns_not_logged_in(tmp_path, monkeypatch):
+    """get_ocade_auth_status() returns logged_in=False when both pool
     and auth store are empty.
     """
-    from ocade_cli.auth import get_nous_auth_status
+    from ocade_cli.auth import get_ocade_auth_status
 
     ocade_home = tmp_path / "ocade"
     ocade_home.mkdir(parents=True, exist_ok=True)
@@ -440,17 +440,17 @@ def test_get_nous_auth_status_empty_returns_not_logged_in(tmp_path, monkeypatch)
     }))
     monkeypatch.setenv("OCADE_HOME", str(ocade_home))
 
-    status = get_nous_auth_status()
+    status = get_ocade_auth_status()
     assert status["logged_in"] is False
 
 
 # =============================================================================
-# _login_nous: "Skip (keep current)" must preserve prior provider + model
+# _login_ocade: "Skip (keep current)" must preserve prior provider + model
 # =============================================================================
 
 
-class TestLoginNousSkipKeepsCurrent:
-    """When a user runs `ocade model` → Nous Portal → Skip (keep current) after
+class TestLoginOcadeSkipKeepsCurrent:
+    """When a user runs `ocade model` → OCADE Managed → Skip (keep current) after
     a successful OAuth login, the prior provider and model MUST be preserved.
 
     Regression: previously, _update_config_for_provider was called
@@ -482,15 +482,15 @@ class TestLoginNousSkipKeepsCurrent:
         return ocade_home, config_path, auth_path
 
     def _patch_login_internals(self, monkeypatch, *, prompt_returns):
-        """Patch OAuth + model-list + prompt so _login_nous doesn't hit network."""
+        """Patch OAuth + model-list + prompt so _login_ocade doesn't hit network."""
         import ocade_cli.auth as auth_mod
-        from ocade_cli import auth_nous
+        from ocade_cli import auth_ocade
         import ocade_cli.models as models_mod
         from ocade_cli import models_pricing
-        import ocade_cli.nous_subscription as ns
+        import ocade_cli.ocade_subscription as ns
 
         fake_auth_state = {
-            "access_token": "fake-nous-token",
+            "access_token": "fake-ocade-token",
             "agent_key": "fake-agent-key",
             "inference_base_url": "https://inference-api.nousresearch.com",
             "portal_base_url": "https://portal.nousresearch.com",
@@ -498,11 +498,11 @@ class TestLoginNousSkipKeepsCurrent:
             "token_expires_at": 9999999999,
         }
         monkeypatch.setattr(
-            auth_mod, "_nous_device_code_login",
+            auth_mod, "_ocade_device_code_login",
             lambda **kwargs: dict(fake_auth_state),
         )
         monkeypatch.setattr(
-            auth_nous, "_nous_device_code_login",
+            auth_ocade, "_ocade_device_code_login",
             lambda **kwargs: dict(fake_auth_state),
         )
         monkeypatch.setattr(
@@ -512,25 +512,25 @@ class TestLoginNousSkipKeepsCurrent:
         monkeypatch.setattr(models_pricing, "get_pricing_for_provider", lambda p: {})
         free_tier_calls = []
 
-        def _check_nous_free_tier(**kwargs):
+        def _check_ocade_free_tier(**kwargs):
             free_tier_calls.append(kwargs)
 
-        monkeypatch.setattr(models_mod, "check_nous_free_tier", _check_nous_free_tier)
+        monkeypatch.setattr(models_mod, "check_ocade_free_tier", _check_ocade_free_tier)
         monkeypatch.setattr(
-            models_mod, "partition_nous_models_by_tier",
+            models_mod, "partition_ocade_models_by_tier",
             lambda ids, p, free_tier=False: (ids, []),
         )
         monkeypatch.setattr(ns, "prompt_enable_tool_gateway", lambda cfg: None)
         # Not a usage-window account, and no live portal read of the fake token.
         import ocade_cli.model_picker_usage as mpu
-        monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: None)
+        monkeypatch.setattr(mpu, "ocade_picker_usage", lambda **kw: None)
         return free_tier_calls
 
     def test_skip_keep_current_preserves_provider_and_model(self, tmp_path, monkeypatch):
-        """User picks Skip → config.yaml untouched, Nous creds still saved."""
+        """User picks Skip → config.yaml untouched, OCADE creds still saved."""
         import argparse
         import ocade_yaml as yaml
-        from ocade_cli.auth import PROVIDER_REGISTRY, _login_nous
+        from ocade_cli.auth import PROVIDER_REGISTRY, _login_ocade
 
         _ocade_home, config_path, auth_path = self._setup_home_with_openrouter(
             tmp_path, monkeypatch,
@@ -541,7 +541,7 @@ class TestLoginNousSkipKeepsCurrent:
             portal_url=None, inference_url=None, client_id=None, scope=None,
             no_browser=True, timeout=15.0, ca_bundle=None, insecure=False,
         )
-        _login_nous(args, PROVIDER_REGISTRY["nous"])
+        _login_ocade(args, PROVIDER_REGISTRY["nous"])
 
         # config.yaml model section must be unchanged
         cfg_after = yaml.safe_load(config_path.read_text())
@@ -549,19 +549,19 @@ class TestLoginNousSkipKeepsCurrent:
         assert cfg_after["model"]["default"] == "anthropic/claude-opus-4.6"
         assert "base_url" not in cfg_after["model"]
 
-        # auth.json: active_provider restored to openrouter, but Nous creds saved
+        # auth.json: active_provider restored to openrouter, but OCADE creds saved
         auth_after = json.loads(auth_path.read_text())
         assert auth_after["active_provider"] == "openrouter"
         assert "nous" in auth_after["providers"]
-        assert auth_after["providers"]["nous"]["access_token"] == "fake-nous-token"
+        assert auth_after["providers"]["nous"]["access_token"] == "fake-ocade-token"
         # Existing openrouter creds still intact
         assert auth_after["providers"]["openrouter"]["api_key"] == "sk-or-fake"
 
-    def test_picking_model_switches_to_nous(self, tmp_path, monkeypatch):
-        """User picks a Nous model → provider flips to nous with that model."""
+    def test_picking_model_switches_to_ocade(self, tmp_path, monkeypatch):
+        """User picks a OCADE model → provider flips to ocade with that model."""
         import argparse
         import ocade_yaml as yaml
-        from ocade_cli.auth import PROVIDER_REGISTRY, _login_nous
+        from ocade_cli.auth import PROVIDER_REGISTRY, _login_ocade
 
         _ocade_home, config_path, auth_path = self._setup_home_with_openrouter(
             tmp_path, monkeypatch,
@@ -574,7 +574,7 @@ class TestLoginNousSkipKeepsCurrent:
             portal_url=None, inference_url=None, client_id=None, scope=None,
             no_browser=True, timeout=15.0, ca_bundle=None, insecure=False,
         )
-        _login_nous(args, PROVIDER_REGISTRY["nous"])
+        _login_ocade(args, PROVIDER_REGISTRY["nous"])
 
         cfg_after = yaml.safe_load(config_path.read_text())
         assert cfg_after["model"]["provider"] == "nous"
@@ -585,10 +585,10 @@ class TestLoginNousSkipKeepsCurrent:
 
     def test_skip_with_no_prior_active_provider_clears_it(self, tmp_path, monkeypatch):
         """Fresh install (no prior active_provider) → Skip clears active_provider
-        instead of leaving it as nous."""
+        instead of leaving it as ocade."""
         import argparse
         import ocade_yaml as yaml
-        from ocade_cli.auth import PROVIDER_REGISTRY, _login_nous
+        from ocade_cli.auth import PROVIDER_REGISTRY, _login_ocade
 
         ocade_home = tmp_path / "ocade"
         ocade_home.mkdir(parents=True, exist_ok=True)
@@ -604,24 +604,24 @@ class TestLoginNousSkipKeepsCurrent:
             portal_url=None, inference_url=None, client_id=None, scope=None,
             no_browser=True, timeout=15.0, ca_bundle=None, insecure=False,
         )
-        _login_nous(args, PROVIDER_REGISTRY["nous"])
+        _login_ocade(args, PROVIDER_REGISTRY["nous"])
 
         auth_path = ocade_home / "auth.json"
         auth_after = json.loads(auth_path.read_text())
         # active_provider should NOT be set to "nous" after Skip
         assert auth_after.get("active_provider") in {None, ""}
-        # But Nous creds are still saved
+        # But OCADE creds are still saved
         assert "nous" in auth_after.get("providers", {})
 
 
 # =============================================================================
-# persist_nous_credentials: shared helper for CLI + web dashboard login paths
+# persist_ocade_credentials: shared helper for CLI + web dashboard login paths
 # =============================================================================
 
 
 def _full_state_fixture() -> dict:
-    """Shape of the dict returned by _nous_device_code_login /
-    refresh_nous_oauth_from_state. Used as helper input."""
+    """Shape of the dict returned by _ocade_device_code_login /
+    refresh_ocade_oauth_from_state. Used as helper input."""
     token = _invoke_jwt(seconds=3600)
     expires_at = _future_iso(3600)
     return {
@@ -644,7 +644,7 @@ def _full_state_fixture() -> dict:
         "tls": {"insecure": False, "ca_bundle": None},
     }
 
-def test_persist_nous_credentials_idempotent_no_duplicate_pool_entries(tmp_path, monkeypatch):
+def test_persist_ocade_credentials_idempotent_no_duplicate_pool_entries(tmp_path, monkeypatch):
     """Re-running persist must upsert — not accumulate duplicate device_code rows.
 
     Regression guard for the review comment on PR #11858: before normalisation,
@@ -654,7 +654,7 @@ def test_persist_nous_credentials_idempotent_no_duplicate_pool_entries(tmp_path,
     materialise the pool entry under the canonical ``device_code`` source, so
     two persists still leave the pool with exactly one row.
     """
-    from ocade_cli.auth import persist_nous_credentials, NOUS_DEVICE_CODE_SOURCE
+    from ocade_cli.auth import persist_ocade_credentials, OCADE_DEVICE_CODE_SOURCE
 
     ocade_home = tmp_path / "ocade"
     ocade_home.mkdir(parents=True, exist_ok=True)
@@ -664,14 +664,14 @@ def test_persist_nous_credentials_idempotent_no_duplicate_pool_entries(tmp_path,
     monkeypatch.setenv("OCADE_HOME", str(ocade_home))
 
     first = _full_state_fixture()
-    persist_nous_credentials(first)
+    persist_ocade_credentials(first)
 
     second = _full_state_fixture()
     second_token = _invoke_jwt(seconds=7200)
     second["access_token"] = second_token
     second["agent_key"] = second_token
     second["agent_key_expires_at"] = _future_iso(7200)
-    persist_nous_credentials(second)
+    persist_ocade_credentials(second)
 
     payload = json.loads((ocade_home / "auth.json").read_text())
 
@@ -679,10 +679,10 @@ def test_persist_nous_credentials_idempotent_no_duplicate_pool_entries(tmp_path,
     assert payload["providers"]["nous"]["access_token"] == second_token
     assert payload["providers"]["nous"]["agent_key"] == second_token
 
-    # credential_pool.nous has exactly one entry, carrying the latest agent_key
+    # credential_pool.ocade has exactly one entry, carrying the latest agent_key
     pool_entries = payload["credential_pool"]["nous"]
     assert len(pool_entries) == 1, pool_entries
-    assert pool_entries[0]["source"] == NOUS_DEVICE_CODE_SOURCE
+    assert pool_entries[0]["source"] == OCADE_DEVICE_CODE_SOURCE
     assert pool_entries[0]["agent_key"] == second_token
     # And no stray `manual:device_code` / `manual:dashboard_device_code` rows
     assert not any(
@@ -692,7 +692,7 @@ def test_persist_nous_credentials_idempotent_no_duplicate_pool_entries(tmp_path,
 def test_refresh_token_reuse_detection_surfaces_actionable_message():
     """Regression for #15099.
 
-    When the Nous Portal server returns ``invalid_grant`` with
+    When the OCADE Managed server returns ``invalid_grant`` with
     ``error_description`` containing "reuse detected", Ocade must surface an
     actionable message explaining that an external process consumed the
     refresh token.  The default opaque "Refresh token reuse detected; please
@@ -757,7 +757,7 @@ def test_refresh_token_exchange_error_classification(
     non-5xx body that carries no OAuth ``error`` code must not be treated as a dead grant --
     except a 401/403, which always means the refresh token itself was rejected, unless the
     403/429 carries ``x-vercel-mitigated`` (the edge firewall answered, not the Portal; #120602)."""
-    from ocade_cli.auth import _is_terminal_nous_refresh_error, _refresh_access_token
+    from ocade_cli.auth import _is_terminal_ocade_refresh_error, _refresh_access_token
 
     class _FakeResponse:
         def __init__(self):
@@ -785,7 +785,7 @@ def test_refresh_token_exchange_error_classification(
 
     assert exc_info.value.code == expected_code
     assert exc_info.value.relogin_required is expected_terminal
-    assert _is_terminal_nous_refresh_error(exc_info.value) is expected_terminal
+    assert _is_terminal_ocade_refresh_error(exc_info.value) is expected_terminal
     if expected_code in {"temporarily_unavailable", "upstream_blocked"}:
         assert exc_info.value.retryable is True
     if "Retry-After" in headers:
@@ -801,19 +801,19 @@ def test_refresh_token_exchange_error_classification(
     ],
     ids=["portal-503", "edge-deny-403", "edge-challenge-429"],
 )
-def test_runtime_refresh_503_preserves_nous_oauth_credentials(
+def test_runtime_refresh_503_preserves_ocade_oauth_credentials(
     tmp_path, monkeypatch, status_code, headers, json_body, expected_code
 ):
     """The real runtime resolver must not quarantine a still-valid refresh token or demand a
     re-login during a Portal outage (#120976) or a Vercel Security Checkpoint deny/challenge on
     the token endpoint (#120602)."""
     import ocade_cli.auth as auth_mod
-    from ocade_cli import auth_nous
+    from ocade_cli import auth_ocade
 
     ocade_home = tmp_path / "ocade"
     access_token = _invoke_jwt(seconds=3600)
     refresh_token = "refresh-still-valid"
-    _setup_nous_auth(
+    _setup_ocade_auth(
         ocade_home,
         access_token=access_token,
         refresh_token=refresh_token,
@@ -842,10 +842,10 @@ def test_runtime_refresh_503_preserves_nous_oauth_credentials(
         def post(self, *args, **kwargs):
             return _FakeResponse()
 
-    monkeypatch.setattr(auth_nous, "_nous_http_client", lambda *args: _FakeClient())
+    monkeypatch.setattr(auth_ocade, "_ocade_http_client", lambda *args: _FakeClient())
 
     with pytest.raises(AuthError) as exc_info:
-        auth_mod.resolve_nous_runtime_credentials(force_refresh=True)
+        auth_mod.resolve_ocade_runtime_credentials(force_refresh=True)
 
     state = auth_mod.get_provider_auth_state("nous")
     assert state["access_token"] == access_token
@@ -857,7 +857,7 @@ def test_runtime_refresh_503_preserves_nous_oauth_credentials(
 
 
 def test_refresh_token_exchange_sends_refresh_token_header():
-    """Nous refresh tokens must be sent in a header so sandbox proxies can
+    """OCADE refresh tokens must be sent in a header so sandbox proxies can
     substitute placeholder credentials without parsing form bodies.
     """
     from ocade_cli.auth import _refresh_access_token
@@ -897,7 +897,7 @@ def test_refresh_token_exchange_sends_refresh_token_header():
 
 
 # =============================================================================
-# Shared Nous token store — cross-profile persistence (Codex-style auto-import)
+# Shared OCADE token store — cross-profile persistence (Codex-style auto-import)
 # =============================================================================
 
 
@@ -905,7 +905,7 @@ def test_refresh_token_exchange_sends_refresh_token_header():
 def shared_store_env(tmp_path, monkeypatch):
     """Redirect OCADE_SHARED_AUTH_DIR to a tmp_path.
 
-    Required for every test that exercises the shared Nous store — the
+    Required for every test that exercises the shared OCADE store — the
     in-auth.py seat belt refuses to touch the real user's shared store
     under pytest, so tests that forget this fixture fail loudly instead
     of corrupting real state.
@@ -921,33 +921,33 @@ def test_shared_store_seat_belt_refuses_real_home_under_pytest(monkeypatch):
     redirect this store in a test must fail loudly instead of silently
     writing to the user's real ``~/.ocade/shared/`` across CI runs.
     """
-    from ocade_cli.auth import _nous_shared_store_path
+    from ocade_cli.auth import _ocade_shared_store_path
 
     monkeypatch.delenv("OCADE_SHARED_AUTH_DIR", raising=False)
 
-    with pytest.raises(RuntimeError, match="shared Nous auth store"):
-        _nous_shared_store_path()
+    with pytest.raises(RuntimeError, match="shared OCADE auth store"):
+        _ocade_shared_store_path()
 
 @pytest.mark.platforms("linux")
 def test_shared_store_write_and_read_roundtrip(shared_store_env):
     """Write → read must preserve refresh_token + OAuth URLs."""
     from ocade_cli.auth import (
-        _nous_shared_store_path,
-        _read_shared_nous_state,
-        _write_shared_nous_state,
+        _ocade_shared_store_path,
+        _read_shared_ocade_state,
+        _write_shared_ocade_state,
     )
 
     state = _full_state_fixture()
-    _write_shared_nous_state(state, renewal=False)
+    _write_shared_ocade_state(state, renewal=False)
 
-    path = _nous_shared_store_path()
+    path = _ocade_shared_store_path()
     assert path.is_file()
 
     # Permissions should be 0600 where the platform supports it.
     mode = path.stat().st_mode & 0o777
     assert mode == 0o600 or mode == 0o644  # 0o644 on platforms without chmod
 
-    loaded = _read_shared_nous_state()
+    loaded = _read_shared_ocade_state()
     assert loaded is not None
     assert loaded["refresh_token"] == "refresh-tok"
     assert loaded["access_token"] == state["access_token"]
@@ -963,30 +963,30 @@ def test_a_failed_shared_store_write_is_logged_as_a_warning(tmp_path, monkeypatc
     """A shared store that cannot be written silently disables cross-profile sharing (each profile
     then rotates its own refresh token and siblings revoke each other), so the failure must reach
     the default log level while the profile's own sign-in still lands."""
-    from ocade_cli.auth import _load_auth_store, persist_nous_credentials
+    from ocade_cli.auth import _load_auth_store, persist_ocade_credentials
 
     blocker = tmp_path / "not-a-dir"
     blocker.write_text("", encoding="utf-8")
     monkeypatch.setenv("OCADE_SHARED_AUTH_DIR", str(blocker / "shared"))
     monkeypatch.setenv("OCADE_HOME", str(tmp_path / "ocade"))
     with caplog.at_level(logging.WARNING, logger="ocade_cli.auth"):
-        persist_nous_credentials(_full_state_fixture())
+        persist_ocade_credentials(_full_state_fixture())
     assert _load_auth_store()["providers"]["nous"]["refresh_token"] == "refresh-tok"
-    assert any(r.levelno == logging.WARNING and "shared Nous auth store" in r.getMessage()
+    assert any(r.levelno == logging.WARNING and "shared OCADE auth store" in r.getMessage()
                for r in caplog.records)
 
 
-def test_persist_nous_credentials_mirrors_to_shared_store(
+def test_persist_ocade_credentials_mirrors_to_shared_store(
     tmp_path, monkeypatch, shared_store_env,
 ):
-    """persist_nous_credentials must populate BOTH per-profile auth.json
+    """persist_ocade_credentials must populate BOTH per-profile auth.json
     AND the shared store, so a future profile's `ocade auth add nous
     --type oauth` can one-tap import instead of redoing device-code.
     """
     from ocade_cli.auth import (
-        _nous_shared_store_path,
-        _read_shared_nous_state,
-        persist_nous_credentials,
+        _ocade_shared_store_path,
+        _read_shared_ocade_state,
+        persist_ocade_credentials,
     )
 
     ocade_home = tmp_path / "ocade"
@@ -996,29 +996,29 @@ def test_persist_nous_credentials_mirrors_to_shared_store(
     )
     monkeypatch.setenv("OCADE_HOME", str(ocade_home))
 
-    persist_nous_credentials(_full_state_fixture())
+    persist_ocade_credentials(_full_state_fixture())
 
     # Per-profile auth.json populated
     payload = json.loads((ocade_home / "auth.json").read_text())
     assert "nous" in payload.get("providers", {})
 
     # Shared store populated with the same refresh_token
-    shared = _read_shared_nous_state()
+    shared = _read_shared_ocade_state()
     assert shared is not None
     assert shared["refresh_token"] == "refresh-tok"
 
     # Shared file path lives under the tmp override, NOT the real home
-    assert str(_nous_shared_store_path()).startswith(str(shared_store_env))
+    assert str(_ocade_shared_store_path()).startswith(str(shared_store_env))
 
 def test_try_import_shared_rehydrates_on_success(shared_store_env, monkeypatch):
     """Happy path: stored refresh_token is accepted, forced refresh
     returns a fresh access_token JWT, and the returned dict has
-    every field persist_nous_credentials() needs.
+    every field persist_ocade_credentials() needs.
     """
     from ocade_cli import auth as auth_mod
-    from ocade_cli import auth_nous
+    from ocade_cli import auth_ocade
 
-    auth_mod._write_shared_nous_state(_full_state_fixture(), renewal=False)
+    auth_mod._write_shared_ocade_state(_full_state_fixture(), renewal=False)
     fresh_jwt = _invoke_jwt(seconds=7200)
 
     def _fake_refresh(state, **kwargs):
@@ -1032,10 +1032,10 @@ def test_try_import_shared_rehydrates_on_success(shared_store_env, monkeypatch):
             "agent_key_expires_at": _future_iso(7200),
         }
 
-    monkeypatch.setattr(auth_mod, "refresh_nous_oauth_from_state", _fake_refresh)
-    monkeypatch.setattr(auth_nous, "refresh_nous_oauth_from_state", _fake_refresh)
+    monkeypatch.setattr(auth_mod, "refresh_ocade_oauth_from_state", _fake_refresh)
+    monkeypatch.setattr(auth_ocade, "refresh_ocade_oauth_from_state", _fake_refresh)
 
-    result = auth_mod._try_import_shared_nous_state()
+    result = auth_mod._try_import_shared_ocade_state()
 
     assert result is not None
     assert result["access_token"] == fresh_jwt
@@ -1046,10 +1046,10 @@ def test_try_import_shared_rehydrates_on_success(shared_store_env, monkeypatch):
     assert result["client_id"] == "ocade-cli"
 
 class TestStalePortalBaseUrlMigration:
-    """_migrate_stale_nous_portal_url auto-corrects stale portal_base_url on load."""
+    """_migrate_stale_ocade_portal_url auto-corrects stale portal_base_url on load."""
 
     def test_migrates_stale_portal_url_on_load(self, tmp_path, monkeypatch):
-        from ocade_cli.auth import _load_auth_store, DEFAULT_NOUS_PORTAL_URL
+        from ocade_cli.auth import _load_auth_store, DEFAULT_OCADE_PORTAL_URL
 
         monkeypatch.setenv("OCADE_HOME", str(tmp_path))
         auth_file = tmp_path / "auth.json"
@@ -1066,19 +1066,19 @@ class TestStalePortalBaseUrlMigration:
         }))
 
         store = _load_auth_store(auth_file)
-        nous = store["providers"]["nous"]
-        assert nous["portal_base_url"] == DEFAULT_NOUS_PORTAL_URL
+        ocade = store["providers"]["nous"]
+        assert ocade["portal_base_url"] == DEFAULT_OCADE_PORTAL_URL
 
     def test_runtime_credentials_rejects_http_for_production_portal(
         self, tmp_path, monkeypatch,
     ):
         """An allowlisted production host is still unsafe over plain HTTP."""
         from ocade_cli import auth as auth_mod
-        from ocade_cli import auth_nous
+        from ocade_cli import auth_ocade
 
         ocade_home = tmp_path / "ocade"
         monkeypatch.setenv("OCADE_HOME", str(ocade_home))
-        _setup_nous_auth(
+        _setup_ocade_auth(
             ocade_home,
             access_token=_invoke_jwt(seconds=-60),
             refresh_token="valid-refresh",
@@ -1110,11 +1110,11 @@ class TestStalePortalBaseUrlMigration:
             auth_mod, "_refresh_access_token", _fake_refresh_access_token
         )
         monkeypatch.setattr(
-            auth_nous, "_refresh_access_token", _fake_refresh_access_token
+            auth_ocade, "_refresh_access_token", _fake_refresh_access_token
         )
 
-        auth_mod.resolve_nous_runtime_credentials()
-        assert refresh_calls == [auth_mod.DEFAULT_NOUS_PORTAL_URL]
+        auth_mod.resolve_ocade_runtime_credentials()
+        assert refresh_calls == [auth_mod.DEFAULT_OCADE_PORTAL_URL]
 
 
 # =============================================================================
@@ -1124,7 +1124,7 @@ class TestStalePortalBaseUrlMigration:
 
 def test_poll_for_token_timeout_raises_actionable_message():
     """The poll deadline must raise the CAPTCHA-aware guidance at the SOURCE,
-    so both the CLI login and the dashboard poller (web_server_oauth._nous_poller,
+    so both the CLI login and the dashboard poller (web_server_oauth._ocade_poller,
     which surfaces str(e) to the UI) inherit it."""
     import pytest
 
@@ -1160,15 +1160,15 @@ def test_poll_for_token_timeout_raises_actionable_message():
 def _run_device_login_with_portal_inference_url(monkeypatch, portal_inference_url):
     from ocade_cli import auth
 
-    monkeypatch.delenv("NOUS_INFERENCE_BASE_URL", raising=False)
+    monkeypatch.delenv("OCADE_INFERENCE_BASE_URL", raising=False)
     monkeypatch.setattr(auth, "_request_device_code", lambda **kw: {
         "verification_uri_complete": "https://portal.example/device?code=ABCD",
         "user_code": "ABCD-1234", "device_code": "dev", "expires_in": 600, "interval": 5})
     monkeypatch.setattr(auth, "_poll_for_token", lambda **kw: {
         "access_token": "t", "scope": "inference:invoke", "expires_in": 3600,
         "inference_base_url": portal_inference_url})
-    monkeypatch.setattr(auth, "refresh_nous_oauth_from_state", lambda state, **kw: state)
-    return auth._nous_device_code_login(open_browser=False, on_verification=lambda url, code: None)
+    monkeypatch.setattr(auth, "refresh_ocade_oauth_from_state", lambda state, **kw: state)
+    return auth._ocade_device_code_login(open_browser=False, on_verification=lambda url, code: None)
 
 
 def test_device_login_refuses_portal_inference_url_outside_allowlist(monkeypatch):
@@ -1207,7 +1207,7 @@ class TestDeviceCodeGrantLifetime:
         """The real refresh rebuilds the state field by field: the approval time must ride through it
         while the token clock moves, and a state without one must not gain one from obtained_at."""
         from ocade_cli import auth
-        from ocade_cli.auth_nous import refresh_nous_oauth_from_state
+        from ocade_cli.auth_ocade import refresh_ocade_oauth_from_state
         from tests.fakes.providers.catalog_oauth import make_jwt
 
         monkeypatch.setattr(auth, "_refresh_access_token", lambda **_kw: {
@@ -1216,10 +1216,10 @@ class TestDeviceCodeGrantLifetime:
                   "obtained_at": "2026-10-09T12:00:00+00:00"}
         granted = {**legacy, "grant_obtained_at": "2026-09-10T00:00:00+00:00"}
 
-        refreshed = refresh_nous_oauth_from_state(granted, force_refresh=True)
+        refreshed = refresh_ocade_oauth_from_state(granted, force_refresh=True)
         assert refreshed["grant_obtained_at"] == "2026-09-10T00:00:00+00:00"
         assert refreshed["obtained_at"] != granted["obtained_at"]
-        assert not refresh_nous_oauth_from_state(legacy, force_refresh=True).get("grant_obtained_at")
+        assert not refresh_ocade_oauth_from_state(legacy, force_refresh=True).get("grant_obtained_at")
 
     def test_a_refresh_adopts_the_portal_horizon_over_the_fixed_estimate(self, monkeypatch):
         """A Portal that reports ``refresh_token_expires_in`` (its horizon slides on rotation) is
@@ -1228,7 +1228,7 @@ class TestDeviceCodeGrantLifetime:
         from datetime import timedelta
 
         from ocade_cli import auth
-        from ocade_cli.auth_nous import nous_grant_expiring, refresh_nous_oauth_from_state
+        from ocade_cli.auth_ocade import ocade_grant_expiring, refresh_ocade_oauth_from_state
         from tests.fakes.providers.catalog_oauth import make_jwt
 
         payload = {"access_token": make_jwt("fresh"), "refresh_token": "r2", "expires_in": 3600,
@@ -1237,16 +1237,16 @@ class TestDeviceCodeGrantLifetime:
         approved = (datetime.now(UTC) - timedelta(days=28)).isoformat()
         state = {"access_token": "expired", "refresh_token": "r1", "scope": "inference:invoke",
                  "grant_obtained_at": approved}
-        assert nous_grant_expiring(state)
+        assert ocade_grant_expiring(state)
 
-        refreshed = refresh_nous_oauth_from_state(state, force_refresh=True)
+        refreshed = refresh_ocade_oauth_from_state(state, force_refresh=True)
         horizon = datetime.fromisoformat(refreshed["refresh_expires_at"])
         assert abs((horizon - datetime.now(UTC)) - timedelta(days=30)) < timedelta(minutes=1)
-        assert not nous_grant_expiring(refreshed)
+        assert not ocade_grant_expiring(refreshed)
         assert refreshed["grant_obtained_at"] == approved
 
         payload.pop("refresh_token_expires_in")
-        again = refresh_nous_oauth_from_state(refreshed, force_refresh=True)
+        again = refresh_ocade_oauth_from_state(refreshed, force_refresh=True)
         assert again["refresh_expires_at"] == refreshed["refresh_expires_at"]
 
     @pytest.mark.parametrize("reported", [10**12, 1e300, True, -5, "soon"])
@@ -1256,7 +1256,7 @@ class TestDeviceCodeGrantLifetime:
         Portal has already redeemed the old one, so losing the new one forces a re-login."""
         from datetime import timedelta
 
-        from ocade_cli import auth, auth_nous
+        from ocade_cli import auth, auth_ocade
         from tests.fakes.providers.catalog_oauth import make_jwt
 
         home = tmp_path / "ocade"
@@ -1265,8 +1265,8 @@ class TestDeviceCodeGrantLifetime:
         monkeypatch.setenv("OCADE_SHARED_AUTH_DIR", str(tmp_path / "shared"))
         horizon = (datetime.now(UTC) + timedelta(days=20)).isoformat()
         past = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
-        state = {"portal_base_url": auth.DEFAULT_NOUS_PORTAL_URL, "client_id": "ocade-cli",
-                 "token_type": "Bearer", "scope": auth.DEFAULT_NOUS_SCOPE,
+        state = {"portal_base_url": auth.DEFAULT_OCADE_PORTAL_URL, "client_id": "ocade-cli",
+                 "token_type": "Bearer", "scope": auth.DEFAULT_OCADE_SCOPE,
                  "access_token": make_jwt("old", ttl_s=-300), "refresh_token": "r1",
                  "obtained_at": past, "expires_at": past, "refresh_expires_at": horizon}
         (home / "auth.json").write_text(json.dumps(
@@ -1274,12 +1274,12 @@ class TestDeviceCodeGrantLifetime:
 
         def rotate(**_kw):
             return {"access_token": make_jwt("fresh"), "refresh_token": "r2", "expires_in": 3600,
-                    "token_type": "Bearer", "scope": auth.DEFAULT_NOUS_SCOPE,
+                    "token_type": "Bearer", "scope": auth.DEFAULT_OCADE_SCOPE,
                     "refresh_token_expires_in": reported}
 
         monkeypatch.setattr(auth, "_refresh_access_token", rotate)
-        monkeypatch.setattr(auth_nous, "_refresh_access_token", rotate)
-        auth.resolve_nous_access_token()
+        monkeypatch.setattr(auth_ocade, "_refresh_access_token", rotate)
+        auth.resolve_ocade_access_token()
         saved = json.loads((home / "auth.json").read_text())["providers"]["nous"]
         assert saved["refresh_token"] == "r2"
         assert saved["refresh_expires_at"] == horizon
@@ -1287,7 +1287,7 @@ class TestDeviceCodeGrantLifetime:
     def test_cli_status_command_prints_the_deadline(self, capsys, monkeypatch):
         """End-to-end through the command the issue names.
 
-        The status dict is not the deliverable; ``ocade auth status nous`` printing the
+        The status dict is not the deliverable; ``ocade auth status ocade`` printing the
         deadline is. An earlier draft added the keys to a snapshot the CLI never renders, so
         the dict alone could pass while the operator still saw only "logged in".
         """
@@ -1300,7 +1300,7 @@ class TestDeviceCodeGrantLifetime:
                  "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
                  "grant_obtained_at": granted.isoformat(), "scope": "openid profile email"}
         monkeypatch.setattr("ocade_cli.auth.get_provider_auth_state", lambda _p: state)
-        monkeypatch.setattr("ocade_cli.auth.resolve_nous_runtime_credentials", lambda: {
+        monkeypatch.setattr("ocade_cli.auth.resolve_ocade_runtime_credentials", lambda: {
             "base_url": "https://inference.nousresearch.com/v1", "expires_at": state["expires_at"],
             "source": "portal"})
         monkeypatch.setattr(auth_commands, "dispatch_plugin_auth", lambda *_a, **_k: False)

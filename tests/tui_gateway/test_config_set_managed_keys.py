@@ -63,7 +63,7 @@ def test_tui_persisting_model_pick_is_refused_before_anything_changes(homes, mon
     if managed:
         (homes.parent / "managed" / "config.yaml").write_text(managed)
         managed_scope.invalidate_managed_cache()
-    (homes / "config.yaml").write_text("model:\n  default: old/model\n  provider: nous\n  context_length: 4096\n")
+    (homes / "config.yaml").write_text("model:\n  default: old/model\n  provider: ocade\n  context_length: 4096\n")
     monkeypatch.setenv("OCADE_HOME", str(homes))
     monkeypatch.setattr("ocade_cli.model_switch.switch_model", lambda **kw: ModelSwitchResult(
         success=True, new_model="other/model", target_provider="openrouter", is_global=True))
@@ -129,7 +129,7 @@ def test_tui_queued_same_route_pick_keeps_a_pinned_context_length(homes, monkeyp
 def test_tui_queued_route_change_that_clears_a_pinned_context_length_is_refused_at_apply(homes, monkeypatch):
     """The resolved plan clears the pinned model.context_length: refused when the queued pick is applied,
     shown as the dropped-switch notice with the CLI's refusal text; nothing switched or saved."""
-    raw = "model:\n  default: old/model\n  provider: nous\n  context_length: 4096\n"
+    raw = "model:\n  default: old/model\n  provider: ocade\n  context_length: 4096\n"
     answer, session, swaps, notices = _queue_then_apply(homes, monkeypatch, raw, "other/model --global", {
         "new_model": "other/model", "target_provider": "openrouter"})
     assert answer["result"]["deferred"] is True, answer

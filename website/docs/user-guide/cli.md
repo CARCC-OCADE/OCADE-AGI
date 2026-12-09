@@ -9,7 +9,7 @@ description: "Master the OCADE terminal interface — commands, keybindings, per
 OCADE's CLI is a full terminal user interface (TUI) — not a web UI. It features multiline editing, slash-command autocomplete, conversation history, interrupt-and-redirect, and streaming tool output. Built for people who live in the terminal.
 
 :::tip First-time setup
-One command — `ocade setup --portal` — and you're ready to `ocade chat`. See [Nous Portal](../integrations/nous-portal.md).
+One command — `ocade setup --portal` — and you're ready to `ocade chat`. See [OCADE Managed](../integrations/ocade-portal.md).
 :::
 
 :::tip
@@ -34,7 +34,7 @@ ocade chat --query-file - < prompt.txt
 ocade chat --model "anthropic/claude-sonnet-4"
 
 # With a specific provider
-ocade chat --provider nous        # Use Nous Portal
+ocade chat --provider ocade        # Use OCADE Managed
 ocade chat --provider openrouter  # Force OpenRouter
 
 # With specific toolsets

@@ -1,7 +1,7 @@
 """``ocade import --keep-host``: restore a backup over an agent whose host set part of it up.
 
-A Ocade Cloud agent is provisioned by its platform: it is signed in to Nous Portal, its model and
-tools route through Nous, its dashboard is gated by the portal's OAuth client, and its scheduler is
+A Ocade Cloud agent is provisioned by its platform: it is signed in to OCADE Managed, its model and
+tools route through OCADE, its dashboard is gated by the portal's OAuth client, and its scheduler is
 tuned for the container. Replacing that agent with someone's local backup must bring over
 everything that makes the agent theirs (memory, persona, skills, conversations, jobs, settings, and
 their other API keys and logins) while the host-owned pieces stay as the host set them.
@@ -14,8 +14,8 @@ included), under the same ``exclusive_maintenance`` reservation, so nothing here
   destination's value (or stay absent); every other key comes from the archive. Written with the
   comment-preserving config writer onto the archive's own document.
 * The root home's ``.env``: names :func:`host_env_key` matches keep the destination's line.
-* ``auth.json`` at the root and at each ``profiles/<name>/``: the destination's Nous Portal rows
-  (``providers.nous``, the ``nous`` pool rows, ``active_provider`` when either side used ``nous``);
+* ``auth.json`` at the root and at each ``profiles/<name>/``: the destination's OCADE Managed rows
+  (``providers.nous``, the ``ocade`` pool rows, ``active_provider`` when either side used ``ocade``);
   every other provider comes from the archive. Merged under the auth-store lock against the live
   store, so a token refresh racing the restore is never rolled back.
 * A named profile's ``config.yaml`` and ``.env`` arrive whole: only the root home is the host's.
@@ -65,7 +65,7 @@ from ocade_cli.home_data_layout import HOME_ENV_FILES
 logger = logging.getLogger(__name__)
 
 # Top-level config.yaml sections the hosting platform provisions. Ocade Cloud seeds the model and
-# provider (Nous), the Nous tool gateway routing (web/image_gen/video_gen/tts/stt), the dashboard's
+# provider (OCADE), the OCADE tool gateway routing (web/image_gen/video_gen/tts/stt), the dashboard's
 # portal OAuth client (``dashboard.oauth``) and Web Access listener, and the container's scheduler and
 # session caps. Keep this ONE list: the import, its docs and the Desktop confirmation name this set.
 HOST_CONFIG_KEYS = (
@@ -74,12 +74,12 @@ HOST_CONFIG_KEYS = (
     "max_concurrent_sessions", "max_live_sessions",
 )
 
-# .env names the host provisions: the Nous sign-in and portal endpoints, the Tool Gateway, Ocade'
+# .env names the host provisions: the OCADE sign-in and portal endpoints, the Tool Gateway, Ocade'
 # own deployment switches, and the container's generated API server key (docker/stage2-hook.sh).
-_HOST_ENV_PREFIXES = ("NOUS_", "OCADE_", "TOOL_GATEWAY_")
+_HOST_ENV_PREFIXES = ("OCADE_", "OCADE_", "TOOL_GATEWAY_")
 _HOST_ENV_NAMES = frozenset({"API_SERVER_KEY"})
 
-_SHARED_NOUS_STORE = ("shared", "nous_auth.json")
+_SHARED_OCADE_STORE = ("shared", "nous_auth.json")
 # The machine's identity: a copy would make two installs report as one.
 _HOST_ROOT_FILES = frozenset({"install_id"})
 # The Webapp's sign-in state (its browser credential, native grants, the Portal callback): the
@@ -118,7 +118,7 @@ GATEWAY_DOWN_LINE = "Gateway did not start again: "
 # Inbound HTTP endpoints, not bots: two agents can serve them at once, and the API server is the host's.
 _NOT_BOTS = frozenset({"api_server", "webhook", "msgraph_webhook", "local"})
 _EXTERNAL = "_external/"
-_NOUS = "nous"
+_OCADE = "nous"
 
 
 class KeepHostRefused(RuntimeError):
@@ -170,20 +170,20 @@ def merge_config(archive_cfg: dict[str, Any], host_cfg: dict[str, Any]) -> dict[
 
 
 def merge_auth(archive_store: dict[str, Any], host_store: dict[str, Any]) -> dict[str, Any]:
-    """The archive's auth store with the destination's Nous Portal sign-in in place of its own."""
+    """The archive's auth store with the destination's OCADE Managed sign-in in place of its own."""
     merged = copy.deepcopy(archive_store)
     for section in ("providers", "credential_pool"):
         raw_ours = host_store.get(section)
         ours: dict[str, Any] = raw_ours if isinstance(raw_ours, dict) else {}
         theirs = merged.get(section)
         if not isinstance(theirs, dict):
-            if _NOUS not in ours:
+            if _OCADE not in ours:
                 continue
             theirs = merged[section] = {}
-        theirs.pop(_NOUS, None)
-        if _NOUS in ours:
-            theirs[_NOUS] = copy.deepcopy(ours[_NOUS])
-    if _NOUS in (merged.get("active_provider"), host_store.get("active_provider")):
+        theirs.pop(_OCADE, None)
+        if _OCADE in ours:
+            theirs[_OCADE] = copy.deepcopy(ours[_OCADE])
+    if _OCADE in (merged.get("active_provider"), host_store.get("active_provider")):
         merged["active_provider"] = host_store.get("active_provider")
     return merged
 
@@ -298,10 +298,10 @@ def kept_summary(root: Path) -> list[str]:
         return [f"  (this agent's settings could not be read: {exc})"]
     env = _live(root / ".env").decode("utf-8", "replace")
     names = sorted({n for n in map(_env_name, env.splitlines()) if n and host_env_key(n)})
-    signed_in = _NOUS in (store.get("providers") or {})
+    signed_in = _OCADE in (store.get("providers") or {})
     return [f"  config.yaml: {', '.join(k for k in HOST_CONFIG_KEYS if k in cfg) or '(none set here)'}",
             f"  .env: {', '.join(names) or '(none set here)'}",
-            f"  auth.json: {'its Nous Portal sign-in' if signed_in else '(not signed in to Nous Portal)'}"]
+            f"  auth.json: {'its OCADE Managed sign-in' if signed_in else '(not signed in to OCADE Managed)'}"]
 
 
 def create_undo_point(root: Path, external_members: tuple[str, ...] = ()) -> Optional[Path]:
@@ -449,7 +449,7 @@ class KeepHostImport:
     def skips(self, parts: tuple[str, ...]) -> bool:
         """Members the destination keeps its own copy of."""
         home = _home_parts(parts)
-        return (parts[-2:] == _SHARED_NOUS_STORE or (len(parts) == 1 and parts[0] in _HOST_ROOT_FILES)
+        return (parts[-2:] == _SHARED_OCADE_STORE or (len(parts) == 1 and parts[0] in _HOST_ROOT_FILES)
                 or parts == (_PROFILES_MANIFEST,)
                 or (len(parts) > 1 and parts[0] in _HOST_ROOT_DIRS)
                 or (parts[-1].endswith(".lock") and home[0] not in _CONTENT_TREES))

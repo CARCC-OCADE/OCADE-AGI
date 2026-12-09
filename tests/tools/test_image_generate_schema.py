@@ -102,7 +102,7 @@ class TestDynamicParamGating(unittest.TestCase):
         self.assertNotIn("upscale", props)
 
     def test_managed_krea_model_advertises_krea_edit_args_and_upscale(self):
-        """provider nous + a Krea model id is served by the Krea gateway, so the
+        """provider ocade + a Krea model id is served by the Krea gateway, so the
         schema must advertise what the Krea plugin declares, not the FAL catalog."""
         from plugins.image_gen.krea import KreaImageGenProvider
 
@@ -153,7 +153,7 @@ class TestDynamicParamGating(unittest.TestCase):
         # The tool and the plugin read the same stored selection, no env override needed.
         home = Path(os.environ["OCADE_HOME"])
         home.mkdir(parents=True, exist_ok=True)
-        (home / "config.yaml").write_text("image_gen:\n  provider: nous\n  model: krea-3\n")
+        (home / "config.yaml").write_text("image_gen:\n  provider: ocade\n  model: krea-3\n")
         props = _build_dynamic_image_schema()["parameters"]["properties"]
         cap = KreaImageGenProvider().capabilities()["max_reference_images"]
         self.assertIs(props["image_url"], ig._IMAGE_URL_PARAM)

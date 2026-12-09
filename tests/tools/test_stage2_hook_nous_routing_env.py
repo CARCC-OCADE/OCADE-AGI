@@ -1,6 +1,6 @@
-"""Regression tests for the stage2 Nous routing-override sync.
+"""Regression tests for the stage2 OCADE routing-override sync.
 
-Hosted deploys carry ``OCADE_PORTAL_BASE_URL`` / ``NOUS_INFERENCE_BASE_URL`` only in the container
+Hosted deploys carry ``OCADE_PORTAL_BASE_URL`` / ``OCADE_INFERENCE_BASE_URL`` only in the container
 environment. Under ``GATEWAY_MULTIPLEX_PROFILES`` both resolve through the profile secret scope
 (#108319 / #111809), built from ``<profile>/.env`` with no ``os.environ`` fallback, so stage2 must
 carry the container value into every served profile's ``.env`` — and take it out again when the
@@ -25,7 +25,7 @@ STAGE2_HOOK = REPO_ROOT / "docker" / "stage2-hook.sh"
 
 PORTAL = "https://portal.staging-nousresearch.com"
 INFERENCE = "https://stg-inference-api.nousresearch.com/v1"
-NAMES = ("OCADE_PORTAL_BASE_URL", "NOUS_PORTAL_BASE_URL", "NOUS_INFERENCE_BASE_URL")
+NAMES = ("OCADE_PORTAL_BASE_URL", "OCADE_PORTAL_BASE_URL", "OCADE_INFERENCE_BASE_URL")
 
 
 @pytest.fixture(scope="module")
@@ -36,7 +36,7 @@ def stage2_text() -> str:
 
 
 def _sync_block(text: str) -> str:
-    start = text.index("# --- Sync deploy-injected Nous routing overrides")
+    start = text.index("# --- Sync deploy-injected OCADE routing overrides")
     end = text.index("# .env holds API keys and secrets", start)
     return text[start:end]
 
@@ -76,14 +76,14 @@ def test_container_values_reach_home_and_every_profile_env(stage2_text: str, tmp
     (home / ".env").write_text("API_SERVER_KEY=abc\n")
     (home / "profiles" / "ops" / ".env").write_text("SLACK_BOT_TOKEN=xoxb-x\n")
 
-    result = _run_sync(stage2_text, home, {"OCADE_PORTAL_BASE_URL": PORTAL, "NOUS_PORTAL_BASE_URL": PORTAL,
-                                           "NOUS_INFERENCE_BASE_URL": INFERENCE})
+    result = _run_sync(stage2_text, home, {"OCADE_PORTAL_BASE_URL": PORTAL, "OCADE_PORTAL_BASE_URL": PORTAL,
+                                           "OCADE_INFERENCE_BASE_URL": INFERENCE})
 
     assert result.returncode == 0, result.stderr
     for env_file in (home / ".env", home / "profiles" / "work" / ".env", home / "profiles" / "ops" / ".env"):
         parsed = load_env_file(env_file)
-        assert parsed["OCADE_PORTAL_BASE_URL"] == parsed["NOUS_PORTAL_BASE_URL"] == PORTAL, env_file
-        assert parsed["NOUS_INFERENCE_BASE_URL"] == INFERENCE, env_file
+        assert parsed["OCADE_PORTAL_BASE_URL"] == parsed["OCADE_PORTAL_BASE_URL"] == PORTAL, env_file
+        assert parsed["OCADE_INFERENCE_BASE_URL"] == INFERENCE, env_file
         assert len(_assignments(env_file, "OCADE_PORTAL_BASE_URL")) == 1, env_file
     assert load_env_file(home / ".env")["API_SERVER_KEY"] == "abc"
     assert load_env_file(home / "profiles" / "ops" / ".env")["SLACK_BOT_TOKEN"] == "xoxb-x"
@@ -97,7 +97,7 @@ def test_container_wins_over_stale_line_then_idempotent_then_removed_when_unset(
     home = tmp_path / "home"
     home.mkdir()
     env_file = home / ".env"
-    env_file.write_text("OCADE_PORTAL_BASE_URL=https://portal.nousresearch.com\nNOUS_INFERENCE_BASE_URL=https://by-hand/v1\nOTHER=1\n")
+    env_file.write_text("OCADE_PORTAL_BASE_URL=https://portal.nousresearch.com\nOCADE_INFERENCE_BASE_URL=https://by-hand/v1\nOTHER=1\n")
 
     first = _run_sync(stage2_text, home, {"OCADE_PORTAL_BASE_URL": PORTAL})
     assert first.returncode == 0, first.stderr
@@ -120,7 +120,7 @@ def test_container_wins_over_stale_line_then_idempotent_then_removed_when_unset(
     parsed = load_env_file(env_file)
     assert _assignments(env_file, "OCADE_PORTAL_BASE_URL") == ["OCADE_PORTAL_BASE_URL=https://by-hand"], \
         "only the stage2-written line goes when the platform unsets it"
-    assert parsed["NOUS_INFERENCE_BASE_URL"] == "https://by-hand/v1", "a hand-set line is never touched"
+    assert parsed["OCADE_INFERENCE_BASE_URL"] == "https://by-hand/v1", "a hand-set line is never touched"
     assert parsed["OTHER"] == "1"
     assert "Removed OCADE_PORTAL_BASE_URL" in third.stdout
 

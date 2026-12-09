@@ -64,7 +64,7 @@ jobs:
           OCADE_E2E_PYTHON: ${{ steps.pm.outputs.python-path }}
           OPENROUTER_API_KEY: ''
           OPENAI_API_KEY: ''
-          NOUS_API_KEY: ''
+          OCADE_API_KEY: ''
           ANTHROPIC_API_KEY: ''
 
       # The Windows app the way electron-builder lays it out (no msix, unsigned): the packaged
@@ -95,7 +95,7 @@ jobs:
           OCADE_E2E_PYTHON: ${{ steps.pm.outputs.python-path }}
           OPENROUTER_API_KEY: ''
           OPENAI_API_KEY: ''
-          NOUS_API_KEY: ''
+          OCADE_API_KEY: ''
           ANTHROPIC_API_KEY: ''
 
       - name: Upload failure artifacts

@@ -344,9 +344,9 @@ class TestBuildApiKwargsAIGateway:
 
 
 
-class TestBuildApiKwargsNousPortal:
-    def test_includes_nous_product_tags(self, monkeypatch):
-        from agent.portal_tags import nous_portal_tags
+class TestBuildApiKwargsOcadePortal:
+    def test_includes_ocade_product_tags(self, monkeypatch):
+        from agent.portal_tags import ocade_portal_tags
         agent = _make_agent(
             monkeypatch,
             "nous",
@@ -356,7 +356,7 @@ class TestBuildApiKwargsNousPortal:
         messages = [{"role": "user", "content": "hi"}]
         kwargs = agent._build_api_kwargs(messages)
         extra = kwargs.get("extra_body", {})
-        assert extra.get("tags") == nous_portal_tags(session_id=agent.session_id)
+        assert extra.get("tags") == ocade_portal_tags(session_id=agent.session_id)
 
     @pytest.mark.parametrize("data_use,provider", [
         (None, None),
@@ -387,7 +387,7 @@ class TestBuildApiKwargsNousPortal:
         assert "provider" not in kwargs.get("extra_body", {})
         assert "data_use" not in kwargs["messages"][-1]
 
-    def test_auxiliary_nous_call_carrying_a_connector_result_asks_for_a_no_training_route(self):
+    def test_auxiliary_ocade_call_carrying_a_connector_result_asks_for_a_no_training_route(self):
         from agent.auxiliary_client import _build_call_kwargs
 
         messages = [{"role": "user", "content": "title this"},
@@ -678,7 +678,7 @@ class TestChatMessagesToResponsesInputMessageItems:
 
 
 
-# ── Chat completions response handling (OpenRouter/Nous) ─────────────────────
+# ── Chat completions response handling (OpenRouter/OCADE) ─────────────────────
 
 class TestBuildAssistantMessage:
     """Verify _build_assistant_message works for all provider response formats."""
@@ -756,21 +756,21 @@ class TestAuxiliaryClientProviderPriority:
         assert model == _OPENROUTER_MODEL
         assert "openrouter" in str(mock.call_args.kwargs["base_url"]).lower()
 
-    def test_nous_when_no_openrouter(self, monkeypatch):
+    def test_ocade_when_no_openrouter(self, monkeypatch):
         monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-        from agent.auxiliary_client import _NOUS_MODEL, get_text_auxiliary_client
-        nous_auth = {
+        from agent.auxiliary_client import _OCADE_MODEL, get_text_auxiliary_client
+        ocade_auth = {
             "access_token": _fake_invoke_jwt(),
             "scope": "inference:invoke",
         }
-        with patch("agent.auxiliary_client._read_nous_auth", return_value=nous_auth), \
+        with patch("agent.auxiliary_client._read_ocade_auth", return_value=ocade_auth), \
              patch("agent.auxiliary_client.OpenAI"), \
-             patch("ocade_cli.models.get_nous_recommended_aux_model", return_value=None):
+             patch("ocade_cli.models.get_ocade_recommended_aux_model", return_value=None):
             _client, model = get_text_auxiliary_client()
-        assert model == _NOUS_MODEL
+        assert model == _OCADE_MODEL
 
-    def test_custom_endpoint_when_no_nous(self, monkeypatch):
-        """Custom endpoint is used when no OpenRouter/Nous keys are available.
+    def test_custom_endpoint_when_no_ocade(self, monkeypatch):
+        """Custom endpoint is used when no OpenRouter/OCADE keys are available.
 
         Since the March 2026 config refactor, OPENAI_BASE_URL env var is no
         longer consulted — base_url comes from config.yaml via
@@ -779,7 +779,7 @@ class TestAuxiliaryClientProviderPriority:
         monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
         monkeypatch.setenv("OPENAI_API_KEY", "local-key")
         from agent.auxiliary_client import get_text_auxiliary_client
-        with patch("agent.auxiliary_client._read_nous_auth", return_value=None), \
+        with patch("agent.auxiliary_client._read_ocade_auth", return_value=None), \
              patch("agent.auxiliary_client._resolve_custom_runtime",
                    return_value=("http://localhost:1234/v1", "local-key", "openai-compatible")), \
              patch("agent.auxiliary_client.OpenAI") as mock:
@@ -799,7 +799,7 @@ class TestAuxiliaryClientProviderPriority:
         monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
         monkeypatch.delenv("OPENAI_API_KEY", raising=False)
         from agent.auxiliary_client import get_text_auxiliary_client
-        with patch("agent.auxiliary_client._read_nous_auth", return_value=None), \
+        with patch("agent.auxiliary_client._read_ocade_auth", return_value=None), \
              patch("agent.auxiliary_client._resolve_codex_credential_and_base",
                    return_value=("codex-tok", "https://chatgpt.com/backend-api/codex")), \
              patch("agent.auxiliary_client.OpenAI"):

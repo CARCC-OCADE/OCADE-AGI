@@ -1,10 +1,10 @@
-"""Home-channel warning before a served profile's Nous Portal sign-in runs out (#135518).
+"""Home-channel warning before a served profile's OCADE Managed sign-in runs out (#135518).
 
 A Portal whose device-code grant dies a fixed time after a human approved it, whatever the hourly
 token refreshes do, lets a headless gateway report itself healthy right up to the refused refresh
 that takes it down. A Portal that reports a sliding horizon keeps a refreshing gateway out of the
-window, so this only fires for a sign-in that really is about to die. ``ocade auth status nous`` now knows the deadline
-(``ocade_cli.auth_nous._apply_nous_grant_expiry``); this module tells the operator through the
+window, so this only fires for a sign-in that really is about to die. ``ocade auth status ocade`` now knows the deadline
+(``ocade_cli.auth_ocade._apply_ocade_grant_expiry``); this module tells the operator through the
 profile's home channels, once a day inside the warning window, while ``/login`` still works.
 """
 
@@ -26,7 +26,7 @@ logger = logging.getLogger("gateway.run")
 CHECK_INTERVAL_S = 3600.0
 # Per-profile record of the last day a warning reached a home channel, so a restart or the hourly
 # check never repeats it the same day. Keyed by the grant: a fresh sign-in starts over.
-_MARKER_NAME = "nous_grant_notice.json"
+_MARKER_NAME = "ocade_grant_notice.json"
 
 
 @dataclass(frozen=True)
@@ -68,15 +68,15 @@ def _message(status: dict[str, Any]) -> str:
     expires = _parse_iso_timestamp(status["grant_expires_at"]) or time.time()
     days = max(1, math.ceil((expires - time.time()) / 86400))
     when = datetime.fromtimestamp(expires, tz=UTC).strftime("%Y-%m-%d %H:%M UTC")
-    return t("gateway.nous_grant.expiring", when=when, days=days)
+    return t("gateway.ocade_grant.expiring", when=when, days=days)
 
 
 def _expiring_status() -> Optional[dict[str, Any]]:
-    """The bound profile's local Nous status when its grant is inside the warning window and still
+    """The bound profile's local OCADE status when its grant is inside the warning window and still
     usable (a quarantined grant is already dead: the sign-in path owns that message)."""
-    from ocade_cli.auth_nous import get_nous_auth_status_local
+    from ocade_cli.auth_ocade import get_ocade_auth_status_local
     from ocade_cli.auth import _parse_iso_timestamp
-    status = get_nous_auth_status_local()
+    status = get_ocade_auth_status_local()
     if not status.get("grant_expiring") or status.get("relogin_required") or not status.get("logged_in"):
         return None
     # An advance warning only: a deadline already behind us is the sign-in path's to report.
@@ -105,11 +105,11 @@ def due_notices(runner: Any) -> list[GrantNotice]:
                 notices.append(GrantNotice(None if name == primary else name, home, grant, day, _message(status),
                                            _delivered_today(home, grant, day)))
         except Exception:  # health: allow BLE001 -- one profile's unreadable auth store must not stop the others
-            logger.warning("Nous grant expiry check failed for profile %r", name, exc_info=True)
+            logger.warning("OCADE grant expiry check failed for profile %r", name, exc_info=True)
     return notices
 
 
-async def send_nous_grant_notices(runner: Any) -> None:
+async def send_ocade_grant_notices(runner: Any) -> None:
     """Deliver each due warning to its profile's home channels, under that profile's scope. Each channel
     is recorded only once it took the message, so one that was down gets it on a later pass that day."""
     import asyncio
@@ -122,7 +122,7 @@ async def send_nous_grant_notices(runner: Any) -> None:
         try:
             await _deliver(runner, notice, targets)
         except Exception:  # health: allow BLE001 -- one profile's failed delivery or marker write must not skip the rest
-            logger.warning("Nous grant expiry notice failed for profile %s", notice.profile or "default", exc_info=True)
+            logger.warning("OCADE grant expiry notice failed for profile %s", notice.profile or "default", exc_info=True)
 
 
 async def _deliver(runner: Any, notice: GrantNotice, targets: list) -> None:
@@ -134,7 +134,7 @@ async def _deliver(runner: Any, notice: GrantNotice, targets: list) -> None:
     homes = [(platform, home, transport) for profile, platform, _cfg, home, transport in targets
              if profile == notice.profile]
     if not homes:
-        logger.warning("Nous Portal sign-in for profile %s is about to expire and it has no reachable "
+        logger.warning("OCADE Managed sign-in for profile %s is about to expire and it has no reachable "
                        "home channel to warn: %s", notice.profile or "default", notice.message)
         return
     owed = [(platform, home, transport) for platform, home, transport in homes
@@ -146,10 +146,10 @@ async def _deliver(runner: Any, notice: GrantNotice, targets: list) -> None:
         for platform, home, transport in owed:
             async def send(platform=platform, home=home, transport=transport):
                 if await runner._send_home_channel_message(
-                        platform, home, transport, notice.message, "Nous grant expiry notice failed for %s:%s: %s"):
+                        platform, home, transport, notice.message, "OCADE grant expiry notice failed for %s:%s: %s"):
                     delivered.add(_target(platform, home))
             await present_notification(send, platform=platform)
     if delivered != notice.delivered:
         await asyncio.to_thread(mark_sent, notice, delivered)
-        logger.info("Warned %d home channel(s) that the Nous Portal sign-in for %s expires soon",
+        logger.info("Warned %d home channel(s) that the OCADE Managed sign-in for %s expires soon",
                     len(delivered - notice.delivered), notice.profile or "default")

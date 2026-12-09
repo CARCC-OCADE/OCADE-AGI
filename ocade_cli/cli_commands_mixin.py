@@ -1839,7 +1839,7 @@ class CLICommandsMixin(CLICommandsSessionToolsMixin, CLIHandoffMixin):
 
     # ---- /debug, /update, /voice, /wake ---------------------------------------------------
     def _handle_debug_command(self, cmd_original: str = ""):
-        """Handle /debug [upload|nous upload|local] (see ``ocade_cli.debug.run_debug_slash``)."""
+        """Handle /debug [upload|ocade upload|local] (see ``ocade_cli.debug.run_debug_slash``)."""
         from ocade_cli.debug import run_debug_slash
         run_debug_slash(cmd_original)
 

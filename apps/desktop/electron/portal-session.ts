@@ -23,13 +23,13 @@ interface CookieWindowOptions {
 
 type CookieWindowOutcome = 'landed' | 'closed' | 'timeout' | Error
 
-// Canonical Nous portal base URL, overridable for staging/dev. Mirrors the CLI
-// convention (ocade_cli/auth.py DEFAULT_NOUS_PORTAL_URL + the same env names)
+// Canonical OCADE portal base URL, overridable for staging/dev. Mirrors the CLI
+// convention (ocade_cli/auth.py DEFAULT_OCADE_PORTAL_URL + the same env names)
 // so a single override flips every Ocade surface to the same portal.
-const DEFAULT_NOUS_PORTAL_URL = 'https://portal.nousresearch.com'
+const DEFAULT_OCADE_PORTAL_URL = 'https://portal.nousresearch.com'
 
 export function resolvePortalBaseUrl() {
-  const raw = process.env.OCADE_PORTAL_BASE_URL || process.env.NOUS_PORTAL_BASE_URL || DEFAULT_NOUS_PORTAL_URL
+  const raw = process.env.OCADE_PORTAL_BASE_URL || process.env.OCADE_PORTAL_BASE_URL || DEFAULT_OCADE_PORTAL_URL
 
   return String(raw).trim().replace(/\/+$/, '')
 }

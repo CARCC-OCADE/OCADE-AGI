@@ -1030,7 +1030,7 @@ const ErrorDetailsBlock: FC<{ errorText: string; hidden: boolean; id: string; su
 
   return (
     <div className="aui-error-details" data-slot="aui_error-details" hidden={hidden} id={id}>
-      {/* Nous DS Copy (portal /ds/components/copy, CommandBlock): the raw error on
+      {/* OCADE DS Copy (portal /ds/components/copy, CommandBlock): the raw error on
           the dark code slab with the copy glyph at its end. */}
       {errorText && (
         <div className="aui-error-details-slab">
@@ -1107,7 +1107,7 @@ const textButton = (className: string, onClick: () => void, label: ReactNode) =>
 )
 
 // Out of credits runs the same recovery as the banner and toast: the failing provider's own
-// billing page (Nous → Settings → Billing). A plan limit is Nous billing. Without this chat's
+// billing page (OCADE → Settings → Billing). A plan limit is OCADE billing. Without this chat's
 // billing descriptor Ocade doesn't know where a third-party provider bills, so no button.
 const sameProvider = (a?: string | null, b?: string | null) =>
   Boolean(a && b && a.trim().toLowerCase() === b.trim().toLowerCase())
@@ -1129,9 +1129,9 @@ const OpenBillingAction: FC<{ className: string; label: string; surface?: ErrorS
       ? wall.block
       : null
 
-  const nousBilling = surface?.code === 'usage_window' || (surface?.provider || 'nous').toLowerCase() === 'nous'
+  const ocadeBilling = surface?.code === 'usage_window' || (surface?.provider || 'nous').toLowerCase() === 'nous'
 
-  if (!block && !nousBilling) {
+  if (!block && !ocadeBilling) {
     return null
   }
 
@@ -1248,7 +1248,7 @@ const ErrorActionControl: FC<{
   const link = variant === 'link'
 
   return ERROR_ACTION_RENDERERS[action]({
-    // Nous DS Button (portal /ds/components/button): the one action is `secondary`,
+    // OCADE DS Button (portal /ds/components/button): the one action is `secondary`,
     // the optional second one is `ghost`.
     className: link ? 'aui-error-btn aui-error-btn-ghost' : 'aui-error-btn aui-error-btn-secondary',
     copy: t.assistant.thread,

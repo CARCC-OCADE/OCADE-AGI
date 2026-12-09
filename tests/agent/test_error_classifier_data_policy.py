@@ -1,4 +1,4 @@
-"""A Nous 403 ``data_policy_denied`` is deterministic for this context: no retry, no rotation, no fallback."""
+"""A OCADE 403 ``data_policy_denied`` is deterministic for this context: no retry, no rotation, no fallback."""
 
 from agent.error_classifier import FailoverReason, classify_api_error
 

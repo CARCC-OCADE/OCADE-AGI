@@ -64,7 +64,7 @@ def _lookup_failure_reply(result) -> str | None:
     """The one /billing verdict for a billing lookup (credits view or subscription state): an outage →
     retry, a refused/missing credential → sign in again, else None (render the result). ``None`` is a
     crash inside the lookup, which is not a logout."""
-    from ocade_cli.nous_billing import BillingLookupFailure
+    from ocade_cli.ocade_billing import BillingLookupFailure
     if result is None or result.failure is BillingLookupFailure.RETRYABLE:
         return t("gateway.topup.billing_unreachable")
     return None if result.logged_in else t("gateway.credits.not_logged_in")
@@ -594,9 +594,9 @@ class GatewayStatusCommandsMixin:
         return "\n".join(lines)
 
     async def _handle_topup_command(self, event: MessageEvent) -> str:
-        """Handle /topup -- show the Nous balance and hand off to the portal. Does NOT charge, confirm,
+        """Handle /topup -- show the OCADE balance and hand off to the portal. Does NOT charge, confirm,
         or track payment (that happens in the browser; the next /topup shows the new balance)."""
-        from agent.account_usage_nous import build_credits_view
+        from agent.account_usage_ocade import build_credits_view
         view = await _quiet(lambda: asyncio.to_thread(build_credits_view, markdown=True))
         if (reply := _lookup_failure_reply(view)) is not None:
             return reply
@@ -732,14 +732,14 @@ class GatewayStatusCommandsMixin:
             render_account_usage_lines(account_snapshot, markdown=True) if account_snapshot else []
         )
 
-        # The Nous section (shared with CLI/TUI) after the provider's block, whenever Nous is signed in;
-        # its top-up lines only on a Nous route. Fail-open: never break /usage.
-        from agent.account_usage_nous import nous_usage_lines
-        from agent.billing_links import is_nous_inference_route
+        # The OCADE section (shared with CLI/TUI) after the provider's block, whenever OCADE is signed in;
+        # its top-up lines only on a OCADE route. Fail-open: never break /usage.
+        from agent.account_usage_ocade import ocade_usage_lines
+        from agent.billing_links import is_ocade_inference_route
         credits_state = getattr(agent, "_credits_state", None) if agent else None
-        nous_route = is_nous_inference_route(provider or "", base_url or "")
+        ocade_route = is_ocade_inference_route(provider or "", base_url or "")
         credits_lines = await _quiet(lambda: asyncio.to_thread(
-            nous_usage_lines, nous_route=nous_route, markdown=True, credits_state=credits_state), [])
+            ocade_usage_lines, ocade_route=ocade_route, markdown=True, credits_state=credits_state), [])
         # Window plans: a chat's /topup has no Keep going control, so point the setting at the Portal.
         from agent.plan_limits import portal_wording
         credits_lines = [portal_wording(line) for line in credits_lines]

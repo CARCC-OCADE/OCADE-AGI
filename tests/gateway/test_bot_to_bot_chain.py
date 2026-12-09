@@ -169,7 +169,7 @@ async def test_a_billing_or_auth_failure_holds_bot_turns_until_a_human_writes(mo
 
 
 def test_a_usage_window_limit_holds_bot_turns_only_until_its_reset(clock):
-    """A Nous usage-window 402 says when it resets: the hold ends then, with no human message.
+    """A OCADE usage-window 402 says when it resets: the hold ends then, with no human message.
     The result is the one the agent's billing path builds (``_billing_failure_result``)."""
     import time
 

@@ -38,7 +38,7 @@ const en: UsageStatsCopy = {
     title: 'Share usage stats?',
     body: 'Help improve your experience by sharing Ocade usage.',
     details: 'Details',
-    share: 'Share with Nous',
+    share: 'Share with OCADE',
     decline: 'No thanks',
     later: 'Move to notifications'
   },
@@ -63,14 +63,14 @@ const fr: UsageStatsCopy = {
     title: 'Partager les statistiques d’utilisation ?',
     body: 'Aidez à améliorer votre expérience en partageant votre utilisation de Ocade.',
     details: 'Détails',
-    share: 'Partager avec Nous',
+    share: 'Partager avec OCADE',
     decline: 'Non merci',
     later: 'Déplacer vers les notifications'
   },
   dialog: {
     title: 'Aidez à améliorer Ocade',
     intro:
-      'Partagez les statistiques d’utilisation pour nous aider à trouver les bugs et voir ce qui fonctionne. Vos discussions et vos fichiers ne sont jamais partagés.',
+      'Partagez les statistiques d’utilisation pour ocade aider à trouver les bugs et voir ce qui fonctionne. Vos discussions et vos fichiers ne sont jamais partagés.',
     sending:
       'Envoyées une fois par jour avec un identifiant aléatoire. Désactivez-les à tout moment dans les Réglages.',
     seeShared: 'Voir ce qui est partagé',
@@ -90,7 +90,7 @@ const de: UsageStatsCopy = {
     title: 'Nutzungsstatistiken teilen?',
     body: 'Helfen Sie, Ihr Erlebnis zu verbessern, indem Sie Ihre Ocade-Nutzung teilen.',
     details: 'Details',
-    share: 'Mit Nous teilen',
+    share: 'Mit OCADE teilen',
     decline: 'Nein, danke',
     later: 'In die Benachrichtigungen verschieben'
   },
@@ -116,7 +116,7 @@ const es: UsageStatsCopy = {
     title: '¿Compartir estadísticas de uso?',
     body: 'Ayuda a mejorar tu experiencia compartiendo el uso de Ocade.',
     details: 'Detalles',
-    share: 'Compartir con Nous',
+    share: 'Compartir con OCADE',
     decline: 'No, gracias',
     later: 'Mover a notificaciones'
   },
@@ -142,7 +142,7 @@ const ja: UsageStatsCopy = {
     title: '利用統計を共有しますか？',
     body: 'Ocade の利用状況を共有して、使い心地の改善にご協力ください。',
     details: '詳細',
-    share: 'Nous と共有する',
+    share: 'OCADE と共有する',
     decline: '共有しない',
     later: '通知に移動'
   },
@@ -168,7 +168,7 @@ const zh: UsageStatsCopy = {
     title: '分享使用统计？',
     body: '分享 Ocade 的使用情况，帮助改进你的体验。',
     details: '详情',
-    share: '分享给 Nous',
+    share: '分享给 OCADE',
     decline: '不用了',
     later: '移到通知'
   },
@@ -193,7 +193,7 @@ const zhHant: UsageStatsCopy = {
     title: '分享使用統計？',
     body: '分享 Ocade 的使用情況，協助改善你的體驗。',
     details: '詳情',
-    share: '分享給 Nous',
+    share: '分享給 OCADE',
     decline: '不用了',
     later: '移到通知'
   },
@@ -218,7 +218,7 @@ const ru: UsageStatsCopy = {
     title: 'Делиться статистикой использования?',
     body: 'Помогите сделать работу удобнее, поделившись статистикой использования Ocade.',
     details: 'Подробнее',
-    share: 'Делиться с Nous',
+    share: 'Делиться с OCADE',
     decline: 'Нет, спасибо',
     later: 'Перенести в уведомления'
   },
@@ -244,7 +244,7 @@ const ar: UsageStatsCopy = {
     title: 'مشاركة إحصاءات الاستخدام؟',
     body: 'ساعد في تحسين تجربتك بمشاركة استخدامك لـ Ocade.',
     details: 'التفاصيل',
-    share: 'المشاركة مع Nous',
+    share: 'المشاركة مع OCADE',
     decline: 'لا، شكرًا',
     later: 'نقل إلى الإشعارات'
   },

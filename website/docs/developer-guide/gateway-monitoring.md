@@ -399,7 +399,7 @@ What a report carries, and nothing else:
 | `status.gateway_state` | Lifecycle state code |
 | `status.gateway_exit_reason` | Bounded code or `null`, never free text |
 | `status.gateway_platforms` | Per platform key: `state` and, when one is set, `error_code` |
-| `status.nous_session_valid` | `valid`, `terminal` or `unknown`; absent when the gateway could not read it |
+| `status.ocade_session_valid` | `valid`, `terminal` or `unknown`; absent when the gateway could not read it |
 
 `status` is the form an unverified `/api/status` caller already gets, cut down to
 these fields. Platform keys are the ones that endpoint shows: `<platform>`, or

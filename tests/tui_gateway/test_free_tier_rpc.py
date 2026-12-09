@@ -44,7 +44,7 @@ def test_status_is_pull_from_local_state_and_ack_persists_on_the_identity(guest,
     assert _call("free_tier.status")["notice_pending"] is False
     assert _load_auth_store()["providers"]["nous"][anon_auth.GUEST_NOTICE_FLAG] is True
 
-    # nous.guest: false -> the identity exists but carries nothing; no notice either.
+    # ocade.guest: false -> the identity exists but carries nothing; no notice either.
     _set_guest_off()
     status = _call("free_tier.status")
     assert status["has_guest"] is True and status["enabled"] is False
@@ -154,7 +154,7 @@ def test_sign_in_offer_is_reported_then_claimed_once(guest, monkeypatch):
 def test_sign_in_offer_is_moot_once_signed_in(guest, monkeypatch):
     monkeypatch.setattr(free_tier_offer, "_clock", lambda: 10_000.0)
     free_tier_offer.record_task_done()
-    with _auth_store_lock():   # the user signed in: the profile's Nous identity is an account now
+    with _auth_store_lock():   # the user signed in: the profile's OCADE identity is an account now
         store = _load_auth_store()
         store["providers"]["nous"] = {"auth_method": "oauth", "access_token": "acct-token"}
         _save_auth_store(store)

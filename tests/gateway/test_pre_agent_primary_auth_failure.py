@@ -19,7 +19,7 @@ _FALLBACK = {"provider": "anthropic", "model": "claude-sonnet-5", "api_key": "k"
 
 def _primary_auth_fails(**kw):
     if kw.get("requested") is None:  # the primary, resolved from config.yaml
-        raise AuthError("No access token found for Nous Portal", provider="nous")
+        raise AuthError("No access token found for OCADE Managed", provider="nous")
     return dict(_FALLBACK)
 
 
@@ -81,7 +81,7 @@ def test_another_chats_resolution_on_another_thread_keeps_this_turns_primary_fai
 
 def test_a_route_replaced_after_resolution_drops_the_primary_failure():
     """``/model --once`` moves this turn to another provider: the backup the failure names is not the
-    route that runs, so a failure of that route must not tell the user to sign in to Nous."""
+    route that runs, so a failure of that route must not tell the user to sign in to OCADE."""
     runner = _runner_with_real_runtime_resolution()
 
     def once_to_openrouter(_turn, _policy, model, runtime_kwargs):

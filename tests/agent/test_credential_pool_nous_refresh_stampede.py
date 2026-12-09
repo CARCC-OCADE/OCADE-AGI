@@ -1,18 +1,18 @@
-"""Concurrent Nous 401 recovery must not stampede the shared OAuth grant.
+"""Concurrent OCADE 401 recovery must not stampede the shared OAuth grant.
 
-Sep 2 2026 incident: ~120 subagent processes shared one Nous OAuth pool entry
+Sep 2 2026 incident: ~120 subagent processes shared one OCADE OAuth pool entry
 whose access token hit its hourly expiry. Every process got a 401, every
 process force-refreshed, and each rotation invalidated the token a sibling had
 just adopted — 81 refreshes and ~540 401s in eight minutes. Processes that
-lost the auth-store flock race had their only entry benched ("matched no nous
+lost the auth-store flock race had their only entry benched ("matched no ocade
 entry ... pool size 0") and surfaced the 401 to the user as "out of funds".
 
 Two invariants pinned here:
 
-1. ``resolve_nous_runtime_credentials(force_refresh=True, stale_access_token=X)``
+1. ``resolve_ocade_runtime_credentials(force_refresh=True, stale_access_token=X)``
    does NOT POST a refresh when the store already holds a usable token that
    is not X — a peer already rotated; adopt it.
-2. A lock-timeout during a pool-level Nous refresh leaves the entry
+2. A lock-timeout during a pool-level OCADE refresh leaves the entry
    untouched instead of marking it exhausted.
 """
 
@@ -20,21 +20,21 @@ import json
 import logging
 
 import ocade_cli.auth as auth_mod
-from ocade_cli import auth_nous
+from ocade_cli import auth_ocade
 from agent.credential_pool import CredentialPool, PooledCredential
 
-from tests.ocade_cli.test_auth_nous_provider import _invoke_jwt, _setup_nous_auth
+from tests.ocade_cli.test_auth_ocade_provider import _invoke_jwt, _setup_ocade_auth
 
 
 def test_forced_refresh_adopts_peer_rotation_instead_of_reposting(tmp_path, monkeypatch):
     ocade_home = tmp_path / "ocade"
     peer_token = _invoke_jwt(seconds=3600)
     failed_token = _invoke_jwt(seconds=3000)  # what THIS process still holds
-    _setup_nous_auth(
+    _setup_ocade_auth(
         ocade_home,
         access_token=peer_token,
         refresh_token="rt-after-peer-rotation",
-        scope=auth_mod.DEFAULT_NOUS_SCOPE,
+        scope=auth_mod.DEFAULT_OCADE_SCOPE,
         expires_at=auth_mod.datetime.fromtimestamp(
             auth_mod.time.time() + 3600, tz=auth_mod.timezone.utc
         ).isoformat(),
@@ -51,13 +51,13 @@ def test_forced_refresh_adopts_peer_rotation_instead_of_reposting(tmp_path, monk
             "refresh_token": "rt-should-not-happen",
             "expires_in": 7200,
             "token_type": "Bearer",
-            "scope": auth_mod.DEFAULT_NOUS_SCOPE,
+            "scope": auth_mod.DEFAULT_OCADE_SCOPE,
         }
 
     monkeypatch.setattr(auth_mod, "_refresh_access_token", _fake_refresh_access_token)
-    monkeypatch.setattr(auth_nous, "_refresh_access_token", _fake_refresh_access_token)
+    monkeypatch.setattr(auth_ocade, "_refresh_access_token", _fake_refresh_access_token)
 
-    creds = auth_mod.resolve_nous_runtime_credentials(
+    creds = auth_mod.resolve_ocade_runtime_credentials(
         force_refresh=True, stale_access_token=failed_token
     )
 
@@ -65,18 +65,18 @@ def test_forced_refresh_adopts_peer_rotation_instead_of_reposting(tmp_path, monk
     assert creds["api_key"] == peer_token
 
     # Same call WITHOUT the hint keeps the pre-existing force semantics.
-    auth_mod.resolve_nous_runtime_credentials(force_refresh=True)
+    auth_mod.resolve_ocade_runtime_credentials(force_refresh=True)
     assert posts == ["rt-after-peer-rotation"]
 
 
-def test_lock_timeout_during_nous_refresh_does_not_bench_entry(monkeypatch, caplog):
+def test_lock_timeout_during_ocade_refresh_does_not_bench_entry(monkeypatch, caplog):
     entry = PooledCredential(
         id="267aed",
         provider="nous",
         auth_type="oauth",
         access_token=_invoke_jwt(seconds=3600),
         refresh_token="rt",
-        label="test@nous",
+        label="test@ocade",
         source="device_code",
         priority=0,
     )
@@ -89,14 +89,14 @@ def test_lock_timeout_during_nous_refresh_does_not_bench_entry(monkeypatch, capl
     pool._unmatched_rotation_streak = 0
     pool.provider = "nous"
 
-    monkeypatch.setattr(pool, "_sync_nous_entry_from_auth_store", lambda e: e)
+    monkeypatch.setattr(pool, "_sync_ocade_entry_from_auth_store", lambda e: e)
     monkeypatch.setattr(pool, "_persist", lambda *a, **k: None)
 
     def _busy(*a, **k):
         raise TimeoutError("Timed out waiting for auth store lock")
 
-    monkeypatch.setattr(auth_mod, "resolve_nous_runtime_credentials", _busy)
-    monkeypatch.setattr(auth_nous, "resolve_nous_runtime_credentials", _busy)
+    monkeypatch.setattr(auth_mod, "resolve_ocade_runtime_credentials", _busy)
+    monkeypatch.setattr(auth_ocade, "resolve_ocade_runtime_credentials", _busy)
 
     result = pool._refresh_entry_impl(entry, force=True)
 
@@ -126,9 +126,9 @@ def test_agent_401_refresh_passes_failed_bearer_as_stale_hint(monkeypatch):
         seen.update(kwargs)
         return {"api_key": "fresh", "base_url": agent.base_url}
 
-    monkeypatch.setattr(auth_mod, "resolve_nous_runtime_credentials", _fake_resolve)
-    monkeypatch.setattr(auth_nous, "resolve_nous_runtime_credentials", _fake_resolve)
+    monkeypatch.setattr(auth_mod, "resolve_ocade_runtime_credentials", _fake_resolve)
+    monkeypatch.setattr(auth_ocade, "resolve_ocade_runtime_credentials", _fake_resolve)
 
-    assert agent._try_refresh_nous_client_credentials(force=True) is True
+    assert agent._try_refresh_ocade_client_credentials(force=True) is True
     assert seen["force_refresh"] is True
     assert seen["stale_access_token"] == "jwt-that-just-401d"

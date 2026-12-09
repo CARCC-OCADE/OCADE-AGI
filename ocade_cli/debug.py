@@ -129,7 +129,7 @@ _PRIVACY_NOTICE = """\
 
 It contains NO log lines, message text, user names/IDs, paths or config
 values. Full (secret-redacted) logs are never sent to the public paste: use
-`ocade debug share --nous` to send them to private Nous storage instead.
+`ocade debug share --ocade` to send them to private OCADE storage instead.
 
 Pastes auto-delete after 6 hours. If paste.rs is unreachable the upload
 falls back to dpaste.com, which keeps it for the --expire window
@@ -142,7 +142,7 @@ _GATEWAY_PRIVACY_NOTICE = (
     "⚠️ **Privacy notice:** This uploads an allowlisted debug summary (versions, platform and "
     "toolset names, config key names, error counts) to a public paste service. It contains no "
     "log lines or message text; full logs go only to private storage via "
-    "`ocade debug share --nous` from the CLI.\n"
+    "`ocade debug share --ocade` from the CLI.\n"
     "Pastes auto-delete after 6 hours (dpaste.com fallback pastes: kept for "
     "1 day, cannot be deleted).")
 
@@ -422,8 +422,8 @@ def collect_debug_report(
     return buf.getvalue()
 
 
-# Nous-S3 envelope format id; the discord-support viewer keys off it.
-_NOUS_BUNDLE_FORMAT = "ocade-debug-share/1"
+# OCADE-S3 envelope format id; the discord-support viewer keys off it.
+_OCADE_BUNDLE_FORMAT = "ocade-debug-share/1"
 
 
 def collect_share_bundle(log_lines: int = 200, redact: bool = True) -> dict[str, str]:
@@ -446,10 +446,10 @@ def collect_share_bundle(log_lines: int = 200, redact: bool = True) -> dict[str,
     return bundle
 
 
-def build_nous_bundle(bundle: dict[str, str], redact: bool = True) -> bytes:
-    """Gzip a :func:`collect_share_bundle` mapping into the Nous envelope (shape parsed by the
+def build_ocade_bundle(bundle: dict[str, str], redact: bool = True) -> bytes:
+    """Gzip a :func:`collect_share_bundle` mapping into the OCADE envelope (shape parsed by the
     discord-support viewer — keep it stable)."""
-    envelope = {"format": _NOUS_BUNDLE_FORMAT, "redacted": bool(redact),
+    envelope = {"format": _OCADE_BUNDLE_FORMAT, "redacted": bool(redact),
                 "created": datetime.datetime.now(datetime.UTC).isoformat(),
                 "files": bundle}
     return gzip.compress(json.dumps(envelope).encode("utf-8"))
@@ -472,7 +472,7 @@ def build_debug_share(
 
     Shared by ``ocade debug share`` and the dashboard ``POST /api/ops/debug-share``. The public
     paste never carries log text (#46006), so ``redact`` has nothing to act on here and the result
-    always reports ``redacted=True``; full logs go only through ``--nous``. Blocking network I/O —
+    always reports ``redacted=True``; full logs go only through ``--ocade``. Blocking network I/O —
     callers inside an event loop must run it in a worker thread.
     """
     from ocade_cli.debug_summary import collect_public_summary
@@ -534,10 +534,10 @@ def run_debug_share(args):
         return
 
     if getattr(args, "nous", False):
-        return _run_debug_share_nous(args, log_lines=log_lines, redact=redact)
+        return _run_debug_share_ocade(args, log_lines=log_lines, redact=redact)
     print(_PRIVACY_NOTICE)
     if not redact:
-        print("Note: --no-redact only affects --nous; the public summary never carries log text.\n")
+        print("Note: --no-redact only affects --ocade; the public summary never carries log text.\n")
     if not _confirm_upload(args):
         return
     print("Collecting debug summary...\nUploading...")
@@ -569,12 +569,12 @@ def run_debug_share(args):
         print(_FULL_LOGS_HINT)
 
 
-_FULL_LOGS_HINT = ("If support needs the full logs, run `ocade debug share --nous` "
-                   "(private Nous storage, not a public paste).")
+_FULL_LOGS_HINT = ("If support needs the full logs, run `ocade debug share --ocade` "
+                   "(private OCADE storage, not a public paste).")
 
 
-_NOUS_PRIVACY_NOTICE = """\
-⚠️  --nous: This uploads your debug bundle to Nous-INTERNAL storage (AWS S3),
+_OCADE_PRIVACY_NOTICE = """\
+⚠️  --nous: This uploads your debug bundle to OCADE-INTERNAL storage (AWS S3),
     NOT a public paste service. The following is included:
   • System info (OS, Python/Ocade version, provider, which API keys are
     configured — NOT the actual keys)
@@ -583,7 +583,7 @@ _NOUS_PRIVACY_NOTICE = """\
     update.log and desktop-update-handoff.log when present (update/hand-off
     output — the root cause of update failures)
 
-  • The bundle is viewable only by Nous staff (and allowlisted Discord mods)
+  • The bundle is viewable only by OCADE staff (and allowlisted Discord mods)
     via a Google-login-gated viewer.
   • It is NOT a public paste — there is no public URL to the contents.
   • It auto-deletes after 14 days.
@@ -591,31 +591,31 @@ _NOUS_PRIVACY_NOTICE = """\
 
 
 def run_debug_slash(cmd_original: str = "") -> None:
-    """The classic CLI / TUI ``/debug [upload|nous [upload]|local]``: uploads only on ``upload``.
+    """The classic CLI / TUI ``/debug [upload|ocade [upload]|local]``: uploads only on ``upload``.
 
-    Bare ``/debug`` / ``/debug nous`` print the privacy notice and upload nothing; adding
-    ``upload`` sends to the public paste (or Nous-internal storage with ``nous``); ``local``
+    Bare ``/debug`` / ``/debug ocade`` print the privacy notice and upload nothing; adding
+    ``upload`` sends to the public paste (or OCADE-internal storage with ``ocade``); ``local``
     renders to stdout and wins over everything else (never touches the network).
     """
     words = {w.lower() for w in cmd_original.split()[1:]}
     local = "local" in words
-    nous = "nous" in words and not local
+    ocade = "nous" in words and not local
     if not local and ("upload" not in words or words - {"upload", "nous"}):
         # The notice must come BEFORE anything leaves the machine: a bare /debug is a request
-        # for the report, not consent to publish it (#94876). Only `upload` [+ `nous`] consents,
+        # for the report, not consent to publish it (#94876). Only `upload` [+ `ocade`] consents,
         # so a refusal that contains the word (`/debug do not upload`) is not consent.
-        print(_NOUS_PRIVACY_NOTICE if nous else _PRIVACY_NOTICE)
-        print(f"Nothing was uploaded. Run `/debug {'nous upload' if nous else 'upload'}` to upload, "
+        print(_OCADE_PRIVACY_NOTICE if ocade else _PRIVACY_NOTICE)
+        print(f"Nothing was uploaded. Run `/debug {'ocade upload' if ocade else 'upload'}` to upload, "
               "or `/debug local` to view the report without uploading.")
         return
     # The explicit `upload` word is the consent (yes=True); input() would hang in prompt_toolkit.
-    run_debug_share(SimpleNamespace(lines=200, expire=1, local=local, nous=nous, yes=True))
+    run_debug_share(SimpleNamespace(lines=200, expire=1, local=local, ocade=ocade, yes=True))
 
 
-def _run_debug_share_nous(args, *, log_lines: int, redact: bool) -> None:
-    """``ocade debug share --nous``: gzip the same bundle into the Nous envelope → Nous-S3."""
-    from ocade_cli.diagnostics_upload import share_to_nous
-    print(_NOUS_PRIVACY_NOTICE)
+def _run_debug_share_ocade(args, *, log_lines: int, redact: bool) -> None:
+    """``ocade debug share --ocade``: gzip the same bundle into the OCADE envelope → OCADE-S3."""
+    from ocade_cli.diagnostics_upload import share_to_ocade
+    print(_OCADE_PRIVACY_NOTICE)
     if not _confirm_upload(args):
         return
     if not redact:
@@ -625,30 +625,30 @@ def _run_debug_share_nous(args, *, log_lines: int, redact: bool) -> None:
     bundle = collect_share_bundle(log_lines=log_lines, redact=redact)
     if redact:
         logger.info("ocade debug share --nous: applied force-mode redaction before upload")
-    print("Uploading to Nous diagnostics storage...")
+    print("Uploading to OCADE diagnostics storage...")
     try:
-        res = share_to_nous(build_nous_bundle(bundle, redact=redact))
+        res = share_to_ocade(build_ocade_bundle(bundle, redact=redact))
     except Exception as exc:
         from pm.network import edge_block
 
         error = redact_debug_support_text(exc)
-        cause = edge_block(exc) or "The Nous diagnostics service may be unavailable or not yet provisioned"
-        print(f"\nNous upload failed: {error}\n\n{cause}.\n"
+        cause = edge_block(exc) or "The OCADE diagnostics service may be unavailable or not yet provisioned"
+        print(f"\nOcade upload failed: {error}\n\n{cause}.\n"
               "Run `ocade debug share --local` to print the report instead, "
               "or `ocade debug share` to upload to a public paste service.\n", file=sys.stderr)
         sys.exit(1)
     view_url = res.get("viewUrl") or res.get("view_url")
     expires_at = res.get("expiresAt") or res.get("expires_at")
-    print("\nDebug bundle uploaded to Nous (private):")
+    print("\nDebug bundle uploaded to OCADE (private):")
     print(f"  View URL  {view_url}" if view_url
           else f"  (no view URL returned; upload id: {res.get('id', '?')})")
     print(f"\n⏱  Auto-deletes at {expires_at} (14-day retention)." if expires_at
           else "\n⏱  Auto-deletes after 14 days.")
-    print("\nShare this private link with the Nous team — only Nous staff "
+    print("\nShare this private link with the OCADE team — only OCADE staff "
           "(via Google login) can open it.\n"
           "\nPick up the discussion in:\n"
           "  GitHub Issues        https://github.com/Carcc/ocade-agent/issues\n"
-          "  Nous Portal Support  https://portal.nousresearch.com/help\n"
+          "  OCADE Managed Support  https://portal.nousresearch.com/help\n"
           "  Discord              https://discord.gg/Carcc")
 
 
@@ -690,16 +690,16 @@ _DEBUG_USAGE = """\
 Usage: ocade debug <command>
 
 Commands:
-  share    Upload an allowlisted debug summary to a public paste (full logs: --nous)
+  share    Upload an allowlisted debug summary to a public paste (full logs: --ocade)
   delete   Delete a previously uploaded paste
 
 Options (share):
-  --lines N    Log lines per file in the --nous / --local report (default: 200)
+  --lines N    Log lines per file in the --ocade / --local report (default: 200)
   --expire N   dpaste.com fallback retention in days (default: 1)
   --local      Print report locally instead of uploading
-  --nous       Upload to Nous-internal storage (private, staff-only,
+  --ocade       Upload to OCADE-internal storage (private, staff-only,
                auto-deletes in 14 days) instead of a public paste
-  --no-redact  Disable secret redaction of --nous / --local logs (default: redact)
+  --no-redact  Disable secret redaction of --ocade / --local logs (default: redact)
 
 Options (delete):
   <url> ...    One or more paste URLs to delete"""

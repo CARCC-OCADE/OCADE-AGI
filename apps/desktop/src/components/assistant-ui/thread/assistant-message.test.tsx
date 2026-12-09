@@ -158,7 +158,7 @@ function oauthExpiredMessage(): ThreadMessage {
           code: 'auth',
           layer: 'auth',
           provider: 'nous',
-          providerLabel: 'Nous Portal',
+          providerLabel: 'OCADE Managed',
           retryable: false
         }
       }
@@ -531,7 +531,7 @@ describe('error card layout (Error System Overhaul)', () => {
     $activeSessionId.set('wall-session')
     setBillingBlock('wall-session', {
       billing_url: 'https://platform.openai.com/settings/organization/billing',
-      is_nous: false,
+      is_ocade: false,
       message: 'out of credits',
       provider: 'openai',
       provider_label: 'OpenAI'
@@ -561,7 +561,7 @@ describe('error card layout (Error System Overhaul)', () => {
     $activeSessionId.set('wall-session')
     setBillingBlock('wall-session', {
       billing_url: 'https://platform.openai.com/settings/organization/billing',
-      is_nous: false,
+      is_ocade: false,
       message: 'out of credits',
       model: 'gpt-5',
       provider: 'openai',
@@ -585,7 +585,7 @@ describe('error card layout (Error System Overhaul)', () => {
     }
   })
 
-  it("never sends a third-party provider's credit failure to Nous billing without its billing link", async () => {
+  it("never sends a third-party provider's credit failure to OCADE billing without its billing link", async () => {
     render(
       <MemoryRouter>
         <Harness
@@ -830,11 +830,11 @@ describe('expired OAuth grant recovery', () => {
   it('explains the expiry and re-runs that provider sign-in in one click', async () => {
     render(<Harness assistant={oauthExpiredMessage()} />)
 
-    expect(await screen.findByText(/Nous Portal sign-in expired/)).toBeTruthy()
+    expect(await screen.findByText(/OCADE Managed sign-in expired/)).toBeTruthy()
     // Signing in changes the outcome, so Retry stays as the follow-up click.
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
 
-    screen.getByRole('button', { name: 'Sign in to Nous Portal again' }).click()
+    screen.getByRole('button', { name: 'Sign in to OCADE Managed again' }).click()
     expect(startManualProviderOAuth).toHaveBeenCalledWith('nous', undefined)
   })
 })

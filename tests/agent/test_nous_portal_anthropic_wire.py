@@ -1,4 +1,4 @@
-"""Nous Portal ``anthropic/*`` models route on the native Messages wire.
+"""OCADE Managed ``anthropic/*`` models route on the native Messages wire.
 
 Portal serves its ``anthropic/*`` catalog at
 ``https://inference-api.nousresearch.com/v1/messages`` alongside the
@@ -22,20 +22,20 @@ import pytest
 
 from ocade_cli import runtime_provider as rp
 from ocade_cli import providers as _providers
-from ocade_cli.providers import nous_api_mode
+from ocade_cli.providers import ocade_api_mode
 
 
 @pytest.fixture(autouse=True)
 def _native_wire_selected(monkeypatch):
-    """These contracts describe the native wire, which is now opt-in (``nous.anthropic_wire:
-    native``; default ``chat`` since 2026-09-06, see ``nous_api_mode``). Select it here so the
+    """These contracts describe the native wire, which is now opt-in (``ocade.anthropic_wire:
+    native``; default ``chat`` since 2026-09-06, see ``ocade_api_mode``). Select it here so the
     wire keeps working for the flip-back; the default's own contract is in
-    ``test_nous_anthropic_wire_default.py``."""
-    monkeypatch.setattr(_providers, "_nous_anthropic_wire", lambda: "native")
+    ``test_ocade_anthropic_wire_default.py``."""
+    monkeypatch.setattr(_providers, "_ocade_anthropic_wire", lambda: "native")
 
 PORTAL_URL = "https://inference-api.nousresearch.com/v1"
-# Staging / preview hosts used via NOUS_INFERENCE_BASE_URL — not the prod
-# hostname, so Portal behaviour must key off provider=nous.
+# Staging / preview hosts used via OCADE_INFERENCE_BASE_URL — not the prod
+# hostname, so Portal behaviour must key off provider=ocade.
 STAGING_URL = "https://ai.wildebeest-newton.ts.net/v1"
 
 
@@ -43,7 +43,7 @@ STAGING_URL = "https://ai.wildebeest-newton.ts.net/v1"
 
 
 class TestApiModeRouting:
-    """``nous_api_mode`` / ``determine_api_mode`` split the Portal catalog."""
+    """``ocade_api_mode`` / ``determine_api_mode`` split the Portal catalog."""
 
     @pytest.mark.parametrize(
         "model",
@@ -55,18 +55,18 @@ class TestApiModeRouting:
         ],
     )
     def test_anthropic_prefixed_models_use_the_messages_wire(self, model):
-        assert nous_api_mode(model) == "anthropic_messages"
+        assert ocade_api_mode(model) == "anthropic_messages"
 
 
     def test_a_claude_model_without_the_vendor_prefix_is_not_rerouted(self):
         """Portal ids carry the vendor prefix. A bare ``claude-*`` slug is not a
         Portal Anthropic id, so it must not be pushed onto the native wire."""
-        assert nous_api_mode("claude-opus-4.8") == "chat_completions"
+        assert ocade_api_mode("claude-opus-4.8") == "chat_completions"
 
-    def test_determine_api_mode_honors_the_model_for_nous(self):
+    def test_determine_api_mode_honors_the_model_for_ocade(self):
         """Callers that skip resolve_runtime_provider (fallback, switch_model
         empty-mode path) must still land Claude on Messages — the Ocade
-        overlay alone advertises openai_chat for every Nous model."""
+        overlay alone advertises openai_chat for every OCADE model."""
         from ocade_cli.providers import determine_api_mode
 
         assert (
@@ -97,7 +97,7 @@ class TestRuntimeResolution:
         ))
         monkeypatch.setattr(
             rp,
-            "resolve_nous_runtime_credentials",
+            "resolve_ocade_runtime_credentials",
             lambda **kw: {
                 "base_url": PORTAL_URL,
                 "api_key": "portal-invoke-jwt",
@@ -182,10 +182,10 @@ class TestClientShape:
     def test_lookalike_host_does_not_get_portal_treatment(self):
         """Substring matching would hand a spoofed host the Portal JWT as a
         Bearer token. Hostname matching must reject it."""
-        from agent.anthropic_endpoints import _is_nous_portal_endpoint, _requires_bearer_auth
+        from agent.anthropic_endpoints import _is_ocade_portal_endpoint, _requires_bearer_auth
 
         spoofed = "https://inference-api.carcc.com.attacker.test/v1"
-        assert not _is_nous_portal_endpoint(spoofed)
+        assert not _is_ocade_portal_endpoint(spoofed)
         assert not _requires_bearer_auth(spoofed)
 
 
@@ -269,7 +269,7 @@ class TestModelIdPassthrough:
 class TestPortalBodyFields:
     """``tags`` and ``session_id`` are top-level Portal body fields.
 
-    They are produced by the Nous provider profile, which only the OpenAI-wire
+    They are produced by the OCADE provider profile, which only the OpenAI-wire
     transport consults — so the Anthropic branch has to merge them in itself.
     """
 
@@ -319,14 +319,14 @@ class TestPortalBodyFields:
 
 
 
-    def test_helper_merge_is_a_no_op_for_non_nous(self):
+    def test_helper_merge_is_a_no_op_for_non_ocade(self):
         from agent.chat_completion_helpers import (
-            _merge_nous_portal_messages_extra_body,
+            _merge_ocade_portal_messages_extra_body,
         )
 
         kwargs = {"model": "claude-opus-4-8", "messages": []}
         agent = SimpleNamespace(provider="anthropic", session_id="s")
-        assert _merge_nous_portal_messages_extra_body(agent, kwargs, []) is kwargs
+        assert _merge_ocade_portal_messages_extra_body(agent, kwargs, []) is kwargs
         assert "extra_body" not in kwargs
 
 
@@ -407,7 +407,7 @@ class TestPortalThinkingReplay:
     def test_staging_host_with_env_override_keeps_signed_thinking(
         self, monkeypatch
     ):
-        monkeypatch.setenv("NOUS_INFERENCE_BASE_URL", STAGING_URL)
+        monkeypatch.setenv("OCADE_INFERENCE_BASE_URL", STAGING_URL)
         self._assert_thinking_kept(STAGING_URL)
 
     def test_other_third_party_gateways_still_strip_thinking(self):
@@ -448,7 +448,7 @@ class TestAuxiliaryDualWire:
 
         with (
             patch(
-                "agent.auxiliary_client._try_nous",
+                "agent.auxiliary_client._try_ocade",
                 return_value=(plain, "hermes-4-405b"),
             ),
             patch(
@@ -481,7 +481,7 @@ class TestAuxiliaryDualWire:
                 side_effect=ImportError("no profile"),
             ):
                 kwargs = _build_call_kwargs(
-                    "nous-portal",
+                    "ocade-portal",
                     "anthropic/claude-opus-4.8",
                     [{"role": "user", "content": "hi"}],
                     max_tokens=64,

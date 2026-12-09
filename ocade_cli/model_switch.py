@@ -109,7 +109,7 @@ _OCADE_MODEL_WARNING = (
 # false-positived on tool-capable local Modelfiles like ``ocade-brain:qwen3-14b-ctx16k``.
 #   match:    Carcc/Hermes-3-Llama-3.1-70B, hermes-4-405b, openrouter/hermes3:70b
 #   no match: ocade-brain:qwen3-14b-ctx16k, qwen3:14b, claude-opus-4-6
-_NOUS_OCADE_NON_AGENTIC_RE = re.compile(r"(?:^|[/:])hermes[-_ ]?[34](?:[-_.:]|$)", re.IGNORECASE)
+_OCADE_NON_AGENTIC_RE = re.compile(r"(?:^|[/:])ocade[-_ ]?[34](?:[-_.:]|$)", re.IGNORECASE)
 
 
 # Opaque proxy model IDs (Palantir Foundry: ``ri.language-model-service..language-model.<slug>``)
@@ -126,14 +126,14 @@ def format_model_for_display(model_name: str) -> str:
     return model_name
 
 
-def is_nous_ocade_non_agentic(model_name: str) -> bool:
-    """True if *model_name* is a real Nous Hermes 3/4 chat model (single owner; cli.py uses it too)."""
-    return bool(model_name and _NOUS_OCADE_NON_AGENTIC_RE.search(model_name))
+def is_ocade_non_agentic(model_name: str) -> bool:
+    """True if *model_name* is a real OCADE Hermes 3/4 chat model (single owner; cli.py uses it too)."""
+    return bool(model_name and _OCADE_NON_AGENTIC_RE.search(model_name))
 
 
 def _check_ocade_model_warning(model_name: str) -> str:
-    """Warning string if *model_name* is a Nous Hermes 3/4 chat model, else ""."""
-    return _OCADE_MODEL_WARNING if is_nous_ocade_non_agentic(model_name) else ""
+    """Warning string if *model_name* is a OCADE Hermes 3/4 chat model, else ""."""
+    return _OCADE_MODEL_WARNING if is_ocade_non_agentic(model_name) else ""
 
 
 # --- Model aliases -- short names -> (vendor, family) with NO version numbers,
@@ -1424,7 +1424,7 @@ def _route_from_model_input(st: _Switch) -> Optional[ModelSwitchResult]:
         from ocade_cli.anon_auth import GUEST_MODEL, route_is_welcome_host
         if route_is_welcome_host(st.current_base_url) and st.new_model != GUEST_MODEL:
             return st.fail(
-                f"{st.new_model} needs a Nous account or an API key. "
+                f"{st.new_model} needs a OCADE account or an API key. "
                 "Use /login to sign in, or /model to pick another provider.")
     config_routed = _route_configured_provider(st)  # d.5 — deliberately NOT gated on ``not is_custom``
     if isinstance(config_routed, ModelSwitchResult):
@@ -1710,24 +1710,24 @@ def _opencode_api_mode(provider: str, model: str, api_key: str) -> str:
     return opencode_model_api_mode(provider, model)
 
 
-def _nous_api_mode(provider: str, model: str, api_key: str) -> str:
+def _ocade_api_mode(provider: str, model: str, api_key: str) -> str:
     # Portal serves anthropic/* on /v1/messages and everything else on /chat/completions;
     # re-derive from the FINAL model so alias clears / empty fallbacks cannot leave Claude on the
     # OpenAI wire.
-    from ocade_cli.providers import nous_api_mode
-    return nous_api_mode(model)
+    from ocade_cli.providers import ocade_api_mode
+    return ocade_api_mode(model)
 
 
 # Per-provider api_mode overrides applied after validation, keyed on the final target provider
 # (the key sets are disjoint, so exactly one — or none — fires).
 _PROVIDER_API_MODE_OVERRIDES: dict[str, Any] = {
     **dict.fromkeys(("opencode-zen", "opencode-go", "opencode"), _opencode_api_mode),
-    **dict.fromkeys(("nous", "nous-portal", "carcc"), _nous_api_mode)}
+    **dict.fromkeys(("nous", "ocade-portal", "carcc"), _ocade_api_mode)}
 
 
 def model_derived_api_mode(provider: str, model: str, api_key: str = "") -> Optional[str]:
     """api_mode re-derived from the FINAL model for providers that serve several wire formats behind one
-    endpoint (OpenCode Zen/Go and custom providers extending a family slug, Nous, and any provider profile
+    endpoint (OpenCode Zen/Go and custom providers extending a family slug, OCADE, and any provider profile
     declaring ``api_mode_for_model``); None when the provider's wire is fixed by its endpoint. A persisted
     api_mode from an earlier model of such a provider is never authoritative — resume paths must call this
     instead of honoring the row (#96066)."""

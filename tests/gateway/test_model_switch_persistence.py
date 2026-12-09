@@ -126,7 +126,7 @@ class TestApplySessionModelOverride:
 
 class TestIsIntentionalModelSwitch:
     """The fallback-eviction check must not evict a session whose model differs from the config
-    default for a reason the system produced: a /model override, or the Nous gateway moving the
+    default for a reason the system produced: a /model override, or the OCADE gateway moving the
     session off the ``nous/welcome`` alias the config still carries."""
 
     def test_matches_override(self):
@@ -148,7 +148,7 @@ class TestIsIntentionalModelSwitch:
         runner = _make_runner()
         sk = build_session_key(_make_source())
         # apply_model_switch moved the session and recorded the move (alias -> backing).
-        agent = SimpleNamespace(model="z-ai/glm-5.3-flash", _nous_model_switch=("nous/welcome", "z-ai/glm-5.3-flash"))
+        agent = SimpleNamespace(model="z-ai/glm-5.3-flash", _ocade_model_switch=("nous/welcome", "z-ai/glm-5.3-flash"))
         assert runner._is_intentional_model_switch(sk, agent, "nous/welcome") is True
         # A config that names something else is real drift, not the server's move.
         assert runner._is_intentional_model_switch(sk, agent, "openai/gpt-5") is False
@@ -217,7 +217,7 @@ class TestFallbackEvictionHonorsChannelOverrides:
     def test_the_recorded_welcome_alias_switch_keeps_the_cached_agent(self, monkeypatch):
         assert self._evicted_after_turn(
             monkeypatch, _make_source(), "backing/model", provider="nous", base_url=self._WELCOME,
-            _nous_model_switch=("nous/welcome", "backing/model"),
+            _ocade_model_switch=("nous/welcome", "backing/model"),
         ) is False
 
     def test_a_fallback_onto_the_welcome_host_still_evicts(self, monkeypatch):
@@ -240,7 +240,7 @@ class TestFallbackEvictionHonorsChannelOverrides:
         assert self._evicted_after_turn(
             monkeypatch, _make_source(), agent_model, global_model="backing/model", session_model="nous/welcome",
             session_provider=session_provider, provider="nous", base_url="https://inference-api.nousresearch.com/v1",
-            **({"_nous_model_switch": switch} if switch else {}),
+            **({"_ocade_model_switch": switch} if switch else {}),
         ) is evicted
 
     @pytest.mark.parametrize("session_model", [None, "chan/model"], ids=["channel-model", "session-model"])

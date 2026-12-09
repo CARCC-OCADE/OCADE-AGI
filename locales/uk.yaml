@@ -330,7 +330,7 @@ gateway:
 
     auto_delete: "⏱ Вставки автоматично видаляться через 6 годин."
 
-    full_logs_hint: "Щоб завантажити повні журнали, використайте `ocade debug share --nous` з CLI."
+    full_logs_hint: "Щоб завантажити повні журнали, використайте `ocade debug share --ocade` з CLI."
 
     share_hint: "Поділіться цими посиланнями з командою Ocade для отримання підтримки."
 
@@ -342,7 +342,7 @@ gateway:
 
     upload_hint_local: "Нічого не завантажено. Надішліть `/debug upload`, щоб завантажити короткий звіт, або `/debug local`, щоб переглянути його тут."
 
-    nous_refused: "Нічого не завантажено. Приватне завантаження до Nous звідси недоступне: виконайте `ocade debug share --nous` у терміналі або скористайтеся Send diagnostics у настільному застосунку. `/debug upload` натомість завантажить короткий звіт у публічний paste."
+    ocade_refused: "Нічого не завантажено. Приватне завантаження до OCADE звідси недоступне: виконайте `ocade debug share --ocade` у терміналі або скористайтеся Send diagnostics у настільному застосунку. `/debug upload` натомість завантажить короткий звіт у публічний paste."
 
   deny:
 
@@ -1174,7 +1174,7 @@ gateway:
 
   credits:
 
-    not_logged_in: "Ви не ввійшли в Nous Portal. Увійдіть, щоб переглянути баланс кредитів і поповнити його."
+    not_logged_in: "Ви не ввійшли в OCADE Managed. Увійдіть, щоб переглянути баланс кредитів і поповнити його."
 
   verbose:
 
@@ -1796,9 +1796,9 @@ gateway:
 
     db_unavailable: "⚠️ База даних сеансів недоступна — повідомлення можуть не зберігатися, а /resume буде порожнім. Причина: {cause}. {action}"
 
-  nous_grant:
+  ocade_grant:
 
-    expiring: "⚠️ Вхід цього шлюзу в Nous Portal спливає {when} (приблизно через {days} дн.). Після цього моделі Nous та інструменти Tool Gateway тут перестануть працювати. Щоб поновити вхід, надішли мені /login в особистому повідомленні або виконай `ocade auth add nous --type oauth` на хості."
+    expiring: "⚠️ Вхід цього шлюзу в OCADE Managed спливає {when} (приблизно через {days} дн.). Після цього моделі OCADE та інструменти Tool Gateway тут перестануть працювати. Щоб поновити вхід, надішли мені /login в особистому повідомленні або виконай `ocade auth add nous --type oauth` на хості."
 
   cron_store:
 
@@ -1980,7 +1980,7 @@ gateway:
 
     team_account: "Цей обліковий запис належить до {org}. Команди мають один спільний баланс · щоб поповнити його, скористайтеся /billing topup."
 
-    header: "💳 **Баланс Nous**"
+    header: "💳 **Баланс OCADE**"
 
     portal_link: "Керуйте оплатою на порталі: {url}"
 
@@ -3348,7 +3348,7 @@ slash:
 
   login:
 
-    description: "Увійти з обліковим записом Nous (ваші конектори зберігаються)"
+    description: "Увійти з обліковим записом OCADE (ваші конектори зберігаються)"
 
   backup:
 
@@ -3356,7 +3356,7 @@ slash:
 
   billing:
 
-    description: "Баланс і тариф Nous; `topup` поповнює кредити, `upgrade` змінює тариф"
+    description: "Баланс і тариф OCADE; `topup` поповнює кредити, `upgrade` змінює тариф"
 
   platforms:
 
@@ -3454,7 +3454,7 @@ cli:
 
     load_failed_label: "Не вдалося завантажити дані оплати"
 
-    not_logged_in: "Ви не ввійшли в Nous Portal."
+    not_logged_in: "Ви не ввійшли в OCADE Managed."
 
     run_portal_then: "Виконайте `ocade portal`, щоб увійти, а потім {cmd}."
 
@@ -4988,7 +4988,7 @@ cli:
 
     first_run_no_provider: "☤ Провайдера інференсу ще не налаштовано — давайте це виправимо."
 
-    first_run_pick_provider: "Ви виберете провайдера (Nous Portal OAuth — найшвидший варіант; ключ API не потрібен) і модель."
+    first_run_pick_provider: "Ви виберете провайдера (OCADE Managed OAuth — найшвидший варіант; ключ API не потрібен) і модель."
 
     first_run_prompt: "Налаштувати провайдера зараз? [Y/n]:"
 
@@ -5042,7 +5042,7 @@ cli:
 
     reasoning_more_lines: "... (ще {count} рядків — /reasoning full, щоб показати)"
 
-    billing_cta_nous: "Виконайте [bold]/billing topup[/], щоб додати кредити, або [bold]/billing upgrade[/], щоб змінити план."
+    billing_cta_ocade: "Виконайте [bold]/billing topup[/], щоб додати кредити, або [bold]/billing upgrade[/], щоб змінити план."
 
     billing_cta_provider: "Додайте кредити через {provider}"
 
@@ -7724,7 +7724,7 @@ tips:
 
   t307: "credential_pool_strategies.<provider>: round_robin рівномірно чергує ключі замість типового fill_first."
 
-  t308: "use_gateway: true для окремого інструмента спрямовує web, image, tts або browser через вашу підписку Nous — без додаткових ключів."
+  t308: "use_gateway: true для окремого інструмента спрямовує web, image, tts або browser через вашу підписку OCADE — без додаткових ключів."
 
   t309: "provider_routing.data_collection: deny виключає провайдерів OpenRouter, які зберігають дані."
 
@@ -7890,7 +7890,7 @@ tips:
 
 
 
-# Window plans (Nous subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
+# Window plans (OCADE subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
 
 plan_usage:
 

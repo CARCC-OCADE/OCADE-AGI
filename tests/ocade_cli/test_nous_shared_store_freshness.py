@@ -1,4 +1,4 @@
-"""The shared Nous store never rolls a profile back to an OLDER, already-redeemed token pair.
+"""The shared OCADE store never rolls a profile back to an OLDER, already-redeemed token pair.
 
 Refresh tokens are single-use with reuse detection: a profile that adopts a stale shared copy
 replays a redeemed refresh token on its next refresh and is forced to sign in again.
@@ -12,14 +12,14 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 import ocade_cli.auth as auth_mod
-from ocade_cli import auth_nous
+from ocade_cli import auth_ocade
 
 
 def _jwt(tag: str, seconds: int, *, issued: int | None = None, sub: str = "user-1",
          sid: str | None = None) -> str:
     def b64(d):
         return base64.urlsafe_b64encode(json.dumps(d).encode()).rstrip(b"=").decode()
-    claims = {"sub": sub, "scope": auth_mod.DEFAULT_NOUS_SCOPE, "exp": int(time.time() + seconds),
+    claims = {"sub": sub, "scope": auth_mod.DEFAULT_OCADE_SCOPE, "exp": int(time.time() + seconds),
               "tag": tag}
     if issued is not None:
         claims["iat"] = int(time.time() + issued)
@@ -36,8 +36,8 @@ def _state(tag: str, refresh_token: str, *, issued: int, ttl: int = 3000, sub: s
            token: str | None = None, sid: str | None = None) -> dict:
     token = token or _jwt(tag, issued + ttl, issued=issued, sub=sub, sid=sid)
     return {
-        "portal_base_url": auth_mod.DEFAULT_NOUS_PORTAL_URL, "client_id": "ocade-cli",
-        "token_type": "Bearer", "scope": auth_mod.DEFAULT_NOUS_SCOPE,
+        "portal_base_url": auth_mod.DEFAULT_OCADE_PORTAL_URL, "client_id": "ocade-cli",
+        "token_type": "Bearer", "scope": auth_mod.DEFAULT_OCADE_SCOPE,
         "access_token": token, "refresh_token": refresh_token, "obtained_at": _iso(issued),
         "expires_in": ttl, "expires_at": _iso(issued + ttl),
         "agent_key": token, "agent_key_expires_at": _iso(issued + ttl)}
@@ -56,7 +56,7 @@ def homes(tmp_path, monkeypatch):
 def _seed(ocade_home, profile_state, shared_state):
     (ocade_home / "auth.json").write_text(json.dumps(
         {"version": 1, "active_provider": "nous", "providers": {"nous": profile_state}}))
-    auth_nous._write_shared_nous_state(shared_state, renewal=False)
+    auth_ocade._write_shared_ocade_state(shared_state, renewal=False)
 
 
 def _profile_refresh_token(ocade_home) -> str:
@@ -72,19 +72,19 @@ def test_older_shared_state_never_replaces_profile_and_is_healed_from_it(homes, 
     def fake_refresh(*, client, portal_base_url, client_id, refresh_token):
         posted.append(refresh_token)
         return {"access_token": _jwt("K3", 3600), "refresh_token": "RT3", "expires_in": 3600,
-                "token_type": "Bearer", "scope": auth_mod.DEFAULT_NOUS_SCOPE}
+                "token_type": "Bearer", "scope": auth_mod.DEFAULT_OCADE_SCOPE}
 
-    monkeypatch.setattr(auth_nous, "_refresh_access_token", fake_refresh)
+    monkeypatch.setattr(auth_ocade, "_refresh_access_token", fake_refresh)
     monkeypatch.setattr(auth_mod, "_refresh_access_token", fake_refresh, raising=False)
 
     # A valid-token read takes the merge path without refreshing: the profile keeps its own pair
     # and the stale shared copy is brought up to date from it.
-    auth_mod.resolve_nous_access_token()
+    auth_mod.resolve_ocade_access_token()
     assert _profile_refresh_token(ocade_home) == "RT2"
-    assert auth_nous._read_shared_nous_state()["refresh_token"] == "RT2"
+    assert auth_ocade._read_shared_ocade_state()["refresh_token"] == "RT2"
 
     # The next refresh redeems the profile's live token, never the redeemed RT1.
-    auth_mod.resolve_nous_runtime_credentials(force_refresh=True)
+    auth_mod.resolve_ocade_runtime_credentials(force_refresh=True)
     assert posted == ["RT2"]
     assert _profile_refresh_token(ocade_home) == "RT3"
 
@@ -96,13 +96,13 @@ def test_newer_shared_state_is_adopted_and_a_stale_renewal_cannot_overwrite_it(h
 
     # Control: a sibling's NEWER rotation in the shared store is still adopted.
     profile = dict(older)
-    with auth_nous._nous_shared_store_lock():
-        assert auth_nous._merge_shared_nous_oauth_state(profile) is True
+    with auth_ocade._ocade_shared_store_lock():
+        assert auth_ocade._merge_shared_ocade_oauth_state(profile) is True
     assert profile["refresh_token"] == "RT2"
 
     # A renewal write carrying the older pair leaves the newer shared copy in place.
-    auth_nous._write_shared_nous_state(older, renewal=True)
-    assert auth_nous._read_shared_nous_state()["refresh_token"] == "RT2"
+    auth_ocade._write_shared_ocade_state(older, renewal=True)
+    assert auth_ocade._read_shared_ocade_state()["refresh_token"] == "RT2"
 
 
 def _single_use_portal(monkeypatch, ttl: int) -> list:
@@ -116,9 +116,9 @@ def _single_use_portal(monkeypatch, ttl: int) -> list:
         posted.append(refresh_token)
         n = len(posted)
         return {"access_token": _jwt(f"K-new{n}", ttl, issued=0), "refresh_token": f"RT-new{n}",
-                "expires_in": ttl, "token_type": "Bearer", "scope": auth_mod.DEFAULT_NOUS_SCOPE}
+                "expires_in": ttl, "token_type": "Bearer", "scope": auth_mod.DEFAULT_OCADE_SCOPE}
 
-    monkeypatch.setattr(auth_nous, "_refresh_access_token", fake_refresh)
+    monkeypatch.setattr(auth_ocade, "_refresh_access_token", fake_refresh)
     monkeypatch.setattr(auth_mod, "_refresh_access_token", fake_refresh, raising=False)
     return posted
 
@@ -130,18 +130,18 @@ def test_a_later_rotation_with_a_shorter_ttl_is_still_the_newer_pair(homes, monk
     _seed(ocade_home, in_sync, in_sync)
     posted = _single_use_portal(monkeypatch, ttl=900)  # the next rotation issues 15-minute keys
 
-    auth_mod.resolve_nous_runtime_credentials(force_refresh=True)
-    assert auth_nous._read_shared_nous_state()["refresh_token"] == "RT-new1"
-    auth_mod.resolve_nous_runtime_credentials()
-    auth_mod.resolve_nous_runtime_credentials(force_refresh=True)
+    auth_mod.resolve_ocade_runtime_credentials(force_refresh=True)
+    assert auth_ocade._read_shared_ocade_state()["refresh_token"] == "RT-new1"
+    auth_mod.resolve_ocade_runtime_credentials()
+    auth_mod.resolve_ocade_runtime_credentials(force_refresh=True)
     assert posted == ["RT1", "RT-new1"]  # the redeemed RT1 is never replayed
     assert _profile_refresh_token(ocade_home) == "RT-new2"
 
     # A sibling's later, shorter-lived rotation is adopted over this profile's longer-lived pair.
     _seed(ocade_home, _state("K2", "RT2", issued=-600, ttl=3600), _state("K3", "RT3", issued=-5, ttl=900))
-    auth_mod.resolve_nous_runtime_credentials()
-    assert auth_nous._read_shared_nous_state()["refresh_token"] == "RT3"  # never rolled back to RT2
-    auth_mod.resolve_nous_runtime_credentials(force_refresh=True)
+    auth_mod.resolve_ocade_runtime_credentials()
+    assert auth_ocade._read_shared_ocade_state()["refresh_token"] == "RT3"  # never rolled back to RT2
+    auth_mod.resolve_ocade_runtime_credentials(force_refresh=True)
     assert posted[-1] == "RT3"
 
 
@@ -154,7 +154,7 @@ def test_two_rotations_in_one_iat_second_order_by_obtained_at_not_expiry(homes):
         def b64(d):
             return base64.urlsafe_b64encode(json.dumps(d).encode()).rstrip(b"=").decode()
         token = ".".join([b64({"alg": "none"}), b64(
-            {"sub": "user-1", "scope": auth_mod.DEFAULT_NOUS_SCOPE, "iat": iat, "exp": iat + ttl,
+            {"sub": "user-1", "scope": auth_mod.DEFAULT_OCADE_SCOPE, "iat": iat, "exp": iat + ttl,
              "tag": tag}), "sig"])
         state = _state(tag, refresh_token, issued=0, ttl=ttl, token=token)
         state["obtained_at"] = datetime.fromtimestamp(iat + offset, UTC).isoformat()
@@ -165,11 +165,11 @@ def test_two_rotations_in_one_iat_second_order_by_obtained_at_not_expiry(homes):
     _seed(ocade_home, first, later)
 
     profile = dict(first)
-    with auth_nous._nous_shared_store_lock():
-        assert auth_nous._merge_shared_nous_oauth_state(profile) is True
+    with auth_ocade._ocade_shared_store_lock():
+        assert auth_ocade._merge_shared_ocade_oauth_state(profile) is True
     assert profile["refresh_token"] == "RT2"
-    auth_nous._write_shared_nous_state(first, renewal=True)  # the spent pair never restores
-    assert auth_nous._read_shared_nous_state()["refresh_token"] == "RT2"
+    auth_ocade._write_shared_ocade_state(first, renewal=True)  # the spent pair never restores
+    assert auth_ocade._read_shared_ocade_state()["refresh_token"] == "RT2"
 
 
 def test_unknown_identities_never_push_over_the_shared_store(homes):
@@ -177,18 +177,18 @@ def test_unknown_identities_never_push_over_the_shared_store(homes):
     # No JWT ``sub`` on either side: unknown identities, so a newer profile is not pushed over shared.
     newer, older = (_state("A", "RTA", issued=-10, token="opaqueA"), _state("B", "RTB", issued=-600, token="opaqueB"))
     _seed(ocade_home, newer, older)
-    with auth_nous._nous_shared_store_lock():
-        assert auth_nous._merge_shared_nous_oauth_state(dict(newer)) is False
-    assert auth_nous._read_shared_nous_state()["refresh_token"] == "RTB"
+    with auth_ocade._ocade_shared_store_lock():
+        assert auth_ocade._merge_shared_ocade_oauth_state(dict(newer)) is False
+    assert auth_ocade._read_shared_ocade_state()["refresh_token"] == "RTB"
 
 
 def test_a_profile_never_adopts_another_accounts_newer_shared_login(homes):
     """Profiles are islands: account B's shared login is not account A's next refresh token."""
     ocade_home, _ = homes
     _seed(ocade_home, _state("KA", "RTA", issued=-600, sub="uA"), _state("KB", "RTB", issued=-10, sub="uB"))
-    auth_mod.resolve_nous_access_token()
+    auth_mod.resolve_ocade_access_token()
     assert _profile_refresh_token(ocade_home) == "RTA"
-    assert auth_nous._read_shared_nous_state()["refresh_token"] == "RTB"
+    assert auth_ocade._read_shared_ocade_state()["refresh_token"] == "RTB"
 
 
 def test_a_quarantined_profile_recovers_from_a_siblings_relogin(homes):
@@ -199,7 +199,7 @@ def test_a_quarantined_profile_recovers_from_a_siblings_relogin(homes):
                                 "agent_key", "agent_key_expires_at"}}
     quarantined["last_auth_error"] = {"provider": "nous", "code": "invalid_grant", "reason": "test"}
     _seed(ocade_home, quarantined, _state("K-login", "RT-login", issued=-5))
-    auth_mod.resolve_nous_access_token()
+    auth_mod.resolve_ocade_access_token()
     assert _profile_refresh_token(ocade_home) == "RT-login"
 
 
@@ -215,11 +215,11 @@ def test_a_siblings_new_approval_never_inherits_this_grants_deadline(homes):
                  "grant_obtained_at": _iso(-29 * 86400), "refresh_expires_at": _iso(86400)}
     # Written by a client that records no expiry metadata (an older Ocade, another client).
     _seed(ocade_home, old_grant, _state("K-new", "RT-new", issued=0, sid="grant-new"))
-    auth_mod.resolve_nous_access_token()
+    auth_mod.resolve_ocade_access_token()
     adopted = _profile_state(ocade_home)
     assert adopted["refresh_token"] == "RT-new"
     assert "refresh_expires_at" not in adopted and "grant_obtained_at" not in adopted
-    assert not auth_nous.nous_grant_expiring(adopted)
+    assert not auth_ocade.ocade_grant_expiring(adopted)
 
 
 def test_a_rotation_of_the_same_grant_keeps_its_known_deadline(homes):
@@ -229,7 +229,7 @@ def test_a_rotation_of_the_same_grant_keeps_its_known_deadline(homes):
     grant = {**_state("K1", "RT1", issued=-1000, sid="grant-1"),
              "grant_obtained_at": approved, "refresh_expires_at": horizon}
     _seed(ocade_home, grant, _state("K2", "RT2", issued=0, sid="grant-1"))
-    auth_mod.resolve_nous_access_token()
+    auth_mod.resolve_ocade_access_token()
     rotated = _profile_state(ocade_home)
     assert rotated["refresh_token"] == "RT2"
     assert (rotated["grant_obtained_at"], rotated["refresh_expires_at"]) == (approved, horizon)

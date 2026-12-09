@@ -106,7 +106,7 @@ class TestFreeTierBeatsImplicitHostCredentials:
     """NS-829: a leftover ~/.aws profile must not pre-empt the welcome trial on a fresh install.
 
     A claimed trial on the desktop's local backend sits above the implicit Bedrock chain; explicit
-    intent still beats it; off the desktop backend a claimed guest never resolves to nous. The
+    intent still beats it; off the desktop backend a claimed guest never resolves to ocade. The
     resolver never creates the identity."""
 
     def test_a_claimed_trial_on_the_desktop_backend_beats_the_bedrock_chain(self, portal, monkeypatch):

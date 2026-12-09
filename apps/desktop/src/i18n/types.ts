@@ -242,7 +242,7 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
       appSwitch: (name: string) => string
       providedByPlugin: (plugin: string) => string
       openPlugins: string
-      nousLine: string
+      ocadeLine: string
       rulesReadOnly: string
       rulesAppOff: (name: string) => string
       rulesSignIn: string
@@ -653,7 +653,7 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
         repoLabel: string
         verified: string
         unverified: string
-        reviewedByNous: string
+        reviewedByOcade: string
         installsAndEnables: (profile: string) => string
         installsOnly: (profile: string) => string
         advanced: string
@@ -1788,15 +1788,15 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
       activeBackend: string
       activeBackendHint: string
       useBackend: string
-      nousIncluded: string
-      nousAuthNeededTitle: string
-      nousAuthNeededMessage: (provider: string) => string
-      nousAuthSignIn: string
-      nousAuthDoneTitle: string
-      nousAuthDoneMessage: string
-      nousAuthFailed: string
-      nousAuthFailedMessage: string
-      nousAuthTryAgain: string
+      ocadeIncluded: string
+      ocadeAuthNeededTitle: string
+      ocadeAuthNeededMessage: (provider: string) => string
+      ocadeAuthSignIn: string
+      ocadeAuthDoneTitle: string
+      ocadeAuthDoneMessage: string
+      ocadeAuthFailed: string
+      ocadeAuthFailedMessage: string
+      ocadeAuthTryAgain: string
       noApiKeyRequired: string
       postSetupHint: (step: string) => string
       postSetupInstalledHint: string
@@ -3480,7 +3480,7 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
   onboarding: OnboardingTranslations
 
   freeTier: {
-    /** Settings › Providers row title while the Nous identity is the free tier. */
+    /** Settings › Providers row title while the OCADE identity is the free tier. */
     providerRowTitle: string
     /** The featured row's pitch while the identity is the free tier: what signing in adds. */
     providerRowPitch: string
@@ -3550,7 +3550,7 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
       powRequired: string
       locked: string
       generic: string
-      /** The sign-in door, when the account service is reachable: the Nous row sits right below. */
+      /** The sign-in door, when the account service is reachable: the OCADE row sits right below. */
       signInBelow: string
       tryAgain: string
       retrying: string
@@ -4115,7 +4115,7 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
       errorAddCredits: string
       /** Error card button: opens Settings → Billing in-app (Keep going, buy credits). */
       errorOpenBillingSettings: string
-      /** Error card body when a Nous account is out of credits (its button opens Settings → Billing). */
+      /** Error card body when a OCADE account is out of credits (its button opens Settings → Billing). */
       errorCompressConversation: string
       errorCompressFailed: string
       errorOpenOcadeFolder: string

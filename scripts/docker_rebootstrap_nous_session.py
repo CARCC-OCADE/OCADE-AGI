@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Boot-time re-seed of a terminally-dead Nous bootstrap session.
+"""Boot-time re-seed of a terminally-dead OCADE bootstrap session.
 
 Background
 ----------
-A Nous bootstrap session (client_id ``ocade-cli-vps``) can take a terminal
+A OCADE bootstrap session (client_id ``ocade-cli-vps``) can take a terminal
 ``invalid_grant`` and be quarantined locally — the refresh path clears the dead
 tokens from ``auth.json`` and stamps
 ``providers.nous.last_auth_error.relogin_required = true``. From then on every
@@ -18,7 +18,7 @@ already has an auth.json.
 
 This script is the narrow, safe exception. An orchestrator that manages the
 container can supply a freshly-issued bootstrap session via
-``OCADE_AUTH_JSON_REBOOTSTRAP`` (plus a restart). On boot we re-seed the Nous
+``OCADE_AUTH_JSON_REBOOTSTRAP`` (plus a restart). On boot we re-seed the OCADE
 provider entry from that env when the on-disk entry is provably terminal, or
 when the orchestrator seed's ``obtained_at`` is newer than the local session.
 The latter matters because an orchestrator may revoke the previous session
@@ -56,33 +56,33 @@ except ImportError:  # pragma: no cover - non-POSIX
 # Env var the orchestrator sets to the re-seed payload. Deliberately DISTINCT
 # from OCADE_AUTH_JSON_BOOTSTRAP (create-only, blank-volume seed) so the two
 # paths can never be confused: BOOTSTRAP seeds a fresh volume; REBOOTSTRAP
-# overwrites a terminally-dead Nous entry on an existing volume.
+# overwrites a terminally-dead OCADE entry on an existing volume.
 REBOOTSTRAP_ENV = "OCADE_AUTH_JSON_REBOOTSTRAP"
 BOOTSTRAP_CLIENT_ID = "ocade-cli-vps"
 
 
-def _nous_entry_is_terminal(nous_state: Any) -> bool:
-    """True iff the on-disk Nous provider entry is in the terminal/quarantined
+def _ocade_entry_is_terminal(ocade_state: Any) -> bool:
+    """True iff the on-disk OCADE provider entry is in the terminal/quarantined
     state AND holds no usable credential.
 
-    Mirrors the ``terminal`` predicate in ``ocade_cli.auth.get_nous_session_validity``:
+    Mirrors the ``terminal`` predicate in ``ocade_cli.auth.get_ocade_session_validity``:
     a persisted ``last_auth_error.relogin_required`` with the token material
     already cleared. Keeping this in lockstep is what guarantees we only re-seed
     a session that is genuinely dead.
     """
-    if not isinstance(nous_state, dict):
+    if not isinstance(ocade_state, dict):
         return False
-    last_err = nous_state.get("last_auth_error")
+    last_err = ocade_state.get("last_auth_error")
     if not (isinstance(last_err, dict) and last_err.get("relogin_required")):
         return False
     # Only terminal while there is no usable credential left. If a live token is
     # somehow present, treat it as healthy and do NOT clobber it.
-    if nous_state.get("access_token") or nous_state.get("refresh_token"):
+    if ocade_state.get("access_token") or ocade_state.get("refresh_token"):
         return False
     return True
 
 
-def _extract_nous_from_seed(seed_raw: str) -> Optional[dict]:
+def _extract_ocade_from_seed(seed_raw: str) -> Optional[dict]:
     """Pull the ``providers.nous`` block out of a OCADE_AUTH_JSON_REBOOTSTRAP
     payload. The payload is a full auth.json document (same shape as
     OCADE_AUTH_JSON_BOOTSTRAP). Returns None unless it carries the expected VPS
@@ -97,19 +97,19 @@ def _extract_nous_from_seed(seed_raw: str) -> Optional[dict]:
     providers = seed.get("providers")
     if not isinstance(providers, dict):
         return None
-    nous = providers.get("nous")
-    if not isinstance(nous, dict) or not nous:
+    ocade = providers.get("nous")
+    if not isinstance(ocade, dict) or not nous:
         return None
-    if nous.get("client_id") != BOOTSTRAP_CLIENT_ID:
+    if ocade.get("client_id") != BOOTSTRAP_CLIENT_ID:
         return None
     if not (
-        isinstance(nous.get("access_token"), str)
-        and nous["access_token"].strip()
-        and isinstance(nous.get("refresh_token"), str)
-        and nous["refresh_token"].strip()
+        isinstance(ocade.get("access_token"), str)
+        and ocade["access_token"].strip()
+        and isinstance(ocade.get("refresh_token"), str)
+        and ocade["refresh_token"].strip()
     ):
         return None
-    return nous
+    return ocade
 
 
 def _parse_timestamp(value: Any) -> Optional[datetime]:
@@ -128,7 +128,7 @@ def _parse_timestamp(value: Any) -> Optional[datetime]:
         return None
 
 
-def _seed_is_newer(local_nous: Any, seed_nous: dict) -> bool:
+def _seed_is_newer(local_ocade: Any, seed_ocade: dict) -> bool:
     """Whether NAS supplied a bootstrap session newer than the local one.
 
     NAS mints the replacement before restarting the machine and revokes the
@@ -137,10 +137,10 @@ def _seed_is_newer(local_nous: Any, seed_nous: dict) -> bool:
     apply a genuinely newer replacement without allowing an old retained env
     value to roll credentials back on later restarts.
     """
-    if not isinstance(local_nous, dict):
+    if not isinstance(local_ocade, dict):
         return False
-    local_obtained = _parse_timestamp(local_nous.get("obtained_at"))
-    seed_obtained = _parse_timestamp(seed_nous.get("obtained_at"))
+    local_obtained = _parse_timestamp(local_ocade.get("obtained_at"))
+    seed_obtained = _parse_timestamp(seed_ocade.get("obtained_at"))
     return bool(
         local_obtained is not None
         and seed_obtained is not None
@@ -221,7 +221,7 @@ def reseed_if_terminal(auth_path: str, seed_raw: str) -> str:
     """Core logic. Returns a short status string for logging/testing:
 
       - "no_seed"          — seed env empty/absent
-      - "bad_seed"         — seed present but unparseable / no nous entry
+      - "bad_seed"         — seed present but unparseable / no ocade entry
       - "no_auth_file"     — auth.json absent (blank volume → let the normal
                              OCADE_AUTH_JSON_BOOTSTRAP path handle it)
       - "auth_unreadable"  — auth.json present but unparseable (leave as-is)
@@ -234,8 +234,8 @@ def reseed_if_terminal(auth_path: str, seed_raw: str) -> str:
     if not seed_raw:
         return "no_seed"
 
-    seed_nous = _extract_nous_from_seed(seed_raw)
-    if seed_nous is None:
+    seed_ocade = _extract_ocade_from_seed(seed_raw)
+    if seed_ocade is None:
         return "bad_seed"
 
     if not os.path.exists(auth_path):
@@ -249,10 +249,10 @@ def reseed_if_terminal(auth_path: str, seed_raw: str) -> str:
     with _store_lock_held(_store_lock_path(auth_path)) as locked:
         if not locked:
             return "lock_unavailable"
-        return _reseed(auth_path, seed_nous)
+        return _reseed(auth_path, seed_ocade)
 
 
-def _reseed(auth_path: str, seed_nous: Any) -> str:
+def _reseed(auth_path: str, seed_ocade: Any) -> str:
     """The auth.json transaction itself; the caller holds the store lock."""
     try:
         with open(auth_path, "r", encoding="utf-8-sig") as fh:
@@ -270,16 +270,16 @@ def _reseed(auth_path: str, seed_nous: Any) -> str:
         providers = {}
         store["providers"] = providers
 
-    local_nous = providers.get("nous")
-    terminal = _nous_entry_is_terminal(local_nous)
-    newer_seed = _seed_is_newer(local_nous, seed_nous)
+    local_ocade = providers.get("nous")
+    terminal = _ocade_entry_is_terminal(local_ocade)
+    newer_seed = _seed_is_newer(local_ocade, seed_ocade)
     if not terminal and not newer_seed:
         # Healthy and at least as new as the seed, or incomparable. Never roll a
         # session back merely because an old rebootstrap env remains configured.
         return "not_terminal"
 
     # Surgical replacement: swap ONLY providers.nous, preserve everything else.
-    providers["nous"] = seed_nous
+    providers["nous"] = seed_ocade
 
     # Written into a symlink's target, as utils.files.atomic_replace does: replacing the link itself
     # would detach this home from the store it shares.
@@ -319,10 +319,10 @@ def main() -> int:
         return 0
 
     if result == "reseeded":
-        print("[rebootstrap] Nous bootstrap session was terminal; re-seeded auth.json from "
+        print("[rebootstrap] OCADE bootstrap session was terminal; re-seeded auth.json from "
               f"{REBOOTSTRAP_ENV}")
     elif result == "reseeded_newer":
-        print("[rebootstrap] Applied newer orchestrator-issued Nous bootstrap session from "
+        print("[rebootstrap] Applied newer orchestrator-issued OCADE bootstrap session from "
               f"{REBOOTSTRAP_ENV}")
     else:
         # Quiet by default for the common no-op cases; still emit a breadcrumb.

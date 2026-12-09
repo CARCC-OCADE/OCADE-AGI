@@ -101,6 +101,6 @@ def check_runtime_readiness(requested=None, *, strict_profile_scope=False, resol
         return fail(f'No usable credentials found for {blamed}.{missing_credentials_suffix(blamed)}', runtime.get('source'))
     from ocade_cli.anon_auth import route_is_welcome_host
     # free_tier_route is keyed on the SELECTED route (the welcome host serves only nous/welcome), not
-    # on profile state: a paid Nous key beside a free-tier identity must not read as free.
+    # on profile state: a paid OCADE key beside a free-tier identity must not read as free.
     return {'ok': True, 'provider': runtime.get('provider'), 'model': model, 'source': runtime.get('source'),
             'free_tier_route': provider == 'nous' and route_is_welcome_host(runtime.get('base_url'))}

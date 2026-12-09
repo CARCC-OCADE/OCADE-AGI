@@ -1,4 +1,4 @@
-"""Nous Portal agent passes on the peer route.
+"""OCADE Managed agent passes on the peer route.
 
 The Portal mints short-lived passes for one agent (``aud`` = the agent's client_id). A pass that
 carries ``agent_dashboard:access`` is a dashboard sign-in; a peer pass carries only the peer
@@ -14,12 +14,12 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.testclient import TestClient
 
-import plugins.dashboard_auth.nous as nous_plugin
+import plugins.dashboard_auth.ocade as ocade_plugin
 from ocade_cli import web_server
 from ocade_cli.dashboard_auth import clear_providers, register_provider
 from ocade_cli.web_routers import peer as peer_routes
-from tests.plugins.dashboard_auth.test_nous_provider import _mint_token, _patched_jwks
-from tests.plugins.dashboard_auth.test_nous_provider import rsa_keypair as rsa_keypair  # noqa: PLC0414 -- the self-alias
+from tests.plugins.dashboard_auth.test_ocade_provider import _mint_token, _patched_jwks
+from tests.plugins.dashboard_auth.test_ocade_provider import rsa_keypair as rsa_keypair  # noqa: PLC0414 -- the self-alias
 # is load-bearing: it suppresses F811 for the pytest fixture parameter shadowing this import
 
 PORTAL = "https://portal.example.com"
@@ -28,7 +28,7 @@ PEER_SCOPES = "agents:message agents:control"
 
 @pytest.fixture
 def provider(rsa_keypair):
-    p = nous_plugin.NousDashboardAuthProvider(client_id="agent:inst123", portal_url=PORTAL)
+    p = ocade_plugin.OcadeDashboardAuthProvider(client_id="agent:inst123", portal_url=PORTAL)
     _patched_jwks(p, rsa_keypair)
     return p
 

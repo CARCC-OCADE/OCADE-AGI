@@ -1,6 +1,6 @@
-"""Image routing for models served through Nous Portal.
+"""Image routing for models served through OCADE Managed.
 
-models.dev has no Nous catalog, so the capability lookup answered "unknown" for
+models.dev has no OCADE catalog, so the capability lookup answered "unknown" for
 every Portal model and ``image_input_mode: auto`` described each attachment
 through the auxiliary vision model, even for a chat model the Portal itself
 lists with image input. The Portal's ``/v1/models`` is the authority for what
@@ -83,10 +83,10 @@ def cold_process(monkeypatch):
     """Put the catalog caches in the state of a freshly started process."""
 
     def _reset():
-        for name in ("_nous_reasoning_caps_cache", "_nous_reasoning_caps_failed_at"):
+        for name in ("_ocade_reasoning_caps_cache", "_ocade_reasoning_caps_failed_at"):
             monkeypatch.setattr(models_mod, name, None)
         monkeypatch.setattr(models_reasoning_caps, "_CATALOG_URL_BY_HOME", {}, raising=False)
-        for name in ("_nous_caps_disk_checked", "_nous_caps_warm_started", "_nous_caps_vision_refreshed"):
+        for name in ("_ocade_caps_disk_checked", "_ocade_caps_warm_started", "_ocade_caps_vision_refreshed"):
             monkeypatch.setattr(models_mod, name, False, raising=False)
 
     _reset()
@@ -112,9 +112,9 @@ def test_portal_catalog_decides_auto_image_routing(portal, monkeypatch):
 
     # Same process and profile, Portal A -> B -> A, one model id B serves text-only: each
     # endpoint's own catalog decides, never the one cached for the other.
-    monkeypatch.setenv("NOUS_INFERENCE_BASE_URL", f"{STAGING}/v1")
+    monkeypatch.setenv("OCADE_INFERENCE_BASE_URL", f"{STAGING}/v1")
     assert decide_image_input_mode("nous", SEES, {}) == "text"
-    monkeypatch.delenv("NOUS_INFERENCE_BASE_URL")
+    monkeypatch.delenv("OCADE_INFERENCE_BASE_URL")
     assert decide_image_input_mode("nous", SEES, {}) == "native"
 
 
@@ -125,7 +125,7 @@ def test_mirror_written_before_modalities_were_recorded_is_refreshed(portal, col
     TTL, or for the whole life of a gateway that hydrated it at boot. Reasoning
     answers from the same catalog keep working after the refresh.
     """
-    url = models_reasoning_caps.nous_catalog_url()
+    url = models_reasoning_caps.ocade_catalog_url()
     models_reasoning_caps._save_reasoning_caps_disk(
         url, {SEES: {"supports_reasoning": True, "mandatory": False}, BLIND: {"supports_reasoning": False}}
     )
@@ -134,5 +134,5 @@ def test_mirror_written_before_modalities_were_recorded_is_refreshed(portal, col
     assert decide_image_input_mode("nous", SEES, {}) == "native"
     assert _lookup_supports_vision("nous", BLIND, {}) is False
     assert portal.fetches == 1
-    reasoning = models_reasoning_caps.nous_model_reasoning_capabilities(SEES)
+    reasoning = models_reasoning_caps.ocade_model_reasoning_capabilities(SEES)
     assert reasoning is not None and reasoning["supports_reasoning"] is True

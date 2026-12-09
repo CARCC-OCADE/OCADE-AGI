@@ -1,4 +1,4 @@
-"""Resolve the Nous route under the real home, then run worker.py with the key passed by env only."""
+"""Resolve the OCADE route under the real home, then run worker.py with the key passed by env only."""
 import os, subprocess, sys
 from ocade_cli.runtime_provider import resolve_runtime_provider
 arm, out, rep, tree = sys.argv[1:5]

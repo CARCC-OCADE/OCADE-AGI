@@ -36,12 +36,12 @@ def test_missing_and_routed_rows_are_not_history(backend, scope_a):
 def test_unrouted_local_history_needs_create_capability_and_owner(backend, scope_a):
     # CONTRACT: sources are the legacy local sources plus import; an owner other than the subject or its login label refuses; no session:create refuses.
     store_a = backend.open(scope_a)
-    for sid, source, user_id in (("h-cli", "cli", None), ("h-desk", "desktop", "github:alice"), ("h-nous", "desktop", "nous:bob"),
+    for sid, source, user_id in (("h-cli", "cli", None), ("h-desk", "desktop", "github:alice"), ("h-ocade", "desktop", "nous:bob"),
                                  ("h-bob", "tui", "bob"), ("h-api", "api_server", None), ("h-imp", "import", None), ("h-oneshot", "oneshot", None)):
         store_a.sessions.create(NewSession(session_id=SessionId(sid), source=source, user_id=user_id))
     assert _authorize(store_a, "h-cli") is True
     assert _authorize(store_a, "h-desk") is True
-    assert _authorize(store_a, "h-nous") is True
+    assert _authorize(store_a, "h-ocade") is True
     assert _authorize(store_a, "h-imp") is True
     assert _authorize(store_a, "h-oneshot") is True
     assert _authorize(store_a, "h-api") is False

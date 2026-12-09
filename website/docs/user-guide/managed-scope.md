@@ -135,7 +135,7 @@ sudo mkdir -p /etc/ocade
 # Pin some config values for every user on this machine
 sudo tee /etc/ocade/config.yaml >/dev/null <<'YAML'
 model:
-  provider: nous
+  provider: ocade
 security:
   redact_secrets: true
 YAML

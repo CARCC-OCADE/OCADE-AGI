@@ -330,7 +330,7 @@ gateway:
 
     auto_delete: "⏱ Pastes werden in 6 Stunden automatisch gelöscht."
 
-    full_logs_hint: "Für vollständige Log-Uploads verwenden Sie `ocade debug share --nous` aus der CLI."
+    full_logs_hint: "Für vollständige Log-Uploads verwenden Sie `ocade debug share --ocade` aus der CLI."
 
     share_hint: "Teilen Sie diese Links mit dem Ocade-Team, um Unterstützung zu erhalten."
 
@@ -342,7 +342,7 @@ gateway:
 
     upload_hint_local: "Es wurde nichts hochgeladen. Senden Sie `/debug upload`, um den Kurzbericht hochzuladen, oder `/debug local`, um ihn hier anzuzeigen."
 
-    nous_refused: "Es wurde nichts hochgeladen. Private Nous-Uploads sind hier nicht verfügbar: Führen Sie `ocade debug share --nous` in einem Terminal aus oder nutzen Sie Send diagnostics in der Desktop-App. `/debug upload` lädt den Kurzbericht stattdessen in einen öffentlichen Paste hoch."
+    ocade_refused: "Es wurde nichts hochgeladen. Private OCADE-Uploads sind hier nicht verfügbar: Führen Sie `ocade debug share --ocade` in einem Terminal aus oder nutzen Sie Send diagnostics in der Desktop-App. `/debug upload` lädt den Kurzbericht stattdessen in einen öffentlichen Paste hoch."
 
   deny:
 
@@ -1174,7 +1174,7 @@ gateway:
 
   credits:
 
-    not_logged_in: "Nicht bei Nous Portal angemeldet. Melde dich an, um dein Guthaben zu sehen und aufzuladen."
+    not_logged_in: "Nicht bei OCADE Managed angemeldet. Melde dich an, um dein Guthaben zu sehen und aufzuladen."
 
   verbose:
 
@@ -1796,9 +1796,9 @@ gateway:
 
     db_unavailable: "⚠️ Sitzungsdatenbank nicht verfügbar — Nachrichten werden möglicherweise nicht gespeichert und /resume bleibt leer. Ursache: {cause}. {action}"
 
-  nous_grant:
+  ocade_grant:
 
-    expiring: "⚠️ Die Nous-Portal-Anmeldung dieses Gateways läuft am {when} ab (in etwa {days} Tag(en)). Danach funktionieren Nous-Modelle und Tool-Gateway-Werkzeuge hier nicht mehr. Zum Erneuern schick mir /login als Direktnachricht oder führe auf dem Host `ocade auth add nous --type oauth` aus."
+    expiring: "⚠️ Die OCADE-Portal-Anmeldung dieses Gateways läuft am {when} ab (in etwa {days} Tag(en)). Danach funktionieren OCADE-Modelle und Tool-Gateway-Werkzeuge hier nicht mehr. Zum Erneuern schick mir /login als Direktnachricht oder führe auf dem Host `ocade auth add nous --type oauth` aus."
 
   cron_store:
 
@@ -1980,7 +1980,7 @@ gateway:
 
     team_account: "Dieses Konto gehört zu {org}. Teams teilen sich ein Guthaben · mit /billing topup Guthaben hinzufügen."
 
-    header: "💳 **Nous-Guthaben**"
+    header: "💳 **OCADE-Guthaben**"
 
     portal_link: "Abrechnung im Portal verwalten: {url}"
 
@@ -3348,7 +3348,7 @@ slash:
 
   login:
 
-    description: "Mit einem Nous-Konto anmelden (behält Ihre Connectors)"
+    description: "Mit einem OCADE-Konto anmelden (behält Ihre Connectors)"
 
   backup:
 
@@ -3356,7 +3356,7 @@ slash:
 
   billing:
 
-    description: "Dein Nous-Guthaben und Tarif; `topup` lädt Guthaben auf, `upgrade` ändert deinen Tarif"
+    description: "Dein OCADE-Guthaben und Tarif; `topup` lädt Guthaben auf, `upgrade` ändert deinen Tarif"
 
   platforms:
 
@@ -3454,7 +3454,7 @@ cli:
 
     load_failed_label: "Abrechnung konnte nicht geladen werden"
 
-    not_logged_in: "Nicht bei Nous Portal angemeldet."
+    not_logged_in: "Nicht bei OCADE Managed angemeldet."
 
     run_portal_then: "Führen Sie `ocade portal` aus, um sich anzumelden, und dann {cmd}."
 
@@ -4988,7 +4988,7 @@ cli:
 
     first_run_no_provider: "☤ Es ist noch kein Inferenz-Anbieter konfiguriert — das ändern wir jetzt."
 
-    first_run_pick_provider: "Sie wählen einen Anbieter (Nous Portal OAuth ist am schnellsten; kein API-Schlüssel nötig) und ein Modell."
+    first_run_pick_provider: "Sie wählen einen Anbieter (OCADE Managed OAuth ist am schnellsten; kein API-Schlüssel nötig) und ein Modell."
 
     first_run_prompt: "Jetzt einen Anbieter einrichten? [Y/n]:"
 
@@ -5042,7 +5042,7 @@ cli:
 
     reasoning_more_lines: "... ({count} weitere Zeilen — /reasoning full zum Anzeigen)"
 
-    billing_cta_nous: "Führen Sie [bold]/billing topup[/] aus, um Guthaben aufzuladen, oder [bold]/billing upgrade[/], um den Plan zu wechseln."
+    billing_cta_ocade: "Führen Sie [bold]/billing topup[/] aus, um Guthaben aufzuladen, oder [bold]/billing upgrade[/], um den Plan zu wechseln."
 
     billing_cta_provider: "Guthaben aufladen bei {provider}"
 
@@ -7724,7 +7724,7 @@ tips:
 
   t307: "credential_pool_strategies.<provider>: round_robin rotiert Schlüssel gleichmäßig statt des Standards fill_first."
 
-  t308: "use_gateway: true pro Tool leitet web, image, tts oder browser über Ihr Nous-Abonnement — keine zusätzlichen Schlüssel nötig."
+  t308: "use_gateway: true pro Tool leitet web, image, tts oder browser über Ihr OCADE-Abonnement — keine zusätzlichen Schlüssel nötig."
 
   t309: "provider_routing.data_collection: deny schließt auf OpenRouter Anbieter aus, die Daten speichern."
 
@@ -7890,7 +7890,7 @@ tips:
 
 
 
-# Window plans (Nous subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
+# Window plans (OCADE subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
 
 plan_usage:
 

@@ -1,4 +1,4 @@
-"""Every plain device login that saves a Nous account over the free tier settles the config itself.
+"""Every plain device login that saves a OCADE account over the free tier settles the config itself.
 
 The guest handoff only moves apps; moving a config left on the free tier's route (the welcome model
 on the welcome host) to the account is each sign-in's own completion step, run once the auth-store
@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from ocade_cli import anon_auth, auth_nous
+from ocade_cli import anon_auth, auth_ocade
 from tests.ocade_cli.test_guest_handoff import holds_auth_locks
 from tests.ocade_cli.test_anon_upgrade import (
     EMAIL, FREE_PICK, INFERENCE, PORTAL, REFRESH_TOKEN, WELCOME, _jwt, _model_config, _write_model_config,
@@ -30,25 +30,25 @@ def _account() -> dict:
 
 
 def _terminal_login(monkeypatch):
-    monkeypatch.setattr(auth_nous, "_offer_shared_nous_import", lambda timeout: None)
-    monkeypatch.setattr(auth_nous, "_pick_nous_model_after_login", lambda *a: None)
+    monkeypatch.setattr(auth_ocade, "_offer_shared_ocade_import", lambda timeout: None)
+    monkeypatch.setattr(auth_ocade, "_pick_ocade_model_after_login", lambda *a: None)
     from ocade_cli.auth import PROVIDER_REGISTRY
-    auth_nous._login_nous(argparse.Namespace(no_browser=True, timeout=15.0), PROVIDER_REGISTRY["nous"])
+    auth_ocade._login_ocade(argparse.Namespace(no_browser=True, timeout=15.0), PROVIDER_REGISTRY["nous"])
 
 
 def _auth_add(monkeypatch):
     from ocade_cli import auth_commands
-    auth_commands._add_nous_oauth_credential(SimpleNamespace(label=None, timeout=None, no_browser=True), "nous")
+    auth_commands._add_ocade_oauth_credential(SimpleNamespace(label=None, timeout=None, no_browser=True), "nous")
 
 
 def _step_up(monkeypatch):
-    auth_nous.step_up_nous_billing_scope(open_browser=False)
+    auth_ocade.step_up_ocade_billing_scope(open_browser=False)
 
 
 def _tool_login(monkeypatch):
-    from ocade_cli import nous_subscription
-    monkeypatch.setattr(nous_subscription, "_confirm", lambda prompt: True)
-    assert nous_subscription._run_nous_portal_login_only(capability="Web search") is True
+    from ocade_cli import ocade_subscription
+    monkeypatch.setattr(ocade_subscription, "_confirm", lambda prompt: True)
+    assert ocade_subscription._run_ocade_portal_login_only(capability="Web search") is True
 
 
 @pytest.mark.parametrize("surface", [_terminal_login, _auth_add, _step_up, _tool_login],
@@ -58,8 +58,8 @@ def test_the_sign_in_settles_the_config_once_after_its_locks_are_released(
     from ocade_cli import auth
     anon_auth.ensure_portal_identity(explicit=True)
     _write_model_config({"provider": "nous", "default": anon_auth.GUEST_MODEL, "base_url": WELCOME})
-    monkeypatch.setattr(auth, "_nous_device_code_login", lambda **kw: _account())
-    monkeypatch.setattr(auth_nous, "_nous_device_code_login", lambda **kw: _account())
+    monkeypatch.setattr(auth, "_ocade_device_code_login", lambda **kw: _account())
+    monkeypatch.setattr(auth_ocade, "_ocade_device_code_login", lambda **kw: _account())
     settles = []
     real_settle = anon_auth.settle_after_upgrade
 
@@ -83,8 +83,8 @@ def test_the_terminal_sign_in_prints_what_moved(portal, free_account, monkeypatc
     anon_auth.ensure_portal_identity(explicit=True)
     portal.claim_reply = {**portal.claim_reply, "connectors": {
         "kind": "moved", "moved_toolkits": ["gmail"], "dropped_toolkits": ["slack"]}}
-    monkeypatch.setattr(auth, "_nous_device_code_login", lambda **kw: _account())
-    monkeypatch.setattr(auth_nous, "_nous_device_code_login", lambda **kw: _account())
+    monkeypatch.setattr(auth, "_ocade_device_code_login", lambda **kw: _account())
+    monkeypatch.setattr(auth_ocade, "_ocade_device_code_login", lambda **kw: _account())
 
     surface(monkeypatch)
 

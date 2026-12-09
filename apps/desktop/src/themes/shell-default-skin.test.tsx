@@ -68,7 +68,7 @@ it("lists exactly main's skins, in main's order, in classic and adds Portal only
     'catppuccin',
     'everforest',
     'solarized',
-    'nous-alt',
+    'ocade-alt',
     'classic',
     'midnight',
     'ember',

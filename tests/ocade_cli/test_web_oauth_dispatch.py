@@ -46,10 +46,10 @@ def _make_profile_home(tmp_path, monkeypatch, profile="coder"):
     return profile_home
 
 
-def _fake_nous_device_data():
+def _fake_ocade_device_data():
     return {
         "device_code": "device-code",
-        "user_code": "NOUS-1234",
+        "user_code": "OCADE-1234",
         "verification_uri": "https://portal.nousresearch.com/device",
         "verification_uri_complete": (
             "https://portal.nousresearch.com/device?user_code=NOUS-1234"

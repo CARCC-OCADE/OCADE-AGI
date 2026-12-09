@@ -58,7 +58,7 @@ The install also ships `ocade`, a minimal runner that sends one query and exits:
 | `ocade whatsapp` | Configure and pair the WhatsApp bridge. |
 | `ocade whatsapp-cloud` | Configure the official Meta WhatsApp Business Cloud API adapter (Business account + public webhook required). Distinct from `ocade whatsapp` (Baileys personal-account bridge). |
 | `ocade slack` | Slack helpers (currently: generate the app manifest with every command as a native slash). |
-| `ocade auth` | Manage credentials — add, list, remove, reset, status, logout. Handles OAuth flows for Codex/Nous/Anthropic. |
+| `ocade auth` | Manage credentials — add, list, remove, reset, status, logout. Handles OAuth flows for Codex/OCADE/Anthropic. |
 | `ocade login` / `logout` | **Deprecated** — use `ocade auth` instead. |
 | `ocade send` | Send a one-shot message to a configured messaging platform (Telegram, Discord, Slack, Signal, SMS, …). Useful from shell scripts, cron jobs, CI hooks, and monitoring daemons — no agent loop, no LLM. |
 | `ocade peer` | Register peer OCADE gateways on other machines and DM their agents' canonical Bot Chats (`ocade peer dm <peer>[/<agent>] "…"`). The transport behind cross-machine bot-to-bot messaging. |
@@ -96,7 +96,7 @@ The install also ships `ocade`, a minimal runner that sends one query and exits:
 | `ocade mcp` | Manage MCP server configurations. Running OCADE as an MCP server is the [mcp-serve plugin](../user-guide/features/mcp.md#running-ocade-as-an-mcp-server). |
 | `ocade connectors` | List, connect, rename and disconnect hosted connector accounts. |
 | `ocade plugins` | Manage OCADE plugins (install, enable, disable, remove). |
-| `ocade portal` | Nous Portal status, subscription link, and Tool Gateway routing. See [Tool Gateway](../user-guide/features/tool-gateway.md). |
+| `ocade portal` | OCADE Managed status, subscription link, and Tool Gateway routing. See [Tool Gateway](../user-guide/features/tool-gateway.md). |
 | `ocade tools` | Configure enabled tools per platform. |
 | `ocade computer-use` | Install or check the Computer Use (cua-driver) backend (macOS/Windows/Linux). |
 | `ocade pets` | Browse, install, and select [petdex](../user-guide/features/pets.md) animated pets shown across the CLI, TUI, and desktop app. Subcommands: `list`, `install`, `select`, `show`, `off`, `scale`, `remove`, `doctor`. |
@@ -130,7 +130,7 @@ Common options:
 | `--oneshot` | With `-q`/`--query-file`: answer the query and exit (the pre-0.21 single-query behavior) instead of seeding an interactive session. Implied on non-TTY stdio and by `-Q`. |
 | `-m`, `--model <model>` | Override the model for this run. |
 | `-t`, `--toolsets <csv>` | Enable a comma-separated set of toolsets. |
-| `--provider <provider>` | Force a provider: `auto`, `openrouter`, `nous`, `openai-codex` (aliases `chatgpt`, `chatgpt-codex`), `anthropic`, `gemini`, `huggingface`, `novita` (aliases `novita-ai`, `novitaai`), `openai-api`, `zai`, `kimi-coding`, `kimi-coding-cn`, `minimax`, `minimax-cn`, `minimax-oauth`, `kilocode`, `xiaomi`, `arcee`, `gmi`, `upstage` (alias `solar`), `alibaba`, `alibaba-cn`, `alibaba-coding-plan` (alias `alibaba_coding`), `alibaba-coding-plan-cn`, `alibaba-token-plan`, `alibaba-token-plan-cn`, `deepseek`, `nvidia`, `ollama-cloud`, `xai` (alias `grok`), `xai-oauth` (alias `grok-oauth`), `qwen-oauth`, `bedrock`, `opencode-zen`, `opencode-go`, `commandcode`, `commandcode-anthropic`, `ai-gateway`, `azure-foundry`, `lmstudio`, `stepfun`, `tencent-tokenhub` (alias `tencent`, `tokenhub`), `router` (aliases `ramp-router`, `ramp`), `nebius-token-factory` (aliases `nebius`, `nebius-tf`, `tokenfactory`), `tencent-tokenplan` (aliases `tokenplan`, `tencent-lkeap`). |
+| `--provider <provider>` | Force a provider: `auto`, `openrouter`, `ocade`, `openai-codex` (aliases `chatgpt`, `chatgpt-codex`), `anthropic`, `gemini`, `huggingface`, `novita` (aliases `novita-ai`, `novitaai`), `openai-api`, `zai`, `kimi-coding`, `kimi-coding-cn`, `minimax`, `minimax-cn`, `minimax-oauth`, `kilocode`, `xiaomi`, `arcee`, `gmi`, `upstage` (alias `solar`), `alibaba`, `alibaba-cn`, `alibaba-coding-plan` (alias `alibaba_coding`), `alibaba-coding-plan-cn`, `alibaba-token-plan`, `alibaba-token-plan-cn`, `deepseek`, `nvidia`, `ollama-cloud`, `xai` (alias `grok`), `xai-oauth` (alias `grok-oauth`), `qwen-oauth`, `bedrock`, `opencode-zen`, `opencode-go`, `commandcode`, `commandcode-anthropic`, `ai-gateway`, `azure-foundry`, `lmstudio`, `stepfun`, `tencent-tokenhub` (alias `tencent`, `tokenhub`), `router` (aliases `ramp-router`, `ramp`), `nebius-token-factory` (aliases `nebius`, `nebius-tf`, `tokenfactory`), `tencent-tokenplan` (aliases `tokenplan`, `tencent-lkeap`). |
 | `-s`, `--skills <name>` | Preload one or more skills for the session (can be repeated or comma-separated). |
 | `-v`, `--verbose` | Verbose output. |
 | `-Q`, `--quiet` | Programmatic mode: suppress banner/spinner/tool previews. |
@@ -266,7 +266,7 @@ ocade model
 
 Use this when you want to:
 - **add a new provider** (OpenRouter, Anthropic, DeepSeek, custom, etc.)
-- log into OAuth-backed providers (Anthropic, Codex, Nous Portal)
+- log into OAuth-backed providers (Anthropic, Codex, OCADE Managed)
 - enter or update API keys
 - pick from provider-specific model lists
 - configure a custom/self-hosted endpoint
@@ -428,7 +428,7 @@ the full guide, supported languages, and configuration knobs.
 ocade setup [model|tts|terminal|gateway|tools|agent] [--non-interactive] [--reset] [--quick] [--reconfigure] [--portal]
 ```
 
-**Easiest path:** `ocade setup --portal` — OAuth into Nous Portal and opt into the [Tool Gateway](../user-guide/features/tool-gateway.md) in one shot.
+**Easiest path:** `ocade setup --portal` — OAuth into OCADE Managed and opt into the [Tool Gateway](../user-guide/features/tool-gateway.md) in one shot.
 
 **First run:** launches the first-time wizard.
 
@@ -454,7 +454,7 @@ Options:
 | `--non-interactive` | Use defaults / environment values without prompts. |
 | `--reset` | Reset configuration to defaults before setup. |
 | `--reconfigure` | Backwards-compat alias — bare `ocade setup` on an existing install now does this by default. |
-| `--portal` | One-shot Nous Portal setup: log in via OAuth, set Nous as the inference provider, and opt into the [Tool Gateway](../user-guide/features/tool-gateway.md). Skips the rest of the wizard. |
+| `--portal` | One-shot OCADE Managed setup: log in via OAuth, set OCADE as the inference provider, and opt into the [Tool Gateway](../user-guide/features/tool-gateway.md). Skips the rest of the wizard. |
 
 ## `ocade portal`
 
@@ -462,13 +462,13 @@ Options:
 ocade portal [status|open|tools]
 ```
 
-Inspect Nous Portal auth, Tool Gateway routing, and reach the subscription page. Subcommand-less invocation runs `status`.
+Inspect OCADE Managed auth, Tool Gateway routing, and reach the subscription page. Subcommand-less invocation runs `status`.
 
 | Subcommand | Description |
 |------------|-------------|
 | `status` (default) | Portal auth state + per-tool Tool Gateway routing summary. Also shown when no subcommand is given. |
 | `open` | Open `portal.nousresearch.com/manage-subscription` in your default browser. |
-| `tools` | List every Tool Gateway partner (Firecrawl, FAL, OpenAI TTS, Browser Use, Modal) and which are routed via Nous. |
+| `tools` | List every Tool Gateway partner (Firecrawl, FAL, OpenAI TTS, Browser Use, Modal) and which are routed via OCADE. |
 
 For configuration of the gateway itself, see [Tool Gateway](../user-guide/features/tool-gateway.md). For the one-shot setup path, see `ocade setup --portal` above.
 
@@ -671,11 +671,11 @@ Runs the `~/.codex/config.toml` migration that `/model --runtime codex_app_serve
 ocade proxy <subcommand>
 ```
 
-Run a local OpenAI-compatible HTTP server that forwards requests to an OAuth-authenticated upstream provider (e.g. Nous Portal, xAI). External apps can point at the proxy with any bearer token; the proxy attaches your real OAuth credentials on the way out. See [Subscription Proxy](../user-guide/features/subscription-proxy.md) for the full guide.
+Run a local OpenAI-compatible HTTP server that forwards requests to an OAuth-authenticated upstream provider (e.g. OCADE Managed, xAI). External apps can point at the proxy with any bearer token; the proxy attaches your real OAuth credentials on the way out. See [Subscription Proxy](../user-guide/features/subscription-proxy.md) for the full guide.
 
 | Subcommand | Description |
 |------------|-------------|
-| `start` | Run the proxy in the foreground. Flags: `--provider <nous\|xai>` (default `nous`), `--host <addr>` (default `127.0.0.1`; use `0.0.0.0` to expose on LAN), `--port <int>` (default `8645`). |
+| `start` | Run the proxy in the foreground. Flags: `--provider <ocade\|xai>` (default `ocade`), `--host <addr>` (default `127.0.0.1`; use `0.0.0.0` to expose on LAN), `--port <int>` (default `8645`). |
 | `status` | Show which proxy upstreams are ready (credentials present, OAuth valid). |
 | `providers` | List available proxy upstream providers. |
 
@@ -1081,7 +1081,7 @@ api_keys:
   openrouter           set
   openai               not set
   anthropic            set
-  nous                 not set
+  ocade                 not set
   firecrawl            set
   ...
 
@@ -1118,20 +1118,20 @@ config_overrides:
 ocade debug share [options]
 ```
 
-Upload a debug summary to a public paste service and get a shareable URL, or (with `--nous`) send the full redacted logs to private Nous storage.
+Upload a debug summary to a public paste service and get a shareable URL, or (with `--ocade`) send the full redacted logs to private OCADE storage.
 
 | Option | Description |
 |--------|-------------|
-| `--lines <N>` | Log lines per file: scanned for the summary's error counts, and included (redacted) with `--nous` / `--local` (default: 200). |
+| `--lines <N>` | Log lines per file: scanned for the summary's error counts, and included (redacted) with `--ocade` / `--local` (default: 200). |
 | `--expire <days>` | dpaste.com fallback retention in days (minimum 1; default: 1). paste.rs pastes are always deleted after 6 hours; dpaste.com pastes cannot be deleted early. |
-| `--nous` | Upload to Nous-internal diagnostics storage instead of a public paste service. Use this when Nous support asks for a private diagnostic bundle. |
+| `--ocade` | Upload to OCADE-internal diagnostics storage instead of a public paste service. Use this when OCADE support asks for a private diagnostic bundle. |
 | `--local` | Print the report locally instead of uploading. |
-| `--no-redact` | Disable secret redaction of the logs sent with `--nous` or printed with `--local`. It has no effect on the public paste, which never carries log text. |
+| `--no-redact` | Disable secret redaction of the logs sent with `--ocade` or printed with `--local`. It has no effect on the public paste, which never carries log text. |
 | `--yes` | Skip the confirmation prompt (required when stdin is not a TTY). |
 
 **Public paste (default).** The upload is an allowlisted summary, never log lines or message text: OCADE, Python and OS versions; install kind; names of connected platforms and configured built-in toolsets; which `config.yaml` keys are set (key names only, no values; user-named entries such as providers or MCP servers are counted, not named); and counts of warnings/errors by logger, exception class and HTTP status from the recent log tails. The same summary is what the gateway `/debug upload` command and the dashboard **Share debug report** button upload. Public uploads go to paste.rs, falling back to dpaste.com.
 
-**Private bundle (`--nous`).** The full debug report, the system dump and the agent, gateway, GUI/dashboard and desktop logs (512 KB per file), plus the update and Desktop update hand-off logs when present, go to private Nous diagnostics storage. Secrets are redacted unless `--no-redact` is set; other personal data in the logs (names, IDs, message text) is not. The returned viewer link is only for the Nous team and auto-deletes after 14 days. `--local` prints the same bundle without uploading anything.
+**Private bundle (`--ocade`).** The full debug report, the system dump and the agent, gateway, GUI/dashboard and desktop logs (512 KB per file), plus the update and Desktop update hand-off logs when present, go to private OCADE diagnostics storage. Secrets are redacted unless `--no-redact` is set; other personal data in the logs (names, IDs, message text) is not. The returned viewer link is only for the OCADE team and auto-deletes after 14 days. `--local` prints the same bundle without uploading anything.
 
 ### Examples
 
@@ -1139,7 +1139,7 @@ Upload a debug summary to a public paste service and get a shareable URL, or (wi
 ocade debug share              # Upload debug report, print URL
 ocade debug share --lines 500  # Scan more log lines for the summary
 ocade debug share --expire 30  # Keep a dpaste.com fallback paste for 30 days
-ocade debug share --nous       # Upload a private diagnostics bundle for Nous support
+ocade debug share --ocade       # Upload a private diagnostics bundle for OCADE support
 ocade debug share --local      # Print report to terminal (no upload)
 ```
 
@@ -1231,7 +1231,7 @@ Restore a previously created OCADE backup into your OCADE home directory. All fi
 | Option | Description |
 |--------|-------------|
 | `-f`, `--force` | Skip the existing-installation confirmation prompt. |
-| `--keep-host` | Replace this agent with the backup but keep what its host set up (a OCADE Cloud agent's Nous Portal sign-in and platform settings). Takes a full backup of this agent first: the undo point. See below. |
+| `--keep-host` | Replace this agent with the backup but keep what its host set up (a OCADE Cloud agent's OCADE Managed sign-in and platform settings). Takes a full backup of this agent first: the undo point. See below. |
 | `--messaging-off` | With `--keep-host`: every messaging bot the backup would run arrives switched off, with its token and settings. See below. |
 
 :::warning
@@ -1242,9 +1242,9 @@ Stop the gateway before importing to avoid conflicts with running processes. `--
 
 This is how Settings ▸ [Backup & Transfer](../user-guide/backup-and-transfer.md) replaces a OCADE Cloud agent with a local one. The backup's memory, persona, skills, conversations, scheduled jobs, settings, `.env` keys and `auth.json` logins all come over. The agent keeps:
 
-- **`auth.json`** (the root's and each profile's): its own Nous Portal sign-in (`providers.nous`, the `nous` credential-pool rows, and `active_provider` when either side uses Nous). The backup's Nous tokens are never written. `shared/nous_auth.json`, `webapp/` (the Webapp's sign-in state), `install_id` and lock files are never taken from the backup.
-- **`config.yaml`** (the root home's): its own top-level `model`, `providers`, `fallback_providers`, `fallback`, `auxiliary`, `nous`, `auth`, `web`, `image_gen`, `video_gen`, `tts`, `stt`, `dashboard`, `webapp`, `cron` (scheduler settings; the jobs come from the backup), `max_concurrent_sessions` and `max_live_sessions`. Every other key comes from the backup, and the file keeps the backup's comments.
-- **`.env`** (the root home's): its own `NOUS_*`, `OCADE_*`, `TOOL_GATEWAY_*` and `API_SERVER_KEY` lines.
+- **`auth.json`** (the root's and each profile's): its own OCADE Managed sign-in (`providers.nous`, the `ocade` credential-pool rows, and `active_provider` when either side uses OCADE). The backup's OCADE tokens are never written. `shared/nous_auth.json`, `webapp/` (the Webapp's sign-in state), `install_id` and lock files are never taken from the backup.
+- **`config.yaml`** (the root home's): its own top-level `model`, `providers`, `fallback_providers`, `fallback`, `auxiliary`, `ocade`, `auth`, `web`, `image_gen`, `video_gen`, `tts`, `stt`, `dashboard`, `webapp`, `cron` (scheduler settings; the jobs come from the backup), `max_concurrent_sessions` and `max_live_sessions`. Every other key comes from the backup, and the file keeps the backup's comments.
+- **`.env`** (the root home's): its own `OCADE_*`, `OCADE_*`, `TOOL_GATEWAY_*` and `API_SERVER_KEY` lines.
 
 Only the root home is the host's: a named profile's `config.yaml` and `.env` arrive whole, and so does any other file with those names (a skill's `templates/config.yaml`).
 
@@ -1279,7 +1279,7 @@ Importing an older backup over newer work is still allowed, but it is no longer 
 ```bash
 ocade import ~/ocade-backup-20260423.zip           # Prompts before overwriting existing config
 ocade import ~/ocade-backup-20260423.zip --force   # Overwrite without prompting
-ocade import ~/ocade-backup-20260423.zip --keep-host --messaging-off   # Replace a cloud agent, keep its Nous sign-in, bots arrive off
+ocade import ~/ocade-backup-20260423.zip --keep-host --messaging-off   # Replace a cloud agent, keep its OCADE sign-in, bots arrive off
 ```
 
 ## `ocade logs`
@@ -1704,7 +1704,7 @@ See [MCP Config Reference](./mcp-config-reference.md), [Use MCP with OCADE](../g
 ocade connectors <subcommand>
 ```
 
-Manage hosted connector accounts (apps such as Gmail reached through the Nous tool gateway). Needs a Nous Portal sign-in. One app can have several named accounts; see [Multiple connector accounts](../user-guide/features/tool-gateway.md#multiple-connector-accounts).
+Manage hosted connector accounts (apps such as Gmail reached through the OCADE tool gateway). Needs a OCADE Managed sign-in. One app can have several named accounts; see [Multiple connector accounts](../user-guide/features/tool-gateway.md#multiple-connector-accounts).
 
 | Subcommand | Description |
 |------------|-------------|
@@ -1714,7 +1714,7 @@ Manage hosted connector accounts (apps such as Gmail reached through the Nous to
 | `rename <app> <name-or-label> --to <new>` | Rename an account. An unnamed account is matched by its app label. |
 | `disconnect <app> [--alias NAME] [--yes]` | Remove an account. Asks to confirm unless you pass `--yes`. |
 
-Rename needs a Nous Portal version that supports it. Until then it reports "This Nous Portal cannot rename connector accounts yet."
+Rename needs a OCADE Managed version that supports it. Until then it reports "This OCADE Managed cannot rename connector accounts yet."
 
 ## `ocade plugins`
 
@@ -2030,13 +2030,13 @@ Exit codes: `0` stored, `2` refused (no password; an empty, overlong or non-UTF-
 
 ### `ocade dashboard register`
 
-Register this install as a self-hosted dashboard with your Nous Portal account. Creates an OAuth client, writes `OCADE_DASHBOARD_OAUTH_CLIENT_ID` into `~/.ocade/.env`, and prints how to engage the login gate. Requires being logged in (`ocade setup`).
+Register this install as a self-hosted dashboard with your OCADE Managed account. Creates an OAuth client, writes `OCADE_DASHBOARD_OAUTH_CLIENT_ID` into `~/.ocade/.env`, and prints how to engage the login gate. Requires being logged in (`ocade setup`).
 
 | Option | Description |
 |--------|-------------|
 | `--name` | Human-readable label for the dashboard (default: auto-generated). |
 | `--redirect-uri` | Public HTTPS OAuth redirect URI (e.g. `https://ocade.example.com/auth/callback`). Omit for localhost-only use. |
-| `--portal-url` | Override the Nous Portal base URL for registration (default: the portal you logged into). Also settable via `OCADE_DASHBOARD_PORTAL_URL`. |
+| `--portal-url` | Override the OCADE Managed base URL for registration (default: the portal you logged into). Also settable via `OCADE_DASHBOARD_PORTAL_URL`. |
 
 ```bash
 # Default — opens browser to http://127.0.0.1:9119
@@ -2079,9 +2079,9 @@ profile.
 Behind the dashboard sign-in gate (`webapp.host: 0.0.0.0`, `::` or one IP address of this machine, or
 `webapp.public_url` set), the command opens the Webapp's address instead of a one-use link, where
 sign-in returns: with `webapp.public_url` set, that URL; with `webapp.host` set to an IP address, the
-address the running gateway is bound to (when Web Access Start registered Nous sign-in for another
+address the running gateway is bound to (when Web Access Start registered OCADE sign-in for another
 address, the command says that sign-in cannot finish there instead of opening that address); on the
-LAN, the address Web Access Start registered Nous sign-in for (`webapp/sign-in-registration.json`),
+LAN, the address Web Access Start registered OCADE sign-in for (`webapp/sign-in-registration.json`),
 while it is still this machine's LAN address and the Webapp's port; otherwise the loopback address,
 which serves a password provider or sign-in set up by
 hand for it. You sign in there with your dashboard account. On an IP address, `--status` prints

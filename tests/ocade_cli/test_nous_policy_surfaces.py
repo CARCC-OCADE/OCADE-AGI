@@ -1,4 +1,4 @@
-"""Every Nous model list is narrowed to the org's policy before it is shown.
+"""Every OCADE model list is narrowed to the org's policy before it is shown.
 
 Four surfaces build their list from the curated manifest unioned with the
 Portal's ``recommended-models`` endpoint; neither source is authenticated.
@@ -19,26 +19,26 @@ ALLOWED = {"vendor/allowed"}
 @pytest.fixture
 def policy(monkeypatch):
     """An org whose policy admits only ``vendor/allowed``."""
-    monkeypatch.setattr(models_pricing, "nous_policy_allowed_ids", lambda **_k: ALLOWED)
+    monkeypatch.setattr(models_pricing, "ocade_policy_allowed_ids", lambda **_k: ALLOWED)
     return ALLOWED
 
 @pytest.fixture
 def no_policy(monkeypatch):
     """An unrestricted org — lists must come through untouched."""
-    monkeypatch.setattr(models_pricing, "nous_policy_allowed_ids", lambda **_k: None)
+    monkeypatch.setattr(models_pricing, "ocade_policy_allowed_ids", lambda **_k: None)
 
-class TestLoginNous:
+class TestLoginOcade:
 
     def _run(self, monkeypatch, tmp_path):
         import ocade_cli.auth as auth_mod
-        from ocade_cli import auth_nous
-        import ocade_cli.nous_subscription as ns
+        from ocade_cli import auth_ocade
+        import ocade_cli.ocade_subscription as ns
 
         seen: dict = {}
         monkeypatch.setenv("OCADE_HOME", str(tmp_path))
         monkeypatch.setattr(
             auth_mod,
-            "_nous_device_code_login",
+            "_ocade_device_code_login",
             lambda **_k: {
                 "access_token": "tok",
                 "agent_key": "key",
@@ -49,8 +49,8 @@ class TestLoginNous:
             },
         )
         monkeypatch.setattr(
-            auth_nous,
-            "_nous_device_code_login",
+            auth_ocade,
+            "_ocade_device_code_login",
             lambda **_k: {
                 "access_token": "tok",
                 "agent_key": "key",
@@ -60,9 +60,9 @@ class TestLoginNous:
                 "token_expires_at": 9999999999,
             },
         )
-        monkeypatch.setattr(models_mod, "get_curated_nous_model_ids", lambda: list(CURATED))
+        monkeypatch.setattr(models_mod, "get_curated_ocade_model_ids", lambda: list(CURATED))
         monkeypatch.setattr(models_pricing, "get_pricing_for_provider", lambda _p: {})
-        monkeypatch.setattr(models_mod, "check_nous_free_tier", lambda **_k: None)
+        monkeypatch.setattr(models_mod, "check_ocade_free_tier", lambda **_k: None)
         monkeypatch.setattr(
             models_mod,
             "union_with_portal_paid_recommendations",
@@ -79,7 +79,7 @@ class TestLoginNous:
             portal_url=None, inference_url=None, client_id=None, scope=None,
             no_browser=True, timeout=15.0, ca_bundle=None, insecure=False,
         )
-        auth_mod._login_nous(args, auth_mod.PROVIDER_REGISTRY["nous"])
+        auth_mod._login_ocade(args, auth_mod.PROVIDER_REGISTRY["nous"])
         return seen
 
     def test_hidden_model_is_not_offered(self, monkeypatch, tmp_path, policy):
@@ -91,7 +91,7 @@ class TestLoginNous:
         assert self._run(monkeypatch, tmp_path).get("model_ids") == CURATED
 
 class TestModelSwitchPicker:
-    """The ``/model`` picker's nous branch (``list_authenticated_providers``)."""
+    """The ``/model`` picker's ocade branch (``list_authenticated_providers``)."""
 
     def _rows(self, monkeypatch):
         import ocade_cli.auth as auth_mod
@@ -102,9 +102,9 @@ class TestModelSwitchPicker:
             "_load_auth_store",
             lambda *a, **k: {"providers": {"nous": {"access_token": "tok"}}},
         )
-        monkeypatch.setattr(models_mod, "get_curated_nous_model_ids", lambda: list(CURATED))
+        monkeypatch.setattr(models_mod, "get_curated_ocade_model_ids", lambda: list(CURATED))
         monkeypatch.setattr(models_pricing, "get_pricing_for_provider", lambda _p: {})
-        monkeypatch.setattr(models_mod, "check_nous_free_tier", lambda **_k: None)
+        monkeypatch.setattr(models_mod, "check_ocade_free_tier", lambda **_k: None)
         monkeypatch.setattr(
             models_mod,
             "union_with_portal_paid_recommendations",
@@ -115,7 +115,7 @@ class TestModelSwitchPicker:
 
     def test_hidden_model_is_filtered(self, monkeypatch, policy):
         row = self._rows(monkeypatch)
-        assert row is not None, "nous row should be listed"
+        assert row is not None, "ocade row should be listed"
         assert "vendor/blocked" not in row["models"]
         assert "vendor/allowed" in row["models"]
 
@@ -145,11 +145,11 @@ class TestRecommendedDefaultEndpoint:
         # Blocked first, so an unfiltered list would make it the silent
         # default — otherwise this passes whether or not the filter runs.
         monkeypatch.setattr(
-            models_mod, "get_curated_nous_model_ids",
+            models_mod, "get_curated_ocade_model_ids",
             lambda: ["vendor/blocked", "vendor/allowed"],
         )
         monkeypatch.setattr(models_pricing, "get_pricing_for_provider", lambda _p: {})
-        monkeypatch.setattr(models_mod, "check_nous_free_tier", lambda **_k: None)
+        monkeypatch.setattr(models_mod, "check_ocade_free_tier", lambda **_k: None)
         monkeypatch.setattr(
             models_mod,
             "union_with_portal_paid_recommendations",
@@ -177,8 +177,8 @@ class TestAuxiliaryFastModel:
             return {mid: {} for mid in catalog}
 
         monkeypatch.setattr(
-            models_pricing, "_resolve_nous_pricing_credentials",
-            lambda: ("sk-nous", "https://inference.example.com"),
+            models_pricing, "_resolve_ocade_pricing_credentials",
+            lambda: ("sk-ocade", "https://inference.example.com"),
         )
         monkeypatch.setattr(models_pricing, "fetch_models_with_pricing", _fake_fetch)
         picked = aux._fast_model_from_catalog("nous")
@@ -188,7 +188,7 @@ class TestAuxiliaryFastModel:
         import agent.auxiliary_client as aux
 
         monkeypatch.setattr(
-            models_pricing, "nous_policy_allowed_ids", lambda **_k: {"vendor/allowed"}
+            models_pricing, "ocade_policy_allowed_ids", lambda **_k: {"vendor/allowed"}
         )
         monkeypatch.setattr(aux, "_FAST_MODEL_FAMILIES", ("vendor/",))
         monkeypatch.setattr(aux, "_FAST_MODEL_EXCLUDE", ())
@@ -197,18 +197,18 @@ class TestAuxiliaryFastModel:
         )
         assert picked == "vendor/allowed"
 
-class TestNousPrefetch:
-    """The nous disk-cache entry is write-only, so prefetching it is a round
+class TestOcadePrefetch:
+    """The ocade disk-cache entry is write-only, so prefetching it is a round
     trip for nothing."""
 
 class TestPolicyNoticeIsShown:
 
     def test_login_prints_it(self, monkeypatch, tmp_path, policy, capsys):
-        import ocade_cli.nous_account as account_mod
+        import ocade_cli.ocade_account as account_mod
 
-        monkeypatch.setattr(account_mod, "nous_policy_present", lambda: True)
-        TestLoginNous()._run(monkeypatch, tmp_path)
-        assert account_mod.nous_policy_notice(removed=True) in capsys.readouterr().out
+        monkeypatch.setattr(account_mod, "ocade_policy_present", lambda: True)
+        TestLoginOcade()._run(monkeypatch, tmp_path)
+        assert account_mod.ocade_policy_notice(removed=True) in capsys.readouterr().out
 
 class TestAuxFallbackRespectsPolicy:
     """Steps 2-4 of the aux ladder are policy-blind: `resolve_aux_model` queries
@@ -218,9 +218,9 @@ class TestAuxFallbackRespectsPolicy:
         import agent.auxiliary_client as aux
         import providers
 
-        monkeypatch.setattr(models_pricing, "nous_policy_allowed_ids", lambda **_k: allowed)
+        monkeypatch.setattr(models_pricing, "ocade_policy_allowed_ids", lambda **_k: allowed)
         monkeypatch.setattr(
-            models_pricing, "_resolve_nous_pricing_credentials",
+            models_pricing, "_resolve_ocade_pricing_credentials",
             lambda: ("sk", "https://inference.example.com"),
         )
         # No fast-family match, so the catalog step yields nothing.

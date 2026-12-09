@@ -1,6 +1,6 @@
-"""The goal judge names a Nous auxiliary auth failure instead of an opaque judge error (#42177).
+"""The goal judge names a OCADE auxiliary auth failure instead of an opaque judge error (#42177).
 
-``_resolve_nous_runtime_api`` swallows the Nous resolver's ``AuthError`` so the ladder can fall
+``_resolve_ocade_runtime_api`` swallows the OCADE resolver's ``AuthError`` so the ladder can fall
 back; the failure must still reach the operator (one WARNING) and the goal-loop status line.
 """
 import logging
@@ -14,12 +14,12 @@ from ocade_cli.auth_constants import AuthError
 
 
 def _reset(monkeypatch):
-    monkeypatch.setattr(unavailable, "_last_nous_detail", None)
-    monkeypatch.setattr(unavailable, "_logged_nous_details", set())
+    monkeypatch.setattr(unavailable, "_last_ocade_detail", None)
+    monkeypatch.setattr(unavailable, "_logged_ocade_details", set())
 
 
-def test_goal_judge_reason_names_nous_auth_failure_and_still_fails_open(tmp_path, monkeypatch):
-    """Real judge_goal → call_llm → ladder with goal_judge pinned to nous and no Nous login."""
+def test_goal_judge_reason_names_ocade_auth_failure_and_still_fails_open(tmp_path, monkeypatch):
+    """Real judge_goal → call_llm → ladder with goal_judge pinned to ocade and no OCADE login."""
     _reset(monkeypatch)
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text(yaml.safe_dump({
@@ -32,35 +32,35 @@ def test_goal_judge_reason_names_nous_auth_failure_and_still_fails_open(tmp_path
         "ship the fix", "edited the file and ran the tests", timeout=5)
 
     assert (verdict, parse_failed, wait_directive, judge_errored) == ("continue", False, None, True)
-    assert reason.startswith("goal_judge auxiliary client unavailable: Nous Portal runtime credentials unavailable:")
+    assert reason.startswith("goal_judge auxiliary client unavailable: OCADE Managed runtime credentials unavailable:")
     assert "ocade model" in reason, reason
     assert "judge error" not in reason
 
 
-def test_nous_credential_failure_is_remembered_and_warned_once(caplog, monkeypatch):
+def test_ocade_credential_failure_is_remembered_and_warned_once(caplog, monkeypatch):
     _reset(monkeypatch)
     exc = AuthError("Invalid refresh token", provider="nous", code="invalid_grant", relogin_required=True)
     with caplog.at_level(logging.WARNING, logger="agent.auxiliary_unavailable"):
-        detail = unavailable.record_nous_credential_failure(exc)
-        unavailable.record_nous_credential_failure(exc)
+        detail = unavailable.record_ocade_credential_failure(exc)
+        unavailable.record_ocade_credential_failure(exc)
 
-    assert detail.startswith("Nous Portal runtime credentials unavailable: ")
+    assert detail.startswith("OCADE Managed runtime credentials unavailable: ")
     assert "invalid_grant" in detail and "ocade model" in detail
-    assert unavailable.nous_credential_failure_detail() == detail
+    assert unavailable.ocade_credential_failure_detail() == detail
     assert sum(detail in rec.getMessage() for rec in caplog.records) == 1
-    unavailable.clear_nous_credential_failure()
-    assert unavailable.nous_credential_failure_detail() is None
+    unavailable.clear_ocade_credential_failure()
+    assert unavailable.ocade_credential_failure_detail() is None
 
 
 def test_never_logged_in_is_debug_but_a_dead_credential_warns(caplog, monkeypatch, tmp_path):
-    """The auto-route walk resolves Nous on every pass; users who never chose Nous must not be nagged."""
+    """The auto-route walk resolves OCADE on every pass; users who never chose OCADE must not be nagged."""
     _reset(monkeypatch)
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
-    not_logged_in = AuthError("Ocade is not logged into Nous Portal.", provider="nous", relogin_required=True)
+    not_logged_in = AuthError("Ocade is not logged into OCADE Managed.", provider="nous", relogin_required=True)
     dead = AuthError("Invalid refresh token", provider="nous", code="invalid_grant", relogin_required=True)
     with caplog.at_level(logging.DEBUG, logger="agent.auxiliary_unavailable"):
-        quiet = unavailable.record_nous_credential_failure(not_logged_in)
-        loud = unavailable.record_nous_credential_failure(dead)
+        quiet = unavailable.record_ocade_credential_failure(not_logged_in)
+        loud = unavailable.record_ocade_credential_failure(dead)
 
     levels = {rec.levelno for rec in caplog.records if quiet in rec.getMessage()}
     assert levels == {logging.DEBUG}, caplog.records
@@ -68,8 +68,8 @@ def test_never_logged_in_is_debug_but_a_dead_credential_warns(caplog, monkeypatc
     assert "ocade model" in quiet  # the goal judge still gets the remediation text
 
 
-def test_never_logged_in_nous_resolve_logs_no_nous_warning(caplog, monkeypatch, tmp_path):
-    """resolve_provider_client("nous", is_vision=True), the vision auto chain's Nous step, with no login."""
+def test_never_logged_in_ocade_resolve_logs_no_ocade_warning(caplog, monkeypatch, tmp_path):
+    """resolve_provider_client("nous", is_vision=True), the vision auto chain's OCADE step, with no login."""
     _reset(monkeypatch)
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
     from agent.auxiliary_client import resolve_provider_client
@@ -77,8 +77,8 @@ def test_never_logged_in_nous_resolve_logs_no_nous_warning(caplog, monkeypatch, 
     with caplog.at_level(logging.DEBUG):
         assert resolve_provider_client("nous", None, is_vision=True) == (None, None)
 
-    assert "not logged into Nous Portal" in (unavailable.nous_credential_failure_detail() or "")
-    warned = [rec.getMessage() for rec in caplog.records if rec.levelno >= logging.WARNING and "Nous" in rec.getMessage()]
+    assert "not logged into OCADE Managed" in (unavailable.ocade_credential_failure_detail() or "")
+    warned = [rec.getMessage() for rec in caplog.records if rec.levelno >= logging.WARNING and "OCADE" in rec.getMessage()]
     assert warned == []
 
 
@@ -91,14 +91,14 @@ def _unreadable_auth_store(provider):
     _unreadable_auth_store,
 ], ids=["stored-login", "unreadable-store"])
 def test_dead_credential_with_missing_code_still_warns(caplog, monkeypatch, state_reader):
-    """A ``nous_auth_missing*`` code still warns when a login is stored, or the store can't be read."""
+    """A ``ocade_auth_missing*`` code still warns when a login is stored, or the store can't be read."""
     _reset(monkeypatch)
     monkeypatch.setattr("ocade_cli.auth.get_provider_auth_state", state_reader)
     dead = AuthError("Session expired and no refresh token is available.", provider="nous",
-                     code="nous_auth_missing_refresh_token", relogin_required=True)
+                     code="ocade_auth_missing_refresh_token", relogin_required=True)
 
     with caplog.at_level(logging.DEBUG, logger="agent.auxiliary_unavailable"):
-        detail = unavailable.record_nous_credential_failure(dead)
+        detail = unavailable.record_ocade_credential_failure(dead)
 
     levels = {rec.levelno for rec in caplog.records if detail in rec.getMessage()}
     assert levels == {logging.WARNING}, caplog.records
@@ -106,14 +106,14 @@ def test_dead_credential_with_missing_code_still_warns(caplog, monkeypatch, stat
 
 def test_debug_for_a_message_does_not_hide_a_later_warning(caplog, monkeypatch):
     _reset(monkeypatch)
-    missing = AuthError("Ocade is not logged into Nous Portal.", provider="nous", code="nous_auth_missing",
+    missing = AuthError("Ocade is not logged into OCADE Managed.", provider="nous", code="ocade_auth_missing",
                         relogin_required=True)
     states = iter([{}, {"tokens": {"access_token": "stale"}}])
     monkeypatch.setattr("ocade_cli.auth.get_provider_auth_state", lambda provider: next(states))
 
     with caplog.at_level(logging.DEBUG, logger="agent.auxiliary_unavailable"):
-        first = unavailable.record_nous_credential_failure(missing)
-        second = unavailable.record_nous_credential_failure(missing)
+        first = unavailable.record_ocade_credential_failure(missing)
+        second = unavailable.record_ocade_credential_failure(missing)
 
     assert first == second
     assert [rec.levelno for rec in caplog.records if first in rec.getMessage()] == [logging.DEBUG, logging.WARNING]

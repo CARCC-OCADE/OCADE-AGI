@@ -45,12 +45,12 @@ class _NoNetwork:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('text', ['/debug local', '/debug LOCAL', '/debug nous local'])
+@pytest.mark.parametrize('text', ['/debug local', '/debug LOCAL', '/debug ocade local'])
 async def test_local_session_debug_local_returns_the_report_without_uploading(text):
     guard = _NoNetwork()
     bundle = {'report': 'REDACTED-REPORT-BODY', 'agent.log': 'FULL-LOG'}
     with patch('ocade_cli.debug.upload_to_pastebin', guard), \
-            patch('ocade_cli.diagnostics_upload.share_to_nous', guard), \
+            patch('ocade_cli.diagnostics_upload.share_to_ocade', guard), \
             patch('ocade_cli.debug._schedule_auto_delete', guard), \
             patch('ocade_cli.debug.collect_share_bundle', return_value=bundle), \
             patch.object(socket.socket, 'connect', guard):
@@ -62,12 +62,12 @@ async def test_local_session_debug_local_returns_the_report_without_uploading(te
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('platform', [Platform.TELEGRAM, Platform.LOCAL])
-@pytest.mark.parametrize('text', ['/debug', '/debug nous', '/debug please', '/debug do not upload'])
+@pytest.mark.parametrize('text', ['/debug', '/debug ocade', '/debug please', '/debug do not upload'])
 async def test_debug_without_upload_word_shows_notice_and_uploads_nothing(platform, text):
     """The privacy notice comes before any upload: without ``upload`` nothing leaves the machine."""
     guard = _NoNetwork()
     with patch('ocade_cli.debug.upload_to_pastebin', guard), \
-            patch('ocade_cli.diagnostics_upload.share_to_nous', guard), \
+            patch('ocade_cli.diagnostics_upload.share_to_ocade', guard), \
             patch('ocade_cli.debug._schedule_auto_delete', guard), \
             patch('ocade_cli.debug._best_effort_sweep_expired_pastes', guard), \
             patch('ocade_cli.debug.collect_debug_report', guard), \
@@ -82,13 +82,13 @@ async def test_debug_without_upload_word_shows_notice_and_uploads_nothing(platfo
 
 @pytest.mark.asyncio
 async def test_debug_consent_replies_follow_the_display_language(monkeypatch):
-    """The notice-only hint and the Nous refusal are catalog strings, not hard-coded English."""
+    """The notice-only hint and the OCADE refusal are catalog strings, not hard-coded English."""
     from agent import i18n
     monkeypatch.setenv('OCADE_LANGUAGE', 'de')
     hint = await _runner()._handle_debug_command(_event(Platform.TELEGRAM, '/debug'))
-    refused = await _runner()._handle_debug_command(_event(Platform.TELEGRAM, '/debug nous upload'))
+    refused = await _runner()._handle_debug_command(_event(Platform.TELEGRAM, '/debug ocade upload'))
     assert hint.endswith(i18n.t('gateway.debug.upload_hint', lang='de'))
-    assert refused == i18n.t('gateway.debug.nous_refused', lang='de')
+    assert refused == i18n.t('gateway.debug.ocade_refused', lang='de')
     assert 'Nothing was uploaded' not in hint + refused
 
 
@@ -109,7 +109,7 @@ async def test_messaging_debug_local_is_refused_without_uploading():
     """``/debug local`` from a chat is a named refusal pointing at ``/debug upload``; nothing is uploaded."""
     guard = _NoNetwork()
     with patch('ocade_cli.debug.upload_to_pastebin', guard), \
-            patch('ocade_cli.diagnostics_upload.share_to_nous', guard), \
+            patch('ocade_cli.diagnostics_upload.share_to_ocade', guard), \
             patch('ocade_cli.debug._schedule_auto_delete', guard), \
             patch('ocade_cli.debug._best_effort_sweep_expired_pastes', guard), \
             patch('ocade_cli.debug_summary.collect_public_summary', guard), \
@@ -121,20 +121,20 @@ async def test_messaging_debug_local_is_refused_without_uploading():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('platform', [Platform.TELEGRAM, Platform.LOCAL])
-@pytest.mark.parametrize('text', ['/debug nous upload', '/debug upload nous', '/debug NOUS UPLOAD'])
-async def test_debug_nous_upload_never_publishes_to_the_public_paste(platform, text):
-    """``/debug nous upload`` consents to private Nous storage, not a public paste: the gateway
-    has no Nous pipeline, so it refuses and uploads nothing (#94876)."""
+@pytest.mark.parametrize('text', ['/debug ocade upload', '/debug upload ocade', '/debug OCADE UPLOAD'])
+async def test_debug_ocade_upload_never_publishes_to_the_public_paste(platform, text):
+    """``/debug ocade upload`` consents to private OCADE storage, not a public paste: the gateway
+    has no OCADE pipeline, so it refuses and uploads nothing (#94876)."""
     guard = _NoNetwork()
     with patch('ocade_cli.debug.upload_to_pastebin', guard), \
-            patch('ocade_cli.diagnostics_upload.share_to_nous', guard), \
+            patch('ocade_cli.diagnostics_upload.share_to_ocade', guard), \
             patch('ocade_cli.debug._schedule_auto_delete', guard), \
             patch('ocade_cli.debug._best_effort_sweep_expired_pastes', guard), \
             patch('ocade_cli.debug.collect_debug_report', guard), \
             patch.object(socket.socket, 'connect', guard):
         out = await _runner()._handle_debug_command(_event(platform, text))
     assert guard.calls == []
-    assert 'ocade debug share --nous' in out and 'http' not in out.lower()
+    assert 'ocade debug share --ocade' in out and 'http' not in out.lower()
 
 
 @pytest.mark.asyncio
@@ -143,7 +143,7 @@ async def test_local_debug_local_real_collector_opens_no_socket(tmp_path, monkey
     monkeypatch.setenv('OCADE_HOME', str(tmp_path))
     guard = _NoNetwork()
     with patch('ocade_cli.debug.upload_to_pastebin', guard), \
-            patch('ocade_cli.diagnostics_upload.share_to_nous', guard), \
+            patch('ocade_cli.diagnostics_upload.share_to_ocade', guard), \
             patch.object(socket.socket, 'connect', guard), \
             patch.object(socket.socket, 'connect_ex', guard), \
             patch('socket.create_connection', guard):

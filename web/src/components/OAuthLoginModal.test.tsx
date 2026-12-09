@@ -35,12 +35,12 @@ let container: HTMLDivElement;
 let root: Root;
 
 const provider = {
-  cli_command: "ocade login nous",
+  cli_command: "ocade login ocade",
   disconnectable: true,
   docs_url: "https://example.com/nous",
   flow: "device_code" as const,
   id: "nous",
-  name: "Nous Portal",
+  name: "OCADE Managed",
   status: { logged_in: false },
 };
 

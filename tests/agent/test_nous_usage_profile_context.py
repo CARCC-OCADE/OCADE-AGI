@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from agent import account_usage_nous, billing_usage
+from agent import account_usage_ocade, billing_usage
 from ocade_constants import (
     get_ocade_home,
     reset_ocade_home_override,
@@ -12,9 +12,9 @@ from ocade_constants import (
 
 @pytest.mark.parametrize(
     "fetcher",
-    [account_usage_nous._fetch_portal_account, billing_usage.fetch_nous_account],
+    [account_usage_ocade._fetch_portal_account, billing_usage.fetch_ocade_account],
 )
-def test_nous_account_fetch_preserves_profile_home_in_timeout_worker(
+def test_ocade_account_fetch_preserves_profile_home_in_timeout_worker(
     monkeypatch, tmp_path: Path, fetcher
 ):
     """The bounded account fetch must read auth from the routed profile, not the launch profile."""
@@ -32,7 +32,7 @@ def test_nous_account_fetch_preserves_profile_home_in_timeout_worker(
         return observed_homes[-1]
 
     monkeypatch.setattr(
-        "ocade_cli.nous_account.get_nous_portal_account_info",
+        "ocade_cli.ocade_account.get_ocade_portal_account_info",
         fake_account_fetch,
     )
 

@@ -57,7 +57,7 @@ def test_auth_surface_names_oauth_vs_api_key_recovery():
     carries the kind + display label so the client never guesses from the slug."""
     oauth = build_error_surface_from_result(_failed_result("auth"), provider="nous")
     assert oauth["auth_kind"] == "oauth"
-    assert oauth["provider_label"] == "Nous Portal"
+    assert oauth["provider_label"] == "OCADE Managed"
 
     key = build_error_surface_from_result(_failed_result("auth"), provider="openrouter")
     assert key["auth_kind"] == "api_key"
@@ -245,7 +245,7 @@ def test_exception_never_raises_on_weird_input():
     build_error_surface_from_exception(Hostile("x"))
 
 
-# ── Nous free tier ────────────────────────────────────────────────────────
+# ── OCADE free tier ────────────────────────────────────────────────────────
 
 
 def test_free_tier_block_gets_its_own_code_and_carries_the_sentence():

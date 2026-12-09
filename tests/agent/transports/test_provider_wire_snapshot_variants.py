@@ -126,7 +126,7 @@ AUX_CELLS: list[tuple[str, str, str, str | None, dict[str, Any]]] = [
     ("aux:nvidia", "nvidia", "nvidia/nemotron-3-super", "https://integrate.api.nvidia.com/v1", {}),
     # No profile (base_url-only caller): the generic extra_body.reasoning fallback.
     ("aux:no-profile", "", "my-model", "https://llm.example.com/v1", {}),
-    # Configured main endpoint is api.openai.com, no OpenRouter key, no Nous auth: a forwarded
+    # Configured main endpoint is api.openai.com, no OpenRouter key, no OCADE auth: a forwarded
     # max_tokens (MoA reference slot) becomes max_completion_tokens for a non-OpenAI model name.
     ("aux:custom-direct-openai-moa", "custom", "my-model", None, {
         "task": "moa_reference",

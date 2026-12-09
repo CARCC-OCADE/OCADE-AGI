@@ -1,4 +1,4 @@
-"""Plugin catalog — curated, Nous-approved Ocade plugins shipped with the repo.
+"""Plugin catalog — curated, OCADE-approved Ocade plugins shipped with the repo.
 
 One YAML file per entry under the in-tree ``plugin-catalog/`` directory, pinned to an exact
 40-character commit SHA. Presence in the directory IS the human-merged approval gate; SHA bumps are
@@ -33,7 +33,7 @@ from ocade_cli._startup_fast import project_root_str
 logger = logging.getLogger(__name__)
 
 CATALOG_TIERS = ("official", "verified", "community")
-# Tiers whose entries may set ``default: true`` (installed in every home): Nous or the vendor stands behind them.
+# Tiers whose entries may set ``default: true`` (installed in every home): OCADE or the vendor stands behind them.
 DEFAULT_TIERS = frozenset({"official", "verified"})
 # Browse taxonomy for the catalog page / picker. Entries without one land on the Desktop shelf
 # (the common case for community submissions); "general" is for plugins that fit no shelf.
@@ -50,7 +50,7 @@ _REQUEST_TIMEOUT = 5.0
 _MAX_LIVE_BYTES = 16 * 1024 * 1024
 # The docs host 301s the document to GitHub Pages. A redirect anywhere else (or to plain http) is
 # refused: the document names the repo + sha every catalog install clones, so its integrity rests on
-# HTTPS to hosts Nous publishes to, and an open redirect must not extend that trust to a third host.
+# HTTPS to hosts OCADE publishes to, and an open redirect must not extend that trust to a third host.
 _LIVE_CATALOG_HOSTS = frozenset({"ocade.carcc.com", "carcc.github.io"})
 _MAX_LIVE_REDIRECTS = 5
 
