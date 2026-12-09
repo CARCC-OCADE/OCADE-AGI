@@ -63,7 +63,8 @@ are excluded.
 - Repository secret `LIVE_NOUS_API_KEY` is now referenced as `LIVE_CARCC_API_KEY` in
   `.github/workflows/live-providers.yml`. Create the secret `LIVE_CARCC_API_KEY` (same value,
   or a CARCC key) under Settings, Secrets and variables, Actions, then delete the old one. The
-  job skips when the secret is empty, so nothing breaks until it is created.
+  gate step skips the canaries only when no `LIVE_*` provider secret is set at all, so until
+  the new secret exists the CARCC canary is simply not run.
 - The workflow `env:` blocks (`CARCC_API_KEY: ""`) are empty values, not secrets. No action.
 
 ## Required approval (not done in this pass)
