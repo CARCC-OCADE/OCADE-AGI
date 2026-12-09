@@ -231,7 +231,7 @@ def _validate_ocade_inference_url_from_network(url: Optional[str]) -> Optional[s
 
 def _scoped_operator_override(*names: str) -> Optional[str]:
     """The first set operator routing override among ``names`` (``OCADE_INFERENCE_BASE_URL``,
-    ``OCADE_PORTAL_BASE_URL`` / its ``OCADE_PORTAL_BASE_URL`` alias), resolved through the profile
+    ``OCADE_PORTAL_BASE_URL``), resolved through the profile
     secret scope, or None.
 
     ``get_secret`` already reads ``os.environ`` for a single-profile process, so the only time it
@@ -270,7 +270,7 @@ def _ocade_inference_env_override() -> Optional[str]:
 
 
 def _ocade_portal_env_override() -> Optional[str]:
-    """``OCADE_PORTAL_BASE_URL`` / ``OCADE_PORTAL_BASE_URL`` override or None.
+    """``OCADE_PORTAL_BASE_URL`` override or None.
 
     Documented dev/staging escape hatch (e.g. hosted agents on the staging Portal). Trusted env
     source: must NOT be gated by ``_OCADE_PORTAL_ALLOWED_HOSTS``, which rejects untrusted
@@ -280,11 +280,11 @@ def _ocade_portal_env_override() -> Optional[str]:
     secondary's refresh token to the DEFAULT profile's Portal.
     """
     from ocade_cli.auth import _optional_base_url
-    return _optional_base_url(_scoped_operator_override("OCADE_PORTAL_BASE_URL", "OCADE_PORTAL_BASE_URL"))
+    return _optional_base_url(_scoped_operator_override("OCADE_PORTAL_BASE_URL"))
 
 
 def _ocade_portal_base_url(state: dict[str, Any]) -> str:
-    """OCADE_PORTAL_BASE_URL / OCADE_PORTAL_BASE_URL is the trusted operator override and wins
+    """OCADE_PORTAL_BASE_URL is the trusted operator override and wins
     OUTRIGHT, bypassing the host allowlist (which exists to reject an untrusted network-provided
     value, not one the operator configured). Otherwise the stored/default value, allowlist-gated."""
     env_portal_override = _ocade_portal_env_override()
@@ -1618,7 +1618,7 @@ def _ocade_device_code_login(
         _tls_state_from_verify, format_auth_error, refresh_ocade_oauth_from_state)
     pconfig = PROVIDER_REGISTRY["nous"]
     portal_base_url = (
-        portal_base_url or os.getenv("OCADE_PORTAL_BASE_URL") or os.getenv("OCADE_PORTAL_BASE_URL")
+        portal_base_url or os.getenv("OCADE_PORTAL_BASE_URL")
         or pconfig.portal_base_url).rstrip("/")
     requested_inference_url = (
         inference_base_url or os.getenv("OCADE_INFERENCE_BASE_URL")

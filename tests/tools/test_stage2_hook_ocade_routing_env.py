@@ -25,7 +25,7 @@ STAGE2_HOOK = REPO_ROOT / "docker" / "stage2-hook.sh"
 
 PORTAL = "https://portal.staging-nousresearch.com"
 INFERENCE = "https://stg-inference-api.nousresearch.com/v1"
-NAMES = ("OCADE_PORTAL_BASE_URL", "OCADE_PORTAL_BASE_URL", "OCADE_INFERENCE_BASE_URL")
+NAMES = ("OCADE_PORTAL_BASE_URL", "OCADE_INFERENCE_BASE_URL")
 
 
 @pytest.fixture(scope="module")
@@ -76,7 +76,7 @@ def test_container_values_reach_home_and_every_profile_env(stage2_text: str, tmp
     (home / ".env").write_text("API_SERVER_KEY=abc\n")
     (home / "profiles" / "ops" / ".env").write_text("SLACK_BOT_TOKEN=xoxb-x\n")
 
-    result = _run_sync(stage2_text, home, {"OCADE_PORTAL_BASE_URL": PORTAL, "OCADE_PORTAL_BASE_URL": PORTAL,
+    result = _run_sync(stage2_text, home, {"OCADE_PORTAL_BASE_URL": PORTAL,
                                            "OCADE_INFERENCE_BASE_URL": INFERENCE})
 
     assert result.returncode == 0, result.stderr

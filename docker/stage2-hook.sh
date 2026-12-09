@@ -551,7 +551,7 @@ sync_routing_overrides() {
     if refuse_symlinked_path "sync" "$_file"; then
         return 0
     fi
-    for _name in OCADE_PORTAL_BASE_URL OCADE_PORTAL_BASE_URL OCADE_INFERENCE_BASE_URL; do
+    for _name in OCADE_PORTAL_BASE_URL OCADE_INFERENCE_BASE_URL; do
         eval "_value=\${$_name:-}"
         _managed="^$_name=.* $_ROUTING_MARK\$"
         if [ -z "$_value" ]; then

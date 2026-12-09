@@ -29,7 +29,7 @@ type CookieWindowOutcome = 'landed' | 'closed' | 'timeout' | Error
 const DEFAULT_OCADE_PORTAL_URL = 'https://portal.nousresearch.com'
 
 export function resolvePortalBaseUrl() {
-  const raw = process.env.OCADE_PORTAL_BASE_URL || process.env.OCADE_PORTAL_BASE_URL || DEFAULT_OCADE_PORTAL_URL
+  const raw = process.env.OCADE_PORTAL_BASE_URL || DEFAULT_OCADE_PORTAL_URL
 
   return String(raw).trim().replace(/\/+$/, '')
 }
