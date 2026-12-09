@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from companion.errors import ConfigError
+from companion.urls import is_plain_http, require_engine_url, require_https
 
 TASK_BACKENDS = frozenset({"local", "supabase"})
 _STR_KEYS = ("supabase_url", "publishable_key", "engine_base_url", "task_backend", "local_tasks_path", "website_url")
@@ -25,6 +26,7 @@ class CompanionConfig:
     local_tasks_path: str | None = None
     website_url: str | None = None
     relay_poll_seconds: float = 5.0
+    allow_insecure_engine_http: bool = False  # opt-in: a plain-http engine address (loopback only)
     capabilities: frozenset[str] = field(default_factory=lambda: frozenset({"chat.run"}))
     auto_approve_commands: frozenset[str] = frozenset()  # exact commands the user lets run once; default denies all
 
@@ -38,7 +40,8 @@ class CompanionConfig:
 
     @classmethod
     def from_mapping(cls, raw: Mapping[str, Any]) -> "CompanionConfig":
-        allowed = set(_STR_KEYS) | {"engine_argv", "relay_poll_seconds", "capabilities", "auto_approve_commands"}
+        allowed = set(_STR_KEYS) | {"engine_argv", "relay_poll_seconds", "capabilities", "auto_approve_commands",
+                                    "allow_insecure_engine_http"}
         unknown = sorted(set(raw) - allowed)
         if unknown:
             raise ConfigError(f"unknown config keys: {', '.join(unknown)}")
@@ -68,7 +71,24 @@ class CompanionConfig:
             if not isinstance(commands, list) or not all(isinstance(c, str) and c.strip() for c in commands):
                 raise ConfigError("auto_approve_commands must be a list of non-empty strings")
             values["auto_approve_commands"] = frozenset(c.strip() for c in commands)
+        if "allow_insecure_engine_http" in raw:
+            if not isinstance(raw["allow_insecure_engine_http"], bool):
+                raise ConfigError("allow_insecure_engine_http must be true or false")
+            values["allow_insecure_engine_http"] = raw["allow_insecure_engine_http"]
+        cls._check_urls(values)
         return cls(**values)
+
+    @staticmethod
+    def _check_urls(values: dict[str, Any]) -> None:
+        supabase_url = values.get("supabase_url")
+        if supabase_url is not None:
+            require_https(supabase_url, "supabase_url")
+        engine_url = values.get("engine_base_url")
+        if engine_url is not None:
+            require_engine_url(engine_url)
+            if is_plain_http(engine_url) and not values.get("allow_insecure_engine_http", False):
+                raise ConfigError("engine_base_url is plain http: set allow_insecure_engine_http to allow a "
+                                  "loopback engine")
 
 
 def load_config(path: Path) -> CompanionConfig:

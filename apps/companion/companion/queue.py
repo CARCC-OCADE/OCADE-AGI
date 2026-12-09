@@ -22,6 +22,7 @@ from urllib.parse import quote
 import httpx
 
 from companion.errors import QueueError, StatusLocked
+from companion.urls import require_https
 
 QUEUED = "queued"
 CLAIMED = "claimed"
@@ -155,6 +156,7 @@ class SupabaseTaskQueue(TaskQueue):
     """Calls ``ocade-device-tasks``. The device token is sent only in the Authorization header."""
 
     def __init__(self, *, base_url: str, publishable_key: str, device_token: str, http: httpx.Client) -> None:
+        require_https(base_url, "supabase_url")
         self._base = base_url.rstrip("/") + "/functions/v1/ocade-device-tasks"
         self._headers = {"apikey": publishable_key, "Authorization": f"Bearer {device_token}"}
         self._http = http

@@ -162,7 +162,7 @@ def make_harness(
     kill = KillSwitch(directory)
     gate = PermissionGate(CapabilityPolicy(capabilities), kill, ApprovalPolicy(approved_commands))
     http = httpx.Client(transport=httpx.MockTransport(engine.handler))
-    client = EngineClient(base_url="http://engine.test", api_key=engine.key, http=http)
+    client = EngineClient(base_url="https://engine.test", api_key=engine.key, http=http)
     tasks = queue or LocalFileTaskQueue(directory / "tasks.json")
     sleeps: list[float] = []
     relay = TaskRelay(queue=tasks, engine=client, gate=gate, sleep=sleep or sleeps.append)

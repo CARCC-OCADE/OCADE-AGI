@@ -105,7 +105,7 @@ def test_an_undecodable_event_frame_is_skipped_not_fatal():
 def test_approval_choice_is_limited_to_once_and_deny():
     engine = FakeEngine()
     client = EngineClient(
-        base_url="http://engine.test", api_key=ENGINE_KEY,
+        base_url="https://engine.test", api_key=ENGINE_KEY,
         http=httpx.Client(transport=httpx.MockTransport(engine.handler)))
 
     with pytest.raises(ValueError):
@@ -121,7 +121,7 @@ def test_approval_choice_is_limited_to_once_and_deny():
 def test_the_engine_key_is_only_in_the_authorization_header():
     engine = FakeEngine()
     client = EngineClient(
-        base_url="http://engine.test", api_key=ENGINE_KEY,
+        base_url="https://engine.test", api_key=ENGINE_KEY,
         http=httpx.Client(transport=httpx.MockTransport(engine.handler)))
     client.health()
     client.start_run("hello", idempotency_key="companion-t1")
@@ -134,7 +134,7 @@ def test_the_engine_key_is_only_in_the_authorization_header():
 
 def test_an_engine_that_refuses_the_key_is_an_error_not_a_success():
     client = EngineClient(
-        base_url="http://engine.test", api_key="wrong-key-value-0000",
+        base_url="https://engine.test", api_key="wrong-key-value-0000",
         http=httpx.Client(transport=httpx.MockTransport(FakeEngine().handler)))
     with pytest.raises(EngineError):
         client.start_run("hello", idempotency_key="companion-t1")
@@ -142,6 +142,6 @@ def test_an_engine_that_refuses_the_key_is_an_error_not_a_success():
 
 def test_stop_of_a_finished_run_is_reported_as_not_active():
     client = EngineClient(
-        base_url="http://engine.test", api_key=ENGINE_KEY,
+        base_url="https://engine.test", api_key=ENGINE_KEY,
         http=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(409, json={}))))
     assert client.stop_run("run-1") is False

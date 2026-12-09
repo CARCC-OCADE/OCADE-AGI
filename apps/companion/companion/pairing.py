@@ -14,6 +14,7 @@ import httpx
 from companion.errors import PairingRejected, TokenStoreError
 from companion.redact import register_secret
 from companion.token_store import DEVICE_TOKEN_ACCOUNT, TokenStore
+from companion.urls import require_https
 
 PAIR_PATH = "/functions/v1/ocade-device-pair"
 _CODE = re.compile(r"[0-9]{6}")
@@ -37,6 +38,7 @@ class PairingClient:
     ) -> None:
         if not device_name or len(device_name) > 64:
             raise PairingRejected("device name must be 1-64 characters")
+        require_https(base_url, "supabase_url")
         self._url = base_url.rstrip("/") + PAIR_PATH
         self._key = publishable_key
         self._http = http
