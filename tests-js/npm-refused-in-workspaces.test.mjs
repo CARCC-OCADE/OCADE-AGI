@@ -8,8 +8,11 @@ import { afterAll, expect, test } from 'vitest'
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const { packages } = load(readFileSync(join(repo, 'pnpm-workspace.yaml'), 'utf8'))
-const workspaces = packages.flatMap(pattern => globSync(pattern, { cwd: repo }))
-  .filter(dir => existsSync(join(repo, dir, 'package.json'))).sort()
+// `!pattern` entries exclude members (apps/site installs outside the root workspace); globSync
+// does not understand the negation, so apply it here.
+const excluded = new Set(packages.filter(p => p.startsWith('!')).flatMap(p => globSync(p.slice(1), { cwd: repo })))
+const workspaces = packages.filter(p => !p.startsWith('!')).flatMap(pattern => globSync(pattern, { cwd: repo }))
+  .filter(dir => !excluded.has(dir) && existsSync(join(repo, dir, 'package.json'))).sort()
 // The root too: its preinstall does not stop `npm install --ignore-scripts`.
 const folders = ['.', ...workspaces]
 const scratch = mkdtempSync(join(tmpdir(), 'npm in a workspace-'))
