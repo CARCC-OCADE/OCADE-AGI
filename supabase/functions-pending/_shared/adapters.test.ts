@@ -6,6 +6,7 @@ import {
   parseUpstreamResponse,
   providerErrorReason,
   upstreamDecision,
+  type ChatCompletion,
   type ChatRequest,
 } from "./adapters.ts";
 
@@ -33,7 +34,7 @@ Deno.test("openai_compatible request is a pass-through with only the model repla
 });
 
 Deno.test("openai_compatible answer is returned unchanged when well formed", () => {
-  const raw = {
+  const raw: ChatCompletion = {
     id: "c1",
     object: "chat.completion",
     model: "x",
