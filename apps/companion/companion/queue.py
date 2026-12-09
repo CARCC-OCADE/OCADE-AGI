@@ -12,7 +12,6 @@ backend.
 """
 
 import json
-import os
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -23,6 +22,7 @@ from urllib.parse import quote
 import httpx
 
 from companion.errors import QueueError, StatusLocked
+from companion.private_files import write_private_text
 from companion.urls import require_https
 
 QUEUED = "queued"
@@ -159,10 +159,7 @@ class LocalFileTaskQueue(TaskQueue):
         return data
 
     def _write(self, data: dict[str, Any]) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self._path.with_name(self._path.name + ".tmp")
-        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        os.replace(tmp, self._path)
+        write_private_text(self._path, json.dumps(data, indent=2))
 
 
 class SupabaseTaskQueue(TaskQueue):
