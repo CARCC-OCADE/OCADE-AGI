@@ -1,0 +1,85 @@
+"""Secret storage: the OS keyring first, a 0600 file under the companion dir as fallback.
+
+A secret is stored under an account name (``device-token``, ``engine-key``). The keyring is used when
+a backend exists; when none does (headless Linux, no Secret Service), the value goes to
+``<companion dir>/<account>.secret`` with mode 0600. Values are never printed, logged or put in
+exception text.
+"""
+
+import os
+from contextlib import suppress
+from pathlib import Path
+
+import keyring
+from keyring.backend import KeyringBackend
+from keyring.errors import KeyringError
+
+from companion.errors import TokenStoreError
+from companion.redact import register_secret
+
+SERVICE_NAME = "ocade-companion"
+DEVICE_TOKEN_ACCOUNT = "device-token"
+ENGINE_KEY_ACCOUNT = "engine-key"
+_ACCOUNT_NAMES = frozenset({DEVICE_TOKEN_ACCOUNT, ENGINE_KEY_ACCOUNT})
+
+
+class TokenStore:
+    """Reads and writes companion secrets.
+
+    ``backend`` is injectable so tests use an in-memory keyring instead of the desktop's; when it is
+    None the process keyring is resolved at call time.
+    """
+
+    def __init__(self, directory: Path, backend: KeyringBackend | None = None) -> None:
+        self._dir = directory
+        self._backend = backend
+
+    def _keyring(self) -> KeyringBackend:
+        return self._backend if self._backend is not None else keyring.get_keyring()
+
+    def _file_for(self, account: str) -> Path:
+        if account not in _ACCOUNT_NAMES:
+            raise TokenStoreError("unknown secret account")
+        return self._dir / f"{account}.secret"
+
+    def save(self, account: str, value: str) -> str:
+        """Store ``value``; returns ``"keyring"`` or ``"file"`` to say where it went."""
+        if not value:
+            raise TokenStoreError("refusing to store an empty secret")
+        register_secret(value)
+        path = self._file_for(account)
+        try:
+            self._keyring().set_password(SERVICE_NAME, account, value)
+        except KeyringError:
+            self._write_file(path, value)
+            return "file"
+        path.unlink(missing_ok=True)
+        return "keyring"
+
+    def load(self, account: str) -> str | None:
+        """The stored value, or None when nothing is stored in either place."""
+        path = self._file_for(account)
+        try:
+            value = self._keyring().get_password(SERVICE_NAME, account)
+        except KeyringError:
+            value = None
+        if value is None and path.exists():
+            value = path.read_text(encoding="utf-8").strip() or None
+        if value:
+            register_secret(value)
+        return value
+
+    def delete(self, account: str) -> None:
+        path = self._file_for(account)
+        with suppress(KeyringError):  # no backend, or nothing stored there: the file is the other copy
+            self._keyring().delete_password(SERVICE_NAME, account)
+        path.unlink(missing_ok=True)
+
+    def _write_file(self, path: Path, value: str) -> None:
+        self._dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(value)
+        os.chmod(tmp, 0o600)  # the umask cannot widen it; os.open's mode only applies on create
+        os.replace(tmp, path)
