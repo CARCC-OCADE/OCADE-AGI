@@ -69,6 +69,37 @@ Deno.test("an authenticated body past the cap is stopped while streaming, not bu
   assertEquals(pulled.bytes <= 25 * MIB, true);
 });
 
+/** A one-frame Gemini stream whose grounding source carries the given URI. */
+function groundedStream(uri: string): Response {
+  const frame = {
+    candidates: [{
+      content: { parts: [{ text: "Answer" }] },
+      finishReason: "STOP",
+      groundingMetadata: { groundingChunks: [{ web: { uri, title: "Source" } }] },
+    }],
+    usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+  };
+
+  return new Response(`data: ${JSON.stringify(frame)}\n\n`, {
+    status: 200,
+    headers: { "content-type": "text/event-stream" },
+  });
+}
+
+Deno.test("a grounding source with a parenthesis cannot break the Markdown link it is written into", async () => {
+  const response = await handleOnlineIntelligence(
+    authorised(),
+    deps({
+      verifyJwt: async () => ({ userId: "user-1" }),
+      callProvider: async () => groundedStream("https://a.example/x)y"),
+    }),
+  );
+  const text = await response.text();
+
+  assertEquals(text.includes("https://a.example/x)y"), false);
+  assertEquals(text.includes("(https://a.example/x%29y)"), true);
+});
+
 const SURFACE_BODY = {
   messages: [{ role: "user", content: "hi" }],
   tools: [],

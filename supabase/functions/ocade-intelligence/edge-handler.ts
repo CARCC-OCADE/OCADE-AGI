@@ -384,6 +384,26 @@ function providerPartEvents(parts: unknown[], toolIndex: { value: number }): Int
   return events;
 }
 
+/**
+ * A source link the Markdown can carry: the WHATWG-normalised https URL, with parentheses
+ * percent-encoded. The parser leaves "(" and ")" bare, and a bare ")" closes the link early.
+ */
+function safeSourceHref(value: unknown): string | null {
+  if (!boundedString(value, 2_000)) {return null;}
+
+  let url: URL;
+
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+
+  if (url.protocol !== "https:") {return null;}
+
+  return url.href.replace(/\(/g, "%28").replace(/\)/g, "%29");
+}
+
 function groundingEvents(first: Record<string, unknown> | null): IntelligenceEvent[] {
   const events: IntelligenceEvent[] = [];
 
@@ -399,9 +419,11 @@ function groundingEvents(first: Record<string, unknown> | null): IntelligenceEve
       const uri = chunk.web.uri;
       const title = chunk.web.title;
 
-      if (!boundedString(uri, 2_000) || !/^https:\/\//i.test(uri)) {continue;}
-      const label = boundedString(title, 200) ? title : uri;
-      const line = `- [${label.replace(/[[\]]/g, "")}](${uri})`;
+      const href = safeSourceHref(uri);
+
+      if (href === null) {continue;}
+      const label = boundedString(title, 200) ? title : href;
+      const line = `- [${label.replace(/[[\]]/g, "")}](${href})`;
 
       if (!sources.includes(line)) {sources.push(line);}
     }
