@@ -23,7 +23,7 @@ from companion.pairing import load_device
 from companion.permissions import ApprovalPolicy, CapabilityPolicy, KillSwitch, PermissionGate
 from companion.queue import LocalFileTaskQueue, SupabaseTaskQueue, TaskQueue
 from companion.relay import TaskRelay
-from companion.supervisor import EngineSupervisor, Spawner, make_spawner
+from companion.supervisor import EngineSupervisor, Spawner, make_spawner, resolve_engine_argv
 from companion.token_store import ENGINE_KEY_ACCOUNT, TokenStore
 from companion.tray_mode import TrayMode, load_tray_mode, save_tray_mode
 
@@ -219,7 +219,7 @@ def build_companion(
     http = httpx.Client(transport=transport, timeout=httpx.Timeout(10.0))
     engine = EngineClient(base_url=config.engine_base_url, api_key=engine_key, http=http)
     supervisor = EngineSupervisor(
-        argv=config.engine_argv,
+        argv=resolve_engine_argv(config.engine_argv),
         health=engine.health,
         spawn=spawn if spawn is not None else make_spawner({"API_SERVER_KEY": engine_key}),
     )

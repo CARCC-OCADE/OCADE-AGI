@@ -7,6 +7,7 @@ resets it.
 
 import logging
 import os
+import shutil
 import signal
 import subprocess
 import time
@@ -72,13 +73,34 @@ class EngineProcess:
             pass  # nothing is left in the group
 
 
+# What the engine needs from the companion's environment. Anything else, such as tokens or provider keys in
+# the user's shell, stays out: the engine reads its own settings and keys from its OCADE home.
+_ENGINE_ENV_NAMES = (
+    "PATH", "HOME", "USERPROFILE", "OCADE_HOME", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR", "TEMP", "TMP",
+    "SYSTEMROOT", "COMSPEC", "PATHEXT", "APPDATA", "LOCALAPPDATA",
+)
+
+
+def engine_child_env(environ: Mapping[str, str], extra: Mapping[str, str]) -> dict[str, str]:
+    """The engine's environment: the allow-listed variables of ``environ`` plus ``extra``."""
+    inherited = {name: environ[name] for name in _ENGINE_ENV_NAMES if name in environ}
+    return {**inherited, **extra}
+
+
+def resolve_engine_argv(argv: Sequence[str], which: Callable[[str], str | None] = shutil.which) -> tuple[str, ...]:
+    """The engine command with its program as an absolute path, found on PATH at start. A program that is not
+    found is returned as given, so the supervisor reports it when it tries to start the engine."""
+    found = which(argv[0])
+    return (os.path.abspath(found), *argv[1:]) if found else tuple(argv)
+
+
 def make_spawner(child_env: Mapping[str, str]) -> Spawner:
     """A spawner that starts the engine as a detached child with no stdin and no console window.
 
-    ``child_env`` is merged over the companion's own environment (it carries the engine key the
-    engine must accept). The engine's output is discarded here; its own logs live under the OCADE home.
+    ``child_env`` (the engine key the engine must accept) is added to the allow-listed environment only.
+    The engine's output is discarded here; its own logs live under the OCADE home.
     """
-    env = {**os.environ, **child_env}
+    env = engine_child_env(os.environ, child_env)
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
     def spawn(argv: Sequence[str]) -> ProcessHandle:

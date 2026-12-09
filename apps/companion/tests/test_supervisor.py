@@ -12,7 +12,9 @@ import httpx
 import pytest
 
 from companion.backoff import Backoff, BackoffPolicy
-from companion.supervisor import EngineSupervisor, SupervisorState, make_spawner, taskkill_argv
+from companion.supervisor import (
+    EngineSupervisor, SupervisorState, make_spawner, resolve_engine_argv, taskkill_argv,
+)
 
 
 class FakeProc:
@@ -215,3 +217,29 @@ def test_stop_takes_down_the_processes_the_engine_started(tmp_path):
     while _alive(grandchild) and time.monotonic() < deadline:
         time.sleep(0.02)
     assert not _alive(grandchild), "stop must take the engine's whole process group down"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="uses sh and env")
+def test_the_engine_child_gets_only_the_environment_it_needs(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-for-the-engine-0001")
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp-test-not-for-the-engine-0001")
+    monkeypatch.setenv("OCADE_HOME", str(tmp_path / "home"))
+    dump = tmp_path / "child-env.txt"
+    spawn = make_spawner({"API_SERVER_KEY": "engine-key-for-this-test-only"})
+
+    child = spawn(("sh", "-c", f'env > "{dump}"'))
+    assert child.wait(timeout=10) == 0
+    seen = dump.read_text()
+
+    assert "API_SERVER_KEY=engine-key-for-this-test-only" in seen
+    assert f"OCADE_HOME={tmp_path / 'home'}" in seen
+    assert "PATH=" in seen
+    assert "OPENAI_API_KEY" not in seen and "GITHUB_TOKEN" not in seen
+
+
+def test_the_engine_command_is_resolved_to_an_absolute_path_when_it_is_on_path():
+    found = {"ocade": "/opt/ocade/bin/ocade"}
+    assert resolve_engine_argv(("ocade", "gateway", "run"), which=found.get) == (
+        "/opt/ocade/bin/ocade", "gateway", "run")
+    assert resolve_engine_argv(("missing", "run"), which=found.get) == ("missing", "run"), \
+        "an engine that is not found is left as given, so the supervisor reports it on start"
