@@ -3,6 +3,7 @@ import {
   handleTasks,
   parseClaim,
   parseDevice,
+  parseProgress,
   parseReport,
   parseTasks,
   type Device,
@@ -35,6 +36,16 @@ Deno.serve(request => handleTasks(request, {
       p_status: update.status,
       p_reason: update.reason ?? null,
       p_result: update.result ?? null,
+    }));
+  },
+  async appendProgress(device: Device, event) {
+    return parseProgress(await rpc("ocade_device_append_task_event", {
+      p_device_id: device.deviceId,
+      p_user_id: device.userId,
+      p_task_id: event.taskId,
+      p_seq: event.seq,
+      p_kind: event.kind,
+      p_text: event.text,
     }));
   },
 }));

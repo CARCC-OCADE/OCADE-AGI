@@ -30,6 +30,8 @@ logger = logging.getLogger("ocade.companion.relay")
 ENDED_STATUSES = frozenset({COMPLETED, FAILED, DENIED, STOPPED, HANDED_OVER})
 # The queue's reason field holds 500 characters (queue.py), so results and errors are clipped to fit.
 REASON_LIMIT = 500
+# One progress event sent to the queue carries the same cap as a result. The tray shows a shorter line.
+EVENT_LIMIT = REASON_LIMIT
 PROGRESS_LIMIT = 200
 _TOOL_NAME_FALLBACK = "tool"
 
@@ -61,12 +63,14 @@ def _tool_completed(event: dict[str, Any]) -> str:
     return f"{_tool_name(event)} failed" if event.get("error") is True else f"{_tool_name(event)} finished"
 
 
-# Engine events shown as progress. Token deltas and reasoning are left out: one per token would be noise.
-PROGRESS_EVENTS: dict[str, Callable[[dict[str, Any]], str]] = {
-    "tool.started": _tool_started,
-    "tool.completed": _tool_completed,
-    "message.interim": lambda event: _clip(event.get("text"), limit=PROGRESS_LIMIT),
+# Engine events shown as progress, with the progress kind each one is sent as. Token deltas and
+# reasoning are left out: one per token would be noise.
+PROGRESS_EVENTS: dict[str, tuple[str, Callable[[dict[str, Any]], str]]] = {
+    "tool.started": ("tool", _tool_started),
+    "tool.completed": ("tool", _tool_completed),
+    "message.interim": ("message", lambda event: _clip(event.get("text"), limit=EVENT_LIMIT)),
 }
+RUN_STARTED_TEXT = "run started"
 
 TERMINAL_EVENTS: dict[str, str] = {
     "run.completed": COMPLETED,
@@ -85,6 +89,7 @@ class ActiveRun:
     last_seq: int = -1
     final: str | None = field(default=None)  # set once, by a local STOP or Take Over
     progress: str = ""  # the latest step the engine reported; local only, shown in the tray
+    event_seq: int = 0  # the last progress seq sent to the queue for this task; monotonic
 
 
 @dataclass(frozen=True)
@@ -268,8 +273,10 @@ class TaskRelay:
             self._report(task.id, FAILED, "engine unreachable")
             raise
         self._report(task.id, RUNNING)
+        run = ActiveRun(task=task, run_id=run_id)
         with self._lock:
-            self._active[task.id] = ActiveRun(task=task, run_id=run_id)
+            self._active[task.id] = run
+        self._send_progress(run, "status", RUN_STARTED_TEXT)
 
     def _current_run(self) -> ActiveRun | None:
         with self._lock:
@@ -289,13 +296,45 @@ class TaskRelay:
             self._finish(run, TERMINAL_EVENTS[name], _terminal_reason(name, event))
             return True
         if isinstance(name, str) and name in PROGRESS_EVENTS:
-            self._note_progress(run, PROGRESS_EVENTS[name](event))
+            kind, describe = PROGRESS_EVENTS[name]
+            text = describe(event)
+            self._note_progress(run, text)
+            self._send_progress(run, kind, text)
         return False
 
-    def _note_progress(self, run: ActiveRun, line: str) -> None:
+    def _note_progress(self, run: ActiveRun, text: str) -> None:
         with self._lock:
-            if run.final is None and line:  # a run a local STOP, kill or Take Over decided reports nothing more
-                run.progress = line
+            if run.final is None and text:  # a run a local STOP, kill or Take Over decided reports nothing more
+                run.progress = _clip(text, limit=PROGRESS_LIMIT)
+
+    def _send_progress(self, run: ActiveRun, kind: str, text: str) -> None:
+        """Append one progress event to the queue. Best effort: a refused or lost event never fails the run,
+        and the final status still follows. The text is already redacted and capped by ``_clip``."""
+        with self._lock:
+            if run.final is not None or not text:  # a run a local STOP, kill or Take Over decided reports nothing more
+                return
+            run.event_seq += 1
+            seq = run.event_seq
+        try:
+            self._queue.progress(run.task.id, seq, kind, text)
+        except StatusLocked:
+            self._stop_after_remote_decision(run)
+        except (httpx.TransportError, QueueError):
+            logger.warning("progress event not recorded; the run continues")
+
+    def _stop_after_remote_decision(self, run: ActiveRun) -> None:
+        """The queue says the task is final: the web cancelled it, or it was handed over elsewhere. The remote
+        status is already final, so nothing is reported here; the engine run is stopped and detached."""
+        with self._lock:
+            if run.final is None:
+                run.final = STOPPED
+            if self._active.get(run.task.id) is run:
+                del self._active[run.task.id]
+            self._held = [h for h in self._held if h.task_id != run.task.id]
+        try:
+            self._engine.stop_run(run.run_id)
+        except (httpx.TransportError, EngineError):
+            logger.warning("engine did not confirm the stop; the run is detached locally")
 
     def _on_approval(self, run: ActiveRun, event: dict[str, Any]) -> None:
         request_id = event.get("request_id") if isinstance(event.get("request_id"), str) else None
