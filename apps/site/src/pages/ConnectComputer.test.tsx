@@ -3,12 +3,13 @@ import { FunctionsFetchError, FunctionsHttpError } from "@supabase/supabase-js";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { companionDownload } from "../lib/companion";
-import { DEVICE_COLUMNS, FUNCTION_DEVICE_PAIR } from "../lib/contracts";
+import { DEVICE_COLUMNS, FUNCTION_DEVICE_PAIR, RPC_ISSUE_PAIRING_CODE } from "../lib/contracts";
 import { ConnectComputer } from "./ConnectComputer";
 
 const fake = vi.hoisted(() => ({
   client: {
     from: vi.fn(),
+    rpc: vi.fn(),
     functions: { invoke: vi.fn() },
   },
 }));
@@ -24,15 +25,15 @@ function mockDeviceList(result: { data: unknown; error: unknown }) {
   return { select, order };
 }
 
-async function submitCode(code: string) {
-  fireEvent.change(screen.getByLabelText("Six-digit pairing code"), { target: { value: code } });
+async function getCode() {
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Pair computer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get pairing code" }));
   });
 }
 
 beforeEach(() => {
   fake.client.from.mockReset();
+  fake.client.rpc.mockReset();
   fake.client.functions.invoke.mockReset();
   mockDeviceList({ data: [DEVICE], error: null });
 });
@@ -53,7 +54,7 @@ describe("ConnectComputer", () => {
   it("says so when there are no computers yet", async () => {
     mockDeviceList({ data: [], error: null });
     render(<ConnectComputer />);
-    expect(await screen.findByText("No computers yet. Pair one with the code above.")).toBeTruthy();
+    expect(await screen.findByText("No computers yet. Get a pairing code above to add one.")).toBeTruthy();
   });
 
   it("reports a failure to load the computer list", async () => {
@@ -70,69 +71,84 @@ describe("ConnectComputer", () => {
     expect(link.getAttribute("href")).toBe(companionDownload.url);
   });
 
-  it("refuses a malformed code without calling the server", async () => {
+  it("issues the code through the website RPC, shows it, and reserves the computer with a body of exactly the code", async () => {
+    fake.client.rpc.mockResolvedValue({ data: "482915", error: null });
+    fake.client.functions.invoke.mockResolvedValue({ data: { device: { id: "device-2", name: "Desk" } }, error: null });
     render(<ConnectComputer />);
     await screen.findByText("Living room PC");
-    await submitCode("12ab");
+    await getCode();
+
+    expect(fake.client.rpc).toHaveBeenCalledWith(RPC_ISSUE_PAIRING_CODE);
+    const [name, options] = fake.client.functions.invoke.mock.calls[0];
+    expect(name).toBe(FUNCTION_DEVICE_PAIR);
+    expect(options).toStrictEqual({ body: { code: "482915" } });
+    expect(screen.getByText("482915")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe(
+      'Reserved "Desk". It shows as paired once the companion uses the code.',
+    );
+  });
+
+  it("says pairing is not connected yet when the code function is not set up, and calls nothing else", async () => {
+    fake.client.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "not found" } });
+    render(<ConnectComputer />);
+    await screen.findByText("Living room PC");
+    await getCode();
+
     expect(screen.getByRole("alert").textContent).toBe(
-      "Enter the six-digit code shown by OCADE on your computer. Spaces and dashes are fine.",
+      "Pairing is not connected yet. The pairing code service is not set up on this project, so no code was issued.",
+    );
+    expect(fake.client.functions.invoke).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Your pairing code/)).toBeNull();
+  });
+
+  it("rejects a code response that is not six digits without reserving anything", async () => {
+    fake.client.rpc.mockResolvedValue({ data: "12", error: null });
+    render(<ConnectComputer />);
+    await screen.findByText("Living room PC");
+    await getCode();
+
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Pairing failed. The server did not return a code. No code was issued.",
     );
     expect(fake.client.functions.invoke).not.toHaveBeenCalled();
   });
 
-  it("pairs with the normalised six-digit code and reports the new computer", async () => {
-    fake.client.functions.invoke.mockResolvedValue({ data: { device: { id: "device-2", name: "Desk" } }, error: null });
-    render(<ConnectComputer />);
-    await screen.findByText("Living room PC");
-    await submitCode("123-456");
-
-    expect(fake.client.functions.invoke).toHaveBeenCalledWith(FUNCTION_DEVICE_PAIR, { body: { code: "123456" } });
-    expect(screen.getByRole("status").textContent).toBe("Paired Desk.");
-  });
-
-  it("sends a browser pairing request whose body is exactly the code", async () => {
-    fake.client.functions.invoke.mockResolvedValue({ data: { device: { id: "device-2", name: "Desk" } }, error: null });
-    render(<ConnectComputer />);
-    await screen.findByText("Living room PC");
-    await submitCode("123456");
-
-    const [name, options] = fake.client.functions.invoke.mock.calls[0];
-    expect(name).toBe(FUNCTION_DEVICE_PAIR);
-    expect(options).toStrictEqual({ body: { code: "123456" } });
-  });
-
-  it("says pairing is not connected yet when the function is not deployed", async () => {
+  it("keeps the code visible and says it still works in the companion when reserving fails as not deployed", async () => {
+    fake.client.rpc.mockResolvedValue({ data: "482915", error: null });
     fake.client.functions.invoke.mockResolvedValue({
       data: null,
       error: new FunctionsHttpError(new Response(null, { status: 404 })),
     });
     render(<ConnectComputer />);
     await screen.findByText("Living room PC");
-    await submitCode("123456");
+    await getCode();
 
     expect(screen.getByRole("alert").textContent).toBe(
-      "Pairing is not connected yet. The ocade-device-pair service is not deployed, so nothing was changed.",
+      "Reserving the computer is not connected yet. The ocade-device-pair service is not deployed, so nothing was changed. The code still works in the companion.",
     );
+    expect(screen.getByText("482915")).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("says pairing is not connected yet when the function cannot be reached", async () => {
+  it("says reserving is not connected yet when the function cannot be reached", async () => {
+    fake.client.rpc.mockResolvedValue({ data: "482915", error: null });
     fake.client.functions.invoke.mockResolvedValue({ data: null, error: new FunctionsFetchError({}) });
     render(<ConnectComputer />);
     await screen.findByText("Living room PC");
-    await submitCode("123456");
+    await getCode();
 
-    expect(screen.getByRole("alert").textContent).toMatch(/^Pairing is not connected yet\. /);
+    expect(screen.getByRole("alert").textContent).toMatch(/^Reserving the computer is not connected yet\. /);
   });
 
-  it("reports an empty success response as a failed pairing", async () => {
+  it("reports an empty success response from the reservation as unconfirmed, with the code still usable", async () => {
+    fake.client.rpc.mockResolvedValue({ data: "482915", error: null });
     fake.client.functions.invoke.mockResolvedValue({ data: {}, error: null });
     render(<ConnectComputer />);
     await screen.findByText("Living room PC");
-    await submitCode("123456");
+    await getCode();
 
     expect(screen.getByRole("alert").textContent).toBe(
-      "Pairing failed. The server did not return a computer. Nothing was changed.",
+      "The server did not confirm the computer slot. The code still works in the companion.",
     );
   });
 });

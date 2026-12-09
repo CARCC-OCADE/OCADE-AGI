@@ -79,6 +79,9 @@ async function observe(page: Page): Promise<Observed> {
         ]),
       });
     }
+    if (url.includes("/rest/v1/rpc/ocade_issue_device_pairing_code")) {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify("482915") });
+    }
     if (url.includes("/functions/v1/ocade-device-pair")) {
       return route.fulfill({
         status: 200,
@@ -187,16 +190,19 @@ test.describe("signed in", () => {
     expectClean(observed);
   });
 
-  test("connect computer pairs with a spaced code and lists devices from the mocked table", async ({ page }) => {
+  test("connect computer issues a pairing code, reserves the computer, and lists devices from the mocked table", async ({
+    page,
+  }) => {
     const observed = await observe(page);
     await page.goto("/connect");
     await expect(page.getByRole("listitem").filter({ hasText: "Studio Mac" })).toBeVisible();
-    await expectEveryFieldLabelled(page);
 
-    await page.getByLabel("Six-digit pairing code").fill("482 915");
-    await page.getByRole("button", { name: "Pair computer" }).click();
-    await expect(page.getByRole("status")).toContainText("Paired Office PC.");
+    await page.getByRole("button", { name: "Get pairing code" }).click();
+    await expect(page.getByText("482915")).toBeVisible();
+    await expect(page.getByRole("status")).toContainText('Reserved "Office PC".');
 
+    const issue = observed.mockedRequests.find((request) => request.url.includes("/rest/v1/rpc/ocade_issue_device_pairing_code"));
+    expect(issue?.method).toBe("POST");
     const pair = observed.mockedRequests.find((request) => request.url.includes("/functions/v1/ocade-device-pair"));
     expect(pair?.body).toEqual({ code: "482915" });
     expectClean(observed);

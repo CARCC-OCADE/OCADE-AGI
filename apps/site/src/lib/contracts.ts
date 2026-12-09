@@ -16,6 +16,13 @@ export const FUNCTION_DEVICE_PAIR = "ocade-device-pair";
 export const FUNCTION_DEVICE_TASKS = "ocade-device-tasks";
 export const FUNCTION_PROVIDER_KEYS = "ocade-provider-keys";
 
+/**
+ * RPC (not an edge function). The signed-in user's session asks for a six-digit pairing code,
+ * which the companion then redeems. Defined in supabase/contracts/ocade-device-pair.md.
+ * It returns the code as text, and only the caller's response carries the plain code.
+ */
+export const RPC_ISSUE_PAIRING_CODE = "ocade_issue_device_pairing_code";
+
 export const ACCOUNT_DELETE_CONFIRMATION = "DELETE";
 
 export interface AccountDeleteRequest {
