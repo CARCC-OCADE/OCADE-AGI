@@ -4,6 +4,11 @@
     python build.py --dry-run   print the PyInstaller command and exit without building
 
 Output goes to apps/companion/dist/. The tray build is windowed on Windows and macOS so no console opens.
+
+pystray picks its backend by importing it at run time, which PyInstaller cannot see, so the backend
+module for each target is named explicitly. Without it the frozen tray has no backend.
+The build interpreter must have a working tkinter (``ldd`` on its _tkinter module shows nothing
+"not found"); a build without one still produces a binary, which runs headless.
 """
 
 import argparse
@@ -16,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 NAME = "ocade-companion"
 BUILD_TIMEOUT_SECONDS = 3600  # a cold PyInstaller onefile build takes minutes; an hour means it is stuck
+PYSTRAY_BACKEND = {"linux": "pystray._xorg", "macos": "pystray._darwin", "windows": "pystray._win32"}
 
 
 def target_platform() -> str:
@@ -32,6 +38,7 @@ def build_command(*, root: Path, target: str, python: str = sys.executable) -> l
         "--distpath", str(root / "dist"),
         "--workpath", str(root / "build" / "pyinstaller"),
         "--specpath", str(root / "build"),
+        "--hidden-import", PYSTRAY_BACKEND[target],
     ]
     if target != "linux":
         cmd.append("--windowed")

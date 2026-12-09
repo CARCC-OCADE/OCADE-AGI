@@ -33,7 +33,10 @@ def run_floating_bar(companion: "Companion") -> bool:
     """Show the bar and block until its window closes. Returns False (without showing anything) when Tk is unusable."""
     if not display_available():
         return False
-    import tkinter as tk
+    try:
+        import tkinter as tk
+    except ImportError:  # no tkinter, or its Tcl/Tk libraries are missing from this build
+        return False
 
     try:
         root = tk.Tk()
