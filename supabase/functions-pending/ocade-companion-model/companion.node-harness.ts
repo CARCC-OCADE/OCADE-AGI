@@ -88,6 +88,10 @@ interface World {
   rpc: Record<string, (body: Record<string, unknown>) => unknown>;
   /** Customer keys in the registry, by provider id. */
   byok: Record<string, string>;
+  /** Provider ids whose customer key the registry has marked invalid. */
+  byokInvalid: Set<string>;
+  /** Provider ids passed to the mark-invalid RPC, in order. */
+  invalidated: string[];
   /** Usage ledger, keyed by user, model row and window, as the SQL keeps it. */
   ledger: Record<string, number>;
   /** Per-model cap in hundredths of a use, by model row id. Absent means no cap. */
@@ -139,11 +143,27 @@ function newWorld(): World {
     rpc: {
       ocade_read_provider_key: () => null,
       ocade_account_unlimited: () => [],
-      ocade_read_registry_provider_key: (body) => world.byok[String(body.p_provider_id)] ?? null,
+      ocade_read_registry_provider_key: (body) => {
+        const id = String(body.p_provider_id);
+
+        if (world.byokInvalid.has(id)) {return [{ key_status: "invalid", api_key: null }];}
+
+        const key = world.byok[id];
+
+        return key === undefined ? [] : [{ key_status: "active", api_key: key }];
+      },
+      ocade_mark_registry_provider_key_invalid: (body) => {
+        world.invalidated.push(String(body.p_provider_id));
+        world.byokInvalid.add(String(body.p_provider_id));
+
+        return true;
+      },
       ocade_registry_grant_permit: (body) => grantPermit(world, body),
       ocade_registry_refund_permit: (body) => refundPermit(world, body),
     },
     byok: {},
+    byokInvalid: new Set(),
+    invalidated: [],
     ledger: {},
     limits: { "row-model-a": 10_000, "row-model-b": 10_000 },
     rpcFailures: new Set(),
@@ -404,27 +424,6 @@ describe("customer keys (BYOK) from the registry", () => {
     assert.equal(callsTo(world, PROVIDER_A_HOST).length, 1);
   });
 
-  test("a customer key for provider A is never sent to provider B during failover", async () => {
-    const world = newWorld();
-    world.byok[PROVIDER_A_ID] = BYOK_KEY;
-    world.upstream = (url) => (url.includes("provider-a") ? { status: 429, body: { error: "quota" } } : { status: 200, body: okCompletion("model-b") });
-    const response = await makeHandler(world)(chatRequest());
-
-    assert.equal(response.status, 200);
-    assert.deepEqual(callsTo(world, PROVIDER_B_HOST).map((c) => c.headers.authorization), [`Bearer ${MANAGED_B_PRIMARY}`]);
-    assert.equal(keysSentUpstream(world).filter((k) => k === BYOK_KEY).length, 1);
-  });
-
-  test("a refused customer key falls back to the managed slots of the same provider", async () => {
-    const world = newWorld();
-    world.byok[PROVIDER_A_ID] = BYOK_KEY;
-    world.upstream = (url, key) => (key === BYOK_KEY ? { status: 401, body: { error: "bad key" } } : { status: 200, body: okCompletion("model-a") });
-    const response = await makeHandler(world)(chatRequest());
-
-    assert.equal(response.status, 200);
-    assert.deepEqual(keysSentUpstream(world), [BYOK_KEY, MANAGED_A_PRIMARY]);
-  });
-
   test("a customer key for provider B does not change provider A's managed route", async () => {
     const world = newWorld();
     world.byok[PROVIDER_B_ID] = BYOK_KEY;
@@ -567,30 +566,6 @@ describe("commercial allowance: permit and charge", () => {
     assert.deepEqual(world.ledger, {});
   });
 
-  test("a refused customer key that falls back to managed is charged for the managed serve", async () => {
-    const world = newWorld();
-    world.byok[PROVIDER_A_ID] = BYOK_KEY;
-    world.upstream = (url, key) => (key === BYOK_KEY ? { status: 401, body: { error: "bad key" } } : { status: 200, body: okCompletion("model-a") });
-    const response = await makeHandler(world)(chatRequest());
-
-    assert.equal(response.status, 200);
-    assert.equal(world.ledger[A_LEDGER], 100);
-  });
-
-  test("a refused customer key with no managed allowance left answers 402, not 401 or 503", async () => {
-    const world = newWorld();
-    world.byok[PROVIDER_A_ID] = BYOK_KEY;
-    world.limits["row-model-a"] = 100;
-    world.limits["row-model-b"] = 0;
-    world.ledger[A_LEDGER] = 100;
-    world.upstream = () => ({ status: 401, body: { error: "bad key" } });
-    const response = await makeHandler(world)(chatRequest());
-
-    assert.equal(response.status, 402);
-    assert.equal((await response.json()).error.code, "allowance_exhausted");
-    assert.deepEqual(keysSentUpstream(world), [BYOK_KEY]);
-  });
-
   test("an account flagged unlimited is served past its cap, and the ledger still records the use", async () => {
     const world = newWorld();
     world.rpc.ocade_account_unlimited = () => [{ user_id: USER_ID }];
@@ -610,5 +585,106 @@ describe("commercial allowance: permit and charge", () => {
 
     assert.equal(response.status, 503);
     assert.equal(upstreamCalls(world).length, 0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// BYOK isolation: a request that has a customer key for a provider is served by that key
+// alone. A refusal, a quota, an outage or an invalid key ends the request with a stable code.
+// No managed company key is ever spent on it, on that provider or on another one.
+// ---------------------------------------------------------------------------
+
+describe("BYOK isolation: no managed fallback for a request that has a customer key", () => {
+  test("a refused customer key answers 401 BYOK_KEY_REJECTED and no managed key is called", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    world.upstream = (url, key) => (key === BYOK_KEY ? { status: 401, body: { error: "bad key" } } : { status: 200, body: okCompletion("model-a") });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).error.code, "BYOK_KEY_REJECTED");
+    assert.deepEqual(keysSentUpstream(world), [BYOK_KEY]);
+    assert.equal(rpcCalls(world, "ocade_registry_grant_permit").length, 0);
+  });
+
+  test("a refused customer key is marked invalid for that user and provider", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    world.upstream = () => ({ status: 401, body: { error: "bad key" } });
+    await makeHandler(world)(chatRequest());
+    const [mark] = rpcCalls(world, "ocade_mark_registry_provider_key_invalid");
+
+    assert.deepEqual(world.invalidated, [PROVIDER_A_ID]);
+    assert.equal(JSON.parse(mark.body).p_user_id, USER_ID);
+  });
+
+  test("an invalid customer key blocks the request without any provider call, even with managed providers available", async () => {
+    const world = newWorld();
+    world.byokInvalid.add(PROVIDER_A_ID);
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).error.code, "BYOK_KEY_REJECTED");
+    assert.equal(upstreamCalls(world).length, 0);
+    assert.equal(rpcCalls(world, "ocade_registry_grant_permit").length, 0);
+  });
+
+  test("a customer-key 5xx is terminal: 503 BYOK_PROVIDER_UNAVAILABLE, no managed call, key not invalidated", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    world.upstream = (url) => (url.includes("provider-a") ? { status: 500, body: { error: "down" } } : { status: 200, body: okCompletion("model-b") });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, "BYOK_PROVIDER_UNAVAILABLE");
+    assert.deepEqual(keysSentUpstream(world), [BYOK_KEY]);
+    assert.equal(callsTo(world, PROVIDER_B_HOST).length, 0);
+    assert.deepEqual(world.invalidated, []);
+  });
+
+  test("a customer-key 429 is terminal: 429 BYOK_PROVIDER_QUOTA, no managed call", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    world.upstream = (url) => (url.includes("provider-a") ? { status: 429, body: { error: "quota" } } : { status: 200, body: okCompletion("model-b") });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 429);
+    assert.equal((await response.json()).error.code, "BYOK_PROVIDER_QUOTA");
+    assert.deepEqual(keysSentUpstream(world), [BYOK_KEY]);
+    assert.equal(callsTo(world, PROVIDER_B_HOST).length, 0);
+  });
+
+  test("a customer-key transport failure is terminal: 503 BYOK_PROVIDER_UNAVAILABLE, no managed call", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    world.upstream = (url) => (url.includes("provider-a") ? "transport" : { status: 200, body: okCompletion("model-b") });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, "BYOK_PROVIDER_UNAVAILABLE");
+    assert.deepEqual(keysSentUpstream(world), [BYOK_KEY]);
+    assert.equal(callsTo(world, PROVIDER_B_HOST).length, 0);
+  });
+
+  test("a failed mark-invalid write fails closed: 503, and no managed call", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    world.rpcFailures.add("ocade_mark_registry_provider_key_invalid");
+    world.upstream = (url, key) => (key === BYOK_KEY ? { status: 401, body: { error: "bad key" } } : { status: 200, body: okCompletion("model-a") });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 503);
+    assert.deepEqual(keysSentUpstream(world), [BYOK_KEY]);
+    assert.equal(callsTo(world, PROVIDER_B_HOST).length, 0);
+  });
+
+  test("a customer-key refusal or failure is never charged to the managed allowance", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    world.upstream = () => ({ status: 401, body: { error: "bad key" } });
+    await makeHandler(world)(chatRequest());
+
+    assert.equal(rpcCalls(world, "ocade_registry_grant_permit").length, 0);
+    assert.deepEqual(world.ledger, {});
   });
 });

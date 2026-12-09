@@ -60,7 +60,7 @@ globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
   }
   if (url.startsWith(`${SUPABASE_URL}/rest/v1/rpc/`)) {
     const name = url.slice(`${SUPABASE_URL}/rest/v1/rpc/`.length);
-    if (name === "ocade_read_registry_provider_key") {return Response.json(null);}
+    if (name === "ocade_read_registry_provider_key") {return Response.json([]);}
     if (name === "ocade_account_unlimited") {return Response.json([]);}
     if (name === "ocade_registry_grant_permit") {return Response.json([{ is_granted: true, granted_window_start: "2026-12-09T00:00:00.000Z" }]);}
     return Response.json(null);
