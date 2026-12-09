@@ -1,6 +1,6 @@
 # OCADE Plugin Catalog
 
-Curated, Nous-approved OCADE plugins. Each YAML file in this directory
+Curated, CARCC-approved OCADE plugins. Each YAML file in this directory
 (except `removed.yaml`) is one catalog entry, discoverable via
 `ocade plugins catalog` / `ocade plugins search` and installable with
 `ocade plugins install <name>`.
@@ -137,7 +137,7 @@ meaningful:
    check still has to pass).
 15. **No skins or forks of bundled plugins.** A change to a bundled plugin is a
    PR against `ocade`, not a competing listing, and vendor-lookalike skins
-   are not listed under Nous branding.
+   are not listed under CARCC branding.
 16. **One listing per plugin lineage.** A fork of a listed community plugin is
    listed only when it is materially different from the original: a different
    transport or architecture, or capability the original lacks and its author
@@ -167,7 +167,7 @@ meaningful:
 18. **Password managers come from their vendor.** A plugin that registers a
    `browser_vault` login backend (`ctx.register_login_backend`) is listed only at
    `tier: verified`, submitted from the password-manager vendor's own repository
-   by that vendor, or at `tier: official` when Nous maintains it. Community-tier,
+   by that vendor, or at `tier: official` when CARCC maintains it. Community-tier,
    fork and third-party listings of a login backend are declined. OCADE enforces
    the same rule when the plugin loads: a login backend is accepted only from a
    plugin bundled with OCADE or installed from this catalog at `verified` or
@@ -208,7 +208,7 @@ subdir: ""                  # optional; plain relative path inside the repo
 description: One-line description.
 maintainer: OwnerName
 tier: community             # official | verified | community (default community);
-                            # official and verified are set by Nous maintainers only
+                            # official and verified are set by CARCC maintainers only
 category: memory            # desktop | memory | platform | web | tools | voice | automation | models | general
                             # (default desktop) — used by catalog clients for grouping
 requires_ocade: ">=0.19"   # optional; enforced at install and update (also declare it in plugin.yaml)
@@ -231,9 +231,9 @@ capabilities:
 ```
 
 `tier` says who stands behind an entry. `official`: maintained by CARCC.
-`verified`: verified by the Nous team to come from the company that makes what
+`verified`: verified by the CARCC team to come from the company that makes what
 the plugin integrates into OCADE, and that company is well known or reputable.
-`community`: everything else. Only Nous maintainers set `official` or
+`community`: everything else. Only CARCC maintainers set `official` or
 `verified`; a contributor PR that sets either is changed to `community` in
 review (maintainer review is the gate; no CI check inspects the tier value).
 

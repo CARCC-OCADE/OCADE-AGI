@@ -19,7 +19,7 @@ screenshots:
   - https://raw.githubusercontent.com/Stormxftw/Pulsr/c04577560a40fa94cea2974778ba2fe017e9f446/docs/screens/approval-dark.png
 known_issues:
   - Background collection is opt-in and needs a running Ocade process; alert toasts need a visible Desktop window.
-  - MCP pulses and MCP icons stay off until Ocade exposes public MCP tool metadata (ctx.tool_info), then turn on by themselves; hosted Nous-gateway connectors are not supported.
+  - MCP pulses and MCP icons stay off until Ocade exposes public MCP tool metadata (ctx.tool_info), then turn on by themselves; hosted OCADE-gateway connectors are not supported.
   - Validator caution - three scanner pattern matches, explained in the README.
   - Windows notification pulses work on Windows only.
   - Not yet checked by an independent security review.

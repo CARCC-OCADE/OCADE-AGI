@@ -4,18 +4,18 @@ repo: https://github.com/phdigital01/imagegen-hermes
 sha: 022c3eeb6a80e27fbf15c663f6eb2d22546ff6ad
 description: >-
   Image studio for Ocade Desktop: generate, compose from references, edit and
-  upscale across FAL, Nous Portal, Magnific, Vertex AI, the Ocade image providers and a local
+  upscale across FAL, OCADE Managed, Magnific, Vertex AI, the Ocade image providers and a local
   image server of your own, with
   a guided prompt builder, campaign grids, a gallery and a local monthly budget.
   It can also serve the agent's image_generate calls when picked under Tools →
   Image Generation.
   Disclosure — Each generation is billed by the provider you pick (FAL, Magnific,
-  Nous Portal, Vertex AI or a Ocade image provider). On its screen each one starts from a
+  OCADE Managed, Vertex AI or a Ocade image provider). On its screen each one starts from a
   button you click; the agent spends only if you pick ImageGen under Tools →
   Image Generation or add the optional MCP server;
   prompts and reference images go to that provider (queue.fal.run, fal.run,
   api.magnific.com, aiplatform.googleapis.com, or a Ocade image provider, including
-  Nous Portal and a linked ChatGPT subscription through Ocade's own providers). With the optional local server
+  OCADE Managed and a linked ChatGPT subscription through Ocade's own providers). With the optional local server
   address set, prompts for its models go only to that address, at no cost. Prompt writing and image reading use
   your Ocade model through ctx.llm. Images, history and the spending ledger are
   stored in plugin-data/imagegen. Optional FAL_KEY, MAGNIFIC_API_KEY,
