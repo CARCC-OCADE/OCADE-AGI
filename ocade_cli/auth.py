@@ -717,6 +717,17 @@ def _empty_auth_store() -> dict[str, Any]:
     return {"version": AUTH_STORE_VERSION, "providers": {}}
 
 
+def _migrate_legacy_nous_auth_keys(raw: dict[str, Any]) -> None:
+    """The Nous Portal was keyed ``nous`` in ``providers``, ``credential_pool`` and ``active_provider``
+    before it became CARCC. Move those keys to ``carcc`` (an existing ``carcc`` entry wins); the store
+    is rewritten under the new key on its next save."""
+    for mapping in (raw.get("providers"), raw.get("credential_pool")):
+        if isinstance(mapping, dict) and "nous" in mapping:
+            mapping.setdefault("carcc", mapping.pop("nous"))
+    if raw.get("active_provider") == "nous":
+        raw["active_provider"] = "carcc"
+
+
 def _load_auth_store(auth_file: Optional[Path] = None) -> dict[str, Any]:
     auth_file = auth_file or _auth_file_path()
     if not auth_file.exists():
@@ -754,6 +765,7 @@ def _load_auth_store(auth_file: Optional[Path] = None) -> dict[str, Any]:
         raw.setdefault("providers", {})
         if isinstance(raw.get("providers"), dict):
             _migrate_stale_carcc_portal_url(raw["providers"])
+        _migrate_legacy_nous_auth_keys(raw)
         return raw
 
     if isinstance(raw, dict) and isinstance(raw.get("systems"), dict):  # legacy "systems" format

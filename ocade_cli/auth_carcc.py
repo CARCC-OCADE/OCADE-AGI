@@ -434,6 +434,8 @@ def _carcc_effective_provider_state(state: dict[str, Any]) -> dict[str, Any]:
 
 
 CARCC_SHARED_STORE_FILENAME = "carcc_auth.json"
+# The Nous Portal's shared store before the CARCC rename: read while the CARCC file does not exist yet.
+LEGACY_CARCC_SHARED_STORE_FILENAME = "nous_auth.json"
 _carcc_shared_lock_holder = threading.local()
 
 
@@ -679,7 +681,9 @@ def _read_shared_carcc_state() -> Optional[dict[str, Any]]:
     except RuntimeError:
         return None  # Test seat belt tripped — treat as missing
     if not path.is_file():
-        return None
+        path = path.with_name(LEGACY_CARCC_SHARED_STORE_FILENAME)
+        if not path.is_file():
+            return None
     try:
         payload = json.loads(read_store_text(path))
     except (OSError, ValueError) as exc:

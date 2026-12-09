@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
@@ -211,12 +212,23 @@ def _is_static_canonical(key: str) -> bool:
     return key in _STATIC_CANONICAL_IDS
 
 
+@functools.cache
+def _warn_legacy_nous_provider() -> None:
+    logger.warning(
+        "Provider id 'nous' is the old name of CARCC; using 'carcc'. "
+        "Set model.provider to 'carcc' in config.yaml to silence this warning.")
+
+
 def normalize_provider(name: str, overlay_profiles: Optional[list] = None) -> str:
     """Resolve aliases and normalise casing to a canonical provider id.
 
     *overlay_profiles*: an ``_overlay_profiles()`` result, so a loop over many names reads the
-    profile list once instead of per name."""
+    profile list once instead of per name. The legacy Nous Portal id ``nous`` is read as
+    ``carcc`` (warned once per process)."""
     key = name.strip().lower()
+    if key == "nous":
+        _warn_legacy_nous_provider()
+        return "carcc"
     if key in ALIASES:
         return ALIASES[key]
     prof = None if _is_static_canonical(key) else _overlay_profile(key, overlay_profiles)
