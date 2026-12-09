@@ -124,8 +124,10 @@ GRANT EXECUTE ON FUNCTION public.ocade_issue_device_pairing_code() TO authentica
 -- sha256('pair-source:' || address), so the two keys cannot collide. The global cap stops a client
 -- from rotating addresses to get fresh per-source counters.
 --
--- True while either counter is at its limit. Locks the counter rows, so concurrent guesses are
--- counted one after another.
+-- True while either counter is at its limit. Both counter rows are inserted, then locked, before the
+-- decision is read. A key seen for the first time has no row to lock yet, so the insert is what
+-- makes concurrent callers queue behind one another: a second insert of the same key waits for the
+-- first transaction. Locks are taken in a fixed order (source, then global), so callers cannot deadlock.
 CREATE OR REPLACE FUNCTION public.ocade_pairing_source_blocked(p_source_hash text)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -140,10 +142,13 @@ BEGIN
   -- Counter rows whose window has ended are no longer counted, so they are removed.
   DELETE FROM public.jarvis_pairing_attempts WHERE window_started_at < now() - INTERVAL '1 day';
 
+  INSERT INTO public.jarvis_pairing_attempts (source_hash) VALUES (p_source_hash) ON CONFLICT (source_hash) DO NOTHING;
+  INSERT INTO public.jarvis_pairing_attempts (source_hash) VALUES (v_global) ON CONFLICT (source_hash) DO NOTHING;
+
   SELECT * INTO v_source FROM public.jarvis_pairing_attempts WHERE source_hash = p_source_hash FOR UPDATE;
   SELECT * INTO v_all FROM public.jarvis_pairing_attempts WHERE source_hash = v_global FOR UPDATE;
 
-  RETURN COALESCE(v_source.failed, 0) >= 10 OR COALESCE(v_all.failed, 0) >= 50;
+  RETURN v_source.failed >= 10 OR v_all.failed >= 50;
 END;
 $$;
 
