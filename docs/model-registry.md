@@ -101,8 +101,10 @@ Routing for one request, per provider in priority order:
    - Served (200): the answer is returned. Not charged to the managed allowance.
    - Refused (401 or 403, or a Gemini `API_KEY_INVALID`): the key is marked `invalid` and the request
      answers `401 BYOK_KEY_REJECTED`.
-   - Quota (429): `429 BYOK_PROVIDER_QUOTA`. Outage (5xx), transport failure or an unusable answer:
-     `503 BYOK_PROVIDER_UNAVAILABLE`. None of these marks the key.
+   - Quota (429): `429 BYOK_PROVIDER_QUOTA`. Outage (5xx), transport failure or an unusable answer (a 200
+     whose body is not a chat answer): `503 BYOK_PROVIDER_UNAVAILABLE`. None of these marks the key.
+   - A 200 that the provider blocked: `422 blocked_by_provider`. Any other status the key is not refused for
+     (for example 400 or 404): `502 upstream_rejected`. Neither marks the key, and neither calls a managed key.
 2. **The user has an `invalid` key for this provider.** The request answers `401 BYOK_KEY_REJECTED` with
    no provider call. It does not fall back to managed. The user must save a new key (see section 4).
 3. **No customer key for this provider** (or the user revoked it). The provider's managed slots serve the
@@ -126,8 +128,8 @@ Per request, per model, per user and window:
 - A 200 answer keeps the charge. Any other outcome, including a malformed or blocked answer and an
   exception, refunds it through `ocade_registry_refund_permit`.
 - An account flagged unlimited in `ocade_account_unlimited` is still charged, but is not refused.
-- When the allowance blocks every candidate, the response is `402 allowance_exhausted`, even if a
-  customer key was tried first.
+- When the allowance blocks every managed candidate, the response is `402 allowance_exhausted`. A
+  customer-key attempt always ends the request, so it is never reached and never charged.
 
 Error codes a client sees from the companion:
 
@@ -151,7 +153,7 @@ Verified:
   `vault` and roles stubbed; not Supabase). `migrations-pending/verify/` holds the checks:
   BYOK 32 of 32, allowance 21 of 21, down 2 of 2 (no Vault secret is left behind), and a down-then-up
   cycle that leaves no objects.
-- The handler, with a Node harness (`companion.node-harness.ts`): 35 of 35.
+- The handler, with a Node harness (`companion.node-harness.ts`): 36 of 36.
 - `index.ts` under Node shims (`index.node-harness.ts`): 5 of 5.
 
 How to re-run the checks (local only; never point these at a project):
@@ -189,8 +191,11 @@ Risks and decisions to review:
 - **Overcharge on crash.** A crash between grant and refund leaves one use charged.
 - **Separate ledgers.** `ai_usage_windows` is separate from `ocade_commercial_usage`. Existing
   usage dashboards and the `ocade_read_commercial_usage` view do not see registry use.
-- **Legacy Gemini key.** The companion no longer reads `ocade_provider_credentials`. A user who saved a
-  Gemini key in the app must be migrated into `ai_provider_keys` before BYOK works for them.
+- **Legacy Gemini key. Blocks deploy.** The companion no longer reads `ocade_provider_credentials`. A user
+  whose Gemini key is only in that table has no row here, so this companion serves their requests with
+  managed keys. That breaks the isolation rule for them. No migration copies those keys yet: it needs the
+  Gemini provider's slug and a re-create of each Vault secret, and this change defines neither. Migrate
+  them (or decide to drop them) before this companion is deployed.
 - **Model listing.** `GET /v1/models` lists every active model, even if no managed key or customer key
   is set for its provider.
 - **Invalid keys block until re-saved.** A refused key is marked `invalid` once, and every later request

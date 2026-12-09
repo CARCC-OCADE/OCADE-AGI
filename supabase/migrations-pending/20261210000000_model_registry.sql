@@ -4,8 +4,8 @@
 --
 -- Access: RLS is enabled with no policies, and anon / authenticated / public are revoked.
 -- Only the service role (Edge Functions) reads or writes these tables. Customers never
--- query them directly. Customer key state reaches a client only through a service-role Edge
--- Function that reads ai_customer_provider_keys (last four, status; no Vault id, no key value).
+-- query them directly. No client read path exists yet; one must go through the service role and
+-- expose only key_last4 and status (ai_customer_provider_keys is the view for that).
 --
 -- Secrets: no key value is stored here.
 --   * Company keys are Edge Function secrets. ai_providers.key_secret_name is the env prefix,

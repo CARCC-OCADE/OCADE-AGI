@@ -231,6 +231,13 @@ export function createRouting(deps: RoutingDeps): {
     return Response.json(parsed.value, { headers: NO_STORE });
   }
 
+  /** The user's own provider answered with something unusable: an outage for that key, per the contract. */
+  function customerAnswer(candidate: Candidate, slot: KeySlot, text: string): Response {
+    const response = answer(candidate, slot, text);
+
+    return response.status === 502 ? failure(503, "BYOK_PROVIDER_UNAVAILABLE") : response;
+  }
+
   async function attemptSlot(candidate: Candidate, slot: KeySlot, chat: ChatRequest, scope: Scope): Promise<SlotResult> {
     const call = buildUpstreamCall(candidate.provider.wire_format, chat, candidate.model_id, slot.key);
     const result = await send(candidate, call);
@@ -262,7 +269,7 @@ export function createRouting(deps: RoutingDeps): {
     const result = await attemptSlot(candidate, slot, chat, scope);
 
     if (result.kind === "success") {
-      const response = answer(candidate, slot, result.text);
+      const response = customerAnswer(candidate, slot, result.text);
 
       return response.ok ? { kind: "served", response } : { kind: "terminal", response };
     }

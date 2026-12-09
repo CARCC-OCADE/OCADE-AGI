@@ -666,6 +666,19 @@ describe("BYOK isolation: no managed fallback for a request that has a customer 
     assert.equal(callsTo(world, PROVIDER_B_HOST).length, 0);
   });
 
+  test("a customer-key 200 that is not a usable answer is terminal: 503 BYOK_PROVIDER_UNAVAILABLE, no managed call", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    world.upstream = (url) => (url.includes("provider-a") ? { status: 200, body: { unexpected: true } } : { status: 200, body: okCompletion("model-b") });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, "BYOK_PROVIDER_UNAVAILABLE");
+    assert.deepEqual(keysSentUpstream(world), [BYOK_KEY]);
+    assert.equal(callsTo(world, PROVIDER_B_HOST).length, 0);
+    assert.equal(rpcCalls(world, "ocade_registry_grant_permit").length, 0);
+  });
+
   test("a failed mark-invalid write fails closed: 503, and no managed call", async () => {
     const world = newWorld();
     world.byok[PROVIDER_A_ID] = BYOK_KEY;
