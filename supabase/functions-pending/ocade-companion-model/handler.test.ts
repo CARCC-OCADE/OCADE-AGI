@@ -173,6 +173,30 @@ Deno.test("a registry row whose host is off the list for its wire format never r
   }
 });
 
+Deno.test("an upstream body past the size cap is refused, success or error, and never failed over", async () => {
+  const huge = "x".repeat(2 * 1024 * 1024);
+  const success = fake({
+    routes: [COMPANY_ROUTE],
+    secrets: { OPENAI_KEY_PRIMARY: "company-key" },
+    upstream: async () => Response.json(openAiAnswer(huge), { status: 200 }),
+  });
+
+  const answered = await handleCompanion(chatRequest(), success.env);
+
+  assertEquals(answered.status, 502);
+  assertEquals((await answered.json()).error.code, "malformed_upstream");
+  assertEquals(success.calls.upstream.length, 1);
+
+  const failing = fake({
+    routes: [COMPANY_ROUTE],
+    secrets: { OPENAI_KEY_PRIMARY: "company-key" },
+    upstream: async () => new Response(huge, { status: 500 }),
+  });
+
+  assertEquals((await handleCompanion(chatRequest(), failing.env)).status, 502);
+  assertEquals(failing.calls.upstream.length, 1);
+});
+
 Deno.test("a BYOK request is refused for a Google row with a port or a path, before any fetch", async () => {
   const gemini = { ...COMPANY_ROUTE, id: "route-gemini", model_id: "gemini-test", wire_format: "google_gemini", key_secret_name: "GEMINI_KEY" };
 

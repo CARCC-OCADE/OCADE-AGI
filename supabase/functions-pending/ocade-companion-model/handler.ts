@@ -50,6 +50,8 @@ const COMPANION_PATH = "/v1/chat/completions";
 const DEVICE_HEADER = "x-ocade-device-id";
 const MAX_BODY_BYTES = 256 * 1024;
 const UPSTREAM_TIMEOUT_MS = 25_000;
+/** A whole answer at the largest output the adapters allow fits well inside this; anything past it is not an answer. */
+const MAX_UPSTREAM_BYTES = 1024 * 1024;
 const GOOGLE_ORIGIN = "https://generativelanguage.googleapis.com";
 const GEMINI_MODEL_PATH = "/v1beta/models/";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -107,6 +109,7 @@ type Gate<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; 
 type Attempt =
   | { readonly kind: "transport" }
   | { readonly kind: "refused" }
+  | { readonly kind: "oversized" }
   | { readonly kind: "http"; readonly status: number; readonly text: string };
 
 function pass<T>(value: T): Gate<T> {
@@ -309,10 +312,45 @@ async function send(env: CompanionEnvironment, route: Route, candidate: Candidat
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
 
-    return { kind: "http", status: response.status, text: await response.text() };
+    const text = await readCapped(response, MAX_UPSTREAM_BYTES);
+
+    return text === null ? { kind: "oversized" } : { kind: "http", status: response.status, text };
   } catch {
     return { kind: "transport" };
   }
+}
+
+/** Streams the body and stops at the cap. The declared length is not trusted: a provider can send more than it says. */
+async function readCapped(response: Response, max: number): Promise<string | null> {
+  if (!response.body) {return "";}
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+
+    if (done) {break;}
+    total += value.byteLength;
+
+    if (total > max) {
+      await reader.cancel();
+
+      return null;
+    }
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return new TextDecoder().decode(bytes);
 }
 
 function answer(env: CompanionEnvironment, candidate: Candidate, route: Route, slot: KeySlot, text: string): Response {
@@ -378,6 +416,12 @@ async function forward(
       if (result.kind === "transport") {
         env.log({ outcome: "transport", route: route.kind, provider: candidate.provider.slug, slot: slot.label });
         break;
+      }
+
+      if (result.kind === "oversized") {
+        env.log({ outcome: "oversized", route: route.kind, provider: candidate.provider.slug, slot: slot.label });
+
+        return failure(502, "malformed_upstream", "body_too_large");
       }
 
       const decision = upstreamDecision(result.status, providerErrorReason(candidate.provider.wire_format, result.text));
