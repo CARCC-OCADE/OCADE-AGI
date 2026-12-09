@@ -50,6 +50,8 @@ def daemon(tmp_path, model_peer, request):
     """An ordinary isolated ``gateway.run`` process: ``(home, descriptor, env, root)``."""
     from tests.gateway.test_normal_runtime_boot import control
 
+    from ocade_cli.config_defaults import DEFAULT_CONFIG
+
     home = tmp_path / "state"
     home.mkdir(mode=0o700)
     user = tmp_path / "user"
@@ -57,6 +59,9 @@ def daemon(tmp_path, model_peer, request):
     root = Path(__file__).resolve().parents[2]
     model_url = f"http://127.0.0.1:{model_peer.server_port}/v1"
     config = {
+        # Stamp the current schema: an unstamped file reads as v0, below the support floor, and
+        # every boot would log "config migration skipped: predates version 12".
+        "_config_version": DEFAULT_CONFIG["_config_version"],
         "gateway": {"multiplex_profiles": False},
         "approvals": {"mode": "manual", "timeout": 60},
         "model": {"provider": "custom", "default": "local-wire-stub", "base_url": model_url},
