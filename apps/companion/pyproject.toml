@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling>=1.25,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ocade-companion"
+version = "0.1.0"
+description = "OCADE companion: engine supervisor, pairing client, task relay and tray UI"
+requires-python = ">=3.11,<3.15"
+dependencies = [
+  "httpx>=0.28.1,<1",
+  "keyring>=25.7.0,<26",
+]
+
+[project.optional-dependencies]
+tray = [
+  "pystray>=0.19.5,<1",
+  "Pillow>=13.0.0,<14",
+]
+build = [
+  "pyinstaller>=6.11,<7",
+]
+dev = [
+  "pytest>=8.3,<9",
+]
+
+[project.scripts]
+ocade-companion = "companion.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["companion"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
