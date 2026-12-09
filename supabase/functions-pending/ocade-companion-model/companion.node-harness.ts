@@ -85,7 +85,11 @@ interface Upstream {
 interface World {
   readonly calls: Recorded[];
   readonly logs: string[];
-  rpcResults: Record<string, unknown>;
+  /** One handler per service RPC name. An unknown name answers null. */
+  rpc: Record<string, (body: Record<string, unknown>) => unknown>;
+  /** Customer keys in the registry, by provider id. */
+  byok: Record<string, string>;
+  /** RPC names that fail with a 500 from PostgREST. */
   rpcFailures: Set<string>;
   models: unknown[];
   devices: unknown[];
@@ -95,16 +99,23 @@ interface World {
 }
 
 function newWorld(): World {
-  return {
+  const world: World = {
     calls: [],
     logs: [],
-    rpcResults: { ocade_read_provider_key: null, ocade_account_unlimited: [] },
+    rpc: {
+      ocade_read_provider_key: () => null,
+      ocade_account_unlimited: () => [],
+      ocade_read_registry_provider_key: (body) => world.byok[String(body.p_provider_id)] ?? null,
+    },
+    byok: {},
     rpcFailures: new Set(),
     models: MODELS,
     devices: [{ id: DEVICE_ID }],
     upstream: (url) => ({ status: 200, body: okCompletion(url.includes("provider-a") ? "model-a" : "model-b") }),
     env: { ...ENV },
   };
+
+  return world;
 }
 
 function headersOf(init: RequestInit | undefined): Record<string, string> {
@@ -122,7 +133,9 @@ function fakeFetch(world: World): (input: string, init?: RequestInit) => Promise
 
       if (world.rpcFailures.has(name)) {return new Response("internal", { status: 500 });}
 
-      return Response.json(world.rpcResults[name] ?? null);
+      const handler = world.rpc[name];
+
+      return Response.json(handler ? handler(JSON.parse(body)) : null);
     }
 
     if (input.startsWith(`${SUPABASE_URL}/rest/v1/jarvis_devices`)) {return Response.json(world.devices);}
@@ -278,5 +291,126 @@ describe("companion chat completions: current behaviour", () => {
     assert.equal((await handler(new Request(ENDPOINT, { method: "GET" }))).status, 405);
     assert.equal((await handler(new Request("https://edge.fake.test/functions/v1/ocade-companion-model/v1/other", { method: "POST" }))).status, 404);
     assert.equal(world.calls.length, 0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Model listing: GET /v1/models returns ids only.
+// ---------------------------------------------------------------------------
+
+const MODELS_ENDPOINT = "https://edge.fake.test/functions/v1/ocade-companion-model/v1/models";
+
+function modelsRequest(opts: { token?: string | null; method?: string } = {}): Request {
+  const token = opts.token === undefined ? ACCESS_TOKEN : opts.token;
+  const headers: Record<string, string> = { "x-ocade-device-id": DEVICE_ID };
+
+  if (token !== null) {headers.authorization = `Bearer ${token}`;}
+
+  return new Request(MODELS_ENDPOINT, { method: opts.method ?? "GET", headers });
+}
+
+describe("model listing: GET /v1/models", () => {
+  test("requires a signed-in device", async () => {
+    const response = await makeHandler(newWorld())(modelsRequest({ token: null }));
+
+    assert.equal(response.status, 401);
+  });
+
+  test("lists the active model ids in list shape and reveals no routing detail", async () => {
+    const world = newWorld();
+    const response = await makeHandler(world)(modelsRequest());
+    const text = await response.text();
+
+    assert.equal(response.status, 200);
+    const body = JSON.parse(text);
+    assert.equal(body.object, "list");
+    assert.deepEqual(body.data.map((m: { id: string }) => m.id), ["model-a", "model-b"]);
+    assert.ok(body.data.every((m: { object: string; owned_by: string }) => m.object === "model" && m.owned_by === "ocade"));
+
+    for (const leak of ["fake.test", "FAKE_PROVIDER", "key_secret_name", "base_url", "usage_limit", "priority", "provider-a", "provider-b"]) {
+      assert.equal(text.includes(leak), false, `${leak} must not be listed`);
+    }
+  });
+
+  test("POST to the models route is refused", async () => {
+    const response = await makeHandler(newWorld())(modelsRequest({ method: "POST" }));
+
+    assert.equal(response.status, 405);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Customer keys (BYOK): the registry's ai_provider_keys row for the requested provider.
+// Precedence per provider: customer key, then that provider's managed slots.
+// ---------------------------------------------------------------------------
+
+const PROVIDER_A_ID = "prov-a";
+const PROVIDER_B_ID = "prov-b";
+
+function callsTo(world: World, hostPrefix: string): Recorded[] {
+  return upstreamCalls(world).filter((c) => c.url.startsWith(hostPrefix));
+}
+
+describe("customer keys (BYOK) from the registry", () => {
+  test("a customer key for provider A is used for A and no managed key is spent", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(keysSentUpstream(world), [BYOK_KEY]);
+    assert.equal(callsTo(world, PROVIDER_A_HOST).length, 1);
+  });
+
+  test("a customer key for provider A is never sent to provider B during failover", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    world.upstream = (url) => (url.includes("provider-a") ? { status: 429, body: { error: "quota" } } : { status: 200, body: okCompletion("model-b") });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(callsTo(world, PROVIDER_B_HOST).map((c) => c.headers.authorization), [`Bearer ${MANAGED_B_PRIMARY}`]);
+    assert.equal(keysSentUpstream(world).filter((k) => k === BYOK_KEY).length, 1);
+  });
+
+  test("a refused customer key falls back to the managed slots of the same provider", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    world.upstream = (url, key) => (key === BYOK_KEY ? { status: 401, body: { error: "bad key" } } : { status: 200, body: okCompletion("model-a") });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(keysSentUpstream(world), [BYOK_KEY, MANAGED_A_PRIMARY]);
+  });
+
+  test("a customer key for provider B does not change provider A's managed route", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_B_ID] = BYOK_KEY;
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(keysSentUpstream(world), [MANAGED_A_PRIMARY]);
+  });
+
+  test("a failed key read fails closed: 503 and no upstream call", async () => {
+    const world = newWorld();
+    world.rpcFailures.add("ocade_read_registry_provider_key");
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 503);
+    assert.equal(upstreamCalls(world).length, 0);
+  });
+
+  test("the customer key appears in no response, log, console line or Supabase request body", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    world.upstream = (url, key) => (key === BYOK_KEY ? { status: 401, body: { error: `echo ${BYOK_KEY}` } } : { status: 200, body: okCompletion("model-a") });
+    const response = await makeHandler(world)(chatRequest());
+    const visible = allVisibleText(world, await response.text());
+    const supabaseBodies = world.calls.filter((c) => c.url.startsWith(SUPABASE_URL)).map((c) => c.body).join("\n");
+
+    assert.equal(visible.includes(BYOK_KEY), false);
+    assert.equal(supabaseBodies.includes(BYOK_KEY), false);
+    assert.equal(consoleLines.some((line) => line.includes(BYOK_KEY)), false);
   });
 });
