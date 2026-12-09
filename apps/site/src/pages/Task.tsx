@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState, type FormEvent } from "react";
-import { safeFileUrl } from "../lib/safe-url";
+import { supabaseConfig } from "../lib/supabase";
+import { safeStorageFileUrl } from "../lib/safe-url";
 import {
   canSubmit,
   initialTaskState,
@@ -11,6 +12,9 @@ import {
   type TaskStatus,
 } from "../lib/task-state";
 import { taskTransport, type TaskControl, type TaskTransport } from "../lib/task-transport";
+
+/** Produced files are served from the project's storage, so that origin is the only one whose links render. */
+const STORAGE_ORIGIN = supabaseConfig ? new URL(supabaseConfig.url).origin : null;
 
 const STATUS_LABEL: Record<TaskStatus, string> = {
   idle: "No task yet",
@@ -198,7 +202,7 @@ export function TaskPage({ transport = taskTransport }: TaskPageProps) {
         ) : (
           <ul>
             {state.files.map((file) => {
-              const href = safeFileUrl(file.url);
+              const href = safeStorageFileUrl(file.url, STORAGE_ORIGIN);
               return (
                 <li key={file.url}>
                   {href ? (
