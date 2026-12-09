@@ -43,6 +43,7 @@ from difflib import SequenceMatcher
 
 from scripts.code_health.config import RULES_BY_ID, TARGETS
 from scripts.code_health.gitio import Change
+from scripts.code_health.identifier_renames import as_base
 from scripts.code_health.model import MODULE_SCOPE, FileMeasure, Finding, Hit, Unit
 
 Key = tuple[str, str]  # (path, qualname)
@@ -319,14 +320,34 @@ def module_renames(moves: dict[str, str]) -> Callable[[str], str]:
 
 
 def _spelled_as_base(fm: FileMeasure, renamed: Callable[[str], str]) -> FileMeasure:
-    """``fm`` with each hit's text renamed the same way, so an old violation on a renamed line keeps its debt."""
+    """``fm`` with each hit's text, unit name and scope renamed the same way, so an old violation
+    on a renamed line or in a renamed unit keeps its debt. A unit whose renamed name is already
+    taken keeps its own name: two units never merge into one."""
     hits: Counter[Hit] = Counter()
     hit_lines: dict[Hit, list[int]] = {}
     for hit, count in fm.hits.items():
-        key = Hit(hit.rule, hit.scope, renamed(hit.text))
+        key = Hit(hit.rule, renamed(hit.scope), renamed(hit.text))
         hits[key] += count
         hit_lines.setdefault(key, []).extend(fm.hit_lines.get(hit, []))
-    return replace(fm, hits=hits, hit_lines=hit_lines)
+    renamed_of = {qual: renamed(qual) for qual in fm.units}
+    taken = Counter(renamed_of.values())
+    units: dict[str, Unit] = {}
+    for qual, unit in fm.units.items():
+        name = renamed_of[qual]
+        if taken[name] > 1 or (name in fm.units and name != qual):
+            name = qual
+        parent = None if unit.parent is None else renamed(unit.parent)
+        units[name] = replace(unit, qualname=name, parent=parent)
+    return replace(fm, hits=hits, hit_lines=hit_lines, units=units)
+
+
+def _shown_names(head: dict[str, FileMeasure], renamed: Callable[[str], str]) -> dict[Key, str]:
+    """(path, name as compared) -> the head's own spelling, where exactly one head name has it."""
+    spellings: dict[Key, set[str]] = defaultdict(set)
+    for path, fm in head.items():
+        for name in [*fm.units, *(hit.scope for hit in fm.hits)]:
+            spellings[(path, renamed(name))].add(name)
+    return {key: next(iter(names)) for key, names in spellings.items() if len(names) == 1}
 
 
 def _line_survival(hf: FileMeasure | None, bf: FileMeasure | None,
@@ -465,7 +486,12 @@ def _spend_departures(head: dict[str, FileMeasure], splits: dict[str, Split],
 
 def compare(base: dict[str, FileMeasure], head: dict[str, FileMeasure],
             changes: list[Change], moves: dict[str, str] | None = None) -> list[Finding]:
-    renamed = module_renames(moves or {})
+    module_names = module_renames(moves or {})
+
+    def renamed(text: str) -> str:
+        return as_base(module_names(text))
+
+    shown = _shown_names(head, renamed)
     head = {path: _spelled_as_base(fm, renamed) for path, fm in head.items()}
     base = {path: _spelled_as_base(fm, renamed) for path, fm in base.items()}
     base_of = {c.new: c.old for c in changes if c.new}
@@ -492,4 +518,5 @@ def compare(base: dict[str, FileMeasure], head: dict[str, FileMeasure],
         findings += _file_findings(path, hf, base.get(bpath) if bpath else None)
         findings += _unit_findings(path, hf, match)
         findings += _hit_findings(path, splits[path], owned.get(path, Counter()))
-    return findings
+    # Reported in the head's own spelling of each name, as the file on the branch has it.
+    return [replace(f, scope=shown.get((f.path, f.scope), f.scope)) for f in findings]
