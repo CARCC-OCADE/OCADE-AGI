@@ -2306,11 +2306,11 @@ def _describe_openrouter_unavailable(model: str | None = None) -> str:
 def _try_ocade(vision: bool = False) -> tuple[Optional[OpenAI], Optional[str]]:
     ocade = _read_ocade_auth()
     runtime = _resolve_ocade_runtime_api(force_refresh=False)
-    if runtime is None and not nous:
+    if runtime is None and not ocade:
         logger.debug("Auxiliary OCADE client unavailable: no OCADE authentication found (run: ocade auth).")
         _mark_provider_unhealthy("nous", ttl=60, reason="no OCADE authentication found", level=logging.DEBUG)
         return None, None
-    if runtime is None and nous:
+    if runtime is None and ocade:
         logger.debug("Auxiliary OCADE: runtime JWT refresh failed; checking stored auth.json token.")
     if runtime is not None:
         api_key, base_url = runtime

@@ -128,7 +128,7 @@ def recover_auth_failure(agent, pool, *, status_code, has_retried_429, error_con
     failed = _entry_for(pool, credential_id, api_key_hint) if ocade else pool._identify_failed_entry(
         credential_id, api_key_hint)
     entry_id = getattr(failed, "id", None) or (credential_id if ocade else None)
-    if nous:
+    if ocade:
         episode = _episode(agent, provider, entry_id)
         if episode["refreshes"] >= 1:
             # The one forced refresh of this episode already happened: never re-redeem the grant.
@@ -156,7 +156,7 @@ def recover_auth_failure(agent, pool, *, status_code, has_retried_429, error_con
         # Bench the capped row with the provider's reason; a row already DEAD stays DEAD.
         return (True, False) if rotate_and_swap(401, label, bench=capped) else (False, has_retried_429)
     refreshed_id = getattr(refreshed, "id", None)
-    if nous:
+    if ocade:
         episode = _episode(agent, provider, refreshed_id or entry_id)
         episode["refreshes"] += 1
         if api_key_hint and getattr(refreshed, "runtime_api_key", None) == api_key_hint:

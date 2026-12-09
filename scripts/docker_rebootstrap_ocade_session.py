@@ -98,7 +98,7 @@ def _extract_ocade_from_seed(seed_raw: str) -> Optional[dict]:
     if not isinstance(providers, dict):
         return None
     ocade = providers.get("nous")
-    if not isinstance(ocade, dict) or not nous:
+    if not isinstance(ocade, dict) or not ocade:
         return None
     if ocade.get("client_id") != BOOTSTRAP_CLIENT_ID:
         return None
