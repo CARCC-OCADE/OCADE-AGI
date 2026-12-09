@@ -1,7 +1,10 @@
 # ocade-device-pair (pending contract)
 
 Status: **pending**. Not deployed. The companion client (`apps/companion/companion/pairing.py`)
-is written against this contract. The edge function itself is implemented in a later change.
+is written against this contract. The full contract, including the issue RPC and the rate-limit
+change, is `supabase/contracts/ocade-device-pair.md`, and it governs where this file differs.
+Implementation: `index.ts` and `handler.ts` in this folder, schema in
+`supabase/migrations-pending/20261211000000_device_pairing.sql`.
 
 ## Purpose
 

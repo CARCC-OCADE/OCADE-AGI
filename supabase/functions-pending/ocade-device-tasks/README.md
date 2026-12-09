@@ -4,6 +4,11 @@ Status: **pending**. Not deployed. The companion's `SupabaseTaskQueue`
 (`apps/companion/companion/queue.py`) is written against this contract. The local-file
 backend implements the same semantics for tests.
 
+The full contract is `supabase/contracts/ocade-device-tasks.md`. Where this README differs, the
+contract governs: the table columns are added by `supabase/migrations-pending/20261211000100_device_task_queue.sql`,
+`handed_over` is stored as `taken_over`, progress is `running` to `running`, and the function is
+`handler.ts` and `index.ts` in this folder.
+
 ## Purpose
 
 Lets a paired device pull tasks that the web app queued for it, claim them, and report progress.
