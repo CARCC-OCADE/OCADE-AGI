@@ -41,14 +41,24 @@ describe("safeStorageFileUrl", () => {
 });
 
 describe("safeReturnPath", () => {
-  it("keeps same-origin paths", () => {
+  it("keeps same-origin paths, with their query and fragment", () => {
     expect(safeReturnPath("/task")).toBe("/task");
+    expect(safeReturnPath("/task?tab=2#top")).toBe("/task?tab=2#top");
   });
 
-  it.each([undefined, "https://evil.example.test", "//evil.example.test", "/\\evil.example.test", 42])(
-    "falls back for %j",
-    (from) => {
-      expect(safeReturnPath(from)).toBe("/account");
-    },
-  );
+  it.each([
+    undefined,
+    "https://evil.example.test",
+    "//evil.example.test",
+    "/\\evil.example.test",
+    "/\t/evil.example.test",
+    "/\n/evil.example.test",
+    "/\r/evil.example.test",
+    "/\t\\evil.example.test",
+    "/\t//evil.example.test",
+    "task",
+    42,
+  ])("falls back for %j", (from) => {
+    expect(safeReturnPath(from)).toBe("/account");
+  });
 });

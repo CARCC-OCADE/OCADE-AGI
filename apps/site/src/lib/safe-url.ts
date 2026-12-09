@@ -21,9 +21,16 @@ export function safeStorageFileUrl(url: string, storageOrigin: string | null): s
   return href !== null && new URL(href).origin === storageOrigin ? href : null;
 }
 
-/** Accepts a same-origin absolute path only, so a crafted `from` cannot send users off-site. */
+const RETURN_ORIGIN = "https://return-path.invalid";
+
+/**
+ * Accepts a same-origin path only, so a crafted `from` cannot send users off-site. The value is
+ * parsed the way a browser parses it: tabs and newlines are dropped, so "/\t/host" is the
+ * protocol-relative "//host". A string-prefix check misses that, so the parsed origin decides.
+ */
 export function safeReturnPath(from: unknown, fallback = "/account"): string {
-  if (typeof from !== "string") return fallback;
-  if (!from.startsWith("/") || from.startsWith("//") || from.startsWith("/\\")) return fallback;
-  return from;
+  if (typeof from !== "string" || !from.startsWith("/")) return fallback;
+  const target = new URL(from, RETURN_ORIGIN);
+  if (target.origin !== RETURN_ORIGIN) return fallback;
+  return `${target.pathname}${target.search}${target.hash}`;
 }
