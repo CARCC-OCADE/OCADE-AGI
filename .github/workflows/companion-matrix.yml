@@ -1,5 +1,6 @@
-# Companion matrix: tests and build dry-run on Linux, Windows and macOS hosted runners.
-# Covers: unit and behaviour tests, build script dry-run, artifact upload.
+# Companion matrix: tests and build dry-run on Linux, Windows and macOS hosted runners,
+# plus the Supabase edge-function tests under Deno (they import from jsr: and fail under Bun).
+# Covers: unit and behaviour tests (with the [tray] extra), build script dry-run, artifact upload.
 # NOT covered here: interactive desktop control, signed installers, notarization.
 # Real-machine tests: docs/companion-real-machine-tests.md
 name: companion-matrix
@@ -48,7 +49,7 @@ jobs:
           python -m venv .venv
           if [ -f .venv/Scripts/python.exe ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi
           "$PY" -m pip install --upgrade pip
-          "$PY" -m pip install -e . pytest
+          "$PY" -m pip install -e ".[tray]" pytest
 
       - name: Run companion tests
         if: steps.gate.outputs.present == 'true'
@@ -77,3 +78,23 @@ jobs:
           path: apps/companion/dist
           if-no-files-found: ignore
           retention-days: 7
+
+  edge-functions:
+    name: edge functions (deno)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        # Only used to install the Deno CLI from npm at a pinned version.
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
+        with:
+          node-version: 26
+
+      - name: Install Deno
+        run: npm install --global deno@2.9.6
+
+      - name: Run edge-function tests
+        run: deno test --no-prompt --no-lock supabase/functions-pending
