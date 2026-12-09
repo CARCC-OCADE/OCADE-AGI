@@ -7,7 +7,12 @@ import { readSupabaseConfig } from "./env";
  * PKCE is used for both Google OAuth and magic links; supabase-js completes the
  * code exchange on load, and onAuthStateChange reports the resulting session.
  */
-export const supabaseConfig = readSupabaseConfig(import.meta.env);
+// The two public settings are named one by one. Passing `import.meta.env` whole makes Vite inline
+// every VITE_ variable into the bundle, including any that is not meant for the browser.
+export const supabaseConfig = readSupabaseConfig({
+  VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+  VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+});
 
 export const supabase: SupabaseClient | null = supabaseConfig
   ? createClient(supabaseConfig.url, supabaseConfig.publishableKey, {
