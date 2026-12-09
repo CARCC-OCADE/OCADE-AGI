@@ -11,6 +11,8 @@ import { expect, test, type Page } from "@playwright/test";
 const MOCK_ORIGIN = "https://mock-project.supabase.test";
 const STORAGE_KEY = "sb-mock-project-auth-token";
 const SIGNED_IN_EMAIL = "member@example.test";
+const CURRENT_SESSION_ID = "cccccccc-0000-4000-8000-000000000003";
+const OTHER_SESSION_ID = "aaaaaaaa-0000-4000-8000-000000000001";
 
 function base64url(value: object): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -22,6 +24,7 @@ function signedInSession(): object {
     access_token: `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url({
       sub: "00000000-0000-4000-8000-000000000001",
       role: "authenticated",
+      session_id: CURRENT_SESSION_ID,
       exp: expiresAt,
     })}.signature`,
     refresh_token: "refresh-mock",
@@ -85,6 +88,35 @@ async function observe(page: Page): Promise<Observed> {
         contentType: "application/json",
         body: JSON.stringify({ code: "482915", expires_at: new Date(Date.now() + 600_000).toISOString() }),
       });
+    }
+    if (url.includes("/rest/v1/rpc/ocade_list_account_sessions")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            session_id: CURRENT_SESSION_ID,
+            created_at: "2026-12-01T10:00:00Z",
+            last_seen_at: "2026-12-09T09:00:00Z",
+            expires_at: null,
+            assurance: "aal1",
+            user_agent: "Chromium on Linux",
+            ip_address: null,
+          },
+          {
+            session_id: OTHER_SESSION_ID,
+            created_at: "2026-11-20T10:00:00Z",
+            last_seen_at: "2026-12-08T09:00:00Z",
+            expires_at: null,
+            assurance: "aal1",
+            user_agent: "Firefox on macOS",
+            ip_address: null,
+          },
+        ]),
+      });
+    }
+    if (url.includes("/rest/v1/rpc/ocade_revoke_account_session")) {
+      return route.fulfill({ status: 200, contentType: "application/json", body: "1" });
     }
     if (url.includes("/functions/v1/ocade-provider-keys")) {
       return route.fulfill({
@@ -150,6 +182,8 @@ test.describe("signed out", () => {
     await expect(page).toHaveURL(/\/auth\/verify$/);
     await expect(page.getByRole("heading", { name: "Enter your code" })).toBeVisible();
 
+    await expect.poll(() => observed.mockedRequests.some((request) => request.url.includes("/auth/v1/otp"))).toBe(true);
+
     const otp = observed.mockedRequests.find((request) => request.url.includes("/auth/v1/otp"));
     expect(otp?.method).toBe("POST");
     expect(otp?.body).toMatchObject({ email: SIGNED_IN_EMAIL });
@@ -180,6 +214,8 @@ test.describe("email code sign-in", () => {
     await page.getByLabel("Six-digit code").fill("123456");
     await expect(page.getByText("Enter all six digits from the email.")).toBeHidden();
     await page.getByRole("button", { name: "Verify code" }).click();
+
+    await expect.poll(() => observed.mockedRequests.some((request) => request.url.includes("/auth/v1/verify"))).toBe(true);
 
     const verify = observed.mockedRequests.find((request) => request.url.includes("/auth/v1/verify"));
     expect(verify?.body).toMatchObject({ email: SIGNED_IN_EMAIL, token: "123456", type: "email" });
@@ -238,8 +274,29 @@ test.describe("signed in", () => {
 
     await deleteButton.click();
     await expect(page).toHaveURL(/\/$/);
+    await expect.poll(() => observed.mockedRequests.some((request) => request.url.includes("/functions/v1/ocade-account-delete"))).toBe(true);
     const call = observed.mockedRequests.find((request) => request.url.includes("/functions/v1/ocade-account-delete"));
     expect(call?.body).toEqual({ confirmation: "DELETE" });
+    expectClean(observed);
+  });
+
+  test("account lists other sessions and ends one through the revoke RPC", async ({ page }) => {
+    const observed = await observe(page);
+    await page.goto("/account-settings");
+    await expect(page.getByText("This device")).toBeVisible();
+    await expect(page.getByRole("button", { name: "End session on Firefox on macOS" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "End session on Chromium on Linux" })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "End session on Firefox on macOS" }).click();
+    await expect(page.getByRole("button", { name: "End session on Firefox on macOS" })).toBeVisible();
+
+    await expect.poll(() => observed.mockedRequests.some((request) => request.url.includes("/rpc/ocade_revoke_account_session"))).toBe(true);
+
+    const revoke = observed.mockedRequests.find((request) => request.url.includes("/rpc/ocade_revoke_account_session"));
+    expect(revoke?.body).toEqual({ p_user_id: "00000000-0000-4000-8000-000000000001", p_session_id: OTHER_SESSION_ID });
+    await expect.poll(() => observed.mockedRequests.some((request) => request.url.includes("/rpc/ocade_list_account_sessions"))).toBe(true);
+    const list = observed.mockedRequests.find((request) => request.url.includes("/rpc/ocade_list_account_sessions"));
+    expect(list?.body).toEqual({ p_user_id: "00000000-0000-4000-8000-000000000001" });
     expectClean(observed);
   });
 
@@ -251,11 +308,14 @@ test.describe("signed in", () => {
     await page.getByRole("button", { name: "Get a pairing code" }).click();
     await expect(page.getByText("482 915")).toBeVisible();
 
+    await expect.poll(() => observed.mockedRequests.some((request) => request.url.includes("/functions/v1/ocade-device-pair/start"))).toBe(true);
+
     const start = observed.mockedRequests.find((request) => request.url.includes("/functions/v1/ocade-device-pair/start"));
     expect(start?.method).toBe("POST");
     expect(start?.body).toBeNull();
 
     // Only columns that exist on jarvis_devices are requested.
+    await expect.poll(() => observed.mockedRequests.some((request) => request.url.includes("/rest/v1/jarvis_devices"))).toBe(true);
     const list = observed.mockedRequests.find((request) => request.url.includes("/rest/v1/jarvis_devices"));
     expect(decodeURIComponent(list?.url ?? "")).toContain("select=id,name,platform,last_seen_at");
     expectClean(observed);
@@ -277,6 +337,8 @@ test.describe("signed in", () => {
     await expect(page.getByRole("status")).toContainText("ending ••••••••WXYZ");
     await expect(keyField).toHaveValue("");
     await expect(page.locator("body")).not.toContainText("sk-test-1234567890");
+
+    await expect.poll(() => observed.mockedRequests.some((request) => request.url.includes("/functions/v1/ocade-provider-keys"))).toBe(true);
 
     const call = observed.mockedRequests.find((request) => request.url.includes("/functions/v1/ocade-provider-keys"));
     expect(call?.body).toEqual({ key: "sk-test-1234567890WXYZ" });
