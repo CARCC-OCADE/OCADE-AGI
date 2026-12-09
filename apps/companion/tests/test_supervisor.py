@@ -189,7 +189,7 @@ def _alive(pid: int) -> bool:
     except ProcessLookupError:
         return False
     status = Path(f"/proc/{pid}/status")  # a zombie has exited; only its parent has not reaped it yet
-    return not (status.exists() and "State:\tZ" in status.read_text())
+    return not (status.exists() and "State:\tZ" in status.read_text(encoding="utf-8"))
 
 
 def test_taskkill_stops_the_whole_windows_tree():
