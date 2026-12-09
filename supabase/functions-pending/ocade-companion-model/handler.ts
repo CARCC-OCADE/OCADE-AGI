@@ -85,8 +85,20 @@ interface Candidate {
   readonly id: string;
   readonly model_id: string;
   readonly priority: number;
-  readonly usage_limit_hundredths: number | null;
   readonly provider: Provider;
+}
+
+/** One request is one use. The ledger counts hundredths of a use. */
+const USE_COST_HUNDREDTHS = 100;
+
+/** A granted permit: the window the charge went to, so a refund can find the same row. */
+interface Permit {
+  readonly modelId: string;
+  readonly windowStart: string;
+}
+
+interface HeldPermit {
+  permit: Permit | null;
 }
 
 interface KeyMaterial {
@@ -121,6 +133,8 @@ interface Scope {
   allowanceBlocked: boolean;
   customerRefused: boolean;
   quotaSeen: boolean;
+  /** The account's unlimited flag, read at most once per request. */
+  unlimited: Promise<boolean> | null;
 }
 
 function pass<T>(value: T): Gate<T> {
@@ -166,13 +180,10 @@ function toCandidate(row: unknown): Candidate | null {
     return null;
   }
 
-  const limit = row.usage_limit_hundredths;
-
   return {
     id: row.id,
     model_id: row.model_id,
     priority: row.priority,
-    usage_limit_hundredths: typeof limit === "number" ? limit : null,
     provider: {
       id: p.id,
       slug: p.slug,
@@ -269,7 +280,7 @@ export function createCompanionHandler(deps: CompanionDeps): (request: Request) 
 
   async function registryCandidates(): Promise<Candidate[]> {
     const rows = await service.get(
-      "ai_models?select=id,model_id,priority,usage_limit_hundredths,ai_providers!inner(id,slug,wire_format,base_url,key_secret_name,priority)" +
+      "ai_models?select=id,model_id,priority,ai_providers!inner(id,slug,wire_format,base_url,key_secret_name,priority)" +
         "&status=eq.active&enabled=eq.true&ai_providers.enabled=eq.true",
     );
 
@@ -287,17 +298,38 @@ export function createCompanionHandler(deps: CompanionDeps): (request: Request) 
     return Array.isArray(rows) && rows.length > 0;
   }
 
-  /** Session-window usage, including reservations held for in-flight permits, against a model's cap. */
-  async function withinAllowance(userId: string, limit: number): Promise<boolean> {
-    const rows = await service.rpc("ocade_read_commercial_usage", { p_user_id: userId, p_surface: "chat" });
+  /** The account's unlimited flag, read once per request, when the first managed permit is needed. */
+  function accountUnlimited(userId: string, scope: Scope): Promise<boolean> {
+    scope.unlimited ??= isUnlimited(userId);
 
-    const session = Array.isArray(rows) ? rows.find((row) => isRecord(row) && row.window_kind === "session") : undefined;
+    return scope.unlimited;
+  }
 
-    if (!isRecord(session) || typeof session.used_hundredths !== "number" || typeof session.reserved_hundredths !== "number") {
+  /** One permit per candidate: the check and the charge happen in one statement on the service side. */
+  async function grantPermit(userId: string, candidate: Candidate, scope: Scope): Promise<Permit | null> {
+    const enforce = !(await accountUnlimited(userId, scope));
+    const rows = await service.rpc("ocade_registry_grant_permit", {
+      p_user_id: userId,
+      p_model_id: candidate.id,
+      p_enforce: enforce,
+      p_cost_hundredths: USE_COST_HUNDREDTHS,
+    });
+    const row = Array.isArray(rows) ? rows[0] : undefined;
+
+    if (!isRecord(row) || typeof row.is_granted !== "boolean" || typeof row.granted_window_start !== "string") {
       throw new Error("Usage unavailable");
     }
 
-    return session.used_hundredths + session.reserved_hundredths < limit;
+    return row.is_granted ? { modelId: candidate.id, windowStart: row.granted_window_start } : null;
+  }
+
+  async function refundPermit(userId: string, permit: Permit): Promise<void> {
+    await service.rpc("ocade_registry_refund_permit", {
+      p_user_id: userId,
+      p_model_id: permit.modelId,
+      p_window_start: permit.windowStart,
+      p_cost_hundredths: USE_COST_HUNDREDTHS,
+    });
   }
 
   async function send(candidate: Candidate, call: UpstreamCall): Promise<Attempt> {
@@ -365,11 +397,18 @@ export function createCompanionHandler(deps: CompanionDeps): (request: Request) 
   /** Customer slot first, then the provider's managed slots. A refused customer key falls back to managed. */
   async function runSlots(
     chat: ChatRequest,
+    userId: string,
     candidate: Candidate,
     slots: readonly KeySlot[],
     scope: Scope,
+    held: HeldPermit,
   ): Promise<CandidateOutcome> {
     for (const slot of slots) {
+      if (slot.managed && held.permit === null) {
+        held.permit = await grantPermit(userId, candidate, scope);
+        if (held.permit === null) {return { kind: "allowance" };}
+      }
+
       const result = await attemptSlot(candidate, slot, chat, scope);
 
       if (result.kind === "success") {
@@ -400,15 +439,17 @@ export function createCompanionHandler(deps: CompanionDeps): (request: Request) 
     customerKey: string | undefined,
     scope: Scope,
   ): Promise<CandidateOutcome> {
-    const slots = slotsFor(candidate, customerKey);
+    const held: HeldPermit = { permit: null };
+    let outcome: CandidateOutcome = { kind: "provider" };
 
-    if (slots.some((slot) => slot.managed) && candidate.usage_limit_hundredths !== null
-      && !(await isUnlimited(userId))
-      && !(await withinAllowance(userId, candidate.usage_limit_hundredths))) {
-      return { kind: "allowance" };
+    try {
+      outcome = await runSlots(chat, userId, candidate, slotsFor(candidate, customerKey), scope, held);
+
+      return outcome;
+    } finally {
+      // Only a 200 keeps its charge. Any other outcome, or an exception, gives the use back.
+      if (held.permit !== null && outcome.kind !== "served") {await refundPermit(userId, held.permit);}
     }
-
-    return runSlots(chat, candidate, slots, scope);
   }
 
   async function forward(
@@ -417,7 +458,13 @@ export function createCompanionHandler(deps: CompanionDeps): (request: Request) 
     candidates: readonly Candidate[],
     keys: ReadonlyMap<string, string>,
   ): Promise<Response> {
-    const scope: Scope = { exhausted: new Set<string>(), allowanceBlocked: false, customerRefused: false, quotaSeen: false };
+    const scope: Scope = {
+      exhausted: new Set<string>(),
+      allowanceBlocked: false,
+      customerRefused: false,
+      quotaSeen: false,
+      unlimited: null,
+    };
 
     for (const candidate of candidates) {
       if (scope.exhausted.has(candidate.provider.id)) {continue;}

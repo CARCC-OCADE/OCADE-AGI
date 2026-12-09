@@ -29,22 +29,22 @@ exception when check_violation then insert into results values ('window under on
 -- Grant: one use is 100 hundredths. A first charge over the cap is refused outright.
 do $$ begin
   perform * from public.ocade_registry_grant_permit('11111111-1111-4111-8111-111111111111', 'bbbbbbbb-0000-4000-8000-000000000001', true, 300);
-  insert into results values ('first charge above cap is refused', (select granted is false from public.ocade_registry_grant_permit('11111111-1111-4111-8111-111111111111', 'bbbbbbbb-0000-4000-8000-000000000001', true, 300)));
+  insert into results values ('first charge above cap is refused', (select is_granted is false from public.ocade_registry_grant_permit('11111111-1111-4111-8111-111111111111', 'bbbbbbbb-0000-4000-8000-000000000001', true, 300)));
 end $$;
 
-select granted, window_start is not null as has_window from public.ocade_registry_grant_permit('11111111-1111-4111-8111-111111111111', 'bbbbbbbb-0000-4000-8000-000000000001', true, 100) \gset
-insert into results values ('first use granted', :'granted' = 'true');
+select is_granted as granted, granted_window_start is not null as has_window from public.ocade_registry_grant_permit('11111111-1111-4111-8111-111111111111', 'bbbbbbbb-0000-4000-8000-000000000001', true, 100) \gset
+insert into results values ('first use granted', :'granted' = 't');
 insert into results values ('usage recorded at one use', (select used_hundredths from public.ai_usage_windows where model_id='bbbbbbbb-0000-4000-8000-000000000001') = 100);
 
-select granted from public.ocade_registry_grant_permit('11111111-1111-4111-8111-111111111111', 'bbbbbbbb-0000-4000-8000-000000000001', true, 100) \gset
-insert into results values ('second use reaches the cap and is granted', :'granted' = 'true');
-select granted from public.ocade_registry_grant_permit('11111111-1111-4111-8111-111111111111', 'bbbbbbbb-0000-4000-8000-000000000001', true, 100) \gset
-insert into results values ('use past the cap is denied', :'granted' = 'false');
+select is_granted as granted from public.ocade_registry_grant_permit('11111111-1111-4111-8111-111111111111', 'bbbbbbbb-0000-4000-8000-000000000001', true, 100) \gset
+insert into results values ('second use reaches the cap and is granted', :'granted' = 't');
+select is_granted as granted from public.ocade_registry_grant_permit('11111111-1111-4111-8111-111111111111', 'bbbbbbbb-0000-4000-8000-000000000001', true, 100) \gset
+insert into results values ('use past the cap is denied', :'granted' = 'f');
 insert into results values ('denied use does not charge', (select used_hundredths from public.ai_usage_windows where model_id='bbbbbbbb-0000-4000-8000-000000000001') = 200);
 
 -- Account flagged unlimited: served past the cap, still recorded.
-select granted from public.ocade_registry_grant_permit('11111111-1111-4111-8111-111111111111', 'bbbbbbbb-0000-4000-8000-000000000001', false, 100) \gset
-insert into results values ('unenforced grant is granted past the cap', :'granted' = 'true');
+select is_granted as granted from public.ocade_registry_grant_permit('11111111-1111-4111-8111-111111111111', 'bbbbbbbb-0000-4000-8000-000000000001', false, 100) \gset
+insert into results values ('unenforced grant is granted past the cap', :'granted' = 't');
 insert into results values ('unenforced grant is still recorded', (select used_hundredths from public.ai_usage_windows where model_id='bbbbbbbb-0000-4000-8000-000000000001') = 300);
 
 -- Refund gives the charge back and never goes below zero.
@@ -54,8 +54,8 @@ select public.ocade_registry_refund_permit('11111111-1111-4111-8111-111111111111
 insert into results values ('refund never goes below zero', (select used_hundredths from public.ai_usage_windows where model_id='bbbbbbbb-0000-4000-8000-000000000001') = 0);
 
 -- Unlimited model: the ledger records use but never refuses it.
-select granted from public.ocade_registry_grant_permit('11111111-1111-4111-8111-111111111111', 'bbbbbbbb-0000-4000-8000-000000000002', true, 100) \gset
-insert into results values ('unlimited model is granted', :'granted' = 'true');
+select is_granted as granted from public.ocade_registry_grant_permit('11111111-1111-4111-8111-111111111111', 'bbbbbbbb-0000-4000-8000-000000000002', true, 100) \gset
+insert into results values ('unlimited model is granted', :'granted' = 't');
 insert into results values ('unlimited model still records use', (select used_hundredths from public.ai_usage_windows where model_id='bbbbbbbb-0000-4000-8000-000000000002') = 100);
 
 -- Unknown model is refused with a foreign key error, not a grant.

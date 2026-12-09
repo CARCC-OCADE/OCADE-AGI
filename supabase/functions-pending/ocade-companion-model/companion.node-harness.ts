@@ -110,12 +110,12 @@ function grantPermit(world: World, body: Record<string, unknown>): unknown {
   const used = world.ledger[key] ?? 0;
 
   if (limit !== null && (cost > limit || used + cost > limit)) {
-    return [{ granted: false, window_start: WINDOW_START }];
+    return [{ is_granted: false, granted_window_start: WINDOW_START }];
   }
 
   world.ledger[key] = used + cost;
 
-  return [{ granted: true, window_start: WINDOW_START }];
+  return [{ is_granted: true, granted_window_start: WINDOW_START }];
 }
 
 /** Mirrors ocade_registry_refund_permit: gives back a charge for a request that did not succeed. */
