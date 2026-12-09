@@ -722,6 +722,42 @@ async function providerDecision(response: Response): Promise<ProviderDecision> {
   return response.status >= 500 ? "retry" : "reject";
 }
 
+/**
+ * Streams the request body and stops at the cap. The declared length is not trusted: a client
+ * can send more than it declares, so the bytes themselves are counted. Null means over the cap.
+ */
+async function readBoundedText(request: Request, maximum: number): Promise<string | null> {
+  if (!request.body) {return "";}
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+
+    if (done) {break;}
+    total += value.byteLength;
+
+    if (total > maximum) {
+      await reader.cancel();
+
+      return null;
+    }
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return new TextDecoder().decode(bytes);
+}
+
 function preflight(request: Request, origin: string, allowedOrigins: ReadonlySet<string>): Response | null {
   if (!origin || !allowedOrigins.has(origin))
     {return json(403, { error: "origin_not_allowed" });}
@@ -846,11 +882,14 @@ async function runOnlineIntelligence(
 
   if (!token) {return json(401, { error: "authentication_required" }, origin);}
 
-  const text = await request.text();
+  // Identity first: nothing an unauthenticated caller sends is buffered or parsed.
+  const identity = await deps.verifyJwt(token);
 
-  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) {
-    return json(413, { error: "request_too_large" }, origin);
-  }
+  if (!identity) {return json(401, { error: "authentication_required" }, origin);}
+
+  const text = await readBoundedText(request, MAX_BODY_BYTES);
+
+  if (text === null) {return json(413, { error: "request_too_large" }, origin);}
 
   let parsed: unknown;
 
@@ -863,9 +902,6 @@ async function runOnlineIntelligence(
   const body = parseBody(parsed);
 
   if (!body) {return json(400, { error: "invalid_request" }, origin);}
-  const identity = await deps.verifyJwt(token);
-
-  if (!identity) {return json(401, { error: "authentication_required" }, origin);}
 
   const configured = deps.model ?? DEFAULT_ONLINE_MODEL;
 
