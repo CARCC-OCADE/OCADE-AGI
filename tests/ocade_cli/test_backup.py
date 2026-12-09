@@ -94,11 +94,11 @@ def _make_ocade_tree(root: Path) -> None:
     (root / "profiles" / "coder" / "config.yaml").write_text("model:\n  provider: anthropic\n")
     (root / "profiles" / "coder" / ".env").write_text("ANTHROPIC_API_KEY=sk-ant-123\n")
 
-    # ocade repo (should be EXCLUDED)
-    (root / "ocade").mkdir(exist_ok=True)
-    (root / "ocade" / "run_agent.py").write_text("# big file\n")
-    (root / "ocade" / ".git").mkdir()
-    (root / "ocade" / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
+    # ocade-agent codebase repo (should be EXCLUDED)
+    (root / "ocade-agent").mkdir(exist_ok=True)
+    (root / "ocade-agent" / "run_agent.py").write_text("# big file\n")
+    (root / "ocade-agent" / ".git").mkdir()
+    (root / "ocade-agent" / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
 
     # __pycache__ (should be EXCLUDED)
     (root / "plugins").mkdir(exist_ok=True)
@@ -127,8 +127,8 @@ def _symlink_file_or_skip(link: Path, target: Path) -> None:
 class TestShouldExclude:
     def test_excludes_ocade_agent(self):
         from ocade_cli.backup import _should_exclude
-        assert _should_exclude(Path("ocade/run_agent.py"))
-        assert _should_exclude(Path("ocade/.git/HEAD"))
+        assert _should_exclude(Path("ocade-agent/run_agent.py"))
+        assert _should_exclude(Path("ocade-agent/.git/HEAD"))
 
 
     def test_excludes_backups_dir(self):
@@ -217,8 +217,8 @@ class TestIterBackupFiles:
         """Both backup entry points must select the identical file set.
 
         Before the walks were unified, the automatic pre-update path pruned
-        ``ocade`` at ANY depth, silently dropping nested skill dirs
-        like ``skills/autonomous-ai-agents/ocade/`` that the manual
+        ``ocade-agent`` at ANY depth, silently dropping nested skill dirs
+        like ``skills/autonomous-ai-agents/ocade-agent/`` that the manual
         path preserved. One shared iterator makes that drift impossible;
         this test pins the contract."""
         from ocade_cli.backup import _iter_backup_files
@@ -228,8 +228,8 @@ class TestIterBackupFiles:
         _make_ocade_tree(root)
 
         # The case the old automatic walk got wrong: a nested dir named
-        # ocade holding real skill content.
-        nested = root / "skills" / "autonomous-ai-agents" / "ocade"
+        # ocade-agent holding real skill content.
+        nested = root / "skills" / "autonomous-ai-agents" / "ocade-agent"
         nested.mkdir(parents=True)
         (nested / "SKILL.md").write_text("# nested skill\n")
 
@@ -240,10 +240,10 @@ class TestIterBackupFiles:
         out_path = tmp_path / "out.zip"
         selected = {str(rel) for _, rel in _iter_backup_files(root, out_path)}
 
-        rel_nested = str(Path("skills/autonomous-ai-agents/ocade/SKILL.md"))
+        rel_nested = str(Path("skills/autonomous-ai-agents/ocade-agent/SKILL.md"))
         assert rel_nested in selected
         assert str(Path("models/big.gguf")) not in selected
-        assert not any(s.startswith("ocade") for s in selected)
+        assert not any(s.startswith("ocade-agent") for s in selected)
 
     def test_prunes_browser_use_cli_profiles_at_home_roots_only(self, tmp_path):
         """The Browser Use CLI backend writes ``OCADE_HOME/browser_profiles/`` (underscore) — a
@@ -306,7 +306,7 @@ class TestIterBackupFiles:
         skipped: set = set()
         list(_iter_backup_files(root, tmp_path / "out.zip", skipped))
         assert "models" in skipped
-        assert "ocade" in skipped
+        assert "ocade-agent" in skipped
 
     @pytest.mark.platforms("linux")
     def test_skips_unix_sockets(self, tmp_path, monkeypatch):
@@ -871,8 +871,8 @@ class TestRoundTrip:
         assert (dst_home / "sessions" / "abc123.json").exists()
         assert (dst_home / "logs" / "agent.log").exists()
 
-        # ocade should NOT be present
-        assert not (dst_home / "ocade").exists()
+        # ocade-agent should NOT be present
+        assert not (dst_home / "ocade-agent").exists()
         # __pycache__ should NOT be present
         assert not (dst_home / "plugins" / "__pycache__").exists()
         # PID files should NOT be present
@@ -1902,8 +1902,8 @@ class TestPreUpdateBackup:
         assert "sessions/abc123.json" in names
         assert "skills/my-skill/SKILL.md" in names
         assert "profiles/coder/config.yaml" in names
-        # ocade repo excluded
-        assert not any(n.startswith("ocade/") for n in names)
+        # ocade-agent repo excluded
+        assert not any(n.startswith("ocade-agent/") for n in names)
         # __pycache__ excluded
         assert not any("__pycache__" in n for n in names)
         # pid files excluded
