@@ -32,16 +32,50 @@ Deno.test("openai_compatible request is a pass-through with only the model repla
   assertEquals(call.body, { ...chat, model: "upstream-model" });
 });
 
-Deno.test("openai_compatible answer is returned unchanged when well formed", () => {
+Deno.test("openai_compatible answer is rebuilt from whitelisted fields only, under the requested model", () => {
   const raw = {
     id: "c1",
     object: "chat.completion",
-    model: "x",
-    choices: [{ index: 0, message: { role: "assistant", content: "Blue" }, finish_reason: "stop" }],
-    usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
+    model: "provider-internal-name",
+    system_fingerprint: "fp_secret_detail",
+    choices: [{
+      index: 0,
+      message: { role: "assistant", content: "Blue", refusal: null, extra: "leaked" },
+      finish_reason: "stop",
+      logprobs: { content: [] },
+    }],
+    usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4, completion_tokens_details: { reasoning_tokens: 0 } },
+    unexpected_top_level: { anything: true },
   };
 
-  assertEquals(parseUpstreamResponse("openai_compatible", raw, "m"), { ok: true, value: raw });
+  const result = parseUpstreamResponse("openai_compatible", raw, "m");
+
+  assertEquals(result, {
+    ok: true,
+    value: {
+      id: "c1",
+      object: "chat.completion",
+      model: "m",
+      choices: [{ index: 0, message: { role: "assistant", content: "Blue" }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
+    },
+  });
+});
+
+Deno.test("openai_compatible answers this proxy cannot represent are typed malformed errors", () => {
+  const base = {
+    id: "c2",
+    choices: [{ index: 0, message: { role: "assistant", content: "x" }, finish_reason: "stop" }],
+    usage: { prompt_tokens: 1, completion_tokens: 1 },
+  };
+  const toolCalls = structuredClone(base);
+  toolCalls.choices[0].finish_reason = "tool_calls";
+  const nullContent = structuredClone(base);
+  nullContent.choices[0].message.content = null as unknown as string;
+
+  for (const raw of [toolCalls, nullContent]) {
+    assertEquals(parseUpstreamResponse("openai_compatible", raw, "m").ok, false);
+  }
 });
 
 Deno.test("openai_compatible answer without choices is a typed malformed error", () => {

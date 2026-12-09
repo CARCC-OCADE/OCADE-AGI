@@ -258,17 +258,52 @@ const ANTHROPIC_STOP = new Map<string, FinishReason>([
   ["refusal", "content_filter"],
 ]);
 
-function openaiAnswer(raw: unknown): Result<ChatCompletion> {
+const OPENAI_FINISH = new Map<string, FinishReason>([
+  ["stop", "stop"],
+  ["length", "length"],
+  ["content_filter", "content_filter"],
+]);
+
+/**
+ * Rebuilds the answer from the fields this proxy speaks for. Anything else the provider sends
+ * (fingerprints, logprobs, tool calls, extensions) is dropped, so the client sees one shape
+ * whichever provider answered.
+ */
+function openaiAnswer(raw: unknown, model: string): Result<ChatCompletion> {
   if (!isRecord(raw) || !Array.isArray(raw.choices) || raw.choices.length === 0) {
     return fail("malformed_upstream", "openai_choices");
   }
 
-  if (!isRecord(raw.choices[0]) || !isRecord(raw.choices[0].message)) {
+  const choice = raw.choices[0];
+
+  if (!isRecord(choice) || !isRecord(choice.message)) {
     return fail("malformed_upstream", "openai_message");
   }
 
-  // Pass-through: the provider already speaks this shape, so the answer is returned unchanged.
-  return ok(raw as unknown as ChatCompletion);
+  const content = choice.message.content;
+
+  if (typeof content !== "string") {return fail("malformed_upstream", "openai_content");}
+
+  // A tool call or any other finish this proxy does not represent is not an answer it can return.
+  const finish = typeof choice.finish_reason === "string" ? OPENAI_FINISH.get(choice.finish_reason) : undefined;
+
+  if (finish === undefined) {return fail("malformed_upstream", "openai_finish_reason");}
+
+  const usage = raw.usage;
+
+  if (!isRecord(usage)) {return fail("malformed_upstream", "openai_usage");}
+  const prompt = tokenCount(usage.prompt_tokens);
+  const completion = tokenCount(usage.completion_tokens);
+
+  if (prompt === null || completion === null) {return fail("malformed_upstream", "openai_usage");}
+
+  return ok({
+    id: typeof raw.id === "string" ? raw.id : "",
+    object: "chat.completion",
+    model,
+    choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: finish }],
+    usage: { prompt_tokens: prompt, completion_tokens: completion, total_tokens: prompt + completion },
+  });
 }
 
 function geminiAnswer(raw: unknown, model: string): Result<ChatCompletion> {
@@ -354,7 +389,7 @@ function anthropicAnswer(raw: unknown, model: string): Result<ChatCompletion> {
 }
 
 const ANSWER_READERS: Record<WireFormat, (raw: unknown, model: string) => Result<ChatCompletion>> = {
-  openai_compatible: (raw) => openaiAnswer(raw),
+  openai_compatible: openaiAnswer,
   google_gemini: geminiAnswer,
   anthropic_messages: anthropicAnswer,
 };
