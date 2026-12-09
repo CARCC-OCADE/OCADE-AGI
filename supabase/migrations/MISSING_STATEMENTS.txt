@@ -1,0 +1,10 @@
+Migrations recorded in supabase_migrations.schema_migrations (production project sazhgaisyhkdbrooycdv) with a NULL statements column.
+No SQL body exists for these six rows, so no .sql file was written for them. Snapshot taken 2026-12-09, read-only.
+
+version          name
+20261001095000   a_factor_added_after_signing_in_needs_a_new_sign_in
+20261001095200   two_step_set_up_in_this_sign_in
+20261001096000   staff_act_within_their_own_reach
+20261001096100   a_profile_address_is_the_sign_in_address
+20261002090000   owner_customer_operations
+20261003090000   owner_and_staff_consoles_on_ocade_in
