@@ -39,6 +39,7 @@ class CompanionStatus:
     active_tasks: tuple[str, ...]
     held_approvals: int
     finished_tasks: int = 0
+    progress: tuple[str, ...] = ()
 
 
 def status_text(status: CompanionStatus) -> str:
@@ -53,7 +54,8 @@ def status_text(status: CompanionStatus) -> str:
         mode = "running"
     tasks = f"{len(status.active_tasks)} task(s)"
     held = f", {status.held_approvals} approval(s) held" if status.held_approvals else ""
-    return f"OCADE: {mode}, engine {status.engine}, {tasks}{held}"
+    step = f", now: {status.progress[0]}" if status.progress else ""
+    return f"OCADE: {mode}, engine {status.engine}, {tasks}{held}{step}"
 
 
 class Companion:
@@ -143,6 +145,7 @@ class Companion:
             active_tasks=self._relay.active_task_ids(),
             held_approvals=self._relay.held_approval_count(),
             finished_tasks=self._relay.finished_count,
+            progress=self._relay.active_progress(),
         )
 
     def pause(self) -> None:

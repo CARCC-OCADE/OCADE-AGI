@@ -6,7 +6,7 @@ The menu is built from ``menu_entries`` without importing pystray, so these run 
 import httpx
 
 from companion.config import CompanionConfig
-from companion.controller import build_companion
+from companion.controller import CompanionStatus, build_companion, status_text
 from companion.queue import LocalFileTaskQueue
 from companion.token_store import ENGINE_KEY_ACCOUNT, TokenStore
 from companion.tray import menu_entries, refresh_once
@@ -77,6 +77,13 @@ def test_kill_switch_entry_engages_the_switch_and_release_undoes_it(state_dir):
     release.action()
 
     assert not companion.snapshot().kill_switch
+
+
+def test_the_status_line_shows_the_latest_engine_step():
+    status = CompanionStatus(engine="up", paused=False, halted=False, kill_switch=False,
+                             active_tasks=("t1",), held_approvals=0, progress=("using web_search",))
+
+    assert status_text(status).endswith("1 task(s), now: using web_search")
 
 
 def test_keep_tray_visible_toggles_the_persisted_mode_and_shows_as_checked(state_dir):
