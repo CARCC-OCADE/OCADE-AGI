@@ -49,7 +49,7 @@ def _run_ocade_flow(config: dict, *, context: str, cancel_exc: tuple, cancel_lin
         # path inside _model_flow_ocade only catches Exception, so SystemExit would kill the CLI.
         _info(*cancel_lines)
     except Exception as exc:
-        logger.debug("_model_flow_ocade error during %s: %s", context, exc)
+        logger.debug("_model_flow_ocade error during %s: %s", context, exc, exc_info=True)
         print_error(exc)
     return False
 

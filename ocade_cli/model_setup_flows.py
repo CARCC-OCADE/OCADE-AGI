@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import argparse
+import logging
 import os
 
 from ocade_cli.config import clear_model_endpoint_credentials
@@ -22,6 +23,8 @@ from ocade_cli.model_setup_flows_common import (
 from ocade_cli.model_setup_flows_custom import _model_flow_custom, _model_flow_named_custom
 from ocade_cli.model_setup_flows_azure import _model_flow_azure_foundry
 from ocade_cli.model_setup_flows_bedrock import _model_flow_bedrock
+
+logger = logging.getLogger(__name__)
 
 
 def _env_base_url(base_url_env: str) -> str:
@@ -196,6 +199,7 @@ def _ocade_model_catalog(free_tier: bool, portal_url: str, model_ids: list, pric
             _account_info = get_ocade_portal_account_info(force_fresh=True)
             unavailable_message = format_ocade_portal_entitlement_message(_account_info, capability="paid OCADE models") or ""
         except Exception:
+            logger.debug("_ocade_model_catalog: error suppressed, continuing", exc_info=True)
             unavailable_message = ""
         model_ids, pricing = union_with_portal_free_recommendations(model_ids, pricing, portal_url)
     else:
@@ -230,6 +234,7 @@ def _ocade_verified_credentials(creds_or_none=None):
     try:
         return resolve_ocade_runtime_credentials()
     except Exception as exc:
+        logger.debug("_ocade_verified_credentials: error suppressed, continuing", exc_info=True)
         relogin = isinstance(exc, AuthError) and exc.relogin_required
         msg = format_auth_error(exc) if isinstance(exc, AuthError) else str(exc)
         if relogin:
@@ -237,6 +242,7 @@ def _ocade_verified_credentials(creds_or_none=None):
             try:
                 _login_ocade(_ocade_login_args(None), PROVIDER_REGISTRY["nous"])
             except Exception as login_exc:
+                logger.debug("_ocade_verified_credentials: error suppressed, continuing", exc_info=True)
                 print(f"Re-login failed: {login_exc}")
             _note_setup_failure("auth")
             return None
@@ -321,7 +327,7 @@ def _model_flow_ocade(config, current_model="", args=None):
             creds = resolve_ocade_runtime_credentials(force_refresh=True) or creds
         except Exception:
             # Runtime inference has its own paid-entitlement recovery; don't block.
-            pass
+            logger.debug("forced credential refresh failed", exc_info=True)
 
     # Portal URL is needed for upgrade links and the recommendations endpoints.
     _ocade_portal_url = ""

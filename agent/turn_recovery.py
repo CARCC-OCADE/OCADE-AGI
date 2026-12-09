@@ -115,6 +115,7 @@ def _try_refresh_ocade_paid_entitlement_credentials(agent) -> bool:
             return False
         return agent._try_refresh_ocade_client_credentials(force=True)
     except Exception:
+        logger.debug("_try_refresh_ocade_paid_entitlement_credentials: error suppressed, continuing", exc_info=True)
         return False
 
 
@@ -343,7 +344,7 @@ def _print_ocade_401_diagnostics(agent: Any, api_error: Exception) -> None:
         if _body is not None:
             _body_text = str(_body)[:200]
     except Exception:
-        pass
+        logger.debug("401 diagnostics: could not read error body", exc_info=True)
     _plines(agent, "🔐 OCADE 401 — Portal authentication failed.")
     if _body_text:
         _plines(agent, f"   Response: {_body_text}")
@@ -356,7 +357,7 @@ def _print_ocade_401_diagnostics(agent: Any, api_error: Exception) -> None:
                     "   Sign in with a OCADE account (it's free), or switch providers with /model.")
             return
     except Exception:
-        pass
+        logger.debug("401 diagnostics: session guidance lookup failed", exc_info=True)
     if not _print_ocade_entitlement_guidance(agent, "OCADE model access"):
         _plines(agent, "   Most likely: Portal OAuth expired, account out of credits, or agent key revoked.")
     _plines(
@@ -1812,7 +1813,7 @@ def _is_genuine_ocade_rate_limit(agent: Any, api_error: Exception, error_context
                 "cross-session breaker."
             )
     except Exception:
-        pass
+        logger.debug("genuine rate-limit classification failed", exc_info=True)
     return _genuine
 
 

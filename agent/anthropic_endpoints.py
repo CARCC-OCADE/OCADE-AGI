@@ -12,6 +12,10 @@ from urllib.parse import urlparse
 
 from utils import base_url_host_matches, base_url_hostname
 
+import logging
+logger = logging.getLogger(__name__)
+
+
 _MINIMAX_ANTHROPIC_PREFIXES = ("https://api.minimax.io/anthropic", "https://api.minimaxi.com/anthropic")
 
 
@@ -72,7 +76,6 @@ def _is_kimi_family_endpoint(base_url: str | None, model: str | None = None) -> 
     )
 
 
-
 _DEEPSEEK_THINKING_MODEL_PREFIXES = (
     "deepseek-r", "deepseek-v4", "deepseek_v4", "deepseek-pro",
     "deepseek_pro", "deepseek-flash", "deepseek_flash",
@@ -115,6 +118,7 @@ def _is_ocade_portal_endpoint(base_url: str | None) -> bool:
         from ocade_cli.auth import _ocade_inference_env_override
         override = _ocade_inference_env_override()
     except Exception:
+        logger.debug("_is_ocade_portal_endpoint: error suppressed, continuing", exc_info=True)
         return False
     override_host = base_url_hostname(override) if override else ""
     return bool(override_host) and base_url_hostname(base_url or "") == override_host

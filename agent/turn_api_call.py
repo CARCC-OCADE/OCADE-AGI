@@ -251,7 +251,7 @@ def ocade_rate_limit_guard(
             from ocade_cli.anon_auth import apply_model_switch
             apply_model_switch(agent)
         except Exception:
-            pass
+            logger.debug("model-switch apply failed", exc_info=True)
         try:
             from agent.ocade_rate_guard import (
                 active_ocade_cooldown, format_remaining as _fmt_ocade_remaining
@@ -294,5 +294,6 @@ def ocade_rate_limit_guard(
                         reset=anon_auth.friendly_wait(_ocade_remaining))}} if _anonymous else cooldown.free_plan_fields(agent)),
                 }, FailoverReason.rate_limit.value, True))
         except Exception:
-            pass  # Never let rate guard break the agent loop
+            # Never let rate guard break the agent loop; the traceback is the only trace.
+            logger.debug("rate guard check failed", exc_info=True)
     return _verdict("fallthrough")

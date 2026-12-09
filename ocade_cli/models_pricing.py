@@ -10,12 +10,15 @@ intercepting.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 import time
 import urllib.request
 from typing import Any, Optional
 from ocade_cli.models_reasoning_caps import _seed_reasoning_caps
+
+logger = logging.getLogger(__name__)
 
 
 # Cache: maps model_id → {"prompt": str, "completion": str} per endpoint
@@ -389,6 +392,7 @@ def _resolve_ocade_pricing_credentials() -> tuple[str, str]:
 
         env_base = _ocade_inference_env_override()
     except Exception:
+        logger.debug("_resolve_ocade_pricing_credentials: error suppressed, continuing", exc_info=True)
         env_base = None
     api_key = creds_base = ""
     try:
@@ -401,7 +405,7 @@ def _resolve_ocade_pricing_credentials() -> tuple[str, str]:
             api_key = creds.get("api_key", "") or ""
             creds_base = (creds.get("base_url", "") or "").strip()
     except Exception:
-        pass
+        logger.debug("pricing credentials unavailable; using defaults", exc_info=True)
     base_url = (env_base or creds_base or _DEFAULT_OCADE_INFERENCE_BASE).rstrip("/")
     base_url = base_url.removesuffix("/v1")
     return (api_key, base_url)
@@ -435,6 +439,7 @@ def ocade_policy_allowed_ids(*, force_refresh: bool = False) -> Optional[set[str
         if ocade_policy_present() is not True:
             return None
     except Exception:
+        logger.debug("ocade_policy_allowed_ids: error suppressed, continuing", exc_info=True)
         return None
 
     api_key, base_url = _resolve_ocade_pricing_credentials()
@@ -607,6 +612,7 @@ def get_cached_ocade_inference_base_url() -> str:
         url = _validate_ocade_inference_url_from_network(_optional_base_url(state.get("inference_base_url"))) or ""
         return url.rstrip("/").removesuffix("/v1")
     except Exception:
+        logger.debug("get_cached_ocade_inference_base_url: error suppressed, continuing", exc_info=True)
         return ""
 
 

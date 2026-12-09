@@ -467,6 +467,7 @@ def _ocade_anthropic_wire() -> str:
         from ocade_cli.config import load_config_readonly
         value = str(((load_config_readonly().get("nous") or {}).get("anthropic_wire")) or "chat").strip().lower()
     except Exception:
+        logger.debug("_ocade_anthropic_wire: error suppressed, continuing", exc_info=True)
         return "chat"
     return value if value in ("native", "auto") else "chat"
 

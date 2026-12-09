@@ -183,7 +183,7 @@ def refresh_ocade_auth_keepalive_once(
             if isinstance(exc, AuthError) and exc.relogin_required:
                 logger.info("OCADE auth keepalive requires re-login: %s", exc)
             else:
-                logger.debug("OCADE auth keepalive failed: %s", exc)
+                logger.debug("OCADE auth keepalive failed: %s", exc, exc_info=True)
             return False
 
 
@@ -225,7 +225,7 @@ def start_ocade_auth_keepalive(
             logger.debug("OCADE auth keepalive skipped: free tier has no refresh token")
             return None
     except Exception:
-        pass
+        logger.debug("OCADE auth keepalive: guest-state check failed", exc_info=True)
     global _keepalive_thread
     with _keepalive_lock:
         if _keepalive_thread is not None and _keepalive_thread.is_alive():

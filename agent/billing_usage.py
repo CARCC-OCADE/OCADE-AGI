@@ -45,6 +45,7 @@ def ocade_logged_in() -> bool:
         tok = (get_provider_auth_state("nous") or {}).get("access_token")
         return isinstance(tok, str) and bool(tok.strip())
     except Exception:
+        logger.debug("ocade_logged_in: error suppressed, continuing", exc_info=True)
         return False
 
 

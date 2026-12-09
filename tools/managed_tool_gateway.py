@@ -8,6 +8,8 @@ import os
 from dataclasses import dataclass
 from typing import Callable, Optional
 
+from ocade_cli import anon_auth
+from ocade_cli import auth as ocade_auth
 from ocade_constants import get_ocade_home
 from tools.tool_backend_helpers import managed_ocade_tools_enabled
 
@@ -46,17 +48,14 @@ def _read_ocade_provider_state() -> Optional[dict]:
     the root identity. Reading only ``OCADE_HOME/auth.json`` made that profile look signed out to
     the connector gate alone, so ``manage_connections`` vanished from its tool list."""
     try:
-        from ocade_cli.auth import get_provider_auth_state
-
-        ocade_provider = get_provider_auth_state("nous")
+        ocade_provider = ocade_auth.get_provider_auth_state("nous")
         if not isinstance(ocade_provider, dict):
             return None
-        from ocade_cli.anon_auth import guest_allowed, is_guest_state
-
-        if is_guest_state(ocade_provider) and not guest_allowed():
+        if anon_auth.is_guest_state(ocade_provider) and not anon_auth.guest_allowed():
             return None
         return ocade_provider
     except Exception:
+        logger.debug("_read_ocade_provider_state: error suppressed, continuing", exc_info=True)
         return None
 
 
@@ -77,9 +76,7 @@ def _read_user_token_override() -> Optional[str]:
 def peek_ocade_access_token() -> Optional[str]:
     """Cheap token probe: env override or cached auth-store token, no expiry check and no network —
     availability scans must stay off the synchronous OAuth refresh path (:func:`read_ocade_access_token`)."""
-    from ocade_cli.anon_auth import held_connectors_token
-
-    return _read_user_token_override() or _clean(held_connectors_token(_read_ocade_provider_state()))
+    return _read_user_token_override() or _clean(anon_auth.held_connectors_token(_read_ocade_provider_state()))
 
 
 def read_ocade_access_token() -> Optional[str]:
@@ -95,39 +92,31 @@ def read_ocade_access_token() -> Optional[str]:
     ocade_provider = _read_ocade_provider_state() or {}
     if not ocade_provider:
         return None
-    from ocade_cli.anon_auth import held_connectors_token
-
-    if fresh_token := _clean(held_connectors_token(ocade_provider, skew_seconds=_OCADE_ACCESS_TOKEN_REFRESH_SKEW_SECONDS)):
+    if fresh_token := _clean(anon_auth.held_connectors_token(ocade_provider, skew_seconds=_OCADE_ACCESS_TOKEN_REFRESH_SKEW_SECONDS)):
         return fresh_token
     cached_token = peek_ocade_access_token()
     try:
-        from ocade_cli.auth import resolve_ocade_access_token
-
-        if refreshed_token := _clean(resolve_ocade_access_token(refresh_skew_seconds=_OCADE_ACCESS_TOKEN_REFRESH_SKEW_SECONDS)):
+        if refreshed_token := _clean(ocade_auth.resolve_ocade_access_token(refresh_skew_seconds=_OCADE_ACCESS_TOKEN_REFRESH_SKEW_SECONDS)):
             return refreshed_token
     except Exception as exc:
+        logger.debug("read_ocade_access_token: error suppressed, continuing", exc_info=True)
         # Same dead-credential rule as inference (one place decides it: anon_auth): a retired free-tier
         # identity is replaced once, here, instead of handing back its stale token forever.
-        from ocade_cli.anon_auth import AnonCredentialDead
-
-        if isinstance(exc, AnonCredentialDead):
+        if isinstance(exc, anon_auth.AnonCredentialDead):
             return _replace_dead_guest_token(ocade_provider, str(exc.code or "anon_credential_dead"))
         logger.debug("OCADE access token refresh failed: %s", exc)
     return cached_token
 
 
 def _replace_dead_guest_token(dead_state: dict, code: str = "anon_credential_dead") -> Optional[str]:
-    from ocade_cli.anon_auth import ANON_ACCOUNT_LOCKED, clear_dead_guest, ensure_portal_identity
-    from ocade_cli.auth import resolve_ocade_access_token
-
-    clear_dead_guest(code, dead_token=dead_state.get("anon_token"))
+    anon_auth.clear_dead_guest(code, dead_token=dead_state.get("anon_token"))
     # Same rule as inference: a locked account is retired but never silently replaced.
-    if code == ANON_ACCOUNT_LOCKED:
+    if code == anon_auth.ANON_ACCOUNT_LOCKED:
         return None
     try:
-        if ensure_portal_identity(explicit=True) is None:
+        if anon_auth.ensure_portal_identity(explicit=True) is None:
             return None
-        return _clean(resolve_ocade_access_token(refresh_skew_seconds=_OCADE_ACCESS_TOKEN_REFRESH_SKEW_SECONDS))
+        return _clean(ocade_auth.resolve_ocade_access_token(refresh_skew_seconds=_OCADE_ACCESS_TOKEN_REFRESH_SKEW_SECONDS))
     except Exception as exc:
         logger.debug("OCADE free tier replacement after a retired credential failed: %s", exc)
         return None

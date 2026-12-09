@@ -63,7 +63,8 @@ class RateLimitCreditsMixin:
             from ocade_cli.anon_auth import note_model_switch
             note_model_switch(self, headers)
         except Exception:
-            pass  # Never let header parsing break the agent loop
+            # Never let header parsing break the agent loop; the traceback is the only trace.
+            logger.debug("model-switch header capture failed", exc_info=True)
 
     def _capture_anthropic_response_headers(self, http_response: Any) -> None:
         """Capture rate-limit + credits state from Anthropic Messages response headers (the SDK's

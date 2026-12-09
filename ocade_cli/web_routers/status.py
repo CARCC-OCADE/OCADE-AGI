@@ -36,7 +36,7 @@ from ocade_cli.web_routers.status_public import redact_status_for_unverified
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-_log = logging.getLogger("ocade_cli.web_server")
+logger = logging.getLogger("ocade_cli.web_server")
 router = APIRouter()
 # Mounted separately by web_server so /api/logs keeps its original route-table position.
 logs_router = APIRouter()
@@ -135,10 +135,10 @@ async def _status_active_sessions() -> int:
             run_in_threadpool(_count_status_active_sessions),
             timeout=_STATUS_ACTIVE_SESSIONS_TIMEOUT)
     except TimeoutError:
-        _log.debug("/api/status active session count exceeded %.2fs; returning 0",
+        logger.debug("/api/status active session count exceeded %.2fs; returning 0",
                    _STATUS_ACTIVE_SESSIONS_TIMEOUT)
     except Exception as exc:
-        _log.debug("/api/status active session count unavailable: %s", exc)
+        logger.debug("/api/status active session count unavailable: %s", exc)
     return 0
 
 
@@ -311,7 +311,7 @@ def _bounded_health_probe():
         try:
             return future.result(timeout=_GATEWAY_HEALTH_ROUTE_TIMEOUT)
         except concurrent.futures.TimeoutError:
-            _log.warning("/api/status gateway health probe exceeded %.2fs; using local status",
+            logger.warning("/api/status gateway health probe exceeded %.2fs; using local status",
                          _GATEWAY_HEALTH_ROUTE_TIMEOUT)
             return False, None
         except Exception:
@@ -388,7 +388,7 @@ async def _resolve_gateway_status(profile_dir: Optional[Path], health_url) -> di
                 served_profile_runtime, own_home, local_runtime, gateway_pid=local_liveness_pid(liveness)) or runtime
         except Exception:  # health: allow BLE001 -- status route must never 500; traceback is logged
             # A failed lookup keeps the profile's own record.
-            _log.warning("/api/status multiplexer record lookup failed", exc_info=True)
+            logger.warning("/api/status multiplexer record lookup failed", exc_info=True)
 
     gateway_state = None
     gateway_platforms: dict = {}
@@ -474,6 +474,7 @@ def _ocade_session_validity() -> str:
         from ocade_cli.auth import get_ocade_session_validity
         return get_ocade_session_validity()
     except Exception:
+        logger.debug("_ocade_session_validity: error suppressed, continuing", exc_info=True)
         return "unknown"
 
 
@@ -870,7 +871,7 @@ async def get_learning_graph(profile: Optional[str] = None):
     except HTTPException:
         raise  # an unknown ?profile= is the scope's 404, not a graph failure
     except Exception:
-        _log.exception("GET /api/learning/graph failed")
+        logger.exception("GET /api/learning/graph failed")
         raise HTTPException(status_code=500, detail="Failed to build learning graph")
 
 
@@ -956,7 +957,7 @@ def _get_portal_status_sync():
             features = [{"label": getattr(feat, "label", ""), "state": _feature_state(feat)}
                         for feat in feats.items()]
     except Exception:
-        _log.exception("portal features failed")
+        logger.exception("portal features failed")
 
     model_cfg = cfg.get("model") if isinstance(cfg.get("model"), dict) else {}
     return {
@@ -1012,7 +1013,7 @@ async def run_debug_share_endpoint(body: DebugShareRequest | None = None,
         error = redact_debug_support_text(exc)
         raise HTTPException(status_code=502, detail=f"Upload failed: {error}")
     except Exception as exc:
-        _log.exception("debug share failed")
+        logger.exception("debug share failed")
         error = redact_debug_support_text(exc)
         raise HTTPException(status_code=500, detail=f"Failed: {error}")
 

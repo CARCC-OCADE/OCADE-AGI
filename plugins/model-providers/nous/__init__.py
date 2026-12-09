@@ -7,6 +7,9 @@ from agent.transports.codex import _cache_scope_from_session_id
 from providers import register_provider
 from providers.base import ProviderProfile
 
+import logging
+logger = logging.getLogger(__name__)
+
 
 class OcadeProfile(ProviderProfile):
     """OCADE Managed — product tags, reasoning with OCADE-specific omission."""
@@ -18,6 +21,7 @@ class OcadeProfile(ProviderProfile):
 
             return get_ocade_recommended_aux_model(vision=vision) or ""
         except Exception:
+            logger.debug("resolve_aux_model: error suppressed, continuing", exc_info=True)
             return ""
 
     def build_extra_body(
@@ -49,6 +53,7 @@ class OcadeProfile(ProviderProfile):
                 warm_ocade_reasoning_caps_async()
                 return True
         except Exception:
+            logger.debug("_cannot_disable_reasoning: error suppressed, continuing", exc_info=True)
             return True
         return not caps.get("supports_reasoning") or bool(caps.get("mandatory"))
 

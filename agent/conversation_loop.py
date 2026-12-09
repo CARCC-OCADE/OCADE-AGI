@@ -492,6 +492,7 @@ def _ocade_entitlement_message(capability: str, *, billing: bool = False) -> str
             account_info, capability=capability, in_chat=True
         ) or ""
     except Exception:
+        logger.debug("_ocade_entitlement_message: error suppressed, continuing", exc_info=True)
         return ""
 
 

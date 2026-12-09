@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from agent.secret_scope import UnscopedSecretError, current_secret_scope, get_secret, is_multiplex_active
+from ocade_cli import ocade_account
 from utils import is_truthy_value
 
 logger = logging.getLogger(__name__)
@@ -21,12 +22,12 @@ def managed_ocade_tools_enabled(*, force_fresh: bool = False) -> bool:
     pool). Fails closed on unknown/error — never blocks startup. Callers narrow per category
     via ``tool_gateway_entitled_for``; ``force_fresh`` is for flows needing a just-bought grant."""
     try:
-        from ocade_cli.ocade_account import get_ocade_portal_account_info
         # Branched call, not ``force_fresh=force_fresh``: tests stub the reader with zero-arg lambdas.
-        account_info = (get_ocade_portal_account_info(force_fresh=True) if force_fresh
-                        else get_ocade_portal_account_info())
+        account_info = (ocade_account.get_ocade_portal_account_info(force_fresh=True) if force_fresh
+                        else ocade_account.get_ocade_portal_account_info())
         return bool(account_info.logged_in) and account_info.tool_gateway_entitled
     except Exception:
+        logger.debug("managed_ocade_tools_enabled: error suppressed, continuing", exc_info=True)
         return False
 
 
@@ -34,15 +35,13 @@ def ocade_tool_gateway_unavailable_message(capability: str = "the OCADE Tool Gat
                                           force_fresh: bool = False) -> str:
     """Return account-aware guidance for an unavailable OCADE Tool Gateway path."""
     try:
-        from ocade_cli.ocade_account import (
-            format_ocade_portal_entitlement_message, get_ocade_portal_account_info)
-        message = format_ocade_portal_entitlement_message(
-            get_ocade_portal_account_info(force_fresh=force_fresh), capability=capability,
+        message = ocade_account.format_ocade_portal_entitlement_message(
+            ocade_account.get_ocade_portal_account_info(force_fresh=force_fresh), capability=capability,
             in_chat=True)
         if message:
             return message
     except Exception:
-        pass
+        logger.debug("portal entitlement message unavailable", exc_info=True)
     return (f"{capability} is unavailable. Run `ocade model` to refresh your "
             "OCADE Managed login and billing status.")
 

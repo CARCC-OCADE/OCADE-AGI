@@ -14,6 +14,8 @@ from typing import Any, Literal, Optional
 
 from ocade_cli.ocade_billing import BillingLookupFailure, classify_billing_lookup_failure
 
+logger = logging.getLogger(__name__)
+
 
 OcadeAccountInfoSource = Literal["jwt", "account_api", "inference_key", "none", "error"]
 
@@ -179,6 +181,7 @@ def ocade_portal_billing_url(account_info: Optional[OcadePortalAccountInfo] = No
     try:
         from ocade_cli.auth import DEFAULT_OCADE_PORTAL_URL
     except Exception:
+        logger.debug("ocade_portal_billing_url: error suppressed, continuing", exc_info=True)
         DEFAULT_OCADE_PORTAL_URL = "https://portal.nousresearch.com"
 
     base = account_info.portal_base_url if account_info is not None else None
@@ -367,6 +370,7 @@ def get_ocade_portal_account_info(*, force_fresh: bool = False, min_jwt_ttl_seco
 
         state = get_provider_auth_state("nous") or {}
     except Exception as exc:
+        logger.debug("get_ocade_portal_account_info: error suppressed, continuing", exc_info=True)
         return _error_info(error=exc, logged_in=False, failure=classify_billing_lookup_failure(exc))
 
     # A guest that has only used connectors holds just a connectors-only token (same claims). With

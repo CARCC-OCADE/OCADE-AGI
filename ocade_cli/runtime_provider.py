@@ -740,7 +740,7 @@ def _refresh_ocade_pool_entry(pool: CredentialPool, entry: Any, pool_api_key: st
     try:
         refreshed = pool.try_refresh_current()
     except Exception as exc:
-        logger.debug("OCADE pool entry refresh failed: %s", exc)
+        logger.debug("OCADE pool entry refresh failed: %s", exc, exc_info=True)
         refreshed = None
     if refreshed is not None:
         entry, pool_api_key = refreshed, _pool_entry_api_key(refreshed)

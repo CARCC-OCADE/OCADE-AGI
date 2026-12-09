@@ -1372,7 +1372,7 @@ class CredentialPool(CredentialPoolSelectionMixin, CredentialPoolAdminMixin, Cre
             )
             return self._adopt(entry, extra=extra_updates, **field_updates)
         except Exception as exc:
-            logger.debug("Failed to sync OCADE entry from auth.json: %s", exc)
+            logger.debug("Failed to sync OCADE entry from auth.json: %s", exc, exc_info=True)
         return entry
 
     def _sync_device_code_entry_to_auth_store(self, entry: PooledCredential, *, spent: Optional[str] = None) -> bool:
@@ -1856,7 +1856,7 @@ class CredentialPool(CredentialPoolSelectionMixin, CredentialPoolAdminMixin, Cre
                     _save_provider_state(auth_store, "nous", state)
                     _save_auth_store(auth_store)
         except Exception as clear_exc:
-            logger.debug("Failed to clear terminal OCADE OAuth state: %s", clear_exc)
+            logger.debug("Failed to clear terminal OCADE OAuth state: %s", clear_exc, exc_info=True)
 
     def _entry_needs_refresh(self, entry: PooledCredential) -> bool:
         if entry.auth_type != AUTH_TYPE_OAUTH:

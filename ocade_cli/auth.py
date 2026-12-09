@@ -1192,7 +1192,7 @@ def ocade_token_has_billing_scope() -> bool:
     """
     try:
         state = get_provider_auth_state("nous") or {}
-    except Exception:
+    except (OSError, ValueError):
         return False
     scope = state.get("scope")
     if not isinstance(scope, str):
