@@ -54,10 +54,12 @@ export function bearerToken(request: Request): string | null {
 
 export type ParsedJson = { ok: true; value: unknown } | { ok: false; status: 400 | 413 };
 
+/** An empty body parses to undefined, so each caller refuses it with its own stable code. */
 export async function readJson(request: Request, maxBytes = MAX_JSON_BYTES): Promise<ParsedJson> {
   const text = await request.text();
 
   if (new TextEncoder().encode(text).length > maxBytes) {return { ok: false, status: 413 };}
+  if (text.trim() === "") {return { ok: true, value: undefined };}
 
   try {
     return { ok: true, value: JSON.parse(text) };
