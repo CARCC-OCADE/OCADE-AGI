@@ -39,6 +39,10 @@ TRANSITIONS: Mapping[str, frozenset[str]] = {
     RUNNING: frozenset({COMPLETED, FAILED, STOPPED, HANDED_OVER}),
 }
 REPORTABLE_STATUSES = frozenset({RUNNING, COMPLETED, FAILED, DENIED, STOPPED, HANDED_OVER})
+PROGRESS_KINDS = frozenset({"tool", "message", "status"})
+PROGRESS_OPEN_STATUSES = frozenset({CLAIMED, RUNNING})
+# The server's bound on one progress event (contract: ocade-device-tasks). The relay sends at most 500.
+MAX_PROGRESS_TEXT = 2000
 
 
 @dataclass(frozen=True)
@@ -71,10 +75,23 @@ class TaskQueue(ABC):
     def report(self, task_id: str, status: str, reason: str = "") -> None:
         """Record a status change. Raises ``StatusLocked`` for a sticky task."""
 
+    @abstractmethod
+    def progress(self, task_id: str, seq: int, kind: str, text: str) -> None:
+        """Append one progress event. Idempotent on (task_id, seq). Raises ``StatusLocked`` for a sticky task."""
+
 
 def _check_report(status: str) -> None:
     if status not in REPORTABLE_STATUSES:
         raise QueueError(f"unknown task status: {status}")
+
+
+def _check_progress(seq: int, kind: str, text: str) -> None:
+    if seq < 1:
+        raise QueueError("progress seq must be at least 1")
+    if kind not in PROGRESS_KINDS:
+        raise QueueError(f"unknown progress kind: {kind}")
+    if not text or len(text) > MAX_PROGRESS_TEXT:
+        raise QueueError(f"progress text must be 1 to {MAX_PROGRESS_TEXT} characters")
 
 
 class LocalFileTaskQueue(TaskQueue):
@@ -133,6 +150,33 @@ class LocalFileTaskQueue(TaskQueue):
             return
         raise QueueError("unknown task")
 
+    def progress(self, task_id: str, seq: int, kind: str, text: str) -> None:
+        _check_progress(seq, kind, text)
+        data = self._read()
+        row = next((r for r in data["tasks"] if r["id"] == task_id), None)
+        if row is None:
+            raise QueueError("unknown task")
+        current = row.get("status", QUEUED)
+        if current in STICKY_STATUSES:
+            raise StatusLocked(f"task is {current}; progress cannot be recorded")
+        if current not in PROGRESS_OPEN_STATUSES:
+            raise QueueError(f"task is {current}; progress is refused")
+        events = data.setdefault("events", [])
+        mine = [e for e in events if e["task_id"] == task_id]
+        for event in mine:
+            if event["seq"] == seq:
+                if (event["kind"], event["text"]) == (kind, text):
+                    return  # a repeat of an event already stored
+                raise QueueError("seq already holds a different event")
+        if mine and seq <= max(e["seq"] for e in mine):
+            raise QueueError("seq is not above the task's highest seq")
+        events.append({"task_id": task_id, "seq": seq, "kind": kind, "text": text})
+        self._write(data)
+
+    def events_of(self, task_id: str) -> list[dict[str, Any]]:
+        """Stored progress events for a task, in write order (for tests and local inspection)."""
+        return [dict(e) for e in self._read().get("events", []) if e["task_id"] == task_id]
+
     def _read(self) -> dict[str, Any]:
         if not self._path.exists():
             return {"tasks": []}
@@ -184,6 +228,17 @@ class SupabaseTaskQueue(TaskQueue):
             raise StatusLocked("task is in a sticky status; status cannot change")
         if response.status_code != 200:
             raise QueueError(f"status update failed (HTTP {response.status_code})")
+
+    def progress(self, task_id: str, seq: int, kind: str, text: str) -> None:
+        _check_progress(seq, kind, text)
+        response = self._http.post(
+            self._base + "/progress",
+            json={"task_id": task_id, "seq": seq, "kind": kind, "text": text},
+            headers=self._headers)
+        if response.status_code == 409 and _error_code(response) == "status_locked":
+            raise StatusLocked("task is in a sticky status; progress cannot be recorded")
+        if response.status_code != 200:
+            raise QueueError(f"progress failed (HTTP {response.status_code})")
 
     def _task_url(self, task_id: str) -> str:
         return f"{self._base}/tasks/{quote(task_id, safe='')}"
