@@ -130,15 +130,22 @@ comment on view public.ai_customer_provider_keys is
 -- is revoked from PUBLIC, anon and authenticated, then granted to service_role alone.
 -- ---------------------------------------------------------------------------
 
-create function public.ocade_read_registry_provider_key(p_user_id uuid, p_provider_id uuid) returns text
+-- Returns one row when the user has a customer key for the provider, and none otherwise.
+-- api_key is set only for a live key (pending or active). An invalid key returns its status and
+-- no secret, so the companion can refuse the request without falling back to a managed key.
+-- A revoked key returns no row: the user removed it, so managed routing applies.
+create function public.ocade_read_registry_provider_key(p_user_id uuid, p_provider_id uuid)
+returns table (key_status text, api_key text)
 language sql stable security definer set search_path = '' as $$
-  select s.decrypted_secret
+  select k.status,
+         s.decrypted_secret
     from public.ai_provider_keys k
-    join vault.decrypted_secrets s on s.id = k.vault_secret_id
+    left join vault.decrypted_secrets s
+      on s.id = k.vault_secret_id and k.status in ('pending', 'active')
    where k.owner = 'customer'
      and k.user_id = p_user_id
      and k.provider_id = p_provider_id
-     and k.status in ('pending', 'active');
+     and k.status in ('pending', 'active', 'invalid');
 $$;
 
 create function public.ocade_save_registry_provider_key(p_user_id uuid, p_provider_id uuid, p_key text)
@@ -183,6 +190,23 @@ begin
 end;
 $$;
 
+-- Called when the provider refuses a live key. The key stays in Vault until it is re-saved or
+-- revoked, and nothing returns it while the status is invalid.
+create function public.ocade_mark_registry_provider_key_invalid(p_user_id uuid, p_provider_id uuid)
+returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare marked_rows integer;
+begin
+  update public.ai_provider_keys
+     set status = 'invalid'
+   where owner = 'customer' and user_id = p_user_id and provider_id = p_provider_id
+     and status in ('pending', 'active');
+  get diagnostics marked_rows = row_count;
+
+  return marked_rows > 0;
+end;
+$$;
+
 -- Vault secrets are deleted when their row is deleted, re-pointed, or revoked, so none are orphaned.
 create function public.ocade_cleanup_registry_key_secret() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -208,12 +232,14 @@ create trigger ai_provider_keys_cleanup_secret
 
 revoke all on function public.ocade_read_registry_provider_key(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.ocade_save_registry_provider_key(uuid, uuid, text) from public, anon, authenticated;
+revoke all on function public.ocade_mark_registry_provider_key_invalid(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.ocade_revoke_registry_provider_key(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.ocade_cleanup_registry_key_secret() from public, anon, authenticated;
 
 grant execute on function public.ocade_read_registry_provider_key(uuid, uuid) to service_role;
 grant execute on function public.ocade_save_registry_provider_key(uuid, uuid, text) to service_role;
 grant execute on function public.ocade_revoke_registry_provider_key(uuid, uuid) to service_role;
+grant execute on function public.ocade_mark_registry_provider_key_invalid(uuid, uuid) to service_role;
 
 -- ---------------------------------------------------------------------------
 -- Usage permits. One call checks the window and charges it in one statement, so two
