@@ -215,6 +215,7 @@ def _validate_ocade_inference_url_from_network(url: Optional[str]) -> Optional[s
     try:
         parsed = urlparse(cleaned)
     except Exception:
+        logger.debug("_validate_ocade_inference_url_from_network: error suppressed, continuing", exc_info=True)
         return None
     if parsed.scheme != "https":
         logger.warning(
@@ -463,6 +464,7 @@ def _ocade_shared_store_path() -> Path:
         try:
             resolved = path.resolve(strict=False)
         except Exception:
+            logger.debug("_ocade_shared_store_path: error suppressed, continuing", exc_info=True)
             resolved = path
         if resolved == real_home_shared:
             raise RuntimeError(
@@ -663,6 +665,7 @@ def _write_shared_ocade_state(state: dict[str, Any], *, renewal: bool) -> None:
             "ocade_shared_store_written", path=str(path),
             refresh_token_fp=_token_fingerprint(refresh_token))
     except Exception as exc:
+        logger.debug("_write_shared_ocade_state: error suppressed, continuing", exc_info=True)
         # WARNING, not DEBUG: a store that is never written leaves every profile on its own
         # rotating refresh token, and siblings then revoke each other with no trace in the logs.
         logger.warning("Failed to write shared OCADE auth store: %s", exc)
@@ -699,7 +702,7 @@ def _clear_shared_ocade_state(reason: str) -> None:
             _ocade_shared_store_path().unlink(missing_ok=True)
         _oauth_trace("ocade_shared_store_cleared", reason=reason)
     except Exception as exc:
-        logger.debug("Failed to clear shared OCADE auth store: %s", exc)
+        logger.debug("Failed to clear shared OCADE auth store: %s", exc, exc_info=True)
 
 
 def _quarantine_forensics(state: dict[str, Any], error: AuthError, reason: str) -> dict[str, Any]:
@@ -801,6 +804,7 @@ def _try_import_shared_ocade_state(*, timeout_seconds: float = 15.0) -> Optional
                 on_state_update=lambda updated, _reason: _write_shared_ocade_state(updated, renewal=True))
             _write_shared_ocade_state(refreshed, renewal=True)
     except Exception as exc:
+        logger.debug("_try_import_shared_ocade_state: error suppressed, continuing", exc_info=True)
         is_auth = isinstance(exc, AuthError)
         _oauth_trace(
             "ocade_shared_import_failed", error_type=type(exc).__name__,
@@ -983,7 +987,7 @@ def fetch_ocade_models(
             err = response.json()
             description = str(err.get("error_description") or err.get("error") or description)
         except Exception as e:
-            logger.debug("Could not parse error response JSON: %s", e)
+            logger.debug("Could not parse error response JSON: %s", e, exc_info=True)
         raise _ocade_err(description, "models_fetch_failed")
     data = response.json().get("data")
     if not isinstance(data, list):
@@ -1104,7 +1108,7 @@ def _sync_ocade_pool_from_auth_store() -> None:
         from agent.credential_pool import load_pool
         load_pool("nous")
     except Exception as exc:
-        logger.debug("Failed to sync OCADE credential pool from auth store: %s", exc)
+        logger.debug("Failed to sync OCADE credential pool from auth store: %s", exc, exc_info=True)
 
 
 def _ocade_effective_routing(state: dict[str, Any]) -> tuple[str, str, str, str]:
@@ -1418,6 +1422,7 @@ def _snapshot_ocade_pool_status() -> dict[str, Any]:
             "has_refresh_token": bool(refresh_token), "inference_credential_present": True,
             "credential_source": f"pool:{label}", "source": f"pool:{label}"}
     except Exception:
+        logger.debug("_snapshot_ocade_pool_status: error suppressed, continuing", exc_info=True)
         return _empty_ocade_auth_status()
 
 
@@ -1508,6 +1513,7 @@ def get_ocade_auth_status_local() -> dict[str, Any]:
     try:
         state = get_provider_auth_state("nous")
     except Exception:
+        logger.debug("get_ocade_auth_status_local: error suppressed, continuing", exc_info=True)
         state = None
     if not state or guest_without_free_tier(state):
         return _snapshot_ocade_pool_status()
@@ -1542,6 +1548,7 @@ def get_ocade_session_validity() -> str:
     try:
         state = get_provider_auth_state("nous")
     except Exception:
+        logger.debug("get_ocade_session_validity: error suppressed, continuing", exc_info=True)
         state = None
     if not state:
         return OCADE_SESSION_UNKNOWN
@@ -1906,6 +1913,7 @@ def _login_ocade(args, pconfig: ProviderConfig) -> None:
         try:
             selected_model = _pick_ocade_model_after_login(auth_state, inference_base_url)
         except Exception as exc:
+            logger.debug("_login_ocade: error suppressed, continuing", exc_info=True)
             message = format_auth_error(exc) if isinstance(exc, AuthError) else str(exc)
             print()
             print(f"Login succeeded, but could not fetch available models. Reason: {message}")
@@ -1926,6 +1934,7 @@ def _login_ocade(args, pconfig: ProviderConfig) -> None:
         print("\nLogin cancelled.")
         raise SystemExit(130)
     except Exception as exc:
+        logger.debug("_login_ocade: error suppressed, continuing", exc_info=True)
         from ocade_cli.auth_error_copy import sign_in_failure_lines
         logger.debug("ocade login failed: %r", exc)
         print()

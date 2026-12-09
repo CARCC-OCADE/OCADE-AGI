@@ -27,6 +27,7 @@ def managed_ocade_tools_enabled(*, force_fresh: bool = False) -> bool:
                         else ocade_account.get_ocade_portal_account_info())
         return bool(account_info.logged_in) and account_info.tool_gateway_entitled
     except Exception:
+        logger.debug("managed_ocade_tools_enabled: error suppressed, continuing", exc_info=True)
         return False
 
 

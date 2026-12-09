@@ -629,6 +629,7 @@ def _run_debug_share_ocade(args, *, log_lines: int, redact: bool) -> None:
     try:
         res = share_to_ocade(build_ocade_bundle(bundle, redact=redact))
     except Exception as exc:
+        logger.debug("_run_debug_share_ocade: error suppressed, continuing", exc_info=True)
         from pm.network import edge_block
 
         error = redact_debug_support_text(exc)

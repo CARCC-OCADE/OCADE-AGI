@@ -463,6 +463,7 @@ def _ocade_picker_model_ids(curated: dict, force_fresh_ocade_tier: bool) -> list
         try:
             portal = (get_provider_auth_state("nous") or {}).get("portal_base_url", "") or ""
         except Exception:
+            logger.debug("_ocade_picker_model_ids: error suppressed, continuing", exc_info=True)
             portal = ""
         if check_ocade_free_tier(force_fresh=force_fresh_ocade_tier):
             model_ids, _ = union_with_portal_free_recommendations(model_ids, pricing, portal)

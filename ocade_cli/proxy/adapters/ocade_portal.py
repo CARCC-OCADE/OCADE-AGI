@@ -104,7 +104,7 @@ class OcadePortalAdapter(UpstreamAdapter):
             with _auth_store_lock():
                 state = _load_provider_state(_load_auth_store(), "nous")
         except Exception as exc:
-            logger.warning("proxy: failed to load auth store: %s", exc)
+            logger.warning("proxy: failed to load auth store: %s", exc, exc_info=True)
             return None
         return dict(state) if isinstance(state, dict) else None
 

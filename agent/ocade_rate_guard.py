@@ -154,7 +154,7 @@ def record_ocade_rate_limit(
         atomic_write_text(_state_path(anonymous=anonymous), json.dumps(state))
         logger.info("OCADE rate limit recorded: resets in %.0fs (at %.0f)", reset_at - now, reset_at)
     except Exception as exc:
-        logger.debug("Failed to write OCADE rate limit state: %s", exc)
+        logger.debug("Failed to write OCADE rate limit state: %s", exc, exc_info=True)
 
 
 def active_ocade_cooldown(*, anonymous: bool = False) -> Optional[OcadeCooldown]:

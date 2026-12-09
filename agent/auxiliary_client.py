@@ -1918,7 +1918,7 @@ def _read_ocade_auth() -> Optional[dict]:
             return None
         return provider
     except Exception as exc:
-        logger.debug("Could not read OCADE auth: %s", exc)
+        logger.debug("Could not read OCADE auth: %s", exc, exc_info=True)
         return None
 
 
@@ -1940,14 +1940,14 @@ def _resolve_ocade_pool_runtime_api(*, force_refresh: bool = False) -> Optional[
         from ocade_cli.auth import _agent_key_is_usable
         pool = load_pool("nous")
     except Exception as exc:
-        logger.debug("Auxiliary OCADE pool credential resolution failed: %s", exc)
+        logger.debug("Auxiliary OCADE pool credential resolution failed: %s", exc, exc_info=True)
         return None
     if not pool or not pool.has_credentials():
         return None
     try:
         entry = pool.select()
     except Exception as exc:
-        logger.debug("Auxiliary OCADE pool selection failed: %s", exc)
+        logger.debug("Auxiliary OCADE pool selection failed: %s", exc, exc_info=True)
         return None
     if entry is None:
         return None
@@ -1960,7 +1960,7 @@ def _resolve_ocade_pool_runtime_api(*, force_refresh: bool = False) -> Optional[
         try:
             refreshed = pool.try_refresh_current()
         except Exception as exc:
-            logger.debug("Auxiliary OCADE pool refresh failed: %s", exc)
+            logger.debug("Auxiliary OCADE pool refresh failed: %s", exc, exc_info=True)
             refreshed = None
         if refreshed is None:
             return None
@@ -1992,6 +1992,7 @@ def _resolve_ocade_runtime_api(
         # Remembered and logged once per message and level (DEBUG only when never logged in): the ladder
         # falls back silently, and without this the goal judge only saw "judge error: RuntimeError" (#42177).
         record_ocade_credential_failure(exc)
+        logger.debug("OCADE credential failure recorded for the auxiliary ladder", exc_info=True)
         return None
     clear_ocade_credential_failure()
     return _creds_pair(creds)
@@ -2366,7 +2367,7 @@ def _try_ocade(vision: bool = False) -> tuple[Optional[OpenAI], Optional[str]]:
             logger.debug(
                 "Auxiliary/%s: recommended-models lookup failed (%s); "
                 "falling back to %s",
-                lane, exc, model,
+                lane, exc, model, exc_info=True,
             )
     return _create_openai_client(api_key=api_key, base_url=base_url), model
 
@@ -2382,7 +2383,7 @@ def _refresh_ocade_recommended_model(*, vision: bool, stale_model: Optional[str]
         from ocade_cli.models import get_ocade_recommended_aux_model
         fresh = get_ocade_recommended_aux_model(vision=vision, force_refresh=True)
     except Exception as exc:
-        logger.debug("OCADE recommended-model refresh failed (%s); using default %s", exc, _OCADE_MODEL)
+        logger.debug("OCADE recommended-model refresh failed (%s); using default %s", exc, _OCADE_MODEL, exc_info=True)
     if fresh and fresh.strip().lower() != stale:
         return fresh
     return _OCADE_MODEL if _OCADE_MODEL.strip().lower() != stale else None
@@ -3174,7 +3175,7 @@ def _ocade_portal_account_has_fresh_paid_access() -> bool:
         from ocade_cli.ocade_account import get_ocade_portal_account_info
         return get_ocade_portal_account_info(force_fresh=True).paid_service_access is True
     except Exception as exc:
-        logger.debug("Auxiliary OCADE paid-entitlement refresh check failed: %s", exc)
+        logger.debug("Auxiliary OCADE paid-entitlement refresh check failed: %s", exc, exc_info=True)
         return False
 
 

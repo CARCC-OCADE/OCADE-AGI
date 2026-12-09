@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from ocade_cli.model_switch import ModelSwitchResult
 
 # Same logger the code used before extraction (record parity).
-_log = logging.getLogger("ocade_cli.web_server")
+logger = logging.getLogger("ocade_cli.web_server")
 
 
 # ---------------------------------------------------------------------------
@@ -47,7 +47,7 @@ def _memory_provider_options() -> list[str]:
 
         options.extend(list_memory_provider_names())
     except Exception:
-        _log.debug("memory provider discovery failed", exc_info=True)
+        logger.debug("memory provider discovery failed", exc_info=True)
     return list(dict.fromkeys(options))
 
 
@@ -461,7 +461,7 @@ def _plugin_aux_tasks() -> list[dict[str, Any]]:
         return [dict(entry) for entry in get_plugin_auxiliary_tasks()
                 if entry.get("key") and entry["key"] not in _AUX_TASK_SLOTS]
     except Exception:  # health: allow BLE001 -- plugin discovery must never break the built-in slots
-        _log.debug("plugin auxiliary task lookup failed", exc_info=True)
+        logger.debug("plugin auxiliary task lookup failed", exc_info=True)
         return []
 
 
@@ -552,7 +552,7 @@ def _apply_ocade_gateway_defaults(cfg: dict) -> list:
         enabled = _get_platform_tools(cfg, "cli", include_default_mcp_servers=False)
         return sorted(apply_ocade_managed_defaults(cfg, enabled_toolsets=enabled, force_fresh=True))
     except Exception:
-        _log.debug("apply_ocade_managed_defaults skipped", exc_info=True)
+        logger.debug("apply_ocade_managed_defaults skipped", exc_info=True)
         return []
 
 
@@ -600,7 +600,7 @@ def _register_custom_endpoint(base_url: str, api_key: str, model: str) -> None:
         _save_custom_provider(base_url, "" if key_env else api_key, model, name=_auto_provider_name(base_url),
                               key_env=key_env)
     except Exception:
-        _log.debug("custom_providers registration skipped", exc_info=True)
+        logger.debug("custom_providers registration skipped", exc_info=True)
 
 
 def _stale_aux_pins(cfg: dict, new_provider: str) -> list:

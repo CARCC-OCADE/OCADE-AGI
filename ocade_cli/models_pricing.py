@@ -392,6 +392,7 @@ def _resolve_ocade_pricing_credentials() -> tuple[str, str]:
 
         env_base = _ocade_inference_env_override()
     except Exception:
+        logger.debug("_resolve_ocade_pricing_credentials: error suppressed, continuing", exc_info=True)
         env_base = None
     api_key = creds_base = ""
     try:
@@ -438,6 +439,7 @@ def ocade_policy_allowed_ids(*, force_refresh: bool = False) -> Optional[set[str
         if ocade_policy_present() is not True:
             return None
     except Exception:
+        logger.debug("ocade_policy_allowed_ids: error suppressed, continuing", exc_info=True)
         return None
 
     api_key, base_url = _resolve_ocade_pricing_credentials()
@@ -610,6 +612,7 @@ def get_cached_ocade_inference_base_url() -> str:
         url = _validate_ocade_inference_url_from_network(_optional_base_url(state.get("inference_base_url"))) or ""
         return url.rstrip("/").removesuffix("/v1")
     except Exception:
+        logger.debug("get_cached_ocade_inference_base_url: error suppressed, continuing", exc_info=True)
         return ""
 
 

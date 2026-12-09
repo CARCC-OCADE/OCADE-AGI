@@ -697,7 +697,7 @@ class ClientLifecycleMixin:
                 timeout_seconds=timeout, force_refresh=force, stale_access_token=self.api_key or None,
             )
         except Exception as exc:
-            logger.debug("OCADE credential refresh failed: %s", exc)
+            logger.debug("OCADE credential refresh failed: %s", exc, exc_info=True)
             return False
         api_key, base_url = creds.get("api_key"), creds.get("base_url")
         if not _valid_credential_pair(api_key, base_url):
@@ -710,6 +710,7 @@ class ClientLifecycleMixin:
                 from ocade_cli.auth_constants import _decode_jwt_claims
                 new_account = _decode_jwt_claims(str(api_key)).get("sub")
             except Exception:
+                logger.debug("_try_refresh_ocade_client_credentials: error suppressed, continuing", exc_info=True)
                 new_account = None
             if str(new_account or "") != require_account:
                 logger.info(
@@ -755,6 +756,7 @@ class ClientLifecycleMixin:
             from ocade_cli.auth_constants import _decode_jwt_claims
             claims = _decode_jwt_claims(self.api_key)
         except Exception:
+            logger.debug("_adopt_ocade_key_before_expiry: error suppressed, continuing", exc_info=True)
             return False
         exp, account = claims.get("exp"), claims.get("sub")
         if not account or not isinstance(exp, (int, float)) or exp - time.time() > self._OCADE_KEY_ADOPT_SKEW_S:

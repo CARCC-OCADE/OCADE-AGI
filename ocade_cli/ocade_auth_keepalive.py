@@ -183,7 +183,7 @@ def refresh_ocade_auth_keepalive_once(
             if isinstance(exc, AuthError) and exc.relogin_required:
                 logger.info("OCADE auth keepalive requires re-login: %s", exc)
             else:
-                logger.debug("OCADE auth keepalive failed: %s", exc)
+                logger.debug("OCADE auth keepalive failed: %s", exc, exc_info=True)
             return False
 
 

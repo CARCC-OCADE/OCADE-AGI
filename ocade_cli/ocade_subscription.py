@@ -16,6 +16,9 @@ from tools.tool_backend_helpers import (
     resolve_modal_backend_state, resolve_openai_audio_api_key
 )
 
+import logging
+logger = logging.getLogger(__name__)
+
 
 _DEFAULT_PLATFORM_TOOLSETS = {"cli": "ocade-cli"}
 
@@ -674,6 +677,7 @@ def _run_ocade_portal_login_only(*, capability: str) -> bool:
     try:
         from ocade_cli import auth
     except Exception as exc:  # pragma: no cover - defensive
+        logger.debug("_run_ocade_portal_login_only: error suppressed, continuing", exc_info=True)
         print(f"  Could not start OCADE Managed login: {exc}")
         return False
     print()
@@ -723,5 +727,6 @@ def _run_ocade_portal_login_only(*, capability: str) -> bool:
         # _ocade_device_code_login raises SystemExit on subscription_required (guidance already printed).
         return False
     except Exception as exc:
+        logger.debug("_run_ocade_portal_login_only: error suppressed, continuing", exc_info=True)
         print(f"  OCADE Managed login failed: {exc}")
         return False

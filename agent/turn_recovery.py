@@ -115,6 +115,7 @@ def _try_refresh_ocade_paid_entitlement_credentials(agent) -> bool:
             return False
         return agent._try_refresh_ocade_client_credentials(force=True)
     except Exception:
+        logger.debug("_try_refresh_ocade_paid_entitlement_credentials: error suppressed, continuing", exc_info=True)
         return False
 
 

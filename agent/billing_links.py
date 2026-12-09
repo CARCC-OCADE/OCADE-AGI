@@ -12,6 +12,9 @@ from typing import Optional
 
 from utils import base_url_host_matches
 
+import logging
+logger = logging.getLogger(__name__)
+
 
 @dataclass
 class BillingBlock:
@@ -72,6 +75,7 @@ def _ocade_billing_url() -> Optional[str]:
         from ocade_cli.ocade_account import ocade_portal_billing_url
         return ocade_portal_billing_url(None)
     except Exception:
+        logger.debug("_ocade_billing_url: error suppressed, continuing", exc_info=True)
         return "https://portal.nousresearch.com/billing"
 
 

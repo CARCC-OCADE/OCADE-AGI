@@ -18,6 +18,9 @@ from typing import Any, Callable, Optional
 from utils import base_url_host_matches
 from ocade_constants import openrouter_variant_base
 
+import logging
+logger = logging.getLogger(__name__)
+
 
 # ── Verdicts ─────────────────────────────────────────────────────────────
 
@@ -566,6 +569,7 @@ def _ocade_portal_recommended_names() -> set[str]:
             if (name := _m._extract_model_name(entry))
         }
     except Exception:
+        logger.debug("_ocade_portal_recommended_names: error suppressed, continuing", exc_info=True)
         return set()
 
 

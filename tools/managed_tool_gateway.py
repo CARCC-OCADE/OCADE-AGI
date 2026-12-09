@@ -55,6 +55,7 @@ def _read_ocade_provider_state() -> Optional[dict]:
             return None
         return ocade_provider
     except Exception:
+        logger.debug("_read_ocade_provider_state: error suppressed, continuing", exc_info=True)
         return None
 
 
@@ -98,6 +99,7 @@ def read_ocade_access_token() -> Optional[str]:
         if refreshed_token := _clean(ocade_auth.resolve_ocade_access_token(refresh_skew_seconds=_OCADE_ACCESS_TOKEN_REFRESH_SKEW_SECONDS)):
             return refreshed_token
     except Exception as exc:
+        logger.debug("read_ocade_access_token: error suppressed, continuing", exc_info=True)
         # Same dead-credential rule as inference (one place decides it: anon_auth): a retired free-tier
         # identity is replaced once, here, instead of handing back its stale token forever.
         if isinstance(exc, anon_auth.AnonCredentialDead):

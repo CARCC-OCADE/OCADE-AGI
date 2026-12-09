@@ -199,6 +199,7 @@ def _ocade_model_catalog(free_tier: bool, portal_url: str, model_ids: list, pric
             _account_info = get_ocade_portal_account_info(force_fresh=True)
             unavailable_message = format_ocade_portal_entitlement_message(_account_info, capability="paid OCADE models") or ""
         except Exception:
+            logger.debug("_ocade_model_catalog: error suppressed, continuing", exc_info=True)
             unavailable_message = ""
         model_ids, pricing = union_with_portal_free_recommendations(model_ids, pricing, portal_url)
     else:
@@ -233,6 +234,7 @@ def _ocade_verified_credentials(creds_or_none=None):
     try:
         return resolve_ocade_runtime_credentials()
     except Exception as exc:
+        logger.debug("_ocade_verified_credentials: error suppressed, continuing", exc_info=True)
         relogin = isinstance(exc, AuthError) and exc.relogin_required
         msg = format_auth_error(exc) if isinstance(exc, AuthError) else str(exc)
         if relogin:
@@ -240,6 +242,7 @@ def _ocade_verified_credentials(creds_or_none=None):
             try:
                 _login_ocade(_ocade_login_args(None), PROVIDER_REGISTRY["nous"])
             except Exception as login_exc:
+                logger.debug("_ocade_verified_credentials: error suppressed, continuing", exc_info=True)
                 print(f"Re-login failed: {login_exc}")
             _note_setup_failure("auth")
             return None

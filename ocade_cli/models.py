@@ -431,7 +431,7 @@ def _resolve_ocade_portal_url() -> str:
         state = get_provider_auth_state("nous") or {}
         portal = str(state.get("portal_base_url") or "").strip()
         return (portal or str(DEFAULT_OCADE_PORTAL_URL)).rstrip("/")
-    except Exception:
+    except (OSError, ValueError):
         return "https://portal.nousresearch.com"
 
 
@@ -549,7 +549,7 @@ def recommended_ocade_default_model() -> dict[str, Any]:
     free_tier = check_ocade_free_tier(force_fresh=True)
     try:
         portal_url = (get_provider_auth_state("nous") or {}).get("portal_base_url", "") or ""
-    except Exception:
+    except (OSError, ValueError):
         portal_url = ""
     # Narrow to policy BEFORE the tier split, so a rescued id still has to pass the free/paid predicate.
     policy_allowed = mp.ocade_policy_allowed_ids()
