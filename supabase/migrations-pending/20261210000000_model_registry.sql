@@ -128,7 +128,8 @@ returns void
 language plpgsql security definer set search_path = '' as $$
 declare new_secret_id uuid;
 begin
-  if p_key is null or p_key !~ '^[A-Za-z0-9_-]{20,256}$' then
+  -- char_length, not a {20,256} quantifier: PostgreSQL regex repetition is capped at 255.
+  if p_key is null or char_length(p_key) not between 20 and 256 or p_key !~ '^[A-Za-z0-9_-]+$' then
     raise exception 'Invalid credential format' using errcode = 'check_violation';
   end if;
   if not exists (select 1 from public.ai_providers as p where p.id = p_provider_id and p.enabled) then
