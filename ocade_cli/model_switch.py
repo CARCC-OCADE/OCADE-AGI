@@ -127,12 +127,12 @@ def format_model_for_display(model_name: str) -> str:
 
 
 def is_ocade_non_agentic(model_name: str) -> bool:
-    """True if *model_name* is a real OCADE Hermes 3/4 chat model (single owner; cli.py uses it too)."""
+    """True if *model_name* is a real Nous Hermes 3/4 chat model (single owner; cli.py uses it too)."""
     return bool(model_name and _OCADE_NON_AGENTIC_RE.search(model_name))
 
 
 def _check_ocade_model_warning(model_name: str) -> str:
-    """Warning string if *model_name* is a OCADE Hermes 3/4 chat model, else ""."""
+    """Warning string if *model_name* is a Nous Hermes 3/4 chat model, else ""."""
     return _OCADE_MODEL_WARNING if is_ocade_non_agentic(model_name) else ""
 
 

@@ -382,7 +382,7 @@ gateway:
 
     auto_delete: "⏱ Les pastes s'effaceront automatiquement dans 6 heures."
 
-    full_logs_hint: "Pour envoyer les journaux complets, utilisez `ocade debug share --nous` depuis la CLI."
+    full_logs_hint: "Pour envoyer les journaux complets, utilisez `ocade debug share --ocade` depuis la CLI."
 
     share_hint: "Partagez ces liens avec l'équipe Ocade pour obtenir de l'aide."
 
@@ -394,7 +394,7 @@ gateway:
 
     upload_hint_local: "Rien n'a été téléversé. Envoyez `/debug upload` pour téléverser le rapport de synthèse, ou `/debug local` pour l'afficher ici."
 
-    nous_refused: "Rien n'a été téléversé. Les envois privés vers Nous ne sont pas disponibles ici : lancez `ocade debug share --nous` dans un terminal, ou utilisez Send diagnostics dans l'application de bureau. `/debug upload` téléverse plutôt la synthèse vers un paste public."
+    ocade_refused: "Rien n'a été téléversé. Les envois privés vers OCADE ne sont pas disponibles ici : lancez `ocade debug share --ocade` dans un terminal, ou utilisez Send diagnostics dans l'application de bureau. `/debug upload` téléverse plutôt la synthèse vers un paste public."
 
   deny:
 
@@ -1348,7 +1348,7 @@ gateway:
 
   credits:
 
-    not_logged_in: "Non connecté à Nous Portal. Connecte-toi pour voir ton solde de crédits et recharger."
+    not_logged_in: "Non connecté à OCADE Managed. Connecte-toi pour voir ton solde de crédits et recharger."
 
   verbose:
 
@@ -2118,9 +2118,9 @@ gateway:
 
     db_unavailable: "⚠️ Base de données des sessions indisponible — les messages risquent de ne pas être enregistrés et /resume sera vide. Cause : {cause}. {action}"
 
-  nous_grant:
+  ocade_grant:
 
-    expiring: "⚠️ La connexion Nous Portal de cette passerelle expire le {when} (dans environ {days} jour(s)). Ensuite, les modèles Nous et les outils Tool Gateway cesseront de fonctionner ici. Pour la renouveler, envoie-moi /login en message direct, ou lance `ocade auth add nous --type oauth` sur l'hôte."
+    expiring: "⚠️ La connexion OCADE Managed de cette passerelle expire le {when} (dans environ {days} jour(s)). Ensuite, les modèles OCADE et les outils Tool Gateway cesseront de fonctionner ici. Pour la renouveler, envoie-moi /login en message direct, ou lance `ocade auth add nous --type oauth` sur l'hôte."
 
   cron_store:
 
@@ -2344,7 +2344,7 @@ gateway:
 
     team_account: "Ce compte fait partie de {org}. Les équipes partagent un solde unique · utilisez /billing topup pour ajouter des fonds."
 
-    header: "💳 **Solde Nous**"
+    header: "💳 **Solde OCADE**"
 
     portal_link: "Gérez votre facturation sur le portail : {url}"
 
@@ -3828,7 +3828,7 @@ slash:
 
   login:
 
-    description: "Se connecter avec un compte Nous (conserve vos connecteurs)"
+    description: "Se connecter avec un compte OCADE (conserve vos connecteurs)"
 
   backup:
 
@@ -3836,7 +3836,7 @@ slash:
 
   billing:
 
-    description: "Ton solde et ton forfait Nous ; `topup` ajoute des crédits, `upgrade` change ton forfait"
+    description: "Ton solde et ton forfait OCADE ; `topup` ajoute des crédits, `upgrade` change ton forfait"
 
   platforms:
 
@@ -3934,7 +3934,7 @@ cli:
 
     load_failed_label: "Facturation indisponible"
 
-    not_logged_in: "Non connecté à Nous Portal."
+    not_logged_in: "Non connecté à OCADE Managed."
 
     run_portal_then: "Lancez `ocade portal` pour vous connecter, puis {cmd}."
 
@@ -5510,7 +5510,7 @@ cli:
 
     first_run_no_provider: "☤ Aucun fournisseur d'inférence n'est encore configuré — réglons cela."
 
-    first_run_pick_provider: "Vous allez choisir un fournisseur (Nous Portal OAuth est le plus rapide ; aucune clé API requise) puis un modèle."
+    first_run_pick_provider: "Vous allez choisir un fournisseur (OCADE Managed OAuth est le plus rapide ; aucune clé API requise) puis un modèle."
 
     first_run_prompt: "Configurer un fournisseur maintenant ? [Y/n] :"
 
@@ -5574,7 +5574,7 @@ cli:
 
     reasoning_more_lines: "... ({count} lignes de plus — /reasoning full pour les afficher)"
 
-    billing_cta_nous: "Exécutez [bold]/billing topup[/] pour ajouter des crédits, ou [bold]/billing upgrade[/] pour changer de formule."
+    billing_cta_ocade: "Exécutez [bold]/billing topup[/] pour ajouter des crédits, ou [bold]/billing upgrade[/] pour changer de formule."
 
     billing_cta_provider: "Ajoutez des crédits chez {provider}"
 
@@ -8350,7 +8350,7 @@ tips:
 
   t307: "credential_pool_strategies.<provider>: round_robin fait tourner les clés de façon équitable au lieu du fill_first par défaut."
 
-  t308: "use_gateway: true par outil route web, image, tts ou browser via votre abonnement Nous — aucune clé supplémentaire."
+  t308: "use_gateway: true par outil route web, image, tts ou browser via votre abonnement OCADE — aucune clé supplémentaire."
 
   t309: "provider_routing.data_collection: deny exclut les fournisseurs qui conservent les données sur OpenRouter."
 
@@ -8516,7 +8516,7 @@ tips:
 
 
 
-# Window plans (Nous subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
+# Window plans (OCADE subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
 
 plan_usage:
 
