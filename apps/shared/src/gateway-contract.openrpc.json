@@ -6198,7 +6198,7 @@
             "title": "Billing Url"
           },
           "is_ocade": {
-            "title": "Is OCADE",
+            "title": "Is Ocade",
             "type": "boolean"
           },
           "message": {
@@ -26447,7 +26447,7 @@
       },
       "NotificationClearPayload": {
         "additionalProperties": false,
-        "description": "``scope`` names what ended. ``session``: the emitting session no longer needs the notice (it left the\nOcade route, or its free model suppresses the line). ``account``: the account recovered, for every session\nof this backend/profile. A client showing one notice per key for many sessions withdraws only those claims\nand dismisses once no owner remains. Absent (older gateways): the notice is withdrawn outright.",
+        "description": "``scope`` names what ended. ``session``: the emitting session no longer needs the notice (it left the\nOCADE route, or its free model suppresses the line). ``account``: the account recovered, for every session\nof this backend/profile. A client showing one notice per key for many sessions withdraws only those claims\nand dismisses once no owner remains. Absent (older gateways): the notice is withdrawn outright.",
         "properties": {
           "key": {
             "title": "Key",
@@ -37760,7 +37760,7 @@
       },
       "SessionAccountUsage": {
         "additionalProperties": false,
-        "description": "``gateway/session_usage.py::account_usage``: the account blocks of ``/usage``. ``lines``: the\nroute's provider plan limits. ``ocade_lines``: the OCADE balance whenever OCADE is signed in on the\nprofile, after them (headed as a separate account off a OCADE route). ``ocade_route``: the route is\nOcade inference, so the ``/topup`` CTA applies. ``ocade_usage``: on a OCADE route, the same account\nread's dollar model, so the CLI draws its two bars without reading the account again.",
+        "description": "``gateway/session_usage.py::account_usage``: the account blocks of ``/usage``. ``lines``: the\nroute's provider plan limits. ``ocade_lines``: the OCADE balance whenever OCADE is signed in on the\nprofile, after them (headed as a separate account off a OCADE route). ``ocade_route``: the route is\nOCADE inference, so the ``/topup`` CTA applies. ``ocade_usage``: on a OCADE route, the same account\nread's dollar model, so the CLI draws its two bars without reading the account again.",
         "properties": {
           "lines": {
             "items": {
@@ -37774,11 +37774,11 @@
             "items": {
               "type": "string"
             },
-            "title": "OCADE Lines",
+            "title": "Ocade Lines",
             "type": "array"
           },
           "ocade_route": {
-            "title": "OCADE Route",
+            "title": "Ocade Route",
             "type": "boolean"
           },
           "ocade_usage": {
@@ -42691,7 +42691,7 @@
               }
             ],
             "default": null,
-            "title": "OCADE Route"
+            "title": "Ocade Route"
           }
         },
         "title": "SessionUsageResult",
