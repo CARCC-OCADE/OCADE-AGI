@@ -136,7 +136,7 @@ const stored = (options: Partial<PlaceholderOptions>): PlaceholderOptions => ({
   ...options
 })
 
-it("names the profile's sandbox restart instead of 'Reconnecting to Ocade…' while the socket is down", () => {
+it("names the profile's sandbox restart instead of 'Reconnecting to OCADE…' while the socket is down", () => {
   $activeGatewayProfile.set('work')
   beginBackendTransition('work', 'restarting', { source: 'launcher' })
 
@@ -147,7 +147,7 @@ it("names the profile's sandbox restart instead of 'Reconnecting to Ocade…' wh
   expect(result.current.placeholder).toBe('Restarting sandbox…')
 
   rerender(stored({ disabled: true, profile: 'default', reconnecting: true }))
-  expect(result.current.placeholder).toBe('Reconnecting to Ocade…')
+  expect(result.current.placeholder).toBe('Reconnecting to OCADE…')
 })
 
 it("names the profile's sandbox start while the connection is still open", () => {
