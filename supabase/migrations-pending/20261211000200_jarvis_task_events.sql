@@ -61,9 +61,10 @@ CREATE POLICY jarvis_task_events_own ON public.jarvis_task_events FOR SELECT
 
 -- 4. Append one event: scoped, idempotent on (task, seq), monotonic per task ----------------------
 -- Outcomes: ok (duplicate false when written, true when an identical event already holds this seq),
--- not_found, status_locked (stopped or taken_over), invalid_transition (the task is not open for
--- this device), seq_conflict (the seq holds a different event), seq_out_of_order (at or below the
--- task's highest seq). The task row is locked for the call, so two writers cannot interleave.
+-- not_found (no such task, or one this device did not claim: claimed_at is set only by the claim
+-- RPC), status_locked (stopped or taken_over), invalid_transition (finished: completed, failed or
+-- denied), seq_conflict (the seq holds a different event), seq_out_of_order (at or below the task's
+-- highest seq). The task row is locked for the call, so two writers cannot interleave.
 
 CREATE OR REPLACE FUNCTION public.ocade_device_append_task_event(
   p_device_id uuid,
@@ -87,6 +88,7 @@ BEGIN
   SELECT t.status INTO v_status
     FROM public.jarvis_tasks AS t
    WHERE t.id = p_task_id AND t.device_id = p_device_id AND t.user_id = p_user_id
+     AND t.claimed_at IS NOT NULL
      FOR UPDATE;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('outcome', 'not_found');

@@ -101,7 +101,9 @@ Appends one progress event to a task this device holds. Body:
 - `text` is bounded by characters, not bytes. The companion sends at most 500 characters per event, the
   same cap as a result. The server refuses anything over 2000 with 400; it does not clip.
 - Only the device that claimed the task can write, and only while the task is open for it (`claimed`,
-  `running` or `waiting`). The RPC scopes the write by device and owner, as every other call does.
+  `running` or `waiting`). The RPC requires `claimed_at` to be set, which only the claim RPC does, so a row
+  the web wrote straight into `running` for a device is not writable. The RPC scopes the write by device
+  and owner, as every other call does.
 - **Redaction is not server-side.** Results are not redacted by this function either; they are stored as
   sent. The companion removes every registered secret (device token, engine key) and caps the text before
   it is sent, for progress and results alike.
@@ -111,9 +113,9 @@ Appends one progress event to a task this device holds. Body:
 | 200 | `{"seq": n, "duplicate": false}` | Written now. |
 | 200 | `{"seq": n, "duplicate": true}` | An identical event already holds this seq. Safe to retry. |
 | 400 | `{"error": "invalid_request"}` or `{"error": "invalid_kind"}` | Bad body, seq, text or kind. |
-| 404 | `{"error": "not_found"}` | No such task for this device and account. |
-| 409 | `{"error": "status_locked"}` | The task was cancelled or handed over. Final. |
-| 409 | `{"error": "invalid_transition"}` | The task is not open for this device (queued, or finished). |
+| 404 | `{"error": "not_found"}` | No such task for this device and account, or one this device never claimed (queued tasks included). |
+| 409 | `{"error": "status_locked"}` | The task was cancelled or handed over. Final. Stop the run; do not retry. |
+| 409 | `{"error": "invalid_transition"}` | The task was claimed by this device and has finished (`completed`, `failed` or `denied`). |
 | 409 | `{"error": "seq_conflict"}` | The seq holds a different event. |
 | 409 | `{"error": "seq_out_of_order"}` | The seq is at or below the task's highest seq. |
 | 413 | `{"error": "request_too_large"}` | Body over 16 KiB. |
