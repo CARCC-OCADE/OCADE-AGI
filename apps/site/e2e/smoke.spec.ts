@@ -96,6 +96,10 @@ async function observe(page: Page): Promise<Observed> {
     if (url.includes("/functions/v1/ocade-account-delete")) {
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ deleted: true }) });
     }
+    if (url.includes("/functions/v1/ocade-device-tasks")) {
+      // The task function is not deployed: the gateway answers 404.
+      return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ code: "NOT_FOUND" }) });
+    }
     return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
   });
   return observed;
@@ -229,7 +233,7 @@ test.describe("signed in", () => {
 
     await page.getByLabel("Instruction").fill("Summarise my inbox");
     await page.getByRole("button", { name: "Send" }).click();
-    await expect(page.getByRole("alert")).toContainText("task backend is not deployed");
+    await expect(page.getByRole("alert")).toContainText("Starting a task is not connected yet");
     expectClean(observed);
   });
 });

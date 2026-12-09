@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
-import { ACCOUNT_DELETE_CONFIRMATION, FUNCTION_ACCOUNT_DELETE, type AccountDeleteRequest } from "../lib/contracts";
+import {
+  ACCOUNT_DELETE_CONFIRMATION,
+  FUNCTION_ACCOUNT_DELETE,
+  type AccountDeleteRequest,
+  type AccountDeleteResponse,
+} from "../lib/contracts";
+import { describeFunctionFailure } from "../lib/function-errors";
 import { supabase } from "../lib/supabase";
-
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : "Something went wrong. Try again.";
-}
 
 export function Account() {
   const { session } = useAuth();
@@ -32,10 +34,18 @@ export function Account() {
     setBusy(true);
     setError(null);
     const body: AccountDeleteRequest = { confirmation: ACCOUNT_DELETE_CONFIRMATION };
-    const { error: invokeError } = await supabase.functions.invoke(FUNCTION_ACCOUNT_DELETE, { body });
-    if (invokeError) {
+    const { data, error: invokeError } = await supabase.functions.invoke<AccountDeleteResponse>(
+      FUNCTION_ACCOUNT_DELETE,
+      { body },
+    );
+    // Only an explicit { deleted: true } means the user is gone; anything else leaves the session in place.
+    if (invokeError || data?.deleted !== true) {
       setBusy(false);
-      setError(`Account not deleted. ${messageOf(invokeError)}`);
+      setError(
+        invokeError
+          ? describeFunctionFailure("Account deletion", FUNCTION_ACCOUNT_DELETE, invokeError)
+          : "Account deletion was not confirmed by the server, so you are still signed in.",
+      );
       return;
     }
     // The server has removed the user; drop the local session without a server round trip.

@@ -1,7 +1,8 @@
 /**
- * Only two values reach the browser: the project URL and the publishable key.
+ * Supabase values reaching the browser: the project URL and the publishable key.
  * A service-role key must never be bundled, so a key that decodes as a
  * service_role JWT, or carries the `sb_secret_` prefix, is treated as missing.
+ * (VITE_COMPANION_DOWNLOAD_URL is also public; it is a link, not a credential.)
  */
 
 export function isServiceKey(key: string): boolean {

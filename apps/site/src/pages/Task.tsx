@@ -10,7 +10,7 @@ import {
   type TaskRunMode,
   type TaskStatus,
 } from "../lib/task-state";
-import { unavailableTransport, type TaskControl, type TaskTransport } from "../lib/task-transport";
+import { taskTransport, type TaskControl, type TaskTransport } from "../lib/task-transport";
 
 const STATUS_LABEL: Record<TaskStatus, string> = {
   idle: "No task yet",
@@ -46,7 +46,7 @@ export interface TaskPageProps {
   transport?: TaskTransport;
 }
 
-export function TaskPage({ transport = unavailableTransport }: TaskPageProps) {
+export function TaskPage({ transport = taskTransport }: TaskPageProps) {
   const [state, dispatch] = useReducer(taskReducer, initialTaskState);
   const [instruction, setInstruction] = useState("");
   const [mode, setMode] = useState<TaskMode>("standard");
