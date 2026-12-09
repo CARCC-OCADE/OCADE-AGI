@@ -21,7 +21,8 @@ const NOT_CONFIGURED: AuthState = {
   endSession: async () => undefined,
 };
 
-const AuthContext = createContext<AuthState>(NOT_CONFIGURED);
+/** Exported for tests, which provide a signed-in or signed-out state without a Supabase client. */
+export const AuthContext = createContext<AuthState>(NOT_CONFIGURED);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionState, setSessionState] = useState<{

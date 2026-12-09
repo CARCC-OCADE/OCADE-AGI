@@ -5,6 +5,9 @@ export function Layout() {
   const { session } = useAuth();
   return (
     <>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       <header className="site-header">
         <Link to="/" className="brand">
           OCADE
@@ -26,7 +29,7 @@ export function Layout() {
           </ul>
         </nav>
       </header>
-      <main className="site-main">
+      <main id="main" className="site-main" tabIndex={-1}>
         <Outlet />
       </main>
     </>

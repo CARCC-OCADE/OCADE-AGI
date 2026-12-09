@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthProvider";
+import { LoadingState, useLoadingStage } from "../components/Loading";
 import { COMPANION_DOWNLOAD_URL } from "../lib/companion";
 import { DEVICE_COLUMNS, type JarvisDevice } from "../lib/contracts";
 import { edgeTargetFrom, EdgeError } from "../lib/edge";
 import { startDevicePairing, type PairingCode } from "../lib/edge-api";
+import { firstGroup } from "../lib/grouping";
 import { isOnSiteOrigin, SITE_ORIGIN } from "../lib/origin";
 import { supabase, supabaseConfig } from "../lib/supabase";
 
@@ -25,8 +27,10 @@ export function ConnectComputer() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [devices, setDevices] = useState<JarvisDevice[] | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const onSiteOrigin = isOnSiteOrigin(window.location.origin);
+  const devicesStage = useLoadingStage(devices === null);
 
   useEffect(() => {
     if (!supabase) return;
@@ -39,7 +43,7 @@ export function ConnectComputer() {
       .then(({ data, error: queryError }) => {
         if (cancelled) return;
         if (queryError) {
-          setError("We could not load your computers. Reload the page to try again.");
+          setError("We could not load your computers. Refresh the list to try again.");
           setDevices([]);
           return;
         }
@@ -74,6 +78,9 @@ export function ConnectComputer() {
     }
   }
 
+  const deviceRows = devices ?? [];
+  const visibleDevices = firstGroup(deviceRows, showAll);
+
   return (
     <section className="stack-wide">
       <h1>Connect your computer</h1>
@@ -97,9 +104,7 @@ export function ConnectComputer() {
           <h2 id="code-heading">Pairing code</h2>
           {pairing && !expired ? (
             <>
-              <p className="code">
-                {formatCode(pairing.code)}
-              </p>
+              <p className="code">{formatCode(pairing.code)}</p>
               <p className="hint">
                 Enter it in the companion before {pairing.expiresAt.toLocaleTimeString()}. A code works once.
               </p>
@@ -125,23 +130,36 @@ export function ConnectComputer() {
 
       <section aria-labelledby="devices-heading">
         <h2 id="devices-heading">Your computers</h2>
-        {devices === null ? (
-          <p role="status">Loading computers...</p>
-        ) : devices.length === 0 ? (
-          <p>No computers yet. Get a pairing code above, then enter it in the companion.</p>
-        ) : (
-          <ul className="device-list">
-            {devices.map((device) => (
-              <li key={device.id}>
-                <strong>{device.name}</strong> ({device.platform})
-                {device.last_seen_at ? `, last seen ${new Date(device.last_seen_at).toLocaleString()}` : ""}
-              </li>
-            ))}
-          </ul>
-        )}
-        <button type="button" className="button" onClick={() => setReloadKey((key) => key + 1)}>
-          Refresh list
-        </button>
+        <LoadingState stage={devicesStage} label="Loading computers..." />
+        {devices !== null && deviceRows.length === 0 ? (
+          <p className="empty">
+            No computers yet. Get a pairing code above, then enter it in the companion on the computer you want to use.
+          </p>
+        ) : null}
+        {deviceRows.length > 0 ? (
+          <>
+            <ul className="device-list">
+              {visibleDevices.map((device) => (
+                <li key={device.id}>
+                  <strong>{device.name}</strong> ({device.platform})
+                  {device.last_seen_at ? `, last seen ${new Date(device.last_seen_at).toLocaleString()}` : ""}
+                </li>
+              ))}
+            </ul>
+            {!showAll && deviceRows.length > visibleDevices.length ? (
+              <div>
+                <button type="button" className="button" onClick={() => setShowAll(true)}>
+                  Show all {deviceRows.length} computers
+                </button>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+        <div>
+          <button type="button" className="button" onClick={() => setReloadKey((key) => key + 1)}>
+            Refresh list
+          </button>
+        </div>
       </section>
     </section>
   );

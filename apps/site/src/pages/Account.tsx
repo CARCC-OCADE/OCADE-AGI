@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../auth/AuthProvider";
+import { LoadingState, useLoadingStage } from "../components/Loading";
+import { Dialog } from "../components/Dialog";
 import {
   listAccountSessions,
   revokeAccountSession,
@@ -9,6 +11,7 @@ import { rememberDeletionNotice } from "../lib/deletion-notice";
 import { ACCOUNT_DELETE_CONFIRMATION, type AccountSession } from "../lib/contracts";
 import { edgeTargetFrom, EdgeError } from "../lib/edge";
 import { deleteAccount } from "../lib/edge-api";
+import { firstGroup } from "../lib/grouping";
 import { isOnSiteOrigin } from "../lib/origin";
 import { supabase, supabaseConfig } from "../lib/supabase";
 
@@ -29,9 +32,6 @@ function describeDeleteFailure(err: unknown): string {
   }
 }
 
-/** Groups long lists: show this many rows, then reveal the rest on request (Miller's law). */
-const VISIBLE_SESSIONS = 7;
-
 function describeAgent(userAgent: string | null): string {
   if (!userAgent) return "Unknown browser";
   return userAgent.length > 80 ? `${userAgent.slice(0, 79)}…` : userAgent;
@@ -45,7 +45,9 @@ function formatWhen(iso: string | null): string {
 
 export function Account() {
   const { session, endSession } = useAuth();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmation, setConfirmation] = useState("");
+  const [confirmationError, setConfirmationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sessions, setSessions] = useState<AccountSession[] | null>(null);
@@ -55,6 +57,7 @@ export function Account() {
   const [reloadKey, setReloadKey] = useState(0);
   const confirmed = confirmation === ACCOUNT_DELETE_CONFIRMATION;
   const currentSessionId = session ? sessionIdFromAccessToken(session.access_token) : null;
+  const sessionsStage = useLoadingStage(sessions === null && sessionsError === null);
 
   useEffect(() => {
     if (!supabase || !session) return;
@@ -65,7 +68,7 @@ export function Account() {
         if (!cancelled) setSessions(rows);
       })
       .catch(() => {
-        if (!cancelled) setSessionsError("We could not load your sessions. Try again.");
+        if (!cancelled) setSessionsError("We could not load your sessions.");
       });
     return () => {
       cancelled = true;
@@ -80,10 +83,23 @@ export function Account() {
       await revokeAccountSession(supabase, session.user.id, sessionId);
       setReloadKey((key) => key + 1);
     } catch {
-      setSessionsError("That session could not be signed out. Check your connection, then try again.");
+      setSessionsError("That session was not signed out. Check your connection, then try again.");
     } finally {
       setRevokingId(null);
     }
+  }
+
+  function checkConfirmation() {
+    setConfirmationError(
+      confirmation !== "" && !confirmed ? `Type ${ACCOUNT_DELETE_CONFIRMATION} in capitals to continue.` : null,
+    );
+  }
+
+  function closeDelete() {
+    setDeleteOpen(false);
+    setConfirmation("");
+    setConfirmationError(null);
+    setError(null);
   }
 
   async function onDeleteSubmit(event: FormEvent<HTMLFormElement>) {
@@ -104,8 +120,8 @@ export function Account() {
   }
 
   const rows = sessions ?? [];
+  const visibleRows = firstGroup(rows, showAll);
   const otherCount = rows.filter((row) => row.session_id !== currentSessionId).length;
-  const visibleRows = showAll ? rows : rows.slice(0, VISIBLE_SESSIONS);
 
   return (
     <section className="stack-wide">
@@ -122,12 +138,11 @@ export function Account() {
       <section aria-labelledby="sessions-heading">
         <h2 id="sessions-heading">Signed-in sessions</h2>
         <p className="hint">Each session is a browser or device where this account is signed in.</p>
-        {sessions === null ? (
-          sessionsError ? null : <p role="status">Loading sessions...</p>
-        ) : (
+        <LoadingState stage={sessionsStage} label="Loading sessions..." />
+        {sessions !== null ? (
           <>
             {otherCount === 0 ? (
-              <p>Only this device is signed in. Sessions on other browsers and devices appear here.</p>
+              <p className="empty">Only this device is signed in. Sessions on other browsers and devices appear here.</p>
             ) : null}
             <ul className="session-list">
               {visibleRows.map((row) => {
@@ -157,13 +172,15 @@ export function Account() {
                 );
               })}
             </ul>
-            {!showAll && rows.length > VISIBLE_SESSIONS ? (
-              <button type="button" className="button" onClick={() => setShowAll(true)}>
-                Show all {rows.length} sessions
-              </button>
+            {!showAll && rows.length > visibleRows.length ? (
+              <div>
+                <button type="button" className="button" onClick={() => setShowAll(true)}>
+                  Show all {rows.length} sessions
+                </button>
+              </div>
             ) : null}
           </>
-        )}
+        ) : null}
         {sessionsError ? (
           <p role="alert" className="notice">
             {sessionsError}{" "}
@@ -177,10 +194,19 @@ export function Account() {
       <section className="danger" aria-labelledby="delete-heading">
         <h2 id="delete-heading">Delete account</h2>
         <p>
-          This permanently removes your OCADE account, paired computers and stored provider keys. It cannot be
-          undone.
+          Deleting removes your OCADE account, paired computers and stored provider keys after a short grace period.
+          It cannot be undone once the grace period ends.
         </p>
-        <form onSubmit={onDeleteSubmit} className="stack">
+        <div>
+          <button type="button" className="button danger-button" onClick={() => setDeleteOpen(true)}>
+            Delete account
+          </button>
+        </div>
+      </section>
+
+      <Dialog open={deleteOpen} title="Delete your account?" onClose={closeDelete}>
+        <p>This schedules the deletion of your account, paired computers and stored provider keys.</p>
+        <form onSubmit={onDeleteSubmit} className="stack" noValidate>
           <label htmlFor="delete-confirm">Type {ACCOUNT_DELETE_CONFIRMATION} to confirm</label>
           <input
             id="delete-confirm"
@@ -188,18 +214,34 @@ export function Account() {
             type="text"
             autoComplete="off"
             value={confirmation}
-            onChange={(e) => setConfirmation(e.target.value)}
+            onChange={(e) => {
+              setConfirmation(e.target.value);
+              if (confirmationError && e.target.value === ACCOUNT_DELETE_CONFIRMATION) setConfirmationError(null);
+            }}
+            onBlur={checkConfirmation}
+            aria-invalid={confirmationError ? true : undefined}
+            aria-describedby={confirmationError ? "delete-confirm-error" : undefined}
           />
-          <button type="submit" className="button danger-button" disabled={!confirmed || busy}>
-            Delete my account
-          </button>
+          {confirmationError ? (
+            <p id="delete-confirm-error" className="field-error">
+              {confirmationError}
+            </p>
+          ) : null}
+          <div className="actions">
+            <button type="submit" className="button danger-button" disabled={!confirmed || busy}>
+              Delete my account
+            </button>
+            <button type="button" className="button" onClick={closeDelete}>
+              Cancel
+            </button>
+          </div>
         </form>
         {error ? (
           <p role="alert" className="notice">
             {error}
           </p>
         ) : null}
-      </section>
+      </Dialog>
     </section>
   );
 }
