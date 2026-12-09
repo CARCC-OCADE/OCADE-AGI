@@ -650,15 +650,20 @@ def _oauth_wire_namer(anthropic_tools: list[dict[str, Any]]):
     return to_wire
 
 
-_OAUTH_SYSTEM_REPLACEMENTS = (
-    ("OCADE", "Claude Code"), ("Ocade agent", "Claude Code"), ("CARCC", "Anthropic"),
-)
-# The slug is rewritten only as a standalone prose word. Joined to a host, path, repo, mailbox
-# or quoted as an identifier (``ocade.carcc.com``, ``~/.ocade/ocade/venv``,
-# ``CARCC-OCADE/OCADE-AGI``, ``skill_view(name='ocade')``) it is an address the model
+# Every OAuth product-name rewrite shares one address guard. A token joined to a host, path, repo,
+# mailbox or quoted as an identifier (``ocade.carcc.com``, ``~/.ocade/ocade/venv``,
+# ``CARCC-OCADE/OCADE-AGI``, ``OCADE_HOME``, ``skill_view(name='ocade')``) is an address the model
 # dereferences, and the rewritten form does not exist (#48860). The OPENING quote marks an
 # identifier; a sentence-final ``.`` or a possessive ``'s`` is prose.
-_OAUTH_SLUG_PATTERN = re.compile(r"""(?<![\w./:@'"`-])ocade(?![\w/@-]|\.\w)""")
+def _address_safe_token(token: str) -> re.Pattern[str]:
+    return re.compile(rf"""(?<![\w./:@'"`-]){re.escape(token)}(?![\w/@-]|\.\w)""")
+
+
+_OAUTH_SYSTEM_PATTERNS = tuple(
+    (_address_safe_token(old), new)
+    for old, new in (("OCADE", "Claude Code"), ("Ocade agent", "Claude Code"), ("CARCC", "Anthropic"))
+)
+_OAUTH_SLUG_PATTERN = _address_safe_token("ocade")
 
 
 def _apply_claude_code_identity(system, anthropic_tools, anthropic_messages, to_wire):
@@ -673,8 +678,8 @@ def _apply_claude_code_identity(system, anthropic_tools, anthropic_messages, to_
     for block in system:
         if isinstance(block, dict) and block.get("type") == "text":
             text = block.get("text", "")
-            for old, new in _OAUTH_SYSTEM_REPLACEMENTS:
-                text = text.replace(old, new)
+            for pattern, new in _OAUTH_SYSTEM_PATTERNS:
+                text = pattern.sub(new, text)
             text = _OAUTH_SLUG_PATTERN.sub("claude-code", text)
             block["text"] = _apply_oauth_prose_aliases(text)
     for tool in anthropic_tools or []:
