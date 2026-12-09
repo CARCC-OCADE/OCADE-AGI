@@ -4,7 +4,7 @@ Read-only review of project `sazhgaisyhkdbrooycdv`. No DDL was applied.
 
 ## Method
 
-- Function bodies: `supabase/security-review/functions.sql` (64 `SECURITY DEFINER` functions in `public`).
+- Function bodies: `supabase/security-review/functions.sql` (63 `SECURITY DEFINER` functions in `public`).
 - Grants: `has_function_privilege` for `anon` and `authenticated` on every `public` SECURITY DEFINER function.
 - Advisors: `get_advisors` type `security`.
 
