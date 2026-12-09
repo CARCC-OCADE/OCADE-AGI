@@ -156,7 +156,7 @@ class SupabaseTaskQueue(TaskQueue):
     def list_queued(self) -> list[Task]:
         response = self._http.get(self._base + "/tasks", headers=self._headers)
         if response.status_code != 200:
-            raise QueueError(f"task list failed (HTTP {response.status_code})")
+            raise _http_error(response, "task list")
         rows = _json_object(response).get("tasks")
         if not isinstance(rows, list):
             raise QueueError("task list has the wrong shape")
@@ -167,7 +167,7 @@ class SupabaseTaskQueue(TaskQueue):
         if response.status_code == 409:
             return False
         if response.status_code != 200:
-            raise QueueError(f"claim failed (HTTP {response.status_code})")
+            raise _http_error(response, "claim")
         return _json_object(response).get("claimed") is True
 
     def report(self, task_id: str, status: str, reason: str = "") -> None:
@@ -177,10 +177,17 @@ class SupabaseTaskQueue(TaskQueue):
         if response.status_code == 409 and _error_code(response) == "status_locked":
             raise StatusLocked("task is in a sticky status; status cannot change")
         if response.status_code != 200:
-            raise QueueError(f"status update failed (HTTP {response.status_code})")
+            raise _http_error(response, "status update")
 
     def _task_url(self, task_id: str) -> str:
         return f"{self._base}/tasks/{quote(task_id, safe='')}"
+
+
+def _http_error(response: httpx.Response, action: str) -> QueueError:
+    """A 401 means the device token was revoked or never issued: retrying cannot fix that, so say so."""
+    if response.status_code == 401:
+        return QueueError(f"{action} failed: device token rejected (HTTP 401); pair this machine again")
+    return QueueError(f"{action} failed (HTTP {response.status_code})")
 
 
 def _json_object(response: httpx.Response) -> dict[str, Any]:
