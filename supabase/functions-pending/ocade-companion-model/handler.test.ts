@@ -5,7 +5,8 @@ import { type CompanionEnvironment, handleCompanion } from "./handler.ts";
 const USER = "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b";
 const DEVICE = "9b1d2c3e-4f50-4a6b-8c7d-9e0f1a2b3c4d";
 const URL_CHAT = "https://example.test/functions/v1/ocade-companion-model/v1/chat/completions";
-const GOOGLE = "https://generativelanguage.googleapis.com/v1beta";
+// base_url is the API root; the Gemini path (/v1beta/models/...) is appended by the adapter.
+const GOOGLE = "https://generativelanguage.googleapis.com";
 const OPENAI = "https://api.openai.com/v1";
 
 interface Route {
@@ -151,6 +152,23 @@ Deno.test("a company request with a registered device is answered from the provi
   assertEquals((await response.json()).choices[0].message.content, "Hello");
   assertEquals(calls.upstream.length, 1);
   assertStringIncludes(calls.upstream[0].url, "https://api.openai.com/v1/chat/completions");
+});
+
+Deno.test("a BYOK request is refused for a Google row with a port or a path, before any fetch", async () => {
+  const gemini = { ...COMPANY_ROUTE, id: "route-gemini", model_id: "gemini-test", wire_format: "google_gemini", key_secret_name: "GEMINI_KEY" };
+
+  for (const base of ["https://generativelanguage.googleapis.com:8443/v1beta", "https://generativelanguage.googleapis.com/x/v1beta"]) {
+    const { env, calls } = fake({
+      routes: [{ ...gemini, base_url: base }],
+      secrets: { GEMINI_KEY_PRIMARY: "company-gemini" },
+      customerKey: "customer-key",
+    });
+
+    const response = await handleCompanion(chatRequest(), env);
+
+    assertEquals(response.status, 503);
+    assertEquals(calls.upstream.length, 0);
+  }
 });
 
 Deno.test("a BYOK request goes only to the Gemini host and never spends a company key", async () => {

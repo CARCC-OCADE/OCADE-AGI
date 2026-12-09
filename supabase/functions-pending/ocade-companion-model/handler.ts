@@ -50,7 +50,8 @@ const COMPANION_PATH = "/v1/chat/completions";
 const DEVICE_HEADER = "x-ocade-device-id";
 const MAX_BODY_BYTES = 256 * 1024;
 const UPSTREAM_TIMEOUT_MS = 25_000;
-const GOOGLE_HOST = "generativelanguage.googleapis.com";
+const GOOGLE_ORIGIN = "https://generativelanguage.googleapis.com";
+const GEMINI_MODEL_PATH = "/v1beta/models/";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SECRET_PREFIX = /^[A-Z][A-Z0-9_]{2,60}$/;
 const SLOT_SUFFIXES = ["PRIMARY", "SECONDARY", "TERTIARY"] as const;
@@ -103,7 +104,10 @@ type Route = { readonly kind: "company" } | { readonly kind: "customer"; readonl
 
 type Gate<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly response: Response };
 
-type Attempt = { readonly kind: "transport" } | { readonly kind: "http"; readonly status: number; readonly text: string };
+type Attempt =
+  | { readonly kind: "transport" }
+  | { readonly kind: "refused" }
+  | { readonly kind: "http"; readonly status: number; readonly text: string };
 
 function pass<T>(value: T): Gate<T> {
   return { ok: true, value };
@@ -261,9 +265,30 @@ async function withinAllowance(env: CompanionEnvironment, userId: string, limit:
   return session.used_hundredths + session.reserved_hundredths < limit;
 }
 
-async function send(env: CompanionEnvironment, candidate: Candidate, call: UpstreamCall): Promise<Attempt> {
+/**
+ * The one place a request leaves for a provider. A BYOK key may only reach the Google origin
+ * exactly: no other host, no port, and the key is never sent to a refused target.
+ */
+function targetAllowed(route: Route, candidate: Candidate, target: URL): boolean {
+  if (route.kind === "company") {return true;}
+
+  return candidate.provider.wire_format === "google_gemini" && target.origin === GOOGLE_ORIGIN
+    && target.pathname.startsWith(GEMINI_MODEL_PATH) && target.search === "" && target.hash === "";
+}
+
+async function send(env: CompanionEnvironment, route: Route, candidate: Candidate, call: UpstreamCall): Promise<Attempt> {
+  let target: URL;
+
   try {
-    const response = await env.upstream(`${candidate.provider.base_url.replace(/\/+$/, "")}${call.path}`, {
+    target = new URL(`${candidate.provider.base_url.replace(/\/+$/, "")}${call.path}`);
+  } catch {
+    return { kind: "refused" };
+  }
+
+  if (!targetAllowed(route, candidate, target)) {return { kind: "refused" };}
+
+  try {
+    const response = await env.upstream(target.href, {
       method: "POST",
       headers: { ...call.headers, "Content-Type": "application/json" },
       body: JSON.stringify(call.body),
@@ -330,7 +355,12 @@ async function forward(
     for (const slot of slots) {
       attempted = true;
       const call = buildUpstreamCall(candidate.provider.wire_format, chat, candidate.model_id, slot.key);
-      const result = await send(env, candidate, call);
+      const result = await send(env, route, candidate, call);
+
+      if (result.kind === "refused") {
+        env.log({ outcome: "target_refused", route: route.kind, provider: candidate.provider.slug, slot: slot.label });
+        break;
+      }
 
       if (result.kind === "transport") {
         env.log({ outcome: "transport", route: route.kind, provider: candidate.provider.slug, slot: slot.label });
@@ -379,13 +409,7 @@ async function handle(request: Request, env: CompanionEnvironment): Promise<Resp
   const key = await customerKey(env, who.value);
   const route: Route = key === null ? { kind: "company" } : { kind: "customer", key };
 
-  // A BYOK key may only reach Google, so the customer route is restricted to the Gemini host.
-  const candidates = (await registryCandidates(env)).filter((candidate) =>
-    route.kind === "company" ||
-    (candidate.provider.wire_format === "google_gemini" && new URL(candidate.provider.base_url).hostname === GOOGLE_HOST)
-  );
-
-  return forward(env, chat.value, who.value, candidates, route);
+  return forward(env, chat.value, who.value, await registryCandidates(env), route);
 }
 
 /** The whole companion endpoint. Any unexpected throw ends as a JSON 503 before any company key is chosen. */
