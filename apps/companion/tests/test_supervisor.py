@@ -1,11 +1,18 @@
-"""Engine supervisor: health checks, crash restarts, backoff, and clean stop. No real processes."""
+"""Engine supervisor: health checks, crash restarts, backoff, and clean stop.
 
+Most tests use fake children. The process-tree tests start real processes, POSIX only.
+"""
+
+import os
 import subprocess
+import time
+from pathlib import Path
 
 import httpx
+import pytest
 
 from companion.backoff import Backoff, BackoffPolicy
-from companion.supervisor import EngineSupervisor, SupervisorState
+from companion.supervisor import EngineSupervisor, SupervisorState, make_spawner, taskkill_argv
 
 
 class FakeProc:
@@ -25,6 +32,9 @@ class FakeProc:
     def kill(self) -> None:
         self.killed = True
         self.exit_code = -9
+
+    def signal_tree(self, *, force: bool) -> None:
+        self.kill() if force else self.terminate()
 
     def wait(self, timeout=None):
         if self.wait_timeouts_left:
@@ -169,3 +179,39 @@ def test_backoff_policy_refuses_nonsense():
         BackoffPolicy(base=0.0)
     with pytest.raises(ValueError):
         BackoffPolicy(base=5.0, cap=1.0)
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    status = Path(f"/proc/{pid}/status")  # a zombie has exited; only its parent has not reaped it yet
+    return not (status.exists() and "State:\tZ" in status.read_text())
+
+
+def test_taskkill_stops_the_whole_windows_tree():
+    assert taskkill_argv(4321, force=False) == ["taskkill", "/T", "/PID", "4321"]
+    assert taskkill_argv(4321, force=True) == ["taskkill", "/T", "/F", "/PID", "4321"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX process group")
+def test_stop_takes_down_the_processes_the_engine_started(tmp_path):
+    pidfile = tmp_path / "grandchild.pid"
+    script = f'sleep 300 & echo $! > "{pidfile}"; wait'  # the engine starts a child that outlives its parent
+    supervisor = EngineSupervisor(argv=("sh", "-c", script), health=lambda: True,
+                                  spawn=make_spawner({}), sleep=lambda _s: None)
+    supervisor.start()
+    deadline = time.monotonic() + 5
+    while not (pidfile.exists() and pidfile.read_text().strip()):
+        assert time.monotonic() < deadline, "the engine never started its child"
+        time.sleep(0.02)
+    grandchild = int(pidfile.read_text())
+    assert _alive(grandchild)
+
+    supervisor.stop()
+
+    deadline = time.monotonic() + 5
+    while _alive(grandchild) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert not _alive(grandchild), "stop must take the engine's whole process group down"

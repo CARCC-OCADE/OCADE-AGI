@@ -7,6 +7,7 @@ resets it.
 
 import logging
 import os
+import signal
 import subprocess
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -24,9 +25,8 @@ HEALTH_FAILURES_BEFORE_RESTART = 3
 
 class ProcessHandle(Protocol):
     def poll(self) -> int | None: ...
-    def terminate(self) -> None: ...
-    def kill(self) -> None: ...
     def wait(self, timeout: float | None = None) -> int: ...
+    def signal_tree(self, *, force: bool) -> None: ...  # the child and everything it started
 
 
 Spawner = Callable[[Sequence[str]], ProcessHandle]
@@ -44,6 +44,34 @@ class SupervisorState(Enum):
 EXIT_GATEWAY_ALREADY_RUNNING = 78
 
 
+def taskkill_argv(pid: int, *, force: bool) -> list[str]:
+    """The Windows command that stops a process and every process it started."""
+    return ["taskkill", "/T", *(["/F"] if force else []), "/PID", str(pid)]
+
+
+class EngineProcess:
+    """A started engine. Its process group (POSIX, the child leads it: see ``make_spawner``) or its process
+    tree (Windows) is what ``signal_tree`` reaches, so engine children do not outlive a stop."""
+
+    def __init__(self, popen: subprocess.Popen) -> None:
+        self._popen = popen
+
+    def poll(self) -> int | None:
+        return self._popen.poll()
+
+    def wait(self, timeout: float | None = None) -> int:
+        return self._popen.wait(timeout=timeout)
+
+    def signal_tree(self, *, force: bool) -> None:
+        if os.name == "nt":
+            subprocess.run(taskkill_argv(self._popen.pid, force=force), check=False, capture_output=True, timeout=30)
+            return
+        try:
+            os.killpg(self._popen.pid, signal.SIGKILL if force else signal.SIGTERM)
+        except ProcessLookupError:
+            pass  # nothing is left in the group
+
+
 def make_spawner(child_env: Mapping[str, str]) -> Spawner:
     """A spawner that starts the engine as a detached child with no stdin and no console window.
 
@@ -54,7 +82,7 @@ def make_spawner(child_env: Mapping[str, str]) -> Spawner:
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
     def spawn(argv: Sequence[str]) -> ProcessHandle:
-        return subprocess.Popen(
+        return EngineProcess(subprocess.Popen(
             list(argv),
             env=env,
             stdin=subprocess.DEVNULL,
@@ -62,7 +90,7 @@ def make_spawner(child_env: Mapping[str, str]) -> Spawner:
             stderr=subprocess.DEVNULL,
             start_new_session=True,
             creationflags=creationflags,
-        )
+        ))
 
     return spawn
 
@@ -112,17 +140,19 @@ class EngineSupervisor:
         return self.state
 
     def stop(self) -> None:
-        """Terminate the child we started and wait for it; kill it if it ignores SIGTERM."""
+        """Stop the engine and everything it started: ask the tree to stop, wait for the engine, then force
+        the tree down. The force pass runs even after a clean exit, because children can outlive their parent."""
         proc, self._proc = self._proc, None
         self.state = SupervisorState.STOPPED
-        if proc is None or proc.poll() is not None:
+        if proc is None:
             return
-        proc.terminate()
+        proc.signal_tree(force=False)
         try:
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(timeout=5)
+            pass
+        proc.signal_tree(force=True)
+        proc.wait(timeout=5)
 
     def start(self) -> None:
         """First launch: no backoff, the engine is simply not running yet."""

@@ -15,6 +15,9 @@ from support import ENGINE_KEY, FakeEngine, MemoryKeyring, terminal_event
 
 
 class _Proc:
+    def signal_tree(self, *, force):
+        pass
+
     def poll(self):
         return None
 
