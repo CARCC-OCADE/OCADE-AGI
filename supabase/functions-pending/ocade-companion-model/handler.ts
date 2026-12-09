@@ -1,17 +1,14 @@
 /**
- * OpenAI-compatible companion model proxy: POST /v1/chat/completions.
+ * OpenAI-compatible companion model proxy. Routes:
+ *   GET  /v1/models            the active model ids, in list shape (ids only, no routing detail)
+ *   POST /v1/chat/completions  one chat completion, non-streaming
  *
  * Auth: a short-lived Supabase access token, verified by the Auth server, plus an enrolled,
- * unrevoked device (jarvis_devices) owned by the same user.
+ * unrevoked device (jarvis_devices) owned by the same user. A failed lookup answers 503 and
+ * never reaches an upstream.
  *
- * Routing: if the user stored a Gemini key (BYOK), the request goes only to Google with that
- * key. A BYOK failure is returned to the caller and never spends a company key. Otherwise the
- * request goes to the highest-priority active registry model, after the commercial allowance
- * check.
- *
- * Failover (company route) follows ocade-intelligence's policy: a key the provider refuses
- * moves to the next key slot, provider or transport failure moves to the next provider, and
- * 429 is project quota, so keys are never rotated to get past it.
+ * Routing order, the customer key (BYOK) and the allowance are in routing.ts: per provider, the
+ * user's customer key first, then the provider's managed slots; a managed use is metered.
  *
  * Logs carry enumerated fields only: no prompt, no key, no upstream body, no user id.
  *

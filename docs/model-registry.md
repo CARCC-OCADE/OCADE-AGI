@@ -179,6 +179,11 @@ Risks and decisions to review:
   Gemini key in the app must be migrated into `ai_provider_keys` before BYOK works for them.
 - **Model listing.** `GET /v1/models` lists every active model, even if no managed key or customer key
   is set for its provider.
+- **Refused customer keys are never marked invalid.** Nothing in this change moves a key to `invalid`.
+  A refused key is tried first on every request. Because the managed fallback then succeeds, the user
+  is charged managed allowance and never sees `customer_key_refused`. This follows directly from the
+  fallback policy above. Mark a key `invalid` by hand (service role) until the validator exists, or the
+  fallback charges repeat on every request.
 - **Down migration.** Drops the ledger and its data. Run only before any real use.
 - **Not applied.** Nothing is in production. Apply only after review, with a migration to the real
   project and a re-run of the verify SQL there.

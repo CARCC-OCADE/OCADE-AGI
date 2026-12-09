@@ -1,6 +1,6 @@
 /**
- * Deno entry for the companion model proxy. The routing lives in handler.ts; this file only
- * binds the runtime: environment secrets, the Auth check and the network.
+ * Deno entry for the companion model proxy. The routes live in handler.ts and the routing order
+ * in routing.ts; this file only binds the runtime: environment secrets, the Auth check and the network.
  */
 import { createClient } from "npm:@supabase/supabase-js@2.110.7";
 
