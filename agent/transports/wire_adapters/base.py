@@ -159,6 +159,9 @@ def resolve_api_key(config: WireConfig) -> str:
     if not key:
         source = config.api_key_env or "api_key_resolver"
         raise WireConfigError(f"no API key available from {source}")
+    if not key.isprintable():
+        # Redaction matches the exact key text; a control character lets httpx render it differently.
+        raise WireConfigError("API key contains non-printable characters")
     return key
 
 
@@ -182,12 +185,16 @@ def normalize_messages(messages: Sequence[Mapping[str, str]]) -> list[tuple[str,
 
 
 def status_error(response: httpx.Response, secret: str) -> WireError:
-    """Map a non-2xx response to a WireError. The upstream body is scrubbed of the key and truncated."""
-    detail = redact(response.text, secret)[:_ERROR_BODY_CHARS]
-    message = f"HTTP {response.status_code}: {detail}"
+    """Map a non-2xx response to a WireError. The upstream body is scrubbed of the key and truncated.
+
+    A 401/403 body is dropped entirely: auth failures are where providers echo the key or account
+    details, and exact-match scrubbing cannot catch every rendering of them.
+    """
     status = response.status_code
     if status in (401, 403):
-        return WireAuthError(message, status_code=status)
+        return WireAuthError(f"HTTP {status}", status_code=status)
+    detail = redact(response.text, secret)[:_ERROR_BODY_CHARS]
+    message = f"HTTP {status}: {detail}"
     if status == 429:
         retry_after = parse_retry_after_seconds(response.headers)
         return WireRateLimitError(message, status_code=status, retry_after=retry_after)

@@ -122,14 +122,44 @@ def test_non_json_success_body_is_protocol_error(cls, base_url, protocol):
 
 
 @pytest.mark.parametrize("cls,base_url,protocol", ADAPTERS)
-def test_error_body_echoing_the_key_is_redacted(cls, base_url, protocol):
+@pytest.mark.parametrize("status", [400, 500])
+def test_error_body_echoing_the_key_is_redacted(cls, base_url, protocol, status):
     echoed = {"error": {"message": f"Incorrect API key provided: {SECRET}"}}
 
-    error, _ = _error_for(cls, base_url, protocol, 401, body=echoed)
+    error, _ = _error_for(cls, base_url, protocol, status, body=echoed)
 
     assert SECRET not in str(error)
     assert SECRET not in repr(error)
     assert REDACTED in str(error)
+
+
+@pytest.mark.parametrize("cls,base_url,protocol", ADAPTERS)
+@pytest.mark.parametrize("status", [401, 403])
+def test_auth_error_drops_the_response_body(cls, base_url, protocol, status):
+    upstream = {"error": {"message": f"Key {SECRET} lacks scope; account detail MARKER-ACCOUNT-7731"}}
+
+    error, _ = _error_for(cls, base_url, protocol, status, body=upstream)
+
+    assert str(error) == f"HTTP {status}"
+    assert "MARKER-ACCOUNT-7731" not in repr(error)
+    assert SECRET not in repr(error)
+
+
+@pytest.mark.parametrize("cls,base_url,protocol", ADAPTERS)
+@pytest.mark.parametrize("bad_key", ["sk-line\nbreak-TAIL", "sk-nul\x00byte-TAIL", "sk-tab\tbyte-TAIL"])
+def test_key_with_control_characters_is_rejected_before_any_request(cls, base_url, protocol, bad_key):
+    """Exact-match redaction misses a key that httpx would render in escaped or split form."""
+    seen, handler = recording(lambda request: json_response(200, OK_PAYLOADS[protocol]))
+    adapter = cls(
+        WireConfig(base_url=base_url, model_id="model-alpha", api_key_resolver=lambda: bad_key),
+        http_client=mock_client(handler),
+    )
+
+    with pytest.raises(WireConfigError) as info:
+        adapter.complete(MESSAGES)
+
+    assert seen == []
+    assert "TAIL" not in str(info.value)
 
 
 @pytest.mark.parametrize("cls,base_url,protocol", ADAPTERS)
