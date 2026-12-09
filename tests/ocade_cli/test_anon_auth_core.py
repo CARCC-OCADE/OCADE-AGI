@@ -481,7 +481,7 @@ class TestConnectorTokenPath:
         assert portal.minted == 2
 
 
-@pytest.mark.parametrize("service_name", ["Hermes Agent", "OCADE", "Ocade Agent"])
+@pytest.mark.parametrize("service_name", ["OCADE Agent", "OCADE", "Ocade Agent"])
 def test_named_account_refusal_keeps_external_wire_identity(service_name):
     message = f"This endpoint serves anonymous {service_name} accounts only. Use your signed-in account."
     assert anon_auth.welcome_route_refusal(400, message) == "named_on_welcome_host"

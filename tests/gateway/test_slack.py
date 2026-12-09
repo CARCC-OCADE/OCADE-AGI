@@ -1194,12 +1194,12 @@ class TestStandaloneSendUserDmResolution:
             result = await _slack_mod._standalone_send(
                 config,
                 "C123",
-                "[Ocade](https://example.com/hermes)",
+                "[Ocade](https://example.com/ocade)",
             )
 
         assert result["success"] is True
         payload = session.post.call_args.kwargs["json"]
-        assert payload["text"] == "<https://example.com/hermes|Hermes>"
+        assert payload["text"] == "<https://example.com/ocade|OCADE>"
         assert payload["unfurl_links"] is False
         assert payload["unfurl_media"] is False
 

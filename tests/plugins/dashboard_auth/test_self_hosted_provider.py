@@ -37,7 +37,7 @@ from ocade_cli.dashboard_auth import (
     assert_protocol_compliance,
 )
 
-_ISSUER = "https://auth.example.com/application/o/hermes"
+_ISSUER = "https://auth.example.com/application/o/ocade"
 _CLIENT_ID = "ocade-dashboard"
 
 _DISCOVERY_DOC = {
@@ -273,7 +273,7 @@ class TestDiscovery:
         p = self._provider()
         resp = self._mock_get(
             200, dict(_DISCOVERY_DOC),
-            url="https://auth.example.com/.well-known/openid-configuration/application/o/hermes",
+            url="https://auth.example.com/.well-known/openid-configuration/application/o/ocade",
         )
         with patch(
             "plugins.dashboard_auth.self_hosted.httpx.get", return_value=resp

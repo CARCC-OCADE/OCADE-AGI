@@ -448,7 +448,7 @@
     },
     "netscope": {
       "sha": "bd720baeb4c5fde2b39f6d869e7fa4d284442d3d",
-      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/Mxhi-04/Hermes-netscope/' not found"
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/Mxhi-04/OCADE-netscope/' not found"
     },
     "network-xray": {
       "sha": "4c28b7be6116e150b41ce2e62571c63bfc0968ae",

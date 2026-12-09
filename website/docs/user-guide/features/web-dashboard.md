@@ -1294,7 +1294,7 @@ dashboard:
   oauth:
     provider: self-hosted
     self_hosted:
-      issuer: https://auth.example.com/application/o/hermes/   # required
+      issuer: https://auth.example.com/application/o/ocade/   # required
       client_id: ocade-dashboard                              # required
       scopes: "openid profile email"                           # optional (this is the default)
       id_token_leeway: 60                                      # optional; seconds of clock-skew tolerance
@@ -1412,7 +1412,7 @@ For deploys behind reverse proxies that don't reliably forward those headers (ma
 
 ```yaml
 dashboard:
-  public_url: "https://dashboard.example.com/hermes"
+  public_url: "https://dashboard.example.com/ocade"
   trusted_proxies:
     - "172.20.0.5"
 ```
@@ -1439,7 +1439,7 @@ add a bounded CIDR for a dedicated proxy network when the address is dynamic:
 
 ```yaml
 dashboard:
-  public_url: "https://dashboard.example.com/hermes"
+  public_url: "https://dashboard.example.com/ocade"
   trusted_proxies:
     - "172.20.0.0/24"
 ```

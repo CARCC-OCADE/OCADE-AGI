@@ -109,7 +109,7 @@ param(
 
     [string]$WorkRoot = $(if ($env:OCADE_E2E_WORKROOT) { $env:OCADE_E2E_WORKROOT } else { Join-Path $env:TEMP "ocade-desktop-gui-e2e" }),
 
-    [string]$SetupExeUrl = "https://hermes-assets.carcc.com/Hermes-Setup.exe",
+    [string]$SetupExeUrl = "https://hermes-assets.carcc.com/OCADE-Setup.exe",
 
     # Driver dependencies come from the current checkout lockfile.
     [string]$DriverNode = $env:OCADE_E2E_NODE

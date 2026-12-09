@@ -80,7 +80,7 @@ The legacy `ocade honcho setup` command still works (it now redirects to `ocade 
 
 **Headless / remote machines:** for cloud auth on a box without a browser (SSH, remote VM), pick **device** at the wizard's auth-method prompt. The CLI prints a short code and a verification link; open the link in a browser on any other machine, approve, and setup completes — no API key copy-paste. The wizard defaults to this option automatically when it detects no usable local browser.
 
-**Config:** `$OCADE_HOME/honcho.json` (profile-local) or `~/.honcho/config.json` (global). Resolution order: `$OCADE_HOME/honcho.json` > `~/.ocade/honcho.json` > `~/.honcho/config.json`. See the plugin README and the [Honcho integration guide](https://docs.honcho.dev/v3/guides/integrations/hermes).
+**Config:** `$OCADE_HOME/honcho.json` (profile-local) or `~/.honcho/config.json` (global). Resolution order: `$OCADE_HOME/honcho.json` > `~/.ocade/honcho.json` > `~/.honcho/config.json`. See the plugin README and the [Honcho integration guide](https://docs.honcho.dev/v3/guides/integrations/ocade).
 
 <details>
 <summary>Full config reference</summary>
@@ -282,7 +282,7 @@ Off-gateway these keys do nothing. `ocade memory setup` only prompts for them wh
 
 </details>
 
-See the plugin README and [Honcho integration guide](https://docs.honcho.dev/v3/guides/integrations/hermes).
+See the plugin README and [Honcho integration guide](https://docs.honcho.dev/v3/guides/integrations/ocade).
 
 #### Upgrading from the bundled Honcho
 
@@ -484,7 +484,7 @@ Mem0 used to ship inside the OCADE tree (and as the `ocade[mem0]` pip extra). If
 ### Hindsight
 
 :::info Plugin catalog
-Hindsight is maintained by vectorize-io and installed from the [plugin catalog](./plugins.md) rather than bundled with OCADE. Setup details live in the upstream docs: [hindsight.vectorize.io/sdks/integrations/ocade](https://hindsight.vectorize.io/sdks/integrations/hermes).
+Hindsight is maintained by vectorize-io and installed from the [plugin catalog](./plugins.md) rather than bundled with OCADE. Setup details live in the upstream docs: [hindsight.vectorize.io/sdks/integrations/ocade](https://hindsight.vectorize.io/sdks/integrations/ocade).
 :::
 
 Long-term memory with knowledge graph, entity resolution, and multi-strategy retrieval. The `hindsight_reflect` tool provides cross-memory synthesis that no other provider offers. Automatically retains full conversation turns (including tool calls) with session-level document tracking.
@@ -529,7 +529,7 @@ The plugin lands in `~/.ocade/plugins/hindsight/` (per profile home). A memory p
 | `retain_assistant_prefix` | `Assistant` | Label used before assistant turns in auto-retained transcripts |
 | `recall_tags` | — | Tags to filter on recall |
 
-See the [upstream OCADE integration docs](https://hindsight.vectorize.io/sdks/integrations/hermes) for the full configuration reference.
+See the [upstream OCADE integration docs](https://hindsight.vectorize.io/sdks/integrations/ocade) for the full configuration reference.
 
 #### Migrating from bundled Hindsight
 
@@ -614,7 +614,7 @@ Semantic long-term memory with profile recall, semantic search, explicit memory 
 | | |
 |---|---|
 | **Best for** | Semantic recall with user profiling and session-level graph building |
-| **Requires** | `ocade plugins install supermemory` (installs the Supermemory SDK with the plugin); [cloud API key](http://app.supermemory.ai/integrations?connect=hermes), or a [self-hosted server](https://supermemory.ai/docs/self-hosting/overview) |
+| **Requires** | `ocade plugins install supermemory` (installs the Supermemory SDK with the plugin); [cloud API key](http://app.supermemory.ai/integrations?connect=ocade), or a [self-hosted server](https://supermemory.ai/docs/self-hosting/overview) |
 | **Data storage** | Supermemory Cloud or self-hosted |
 | **Cost** | Supermemory pricing (cloud) / free (self-hosted) |
 

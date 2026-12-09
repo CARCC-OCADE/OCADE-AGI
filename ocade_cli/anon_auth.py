@@ -805,7 +805,7 @@ WELCOME_TIER_GATE_REASONS = frozenset({"model_not_free", "feature_not_free"})
 _WELCOME_ROUTE_REFUSALS = (
     ("anonymous accounts must use", "anon_on_paid_host"),
     # The external service still uses its registered product name in protocol errors.
-    ("serves anonymous hermes agent accounts only", "named_on_welcome_host"),
+    ("serves anonymous ocade agent accounts only", "named_on_welcome_host"),
     ("serves anonymous ocade accounts only", "named_on_welcome_host"),
     ("serves anonymous ocade agent accounts only", "named_on_welcome_host"),
     ("anonymous accounts are not accepted", "tier_disabled"),

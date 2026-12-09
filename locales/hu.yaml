@@ -6326,7 +6326,7 @@ cli:
 
     fix_config: "Megoldás: állítsd be a model.context_length értékét a config.yaml fájlban, vagy növeld a szerver kontextusbeállítását"
 
-    ocade_models_not_agentic: "⚠  A Nous Research Hermes 3 és 4 modellek NEM ügynökmodellek, és nem a OCADEhez készültek."
+    ocade_models_not_agentic: "⚠  A Nous Research OCADE 3 és 4 modellek NEM ügynökmodellek, és nem a OCADEhez készültek."
 
     ocade_models_lack_tools: "Hiányzik belőlük az ügynökmunkához szükséges eszközhívás. Használj inkább ügynökképes modellt (Claude, GPT, Gemini, DeepSeek stb.)."
 

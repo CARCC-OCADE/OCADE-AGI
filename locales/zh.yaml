@@ -6292,7 +6292,7 @@ cli:
 
     fix_config: "修复方法：在 config.yaml 中设置 model.context_length，或调大服务器的上下文设置"
 
-    ocade_models_not_agentic: "⚠  Nous Research 的 Hermes 3 和 4 模型不是代理型模型，并非为 OCADE 设计。"
+    ocade_models_not_agentic: "⚠  Nous Research 的 OCADE 3 和 4 模型不是代理型模型，并非为 OCADE 设计。"
 
     ocade_models_lack_tools: "它们缺少代理工作流所需的工具调用能力。建议使用代理型模型（Claude、GPT、Gemini、DeepSeek 等）。"
 

@@ -6292,7 +6292,7 @@ cli:
 
     fix_config: "対処法: config.yaml で model.context_length を設定するか、サーバーのコンテキスト設定を増やしてください"
 
-    ocade_models_not_agentic: "⚠  Nous Research の Hermes 3 および 4 モデルはエージェント向けではなく、OCADE での使用を想定していません。"
+    ocade_models_not_agentic: "⚠  Nous Research の OCADE 3 および 4 モデルはエージェント向けではなく、OCADE での使用を想定していません。"
 
     ocade_models_lack_tools: "これらのモデルにはエージェントワークフローに必要なツール呼び出し機能がありません。エージェント対応モデル（Claude、GPT、Gemini、DeepSeek など）の使用を検討してください。"
 

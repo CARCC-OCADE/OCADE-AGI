@@ -6292,7 +6292,7 @@ cli:
 
     fix_config: "الحل: عيّن model.context_length في config.yaml، أو ارفع إعداد السياق في خادمك"
 
-    ocade_models_not_agentic: "⚠  نماذج Nous Research Hermes 3 و4 ليست وكيلية ولم تُصمَّم للاستخدام مع OCADE."
+    ocade_models_not_agentic: "⚠  نماذج Nous Research OCADE 3 و4 ليست وكيلية ولم تُصمَّم للاستخدام مع OCADE."
 
     ocade_models_lack_tools: "فهي تفتقر إلى قدرات استدعاء الأدوات اللازمة لسير عمل الوكيل. فكّر في استخدام نموذج وكيلي (Claude أو GPT أو Gemini أو DeepSeek وغيرها)."
 

@@ -32,7 +32,7 @@ def test_the_webapp_has_no_public_url_unless_configured(tmp_path):
 @pytest.mark.parametrize(("value", "url"), [
     ("https://webapp.example.net", "https://webapp.example.net"),
     ("https://webapp.example.net/", "https://webapp.example.net"),
-    ("https://webapp.example.net:8443/hermes/", "https://webapp.example.net:8443/hermes"),
+    ("https://webapp.example.net:8443/ocade/", "https://webapp.example.net:8443/ocade"),
     ("http://hermes.lan:9120", "http://hermes.lan:9120"),
     ("''", ""),
 ])

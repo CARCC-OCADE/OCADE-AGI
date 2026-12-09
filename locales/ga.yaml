@@ -6292,7 +6292,7 @@ cli:
 
     fix_config: "Leigheas: Socraigh model.context_length in config.yaml, nó méadaigh socrú comhthéacs do fhreastalaí"
 
-    ocade_models_not_agentic: "⚠  NÍL samhlacha Hermes 3 & 4 de chuid Nous Research gníomhaireach agus níl siad deartha le húsáid le OCADE."
+    ocade_models_not_agentic: "⚠  NÍL samhlacha OCADE 3 & 4 de chuid Nous Research gníomhaireach agus níl siad deartha le húsáid le OCADE."
 
     ocade_models_lack_tools: "Níl na cumais glaonna uirlisí acu a theastaíonn do shreafaí oibre gníomhaire. Smaoinigh ar shamhail ghníomhaireach a úsáid (Claude, GPT, Gemini, DeepSeek, etc.)."
 

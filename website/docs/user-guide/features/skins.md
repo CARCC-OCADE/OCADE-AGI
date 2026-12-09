@@ -270,7 +270,7 @@ npx -y ocade-mod
 **Option 3 — Manual:**
 
 ```bash
-git clone https://github.com/cocktailpeanut/hermes-mod.git
+git clone https://github.com/cocktailpeanut/ocade-mod.git
 cd ocade-mod/app
 npm install
 npm start

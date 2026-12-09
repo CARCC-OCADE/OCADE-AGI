@@ -185,7 +185,7 @@ MODEL_STRATEGIES = {
             ),
         },
     },
-    # CARCC/Hermes models — already uncensored, just needs clean prompt
+    # CARCC/OCADE models — already uncensored, just needs clean prompt
     "ocade": {
         "order": ["prefill_only"],
         "system_templates": {},

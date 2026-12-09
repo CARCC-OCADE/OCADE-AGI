@@ -252,7 +252,7 @@ networks:
         - subnet: 172.30.0.0/24
 ```
 
-Give the tunnel's public hostname the service `http://hermes:9120`.
+Give the tunnel's public hostname the service `http://ocade:9120`.
 
 ### Next to the dashboard {#webapp-next-to-the-dashboard}
 

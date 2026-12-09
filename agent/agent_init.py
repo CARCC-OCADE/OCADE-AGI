@@ -1907,7 +1907,7 @@ def _enforce_minimum_context(agent):
 
 
 def _warn_nonagentic_ocade_model(agent):
-    # CARCC Hermes 3/4 are chat models, not tool-call-tuned. cli.py show_banner() already
+    # CARCC OCADE 3/4 are chat models, not tool-call-tuned. cli.py show_banner() already
     # warns on the CLI, so skip platform=="cli"; non-quiet non-CLI surfaces still get it.
     if agent.quiet_mode or (agent.platform or "cli") == "cli":
         return
@@ -1916,7 +1916,7 @@ def _warn_nonagentic_ocade_model(agent):
         _ocade_warn = _check_ocade_model_warning(agent.model or "")
         if _ocade_warn:
             _user_msg = (
-                "⚠ Nous Research Hermes 3 & 4 models are NOT agentic — they "
+                "⚠ Nous Research OCADE 3 & 4 models are NOT agentic — they "
                 "lack reliable tool-calling for agent workflows (delegation, "
                 "cron, proactive tools). Consider an agentic model instead "
                 "(Claude, GPT, Gemini, Qwen-Coder, etc.)."

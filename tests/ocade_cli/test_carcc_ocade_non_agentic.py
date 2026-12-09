@@ -38,7 +38,7 @@ from ocade_cli.model_switch import (
 )
 def test_matches_real_carcc_ocade_chat_models(model_name: str) -> None:
     assert is_carcc_ocade_non_agentic(model_name), (
-        f"expected {model_name!r} to be flagged as CARCC Hermes 3/4"
+        f"expected {model_name!r} to be flagged as CARCC OCADE 3/4"
     )
     assert _check_ocade_model_warning(model_name) == _OCADE_MODEL_WARNING
 

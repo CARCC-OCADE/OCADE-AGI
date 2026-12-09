@@ -6292,7 +6292,7 @@ cli:
 
     fix_config: "Виправлення: задайте model.context_length у config.yaml або збільште налаштування контексту на сервері"
 
-    ocade_models_not_agentic: "⚠  Моделі Nous Research Hermes 3 і 4 НЕ є агентними й не призначені для використання з OCADE."
+    ocade_models_not_agentic: "⚠  Моделі Nous Research OCADE 3 і 4 НЕ є агентними й не призначені для використання з OCADE."
 
     ocade_models_lack_tools: "Вони не мають можливостей виклику інструментів, потрібних для агентних робочих процесів. Розгляньте агентну модель (Claude, GPT, Gemini, DeepSeek тощо)."
 

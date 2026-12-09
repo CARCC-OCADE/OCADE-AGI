@@ -4209,10 +4209,10 @@ def test_resolve_model_strips_config_model(monkeypatch):
     monkeypatch.delenv("OCADE_MODEL", raising=False)
     monkeypatch.delenv("OCADE_INFERENCE_MODEL", raising=False)
     monkeypatch.setattr(
-        server, "_load_cfg", lambda: {"model": {"default": " nous/hermes-test "}}
+        server, "_load_cfg", lambda: {"model": {"default": " nous/ocade-test "}}
     )
 
-    assert server._resolve_model() == "nous/hermes-test"
+    assert server._resolve_model() == "nous/ocade-test"
 
 
 def _sync_test_session(**extra):
@@ -4439,15 +4439,15 @@ def test_apply_model_switch_persist_override_false_never_persists(monkeypatch):
 
 
 def test_startup_runtime_uses_tui_provider_env(monkeypatch):
-    monkeypatch.setenv("OCADE_MODEL", "nous/hermes-test")
+    monkeypatch.setenv("OCADE_MODEL", "nous/ocade-test")
     monkeypatch.setenv("OCADE_TUI_PROVIDER", "carcc")
     monkeypatch.delenv("OCADE_INFERENCE_PROVIDER", raising=False)
 
-    assert server._resolve_startup_runtime() == ("nous/hermes-test", "carcc")
+    assert server._resolve_startup_runtime() == ("nous/ocade-test", "carcc")
 
 
 def test_startup_runtime_does_not_treat_inference_provider_as_explicit(monkeypatch):
-    monkeypatch.setenv("OCADE_MODEL", "nous/hermes-test")
+    monkeypatch.setenv("OCADE_MODEL", "nous/ocade-test")
     monkeypatch.delenv("OCADE_TUI_PROVIDER", raising=False)
     monkeypatch.setenv("OCADE_INFERENCE_PROVIDER", "carcc")
     monkeypatch.setattr(
@@ -4455,7 +4455,7 @@ def test_startup_runtime_does_not_treat_inference_provider_as_explicit(monkeypat
         lambda model, provider: None,
     )
 
-    assert server._resolve_startup_runtime() == ("nous/hermes-test", None)
+    assert server._resolve_startup_runtime() == ("nous/ocade-test", None)
 
 
 def test_load_fallback_model_merges_chain_providers_first(monkeypatch):

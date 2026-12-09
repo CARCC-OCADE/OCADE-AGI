@@ -100,16 +100,16 @@ def _bare_custom_provider_def(current_base_url: str) -> Optional[ProviderDef]:
 # --- Non-agentic model warning
 
 _OCADE_MODEL_WARNING = (
-    "Nous Research Hermes 3 & 4 models are NOT agentic and are not designed "
+    "Nous Research OCADE 3 & 4 models are NOT agentic and are not designed "
     "for use with OCADE. They lack the tool-calling capabilities "
     "required for agent workflows. Consider using an agentic model instead "
     "(Claude, GPT, Gemini, DeepSeek, etc.).")
 
-# Match only the real Nous Research Hermes 3 / 4 chat families; a bare substring check
+# Match only the real Nous Research OCADE 3 / 4 chat families; a bare substring check
 # false-positived on tool-capable local Modelfiles like ``ocade-brain:qwen3-14b-ctx16k``.
 #   match:    Carcc/Hermes-3-Llama-3.1-70B, hermes-4-405b, openrouter/hermes3:70b
 #   no match: ocade-brain:qwen3-14b-ctx16k, qwen3:14b, claude-opus-4-6
-_CARCC_OCADE_NON_AGENTIC_RE = re.compile(r"(?:^|[/:])hermes[-_ ]?[34](?:[-_.:]|$)", re.IGNORECASE)
+_CARCC_OCADE_NON_AGENTIC_RE = re.compile(r"(?:^|[/:])ocade[-_ ]?[34](?:[-_.:]|$)", re.IGNORECASE)
 
 
 # Opaque proxy model IDs (Palantir Foundry: ``ri.language-model-service..language-model.<slug>``)
@@ -127,12 +127,12 @@ def format_model_for_display(model_name: str) -> str:
 
 
 def is_carcc_ocade_non_agentic(model_name: str) -> bool:
-    """True if *model_name* is a real CARCC Hermes 3/4 chat model (single owner; cli.py uses it too)."""
+    """True if *model_name* is a real CARCC OCADE 3/4 chat model (single owner; cli.py uses it too)."""
     return bool(model_name and _CARCC_OCADE_NON_AGENTIC_RE.search(model_name))
 
 
 def _check_ocade_model_warning(model_name: str) -> str:
-    """Warning string if *model_name* is a CARCC Hermes 3/4 chat model, else ""."""
+    """Warning string if *model_name* is a CARCC OCADE 3/4 chat model, else ""."""
     return _OCADE_MODEL_WARNING if is_carcc_ocade_non_agentic(model_name) else ""
 
 

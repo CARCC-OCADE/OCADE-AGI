@@ -34,7 +34,7 @@ import plugins.dashboard_auth.carcc as carcc_plugin
 import plugins.dashboard_auth.self_hosted as oidc_plugin
 from ocade_cli.dashboard_auth import InvalidCodeError, ProviderError
 
-_ISSUER = "https://auth.example.com/application/o/hermes"
+_ISSUER = "https://auth.example.com/application/o/ocade"
 _CLIENT_ID = "ocade-dashboard"
 _PORTAL = "https://portal.example.com"
 _DISCOVERY_DOC = {

@@ -83,12 +83,12 @@ def test_launch_tui_exports_model_provider_and_toolsets(monkeypatch, main_mod):
 
     with pytest.raises(SystemExit):
         main_mod._launch_tui(
-            model="nous/hermes-test", provider="carcc", toolsets="web, terminal"
+            model="nous/ocade-test", provider="carcc", toolsets="web, terminal"
         )
 
     env = captured["env"]
-    assert env["OCADE_MODEL"] == "nous/hermes-test"
-    assert env["OCADE_INFERENCE_MODEL"] == "nous/hermes-test"
+    assert env["OCADE_MODEL"] == "nous/ocade-test"
+    assert env["OCADE_INFERENCE_MODEL"] == "nous/ocade-test"
     assert env["OCADE_TUI_PROVIDER"] == "carcc"
     assert env["OCADE_INFERENCE_PROVIDER"] == "carcc"
     assert env["OCADE_TUI_TOOLSETS"] == "web,terminal"

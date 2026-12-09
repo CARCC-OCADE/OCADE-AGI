@@ -6292,7 +6292,7 @@ cli:
 
     fix_config: "해결법: config.yaml에서 model.context_length를 설정하거나 서버의 컨텍스트 설정을 늘리세요"
 
-    ocade_models_not_agentic: "⚠  Nous Research Hermes 3 & 4 모델은 에이전트용이 아니며 OCADE와 함께 사용하도록 설계되지 않았어요."
+    ocade_models_not_agentic: "⚠  Nous Research OCADE 3 & 4 모델은 에이전트용이 아니며 OCADE와 함께 사용하도록 설계되지 않았어요."
 
     ocade_models_lack_tools: "에이전트 워크플로에 필요한 도구 호출 기능이 없어요. 에이전트용 모델(Claude, GPT, Gemini, DeepSeek 등)을 사용해 보세요."
 

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   // ocade-achievements dashboard plugin
-  // Originally authored by @PCinkusz — https://github.com/PCinkusz/hermes-achievements (MIT).
+  // Originally authored by @PCinkusz — https://github.com/PCinkusz/ocade-achievements (MIT).
   // Bundled into ocade. Upstream repo remains the staging ground for new
   // badges and UI iteration; the in-progress scan banner below is a small addition
   // layered on top of the original dist bundle.
