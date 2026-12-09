@@ -90,6 +90,24 @@ def test_a_stop_the_engine_never_confirms_stays_listed_until_kill_confirms_it(st
     assert h.relay.detached_task_ids() == ()
 
 
+def test_a_stop_that_lands_while_the_run_is_starting_stops_that_run(state_dir):
+    h = make_harness(state_dir)
+    h.add_task("t1")
+    real_start = h.engine._start
+
+    def stop_while_the_engine_starts_the_run(request):
+        h.relay.stop()  # the tray clicks STOP while start_run is still in flight
+        return real_start(request)
+
+    h.engine._start = stop_while_the_engine_starts_the_run
+
+    h.relay.poll_once()
+
+    assert h.engine.stopped == ["run-1"], "a run that started after STOP must be stopped, not followed"
+    assert status_of(h.queue, "t1") == STOPPED
+    assert h.relay.active_task_ids() == ()
+
+
 def test_take_over_marks_handed_over_and_stops_the_engine_run(state_dir):
     h = make_harness(state_dir)
     h.add_task("t1")

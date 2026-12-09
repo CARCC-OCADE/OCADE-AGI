@@ -81,7 +81,7 @@ KILL_REASON = "kill switch engaged"
 @dataclass
 class ActiveRun:
     task: Task
-    run_id: str
+    run_id: str | None  # None while the slot is reserved and start_run has not returned yet
     last_seq: int = -1
     final: str | None = field(default=None)  # set once, by a local STOP or Take Over
     progress: str = ""  # the latest step the engine reported; local only, shown in the tray
@@ -226,24 +226,33 @@ class TaskRelay:
 
     def poll_once(self) -> None:
         """Admit or deny queued tasks and start at most one run. Idle while halted or killed."""
-        with self._lock:
-            if self._halted or self._active or self._gate.kill_engaged:
-                return
+        if self._gate.kill_engaged:
+            return
         for task in self._queue.list_queued():
             verdict = self._gate.admit_task(task.capability)
             if not verdict.allowed:
                 self._report(task.id, DENIED, verdict.reason)
                 continue
-            if not self._queue.claim(task.id):
-                continue
-            self._start(task)
-            return
+            # The slot is taken before the claim and the start, so a STOP that lands meanwhile sees it.
+            run = ActiveRun(task=task, run_id=None)
+            if not self._reserve(run):
+                return
+            started = False
+            try:
+                if not self._queue.claim(task.id):
+                    continue
+                started = True
+                self._start(run)
+                return
+            finally:
+                if not started:
+                    self._unreserve(run)
 
     def pump(self) -> None:
         """Follow the active run to its end, reconnecting the event stream after drops."""
         run = self._current_run()
         lost = 0
-        while run is not None and not self._shutdown.is_set() and not self._is_final(run):
+        while run is not None and not self._shutdown.is_set() and not self._is_final(run) and not self.halted:
             try:
                 for event in self._engine.stream_events(run.run_id, run.last_seq):
                     lost = 0
@@ -269,18 +278,42 @@ class TaskRelay:
 
     # -- internals -------------------------------------------------------------------------------
 
-    def _start(self, task: Task) -> None:
+    def _reserve(self, run: ActiveRun) -> bool:
+        with self._lock:
+            if self._halted or self._active:
+                return False
+            self._active[run.task.id] = run
+            return True
+
+    def _unreserve(self, run: ActiveRun) -> None:
+        with self._lock:
+            if self._active.get(run.task.id) is run:
+                del self._active[run.task.id]
+
+    def _start(self, run: ActiveRun) -> None:
+        """Start the reserved run. A STOP, Take Over or kill that landed during start_run wins: the run is
+        stopped on the engine and nothing is reported as running."""
+        task = run.task
         try:
             run_id = self._engine.start_run(task.prompt, idempotency_key=f"companion-{task.id}")
         except EngineError as exc:
+            self._unreserve(run)
             self._report(task.id, FAILED, str(exc))  # the engine client's messages carry no prompt or output
             return
         except httpx.TransportError:
+            self._unreserve(run)
             self._report(task.id, FAILED, "engine unreachable")
             raise
-        self._report(task.id, RUNNING)
+        killed = self._gate.kill_engaged
         with self._lock:
-            self._active[task.id] = ActiveRun(task=task, run_id=run_id)
+            run.run_id = run_id
+            decided = run.final is not None or self._halted or killed
+        if decided:
+            if not self._stop_engine_run(run_id):
+                with self._lock:
+                    self._detached[run_id] = task.id
+            return
+        self._report(task.id, RUNNING)
 
     def _current_run(self) -> ActiveRun | None:
         with self._lock:
@@ -367,11 +400,14 @@ class TaskRelay:
         self._report(run.task.id, status, reason)
 
     def _finalise_remote(self, run: ActiveRun, status: str, reason: str) -> None:
-        """Report the local decision first, so no late engine event can race it, then stop the engine run."""
+        """Report the local decision first, so no late engine event can race it, then stop the engine run.
+        A run still starting has no engine id yet; _start stops it once start_run returns."""
         try:
             self._report(run.task.id, status, reason)
         except (httpx.TransportError, QueueError):
             logger.warning("task status could not be recorded; the local decision still holds")
+        if run.run_id is None:
+            return
         if not self._stop_engine_run(run.run_id):
             with self._lock:
                 self._detached[run.run_id] = run.task.id
