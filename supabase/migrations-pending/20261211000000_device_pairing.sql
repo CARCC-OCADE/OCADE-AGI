@@ -30,6 +30,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS jarvis_pairing_codes_live_hash
   ON public.jarvis_pairing_codes (code_hash) WHERE closed_at IS NULL;
 CREATE INDEX IF NOT EXISTS jarvis_pairing_codes_user_idx ON public.jarvis_pairing_codes (user_id);
 CREATE INDEX IF NOT EXISTS jarvis_pairing_codes_device_idx ON public.jarvis_pairing_codes (device_id);
+-- Issue and cleanup scan for expired codes; without this every issue reads the whole table.
+CREATE INDEX IF NOT EXISTS jarvis_pairing_codes_expires_idx ON public.jarvis_pairing_codes (expires_at);
 
 -- 2. Hashed device tokens ----------------------------------------------------------------------
 
@@ -49,6 +51,8 @@ CREATE TABLE IF NOT EXISTS public.jarvis_pairing_attempts (
   CONSTRAINT jarvis_pairing_attempts_source_shape CHECK (source_hash ~ '^[0-9a-f]{64}$'),
   CONSTRAINT jarvis_pairing_attempts_failed_range CHECK (failed >= 0)
 );
+-- Every check prunes rows by window_started_at. Without this index each call scans the table.
+CREATE INDEX IF NOT EXISTS jarvis_pairing_attempts_window_idx ON public.jarvis_pairing_attempts (window_started_at);
 
 -- 4. Row security and grants --------------------------------------------------------------------
 
@@ -140,7 +144,7 @@ DECLARE
   v_all public.jarvis_pairing_attempts%ROWTYPE;
 BEGIN
   -- Counter rows whose window has ended are no longer counted, so they are removed.
-  DELETE FROM public.jarvis_pairing_attempts WHERE window_started_at < now() - INTERVAL '1 day';
+  DELETE FROM public.jarvis_pairing_attempts WHERE window_started_at < now() - INTERVAL '10 minutes';
 
   INSERT INTO public.jarvis_pairing_attempts (source_hash) VALUES (p_source_hash) ON CONFLICT (source_hash) DO NOTHING;
   INSERT INTO public.jarvis_pairing_attempts (source_hash) VALUES (v_global) ON CONFLICT (source_hash) DO NOTHING;
