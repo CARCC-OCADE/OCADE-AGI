@@ -85,15 +85,27 @@ BEGIN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = 'insufficient_privilege';
   END IF;
 
-  -- A browser bind that the companion never completed leaves a device row with no token. Its
-  -- code has expired by now, so the row is removed. Devices with a token are never touched.
+  -- Issues for one account run one at a time, so the count below cannot be raced past.
+  PERFORM pg_advisory_xact_lock(hashtextextended('ocade-pair-issue:' || u::text, 0));
+  -- At most 5 codes per account in any 10 minutes. Other accounts are not affected.
+  IF (SELECT count(*) FROM public.jarvis_pairing_codes AS c
+       WHERE c.user_id = u AND c.created_at > now() - INTERVAL '10 minutes') >= 5 THEN
+    RAISE EXCEPTION 'Too many pairing codes issued; wait before issuing another'
+      USING ERRCODE = 'configuration_limit_exceeded';
+  END IF;
+
+  -- A browser bind that the companion never completed leaves a device row with no token. Its code
+  -- is now closed or expired, so the row is removed. Only this account's rows are touched, and
+  -- devices with a token are never touched.
   DELETE FROM public.jarvis_devices AS d
-   WHERE d.id IN (
+   WHERE d.user_id = u
+     AND d.id IN (
            SELECT c.device_id FROM public.jarvis_pairing_codes AS c
-            WHERE c.closed_at IS NULL AND c.expires_at < now() AND c.device_id IS NOT NULL
+            WHERE c.user_id = u AND c.closed_at IS NULL AND c.expires_at < now()
+              AND c.device_id IS NOT NULL
          )
      AND NOT EXISTS (SELECT 1 FROM public.jarvis_device_tokens AS t WHERE t.device_id = d.id);
-  DELETE FROM public.jarvis_pairing_codes WHERE expires_at < now() - INTERVAL '1 day';
+  DELETE FROM public.jarvis_pairing_codes WHERE user_id = u AND expires_at < now() - INTERVAL '1 day';
   UPDATE public.jarvis_pairing_codes SET closed_at = now() WHERE user_id = u AND closed_at IS NULL;
 
   LOOP
