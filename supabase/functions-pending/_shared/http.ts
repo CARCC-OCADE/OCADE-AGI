@@ -43,6 +43,11 @@ export function originAllowed(request: Request, browserOnly: boolean): boolean {
   return origin === SITE_ORIGIN;
 }
 
+/** The refusal for a body readJson could not accept: 413 when too large, otherwise 400. */
+export function bodyFailure(status: 400 | 413, allowMethods?: string): Response {
+  return status === 413 ? fail(413, "request_too_large", allowMethods) : fail(400, "invalid_request", allowMethods);
+}
+
 export function bearerToken(request: Request): string | null {
   return /^Bearer\s+(\S+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1] ?? null;
 }

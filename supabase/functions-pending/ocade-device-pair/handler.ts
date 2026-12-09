@@ -8,7 +8,7 @@
  * Dependencies are injected so the Node tests drive the same handler the edge function runs.
  */
 import { sha256Hex } from "../_shared/crypto.ts";
-import { bearerToken, clientAddress, fail, json, originAllowed, preflight, readJson } from "../_shared/http.ts";
+import { bearerToken, bodyFailure, clientAddress, fail, json, originAllowed, preflight, readJson } from "../_shared/http.ts";
 import {
   CODE_TTL_MS,
   codeHash,
@@ -99,9 +99,7 @@ async function start(request: Request, deps: PairDeps): Promise<Response> {
 async function complete(request: Request, deps: PairDeps): Promise<Response> {
   const parsed = await readJson(request);
 
-  if (!parsed.ok) {
-    return parsed.status === 413 ? fail(413, "request_too_large", METHODS) : fail(400, "invalid_request", METHODS);
-  }
+  if (!parsed.ok) {return bodyFailure(parsed.status, METHODS);}
 
   const input = parseCompleteBody(parsed.value);
 
