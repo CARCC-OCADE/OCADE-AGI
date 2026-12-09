@@ -172,7 +172,7 @@ def normalize_messages(messages: Sequence[Mapping[str, str]]) -> list[tuple[str,
 
 
 def status_error(response: httpx.Response, secret: str) -> WireError:
-    """Map a >=400 response to a WireError. The upstream body is scrubbed of the key and truncated."""
+    """Map a non-2xx response to a WireError. The upstream body is scrubbed of the key and truncated."""
     detail = redact(response.text, secret)[:_ERROR_BODY_CHARS]
     message = f"HTTP {response.status_code}: {detail}"
     status = response.status_code
@@ -202,6 +202,9 @@ class WireAdapter(ABC):
     protocol: ClassVar[str]
 
     def __init__(self, config: WireConfig, *, http_client: httpx.Client | None = None) -> None:
+        if http_client is not None and http_client.follow_redirects:
+            # A redirect would resend the auth header to whatever host the provider points at.
+            raise WireConfigError("an injected http_client must not set follow_redirects")
         self._config = config
         self._http = http_client
 
@@ -243,7 +246,9 @@ class WireAdapter(ABC):
         headers = {**self._config.default_headers, **self.request_headers(api_key)}
         failure: WireError | None = None
         try:
-            response = self._client().post(request.url, headers=headers, json=request.body)
+            response = self._client().post(
+                request.url, headers=headers, json=request.body, follow_redirects=False,
+            )
         except httpx.TimeoutException as exc:
             failure = WireTimeoutError(redact(f"request timed out: {exc}", api_key))
         except httpx.HTTPError as exc:
@@ -252,7 +257,8 @@ class WireAdapter(ABC):
         if failure is not None:
             raise failure
         logger.debug("wire %s POST %s -> %s", self.protocol, request.url, response.status_code)
-        if response.status_code >= 400:
+        # Redirects are not followed, so a 3xx is a failure here, not a body to parse.
+        if response.status_code >= 300:
             raise status_error(response, api_key)
         try:
             return response.json()

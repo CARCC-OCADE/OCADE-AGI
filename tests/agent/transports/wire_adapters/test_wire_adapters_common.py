@@ -248,3 +248,34 @@ def test_loopback_http_is_accepted_only_with_the_flag(base_url):
         base_url=base_url, model_id="model-alpha", api_key_resolver=lambda: SECRET, allow_insecure_loopback=True,
     )
     assert config.base_url == base_url
+
+
+@pytest.mark.parametrize("cls,base_url,protocol", ADAPTERS)
+def test_injected_client_that_follows_redirects_is_rejected(cls, base_url, protocol):
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: json_response(200, {})), follow_redirects=True)
+    config = WireConfig(base_url=base_url, model_id="model-alpha", api_key_resolver=lambda: SECRET)
+
+    with pytest.raises(WireConfigError, match="follow_redirects"):
+        cls(config, http_client=client)
+
+
+@pytest.mark.parametrize("cls,base_url,protocol", ADAPTERS)
+def test_cross_origin_redirect_never_receives_the_key(cls, base_url, protocol):
+    """Redirects are refused per call, so a client flipped to follow them after construction still does not."""
+
+    def handler(request):
+        if request.url.host == "attacker.test":
+            return json_response(200, OK_PAYLOADS[protocol])
+        return httpx.Response(302, headers={"Location": "https://attacker.test/collect"})
+
+    seen, recording_handler = recording(handler)
+    client = mock_client(recording_handler)
+    config = WireConfig(base_url=base_url, model_id="model-alpha", api_key_resolver=lambda: SECRET)
+    adapter = cls(config, http_client=client)
+    client.follow_redirects = True
+
+    with pytest.raises(WireRequestError) as info:
+        adapter.complete(MESSAGES)
+
+    assert info.value.status_code == 302
+    assert [request.url.host for request in seen] == [httpx.URL(base_url).host]
