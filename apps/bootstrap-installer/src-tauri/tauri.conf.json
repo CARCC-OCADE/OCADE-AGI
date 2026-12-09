@@ -37,7 +37,7 @@
     "shortDescription": "OCADE",
     "longDescription": "Installs OCADE on your machine. Drives scripts/install.ps1 (Windows) and scripts/install.sh (macOS/Linux).",
     "publisher": "CARCC",
-    "copyright": "Copyright © 2026 Nous Research",
+    "copyright": "OCADE by CARCC. Includes upstream software: Copyright © 2026 Nous Research.",
     "targets": [
       "app",
       "dmg",
