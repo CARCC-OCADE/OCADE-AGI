@@ -72,6 +72,15 @@ def _wait_for(predicate: Callable[[], bool], what: str) -> None:
     raise AssertionError(f"timed out after {WAIT_SECONDS}s waiting for: {what}")
 
 
+def _holds_for(predicate: Callable[[], bool], what: str, seconds: float = 0.3) -> None:
+    """Assert ``predicate`` stays true for the whole window, polling so a late event is seen."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        assert predicate(), f"stopped holding while checking: {what}"
+        time.sleep(0.02)
+    assert predicate(), f"does not hold: {what}"
+
+
 def _tray_action(companion: Companion, label: str) -> None:
     """Click a tray menu entry by its label, honouring its enabled rule."""
     entry = next(e for e in menu_entries(companion) if e.label == label)
@@ -181,12 +190,11 @@ def test_stop_halts_a_running_task_and_reports_stopped(stack) -> None:
     assert snap.halted and snap.active_tasks == () and snap.held_approvals == 0
 
     # The task stays stopped: the engine's late terminal event is not reported over it.
-    time.sleep(0.3)
-    assert device.snapshot("task-stop").history == ["queued", "claimed", "running", "stopped"]
+    _holds_for(lambda: device.snapshot("task-stop").history == ["queued", "claimed", "running", "stopped"],
+               "task-stop stays stopped")
     assert device.refused_transitions == []
 
     # Until resume, STOP refuses new claims: a task queued now is not picked up.
     device.enqueue("task-after-stop", "chat.run", "should not start")
-    time.sleep(0.3)
-    assert device.status("task-after-stop") == "queued"
+    _holds_for(lambda: device.status("task-after-stop") == "queued", "task-after-stop stays queued")
     assert len(engine.run_ids()) == 1
