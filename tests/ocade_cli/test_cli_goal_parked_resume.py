@@ -32,7 +32,9 @@ class _Cli(CLILoopsMixin):
 def test_idle_hook_queues_the_continuation_when_a_timed_barrier_has_elapsed(ocade_home):
     mgr = goals.GoalManager(session_id="resume-idle")
     mgr.set("finish the thing")
-    mgr.wait_for_seconds(1, reason="cooldown")
+    # Long enough that a loaded runner cannot let it lapse before the "still parked" check below; the
+    # barrier is expired explicitly further down.
+    mgr.wait_for_seconds(600, reason="cooldown")
     cli = _Cli(mgr)
     with patch("cli._cprint"), patch("cli._DIM", ""), patch("cli._RST", ""):
         cli._maybe_resume_parked_goal()
