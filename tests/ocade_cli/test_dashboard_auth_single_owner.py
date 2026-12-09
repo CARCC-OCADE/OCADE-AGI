@@ -3,7 +3,7 @@
 Every account a sign-in admits acts as the owner (same chats, memory, agent, terminal), so a
 provider that cannot promise a single account (self-hosted OIDC, whose IdP decides who gets in, or
 any third-party provider) is warned about at serve startup and in the gateway's ``webapp-status``
-answer Desktop's Web Access pane reads. Single-account providers (username/password, Nous Portal,
+answer Desktop's Web Access pane reads. Single-account providers (username/password, CARCC Portal,
 the deployment session token) stay quiet.
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 import plugins.dashboard_auth.basic as basic_plugin
-import plugins.dashboard_auth.nous as nous_plugin
+import plugins.dashboard_auth.carcc as carcc_plugin
 import plugins.dashboard_auth.self_hosted as self_hosted_plugin
 import plugins.dashboard_auth.session_token as session_token_plugin
 from ocade_cli import web_server
@@ -39,7 +39,7 @@ def _single_account_providers():
     return [
         basic_plugin.BasicAuthProvider(
             username="admin", password_hash=basic_plugin.hash_password("pw"), secret=b"s" * 32),
-        nous_plugin.NousDashboardAuthProvider(client_id="agent:test", portal_url="https://portal.example"),
+        carcc_plugin.CarccDashboardAuthProvider(client_id="agent:test", portal_url="https://portal.example"),
         session_token_plugin.SessionTokenProvider(token="t" * 43),
     ]
 

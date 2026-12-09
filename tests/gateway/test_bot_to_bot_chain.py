@@ -169,7 +169,7 @@ async def test_a_billing_or_auth_failure_holds_bot_turns_until_a_human_writes(mo
 
 
 def test_a_usage_window_limit_holds_bot_turns_only_until_its_reset(clock):
-    """A Nous usage-window 402 says when it resets: the hold ends then, with no human message.
+    """A CARCC usage-window 402 says when it resets: the hold ends then, with no human message.
     The result is the one the agent's billing path builds (``_billing_failure_result``)."""
     import time
 
@@ -179,7 +179,7 @@ def test_a_usage_window_limit_holds_bot_turns_only_until_its_reset(clock):
     guard = _guard(clock)
     limited = _billing_failure_result(
         classified=ClassifiedError(reason=FailoverReason.billing, status_code=402, retryable=False),
-        summary="HTTP 402", messages=[], api_call_count=1, provider="nous", base_url="", model="m",
+        summary="HTTP 402", messages=[], api_call_count=1, provider="carcc", base_url="", model="m",
         usage_window=("You've hit your 5-hour limit.", time.time() + 600, None))
     assert (limited["failure_reason"], limited["failure_retryable"]) == ("billing", False)
     guard.settle_turn(CHAT, limited)

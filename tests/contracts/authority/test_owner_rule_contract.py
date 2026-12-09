@@ -25,7 +25,7 @@ from tests.contracts.authority.test_bindings_contract import _legacy, begin
 OWNER = "uid:501"
 STRANGER = "uid:999999"
 WEBAPP_LOGIN = 'auth:v1:["basic","","admin"]'
-RULE = OwnerRule(host_subject=OWNER, login_providers=frozenset({"basic", "nous", "self-hosted", "session-token", "server-internal"}),
+RULE = OwnerRule(host_subject=OWNER, login_providers=frozenset({"basic", "carcc", "self-hosted", "session-token", "server-internal"}),
                  messaging_labels=frozenset({"telegram", "discord", "teams"}))
 
 
@@ -33,7 +33,7 @@ RULE = OwnerRule(host_subject=OWNER, login_providers=frozenset({"basic", "nous",
     ("basic:admin", True), (f"local:{OWNER}", True), ('auth:v1:["self-hosted","https://idp","sub"]', True),
     ('auth:v1:["local","","' + OWNER + '"]', True),
     ("local:uid:999999", False), ('auth:v1:["local","","uid:999999"]', False),
-    ("telegram:42", False), ("uid:999999", False), ("nous:account", False), ('auth:v1:["","","x"]', False),
+    ("telegram:42", False), ("uid:999999", False), ("carcc:account", False), ('auth:v1:["","","x"]', False),
 ])
 def test_only_sign_in_stamps_and_this_machines_account_read_as_the_owners(stamp, owned):
     # CONTRACT: while the subject is the host owner, a sign-in stamp or a local stamp of this machine's account is its; any other subject owns only its own stamp.

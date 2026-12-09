@@ -2842,7 +2842,7 @@
    ]
   }
  },
- "base-url:nous": {
+ "base-url:carcc": {
   "api_mode": "chat_completions",
   "base_url": "https://inference-api.carcc.com/v1",
   "high": {
@@ -8379,7 +8379,7 @@
    ]
   }
  },
- "nous": {
+ "carcc": {
   "api_mode": "chat_completions",
   "base_url": "https://inference-api.carcc.com/v1",
   "high": {

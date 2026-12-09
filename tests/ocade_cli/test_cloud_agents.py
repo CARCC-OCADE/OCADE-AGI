@@ -1,7 +1,7 @@
 """``GET /api/cloud/agents``: the Webapp lists the signed-in account's Ocade Cloud agents through
-this install's own Nous sign-in, since a browser tab holds no portal session of its own.
+this install's own CARCC sign-in, since a browser tab holds no portal session of its own.
 
-A real HTTP server stands in for Nous Portal; the route, the token resolution and the HTTP client
+A real HTTP server stands in for CARCC Portal; the route, the token resolution and the HTTP client
 are the production ones.
 """
 
@@ -68,7 +68,7 @@ def client(tmp_path, monkeypatch, portal):
     monkeypatch.setenv("OCADE_PORTAL_BASE_URL", portal[2])
     expires = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
     token = _jwt()
-    (home / "auth.json").write_text(json.dumps({"version": 1, "active_provider": "nous", "providers": {"nous": {
+    (home / "auth.json").write_text(json.dumps({"version": 1, "active_provider": "carcc", "providers": {"carcc": {
         "portal_base_url": portal[2], "client_id": "ocade-cli", "token_type": "Bearer",
         "access_token": token, "refresh_token": "rt", "expires_at": expires, "obtained_at": expires,
         "agent_key": token, "agent_key_expires_at": expires}}}))
@@ -108,4 +108,4 @@ def test_signed_out_install_is_told_to_sign_in_not_a_server_error(client, tmp_pa
     # Not 401: that status means "your dashboard session was refused" to every dashboard client.
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "portal_signin_required"
-    assert "Sign in to Nous Portal" in response.json()["detail"]["message"]
+    assert "Sign in to CARCC Portal" in response.json()["detail"]["message"]

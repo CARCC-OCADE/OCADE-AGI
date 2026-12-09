@@ -13,12 +13,12 @@ export const queryClient = new QueryClient({
   }
 })
 
-// A cache-only `model.options` read can answer for Nous before the backend has re-warmed its catalog /
+// A cache-only `model.options` read can answer for CARCC before the backend has re-warmed its catalog /
 // entitlement caches (`pricing_pending` / `free_tier_pending`): no multiplier / Free chips and, while the
 // entitlement is unknown, every model locked. The model menu re-reads every 2s until a warm row lands,
 // so a warm reply followed by a pending one made the chips blink off and on. Keep what the last warm row
 // said until a warm one replaces it. Window plans only: only their rows carry `usage_multipliers`.
-const WARM_NOUS_FIELDS = [
+const WARM_CARCC_FIELDS = [
   'usage_multipliers',
   'usage_basis',
   'usage_basis_name',
@@ -29,34 +29,34 @@ const WARM_NOUS_FIELDS = [
   'warning'
 ] as const
 
-const isPendingNous = (row: ModelOptionProvider) =>
-  row.slug === 'nous' && Boolean(row.pricing_pending || row.free_tier_pending)
+const isPendingCarcc = (row: ModelOptionProvider) =>
+  row.slug === 'carcc' && Boolean(row.pricing_pending || row.free_tier_pending)
 
 // A merged result keeps its pending flags, so its own row no longer reads as warm: remember which warm row
 // it was built from, or a second pending reply in a row would drop the chips again.
 const warmSource = new WeakMap<object, ModelOptionProvider>()
 
-export function keepWarmNousRow(oldData: unknown, newData: unknown): unknown {
+export function keepWarmCarccRow(oldData: unknown, newData: unknown): unknown {
   const prev = oldData as ModelOptionsResult | undefined
   const next = newData as ModelOptionsResult | undefined
 
   const warm =
     (prev && warmSource.get(prev)) ??
-    prev?.providers?.find(row => row.slug === 'nous' && row.usage_multipliers && !isPendingNous(row))
+    prev?.providers?.find(row => row.slug === 'carcc' && row.usage_multipliers && !isPendingCarcc(row))
 
-  if (!warm || !next?.providers?.some(isPendingNous)) {
+  if (!warm || !next?.providers?.some(isPendingCarcc)) {
     return replaceEqualDeep(oldData, newData)
   }
 
   const providers = next.providers.map(row => {
-    if (!isPendingNous(row)) {
+    if (!isPendingCarcc(row)) {
       return row
     }
 
     // The pending flags stay, so the menu's bounded re-read still picks up the warm row.
     const kept: Record<string, unknown> = {}
 
-    for (const field of WARM_NOUS_FIELDS) {
+    for (const field of WARM_CARCC_FIELDS) {
       kept[field] = warm[field]
     }
 
@@ -78,7 +78,7 @@ export function keepWarmNousRow(oldData: unknown, newData: unknown): unknown {
   return merged
 }
 
-queryClient.setQueryDefaults(['model-options'], { structuralSharing: keepWarmNousRow })
+queryClient.setQueryDefaults(['model-options'], { structuralSharing: keepWarmCarccRow })
 
 // Curried, setState-shaped cache writer for optimistic write-through: keeps
 // mutation sites terse (`setX(next)` or `setX(prev => …)`) over one query key.

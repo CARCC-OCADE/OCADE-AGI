@@ -1,4 +1,4 @@
-"""Nous free tier, inference side: the dark-tier 403 keyed on the route, the one-shot model move
+"""CARCC free tier, inference side: the dark-tier 403 keyed on the route, the one-shot model move
 after ``model_not_free``, the wrong-host heal, the long-wait rule for structured ``rate_limited``
 refusals, and the plain outage sentence once retries are spent.
 
@@ -43,7 +43,7 @@ def _refusal(reason: str, *, retry_after: int = 0, alternates=None) -> MockAPIEr
 
 
 def _classify(err: MockAPIError, *, model: str = "nous/welcome", base_url: str = WELCOME):
-    return classify_api_error(err, provider="nous", model=model, base_url=base_url, api_key=make_jwt())
+    return classify_api_error(err, provider="carcc", model=model, base_url=base_url, api_key=make_jwt())
 
 
 class TestDarkTier403:
@@ -77,9 +77,9 @@ class TestDarkTier403:
 def _agent(**overrides):
     lines = []
     agent = SimpleNamespace(
-        provider="nous", api_key=make_jwt(), model="gpt-5", base_url=WELCOME, log_prefix="", _rate_limit_state=None,
+        provider="carcc", api_key=make_jwt(), model="gpt-5", base_url=WELCOME, log_prefix="", _rate_limit_state=None,
         _vprint=lambda text, force=False, diagnostic=False: lines.append(text),
-        _try_refresh_nous_client_credentials=lambda **kw: True,
+        _try_refresh_carcc_client_credentials=lambda **kw: True,
     )
     for k, v in overrides.items():
         setattr(agent, k, v)
@@ -95,7 +95,7 @@ class TestOneShotRecoveries:
         retry = TurnRetryState()
         assert _recover_welcome_tier(agent, classified, retry) is True
         assert agent.model == "nous/welcome"
-        assert agent._nous_model_switch == ("gpt-5", "nous/welcome")
+        assert agent._carcc_model_switch == ("gpt-5", "nous/welcome")
         # Once: a second refusal in the same attempt falls through to the terminal path.
         assert _recover_welcome_tier(agent, classified, retry) is False
 
@@ -109,7 +109,7 @@ class TestOneShotRecoveries:
     def test_a_wrong_host_refusal_re_reads_the_route_once(self):
         from agent.turn_recovery import _recover_welcome_tier
         calls = []
-        agent = _agent(_try_refresh_nous_client_credentials=lambda **kw: calls.append(kw) or True)
+        agent = _agent(_try_refresh_carcc_client_credentials=lambda **kw: calls.append(kw) or True)
         body = {"status": 400, "message": "Anonymous accounts must use https://welcome-api.nousresearch.com for inference."}
         classified = _classify(_gateway_error(400, body), base_url=PAID)
         assert classified.error_context["welcome_route"] == "anon_on_paid_host"
@@ -122,9 +122,9 @@ class TestOneShotRecoveries:
         from agent.turn_recovery import _recover_welcome_tier
         calls = []
         agent = _agent(api_key=make_jwt(account_tier="free", client_id="ocade-cli"),
-                       _try_refresh_nous_client_credentials=lambda **kw: calls.append(kw) or True)
+                       _try_refresh_carcc_client_credentials=lambda **kw: calls.append(kw) or True)
         body = {"status": 400, "message": "This endpoint serves anonymous OCADE accounts only. Use https://inference-api.nousresearch.com with your API key or signed-in account."}
-        classified = classify_api_error(_gateway_error(400, body), provider="nous", base_url=WELCOME, api_key=agent.api_key)
+        classified = classify_api_error(_gateway_error(400, body), provider="carcc", base_url=WELCOME, api_key=agent.api_key)
         assert classified.error_context["welcome_route"] == "named_on_welcome_host"
         retry = TurnRetryState()
         assert _recover_welcome_tier(agent, classified, retry) is True
@@ -133,7 +133,7 @@ class TestOneShotRecoveries:
 
     def test_a_wrong_host_refusal_whose_heal_fails_falls_through(self):
         from agent.turn_recovery import _recover_welcome_tier
-        agent = _agent(_try_refresh_nous_client_credentials=lambda **kw: False)
+        agent = _agent(_try_refresh_carcc_client_credentials=lambda **kw: False)
         body = {"status": 400, "message": "Anonymous accounts must use https://welcome-api.nousresearch.com for inference."}
         assert _recover_welcome_tier(agent, _classify(_gateway_error(400, body), base_url=PAID), TurnRetryState()) is False
 
@@ -144,40 +144,40 @@ class TestLongWaitRule:
         ("rate_limited", 0, False), ("at_capacity", 30, False), ("admission_closed", 30, False),
     ])
     def test_only_a_long_rate_limited_refusal_is_an_exhausted_allowance(self, reason, retry_after, expected):
-        from agent.nous_rate_guard import is_long_welcome_rate_limit
+        from agent.carcc_rate_guard import is_long_welcome_rate_limit
         classified = _classify(_refusal(reason, retry_after=retry_after))
         assert is_long_welcome_rate_limit(classified.error_context) is expected
 
     def test_no_refusal_is_not_long(self):
-        from agent.nous_rate_guard import is_long_welcome_rate_limit
+        from agent.carcc_rate_guard import is_long_welcome_rate_limit
         assert is_long_welcome_rate_limit({}) is False and is_long_welcome_rate_limit(None) is False
 
     def test_the_turn_records_a_long_refusal_from_the_classifiers_context(self, monkeypatch):
         """The turn hands the guard TWO contexts: its own (``extract_api_error_context``), which
         never carries ``welcome_refusal``, and the classifier's, which does. The breaker must key on
         the latter and record the reset it computed."""
-        import agent.nous_rate_guard as guard
-        from agent.turn_recovery import _is_genuine_nous_rate_limit
+        import agent.carcc_rate_guard as guard
+        from agent.turn_recovery import _is_genuine_carcc_rate_limit
         recorded = []
-        monkeypatch.setattr(guard, "record_nous_rate_limit", lambda **kw: recorded.append(kw))
+        monkeypatch.setattr(guard, "record_carcc_rate_limit", lambda **kw: recorded.append(kw))
         err = _refusal("rate_limited", retry_after=600)
         turn_ctx = extract_api_error_context(err)
         assert "welcome_refusal" not in turn_ctx
         classified = _classify(err)
-        assert _is_genuine_nous_rate_limit(_agent(), err, turn_ctx, classified) is True
+        assert _is_genuine_carcc_rate_limit(_agent(), err, turn_ctx, classified) is True
         assert recorded and recorded[0]["error_context"]["reset_at"] == classified.error_context["reset_at"]
         # The same body for a named account is not an anonymous allowance verdict.
         recorded.clear()
-        assert _is_genuine_nous_rate_limit(_agent(base_url=PAID, api_key=make_jwt(account_tier="paid")), err, turn_ctx, classified) is False
+        assert _is_genuine_carcc_rate_limit(_agent(base_url=PAID, api_key=make_jwt(account_tier="paid")), err, turn_ctx, classified) is False
         assert recorded == []
         # A short one is not an exhausted allowance: nothing recorded, the turn waits it out.
         recorded.clear()
         short = _refusal("rate_limited", retry_after=5)
-        assert _is_genuine_nous_rate_limit(_agent(), short, extract_api_error_context(short), _classify(short)) is False
+        assert _is_genuine_carcc_rate_limit(_agent(), short, extract_api_error_context(short), _classify(short)) is False
         assert recorded == []
 
 
-_ANON = SimpleNamespace(provider="nous", api_key=make_jwt())
+_ANON = SimpleNamespace(provider="carcc", api_key=make_jwt())
 
 
 class TestOutageCopy:
@@ -195,7 +195,7 @@ class TestOutageCopy:
         # ``unknown`` is the catch-all for status-less local failures, not the free model's trouble.
         assert _welcome_outage_copy(_ANON, WELCOME, SimpleNamespace(reason=FailoverReason.unknown)) == ""
         # A named account's outage is its provider's trouble, not the free model's.
-        named = SimpleNamespace(provider="nous", api_key=make_jwt(account_tier="free"))
+        named = SimpleNamespace(provider="carcc", api_key=make_jwt(account_tier="free"))
         assert _welcome_outage_copy(named, WELCOME, SimpleNamespace(reason=FailoverReason.timeout)) == ""
 
 
@@ -220,7 +220,7 @@ class TestTerminalResultsCarryTheFreeTierBlock:
         result = nonretryable_client_error_result(
             self._terminal_agent(), err, classified, status_code=403, api_kwargs=None, api_messages=[],
             messages=[], conversation_history=[], api_call_count=1, approx_tokens=10,
-            provider="nous", base_url=WELCOME, model="nous/welcome")
+            provider="carcc", base_url=WELCOME, model="nous/welcome")
         # The chat text names /login; the card text (a button beside it) leaves that tail off.
         assert "/login" in result["final_response"]
         assert result["free_tier"]["kind"] == "disabled"
@@ -235,7 +235,7 @@ class TestTerminalResultsCarryTheFreeTierBlock:
         result = max_retries_exhausted_result(
             self._terminal_agent(), err, classified, attempts=3, is_rate_limited=True, error_msg="429",
             api_kwargs=None, api_messages=[], messages=[], conversation_history=[], api_call_count=3,
-            approx_tokens=10, provider="nous", base_url=WELCOME, model="nous/welcome")
+            approx_tokens=10, provider="carcc", base_url=WELCOME, model="nous/welcome")
         assert result["free_tier"]["kind"] == "at_capacity"
         assert "/login" not in result["free_tier"]["message"]
         assert "/login" in result["final_response"]
@@ -247,7 +247,7 @@ class TestTerminalResultsCarryTheFreeTierBlock:
         result = max_retries_exhausted_result(
             self._terminal_agent(), err, classified, attempts=3, is_rate_limited=False, error_msg="503",
             api_kwargs=None, api_messages=[], messages=[], conversation_history=[], api_call_count=3,
-            approx_tokens=10, provider="nous", base_url=WELCOME, model="nous/welcome")
+            approx_tokens=10, provider="carcc", base_url=WELCOME, model="nous/welcome")
         assert result["free_tier"]["kind"] == "outage"
 
     def test_the_same_outage_on_the_paid_host_is_not_stamped(self):
@@ -256,7 +256,7 @@ class TestTerminalResultsCarryTheFreeTierBlock:
         result = max_retries_exhausted_result(
             self._terminal_agent(), err, _classify(err, base_url=PAID), attempts=3, is_rate_limited=False,
             error_msg="503", api_kwargs=None, api_messages=[], messages=[], conversation_history=[],
-            api_call_count=3, approx_tokens=10, provider="nous", base_url=PAID, model="hermes-4")
+            api_call_count=3, approx_tokens=10, provider="carcc", base_url=PAID, model="hermes-4")
         assert "free_tier" not in result
 
 
@@ -290,7 +290,7 @@ class TestFreeTierCooldownCutoff:
         result = max_retries_exhausted_result(
             TestTerminalResultsCarryTheFreeTierBlock._terminal_agent(), err, _classify(err), attempts=1,
             is_rate_limited=True, error_msg="429", api_kwargs=None, api_messages=[], messages=[],
-            conversation_history=[], api_call_count=1, approx_tokens=10, provider="nous", base_url=WELCOME,
+            conversation_history=[], api_call_count=1, approx_tokens=10, provider="carcc", base_url=WELCOME,
             model="nous/welcome")
         assert "refreshes in about 2 minutes" in result["final_response"]
         assert result["free_tier"]["kind"] == "rate_limited"

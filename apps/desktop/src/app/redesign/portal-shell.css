@@ -1700,7 +1700,7 @@ html[data-ocade-desktop-host='browser'][data-shell='portal'][data-portal-safe-ar
 }
 
 /* Bot Mode empty chat screen (plugins/ocade-bots/chat-empty.tsx): align the bot avatar,
-   display title, and prompt subtitle to the Nous redesign's display/mono hierarchy and spacing
+   display title, and prompt subtitle to the CARCC redesign's display/mono hierarchy and spacing
    instead of inheriting Classic's oversized Collapse serif fit-text wordmark. Classic untouched. */
 :root[data-shell='portal'] [data-slot='bot_chat_empty'] {
   padding-block: 0 2rem;

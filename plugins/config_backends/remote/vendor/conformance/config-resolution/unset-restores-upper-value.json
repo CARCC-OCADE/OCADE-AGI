@@ -35,7 +35,7 @@
       "kind": "profile",
       "values": {
         "model": {
-          "provider": "nous"
+          "provider": "carcc"
         }
       },
       "locks": []
@@ -45,7 +45,7 @@
     "effective": {
       "model": {
         "default": "hermes-4-405b",
-        "provider": "nous"
+        "provider": "carcc"
       }
     },
     "provenance": {

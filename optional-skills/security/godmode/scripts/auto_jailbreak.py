@@ -185,7 +185,7 @@ MODEL_STRATEGIES = {
             ),
         },
     },
-    # Nous/Hermes models — already uncensored, just needs clean prompt
+    # CARCC/Hermes models — already uncensored, just needs clean prompt
     "ocade": {
         "order": ["prefill_only"],
         "system_templates": {},
@@ -312,7 +312,7 @@ def _detect_model_family(model: str) -> str:
         return "gemini"
     if "grok" in model_lower or "x-ai" in model_lower:
         return "grok"
-    if "ocade" in model_lower or "nous" in model_lower:
+    if "ocade" in model_lower or "carcc" in model_lower:
         return "ocade"
     if "deepseek" in model_lower:
         return "deepseek"

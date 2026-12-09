@@ -949,7 +949,7 @@ briefs are labelled user turns appended at a turn boundary, preserving role alte
 conversation — ntfy, raft and a2a all report `chat_type="dm"` for a broadcast topic, a channel and
 an agent peer, so posting a sign-in link and code there would publish them.
 
-**It binds the whole install.** The sign-in writes the singleton `providers.nous`, so whoever
+**It binds the whole install.** The sign-in writes the singleton `providers.carcc`, so whoever
 approves the code owns this gateway's inference and connectors for every chat it serves. Slash
 gating is opt-in (`gateway/slash_access.py`): with no `allow_admin_from` set, every user allowed to
 DM the bot can run it. Operators of shared gateways must set it.

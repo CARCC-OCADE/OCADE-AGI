@@ -140,7 +140,7 @@ def test_string_api_keys_are_not_retained_in_cache_key_repr():
 
 
 def test_client_cache_key_is_scoped_per_profile_home(tmp_path):
-    """Callers that omit api_key (pool / Nous auth.json paths) must not share a client across
+    """Callers that omit api_key (pool / CARCC auth.json paths) must not share a client across
     multiplex profiles: the per-turn OCADE_HOME override has to participate in the key."""
     import ocade_constants
 
@@ -150,7 +150,7 @@ def test_client_cache_key_is_scoped_per_profile_home(tmp_path):
     for home in (a, b):
         tok = ocade_constants.set_ocade_home_override(str(home))
         try:
-            keys.append(aux._client_cache_key("nous", async_mode=False, base_url="https://inf.example", model="m"))
+            keys.append(aux._client_cache_key("carcc", async_mode=False, base_url="https://inf.example", model="m"))
         finally:
             ocade_constants.reset_ocade_home_override(tok)
     assert keys[0] != keys[1]

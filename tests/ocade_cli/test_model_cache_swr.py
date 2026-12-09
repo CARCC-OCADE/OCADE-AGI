@@ -206,8 +206,8 @@ class TestProviderModelsSWR:
         with patch.object(mod.threading, "Thread", FakeThread):
             mod._spawn_swr_refresh("openrouter")
             mod._spawn_swr_refresh("openrouter")  # deduped
-            mod._spawn_swr_refresh("nous")
-        assert started == ["model-cache-swr-openrouter", "model-cache-swr-nous"]
+            mod._spawn_swr_refresh("carcc")
+        assert started == ["model-cache-swr-openrouter", "model-cache-swr-carcc"]
 
     def test_swr_refresh_writes_cache_and_clears_inflight(self):
         import ocade_cli.models as mod
@@ -241,7 +241,7 @@ class TestCatalogSWR:
     def test_stale_disk_catalog_served_with_background_refresh(self, tmp_path, monkeypatch):
         import ocade_cli.model_catalog as mc
 
-        manifest = {"version": 1, "providers": {"nous": {"models": [{"id": "hermes-4"}]}}}
+        manifest = {"version": 1, "providers": {"carcc": {"models": [{"id": "hermes-4"}]}}}
         monkeypatch.setattr(mc, "_catalog_cache", None)
         monkeypatch.setattr(mc, "_catalog_cache_source_mtime", 0.0)
         with patch.object(mc, "_load_catalog_config", return_value={

@@ -99,12 +99,12 @@ class TestRecordAuxiliaryUsage:
         update_token_counts(
             db,
             "s1", input_tokens=100, output_tokens=10,
-            model="main-model", billing_provider="nous", api_call_count=1,
+            model="main-model", billing_provider="carcc", api_call_count=1,
         )
         record_auxiliary_usage(
             db,
             "s1", "title_generation", model="main-model",
-            billing_provider="nous", input_tokens=40, output_tokens=8,
+            billing_provider="carcc", input_tokens=40, output_tokens=8,
         )
         rows = _usage_rows(db, "s1")
         tasks = sorted(r["task"] for r in rows)
@@ -336,7 +336,7 @@ class TestAnalyticsAuxRows:
         update_token_counts(
             db,
             "s1", input_tokens=1000, output_tokens=100,
-            model="main-model", billing_provider="nous", api_call_count=1,
+            model="main-model", billing_provider="carcc", api_call_count=1,
         )
         record_auxiliary_usage(
             db,
@@ -346,7 +346,7 @@ class TestAnalyticsAuxRows:
         record_auxiliary_usage(
             db,
             "s1", "compression", model="main-model",
-            billing_provider="nous", input_tokens=200, output_tokens=20,
+            billing_provider="carcc", input_tokens=200, output_tokens=20,
         )
 
         from persistence_assembly import open_persistence_reader
@@ -382,7 +382,7 @@ class TestInsightsAuxTotals:
         update_token_counts(
             db,
             "s1", input_tokens=1000, output_tokens=100,
-            model="main-model", billing_provider="nous", api_call_count=1,
+            model="main-model", billing_provider="carcc", api_call_count=1,
         )
         record_auxiliary_usage(
             db,

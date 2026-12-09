@@ -166,13 +166,13 @@ class TestCreateProfile:
         """
         default_home = profile_env / ".ocade"
         (default_home / "config.yaml").write_text(
-            "model:\n  provider: nous\n  default: some/model\n", encoding="utf-8"
+            "model:\n  provider: carcc\n  default: some/model\n", encoding="utf-8"
         )
 
         profile_dir = create_profile("coder", no_alias=True)
 
         cfg = yaml.safe_load((profile_dir / "config.yaml").read_text(encoding="utf-8-sig"))
-        assert cfg["model"]["provider"] == "nous"
+        assert cfg["model"]["provider"] == "carcc"
         assert cfg["model"]["default"] == "some/model"
 
 
@@ -203,7 +203,7 @@ class TestCreateProfile:
         """
         default_home = profile_env / ".ocade"
         (default_home / "config.yaml").write_text(
-            "model:\n  provider: nous\n  default: some/model\n", encoding="utf-8"
+            "model:\n  provider: carcc\n  default: some/model\n", encoding="utf-8"
         )
         profile_dir = create_profile("coder", no_alias=True)
 
@@ -212,7 +212,7 @@ class TestCreateProfile:
         )
 
         cfg = yaml.safe_load((profile_dir / "config.yaml").read_text(encoding="utf-8-sig"))
-        assert cfg["model"]["provider"] == "nous"
+        assert cfg["model"]["provider"] == "carcc"
         assert cfg["model"]["default"] == "some/model"
 
 

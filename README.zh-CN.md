@@ -26,7 +26,7 @@
 
 
 
-支持任意模型——[Nous Portal](https://portal.nousresearch.com)、[OpenRouter](https://openrouter.ai)（200+ 模型）、[NVIDIA NIM](https://build.nvidia.com)（Nemotron）、[小米 MiMo](https://platform.xiaomimimo.com)、[z.ai/GLM](https://z.ai)、[Kimi/Moonshot](https://platform.moonshot.ai)、[MiniMax](https://www.minimax.io)、[Hugging Face](https://huggingface.co)、OpenAI，或自定义端点。使用 `ocade model` 即可切换——无需改代码，无锁定。
+支持任意模型——[CARCC Portal](https://portal.nousresearch.com)、[OpenRouter](https://openrouter.ai)（200+ 模型）、[NVIDIA NIM](https://build.nvidia.com)（Nemotron）、[小米 MiMo](https://platform.xiaomimimo.com)、[z.ai/GLM](https://z.ai)、[Kimi/Moonshot](https://platform.moonshot.ai)、[MiniMax](https://www.minimax.io)、[Hugging Face](https://huggingface.co)、OpenAI，或自定义端点。使用 `ocade model` 即可切换——无需改代码，无锁定。
 
 
 
@@ -140,11 +140,11 @@ ocade doctor       # 诊断问题
 
 
 
-## 省去到处收集 API Key — Nous Portal
+## 省去到处收集 API Key — CARCC Portal
 
 
 
-OCADE 始终允许你使用任意服务商，这点不会改变。但如果你不想为模型、网页搜索、图像生成、TTS、云浏览器分别去申请五个不同的 API Key，**[Nous Portal](https://portal.nousresearch.com)** 用一个订阅就能覆盖全部：
+OCADE 始终允许你使用任意服务商，这点不会改变。但如果你不想为模型、网页搜索、图像生成、TTS、云浏览器分别去申请五个不同的 API Key，**[CARCC Portal](https://portal.nousresearch.com)** 用一个订阅就能覆盖全部：
 
 
 
@@ -166,7 +166,7 @@ ocade setup --portal
 
 
 
-它会通过 OAuth 登录、把 Nous 设为推理服务商，并启用 Tool Gateway。随时用 `ocade portal info` 查看路由状态。完整说明见 [Tool Gateway 文档](https://ocade.carcc.com/docs/user-guide/features/tool-gateway)。
+它会通过 OAuth 登录、把 CARCC 设为推理服务商，并启用 Tool Gateway。随时用 `ocade portal info` 查看路由状态。完整说明见 [Tool Gateway 文档](https://ocade.carcc.com/docs/user-guide/features/tool-gateway)。
 
 
 

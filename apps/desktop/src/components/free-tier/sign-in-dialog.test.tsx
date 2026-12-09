@@ -21,7 +21,7 @@ vi.mock('@/ocade', async importOriginal => ({
   ...(await importOriginal<typeof OcadeApi>()),
   pollOAuthSession: (providerId: string, sessionId: string) => pollOAuthSession(providerId, sessionId),
   getGlobalModelOptions: async () => ({ providers: [] }),
-  getNousHandoffStatus: async () => ({ lines: [], state: 'idle' }),
+  getCarccHandoffStatus: async () => ({ lines: [], state: 'idle' }),
   startOAuthLogin: async () => ({
     expires_in: 900,
     flow: 'device_code' as const,

@@ -336,7 +336,7 @@ gateway:
 
     auto_delete: "⏱ A beillesztések 6 óra múlva automatikusan törlődnek."
 
-    full_logs_hint: "Teljes naplók feltöltéséhez használd a `ocade debug share --nous` parancsot a CLI-ből."
+    full_logs_hint: "Teljes naplók feltöltéséhez használd a `ocade debug share --carcc` parancsot a CLI-ből."
 
     share_hint: "Oszd meg ezeket a hivatkozásokat a Ocade csapattal támogatásért."
 
@@ -348,7 +348,7 @@ gateway:
 
     upload_hint_local: "Semmi sem lett feltöltve. Küldd el a `/debug upload` parancsot az összefoglaló jelentés feltöltéséhez, vagy a `/debug local` parancsot a megtekintéséhez itt."
 
-    nous_refused: "Semmi sem lett feltöltve. A privát Nous-feltöltés innen nem érhető el: futtasd a `ocade debug share --nous` parancsot egy terminálban, vagy használd a Send diagnostics funkciót az asztali alkalmazásban. A `/debug upload` ehelyett nyilvános paste-be tölti fel az összefoglalót."
+    carcc_refused: "Semmi sem lett feltöltve. A privát CARCC-feltöltés innen nem érhető el: futtasd a `ocade debug share --carcc` parancsot egy terminálban, vagy használd a Send diagnostics funkciót az asztali alkalmazásban. A `/debug upload` ehelyett nyilvános paste-be tölti fel az összefoglalót."
 
   deny:
 
@@ -1180,7 +1180,7 @@ gateway:
 
   credits:
 
-    not_logged_in: "Nincs bejelentkezve a Nous Portalra. Jelentkezz be a kreditegyenleg megtekintéséhez és feltöltéséhez."
+    not_logged_in: "Nincs bejelentkezve a CARCC Portalra. Jelentkezz be a kreditegyenleg megtekintéséhez és feltöltéséhez."
 
   verbose:
 
@@ -1820,9 +1820,9 @@ gateway:
 
     db_unavailable: "⚠️ A munkamenet-adatbázis nem érhető el — az üzenetek mentése sikertelen lehet, és a /resume üres lesz. Ok: {cause}. {action}"
 
-  nous_grant:
+  carcc_grant:
 
-    expiring: "⚠️ Ennek az átjárónak a Nous Portal-bejelentkezése lejár: {when} (kb. {days} nap múlva). Ezután a Nous-modellek és a Tool Gateway eszközei itt nem működnek. A megújításhoz küldd el nekem a /login parancsot közvetlen üzenetben, vagy futtasd a gazdagépen: `ocade auth add nous --type oauth`."
+    expiring: "⚠️ Ennek az átjárónak a CARCC Portal-bejelentkezése lejár: {when} (kb. {days} nap múlva). Ezután a CARCC-modellek és a Tool Gateway eszközei itt nem működnek. A megújításhoz küldd el nekem a /login parancsot közvetlen üzenetben, vagy futtasd a gazdagépen: `ocade auth add carcc --type oauth`."
 
   cron_store:
 
@@ -2008,7 +2008,7 @@ gateway:
 
     team_account: "Ez a fiók a következőhöz tartozik: {org}. A csapatok egy közös egyenleget használnak · a /billing topup paranccsal tölthetsz fel pénzt."
 
-    header: "💳 **Nous-egyenleg**"
+    header: "💳 **CARCC-egyenleg**"
 
     portal_link: "Számlázás kezelése a portálon: {url}"
 
@@ -3382,7 +3382,7 @@ slash:
 
   login:
 
-    description: "Bejelentkezés Nous fiókkal (a csatlakoztatott appjaid megmaradnak)"
+    description: "Bejelentkezés CARCC fiókkal (a csatlakoztatott appjaid megmaradnak)"
 
   backup:
 
@@ -3390,7 +3390,7 @@ slash:
 
   billing:
 
-    description: "Nous egyenleged és csomagod; a `topup` kreditet ad hozzá, az `upgrade` csomagot vált"
+    description: "CARCC egyenleged és csomagod; a `topup` kreditet ad hozzá, az `upgrade` csomagot vált"
 
   platforms:
 
@@ -3488,7 +3488,7 @@ cli:
 
     load_failed_label: "Nem sikerült betölteni a számlázást"
 
-    not_logged_in: "Nincs bejelentkezve a Nous Portalra."
+    not_logged_in: "Nincs bejelentkezve a CARCC Portalra."
 
     run_portal_then: "Jelentkezz be a `ocade portal` paranccsal, majd: {cmd}."
 
@@ -5022,7 +5022,7 @@ cli:
 
     first_run_no_provider: "☤ Még nincs beállítva inferencia-szolgáltató — pótoljuk."
 
-    first_run_pick_provider: "Választasz egy szolgáltatót (a Nous Portal OAuth a leggyorsabb; nem kell API-kulcs) és egy modellt."
+    first_run_pick_provider: "Választasz egy szolgáltatót (a CARCC Portal OAuth a leggyorsabb; nem kell API-kulcs) és egy modellt."
 
     first_run_prompt: "Beállítasz most egy szolgáltatót? [Y/n]:"
 
@@ -5076,7 +5076,7 @@ cli:
 
     reasoning_more_lines: "... (még {count} sor — megjelenítés: /reasoning full)"
 
-    billing_cta_nous: "Kredit feltöltéséhez futtasd a [bold]/billing topup[/], csomagváltáshoz a [bold]/billing upgrade[/] parancsot."
+    billing_cta_carcc: "Kredit feltöltéséhez futtasd a [bold]/billing topup[/], csomagváltáshoz a [bold]/billing upgrade[/] parancsot."
 
     billing_cta_provider: "Tölts fel kreditet: {provider}"
 
@@ -7566,7 +7566,7 @@ tips:
 
   t211: "A credential_pool_strategies támogatja a fill_first, round_robin, least_used és random rotációt."
 
-  t212: "A ocade auth add nous vagy a ocade auth add openai-codex OAuth-alapú szolgáltatókat állít be."
+  t212: "A ocade auth add carcc vagy a ocade auth add openai-codex OAuth-alapú szolgáltatókat állít be."
 
   t213: "Az API-szerver a Chat Completions és a Responses API-t is támogatja szerveroldali állapottal."
 
@@ -7758,7 +7758,7 @@ tips:
 
   t307: "credential_pool_strategies.<provider>: a round_robin egyenletesen váltogatja a kulcsokat az alapértelmezett fill_first helyett."
 
-  t308: "Az eszközönkénti use_gateway: true a web-, kép-, TTS- vagy böngészőeszközt a Nous-előfizetéseden át irányítja — külön kulcsok nélkül."
+  t308: "Az eszközönkénti use_gateway: true a web-, kép-, TTS- vagy böngészőeszközt a CARCC-előfizetéseden át irányítja — külön kulcsok nélkül."
 
   t309: "A provider_routing.data_collection: deny kizárja az adatokat tároló szolgáltatókat az OpenRouteren."
 
@@ -7924,7 +7924,7 @@ tips:
 
 
 
-# Window plans (Nous subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
+# Window plans (CARCC subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
 
 plan_usage:
 

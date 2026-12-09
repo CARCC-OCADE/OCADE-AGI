@@ -83,7 +83,7 @@ def _write_auth(home, origin, *, expired: bool) -> None:
              "expires_at": "2000-01-01T00:00:00+00:00" if expired else "2099-01-01T00:00:00+00:00",
              "agent_key": None, "agent_key_id": None, "agent_key_expires_at": None, "agent_key_expires_in": None,
              "agent_key_reused": None, "agent_key_obtained_at": None}
-    (home / "auth.json").write_text(json.dumps({"version": 1, "active_provider": "nous", "providers": {"nous": state}}))
+    (home / "auth.json").write_text(json.dumps({"version": 1, "active_provider": "carcc", "providers": {"carcc": state}}))
 
 
 @pytest.mark.parametrize("command", ["", "topup", "upgrade"])
@@ -102,9 +102,9 @@ def test_every_billing_command_reads_one_lookup_verdict(case, command, tmp_path,
     (home / ".env").write_text(f"OCADE_PORTAL_BASE_URL={portal.origin}\n")
     if spec is not None:
         _write_auth(home, portal.origin, expired=expired)
-    from ocade_cli import nous_account, nous_billing
-    nous_account.reset_nous_portal_account_info_cache()
-    nous_billing._token_cache.clear()
+    from ocade_cli import carcc_account, carcc_billing
+    carcc_account.reset_carcc_portal_account_info_cache()
+    carcc_billing._token_cache.clear()
     try:
         reply = asyncio.run(_make_gateway_stub()._handle_billing_command(_Event(command)))
     finally:

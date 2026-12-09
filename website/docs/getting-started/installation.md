@@ -179,14 +179,14 @@ ocade config get     # Inspect individual config values
 ocade setup          # Or run the full setup wizard to configure everything at once
 ```
 
-:::tip Fastest path: Nous Portal
+:::tip Fastest path: CARCC Portal
 One subscription covers 300+ models plus the [Tool Gateway](../user-guide/features/tool-gateway.md) (web search, image generation, TTS, cloud browser). Skip the per-tool key juggling:
 
 ```bash
 ocade setup --portal
 ```
 
-That logs you in, sets Nous as your provider, and turns on the Tool Gateway in one command.
+That logs you in, sets CARCC as your provider, and turns on the Tool Gateway in one command.
 :::
 
 :::tip Already running OCADE on another machine?

@@ -152,7 +152,7 @@
     },
     {
       "name": "billing.state",
-      "summary": "Read-only billing view (no scope); the Nous free tier is answered locally without a portal call.",
+      "summary": "Read-only billing view (no scope); the CARCC free tier is answered locally without a portal call.",
       "params": [
         {
           "name": "params",
@@ -799,20 +799,20 @@
       }
     },
     {
-      "name": "diagnostics.share_nous",
-      "summary": "Upload a force-redacted debug bundle to Nous-internal diagnostics storage.",
+      "name": "diagnostics.share_carcc",
+      "summary": "Upload a force-redacted debug bundle to CARCC-internal diagnostics storage.",
       "params": [
         {
           "name": "params",
           "schema": {
-            "$ref": "#/components/schemas/DiagnosticsShareNousParams"
+            "$ref": "#/components/schemas/DiagnosticsShareCarccParams"
           }
         }
       ],
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "#/components/schemas/DiagnosticsShareNousResult"
+          "$ref": "#/components/schemas/DiagnosticsShareCarccResult"
         }
       }
     },
@@ -3752,7 +3752,7 @@
     },
     {
       "name": "session.usage",
-      "summary": "Token / context / cost counters for the session (+ Nous credit lines when available).",
+      "summary": "Token / context / cost counters for the session (+ CARCC credit lines when available).",
       "params": [
         {
           "name": "params",
@@ -6197,8 +6197,8 @@
             ],
             "title": "Billing Url"
           },
-          "is_nous": {
-            "title": "Is Nous",
+          "is_carcc": {
+            "title": "Is CARCC",
             "type": "boolean"
           },
           "message": {
@@ -6223,7 +6223,7 @@
           "provider_label",
           "model",
           "billing_url",
-          "is_nous",
+          "is_carcc",
           "message"
         ],
         "title": "BillingBlock",
@@ -17600,7 +17600,7 @@
         "title": "DelegationStatusResult",
         "type": "object"
       },
-      "DiagnosticsShareNousParams": {
+      "DiagnosticsShareCarccParams": {
         "additionalProperties": false,
         "properties": {
           "error_context": {
@@ -17643,10 +17643,10 @@
             "title": "Log Lines"
           }
         },
-        "title": "DiagnosticsShareNousParams",
+        "title": "DiagnosticsShareCarccParams",
         "type": "object"
       },
-      "DiagnosticsShareNousResult": {
+      "DiagnosticsShareCarccResult": {
         "additionalProperties": false,
         "description": "Structured envelope: ``ok=False`` + ``error`` renders inline instead of failing the RPC.",
         "properties": {
@@ -17706,7 +17706,7 @@
         "required": [
           "ok"
         ],
-        "title": "DiagnosticsShareNousResult",
+        "title": "DiagnosticsShareCarccResult",
         "type": "object"
       },
       "DiscoveredRepo": {
@@ -26315,7 +26315,7 @@
       },
       "ModelPricing": {
         "additionalProperties": false,
-        "description": "``ocade_cli/inventory.py::_apply_pricing`` \u2014 formatted $/Mtok strings (``\"\"`` unknown,\n``\"free\"``); the sale fields are Nous Portal-only.",
+        "description": "``ocade_cli/inventory.py::_apply_pricing`` \u2014 formatted $/Mtok strings (``\"\"`` unknown,\n``\"free\"``); the sale fields are CARCC Portal-only.",
         "properties": {
           "input": {
             "title": "Input",
@@ -26447,7 +26447,7 @@
       },
       "NotificationClearPayload": {
         "additionalProperties": false,
-        "description": "``scope`` names what ended. ``session``: the emitting session no longer needs the notice (it left the\nNous route, or its free model suppresses the line). ``account``: the account recovered, for every session\nof this backend/profile. A client showing one notice per key for many sessions withdraws only those claims\nand dismisses once no owner remains. Absent (older gateways): the notice is withdrawn outright.",
+        "description": "``scope`` names what ended. ``session``: the emitting session no longer needs the notice (it left the\nCarcc route, or its free model suppresses the line). ``account``: the account recovered, for every session\nof this backend/profile. A client showing one notice per key for many sessions withdraws only those claims\nand dismisses once no owner remains. Absent (older gateways): the notice is withdrawn outright.",
         "properties": {
           "key": {
             "title": "Key",
@@ -26549,7 +26549,7 @@
         "title": "NotificationShowPayload",
         "type": "object"
       },
-      "NousUsageBar": {
+      "CarccUsageBar": {
         "additionalProperties": false,
         "description": "``agent.billing_usage.UsageBar``: one dollar bar (``topup`` has no cap, so total == remaining).",
         "properties": {
@@ -26580,12 +26580,12 @@
           "remaining_usd",
           "total_usd"
         ],
-        "title": "NousUsageBar",
+        "title": "CarccUsageBar",
         "type": "object"
       },
-      "NousUsageDollars": {
+      "CarccUsageDollars": {
         "additionalProperties": false,
-        "description": "``agent.billing_usage.UsageModel`` in numbers: the classic CLI's two-bar Nous balance block.",
+        "description": "``agent.billing_usage.UsageModel`` in numbers: the classic CLI's two-bar CARCC balance block.",
         "properties": {
           "available": {
             "title": "Available",
@@ -26671,7 +26671,7 @@
           "plan_bar": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/NousUsageBar"
+                "$ref": "#/components/schemas/CarccUsageBar"
               },
               {
                 "type": "null"
@@ -26682,7 +26682,7 @@
           "topup_bar": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/NousUsageBar"
+                "$ref": "#/components/schemas/CarccUsageBar"
               },
               {
                 "type": "null"
@@ -26694,7 +26694,7 @@
         "required": [
           "available"
         ],
-        "title": "NousUsageDollars",
+        "title": "CarccUsageDollars",
         "type": "object"
       },
       "OkResult": {
@@ -37760,7 +37760,7 @@
       },
       "SessionAccountUsage": {
         "additionalProperties": false,
-        "description": "``gateway/session_usage.py::account_usage``: the account blocks of ``/usage``. ``lines``: the\nroute's provider plan limits. ``nous_lines``: the Nous balance whenever Nous is signed in on the\nprofile, after them (headed as a separate account off a Nous route). ``nous_route``: the route is\nNous inference, so the ``/topup`` CTA applies. ``nous_usage``: on a Nous route, the same account\nread's dollar model, so the CLI draws its two bars without reading the account again.",
+        "description": "``gateway/session_usage.py::account_usage``: the account blocks of ``/usage``. ``lines``: the\nroute's provider plan limits. ``carcc_lines``: the CARCC balance whenever CARCC is signed in on the\nprofile, after them (headed as a separate account off a CARCC route). ``carcc_route``: the route is\nCarcc inference, so the ``/topup`` CTA applies. ``carcc_usage``: on a CARCC route, the same account\nread's dollar model, so the CLI draws its two bars without reading the account again.",
         "properties": {
           "lines": {
             "items": {
@@ -37769,22 +37769,22 @@
             "title": "Lines",
             "type": "array"
           },
-          "nous_lines": {
+          "carcc_lines": {
             "default": [],
             "items": {
               "type": "string"
             },
-            "title": "Nous Lines",
+            "title": "CARCC Lines",
             "type": "array"
           },
-          "nous_route": {
-            "title": "Nous Route",
+          "carcc_route": {
+            "title": "CARCC Route",
             "type": "boolean"
           },
-          "nous_usage": {
+          "carcc_usage": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/NousUsageDollars"
+                "$ref": "#/components/schemas/CarccUsageDollars"
               },
               {
                 "type": "null"
@@ -37795,7 +37795,7 @@
         },
         "required": [
           "lines",
-          "nous_route"
+          "carcc_route"
         ],
         "title": "SessionAccountUsage",
         "type": "object"
@@ -42681,7 +42681,7 @@
             "default": null,
             "title": "Credits Usage Window"
           },
-          "nous_route": {
+          "carcc_route": {
             "anyOf": [
               {
                 "type": "boolean"
@@ -42691,7 +42691,7 @@
               }
             ],
             "default": null,
-            "title": "Nous Route"
+            "title": "CARCC Route"
           }
         },
         "title": "SessionUsageResult",
@@ -49083,7 +49083,7 @@
             "type": "string"
           },
           "provider": {
-            "default": "nous",
+            "default": "carcc",
             "title": "Provider",
             "type": "string"
           }
@@ -51483,7 +51483,7 @@
           "REISSUE_REFUSED",
           "UNKNOWN_OPERATION",
           "INVALID_ANSWER",
-          "NEEDS_NOUS_AUTH",
+          "NEEDS_CARCC_AUTH",
           "CONNECTOR_NOT_FOUND",
           "TOOLS_UNAVAILABLE",
           "CONNECTORS_UNAVAILABLE",
@@ -52152,7 +52152,7 @@
     },
     {
       "name": "session.account_usage",
-      "summary": "The /usage account blocks for this session's route: provider plan limits, then the Nous balance.",
+      "summary": "The /usage account blocks for this session's route: provider plan limits, then the CARCC balance.",
       "params": [
         {
           "name": "params",

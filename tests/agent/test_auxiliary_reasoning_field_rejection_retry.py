@@ -137,7 +137,7 @@ def test_conflicting_reasoning_400_classified_as_reasoning_rejection(message):
     assert is_reasoning_field_rejection(message)
     err = RuntimeError(message)
     err.status_code = 400
-    verdict = classify_api_error(err, provider="nous", model="google/gemini-4-neon")
+    verdict = classify_api_error(err, provider="carcc", model="google/gemini-4-neon")
     assert verdict.reason == FailoverReason.reasoning_mandatory
     assert verdict.retryable is True and verdict.should_fallback is False
 
@@ -156,5 +156,5 @@ def test_non_reasoning_conflict_400_not_classified_as_reasoning_rejection(messag
     assert not is_reasoning_field_rejection(message)
     err = RuntimeError(message)
     err.status_code = 400
-    verdict = classify_api_error(err, provider="nous", model="google/gemini-4-neon")
+    verdict = classify_api_error(err, provider="carcc", model="google/gemini-4-neon")
     assert verdict.reason != FailoverReason.reasoning_mandatory

@@ -286,10 +286,10 @@ def usage_chip_label(model_id: str, pricing: Optional[dict[str, dict[str, Any]]]
 
 
 def usage_basis() -> Optional[dict[str, str]]:
-    """``{"model_id", "name"}``: the base model the gateway priced this caller's Nous catalog against (sent
+    """``{"model_id", "name"}``: the base model the gateway priced this caller's CARCC catalog against (sent
     beside ``data``, never on a row), or None. Cache-only."""
-    from ocade_cli.models_pricing import nous_usage_basis
-    return nous_usage_basis()
+    from ocade_cli.models_pricing import carcc_usage_basis
+    return carcc_usage_basis()
 
 
 def basis_line(model_ids: list[str], pricing: Optional[dict[str, dict[str, Any]]], lang: Optional[str] = None,
@@ -379,7 +379,7 @@ def _get(obj: Any, name: str, default: Any = None) -> Any:
 
 
 def picker_usage_from_account(info: Any) -> Optional[PickerUsage]:
-    """``NousPortalAccountInfo`` (or a dict shaped like one) → PickerUsage, or None when there is nothing to
+    """``CarccPortalAccountInfo`` (or a dict shaped like one) → PickerUsage, or None when there is nothing to
     gauge: only a usage-window plan has plan chrome (credit-grant, pay-as-you-go and free tier get
     None, as does an unreadable snapshot). Never raises."""
     try:
@@ -420,21 +420,21 @@ def _credits_pay(info: Any, window: Any) -> Optional[bool]:
     return purchased > 0
 
 
-def nous_picker_usage(*, warm: bool = False, any_age: bool = False) -> Optional[PickerUsage]:
+def carcc_picker_usage(*, warm: bool = False, any_age: bool = False) -> Optional[PickerUsage]:
     """PickerUsage from the portal account snapshot. Cache-only by default so a picker never adds a
     round trip; ``warm=True`` fetches once (fills the 60s cache) so a window plan is known
     on a cold start. ``any_age`` reads the last snapshot past the 60s TTL (plan-shape callers only:
     its percents may be stale). Never raises."""
     try:
-        from ocade_cli.nous_account import cached_nous_portal_account_info, get_nous_portal_account_info
-        if warm and cached_nous_portal_account_info() is None:
+        from ocade_cli.carcc_account import cached_carcc_portal_account_info, get_carcc_portal_account_info
+        if warm and cached_carcc_portal_account_info() is None:
             # A known window plan needs a real fetch: the JWT snapshot carries no gauges and never fills the cache.
             from agent.credits_tracker import _window_seed_fields
-            on_window = _window_seed_fields(_get(cached_nous_portal_account_info(any_age=True), "usage_window")) is not None
-            get_nous_portal_account_info(force_fresh=on_window)
-        return picker_usage_from_account(cached_nous_portal_account_info(any_age=any_age))
+            on_window = _window_seed_fields(_get(cached_carcc_portal_account_info(any_age=True), "usage_window")) is not None
+            get_carcc_portal_account_info(force_fresh=on_window)
+        return picker_usage_from_account(cached_carcc_portal_account_info(any_age=any_age))
     except Exception:
-        logging.getLogger(__name__).debug("Nous plan usage unavailable", exc_info=True)
+        logging.getLogger(__name__).debug("CARCC plan usage unavailable", exc_info=True)
         return None
 
 
@@ -495,7 +495,7 @@ def window_plan_default(model_ids: list[str]) -> str:
     """A usage-window plan's first featured pick that is listed (the picker's top Recommended row), or
     "" for every other account. Cache-only: the caller's fresh tier read just filled the snapshot. Never raises."""
     try:
-        usage = nous_picker_usage(any_age=True)
+        usage = carcc_picker_usage(any_age=True)
         if usage is None:
             return ""
         recommended, _other = split_recommended(model_ids, usage.featured_model_ids)
@@ -506,13 +506,13 @@ def window_plan_default(model_ids: list[str]) -> str:
 
 
 def annotate_window_plan_rows(provider_data: dict, model_ids: list) -> tuple[list, Optional[str]]:
-    """``(labels, limit_line)`` for the /model picker's model stage. On a Nous usage-window plan rows carry
+    """``(labels, limit_line)`` for the /model picker's model stage. On a CARCC usage-window plan rows carry
     the TUI's ``3×`` / ``Free`` chips, and with a full allowance ``limit_line`` (above the hint) says it
     once, with what happens next. Every other account: the bare ids and None. Display only."""
-    if str((provider_data or {}).get("slug") or "").lower() != "nous":
+    if str((provider_data or {}).get("slug") or "").lower() != "carcc":
         return list(model_ids), None
     try:
-        usage = nous_picker_usage()  # fresh snapshot only: a stale percent would mislabel the line
+        usage = carcc_picker_usage()  # fresh snapshot only: a stale percent would mislabel the line
         return window_row_labels(provider_data, model_ids), (usage.limit_line() if usage is not None else None)
     except Exception:
         logging.getLogger(__name__).debug("Window plan row labels unavailable", exc_info=True)

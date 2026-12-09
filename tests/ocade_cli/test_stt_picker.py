@@ -39,10 +39,10 @@ class TestConfigWrites:
     def test_apply_provider_selection_stt(self):
         config = {}
         with patch(
-            "ocade_cli.tools_config.get_nous_subscription_features"
+            "ocade_cli.tools_config.get_carcc_subscription_features"
         ) as feats:
             feats.return_value = MagicMock(
-                nous_auth_present=False, account_info=None
+                carcc_auth_present=False, account_info=None
             )
             apply_provider_selection("stt", "OpenAI", config)
         assert config["stt"]["provider"] == "openai"

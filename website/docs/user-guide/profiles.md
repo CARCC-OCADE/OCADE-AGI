@@ -54,7 +54,7 @@ That's it. `coder` is now its own OCADE profile with its own config, memory, and
 ## Creating a profile
 
 :::tip
-Quickest setup: run `ocade setup --portal` inside the new profile to wire up models + tools at once. See [Nous Portal](../integrations/nous-portal.md).
+Quickest setup: run `ocade setup --portal` inside the new profile to wire up models + tools at once. See [CARCC Portal](../integrations/carcc-portal.md).
 :::
 
 ### Blank profile

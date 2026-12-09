@@ -486,7 +486,7 @@ def test_a_provider_alias_takes_the_catalog_of_the_provider_the_turn_runs(monkey
 
 
 @pytest.mark.parametrize("provider, env_var", [
-    ("openai-codex", "OCADE_CODEX_BASE_URL"), ("nous", "NOUS_INFERENCE_BASE_URL"), ("qwen-oauth", "OCADE_QWEN_BASE_URL"),
+    ("openai-codex", "OCADE_CODEX_BASE_URL"), ("carcc", "CARCC_INFERENCE_BASE_URL"), ("qwen-oauth", "OCADE_QWEN_BASE_URL"),
 ])
 @pytest.mark.parametrize("url, expected", [
     ("http://127.0.0.1:8080/v1", ("", False)), ("https://proxy.example.test/v1", ("cloud-model", False)),

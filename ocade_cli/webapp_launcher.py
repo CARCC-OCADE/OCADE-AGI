@@ -207,7 +207,7 @@ def _plain_http_note(url: str) -> str | None:
 def _browser_address(target: Path, settings, served_url: str) -> str:
     """Where a browser opens the Webapp the gateway serves at *served_url* (its loopback dial origin), as
     ``webapp-launch`` works it out: ``webapp.public_url`` when set, else behind sign-in the LAN address
-    Web Access registered Nous sign-in for, else *served_url* (a private Webapp's launch link). Read from
+    Web Access registered CARCC sign-in for, else *served_url* (a private Webapp's launch link). Read from
     *target*'s config now, not from when the gateway started."""
     from ocade_cli.web_server_boundary import public_hosts_engage_gate, public_url_hosts, should_require_auth
     from ocade_cli.webapp_access import registered_lan_origin
@@ -400,7 +400,7 @@ def cmd_webapp(args) -> int:
     link = response["result"]
     if note := _plain_http_note(link["url"]):
         print(note)
-    if link.get("note"):  # a specific-address Webapp whose Nous sign-in is registered for another address
+    if link.get("note"):  # a specific-address Webapp whose CARCC sign-in is registered for another address
         print(link["note"])
     if link.get("sign_in"):
         # The Webapp is behind the dashboard's sign-in: the page asks for it, so its address is no secret.

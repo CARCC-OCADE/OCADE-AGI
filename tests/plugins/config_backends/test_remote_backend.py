@@ -67,7 +67,7 @@ def test_selected_from_env_and_file_tooling_off(plane):
 
 def test_reads_come_from_plane_not_local_file(plane):
     from ocade_cli.config import load_config
-    plane.upper = {"model": {"default": "hermes-4", "provider": "nous"}, "terminal": {"timeout": 180}}
+    plane.upper = {"model": {"default": "hermes-4", "provider": "carcc"}, "terminal": {"timeout": 180}}
     local = plane.home / "config.yaml"
     local.write_text(json.dumps({"model": {"default": "LOCAL"}, "terminal": {"timeout": 1}}))
 
@@ -183,7 +183,7 @@ def test_file_backend_has_no_protected_names(monkeypatch):
 
 def test_config_set_sends_only_the_changed_key(plane):
     from ocade_cli.config import load_config, set_config_value
-    plane.upper = {"model": {"default": "hermes-4", "provider": "nous"}, "terminal": {"timeout": 180}}
+    plane.upper = {"model": {"default": "hermes-4", "provider": "carcc"}, "terminal": {"timeout": 180}}
 
     set_config_value("display.personality", "pirate")
 
@@ -1240,12 +1240,12 @@ def test_roster_model_follows_the_remote_layer_not_the_local_file(profile_plane)
     named = profile_plane.home / "profiles" / "roster"
     named.mkdir(parents=True)
     (named / "config.yaml").write_text("model:\n  default: ignored-local\n")
-    profile_plane.profile("roster").update(values={"model": {"default": "model-A", "provider": "nous"}}, version=1)
+    profile_plane.profile("roster").update(values={"model": {"default": "model-A", "provider": "carcc"}}, version=1)
 
     def roster():
         return {p.name: (p.model, p.provider) for p in list_profiles()}["roster"]
 
-    assert roster() == ("model-A", "nous")
+    assert roster() == ("model-A", "carcc")
     profile_plane.profile("roster").update(values={"model": {"default": "model-B", "provider": "openrouter"}}, version=2)
     backend = get_config_backend()
     assert backend.poll_one(backend._state(named))

@@ -412,12 +412,12 @@ def test_auth_add_explicit_custom_provider_keeps_prefixed_pool_key(
     assert "groq" not in payload["credential_pool"]
 
 
-def test_auth_add_nous_oauth_persists_pool_entry(tmp_path, monkeypatch):
+def test_auth_add_carcc_oauth_persists_pool_entry(tmp_path, monkeypatch):
     monkeypatch.setenv("OCADE_HOME", str(tmp_path / "ocade"))
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
-    token = _jwt_with_email("nous@example.com")
+    token = _jwt_with_email("carcc@example.com")
     monkeypatch.setattr(
-        "ocade_cli.auth._nous_device_code_login",
+        "ocade_cli.auth._carcc_device_code_login",
         lambda **kwargs: {
             "portal_base_url": "https://portal.example.com",
             "inference_base_url": "https://inference.example.com/v1",
@@ -442,7 +442,7 @@ def test_auth_add_nous_oauth_persists_pool_entry(tmp_path, monkeypatch):
     from ocade_cli.auth_commands import auth_add_command
 
     class _Args:
-        provider = "nous"
+        provider = "carcc"
         auth_type = "oauth"
         api_key = None
         label = None
@@ -462,7 +462,7 @@ def test_auth_add_nous_oauth_persists_pool_entry(tmp_path, monkeypatch):
     # Pool has exactly one canonical `device_code` entry — not a duplicate
     # pair of `manual:device_code` + `device_code` (the latter would be
     # materialised by _seed_from_singletons on every load_pool).
-    entries = payload["credential_pool"]["nous"]
+    entries = payload["credential_pool"]["carcc"]
     device_code_entries = [
         item for item in entries if item["source"] == "device_code"
     ]
@@ -473,11 +473,11 @@ def test_auth_add_nous_oauth_persists_pool_entry(tmp_path, monkeypatch):
     assert entry["agent_key"] == token
     assert entry["portal_base_url"] == "https://portal.example.com"
 
-    # `ocade auth add nous` must also populate providers.nous so the
-    # 401-recovery path (resolve_nous_runtime_credentials) can refresh an
+    # `ocade auth add carcc` must also populate providers.carcc so the
+    # 401-recovery path (resolve_carcc_runtime_credentials) can refresh an
     # invoke JWT when the token expires. If this mirror is missing, recovery
-    # raises "Ocade is not logged into Nous Portal" and the agent dies.
-    singleton = payload["providers"]["nous"]
+    # raises "Ocade is not logged into CARCC Portal" and the agent dies.
+    singleton = payload["providers"]["carcc"]
     assert singleton["access_token"] == token
     assert singleton["refresh_token"] == "refresh-token"
     assert singleton["agent_key"] == token
@@ -485,16 +485,16 @@ def test_auth_add_nous_oauth_persists_pool_entry(tmp_path, monkeypatch):
     assert singleton["inference_base_url"] == "https://inference.example.com/v1"
 
 
-def test_auth_add_nous_oauth_honors_custom_label(tmp_path, monkeypatch):
-    """`ocade auth add nous --type oauth --label <name>` must preserve the
+def test_auth_add_carcc_oauth_honors_custom_label(tmp_path, monkeypatch):
+    """`ocade auth add carcc --type oauth --label <name>` must preserve the
     custom label end-to-end — it was silently dropped in the first cut of the
-    persist_nous_credentials helper because `--label` wasn't threaded through.
+    persist_carcc_credentials helper because `--label` wasn't threaded through.
     """
     monkeypatch.setenv("OCADE_HOME", str(tmp_path / "ocade"))
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
-    token = _jwt_with_email("nous@example.com")
+    token = _jwt_with_email("carcc@example.com")
     monkeypatch.setattr(
-        "ocade_cli.auth._nous_device_code_login",
+        "ocade_cli.auth._carcc_device_code_login",
         lambda **kwargs: {
             "portal_base_url": "https://portal.example.com",
             "inference_base_url": "https://inference.example.com/v1",
@@ -519,10 +519,10 @@ def test_auth_add_nous_oauth_honors_custom_label(tmp_path, monkeypatch):
     from ocade_cli.auth_commands import auth_add_command
 
     class _Args:
-        provider = "nous"
+        provider = "carcc"
         auth_type = "oauth"
         api_key = None
-        label = "my-nous"
+        label = "my-carcc"
         portal_url = None
         inference_url = None
         client_id = None
@@ -537,13 +537,13 @@ def test_auth_add_nous_oauth_honors_custom_label(tmp_path, monkeypatch):
     payload = json.loads((tmp_path / "ocade" / "auth.json").read_text())
 
     # Custom label reaches the pool entry …
-    pool_entry = payload["credential_pool"]["nous"][0]
+    pool_entry = payload["credential_pool"]["carcc"][0]
     assert pool_entry["source"] == "device_code"
-    assert pool_entry["label"] == "my-nous"
+    assert pool_entry["label"] == "my-carcc"
 
-    # … and survives in providers.nous so a subsequent load_pool() re-seeds
+    # … and survives in providers.carcc so a subsequent load_pool() re-seeds
     # it without reverting to the auto-derived fingerprint.
-    assert payload["providers"]["nous"]["label"] == "my-nous"
+    assert payload["providers"]["carcc"]["label"] == "my-carcc"
 
 
 def test_auth_add_codex_oauth_keeps_distinct_pool_accounts(tmp_path, monkeypatch):

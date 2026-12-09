@@ -381,7 +381,7 @@ test('falls back to a CLOUD registry primary when the v1 mode is local', () => {
         label: 'Ocade Cloud',
         url: 'https://agent.ocade.cloud',
         authMode: 'oauth',
-        org: 'nous'
+        org: 'carcc'
       }
     ])
   })
@@ -389,7 +389,7 @@ test('falls back to a CLOUD registry primary when the v1 mode is local', () => {
   assert.equal(route?.kind, 'cloud')
   assert.equal(route?.source, 'registry')
   assert.equal((route as any)?.authMode, 'oauth')
-  assert.equal((route as any)?.org, 'nous')
+  assert.equal((route as any)?.org, 'carcc')
 })
 
 test('falls back to an SSH registry primary when the v1 mode is local', () => {

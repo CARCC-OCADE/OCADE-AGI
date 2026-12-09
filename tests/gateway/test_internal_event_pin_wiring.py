@@ -626,7 +626,7 @@ class _TurnAgent:
     "runtime, global_model, expected_model",
     [
         ({"api_key": "fake", "provider": "openrouter"}, "default/model", "chan/model"),
-        ({"api_key": "fake", "provider": "nous", "base_url": _WELCOME}, "nous/welcome", "nous/welcome"),
+        ({"api_key": "fake", "provider": "carcc", "base_url": _WELCOME}, "nous/welcome", "nous/welcome"),
     ],
     ids=["named-channel-model", "welcome-host-pins-over-channel-model"],
 )

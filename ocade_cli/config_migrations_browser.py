@@ -85,7 +85,7 @@ _BACKEND_REASONS = {
     "agent-browser": "agent-browser left Ocade; browser_exec is the browser now",
     "camofox": "Camofox is now the camofox plugin (`ocade plugins install camofox`)",
     "local": "browser_exec launches Ocade's packaged Chromium itself (browser.cloud_provider: local)",
-    **dict.fromkeys(("browserbase", "firecrawl", "nous"),
+    **dict.fromkeys(("browserbase", "firecrawl", "carcc"),
                     "a cloud browser is chosen with browser.cloud_provider (`ocade tools` → Browser Automation)"),
 }
 

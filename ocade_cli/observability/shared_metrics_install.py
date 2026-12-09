@@ -199,7 +199,7 @@ def local_model_provider_used(config: dict[str, Any]) -> str:
 
 
 def install_hosting() -> str:
-    """``nous_cloud`` when the hosting platform says so (``OCADE_HOSTING``), else ``self_hosted``.
+    """``carcc_cloud`` when the hosting platform says so (``OCADE_HOSTING``), else ``self_hosted``.
     The variable's raw value is never recorded."""
     import os
 

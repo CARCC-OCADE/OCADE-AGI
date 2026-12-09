@@ -331,7 +331,7 @@ def test_a_truncated_reply_ends_the_episode_before_its_continuation(endpoint, fa
 
 
 @pytest.mark.parametrize("provider,source", [
-    ("anthropic", "manual:ocade_pkce"), ("anthropic", "claude_code"), ("openai-codex", "device_code"), ("nous", "device_code"),
+    ("anthropic", "manual:ocade_pkce"), ("anthropic", "claude_code"), ("openai-codex", "device_code"), ("carcc", "device_code"),
 ])
 def test_a_capped_refresh_never_reaches_the_post_on_any_provider_branch(
     provider, source, fake_pool_store, monkeypatch, tmp_path,

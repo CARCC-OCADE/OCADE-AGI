@@ -306,7 +306,7 @@ class TestIsFreeTierModel:
                 }
             },
         )
-        # The agent holds the /v1-suffixed URL (DEFAULT_NOUS_INFERENCE_URL) —
+        # The agent holds the /v1-suffixed URL (DEFAULT_CARCC_INFERENCE_URL) —
         # the helper must normalize it down to the picker's cache key.
         base = "https://inference-api.nousresearch.com/v1"
         assert is_free_tier_model("some/zero-priced", base) is True
@@ -316,7 +316,7 @@ class TestIsFreeTierModel:
         assert is_free_tier_model("some/zero-priced", "https://inference-api.nousresearch.com/") is True
         assert is_free_tier_model("some/zero-priced", "https://inference-api.nousresearch.com/v1/") is True
 
-    def test_nous_welcome_host_is_free_without_pricing(self, monkeypatch):
+    def test_carcc_welcome_host_is_free_without_pricing(self, monkeypatch):
         """Anything the welcome host serves is the free tier, with no pricing lookup: the portal seeds
         paid_access=False for a free-tier identity ($0 by design), and that must never raise
         credits.depleted ("run /topup") on a surface that cannot top up."""
@@ -327,7 +327,7 @@ class TestIsFreeTierModel:
         assert is_free_tier_model("nous/welcome", "https://welcome-api.nousresearch.com/v1") is True
         assert is_free_tier_model("some/other", "https://welcome-api.nousresearch.com") is True
 
-    def test_paid_nous_host_still_needs_pricing_evidence(self, monkeypatch):
+    def test_paid_carcc_host_still_needs_pricing_evidence(self, monkeypatch):
         """The free-tier rule is the host, not the model name: the paid inference host can serve
         nous/welcome to a named account, and a depleted named account still sees the notice."""
         from agent.credits_tracker import is_free_tier_model

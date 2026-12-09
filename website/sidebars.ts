@@ -704,7 +704,7 @@ const sidebars: SidebarsConfig = {
       collapsed: true,
       items: [
         'integrations/index',
-        'integrations/nous-portal',
+        'integrations/carcc-portal',
         'integrations/providers',
         'integrations/buzz',
         'integrations/nemo-relay',
@@ -720,7 +720,7 @@ const sidebars: SidebarsConfig = {
       label: 'Guides & Tutorials',
       collapsed: true,
       items: [
-        'guides/run-ocade-with-nous-portal',
+        'guides/run-ocade-with-carcc-portal',
         'guides/tips',
         'guides/secure-ocade-on-a-work-machine',
         'guides/local-llm-on-mac',

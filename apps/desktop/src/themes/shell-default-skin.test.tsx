@@ -39,8 +39,8 @@ it('paints the redesign in its own palette until the user picks a skin, without 
   expect(seen?.defaultThemeName).toBe('portal')
 
   act(() => $shellChoice.set(false))
-  expect(seen?.themeName).toBe('nous')
-  expect(seen?.defaultThemeName).toBe('nous')
+  expect(seen?.themeName).toBe('carcc')
+  expect(seen?.defaultThemeName).toBe('carcc')
 
   act(() => $shellChoice.set(true))
   expect(seen?.themeName).toBe('portal')
@@ -54,7 +54,7 @@ it('keeps an explicit pick in both shells', () => {
 
   act(() => $shellChoice.set(false))
   expect(seen?.themeName).toBe('everforest')
-  expect(seen?.defaultThemeName).toBe('nous')
+  expect(seen?.defaultThemeName).toBe('carcc')
 })
 
 it("lists exactly main's skins, in main's order, in classic and adds Portal only in the redesign", () => {
@@ -63,12 +63,12 @@ it("lists exactly main's skins, in main's order, in classic and adds Portal only
 
   act(() => $shellChoice.set(false))
   expect(seen?.availableThemes.map(theme => theme.name)).toEqual([
-    'nous',
+    'carcc',
     'github',
     'catppuccin',
     'everforest',
     'solarized',
-    'nous-alt',
+    'carcc-alt',
     'classic',
     'midnight',
     'ember',
@@ -85,7 +85,7 @@ it('paints a Portal pick as the classic default in classic and restores it with 
   const stored = window.localStorage.getItem(SKIN_KEY)
 
   act(() => $shellChoice.set(false))
-  expect(seen?.themeName).toBe('nous')
+  expect(seen?.themeName).toBe('carcc')
   expect(window.localStorage.getItem(SKIN_KEY)).toBe(stored)
 
   act(() => $shellChoice.set(true))
@@ -96,5 +96,5 @@ it('refuses the Portal skin as an explicit classic pick', () => {
   $shellChoice.set(false)
   mount()
   act(() => seen?.setTheme('portal'))
-  expect(seen?.themeName).toBe('nous')
+  expect(seen?.themeName).toBe('carcc')
 })

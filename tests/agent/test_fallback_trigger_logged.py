@@ -18,7 +18,7 @@ from agent.turn_retry_state import TurnRetryState
 def _agent(switches: bool) -> MagicMock:
     agent = MagicMock()
     agent.log_prefix, agent.quiet_mode, agent.api_mode = "", True, "chat_completions"
-    agent.provider, agent.model = "nous", "anthropic/claude-opus-5.5"
+    agent.provider, agent.model = "carcc", "anthropic/claude-opus-5.5"
     agent._fallback_chain, agent._fallback_index = [{"provider": "custom", "model": "fb"}], 0
     agent._try_activate_fallback.return_value = switches
     return agent
@@ -67,22 +67,22 @@ def test_content_filter_stream_fallback_names_reason_and_logs(caplog):
     assert _switch_lines(caplog) == ["Content filter terminated the stream — switched to fallback"]
 
 
-def test_nous_rate_guard_fallback_logs(monkeypatch, caplog):
-    from agent import nous_rate_guard
-    from agent.turn_api_call import nous_rate_limit_guard
+def test_carcc_rate_guard_fallback_logs(monkeypatch, caplog):
+    from agent import carcc_rate_guard
+    from agent.turn_api_call import carcc_rate_limit_guard
 
-    monkeypatch.setattr(nous_rate_guard, "active_nous_cooldown", lambda **kw: nous_rate_guard.NousCooldown(time.time() + 600))
+    monkeypatch.setattr(carcc_rate_guard, "active_carcc_cooldown", lambda **kw: carcc_rate_guard.CarccCooldown(time.time() + 600))
     monkeypatch.setattr("ocade_cli.anon_auth.is_anonymous_agent", lambda agent: False)
     monkeypatch.setattr("ocade_cli.anon_auth.apply_model_switch", lambda agent: None)
     monkeypatch.setattr("agent.conversation_loop._arm_fallback_restart", lambda *a: "sys")
     agent = _agent(switches=True)
     with caplog.at_level(logging.WARNING, logger="agent.conversation_loop"):
-        verdict = nous_rate_limit_guard(
+        verdict = carcc_rate_limit_guard(
             agent, _retry=TurnRetryState(), api_messages=[], messages=[], conversation_history=[],
             active_system_prompt="system", retry_count=0, compression_attempts=0, api_call_count=0,
         )
     assert verdict.action == "break"
-    assert len(_switch_lines(caplog)) == 1 and _switch_lines(caplog)[0].startswith("Nous rate limit recorded")
+    assert len(_switch_lines(caplog)) == 1 and _switch_lines(caplog)[0].startswith("CARCC rate limit recorded")
 
 
 def test_codex_app_server_fallback_logs_its_trigger(caplog):

@@ -163,7 +163,7 @@ describe('gateway `error` event → error card + toast', () => {
   })
 })
 
-// One credits toast per key stands for every chat that raised it; a chat leaving the Nous route
+// One credits toast per key stands for every chat that raised it; a chat leaving the CARCC route
 // (`notification.clear` with `scope: 'session'`, agent/credits_tracker.py clear_off_route_notices)
 // withdraws only its own claim.
 describe('credits notice shared across sessions', () => {
@@ -216,7 +216,7 @@ describe('credits notice shared across sessions', () => {
     expect(depletedToasts()).toHaveLength(0)
   })
 
-  it('keeps the toast when one chat leaves Nous while another still raised it', () => {
+  it('keeps the toast when one chat leaves CARCC while another still raised it', () => {
     handleStatusEvent(frame('notification.show', 'sess-a', DEPLETED))
     handleStatusEvent(frame('notification.show', 'sess-b', DEPLETED))
     expect(depletedToasts()).toHaveLength(1)

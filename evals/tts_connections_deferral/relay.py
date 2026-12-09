@@ -4,7 +4,7 @@
     relay.py <unix socket path> <log.jsonl>
 
 Listens on a unix socket that the battery binds into each bubblewrap sandbox. Forwards
-``/v1/...`` requests to the Nous inference host over TLS and adds the agent key itself (read
+``/v1/...`` requests to the CARCC inference host over TLS and adds the agent key itself (read
 fresh from ``$OCADE_HOME/auth.json`` per request), so the key never enters a cell. Anything
 else is refused. One JSON line per request goes to the log: that file is the record of every
 outbound call a battery made.
@@ -27,9 +27,9 @@ _lock = threading.Lock()
 
 
 def _upstream():
-    nous = json.loads(AUTH.read_text(encoding="utf-8"))["providers"]["nous"]
-    url = urlsplit(nous["inference_base_url"])
-    return url.hostname, nous["agent_key"]
+    carcc = json.loads(AUTH.read_text(encoding="utf-8"))["providers"]["carcc"]
+    url = urlsplit(carcc["inference_base_url"])
+    return url.hostname, carcc["agent_key"]
 
 
 class Handler(BaseHTTPRequestHandler):

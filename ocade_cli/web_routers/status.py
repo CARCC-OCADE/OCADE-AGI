@@ -465,14 +465,14 @@ def _auth_gate_status() -> dict[str, Any]:
             "auth_flows": auth_flows, "peer_access": peer_access}
 
 
-def _nous_session_validity() -> str:
-    """Nous bootstrap-session validity for the NAS health sweep: a hosted agent whose Nous
+def _carcc_session_validity() -> str:
+    """CARCC bootstrap-session validity for the NAS health sweep: a hosted agent whose CARCC
     auth dies terminally looks HEALTHY to every liveness probe yet every inference turn
     fails, and this is the ONLY signal that surfaces it (local auth-store state, no token
     needed). Best-effort: never let auth classification break the probe."""
     try:
-        from ocade_cli.auth import get_nous_session_validity
-        return get_nous_session_validity()
+        from ocade_cli.auth import get_carcc_session_validity
+        return get_carcc_session_validity()
     except Exception:
         return "unknown"
 
@@ -540,11 +540,11 @@ def _status_local_reads() -> dict[str, Any]:
     return {"version": get_version_info().base_version, "config_version": current_ver,
             "latest_config_version": latest_ver,
             "can_update_ocade": not _dashboard_local_update_managed_externally(),
-            "nous_session_valid": _nous_session_validity()}
+            "carcc_session_valid": _carcc_session_validity()}
 
 
 #: What the Portal stamps on every agent it runs (``OCADE_HOSTING``).
-_NOUS_CLOUD_HOSTING = "nous_cloud"
+_CARCC_CLOUD_HOSTING = "carcc_cloud"
 
 
 def _hosted_webapp_move() -> Optional[dict[str, Optional[str]]]:
@@ -557,7 +557,7 @@ def _hosted_webapp_move() -> Optional[dict[str, Optional[str]]]:
     stamp, or the hosted ``/opt/data`` layout with the Webapp the Portal seeds: the Docker image
     shares that layout, so there the layout alone says nothing."""
     # health: allow HX002 -- read-only deployment stamp the Portal sets on its agents, not a setting; DigitalOcean agents keep their home outside /opt/data, so nothing else marks them
-    stamped = os.environ.get("OCADE_HOSTING", "").strip() == _NOUS_CLOUD_HOSTING
+    stamped = os.environ.get("OCADE_HOSTING", "").strip() == _CARCC_CLOUD_HOSTING
     if not stamped and not _default_ocade_root_is_opt_data():
         return None
     from ocade_cli import webapp_access
@@ -687,7 +687,7 @@ async def get_status(profile: Optional[str] = None,
             "gateway_drainable": derive_gateway_drainable(
                 gateway_running=gateway_running, gateway_state=gateway_state),
             "restart_drain_timeout": restart_drain_timeout, "active_sessions": active_sessions,
-            **auth, "nous_session_valid": local["nous_session_valid"]}
+            **auth, "carcc_session_valid": local["carcc_session_valid"]}
 
         # Stable per-install identity (first call may touch disk). Omitted (not null) when
         # unpersistable so older-client behavior and the no-identity fallback stay identical.
@@ -909,7 +909,7 @@ async def update_learning_node(body: LearningNodeEdit, profile: Optional[str] = 
         body.profile or profile, lambda: edit_node(body.id, body.content), 400, "edit failed")
 
 
-# Portal — Nous Portal auth + Tool Gateway routing status (read-only).
+# Portal — CARCC Portal auth + Tool Gateway routing status (read-only).
 
 
 @router.get("/api/portal")
@@ -921,7 +921,7 @@ async def get_portal_status(profile: Optional[str] = None):
 
 @router.get("/api/cloud/agents")
 async def list_cloud_agents(org: Optional[str] = None, profile: Optional[str] = None):
-    """The signed-in Nous account's Ocade Cloud agents, for a client with no portal session of its
+    """The signed-in CARCC account's Ocade Cloud agents, for a client with no portal session of its
     own (the Webapp's browser tab): ``ocade_cli.cloud_agents``."""
     from ocade_cli.cloud_agents import CloudAgentsError, discover
     try:
@@ -931,8 +931,8 @@ async def list_cloud_agents(org: Optional[str] = None, profile: Optional[str] = 
 
 
 def _feature_state(feat) -> str:
-    if getattr(feat, "managed_by_nous", False):
-        return "via Nous Portal"
+    if getattr(feat, "managed_by_carcc", False):
+        return "via CARCC Portal"
     if getattr(feat, "active", False):
         return getattr(feat, "current_provider", None) or "active"
     return "not configured"
@@ -942,16 +942,16 @@ def _get_portal_status_sync():
     cfg = load_config() or {}
     auth: dict[str, Any] = {}
     try:
-        from ocade_cli.auth import get_nous_auth_status_local
+        from ocade_cli.auth import get_carcc_auth_status_local
         # Refresh-free snapshot so polling never performs an OAuth refresh.
-        auth = get_nous_auth_status_local() or {}
+        auth = get_carcc_auth_status_local() or {}
     except Exception:
         auth = {}
 
     features = []
     try:
-        from ocade_cli.nous_subscription import get_nous_subscription_features
-        feats = get_nous_subscription_features(cfg)
+        from ocade_cli.carcc_subscription import get_carcc_subscription_features
+        feats = get_carcc_subscription_features(cfg)
         if feats is not None:
             features = [{"label": getattr(feat, "label", ""), "state": _feature_state(feat)}
                         for feat in feats.items()]
@@ -992,7 +992,7 @@ async def run_config_migrate(profile: Optional[str] = None):
 async def run_debug_share_endpoint(body: DebugShareRequest | None = None,
                                    profile: Optional[str] = None):
     """Upload the allowlisted public debug summary (no log text; full logs only via
-    ``ocade debug share --nous``) and return the paste URL; refused (400) unless the body
+    ``ocade debug share --carcc``) and return the paste URL; refused (400) unless the body
     carries ``consent: true`` from a user confirmation. Synchronous,
     unlike the other diagnostics actions: the point is the shareable URLs, returned as a
     structured payload the dashboard renders as copyable links."""

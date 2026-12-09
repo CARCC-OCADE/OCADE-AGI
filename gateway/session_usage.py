@@ -304,33 +304,33 @@ async def account_usage(connection, ref, params):
     """``session.account_usage {session_id}``: the CLI's /usage account blocks for the route this
     session runs (``_session_runtime``: its agent's, else the one its next turn resolves, so
     ``provider: auto`` is the saved login), fetched off the loop in the owning profile's scope:
-    the provider's plan limits, then the Nous section whenever Nous is signed in (``nous_usage_view``), with
-    the same read's dollar model on a Nous route (``nous_usage``: the classic CLI's two-bar block)."""
+    the provider's plan limits, then the CARCC section whenever CARCC is signed in (``carcc_usage_view``), with
+    the same read's dollar model on a CARCC route (``carcc_usage``: the classic CLI's two-bar block)."""
     import asyncio
     from agent.account_usage import account_limit_lines
-    from agent.account_usage_nous import nous_usage_view
+    from agent.account_usage_carcc import carcc_usage_view
     from agent.billing_usage import usage_model_wire
-    from agent.billing_links import is_nous_inference_route
+    from agent.billing_links import is_carcc_inference_route
     from gateway.session_authorities import owner_scope
     from gateway.session_llm_oneshot import _session_runtime
     from ocade_cli.auth import AuthError
     await connection.authority.resolve(connection.actor, ref)
     authority = connection.authority
     runtime = _session_runtime(authority, ref)
-    credits_state = getattr(authority.agent(ref), "_credits_state", None)  # the last reply's Nous gauges
+    credits_state = getattr(authority.agent(ref), "_credits_state", None)  # the last reply's CARCC gauges
 
     def fetch():
         with owner_scope(authority):
             try:
                 route = runtime() or {}
-            except AuthError:  # signed out: no route to report limits or a Nous balance for
+            except AuthError:  # signed out: no route to report limits or a CARCC balance for
                 route = {}
             provider, base_url = route.get("provider") or "", route.get("base_url") or ""
             lines = account_limit_lines(provider, base_url=base_url or None, api_key=route.get("api_key"))
-            nous_route = is_nous_inference_route(provider, base_url)
-            nous, usage = nous_usage_view(nous_route=nous_route, credits_state=credits_state)
+            carcc_route = is_carcc_inference_route(provider, base_url)
+            carcc, usage = carcc_usage_view(carcc_route=carcc_route, credits_state=credits_state)
         dollars = usage_model_wire(usage)
-        return {"lines": lines, "nous_lines": nous, "nous_route": nous_route} | ({"nous_usage": dollars} if dollars else {})
+        return {"lines": lines, "carcc_lines": carcc, "carcc_route": carcc_route} | ({"carcc_usage": dollars} if dollars else {})
     return await asyncio.to_thread(fetch)
 
 

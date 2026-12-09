@@ -30,7 +30,7 @@ def _upstream_bundle(monkeypatch, skill_md=SAFE_SKILL_MD):
 
 
 @pytest.mark.parametrize("upstream", [True, False])
-def test_install_panel_names_upstream_repo_and_drops_nous_wording(monkeypatch, upstream):
+def test_install_panel_names_upstream_repo_and_drops_carcc_wording(monkeypatch, upstream):
     from ocade_cli import skills_hub as hub_cli
     from tools.skills_hub_models import SkillBundle
 

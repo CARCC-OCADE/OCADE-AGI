@@ -24,7 +24,7 @@ def _history_row(row, owner):
 
 
 def _owner_user(row):
-    """The row's owner identity; main's Desktop Nous-account label is not one (see validate_legacy_row)."""
+    """The row's owner identity; main's Desktop CARCC-account label is not one (see validate_legacy_row)."""
     return None if legacy_account_label(dict(row)) else row['user_id']
 
 

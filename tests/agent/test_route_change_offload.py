@@ -75,7 +75,7 @@ def test_fallback_first_request_offloads_old_tool_output():
         return _stop_response()
 
     def activate_fallback(**_kw):
-        agent.provider, agent.base_url, agent.model = "nous", "https://inference.nous.example/v1", "test/fallback"
+        agent.provider, agent.base_url, agent.model = "carcc", "https://inference.nous.example/v1", "test/fallback"
         return True
 
     agent.client.chat.completions.create.side_effect = create

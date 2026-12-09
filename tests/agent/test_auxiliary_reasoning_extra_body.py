@@ -12,16 +12,16 @@ from agent.auxiliary_reasoning_floor import _FLOORED_ROUTES
 from agent.title_generator import _TITLE_RESPONSE_FORMAT
 
 
-def _mock_nous_mandatory_caps(monkeypatch, model: str) -> None:
+def _mock_carcc_mandatory_caps(monkeypatch, model: str) -> None:
     monkeypatch.setattr(
-        "ocade_cli.models_reasoning_caps.nous_model_reasoning_capabilities",
+        "ocade_cli.models_reasoning_caps.carcc_model_reasoning_capabilities",
         lambda m: {"supports_reasoning": True, "supported_efforts": ["xhigh", "high", "medium", "low"], "mandatory": True}
         if m == model else None,
     )
 
 
-def test_title_generation_on_mandatory_nous_model_drops_task_extra_body_reasoning_effort(monkeypatch):
-    _mock_nous_mandatory_caps(monkeypatch, "google/gemini-4-neon")
+def test_title_generation_on_mandatory_carcc_model_drops_task_extra_body_reasoning_effort(monkeypatch):
+    _mock_carcc_mandatory_caps(monkeypatch, "google/gemini-4-neon")
     monkeypatch.setattr(
         aux, "_get_auxiliary_task_config",
         lambda _task: {"provider": "auto", "model": "", "extra_body": {"reasoning_effort": "xhigh"}},
@@ -30,7 +30,7 @@ def test_title_generation_on_mandatory_nous_model_drops_task_extra_body_reasonin
     extra_body = aux._get_task_extra_body("title_generation")
     extra_body["response_format"] = _TITLE_RESPONSE_FORMAT
     kwargs = aux._build_call_kwargs(
-        provider="nous",
+        provider="carcc",
         model="google/gemini-4-neon",
         messages=[{"role": "user", "content": "Summarize this thread"}],
         max_tokens=512,
@@ -144,7 +144,7 @@ def test_floored_custom_route_still_drops_caller_extra_body_reasoning(monkeypatc
     "provider,model,base_url,expected_top,expected_extra",
     [
         (
-            "nous",
+            "carcc",
             "google/gemini-4-neon",
             "https://inference-api.nousresearch.com/v1",
             None,
@@ -172,7 +172,7 @@ def test_floored_custom_route_still_drops_caller_extra_body_reasoning(monkeypatc
             None,
         ),
     ],
-    ids=["nous", "custom", "no-profile", "gemini"],
+    ids=["carcc", "custom", "no-profile", "gemini"],
 )
 def test_explicit_enabled_reasoning_config_drops_conflicting_extra_body_reasoning_effort(
     provider, model, base_url, expected_top, expected_extra,
@@ -223,8 +223,8 @@ def test_inherited_custom_endpoint_extra_body_reasoning_effort_does_not_conflict
 
 
 def test_no_reasoning_config_preserves_explicit_extra_body_controls():
-    nous_kwargs = aux._build_call_kwargs(
-        provider="nous",
+    carcc_kwargs = aux._build_call_kwargs(
+        provider="carcc",
         model="google/gemini-4-neon",
         messages=[{"role": "user", "content": "hi"}],
         extra_body={"reasoning_effort": "xhigh"},
@@ -232,8 +232,8 @@ def test_no_reasoning_config_preserves_explicit_extra_body_controls():
         base_url="https://inference-api.nousresearch.com/v1",
         task="compression",
     )
-    assert nous_kwargs["extra_body"]["reasoning_effort"] == "xhigh"
-    assert "reasoning" not in nous_kwargs["extra_body"]
+    assert carcc_kwargs["extra_body"]["reasoning_effort"] == "xhigh"
+    assert "reasoning" not in carcc_kwargs["extra_body"]
 
     deepseek_kwargs = aux._build_call_kwargs(
         provider="deepseek",

@@ -553,7 +553,7 @@ def test_unavailable_provider_notice_is_a_warning_and_never_compaction_progress(
     events = []
     agent.status_callback = lambda kind, msg: events.append((kind, msg))
     with patch("agent.auxiliary_client._resolve_task_provider_model",
-               return_value=("nous", None, None, None, None)), \
+               return_value=("carcc", None, None, None, None)), \
          patch("agent.auxiliary_client.get_text_auxiliary_client", return_value=(None, None)), \
          patch("agent.auxiliary_client._try_configured_fallback_for_unavailable_client",
                return_value=(None, None, "")):
@@ -561,7 +561,7 @@ def test_unavailable_provider_notice_is_a_warning_and_never_compaction_progress(
     agent._replay_compression_warning()
 
     assert [kind for kind, _ in events] == ["warn", "lifecycle"]
-    assert "provider 'nous' is unavailable" in events[0][1]
+    assert "provider 'carcc' is unavailable" in events[0][1]
     assert "compacting" not in [compaction_status_kind(kind, msg) for kind, msg in events]
 
 

@@ -35,12 +35,12 @@ let container: HTMLDivElement;
 let root: Root;
 
 const provider = {
-  cli_command: "ocade login nous",
+  cli_command: "ocade login carcc",
   disconnectable: true,
-  docs_url: "https://example.com/nous",
+  docs_url: "https://example.com/carcc",
   flow: "device_code" as const,
-  id: "nous",
-  name: "Nous Portal",
+  id: "carcc",
+  name: "CARCC Portal",
   status: { logged_in: false },
 };
 

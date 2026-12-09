@@ -123,7 +123,7 @@ export const esOverrides = {
       showAllMatches: 'Mostrar todas las coincidencias',
       segmentNoMatch: (segment: string) => `No hay coincidencias en ${segment}, así que se muestran todas.`,
       freeTierNote: 'Las conexiones se quedan en este equipo hasta que inicies sesión.',
-      signInLine: 'Inicia sesión en Nous para usar las apps administradas.',
+      signInLine: 'Inicia sesión en CARCC para usar las apps administradas.',
       signIn: 'Iniciar sesión',
       managedUnavailable: 'Las apps administradas aún no están disponibles para esta cuenta.',
       writeFailed: 'No se guardó ese cambio.',
@@ -131,7 +131,7 @@ export const esOverrides = {
       disconnectNoAccount:
         'OCADE no tiene ninguna cuenta que desconectar aquí. Actualiza la página e inténtalo de nuevo.',
       disconnectRefused:
-        'Nous no pudo quitar este inicio de sesión ahora. Desactiva la app con el interruptor o inténtalo más tarde.'
+        'CARCC no pudo quitar este inicio de sesión ahora. Desactiva la app con el interruptor o inténtalo más tarde.'
     },
     add: {
       action: 'Añadir el tuyo',
@@ -177,7 +177,7 @@ export const esOverrides = {
       appSwitch: (name: string) => `OCADE puede usar ${name}`,
       providedByPlugin: (plugin: string) => `Proporcionado por el plugin ${plugin}`,
       openPlugins: 'Abrir la pestaña Plugins',
-      nousLine: 'Las apps de Nous siguen a tu cuenta, no al perfil.',
+      carccLine: 'Las apps de CARCC siguen a tu cuenta, no al perfil.',
       rulesReadOnly: 'Las reglas no se pueden cambiar ahora.',
       rulesAppOff: (name: string) => `Activa ${name} para cambiar sus herramientas.`,
       rulesSignIn: 'Inicia sesión para cambiar lo que OCADE puede hacer aquí.',
@@ -234,7 +234,7 @@ export const esOverrides = {
       remove: 'Quitar',
       offTitle: (name: string) => `${name} está desactivado.`,
       offBody: 'Actívalo con el interruptor de arriba para leer las herramientas que incluye.',
-      signedOutTitle: 'Inicia sesión en Nous para leer la lista de herramientas.',
+      signedOutTitle: 'Inicia sesión en CARCC para leer la lista de herramientas.',
       signedOutBody: 'Tus servidores en este equipo no se ven afectados.',
       conflictTitle: 'Alguien cambió esta regla mientras la editabas.',
       conflictBody: (theyOff: number, theyOn: number) => {
@@ -518,9 +518,9 @@ export const esOverrides = {
   },
   ...esNotices,
   sendDiagnostics: {
-    title: 'Enviar diagnóstico a Nous',
+    title: 'Enviar diagnóstico a CARCC',
     privacyNotice:
-      'Esto sube un paquete de depuración a un almacenamiento interno de Nous (no a un sitio público). Incluye información del sistema (SO, versiones, proveedor y qué claves API están configuradas, nunca las claves en sí) y los registros completos del agente, del gateway y de la app de escritorio (hasta 512 KB cada uno), que probablemente contengan contenido de conversaciones, salidas de herramientas y rutas de archivos. Los secretos se ocultan antes de subirlo. Solo el personal de Nous y los moderadores autorizados de Discord pueden ver el paquete, que se elimina automáticamente a los 14 días.',
+      'Esto sube un paquete de depuración a un almacenamiento interno de CARCC (no a un sitio público). Incluye información del sistema (SO, versiones, proveedor y qué claves API están configuradas, nunca las claves en sí) y los registros completos del agente, del gateway y de la app de escritorio (hasta 512 KB cada uno), que probablemente contengan contenido de conversaciones, salidas de herramientas y rutas de archivos. Los secretos se ocultan antes de subirlo. Solo el personal de CARCC y los moderadores autorizados de Discord pueden ver el paquete, que se elimina automáticamente a los 14 días.',
     upload: 'Subir',
     uploading: 'Subiendo…',
     cancel: 'Cancelar',
@@ -532,11 +532,11 @@ export const esOverrides = {
       'Tu paquete se subió de forma privada. Comparte el enlace de abajo en tu hilo de soporte para que el equipo pueda ver tus registros.',
     failedTitle: 'Error al subir',
     failedHint:
-      'También puedes ejecutar `ocade debug share --nous` desde una terminal, o `ocade debug share --local` para mostrar el informe sin subirlo.',
+      'También puedes ejecutar `ocade debug share --carcc` desde una terminal, o `ocade debug share --local` para mostrar el informe sin subirlo.',
     handoffLead: 'Continúa la conversación en:',
     links: {
       github: 'Issues de GitHub',
-      portal: 'Soporte de Nous Portal',
+      portal: 'Soporte de CARCC Portal',
       discord: 'Discord'
     }
   },
@@ -854,7 +854,7 @@ export const esOverrides = {
           `${name} está instalado, pero necesita una clave para funcionar: ${vars}. Añádela ahora o las herramientas del plugin fallarán.`,
         verified: 'Verificado',
         unverified: 'Sin verificar',
-        reviewedByNous: 'Revisado por Nous.',
+        reviewedByCarcc: 'Revisado por CARCC.',
         installsAndEnables: profile => `Se instala para ${profile} y se activa al momento.`,
         installsOnly: profile => `Se instala para ${profile}.`,
         advanced: 'Avanzado',
@@ -1759,7 +1759,7 @@ export const esOverrides = {
       cloudLoadingAgents: 'Cargando tus agentes…',
       cloudNoAgents: {
         before: 'No se encontraron agentes en esta cuenta. Crea uno en el ',
-        linkText: 'Portal de Nous',
+        linkText: 'Portal de CARCC',
         after: ', y luego actualiza.'
       },
       cloudRefresh: 'Actualizar',
@@ -1940,13 +1940,13 @@ export const esOverrides = {
       usageLabel: (label: string) => `Uso de ${label}`,
       freeTier: {
         signIn: 'Iniciar sesión',
-        title: 'Estás en el plan gratuito de Nous',
-        message: 'Inicia sesión con una cuenta de Nous para desbloquear más modelos y herramientas.',
+        title: 'Estás en el plan gratuito de CARCC',
+        message: 'Inicia sesión con una cuenta de CARCC para desbloquear más modelos y herramientas.',
         caption:
           'Funciona con nous/welcome, con conectores incluidos. Al iniciar sesión conservas tus conectores y se añaden las herramientas que requieren cuenta y todos los demás modelos.',
-        name: 'Nous · plan gratuito',
+        name: 'CARCC · plan gratuito',
         footnote:
-          'El plan gratuito no tiene saldo ni nada que pagar. El pago y el uso aparecen al iniciar sesión con una cuenta de Nous.',
+          'El plan gratuito no tiene saldo ni nada que pagar. El pago y el uso aparecen al iniciar sesión con una cuenta de CARCC.',
         plan: 'Plan gratuito',
         model: 'Modelo',
         connectors: 'Conectores',
@@ -2062,8 +2062,8 @@ export const esOverrides = {
       state: {
         notice: {
           loggedOut: {
-            title: 'Conecta tu cuenta de Nous',
-            message: 'Inicia sesión con tu cuenta de Nous para ver aquí tu saldo, plan y uso.',
+            title: 'Conecta tu cuenta de CARCC',
+            message: 'Inicia sesión con tu cuenta de CARCC para ver aquí tu saldo, plan y uso.',
             action: 'Iniciar sesión'
           },
           openPortal: 'Abrir el portal ↗',
@@ -2334,16 +2334,16 @@ export const esOverrides = {
       activeBackend: 'Activo',
       activeBackendHint: 'Este es tu backend activo',
       useBackend: 'Usar este backend',
-      nousIncluded: 'Incluido con una suscripción de Nous: inicia sesión con tu cuenta de Nous para activarlo.',
-      nousAuthNeededTitle: 'Inicia sesión con tu cuenta de Nous',
-      nousAuthNeededMessage: (provider: string) =>
-        `${provider} está guardado, pero solo funcionará cuando inicies sesión con tu cuenta de Nous.`,
-      nousAuthSignIn: 'Iniciar sesión',
-      nousAuthDoneTitle: 'Cuenta de Nous conectada',
-      nousAuthDoneMessage: 'Los backends de tu suscripción ya están activos.',
-      nousAuthFailed: 'No se completó el inicio de sesión en Nous',
-      nousAuthFailedMessage: 'Vuelve a intentarlo.',
-      nousAuthTryAgain: 'Reintentar',
+      carccIncluded: 'Incluido con una suscripción de CARCC: inicia sesión con tu cuenta de CARCC para activarlo.',
+      carccAuthNeededTitle: 'Inicia sesión con tu cuenta de CARCC',
+      carccAuthNeededMessage: (provider: string) =>
+        `${provider} está guardado, pero solo funcionará cuando inicies sesión con tu cuenta de CARCC.`,
+      carccAuthSignIn: 'Iniciar sesión',
+      carccAuthDoneTitle: 'Cuenta de CARCC conectada',
+      carccAuthDoneMessage: 'Los backends de tu suscripción ya están activos.',
+      carccAuthFailed: 'No se completó el inicio de sesión en CARCC',
+      carccAuthFailedMessage: 'Vuelve a intentarlo.',
+      carccAuthTryAgain: 'Reintentar',
       noApiKeyRequired: 'No se requiere clave API.',
       postSetupHint: step =>
         `Este backend necesita una instalación única (${step}). Se ejecuta en esta máquina y puede tardar unos minutos.`,
@@ -2439,11 +2439,11 @@ export const esOverrides = {
   },
   skills: {
     inventoryScopeHint:
-      'Las instalaciones corresponden al agente y a la máquina seleccionados. La activación de herramientas y las personalizaciones específicas de cada agente se gestionan en sus ajustes. Las cuentas de conectores alojados se comparten entre los agentes que usan la misma cuenta de Nous.',
+      'Las instalaciones corresponden al agente y a la máquina seleccionados. La activación de herramientas y las personalizaciones específicas de cada agente se gestionan en sus ajustes. Las cuentas de conectores alojados se comparten entre los agentes que usan la misma cuenta de CARCC.',
     agentScopeHint:
       'Los cambios solo se aplican a este agente. Las conversaciones existentes conservan sus herramientas actuales.',
     toolSecretsHint:
-      'Claves API, endpoints y proveedores que usa este agente. Los inicios de sesión de proveedores pueden compartirse entre agentes; las cuentas de conectores alojados se comparten entre los agentes que usan la misma cuenta de Nous.',
+      'Claves API, endpoints y proveedores que usa este agente. Los inicios de sesión de proveedores pueden compartirse entre agentes; las cuentas de conectores alojados se comparten entre los agentes que usan la misma cuenta de CARCC.',
     openAgentSettings: 'Ajustes del perfil',
     openToolLibrary: 'Explorar la biblioteca de herramientas',
     remotePluginHint:
@@ -3064,8 +3064,8 @@ export const esOverrides = {
       qrAlt: (platform: string) => `Código QR del bot compartido de ${platform}`,
       managed: 'Gestionado por Team Gateway',
       managedNote: (platform: string) => `Team Gateway gestiona la mensajería en esta instancia, así que el gateway desactiva la conexión directa de ${platform} en cada inicio. Para usarla junto al relay, define GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true en el entorno del gateway (una conexión directa impide que la instancia escale a cero y puede entregar mensajes dos veces).`,
-      managedIntro: 'Las cuentas de este agente se vinculan desde Nous Portal.',
-      openPortal: 'Vincular cuentas en Nous Portal',
+      managedIntro: 'Las cuentas de este agente se vinculan desde CARCC Portal.',
+      openPortal: 'Vincular cuentas en CARCC Portal',
       noNewAccount: (platform: string) =>
         `El código ya no está activo y no apareció ninguna cuenta nueva. Si tu cuenta de ${platform} no aparece, obtén un código nuevo e inténtalo otra vez.`
     },
@@ -4466,21 +4466,21 @@ export const esOverrides = {
   },
   onboarding: esOnboarding,
   freeTier: {
-    providerRowTitle: 'Nous · plan gratuito',
-    providerRowPitch: 'Inicia sesión con una cuenta de Nous para desbloquear más modelos y herramientas.',
+    providerRowTitle: 'CARCC · plan gratuito',
+    providerRowPitch: 'Inicia sesión con una cuenta de CARCC para desbloquear más modelos y herramientas.',
     readyTitle: 'OCADE está listo.',
     readyCaption: 'Gratis · conectores incluidos',
     begin: 'Empezar',
-    signInInstead: 'Iniciar sesión con una cuenta de Nous',
+    signInInstead: 'Iniciar sesión con una cuenta de CARCC',
     otherProviders: 'Otros proveedores',
-    stripTitle: 'Ya están disponibles la inferencia y los conectores gratuitos de Nous.',
-    stripBody: 'Abre el selector de modelos para probarlos o inicia sesión con una cuenta de Nous.',
+    stripTitle: 'Ya están disponibles la inferencia y los conectores gratuitos de CARCC.',
+    stripBody: 'Abre el selector de modelos para probarlos o inicia sesión con una cuenta de CARCC.',
     openModelPicker: 'Abrir selector de modelos',
     dismiss: 'Descartar',
-    providerName: 'Nous',
-    statusLabel: (model: string) => `Nous · ${model}`,
+    providerName: 'CARCC',
+    statusLabel: (model: string) => `CARCC · ${model}`,
     signIn: 'Iniciar sesión',
-    signInHeading: 'Inicia sesión con una cuenta de Nous para desbloquear más modelos y herramientas.',
+    signInHeading: 'Inicia sesión con una cuenta de CARCC para desbloquear más modelos y herramientas.',
     settingUp: 'Configurando la inferencia gratuita…',
     finishInBrowser: 'Termina en tu navegador',
     doNotShare: 'No compartas este código.',
@@ -4500,39 +4500,39 @@ export const esOverrides = {
     tryAgain: 'Reintentar',
     didNotComplete: 'No se completó el inicio de sesión',
     timedOutHeading: 'Ese enlace de inicio de sesión caducó',
-    timedOutBody: 'Empieza de nuevo cuando quieras. Sigues en el servicio gratuito de Nous.',
+    timedOutBody: 'Empieza de nuevo cuando quieras. Sigues en el servicio gratuito de CARCC.',
     errorBody: 'No se completó el inicio de sesión. Vuelve a intentarlo cuando quieras.',
     busyHeading: 'Ya casi está',
     busyBody: (wait: string) =>
-      `OCADE no pudo terminar de iniciar tu sesión porque el servicio de Nous está ocupado. Vuelve a intentarlo en ${wait}. Mientras tanto, tu sesión sigue aquí.`,
+      `OCADE no pudo terminar de iniciar tu sesión porque el servicio de CARCC está ocupado. Vuelve a intentarlo en ${wait}. Mientras tanto, tu sesión sigue aquí.`,
     unreachableBody:
-      'OCADE no pudo llegar al servicio de Nous para terminar de iniciar tu sesión. Comprueba tu conexión a internet y vuelve a intentarlo. Tu sesión sigue aquí.',
+      'OCADE no pudo llegar al servicio de CARCC para terminar de iniciar tu sesión. Comprueba tu conexión a internet y vuelve a intentarlo. Tu sesión sigue aquí.',
     alreadySignedInHeading: 'Ya has iniciado sesión.',
-    alreadySignedInBody: 'Este OCADE ya tiene la sesión iniciada en una cuenta de Nous.',
+    alreadySignedInBody: 'Este OCADE ya tiene la sesión iniciada en una cuenta de CARCC.',
     offer: {
       heading: 'Sigue adelante con OCADE',
-      body: 'Estás usando el uso gratuito. Si sigues usando OCADE, empezarás a encontrarte con límites. Inicia sesión con una cuenta gratuita de Nous para tener un uso mayor.',
+      body: 'Estás usando el uso gratuito. Si sigues usando OCADE, empezarás a encontrarte con límites. Inicia sesión con una cuenta gratuita de CARCC para tener un uso mayor.',
       signIn: 'Iniciar sesión',
       notNow: 'Ahora no'
     },
     setupFailed: {
       gateClosed:
-        'Esta versión de OCADE no puede iniciarse sin una cuenta de Nous. Inicia sesión o crea una: es gratis y solo lleva un minuto.',
+        'Esta versión de OCADE no puede iniciarse sin una cuenta de CARCC. Inicia sesión o crea una: es gratis y solo lleva un minuto.',
       paused:
         'El uso de OCADE sin iniciar sesión está en pausa por un momento. OCADE seguirá comprobándolo. Iniciar sesión es gratis y te permite empezar ahora mismo.',
       rateLimited: (wait: string) =>
         `Mucha gente está empezando ahora mismo, así que OCADE volverá a intentarlo en ${wait}. Iniciar sesión es gratis y te ahorra la espera.`,
       unreachable:
-        'OCADE no pudo llegar al servicio de Nous. Comprueba tu conexión a internet y pulsa Reintentar. O conecta otro proveedor por ahora.',
+        'OCADE no pudo llegar al servicio de CARCC. Comprueba tu conexión a internet y pulsa Reintentar. O conecta otro proveedor por ahora.',
       serverError:
-        'El servicio de Nous tuvo un fallo. Pulsa Reintentar en un momento o conecta otro proveedor por ahora.',
+        'El servicio de CARCC tuvo un fallo. Pulsa Reintentar en un momento o conecta otro proveedor por ahora.',
       powRequired:
-        'El servidor de Nous pidió una prueba de trabajo, pero tu agente todavía no la implementa. Inicia sesión o crea una cuenta gratuita de Nous para continuar.',
+        'El servidor de CARCC pidió una prueba de trabajo, pero tu agente todavía no la implementa. Inicia sesión o crea una cuenta gratuita de CARCC para continuar.',
       locked:
-        'Esta sesión no puede continuar sin iniciar sesión. Inicia sesión o crea una cuenta gratuita de Nous para seguir.',
+        'Esta sesión no puede continuar sin iniciar sesión. Inicia sesión o crea una cuenta gratuita de CARCC para seguir.',
       generic:
         'OCADE no pudo configurar el acceso gratuito sin iniciar sesión. Iniciar sesión es gratis; también puedes conectar otro proveedor.',
-      signInBelow: 'Iniciar sesión es gratis. Elige Nous abajo.',
+      signInBelow: 'Iniciar sesión es gratis. Elige CARCC abajo.',
       tryAgain: 'Reintentar',
       retrying: 'Reintentando…'
     }
@@ -4550,7 +4550,7 @@ export const esOverrides = {
     localDownloadsHeading: 'Local',
     noAuthenticatedProviders: 'No hay proveedores autenticados.',
     pro: 'Pro',
-    proNeedsSubscription: 'Los modelos Pro necesitan una suscripción de Nous de pago.',
+    proNeedsSubscription: 'Los modelos Pro necesitan una suscripción de CARCC de pago.',
     free: 'Gratis',
     freeTier: 'Nivel gratis',
     priceTitle: 'Precio de entrada / salida por millón de tokens',
@@ -5126,11 +5126,11 @@ export const esOverrides = {
         },
         free_tier_disabled: {
           title: 'Inicia sesión para seguir chateando',
-          body: 'Inicia sesión con una cuenta de Nous para seguir chateando; es gratis.'
+          body: 'Inicia sesión con una cuenta de CARCC para seguir chateando; es gratis.'
         },
         free_tier_rate_limited: {
           title: 'Cupo gratuito agotado',
-          body: 'Se renueva en breve. Inicia sesión con una cuenta de Nous para tener un cupo mayor; es gratis.'
+          body: 'Se renueva en breve. Inicia sesión con una cuenta de CARCC para tener un cupo mayor; es gratis.'
         },
         free_tier_at_capacity: {
           title: 'El nivel gratuito está ocupado',
@@ -5138,11 +5138,11 @@ export const esOverrides = {
         },
         free_tier_model_not_free: {
           title: 'Este modelo requiere iniciar sesión',
-          body: 'Por ahora OCADE usa el modelo gratuito. Inicia sesión con una cuenta de Nous para tener más modelos; es gratis.'
+          body: 'Por ahora OCADE usa el modelo gratuito. Inicia sesión con una cuenta de CARCC para tener más modelos; es gratis.'
         },
         free_tier_route: {
           title: 'Sin acceso al modelo gratuito',
-          body: 'Inicia sesión con una cuenta de Nous (es gratis) o revisa el ajuste NOUS_INFERENCE_BASE_URL.'
+          body: 'Inicia sesión con una cuenta de CARCC (es gratis) o revisa el ajuste CARCC_INFERENCE_BASE_URL.'
         },
         free_tier_outage: {
           title: 'El modelo gratuito tiene problemas',
@@ -5150,7 +5150,7 @@ export const esOverrides = {
         },
         free_tier_refused: {
           title: 'Inicia sesión para seguir chateando',
-          body: 'Iniciar sesión con una cuenta de Nous es gratis.'
+          body: 'Iniciar sesión con una cuenta de CARCC es gratis.'
         },
         usage_window: {
           title: 'Uso incluido agotado',
@@ -5200,7 +5200,7 @@ export const esOverrides = {
       errorOpenOcadeFolderFailed: 'No se pudo abrir la carpeta de OCADE',
       errorUpdateApiKey: 'Actualizar clave API',
       errorSignInAgain: (provider: string) => `Volver a iniciar sesión en ${provider}`,
-      errorSignInFreeTier: 'Iniciar sesión con una cuenta de Nous',
+      errorSignInFreeTier: 'Iniciar sesión con una cuenta de CARCC',
       errorOauthExpired: (provider: string) =>
         `Tu sesión de ${provider} caducó o se revocó. Vuelve a iniciar sesión para seguir chateando.`,
       errorOpenLogs: 'Abrir registros',

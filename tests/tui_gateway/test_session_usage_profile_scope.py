@@ -1,4 +1,4 @@
-"""``session.usage`` fetches Nous credits in the session's profile scope once the process multiplexes (#141859).
+"""``session.usage`` fetches CARCC credits in the session's profile scope once the process multiplexes (#141859).
 
 The credits fetch reads the Portal override and auth. Unscoped, a secondary profile's session read the
 launch profile's (or hit ``UnscopedSecretError``, swallowed fail-open, so the fetch fell back to defaults).
@@ -30,7 +30,7 @@ def two_homes(tmp_path, monkeypatch):
     for home, token in ((root, "tok-launch"), (b, "tok-b")):
         (home / "config.yaml").write_text("{}\n", encoding="utf-8")
         (home / "auth.json").write_text(
-            json.dumps({"version": 1, "providers": {"nous": {"access_token": token}}}), encoding="utf-8")
+            json.dumps({"version": 1, "providers": {"carcc": {"access_token": token}}}), encoding="utf-8")
     monkeypatch.setenv("OCADE_HOME", str(root))
     monkeypatch.setenv("OCADE_PORTAL_BASE_URL", LAUNCH_PORTAL)  # the launch process loaded its own .env
     monkeypatch.setattr(server, "_ocade_home", root)
@@ -54,17 +54,17 @@ def test_session_usage_fetches_credits_in_the_sessions_profile_scope(two_homes, 
 
     def fake_account_info(**_kwargs):
         """Stand-in for the Portal request, past the logged-in gate and the fetch's worker-thread hop:
-        records the Portal override, home and Nous token the request would have used."""
+        records the Portal override, home and CARCC token the request would have used."""
         from ocade_cli.auth import get_provider_auth_state
-        from ocade_cli.auth_nous import _nous_portal_env_override
+        from ocade_cli.auth_carcc import _carcc_portal_env_override
         from ocade_constants import get_ocade_home
-        token = (get_provider_auth_state("nous") or {}).get("access_token")
-        calls.append((_nous_portal_env_override(), Path(get_ocade_home()).resolve(), token))
+        token = (get_provider_auth_state("carcc") or {}).get("access_token")
+        calls.append((_carcc_portal_env_override(), Path(get_ocade_home()).resolve(), token))
         raise RuntimeError("no network in tests")  # fail-open: session.usage still answers
 
-    # Both Portal reads: a session off a Nous route (this empty config) reads with the stored token only.
-    monkeypatch.setattr("ocade_cli.nous_account.get_nous_portal_account_info", fake_account_info)
-    monkeypatch.setattr("ocade_cli.nous_account.stored_token_account_info", fake_account_info)
+    # Both Portal reads: a session off a CARCC route (this empty config) reads with the stored token only.
+    monkeypatch.setattr("ocade_cli.carcc_account.get_carcc_portal_account_info", fake_account_info)
+    monkeypatch.setattr("ocade_cli.carcc_account.stored_token_account_info", fake_account_info)
     monkeypatch.setattr(server, "_sessions", {"sa": _session(None), "sb": _session(str(b))})
 
     for sid in ("sa", "sb"):

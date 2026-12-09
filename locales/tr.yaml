@@ -330,7 +330,7 @@ gateway:
 
     auto_delete: "⏱ Paste'ler 6 saat içinde otomatik olarak silinecek."
 
-    full_logs_hint: "Tam günlük yüklemeleri için CLI'dan `ocade debug share --nous` kullanın."
+    full_logs_hint: "Tam günlük yüklemeleri için CLI'dan `ocade debug share --carcc` kullanın."
 
     share_hint: "Destek için bu bağlantıları Ocade ekibiyle paylaşın."
 
@@ -342,7 +342,7 @@ gateway:
 
     upload_hint_local: "Hiçbir şey yüklenmedi. Özet raporu yüklemek için `/debug upload`, burada görüntülemek için `/debug local` gönderin."
 
-    nous_refused: "Hiçbir şey yüklenmedi. Özel Nous yüklemeleri buradan kullanılamaz: bir terminalde `ocade debug share --nous` çalıştırın veya masaüstü uygulamasındaki Send diagnostics seçeneğini kullanın. `/debug upload` bunun yerine özeti herkese açık bir paste'e yükler."
+    carcc_refused: "Hiçbir şey yüklenmedi. Özel CARCC yüklemeleri buradan kullanılamaz: bir terminalde `ocade debug share --carcc` çalıştırın veya masaüstü uygulamasındaki Send diagnostics seçeneğini kullanın. `/debug upload` bunun yerine özeti herkese açık bir paste'e yükler."
 
   deny:
 
@@ -1174,7 +1174,7 @@ gateway:
 
   credits:
 
-    not_logged_in: "Nous Portal'a giriş yapılmadı. Bakiyenizi görmek ve yükleme yapmak için giriş yapın."
+    not_logged_in: "CARCC Portal'a giriş yapılmadı. Bakiyenizi görmek ve yükleme yapmak için giriş yapın."
 
   verbose:
 
@@ -1796,9 +1796,9 @@ gateway:
 
     db_unavailable: "⚠️ Oturum veritabanı kullanılamıyor — mesajlar kaydedilmeyebilir ve /resume boş olacak. Neden: {cause}. {action}"
 
-  nous_grant:
+  carcc_grant:
 
-    expiring: "⚠️ Bu ağ geçidinin Nous Portal oturumu {when} tarihinde sona eriyor (yaklaşık {days} gün sonra). Sonrasında Nous modelleri ve Tool Gateway araçları burada çalışmaz. Yenilemek için bana doğrudan mesajla /login gönder veya sunucuda `ocade auth add nous --type oauth` çalıştır."
+    expiring: "⚠️ Bu ağ geçidinin CARCC Portal oturumu {when} tarihinde sona eriyor (yaklaşık {days} gün sonra). Sonrasında CARCC modelleri ve Tool Gateway araçları burada çalışmaz. Yenilemek için bana doğrudan mesajla /login gönder veya sunucuda `ocade auth add carcc --type oauth` çalıştır."
 
   cron_store:
 
@@ -1980,7 +1980,7 @@ gateway:
 
     team_account: "Bu hesap {org} kuruluşuna ait. Ekipler tek bir bakiyeyi paylaşır · para eklemek için /billing topup komutunu kullanın."
 
-    header: "💳 **Nous bakiyesi**"
+    header: "💳 **CARCC bakiyesi**"
 
     portal_link: "Faturalandırmayı portalda yönetin: {url}"
 
@@ -3348,7 +3348,7 @@ slash:
 
   login:
 
-    description: "Nous hesabıyla giriş yap (bağlayıcılarınız korunur)"
+    description: "CARCC hesabıyla giriş yap (bağlayıcılarınız korunur)"
 
   backup:
 
@@ -3356,7 +3356,7 @@ slash:
 
   billing:
 
-    description: "Nous bakiyen ve planın; `topup` kredi ekler, `upgrade` planını değiştirir"
+    description: "CARCC bakiyen ve planın; `topup` kredi ekler, `upgrade` planını değiştirir"
 
   platforms:
 
@@ -3454,7 +3454,7 @@ cli:
 
     load_failed_label: "Faturalandırma yüklenemedi"
 
-    not_logged_in: "Nous Portal'a giriş yapılmadı."
+    not_logged_in: "CARCC Portal'a giriş yapılmadı."
 
     run_portal_then: "Giriş yapmak için `ocade portal` komutunu çalıştırın, ardından {cmd}."
 
@@ -4988,7 +4988,7 @@ cli:
 
     first_run_no_provider: "☤ Henüz yapılandırılmış bir çıkarım sağlayıcısı yok — hadi bunu halledelim."
 
-    first_run_pick_provider: "Bir sağlayıcı (en hızlısı Nous Portal OAuth; API anahtarı gerekmez) ve bir model seçeceksiniz."
+    first_run_pick_provider: "Bir sağlayıcı (en hızlısı CARCC Portal OAuth; API anahtarı gerekmez) ve bir model seçeceksiniz."
 
     first_run_prompt: "Şimdi bir sağlayıcı kurulsun mu? [Y/n]:"
 
@@ -5042,7 +5042,7 @@ cli:
 
     reasoning_more_lines: "... ({count} satır daha — göstermek için /reasoning full)"
 
-    billing_cta_nous: "Kredi eklemek için [bold]/billing topup[/], planı değiştirmek için [bold]/billing upgrade[/] komutunu çalıştırın."
+    billing_cta_carcc: "Kredi eklemek için [bold]/billing topup[/], planı değiştirmek için [bold]/billing upgrade[/] komutunu çalıştırın."
 
     billing_cta_provider: "{provider} ile kredi ekleyin"
 
@@ -7532,7 +7532,7 @@ tips:
 
   t211: "credential_pool_strategies; fill_first, round_robin, least_used ve random rotasyonunu destekler."
 
-  t212: "ocade auth add nous veya ocade auth add openai-codex, OAuth tabanlı sağlayıcıları kurar."
+  t212: "ocade auth add carcc veya ocade auth add openai-codex, OAuth tabanlı sağlayıcıları kurar."
 
   t213: "API sunucusu, sunucu tarafı durumla hem Chat Completions hem Responses API'sini destekler."
 
@@ -7724,7 +7724,7 @@ tips:
 
   t307: "credential_pool_strategies.<provider>: round_robin, varsayılan fill_first yerine anahtarları eşit biçimde sırayla kullanır."
 
-  t308: "Araç başına use_gateway: true, web, image, tts veya browser'ı Nous aboneliğiniz üzerinden yönlendirir — ek anahtar gerekmez."
+  t308: "Araç başına use_gateway: true, web, image, tts veya browser'ı CARCC aboneliğiniz üzerinden yönlendirir — ek anahtar gerekmez."
 
   t309: "provider_routing.data_collection: deny, OpenRouter'da veri saklayan sağlayıcıları dışarıda bırakır."
 
@@ -7890,7 +7890,7 @@ tips:
 
 
 
-# Window plans (Nous subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
+# Window plans (CARCC subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
 
 plan_usage:
 

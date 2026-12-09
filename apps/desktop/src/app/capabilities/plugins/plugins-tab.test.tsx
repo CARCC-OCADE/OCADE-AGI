@@ -228,8 +228,8 @@ describe('PluginsTab', () => {
       {
         description: '',
         has_desktop_half: true,
-        key: 'nous-prices',
-        name: 'nous-prices',
+        key: 'carcc-prices',
+        name: 'carcc-prices',
         source: 'catalog',
         status: 'enabled',
         version: '1'
@@ -238,7 +238,7 @@ describe('PluginsTab', () => {
 
     renderPlugins({ profile: null })
 
-    const detail = within(screen.getByRole('row', { name: /^nous-prices/ }))
+    const detail = within(screen.getByRole('row', { name: /^carcc-prices/ }))
     expect(detail.getByText('unavailable (remote backend)')).toBeTruthy()
     expect(detail.queryByText('copying…')).toBeNull()
   })
@@ -248,8 +248,8 @@ describe('PluginsTab', () => {
       {
         description: '',
         has_desktop_half: true,
-        key: 'nous-prices',
-        name: 'nous-prices',
+        key: 'carcc-prices',
+        name: 'carcc-prices',
         source: 'catalog',
         status: 'enabled',
         version: '1'
@@ -258,7 +258,7 @@ describe('PluginsTab', () => {
 
     renderPlugins({ profile: null })
 
-    const detail = within(screen.getByRole('row', { name: /^nous-prices/ }))
+    const detail = within(screen.getByRole('row', { name: /^carcc-prices/ }))
     expect(detail.getByText('copying…')).toBeTruthy()
     expect(detail.queryByText('unavailable (remote backend)')).toBeNull()
   })

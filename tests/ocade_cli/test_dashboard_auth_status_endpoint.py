@@ -163,7 +163,7 @@ def _move(state, url=None):
 # ``layout`` is the hosted ``/opt/data`` home; ``stamp`` is the Portal's ``OCADE_HOSTING``.
 @pytest.mark.parametrize("layout,stamp,access,expected", [
     (True, None, _access(), _move("ready", _WEBAPP_URL)),
-    (False, "nous_cloud", _access(), _move("ready", _WEBAPP_URL)),  # stamped, another layout
+    (False, "carcc_cloud", _access(), _move("ready", _WEBAPP_URL)),  # stamped, another layout
     (False, None, _access(), None),  # not Ocade Cloud
     (False, "self_hosted", _access(), None),
     (True, None, _access("starting"), _move("starting")),  # gateway coming up
@@ -173,8 +173,8 @@ def _move(state, url=None):
     (True, None, _access("off"), _move("down")),  # a gateway older than the Webapp
     # Not turned on: only the Portal's stamp says this is Cloud, since the Docker image shares
     # the /opt/data layout.
-    (True, "nous_cloud", _access(enabled=False), _move("not_available")),
-    (True, "nous_cloud", _access(public_url=""), _move("not_available")),
+    (True, "carcc_cloud", _access(enabled=False), _move("not_available")),
+    (True, "carcc_cloud", _access(public_url=""), _move("not_available")),
     (True, None, _access(enabled=False), None),
     (True, None, _access(public_url=""), None),
 ])

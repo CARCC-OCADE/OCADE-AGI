@@ -408,7 +408,7 @@ describe('GatewaySettings', () => {
 
     const oauthProbe = {
       authMode: 'oauth',
-      providers: [{ displayName: 'CARCC', name: 'nous', supportsPassword: false }],
+      providers: [{ displayName: 'CARCC', name: 'carcc', supportsPassword: false }],
       reachable: true
     }
 

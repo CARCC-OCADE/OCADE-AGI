@@ -58,7 +58,7 @@ describe('pathifyRefs', () => {
   })
 
   it('leaves an email alone', () => {
-    expect(pathifyRefs('mail me at brooklyn@nous.dev/x')).toBe('mail me at brooklyn@nous.dev/x')
+    expect(pathifyRefs('mail me at brooklyn@carcc.dev/x')).toBe('mail me at brooklyn@carcc.dev/x')
   })
 
   it('is a no-op without an @', () => {

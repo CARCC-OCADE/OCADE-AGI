@@ -330,7 +330,7 @@ gateway:
 
     auto_delete: "⏱ Scriosfar na pastes go huathoibríoch i 6 huaire."
 
-    full_logs_hint: "Le haghaidh uaslódálacha logála iomlána, úsáid `ocade debug share --nous` ón CLI."
+    full_logs_hint: "Le haghaidh uaslódálacha logála iomlána, úsáid `ocade debug share --carcc` ón CLI."
 
     share_hint: "Roinn na naisc seo le foireann Ocade le haghaidh tacaíochta."
 
@@ -342,7 +342,7 @@ gateway:
 
     upload_hint_local: "Níor uaslódáladh aon rud. Seol `/debug upload` chun an achoimre a uaslódáil, nó `/debug local` chun í a fheiceáil anseo."
 
-    nous_refused: "Níor uaslódáladh aon rud. Níl uaslódálacha príobháideacha Nous ar fáil as seo: rith `ocade debug share --nous` i dteirminéal, nó úsáid Send diagnostics san aip deisce. Uaslódálann `/debug upload` an achoimre chuig greamán poiblí ina ionad sin."
+    carcc_refused: "Níor uaslódáladh aon rud. Níl uaslódálacha príobháideacha CARCC ar fáil as seo: rith `ocade debug share --carcc` i dteirminéal, nó úsáid Send diagnostics san aip deisce. Uaslódálann `/debug upload` an achoimre chuig greamán poiblí ina ionad sin."
 
   deny:
 
@@ -1174,7 +1174,7 @@ gateway:
 
   credits:
 
-    not_logged_in: "Níl tú logáilte isteach i Nous Portal. Logáil isteach chun d'iarmhéid creidmheasa a fheiceáil agus breis a chur leis."
+    not_logged_in: "Níl tú logáilte isteach i CARCC Portal. Logáil isteach chun d'iarmhéid creidmheasa a fheiceáil agus breis a chur leis."
 
   verbose:
 
@@ -1796,9 +1796,9 @@ gateway:
 
     db_unavailable: "⚠️ Níl bunachar sonraí na seisiún ar fáil — seans nach sábhálfar teachtaireachtaí agus beidh /resume folamh. Cúis: {cause}. {action}"
 
-  nous_grant:
+  carcc_grant:
 
-    expiring: "⚠️ Rachaidh síniú isteach Nous Portal an gheata seo in éag {when} (i gceann thart ar {days} lá). Ina dhiaidh sin, stopfaidh samhlacha Nous agus uirlisí Tool Gateway ag obair anseo. Chun é a athnuachan, seol /login chugam i dteachtaireacht dhíreach, nó rith `ocade auth add nous --type oauth` ar an óstach."
+    expiring: "⚠️ Rachaidh síniú isteach CARCC Portal an gheata seo in éag {when} (i gceann thart ar {days} lá). Ina dhiaidh sin, stopfaidh samhlacha CARCC agus uirlisí Tool Gateway ag obair anseo. Chun é a athnuachan, seol /login chugam i dteachtaireacht dhíreach, nó rith `ocade auth add carcc --type oauth` ar an óstach."
 
   cron_store:
 
@@ -1980,7 +1980,7 @@ gateway:
 
     team_account: "Tá an cuntas seo ar {org}. Roinneann foirne iarmhéid amháin · úsáid /billing topup chun cistí a chur leis."
 
-    header: "💳 **Iarmhéid Nous**"
+    header: "💳 **Iarmhéid CARCC**"
 
     portal_link: "Bainistigh billeáil ar an bportal: {url}"
 
@@ -3348,7 +3348,7 @@ slash:
 
   login:
 
-    description: "Sínigh isteach le cuntas Nous (coinníonn sé do nascóirí)"
+    description: "Sínigh isteach le cuntas CARCC (coinníonn sé do nascóirí)"
 
   backup:
 
@@ -3356,7 +3356,7 @@ slash:
 
   billing:
 
-    description: "D'iarmhéid agus do phlean Nous; cuireann `topup` creidmheasanna leis, athraíonn `upgrade` do phlean"
+    description: "D'iarmhéid agus do phlean CARCC; cuireann `topup` creidmheasanna leis, athraíonn `upgrade` do phlean"
 
   platforms:
 
@@ -3454,7 +3454,7 @@ cli:
 
     load_failed_label: "Níorbh fhéidir an bhilleáil a lódáil"
 
-    not_logged_in: "Níl tú logáilte isteach i Nous Portal."
+    not_logged_in: "Níl tú logáilte isteach i CARCC Portal."
 
     run_portal_then: "Rith `ocade portal` chun logáil isteach, ansin {cmd}."
 
@@ -4988,7 +4988,7 @@ cli:
 
     first_run_no_provider: "☤ Níl aon soláthraí inférála cumraithe fós — réitímis é sin."
 
-    first_run_pick_provider: "Roghnóidh tú soláthraí (is é Nous Portal OAuth an ceann is tapúla; ní gá eochair API) agus samhail."
+    first_run_pick_provider: "Roghnóidh tú soláthraí (is é CARCC Portal OAuth an ceann is tapúla; ní gá eochair API) agus samhail."
 
     first_run_prompt: "Socraigh soláthraí anois? [T/n]:"
 
@@ -5042,7 +5042,7 @@ cli:
 
     reasoning_more_lines: "... ({count} líne eile — /reasoning full le taispeáint)"
 
-    billing_cta_nous: "Rith [bold]/billing topup[/] le creidmheasanna a chur leis, nó [bold]/billing upgrade[/] leis an bplean a athrú."
+    billing_cta_carcc: "Rith [bold]/billing topup[/] le creidmheasanna a chur leis, nó [bold]/billing upgrade[/] leis an bplean a athrú."
 
     billing_cta_provider: "Cuir creidmheasanna leis trí {provider}"
 
@@ -7532,7 +7532,7 @@ tips:
 
   t211: "Tacaíonn credential_pool_strategies le rothlú fill_first, round_robin, least_used, agus random."
 
-  t212: "Socraíonn ocade auth add nous nó ocade auth add openai-codex soláthraithe OAuth-bhunaithe."
+  t212: "Socraíonn ocade auth add carcc nó ocade auth add openai-codex soláthraithe OAuth-bhunaithe."
 
   t213: "Tacaíonn an freastalaí API le Chat Completions agus le Responses API araon, le staid ar thaobh an fhreastalaí."
 
@@ -7724,7 +7724,7 @@ tips:
 
   t307: "Rothlaíonn credential_pool_strategies.<provider>: round_robin eochracha go cothrom in ionad an réamhshocraithe fill_first."
 
-  t308: "Seolann use_gateway: true de réir uirlise web, image, tts, nó browser trí do shíntiús Nous — gan eochracha breise."
+  t308: "Seolann use_gateway: true de réir uirlise web, image, tts, nó browser trí do shíntiús CARCC — gan eochracha breise."
 
   t309: "Eisiann provider_routing.data_collection: deny soláthraithe a stórálann sonraí ar OpenRouter."
 
@@ -7890,7 +7890,7 @@ tips:
 
 
 
-# Window plans (Nous subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
+# Window plans (CARCC subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
 
 plan_usage:
 

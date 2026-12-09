@@ -117,7 +117,7 @@ def test_profile_declared_secret_env_vars_are_stripped(request):
 def test_single_use_refresh_grants_is_profile_declared(request):
     from ocade_cli.auth_oauth_grants import SINGLE_USE_REFRESH_POOL_PROVIDERS, uses_single_use_refresh_grants
 
-    for builtin in ("anthropic", "openai-codex", "xai-oauth", "nous"):
+    for builtin in ("anthropic", "openai-codex", "xai-oauth", "carcc"):
         assert builtin in SINGLE_USE_REFRESH_POOL_PROVIDERS
         assert uses_single_use_refresh_grants(builtin) is True
     assert "openai" not in SINGLE_USE_REFRESH_POOL_PROVIDERS  # static API keys are safe to share

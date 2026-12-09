@@ -143,13 +143,13 @@ def test_existing_room_member_switches_off_exhausted_provider(tmp_path):
             ).fetchall()
         return session[0]
 
-    with (FakeLLMServer(old_reply, api_key=token) as nous,
+    with (FakeLLMServer(old_reply, api_key=token) as carcc,
           FakeLLMServer([Error(status=400, message='Local request rejected'), Text('REPLACEMENT_ROOM_REPLY')],
                         api_key='local-only') as local):
         config = {
             'gateway': {'multiplex_profiles': True},
             'hosted_rooms': {'profiles': {'helper': str(member_home)}},
-            'model': {'provider': 'nous', 'default': old_model, 'context_length': 128000},
+            'model': {'provider': 'carcc', 'default': old_model, 'context_length': 128000},
             'platform_toolsets': {'gui': ['terminal']},
             'auxiliary': {'title_generation': {'enabled': False}},
             'terminal': {'cwd': str(home)},
@@ -158,13 +158,13 @@ def test_existing_room_member_switches_off_exhausted_provider(tmp_path):
         for profile in (home, member_home):
             (profile / 'config.yaml').write_text(json.dumps(config), encoding='utf-8')
             (profile / 'auth.json').write_text(json.dumps({
-                'version': 1, 'providers': {'nous': {
+                'version': 1, 'providers': {'carcc': {
                     'access_token': token, 'agent_key': token, 'scope': 'inference:invoke',
                 }},
             }), encoding='utf-8')
             (profile / '.env').write_text(
-                f'NOUS_INFERENCE_BASE_URL={nous.base_url}\n'
-                f'OCADE_PORTAL_BASE_URL={nous.base_url.removesuffix("/v1")}\n', encoding='utf-8')
+                f'CARCC_INFERENCE_BASE_URL={carcc.base_url}\n'
+                f'OCADE_PORTAL_BASE_URL={carcc.base_url.removesuffix("/v1")}\n', encoding='utf-8')
         env = child_env() | dict(
             HOME=str(user), USERPROFILE=str(user), OCADE_HOME=str(home), PYTHONPATH=str(root),
             OCADE_SHARED_AUTH_DIR=str(tmp_path / 'shared-auth'),
@@ -213,13 +213,13 @@ def test_existing_room_member_switches_off_exhausted_provider(tmp_path):
                     'platform_toolsets': {'gui': [], 'bot_room': []},
                 }
                 profile_config.write_text(json.dumps(replacement), encoding='utf-8')
-                old_count = len(nous.main_requests())
+                old_count = len(carcc.main_requests())
                 switched = await turn('after-profile-edit')
                 assert switched['kind'] == 'turn.failed', switched
                 assert 'Local request rejected' in switched['payload']['error']
                 recovered = await turn('retry-local-provider')
                 assert recovered['kind'] == 'turn.settled', recovered
-                assert len(nous.main_requests()) == old_count
+                assert len(carcc.main_requests()) == old_count
                 requests = local.main_requests()
                 assert len(requests) == 2
                 assert all(request['model'] == new_model for request in requests)

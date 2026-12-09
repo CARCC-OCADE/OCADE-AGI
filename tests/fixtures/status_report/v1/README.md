@@ -21,7 +21,7 @@ and never sent in the URL. Every report opens its own connection, and a redirect
 | `status.gateway_state` | string or null | Lifecycle state (`starting`, `running`, `draining`, ...). |
 | `status.gateway_exit_reason` | string or null | A bounded code, never free text. |
 | `status.gateway_platforms` | object | Platform key to `{"state", "error_code"}`; `error_code` only when one is set. Keys are the ones the public `/api/status` shows: `<platform>`, or `<profile>:<platform>` for a platform served for another profile. |
-| `status.nous_session_valid` | `"valid"`, `"terminal"` or `"unknown"` | Optional. |
+| `status.carcc_session_valid` | `"valid"`, `"terminal"` or `"unknown"` | Optional. |
 
 `beat.json` carries every field, `beat-minimal.json` the smallest body, `goodbye.json` a goodbye,
 `beat-stopping.json` the last beat of a gateway that is stopping. Nothing else is sent.

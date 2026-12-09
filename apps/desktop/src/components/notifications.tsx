@@ -43,7 +43,7 @@ const tone: Record<NotificationKind, { icon: IconComponent; iconClass: string; v
 
 // `ocade-toast-surface` is a hook for the redesign's floating language (portal-floating.css).
 const STACK_SURFACE =
-  'ocade-toast-surface pointer-events-auto border border-(--stroke-nous) bg-popover/95 shadow-nous backdrop-blur-md'
+  'ocade-toast-surface pointer-events-auto border border-(--stroke-carcc) bg-popover/95 shadow-carcc backdrop-blur-md'
 
 function partitionNotifications(notifications: AppNotification[]) {
   const defaultStack: AppNotification[] = []

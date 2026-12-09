@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, Optional
 from agent.billing_view import OrgRoleCapability, fetch_portal_state, format_money, parse_money, parse_org_fields
 
 if TYPE_CHECKING:
-    from ocade_cli.nous_billing import BillingLookupFailure
+    from ocade_cli.carcc_billing import BillingLookupFailure
 
 logger = logging.getLogger(__name__)
 
@@ -199,7 +199,7 @@ def build_subscription_state(*, timeout: float = 15.0) -> SubscriptionState:
     # The desktop returns from checkout to this read before offering a resend. Don't let
     # the old free bucket reject that resend; a paid account's own cooldown stays intact.
     if state.org_id and state.paid_plan is True:
-        from agent.nous_rate_guard import clear_upgraded_free_plan_limit
+        from agent.carcc_rate_guard import clear_upgraded_free_plan_limit
         clear_upgraded_free_plan_limit(state.org_id)
     return state
 

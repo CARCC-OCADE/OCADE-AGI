@@ -195,7 +195,7 @@ _SCHEMA_OVERRIDES: dict[str, dict[str, Any]] = {
 
 # Small categories fold into a bigger tab to avoid one-field orphan tabs. Several sources
 # (models_dev, onboarding, mcp, computer_use, telemetry, plugins, doctor, runtime, session,
-# nous, telegram) currently surface a single schema field each.
+# carcc, telegram) currently surface a single schema field each.
 _CATEGORY_MERGE: dict[str, str] = {
     "privacy": "security",
     "context": "agent",
@@ -223,7 +223,7 @@ _CATEGORY_MERGE: dict[str, str] = {
     # agent tab rather than spawning a one-field orphan category.
     "runtime": "agent",
     "session": "general",
-    "nous": "agent",
+    "carcc": "agent",
     "connections": "agent",
     "auth": "security",
     # `fallback.min_switch_reset_seconds` is the only schema-surfaced fallback field.
@@ -541,18 +541,18 @@ def _resolve_assignment_credentials(model_cfg: dict, provider: str, provider_ent
         model_cfg["api_key"] = raw_key if raw_key.startswith("${") and raw_key.endswith("}") else provider_entry["api_key"]
 
 
-def _apply_nous_gateway_defaults(cfg: dict) -> list:
-    """Mirror the CLI's post-model-selection behaviour when switching main to Nous: route
-    *unconfigured* tools through the Nous Tool Gateway. Purely additive — tools with a direct
+def _apply_carcc_gateway_defaults(cfg: dict) -> list:
+    """Mirror the CLI's post-model-selection behaviour when switching main to CARCC: route
+    *unconfigured* tools through the CARCC Tool Gateway. Purely additive — tools with a direct
     key or explicit backend are skipped. Failures never block saving the assignment."""
     try:
-        from ocade_cli.nous_subscription import apply_nous_managed_defaults
+        from ocade_cli.carcc_subscription import apply_carcc_managed_defaults
         from tools.toolsets import _get_platform_tools
 
         enabled = _get_platform_tools(cfg, "cli", include_default_mcp_servers=False)
-        return sorted(apply_nous_managed_defaults(cfg, enabled_toolsets=enabled, force_fresh=True))
+        return sorted(apply_carcc_managed_defaults(cfg, enabled_toolsets=enabled, force_fresh=True))
     except Exception:
-        _log.debug("apply_nous_managed_defaults skipped", exc_info=True)
+        _log.debug("apply_carcc_managed_defaults skipped", exc_info=True)
         return []
 
 
@@ -712,7 +712,7 @@ def _apply_main_assignment_sync(cfg: dict, provider: str, model: str, base_url: 
             repoint_endpoint_key_env(cfg, result.base_url, shared_env, env_name)
 
     new_provider = provider.strip().lower()
-    gateway_tools = _apply_nous_gateway_defaults(cfg) if new_provider == "nous" else []
+    gateway_tools = _apply_carcc_gateway_defaults(cfg) if new_provider == "carcc" else []
     # One route: a model.* key locked by the time the save runs (even after the preflight guard
     # above, or on its CAS retry) refuses the whole save instead of being omitted from it.
     with refusing_locked_omissions("model"):

@@ -30,7 +30,7 @@ def counted_profiles(monkeypatch):
 
 @pytest.mark.parametrize("name, expected", [
     ("deepseek", "deepseek"), ("Anthropic", "anthropic"), ("openrouter", "openrouter"), ("custom", "custom"),
-    ("nous", "nous"), ("claude", "anthropic"), ("kimi-coding", "kimi-for-coding"),
+    ("carcc", "carcc"), ("claude", "anthropic"), ("kimi-coding", "kimi-for-coding"),
 ])
 def test_builtin_names_skip_the_profile_scan(counted_profiles, name, expected):
     from ocade_cli.providers import normalize_provider

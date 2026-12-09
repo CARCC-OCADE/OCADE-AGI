@@ -144,27 +144,27 @@ def _usage_route(session: dict) -> dict:
         return {}
 
 
-def _usage_on_nous_route(route: dict) -> bool:
-    """The /billing topup CTA applies to a Nous route only; another provider's session sees the balance alone."""
-    from agent.billing_links import is_nous_inference_route
-    return is_nous_inference_route(route.get("provider") or "", route.get("base_url") or "")
+def _usage_on_carcc_route(route: dict) -> bool:
+    """The /billing topup CTA applies to a CARCC route only; another provider's session sees the balance alone."""
+    from agent.billing_links import is_carcc_inference_route
+    return is_carcc_inference_route(route.get("provider") or "", route.get("base_url") or "")
 
 
-def _usage_nous_fields(session: dict) -> dict:
-    """``session.usage``'s Nous fields: ``nous_route`` (the /billing topup CTA applies), plus the balance lines
-    whenever Nous is signed in (``nous_credits_usage_fields``, which never raises), in the session's scope."""
-    from agent.account_usage_nous import nous_credits_usage_fields
+def _usage_carcc_fields(session: dict) -> dict:
+    """``session.usage``'s CARCC fields: ``carcc_route`` (the /billing topup CTA applies), plus the balance lines
+    whenever CARCC is signed in (``carcc_credits_usage_fields``, which never raises), in the session's scope."""
+    from agent.account_usage_carcc import carcc_credits_usage_fields
     with _session_profile_runtime_scope(session):
-        nous_route = _usage_on_nous_route(_usage_route(session))
-        return {**nous_credits_usage_fields(session.get("agent"), nous_route=nous_route), "nous_route": nous_route}
+        carcc_route = _usage_on_carcc_route(_usage_route(session))
+        return {**carcc_credits_usage_fields(session.get("agent"), carcc_route=carcc_route), "carcc_route": carcc_route}
 
 
 def _usage_account_blocks(session: dict) -> list[str]:
-    """Provider limits then the Nous section (``nous_usage_lines``), as CLI/messaging /usage show them;
+    """Provider limits then the CARCC section (``carcc_usage_lines``), as CLI/messaging /usage show them;
     neither needs an agent. Both read the session profile's credentials, unreadable outside its scope
     when multiplexed (#132422)."""
     from agent.account_usage import account_limit_lines
-    from agent.account_usage_nous import nous_usage_lines
+    from agent.account_usage_carcc import carcc_usage_lines
     agent = session.get("agent")
     lines: list[str] = []
     with _session_profile_runtime_scope(session):
@@ -177,7 +177,7 @@ def _usage_account_blocks(session: dict) -> list[str]:
             # Mock agent's attribute is not a plan). Every other account: no gauges.
             state = getattr(agent, "_credits_state", None)
             window = getattr(state, "is_usage_window", False) is True
-            lines += nous_usage_lines(nous_route=_usage_on_nous_route(route), credits_state=state if window else None)
+            lines += carcc_usage_lines(carcc_route=_usage_on_carcc_route(route), credits_state=state if window else None)
     return lines
 
 

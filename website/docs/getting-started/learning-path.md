@@ -13,7 +13,7 @@ If you haven't installed OCADE yet, begin with the [Installation guide](./instal
 :::
 
 :::tip First-time provider setup
-First-time users almost always want `ocade setup --portal` — one OAuth covers a model plus the four Tool Gateway tools (search/image/TTS/browser). See [Nous Portal](../integrations/nous-portal.md).
+First-time users almost always want `ocade setup --portal` — one OAuth covers a model plus the four Tool Gateway tools (search/image/TTS/browser). See [CARCC Portal](../integrations/carcc-portal.md).
 :::
 
 ## How to Use This Page

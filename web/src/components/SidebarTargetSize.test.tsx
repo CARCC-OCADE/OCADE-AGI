@@ -26,7 +26,7 @@ vi.mock("@/lib/api", () => ({
         user_id: "user-abcdef",
         email: "",
         display_name: "",
-        provider: "nous",
+        provider: "carcc",
       }),
     logout: () => Promise.resolve(),
     getThemes: () => Promise.resolve({ themes: [], active: null }),

@@ -1,4 +1,4 @@
-/* Nous plan blue stays vivid on the CTA; lift the icon/link ink on dark surfaces. */
+/* CARCC plan blue stays vivid on the CTA; lift the icon/link ink on dark surfaces. */
 .free-plan-limit-card,
 .free-plan-limit-strip {
   --plan-blue: #0000f2;

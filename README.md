@@ -178,11 +178,11 @@ ocade doctor       # Diagnose any issues
 
 
 
-## Skip the API-key collection — Nous Portal
+## Skip the API-key collection — CARCC Portal
 
 
 
-OCADE works with whatever provider you want — that's not changing. But if you'd rather not collect five separate API keys for the model, web search, image generation, TTS, and a cloud browser, **[Nous Portal](https://portal.nousresearch.com)** covers all of them under one subscription:
+OCADE works with whatever provider you want — that's not changing. But if you'd rather not collect five separate API keys for the model, web search, image generation, TTS, and a cloud browser, **[CARCC Portal](https://portal.nousresearch.com)** covers all of them under one subscription:
 
 
 
@@ -204,7 +204,7 @@ ocade setup --portal
 
 
 
-That logs you in via OAuth, sets Nous as your provider, and turns on the Tool Gateway. Check what's wired up any time with `ocade portal info`. Full details on the [Tool Gateway docs page](https://ocade.carcc.com/docs/user-guide/features/tool-gateway).
+That logs you in via OAuth, sets CARCC as your provider, and turns on the Tool Gateway. Check what's wired up any time with `ocade portal info`. Full details on the [Tool Gateway docs page](https://ocade.carcc.com/docs/user-guide/features/tool-gateway).
 
 
 

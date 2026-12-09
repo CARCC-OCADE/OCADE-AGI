@@ -1,7 +1,7 @@
 import type { ModelOptionsResult } from '@ocade/shared'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { invalidateProfileScopedQueries, keepWarmNousRow, queryClient } from './query-client'
+import { invalidateProfileScopedQueries, keepWarmCarccRow, queryClient } from './query-client'
 
 function invalidated(key: unknown[]): boolean {
   return queryClient.getQueryState(key)?.isInvalidated ?? false
@@ -62,8 +62,8 @@ const warm: ModelOptionsResult = {
   providers: [
     {
       models: ['example/model-a', 'example/model-free:free'],
-      name: 'Nous Portal',
-      slug: 'nous',
+      name: 'CARCC Portal',
+      slug: 'carcc',
       unavailable_models: [],
       usage_basis: 'example/model-a',
       usage_basis_name: 'Model A',
@@ -78,16 +78,16 @@ const pending: ModelOptionsResult = {
     {
       free_tier_pending: true,
       models: ['example/model-a', 'example/model-free:free'],
-      name: 'Nous Portal',
-      slug: 'nous',
+      name: 'CARCC Portal',
+      slug: 'carcc',
       unavailable_models: ['example/model-a', 'example/model-free:free']
     }
   ]
 }
 
-describe('keepWarmNousRow', () => {
+describe('keepWarmCarccRow', () => {
   it('keeps the last warm multiplier / Free chips while a cache-only read is still pending', () => {
-    const merged = keepWarmNousRow(warm, pending) as ModelOptionsResult
+    const merged = keepWarmCarccRow(warm, pending) as ModelOptionsResult
     const row = merged.providers?.[0]
 
     expect(row?.usage_multipliers).toEqual(warm.providers?.[0].usage_multipliers)
@@ -100,13 +100,13 @@ describe('keepWarmNousRow', () => {
   })
 
   it('takes a warm reply as is, and leaves a first pending reply alone', () => {
-    expect(keepWarmNousRow(pending, warm)).toEqual(warm)
-    expect(keepWarmNousRow(undefined, pending)).toEqual(pending)
+    expect(keepWarmCarccRow(pending, warm)).toEqual(warm)
+    expect(keepWarmCarccRow(undefined, pending)).toEqual(pending)
   })
 
   it('keeps the warm chips across several pending replies in a row', () => {
-    const once = keepWarmNousRow(warm, pending)
-    const twice = keepWarmNousRow(once, structuredClone(pending)) as ModelOptionsResult
+    const once = keepWarmCarccRow(warm, pending)
+    const twice = keepWarmCarccRow(once, structuredClone(pending)) as ModelOptionsResult
     const row = twice.providers?.[0]
 
     expect(row?.usage_multipliers).toEqual(warm.providers?.[0].usage_multipliers)
@@ -131,7 +131,7 @@ describe('keepWarmNousRow', () => {
       providers: [{ ...pending.providers![0], plan_usage: { gauges: fresh, kind: 'usage_window' } }]
     }
 
-    const row = (keepWarmNousRow(warmSubscribed, pendingSubscribed) as ModelOptionsResult).providers?.[0]
+    const row = (keepWarmCarccRow(warmSubscribed, pendingSubscribed) as ModelOptionsResult).providers?.[0]
 
     expect(row?.usage_free_models).toContain('example/model-sub')
     expect(row?.plan_usage?.subscription_model_ids).toEqual(['example/model-sub'])

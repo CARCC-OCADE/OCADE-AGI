@@ -330,7 +330,7 @@ gateway:
 
     auto_delete: "⏱ I paste verranno eliminati automaticamente tra 6 ore."
 
-    full_logs_hint: "Per il caricamento dei log completi, usa `ocade debug share --nous` dalla CLI."
+    full_logs_hint: "Per il caricamento dei log completi, usa `ocade debug share --carcc` dalla CLI."
 
     share_hint: "Condividi questi link con il team Ocade per ricevere supporto."
 
@@ -342,7 +342,7 @@ gateway:
 
     upload_hint_local: "Non è stato caricato nulla. Invia `/debug upload` per caricare il report riepilogativo, oppure `/debug local` per vederlo qui."
 
-    nous_refused: "Non è stato caricato nulla. I caricamenti privati su Nous non sono disponibili da qui: esegui `ocade debug share --nous` in un terminale, oppure usa Send diagnostics nell'app desktop. `/debug upload` carica invece il riepilogo su un paste pubblico."
+    carcc_refused: "Non è stato caricato nulla. I caricamenti privati su CARCC non sono disponibili da qui: esegui `ocade debug share --carcc` in un terminale, oppure usa Send diagnostics nell'app desktop. `/debug upload` carica invece il riepilogo su un paste pubblico."
 
   deny:
 
@@ -1174,7 +1174,7 @@ gateway:
 
   credits:
 
-    not_logged_in: "Non hai effettuato l'accesso a Nous Portal. Accedi per vedere il saldo dei crediti e ricaricare."
+    not_logged_in: "Non hai effettuato l'accesso a CARCC Portal. Accedi per vedere il saldo dei crediti e ricaricare."
 
   verbose:
 
@@ -1796,9 +1796,9 @@ gateway:
 
     db_unavailable: "⚠️ Database delle sessioni non disponibile — i messaggi potrebbero non essere salvati e /resume sarà vuoto. Causa: {cause}. {action}"
 
-  nous_grant:
+  carcc_grant:
 
-    expiring: "⚠️ L'accesso a Nous Portal di questo gateway scade il {when} (tra circa {days} giorno/i). Dopo, i modelli Nous e gli strumenti di Tool Gateway smetteranno di funzionare qui. Per rinnovarlo, inviami /login in un messaggio diretto oppure esegui `ocade auth add nous --type oauth` sull'host."
+    expiring: "⚠️ L'accesso a CARCC Portal di questo gateway scade il {when} (tra circa {days} giorno/i). Dopo, i modelli CARCC e gli strumenti di Tool Gateway smetteranno di funzionare qui. Per rinnovarlo, inviami /login in un messaggio diretto oppure esegui `ocade auth add carcc --type oauth` sull'host."
 
   cron_store:
 
@@ -1980,7 +1980,7 @@ gateway:
 
     team_account: "Questo account fa parte di {org}. I team condividono un unico saldo · usa /billing topup per aggiungere fondi."
 
-    header: "💳 **Saldo Nous**"
+    header: "💳 **Saldo CARCC**"
 
     portal_link: "Gestisci la fatturazione sul portale: {url}"
 
@@ -3348,7 +3348,7 @@ slash:
 
   login:
 
-    description: "Accedi con un account Nous (mantiene i tuoi connettori)"
+    description: "Accedi con un account CARCC (mantiene i tuoi connettori)"
 
   backup:
 
@@ -3356,7 +3356,7 @@ slash:
 
   billing:
 
-    description: "Il tuo saldo e piano Nous; `topup` aggiunge crediti, `upgrade` cambia piano"
+    description: "Il tuo saldo e piano CARCC; `topup` aggiunge crediti, `upgrade` cambia piano"
 
   platforms:
 
@@ -3454,7 +3454,7 @@ cli:
 
     load_failed_label: "Impossibile caricare la fatturazione"
 
-    not_logged_in: "Non hai effettuato l'accesso a Nous Portal."
+    not_logged_in: "Non hai effettuato l'accesso a CARCC Portal."
 
     run_portal_then: "Esegui `ocade portal` per accedere, poi {cmd}."
 
@@ -4988,7 +4988,7 @@ cli:
 
     first_run_no_provider: "☤ Nessun provider di inferenza è ancora configurato — rimediamo subito."
 
-    first_run_pick_provider: "Sceglierai un provider (l'OAuth di Nous Portal è il più rapido; nessuna chiave API richiesta) e un modello."
+    first_run_pick_provider: "Sceglierai un provider (l'OAuth di CARCC Portal è il più rapido; nessuna chiave API richiesta) e un modello."
 
     first_run_prompt: "Configurare un provider adesso? [S/n]:"
 
@@ -5042,7 +5042,7 @@ cli:
 
     reasoning_more_lines: "... ({count} altre righe — /reasoning full per mostrarle)"
 
-    billing_cta_nous: "Esegui [bold]/billing topup[/] per aggiungere crediti, oppure [bold]/billing upgrade[/] per cambiare piano."
+    billing_cta_carcc: "Esegui [bold]/billing topup[/] per aggiungere crediti, oppure [bold]/billing upgrade[/] per cambiare piano."
 
     billing_cta_provider: "Aggiungi crediti con {provider}"
 
@@ -7532,7 +7532,7 @@ tips:
 
   t211: "credential_pool_strategies supporta le rotazioni fill_first, round_robin, least_used e random."
 
-  t212: "ocade auth add nous oppure ocade auth add openai-codex configura i provider basati su OAuth."
+  t212: "ocade auth add carcc oppure ocade auth add openai-codex configura i provider basati su OAuth."
 
   t213: "Il server API supporta sia la Chat Completions API sia la Responses API con stato lato server."
 
@@ -7724,7 +7724,7 @@ tips:
 
   t307: "credential_pool_strategies.<provider>: round_robin alterna le chiavi in modo uniforme invece del fill_first predefinito."
 
-  t308: "use_gateway: true per strumento instrada web, image, tts o browser attraverso il tuo abbonamento Nous — nessuna chiave extra."
+  t308: "use_gateway: true per strumento instrada web, image, tts o browser attraverso il tuo abbonamento CARCC — nessuna chiave extra."
 
   t309: "provider_routing.data_collection: deny esclude su OpenRouter i provider che conservano i dati."
 
@@ -7890,7 +7890,7 @@ tips:
 
 
 
-# Window plans (Nous subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
+# Window plans (CARCC subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
 
 plan_usage:
 

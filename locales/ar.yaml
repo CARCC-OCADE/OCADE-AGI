@@ -330,7 +330,7 @@ gateway:
 
     auto_delete: "⏱ ستُحذف اللصقات تلقائيًا خلال 6 ساعات."
 
-    full_logs_hint: "لرفع السجلات الكاملة، استخدم `ocade debug share --nous` من واجهة الأوامر."
+    full_logs_hint: "لرفع السجلات الكاملة، استخدم `ocade debug share --carcc` من واجهة الأوامر."
 
     share_hint: "شارك هذه الروابط مع فريق Ocade للحصول على الدعم."
 
@@ -342,7 +342,7 @@ gateway:
 
     upload_hint_local: "لم يُرفع أي شيء. أرسل `/debug upload` لرفع التقرير الموجز، أو `/debug local` لعرضه هنا."
 
-    nous_refused: "لم يُرفع أي شيء. الرفع الخاص إلى Nous غير متاح من هنا: شغّل `ocade debug share --nous` في الطرفية، أو استخدم Send diagnostics في تطبيق سطح المكتب. يرفع `/debug upload` الملخص إلى موقع لصق عام بدلًا من ذلك."
+    carcc_refused: "لم يُرفع أي شيء. الرفع الخاص إلى CARCC غير متاح من هنا: شغّل `ocade debug share --carcc` في الطرفية، أو استخدم Send diagnostics في تطبيق سطح المكتب. يرفع `/debug upload` الملخص إلى موقع لصق عام بدلًا من ذلك."
 
   deny:
 
@@ -1174,7 +1174,7 @@ gateway:
 
   credits:
 
-    not_logged_in: "لم تُسجّل الدخول إلى Nous Portal. سجّل الدخول لرؤية رصيد أرصدتك وإعادة الشحن."
+    not_logged_in: "لم تُسجّل الدخول إلى CARCC Portal. سجّل الدخول لرؤية رصيد أرصدتك وإعادة الشحن."
 
   verbose:
 
@@ -1796,9 +1796,9 @@ gateway:
 
     db_unavailable: "⚠️ قاعدة بيانات الجلسات غير متاحة — قد لا تُحفظ الرسائل وسيكون /resume فارغًا. السبب: {cause}. {action}"
 
-  nous_grant:
+  carcc_grant:
 
-    expiring: "⚠️ ينتهي تسجيل دخول هذه البوابة إلى Nous Portal في {when} (بعد نحو {days} يوم). بعد ذلك تتوقف نماذج Nous وأدوات Tool Gateway عن العمل هنا. لتجديده، أرسل /login إليّ في رسالة مباشرة، أو شغّل `ocade auth add nous --type oauth` على المضيف."
+    expiring: "⚠️ ينتهي تسجيل دخول هذه البوابة إلى CARCC Portal في {when} (بعد نحو {days} يوم). بعد ذلك تتوقف نماذج CARCC وأدوات Tool Gateway عن العمل هنا. لتجديده، أرسل /login إليّ في رسالة مباشرة، أو شغّل `ocade auth add carcc --type oauth` على المضيف."
 
   cron_store:
 
@@ -1980,7 +1980,7 @@ gateway:
 
     team_account: "هذا الحساب ضمن {org}. تتشارك الفرق رصيدًا واحدًا · استخدم /billing topup لإضافة أموال."
 
-    header: "💳 **رصيد Nous**"
+    header: "💳 **رصيد CARCC**"
 
     portal_link: "أدِر الفوترة من البوابة: {url}"
 
@@ -3348,7 +3348,7 @@ slash:
 
   login:
 
-    description: "تسجيل الدخول بحساب Nous (مع الاحتفاظ بموصّلاتك)"
+    description: "تسجيل الدخول بحساب CARCC (مع الاحتفاظ بموصّلاتك)"
 
   backup:
 
@@ -3356,7 +3356,7 @@ slash:
 
   billing:
 
-    description: "رصيدك وخطتك في Nous؛ `topup` يضيف رصيدًا، و`upgrade` يغيّر خطتك"
+    description: "رصيدك وخطتك في CARCC؛ `topup` يضيف رصيدًا، و`upgrade` يغيّر خطتك"
 
   platforms:
 
@@ -3454,7 +3454,7 @@ cli:
 
     load_failed_label: "تعذّر تحميل الفوترة"
 
-    not_logged_in: "لم تسجّل الدخول إلى Nous Portal."
+    not_logged_in: "لم تسجّل الدخول إلى CARCC Portal."
 
     run_portal_then: "شغّل `ocade portal` لتسجيل الدخول، ثم {cmd}."
 
@@ -4988,7 +4988,7 @@ cli:
 
     first_run_no_provider: "☤ لم يُضبط أي مزوّد استدلال بعد — لنُصلح ذلك."
 
-    first_run_pick_provider: "ستختار مزوّدًا (Nous Portal OAuth هو الأسرع؛ لا يحتاج مفتاح API) ونموذجًا."
+    first_run_pick_provider: "ستختار مزوّدًا (CARCC Portal OAuth هو الأسرع؛ لا يحتاج مفتاح API) ونموذجًا."
 
     first_run_prompt: "هل تريد إعداد مزوّد الآن؟ [Y/n]:"
 
@@ -5042,7 +5042,7 @@ cli:
 
     reasoning_more_lines: "... ({count} أسطر إضافية — /reasoning full للعرض)"
 
-    billing_cta_nous: "شغّل [bold]/billing topup[/] لإضافة رصيد، أو [bold]/billing upgrade[/] لتغيير الخطة."
+    billing_cta_carcc: "شغّل [bold]/billing topup[/] لإضافة رصيد، أو [bold]/billing upgrade[/] لتغيير الخطة."
 
     billing_cta_provider: "أضف رصيدًا عبر {provider}"
 
@@ -7532,7 +7532,7 @@ tips:
 
   t211: "يدعم credential_pool_strategies استراتيجيات التدوير fill_first وround_robin وleast_used وrandom."
 
-  t212: "يضبط ocade auth add nous أو ocade auth add openai-codex المزوّدين المعتمدين على OAuth."
+  t212: "يضبط ocade auth add carcc أو ocade auth add openai-codex المزوّدين المعتمدين على OAuth."
 
   t213: "يدعم خادم API كلًّا من Chat Completions وResponses API مع حالة محفوظة على جانب الخادم."
 
@@ -7724,7 +7724,7 @@ tips:
 
   t307: "credential_pool_strategies.<provider>: round_robin يدوّر المفاتيح بالتساوي بدلًا من الافتراضي fill_first."
 
-  t308: "use_gateway: true لكل أداة يوجّه web أو image أو tts أو browser عبر اشتراكك في Nous — دون مفاتيح إضافية."
+  t308: "use_gateway: true لكل أداة يوجّه web أو image أو tts أو browser عبر اشتراكك في CARCC — دون مفاتيح إضافية."
 
   t309: "provider_routing.data_collection: deny يستثني المزوّدين الذين يخزّنون البيانات على OpenRouter."
 
@@ -7890,7 +7890,7 @@ tips:
 
 
 
-# Window plans (Nous subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
+# Window plans (CARCC subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
 
 plan_usage:
 

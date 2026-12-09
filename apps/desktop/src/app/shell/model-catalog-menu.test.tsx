@@ -156,18 +156,18 @@ describe('usage-window plan rows', () => {
         {
           authenticated: true,
           models: ['example/model-b', 'example/model-free:free'],
-          name: 'Nous',
+          name: 'CARCC',
           plan_usage: {
             gauges: [{ label: 'day', left_fraction: 0, scope: 'all', style: 'red' }],
             kind: 'usage_window'
           },
-          slug: 'nous',
+          slug: 'carcc',
           usage_free_models: ['example/model-free:free'],
           usage_multipliers: { 'example/model-b': 3 }
         }
       ]
     })
-    renderMenu({ model: 'example/model-free:free', provider: 'nous' })
+    renderMenu({ model: 'example/model-free:free', provider: 'carcc' })
 
     await screen.findByText('Free')
     // The gateway's multiplier in the old tag slot; no basis sent, so no basis line. A spent all-model
@@ -184,7 +184,7 @@ describe('usage-window plan rows', () => {
         {
           authenticated: true,
           models: ['example/model-b', 'example/model-a', 'example/model-free:free'],
-          name: 'Nous',
+          name: 'CARCC',
           plan_usage: {
             credits_pay: true,
             gauges: [
@@ -193,7 +193,7 @@ describe('usage-window plan rows', () => {
             ],
             kind: 'usage_window'
           },
-          slug: 'nous',
+          slug: 'carcc',
           usage_basis: 'example/model-a',
           usage_basis_name: 'Model A',
           usage_free_models: ['example/model-free:free'],
@@ -203,7 +203,7 @@ describe('usage-window plan rows', () => {
         }
       ]
     })
-    renderMenu({ model: 'example/model-free:free', provider: 'nous' })
+    renderMenu({ model: 'example/model-free:free', provider: 'carcc' })
 
     await screen.findByText('0.5×')
     expect(screen.getByText('1×')).toBeTruthy()
@@ -221,17 +221,17 @@ describe('usage-window plan sections', () => {
         {
           authenticated: true,
           models: ['example/model-a', 'example/model-b'],
-          name: 'Nous',
+          name: 'CARCC',
           plan_usage: {
             featured_model_ids: ['example/model-a'],
             gauges: [{ label: 'day', left_fraction: 0.5, scope: 'all', style: 'green' }],
             kind: 'usage_window'
           },
-          slug: 'nous'
+          slug: 'carcc'
         }
       ]
     })
-    renderMenu({ model: 'custom/model-x', provider: 'nous' })
+    renderMenu({ model: 'custom/model-x', provider: 'carcc' })
 
     const recommended = await screen.findByText('Recommended')
     const other = screen.getByText('Other models')
@@ -599,7 +599,7 @@ describe('the current model the catalog omits (#57534)', () => {
       providers: [{ models: ['openai/gpt-4o-mini'], name: 'OpenRouter', slug: 'openrouter' }]
     })
 
-    renderMenu({ model: 'qwen/qwen-2.5-72b-instruct', provider: 'nous' })
+    renderMenu({ model: 'qwen/qwen-2.5-72b-instruct', provider: 'carcc' })
 
     await screen.findByText('GPT-4o-mini')
     expect(screen.queryByText('Qwen 2.5 72B Instruct')).toBeNull()
@@ -778,8 +778,8 @@ describe('the catalog renders per-model pricing', () => {
       providers: [
         {
           models: ['anthropic/claude-sonnet-5', 'nous/hermes-4'],
-          name: 'Nous Portal',
-          slug: 'nous',
+          name: 'CARCC Portal',
+          slug: 'carcc',
           pricing: {
             'anthropic/claude-sonnet-5': { input: '$1.60', output: '$8.00', cache: '$0.16', free: false },
             'nous/hermes-4': { input: 'free', output: 'free', cache: null, free: true }
@@ -804,8 +804,8 @@ describe('the catalog renders per-model pricing', () => {
       providers: [
         {
           models: ['anthropic/claude-sonnet-5'],
-          name: 'Nous Portal',
-          slug: 'nous',
+          name: 'CARCC Portal',
+          slug: 'carcc',
           pricing: {
             'anthropic/claude-sonnet-5': {
               input: '$1.60',
@@ -830,8 +830,8 @@ describe('the catalog renders per-model pricing', () => {
       providers: [
         {
           models: ['nous/hermes-4'],
-          name: 'Nous Portal',
-          slug: 'nous',
+          name: 'CARCC Portal',
+          slug: 'carcc',
           pricing: {
             'nous/hermes-4': { input: 'free', output: 'free', cache: null, free: true }
           }
@@ -849,8 +849,8 @@ describe('the catalog renders per-model pricing', () => {
       providers: [
         {
           models: ['anthropic/claude-sonnet-5'],
-          name: 'Nous Portal',
-          slug: 'nous',
+          name: 'CARCC Portal',
+          slug: 'carcc',
           pricing: {
             'anthropic/claude-sonnet-5': {
               input: '$1.60',
@@ -876,8 +876,8 @@ describe('the catalog renders per-model pricing', () => {
       providers: [
         {
           models: ['anthropic/claude-sonnet-5', 'anthropic/claude-sonnet-5-fast'],
-          name: 'Nous Portal',
-          slug: 'nous',
+          name: 'CARCC Portal',
+          slug: 'carcc',
           pricing: {
             'anthropic/claude-sonnet-5-fast': {
               input: '$0.80',
@@ -900,8 +900,8 @@ describe('the catalog renders per-model pricing', () => {
       providers: [
         {
           models: ['anthropic/claude-sonnet-5'],
-          name: 'Nous Portal',
-          slug: 'nous'
+          name: 'CARCC Portal',
+          slug: 'carcc'
         }
       ]
     })

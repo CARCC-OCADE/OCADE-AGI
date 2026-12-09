@@ -6,12 +6,12 @@ from tests.fixtures.storage_seed import seed_session
 
 def test_rows_the_resume_adopts_take_sidebar_edits(store):
     for sid, source, user_id in (('old-desktop', 'desktop', None), ('old-oneshot', 'oneshot', None),
-                                 ('old-desktop-nous', 'desktop', 'nous:account'),
+                                 ('old-desktop-carcc', 'desktop', 'carcc:account'),
                                  ('old-desktop-foreign', 'desktop', 'telegram:42'),
-                                 ('old-cli-nous', 'cli', 'nous:account'), ('api-row', 'api_server', None)):
+                                 ('old-cli-carcc', 'cli', 'carcc:account'), ('api-row', 'api_server', None)):
         seed_session(store, sid, source, user_id=user_id)
     with store.holder()._read_ctx() as conn:
-        assert same_history_owner(conn, 'old-desktop', 'old-desktop-nous') is True
+        assert same_history_owner(conn, 'old-desktop', 'old-desktop-carcc') is True
 
 
 def test_a_login_labelled_desktop_row_belongs_to_that_login_only(store):

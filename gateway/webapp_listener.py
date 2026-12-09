@@ -262,11 +262,11 @@ def listener_plan(home) -> tuple[str, int, WebappMount | None, str | None]:
 
 
 def use_own_sign_in(webapp: WebappMount):
-    """Sign the Webapp's browsers in to Nous with the Portal client Web Access registered for it
+    """Sign the Webapp's browsers in to CARCC with the Portal client Web Access registered for it
     (``ocade_cli.webapp_access.sign_in_client``), never the dashboard's
     ``OCADE_DASHBOARD_OAUTH_CLIENT_ID``, until the returned undo runs. None, changing nothing, when
-    Web Access registered no client of its own (Nous sign-in set up by hand keeps the configured
-    client) or the Nous sign-in plugin is not enabled."""
+    Web Access registered no client of its own (CARCC sign-in set up by hand keeps the configured
+    client) or the CARCC sign-in plugin is not enabled."""
     from ocade_cli.dashboard_auth import listener_client
     from ocade_cli.webapp_access import sign_in_client
 
@@ -445,7 +445,7 @@ def register_control_verbs(runner, home, server=None, *, links_checked: bool | N
             # Sign-in returns to a callback the provider must know and checks a state cookie set where it
             # started, so the browser starts at that callback's origin: webapp.public_url when set (the
             # listener's own public URL), else a specific address the listener is bound to, else on the
-            # LAN the address Web Access registered Nous sign-in for, else the loopback address (a password
+            # LAN the address Web Access registered CARCC sign-in for, else the loopback address (a password
             # provider, or sign-in set up by hand for it). Native clients keep the loopback address.
             from ocade_cli.webapp_access import sign_in_address
             address, note = sign_in_address(home, getattr(web.app.state, "bound_host", ""),

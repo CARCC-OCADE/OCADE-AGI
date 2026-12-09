@@ -1,5 +1,5 @@
-"""The provider call for the conversation turn's retry loop: ``nous_rate_limit_guard`` (skip
-the attempt while another session's Nous Portal rate limit is active), ``perform_api_call``
+"""The provider call for the conversation turn's retry loop: ``carcc_rate_limit_guard`` (skip
+the attempt while another session's CARCC Portal rate limit is active), ``perform_api_call``
 (streaming decision, MoA prepared-request handshake, LLM execution middleware wrapper, the
 redirect ``_model_request_active`` bracket and the response-vs-redirect crossing check) and
 ``handle_api_interrupt`` (``InterruptedError`` mid-call). Nothing here imports
@@ -219,7 +219,7 @@ def handle_api_interrupt(
 
 
 @dataclass
-class NousRateGuardVerdict:
+class CarccRateGuardVerdict:
     """``action``: ``"fallthrough"`` (no active limit — make the call), ``"break"``
     (fallback armed on ``_retry``) or ``"return"`` (``result``: no fallback available)."""
 
@@ -230,22 +230,22 @@ class NousRateGuardVerdict:
     result: Optional[dict[str, Any]] = None
 
 
-def nous_rate_limit_guard(
+def carcc_rate_limit_guard(
     agent: Any, *, _retry: Any, api_messages: Any, messages: Any, conversation_history: Any,
     active_system_prompt: Any, retry_count: Any, compression_attempts: Any, api_call_count: Any,
-) -> NousRateGuardVerdict:
-    """Skip the call if another session recorded a Nous Portal rate limit: every attempt (incl.
+) -> CarccRateGuardVerdict:
+    """Skip the call if another session recorded a CARCC Portal rate limit: every attempt (incl.
     SDK retries) counts against RPH. Never lets the guard itself break the agent loop."""
     from agent.conversation_loop import _arm_fallback_restart
 
-    def _verdict(action: str, result: Optional[dict[str, Any]] = None) -> NousRateGuardVerdict:
-        return NousRateGuardVerdict(
+    def _verdict(action: str, result: Optional[dict[str, Any]] = None) -> CarccRateGuardVerdict:
+        return CarccRateGuardVerdict(
             action=action, active_system_prompt=active_system_prompt, retry_count=retry_count,
             compression_attempts=compression_attempts, result=result,
         )
 
-    if agent.provider == "nous":
-        # A gateway ``x-nous-model-switch`` recorded on the previous response moves this session
+    if agent.provider == "carcc":
+        # A gateway ``x-carcc-model-switch`` recorded on the previous response moves this session
         # (and the config default, when it still names the free tier's model) before the next call.
         try:
             from ocade_cli.anon_auth import apply_model_switch
@@ -253,24 +253,24 @@ def nous_rate_limit_guard(
         except Exception:
             pass
         try:
-            from agent.nous_rate_guard import (
-                active_nous_cooldown, format_remaining as _fmt_nous_remaining
+            from agent.carcc_rate_guard import (
+                active_carcc_cooldown, format_remaining as _fmt_carcc_remaining
             )
             from ocade_cli import anon_auth
             _anonymous = anon_auth.is_anonymous_agent(agent)
-            cooldown = active_nous_cooldown(anonymous=_anonymous)
+            cooldown = active_carcc_cooldown(anonymous=_anonymous)
             if cooldown is not None:
-                _nous_remaining = cooldown.reset_at - time.time()
-                reset = _fmt_nous_remaining(_nous_remaining)
+                _carcc_remaining = cooldown.reset_at - time.time()
+                reset = _fmt_carcc_remaining(_carcc_remaining)
                 if _anonymous:
-                    _nous_msg = anon_auth.FREE_TIER_RATE_LIMIT_CHAT.format(
-                        reset=anon_auth.friendly_wait(_nous_remaining))
+                    _carcc_msg = anon_auth.FREE_TIER_RATE_LIMIT_CHAT.format(
+                        reset=anon_auth.friendly_wait(_carcc_remaining))
                 else:
-                    _nous_msg = f"Your Nous account has hit its rate limit; it resets in {reset}."
-                agent._buffer_vprint(f"⏳ {_nous_msg} Trying fallback...")
-                agent._buffer_diagnostic_status(f"⏳ {_nous_msg}")
+                    _carcc_msg = f"Your CARCC account has hit its rate limit; it resets in {reset}."
+                agent._buffer_vprint(f"⏳ {_carcc_msg} Trying fallback...")
+                agent._buffer_diagnostic_status(f"⏳ {_carcc_msg}")
                 if agent._try_activate_fallback():
-                    logger.warning("%sNous rate limit recorded (resets in %s) — switched to fallback", agent.log_prefix, reset)
+                    logger.warning("%sCarcc rate limit recorded (resets in %s) — switched to fallback", agent.log_prefix, reset)
                     active_system_prompt = _arm_fallback_restart(
                         agent, api_messages, active_system_prompt, _retry)
                     retry_count = 0
@@ -282,16 +282,16 @@ def nous_rate_limit_guard(
                 # The free tier's sentence already says what to do (wait, or sign in); the
                 # fallback-provider advice is for an install that runs its own providers.
                 return _verdict("return", stamp_failure({
-                    "final_response": (f"⏳ {_nous_msg}" if _anonymous
-                                       else f"⏳ {_nous_msg}\n\n{site_copy('nous_rate_limit')}"),
+                    "final_response": (f"⏳ {_carcc_msg}" if _anonymous
+                                       else f"⏳ {_carcc_msg}\n\n{site_copy('carcc_rate_limit')}"),
                     "messages": messages,
                     "api_calls": api_call_count,
                     "completed": False,
                     "failed": True,
-                    "error": _nous_msg,
+                    "error": _carcc_msg,
                     # The free tier's card body and its sign-in door (agent/error_surface.py).
                     **({"free_tier": {"kind": "rate_limited", "message": anon_auth.FREE_TIER_RATE_LIMIT_CARD.format(
-                        reset=anon_auth.friendly_wait(_nous_remaining))}} if _anonymous else cooldown.free_plan_fields(agent)),
+                        reset=anon_auth.friendly_wait(_carcc_remaining))}} if _anonymous else cooldown.free_plan_fields(agent)),
                 }, FailoverReason.rate_limit.value, True))
         except Exception:
             pass  # Never let rate guard break the agent loop

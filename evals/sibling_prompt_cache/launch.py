@@ -1,6 +1,6 @@
 """Resolve a route under the real home, then run worker.py with the credential passed by environment only.
 
-  PYTHONPATH=<tree> python launch.py <route:nous|openai-codex|openrouter> <model> <arm> <out.jsonl> <tree>
+  PYTHONPATH=<tree> python launch.py <route:carcc|openai-codex|openrouter> <model> <arm> <out.jsonl> <tree>
 """
 import os, subprocess, sys
 from ocade_cli.runtime_provider import resolve_runtime_provider

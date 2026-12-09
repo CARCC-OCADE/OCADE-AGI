@@ -129,7 +129,7 @@ def test_unreadable_config_still_builds_an_agent_on_auto(monkeypatch):
     for key in ("OCADE_SESSION_SOURCE", "OCADE_SESSION_SOURCE_EXPLICIT", "OCADE_SINGLE_QUERY_SESSION"):
         monkeypatch.delenv(key, raising=False)
     agent = SimpleNamespace(_anthropic_prompt_cache_policy=lambda: (True, True), platform="cli",
-                            provider="nous", base_url="https://inference-api.nousresearch.com/v1", model="claude")
+                            provider="carcc", base_url="https://inference-api.nousresearch.com/v1", model="claude")
     _init_prompt_cache_config(agent)
     assert (agent._cache_ttl, agent._cache_ttl_auto, agent._cache_disabled) == ("5m", True, False)
     assert agent._cache_ttl_adaptive  # a person's chat on auto: upgrades to 1h at its first pause
@@ -160,13 +160,13 @@ def test_auto_chat_started_on_a_5m_route_sends_1h_after_switching_to_openrouter(
     from agent.turn_request_assembly import assemble_api_request
     from run_agent import AIAgent
 
-    cfg = {"prompt_caching": {"cache_ttl": "auto", "route_ttl_ceilings": {"nous": "5m"}}}
+    cfg = {"prompt_caching": {"cache_ttl": "auto", "route_ttl_ceilings": {"carcc": "5m"}}}
     monkeypatch.setattr(ocade_cli.config, "load_config_readonly", lambda: cfg)
     monkeypatch.setattr(ocade_cli.config, "load_config", lambda: cfg)
     for key in ("OCADE_SESSION_SOURCE", "OCADE_SESSION_SOURCE_EXPLICIT", "OCADE_SINGLE_QUERY_SESSION"):
         monkeypatch.delenv(key, raising=False)
     agent = AIAgent(
-        platform="cli", provider="nous", api_key="fixture-key",
+        platform="cli", provider="carcc", api_key="fixture-key",
         base_url="https://inference-api.nousresearch.com/v1", model="anthropic/claude-sonnet-4.6",
         quiet_mode=True, skip_context_files=True, skip_memory=True,
         save_trajectories=False, enabled_toolsets=["file"],

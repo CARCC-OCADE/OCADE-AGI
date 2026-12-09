@@ -25,7 +25,7 @@ from ocade_cli.dashboard_auth import (
 
 _log = logging.getLogger(__name__)
 
-# JWKS Cache-Control max-age (nous contract C7); self-hosted mirrors it.
+# JWKS Cache-Control max-age (carcc contract C7); self-hosted mirrors it.
 JWKS_CACHE_SECONDS = 300
 # How long a failed JWKS fetch is answered from memory before the next fetch (see make_jwks_client).
 JWKS_FAILURE_BACKOFF_SECONDS = 30
@@ -309,7 +309,7 @@ class NonInteractiveMixin:
 
 class JwtOAuthProvider(DashboardAuthProvider):
     """Authorization-code + PKCE provider whose session token is a JWT we verify ourselves
-    (nous: Portal access token; self-hosted: OIDC ID token). Subclasses set ``_client_id`` and
+    (carcc: Portal access token; self-hosted: OIDC ID token). Subclasses set ``_client_id`` and
     implement: ``_jwks_uri() -> str``; ``_claims_for(token) -> claims`` (raises
     ``InvalidCodeError`` for a token that is not ours, ``ProviderError`` for an outage or a
     provider-wide contract failure);
