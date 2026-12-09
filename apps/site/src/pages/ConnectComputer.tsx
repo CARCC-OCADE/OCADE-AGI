@@ -1,18 +1,20 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { companionDownload } from "../lib/companion";
 import {
   DEVICE_COLUMNS,
   FUNCTION_DEVICE_PAIR,
+  RPC_ISSUE_PAIRING_CODE,
   type DevicePairRequest,
   type DevicePairResponse,
   type JarvisDevice,
 } from "../lib/contracts";
-import { describeFunctionFailure } from "../lib/function-errors";
-import { normalizePairCode } from "../lib/pair-code";
+import { describeFunctionFailure, describePairingCodeFailure } from "../lib/function-errors";
 import { supabase } from "../lib/supabase";
 
+const PAIRING_CODE = /^\d{6}$/;
+
 export function ConnectComputer() {
-  const [code, setCode] = useState("");
+  const [issuedCode, setIssuedCode] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,33 +43,44 @@ export function ConnectComputer() {
     };
   }, [reloadKey]);
 
-  async function pair(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function getCode() {
     if (!supabase) return;
-    const normalized = normalizePairCode(code);
-    if (!normalized) {
-      setError("Enter the six-digit code shown by OCADE on your computer. Spaces and dashes are fine.");
-      setStatus(null);
-      return;
-    }
     setBusy(true);
     setError(null);
     setStatus(null);
-    const body: DevicePairRequest = { code: normalized };
+
+    // The website issues the code (contract: supabase/contracts/ocade-device-pair.md, "Issue").
+    const { data: code, error: rpcError } = await supabase.rpc(RPC_ISSUE_PAIRING_CODE);
+    if (rpcError) {
+      setBusy(false);
+      setError(describePairingCodeFailure(rpcError));
+      return;
+    }
+    if (typeof code !== "string" || !PAIRING_CODE.test(code)) {
+      setBusy(false);
+      setError("Pairing failed. The server did not return a code. No code was issued.");
+      return;
+    }
+    setIssuedCode(code);
+
+    // Browser mode: reserve the computer row for this code. The companion can still redeem the
+    // code without this step, so a failure here does not invalidate the code.
+    const body: DevicePairRequest = { code };
     const { data, error: invokeError } = await supabase.functions.invoke<DevicePairResponse>(FUNCTION_DEVICE_PAIR, {
       body,
     });
     setBusy(false);
-    setCode("");
     if (invokeError) {
-      setError(describeFunctionFailure("Pairing", FUNCTION_DEVICE_PAIR, invokeError));
+      setError(
+        `${describeFunctionFailure("Reserving the computer", FUNCTION_DEVICE_PAIR, invokeError)} The code still works in the companion.`,
+      );
       return;
     }
     if (!data?.device) {
-      setError("Pairing failed. The server did not return a computer. Nothing was changed.");
+      setError("The server did not confirm the computer slot. The code still works in the companion.");
       return;
     }
-    setStatus(`Paired ${data.device.name}.`);
+    setStatus(`Reserved "${data.device.name}". It shows as paired once the companion uses the code.`);
     setReloadKey((key) => key + 1);
   }
 
@@ -84,29 +97,25 @@ export function ConnectComputer() {
             <span className="hint"> The installer is not published yet, so this link may not work.</span>
           )}
         </li>
-        <li>Open the companion. It shows a six-digit pairing code.</li>
-        <li>Enter that code below.</li>
+        <li>Get a pairing code below. OCADE shows a six-digit code.</li>
+        <li>Enter that code in the companion on your computer within 10 minutes.</li>
       </ol>
 
-      <form onSubmit={pair} className="stack">
-        <label htmlFor="pair-code">Six-digit pairing code</label>
-        <input
-          id="pair-code"
-          name="pairCode"
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          aria-describedby="pair-code-hint"
-        />
-        <p id="pair-code-hint" className="hint">
-          Six digits. Spaces and dashes are ignored.
-        </p>
-        <button type="submit" className="button primary" disabled={busy}>
-          Pair computer
+      <div className="stack">
+        <button type="button" className="button primary" onClick={getCode} disabled={busy || !supabase}>
+          Get pairing code
         </button>
-      </form>
+        {issuedCode ? (
+          <section aria-labelledby="code-heading">
+            <h2 id="code-heading">Your pairing code</h2>
+            <p className="pair-code">{issuedCode}</p>
+            <p className="hint">
+              Enter it in the companion on your computer. It works once and expires in 10 minutes. Getting a new code
+              replaces this one.
+            </p>
+          </section>
+        ) : null}
+      </div>
 
       {status ? <p role="status">{status}</p> : null}
       {error ? (
@@ -120,7 +129,7 @@ export function ConnectComputer() {
         {devices === null ? (
           <p role="status">Loading computers...</p>
         ) : devices.length === 0 ? (
-          <p>No computers yet. Pair one with the code above.</p>
+          <p>No computers yet. Get a pairing code above to add one.</p>
         ) : (
           <ul className="device-list">
             {devices.map((device) => (

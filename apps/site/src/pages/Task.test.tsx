@@ -12,7 +12,10 @@ const fake = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../lib/supabase", () => ({ supabase: fake.client }));
+vi.mock("../lib/supabase", () => ({
+  supabase: fake.client,
+  supabaseConfig: { url: "https://project.supabase.test", publishableKey: "sb_publishable_test" },
+}));
 
 function fakeTransport() {
   const unsubscribe = vi.fn();
@@ -83,7 +86,7 @@ describe("TaskPage", () => {
     expect(screen.getByRole("status").textContent).toBe("Status: No task yet");
   });
 
-  it("moves through events to completion and lists produced files only when the link is https", async () => {
+  it("moves through events to completion and lists produced files only from the project's storage origin", async () => {
     const { transport, emit } = fakeTransport();
     render(<TaskPage transport={transport} />);
     await sendInstruction("Write a report");
@@ -91,12 +94,14 @@ describe("TaskPage", () => {
     emit({ id: "e1", type: "log", message: "Reading sources" });
     expect(screen.getByRole("status").textContent).toBe("Status: Running");
 
-    emit({ id: "e2", type: "file", name: "report.pdf", url: "https://files.example.test/report.pdf" });
+    const storageUrl = "https://project.supabase.test/storage/v1/object/public/reports/report.pdf";
+    emit({ id: "e2", type: "file", name: "report.pdf", url: storageUrl });
     emit({ id: "e3", type: "file", name: "bad.txt", url: "javascript:alert(1)" });
-    expect(screen.getByRole("link", { name: "report.pdf" }).getAttribute("href")).toBe(
-      "https://files.example.test/report.pdf",
-    );
+    emit({ id: "e6", type: "file", name: "foreign.pdf", url: "https://files.example.test/foreign.pdf" });
+    expect(screen.getByRole("link", { name: "report.pdf" }).getAttribute("href")).toBe(storageUrl);
     expect(screen.getByText("bad.txt (link unavailable)")).toBeTruthy();
+    expect(screen.getByText("foreign.pdf (link unavailable)")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "foreign.pdf" })).toBeNull();
 
     emit({ id: "e4", type: "result", message: "Done" });
     emit({ id: "e5", type: "complete" });

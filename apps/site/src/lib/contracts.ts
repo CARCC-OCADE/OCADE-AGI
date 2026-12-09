@@ -16,6 +16,13 @@ export const FUNCTION_DEVICE_PAIR = "ocade-device-pair";
 export const FUNCTION_DEVICE_TASKS = "ocade-device-tasks";
 export const FUNCTION_PROVIDER_KEYS = "ocade-provider-keys";
 
+/**
+ * RPC (not an edge function). The signed-in user's session asks for a six-digit pairing code,
+ * which the companion then redeems. Defined in supabase/contracts/ocade-device-pair.md.
+ * It returns the code as text, and only the caller's response carries the plain code.
+ */
+export const RPC_ISSUE_PAIRING_CODE = "ocade_issue_device_pairing_code";
+
 export const ACCOUNT_DELETE_CONFIRMATION = "DELETE";
 
 export interface AccountDeleteRequest {
@@ -28,11 +35,11 @@ export interface AccountDeleteResponse {
 }
 
 /**
- * MISMATCH with supabase/functions-pending/ocade-device-pair/README.md. That contract
- * takes `{ code, device_name, platform }` from the companion and returns
- * `{ device_id, token }`. The site sends only `code` and expects `device`. The
- * token is a long-lived device credential, so the browser must never receive it.
- * Confirm the contract before this call ships.
+ * Browser mode of ocade-device-pair, as defined in supabase/contracts/ocade-device-pair.md:
+ * the body is `{ code }` and the response is `{ device: { id, name } }`. The browser never
+ * receives a token; the companion's redemption (companion mode) is the only path that does.
+ * supabase/functions-pending/ocade-device-pair/README.md describes companion mode only and
+ * defers to the contract where they differ, so it does not change this shape.
  */
 export interface DevicePairRequest {
   code: string;
