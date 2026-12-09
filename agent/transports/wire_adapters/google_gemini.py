@@ -28,9 +28,7 @@ class GoogleGeminiAdapter(WireAdapter):
     protocol = "google_gemini"
 
     def _model_path(self) -> str:
-        model = self.config.model_id.strip()
-        if model.startswith("models/"):
-            model = model[len("models/"):]
+        model = self.config.model_id.strip().removeprefix("models/")
         # Encoded as one path segment: a '?' or '/' in a model id must not change the URL's shape.
         return f"models/{quote(model, safe='')}"
 
