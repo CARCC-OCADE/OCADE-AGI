@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from companion.errors import StatusLocked
-from companion.permissions import KillSwitch
+from companion.permissions import ApprovalRequest, KillSwitch
 from companion.queue import COMPLETED, DENIED, HANDED_OVER, RUNNING, STOPPED, LocalFileTaskQueue
 from support import DROP, approval_event, make_harness, status_of, terminal_event
 
@@ -119,7 +119,7 @@ def test_a_stop_cannot_be_turned_into_completed_by_the_engine(state_dir):
 
 
 def test_pause_withholds_approvals_until_resume(state_dir):
-    h = make_harness(state_dir)
+    h = make_harness(state_dir, approved_commands=frozenset({"ls"}))
     h.add_task("t1")
     h.relay.pause()
     h.relay.poll_once()
@@ -161,8 +161,9 @@ def test_kill_switch_refuses_new_tasks_and_denies_approvals(state_dir):
 
     assert status_of(h.queue, "t1") == "queued"
     assert h.engine.started == []
-    assert h.gate.approval_choice(capability="chat.run", paused=False) == "deny"
-    assert h.gate.approval_choice(capability="chat.run", paused=True) == "deny"
+    request = ApprovalRequest.from_event(approval_event())
+    assert h.gate.approval_choice(capability="chat.run", paused=False, request=request) == "deny"
+    assert h.gate.approval_choice(capability="chat.run", paused=True, request=request) == "deny"
 
 
 def test_kill_switch_denies_an_approval_that_arrives_mid_run(state_dir):
@@ -177,6 +178,52 @@ def test_kill_switch_denies_an_approval_that_arrives_mid_run(state_dir):
     h.relay.pump()
 
     assert h.engine.approvals == [{"run_id": "run-1", "request_id": "req-9", "choice": "deny"}]
+
+
+def test_an_approval_is_denied_when_the_user_approved_no_command(state_dir):
+    h = make_harness(state_dir)
+    h.add_task("t1")
+    h.relay.poll_once()
+    h.engine.script("run-1", [approval_event("req-1", seq=1), terminal_event(seq=2)])
+    h.relay.pump()
+    assert h.engine.approvals == [{"run_id": "run-1", "request_id": "req-1", "choice": "deny"}]
+
+
+def test_an_approval_for_a_command_the_user_did_not_approve_is_denied(state_dir):
+    h = make_harness(state_dir, approved_commands=frozenset({"ls"}))
+    h.add_task("t1")
+    h.relay.poll_once()
+    h.engine.script("run-1", [approval_event("req-1", seq=1, command="rm -rf ~"), terminal_event(seq=2)])
+    h.relay.pump()
+    assert h.engine.approvals == [{"run_id": "run-1", "request_id": "req-1", "choice": "deny"}]
+
+
+def test_smart_denied_is_denied_even_for_an_approved_command(state_dir):
+    h = make_harness(state_dir, approved_commands=frozenset({"ls"}))
+    h.add_task("t1")
+    h.relay.poll_once()
+    h.engine.script("run-1", [approval_event("req-1", seq=1, smart_denied=True), terminal_event(seq=2)])
+    h.relay.pump()
+    assert h.engine.approvals == [{"run_id": "run-1", "request_id": "req-1", "choice": "deny"}]
+
+
+def test_an_approval_whose_choices_do_not_offer_once_is_denied(state_dir):
+    h = make_harness(state_dir, approved_commands=frozenset({"ls"}))
+    h.add_task("t1")
+    h.relay.poll_once()
+    h.engine.script("run-1", [approval_event("req-1", seq=1, choices=["deny"]), terminal_event(seq=2)])
+    h.relay.pump()
+    assert h.engine.approvals == [{"run_id": "run-1", "request_id": "req-1", "choice": "deny"}]
+
+
+def test_an_approval_without_a_command_or_choices_is_denied(state_dir):
+    h = make_harness(state_dir, approved_commands=frozenset({"ls"}))
+    h.add_task("t1")
+    h.relay.poll_once()
+    bare = {"event": "approval.request", "request_id": "req-1", "seq": 1}
+    h.engine.script("run-1", [bare, terminal_event(seq=2)])
+    h.relay.pump()
+    assert h.engine.approvals == [{"run_id": "run-1", "request_id": "req-1", "choice": "deny"}]
 
 
 def test_approvals_are_only_ever_once_or_deny(state_dir):
@@ -306,7 +353,7 @@ def test_kill_written_by_another_process_stops_the_run_after_the_next_event(stat
 
 
 def test_kill_drops_held_approvals_for_the_killed_run(state_dir):
-    h = make_harness(state_dir)
+    h = make_harness(state_dir, approved_commands=frozenset({"ls"}))
     h.add_task("t1")
     h.relay.poll_once()
     h.relay.pause()

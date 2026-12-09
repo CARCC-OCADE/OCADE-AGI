@@ -21,7 +21,7 @@ import httpx
 from companion.backoff import Backoff
 from companion.engine import EngineClient
 from companion.errors import EngineError, QueueError, StatusLocked
-from companion.permissions import PermissionGate
+from companion.permissions import ApprovalRequest, PermissionGate
 from companion.queue import COMPLETED, DENIED, FAILED, HANDED_OVER, RUNNING, STOPPED, Task, TaskQueue
 from companion.redact import redact
 
@@ -91,7 +91,7 @@ class ActiveRun:
 class HeldApproval:
     task_id: str
     run_id: str
-    request_id: str | None
+    request: ApprovalRequest
     capability: str
 
 
@@ -298,17 +298,19 @@ class TaskRelay:
                 run.progress = line
 
     def _on_approval(self, run: ActiveRun, event: dict[str, Any]) -> None:
-        request_id = event.get("request_id") if isinstance(event.get("request_id"), str) else None
+        request = ApprovalRequest.from_event(event)
         capability = run.task.capability
-        held = HeldApproval(run.task.id, run.run_id, request_id, capability)
+        held = HeldApproval(run.task.id, run.run_id, request, capability)
         with self._lock:
-            choice = self._gate.approval_choice(capability=capability, paused=self._paused)
+            choice = self._gate.approval_choice(capability=capability, paused=self._paused, request=request)
             if choice is None:
                 self._held.append(held)
                 logger.info("approval withheld while paused")
                 return
+        if choice == "deny":
+            logger.info("approval denied: the user has not approved this command")
         try:
-            self._engine.respond_approval(run.run_id, request_id, choice)
+            self._engine.respond_approval(run.run_id, request.request_id, choice)
         except httpx.TransportError:
             # The engine is still waiting on this approval and will not replay it, so keep it for step().
             with self._lock:
@@ -325,9 +327,9 @@ class TaskRelay:
         for held in batch:
             if held.run_id not in live:
                 continue
-            choice = self._gate.approval_choice(capability=held.capability, paused=False)
+            choice = self._gate.approval_choice(capability=held.capability, paused=False, request=held.request)
             try:
-                self._engine.respond_approval(held.run_id, held.request_id, choice or "deny")
+                self._engine.respond_approval(held.run_id, held.request.request_id, choice or "deny")
             except (httpx.TransportError, EngineError):
                 with self._lock:
                     self._held.append(held)

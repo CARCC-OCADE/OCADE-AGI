@@ -26,6 +26,7 @@ class CompanionConfig:
     website_url: str | None = None
     relay_poll_seconds: float = 5.0
     capabilities: frozenset[str] = field(default_factory=lambda: frozenset({"chat.run"}))
+    auto_approve_commands: frozenset[str] = frozenset()  # exact commands the user lets run once; default denies all
 
     def __post_init__(self) -> None:
         if self.task_backend not in TASK_BACKENDS:
@@ -37,7 +38,7 @@ class CompanionConfig:
 
     @classmethod
     def from_mapping(cls, raw: Mapping[str, Any]) -> "CompanionConfig":
-        allowed = set(_STR_KEYS) | {"engine_argv", "relay_poll_seconds", "capabilities"}
+        allowed = set(_STR_KEYS) | {"engine_argv", "relay_poll_seconds", "capabilities", "auto_approve_commands"}
         unknown = sorted(set(raw) - allowed)
         if unknown:
             raise ConfigError(f"unknown config keys: {', '.join(unknown)}")
@@ -62,6 +63,11 @@ class CompanionConfig:
             if not isinstance(caps, list) or not all(isinstance(c, str) and c for c in caps):
                 raise ConfigError("capabilities must be a list of non-empty strings")
             values["capabilities"] = frozenset(caps)
+        if "auto_approve_commands" in raw:
+            commands = raw["auto_approve_commands"]
+            if not isinstance(commands, list) or not all(isinstance(c, str) and c.strip() for c in commands):
+                raise ConfigError("auto_approve_commands must be a list of non-empty strings")
+            values["auto_approve_commands"] = frozenset(c.strip() for c in commands)
         return cls(**values)
 
 

@@ -19,7 +19,7 @@ from companion.config import CompanionConfig
 from companion.engine import EngineClient
 from companion.errors import CompanionError
 from companion.pairing import load_device
-from companion.permissions import CapabilityPolicy, KillSwitch, PermissionGate
+from companion.permissions import ApprovalPolicy, CapabilityPolicy, KillSwitch, PermissionGate
 from companion.queue import LocalFileTaskQueue, SupabaseTaskQueue, TaskQueue
 from companion.relay import TaskRelay
 from companion.supervisor import EngineSupervisor, Spawner, make_spawner
@@ -204,7 +204,8 @@ def build_companion(
         spawn=spawn if spawn is not None else make_spawner({"API_SERVER_KEY": engine_key}),
     )
     kill_switch = KillSwitch(directory)
-    gate = PermissionGate(CapabilityPolicy(config.capabilities), kill_switch)
+    gate = PermissionGate(CapabilityPolicy(config.capabilities), kill_switch,
+                          ApprovalPolicy(config.auto_approve_commands))
     relay = TaskRelay(
         queue=_build_queue(config, directory, store, http),
         engine=engine,
