@@ -148,7 +148,9 @@ class Companion:
         return bool(self._opener(self._config.website_url))
 
     def engage_kill_switch(self) -> None:
+        """Write the switch before stopping, so no claim can start between the two steps."""
         self._kill.engage()
+        self._relay.kill()
 
     def release_kill_switch(self) -> None:
         self._kill.release()

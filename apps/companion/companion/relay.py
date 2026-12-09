@@ -33,6 +33,7 @@ TERMINAL_EVENTS: dict[str, str] = {
     "run.interrupted": FAILED,
 }
 MAX_LOST_RUN_ATTEMPTS = 5
+KILL_REASON = "kill switch engaged"
 
 
 @dataclass
@@ -112,14 +113,12 @@ class TaskRelay:
         """STOP: stop every active run, mark each one stopped, and refuse new claims until resume."""
         with self._lock:
             self._halted = True
-            victims = list(self._active.values())
-            for run in victims:
-                run.final = STOPPED
-                del self._active[run.task.id]
-            ended = {run.task.id for run in victims}
-            self._held = [h for h in self._held if h.task_id not in ended]
-        for run in victims:
-            self._finalise_remote(run, STOPPED, "stopped from the companion")
+        self._end_active(STOPPED, "stopped from the companion")
+
+    def kill(self) -> None:
+        """Kill switch: end every active run now. The caller has already written the switch file, which
+        refuses claims and approvals until it is released. Killed runs stay stopped after release."""
+        self._end_active(STOPPED, KILL_REASON)
 
     def take_over(self, task_id: str) -> bool:
         """Take Over: stop this task's engine run and mark it handed_over. False if it is not active."""
@@ -187,6 +186,10 @@ class TaskRelay:
                     if isinstance(seq, int):
                         run.last_seq = max(run.last_seq, seq)
                     if self._handle_event(run, event) or self._is_final(run):
+                        return
+                    if self._gate.kill_engaged:
+                        # Switch written by another process (`kill-switch on`): stop the run after this event.
+                        self.kill()
                         return
             except httpx.TransportError:
                 logger.warning("event stream dropped; reconnecting")
@@ -267,6 +270,18 @@ class TaskRelay:
                 with self._lock:
                     self._held.append(held)
                 logger.warning("approval answer failed; kept for the next attempt")
+
+    def _end_active(self, status: str, reason: str) -> None:
+        """Mark every active run final, drop it and its held approvals, then report and stop each engine run."""
+        with self._lock:
+            victims = list(self._active.values())
+            for run in victims:
+                run.final = status
+                del self._active[run.task.id]
+            ended = {run.task.id for run in victims}
+            self._held = [h for h in self._held if h.task_id not in ended]
+        for run in victims:
+            self._finalise_remote(run, status, reason)
 
     def _finish(self, run: ActiveRun, status: str, reason: str) -> None:
         with self._lock:

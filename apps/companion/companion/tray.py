@@ -9,6 +9,8 @@ import os
 import sys
 import threading
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from companion.controller import CompanionStatus, status_text
@@ -19,6 +21,18 @@ if TYPE_CHECKING:
 TRAY_NAME = "ocade-companion"
 REFRESH_SECONDS = 2.0
 _COLOURS = {"running": "#2e7d32", "paused": "#f9a825", "stopped": "#c62828", "kill": "#6a1b9a"}
+
+
+def _always(_status: CompanionStatus) -> bool:
+    return True
+
+
+@dataclass(frozen=True)
+class MenuEntry:
+    label: str
+    action: Callable[[], object]
+    enabled: Callable[[CompanionStatus], bool] = _always
+    checked: Callable[[CompanionStatus], bool] | None = None
 
 
 def icon_colour(status: CompanionStatus) -> str:
@@ -62,33 +76,21 @@ def run_tray(companion: "Companion") -> None:
     def label(_item) -> str:
         return status_text(companion.snapshot())
 
+    def item(entry: MenuEntry):
+        return pystray.MenuItem(
+            entry.label,
+            lambda _icon, _item: entry.action(),
+            enabled=lambda _item: entry.enabled(companion.snapshot()),
+            checked=(lambda _item: entry.checked(companion.snapshot())) if entry.checked else None,
+        )
+
     def quit_app(icon, _item) -> None:
         companion.quit()
         icon.stop()
 
     menu = pystray.Menu(
         pystray.MenuItem(label, None, enabled=False),
-        pystray.MenuItem(
-            "Pause",
-            lambda _icon, _item: companion.pause(),
-            enabled=lambda _item: not companion.snapshot().paused,
-        ),
-        pystray.MenuItem(
-            "Resume",
-            lambda _icon, _item: companion.resume(),
-            enabled=lambda _item: _can_resume(companion.snapshot()),
-        ),
-        pystray.MenuItem("STOP", lambda _icon, _item: companion.stop()),
-        pystray.MenuItem(
-            "Take Over",
-            lambda _icon, _item: companion.take_over_active(),
-            enabled=lambda _item: bool(companion.snapshot().active_tasks),
-        ),
-        pystray.MenuItem(
-            "Open website",
-            lambda _icon, _item: companion.open_website(),
-            enabled=lambda _item: companion.website_configured,
-        ),
+        *[item(entry) for entry in menu_entries(companion)],
         pystray.MenuItem("Quit", quit_app),
     )
     icon = pystray.Icon(TRAY_NAME, icon=make_icon_image(_COLOURS["running"]), title="OCADE", menu=menu)
@@ -99,6 +101,19 @@ def run_tray(companion: "Companion") -> None:
         threading.Thread(target=_refresh, args=(tray_icon, companion), daemon=True).start()
 
     icon.run(setup=setup)
+
+
+def menu_entries(companion: "Companion") -> tuple[MenuEntry, ...]:
+    """Every tray action with its enabled and checked rules. Each action calls one controller method."""
+    return (
+        MenuEntry("Pause", companion.pause, enabled=lambda s: not s.paused),
+        MenuEntry("Resume", companion.resume, enabled=_can_resume),
+        MenuEntry("STOP", companion.stop),
+        MenuEntry("Take Over", companion.take_over_active, enabled=lambda s: bool(s.active_tasks)),
+        MenuEntry("Kill switch", companion.engage_kill_switch, enabled=lambda s: not s.kill_switch),
+        MenuEntry("Release kill switch", companion.release_kill_switch, enabled=lambda s: s.kill_switch),
+        MenuEntry("Open website", companion.open_website, enabled=lambda _s: companion.website_configured),
+    )
 
 
 def _refresh(tray_icon, companion: "Companion") -> None:
