@@ -101,7 +101,7 @@ BEGIN
    WHERE d.user_id = u
      AND d.id IN (
            SELECT c.device_id FROM public.jarvis_pairing_codes AS c
-            WHERE c.user_id = u AND c.closed_at IS NULL AND c.expires_at < now()
+            WHERE c.user_id = u AND (c.closed_at IS NOT NULL OR c.expires_at < now())
               AND c.device_id IS NOT NULL
          )
      AND NOT EXISTS (SELECT 1 FROM public.jarvis_device_tokens AS t WHERE t.device_id = d.id);
