@@ -588,7 +588,7 @@ def _recover_welcome_tier(agent: Any, classified: Any, _retry: TurnRetryState) -
             except Exception:
                 return False
             _vlines(agent, f"↪️  {requested} isn't available without signing in; using {target} for now. Retrying...")
-            logger.info("%sCarcc free tier: moved %s -> %s after model_not_free", agent.log_prefix, requested, target)
+            logger.info("%sCARCC free tier: moved %s -> %s after model_not_free", agent.log_prefix, requested, target)
             return True
     route = ctx.get("welcome_route") if isinstance(ctx, dict) else None
     if route in _WELCOME_ROUTE_HEAL_COPY and not _retry.welcome_route_heal_attempted:

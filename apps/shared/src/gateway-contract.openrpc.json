@@ -6198,7 +6198,7 @@
             "title": "Billing Url"
           },
           "is_carcc": {
-            "title": "Is CARCC",
+            "title": "Is Carcc",
             "type": "boolean"
           },
           "message": {
@@ -12242,6 +12242,154 @@
           "name"
         ],
         "title": "CapabilityEntry",
+        "type": "object"
+      },
+      "CarccUsageBar": {
+        "additionalProperties": false,
+        "description": "``agent.billing_usage.UsageBar``: one dollar bar (``topup`` has no cap, so total == remaining).",
+        "properties": {
+          "kind": {
+            "enum": [
+              "plan",
+              "topup"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "remaining_usd": {
+            "title": "Remaining Usd",
+            "type": "number"
+          },
+          "total_usd": {
+            "title": "Total Usd",
+            "type": "number"
+          },
+          "spent_usd": {
+            "default": 0.0,
+            "title": "Spent Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "remaining_usd",
+          "total_usd"
+        ],
+        "title": "CarccUsageBar",
+        "type": "object"
+      },
+      "CarccUsageDollars": {
+        "additionalProperties": false,
+        "description": "``agent.billing_usage.UsageModel`` in numbers: the classic CLI's two-bar CARCC balance block.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "status": {
+            "default": "free",
+            "title": "Status",
+            "type": "string"
+          },
+          "plan_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Plan Name"
+          },
+          "renews_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Renews At"
+          },
+          "renews_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Renews Display"
+          },
+          "subscription_remaining_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subscription Remaining Usd"
+          },
+          "topup_remaining_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Topup Remaining Usd"
+          },
+          "total_spendable_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Total Spendable Usd"
+          },
+          "plan_bar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CarccUsageBar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "topup_bar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CarccUsageBar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "CarccUsageDollars",
         "type": "object"
       },
       "CatalogAppState": {
@@ -26447,7 +26595,7 @@
       },
       "NotificationClearPayload": {
         "additionalProperties": false,
-        "description": "``scope`` names what ended. ``session``: the emitting session no longer needs the notice (it left the\nCarcc route, or its free model suppresses the line). ``account``: the account recovered, for every session\nof this backend/profile. A client showing one notice per key for many sessions withdraws only those claims\nand dismisses once no owner remains. Absent (older gateways): the notice is withdrawn outright.",
+        "description": "``scope`` names what ended. ``session``: the emitting session no longer needs the notice (it left the\nCARCC route, or its free model suppresses the line). ``account``: the account recovered, for every session\nof this backend/profile. A client showing one notice per key for many sessions withdraws only those claims\nand dismisses once no owner remains. Absent (older gateways): the notice is withdrawn outright.",
         "properties": {
           "key": {
             "title": "Key",
@@ -26547,154 +26695,6 @@
           "kind"
         ],
         "title": "NotificationShowPayload",
-        "type": "object"
-      },
-      "CarccUsageBar": {
-        "additionalProperties": false,
-        "description": "``agent.billing_usage.UsageBar``: one dollar bar (``topup`` has no cap, so total == remaining).",
-        "properties": {
-          "kind": {
-            "enum": [
-              "plan",
-              "topup"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "remaining_usd": {
-            "title": "Remaining Usd",
-            "type": "number"
-          },
-          "total_usd": {
-            "title": "Total Usd",
-            "type": "number"
-          },
-          "spent_usd": {
-            "default": 0.0,
-            "title": "Spent Usd",
-            "type": "number"
-          }
-        },
-        "required": [
-          "kind",
-          "remaining_usd",
-          "total_usd"
-        ],
-        "title": "CarccUsageBar",
-        "type": "object"
-      },
-      "CarccUsageDollars": {
-        "additionalProperties": false,
-        "description": "``agent.billing_usage.UsageModel`` in numbers: the classic CLI's two-bar CARCC balance block.",
-        "properties": {
-          "available": {
-            "title": "Available",
-            "type": "boolean"
-          },
-          "status": {
-            "default": "free",
-            "title": "Status",
-            "type": "string"
-          },
-          "plan_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Plan Name"
-          },
-          "renews_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Renews At"
-          },
-          "renews_display": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Renews Display"
-          },
-          "subscription_remaining_usd": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Subscription Remaining Usd"
-          },
-          "topup_remaining_usd": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Topup Remaining Usd"
-          },
-          "total_spendable_usd": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Total Spendable Usd"
-          },
-          "plan_bar": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CarccUsageBar"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "topup_bar": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CarccUsageBar"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          }
-        },
-        "required": [
-          "available"
-        ],
-        "title": "CarccUsageDollars",
         "type": "object"
       },
       "OkResult": {
@@ -37760,7 +37760,7 @@
       },
       "SessionAccountUsage": {
         "additionalProperties": false,
-        "description": "``gateway/session_usage.py::account_usage``: the account blocks of ``/usage``. ``lines``: the\nroute's provider plan limits. ``carcc_lines``: the CARCC balance whenever CARCC is signed in on the\nprofile, after them (headed as a separate account off a CARCC route). ``carcc_route``: the route is\nCarcc inference, so the ``/topup`` CTA applies. ``carcc_usage``: on a CARCC route, the same account\nread's dollar model, so the CLI draws its two bars without reading the account again.",
+        "description": "``gateway/session_usage.py::account_usage``: the account blocks of ``/usage``. ``lines``: the\nroute's provider plan limits. ``carcc_lines``: the CARCC balance whenever CARCC is signed in on the\nprofile, after them (headed as a separate account off a CARCC route). ``carcc_route``: the route is\nCARCC inference, so the ``/topup`` CTA applies. ``carcc_usage``: on a CARCC route, the same account\nread's dollar model, so the CLI draws its two bars without reading the account again.",
         "properties": {
           "lines": {
             "items": {
@@ -37774,11 +37774,11 @@
             "items": {
               "type": "string"
             },
-            "title": "CARCC Lines",
+            "title": "Carcc Lines",
             "type": "array"
           },
           "carcc_route": {
-            "title": "CARCC Route",
+            "title": "Carcc Route",
             "type": "boolean"
           },
           "carcc_usage": {
@@ -42691,7 +42691,7 @@
               }
             ],
             "default": null,
-            "title": "CARCC Route"
+            "title": "Carcc Route"
           }
         },
         "title": "SessionUsageResult",

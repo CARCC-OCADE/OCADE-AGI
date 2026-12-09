@@ -633,7 +633,7 @@ def _run_debug_share_carcc(args, *, log_lines: int, redact: bool) -> None:
 
         error = redact_debug_support_text(exc)
         cause = edge_block(exc) or "The CARCC diagnostics service may be unavailable or not yet provisioned"
-        print(f"\nCarcc upload failed: {error}\n\n{cause}.\n"
+        print(f"\nCARCC upload failed: {error}\n\n{cause}.\n"
               "Run `ocade debug share --local` to print the report instead, "
               "or `ocade debug share` to upload to a public paste service.\n", file=sys.stderr)
         sys.exit(1)

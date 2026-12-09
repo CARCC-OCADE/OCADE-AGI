@@ -270,7 +270,7 @@ def carcc_rate_limit_guard(
                 agent._buffer_vprint(f"⏳ {_carcc_msg} Trying fallback...")
                 agent._buffer_diagnostic_status(f"⏳ {_carcc_msg}")
                 if agent._try_activate_fallback():
-                    logger.warning("%sCarcc rate limit recorded (resets in %s) — switched to fallback", agent.log_prefix, reset)
+                    logger.warning("%sCARCC rate limit recorded (resets in %s) — switched to fallback", agent.log_prefix, reset)
                     active_system_prompt = _arm_fallback_restart(
                         agent, api_messages, active_system_prompt, _retry)
                     retry_count = 0
