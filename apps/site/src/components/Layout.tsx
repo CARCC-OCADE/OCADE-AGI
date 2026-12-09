@@ -21,7 +21,7 @@ export function Layout() {
               <NavLink to="/settings">Settings</NavLink>
             </li>
             <li>
-              {session ? <NavLink to="/account">Account</NavLink> : <NavLink to="/sign-in">Sign in</NavLink>}
+              {session ? <NavLink to="/account-settings">Account</NavLink> : <NavLink to="/auth">Sign in</NavLink>}
             </li>
           </ul>
         </nav>

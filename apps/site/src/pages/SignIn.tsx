@@ -1,19 +1,19 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useLocation } from "react-router";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
+import { rememberReturnPath } from "../lib/return-path";
 import { safeReturnPath } from "../lib/safe-url";
 import { supabase } from "../lib/supabase";
 
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : "Something went wrong. Try again.";
-}
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function SignIn() {
   const { ready, session, configured } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const returnPath = safeReturnPath((location.state as { from?: unknown } | null)?.from);
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -27,38 +27,39 @@ export function SignIn() {
     );
   }
 
-  const origin = window.location.origin;
-
   async function signInWithGoogle() {
     setError(null);
     setBusy(true);
+    rememberReturnPath(returnPath);
     const { error: oauthError } = await supabase!.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${origin}${returnPath}` },
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
     });
     setBusy(false);
-    if (oauthError) setError(messageOf(oauthError));
+    if (oauthError) setError("Google sign-in did not start. Check your connection and try again.");
   }
 
-  async function sendMagicLink(event: FormEvent<HTMLFormElement>) {
+  function checkEmail() {
+    const address = email.trim();
+    setEmailError(address !== "" && !EMAIL.test(address) ? "Enter an email address like name@example.com." : null);
+  }
+
+  async function sendCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const address = email.trim();
-    if (!address) {
-      setError("Enter the email address you use with OCADE.");
+    if (!EMAIL.test(address)) {
+      setEmailError("Enter an email address like name@example.com.");
       return;
     }
     setError(null);
     setBusy(true);
-    const { error: otpError } = await supabase!.auth.signInWithOtp({
-      email: address,
-      options: { emailRedirectTo: `${origin}${returnPath}` },
-    });
+    const { error: otpError } = await supabase!.auth.signInWithOtp({ email: address });
     setBusy(false);
     if (otpError) {
-      setError(messageOf(otpError));
+      setError("We could not send a code. Check the address and try again.");
       return;
     }
-    setStatus("Check your inbox for a sign-in link. It opens this site.");
+    navigate("/auth/verify", { state: { email: address, from: returnPath } });
   }
 
   return (
@@ -72,7 +73,7 @@ export function SignIn() {
         or
       </div>
 
-      <form onSubmit={sendMagicLink} className="stack">
+      <form onSubmit={sendCode} className="stack" noValidate>
         <label htmlFor="sign-in-email">Email address</label>
         <input
           id="sign-in-email"
@@ -80,15 +81,24 @@ export function SignIn() {
           type="email"
           autoComplete="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (emailError && EMAIL.test(e.target.value.trim())) setEmailError(null);
+          }}
+          onBlur={checkEmail}
+          aria-invalid={emailError ? true : undefined}
+          aria-describedby={emailError ? "sign-in-email-error" : undefined}
         />
+        {emailError ? (
+          <p id="sign-in-email-error" className="field-error">
+            {emailError}
+          </p>
+        ) : null}
         <button type="submit" className="button wide" disabled={busy}>
-          Email me a sign-in link
+          Email me a sign-in code
         </button>
       </form>
 
-      {status ? <p role="status">{status}</p> : null}
       {error ? (
         <p role="alert" className="notice">
           {error}

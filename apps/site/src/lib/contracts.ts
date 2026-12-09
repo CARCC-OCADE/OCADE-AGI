@@ -51,17 +51,14 @@ export interface DeviceTasksResponse {
   tasks: DeviceTask[];
 }
 
-export type ProviderKeyId = "anthropic" | "openai" | "openrouter";
-
+/** Body of ocade-provider-keys POST. Only the key is sent; the handler has no provider field. */
 export interface ProviderKeyRequest {
-  provider: ProviderKeyId;
-  apiKey: string;
+  key: string;
 }
 
 /** The server returns only the last four characters; the full key is never echoed back. */
 export interface ProviderKeyResponse {
-  provider: ProviderKeyId;
-  lastFour: string;
+  lastFour?: string;
 }
 
 /**

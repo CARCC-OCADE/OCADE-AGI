@@ -22,7 +22,7 @@ describe("safeReturnPath", () => {
   it.each([undefined, "https://evil.example.test", "//evil.example.test", "/\\evil.example.test", 42])(
     "falls back for %j",
     (from) => {
-      expect(safeReturnPath(from)).toBe("/account");
+      expect(safeReturnPath(from)).toBe("/account-settings");
     },
   );
 });

@@ -90,7 +90,7 @@ async function observe(page: Page): Promise<Observed> {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ provider: "anthropic", lastFour: "WXYZ" }),
+        body: JSON.stringify({ lastFour: "WXYZ" }),
       });
     }
     if (url.includes("/functions/v1/ocade-account-delete")) {
@@ -134,20 +134,21 @@ function expectClean(observed: Observed): void {
 test.describe("signed out", () => {
   test("protected route redirects to sign-in", async ({ page }) => {
     const observed = await observe(page);
-    await page.goto("/account");
-    await expect(page).toHaveURL(/\/sign-in$/);
+    await page.goto("/account-settings");
+    await expect(page).toHaveURL(/\/auth$/);
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     expectClean(observed);
   });
 
-  test("sign-in labels every field and sends a magic link through the mocked Auth API", async ({ page }) => {
+  test("sign-in labels every field and sends a six-digit email code through the mocked Auth API", async ({ page }) => {
     const observed = await observe(page);
-    await page.goto("/sign-in");
+    await page.goto("/auth");
     await expectEveryFieldLabelled(page);
 
     await page.getByLabel("Email address").fill(SIGNED_IN_EMAIL);
-    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-    await expect(page.getByRole("status")).toContainText("Check your inbox");
+    await page.getByRole("button", { name: "Email me a sign-in code" }).click();
+    await expect(page).toHaveURL(/\/auth\/verify$/);
+    await expect(page.getByRole("heading", { name: "Enter your code" })).toBeVisible();
 
     const otp = observed.mockedRequests.find((request) => request.url.includes("/auth/v1/otp"));
     expect(otp?.method).toBe("POST");
@@ -159,6 +160,57 @@ test.describe("signed out", () => {
     const observed = await observe(page);
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expectClean(observed);
+  });
+});
+
+test.describe("email code sign-in", () => {
+  test("a six-digit code is requested, checked on blur, and verified through verifyOtp", async ({ page }) => {
+    const observed = await observe(page);
+    await page.goto("/auth");
+    await page.getByLabel("Email address").fill(SIGNED_IN_EMAIL);
+    await page.getByLabel("Email address").blur();
+    await page.getByRole("button", { name: "Email me a sign-in code" }).click();
+    await expect(page).toHaveURL(/\/auth\/verify$/);
+
+    await page.getByLabel("Six-digit code").fill("12");
+    await page.getByLabel("Six-digit code").blur();
+    await expect(page.getByText("Enter all six digits from the email.")).toBeVisible();
+
+    await page.getByLabel("Six-digit code").fill("123456");
+    await expect(page.getByText("Enter all six digits from the email.")).toBeHidden();
+    await page.getByRole("button", { name: "Verify code" }).click();
+
+    const verify = observed.mockedRequests.find((request) => request.url.includes("/auth/v1/verify"));
+    expect(verify?.body).toMatchObject({ email: SIGNED_IN_EMAIL, token: "123456", type: "email" });
+    expectClean(observed);
+  });
+
+  test("a rejected code explains what to do next and offers a new code", async ({ page }) => {
+    const observed = await observe(page);
+    await page.route(`${MOCK_ORIGIN}/auth/v1/verify**`, (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: "application/json",
+        body: JSON.stringify({ code: "otp_expired", msg: "Token has expired or is invalid" }),
+      }),
+    );
+    await page.goto("/auth");
+    await page.getByLabel("Email address").fill(SIGNED_IN_EMAIL);
+    await page.getByRole("button", { name: "Email me a sign-in code" }).click();
+    await page.getByLabel("Six-digit code").fill("654321");
+    await page.getByRole("button", { name: "Verify code" }).click();
+
+    await expect(page.getByRole("alert")).toContainText("Send a new code");
+    await expect(page.getByRole("button", { name: /Send a new code/ })).toBeVisible();
+    expectClean(observed);
+  });
+
+  test("the Google callback without a session says what happened and how to retry", async ({ page }) => {
+    const observed = await observe(page);
+    await page.goto("/auth/callback?error=access_denied&error_description=denied");
+    await expect(page.getByRole("heading", { name: "Sign-in did not finish" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Try again" })).toHaveAttribute("href", "/auth");
     expectClean(observed);
   });
 });
@@ -175,7 +227,7 @@ test.describe("signed in", () => {
     page,
   }) => {
     const observed = await observe(page);
-    await page.goto("/account");
+    await page.goto("/account-settings");
     await expect(page.getByText(SIGNED_IN_EMAIL)).toBeVisible();
     await expectEveryFieldLabelled(page);
 
@@ -227,7 +279,7 @@ test.describe("signed in", () => {
     await expect(page.locator("body")).not.toContainText("sk-test-1234567890");
 
     const call = observed.mockedRequests.find((request) => request.url.includes("/functions/v1/ocade-provider-keys"));
-    expect(call?.body).toEqual({ provider: "anthropic", apiKey: "sk-test-1234567890WXYZ" });
+    expect(call?.body).toEqual({ key: "sk-test-1234567890WXYZ" });
     expectClean(observed);
   });
 

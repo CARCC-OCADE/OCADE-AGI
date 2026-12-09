@@ -15,7 +15,7 @@ export function Landing() {
         provider key. Your tasks can run live while you watch, or in the background.
       </p>
       <div className="actions">
-        <Link className="button primary" to="/sign-in">
+        <Link className="button primary" to="/auth">
           Start with OCADE
         </Link>
         <Link className="button" to="/connect">
