@@ -4,6 +4,8 @@ Event scripts run inside the stream (see support.py), so a test can call the rel
 being followed, the way a tray click would.
 """
 
+import threading
+
 import httpx
 import pytest
 
@@ -405,6 +407,32 @@ def test_kill_written_by_another_process_stops_the_run_after_the_next_event(stat
 
     assert h.engine.stopped == ["run-1"]
     assert status_of(h.queue, "t1") == STOPPED
+
+
+def test_a_kill_switch_file_stops_a_run_whose_event_stream_is_silent(state_dir):
+    h = make_harness(state_dir)
+    h.add_task("t1")
+    h.relay.poll_once()
+    stream_is_open = threading.Event()
+    release = threading.Event()
+
+    def stream_goes_quiet():
+        stream_is_open.set()
+        release.wait(5)  # no event reaches the relay until the test lets the stream go on
+
+    h.engine.script("run-1", [stream_goes_quiet, terminal_event(seq=2)])
+    follower = threading.Thread(target=h.relay.pump)
+    follower.start()
+    try:
+        assert stream_is_open.wait(5)
+        KillSwitch(state_dir).engage()  # what `ocade-companion kill-switch on` does in another process
+        assert h.relay.enforce_kill_switch() is True, "the timer tick must not wait for an event"
+
+        assert h.engine.stopped == ["run-1"]
+        assert status_of(h.queue, "t1") == STOPPED
+    finally:
+        release.set()
+        follower.join(5)
 
 
 def test_kill_drops_held_approvals_for_the_killed_run(state_dir):

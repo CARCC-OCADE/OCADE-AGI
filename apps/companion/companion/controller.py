@@ -5,6 +5,7 @@ threads: one for engine health and restarts, one for the relay. Tray actions map
 methods below, so the menu holds no logic of its own.
 """
 
+import logging
 import secrets
 import threading
 import webbrowser
@@ -26,8 +27,11 @@ from companion.supervisor import EngineSupervisor, Spawner, make_spawner
 from companion.token_store import ENGINE_KEY_ACCOUNT, TokenStore
 from companion.tray_mode import TrayMode, load_tray_mode, save_tray_mode
 
+logger = logging.getLogger("ocade.companion.controller")
+
 LOCAL_TASKS_FILE = "tasks.json"
 HEALTH_INTERVAL_SECONDS = 5.0
+KILL_SWITCH_POLL_SECONDS = 1.0
 
 
 @dataclass(frozen=True)
@@ -93,6 +97,7 @@ class Companion:
         self._threads = [
             _daemon_thread(self._supervise, "ocade-companion-engine"),
             _daemon_thread(self._relay.run, "ocade-companion-relay"),
+            _daemon_thread(self._watch_kill_switch, "ocade-companion-kill-switch"),
         ]
         for thread in self._threads:
             thread.start()
@@ -128,6 +133,14 @@ class Companion:
             self._supervisor.stop()
         for thread in self._threads:
             thread.join(timeout=5)
+
+    def _watch_kill_switch(self) -> None:
+        """Polls the switch file on its own timer: the relay's event stream may be silent for a long time."""
+        while not self._quit.wait(KILL_SWITCH_POLL_SECONDS):
+            try:
+                self._relay.enforce_kill_switch()
+            except Exception:  # the safety check must outlive an unexpected error
+                logger.exception("kill-switch check failed; continuing")
 
     def _supervise(self) -> None:
         while not self._quit.wait(self._health_interval):

@@ -185,6 +185,15 @@ class TaskRelay:
         self._end_active(STOPPED, KILL_REASON)
         self._attempt_detached()
 
+    def enforce_kill_switch(self) -> bool:
+        """Stop the active run while the kill-switch file is present. The controller calls this on a timer, so
+        a switch written by another process stops the run even when its event stream is silent. True if it
+        stopped a run."""
+        if not self._gate.kill_engaged or not self.active_task_ids():
+            return False
+        self.kill()
+        return True
+
     def take_over(self, task_id: str) -> bool:
         """Take Over: stop this task's engine run and mark it handed_over. False if it is not active."""
         with self._lock:
