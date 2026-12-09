@@ -25,6 +25,8 @@ interface FakeOptions {
   unlimited?: boolean;
   usedHundredths?: number;
   reservedHundredths?: number;
+  /** How many permits the account can hold at once, granted atomically as the database does. */
+  permitCap?: number;
   upstream?: (url: string, init: RequestInit) => Promise<Response>;
 }
 
@@ -47,8 +49,14 @@ function row(route: Route) {
 
 /** A fake environment. `calls` records every side effect so a test can assert none happened. */
 function fake(options: FakeOptions = {}) {
-  const calls = { upstream: [] as Array<{ url: string; init: RequestInit }>, rpc: [] as string[], logs: [] as Record<string, string | number>[] };
+  const calls = {
+    upstream: [] as Array<{ url: string; init: RequestInit }>,
+    rpc: [] as string[],
+    logs: [] as Record<string, string | number>[],
+    permits: { acquired: [] as string[], finalized: [] as string[], released: [] as string[] },
+  };
   const routes = options.routes ?? [];
+  let held = 0;
   const env: CompanionEnvironment = {
     async verifyToken(token) {
       return token === "good" ? USER : null;
@@ -58,7 +66,7 @@ function fake(options: FakeOptions = {}) {
 
       return routes.map(row);
     },
-    async serviceRpc(name) {
+    async serviceRpc(name, body) {
       calls.rpc.push(name);
 
       if (name === "ocade_read_provider_key") {return options.customerKey ?? null;}
@@ -71,6 +79,32 @@ function fake(options: FakeOptions = {}) {
           used_hundredths: options.usedHundredths ?? 0,
           reserved_hundredths: options.reservedHundredths ?? 0,
         }];
+      }
+
+      if (name === "ocade_acquire_generation_permit") {
+        const key = String(body.p_idempotency_key);
+
+        if (held >= (options.permitCap ?? 100)) {
+          return [{ permit_id: null, outcome: "session_exhausted", reserved_hundredths: 0 }];
+        }
+        held += 1;
+        calls.permits.acquired.push(key);
+
+        return [{ permit_id: key, outcome: "granted", reserved_hundredths: 100 }];
+      }
+
+      if (name === "ocade_finalize_generation_permit") {
+        // A settled permit stays counted against the account: its cost is now usage, not a reservation.
+        calls.permits.finalized.push(String(body.p_idempotency_key));
+
+        return [{ charged_hundredths: 100, outcome: "succeeded" }];
+      }
+
+      if (name === "ocade_release_generation_permit") {
+        calls.permits.released.push(String(body.p_idempotency_key));
+        held = Math.max(0, held - 1);
+
+        return true;
       }
 
       throw new Error(`unexpected rpc ${name}`);
@@ -118,7 +152,7 @@ function chatRequest(init: { token?: string | null; device?: string | null; body
 const COMPANY_ROUTE: Route = {
   id: "route-openai",
   model_id: "gpt-test",
-  usage_limit_hundredths: null,
+  usage_limit_hundredths: 10_000,
   wire_format: "openai_compatible",
   base_url: OPENAI,
   key_secret_name: "OPENAI_KEY",
@@ -171,6 +205,58 @@ Deno.test("a registry row whose host is off the list for its wire format never r
     assertEquals(response.status, 503, route.base_url);
     assertEquals(calls.upstream.length, 0, route.base_url);
   }
+});
+
+const CAPPED_ROUTE: Route = { ...COMPANY_ROUTE, usage_limit_hundredths: 10_000 };
+
+Deno.test("parallel company requests cannot pass an account cap that a read-only check would admit", async () => {
+  // The usage read reports nothing spent or reserved, so a read-only check admits every request.
+  // Only the atomic acquire can stop the fifth one.
+  const { env, calls } = fake({
+    routes: [CAPPED_ROUTE],
+    secrets: { OPENAI_KEY_PRIMARY: "company-key" },
+    permitCap: 2,
+  });
+
+  const responses = await Promise.all(Array.from({ length: 5 }, () => handleCompanion(chatRequest(), env)));
+  const statuses = responses.map((response) => response.status).sort();
+
+  assertEquals(statuses, [200, 200, 402, 402, 402]);
+  assertEquals(calls.upstream.length, 2);
+  assertEquals(calls.permits.acquired.length, 2);
+  assertEquals(calls.permits.finalized.length, 2);
+});
+
+Deno.test("a company route with no cap is refused before any permit or provider call", async () => {
+  const { env, calls } = fake({
+    routes: [{ ...COMPANY_ROUTE, usage_limit_hundredths: null }],
+    secrets: { OPENAI_KEY_PRIMARY: "company-key" },
+    permitCap: 10,
+  });
+
+  assertEquals((await handleCompanion(chatRequest(), env)).status, 503);
+  assertEquals(calls.upstream.length, 0);
+  assertEquals(calls.permits.acquired.length, 0);
+});
+
+Deno.test("a provider failure releases its permit and the next provider settles its own", async () => {
+  const second: Route = { ...CAPPED_ROUTE, id: "route-second", model_id: "second", key_secret_name: "OPENAI_KEY_B" };
+  let attempt = 0;
+  const { env, calls } = fake({
+    routes: [CAPPED_ROUTE, second],
+    secrets: { OPENAI_KEY_PRIMARY: "a", OPENAI_KEY_B_PRIMARY: "b" },
+    permitCap: 5,
+    upstream: async () => {
+      attempt += 1;
+
+      return attempt === 1 ? new Response("", { status: 500 }) : Response.json(openAiAnswer(), { status: 200 });
+    },
+  });
+
+  assertEquals((await handleCompanion(chatRequest(), env)).status, 200);
+  assertEquals(calls.permits.released.length, 1);
+  assertEquals(calls.permits.finalized.length, 1);
+  assertEquals(calls.permits.acquired.length, 2);
 });
 
 Deno.test("an upstream body past the size cap is refused, success or error, and never failed over", async () => {

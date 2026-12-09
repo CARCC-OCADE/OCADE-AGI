@@ -268,17 +268,69 @@ async function isUnlimited(env: CompanionEnvironment, userId: string): Promise<b
   return Array.isArray(rows) && rows.length > 0;
 }
 
-/** Session-window usage, including reservations held for in-flight permits, against a model's cap. */
-async function withinAllowance(env: CompanionEnvironment, userId: string, limit: number): Promise<boolean> {
-  const rows = await env.serviceRpc("ocade_read_commercial_usage", { p_user_id: userId, p_surface: "chat" });
+/** Reserved and charged per provider answer: the flat charge ocade-intelligence settles. */
+const PERMIT_HUNDREDTHS = 100;
 
-  const session = Array.isArray(rows) ? rows.find((row) => isRecord(row) && row.window_kind === "session") : undefined;
+type Grant = { readonly kind: "granted"; readonly key: string } | { readonly kind: "refused" };
 
-  if (!isRecord(session) || typeof session.used_hundredths !== "number" || typeof session.reserved_hundredths !== "number") {
-    throw new Error("Usage unavailable");
+/**
+ * One atomic reservation per provider attempt. The database checks the account's window and
+ * holds the reservation in the same statement, so parallel requests cannot all pass a check
+ * that only reads usage. The tier and limits come from the account's policy inside the
+ * database; the values sent here only satisfy the function's shape check.
+ */
+async function acquirePermit(env: CompanionEnvironment, userId: string, cap: number): Promise<Grant> {
+  const key = crypto.randomUUID();
+  const rows = await env.serviceRpc("ocade_acquire_generation_permit", {
+    p_user_id: userId,
+    p_idempotency_key: key,
+    p_generation_id: key,
+    p_surface: "chat",
+    p_tier: "free",
+    p_session_limit_hundredths: cap,
+    p_week_limit_hundredths: null,
+    p_reserved_hundredths: PERMIT_HUNDREDTHS,
+  });
+  const row = Array.isArray(rows) ? rows[0] : undefined;
+
+  if (isRecord(row) && row.outcome === "granted") {return { kind: "granted", key };}
+
+  env.log({ outcome: "permit_refused" });
+
+  return { kind: "refused" };
+}
+
+/** Charges a granted permit once the answer is complete. Settling a key twice is a no-op, so the one retry is safe. */
+async function settlePermit(env: CompanionEnvironment, userId: string, key: string): Promise<boolean> {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      const rows = await env.serviceRpc("ocade_finalize_generation_permit", {
+        p_user_id: userId,
+        p_idempotency_key: key,
+        p_cost_hundredths: PERMIT_HUNDREDTHS,
+      });
+      const row = Array.isArray(rows) ? rows[0] : undefined;
+
+      if (isRecord(row) && row.outcome === "succeeded") {return true;}
+
+      env.log({ outcome: "settle_unsettled", attempt });
+
+      return false;
+    } catch {
+      env.log({ outcome: "settle_failed", attempt });
+    }
   }
 
-  return session.used_hundredths + session.reserved_hundredths < limit;
+  return false;
+}
+
+/** Gives a permit back when its attempt produced no charged answer. */
+async function releasePermit(env: CompanionEnvironment, userId: string, key: string, reason: string): Promise<void> {
+  try {
+    await env.serviceRpc("ocade_release_generation_permit", { p_user_id: userId, p_idempotency_key: key, p_reason: reason });
+  } catch {
+    env.log({ outcome: "release_failed" });
+  }
 }
 
 /**
@@ -377,6 +429,84 @@ function answer(env: CompanionEnvironment, candidate: Candidate, route: Route, s
   return Response.json(parsed.value, { headers: NO_STORE });
 }
 
+type Attempted =
+  | { readonly kind: "done"; readonly response: Response }
+  | { readonly kind: "failover"; readonly attempted: boolean; readonly quota: boolean };
+
+/**
+ * Tries one candidate's keys in order. A permit held for this attempt is settled by a charged
+ * answer and released by anything else, so a failover never keeps a reservation.
+ */
+async function attemptProvider(
+  env: CompanionEnvironment,
+  chat: ChatRequest,
+  userId: string,
+  candidate: Candidate,
+  route: Route,
+  permitKey: string | null,
+): Promise<Attempted> {
+  const slots = route.kind === "customer" ? [{ label: "customer", key: route.key }] : companySlots(env, candidate.provider);
+  const done = (response: Response): Attempted => ({ kind: "done", response });
+  const releaseHeld = async (reason: string): Promise<void> => {
+    if (permitKey !== null) {await releasePermit(env, userId, permitKey, reason);}
+  };
+  let attempted = false;
+  let quota = false;
+
+  for (const slot of slots) {
+    attempted = true;
+    const call = buildUpstreamCall(candidate.provider.wire_format, chat, candidate.model_id, slot.key);
+    const result = await send(env, route, candidate, call);
+
+    if (result.kind === "refused" || result.kind === "transport") {
+      env.log({ outcome: result.kind, route: route.kind, provider: candidate.provider.slug, slot: slot.label });
+      break;
+    }
+
+    if (result.kind === "oversized") {
+      env.log({ outcome: "oversized", route: route.kind, provider: candidate.provider.slug, slot: slot.label });
+      await releaseHeld("oversized");
+
+      return done(failure(502, "malformed_upstream", "body_too_large"));
+    }
+
+    const decision = upstreamDecision(result.status, providerErrorReason(candidate.provider.wire_format, result.text));
+
+    if (decision.action === "success") {
+      const response = answer(env, candidate, route, slot, result.text);
+
+      if (permitKey === null) {return done(response);}
+
+      if (!response.ok) {
+        await releaseHeld("malformed");
+
+        return done(response);
+      }
+
+      return done((await settlePermit(env, userId, permitKey)) ? response : failure(503, "service_unavailable"));
+    }
+
+    env.log({ outcome: decision.reason, route: route.kind, provider: candidate.provider.slug, slot: slot.label, status: result.status });
+    quota ||= decision.reason === "quota";
+
+    if (decision.action === "next-slot") {
+      if (route.kind === "customer") {return done(failure(401, "customer_key_refused"));}
+      continue;
+    }
+
+    if (decision.action === "reject") {
+      await releaseHeld("refused");
+
+      return done(failure(502, "upstream_rejected"));
+    }
+    break;
+  }
+
+  await releaseHeld("no_answer");
+
+  return { kind: "failover", attempted, quota };
+}
+
 async function forward(
   env: CompanionEnvironment,
   chat: ChatRequest,
@@ -388,58 +518,35 @@ async function forward(
   let attempted = false;
   let allowanceBlocked = false;
   let quotaSeen = false;
-  const unlimited = route.kind === "company" && candidates.some((c) => c.usage_limit_hundredths !== null)
-    ? await isUnlimited(env, userId)
-    : true;
+  const unlimited = route.kind === "company" ? await isUnlimited(env, userId) : true;
 
   for (const candidate of candidates) {
     if (exhausted.has(candidate.provider.id)) {continue;}
 
-    if (route.kind === "company" && !unlimited && candidate.usage_limit_hundredths !== null
-      && !(await withinAllowance(env, userId, candidate.usage_limit_hundredths))) {
-      allowanceBlocked = true;
+    // A company route with no cap has nothing to reserve against, so company spend never goes there.
+    if (route.kind === "company" && candidate.usage_limit_hundredths === null) {
+      env.log({ outcome: "uncapped_refused", provider: candidate.provider.slug });
       continue;
     }
 
-    const slots = route.kind === "customer" ? [{ label: "customer", key: route.key }] : companySlots(env, candidate.provider);
+    let permitKey: string | null = null;
 
-    for (const slot of slots) {
-      attempted = true;
-      const call = buildUpstreamCall(candidate.provider.wire_format, chat, candidate.model_id, slot.key);
-      const result = await send(env, route, candidate, call);
+    if (route.kind === "company" && !unlimited) {
+      const grant = await acquirePermit(env, userId, candidate.usage_limit_hundredths ?? 0);
 
-      if (result.kind === "refused") {
-        env.log({ outcome: "target_refused", route: route.kind, provider: candidate.provider.slug, slot: slot.label });
-        break;
-      }
-
-      if (result.kind === "transport") {
-        env.log({ outcome: "transport", route: route.kind, provider: candidate.provider.slug, slot: slot.label });
-        break;
-      }
-
-      if (result.kind === "oversized") {
-        env.log({ outcome: "oversized", route: route.kind, provider: candidate.provider.slug, slot: slot.label });
-
-        return failure(502, "malformed_upstream", "body_too_large");
-      }
-
-      const decision = upstreamDecision(result.status, providerErrorReason(candidate.provider.wire_format, result.text));
-
-      if (decision.action === "success") {return answer(env, candidate, route, slot, result.text);}
-
-      env.log({ outcome: decision.reason, route: route.kind, provider: candidate.provider.slug, slot: slot.label, status: result.status });
-      quotaSeen ||= decision.reason === "quota";
-
-      if (decision.action === "next-slot") {
-        if (route.kind === "customer") {return failure(401, "customer_key_refused");}
+      if (grant.kind === "refused") {
+        allowanceBlocked = true;
         continue;
       }
-
-      if (decision.action === "reject") {return failure(502, "upstream_rejected");}
-      break;
+      permitKey = grant.key;
     }
 
+    const outcome = await attemptProvider(env, chat, userId, candidate, route, permitKey);
+
+    if (outcome.kind === "done") {return outcome.response;}
+
+    attempted ||= outcome.attempted;
+    quotaSeen ||= outcome.quota;
     // Every model of a provider shares that provider's keys, so one pass over them is enough.
     exhausted.add(candidate.provider.id);
   }
