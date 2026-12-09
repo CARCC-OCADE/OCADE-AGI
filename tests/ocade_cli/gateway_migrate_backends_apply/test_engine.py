@@ -1831,7 +1831,7 @@ def _through_link(home, tmp_path, name):
 
 def _run_cli(monkeypatch, host, **kw):
     from ocade_cli import gateway_migrate_backends_lock as run_lock
-    monkeypatch.setattr("ocade_cli.gateway_migrate_backends_host.SystemHost", lambda _home: host)
+    monkeypatch.setattr("ocade_cli.gateway_migrate_backends_apply.SystemHost", lambda _home: host)
     try:
         with pytest.raises(SystemExit) as exit_info:
             engine.cmd_backends(_args(**kw))

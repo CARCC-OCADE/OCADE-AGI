@@ -145,7 +145,7 @@ def _command(monkeypatch, home, **flags):
     *home*. Returns the exit code and that host."""
     from ocade_cli import gateway_migrate_backends_lock as run_lock
     host = FakeHost(home)
-    monkeypatch.setattr("ocade_cli.gateway_migrate_backends_host.SystemHost", lambda _home: host)
+    monkeypatch.setattr("ocade_cli.gateway_migrate_backends_apply.SystemHost", lambda _home: host)
     try:
         with pytest.raises(SystemExit) as exited:
             engine.cmd_backends(_args(**flags))
