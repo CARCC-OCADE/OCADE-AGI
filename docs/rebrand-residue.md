@@ -73,3 +73,23 @@ are excluded.
   `scripts/ci/prompt_surface.py render`). The renders of base and rebrand are identical, so this
   pass does not change the stock prompt or `tools[]`. Regenerating the snapshot needs ocade-core
   approval; it was not regenerated here.
+
+## Server-defined and persisted names kept on the Nous wire (review pass)
+
+Reverted to the base spelling because the Portal or an on-disk format defines them:
+- Response headers `x-nous-credits-*`, `x-nous-tool-pool-*`, `x-nous-refresh-token` (agent/credits_tracker.py and the header readers and fixtures).
+- JWT claim `nous_client` (ocade_cli/carcc_account.py).
+- Hosting enum `nous_cloud` in the shared-metrics schema, contract, install snapshot, and the `OCADE_HOSTING` value.
+- Legacy auth.json `systems` key `nous_portal` (auth.py, backup_restore.py, web_routers/oauth.py).
+
+Persisted values migrated by config step 57: the `nous:` section, `providers.nous`, every `provider:` value, and the `ocade tools` selections `web.backend`, `web.search_backend`, `web.extract_backend`, `browser.cloud_provider`, and `image_gen|video_gen|tts|stt` provider/backend/cloud_provider.
+
+Breaking changes to record:
+- CLI flag `ocade debug share --nous` is now `--carcc`; `--nous` is kept as an alias.
+- RPC method `diagnostics.share_nous` is now `diagnostics.share_carcc`. Desktop and backend must ship together.
+- Gateway RPC and JSON fields renamed with the contract regeneration (`needs_nous_auth`, `search_via_nous`, `nous_route`, and similar). Mixed-version desktop and backend will not match.
+- Env mirror (`NOUS_*` to `CARCC_*`) covers only the launch process. Per-profile `.env` readers, Electron `portal-session.ts` and `docker/stage2-hook.sh` do not use it (owner decision 6).
+
+Fixes found in review: model-ID matcher for hermes-3/4 restored; default SOUL legacy text restored to "Nous Research" so existing SOUL.md files upgrade; French pronoun "Nous avons" restored in fr_onboarding.ts.
+
+Open at this commit: `scripts/check` ruff passes; code-health ratchet reports renamed-identifier debt (BLE001, PLC0415, S110, HX002, HX016) that the line-text fingerprint counts as new; `auth.py` offset by moving two helpers to auth_store_read.py. Desktop typecheck passes (apps/desktop tsconfig.json); electron, e2e, web, and ui-tui typecheck status is in the final report.

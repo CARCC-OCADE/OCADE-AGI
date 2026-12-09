@@ -547,7 +547,7 @@ class TestRefreshAndRevoke:
         assert kwargs["data"]["grant_type"] == "refresh_token"
         assert kwargs["data"]["client_id"] == "agent:inst123"
         assert kwargs["data"]["refresh_token"] == "rt_old_value"
-        assert kwargs["headers"]["x-carcc-refresh-token"] == "rt_old_value"
+        assert kwargs["headers"]["x-nous-refresh-token"] == "rt_old_value"
 
     def test_refresh_verify_denial_maps_to_refresh_expired(self, provider, rsa_keypair):
         """A verify-stage denial inside the refresh grant (exchange OK, but the granted

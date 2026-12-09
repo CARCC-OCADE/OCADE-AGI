@@ -34,7 +34,7 @@ def main():
             payload = parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
             requests.append({"grant_type": payload.get("grant_type"),
                              "target_grant": (payload.get("refresh_token") == ["fixture-refresh-1"]
-                                              or self.headers.get("x-carcc-refresh-token") == "fixture-refresh-1")})
+                                              or self.headers.get("x-nous-refresh-token") == "fixture-refresh-1")})
             body = ({"access_token": carcc_new_token if self.path == "/api/oauth/token" else "fixture-new-access",
                      "refresh_token": "fixture-new-refresh", "expires_in": 3600, "scope": "inference:invoke"}
                     if response_status == 200 else {"error": "invalid_grant" if response_status == 401 else "unavailable"})

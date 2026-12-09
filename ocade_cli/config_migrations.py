@@ -877,9 +877,18 @@ def _migrate_to_57(results: dict[str, Any], quiet: bool) -> None:
                 "  ✓ Renamed the Nous Portal settings to CARCC (provider id nous -> carcc).")
 
 
+# ``ocade tools`` selections persisted under these keys store the managed Portal row as ``nous``
+# (tools/tool_backend_helpers.py CARCC_MANAGED_PROVIDER). Not named ``provider``, so the generic walk misses them.
+_LEGACY_NOUS_SELECTION_KEYS: dict[str, tuple[str, ...]] = {
+    "browser": ("cloud_provider",),
+    "web": ("backend", "search_backend", "extract_backend"),
+    **dict.fromkeys(("image_gen", "video_gen", "tts", "stt"), ("provider", "backend", "cloud_provider")),
+}
+
+
 def _rename_legacy_nous(config: dict[str, Any]) -> bool:
-    """Rewrite the legacy ``nous`` section, ``providers`` key and ``provider:`` values in place.
-    True when anything changed."""
+    """Rewrite the legacy ``nous`` section, ``providers`` key, ``provider:`` values and the
+    ``ocade tools`` selection values in place. True when anything changed."""
     changed = False
     if isinstance(config.get("nous"), dict):
         config["carcc"] = {**config.pop("nous"), **_dict_at(config, "carcc")}
@@ -901,6 +910,14 @@ def _rename_legacy_nous(config: dict[str, Any]) -> bool:
             walk(child)
 
     walk(config)
+    for section, keys in _LEGACY_NOUS_SELECTION_KEYS.items():
+        block = config.get(section)
+        if not isinstance(block, dict):
+            continue
+        for key in keys:
+            if isinstance(block.get(key), str) and block[key].strip().lower() == "nous":
+                block[key] = "carcc"
+                changed = True
     return changed
 
 

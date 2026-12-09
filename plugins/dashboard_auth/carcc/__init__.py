@@ -82,11 +82,11 @@ class CarccDashboardAuthProvider(JwtOAuthProvider):
 
     def _refresh_request(self, refresh_token: str) -> tuple[dict[str, str], Optional[dict[str, str]]]:
         # The RT goes in BOTH the body (Portal's request schema requires it) and the
-        # ``x-carcc-refresh-token`` header (Portal reconciles the two and keeps the value
+        # ``x-nous-refresh-token`` header (Portal reconciles the two and keeps the value
         # out of body access logs). Header-only → 400.
         return (
             {"grant_type": "refresh_token", "client_id": self._client_id, "refresh_token": refresh_token},
-            {"x-carcc-refresh-token": refresh_token})
+            {"x-nous-refresh-token": refresh_token})
 
     def _grant(
         self, data: dict[str, str], *, bad_request_exc: type[Exception], headers: Optional[dict[str, str]] = None,

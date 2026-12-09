@@ -242,8 +242,8 @@ def _carcc_turn(tmp_path: Path, sentinel: CatalogFake, fake: OAuthFake, access: 
 def _assert_rotation_persisted(home: Home, seed: dict[str, Any], fake: OAuthFake, info: str) -> str:
     refreshes = fake.refreshes()
     assert refreshes, f"no refresh-token exchange reached the Portal\n{info}"
-    assert refreshes[0].headers.get("x-carcc-refresh-token") == "rt-seed-0", (
-        f"refresh redeemed the wrong token: {refreshes[0].headers.get('x-carcc-refresh-token')!r}\n{info}")
+    assert refreshes[0].headers.get("x-nous-refresh-token") == "rt-seed-0", (
+        f"refresh redeemed the wrong token: {refreshes[0].headers.get('x-nous-refresh-token')!r}\n{info}")
     rotated = fake.issued[-1]
     store = home.auth()
     assert store["providers"]["carcc"].get("refresh_token") == rotated["refresh_token"], (

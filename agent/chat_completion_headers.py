@@ -12,7 +12,7 @@ def _chat_completion_capturing_headers(agent, client, api_kwargs: dict):
     rate-limit / credits capture, as ``_chat_stream_created`` does for streams.
 
     The parsed ``ChatCompletion`` drops headers, so without this a non-streaming turn never
-    observes ``x-carcc-credits-*`` (usage-window ``spend_source`` / gauges go stale). The SDK's
+    observes ``x-nous-credits-*`` (usage-window ``spend_source`` / gauges go stale). The SDK's
     ``with_raw_response`` returns the same request with headers attached; a client without it keeps
     the plain call. Usage-window plans
     only: every other provider, and a CARCC session not yet known to be on a window plan (the

@@ -544,7 +544,7 @@ def _status_local_reads() -> dict[str, Any]:
 
 
 #: What the Portal stamps on every agent it runs (``OCADE_HOSTING``).
-_CARCC_CLOUD_HOSTING = "carcc_cloud"
+_NOUS_CLOUD_HOSTING = "nous_cloud"
 
 
 def _hosted_webapp_move() -> Optional[dict[str, Optional[str]]]:
@@ -557,7 +557,7 @@ def _hosted_webapp_move() -> Optional[dict[str, Optional[str]]]:
     stamp, or the hosted ``/opt/data`` layout with the Webapp the Portal seeds: the Docker image
     shares that layout, so there the layout alone says nothing."""
     # health: allow HX002 -- read-only deployment stamp the Portal sets on its agents, not a setting; DigitalOcean agents keep their home outside /opt/data, so nothing else marks them
-    stamped = os.environ.get("OCADE_HOSTING", "").strip() == _CARCC_CLOUD_HOSTING
+    stamped = os.environ.get("OCADE_HOSTING", "").strip() == _NOUS_CLOUD_HOSTING
     if not stamped and not _default_ocade_root_is_opt_data():
         return None
     from ocade_cli import webapp_access

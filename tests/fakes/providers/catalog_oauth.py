@@ -4,7 +4,7 @@ One real HTTP server on 127.0.0.1 that plays the vendor side of the OAuth provid
 
 * CARCC Portal (RFC 8628 device flow + single-use refresh-token rotation):
   ``POST /api/oauth/device/code`` and ``POST /api/oauth/token`` (``grant_type`` device_code or
-  refresh_token; the refresh token rides in the ``x-carcc-refresh-token`` header). The device poll
+  refresh_token; the refresh token rides in the ``x-nous-refresh-token`` header). The device poll
   answers the scripted error codes in ``poll_script`` (one per poll) and then issues tokens; every
   poll's arrival time is recorded so a test can measure the client's real polling cadence.
 * MiniMax OAuth refresh: ``POST /oauth/token`` (form ``refresh_token``), MiniMax's
@@ -204,7 +204,7 @@ def _carcc_token(h: Any, fake: OAuthFake, req: Req) -> None:
         h._json(200, fake._issue("login"))
         return
     if grant == "refresh_token":
-        if not fake._redeem(req.headers.get("x-carcc-refresh-token", "")):
+        if not fake._redeem(req.headers.get("x-nous-refresh-token", "")):
             h._json(400, {"error": "invalid_grant", "error_description": "refresh token already used or unknown"})
             return
         h._json(200, fake._issue("carcc-rot"))

@@ -1250,7 +1250,7 @@
             },
             "hosting": {
               "enum": [
-                "carcc_cloud",
+                "nous_cloud",
                 "self_hosted"
               ]
             }

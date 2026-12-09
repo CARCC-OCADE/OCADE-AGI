@@ -792,10 +792,10 @@ def clear_dead_guest(reason: str, *, dead_token: Optional[str] = None) -> None:
 # (``{status, message, reason, retry_after, alternates?, upgrade_url?}``), and a request on the wrong
 # host with a 400 (or a 403 while the tier is dark) whose message names the right host. A NAMED
 # account that still asks for ``nous/welcome`` is served the id's backing model and told what to
-# switch to in the ``x-carcc-model-switch`` response header. Every rule for reading those lives here;
+# switch to in the ``x-nous-model-switch`` response header. Every rule for reading those lives here;
 # the error classifier and the turn loop only call in.
 
-MODEL_SWITCH_HEADER = "x-carcc-model-switch"
+MODEL_SWITCH_HEADER = "x-nous-model-switch"
 # Fairshare refusal reasons the welcome tier can answer with (api ``FairshareRefusalReason``).
 WELCOME_REFUSAL_REASONS = frozenset(
     {"model_not_free", "feature_not_free", "at_capacity", "admission_closed", "rate_limited"})
@@ -917,7 +917,7 @@ def welcome_route_refusal_copy(kind: str, *, in_chat: bool = True, door: bool = 
 
 
 def note_model_switch(agent: Any, headers: Any) -> Optional[str]:
-    """Record the gateway's ``x-carcc-model-switch`` header on *agent* for the next call, if present.
+    """Record the gateway's ``x-nous-model-switch`` header on *agent* for the next call, if present.
 
     The header arrives on a NAMED account's response that asked for ``nous/welcome`` (the gateway
     served the backing model and billed it normally): the free tier's model no longer belongs in

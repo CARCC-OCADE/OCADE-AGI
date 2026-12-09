@@ -1,4 +1,4 @@
-"""CARCC credits: parse ``x-carcc-credits-*`` / ``x-carcc-tool-pool-*`` response
+"""CARCC credits: parse ``x-nous-credits-*`` / ``x-nous-tool-pool-*`` response
 headers into a validated CreditsState (depletion = paid_access, subscription-cap
 used_fraction, warn-once schema-version gating) and drive the notice policy.
 Header contract: see ``_HEADER_FIELDS``. Money is micros ints only; ``*_usd``
@@ -54,7 +54,7 @@ def _safe_int(value: Any) -> Any:
 
 @dataclass
 class CreditsState:
-    """Credits state parsed from x-carcc-credits-* response headers."""
+    """Credits state parsed from x-nous-credits-* response headers."""
 
     version: int = 0
     remaining_micros: int = 0
@@ -537,7 +537,7 @@ def notice_clear_scopes(state: CreditsState, latch_before: dict, to_clear) -> di
 
 
 # Header contract: (field, kind[, default-when-absent]); a field is REQUIRED unless it has a default.
-# Header name = ``x-carcc-credits-<field>`` (``x-carcc-<field>`` for tool_pool_*), underscores → dashes.
+# Header name = ``x-nous-credits-<field>`` (``x-nous-<field>`` for tool_pool_*), underscores → dashes.
 # micros: int >= 0 ("signed": may be negative; "bp": 0..10000); usd: the server's formatted string ^-?\d+\.\d{2}$
 # (never re-parsed); bool: "true"/"false" STRING. Handled inline: subscription-limit-* (PAIRED/optional),
 # denominator-kind ("subscription_cap" | "none"), disabled-reason (omitted when null).
@@ -558,13 +558,13 @@ _WINDOW_OPTIONAL_FIELDS = _GRANT_ONLY_FIELDS | {"purchased_micros", "purchased_u
 
 
 # Usage-window headers, read only when ``denominator-kind`` is ``usage_window``: the gauge list
-# (``x-carcc-credits-window-gauges``, REQUIRED: a note that names the kind but has no readable list is a
+# (``x-nous-credits-window-gauges``, REQUIRED: a note that names the kind but has no readable list is a
 # miss), plus the optional ``-spend-source`` / ``-window-paused-reason`` / ``-keep-going-on-credits``.
-_GAUGES_HEADER = "x-carcc-credits-window-gauges"
+_GAUGES_HEADER = "x-nous-credits-window-gauges"
 
 
 def _header_name(field: str) -> str:
-    return "x-carcc-" + ("" if field.startswith("tool_pool_") else "credits-") + field.replace("_", "-")
+    return "x-nous-" + ("" if field.startswith("tool_pool_") else "credits-") + field.replace("_", "-")
 
 
 def _parse_window_fields(lowered: Mapping[str, str]) -> Optional[dict[str, Any]]:
@@ -574,11 +574,11 @@ def _parse_window_fields(lowered: Mapping[str, str]) -> Optional[dict[str, Any]]
     if gauges is None or not all_scope(gauges):
         return None
     out: dict[str, Any] = {"gauges": gauges}
-    source = lowered.get("x-carcc-credits-spend-source")
+    source = lowered.get("x-nous-credits-spend-source")
     out["spend_source"] = source if source in _VALID_SPEND_SOURCES else None
-    paused = lowered.get("x-carcc-credits-window-paused-reason")
+    paused = lowered.get("x-nous-credits-window-paused-reason")
     out["paused_reason"] = paused.strip() if isinstance(paused, str) and paused.strip() else None
-    keep_going = (lowered.get("x-carcc-credits-keep-going-on-credits") or "").strip().lower()
+    keep_going = (lowered.get("x-nous-credits-keep-going-on-credits") or "").strip().lower()
     out["keep_going_on_credits"] = {"on": True, "off": False}.get(keep_going)  # anything else: unknown (older server)
     return out
 
@@ -600,7 +600,7 @@ def _parse_field(kind: str, raw: Optional[str], default: Any = _SENTINEL) -> Any
 
 
 def parse_credits_headers(headers: Mapping[str, str], provider: str = "") -> Optional[CreditsState]:
-    """Parse x-carcc-credits-* (and x-carcc-tool-pool-*) headers into a CreditsState.
+    """Parse x-nous-credits-* (and x-nous-tool-pool-*) headers into a CreditsState.
     None (miss) on ANY of: no version header; version != 1 (> 1 also warns once);
     a required field violating ``_HEADER_FIELDS``; unknown ``denominator_kind``;
     any unexpected exception. Fail-open on the subscription_limit pair: a
@@ -609,10 +609,10 @@ def parse_credits_headers(headers: Mapping[str, str], provider: str = "") -> Opt
     try:
         # Cheap probe before the lowercase copy (header names are case-insensitive): bail when the
         # version header is absent — the hot path for non-CARCC providers.
-        if not any(k.lower() == "x-carcc-credits-version" for k in headers):
+        if not any(k.lower() == "x-nous-credits-version" for k in headers):
             return None
         lowered = {k.lower(): v for k, v in headers.items()}
-        version_val = _safe_int(lowered.get("x-carcc-credits-version"))
+        version_val = _safe_int(lowered.get("x-nous-credits-version"))
         if version_val is _SENTINEL:
             return None
         if version_val != 1:
@@ -620,7 +620,7 @@ def parse_credits_headers(headers: Mapping[str, str], provider: str = "") -> Opt
                 _version_warning_emitted = True
                 logger.warning("credits header version %d unsupported, ignoring — update Ocade", version_val)
             return None
-        denominator_kind = lowered.get("x-carcc-credits-denominator-kind", "none")
+        denominator_kind = lowered.get("x-nous-credits-denominator-kind", "none")
         window_note = denominator_kind == "usage_window"
         fields: dict[str, Any] = {}
         for name, kind, *default in _HEADER_FIELDS:
@@ -628,8 +628,8 @@ def parse_credits_headers(headers: Mapping[str, str], provider: str = "") -> Opt
             if raw is None and window_note and name in _WINDOW_OPTIONAL_FIELDS:
                 continue  # a window note may drop these: dataclass default
             fields[name] = _parse_field(kind, raw, *default)
-        lim_micros_raw = lowered.get("x-carcc-credits-subscription-limit-micros")
-        lim_usd_raw = lowered.get("x-carcc-credits-subscription-limit-usd")
+        lim_micros_raw = lowered.get("x-nous-credits-subscription-limit-micros")
+        lim_usd_raw = lowered.get("x-nous-credits-subscription-limit-usd")
         if lim_micros_raw is not None and lim_usd_raw is not None:
             fields["subscription_limit_micros"] = _parse_field("micros", lim_micros_raw)
             fields["subscription_limit_usd"] = _parse_field("usd", lim_usd_raw)
@@ -640,7 +640,7 @@ def parse_credits_headers(headers: Mapping[str, str], provider: str = "") -> Opt
             if window is None:
                 return None
             fields.update(window)
-        disabled_reason = lowered.get("x-carcc-credits-disabled-reason")  # None if absent (omitted when null)
+        disabled_reason = lowered.get("x-nous-credits-disabled-reason")  # None if absent (omitted when null)
         return CreditsState(version=version_val, denominator_kind=denominator_kind, disabled_reason=disabled_reason,
                             captured_at=time.time(), from_header=True, **fields)
     except Exception:  # fail-open → miss; the breadcrumb distinguishes a parser regression from a no-headers response
@@ -649,7 +649,7 @@ def parse_credits_headers(headers: Mapping[str, str], provider: str = "") -> Opt
 
 
 def response_is_usage_window(http_response: Any) -> bool:
-    """True iff *http_response* carries complete usage-window ``x-carcc-credits-*`` headers (the same
+    """True iff *http_response* carries complete usage-window ``x-nous-credits-*`` headers (the same
     test as ``CreditsState.is_usage_window``). Lets the window-only header captures leave every other
     account untouched. Never raises."""
     try:

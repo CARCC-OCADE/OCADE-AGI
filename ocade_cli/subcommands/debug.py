@@ -52,7 +52,7 @@ Examples:
             "with --local (default: redact). The public paste never carries log "
             "text, so this flag cannot put logs there.")
     share_parser.add_argument(
-        "--carcc", action="store_true",
+        "--carcc", "--nous", action="store_true",  # --nous: the pre-rename spelling, kept for existing scripts
         help="Upload the debug bundle to CARCC-internal storage (AWS S3) instead "
             "of a public paste service. The bundle is private — viewable only "
             "by CARCC staff (and allowlisted Discord mods) via a Google-login-"

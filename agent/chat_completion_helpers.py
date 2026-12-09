@@ -492,7 +492,7 @@ def _prompt_cache_scope_for_agent(agent) -> str | None:
 def _merge_carcc_portal_messages_extra_body(agent, anthropic_kwargs: dict, api_messages: list) -> dict:
     """The CARCC profile body on the Messages wire, which the profile hook never reaches; never
     ``provider_preferences`` (OpenAI-wire routing the Portal 400s on)."""
-    if getattr(agent, "provider", None) not in {"carcc", "carcc-portal", "carcc"}:
+    if getattr(agent, "provider", None) not in {"carcc", "carcc-portal"}:
         return anthropic_kwargs
     try:
         from providers import get_provider_profile
@@ -1793,7 +1793,7 @@ def _fallback_api_mode_resolved(agent, fb_provider: str, fb_model: str, fb_base_
         # (minimax, qwen) and chat_completions models behind one provider; the primary /model path
         # already re-derives per model — the fallback wire must agree (#102148).
         return opencode_model_api_mode(opencode_family, fb_model)
-    if fb_provider in {"carcc", "carcc-portal", "carcc"}:
+    if fb_provider in {"carcc", "carcc-portal"}:
         # Portal is dual-wire: anthropic/* must land on /v1/messages (the swap rebuilds the native client).
         from ocade_cli.providers import carcc_api_mode
         return carcc_api_mode(fb_model)

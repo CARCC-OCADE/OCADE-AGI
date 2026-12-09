@@ -482,8 +482,8 @@ offline (no network call, no subprocess):
   not its `-shm` gains the `-shm` SQLite needs to read that `-wal`.
   A group chat created and disbanded inside the window is not counted as created.
   Room ids, names, members, link targets and message text are never read into the event.
-- `hosting` (`self_hosted`, `carcc_cloud`): who hosts the install.
-  It reads `carcc_cloud` only when the `OCADE_HOSTING` environment variable says so (OCADE Cloud sets it on
+- `hosting` (`self_hosted`, `nous_cloud`): who hosts the install.
+  It reads `nous_cloud` only when the `OCADE_HOSTING` environment variable says so (OCADE Cloud sets it on
   the agents it runs); anything else, or nothing, reads `self_hosted`, and the variable's raw value is never
   recorded.
   It carries no account, agent or machine identifier.

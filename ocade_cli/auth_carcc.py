@@ -821,7 +821,7 @@ def _refresh_access_token(
 ) -> dict[str, Any]:
     response = client.post(
         f"{portal_base_url}/api/oauth/token",
-        headers={"x-carcc-refresh-token": refresh_token},
+        headers={"x-nous-refresh-token": refresh_token},
         data={"grant_type": "refresh_token", "client_id": client_id})
     if response.status_code == 200:
         payload = response.json()

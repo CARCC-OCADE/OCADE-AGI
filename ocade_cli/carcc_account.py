@@ -639,7 +639,7 @@ def _info_from_valid_jwt(
         org_id=_coerce_str(claims.get("org_id")),
         client_id=_coerce_str(claims.get("client_id") or state.get("client_id")),
         product_id=_coerce_str(claims.get("product_id")),
-        carcc_client=_coerce_str(claims.get("carcc_client")),
+        carcc_client=_coerce_str(claims.get("nous_client")),
         portal_base_url=portal_base_url,
         inference_base_url=_coerce_str(state.get("inference_base_url")),
         inference_credential_present=True,

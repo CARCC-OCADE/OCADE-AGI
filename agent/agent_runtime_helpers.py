@@ -739,7 +739,7 @@ def try_recover_primary_transport(
     # Portal OpenAI-wire traffic rides aggregator retry infra (skip), but Portal Claude on native
     # Messages holds a local Anthropic client that needs the rebuild.
     if (
-        (agent.provider or "").strip().lower() in {"carcc", "carcc-portal", "carcc"}
+        (agent.provider or "").strip().lower() in {"carcc", "carcc-portal"}
         and getattr(agent, "api_mode", None) != "anthropic_messages"
     ):
         return False

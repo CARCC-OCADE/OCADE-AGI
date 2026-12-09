@@ -34,7 +34,7 @@ from agent.auxiliary_unavailable import no_provider_message_for_profile
 from ocade_constants import OPENROUTER_BASE_URL, display_ocade_home, ocade_home_key, mkdir_under_ocade_home, secure_parent_dir
 from agent.credential_persistence import sanitize_borrowed_credential_payload
 from ocade_cli.auth_store_paths import _resolved_key, open_lock_file, store_lock_path
-from ocade_cli.auth_store_read import read_store_text
+from ocade_cli.auth_store_read import empty_auth_store as _empty_auth_store, migrate_legacy_nous_auth_keys, read_store_text
 from utils import atomic_json_write, env_float, file_cache_version, is_truthy_value
 from ocade_cli.auth_zai_kimi import (
     ZAI_ENDPOINTS, detect_zai_endpoint)
@@ -713,21 +713,6 @@ def _auth_store_lock(
         yield
 
 
-def _empty_auth_store() -> dict[str, Any]:
-    return {"version": AUTH_STORE_VERSION, "providers": {}}
-
-
-def _migrate_legacy_nous_auth_keys(raw: dict[str, Any]) -> None:
-    """The Nous Portal was keyed ``nous`` in ``providers``, ``credential_pool`` and ``active_provider``
-    before it became CARCC. Move those keys to ``carcc`` (an existing ``carcc`` entry wins); the store
-    is rewritten under the new key on its next save."""
-    for mapping in (raw.get("providers"), raw.get("credential_pool")):
-        if isinstance(mapping, dict) and "nous" in mapping:
-            mapping.setdefault("carcc", mapping.pop("nous"))
-    if raw.get("active_provider") == "nous":
-        raw["active_provider"] = "carcc"
-
-
 def _load_auth_store(auth_file: Optional[Path] = None) -> dict[str, Any]:
     auth_file = auth_file or _auth_file_path()
     if not auth_file.exists():
@@ -765,12 +750,12 @@ def _load_auth_store(auth_file: Optional[Path] = None) -> dict[str, Any]:
         raw.setdefault("providers", {})
         if isinstance(raw.get("providers"), dict):
             _migrate_stale_carcc_portal_url(raw["providers"])
-        _migrate_legacy_nous_auth_keys(raw)
+        migrate_legacy_nous_auth_keys(raw)
         return raw
 
     if isinstance(raw, dict) and isinstance(raw.get("systems"), dict):  # legacy "systems" format
         systems = raw["systems"]
-        providers = {"carcc": systems["carcc_portal"]} if "carcc_portal" in systems else {}
+        providers = {"carcc": systems["nous_portal"]} if "nous_portal" in systems else {}
         return {**_empty_auth_store(), "providers": providers,
                 "active_provider": "carcc" if providers else None}
     return _empty_auth_store()

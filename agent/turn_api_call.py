@@ -245,7 +245,7 @@ def carcc_rate_limit_guard(
         )
 
     if agent.provider == "carcc":
-        # A gateway ``x-carcc-model-switch`` recorded on the previous response moves this session
+        # A gateway ``x-nous-model-switch`` recorded on the previous response moves this session
         # (and the config default, when it still names the free tier's model) before the next call.
         try:
             from ocade_cli.anon_auth import apply_model_switch

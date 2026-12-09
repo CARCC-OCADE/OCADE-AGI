@@ -1,5 +1,5 @@
 """The client side of the CARCC welcome tier's gateway contract: auxiliary calls on the welcome
-host use its one model, the ``x-carcc-model-switch`` header moves a session off ``nous/welcome``,
+host use its one model, the ``x-nous-model-switch`` header moves a session off ``nous/welcome``,
 and refusal copy names the way forward (never guest / anonymous / claim)."""
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ def _agent(model="nous/welcome", base_url=PAID):
 class TestModelSwitchHeader:
     def test_header_is_recorded_not_applied_on_the_streaming_response(self):
         agent = _agent()
-        assert anon_auth.note_model_switch(agent, {"X-CARCC-Model-Switch": "z-ai/glm-5.3-flash"}) == "z-ai/glm-5.3-flash"
+        assert anon_auth.note_model_switch(agent, {"X-NOUS-Model-Switch": "z-ai/glm-5.3-flash"}) == "z-ai/glm-5.3-flash"
         assert agent.model == "nous/welcome"
         assert agent._carcc_pending_model_switch == ("nous/welcome", "z-ai/glm-5.3-flash")
 
@@ -73,7 +73,7 @@ class TestModelSwitchHeader:
     def test_apply_moves_the_session_and_the_config_default(self, monkeypatch):
         agent = _agent()
         agent._buffer_status = agent.statuses.append
-        anon_auth.note_model_switch(agent, {"x-carcc-model-switch": "z-ai/glm-5.3-flash"})
+        anon_auth.note_model_switch(agent, {"x-nous-model-switch": "z-ai/glm-5.3-flash"})
         writes = []
         monkeypatch.setattr("ocade_cli.config.load_config_readonly", lambda: {"model": {"default": "nous/welcome"}})
         monkeypatch.setattr("ocade_cli.auth._update_config_for_provider",
@@ -88,7 +88,7 @@ class TestModelSwitchHeader:
 
     def test_apply_leaves_a_user_chosen_default_alone(self, monkeypatch):
         agent = _agent()
-        anon_auth.note_model_switch(agent, {"x-carcc-model-switch": "z-ai/glm-5.3-flash"})
+        anon_auth.note_model_switch(agent, {"x-nous-model-switch": "z-ai/glm-5.3-flash"})
         writes = []
         monkeypatch.setattr("ocade_cli.config.load_config_readonly", lambda: {"model": {"default": "openai/gpt-5"}})
         monkeypatch.setattr("ocade_cli.auth._update_config_for_provider",
@@ -98,7 +98,7 @@ class TestModelSwitchHeader:
 
     def test_apply_is_a_noop_when_the_session_already_moved(self):
         agent = _agent()
-        anon_auth.note_model_switch(agent, {"x-carcc-model-switch": "z-ai/glm-5.3-flash"})
+        anon_auth.note_model_switch(agent, {"x-nous-model-switch": "z-ai/glm-5.3-flash"})
         agent.model = "openai/gpt-5"   # a /model or the sign-in sweep won the race
         assert anon_auth.apply_model_switch(agent) is None
         assert agent.model == "openai/gpt-5"
@@ -110,7 +110,7 @@ class TestModelSwitchHeader:
             model = "nous/welcome"
             provider = "carcc"
         a = _Agent()
-        a._capture_carcc_model_switch(SimpleNamespace(headers={"x-carcc-model-switch": "z-ai/glm-5.3-flash"}))
+        a._capture_carcc_model_switch(SimpleNamespace(headers={"x-nous-model-switch": "z-ai/glm-5.3-flash"}))
         assert a._carcc_pending_model_switch == ("nous/welcome", "z-ai/glm-5.3-flash")
         a._capture_carcc_model_switch(None)   # fail-open
 

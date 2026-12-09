@@ -6284,7 +6284,7 @@ def _convert_openai_images_to_anthropic(messages: list) -> list:
     return converted
 
 
-_CARCC_PROVIDER_NAMES = frozenset({"carcc", "carcc-portal", "carcc"})
+_CARCC_PROVIDER_NAMES = frozenset({"carcc", "carcc-portal"})
 
 
 def _carcc_on_messages_wire(provider_norm: str, model: str) -> bool:

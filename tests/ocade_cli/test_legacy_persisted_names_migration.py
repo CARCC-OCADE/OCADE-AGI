@@ -55,6 +55,37 @@ def test_config_migration_renames_nous_section_and_provider(tmp_path, monkeypatc
     assert migrated["_config_version"] == DEFAULT_CONFIG["_config_version"]
 
 
+def test_config_migration_moves_managed_tool_selections_to_carcc(tmp_path, monkeypatch):
+    """A managed ``ocade tools`` row was persisted as the value ``nous``; after the rename it must
+    still select the managed Portal row, not resolve to nothing."""
+    from ocade_cli.config import DEFAULT_CONFIG, migrate_config
+    from tools.tool_backend_helpers import CARCC_MANAGED_PROVIDER, read_selection
+
+    monkeypatch.setenv("OCADE_HOME", str(tmp_path))
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(yaml.safe_dump({
+        "_config_version": DEFAULT_CONFIG["_config_version"] - 1,
+        "web": {"backend": "nous", "search_backend": "NOUS", "extract_backend": "exa"},
+        "browser": {"cloud_provider": "nous"},
+        "image_gen": {"provider": "nous"},
+        "tts": {"provider": "nous"},
+        "stt": {"backend": "nous"},
+        "video_gen": {"provider": "openai"},
+    }), encoding="utf-8")
+
+    migrate_config(interactive=False, quiet=True)
+
+    migrated = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    assert migrated["web"] == {"backend": "carcc", "search_backend": "carcc", "extract_backend": "exa"}
+    assert migrated["browser"] == {"cloud_provider": "carcc"}
+    assert migrated["image_gen"] == {"provider": "carcc"}
+    assert migrated["tts"] == {"provider": "carcc"}
+    assert migrated["stt"] == {"backend": "carcc"}
+    assert migrated["video_gen"] == {"provider": "openai"}
+    assert read_selection("web") == CARCC_MANAGED_PROVIDER  # the runtime read sees the managed row
+    assert read_selection("browser") == CARCC_MANAGED_PROVIDER
+
+
 def test_auth_store_moves_nous_entries_to_carcc(tmp_path):
     from ocade_cli.auth import _load_auth_store
 

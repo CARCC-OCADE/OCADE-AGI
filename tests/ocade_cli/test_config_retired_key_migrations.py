@@ -105,6 +105,7 @@ _TRIGGER_EVERYTHING = {
     "security": {"tirith_enabled": True, "tirith_path": "x"},
     "browser": {"backend": "x", "extension_control": True},
     "platforms": {"dingtalk": {"enabled": True}},
+    "nous": {"anthropic_wire": "native"},  # the pre-CARCC section name: step 57 renames it
     "moa": {"presets": {"p": {"reference_models": [{"provider": "openai-codex", "model": "gpt-5.5"}],
                               "aggregator": {"provider": "openrouter", "model": "m"}}}},
 }

@@ -109,7 +109,7 @@ _OCADE_MODEL_WARNING = (
 # false-positived on tool-capable local Modelfiles like ``ocade-brain:qwen3-14b-ctx16k``.
 #   match:    Carcc/Hermes-3-Llama-3.1-70B, hermes-4-405b, openrouter/hermes3:70b
 #   no match: ocade-brain:qwen3-14b-ctx16k, qwen3:14b, claude-opus-4-6
-_CARCC_OCADE_NON_AGENTIC_RE = re.compile(r"(?:^|[/:])ocade[-_ ]?[34](?:[-_.:]|$)", re.IGNORECASE)
+_CARCC_OCADE_NON_AGENTIC_RE = re.compile(r"(?:^|[/:])hermes[-_ ]?[34](?:[-_.:]|$)", re.IGNORECASE)  # model IDs stay (hermes-3/4)
 
 
 # Opaque proxy model IDs (Palantir Foundry: ``ri.language-model-service..language-model.<slug>``)

@@ -115,7 +115,7 @@ def test_profiles_sharing_an_account_stay_in_step_while_the_store_holds_a_guest(
 
     def single_use_refresh(request):
         if request.url.path == "/api/oauth/token":
-            token = request.headers.get("x-carcc-refresh-token")
+            token = request.headers.get("x-nous-refresh-token")
             if token in spent:
                 return httpx.Response(400, json={"error": "refresh_token_reused"})
             spent.add(token)

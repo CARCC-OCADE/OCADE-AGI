@@ -62,23 +62,23 @@ def _micros(dollars: float) -> str:
 def _window_headers(day_bp: int = 1_200, week_bp: int = 900, *, top_tier_bp: int | None = 0, purchased: float = 0.0,
                     source: str | None = "included", paid: bool = True, paused: str | None = None, **extra) -> dict:
     h = {
-        "x-carcc-credits-version": "1",
-        "x-carcc-credits-remaining-micros": _micros(purchased),
-        "x-carcc-credits-remaining-usd": f"{purchased:.2f}",
-        "x-carcc-credits-subscription-micros": "0",
-        "x-carcc-credits-subscription-usd": "0.00",
-        "x-carcc-credits-rollover-micros": "0",
-        "x-carcc-credits-purchased-micros": _micros(purchased),
-        "x-carcc-credits-purchased-usd": f"{purchased:.2f}",
-        "x-carcc-credits-paid-access": "true" if paid else "false",
-        "x-carcc-credits-as-of-ms": str(NOW_MS),
-        "x-carcc-credits-denominator-kind": "usage_window",
-        "x-carcc-credits-window-gauges": json.dumps(_gauges(day_bp, week_bp, top_tier_bp=top_tier_bp)),
+        "x-nous-credits-version": "1",
+        "x-nous-credits-remaining-micros": _micros(purchased),
+        "x-nous-credits-remaining-usd": f"{purchased:.2f}",
+        "x-nous-credits-subscription-micros": "0",
+        "x-nous-credits-subscription-usd": "0.00",
+        "x-nous-credits-rollover-micros": "0",
+        "x-nous-credits-purchased-micros": _micros(purchased),
+        "x-nous-credits-purchased-usd": f"{purchased:.2f}",
+        "x-nous-credits-paid-access": "true" if paid else "false",
+        "x-nous-credits-as-of-ms": str(NOW_MS),
+        "x-nous-credits-denominator-kind": "usage_window",
+        "x-nous-credits-window-gauges": json.dumps(_gauges(day_bp, week_bp, top_tier_bp=top_tier_bp)),
     }
     if source is not None:
-        h["x-carcc-credits-spend-source"] = source
+        h["x-nous-credits-spend-source"] = source
     if paused is not None:
-        h["x-carcc-credits-window-paused-reason"] = paused
+        h["x-nous-credits-window-paused-reason"] = paused
     h.update(extra)
     return h
 
@@ -125,13 +125,13 @@ class TestParser:
 
     def test_a_window_note_without_a_readable_gauge_list_is_a_miss(self):
         h = _window_headers()
-        del h["x-carcc-credits-window-gauges"]
+        del h["x-nous-credits-window-gauges"]
         assert parse_credits_headers(h) is None
         for bad in ("not json", "{}", "[]", json.dumps(_gauges(top_tier_bp=None)[1:0])):
-            assert parse_credits_headers({**h, "x-carcc-credits-window-gauges": bad}) is None
+            assert parse_credits_headers({**h, "x-nous-credits-window-gauges": bad}) is None
         # Only a top-tier allowance: nothing stops every model, so not a usage window.
         top_only = [g for g in _gauges() if g["scope"] == "top_tier"]
-        assert parse_credits_headers({**h, "x-carcc-credits-window-gauges": json.dumps(top_only)}) is None
+        assert parse_credits_headers({**h, "x-nous-credits-window-gauges": json.dumps(top_only)}) is None
 
     def test_the_server_list_decides_which_allowances_exist(self):
         """A new allowance (here a 5-hour window) parses and binds with no Ocade release; an entry with an
@@ -142,7 +142,7 @@ class TestParser:
                   {"id": "week", "scope": "all", "label": "dup", "used_bp": 1, "resets_at_ms": 1},
                   {"id": "x", "scope": "per_model", "label": "x", "used_bp": 1, "resets_at_ms": 1},
                   {"id": "y", "scope": "all", "label": "y", "used_bp": 10_001, "resets_at_ms": 1}]
-        s = parse_credits_headers(_window_headers(**{"x-carcc-credits-window-gauges": json.dumps(gauges)}))
+        s = parse_credits_headers(_window_headers(**{"x-nous-credits-window-gauges": json.dumps(gauges)}))
         assert s is not None and [g.id for g in s.gauges] == ["five_hour", "day", "week", "top_tier"]
         assert s.window_exhausted and s.binding_gauge.id == "five_hour" and s.window_resets_at_ms == NOW_MS + 3600_000
         assert _gauge(s, "week").label == "This week"
@@ -151,7 +151,7 @@ class TestParser:
 
     def test_month_and_top_tier_reset_come_from_the_list(self):
         top_reset = NOW_MS + 20 * 86_400_000
-        s = parse_credits_headers(_window_headers(**{"x-carcc-credits-window-gauges": json.dumps(
+        s = parse_credits_headers(_window_headers(**{"x-nous-credits-window-gauges": json.dumps(
             _gauges(month_bp=3_300, top_reset=top_reset))}))
         assert s is not None and _gauge(s, "month").used_bp == 3_300 and s.top_tier_resets_at_ms == top_reset
         old = parse_credits_headers(_window_headers())  # no month allowance listed: no month gauge
@@ -160,7 +160,7 @@ class TestParser:
     def test_a_list_without_top_tier_reads_as_not_used(self):
         s = parse_credits_headers(_window_headers(top_tier_bp=None, source=None))
         assert s is not None and s.top_tier_used_bp is None and not s.top_tier_exhausted and s.spend_source is None
-        s = parse_credits_headers(_window_headers(**{"x-carcc-credits-spend-source": "wallet"}))
+        s = parse_credits_headers(_window_headers(**{"x-nous-credits-spend-source": "wallet"}))
         assert s is not None and s.spend_source is None  # outside the vocabulary → absent
 
     def test_paused_reason_header(self):
@@ -169,10 +169,10 @@ class TestParser:
 
     def test_top_up_setting_header(self):
         """``on`` / ``off`` is the account's top-up-for-Ocade setting; absent or unrecognised = an older server."""
-        on = parse_credits_headers(_window_headers(purchased=5.0, **{"x-carcc-credits-keep-going-on-credits": "on"}))
-        off = parse_credits_headers(_window_headers(purchased=5.0, **{"x-carcc-credits-keep-going-on-credits": "OFF"}))
+        on = parse_credits_headers(_window_headers(purchased=5.0, **{"x-nous-credits-keep-going-on-credits": "on"}))
+        off = parse_credits_headers(_window_headers(purchased=5.0, **{"x-nous-credits-keep-going-on-credits": "OFF"}))
         old = parse_credits_headers(_window_headers(purchased=5.0))
-        bad = parse_credits_headers(_window_headers(purchased=5.0, **{"x-carcc-credits-keep-going-on-credits": "maybe"}))
+        bad = parse_credits_headers(_window_headers(purchased=5.0, **{"x-nous-credits-keep-going-on-credits": "maybe"}))
         assert (on.keep_going_on_credits, off.keep_going_on_credits, old.keep_going_on_credits, bad.keep_going_on_credits) == (True, False, None, None)
         # A balance pays only when the setting is not off.
         assert on.credits_pay and old.credits_pay and not off.credits_pay
@@ -210,12 +210,12 @@ class TestParser:
     def test_legacy_notes_ignore_window_headers(self):
         """A credit-grant note carrying stray window headers stays a credit-grant state (no gauge)."""
         h = _window_headers()
-        h["x-carcc-credits-denominator-kind"] = "none"
+        h["x-nous-credits-denominator-kind"] = "none"
         s = parse_credits_headers(h)
         assert s is not None and not s.is_usage_window and s.gauges == () and s.spend_source is None
 
     def test_unknown_kind_is_still_a_miss(self):
-        assert parse_credits_headers(_window_headers(**{"x-carcc-credits-denominator-kind": "usage_windows"})) is None
+        assert parse_credits_headers(_window_headers(**{"x-nous-credits-denominator-kind": "usage_windows"})) is None
 
     def test_a_window_note_may_drop_the_credit_grant_fields(self):
         """The server can retire the grant headers with legacy plans; a window note still parses, and only
@@ -224,18 +224,18 @@ class TestParser:
                  "as-of-ms"]
         h = _window_headers(1_200, 900, purchased=5.0)
         for name in grant:
-            del h[f"x-carcc-credits-{name}"]
+            del h[f"x-nous-credits-{name}"]
         s = parse_credits_headers(h)
         assert s is not None and s.is_usage_window and _gauge(s, "day").used_bp == 1_200
         assert s.purchased_micros == 5_000_000 and s.remaining_micros == 0 and s.subscription_usd == ""
-        assert parse_credits_headers({**h, "x-carcc-credits-denominator-kind": "none"}) is None
+        assert parse_credits_headers({**h, "x-nous-credits-denominator-kind": "none"}) is None
         # A refused (402) window response carries no top-up balance; it still parses (balance defaults to 0).
-        bare = {k: v for k, v in h.items() if not k.startswith("x-carcc-credits-purchased-")}
+        bare = {k: v for k, v in h.items() if not k.startswith("x-nous-credits-purchased-")}
         s = parse_credits_headers(bare)
         assert s is not None and s.is_usage_window and s.purchased_micros == 0
-        assert parse_credits_headers({**bare, "x-carcc-credits-denominator-kind": "none"}) is None
+        assert parse_credits_headers({**bare, "x-nous-credits-denominator-kind": "none"}) is None
         # Present but malformed is still a contract violation.
-        assert parse_credits_headers({**h, "x-carcc-credits-rollover-micros": "-1"}) is None
+        assert parse_credits_headers({**h, "x-nous-credits-rollover-micros": "-1"}) is None
 
 
 # ── derived state ─────────────────────────────────────────────────────────────
@@ -1020,7 +1020,7 @@ class TestBlockedResponseCapture:
         assert "You've hit your monthly large-model limit" in agent.emitted[0].text
 
     def test_non_streaming_success_feeds_the_header_capture(self):
-        """A non-streaming 200 must observe x-carcc-credits-* like a stream open does
+        """A non-streaming 200 must observe x-nous-credits-* like a stream open does
         (spend_source / window gauges otherwise go stale until the next stream or 402)."""
         from agent.chat_completion_headers import _chat_completion_capturing_headers
 
@@ -1077,8 +1077,8 @@ class TestBlockedResponseCapture:
             _check_openrouter_cache_status=lambda r: seen.append("or"),
         )
         parsed = SimpleNamespace(choices=[])
-        grant = {**_window_headers(), "x-carcc-credits-denominator-kind": "subscription_cap"}
-        for headers in ({}, grant, {"x-carcc-credits-remaining-micros": "1"}):
+        grant = {**_window_headers(), "x-nous-credits-denominator-kind": "subscription_cap"}
+        for headers in ({}, grant, {"x-nous-credits-remaining-micros": "1"}):
             raw = SimpleNamespace(headers=headers, parse=lambda: parsed)
             client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(
                 with_raw_response=SimpleNamespace(create=lambda **kw: raw), create=lambda **kw: None)))
@@ -1096,8 +1096,8 @@ class TestBlockedResponseCapture:
 
     def test_response_is_usage_window(self):
         assert ct.response_is_usage_window(SimpleNamespace(headers=_window_headers()))
-        grant = {**_window_headers(), "x-carcc-credits-denominator-kind": "subscription_cap"}
-        partial = {k: v for k, v in _window_headers().items() if k != "x-carcc-credits-window-gauges"}
+        grant = {**_window_headers(), "x-nous-credits-denominator-kind": "subscription_cap"}
+        partial = {k: v for k, v in _window_headers().items() if k != "x-nous-credits-window-gauges"}
         for headers in ({}, grant, partial):
             assert not ct.response_is_usage_window(SimpleNamespace(headers=headers))
         assert not ct.response_is_usage_window(None)
@@ -1125,7 +1125,7 @@ class TestBlockedResponseCapture:
         agent.provider = provider
         h = _window_headers(10_000, source=None)
         if headers == "grant":
-            h = {**h, "x-carcc-credits-denominator-kind": "subscription_cap"}
+            h = {**h, "x-nous-credits-denominator-kind": "subscription_cap"}
         error = type("_Err", (Exception,), {"status_code": status})("refused")
         error.response = SimpleNamespace(headers=h, status_code=status)
         seen = []
@@ -1395,7 +1395,7 @@ def test_a_refused_request_keeps_the_last_known_top_up_balance():
     agent = _Agent()
     agent._credits_state = parse_credits_headers(_window_headers(9_800, 500, purchased=8.3, source="included"))
     refused = {k: v for k, v in _window_headers(10_000, 500, source=None).items()
-               if not k.startswith("x-carcc-credits-purchased-")}
+               if not k.startswith("x-nous-credits-purchased-")}
     agent._capture_credits(NS(headers=refused))
     assert agent._credits_state.window_exhausted
     assert agent._credits_state.purchased_micros == 8_300_000 and agent._credits_state.purchased_usd == "8.30"
