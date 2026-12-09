@@ -4,8 +4,8 @@
 --
 -- Access: RLS is enabled with no policies, and anon / authenticated / public are revoked.
 -- Only the service role (Edge Functions) reads or writes these tables. Customers never
--- query them directly; the customer key view below is the only customer-facing read path,
--- and it omits the Vault secret id.
+-- query them directly. Customer key state reaches a client only through a service-role Edge
+-- Function that reads ai_customer_provider_keys (last four, status; no Vault id, no key value).
 --
 -- Secrets: no key value is stored here.
 --   * Company keys are Edge Function secrets. ai_providers.key_secret_name is the env prefix,
@@ -109,8 +109,8 @@ revoke all on public.ai_providers, public.ai_models, public.ai_provider_keys, pu
 grant select, insert, update, delete on public.ai_providers, public.ai_models, public.ai_provider_keys, public.ai_usage_windows
   to service_role;
 
--- The only customer-facing read of key state. security_invoker keeps the base table's
--- grants and RLS in force, and the view contains no vault_secret_id.
+-- Key metadata for the service role only. security_invoker keeps the base table's grants and
+-- RLS in force, and the view contains no vault_secret_id.
 create view public.ai_customer_provider_keys
   with (security_invoker = true) as
   select k.id, k.provider_id, k.user_id, k.key_last4, k.status,

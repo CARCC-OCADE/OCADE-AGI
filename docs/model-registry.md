@@ -149,8 +149,9 @@ Verified:
 
 - The SQL. The pending migration applies cleanly to a local PostgreSQL 16.15 stub (`auth.users`,
   `vault` and roles stubbed; not Supabase). `migrations-pending/verify/` holds the checks:
-  BYOK 23 of 23, allowance 21 of 21, and a down-then-up cycle that leaves no objects.
-- The handler, with a Node harness (`companion.node-harness.ts`): 31 of 31.
+  BYOK 32 of 32, allowance 21 of 21, down 2 of 2 (no Vault secret is left behind), and a down-then-up
+  cycle that leaves no objects.
+- The handler, with a Node harness (`companion.node-harness.ts`): 35 of 35.
 - `index.ts` under Node shims (`index.node-harness.ts`): 5 of 5.
 
 How to re-run the checks (local only; never point these at a project):
@@ -163,6 +164,7 @@ psql -d scratch -f supabase/migrations-pending/verify/local_stub.sql
 psql -d scratch -f supabase/migrations-pending/20261210000000_model_registry.sql
 psql -d scratch -f supabase/migrations-pending/verify/20261210000000_model_registry.byok.verify.sql
 psql -d scratch -f supabase/migrations-pending/verify/20261210000000_model_registry.allowance.verify.sql
+psql -d scratch -f supabase/migrations-pending/verify/20261210000000_model_registry.down.verify.sql
 psql -d scratch -f supabase/migrations-pending/20261210000000_model_registry.down.sql
 ```
 
@@ -197,6 +199,7 @@ Risks and decisions to review:
   hold) also becomes `invalid` and needs a re-save.
 - **A customer key's outage is not masked.** A user with a key for a provider gets 503 when that
   provider is down, even when a managed key for the same provider would answer. This is intended.
-- **Down migration.** Drops the ledger and its data. Run only before any real use.
+- **Down migration.** Drops the ledger, its data and every customer key row. It deletes each customer
+  key's Vault secret first, through the cleanup trigger. Run only before any real use.
 - **Not applied.** Nothing is in production. Apply only after review, with a migration to the real
   project and a re-run of the verify SQL there.

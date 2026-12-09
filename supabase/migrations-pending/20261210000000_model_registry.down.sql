@@ -1,5 +1,9 @@
 -- Reverses 20261210000000_model_registry.sql. Pending draft; not applied anywhere.
--- Drops triggers and functions first, then the view, the ledger, then children before parents.
+-- Deletes the key rows first: the cleanup trigger removes each customer key's Vault secret.
+-- Dropping the table alone would leave those secrets behind. Then drops triggers and functions,
+-- the view, the ledger, and children before parents.
+
+delete from public.ai_provider_keys;
 
 drop function if exists public.ocade_registry_refund_permit(uuid, uuid, timestamptz, bigint);
 drop function if exists public.ocade_registry_grant_permit(uuid, uuid, boolean, bigint);
