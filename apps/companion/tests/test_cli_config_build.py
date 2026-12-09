@@ -129,5 +129,8 @@ def test_build_dry_run_prints_the_pyinstaller_command(capsys):
     assert cmd[:3] == ["python", "-m", "PyInstaller"]
     assert "--windowed" not in cmd
     assert build.build_command(root=ROOT, target="windows", python="python").count("--windowed") == 1
+    for target, backend in (("linux", "pystray._xorg"), ("macos", "pystray._darwin"), ("windows", "pystray._win32")):
+        cmd = build.build_command(root=ROOT, target=target, python="python")
+        assert cmd[cmd.index("--hidden-import") + 1] == backend, "pystray picks its backend at run time"
     assert build.main(["--dry-run"]) == 0
     assert "PyInstaller" in capsys.readouterr().out

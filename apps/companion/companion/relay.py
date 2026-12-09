@@ -209,9 +209,39 @@ class TaskRelay:
         except httpx.TransportError:
             self._report(task.id, FAILED, "engine unreachable")
             raise
-        self._report(task.id, RUNNING)
+        run = ActiveRun(task=task, run_id=run_id)
         with self._lock:
-            self._active[task.id] = ActiveRun(task=task, run_id=run_id)
+            # STOP can land while start_run is in flight. It saw no active run, so this one is still ours to stop.
+            halted = self._halted
+            if halted:
+                run.final = STOPPED
+            else:
+                self._active[task.id] = run
+        if halted:
+            self._finalise_remote(run, STOPPED, "stopped from the companion")
+            return
+        try:
+            self._report(task.id, RUNNING)
+        except (httpx.TransportError, QueueError):
+            # Tracked before the report, so a failed report can never leave an engine run nobody controls.
+            logger.warning("could not record the start; stopping the run")
+            self._abandon(run)
+
+    def _abandon(self, run: ActiveRun) -> None:
+        """Stop a run the server never recorded as started, and record it as failed."""
+        with self._lock:
+            if self._active.get(run.task.id) is not run:
+                return  # a local STOP or Take Over already owns this run and reports its status
+            del self._active[run.task.id]
+            run.final = FAILED
+        try:
+            self._engine.stop_run(run.run_id)
+        except (httpx.TransportError, EngineError):
+            logger.warning("engine did not confirm the stop of an unrecorded run")
+        try:
+            self._report(run.task.id, FAILED, "could not record the start")
+        except (httpx.TransportError, QueueError):
+            logger.warning("task status could not be recorded; the run is stopped locally")
 
     def _current_run(self) -> ActiveRun | None:
         with self._lock:
