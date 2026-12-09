@@ -53,6 +53,43 @@ def test_stop_is_sticky_until_resume(state_dir):
     assert len(h.engine.started) == 1
 
 
+def test_a_failed_stop_is_retried_with_backoff_until_the_engine_confirms(state_dir):
+    h = make_harness(state_dir)
+    h.add_task("t1")
+    h.relay.poll_once()
+    h.engine.stop_failures = 2
+
+    h.relay.stop()
+    assert h.engine.stop_attempts == 1, "the first stop attempt happens at once, on the caller's thread"
+
+    h.relay.step()  # second attempt fails: the relay waits, then tries again
+    assert h.sleeps == [1.0]
+    h.relay.step()  # third attempt is confirmed
+
+    assert h.engine.stop_attempts == 3
+    assert h.engine.stopped == ["run-1"]
+    assert h.sleeps == [1.0], "no wait once the engine has confirmed the stop"
+    assert h.relay.detached_task_ids() == ()
+
+
+def test_a_stop_the_engine_never_confirms_stays_listed_until_kill_confirms_it(state_dir):
+    h = make_harness(state_dir)
+    h.add_task("t1")
+    h.relay.poll_once()
+    h.engine.stop_failures = 100
+
+    h.relay.stop()
+    assert status_of(h.queue, "t1") == STOPPED, "the local decision holds even when the engine is silent"
+    assert h.relay.detached_task_ids() == ("t1",)
+    assert h.relay.active_task_ids() == ()
+
+    h.engine.stop_failures = 0
+    h.relay.kill()
+
+    assert h.engine.stopped == ["run-1"]
+    assert h.relay.detached_task_ids() == ()
+
+
 def test_take_over_marks_handed_over_and_stops_the_engine_run(state_dir):
     h = make_harness(state_dir)
     h.add_task("t1")

@@ -117,6 +117,10 @@ class TaskRelay:
         self._paused = False
         self._halted = False
         self._active: dict[str, ActiveRun] = {}
+        # Runs whose engine stop was not confirmed: run_id -> task_id. They stay listed as running until a
+        # stop is confirmed (409 counts: the engine no longer has the run).
+        self._detached: dict[str, str] = {}
+        self._stop_backoff = Backoff()
         self._held: list[HeldApproval] = []
         self._finished = 0
 
@@ -139,6 +143,11 @@ class TaskRelay:
     def held_approval_count(self) -> int:
         with self._lock:
             return len(self._held)
+
+    def detached_task_ids(self) -> tuple[str, ...]:
+        """Tasks whose engine run the engine has not confirmed stopped. Shown as running in the tray."""
+        with self._lock:
+            return tuple(self._detached.values())
 
     def active_progress(self) -> tuple[str, ...]:
         """The latest engine step of each active run that has reported one."""
@@ -174,6 +183,7 @@ class TaskRelay:
         """Kill switch: end every active run now. The caller has already written the switch file, which
         refuses claims and approvals until it is released. Killed runs stay stopped after release."""
         self._end_active(STOPPED, KILL_REASON)
+        self._attempt_detached()
 
     def take_over(self, task_id: str) -> bool:
         """Take Over: stop this task's engine run and mark it handed_over. False if it is not active."""
@@ -204,6 +214,7 @@ class TaskRelay:
 
     def step(self) -> None:
         """One relay iteration. Transport, queue and engine errors become a backoff wait."""
+        self._retry_stops()
         try:
             self._flush_held()
             self.poll_once()
@@ -361,10 +372,40 @@ class TaskRelay:
             self._report(run.task.id, status, reason)
         except (httpx.TransportError, QueueError):
             logger.warning("task status could not be recorded; the local decision still holds")
+        if not self._stop_engine_run(run.run_id):
+            with self._lock:
+                self._detached[run.run_id] = run.task.id
+            logger.warning("engine did not confirm the stop; the run stays listed until it does")
+
+    def _stop_engine_run(self, run_id: str) -> bool:
+        """One attempt to stop an engine run. False only when the engine could not be asked or answered."""
         try:
-            self._engine.stop_run(run.run_id)
+            self._engine.stop_run(run_id)  # False (409) means the run has already ended: that is a stop
         except (httpx.TransportError, EngineError):
-            logger.warning("engine did not confirm the stop; the run is detached locally")
+            logger.warning("stop request to the engine failed")
+            return False
+        return True
+
+    def _attempt_detached(self) -> bool:
+        """One more attempt for every unconfirmed stop. True when none is left."""
+        with self._lock:
+            pending = list(self._detached)
+        for run_id in pending:
+            if self._stop_engine_run(run_id):
+                with self._lock:
+                    self._detached.pop(run_id, None)
+        with self._lock:
+            return not self._detached
+
+    def _retry_stops(self) -> None:
+        """Relay thread: retry unconfirmed stops, waiting with growing backoff between rounds."""
+        with self._lock:
+            if not self._detached:
+                return
+        if self._attempt_detached():
+            self._stop_backoff.reset()
+        else:
+            self._sleep(self._stop_backoff.next_delay())
 
     def _report(self, task_id: str, status: str, reason: str = "") -> None:
         if status in ENDED_STATUSES:

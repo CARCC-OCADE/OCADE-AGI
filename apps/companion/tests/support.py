@@ -65,6 +65,8 @@ class FakeEngine:
         self.start_status = 202
         self.started: list[dict[str, Any]] = []
         self.stopped: list[str] = []
+        self.stop_failures = 0  # the next N stop calls answer 500
+        self.stop_attempts = 0
         self.approvals: list[dict[str, Any]] = []
         self.requests: list[httpx.Request] = []
         self.event_ids: list[str] = []
@@ -91,6 +93,10 @@ class FakeEngine:
             if action == "events" and method == "GET":
                 return self._events(run_id, request)
             if action == "stop" and method == "POST":
+                self.stop_attempts += 1
+                if self.stop_failures:
+                    self.stop_failures -= 1
+                    return httpx.Response(500, json={"error": "stop failed"})
                 self.stopped.append(run_id)
                 return httpx.Response(200, json={"run_id": run_id, "status": "stopping"})
             if action == "approval" and method == "POST":

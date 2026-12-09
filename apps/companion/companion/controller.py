@@ -40,6 +40,7 @@ class CompanionStatus:
     held_approvals: int
     finished_tasks: int = 0
     progress: tuple[str, ...] = ()
+    unconfirmed_stops: int = 0
 
 
 def status_text(status: CompanionStatus) -> str:
@@ -54,8 +55,9 @@ def status_text(status: CompanionStatus) -> str:
         mode = "running"
     tasks = f"{len(status.active_tasks)} task(s)"
     held = f", {status.held_approvals} approval(s) held" if status.held_approvals else ""
+    unconfirmed = f", {status.unconfirmed_stops} stop(s) not confirmed" if status.unconfirmed_stops else ""
     step = f", now: {status.progress[0]}" if status.progress else ""
-    return f"OCADE: {mode}, engine {status.engine}, {tasks}{held}{step}"
+    return f"OCADE: {mode}, engine {status.engine}, {tasks}{held}{unconfirmed}{step}"
 
 
 class Companion:
@@ -137,15 +139,17 @@ class Companion:
     # -- tray and CLI actions --------------------------------------------------------------------
 
     def snapshot(self) -> CompanionStatus:
+        detached = self._relay.detached_task_ids()
         return CompanionStatus(
             engine=self._supervisor.state.value,
             paused=self._relay.paused,
             halted=self._relay.halted,
             kill_switch=self._kill.engaged(),
-            active_tasks=self._relay.active_task_ids(),
+            active_tasks=self._relay.active_task_ids() + detached,  # an unconfirmed stop still counts as running
             held_approvals=self._relay.held_approval_count(),
             finished_tasks=self._relay.finished_count,
             progress=self._relay.active_progress(),
+            unconfirmed_stops=len(detached),
         )
 
     def pause(self) -> None:
