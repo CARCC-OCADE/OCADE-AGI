@@ -75,6 +75,9 @@ account lookup, native command expectations, native mode preservation, protected
 credential-file creation and sanitizer failure handling. Focused run: 238 passed, 21 foreign
 platform skips. Activation: nine passed. Writer siblings: nine passed, one foreign-platform
 skip. Regression failures were reproduced before fixes where recorded in the receipts.
+The receipts are unverified: PRODUCTION_EVIDENCE.json lists 29 artifacts, none of which is present
+in the repository or in the host paths searched during review (see that file's `note`), so these claims are not
+independently checkable from this repository.
 Windows fixes were committed with hooks enabled. Snapshot checking subsequently exposed
 CRLF conversion of generated Git attributes; that fix is committed and independent
 snapshot shim/line-ending checks now pass.
@@ -186,7 +189,8 @@ Full local desktop typecheck timed out and remains unverified. Dashboard path tr
 regressions failed first; five focused tests pass after validation and own-property lookup.
 
 The initial JavaScript CodeQL scan returned 200 findings, including 117 high and 83 medium
-scanner severities. Two Map dispatch findings were proved false positives and documented
+scanner severities. PRODUCTION_CHECKLIST.json tracks 201 security findings: these 200 CodeQL
+findings plus one osv-scanner informational finding (id 1), which is not part of the 200. Two Map dispatch findings were proved false positives and documented
 in GitHub; remaining findings require individual triage. Python analysis remains pending.
 A successful analysis job is not a vulnerability-free result.
 

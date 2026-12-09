@@ -23,14 +23,22 @@ This website is built using [Docusaurus](https://docusaurus.io/), a modern stati
 
 ## Installation
 
+The repository root uses pnpm (`pnpm-workspace.yaml`, `pm/lock.json`). The website is excluded from
+that workspace and is a separate npm project with its own `package-lock.json`, so install it with npm,
+not pnpm. It requires Node `>=26.0` and npm `>=11.17.0` (see `engines` in `package.json`).
+
 ```bash
-yarn
+cd website
+npm ci
 ```
+
+From the repository root, `npm ci --prefix website` (or `just docs-install`) does the same thing.
+Use `npm ci`, not `npm install`, so the install matches `package-lock.json` exactly.
 
 ## Local Development
 
 ```bash
-yarn start
+npm start
 ```
 
 This command starts a local development server and opens up a browser window. Most changes are reflected live without having to restart the server.
@@ -38,7 +46,7 @@ This command starts a local development server and opens up a browser window. Mo
 ## Build
 
 ```bash
-yarn build
+npm run build
 ```
 
 This command generates static content into the `build` directory and can be served using any static contents hosting service.
@@ -48,13 +56,13 @@ This command generates static content into the `build` directory and can be serv
 Using SSH:
 
 ```bash
-USE_SSH=true yarn deploy
+USE_SSH=true npm run deploy
 ```
 
 Not using SSH:
 
 ```bash
-GIT_USER=<Your GitHub username> yarn deploy
+GIT_USER=<Your GitHub username> npm run deploy
 ```
 
 If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
