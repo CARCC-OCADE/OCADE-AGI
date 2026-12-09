@@ -232,6 +232,26 @@ def test_no_progress_is_sent_once_a_local_take_over_has_decided_the_task(state_d
     assert status_of(h.queue, "t1") == HANDED_OVER
 
 
+def test_a_cancel_seen_through_progress_stops_the_run_and_keeps_the_remote_status(state_dir):
+    """The web cancels mid-run. The next progress event answers status_locked, which must stop the engine run."""
+    h = make_harness(state_dir)
+    h.add_task("t1")
+    h.relay.poll_once()
+    h.engine.script("run-1", [
+        {"event": "tool.started", "seq": 1, "tool": "web_search"},
+        lambda: h.queue.report("t1", STOPPED, "cancelled on the web"),
+        {"event": "tool.completed", "seq": 2, "tool": "web_search", "error": False},
+        terminal_event("run.completed", seq=3) | {"output": "late answer"},
+    ])
+
+    h.relay.pump()
+
+    assert h.engine.stopped == ["run-1"]
+    assert status_of(h.queue, "t1") == STOPPED
+    assert h.queue.reason_of("t1") == "cancelled on the web"
+    assert h.relay.active_task_ids() == ()
+
+
 def test_progress_reaches_the_website_through_the_supabase_queue(state_dir):
     """The companion's real HTTP queue over a mock transport: what the edge function receives."""
     h = make_harness(state_dir)

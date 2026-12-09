@@ -318,9 +318,23 @@ class TaskRelay:
         try:
             self._queue.progress(run.task.id, seq, kind, text)
         except StatusLocked:
-            logger.info("task is sticky; progress event ignored")
+            self._stop_after_remote_decision(run)
         except (httpx.TransportError, QueueError):
             logger.warning("progress event not recorded; the run continues")
+
+    def _stop_after_remote_decision(self, run: ActiveRun) -> None:
+        """The queue says the task is final: the web cancelled it, or it was handed over elsewhere. The remote
+        status is already final, so nothing is reported here; the engine run is stopped and detached."""
+        with self._lock:
+            if run.final is None:
+                run.final = STOPPED
+            if self._active.get(run.task.id) is run:
+                del self._active[run.task.id]
+            self._held = [h for h in self._held if h.task_id != run.task.id]
+        try:
+            self._engine.stop_run(run.run_id)
+        except (httpx.TransportError, EngineError):
+            logger.warning("engine did not confirm the stop; the run is detached locally")
 
     def _on_approval(self, run: ActiveRun, event: dict[str, Any]) -> None:
         request_id = event.get("request_id") if isinstance(event.get("request_id"), str) else None
