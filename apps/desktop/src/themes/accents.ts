@@ -50,7 +50,8 @@ export interface ResolvedAccent {
  * skin's accent, so it resolves to the theme's own (`null`), the same as `theme`. Unknown input → `undefined`.
  */
 export function resolveAccentPick(value: string, dark: boolean): ResolvedAccent | undefined {
-  if (value === 'theme' || value === 'carcc') {
+  // 'nous' is the accent id saved before the CARCC rename: it is the same default accent.
+  if (value === 'theme' || value === 'carcc' || value === 'nous') {
     return { hex: null, id: null }
   }
 

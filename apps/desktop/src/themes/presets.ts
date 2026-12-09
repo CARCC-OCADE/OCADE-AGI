@@ -558,4 +558,6 @@ export function skinInShell(name: string, portalShell: boolean): boolean {
  *  falls back to DEFAULT_SKIN_NAME, and a cached backend theme under one is
  *  dropped (the reverted #130015 build cached the CLI `default` skin as a
  *  second "Classic OCADE"). */
-export const RETIRED_SKINS = new Set(['carcc-light', 'default', 'gold'])
+// 'nous' is the skin name saved before the Nous Portal became CARCC; a stored pick of it falls back to the
+// default skin like the other retired names (the same skin, under its new name).
+export const RETIRED_SKINS = new Set(['carcc-light', 'default', 'gold', 'nous'])
