@@ -1170,12 +1170,44 @@ def commit_doomed_keys(keys: list[str], cutoff: str, last_modified: dict[str, fl
     return doomed
 
 
+# The only roots prune-canaries may delete canary objects from: a canary tag archive (its canary
+# stamp is in the tag segment) and the per-platform canary directories. Stable channels,
+# releases/companion/ and every unknown prefix sit outside these roots, so they are never selected.
+_CANARY_TAG_ROOT = "releases/tag/"
+_CANARY_DIR_ROOT = re.compile(r"releases/(?:win32|linux|darwin(?:/light)?|termux)/canary/")
+# A key under a canary root that also names one of these segments is ambiguous about what it is.
+_NON_CANARY_SEGMENTS = frozenset({"stable", "companion"})
+
+
+def canary_key_date(key: str) -> str | None:
+    """The canary date (YYYYMMDD) that retires `key`, or None when it is not a canary object.
+
+    A key under a canary root that names a stable or companion segment, or carries two different
+    canary dates, is ambiguous: raising keeps prune from deleting anything on a guess."""
+    if key.startswith(_CANARY_TAG_ROOT):
+        tag = key[len(_CANARY_TAG_ROOT):].split("/", 1)[0]
+        dates = [match[1] for pattern in _CANARY_KEY_RES if (match := pattern.fullmatch(tag))]
+    elif _CANARY_DIR_ROOT.match(key):
+        dates = [match[1] for pattern in _CANARY_KEY_RES for match in pattern.finditer(key)]
+    else:
+        return None
+    if not dates:
+        return None
+    _refuse_ambiguous(key, dates)
+    return dates[0]
+
+
+def _refuse_ambiguous(key: str, dates: Iterable[str] = ()) -> None:
+    if len(set(dates)) > 1 or _NON_CANARY_SEGMENTS.intersection(key.split("/")):
+        raise RuntimeError(f"Ambiguous canary prefix for {key}; refusing to prune")
+
+
 def canary_doomed_keys(keys: list[str], cutoff: str) -> list[str]:
-    """Keys whose own canary date (YYYYMMDD in the name) is before `cutoff`."""
+    """Canary keys whose own canary date (YYYYMMDD) is before `cutoff`."""
     doomed = []
     for key in keys:
-        dates = [match[1] for pattern in _CANARY_KEY_RES if (match := pattern.search(key))]
-        if dates and dates[0] < cutoff:
+        date = canary_key_date(key)
+        if date is not None and date < cutoff:
             doomed.append(key)
     return doomed
 
@@ -1255,6 +1287,9 @@ def stale_feed_bundle_keys(
         for key in keys:
             if not key.startswith(prefix):
                 continue
+            if _CANARY_DIR_ROOT.match(key) is None:
+                continue  # canary feed dirs only; releases/companion/canary/ is not one
+            _refuse_ambiguous(key)
             if key in _MUTABLE_WIN_ALIAS_KEYS:
                 continue  # primary per-arch channel aliases stay
             if not re.search(r"\.(?:msixbundle|msix)$", key, re.IGNORECASE):

@@ -776,6 +776,33 @@ def test_real_prune_retention_and_second_feed_failure(r2_server, capsys, bad_fee
     assert set(r2_server.store) == set(before) - doomed
 
 
+def test_prune_deletes_only_an_old_canary_archive_never_companion_or_stable(r2_server, capsys):
+    stamp = 'canary.20260801T000000Z-v0.27.2'
+    canary = f'releases/tag/{stamp}/old.zip'
+    companion = f'releases/companion/{stamp}/old.zip'
+    stable = 'releases/tag/v0.27.0/canary.20260801T000000Z-v0.27.0.zip'
+    keys = {canary, companion, stable}
+    r2_server.store.update({key: (b'artifact', '"e"') for key in keys})
+    r2.prune(keep_days=14, dry_run=True, now_epoch=1788547200)
+    assert capsys.readouterr().out.splitlines() == [f'(dry-run) would delete r2:{canary}']
+    r2.prune(keep_days=14, now_epoch=1788547200)
+    assert set(r2_server.store) == keys - {canary}
+
+
+@pytest.mark.parametrize('ambiguous', [
+    f'{CANARY_DIR}/stable/canary.20260801T000000Z-v0.27.2.msixbundle',
+    f'{CANARY_DIR}/canary.20260801T000000Z-v0.27.2+canary.20260802T000000Z.msixbundle',
+])
+def test_prune_refuses_an_ambiguous_canary_prefix_before_any_delete(r2_server, ambiguous):
+    r2_server.store[ambiguous] = (b'artifact', '"e"')
+    r2_server.store['releases/tag/canary.20260801T000000Z-v0.27.2/old.zip'] = (b'artifact', '"e"')
+    before = dict(r2_server.store)
+    with pytest.raises(RuntimeError, match='refusing to prune'):
+        r2.prune(keep_days=14, now_epoch=1788547200)
+    assert r2_server.store == before
+    assert not any(method == 'DELETE' for method, _, _ in r2_server.requests)
+
+
 def test_cli_usage_rejects_unknown_flags(capsys):
     with pytest.raises(SystemExit):
         r2.main(["bogus-command"])
