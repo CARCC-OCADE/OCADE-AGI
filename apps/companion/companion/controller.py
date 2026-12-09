@@ -24,6 +24,7 @@ from companion.queue import LocalFileTaskQueue, SupabaseTaskQueue, TaskQueue
 from companion.relay import TaskRelay
 from companion.supervisor import EngineSupervisor, Spawner, make_spawner
 from companion.token_store import ENGINE_KEY_ACCOUNT, TokenStore
+from companion.tray_mode import TrayMode, load_tray_mode, save_tray_mode
 
 LOCAL_TASKS_FILE = "tasks.json"
 HEALTH_INTERVAL_SECONDS = 5.0
@@ -37,6 +38,8 @@ class CompanionStatus:
     kill_switch: bool
     active_tasks: tuple[str, ...]
     held_approvals: int
+    finished_tasks: int = 0
+    progress: tuple[str, ...] = ()
 
 
 def status_text(status: CompanionStatus) -> str:
@@ -51,7 +54,8 @@ def status_text(status: CompanionStatus) -> str:
         mode = "running"
     tasks = f"{len(status.active_tasks)} task(s)"
     held = f", {status.held_approvals} approval(s) held" if status.held_approvals else ""
-    return f"OCADE: {mode}, engine {status.engine}, {tasks}{held}"
+    step = f", now: {status.progress[0]}" if status.progress else ""
+    return f"OCADE: {mode}, engine {status.engine}, {tasks}{held}{step}"
 
 
 class Companion:
@@ -62,6 +66,8 @@ class Companion:
         supervisor: EngineSupervisor,
         relay: TaskRelay,
         kill_switch: KillSwitch,
+        directory: Path,
+        tray_mode: TrayMode = TrayMode.AUTO_HIDE,
         opener: Callable[[str], object] = webbrowser.open,
         health_interval: float = HEALTH_INTERVAL_SECONDS,
     ) -> None:
@@ -69,6 +75,8 @@ class Companion:
         self._supervisor = supervisor
         self._relay = relay
         self._kill = kill_switch
+        self._directory = directory
+        self._tray_mode = tray_mode
         self._opener = opener
         self._health_interval = health_interval
         self._engine_lock = threading.Lock()
@@ -99,6 +107,18 @@ class Companion:
     def website_configured(self) -> bool:
         return bool(self._config.website_url)
 
+    @property
+    def tray_mode(self) -> TrayMode:
+        return self._tray_mode
+
+    def set_tray_mode(self, mode: TrayMode) -> None:
+        """Persist the mode first; the tray picks it up on its next refresh, with no restart."""
+        save_tray_mode(self._directory, mode)
+        self._tray_mode = mode
+
+    def toggle_tray_mode(self) -> None:
+        self.set_tray_mode(TrayMode.AUTO_HIDE if self._tray_mode is TrayMode.ALWAYS_ON else TrayMode.ALWAYS_ON)
+
     def quit(self) -> None:
         self._quit.set()
         self._relay.shutdown()
@@ -124,6 +144,8 @@ class Companion:
             kill_switch=self._kill.engaged(),
             active_tasks=self._relay.active_task_ids(),
             held_approvals=self._relay.held_approval_count(),
+            finished_tasks=self._relay.finished_count,
+            progress=self._relay.active_progress(),
         )
 
     def pause(self) -> None:
@@ -148,7 +170,9 @@ class Companion:
         return bool(self._opener(self._config.website_url))
 
     def engage_kill_switch(self) -> None:
+        """Write the switch before stopping, so no claim can start between the two steps."""
         self._kill.engage()
+        self._relay.kill()
 
     def release_kill_switch(self) -> None:
         self._kill.release()
@@ -192,6 +216,8 @@ def build_companion(
         supervisor=supervisor,
         relay=relay,
         kill_switch=kill_switch,
+        directory=directory,
+        tray_mode=load_tray_mode(directory),
         opener=opener,
         health_interval=health_interval,
     )

@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from companion.errors import StatusLocked
+from companion.permissions import KillSwitch
 from companion.queue import COMPLETED, DENIED, HANDED_OVER, RUNNING, STOPPED, LocalFileTaskQueue
 from support import DROP, approval_event, make_harness, status_of, terminal_event
 
@@ -269,3 +270,52 @@ def test_sticky_status_error_is_swallowed_by_the_relay(state_dir):
     with pytest.raises(StatusLocked):
         h.queue.report("t1", COMPLETED)
     h.relay._report("t1", COMPLETED)  # must not raise: the relay logs and moves on
+
+
+def test_kill_switch_during_a_running_task_stops_the_run(state_dir):
+    h = make_harness(state_dir)
+    h.add_task("t1")
+    h.relay.poll_once()
+
+    def kill_now():
+        h.kill.engage()
+        h.relay.kill()
+
+    h.engine.script("run-1", [kill_now, {"event": "message.delta", "seq": 2, "delta": "still going"},
+                              terminal_event("run.completed", seq=3)])
+    h.relay.pump()
+
+    assert h.engine.stopped == ["run-1"], "the in-flight engine run must be stopped, not only blocked"
+    assert status_of(h.queue, "t1") == STOPPED, "a late completion must not overwrite the kill"
+    assert h.relay.active_task_ids() == ()
+
+
+def test_kill_written_by_another_process_stops_the_run_after_the_next_event(state_dir):
+    h = make_harness(state_dir)
+    h.add_task("t1")
+    h.relay.poll_once()
+
+    def other_process_kills():
+        KillSwitch(state_dir).engage()  # what `ocade-companion kill-switch on` does
+
+    h.engine.script("run-1", [other_process_kills, {"event": "message.delta", "seq": 2}, terminal_event(seq=3)])
+    h.relay.pump()
+
+    assert h.engine.stopped == ["run-1"]
+    assert status_of(h.queue, "t1") == STOPPED
+
+
+def test_kill_drops_held_approvals_for_the_killed_run(state_dir):
+    h = make_harness(state_dir)
+    h.add_task("t1")
+    h.relay.poll_once()
+    h.relay.pause()
+
+    def kill_while_paused():
+        h.relay.kill()
+
+    h.engine.script("run-1", [approval_event("req-1", seq=1), kill_while_paused])
+    h.relay.pump()
+
+    assert h.relay.held_approval_count() == 0
+    assert h.engine.approvals == [], "nothing may be answered for a killed run"

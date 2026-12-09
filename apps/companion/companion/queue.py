@@ -98,6 +98,12 @@ class LocalFileTaskQueue(TaskQueue):
                 return row["status"]
         return None
 
+    def reason_of(self, task_id: str) -> str | None:
+        for row in self._read()["tasks"]:
+            if row["id"] == task_id:
+                return row.get("reason", "")
+        return None
+
     def list_queued(self) -> list[Task]:
         return [Task.from_mapping(row) for row in self._read()["tasks"] if row.get("status") == QUEUED]
 

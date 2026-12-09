@@ -63,6 +63,13 @@ def test_install_plan_for_posix_and_windows(tmp_path):
     assert "-NonInteractive" in windows.argv and "main" in windows.argv
 
 
+def test_the_windows_install_plan_never_bypasses_execution_policy(tmp_path):
+    windows = plan_install(platform="windows", repo_root=tmp_path, channel="stable")
+
+    assert "-ExecutionPolicy" not in windows.argv
+    assert not any("bypass" in part.lower() for part in windows.argv)
+
+
 def test_install_plan_refuses_an_unknown_channel(tmp_path):
     with pytest.raises(ValueError):
         plan_install(platform="linux", repo_root=tmp_path, channel="nightly")

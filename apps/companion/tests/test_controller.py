@@ -9,7 +9,7 @@ import pytest
 from companion.config import CompanionConfig
 from companion.controller import build_companion, status_text
 from companion.errors import CompanionError
-from companion.queue import COMPLETED, LocalFileTaskQueue
+from companion.queue import COMPLETED, STOPPED, LocalFileTaskQueue
 from companion.token_store import ENGINE_KEY_ACCOUNT, TokenStore
 from support import ENGINE_KEY, FakeEngine, MemoryKeyring, terminal_event
 
@@ -73,6 +73,22 @@ def test_tray_actions_map_onto_the_relay_state(state_dir):
     assert "kill switch on" in status_text(companion.snapshot())
     companion.release_kill_switch()
     assert not companion.snapshot().kill_switch
+
+
+def test_kill_switch_engaged_from_the_controller_stops_the_running_task(state_dir):
+    engine = FakeEngine()
+    companion = _build(state_dir, engine)
+    queue = LocalFileTaskQueue(state_dir / "tasks.json")
+    queue.add_task("t1", "chat.run", "hi")
+    companion._relay.poll_once()
+    engine.script("run-1", [lambda: companion.engage_kill_switch(), terminal_event("run.completed", seq=2)])
+
+    companion._relay.pump()
+
+    assert companion.snapshot().kill_switch
+    assert engine.stopped == ["run-1"]
+    assert queue.status_of("t1") == STOPPED
+    assert companion.snapshot().active_tasks == ()
 
 
 def test_resume_clears_a_stop_as_well_as_a_pause(state_dir):

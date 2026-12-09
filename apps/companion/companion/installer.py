@@ -36,7 +36,7 @@ def plan_install(*, platform: str, repo_root: Path, channel: str = "stable") -> 
         raise ValueError(f"channel must be one of {sorted(CHANNELS)}")
     if platform == "windows":
         script = repo_root / "scripts" / "install.ps1"
-        argv = ("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
+        argv = ("powershell", "-NoProfile", "-File", str(script),
                 "-Channel", channel, "-NonInteractive")
     else:
         script = repo_root / "scripts" / "install.sh"

@@ -23,8 +23,50 @@ from companion.engine import EngineClient
 from companion.errors import EngineError, QueueError, StatusLocked
 from companion.permissions import PermissionGate
 from companion.queue import COMPLETED, DENIED, FAILED, HANDED_OVER, RUNNING, STOPPED, Task, TaskQueue
+from companion.redact import redact
 
 logger = logging.getLogger("ocade.companion.relay")
+
+ENDED_STATUSES = frozenset({COMPLETED, FAILED, DENIED, STOPPED, HANDED_OVER})
+# The queue's reason field holds 500 characters (queue.py), so results and errors are clipped to fit.
+REASON_LIMIT = 500
+PROGRESS_LIMIT = 200
+_TOOL_NAME_FALLBACK = "tool"
+
+
+def _clip(value: object, limit: int = REASON_LIMIT) -> str:
+    """Engine text made safe to store and show: registered secrets removed, whitespace trimmed, length capped."""
+    if not isinstance(value, str):
+        return ""
+    text = redact(value).strip()
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def _terminal_reason(name: str, event: dict[str, Any]) -> str:
+    """The result for a completed run, the engine's error for a failed or cancelled one."""
+    if name == "run.completed":
+        return _clip(event.get("output")) or "completed"
+    return _clip(event.get("error")) or name
+
+
+def _tool_name(event: dict[str, Any]) -> str:
+    return _clip(event.get("tool"), limit=PROGRESS_LIMIT) or _TOOL_NAME_FALLBACK
+
+
+def _tool_started(event: dict[str, Any]) -> str:
+    return f"using {_tool_name(event)}"
+
+
+def _tool_completed(event: dict[str, Any]) -> str:
+    return f"{_tool_name(event)} failed" if event.get("error") is True else f"{_tool_name(event)} finished"
+
+
+# Engine events shown as progress. Token deltas and reasoning are left out: one per token would be noise.
+PROGRESS_EVENTS: dict[str, Callable[[dict[str, Any]], str]] = {
+    "tool.started": _tool_started,
+    "tool.completed": _tool_completed,
+    "message.interim": lambda event: _clip(event.get("text"), limit=PROGRESS_LIMIT),
+}
 
 TERMINAL_EVENTS: dict[str, str] = {
     "run.completed": COMPLETED,
@@ -33,6 +75,7 @@ TERMINAL_EVENTS: dict[str, str] = {
     "run.interrupted": FAILED,
 }
 MAX_LOST_RUN_ATTEMPTS = 5
+KILL_REASON = "kill switch engaged"
 
 
 @dataclass
@@ -41,6 +84,7 @@ class ActiveRun:
     run_id: str
     last_seq: int = -1
     final: str | None = field(default=None)  # set once, by a local STOP or Take Over
+    progress: str = ""  # the latest step the engine reported; local only, shown in the tray
 
 
 @dataclass(frozen=True)
@@ -74,6 +118,7 @@ class TaskRelay:
         self._halted = False
         self._active: dict[str, ActiveRun] = {}
         self._held: list[HeldApproval] = []
+        self._finished = 0
 
     # -- state read by the controller and the tray -----------------------------------------------
 
@@ -95,6 +140,17 @@ class TaskRelay:
         with self._lock:
             return len(self._held)
 
+    def active_progress(self) -> tuple[str, ...]:
+        """The latest engine step of each active run that has reported one."""
+        with self._lock:
+            return tuple(run.progress for run in self._active.values() if run.progress)
+
+    @property
+    def finished_count(self) -> int:
+        """Tasks this relay has decided the end of (completed, failed, denied, stopped or handed over)."""
+        with self._lock:
+            return self._finished
+
     # -- controls (tray thread) ------------------------------------------------------------------
 
     def pause(self) -> None:
@@ -112,14 +168,12 @@ class TaskRelay:
         """STOP: stop every active run, mark each one stopped, and refuse new claims until resume."""
         with self._lock:
             self._halted = True
-            victims = list(self._active.values())
-            for run in victims:
-                run.final = STOPPED
-                del self._active[run.task.id]
-            ended = {run.task.id for run in victims}
-            self._held = [h for h in self._held if h.task_id not in ended]
-        for run in victims:
-            self._finalise_remote(run, STOPPED, "stopped from the companion")
+        self._end_active(STOPPED, "stopped from the companion")
+
+    def kill(self) -> None:
+        """Kill switch: end every active run now. The caller has already written the switch file, which
+        refuses claims and approvals until it is released. Killed runs stay stopped after release."""
+        self._end_active(STOPPED, KILL_REASON)
 
     def take_over(self, task_id: str) -> bool:
         """Take Over: stop this task's engine run and mark it handed_over. False if it is not active."""
@@ -188,6 +242,10 @@ class TaskRelay:
                         run.last_seq = max(run.last_seq, seq)
                     if self._handle_event(run, event) or self._is_final(run):
                         return
+                    if self._gate.kill_engaged:
+                        # Switch written by another process (`kill-switch on`): stop the run after this event.
+                        self.kill()
+                        return
             except httpx.TransportError:
                 logger.warning("event stream dropped; reconnecting")
             except EngineError:
@@ -203,8 +261,8 @@ class TaskRelay:
     def _start(self, task: Task) -> None:
         try:
             run_id = self._engine.start_run(task.prompt, idempotency_key=f"companion-{task.id}")
-        except EngineError:
-            self._report(task.id, FAILED, "engine refused the run")
+        except EngineError as exc:
+            self._report(task.id, FAILED, str(exc))  # the engine client's messages carry no prompt or output
             return
         except httpx.TransportError:
             self._report(task.id, FAILED, "engine unreachable")
@@ -228,9 +286,16 @@ class TaskRelay:
             self._on_approval(run, event)
             return False
         if isinstance(name, str) and name in TERMINAL_EVENTS:
-            self._finish(run, TERMINAL_EVENTS[name], name)
+            self._finish(run, TERMINAL_EVENTS[name], _terminal_reason(name, event))
             return True
+        if isinstance(name, str) and name in PROGRESS_EVENTS:
+            self._note_progress(run, PROGRESS_EVENTS[name](event))
         return False
+
+    def _note_progress(self, run: ActiveRun, line: str) -> None:
+        with self._lock:
+            if run.final is None and line:  # a run a local STOP, kill or Take Over decided reports nothing more
+                run.progress = line
 
     def _on_approval(self, run: ActiveRun, event: dict[str, Any]) -> None:
         request_id = event.get("request_id") if isinstance(event.get("request_id"), str) else None
@@ -268,6 +333,18 @@ class TaskRelay:
                     self._held.append(held)
                 logger.warning("approval answer failed; kept for the next attempt")
 
+    def _end_active(self, status: str, reason: str) -> None:
+        """Mark every active run final, drop it and its held approvals, then report and stop each engine run."""
+        with self._lock:
+            victims = list(self._active.values())
+            for run in victims:
+                run.final = status
+                del self._active[run.task.id]
+            ended = {run.task.id for run in victims}
+            self._held = [h for h in self._held if h.task_id not in ended]
+        for run in victims:
+            self._finalise_remote(run, status, reason)
+
     def _finish(self, run: ActiveRun, status: str, reason: str) -> None:
         with self._lock:
             if self._active.get(run.task.id) is run:
@@ -288,6 +365,9 @@ class TaskRelay:
             logger.warning("engine did not confirm the stop; the run is detached locally")
 
     def _report(self, task_id: str, status: str, reason: str = "") -> None:
+        if status in ENDED_STATUSES:
+            with self._lock:
+                self._finished += 1
         try:
             self._queue.report(task_id, status, reason)
         except StatusLocked:
