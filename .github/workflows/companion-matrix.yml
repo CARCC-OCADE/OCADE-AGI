@@ -2,9 +2,15 @@
 # Covers: unit and behaviour tests, build script dry-run, artifact upload.
 # NOT covered here: interactive desktop control, signed installers, notarization.
 # Real-machine tests: docs/companion-real-machine-tests.md
+#
+# The push trigger is limited to claude/** so agent branches get runs without an
+# open PR. Main is not listed: its runs come from the regular CI workflows.
 name: companion-matrix
 
 on:
+  push:
+    branches:
+      - "claude/**"
   pull_request:
   workflow_dispatch:
 
@@ -77,3 +83,77 @@ jobs:
           path: apps/companion/dist
           if-no-files-found: ignore
           retention-days: 7
+
+  site-web:
+    name: site-web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Skip when site package absent
+        id: gate
+        shell: bash
+        run: |
+          if [ -f apps/site/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "apps/site/package.json not found; skipping."
+          fi
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
+        if: steps.gate.outputs.present == 'true'
+        with:
+          node-version: 24.11.1
+
+      # apps/site sits outside the root pnpm workspace (pnpm-workspace.yaml
+      # excludes it), so every pnpm call here passes --ignore-workspace.
+      - name: Install dependencies
+        if: steps.gate.outputs.present == 'true'
+        shell: bash
+        working-directory: apps/site
+        run: npx --yes pnpm@12.15.0 --ignore-workspace install
+
+      - name: Unit tests (vitest)
+        if: steps.gate.outputs.present == 'true'
+        shell: bash
+        working-directory: apps/site
+        run: npx --yes pnpm@12.15.0 --ignore-workspace exec vitest run
+
+      - name: Build (vite)
+        if: steps.gate.outputs.present == 'true'
+        shell: bash
+        working-directory: apps/site
+        run: npx --yes pnpm@12.15.0 --ignore-workspace exec vite build
+
+  edge-functions:
+    name: edge-functions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Skip when pending edge functions absent
+        id: gate
+        shell: bash
+        run: |
+          if [ -d supabase/functions-pending ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "supabase/functions-pending not found; skipping."
+          fi
+
+      # The edge tests are Deno-native (Deno.test, jsr: imports), so Node cannot run them.
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        if: steps.gate.outputs.present == 'true'
+        with:
+          deno-version: 2.9.9
+
+      - name: Run edge function tests
+        if: steps.gate.outputs.present == 'true'
+        shell: bash
+        run: bash scripts/ci/edge_function_tests.sh
