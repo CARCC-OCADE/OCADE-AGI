@@ -10,6 +10,28 @@ BEGIN
 END;
 $$;
 
+-- Archive before the drops. Completed and failed rows keep their prompt and reason in the archive,
+-- and so does any other row that holds one of the four columns dropped below (a stopped, blocked,
+-- running or waiting task can carry a prompt or reason too). The archive name is timestamped, so
+-- each reversal keeps its own copy. It holds user prompts, so it is locked to service_role.
+DO $$
+DECLARE
+  v_archive text := 'jarvis_tasks_queue_archive_'
+    || to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS');
+BEGIN
+  EXECUTE format(
+    'CREATE TABLE public.%I AS SELECT t.* FROM public.jarvis_tasks AS t
+      WHERE t.status IN (''completed'', ''failed'')
+         OR t.prompt IS NOT NULL OR t.reason IS NOT NULL
+         OR t.capability IS NOT NULL OR t.claimed_at IS NOT NULL',
+    v_archive);
+  EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', v_archive);
+  EXECUTE format('REVOKE ALL ON TABLE public.%I FROM PUBLIC, anon, authenticated', v_archive);
+  EXECUTE format('GRANT SELECT ON TABLE public.%I TO service_role', v_archive);
+  RAISE NOTICE 'device task queue columns archived to public.%', v_archive;
+END;
+$$;
+
 DROP FUNCTION IF EXISTS public.ocade_device_report_task(uuid, uuid, uuid, text, text, text);
 DROP FUNCTION IF EXISTS public.ocade_device_claim_task(uuid, uuid, uuid);
 DROP FUNCTION IF EXISTS public.ocade_device_list_tasks(uuid, uuid);
