@@ -147,7 +147,10 @@ class Companion:
             with self._engine_lock:
                 if self._quit.is_set():
                     return
-                self._supervisor.tick()
+                try:
+                    self._supervisor.tick()
+                except Exception:  # one bad step must not end supervision; the next tick tries again
+                    logger.exception("engine supervision step failed; continuing")
 
     # -- tray and CLI actions --------------------------------------------------------------------
 

@@ -7,11 +7,13 @@ import httpx
 import pytest
 
 from companion.config import CompanionConfig
-from companion.controller import build_companion, status_text
+from companion.controller import Companion, build_companion, status_text
 from companion.errors import CompanionError
+from companion.permissions import KillSwitch
 from companion.queue import COMPLETED, STOPPED, LocalFileTaskQueue
+from companion.supervisor import SupervisorState
 from companion.token_store import ENGINE_KEY_ACCOUNT, TokenStore
-from support import ENGINE_KEY, FakeEngine, MemoryKeyring, terminal_event
+from support import ENGINE_KEY, FakeEngine, MemoryKeyring, make_harness, terminal_event
 
 
 class FakeProc:
@@ -43,6 +45,38 @@ def _build(state_dir, engine: FakeEngine, *, opener: Callable[[str], object] | N
         opener=opener or (lambda url: True),
         health_interval=0.01,
     )
+
+
+def test_a_supervision_step_that_raises_does_not_end_supervision(state_dir):
+    class FlakySupervisor:
+        state = SupervisorState.HEALTHY
+
+        def __init__(self) -> None:
+            self.ticks = 0
+
+        def start(self) -> None:
+            pass
+
+        def stop(self) -> None:
+            pass
+
+        def tick(self) -> SupervisorState:
+            self.ticks += 1
+            if self.ticks == 1:
+                raise RuntimeError("a bug in one health check")
+            return SupervisorState.HEALTHY
+
+    supervisor = FlakySupervisor()
+    harness = make_harness(state_dir)
+    companion = Companion(config=CompanionConfig(), supervisor=supervisor, relay=harness.relay,
+                          kill_switch=KillSwitch(state_dir), directory=state_dir, health_interval=0.001)
+    companion.start()
+    deadline = time.monotonic() + 5
+    while supervisor.ticks < 3 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    companion.quit()
+
+    assert supervisor.ticks >= 3, "the loop must keep ticking after one step raised"
 
 
 def test_build_creates_an_engine_key_once_and_keeps_it(state_dir):
