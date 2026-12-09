@@ -1,0 +1,16 @@
+# Cloudflare Worker serving the ocade.in static site (Vite build output).
+# Assets-only Worker: no `main` entrypoint, no secrets in this file.
+#
+# The account is not set here. Wrangler reads it from the CLOUDFLARE_ACCOUNT_ID
+# environment variable, which the deploy workflow provides.
+# The API token is read from CLOUDFLARE_API_TOKEN, never from this file.
+
+name = "ocade-in-site"
+compatibility_date = "2026-12-09"
+
+[assets]
+# Built by `pnpm run build` (vite build) into apps/site/dist.
+directory = "./dist"
+# Single-page app: any path that matches no file gets dist/index.html,
+# so client-side routes resolve on a hard load.
+not_found_handling = "single-page-application"
