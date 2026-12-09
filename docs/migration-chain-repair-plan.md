@@ -224,6 +224,6 @@ Generated from the run logs. The psql path is replaced with `<migrations>/`; the
 ## Method notes
 
 - 75 migration files contain a standalone `BEGIN` line and 25 a standalone `COMMIT` line. For those files `psql -1` does not make the file atomic: the file's own `COMMIT` commits what precedes it, so a failure after that point leaves partial state. The first-error lines are unaffected, because each file's first error is still the first error in that file. The statement that a failing file rolls back applies only to files without their own `COMMIT`.
-- Scratch artifacts (stub SQL, per-run logs, the table generator, the tested fixed copies) are in `/tmp/claude-0/s/436642733767/scratchpad/repro/`. That path is session-scoped and can be cleared on reboot; it is not durable.
+- Scratch artifacts (stub SQL, per-run logs, the table generator, the tested fixed copies) are in the session scratch directory `repro/`. That path is session-scoped and can be cleared on reboot; it is not durable.
 - The scratch cluster was stopped and its data directory removed after the runs.
 
