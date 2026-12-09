@@ -15,12 +15,20 @@ from pathlib import Path
 CHANNELS = frozenset({"stable", "main"})
 ENGINE_EXECUTABLE = "ocade"
 INSTALL_TIMEOUT_SECONDS = 3600  # a first install fetches dependencies; an hour without an answer is a hang
+# Worded conditionally: the same exit code also follows a timeout, where the policy is not the cause.
+POLICY_HINT = (
+    "The Windows install failed (exit code {code}). If PowerShell refused to run the install script "
+    "because of its execution policy, the error above says so. docs/companion/limitations.md, section 2 "
+    "(Windows execution policy), explains the policy and the per-user setting you can change. "
+    "The companion does not change the policy."
+)
 
 
 @dataclass(frozen=True)
 class InstallPlan:
     argv: tuple[str, ...]
     description: str
+    windows: bool = False
 
     def as_json(self) -> str:
         return json.dumps({"argv": list(self.argv), "description": self.description}, indent=2)
@@ -41,7 +49,8 @@ def plan_install(*, platform: str, repo_root: Path, channel: str = "stable") -> 
     else:
         script = repo_root / "scripts" / "install.sh"
         argv = ("bash", str(script), "--channel", channel, "--non-interactive")
-    return InstallPlan(argv=argv, description=f"run {script.name} on channel {channel}")
+    return InstallPlan(argv=argv, description=f"run {script.name} on channel {channel}",
+                       windows=platform == "windows")
 
 
 def run_install(plan: InstallPlan, *, dry_run: bool = False,
@@ -57,4 +66,7 @@ def run_install(plan: InstallPlan, *, dry_run: bool = False,
             except subprocess.TimeoutExpired:
                 print(f"installer did not finish within {INSTALL_TIMEOUT_SECONDS} seconds")
                 return 124
-    return runner(plan.argv)
+    code = runner(plan.argv)
+    if code != 0 and plan.windows:
+        print(POLICY_HINT.format(code=code))
+    return code

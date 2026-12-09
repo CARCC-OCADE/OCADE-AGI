@@ -108,8 +108,45 @@ function Get-OcadeClang {
     return ($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1)
 }
 
+# Free space the Visual Studio Build Tools download and install are expected to need. An
+# estimate, not measured on a clean machine: the Visual Studio installer reports its own figure.
+$script:OcadeBuildToolsEstimateBytes = 10GB
+
+function Test-OcadeConsoleInput {
+    # Only a console a person is watching can answer. pm starts this script with redirected
+    # stdin and -NonInteractive, and CI has nobody at the keyboard.
+    if ($env:CI -or $env:GITHUB_ACTIONS -or -not [Environment]::UserInteractive) { return $false }
+    try { return -not [Console]::IsInputRedirected } catch { return $false }
+}
+
+function Confirm-OcadeBuildToolsDownload {
+    # Reports free space before the multi-GB download and asks a person to confirm it. Unattended
+    # runs are not asked; -AssumeYes is how a caller confirms explicitly.
+    param([switch]$AssumeYes, [string[]]$Paths)
+    $estimateGB = [math]::Round($script:OcadeBuildToolsEstimateBytes / 1GB)
+    $short = $false
+    foreach ($path in @($Paths | Select-Object -Unique)) {
+        try {
+            $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($path))
+            $drive = [IO.DriveInfo]::new($root)
+            $free = $drive.AvailableFreeSpace
+        } catch {
+            Write-Host "-> Could not read free space for $path"
+            continue
+        }
+        Write-Host ('-> Free space on {0}: {1:N1} GB. Visual Studio Build Tools need about {2} GB (estimate).' -f $root, ($free / 1GB), $estimateGB)
+        if ($free -lt $script:OcadeBuildToolsEstimateBytes) { $short = $true }
+    }
+    if ($short) { Write-Host '-> Free space may be too low. The Visual Studio installer reports its exact requirement.' }
+    if ($AssumeYes -or -not (Test-OcadeConsoleInput)) { return }
+    try { $answer = Read-Host 'Download and install Visual Studio Build Tools now? [y/N]' } catch { return }
+    if ($answer -notmatch '^\s*(y|yes)\s*$') {
+        throw 'Visual Studio Build Tools installation was cancelled. Free disk space, then run setup again to continue.'
+    }
+}
+
 function Initialize-OcadeArm64BuildTools {
-    param([string]$StateRoot, [string]$OpenSSLRoot)
+    param([string]$StateRoot, [string]$OpenSSLRoot, [switch]$AssumeYes)
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
         throw 'ARM64 build dependencies require Windows.'
     }
@@ -129,6 +166,7 @@ function Initialize-OcadeArm64BuildTools {
         $needsAdmin = 'ARM64 C++ or Clang build tools are missing. Run setup-ocade.ps1 once in an Administrator PowerShell to install them.'
         if (-not $elevated -and -not $canPrompt) { throw $needsAdmin }
         $installer = Join-Path $buildRoot 'vs-buildtools.exe'
+        Confirm-OcadeBuildToolsDownload -AssumeYes:$AssumeYes -Paths @($buildRoot, "$env:SystemDrive\")
         Write-Host '-> Installing Visual Studio Build Tools (ARM64 C++ and Clang) to compile dependencies that have no ARM64 Windows wheel (such as cryptography).'
         Write-Host '-> This downloads several GB and can take 20+ minutes. The Visual Studio installer shows its progress in its own window.'
         Invoke-WebRequest -UseBasicParsing 'https://aka.ms/vs/17/release/vs_BuildTools.exe' -OutFile $installer

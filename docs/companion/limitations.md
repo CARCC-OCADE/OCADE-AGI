@@ -43,9 +43,12 @@ Facts from the code:
   `007ae9bd` removed the `-ExecutionPolicy Bypass` flag that used to be there.
 - On a machine whose execution policy is `Restricted`, PowerShell therefore refuses to run that
   script. The refusal is PowerShell's own error. The companion does not add a bypass.
-- The one-time installer is different. `scripts/install.cmd` starts PowerShell with
-  `-ExecutionPolicy ByPass` for its own run, and its failure message suggests the same command. That
-  is a known gap. It is not a step to copy, and this page does not recommend it.
+- The one-time installer is different in form. `scripts/install.cmd` starts
+  `powershell -NoProfile -Command "iex (irm https://ocade.carcc.com/install.ps1)"`. It passes no
+  execution-policy flag; commit `035435ca` removed the `-ExecutionPolicy ByPass` flag that used to be
+  there. The installer is fetched and run as text with `Invoke-Expression`, not saved to disk first.
+  On failure it prints "Read the error above, fix the cause, and run this installer again" and waits
+  for a key press. It does not suggest any execution-policy change.
 
 Documented step for a `Restricted` machine. This is a Windows built-in that you choose to run. It is
 not a command from this repository, and it has not been tested on a real machine **[unverified]**:

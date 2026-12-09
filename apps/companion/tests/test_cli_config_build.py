@@ -78,6 +78,31 @@ def test_the_windows_install_plan_never_bypasses_execution_policy(tmp_path):
     assert not any("bypass" in part.lower() for part in windows.argv)
 
 
+def test_a_failed_windows_install_points_at_the_execution_policy_section(tmp_path, capsys):
+    plan = plan_install(platform="windows", repo_root=tmp_path)
+
+    code = run_install(plan, runner=lambda argv: 1)
+
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "docs/companion/limitations.md" in out and "section 2" in out
+    assert "bypass" not in out.lower()
+
+
+def test_a_successful_windows_install_prints_no_policy_hint(tmp_path, capsys):
+    plan = plan_install(platform="windows", repo_root=tmp_path)
+
+    assert run_install(plan, runner=lambda argv: 0) == 0
+    assert capsys.readouterr().out == ""
+
+
+def test_a_failed_posix_install_prints_no_policy_hint(tmp_path, capsys):
+    plan = plan_install(platform="linux", repo_root=tmp_path)
+
+    assert run_install(plan, runner=lambda argv: 1) == 1
+    assert "limitations.md" not in capsys.readouterr().out
+
+
 def test_install_plan_refuses_an_unknown_channel(tmp_path):
     with pytest.raises(ValueError):
         plan_install(platform="linux", repo_root=tmp_path, channel="nightly")

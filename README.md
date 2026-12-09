@@ -61,6 +61,15 @@ cd OCADE-AGI
 On Linux, macOS or WSL2, review and run `./setup-ocade.sh` from the checkout.
 On native Windows, review and run `./setup-ocade.ps1` under your organization's approved
 PowerShell policy. Do not bypass security policy or antivirus to install this checkout.
+[unverified] For what the PowerShell execution policy means for this step, see
+[docs/companion/limitations.md, section 2](docs/companion/limitations.md#2-windows-execution-policy).
+That section was written for the companion's install step, not for `setup-ocade.ps1`.
+On Windows ARM64, setup installs Visual Studio Build Tools when its ARM64 C++ or Clang components
+are missing. This is a download of several GB (the script estimates 10 GB of free space; not
+measured on a clean machine **[unverified]**). Windows then shows a User Account Control prompt for
+administrator approval. Setup and the installer do not ask you to confirm: they print the free space
+and continue. Only running `scripts/build/windows-deps.ps1` directly from a console asks first
+**[unverified]**.
 Setup provisions the pinned toolchain through project PM tooling. Native Windows test and
 installer limitations are recorded in the production report; no successful macOS/Linux run
 or signed release is claimed here.
