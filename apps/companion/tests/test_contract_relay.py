@@ -13,7 +13,7 @@ from companion.engine import EngineClient
 from companion.permissions import CapabilityPolicy, KillSwitch, PermissionGate
 from companion.queue import SupabaseTaskQueue
 from companion.relay import TaskRelay
-from fake_cloud import PUBLISHABLE_KEY, FakeCloud, cloud, pair_device  # cloud: fixture
+from fake_cloud import PUBLISHABLE_KEY, FakeCloud, pair_device
 from support import ENGINE_KEY, FakeEngine, terminal_event
 
 
