@@ -21,8 +21,10 @@ import httpx
 from companion.backoff import Backoff
 from companion.engine import EngineClient
 from companion.errors import EngineError, QueueError, StatusLocked
-from companion.permissions import PermissionGate
-from companion.queue import COMPLETED, DENIED, FAILED, HANDED_OVER, RUNNING, STOPPED, Task, TaskQueue
+from companion.permissions import ApprovalRequest, PermissionGate, Verdict
+from companion.queue import (
+    COMPLETED, DENIED, FAILED, HANDED_OVER, MAX_PROMPT_CHARS, RUNNING, STOPPED, Task, TaskQueue,
+)
 from companion.redact import redact
 
 logger = logging.getLogger("ocade.companion.relay")
@@ -85,7 +87,7 @@ KILL_REASON = "kill switch engaged"
 @dataclass
 class ActiveRun:
     task: Task
-    run_id: str
+    run_id: str | None  # None while the slot is reserved and start_run has not returned yet
     last_seq: int = -1
     final: str | None = field(default=None)  # set once, by a local STOP or Take Over
     progress: str = ""  # the latest step the engine reported; local only, shown in the tray
@@ -96,7 +98,7 @@ class ActiveRun:
 class HeldApproval:
     task_id: str
     run_id: str
-    request_id: str | None
+    request: ApprovalRequest
     capability: str
 
 
@@ -122,6 +124,10 @@ class TaskRelay:
         self._paused = False
         self._halted = False
         self._active: dict[str, ActiveRun] = {}
+        # Runs whose engine stop was not confirmed: run_id -> task_id. They stay listed as running until a
+        # stop is confirmed (409 counts: the engine no longer has the run).
+        self._detached: dict[str, str] = {}
+        self._stop_backoff = Backoff()
         self._held: list[HeldApproval] = []
         self._finished = 0
 
@@ -144,6 +150,11 @@ class TaskRelay:
     def held_approval_count(self) -> int:
         with self._lock:
             return len(self._held)
+
+    def detached_task_ids(self) -> tuple[str, ...]:
+        """Tasks whose engine run the engine has not confirmed stopped. Shown as running in the tray."""
+        with self._lock:
+            return tuple(self._detached.values())
 
     def active_progress(self) -> tuple[str, ...]:
         """The latest engine step of each active run that has reported one."""
@@ -179,6 +190,16 @@ class TaskRelay:
         """Kill switch: end every active run now. The caller has already written the switch file, which
         refuses claims and approvals until it is released. Killed runs stay stopped after release."""
         self._end_active(STOPPED, KILL_REASON)
+        self._attempt_detached()
+
+    def enforce_kill_switch(self) -> bool:
+        """Stop the active run while the kill-switch file is present. The controller calls this on a timer, so
+        a switch written by another process stops the run even when its event stream is silent. True if it
+        stopped a run."""
+        if not self._gate.kill_engaged or not self.active_task_ids():
+            return False
+        self.kill()
+        return True
 
     def take_over(self, task_id: str) -> bool:
         """Take Over: stop this task's engine run and mark it handed_over. False if it is not active."""
@@ -209,6 +230,7 @@ class TaskRelay:
 
     def step(self) -> None:
         """One relay iteration. Transport, queue and engine errors become a backoff wait."""
+        self._retry_stops()
         try:
             self._flush_held()
             self.poll_once()
@@ -220,24 +242,35 @@ class TaskRelay:
 
     def poll_once(self) -> None:
         """Admit or deny queued tasks and start at most one run. Idle while halted or killed."""
-        with self._lock:
-            if self._halted or self._active or self._gate.kill_engaged:
-                return
+        if self._gate.kill_engaged:
+            return
         for task in self._queue.list_queued():
             verdict = self._gate.admit_task(task.capability)
+            if verdict.allowed and len(task.prompt) > MAX_PROMPT_CHARS:
+                verdict = Verdict(False, "prompt_too_long")
             if not verdict.allowed:
                 self._report(task.id, DENIED, verdict.reason)
                 continue
-            if not self._queue.claim(task.id):
-                continue
-            self._start(task)
-            return
+            # The slot is taken before the claim and the start, so a STOP that lands meanwhile sees it.
+            run = ActiveRun(task=task, run_id=None)
+            if not self._reserve(run):
+                return
+            started = False
+            try:
+                if not self._queue.claim(task.id):
+                    continue
+                started = True
+                self._start(run)
+                return
+            finally:
+                if not started:
+                    self._unreserve(run)
 
     def pump(self) -> None:
         """Follow the active run to its end, reconnecting the event stream after drops."""
         run = self._current_run()
         lost = 0
-        while run is not None and not self._shutdown.is_set() and not self._is_final(run):
+        while run is not None and not self._shutdown.is_set() and not self._is_final(run) and not self.halted:
             try:
                 for event in self._engine.stream_events(run.run_id, run.last_seq):
                     lost = 0
@@ -263,19 +296,42 @@ class TaskRelay:
 
     # -- internals -------------------------------------------------------------------------------
 
-    def _start(self, task: Task) -> None:
+    def _reserve(self, run: ActiveRun) -> bool:
+        with self._lock:
+            if self._halted or self._active:
+                return False
+            self._active[run.task.id] = run
+            return True
+
+    def _unreserve(self, run: ActiveRun) -> None:
+        with self._lock:
+            if self._active.get(run.task.id) is run:
+                del self._active[run.task.id]
+
+    def _start(self, run: ActiveRun) -> None:
+        """Start the reserved run. A STOP, Take Over or kill that landed during start_run wins: the run is
+        stopped on the engine and nothing is reported as running."""
+        task = run.task
         try:
             run_id = self._engine.start_run(task.prompt, idempotency_key=f"companion-{task.id}")
         except EngineError as exc:
+            self._unreserve(run)
             self._report(task.id, FAILED, str(exc))  # the engine client's messages carry no prompt or output
             return
         except httpx.TransportError:
+            self._unreserve(run)
             self._report(task.id, FAILED, "engine unreachable")
             raise
-        self._report(task.id, RUNNING)
-        run = ActiveRun(task=task, run_id=run_id)
+        killed = self._gate.kill_engaged
         with self._lock:
-            self._active[task.id] = run
+            run.run_id = run_id
+            decided = run.final is not None or self._halted or killed
+        if decided:
+            if not self._stop_engine_run(run_id):
+                with self._lock:
+                    self._detached[run_id] = task.id
+            return
+        self._report(task.id, RUNNING)
         self._send_progress(run, "status", RUN_STARTED_TEXT)
 
     def _current_run(self) -> ActiveRun | None:
@@ -337,17 +393,19 @@ class TaskRelay:
             logger.warning("engine did not confirm the stop; the run is detached locally")
 
     def _on_approval(self, run: ActiveRun, event: dict[str, Any]) -> None:
-        request_id = event.get("request_id") if isinstance(event.get("request_id"), str) else None
+        request = ApprovalRequest.from_event(event)
         capability = run.task.capability
-        held = HeldApproval(run.task.id, run.run_id, request_id, capability)
+        held = HeldApproval(run.task.id, run.run_id, request, capability)
         with self._lock:
-            choice = self._gate.approval_choice(capability=capability, paused=self._paused)
+            choice = self._gate.approval_choice(capability=capability, paused=self._paused, request=request)
             if choice is None:
                 self._held.append(held)
                 logger.info("approval withheld while paused")
                 return
+        if choice == "deny":
+            logger.info("approval denied: the user has not approved this command")
         try:
-            self._engine.respond_approval(run.run_id, request_id, choice)
+            self._engine.respond_approval(run.run_id, request.request_id, choice)
         except httpx.TransportError:
             # The engine is still waiting on this approval and will not replay it, so keep it for step().
             with self._lock:
@@ -364,9 +422,9 @@ class TaskRelay:
         for held in batch:
             if held.run_id not in live:
                 continue
-            choice = self._gate.approval_choice(capability=held.capability, paused=False)
+            choice = self._gate.approval_choice(capability=held.capability, paused=False, request=held.request)
             try:
-                self._engine.respond_approval(held.run_id, held.request_id, choice or "deny")
+                self._engine.respond_approval(held.run_id, held.request.request_id, choice or "deny")
             except (httpx.TransportError, EngineError):
                 with self._lock:
                     self._held.append(held)
@@ -393,15 +451,48 @@ class TaskRelay:
         self._report(run.task.id, status, reason)
 
     def _finalise_remote(self, run: ActiveRun, status: str, reason: str) -> None:
-        """Report the local decision first, so no late engine event can race it, then stop the engine run."""
+        """Report the local decision first, so no late engine event can race it, then stop the engine run.
+        A run still starting has no engine id yet; _start stops it once start_run returns."""
         try:
             self._report(run.task.id, status, reason)
         except (httpx.TransportError, QueueError):
             logger.warning("task status could not be recorded; the local decision still holds")
+        if run.run_id is None:
+            return
+        if not self._stop_engine_run(run.run_id):
+            with self._lock:
+                self._detached[run.run_id] = run.task.id
+            logger.warning("engine did not confirm the stop; the run stays listed until it does")
+
+    def _stop_engine_run(self, run_id: str) -> bool:
+        """One attempt to stop an engine run. False only when the engine could not be asked or answered."""
         try:
-            self._engine.stop_run(run.run_id)
+            self._engine.stop_run(run_id)  # False (409) means the run has already ended: that is a stop
         except (httpx.TransportError, EngineError):
-            logger.warning("engine did not confirm the stop; the run is detached locally")
+            logger.warning("stop request to the engine failed")
+            return False
+        return True
+
+    def _attempt_detached(self) -> bool:
+        """One more attempt for every unconfirmed stop. True when none is left."""
+        with self._lock:
+            pending = list(self._detached)
+        for run_id in pending:
+            if self._stop_engine_run(run_id):
+                with self._lock:
+                    self._detached.pop(run_id, None)
+        with self._lock:
+            return not self._detached
+
+    def _retry_stops(self) -> None:
+        """Relay thread: retry unconfirmed stops, waiting with growing backoff between rounds."""
+        with self._lock:
+            if not self._detached:
+                return
+        if self._attempt_detached():
+            self._stop_backoff.reset()
+        else:
+            self._sleep(self._stop_backoff.next_delay())
 
     def _report(self, task_id: str, status: str, reason: str = "") -> None:
         if status in ENDED_STATUSES:

@@ -5,6 +5,7 @@ threads: one for engine health and restarts, one for the relay. Tray actions map
 methods below, so the menu holds no logic of its own.
 """
 
+import logging
 import secrets
 import threading
 import webbrowser
@@ -19,15 +20,18 @@ from companion.config import CompanionConfig
 from companion.engine import EngineClient
 from companion.errors import CompanionError
 from companion.pairing import load_device
-from companion.permissions import CapabilityPolicy, KillSwitch, PermissionGate
+from companion.permissions import ApprovalPolicy, CapabilityPolicy, KillSwitch, PermissionGate
 from companion.queue import LocalFileTaskQueue, SupabaseTaskQueue, TaskQueue
 from companion.relay import TaskRelay
-from companion.supervisor import EngineSupervisor, Spawner, make_spawner
+from companion.supervisor import EngineSupervisor, Spawner, make_spawner, resolve_engine_argv
 from companion.token_store import ENGINE_KEY_ACCOUNT, TokenStore
 from companion.tray_mode import TrayMode, load_tray_mode, save_tray_mode
 
+logger = logging.getLogger("ocade.companion.controller")
+
 LOCAL_TASKS_FILE = "tasks.json"
 HEALTH_INTERVAL_SECONDS = 5.0
+KILL_SWITCH_POLL_SECONDS = 1.0
 
 
 @dataclass(frozen=True)
@@ -40,6 +44,7 @@ class CompanionStatus:
     held_approvals: int
     finished_tasks: int = 0
     progress: tuple[str, ...] = ()
+    unconfirmed_stops: int = 0
 
 
 def status_text(status: CompanionStatus) -> str:
@@ -54,8 +59,9 @@ def status_text(status: CompanionStatus) -> str:
         mode = "running"
     tasks = f"{len(status.active_tasks)} task(s)"
     held = f", {status.held_approvals} approval(s) held" if status.held_approvals else ""
+    unconfirmed = f", {status.unconfirmed_stops} stop(s) not confirmed" if status.unconfirmed_stops else ""
     step = f", now: {status.progress[0]}" if status.progress else ""
-    return f"OCADE: {mode}, engine {status.engine}, {tasks}{held}{step}"
+    return f"OCADE: {mode}, engine {status.engine}, {tasks}{held}{unconfirmed}{step}"
 
 
 class Companion:
@@ -91,6 +97,7 @@ class Companion:
         self._threads = [
             _daemon_thread(self._supervise, "ocade-companion-engine"),
             _daemon_thread(self._relay.run, "ocade-companion-relay"),
+            _daemon_thread(self._watch_kill_switch, "ocade-companion-kill-switch"),
         ]
         for thread in self._threads:
             thread.start()
@@ -127,25 +134,38 @@ class Companion:
         for thread in self._threads:
             thread.join(timeout=5)
 
+    def _watch_kill_switch(self) -> None:
+        """Polls the switch file on its own timer: the relay's event stream may be silent for a long time."""
+        while not self._quit.wait(KILL_SWITCH_POLL_SECONDS):
+            try:
+                self._relay.enforce_kill_switch()
+            except Exception:  # the safety check must outlive an unexpected error
+                logger.exception("kill-switch check failed; continuing")
+
     def _supervise(self) -> None:
         while not self._quit.wait(self._health_interval):
             with self._engine_lock:
                 if self._quit.is_set():
                     return
-                self._supervisor.tick()
+                try:
+                    self._supervisor.tick()
+                except Exception:  # one bad step must not end supervision; the next tick tries again
+                    logger.exception("engine supervision step failed; continuing")
 
     # -- tray and CLI actions --------------------------------------------------------------------
 
     def snapshot(self) -> CompanionStatus:
+        detached = self._relay.detached_task_ids()
         return CompanionStatus(
             engine=self._supervisor.state.value,
             paused=self._relay.paused,
             halted=self._relay.halted,
             kill_switch=self._kill.engaged(),
-            active_tasks=self._relay.active_task_ids(),
+            active_tasks=self._relay.active_task_ids() + detached,  # an unconfirmed stop still counts as running
             held_approvals=self._relay.held_approval_count(),
             finished_tasks=self._relay.finished_count,
             progress=self._relay.active_progress(),
+            unconfirmed_stops=len(detached),
         )
 
     def pause(self) -> None:
@@ -199,12 +219,13 @@ def build_companion(
     http = httpx.Client(transport=transport, timeout=httpx.Timeout(10.0))
     engine = EngineClient(base_url=config.engine_base_url, api_key=engine_key, http=http)
     supervisor = EngineSupervisor(
-        argv=config.engine_argv,
+        argv=resolve_engine_argv(config.engine_argv),
         health=engine.health,
         spawn=spawn if spawn is not None else make_spawner({"API_SERVER_KEY": engine_key}),
     )
     kill_switch = KillSwitch(directory)
-    gate = PermissionGate(CapabilityPolicy(config.capabilities), kill_switch)
+    gate = PermissionGate(CapabilityPolicy(config.capabilities), kill_switch,
+                          ApprovalPolicy(config.auto_approve_commands))
     relay = TaskRelay(
         queue=_build_queue(config, directory, store, http),
         engine=engine,

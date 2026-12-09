@@ -261,7 +261,7 @@ def test_progress_reaches_the_website_through_the_supabase_queue(state_dir):
         http=httpx.Client(transport=httpx.MockTransport(website.handler)))
     relay = TaskRelay(
         queue=queue,
-        engine=EngineClient(base_url="http://engine.test", api_key=h.engine.key,
+        engine=EngineClient(base_url="https://engine.test", api_key=h.engine.key,
                             http=httpx.Client(transport=httpx.MockTransport(h.engine.handler))),
         gate=h.gate, sleep=lambda _: None)
     h.engine.script("run-1", [

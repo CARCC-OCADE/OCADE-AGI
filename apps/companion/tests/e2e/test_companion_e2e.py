@@ -30,7 +30,7 @@ from companion.controller import Companion, build_companion
 from companion.pairing import PairingClient, enroll, load_device
 from companion.token_store import ENGINE_KEY_ACCOUNT, TokenStore
 from companion.tray import menu_entries
-from servers import MockDeviceTasks, MockEngine
+from servers import MockDeviceTasks, MockEngine, make_loopback_tls
 from support import ENGINE_KEY, MemoryKeyring
 
 _TRAY_MODULES = ("pystray", "PIL")
@@ -56,10 +56,7 @@ class _Child:
     def poll(self):
         return None
 
-    def terminate(self) -> None:
-        pass
-
-    def kill(self) -> None:
+    def signal_tree(self, *, force: bool) -> None:
         pass
 
     def wait(self, timeout: float | None = None) -> int:
@@ -83,13 +80,16 @@ def _tray_action(companion: Companion, label: str) -> None:
 
 
 @pytest.fixture
-def stack(state_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Companion, MockDeviceTasks, MockEngine, MemoryKeyring]]:
+def stack(state_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Companion, MockDeviceTasks, MockEngine, MemoryKeyring]]:
     # Loopback must bypass any HTTP proxy the host sets, or the companion would reach the mocks through it.
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+    # The device-tasks double serves https (Supabase is https-only); the companion trusts its test certificate.
+    tls, cert = make_loopback_tls(tmp_path)
+    monkeypatch.setenv("SSL_CERT_FILE", str(cert))
 
     keyring_backend = MemoryKeyring()
-    device = MockDeviceTasks(publishable_key=PUBLISHABLE_KEY, pairing_code=PAIRING_CODE)
+    device = MockDeviceTasks(publishable_key=PUBLISHABLE_KEY, pairing_code=PAIRING_CODE, tls=tls)
     engine = MockEngine(api_key=ENGINE_KEY)
     device.start()
     engine.start()
@@ -145,6 +145,13 @@ def test_task_reports_progress_and_result(stack) -> None:
     row = device.snapshot("task-result")
     assert row.reason == "3 files checked"
     assert row.history == ["queued", "claimed", "running", "completed"]
+    # The run's steps reached the website through the queue, in the order the engine reported them.
+    assert [(kind, text) for _, kind, text in device.progress["task-result"]] == [
+        ("status", "run started"),
+        ("tool", "using terminal"),
+        ("message", "reading the downloads folder"),
+        ("tool", "terminal finished"),
+    ]
     assert companion.snapshot().active_tasks == ()
     assert companion.snapshot().finished_tasks == 1
 
