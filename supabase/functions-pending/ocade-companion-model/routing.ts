@@ -2,11 +2,16 @@
  * Routing for one chat request: which provider key serves it, in what order, and how a
  * managed use is granted, charged on success and refunded otherwise.
  *
- * Per provider, in priority order: the customer key (BYOK) if the user has one, then the
- * provider's managed (company) slots. A refused customer key falls back to managed. A quota or
- * 5xx on a customer key moves to the next provider. Managed failover follows ocade-intelligence:
- * a key the provider refuses moves to the next slot, provider or transport failure moves to the
- * next provider, and 429 is project quota, so keys are never rotated to get past it.
+ * Per provider, in priority order:
+ *   - A customer key (BYOK) is isolated. The request uses that key alone. A refused key is
+ *     marked invalid and answers 401 BYOK_KEY_REJECTED. An invalid key answers the same without
+ *     any provider call. A quota, outage or transport failure answers 429 BYOK_PROVIDER_QUOTA or
+ *     503 BYOK_PROVIDER_UNAVAILABLE. Every one of these ends the request. No managed key is spent
+ *     on it, on this provider or on another.
+ *   - With no customer key, the provider's managed (company) slots serve it, metered by the
+ *     allowance. Managed failover follows ocade-intelligence: a key the provider refuses moves to
+ *     the next slot, provider or transport failure moves to the next provider, and 429 is project
+ *     quota, so keys are never rotated to get past it.
  *
  * A customer key is only ever sent to the provider it was saved for.
  */
@@ -31,9 +36,6 @@ export interface RoutingDeps {
   readonly log: (fields: Record<string, string | number>) => void;
 }
 
-const UPSTREAM_TIMEOUT_MS = 25_000;
-const SLOT_SUFFIXES = ["PRIMARY", "SECONDARY", "TERTIARY"] as const;
-
 export interface Provider {
   readonly id: string;
   readonly slug: string;
@@ -49,6 +51,12 @@ export interface Candidate {
   readonly priority: number;
   readonly provider: Provider;
 }
+
+/** A user's customer key for one provider: live (the key is here) or invalid (refused before). */
+export type CustomerKey = { readonly kind: "live"; readonly key: string } | { readonly kind: "invalid" };
+
+const UPSTREAM_TIMEOUT_MS = 25_000;
+const SLOT_SUFFIXES = ["PRIMARY", "SECONDARY", "TERTIARY"] as const;
 
 /** One request is one use. The ledger counts hundredths of a use. */
 const USE_COST_HUNDREDTHS = 100;
@@ -68,14 +76,14 @@ interface KeyMaterial {
   readonly key: string;
 }
 
-/** A managed (company) slot spends a company key, so it is metered. A customer slot never is. */
+/** A managed (company) slot spends a company key, so it is metered. */
 interface KeySlot extends KeyMaterial {
   readonly managed: boolean;
 }
 
 type Attempt = { readonly kind: "transport" } | { readonly kind: "http"; readonly status: number; readonly text: string };
 
-/** The result of one provider's slots: served (200 answer), a terminal failure, or the next step. */
+/** The result of one provider's attempt: served (200 answer), a terminal failure, or the next step. */
 type CandidateOutcome =
   | { readonly kind: "served"; readonly response: Response }
   | { readonly kind: "terminal"; readonly response: Response }
@@ -85,13 +93,12 @@ type CandidateOutcome =
 type SlotResult =
   | { readonly kind: "success"; readonly text: string }
   | { readonly kind: "next-slot" }
-  | { readonly kind: "next-provider" }
+  | { readonly kind: "next-provider"; readonly quota: boolean }
   | { readonly kind: "reject" };
 
-interface Scope {
+export interface Scope {
   readonly exhausted: Set<string>;
   allowanceBlocked: boolean;
-  customerRefused: boolean;
   quotaSeen: boolean;
   /** The account's unlimited flag, read at most once per request. */
   unlimited: Promise<boolean> | null;
@@ -104,54 +111,60 @@ function companySlots(env: EnvGetter, provider: Provider): KeyMaterial[] {
     .filter((slot) => slot.key.length > 0);
 }
 
+function routeOf(slot: KeySlot): string {
+  return slot.managed ? "company" : "customer";
+}
+
 export function createRouting(deps: RoutingDeps): {
-  readonly customerKeys: (userId: string, candidates: readonly Candidate[]) => Promise<Map<string, string>>;
-  readonly forward: (chat: ChatRequest, userId: string, candidates: readonly Candidate[], keys: ReadonlyMap<string, string>) => Promise<Response>;
+  readonly customerKeys: (userId: string, candidates: readonly Candidate[]) => Promise<Map<string, CustomerKey>>;
+  readonly forward: (
+    chat: ChatRequest,
+    userId: string,
+    candidates: readonly Candidate[],
+    keys: ReadonlyMap<string, CustomerKey>,
+  ) => Promise<Response>;
 } {
   const service = deps.service;
   const log = deps.log;
 
-
-  function routeOf(slot: KeySlot): string {
-    return slot.managed ? "company" : "customer";
-  }
-
-
   /**
-   * Customer keys (BYOK) for every provider the request could use, read before any upstream call.
-   * A failed read throws, so the request ends with 503 and no company key is spent on it.
+   * Customer keys for every provider the request could use, read before any upstream call.
+   * A failed read throws, so the request ends with 503 and nothing upstream is called.
    */
-  async function customerKeys(userId: string, candidates: readonly Candidate[]): Promise<Map<string, string>> {
+  async function customerKeys(userId: string, candidates: readonly Candidate[]): Promise<Map<string, CustomerKey>> {
     const providerIds = [...new Set(candidates.map((candidate) => candidate.provider.id))];
-    const reads = await Promise.all(providerIds.map(async (providerId) => {
-      const key: unknown = await service.rpc("ocade_read_registry_provider_key", { p_user_id: userId, p_provider_id: providerId });
+    const reads = await Promise.all(providerIds.map(async (providerId): Promise<readonly [string, CustomerKey] | null> => {
+      const rows: unknown = await service.rpc("ocade_read_registry_provider_key", { p_user_id: userId, p_provider_id: providerId });
 
-      if (key === null) {return null;}
-      if (typeof key !== "string" || key.length === 0) {throw new Error("Credential selection unavailable");}
+      if (!Array.isArray(rows)) {throw new Error("Credential selection unavailable");}
+      if (rows.length === 0) {return null;}
 
-      return [providerId, key] as const;
+      const row = rows[0];
+
+      if (!isRecord(row)) {throw new Error("Credential selection unavailable");}
+      if (row.key_status === "invalid") {return [providerId, { kind: "invalid" }] as const;}
+
+      const live = (row.key_status === "pending" || row.key_status === "active") &&
+        typeof row.api_key === "string" && row.api_key.length > 0;
+
+      if (!live) {throw new Error("Credential selection unavailable");}
+
+      return [providerId, { kind: "live", key: row.api_key as string }] as const;
     }));
 
-    return new Map(reads.filter((entry): entry is readonly [string, string] => entry !== null));
+    return new Map(reads.filter((entry): entry is readonly [string, CustomerKey] => entry !== null));
   }
-
-
-  async function isUnlimited(userId: string): Promise<boolean> {
-    const rows = await service.rpc("ocade_account_unlimited", { target_user: userId });
-
-    return Array.isArray(rows) && rows.length > 0;
-  }
-
 
   /** The account's unlimited flag, read once per request, when the first managed permit is needed. */
   function accountUnlimited(userId: string, scope: Scope): Promise<boolean> {
-    scope.unlimited ??= isUnlimited(userId);
+    scope.unlimited ??= service.rpc("ocade_account_unlimited", { target_user: userId }).then(
+      (rows) => Array.isArray(rows) && rows.length > 0,
+    );
 
     return scope.unlimited;
   }
 
-
-  /** One permit per candidate: the check and the charge happen in one statement on the service side. */
+  /** One permit per managed candidate: the check and the charge happen in one statement on the service side. */
   async function grantPermit(userId: string, candidate: Candidate, scope: Scope): Promise<Permit | null> {
     const enforce = !(await accountUnlimited(userId, scope));
     const rows = await service.rpc("ocade_registry_grant_permit", {
@@ -169,7 +182,6 @@ export function createRouting(deps: RoutingDeps): {
     return row.is_granted ? { modelId: candidate.id, windowStart: row.granted_window_start } : null;
   }
 
-
   async function refundPermit(userId: string, permit: Permit): Promise<void> {
     await service.rpc("ocade_registry_refund_permit", {
       p_user_id: userId,
@@ -178,7 +190,6 @@ export function createRouting(deps: RoutingDeps): {
       p_cost_hundredths: USE_COST_HUNDREDTHS,
     });
   }
-
 
   async function send(candidate: Candidate, call: UpstreamCall): Promise<Attempt> {
     try {
@@ -195,7 +206,6 @@ export function createRouting(deps: RoutingDeps): {
       return { kind: "transport" };
     }
   }
-
 
   function answer(candidate: Candidate, slot: KeySlot, text: string): Response {
     let raw: unknown;
@@ -221,7 +231,6 @@ export function createRouting(deps: RoutingDeps): {
     return Response.json(parsed.value, { headers: NO_STORE });
   }
 
-
   async function attemptSlot(candidate: Candidate, slot: KeySlot, chat: ChatRequest, scope: Scope): Promise<SlotResult> {
     const call = buildUpstreamCall(candidate.provider.wire_format, chat, candidate.model_id, slot.key);
     const result = await send(candidate, call);
@@ -229,7 +238,7 @@ export function createRouting(deps: RoutingDeps): {
     if (result.kind === "transport") {
       log({ outcome: "transport", route: routeOf(slot), provider: candidate.provider.slug, slot: slot.label });
 
-      return { kind: "next-provider" };
+      return { kind: "next-provider", quota: false };
     }
 
     const decision = upstreamDecision(result.status, providerErrorReason(candidate.provider.wire_format, result.text));
@@ -237,25 +246,54 @@ export function createRouting(deps: RoutingDeps): {
     if (decision.action === "success") {return { kind: "success", text: result.text };}
 
     log({ outcome: decision.reason, route: routeOf(slot), provider: candidate.provider.slug, slot: slot.label, status: result.status });
-    scope.quotaSeen ||= decision.reason === "quota";
+
+    const quota = decision.reason === "quota";
+
+    scope.quotaSeen ||= quota;
 
     if (decision.action === "next-slot") {return { kind: "next-slot" };}
 
-    return decision.action === "reject" ? { kind: "reject" } : { kind: "next-provider" };
+    return decision.action === "reject" ? { kind: "reject" } : { kind: "next-provider", quota };
   }
 
+  /** A customer key: that key alone. Every outcome other than a 200 ends the request here. */
+  async function runCustomer(chat: ChatRequest, userId: string, candidate: Candidate, key: string, scope: Scope): Promise<CandidateOutcome> {
+    const slot: KeySlot = { label: "customer", key, managed: false };
+    const result = await attemptSlot(candidate, slot, chat, scope);
 
-  /** Customer slot first, then the provider's managed slots. A refused customer key falls back to managed. */
-  async function runSlots(
+    if (result.kind === "success") {
+      const response = answer(candidate, slot, result.text);
+
+      return response.ok ? { kind: "served", response } : { kind: "terminal", response };
+    }
+
+    if (result.kind === "next-slot") {
+      // The mark is written before the answer, so a failed write ends the request with 503 instead.
+      await service.rpc("ocade_mark_registry_provider_key_invalid", { p_user_id: userId, p_provider_id: candidate.provider.id });
+
+      return { kind: "terminal", response: failure(401, "BYOK_KEY_REJECTED") };
+    }
+
+    if (result.kind === "reject") {return { kind: "terminal", response: failure(502, "upstream_rejected") };}
+
+    return {
+      kind: "terminal",
+      response: result.quota ? failure(429, "BYOK_PROVIDER_QUOTA") : failure(503, "BYOK_PROVIDER_UNAVAILABLE"),
+    };
+  }
+
+  /** The provider's managed slots, in order, under one permit. A refused key moves to the next slot. */
+  async function runManaged(
     chat: ChatRequest,
     userId: string,
     candidate: Candidate,
-    slots: readonly KeySlot[],
     scope: Scope,
     held: HeldPermit,
   ): Promise<CandidateOutcome> {
-    for (const slot of slots) {
-      if (slot.managed && held.permit === null) {
+    for (const material of companySlots(deps.env, candidate.provider)) {
+      const slot: KeySlot = { ...material, managed: true };
+
+      if (held.permit === null) {
         held.permit = await grantPermit(userId, candidate, scope);
         if (held.permit === null) {return { kind: "allowance" };}
       }
@@ -269,34 +307,26 @@ export function createRouting(deps: RoutingDeps): {
       }
       if (result.kind === "reject") {return { kind: "terminal", response: failure(502, "upstream_rejected") };}
       if (result.kind === "next-provider") {return { kind: "provider" };}
-      if (!slot.managed) {scope.customerRefused = true;}
     }
 
     return { kind: "provider" };
   }
 
-
-  /** The slots of one candidate's provider, in order: customer key, then managed slots. */
-  function slotsFor(candidate: Candidate, customerKey: string | undefined): KeySlot[] {
-    return [
-      ...(customerKey === undefined ? [] : [{ label: "customer", key: customerKey, managed: false }]),
-      ...companySlots(deps.env, candidate.provider).map((slot) => ({ ...slot, managed: true })),
-    ];
-  }
-
-
   async function attemptCandidate(
     chat: ChatRequest,
     userId: string,
     candidate: Candidate,
-    customerKey: string | undefined,
+    customer: CustomerKey | undefined,
     scope: Scope,
   ): Promise<CandidateOutcome> {
+    if (customer?.kind === "invalid") {return { kind: "terminal", response: failure(401, "BYOK_KEY_REJECTED") };}
+    if (customer?.kind === "live") {return runCustomer(chat, userId, candidate, customer.key, scope);}
+
     const held: HeldPermit = { permit: null };
     let outcome: CandidateOutcome = { kind: "provider" };
 
     try {
-      outcome = await runSlots(chat, userId, candidate, slotsFor(candidate, customerKey), scope, held);
+      outcome = await runManaged(chat, userId, candidate, scope, held);
 
       return outcome;
     } finally {
@@ -305,20 +335,13 @@ export function createRouting(deps: RoutingDeps): {
     }
   }
 
-
   async function forward(
     chat: ChatRequest,
     userId: string,
     candidates: readonly Candidate[],
-    keys: ReadonlyMap<string, string>,
+    keys: ReadonlyMap<string, CustomerKey>,
   ): Promise<Response> {
-    const scope: Scope = {
-      exhausted: new Set<string>(),
-      allowanceBlocked: false,
-      customerRefused: false,
-      quotaSeen: false,
-      unlimited: null,
-    };
+    const scope: Scope = { exhausted: new Set<string>(), allowanceBlocked: false, quotaSeen: false, unlimited: null };
 
     for (const candidate of candidates) {
       if (scope.exhausted.has(candidate.provider.id)) {continue;}
@@ -336,7 +359,6 @@ export function createRouting(deps: RoutingDeps): {
     }
 
     if (scope.allowanceBlocked) {return failure(402, "allowance_exhausted");}
-    if (scope.customerRefused) {return failure(401, "customer_key_refused");}
     if (scope.quotaSeen) {return failure(429, "provider_quota");}
 
     return failure(503, "provider_unavailable");
