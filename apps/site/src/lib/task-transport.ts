@@ -1,9 +1,11 @@
 import type { TaskEvent, TaskMode, TaskRunMode } from "./task-state";
 
 /**
- * The task backend is not defined in this repository. The page depends only on
- * this interface, so a real transport can replace the placeholder below without
- * touching the UI or the reducer.
+ * The page depends only on this interface. The edge functions under
+ * supabase/functions-pending/ do not provide a web transport yet: ocade-device-tasks
+ * is authenticated by a paired device's token (see edge-api.ts for its client), and no
+ * contract defines how a signed-in browser starts, controls or streams a task. Until
+ * one does, the default transport below fails each call with the real reason.
  */
 
 export type TaskControl = "stop" | "pause" | "resume" | "takeOver";
@@ -22,7 +24,7 @@ export interface TaskTransport {
 }
 
 export const TASK_BACKEND_MISSING =
-  "The task backend is not deployed yet. No task edge function is defined in this repository.";
+  "Starting tasks from the website is not available yet. Tasks run on a paired computer, and no web task contract exists yet.";
 
 /** Default transport until a task backend contract exists. Every call fails with a clear reason. */
 export const unavailableTransport: TaskTransport = {

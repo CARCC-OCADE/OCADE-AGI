@@ -1,58 +1,53 @@
 import { useState, type FormEvent } from "react";
-import {
-  FUNCTION_PROVIDER_KEYS,
-  type ProviderKeyId,
-  type ProviderKeyRequest,
-  type ProviderKeyResponse,
-} from "../lib/contracts";
+import { FUNCTION_PROVIDER_KEYS, type ProviderKeyRequest, type ProviderKeyResponse } from "../lib/contracts";
 import { formatLastFour } from "../lib/key-mask";
+import { isOnSiteOrigin, SITE_ORIGIN } from "../lib/origin";
 import { supabase } from "../lib/supabase";
 
 type ModelSource = "managed" | "byok";
 
-const PROVIDERS: ReadonlyArray<{ id: ProviderKeyId; label: string }> = [
-  { id: "anthropic", label: "Anthropic" },
-  { id: "openai", label: "OpenAI" },
-  { id: "openrouter", label: "OpenRouter" },
-];
-
-const MIN_KEY_LENGTH = 8;
-
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : "Something went wrong. Try again.";
-}
+/** Same rule as the live handler: a provider key is 20 to 256 URL-safe characters. */
+const KEY_FORMAT = /^[A-Za-z0-9_-]{20,256}$/;
 
 export function Settings() {
   const [source, setSource] = useState<ModelSource>("managed");
-  const [provider, setProvider] = useState<ProviderKeyId>("anthropic");
   const [apiKey, setApiKey] = useState("");
+  const [keyError, setKeyError] = useState<string | null>(null);
   const [saved, setSaved] = useState<ProviderKeyResponse | null>(null);
+  const [saveDone, setSaveDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const onSiteOrigin = isOnSiteOrigin(window.location.origin);
+
+  function checkKey() {
+    const key = apiKey.trim();
+    setKeyError(key !== "" && !KEY_FORMAT.test(key) ? "That is not a complete key. Paste the full key from your provider." : null);
+  }
 
   async function saveKey(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!supabase) return;
     const key = apiKey.trim();
-    if (key.length < MIN_KEY_LENGTH) {
-      setError("That key looks too short. Paste the full key from your provider.");
+    if (!supabase || !onSiteOrigin) return;
+    if (!KEY_FORMAT.test(key)) {
+      setKeyError("That is not a complete key. Paste the full key from your provider.");
       return;
     }
     // Clear the field before the request: the key is not kept in component state after it is sent.
     setApiKey("");
     setBusy(true);
     setError(null);
-    const body: ProviderKeyRequest = { provider, apiKey: key };
-    const { data, error: invokeError } = await supabase.functions.invoke<ProviderKeyResponse>(
-      FUNCTION_PROVIDER_KEYS,
-      { body },
-    );
+    setSaveDone(false);
+    const body: ProviderKeyRequest = { key };
+    const { data, error: invokeError } = await supabase.functions.invoke<ProviderKeyResponse>(FUNCTION_PROVIDER_KEYS, {
+      body,
+    });
     setBusy(false);
-    if (invokeError || !data) {
-      setError(`The key was not saved. ${invokeError ? messageOf(invokeError) : "No response from the server."}`);
+    if (invokeError) {
+      setError("Your key was not saved. Check your connection, then paste the key again and retry.");
       return;
     }
-    setSaved(data);
+    setSaved(data ?? null);
+    setSaveDone(true);
   }
 
   return (
@@ -85,33 +80,33 @@ export function Settings() {
 
       {source === "managed" ? (
         <p>OCADE Managed uses models included with your plan. No key is needed.</p>
+      ) : !onSiteOrigin ? (
+        <p role="alert" className="notice">
+          Provider keys can only be saved from {SITE_ORIGIN}. Open OCADE there to add a key.
+        </p>
       ) : (
-        <form onSubmit={saveKey} className="stack">
-          <label htmlFor="byok-provider">Provider</label>
-          <select
-            id="byok-provider"
-            name="provider"
-            value={provider}
-            onChange={(e) => setProvider(e.target.value as ProviderKeyId)}
-          >
-            {PROVIDERS.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-
-          <label htmlFor="byok-key">API key</label>
+        <form onSubmit={saveKey} className="stack" noValidate>
+          <label htmlFor="byok-key">Provider API key</label>
           <input
             id="byok-key"
-            name="apiKey"
+            name="key"
             type="password"
             autoComplete="off"
             spellCheck={false}
             value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            aria-describedby="byok-hint"
+            onChange={(e) => {
+              setApiKey(e.target.value);
+              if (keyError && KEY_FORMAT.test(e.target.value.trim())) setKeyError(null);
+            }}
+            onBlur={checkKey}
+            aria-invalid={keyError ? true : undefined}
+            aria-describedby={keyError ? "byok-key-error" : "byok-hint"}
           />
+          {keyError ? (
+            <p id="byok-key-error" className="field-error">
+              {keyError}
+            </p>
+          ) : null}
           <p id="byok-hint" className="hint">
             Stored by the server. This page shows only the last four characters afterwards.
           </p>
@@ -119,9 +114,9 @@ export function Settings() {
             Save key
           </button>
 
-          {saved ? (
+          {saveDone ? (
             <p role="status">
-              Saved {saved.provider} key ending {formatLastFour(saved.lastFour)}.
+              {saved?.lastFour ? `Key saved, ending ${formatLastFour(saved.lastFour)}.` : "Key saved."}
             </p>
           ) : null}
         </form>

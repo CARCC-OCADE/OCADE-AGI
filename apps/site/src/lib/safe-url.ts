@@ -11,7 +11,7 @@ export function safeFileUrl(url: string): string | null {
 }
 
 /** Accepts a same-origin absolute path only, so a crafted `from` cannot send users off-site. */
-export function safeReturnPath(from: unknown, fallback = "/account"): string {
+export function safeReturnPath(from: unknown, fallback = "/account-settings"): string {
   if (typeof from !== "string") return fallback;
   if (!from.startsWith("/") || from.startsWith("//") || from.startsWith("/\\")) return fallback;
   return from;

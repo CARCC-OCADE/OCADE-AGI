@@ -176,7 +176,7 @@ export function TaskPage({ transport = unavailableTransport }: TaskPageProps) {
       <section aria-labelledby="stream-heading">
         <h2 id="stream-heading">Event stream</h2>
         {state.events.length === 0 ? (
-          <p>No events yet.</p>
+          <p className="empty">No events yet. Send an instruction to start a task. Events appear here as it runs.</p>
         ) : (
           <ol className="event-stream" aria-live="polite">
             {state.events.map((event) => (
@@ -188,13 +188,13 @@ export function TaskPage({ transport = unavailableTransport }: TaskPageProps) {
 
       <section aria-labelledby="result-heading">
         <h2 id="result-heading">Result</h2>
-        <p>{state.result ?? "No result yet."}</p>
+        {state.result ? <p>{state.result}</p> : <p className="empty">No result yet. It appears here when the task finishes.</p>}
       </section>
 
       <section aria-labelledby="files-heading">
         <h2 id="files-heading">Produced files</h2>
         {state.files.length === 0 ? (
-          <p>No files yet.</p>
+          <p className="empty">No files yet. Files appear here when a task produces them.</p>
         ) : (
           <ul>
             {state.files.map((file) => {
