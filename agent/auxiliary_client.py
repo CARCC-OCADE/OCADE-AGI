@@ -1989,8 +1989,7 @@ def _resolve_ocade_runtime_api(
             stale_access_token=stale_access_token or None,
         )
     except Exception as exc:
-        # Remembered and logged once per message and level (DEBUG only when never logged in): the ladder
-        # falls back silently, and without this the goal judge only saw "judge error: RuntimeError" (#42177).
+        # Recorded once per level; the ladder falls back silently, so the judge saw only "RuntimeError" (#42177).
         record_ocade_credential_failure(exc)
         logger.debug("OCADE credential failure recorded for the auxiliary ladder", exc_info=True)
         return None

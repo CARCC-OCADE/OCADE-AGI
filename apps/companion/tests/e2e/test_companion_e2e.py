@@ -77,7 +77,7 @@ def _holds_for(predicate: Callable[[], bool], what: str, seconds: float = 0.3) -
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         assert predicate(), f"stopped holding while checking: {what}"
-        time.sleep(0.02)
+        time.sleep(0.02)  # health: allow HX013 -- a negative claim has no condition to wait for; the window is the check
     assert predicate(), f"does not hold: {what}"
 
 
