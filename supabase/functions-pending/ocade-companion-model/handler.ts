@@ -42,10 +42,10 @@ export interface CompanionDeps {
 }
 
 const COMPANION_PATH = "/v1/chat/completions";
+const MODELS_PATH = "/v1/models";
 const DEVICE_HEADER = "x-ocade-device-id";
 const MAX_BODY_BYTES = 256 * 1024;
 const UPSTREAM_TIMEOUT_MS = 25_000;
-const GOOGLE_HOST = "generativelanguage.googleapis.com";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SECRET_PREFIX = /^[A-Z][A-Z0-9_]{2,60}$/;
 const SLOT_SUFFIXES = ["PRIMARY", "SECONDARY", "TERTIARY"] as const;
@@ -89,16 +89,39 @@ interface Candidate {
   readonly provider: Provider;
 }
 
-interface KeySlot {
+interface KeyMaterial {
   readonly label: string;
   readonly key: string;
 }
 
-type Route = { readonly kind: "company" } | { readonly kind: "customer"; readonly key: string };
+/** A managed (company) slot spends a company key, so it is metered. A customer slot never is. */
+interface KeySlot extends KeyMaterial {
+  readonly managed: boolean;
+}
 
 type Gate<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly response: Response };
 
 type Attempt = { readonly kind: "transport" } | { readonly kind: "http"; readonly status: number; readonly text: string };
+
+/** The result of one provider's slots: served (200 answer), a terminal failure, or the next step. */
+type CandidateOutcome =
+  | { readonly kind: "served"; readonly response: Response }
+  | { readonly kind: "terminal"; readonly response: Response }
+  | { readonly kind: "allowance" }
+  | { readonly kind: "provider" };
+
+type SlotResult =
+  | { readonly kind: "success"; readonly text: string }
+  | { readonly kind: "next-slot" }
+  | { readonly kind: "next-provider" }
+  | { readonly kind: "reject" };
+
+interface Scope {
+  readonly exhausted: Set<string>;
+  allowanceBlocked: boolean;
+  customerRefused: boolean;
+  quotaSeen: boolean;
+}
 
 function pass<T>(value: T): Gate<T> {
   return { ok: true, value };
@@ -162,7 +185,7 @@ function toCandidate(row: unknown): Candidate | null {
 }
 
 /** Company keys: the env secrets named <prefix>_PRIMARY / _SECONDARY / _TERTIARY, only those that are set. */
-function companySlots(env: EnvGetter, provider: Provider): KeySlot[] {
+function companySlots(env: EnvGetter, provider: Provider): KeyMaterial[] {
   return SLOT_SUFFIXES
     .map((suffix) => ({ label: suffix.toLowerCase(), key: env(`${provider.key_secret_name}_${suffix}`) ?? "" }))
     .filter((slot) => slot.key.length > 0);
@@ -174,6 +197,10 @@ export function createCompanionHandler(deps: CompanionDeps): (request: Request) 
   /** Enumerated fields only. Never a prompt, a key, an upstream body or a user id. */
   function log(fields: Record<string, string | number>): void {
     deps.log(`ocade.companion ${JSON.stringify(fields)}`);
+  }
+
+  function routeOf(slot: KeySlot): string {
+    return slot.managed ? "company" : "customer";
   }
 
   async function authenticate(request: Request): Promise<Gate<string>> {
@@ -222,13 +249,22 @@ export function createCompanionHandler(deps: CompanionDeps): (request: Request) 
     return parsed.ok ? pass(parsed.value) : stop(400, "invalid_request", parsed.error.detail);
   }
 
-  /** The customer's stored Gemini key, read through the existing Vault RPC. A failed read throws, so the request ends with 503 and never reaches a company key. */
-  async function customerKey(userId: string): Promise<string | null> {
-    const key: unknown = await service.rpc("ocade_read_provider_key", { p_user_id: userId });
+  /**
+   * Customer keys (BYOK) for every provider the request could use, read before any upstream call.
+   * A failed read throws, so the request ends with 503 and no company key is spent on it.
+   */
+  async function customerKeys(userId: string, candidates: readonly Candidate[]): Promise<Map<string, string>> {
+    const providerIds = [...new Set(candidates.map((candidate) => candidate.provider.id))];
+    const reads = await Promise.all(providerIds.map(async (providerId) => {
+      const key: unknown = await service.rpc("ocade_read_registry_provider_key", { p_user_id: userId, p_provider_id: providerId });
 
-    if (key === null || typeof key === "string") {return key;}
+      if (key === null) {return null;}
+      if (typeof key !== "string" || key.length === 0) {throw new Error("Credential selection unavailable");}
 
-    throw new Error("Credential selection unavailable");
+      return [providerId, key] as const;
+    }));
+
+    return new Map(reads.filter((entry): entry is readonly [string, string] => entry !== null));
   }
 
   async function registryCandidates(): Promise<Candidate[]> {
@@ -280,7 +316,7 @@ export function createCompanionHandler(deps: CompanionDeps): (request: Request) 
     }
   }
 
-  function answer(candidate: Candidate, route: Route, slot: KeySlot, text: string): Response {
+  function answer(candidate: Candidate, slot: KeySlot, text: string): Response {
     let raw: unknown;
 
     try {
@@ -292,77 +328,139 @@ export function createCompanionHandler(deps: CompanionDeps): (request: Request) 
     const parsed = parseUpstreamResponse(candidate.provider.wire_format, raw, candidate.model_id);
 
     if (!parsed.ok) {
-      log({ outcome: parsed.error.kind, route: route.kind, provider: candidate.provider.slug, slot: slot.label });
+      log({ outcome: parsed.error.kind, route: routeOf(slot), provider: candidate.provider.slug, slot: slot.label });
 
       return parsed.error.kind === "blocked_by_provider"
         ? failure(422, "blocked_by_provider", parsed.error.detail)
         : failure(502, "malformed_upstream", parsed.error.detail);
     }
 
-    log({ outcome: "ok", route: route.kind, provider: candidate.provider.slug, slot: slot.label });
+    log({ outcome: "ok", route: routeOf(slot), provider: candidate.provider.slug, slot: slot.label });
 
     return Response.json(parsed.value, { headers: NO_STORE });
   }
 
-  async function forward(chat: ChatRequest, userId: string, candidates: readonly Candidate[], route: Route): Promise<Response> {
-    const exhausted = new Set<string>();
-    let attempted = false;
-    let allowanceBlocked = false;
-    let quotaSeen = false;
-    const unlimited = route.kind === "company" && candidates.some((c) => c.usage_limit_hundredths !== null)
-      ? await isUnlimited(userId)
-      : true;
+  async function attemptSlot(candidate: Candidate, slot: KeySlot, chat: ChatRequest, scope: Scope): Promise<SlotResult> {
+    const call = buildUpstreamCall(candidate.provider.wire_format, chat, candidate.model_id, slot.key);
+    const result = await send(candidate, call);
+
+    if (result.kind === "transport") {
+      log({ outcome: "transport", route: routeOf(slot), provider: candidate.provider.slug, slot: slot.label });
+
+      return { kind: "next-provider" };
+    }
+
+    const decision = upstreamDecision(result.status, providerErrorReason(candidate.provider.wire_format, result.text));
+
+    if (decision.action === "success") {return { kind: "success", text: result.text };}
+
+    log({ outcome: decision.reason, route: routeOf(slot), provider: candidate.provider.slug, slot: slot.label, status: result.status });
+    scope.quotaSeen ||= decision.reason === "quota";
+
+    if (decision.action === "next-slot") {return { kind: "next-slot" };}
+
+    return decision.action === "reject" ? { kind: "reject" } : { kind: "next-provider" };
+  }
+
+  /** Customer slot first, then the provider's managed slots. A refused customer key falls back to managed. */
+  async function runSlots(
+    chat: ChatRequest,
+    candidate: Candidate,
+    slots: readonly KeySlot[],
+    scope: Scope,
+  ): Promise<CandidateOutcome> {
+    for (const slot of slots) {
+      const result = await attemptSlot(candidate, slot, chat, scope);
+
+      if (result.kind === "success") {
+        const response = answer(candidate, slot, result.text);
+
+        return response.ok ? { kind: "served", response } : { kind: "terminal", response };
+      }
+      if (result.kind === "reject") {return { kind: "terminal", response: failure(502, "upstream_rejected") };}
+      if (result.kind === "next-provider") {return { kind: "provider" };}
+      if (!slot.managed) {scope.customerRefused = true;}
+    }
+
+    return { kind: "provider" };
+  }
+
+  /** The slots of one candidate's provider, in order: customer key, then managed slots. */
+  function slotsFor(candidate: Candidate, customerKey: string | undefined): KeySlot[] {
+    return [
+      ...(customerKey === undefined ? [] : [{ label: "customer", key: customerKey, managed: false }]),
+      ...companySlots(deps.env, candidate.provider).map((slot) => ({ ...slot, managed: true })),
+    ];
+  }
+
+  async function attemptCandidate(
+    chat: ChatRequest,
+    userId: string,
+    candidate: Candidate,
+    customerKey: string | undefined,
+    scope: Scope,
+  ): Promise<CandidateOutcome> {
+    const slots = slotsFor(candidate, customerKey);
+
+    if (slots.some((slot) => slot.managed) && candidate.usage_limit_hundredths !== null
+      && !(await isUnlimited(userId))
+      && !(await withinAllowance(userId, candidate.usage_limit_hundredths))) {
+      return { kind: "allowance" };
+    }
+
+    return runSlots(chat, candidate, slots, scope);
+  }
+
+  async function forward(
+    chat: ChatRequest,
+    userId: string,
+    candidates: readonly Candidate[],
+    keys: ReadonlyMap<string, string>,
+  ): Promise<Response> {
+    const scope: Scope = { exhausted: new Set<string>(), allowanceBlocked: false, customerRefused: false, quotaSeen: false };
 
     for (const candidate of candidates) {
-      if (exhausted.has(candidate.provider.id)) {continue;}
+      if (scope.exhausted.has(candidate.provider.id)) {continue;}
 
-      if (route.kind === "company" && !unlimited && candidate.usage_limit_hundredths !== null
-        && !(await withinAllowance(userId, candidate.usage_limit_hundredths))) {
-        allowanceBlocked = true;
+      const outcome = await attemptCandidate(chat, userId, candidate, keys.get(candidate.provider.id), scope);
+
+      if (outcome.kind === "served" || outcome.kind === "terminal") {return outcome.response;}
+      if (outcome.kind === "allowance") {
+        scope.allowanceBlocked = true;
         continue;
       }
 
-      const slots = route.kind === "customer" ? [{ label: "customer", key: route.key }] : companySlots(deps.env, candidate.provider);
-
-      for (const slot of slots) {
-        attempted = true;
-        const call = buildUpstreamCall(candidate.provider.wire_format, chat, candidate.model_id, slot.key);
-        const result = await send(candidate, call);
-
-        if (result.kind === "transport") {
-          log({ outcome: "transport", route: route.kind, provider: candidate.provider.slug, slot: slot.label });
-          break;
-        }
-
-        const decision = upstreamDecision(result.status, providerErrorReason(candidate.provider.wire_format, result.text));
-
-        if (decision.action === "success") {return answer(candidate, route, slot, result.text);}
-
-        log({ outcome: decision.reason, route: route.kind, provider: candidate.provider.slug, slot: slot.label, status: result.status });
-        quotaSeen ||= decision.reason === "quota";
-
-        if (decision.action === "next-slot") {
-          if (route.kind === "customer") {return failure(401, "customer_key_refused");}
-          continue;
-        }
-
-        if (decision.action === "reject") {return failure(502, "upstream_rejected");}
-        break;
-      }
-
       // Every model of a provider shares that provider's keys, so one pass over them is enough.
-      exhausted.add(candidate.provider.id);
+      scope.exhausted.add(candidate.provider.id);
     }
 
-    if (allowanceBlocked && !attempted) {return failure(402, "allowance_exhausted");}
-    if (quotaSeen) {return failure(429, "provider_quota");}
+    if (scope.allowanceBlocked) {return failure(402, "allowance_exhausted");}
+    if (scope.customerRefused) {return failure(401, "customer_key_refused");}
+    if (scope.quotaSeen) {return failure(429, "provider_quota");}
 
     return failure(503, "provider_unavailable");
   }
 
-  async function handle(request: Request): Promise<Response> {
-    if (!new URL(request.url).pathname.endsWith(COMPANION_PATH)) {return failure(404, "not_found");}
+  async function listModels(request: Request): Promise<Response> {
+    if (request.method !== "GET") {return failure(405, "method_not_allowed");}
 
+    const who = await authenticate(request);
+
+    if (!who.ok) {return who.response;}
+
+    const ids = [...new Set((await registryCandidates()).map((candidate) => candidate.model_id))];
+
+    return Response.json(
+      { object: "list", data: ids.map((id) => ({ id, object: "model", created: 0, owned_by: "ocade" })) },
+      { headers: NO_STORE },
+    );
+  }
+
+  async function handle(request: Request): Promise<Response> {
+    const path = new URL(request.url).pathname;
+
+    if (path.endsWith(MODELS_PATH)) {return listModels(request);}
+    if (!path.endsWith(COMPANION_PATH)) {return failure(404, "not_found");}
     if (request.method !== "POST") {return failure(405, "method_not_allowed");}
 
     const who = await authenticate(request);
@@ -373,16 +471,10 @@ export function createCompanionHandler(deps: CompanionDeps): (request: Request) 
 
     if (!chat.ok) {return chat.response;}
 
-    const key = await customerKey(who.value);
-    const route: Route = key === null ? { kind: "company" } : { kind: "customer", key };
+    const candidates = await registryCandidates();
+    const keys = await customerKeys(who.value, candidates);
 
-    // A BYOK key may only reach Google, so the customer route is restricted to the Gemini host.
-    const candidates = (await registryCandidates()).filter((candidate) =>
-      route.kind === "company" ||
-      (candidate.provider.wire_format === "google_gemini" && new URL(candidate.provider.base_url).hostname === GOOGLE_HOST)
-    );
-
-    return forward(chat.value, who.value, candidates, route);
+    return forward(chat.value, who.value, candidates, keys);
   }
 
   return async (request) => {

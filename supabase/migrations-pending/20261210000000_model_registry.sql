@@ -105,3 +105,93 @@ grant select on public.ai_customer_provider_keys to service_role;
 
 comment on view public.ai_customer_provider_keys is
   'Customer key metadata only. Never exposes vault_secret_id or any key value.';
+
+-- ---------------------------------------------------------------------------
+-- Customer keys (BYOK). The key value enters Vault here and leaves Vault only through
+-- ocade_read_registry_provider_key, which the companion calls server-side. Every function
+-- is revoked from PUBLIC, anon and authenticated, then granted to service_role alone.
+-- ---------------------------------------------------------------------------
+
+create function public.ocade_read_registry_provider_key(p_user_id uuid, p_provider_id uuid) returns text
+language sql stable security definer set search_path = '' as $$
+  select s.decrypted_secret
+    from public.ai_provider_keys k
+    join vault.decrypted_secrets s on s.id = k.vault_secret_id
+   where k.owner = 'customer'
+     and k.user_id = p_user_id
+     and k.provider_id = p_provider_id
+     and k.status in ('pending', 'active');
+$$;
+
+create function public.ocade_save_registry_provider_key(p_user_id uuid, p_provider_id uuid, p_key text)
+returns void
+language plpgsql security definer set search_path = '' as $$
+declare new_secret_id uuid;
+begin
+  if p_key is null or p_key !~ '^[A-Za-z0-9_-]{20,256}$' then
+    raise exception 'Invalid credential format' using errcode = 'check_violation';
+  end if;
+  if not exists (select 1 from public.ai_providers as p where p.id = p_provider_id and p.enabled) then
+    raise exception 'Unknown provider' using errcode = 'foreign_key_violation';
+  end if;
+
+  new_secret_id := vault.create_secret(p_key, null, 'OCADE customer provider key', null);
+
+  -- Re-saving replaces the live row. The trigger below deletes the Vault secret it no longer points at.
+  insert into public.ai_provider_keys (provider_id, owner, user_id, key_last4, vault_secret_id, status)
+  values (p_provider_id, 'customer', p_user_id, right(p_key, 4), new_secret_id, 'pending')
+  on conflict (provider_id, user_id) where owner = 'customer' and status <> 'revoked'
+  do update set vault_secret_id = excluded.vault_secret_id,
+                key_last4 = excluded.key_last4,
+                status = 'pending',
+                validated_at = null,
+                rotated_at = now();
+end;
+$$;
+
+create function public.ocade_revoke_registry_provider_key(p_user_id uuid, p_provider_id uuid)
+returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare revoked_rows integer;
+begin
+  update public.ai_provider_keys
+     set status = 'revoked'
+   where owner = 'customer' and user_id = p_user_id and provider_id = p_provider_id
+     and status <> 'revoked';
+  get diagnostics revoked_rows = row_count;
+
+  return revoked_rows > 0;
+end;
+$$;
+
+-- Vault secrets are deleted when their row is deleted, re-pointed, or revoked, so none are orphaned.
+create function public.ocade_cleanup_registry_key_secret() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    delete from vault.secrets where id = old.vault_secret_id;
+    return old;
+  end if;
+
+  if old.vault_secret_id is not null
+     and (new.vault_secret_id is distinct from old.vault_secret_id
+          or (new.status = 'revoked' and old.status <> 'revoked')) then
+    delete from vault.secrets where id = old.vault_secret_id;
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger ai_provider_keys_cleanup_secret
+  after update of vault_secret_id, status or delete on public.ai_provider_keys
+  for each row execute function public.ocade_cleanup_registry_key_secret();
+
+revoke all on function public.ocade_read_registry_provider_key(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.ocade_save_registry_provider_key(uuid, uuid, text) from public, anon, authenticated;
+revoke all on function public.ocade_revoke_registry_provider_key(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.ocade_cleanup_registry_key_secret() from public, anon, authenticated;
+
+grant execute on function public.ocade_read_registry_provider_key(uuid, uuid) to service_role;
+grant execute on function public.ocade_save_registry_provider_key(uuid, uuid, text) to service_role;
+grant execute on function public.ocade_revoke_registry_provider_key(uuid, uuid) to service_role;
