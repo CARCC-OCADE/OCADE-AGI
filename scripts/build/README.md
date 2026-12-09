@@ -361,6 +361,10 @@ explicit, so temporary HOME isolation cannot hide an initialized toolchain.
 General CI setup exports that compiler environment to later steps. Desktop
 preparation keeps it child-scoped and records native cache identity there.
 Warm OpenSSL reuse validates both static libraries and its development header.
+When the Visual Studio Build Tools must be downloaded, the entrypoint reports free
+space first. It asks for confirmation only when a console can answer. The PM path
+(`setup-ocade.ps1` and the installer) redirects stdin, so it reports and continues.
+`-AssumeYes` confirms without asking, and the GitHub Actions setup passes it.
 
 ## Runnable agent assembly
 

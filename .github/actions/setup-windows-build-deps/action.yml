@@ -18,4 +18,5 @@ runs:
         & "$env:_WINDOWS_BUILD_ACTION/../../../scripts/build/windows-deps.ps1" `
           -StateRoot "$env:RUNNER_TEMP/windows-build-deps" `
           -OpenSSLRoot 'C:\vcpkg' `
+          -AssumeYes `
           -GithubEnv $env:GITHUB_ENV -GithubPath $env:GITHUB_PATH

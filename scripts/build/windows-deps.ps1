@@ -4,14 +4,16 @@ param(
     [string]$OpenSSLRoot,
     [string]$EnvironmentFile,
     [string]$GithubEnv,
-    [string]$GithubPath
+    [string]$GithubPath,
+    # Confirms the Visual Studio Build Tools download without asking. CI sets it.
+    [switch]$AssumeYes
 )
 $ErrorActionPreference = 'Stop'
 
 $before = @{}
 Get-ChildItem Env: | ForEach-Object { $before[$_.Name] = $_.Value }
 . (Join-Path $PSScriptRoot '..\windows-build-deps.ps1')
-Initialize-OcadeArm64BuildTools -StateRoot $StateRoot -OpenSSLRoot $OpenSSLRoot
+Initialize-OcadeArm64BuildTools -StateRoot $StateRoot -OpenSSLRoot $OpenSSLRoot -AssumeYes:$AssumeYes
 
 $after = @{}
 Get-ChildItem Env: | ForEach-Object { $after[$_.Name] = $_.Value }
