@@ -76,7 +76,7 @@ CONTROLS: dict[Action, Control] = {
         "Stop the running task now. New tasks wait until you press Resume."),
     Action.PAUSE: Control(
         Action.PAUSE, "Pause", "p",
-        "Hold approval requests. The agent waits until you resume."),
+        "Hold approval requests until you resume. New tasks can still start."),
     Action.RESUME: Control(
         Action.RESUME, "Resume", "r",
         "Send held approvals and accept new tasks again."),
