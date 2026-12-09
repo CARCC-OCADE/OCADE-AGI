@@ -38,6 +38,9 @@ def backend(home, tmp_path):
     proc = subprocess.Popen([sys.executable, "-c", _BACKEND, str(home), str(tmp_path / "go")], cwd=_REPO,
                             env={**os.environ, "PYTHONPATH": str(_REPO), "OCADE_HOME": str(home)})
     yield proc, tmp_path
+    # Release both gates: a test that never reached the apply leaves the child waiting for ``go``, and
+    # waiting that out here would race this teardown's own 60 s timeout.
+    (tmp_path / "go").write_text("", encoding="utf-8")
     (tmp_path / "stop").write_text("", encoding="utf-8")
     proc.wait(timeout=60)
 
