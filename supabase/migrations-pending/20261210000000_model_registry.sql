@@ -27,11 +27,15 @@ create table public.ai_providers (
     check (slug ~ '^[a-z][a-z0-9-]{1,39}$'),
   wire_format text not null
     check (wire_format in ('openai_compatible', 'google_gemini', 'anthropic_messages')),
+  -- The last host label must start with a letter. That refuses IP literals in every form the
+  -- fetcher's URL parser reads as IPv4 (169.254.169.254, 127.1, 2130706433, 0x7f000001, 0177.0.0.1)
+  -- and bracketed IPv6 (no '[' is allowed). No real TLD starts with a digit.
   base_url text not null
-    check (base_url ~ '^https://[a-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$'),
-  -- Env prefix only. Refuses SUPABASE_* so a row can never name the service-role key.
+    check (base_url ~ '^https://([a-z0-9-]+\.)*[a-z][a-z0-9-]*(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$'),
+  -- Env prefix only. Refuses any name starting with SUPABASE, so a row can never name the
+  -- service-role key (bare SUPABASE included).
   key_secret_name text not null
-    check (key_secret_name ~ '^[A-Z][A-Z0-9_]{2,60}$' and key_secret_name !~ '^SUPABASE_'),
+    check (key_secret_name ~ '^[A-Z][A-Z0-9_]{2,60}$' and key_secret_name !~ '^SUPABASE'),
   enabled boolean not null default true,
   priority integer not null default 0,
   created_at timestamptz not null default now()
