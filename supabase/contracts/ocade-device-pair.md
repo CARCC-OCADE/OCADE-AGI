@@ -95,8 +95,9 @@ contains the code, the token or the request body.
 2. For companion mode only, it generates a token: 32 random bytes from `crypto.getRandomValues`,
    base64url without padding.
 3. It computes `code_hash = sha256(code)`, `source_hash = sha256("pair-source:" + client address)`,
-   and for companion mode `token_hash = sha256(token)`. The client address comes from the first entry
-   of `x-forwarded-for`, or `unknown`. The raw address is never stored.
+   and for companion mode `token_hash = sha256(token)`. The client address is the LAST entry of
+   `x-forwarded-for` (the one the trusted proxy appends), or `unknown`. Earlier entries are client-supplied
+   and are ignored. The raw address is never stored.
 4. It calls the RPC for its mode with the service key. Each RPC runs in one transaction.
    - `ocade_bind_device_pairing` (browser mode). If the source is over its limit, it returns
      `too_many_attempts`. It locks the live, unexpired code by hash. A miss counts as a failure and
@@ -133,6 +134,9 @@ the next time its account issues a code. Completed rows are never removed by thi
 - The per-source counter allows 10 failed attempts per source per 10-minute window, counted across
   both modes. The 11th attempt in that window gets 429 until the window ends. A success does not reset
   the counter.
+- A global counter allows 50 failed attempts across all sources per 10-minute window. Once it is full,
+  every source gets 429 until the window ends. It stops a client from rotating source addresses to
+  reset the per-source counter.
 - Per-code lockout (5 failures per code, as the old README said) is **not** implemented. The companion
   and the browser send only the six digits, so a wrong guess cannot be attributed to a particular code.
   The per-source counter is the enforced limit in its place.

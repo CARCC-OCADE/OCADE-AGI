@@ -119,8 +119,13 @@ GRANT EXECUTE ON FUNCTION public.ocade_issue_device_pairing_code() TO authentica
 
 -- 6. Per-source limit helpers (service role only) -----------------------------------------------
 
--- True while the source has 10 or more failures in its current 10-minute window. Locks the
--- counter row, so concurrent guesses from one source are counted one after another.
+-- Two counters per 10-minute window: each source may fail 10 times, and all sources together may
+-- fail 50 times. The global counter is one row keyed by sha256('pair-global'). A source key is
+-- sha256('pair-source:' || address), so the two keys cannot collide. The global cap stops a client
+-- from rotating addresses to get fresh per-source counters.
+--
+-- True while either counter is at its limit. Locks the counter rows, so concurrent guesses are
+-- counted one after another.
 CREATE OR REPLACE FUNCTION public.ocade_pairing_source_blocked(p_source_hash text)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -128,11 +133,17 @@ SECURITY INVOKER
 SET search_path TO ''
 AS $$
 DECLARE
-  v public.jarvis_pairing_attempts%ROWTYPE;
+  v_global text := encode(sha256(convert_to('pair-global', 'UTF8')), 'hex');
+  v_source public.jarvis_pairing_attempts%ROWTYPE;
+  v_all public.jarvis_pairing_attempts%ROWTYPE;
 BEGIN
+  -- Counter rows whose window has ended are no longer counted, so they are removed.
   DELETE FROM public.jarvis_pairing_attempts WHERE window_started_at < now() - INTERVAL '1 day';
-  SELECT * INTO v FROM public.jarvis_pairing_attempts WHERE source_hash = p_source_hash FOR UPDATE;
-  RETURN FOUND AND v.window_started_at > now() - INTERVAL '10 minutes' AND v.failed >= 10;
+
+  SELECT * INTO v_source FROM public.jarvis_pairing_attempts WHERE source_hash = p_source_hash FOR UPDATE;
+  SELECT * INTO v_all FROM public.jarvis_pairing_attempts WHERE source_hash = v_global FOR UPDATE;
+
+  RETURN COALESCE(v_source.failed, 0) >= 10 OR COALESCE(v_all.failed, 0) >= 50;
 END;
 $$;
 
@@ -142,13 +153,17 @@ LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path TO ''
 AS $$
+DECLARE
+  v_key text;
 BEGIN
-  INSERT INTO public.jarvis_pairing_attempts AS a (source_hash, failed, window_started_at)
-  VALUES (p_source_hash, 1, now())
-  ON CONFLICT (source_hash) DO UPDATE SET
-    failed = CASE WHEN a.window_started_at > now() - INTERVAL '10 minutes' THEN a.failed + 1 ELSE 1 END,
-    window_started_at = CASE WHEN a.window_started_at > now() - INTERVAL '10 minutes'
-      THEN a.window_started_at ELSE now() END;
+  FOREACH v_key IN ARRAY ARRAY[p_source_hash, encode(sha256(convert_to('pair-global', 'UTF8')), 'hex')] LOOP
+    INSERT INTO public.jarvis_pairing_attempts AS a (source_hash, failed, window_started_at)
+    VALUES (v_key, 1, now())
+    ON CONFLICT (source_hash) DO UPDATE SET
+      failed = CASE WHEN a.window_started_at > now() - INTERVAL '10 minutes' THEN a.failed + 1 ELSE 1 END,
+      window_started_at = CASE WHEN a.window_started_at > now() - INTERVAL '10 minutes'
+        THEN a.window_started_at ELSE now() END;
+  END LOOP;
 END;
 $$;
 
