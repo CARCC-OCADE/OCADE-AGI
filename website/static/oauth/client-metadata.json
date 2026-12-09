@@ -1,8 +1,8 @@
 {
-  "client_id": "https://carcc.github.io/ocade-agent/docs/oauth/client-metadata.json",
+  "client_id": "https://carcc.github.io/ocade/docs/oauth/client-metadata.json",
   "client_name": "OCADE",
   "client_uri": "https://ocade-agent.carcc.com",
-  "logo_uri": "https://carcc.github.io/ocade-agent/docs/img/logo.png",
+  "logo_uri": "https://carcc.github.io/ocade/docs/img/logo.png",
   "application_type": "native",
   "grant_types": ["authorization_code", "refresh_token"],
   "response_types": ["code"],
