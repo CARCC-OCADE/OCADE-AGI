@@ -24,6 +24,7 @@ from companion.home import companion_dir
 from companion.installer import engine_on_path, plan_install, run_install
 from companion.pairing import PairingClient, enroll, load_device
 from companion.permissions import KillSwitch
+from companion.private_files import create_private
 from companion.redact import RedactingFilter
 from companion.token_store import TokenStore
 from companion.tray_mode import TrayMode, load_tray_mode, save_tray_mode
@@ -34,7 +35,7 @@ DEFAULT_DEVICE_NAME = "ocade-companion"
 
 
 def _configure_logging(directory: Path) -> None:
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    create_private(directory / LOG_FILE)  # before FileHandler opens it: the log holds task text
     handler = logging.FileHandler(directory / LOG_FILE, encoding="utf-8")
     handler.addFilter(RedactingFilter())
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))

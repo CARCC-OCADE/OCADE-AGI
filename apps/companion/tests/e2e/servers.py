@@ -13,14 +13,33 @@ Responses are plain HTTP/1.0 with ``Connection: close``, so the SSE body ends wh
 
 import json
 import secrets
+import ssl
+import subprocess
 import threading
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
 TASKS_PREFIX = "/functions/v1/ocade-device-tasks"
 PAIR_PATH = "/functions/v1/ocade-device-pair"
+
+
+def make_loopback_tls(directory: Path) -> tuple[ssl.SSLContext, Path]:
+    """A self-signed certificate for 127.0.0.1, written under ``directory``.
+
+    The companion requires https for Supabase, so the device-tasks double serves https. The client side
+    trusts the certificate by pointing ``SSL_CERT_FILE`` at the returned path (httpx reads it by default).
+    """
+    cert, key = directory / "device-tasks-cert.pem", directory / "device-tasks-key.pem"
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(key), "-out", str(cert),
+         "-days", "2", "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1"],
+        check=True, capture_output=True)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    return context, cert
 
 # Same transitions the contract and LocalFileTaskQueue enforce.
 TRANSITIONS = {
@@ -39,10 +58,14 @@ class _Server(ThreadingHTTPServer):
 class _BaseServer:
     """Owns a ThreadingHTTPServer on 127.0.0.1:<ephemeral> and runs it on a daemon thread."""
 
-    def __init__(self, handler: type[BaseHTTPRequestHandler]) -> None:
+    def __init__(self, handler: type[BaseHTTPRequestHandler], tls: ssl.SSLContext | None = None) -> None:
         self._httpd = _Server(("127.0.0.1", 0), handler)
+        scheme = "http"
+        if tls is not None:
+            self._httpd.socket = tls.wrap_socket(self._httpd.socket, server_side=True)
+            scheme = "https"
         self._httpd.owner = self  # type: ignore[attr-defined]
-        self.base_url = f"http://127.0.0.1:{self._httpd.server_address[1]}"
+        self.base_url = f"{scheme}://127.0.0.1:{self._httpd.server_address[1]}"
         self._thread = threading.Thread(target=self._httpd.serve_forever, name="mock-server", daemon=True)
 
     def start(self) -> None:
@@ -85,14 +108,15 @@ class TaskRow:
 class MockDeviceTasks(_BaseServer):
     """The website side of the device protocol: issues pairing codes, queues tasks, records status."""
 
-    def __init__(self, *, publishable_key: str, pairing_code: str) -> None:
-        super().__init__(_DeviceTasksHandler)
+    def __init__(self, *, publishable_key: str, pairing_code: str, tls: ssl.SSLContext) -> None:
+        super().__init__(_DeviceTasksHandler, tls=tls)
         self.publishable_key = publishable_key
         self._lock = threading.Lock()
         self._codes = {pairing_code}  # single use, like the real function
         self._tokens: dict[str, str] = {}  # token -> device id
         self.tasks: dict[str, TaskRow] = {}
         self.refused_transitions: list[tuple[str, str]] = []
+        self.progress: dict[str, list[tuple[int, str, str]]] = {}  # task id -> (seq, kind, text), in arrival order
 
     # called from handler threads
     def pair(self, code: str, device_name: str) -> dict[str, str] | None:
@@ -153,6 +177,20 @@ class MockDeviceTasks(_BaseServer):
             row.history.append(status)
             return 200, {"id": task_id, "status": status}
 
+    def record_progress(self, task_id: str, seq: int, kind: str, text: str) -> tuple[int, dict[str, str]]:
+        with self._lock:
+            row = self.tasks.get(task_id)
+            if row is None:
+                return 404, {"error": "not_found"}
+            if row.status in STICKY:
+                return 409, {"error": "status_locked"}
+            if row.status not in ("claimed", "running"):
+                return 409, {"error": "invalid_status"}
+            events = self.progress.setdefault(task_id, [])
+            if not any(s == seq for s, _, _ in events):
+                events.append((seq, kind, text))
+            return 200, {"ok": "true"}
+
 
 class _DeviceTasksHandler(BaseHTTPRequestHandler):
     server: _Server
@@ -174,6 +212,8 @@ class _DeviceTasksHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == PAIR_PATH:
             return self._pair()
+        if path == TASKS_PREFIX + "/progress":
+            return self._progress()
         if not path.startswith(TASKS_PREFIX + "/tasks/") or not path.endswith("/claim"):
             return _send_json(self, 404, {"error": "not_found"})
         if self._device() is None:
@@ -189,6 +229,14 @@ class _DeviceTasksHandler(BaseHTTPRequestHandler):
         if self._device() is None:
             return _send_json(self, 401, {"error": "unauthorized"})
         return _send_json(self, 200, {"tasks": self.owner.list_queued()})
+
+    def _progress(self) -> None:
+        if self._device() is None:
+            return _send_json(self, 401, {"error": "unauthorized"})
+        body = _read_json(self) or {}
+        status, payload = self.owner.record_progress(
+            str(body.get("task_id", "")), int(body.get("seq", 0)), str(body.get("kind", "")), str(body.get("text", "")))
+        return _send_json(self, status, payload)
 
     def do_PATCH(self) -> None:
         path = urlparse(self.path).path

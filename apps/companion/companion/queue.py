@@ -12,7 +12,7 @@ backend.
 """
 
 import json
-import os
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,6 +22,8 @@ from urllib.parse import quote
 import httpx
 
 from companion.errors import QueueError, StatusLocked
+from companion.private_files import write_private_text
+from companion.urls import require_https
 
 QUEUED = "queued"
 CLAIMED = "claimed"
@@ -43,6 +45,9 @@ PROGRESS_KINDS = frozenset({"tool", "message", "status"})
 PROGRESS_OPEN_STATUSES = frozenset({CLAIMED, RUNNING})
 # The server's bound on one progress event (contract: ocade-device-tasks). The relay sends at most 500.
 MAX_PROGRESS_TEXT = 2000
+MAX_PROMPT_CHARS = 20_000
+MAX_QUEUED_TASKS = 100
+TASK_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")  # UUIDs from Supabase, short ids locally
 
 
 @dataclass(frozen=True)
@@ -59,6 +64,8 @@ class Task:
         created = raw.get("created_at", "")
         if not all(isinstance(v, str) and v for v in (task_id, capability, prompt)) or not isinstance(created, str):
             raise QueueError("task record is malformed")
+        if not TASK_ID_PATTERN.fullmatch(task_id):
+            raise QueueError("task id is malformed")
         return cls(id=task_id, capability=capability, prompt=prompt, created_at=created)
 
 
@@ -102,7 +109,13 @@ class LocalFileTaskQueue(TaskQueue):
 
     def add_task(self, task_id: str, capability: str, prompt: str) -> None:
         """Queue a task (what the web app would do on the Supabase side)."""
+        if not TASK_ID_PATTERN.fullmatch(task_id):
+            raise QueueError("task id is malformed")
+        if len(prompt) > MAX_PROMPT_CHARS:
+            raise QueueError(f"prompt is longer than {MAX_PROMPT_CHARS} characters")
         data = self._read()
+        if sum(1 for row in data["tasks"] if row.get("status") == QUEUED) >= MAX_QUEUED_TASKS:
+            raise QueueError(f"the queue already holds {MAX_QUEUED_TASKS} queued tasks")
         data["tasks"].append({
             "id": task_id, "capability": capability, "prompt": prompt,
             "created_at": str(len(data["tasks"])), "status": QUEUED, "reason": "",
@@ -122,7 +135,8 @@ class LocalFileTaskQueue(TaskQueue):
         return None
 
     def list_queued(self) -> list[Task]:
-        return [Task.from_mapping(row) for row in self._read()["tasks"] if row.get("status") == QUEUED]
+        rows = [row for row in self._read()["tasks"] if row.get("status") == QUEUED]
+        return [Task.from_mapping(row) for row in rows[:MAX_QUEUED_TASKS]]
 
     def claim(self, task_id: str) -> bool:
         data = self._read()
@@ -189,16 +203,14 @@ class LocalFileTaskQueue(TaskQueue):
         return data
 
     def _write(self, data: dict[str, Any]) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self._path.with_name(self._path.name + ".tmp")
-        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        os.replace(tmp, self._path)
+        write_private_text(self._path, json.dumps(data, indent=2))
 
 
 class SupabaseTaskQueue(TaskQueue):
     """Calls ``ocade-device-tasks``. The device token is sent only in the Authorization header."""
 
     def __init__(self, *, base_url: str, publishable_key: str, device_token: str, http: httpx.Client) -> None:
+        require_https(base_url, "supabase_url")
         self._base = base_url.rstrip("/") + "/functions/v1/ocade-device-tasks"
         self._headers = {"apikey": publishable_key, "Authorization": f"Bearer {device_token}"}
         self._http = http
@@ -210,7 +222,7 @@ class SupabaseTaskQueue(TaskQueue):
         rows = _json_object(response).get("tasks")
         if not isinstance(rows, list):
             raise QueueError("task list has the wrong shape")
-        return [Task.from_mapping(row) for row in rows if isinstance(row, dict)]
+        return [Task.from_mapping(row) for row in rows[:MAX_QUEUED_TASKS] if isinstance(row, dict)]
 
     def claim(self, task_id: str) -> bool:
         response = self._http.post(self._task_url(task_id) + "/claim", headers=self._headers)

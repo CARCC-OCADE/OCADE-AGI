@@ -17,6 +17,7 @@ from urllib.parse import quote
 import httpx
 
 from companion.errors import EngineError
+from companion.urls import require_engine_url
 
 logger = logging.getLogger("ocade.companion.engine")
 
@@ -27,6 +28,7 @@ _STREAM_TIMEOUT = httpx.Timeout(10.0, read=60.0)
 
 class EngineClient:
     def __init__(self, *, base_url: str, api_key: str, http: httpx.Client) -> None:
+        require_engine_url(base_url)
         self._base = base_url.rstrip("/")
         self._api_key = api_key
         self._http = http

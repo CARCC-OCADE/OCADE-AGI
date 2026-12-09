@@ -16,7 +16,7 @@ from keyring.backend import KeyringBackend
 from keyring.errors import NoKeyringError, PasswordDeleteError
 
 from companion.engine import EngineClient
-from companion.permissions import CapabilityPolicy, KillSwitch, PermissionGate
+from companion.permissions import ApprovalPolicy, CapabilityPolicy, KillSwitch, PermissionGate
 from companion.queue import LocalFileTaskQueue
 from companion.relay import TaskRelay
 
@@ -65,6 +65,8 @@ class FakeEngine:
         self.start_status = 202
         self.started: list[dict[str, Any]] = []
         self.stopped: list[str] = []
+        self.stop_failures = 0  # the next N stop calls answer 500
+        self.stop_attempts = 0
         self.approvals: list[dict[str, Any]] = []
         self.requests: list[httpx.Request] = []
         self.event_ids: list[str] = []
@@ -91,6 +93,10 @@ class FakeEngine:
             if action == "events" and method == "GET":
                 return self._events(run_id, request)
             if action == "stop" and method == "POST":
+                self.stop_attempts += 1
+                if self.stop_failures:
+                    self.stop_failures -= 1
+                    return httpx.Response(500, json={"error": "stop failed"})
                 self.stopped.append(run_id)
                 return httpx.Response(200, json={"run_id": run_id, "status": "stopping"})
             if action == "approval" and method == "POST":
@@ -148,14 +154,15 @@ def make_harness(
     *,
     engine: FakeEngine | None = None,
     capabilities: frozenset[str] = frozenset({"chat.run"}),
+    approved_commands: frozenset[str] = frozenset(),
     queue: LocalFileTaskQueue | None = None,
     sleep: Callable[[float], object] | None = None,
 ) -> Harness:
     engine = engine or FakeEngine()
     kill = KillSwitch(directory)
-    gate = PermissionGate(CapabilityPolicy(capabilities), kill)
+    gate = PermissionGate(CapabilityPolicy(capabilities), kill, ApprovalPolicy(approved_commands))
     http = httpx.Client(transport=httpx.MockTransport(engine.handler))
-    client = EngineClient(base_url="http://engine.test", api_key=engine.key, http=http)
+    client = EngineClient(base_url="https://engine.test", api_key=engine.key, http=http)
     tasks = queue or LocalFileTaskQueue(directory / "tasks.json")
     sleeps: list[float] = []
     relay = TaskRelay(queue=tasks, engine=client, gate=gate, sleep=sleep or sleeps.append)
@@ -166,9 +173,15 @@ def status_of(queue: LocalFileTaskQueue, task_id: str) -> str | None:
     return queue.status_of(task_id)
 
 
-def approval_event(request_id: str = "req-1", seq: int = 1) -> dict[str, Any]:
-    return {"event": "approval.request", "request_id": request_id, "seq": seq,
-            "choices": ["once", "deny"], "description": "run a command"}
+def approval_event(request_id: str = "req-1", seq: int = 1, *, command: str = "ls",
+                   smart_denied: bool = False, choices: list[str] | None = None) -> dict[str, Any]:
+    """An ``approval.request`` shaped like the engine's (gateway/platforms/api_server.py)."""
+    event: dict[str, Any] = {"event": "approval.request", "request_id": request_id, "seq": seq,
+                             "choices": ["once", "deny"] if choices is None else choices,
+                             "command": command, "description": "run a command"}
+    if smart_denied:
+        event["smart_denied"] = True
+    return event
 
 
 def terminal_event(name: str = "run.completed", seq: int = 9) -> dict[str, Any]:
