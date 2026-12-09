@@ -1,0 +1,79 @@
+# Companion matrix: tests and build dry-run on Linux, Windows and macOS hosted runners.
+# Covers: unit and behaviour tests, build script dry-run, artifact upload.
+# NOT covered here: interactive desktop control, signed installers, notarization.
+# Real-machine tests: docs/companion-real-machine-tests.md
+name: companion-matrix
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  companion:
+    name: companion (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Skip when companion package absent
+        id: gate
+        shell: bash
+        run: |
+          if [ -f apps/companion/pyproject.toml ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "apps/companion not found; skipping."
+          fi
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        if: steps.gate.outputs.present == 'true'
+        with:
+          python-version: "3.11"
+
+      - name: Install test dependencies
+        if: steps.gate.outputs.present == 'true'
+        shell: bash
+        working-directory: apps/companion
+        run: |
+          python -m venv .venv
+          if [ -f .venv/Scripts/python.exe ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi
+          "$PY" -m pip install --upgrade pip
+          "$PY" -m pip install -e . pytest
+
+      - name: Run companion tests
+        if: steps.gate.outputs.present == 'true'
+        shell: bash
+        working-directory: apps/companion
+        run: |
+          if [ -f .venv/Scripts/python.exe ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi
+          "$PY" -m pytest tests -q
+
+      - name: Build dry-run
+        if: steps.gate.outputs.present == 'true'
+        shell: bash
+        working-directory: apps/companion
+        run: |
+          if [ -f build.py ]; then
+            if [ -f .venv/Scripts/python.exe ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi
+            "$PY" build.py --dry-run
+          else
+            echo "build.py not present; build dry-run skipped."
+          fi
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: steps.gate.outputs.present == 'true'
+        with:
+          name: companion-${{ matrix.os }}
+          path: apps/companion/dist
+          if-no-files-found: ignore
+          retention-days: 7
