@@ -10,7 +10,7 @@ import pytest
 from companion.errors import PairingRejected, QueueError, StatusLocked
 from companion.pairing import PairingClient
 from companion.queue import SupabaseTaskQueue
-from fake_cloud import CODE_TTL_SECONDS, PUBLISHABLE_KEY, FakeCloud, cloud, pair_device  # cloud: fixture
+from fake_cloud import CODE_TTL_SECONDS, PUBLISHABLE_KEY, FakeCloud, pair_device
 
 
 def _http() -> httpx.Client:

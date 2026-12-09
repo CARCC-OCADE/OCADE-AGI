@@ -14,13 +14,13 @@ import re
 import secrets
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 from urllib.parse import unquote, urlsplit
-
-import pytest
 
 PUBLISHABLE_KEY = "sb_publishable_contract_test_key"
 PAIR_PATH = "/functions/v1/ocade-device-pair"
@@ -39,7 +39,7 @@ DEVICE_TRANSITIONS: dict[str, frozenset[str]] = {
 }
 PLATFORMS = frozenset({"linux", "macos", "windows"})
 _CODE = re.compile(r"[0-9]{6}")
-_EPOCH = datetime(2026, 12, 9, 10, 0, 0, tzinfo=timezone.utc)
+_EPOCH = datetime(2026, 12, 9, 10, 0, 0, tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -249,9 +249,9 @@ class _Server(ThreadingHTTPServer):
     allow_reuse_address = True
 
 
-@pytest.fixture
-def cloud():
-    """A running fake cloud on 127.0.0.1 with a clock the test can read."""
+@contextmanager
+def serve_cloud() -> Iterator[FakeCloud]:
+    """Serve a fresh FakeCloud on 127.0.0.1 for the duration of the block."""
     state = FakeCloud()
     server = _Server(("127.0.0.1", 0), _Handler)
     server.cloud = state  # type: ignore[attr-defined]

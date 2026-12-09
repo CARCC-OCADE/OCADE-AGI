@@ -6,12 +6,14 @@ process keyring, then checks that the companion directory really is under tmp_pa
 """
 
 import logging
+from collections.abc import Iterator
 from pathlib import Path
 
 import keyring
 import pytest
 
 from companion.home import companion_dir
+from fake_cloud import FakeCloud, serve_cloud
 from support import MemoryKeyring
 
 
@@ -30,6 +32,13 @@ def _isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         yield tmp_path
     finally:
         keyring.set_keyring(previous)
+
+
+@pytest.fixture
+def cloud() -> Iterator[FakeCloud]:
+    """A running fake cloud on 127.0.0.1 with a clock the test can read."""
+    with serve_cloud() as state:
+        yield state
 
 
 @pytest.fixture
