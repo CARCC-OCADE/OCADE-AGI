@@ -21,8 +21,10 @@ import httpx
 from companion.backoff import Backoff
 from companion.engine import EngineClient
 from companion.errors import EngineError, QueueError, StatusLocked
-from companion.permissions import ApprovalRequest, PermissionGate
-from companion.queue import COMPLETED, DENIED, FAILED, HANDED_OVER, RUNNING, STOPPED, Task, TaskQueue
+from companion.permissions import ApprovalRequest, PermissionGate, Verdict
+from companion.queue import (
+    COMPLETED, DENIED, FAILED, HANDED_OVER, MAX_PROMPT_CHARS, RUNNING, STOPPED, Task, TaskQueue,
+)
 from companion.redact import redact
 
 logger = logging.getLogger("ocade.companion.relay")
@@ -239,6 +241,8 @@ class TaskRelay:
             return
         for task in self._queue.list_queued():
             verdict = self._gate.admit_task(task.capability)
+            if verdict.allowed and len(task.prompt) > MAX_PROMPT_CHARS:
+                verdict = Verdict(False, "prompt_too_long")
             if not verdict.allowed:
                 self._report(task.id, DENIED, verdict.reason)
                 continue

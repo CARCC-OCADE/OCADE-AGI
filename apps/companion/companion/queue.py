@@ -13,6 +13,7 @@ backend.
 
 import json
 import os
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -40,6 +41,9 @@ TRANSITIONS: Mapping[str, frozenset[str]] = {
     RUNNING: frozenset({COMPLETED, FAILED, STOPPED, HANDED_OVER}),
 }
 REPORTABLE_STATUSES = frozenset({RUNNING, COMPLETED, FAILED, DENIED, STOPPED, HANDED_OVER})
+MAX_PROMPT_CHARS = 20_000
+MAX_QUEUED_TASKS = 100
+TASK_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")  # UUIDs from Supabase, short ids locally
 
 
 @dataclass(frozen=True)
@@ -56,6 +60,8 @@ class Task:
         created = raw.get("created_at", "")
         if not all(isinstance(v, str) and v for v in (task_id, capability, prompt)) or not isinstance(created, str):
             raise QueueError("task record is malformed")
+        if not TASK_ID_PATTERN.fullmatch(task_id):
+            raise QueueError("task id is malformed")
         return cls(id=task_id, capability=capability, prompt=prompt, created_at=created)
 
 
@@ -86,7 +92,13 @@ class LocalFileTaskQueue(TaskQueue):
 
     def add_task(self, task_id: str, capability: str, prompt: str) -> None:
         """Queue a task (what the web app would do on the Supabase side)."""
+        if not TASK_ID_PATTERN.fullmatch(task_id):
+            raise QueueError("task id is malformed")
+        if len(prompt) > MAX_PROMPT_CHARS:
+            raise QueueError(f"prompt is longer than {MAX_PROMPT_CHARS} characters")
         data = self._read()
+        if sum(1 for row in data["tasks"] if row.get("status") == QUEUED) >= MAX_QUEUED_TASKS:
+            raise QueueError(f"the queue already holds {MAX_QUEUED_TASKS} queued tasks")
         data["tasks"].append({
             "id": task_id, "capability": capability, "prompt": prompt,
             "created_at": str(len(data["tasks"])), "status": QUEUED, "reason": "",
@@ -106,7 +118,8 @@ class LocalFileTaskQueue(TaskQueue):
         return None
 
     def list_queued(self) -> list[Task]:
-        return [Task.from_mapping(row) for row in self._read()["tasks"] if row.get("status") == QUEUED]
+        rows = [row for row in self._read()["tasks"] if row.get("status") == QUEUED]
+        return [Task.from_mapping(row) for row in rows[:MAX_QUEUED_TASKS]]
 
     def claim(self, task_id: str) -> bool:
         data = self._read()
@@ -168,7 +181,7 @@ class SupabaseTaskQueue(TaskQueue):
         rows = _json_object(response).get("tasks")
         if not isinstance(rows, list):
             raise QueueError("task list has the wrong shape")
-        return [Task.from_mapping(row) for row in rows if isinstance(row, dict)]
+        return [Task.from_mapping(row) for row in rows[:MAX_QUEUED_TASKS] if isinstance(row, dict)]
 
     def claim(self, task_id: str) -> bool:
         response = self._http.post(self._task_url(task_id) + "/claim", headers=self._headers)
