@@ -287,6 +287,14 @@ def test_a_renamed_unit_keeps_the_debt_it_was_renamed_with(tmp_path, capsys):
     assert code == 1 and "carcc_more" in out and "carcc_token" not in out, out
 
 
+def test_a_renamed_copy_beside_its_original_is_new_debt(tmp_path, capsys):
+    # The original keeps its debt; a renamed copy of it is a second catch, not the same one.
+    repo, _ = _repo(tmp_path)
+    base = _commit(repo, {"pkg/a.py": _NOUS_TOKEN})
+    code, out = _verdict(repo, base, {"pkg/a.py": _NOUS_TOKEN + "\n\n" + _CARCC_TOKEN}, capsys)
+    assert code == 1 and "carcc_token" in out and "nous_token" not in out, out
+
+
 def test_a_renamed_env_var_is_the_same_variable_and_a_new_one_is_not(tmp_path, capsys):
     repo, _ = _repo(tmp_path)
     read = 'import os\n\n\ndef timeout():\n    return os.getenv("{}", "15")\n'

@@ -323,22 +323,27 @@ def _spelled_as_base(fm: FileMeasure, renamed: Callable[[str], str]) -> FileMeas
     """``fm`` with each hit's text, unit name and scope renamed the same way, so an old violation
     on a renamed line or in a renamed unit keeps its debt. A unit whose renamed name is already
     taken keeps its own name: two units never merge into one."""
+    names = _unit_names(fm, renamed)
     hits: Counter[Hit] = Counter()
     hit_lines: dict[Hit, list[int]] = {}
     for hit, count in fm.hits.items():
-        key = Hit(hit.rule, renamed(hit.scope), renamed(hit.text))
+        key = Hit(hit.rule, names.get(hit.scope, renamed(hit.scope)), renamed(hit.text))
         hits[key] += count
         hit_lines.setdefault(key, []).extend(fm.hit_lines.get(hit, []))
-    renamed_of = {qual: renamed(qual) for qual in fm.units}
-    taken = Counter(renamed_of.values())
     units: dict[str, Unit] = {}
     for qual, unit in fm.units.items():
-        name = renamed_of[qual]
-        if taken[name] > 1 or (name in fm.units and name != qual):
-            name = qual
-        parent = None if unit.parent is None else renamed(unit.parent)
-        units[name] = replace(unit, qualname=name, parent=parent)
+        parent = None if unit.parent is None else names.get(unit.parent, renamed(unit.parent))
+        units[names[qual]] = replace(unit, qualname=names[qual], parent=parent)
     return replace(fm, hits=hits, hit_lines=hit_lines, units=units)
+
+
+def _unit_names(fm: FileMeasure, renamed: Callable[[str], str]) -> dict[str, str]:
+    """Each unit's name as compared: its renamed name, or its own when that name is another
+    unit's too (a copy beside the original is not the same unit) or another unit's own name."""
+    renamed_of = {qual: renamed(qual) for qual in fm.units}
+    taken = Counter(renamed_of.values())
+    return {qual: qual if taken[name] > 1 or (name in fm.units and name != qual) else name
+            for qual, name in renamed_of.items()}
 
 
 def _shown_names(head: dict[str, FileMeasure], renamed: Callable[[str], str]) -> dict[Key, str]:
