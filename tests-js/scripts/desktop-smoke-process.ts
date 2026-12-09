@@ -162,6 +162,11 @@ function linuxListeningPid(port: number, candidates: NativeProcess[]): number[] 
   const inodes = new Set<string>()
 
   for (const filename of ['/proc/net/tcp', '/proc/net/tcp6']) {
+    // A kernel with IPv6 disabled has no tcp6 table at all; its IPv4 listeners are still in tcp.
+    if (!fs.existsSync(filename)) {
+      continue
+    }
+
     for (const line of fs.readFileSync(filename, 'utf8').split('\n').slice(1)) {
       const fields = line.trim().split(/\s+/)
 
