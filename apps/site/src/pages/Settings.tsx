@@ -5,6 +5,7 @@ import {
   type ProviderKeyRequest,
   type ProviderKeyResponse,
 } from "../lib/contracts";
+import { describeFunctionFailure } from "../lib/function-errors";
 import { formatLastFour } from "../lib/key-mask";
 import { supabase } from "../lib/supabase";
 
@@ -17,10 +18,6 @@ const PROVIDERS: ReadonlyArray<{ id: ProviderKeyId; label: string }> = [
 ];
 
 const MIN_KEY_LENGTH = 8;
-
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : "Something went wrong. Try again.";
-}
 
 export function Settings() {
   const [source, setSource] = useState<ModelSource>("managed");
@@ -48,8 +45,12 @@ export function Settings() {
       { body },
     );
     setBusy(false);
-    if (invokeError || !data) {
-      setError(`The key was not saved. ${invokeError ? messageOf(invokeError) : "No response from the server."}`);
+    if (invokeError) {
+      setError(describeFunctionFailure("Saving the key", FUNCTION_PROVIDER_KEYS, invokeError));
+      return;
+    }
+    if (!data) {
+      setError("The key was not saved. No response from the server.");
       return;
     }
     setSaved(data);

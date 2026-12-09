@@ -1,13 +1,19 @@
 /**
- * Shapes the site relies on from the Supabase backend. Edge functions and the
- * device table are NOT in this repository yet (ocade-account-delete has a README
- * under supabase/functions-pending; ocade-device-pair, ocade-provider-keys and
- * jarvis_devices have none). Everything here is an assumption to be confirmed
- * against those definitions before launch.
+ * Shapes the site relies on from the Supabase backend.
+ *
+ * The edge functions are NOT deployed. Their contracts live under
+ * supabase/functions-pending/ (ocade-account-delete, ocade-device-pair and
+ * ocade-device-tasks each have a README; ocade-provider-keys and jarvis_devices
+ * have none). Until a function is deployed, the site shows a "not connected yet"
+ * state for it (see function-errors.ts).
+ *
+ * Where the site's request or response shape differs from those READMEs, the
+ * difference is noted on the constant or interface below.
  */
 
 export const FUNCTION_ACCOUNT_DELETE = "ocade-account-delete";
 export const FUNCTION_DEVICE_PAIR = "ocade-device-pair";
+export const FUNCTION_DEVICE_TASKS = "ocade-device-tasks";
 export const FUNCTION_PROVIDER_KEYS = "ocade-provider-keys";
 
 export const ACCOUNT_DELETE_CONFIRMATION = "DELETE";
@@ -16,12 +22,47 @@ export interface AccountDeleteRequest {
   confirmation: typeof ACCOUNT_DELETE_CONFIRMATION;
 }
 
+/** Per ocade-account-delete/README.md, a 200 means the auth user is gone. */
+export interface AccountDeleteResponse {
+  deleted: boolean;
+}
+
+/**
+ * MISMATCH with supabase/functions-pending/ocade-device-pair/README.md. That contract
+ * takes `{ code, device_name, platform }` from the companion and returns
+ * `{ device_id, token }`. The site sends only `code` and expects `device`. The
+ * token is a long-lived device credential, so the browser must never receive it.
+ * Confirm the contract before this call ships.
+ */
 export interface DevicePairRequest {
   code: string;
 }
 
 export interface DevicePairResponse {
   device: { id: string; name: string };
+}
+
+/**
+ * UNCONFIRMED web-side shapes. ocade-device-tasks/README.md defines only the device
+ * API (device-token auth: GET /tasks, POST /tasks/{id}/claim, PATCH /tasks/{id}).
+ * It defines no browser-side start, control or stream endpoint, so these bodies are
+ * a placeholder for the function owner to confirm or replace.
+ */
+export interface TaskStartRequest {
+  action: "start";
+  instruction: string;
+  mode: "standard" | "swarm";
+  runMode: "live" | "background";
+}
+
+export interface TaskControlRequest {
+  action: "control";
+  taskId: string;
+  control: "stop" | "pause" | "resume" | "takeOver";
+}
+
+export interface TaskStartResponse {
+  taskId: string;
 }
 
 export type ProviderKeyId = "anthropic" | "openai" | "openrouter";

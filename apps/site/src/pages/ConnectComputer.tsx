@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { COMPANION_DOWNLOAD_URL } from "../lib/companion";
+import { companionDownload } from "../lib/companion";
 import {
   DEVICE_COLUMNS,
   FUNCTION_DEVICE_PAIR,
@@ -7,12 +7,9 @@ import {
   type DevicePairResponse,
   type JarvisDevice,
 } from "../lib/contracts";
+import { describeFunctionFailure } from "../lib/function-errors";
 import { normalizePairCode } from "../lib/pair-code";
 import { supabase } from "../lib/supabase";
-
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : "Something went wrong. Try again.";
-}
 
 export function ConnectComputer() {
   const [code, setCode] = useState("");
@@ -62,8 +59,12 @@ export function ConnectComputer() {
     });
     setBusy(false);
     setCode("");
-    if (invokeError || !data) {
-      setError(`Pairing failed. ${invokeError ? messageOf(invokeError) : "No device was returned."}`);
+    if (invokeError) {
+      setError(describeFunctionFailure("Pairing", FUNCTION_DEVICE_PAIR, invokeError));
+      return;
+    }
+    if (!data?.device) {
+      setError("Pairing failed. The server did not return a computer. Nothing was changed.");
       return;
     }
     setStatus(`Paired ${data.device.name}.`);
@@ -75,10 +76,13 @@ export function ConnectComputer() {
       <h1>Connect your computer</h1>
       <ol className="steps">
         <li>
-          <a href={COMPANION_DOWNLOAD_URL} download>
+          <a href={companionDownload.url} download>
             Download the OCADE companion
           </a>{" "}
           and install it on the computer you want to use.
+          {companionDownload.published ? null : (
+            <span className="hint"> The installer is not published yet, so this link may not work.</span>
+          )}
         </li>
         <li>Open the companion. It shows a six-digit pairing code.</li>
         <li>Enter that code below.</li>
