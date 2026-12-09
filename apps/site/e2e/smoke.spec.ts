@@ -267,7 +267,10 @@ test.describe("signed in", () => {
     await expect(page.getByText(SIGNED_IN_EMAIL)).toBeVisible();
     await expectEveryFieldLabelled(page);
 
-    const deleteButton = page.getByRole("button", { name: "Delete my account" });
+    await page.getByRole("button", { name: "Delete account" }).click();
+    const dialog = page.getByRole("dialog", { name: "Delete your account?" });
+    await expect(dialog).toBeVisible();
+    const deleteButton = dialog.getByRole("button", { name: "Delete my account" });
     await expect(deleteButton).toBeDisabled();
     await page.getByLabel("Type DELETE to confirm").fill("DELETE");
     await expect(deleteButton).toBeEnabled();
@@ -277,6 +280,26 @@ test.describe("signed in", () => {
     await expect.poll(() => observed.mockedRequests.some((request) => request.url.includes("/functions/v1/ocade-account-delete"))).toBe(true);
     const call = observed.mockedRequests.find((request) => request.url.includes("/functions/v1/ocade-account-delete"));
     expect(call?.body).toEqual({ confirmation: "DELETE" });
+    expectClean(observed);
+  });
+
+  test("every route fits 375px and 1280px without horizontal overflow, and no button says OK or Submit", async ({
+    page,
+  }) => {
+    const observed = await observe(page);
+    const routes = ["/", "/account-settings", "/connect", "/settings", "/task"];
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const route of routes) {
+        await page.goto(route);
+        await expect(page.locator("main#main")).toBeVisible();
+        await expect(page.getByRole("button", { name: /^(ok|submit|proceed)$/i })).toHaveCount(0);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow, `${route} at ${width}px`).toBeLessThanOrEqual(0);
+      }
+    }
     expectClean(observed);
   });
 
