@@ -8,7 +8,7 @@ export const frRedesign: RedesignOverlay = {
   },
   sharedMetrics: {
     sending:
-      'Si vous partagez, OCADE envoie les statistiques à Nous une fois par jour avec un identifiant aléatoire propre à cet agent. Hormis une note unique indiquant que OCADE a été installé, les statistiques d’avant votre accord ne sont jamais envoyées. Modifiez ce choix à tout moment dans les Paramètres.',
+      'Si vous partagez, OCADE envoie les statistiques à CARCC une fois par jour avec un identifiant aléatoire propre à cet agent. Hormis une note unique indiquant que OCADE a été installé, les statistiques d’avant votre accord ne sont jamais envoyées. Modifiez ce choix à tout moment dans les Paramètres.',
     sendDesc:
       'Uniquement des comptages, envoyés une fois par jour avec un identifiant aléatoire pour cet agent. Jamais vos messages, fichiers, chemins ni textes d’erreur.',
     consentBody:
@@ -37,14 +37,14 @@ export const frRedesign: RedesignOverlay = {
     },
     dialog: {
       disconnectBody:
-        'Ce compte sera déconnecté pour tous les agents utilisant le même compte Nous, pas seulement pour cet agent. Vous pourrez le reconnecter à tout moment.',
+        'Ce compte sera déconnecté pour tous les agents utilisant le même compte CARCC, pas seulement pour cet agent. Vous pourrez le reconnecter à tout moment.',
       appSwitch: (name: string) => `L’agent peut utiliser ${name}`,
-      nousLine: 'Les applications Nous suivent votre compte, pas l’agent.',
+      carccLine: 'Les applications CARCC suivent votre compte, pas l’agent.',
       rulesSignIn: 'Connectez-vous pour modifier ce que l’agent peut faire ici.'
     },
     accounts: {
       removeBody:
-        'Ce compte connecté sera retiré pour tous les agents utilisant le même compte Nous, pas seulement pour cet agent. Vos autres comptes restent connectés.'
+        'Ce compte connecté sera retiré pour tous les agents utilisant le même compte CARCC, pas seulement pour cet agent. Vos autres comptes restent connectés.'
     },
     tools: {
       summaryTitle: (name: string) => `Ce que l’agent peut faire avec ${name}`,
@@ -76,7 +76,7 @@ export const frRedesign: RedesignOverlay = {
       remoteFailureHint:
         'Vérifiez l’URL et l’authentification dans les paramètres de la machine, ou passez à la machine locale.',
       cloudDownDescription:
-        'L’agent cloud géré par Nous auquel cette application se connecte renvoie une erreur serveur. Il ne peut pas être redémarré depuis ici — vérifiez son état, passez à la machine locale ou contactez l’assistance.',
+        'L’agent cloud géré par CARCC auquel cette application se connecte renvoie une erreur serveur. Il ne peut pas être redémarré depuis ici — vérifiez son état, passez à la machine locale ou contactez l’assistance.',
       signedInMessage: 'Reconnexion à la machine distante…',
       signInToRemoteGateway: 'Se connecter à la machine distante'
     }
@@ -131,7 +131,7 @@ export const frRedesign: RedesignOverlay = {
   },
   sendDiagnostics: {
     privacyNotice:
-      "Cela téléverse un paquet de débogage vers un stockage interne de Nous, et non vers un service de partage public. Il contient des informations système (système d'exploitation, versions, fournisseur et clés API configurées — jamais les clés elles-mêmes) ainsi que les journaux complets de l'agent, du service OCADE et du Desktop (jusqu'à 512 Ko chacun), susceptibles de contenir des conversations, des résultats d'outils et des chemins de fichiers. Les secrets sont expurgés avant l'envoi. Seuls le personnel de Nous et les modérateurs Discord autorisés peuvent consulter le paquet, qui est automatiquement supprimé après 14 jours."
+      "Cela téléverse un paquet de débogage vers un stockage interne de CARCC, et non vers un service de partage public. Il contient des informations système (système d'exploitation, versions, fournisseur et clés API configurées — jamais les clés elles-mêmes) ainsi que les journaux complets de l'agent, du service OCADE et du Desktop (jusqu'à 512 Ko chacun), susceptibles de contenir des conversations, des résultats d'outils et des chemins de fichiers. Les secrets sont expurgés avant l'envoi. Seuls le personnel de CARCC et les modérateurs Discord autorisés peuvent consulter le paquet, qui est automatiquement supprimé après 14 jours."
   },
   keybinds: {
     categories: {
@@ -765,7 +765,7 @@ export const frRedesign: RedesignOverlay = {
     queueLostDiscardTip:
       "OCADE a redémarré en plein tour et ne peut pas le terminer. Ignorez-le pour que les tours en file d'attente derrière lui s'exécutent.",
     newSessionPlaceholders: [
-      'Sur quoi travaillons-nous ?',
+      'Sur quoi travaillons-carcc ?',
       'Donnez une tâche à l’agent',
       "Qu'avez-vous en tête ?",
       'Décrivez ce dont vous avez besoin',
@@ -894,7 +894,7 @@ export const frRedesign: RedesignOverlay = {
             `L’agent n’a pas pu se connecter à ${provider} pour cette conversation. Réessayez ; si l’échec persiste, vérifiez le fournisseur dans Paramètres.`
         },
         free_tier_model_not_free: {
-          body: 'L’agent utilise le modèle gratuit pour le moment. Connectez-vous avec un compte Nous gratuit pour accéder à plus de modèles.'
+          body: 'L’agent utilise le modèle gratuit pour le moment. Connectez-vous avec un compte CARCC gratuit pour accéder à plus de modèles.'
         },
         launch_credentials_unavailable: {
           body: 'Cette discussion a démarré avec une clé API qui a depuis été modifiée ou supprimée ; votre message n’a donc pas été envoyé. Une discussion ouverte ne passe jamais d’elle-même à une autre clé. Utilisez « Démarrer une nouvelle discussion » pour utiliser votre clé actuelle.'
@@ -1054,13 +1054,13 @@ export const frRedesign: RedesignOverlay = {
   },
   freeTier: {
     unreachableBody:
-      'OCADE n’a pas pu joindre le service Nous pour terminer votre connexion. Vérifiez votre connexion Internet et réessayez. Votre discussion reste disponible.',
+      'OCADE n’a pas pu joindre le service CARCC pour terminer votre connexion. Vérifiez votre connexion Internet et réessayez. Votre discussion reste disponible.',
     setupFailed: {
       locked:
-        'Cette discussion ne peut pas continuer sans connexion. Connectez-vous ou créez un compte Nous gratuit pour poursuivre.'
+        'Cette discussion ne peut pas continuer sans connexion. Connectez-vous ou créez un compte CARCC gratuit pour poursuivre.'
     },
     busyBody: wait =>
-      `OCADE n’a pas pu terminer votre connexion car le service Nous est occupé. Réessayez dans ${wait}. Votre discussion reste disponible entre-temps.`
+      `OCADE n’a pas pu terminer votre connexion car le service CARCC est occupé. Réessayez dans ${wait}. Votre discussion reste disponible entre-temps.`
   },
   zones: {
     closeRunningBody:

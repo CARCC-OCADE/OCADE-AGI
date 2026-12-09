@@ -51,7 +51,7 @@ export const frNotices = {
     sendPrompt: 'Envoyer le message précédent'
   },
   billingBlock: {
-    titleNous: 'Plus de crédits Nous',
+    titleCarcc: 'Plus de crédits CARCC',
     titleProvider: provider => `Plus de crédits — ${provider}`,
     fallbackMessage: 'Votre compte est à court de crédits. Ajoutez-en pour continuer.',
     openBilling: 'Ouvrir la facturation',
