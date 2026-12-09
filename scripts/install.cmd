@@ -16,12 +16,11 @@ echo  OCADE Installer
 echo  Launching PowerShell installer...
 echo.
 
-powershell -ExecutionPolicy ByPass -NoProfile -Command "iex (irm https://ocade.carcc.com/install.ps1)"
+powershell -NoProfile -Command "iex (irm https://ocade.carcc.com/install.ps1)"
 
 if %ERRORLEVEL% NEQ 0 (
     echo.
-    echo  Installation failed. Please try running PowerShell directly:
-    echo    powershell -ExecutionPolicy ByPass -c "iex (irm https://ocade.carcc.com/install.ps1)"
+    echo  Installation failed. Read the error above, fix the cause, and run this installer again.
     echo.
     pause
     exit /b 1

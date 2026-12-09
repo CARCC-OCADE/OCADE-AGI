@@ -59,7 +59,7 @@ def runtime(request, tmp_path, monkeypatch):
     from ocade_cli import auth, ocade_account, ocade_billing
     from tui_gateway import launch_profile_policy, server
 
-    for key in ("OCADE_PORTAL_BASE_URL", "OCADE_PORTAL_BASE_URL", "OCADE_INFERENCE_BASE_URL",
+    for key in ("OCADE_PORTAL_BASE_URL", "OCADE_INFERENCE_BASE_URL",
                 "OCADE_DEV_BILLING_FIXTURE", "OCADE_DEV_SUBSCRIPTION_FIXTURE", "OCADE_DEV_CREDITS_FIXTURE"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(launch_profile_policy, "_snapshot", None)

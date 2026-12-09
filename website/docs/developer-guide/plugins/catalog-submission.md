@@ -195,7 +195,7 @@ the same file. The README at the pinned commit renders there by default, and
    check still has to pass).
 15. **No skins or forks of bundled plugins.** A change to a bundled plugin is a
    PR against `ocade`, not a competing listing, and vendor-lookalike skins
-   are not listed under OCADE branding.
+   are not listed under CARCC branding.
 16. **One listing per plugin lineage.** A fork of a listed community plugin is
    listed only when it is materially different from the original: a different
    transport or architecture, or capability the original lacks and its author
@@ -225,7 +225,7 @@ the same file. The README at the pinned commit renders there by default, and
 18. **Password managers come from their vendor.** A plugin that registers a
    `browser_vault` login backend (`ctx.register_login_backend`) is listed only at
    `tier: verified`, submitted from the password-manager vendor's own repository
-   by that vendor, or at `tier: official` when OCADE maintains it. Community-tier,
+   by that vendor, or at `tier: official` when CARCC maintains it. Community-tier,
    fork and third-party listings of a login backend are declined. OCADE enforces
    the same rule when the plugin loads: a login backend is accepted only from a
    plugin bundled with OCADE or installed from this catalog at `verified` or

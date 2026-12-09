@@ -6,6 +6,7 @@ import {
   PROVIDER_KEY_ENVIRONMENT,
   type ProviderKeySlot,
 } from "./online-models.ts";
+import { settleGenerationPermit } from "./permit-settlement.ts";
 import { ProviderCredentials } from "./provider-credentials.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -157,21 +158,24 @@ Deno.serve((request) => {
     async finalizePermit({ userId, permit }) {
       // One use, charged here the moment the answer is complete. The browser's
       // own finalize then finds it settled; its "release" can no longer refund it.
-      await fetch(`${SUPABASE_URL}/rest/v1/rpc/ocade_finalize_generation_permit`, {
-        method: "POST",
-        headers: {
-          apikey: SUPABASE_SERVICE_ROLE_KEY,
-          "Content-Type": "application/json",
-          ...(!SUPABASE_SERVICE_ROLE_KEY.startsWith("sb_secret_")
-            ? { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` }
-            : {}),
-        },
-        body: JSON.stringify({
-          p_user_id: userId,
-          p_idempotency_key: permit.idempotencyKey,
-          p_cost_hundredths: 100,
-        }),
-      });
+      // The outcome is checked and logged, and an unconfirmed charge is reconciled
+      // before the final event is sent (see permit-settlement.ts).
+      await settleGenerationPermit(
+        { userId, idempotencyKey: permit.idempotencyKey, costHundredths: 100 },
+        (name, body) =>
+          fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+            method: "POST",
+            headers: {
+              apikey: SUPABASE_SERVICE_ROLE_KEY,
+              "Content-Type": "application/json",
+              ...(!SUPABASE_SERVICE_ROLE_KEY.startsWith("sb_secret_")
+                ? { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` }
+                : {}),
+            },
+            body: JSON.stringify(body),
+          }),
+        (fields) => console.log("ocade.permit", JSON.stringify(fields)),
+      );
     },
     async callProvider({ model, body, signal, slot }) {
       const response = await fetch(

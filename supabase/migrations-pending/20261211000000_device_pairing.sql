@@ -30,6 +30,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS jarvis_pairing_codes_live_hash
   ON public.jarvis_pairing_codes (code_hash) WHERE closed_at IS NULL;
 CREATE INDEX IF NOT EXISTS jarvis_pairing_codes_user_idx ON public.jarvis_pairing_codes (user_id);
 CREATE INDEX IF NOT EXISTS jarvis_pairing_codes_device_idx ON public.jarvis_pairing_codes (device_id);
+-- Issue and cleanup scan for expired codes; without this every issue reads the whole table.
+CREATE INDEX IF NOT EXISTS jarvis_pairing_codes_expires_idx ON public.jarvis_pairing_codes (expires_at);
 
 -- 2. Hashed device tokens ----------------------------------------------------------------------
 
@@ -49,6 +51,8 @@ CREATE TABLE IF NOT EXISTS public.jarvis_pairing_attempts (
   CONSTRAINT jarvis_pairing_attempts_source_shape CHECK (source_hash ~ '^[0-9a-f]{64}$'),
   CONSTRAINT jarvis_pairing_attempts_failed_range CHECK (failed >= 0)
 );
+-- Every check prunes rows by window_started_at. Without this index each call scans the table.
+CREATE INDEX IF NOT EXISTS jarvis_pairing_attempts_window_idx ON public.jarvis_pairing_attempts (window_started_at);
 
 -- 4. Row security and grants --------------------------------------------------------------------
 
@@ -81,15 +85,27 @@ BEGIN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = 'insufficient_privilege';
   END IF;
 
-  -- A browser bind that the companion never completed leaves a device row with no token. Its
-  -- code has expired by now, so the row is removed. Devices with a token are never touched.
+  -- Issues for one account run one at a time, so the count below cannot be raced past.
+  PERFORM pg_advisory_xact_lock(hashtextextended('ocade-pair-issue:' || u::text, 0));
+  -- At most 5 codes per account in any 10 minutes. Other accounts are not affected.
+  IF (SELECT count(*) FROM public.jarvis_pairing_codes AS c
+       WHERE c.user_id = u AND c.created_at > now() - INTERVAL '10 minutes') >= 5 THEN
+    RAISE EXCEPTION 'Too many pairing codes issued; wait before issuing another'
+      USING ERRCODE = 'configuration_limit_exceeded';
+  END IF;
+
+  -- A browser bind that the companion never completed leaves a device row with no token. Its code
+  -- is now closed or expired, so the row is removed. Only this account's rows are touched, and
+  -- devices with a token are never touched.
   DELETE FROM public.jarvis_devices AS d
-   WHERE d.id IN (
+   WHERE d.user_id = u
+     AND d.id IN (
            SELECT c.device_id FROM public.jarvis_pairing_codes AS c
-            WHERE c.closed_at IS NULL AND c.expires_at < now() AND c.device_id IS NOT NULL
+            WHERE c.user_id = u AND (c.closed_at IS NOT NULL OR c.expires_at < now())
+              AND c.device_id IS NOT NULL
          )
      AND NOT EXISTS (SELECT 1 FROM public.jarvis_device_tokens AS t WHERE t.device_id = d.id);
-  DELETE FROM public.jarvis_pairing_codes WHERE expires_at < now() - INTERVAL '1 day';
+  DELETE FROM public.jarvis_pairing_codes WHERE user_id = u AND expires_at < now() - INTERVAL '1 day';
   UPDATE public.jarvis_pairing_codes SET closed_at = now() WHERE user_id = u AND closed_at IS NULL;
 
   LOOP
@@ -119,8 +135,15 @@ GRANT EXECUTE ON FUNCTION public.ocade_issue_device_pairing_code() TO authentica
 
 -- 6. Per-source limit helpers (service role only) -----------------------------------------------
 
--- True while the source has 10 or more failures in its current 10-minute window. Locks the
--- counter row, so concurrent guesses from one source are counted one after another.
+-- Two counters per 10-minute window: each source may fail 10 times, and all sources together may
+-- fail 50 times. The global counter is one row keyed by sha256('pair-global'). A source key is
+-- sha256('pair-source:' || address), so the two keys cannot collide. The global cap stops a client
+-- from rotating addresses to get fresh per-source counters.
+--
+-- True while either counter is at its limit. Both counter rows are inserted, then locked, before the
+-- decision is read. A key seen for the first time has no row to lock yet, so the insert is what
+-- makes concurrent callers queue behind one another: a second insert of the same key waits for the
+-- first transaction. Locks are taken in a fixed order (source, then global), so callers cannot deadlock.
 CREATE OR REPLACE FUNCTION public.ocade_pairing_source_blocked(p_source_hash text)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -128,11 +151,20 @@ SECURITY INVOKER
 SET search_path TO ''
 AS $$
 DECLARE
-  v public.jarvis_pairing_attempts%ROWTYPE;
+  v_global text := encode(sha256(convert_to('pair-global', 'UTF8')), 'hex');
+  v_source public.jarvis_pairing_attempts%ROWTYPE;
+  v_all public.jarvis_pairing_attempts%ROWTYPE;
 BEGIN
-  DELETE FROM public.jarvis_pairing_attempts WHERE window_started_at < now() - INTERVAL '1 day';
-  SELECT * INTO v FROM public.jarvis_pairing_attempts WHERE source_hash = p_source_hash FOR UPDATE;
-  RETURN FOUND AND v.window_started_at > now() - INTERVAL '10 minutes' AND v.failed >= 10;
+  -- Counter rows whose window has ended are no longer counted, so they are removed.
+  DELETE FROM public.jarvis_pairing_attempts WHERE window_started_at < now() - INTERVAL '10 minutes';
+
+  INSERT INTO public.jarvis_pairing_attempts (source_hash) VALUES (p_source_hash) ON CONFLICT (source_hash) DO NOTHING;
+  INSERT INTO public.jarvis_pairing_attempts (source_hash) VALUES (v_global) ON CONFLICT (source_hash) DO NOTHING;
+
+  SELECT * INTO v_source FROM public.jarvis_pairing_attempts WHERE source_hash = p_source_hash FOR UPDATE;
+  SELECT * INTO v_all FROM public.jarvis_pairing_attempts WHERE source_hash = v_global FOR UPDATE;
+
+  RETURN v_source.failed >= 10 OR v_all.failed >= 50;
 END;
 $$;
 
@@ -142,13 +174,17 @@ LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path TO ''
 AS $$
+DECLARE
+  v_key text;
 BEGIN
-  INSERT INTO public.jarvis_pairing_attempts AS a (source_hash, failed, window_started_at)
-  VALUES (p_source_hash, 1, now())
-  ON CONFLICT (source_hash) DO UPDATE SET
-    failed = CASE WHEN a.window_started_at > now() - INTERVAL '10 minutes' THEN a.failed + 1 ELSE 1 END,
-    window_started_at = CASE WHEN a.window_started_at > now() - INTERVAL '10 minutes'
-      THEN a.window_started_at ELSE now() END;
+  FOREACH v_key IN ARRAY ARRAY[p_source_hash, encode(sha256(convert_to('pair-global', 'UTF8')), 'hex')] LOOP
+    INSERT INTO public.jarvis_pairing_attempts AS a (source_hash, failed, window_started_at)
+    VALUES (v_key, 1, now())
+    ON CONFLICT (source_hash) DO UPDATE SET
+      failed = CASE WHEN a.window_started_at > now() - INTERVAL '10 minutes' THEN a.failed + 1 ELSE 1 END,
+      window_started_at = CASE WHEN a.window_started_at > now() - INTERVAL '10 minutes'
+        THEN a.window_started_at ELSE now() END;
+  END LOOP;
 END;
 $$;
 

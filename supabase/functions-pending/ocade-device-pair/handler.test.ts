@@ -208,11 +208,44 @@ Deno.test("a malformed database answer is an error, not a guess", () => {
   }
 });
 
-Deno.test("the source key is hashed and uses the first forwarded address", async () => {
+Deno.test("the source key is hashed and uses the address the trusted proxy appended, the last forwarded entry", async () => {
   const request = new Request("https://example.test/", { headers: { "x-forwarded-for": "203.0.113.9, 10.0.0.1" } });
   const key = await sourceHash(request);
 
-  assertEquals(key, await sha256Hex("pair-source:203.0.113.9"));
-  assertFalse(key.includes("203.0.113.9"));
+  assertEquals(key, await sha256Hex("pair-source:10.0.0.1"));
+  assertFalse(key.includes("10.0.0.1"));
   assertEquals(await sourceHash(new Request("https://example.test/")), await sha256Hex("pair-source:unknown"));
+});
+
+Deno.test("rotating a spoofed first forwarded entry does not change the source key", async () => {
+  const keys = new Set<string>();
+
+  for (let n = 1; n <= 20; n++) {
+    keys.add(await sourceHash(new Request("https://example.test/", {
+      headers: { "x-forwarded-for": `198.51.100.${n}, 10.0.0.1` },
+    })));
+  }
+  assertEquals(keys.size, 1);
+});
+
+Deno.test("a client-supplied connecting-ip header does not change the source key", async () => {
+  const plain = await sourceHash(new Request("https://example.test/", { headers: { "x-forwarded-for": "10.0.0.1" } }));
+  const spoofed = await sourceHash(new Request("https://example.test/", {
+    headers: { "x-forwarded-for": "10.0.0.1", "cf-connecting-ip": "198.51.100.77" },
+  }));
+
+  assertEquals(spoofed, plain);
+});
+
+Deno.test("rotating spoofed first entries reaches the database with one source key", async () => {
+  const { bindCalls, deps } = recorder({ status: "invalid_code" }, { status: "invalid_code" });
+
+  for (let n = 1; n <= 3; n++) {
+    await handlePair(post({ code: CODE }, {
+      "Content-Type": "application/json",
+      "x-forwarded-for": `198.51.100.${n}, 10.0.0.1`,
+    }), deps);
+  }
+  assertEquals(bindCalls.length, 3);
+  assertEquals(new Set(bindCalls.map(call => call.sourceHash)).size, 1);
 });

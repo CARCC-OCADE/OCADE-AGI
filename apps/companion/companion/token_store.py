@@ -7,6 +7,7 @@ exception text.
 """
 
 import os
+import stat
 from contextlib import suppress
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from keyring.backend import KeyringBackend
 from keyring.errors import KeyringError
 
 from companion.errors import TokenStoreError
+from companion.private_files import PRIVATE_MODE, write_private_text
 from companion.redact import register_secret
 
 SERVICE_NAME = "ocade-companion"
@@ -51,7 +53,7 @@ class TokenStore:
         try:
             self._keyring().set_password(SERVICE_NAME, account, value)
         except KeyringError:
-            self._write_file(path, value)
+            write_private_text(path, value)
             return "file"
         path.unlink(missing_ok=True)
         return "keyring"
@@ -64,6 +66,7 @@ class TokenStore:
         except KeyringError:
             value = None
         if value is None and path.exists():
+            _require_private(path)
             value = path.read_text(encoding="utf-8").strip() or None
         if value:
             register_secret(value)
@@ -75,11 +78,11 @@ class TokenStore:
             self._keyring().delete_password(SERVICE_NAME, account)
         path.unlink(missing_ok=True)
 
-    def _write_file(self, path: Path, value: str) -> None:
-        self._dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-        tmp = path.with_name(path.name + ".tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(value)
-        os.chmod(tmp, 0o600)  # the umask cannot widen it; os.open's mode only applies on create
-        os.replace(tmp, path)
+
+def _require_private(path: Path) -> None:
+    """A fallback secret that another local user can read is not used; the fix is named, the value is not shown."""
+    if os.name == "nt":
+        return
+    mode = stat.S_IMODE(path.stat().st_mode)
+    if mode != PRIVATE_MODE:
+        raise TokenStoreError(f"{path} has mode {mode:04o}; it must be 0600 (run: chmod 600 {path})")

@@ -12,7 +12,7 @@ backend.
 """
 
 import json
-import os
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,6 +22,8 @@ from urllib.parse import quote
 import httpx
 
 from companion.errors import QueueError, StatusLocked
+from companion.private_files import write_private_text
+from companion.urls import require_https
 
 QUEUED = "queued"
 CLAIMED = "claimed"
@@ -39,6 +41,13 @@ TRANSITIONS: Mapping[str, frozenset[str]] = {
     RUNNING: frozenset({COMPLETED, FAILED, STOPPED, HANDED_OVER}),
 }
 REPORTABLE_STATUSES = frozenset({RUNNING, COMPLETED, FAILED, DENIED, STOPPED, HANDED_OVER})
+PROGRESS_KINDS = frozenset({"tool", "message", "status"})
+PROGRESS_OPEN_STATUSES = frozenset({CLAIMED, RUNNING})
+# The server's bound on one progress event (contract: ocade-device-tasks). The relay sends at most 500.
+MAX_PROGRESS_TEXT = 2000
+MAX_PROMPT_CHARS = 20_000
+MAX_QUEUED_TASKS = 100
+TASK_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")  # UUIDs from Supabase, short ids locally
 
 
 @dataclass(frozen=True)
@@ -55,6 +64,8 @@ class Task:
         created = raw.get("created_at", "")
         if not all(isinstance(v, str) and v for v in (task_id, capability, prompt)) or not isinstance(created, str):
             raise QueueError("task record is malformed")
+        if not TASK_ID_PATTERN.fullmatch(task_id):
+            raise QueueError("task id is malformed")
         return cls(id=task_id, capability=capability, prompt=prompt, created_at=created)
 
 
@@ -71,10 +82,23 @@ class TaskQueue(ABC):
     def report(self, task_id: str, status: str, reason: str = "") -> None:
         """Record a status change. Raises ``StatusLocked`` for a sticky task."""
 
+    @abstractmethod
+    def progress(self, task_id: str, seq: int, kind: str, text: str) -> None:
+        """Append one progress event. Idempotent on (task_id, seq). Raises ``StatusLocked`` for a sticky task."""
+
 
 def _check_report(status: str) -> None:
     if status not in REPORTABLE_STATUSES:
         raise QueueError(f"unknown task status: {status}")
+
+
+def _check_progress(seq: int, kind: str, text: str) -> None:
+    if seq < 1:
+        raise QueueError("progress seq must be at least 1")
+    if kind not in PROGRESS_KINDS:
+        raise QueueError(f"unknown progress kind: {kind}")
+    if not text or len(text) > MAX_PROGRESS_TEXT:
+        raise QueueError(f"progress text must be 1 to {MAX_PROGRESS_TEXT} characters")
 
 
 class LocalFileTaskQueue(TaskQueue):
@@ -85,7 +109,13 @@ class LocalFileTaskQueue(TaskQueue):
 
     def add_task(self, task_id: str, capability: str, prompt: str) -> None:
         """Queue a task (what the web app would do on the Supabase side)."""
+        if not TASK_ID_PATTERN.fullmatch(task_id):
+            raise QueueError("task id is malformed")
+        if len(prompt) > MAX_PROMPT_CHARS:
+            raise QueueError(f"prompt is longer than {MAX_PROMPT_CHARS} characters")
         data = self._read()
+        if sum(1 for row in data["tasks"] if row.get("status") == QUEUED) >= MAX_QUEUED_TASKS:
+            raise QueueError(f"the queue already holds {MAX_QUEUED_TASKS} queued tasks")
         data["tasks"].append({
             "id": task_id, "capability": capability, "prompt": prompt,
             "created_at": str(len(data["tasks"])), "status": QUEUED, "reason": "",
@@ -105,7 +135,8 @@ class LocalFileTaskQueue(TaskQueue):
         return None
 
     def list_queued(self) -> list[Task]:
-        return [Task.from_mapping(row) for row in self._read()["tasks"] if row.get("status") == QUEUED]
+        rows = [row for row in self._read()["tasks"] if row.get("status") == QUEUED]
+        return [Task.from_mapping(row) for row in rows[:MAX_QUEUED_TASKS]]
 
     def claim(self, task_id: str) -> bool:
         data = self._read()
@@ -133,6 +164,33 @@ class LocalFileTaskQueue(TaskQueue):
             return
         raise QueueError("unknown task")
 
+    def progress(self, task_id: str, seq: int, kind: str, text: str) -> None:
+        _check_progress(seq, kind, text)
+        data = self._read()
+        row = next((r for r in data["tasks"] if r["id"] == task_id), None)
+        if row is None:
+            raise QueueError("unknown task")
+        current = row.get("status", QUEUED)
+        if current in STICKY_STATUSES:
+            raise StatusLocked(f"task is {current}; progress cannot be recorded")
+        if current not in PROGRESS_OPEN_STATUSES:
+            raise QueueError(f"task is {current}; progress is refused")
+        events = data.setdefault("events", [])
+        mine = [e for e in events if e["task_id"] == task_id]
+        for event in mine:
+            if event["seq"] == seq:
+                if (event["kind"], event["text"]) == (kind, text):
+                    return  # a repeat of an event already stored
+                raise QueueError("seq already holds a different event")
+        if mine and seq <= max(e["seq"] for e in mine):
+            raise QueueError("seq is not above the task's highest seq")
+        events.append({"task_id": task_id, "seq": seq, "kind": kind, "text": text})
+        self._write(data)
+
+    def events_of(self, task_id: str) -> list[dict[str, Any]]:
+        """Stored progress events for a task, in write order (for tests and local inspection)."""
+        return [dict(e) for e in self._read().get("events", []) if e["task_id"] == task_id]
+
     def _read(self) -> dict[str, Any]:
         if not self._path.exists():
             return {"tasks": []}
@@ -145,16 +203,14 @@ class LocalFileTaskQueue(TaskQueue):
         return data
 
     def _write(self, data: dict[str, Any]) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self._path.with_name(self._path.name + ".tmp")
-        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        os.replace(tmp, self._path)
+        write_private_text(self._path, json.dumps(data, indent=2))
 
 
 class SupabaseTaskQueue(TaskQueue):
     """Calls ``ocade-device-tasks``. The device token is sent only in the Authorization header."""
 
     def __init__(self, *, base_url: str, publishable_key: str, device_token: str, http: httpx.Client) -> None:
+        require_https(base_url, "supabase_url")
         self._base = base_url.rstrip("/") + "/functions/v1/ocade-device-tasks"
         self._headers = {"apikey": publishable_key, "Authorization": f"Bearer {device_token}"}
         self._http = http
@@ -166,7 +222,7 @@ class SupabaseTaskQueue(TaskQueue):
         rows = _json_object(response).get("tasks")
         if not isinstance(rows, list):
             raise QueueError("task list has the wrong shape")
-        return [Task.from_mapping(row) for row in rows if isinstance(row, dict)]
+        return [Task.from_mapping(row) for row in rows[:MAX_QUEUED_TASKS] if isinstance(row, dict)]
 
     def claim(self, task_id: str) -> bool:
         response = self._http.post(self._task_url(task_id) + "/claim", headers=self._headers)
@@ -184,6 +240,17 @@ class SupabaseTaskQueue(TaskQueue):
             raise StatusLocked("task is in a sticky status; status cannot change")
         if response.status_code != 200:
             raise QueueError(f"status update failed (HTTP {response.status_code})")
+
+    def progress(self, task_id: str, seq: int, kind: str, text: str) -> None:
+        _check_progress(seq, kind, text)
+        response = self._http.post(
+            self._base + "/progress",
+            json={"task_id": task_id, "seq": seq, "kind": kind, "text": text},
+            headers=self._headers)
+        if response.status_code == 409 and _error_code(response) == "status_locked":
+            raise StatusLocked("task is in a sticky status; progress cannot be recorded")
+        if response.status_code != 200:
+            raise QueueError(f"progress failed (HTTP {response.status_code})")
 
     def _task_url(self, task_id: str) -> str:
         return f"{self._base}/tasks/{quote(task_id, safe='')}"

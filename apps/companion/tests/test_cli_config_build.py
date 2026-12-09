@@ -44,6 +44,14 @@ def test_a_missing_config_file_means_defaults_and_a_broken_one_is_an_error(state
         load_config(state_dir / "config.json")
 
 
+def test_no_command_is_auto_approved_unless_the_user_lists_it():
+    assert CompanionConfig().auto_approve_commands == frozenset()
+    config = CompanionConfig.from_mapping({"auto_approve_commands": ["  git status "]})
+    assert config.auto_approve_commands == frozenset({"git status"})
+    with pytest.raises(ConfigError):
+        CompanionConfig.from_mapping({"auto_approve_commands": [""]})
+
+
 def test_default_capabilities_are_the_chat_run_only():
     assert CompanionConfig().capabilities == frozenset({"chat.run"})
 

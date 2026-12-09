@@ -261,7 +261,7 @@ def _boot_with_expired_login(tmp_path, monkeypatch, *, env_file: str, stored_por
         }},
     }), encoding="utf-8")
     monkeypatch.setenv("OCADE_HOME", str(launch_home))
-    for name in ("OCADE_PORTAL_BASE_URL", "OCADE_PORTAL_BASE_URL", "OCADE_INFERENCE_BASE_URL"):
+    for name in ("OCADE_PORTAL_BASE_URL", "OCADE_INFERENCE_BASE_URL"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(relay, "relay_url", lambda: "wss://connector.example/relay")
     monkeypatch.setattr(relay, "register_relay_adapter", lambda: False)

@@ -55,6 +55,13 @@ Body: `{"status": "<status>", "reason": "<optional, <= 500 chars>"}`.
 
 Allowed statuses from the device: `running`, `completed`, `failed`, `denied`, `stopped`, `handed_over`.
 
+### `POST /progress`
+
+Body: `{"task_id": "uuid", "seq": 1, "kind": "tool | message | status", "text": "<1 to 2000 chars>"}`.
+Appends one event to `jarvis_task_events`. Idempotent on `(task_id, seq)`; a higher `seq` is required for
+a new event. Only the claiming device, and only while the task is open for it. Full statuses are in the
+contract.
+
 ## Status machine (server-enforced)
 
 ```

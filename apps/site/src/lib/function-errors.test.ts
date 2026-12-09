@@ -1,8 +1,31 @@
 import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import { describeFunctionFailure } from "./function-errors";
+import { describeFunctionFailure, describePairingCodeFailure } from "./function-errors";
 
 const httpError = (status: number) => new FunctionsHttpError(new Response(null, { status }));
+
+describe("describePairingCodeFailure", () => {
+  it("reports a missing RPC as not connected, with no code issued", () => {
+    expect(describePairingCodeFailure({ code: "PGRST202", message: "not found" })).toBe(
+      "Pairing is not connected yet. The pairing code service is not set up on this project, so no code was issued.",
+    );
+    expect(describePairingCodeFailure({ code: "42883", message: "function does not exist" })).toMatch(
+      /^Pairing is not connected yet\./,
+    );
+  });
+
+  it("asks for a fresh sign-in when the RPC refuses the caller", () => {
+    expect(describePairingCodeFailure({ code: "42501", message: "Authentication required" })).toBe(
+      "Pairing was refused because your sign-in was not accepted. Sign in again and retry. No code was issued.",
+    );
+  });
+
+  it("reports any other database error with its message and no claim of a code", () => {
+    expect(describePairingCodeFailure(new Error("Could not issue a pairing code"))).toBe(
+      "Pairing failed. Could not get a pairing code. Could not issue a pairing code. No code was issued.",
+    );
+  });
+});
 
 describe("describeFunctionFailure", () => {
   it("reports a 404 from the gateway as not connected, claiming nothing changed", () => {

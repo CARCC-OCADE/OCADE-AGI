@@ -27,7 +27,7 @@ PLANE_CREDENTIAL_ENV_NAMES = frozenset({
     # on-prem workload identity
     *(IDP_ENV_PREFIX + k.upper() for k in _IDP_KEYS),
     # Cloud: where auth.json lives and where its refresh token is sent
-    "OCADE_SHARED_AUTH_DIR", "OCADE_PORTAL_BASE_URL", "OCADE_PORTAL_BASE_URL",
+    "OCADE_SHARED_AUTH_DIR", "OCADE_PORTAL_BASE_URL",
 })
 
 _HTTP_TIMEOUT_S = 15.0

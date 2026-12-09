@@ -74,13 +74,19 @@ export function newDeviceToken(): string {
 
 /**
  * The client address, for the per-source failure counter only. It is hashed before it leaves
- * this function. Assumes the gateway sets x-forwarded-for; without it every client shares one
- * bucket, which is a stricter limit, not a looser one.
+ * this function.
+ *
+ * The key is the LAST x-forwarded-for entry: the one the trusted proxy appends. Entries before
+ * it are whatever the client sent, so keying on the first entry lets a client rotate its
+ * "address" on every guess. Other client headers (cf-connecting-ip included) are ignored, since
+ * a client can set them too. Without x-forwarded-for every client shares one bucket, which is a
+ * stricter limit, not a looser one.
  */
 export async function sourceHash(request: Request): Promise<string> {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  const entries = (request.headers.get("x-forwarded-for") ?? "").split(",").map(entry => entry.trim()).filter(Boolean);
+  const appended = entries.length > 0 ? entries[entries.length - 1] : "";
 
-  return sha256Hex(`pair-source:${forwarded || "unknown"}`);
+  return sha256Hex(`pair-source:${appended || "unknown"}`);
 }
 
 export type Body =

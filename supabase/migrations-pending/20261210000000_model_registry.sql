@@ -27,11 +27,15 @@ create table public.ai_providers (
     check (slug ~ '^[a-z][a-z0-9-]{1,39}$'),
   wire_format text not null
     check (wire_format in ('openai_compatible', 'google_gemini', 'anthropic_messages')),
+  -- The last host label must start with a letter. That refuses IP literals in every form the
+  -- fetcher's URL parser reads as IPv4 (169.254.169.254, 127.1, 2130706433, 0x7f000001, 0177.0.0.1)
+  -- and bracketed IPv6 (no '[' is allowed). No real TLD starts with a digit.
   base_url text not null
-    check (base_url ~ '^https://[a-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$'),
-  -- Env prefix only. Refuses SUPABASE_* so a row can never name the service-role key.
+    check (base_url ~ '^https://([a-z0-9-]+\.)*[a-z][a-z0-9-]*(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$'),
+  -- Env prefix only. Refuses any name starting with SUPABASE, so a row can never name the
+  -- service-role key (bare SUPABASE included).
   key_secret_name text not null
-    check (key_secret_name ~ '^[A-Z][A-Z0-9_]{2,60}$' and key_secret_name !~ '^SUPABASE_'),
+    check (key_secret_name ~ '^[A-Z][A-Z0-9_]{2,60}$' and key_secret_name !~ '^SUPABASE'),
   enabled boolean not null default true,
   priority integer not null default 0,
   created_at timestamptz not null default now()
@@ -105,3 +109,23 @@ grant select on public.ai_customer_provider_keys to service_role;
 
 comment on view public.ai_customer_provider_keys is
   'Customer key metadata only. Never exposes vault_secret_id or any key value.';
+
+-- Deleting a key row (directly, or through the auth.users / ai_providers cascade) must also delete
+-- the Vault secret it points at, or the customer key outlives its account. The Vault extension has
+-- no delete function, so this is a plain delete, as in ocade_cleanup_provider_secret. plpgsql
+-- resolves vault.secrets only when a row is deleted, so the migration still applies without vault.
+create function public.ai_provider_keys_cleanup_secret() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if old.vault_secret_id is not null then
+    delete from vault.secrets where id = old.vault_secret_id;
+  end if;
+  return null;
+end;
+$$;
+
+revoke all on function public.ai_provider_keys_cleanup_secret() from public, anon, authenticated;
+
+create trigger ai_provider_keys_cleanup_secret
+  after delete on public.ai_provider_keys
+  for each row execute function public.ai_provider_keys_cleanup_secret();

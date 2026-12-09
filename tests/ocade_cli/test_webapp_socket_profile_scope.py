@@ -64,7 +64,7 @@ def gateway(tmp_path, monkeypatch):
     monkeypatch.setenv("OCADE_HOME", str(launch))
     monkeypatch.setenv("OCADE_SHARED_AUTH_DIR", str(tmp_path / "shared-auth"))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    for key in ("OCADE_PORTAL_BASE_URL", "OCADE_PORTAL_BASE_URL", "OCADE_INFERENCE_BASE_URL",
+    for key in ("OCADE_PORTAL_BASE_URL", "OCADE_INFERENCE_BASE_URL",
                 "OCADE_DEV_BILLING_FIXTURE", "OCADE_DEV_SUBSCRIPTION_FIXTURE", "OCADE_DEV_CREDITS_FIXTURE"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(launch_profile_policy, "_snapshot", None)

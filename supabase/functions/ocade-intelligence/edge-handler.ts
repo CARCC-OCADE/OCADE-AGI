@@ -384,6 +384,26 @@ function providerPartEvents(parts: unknown[], toolIndex: { value: number }): Int
   return events;
 }
 
+/**
+ * A source link the Markdown can carry: the WHATWG-normalised https URL, with parentheses
+ * percent-encoded. The parser leaves "(" and ")" bare, and a bare ")" closes the link early.
+ */
+function safeSourceHref(value: unknown): string | null {
+  if (!boundedString(value, 2_000)) {return null;}
+
+  let url: URL;
+
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+
+  if (url.protocol !== "https:") {return null;}
+
+  return url.href.replace(/\(/g, "%28").replace(/\)/g, "%29");
+}
+
 function groundingEvents(first: Record<string, unknown> | null): IntelligenceEvent[] {
   const events: IntelligenceEvent[] = [];
 
@@ -399,9 +419,11 @@ function groundingEvents(first: Record<string, unknown> | null): IntelligenceEve
       const uri = chunk.web.uri;
       const title = chunk.web.title;
 
-      if (!boundedString(uri, 2_000) || !/^https:\/\//i.test(uri)) {continue;}
-      const label = boundedString(title, 200) ? title : uri;
-      const line = `- [${label.replace(/[[\]]/g, "")}](${uri})`;
+      const href = safeSourceHref(uri);
+
+      if (href === null) {continue;}
+      const label = boundedString(title, 200) ? title : href;
+      const line = `- [${label.replace(/[[\]]/g, "")}](${href})`;
 
       if (!sources.includes(line)) {sources.push(line);}
     }
@@ -675,7 +697,16 @@ export async function handleOnlineIntelligence(
   // or its token never reached one, and reporting an attempt it never made
   // would put phantom provider load in the numbers.
   const attempted: ProviderAttempt = { slot: "none", attempts: 0 };
-  const response = await runOnlineIntelligence(request, deps, attempted);
+  const origin = request.headers.get("origin") ?? "";
+  let response: Response;
+
+  try {
+    response = await runOnlineIntelligence(request, deps, attempted);
+  } catch {
+    // A token check, claim or lookup that throws is a service failure the browser can read, not a
+    // platform 500 without CORS. Only an allowed origin is reflected, as preflight does.
+    response = json(503, { error: "service_unavailable" }, deps.allowedOrigins.has(origin) ? origin : undefined);
+  }
   deps.observe?.(
     buildHealthRecord({
       component: "edge_function",
@@ -720,6 +751,42 @@ async function providerDecision(response: Response): Promise<ProviderDecision> {
   if (response.status === 429) {return "quota";}
 
   return response.status >= 500 ? "retry" : "reject";
+}
+
+/**
+ * Streams the request body and stops at the cap. The declared length is not trusted: a client
+ * can send more than it declares, so the bytes themselves are counted. Null means over the cap.
+ */
+async function readBoundedText(request: Request, maximum: number): Promise<string | null> {
+  if (!request.body) {return "";}
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+
+    if (done) {break;}
+    total += value.byteLength;
+
+    if (total > maximum) {
+      await reader.cancel();
+
+      return null;
+    }
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return new TextDecoder().decode(bytes);
 }
 
 function preflight(request: Request, origin: string, allowedOrigins: ReadonlySet<string>): Response | null {
@@ -846,11 +913,14 @@ async function runOnlineIntelligence(
 
   if (!token) {return json(401, { error: "authentication_required" }, origin);}
 
-  const text = await request.text();
+  // Identity first: nothing an unauthenticated caller sends is buffered or parsed.
+  const identity = await deps.verifyJwt(token);
 
-  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) {
-    return json(413, { error: "request_too_large" }, origin);
-  }
+  if (!identity) {return json(401, { error: "authentication_required" }, origin);}
+
+  const text = await readBoundedText(request, MAX_BODY_BYTES);
+
+  if (text === null) {return json(413, { error: "request_too_large" }, origin);}
 
   let parsed: unknown;
 
@@ -863,9 +933,6 @@ async function runOnlineIntelligence(
   const body = parseBody(parsed);
 
   if (!body) {return json(400, { error: "invalid_request" }, origin);}
-  const identity = await deps.verifyJwt(token);
-
-  if (!identity) {return json(401, { error: "authentication_required" }, origin);}
 
   const configured = deps.model ?? DEFAULT_ONLINE_MODEL;
 

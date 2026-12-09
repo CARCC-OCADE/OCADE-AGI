@@ -65,7 +65,7 @@ def _credit_error():
 
 class _FakeClient:
     api_key = "sk-test"
-    base_url = f"https://{NOUS_HOST}/v1"
+    base_url = f"https://{OCADE_HOST}/v1"
 
 
 class _ExplicitProviderClient:
@@ -73,7 +73,7 @@ class _ExplicitProviderClient:
     base_url = "https://vertex.example/v1"
 
 
-def _ladder(base_info=(f"https://{NOUS_HOST}/v1"), resolved_provider="nous"):
+def _ladder(base_info=(f"https://{OCADE_HOST}/v1"), resolved_provider="nous"):
     return aux._aux_recovery_ladder(
         _auth_error(),
         client=_FakeClient(),
@@ -120,7 +120,7 @@ def test_post_refresh_retry_owns_the_ladder_outcome(
     if rung == "nous":
         monkeypatch.setattr(aux, "_refresh_ocade_auxiliary_client",
                             lambda **kwargs: (_FakeClient(), AUX_MODEL))
-        expected_step, expected_base = "call", (f"https://{NOUS_HOST}/v1")
+        expected_step, expected_base = "call", (f"https://{OCADE_HOST}/v1")
     else:
         monkeypatch.setattr(aux, "_auth_refresh_provider_for_route",
                             lambda *a, **kw: "codex")
@@ -329,7 +329,7 @@ def ocade_ladder_endpoint(monkeypatch):
     )
     thread.start()
     try:
-        yield f'http://{NOUS_HOST}:{server.server_port:d}', requests
+        yield f'http://{OCADE_HOST}:{server.server_port:d}', requests
     finally:
         aux.shutdown_cached_clients()
         server.shutdown()

@@ -28,9 +28,14 @@ RPC `public.ocade_issue_device_pairing_code()`, called with the user's session t
 - With no `auth.uid()`, the call raises `insufficient_privilege`.
 - Only `authenticated` has EXECUTE. `anon` and `PUBLIC` do not.
 - Issuing a new code closes the account's earlier live code, so at most one code is live per account.
-- The code is stored only as `sha256(code)`. The plain code exists only in the caller's response.
-- Each issue also deletes any device row left unfinished by a code that has now expired (see
-  Browser mode). Devices with a token are never touched.
+- Limit: an account may create at most 5 codes in any trailing 10-minute window, counted by creation
+  time whether or not the code was later used or closed. A sixth issue in that window raises SQLSTATE
+  `53400` (`configuration_limit_exceeded`) and creates nothing. Other accounts are not affected. Issues
+  for one account are serialized by a transaction-scoped advisory lock, so the count cannot be raced past.
+- The code is stored only as an unkeyed `sha256(code)` (see Not implemented). The plain code exists
+  only in the caller's response.
+- A successful issue also cleans up this account's rows only (see Cleanup under The device row). The
+  cleanup runs in the same transaction, so an issue that hits the limit cleans up nothing.
 
 ## The function
 
@@ -83,8 +88,11 @@ Completes the pairing and returns the token. Both `device_name` and `platform` a
 | 405 | `{"error": "method_not_allowed"}` | Any method other than POST. |
 | 413 | `{"error": "request_too_large"}` | Body over 1024 bytes. |
 | 415 | `{"error": "content_type_required"}` | Content-Type is not `application/json`. |
-| 429 | `{"error": "too_many_attempts"}` | The source has too many recent failures (see Rate limits). |
+| 429 | `{"error": "too_many_attempts"}` | The source counter or the global counter is at its limit (see Rate limits). |
 | 503 | `{"error": "service_unavailable"}` | Database failure. Safe to retry. No detail is returned. |
+
+Issue is an RPC, not this endpoint. Its limit reaches the website as SQLSTATE `53400`, not as an HTTP
+status.
 
 Every response carries `Cache-Control: no-store`. No response echoes the submitted code. No log line
 contains the code, the token or the request body.
@@ -95,13 +103,16 @@ contains the code, the token or the request body.
 2. For companion mode only, it generates a token: 32 random bytes from `crypto.getRandomValues`,
    base64url without padding.
 3. It computes `code_hash = sha256(code)`, `source_hash = sha256("pair-source:" + client address)`,
-   and for companion mode `token_hash = sha256(token)`. The client address comes from the first entry
-   of `x-forwarded-for`, or `unknown`. The raw address is never stored.
+   and for companion mode `token_hash = sha256(token)`. The client address is the LAST entry of
+   `x-forwarded-for` (the one the trusted proxy appends), or `unknown`. Earlier entries are client-supplied
+   and are ignored. Other client headers are ignored too, since a client can set them. A request without
+   the header shares the `unknown` bucket, which is a stricter limit, not a looser one. The raw address is
+   never stored.
 4. It calls the RPC for its mode with the service key. Each RPC runs in one transaction.
-   - `ocade_bind_device_pairing` (browser mode). If the source is over its limit, it returns
+   - `ocade_bind_device_pairing` (browser mode). If either failure counter is at its limit, it returns
      `too_many_attempts`. It locks the live, unexpired code by hash. A miss counts as a failure and
      returns `invalid_code`. A hit creates the device row (first time only) and returns it.
-   - `ocade_redeem_device_pairing` (companion mode). The same source check and locked code lookup. On a
+   - `ocade_redeem_device_pairing` (companion mode). The same counter check and locked code lookup. On a
      hit, it closes the code, then creates or completes the device row, then inserts
      `jarvis_device_tokens(device_id, token_hash)`. The row lock on the code is the single-use check:
      a second redemption waits, then finds nothing.
@@ -123,22 +134,70 @@ The rows are written to the existing `public.jarvis_devices` table:
 The token hash is stored in `public.jarvis_device_tokens`, not in `jarvis_devices`. The token itself
 is stored nowhere. A device row with no token row cannot authenticate to `ocade-device-tasks`.
 
-Cleanup: an unfinished browser-bound row (no token, bound to a code that has since expired) is deleted
-the next time its account issues a code. Completed rows are never removed by this path.
+Cleanup (per account, on a successful issue): deletes this account's device rows that have no token row
+and whose bound pairing code is closed or expired. Those are browser binds the companion never completed.
+Other accounts' rows are never touched. Devices with a token are never removed by this path, and
+completed rows are never removed by it either.
 
 ## Rate limits and expiry
 
-- A code is valid for 10 minutes from issue.
+- A code is valid for 10 minutes from issue. An expired or closed code is never accepted.
 - One live code per account. Issuing another closes the previous one.
-- The per-source counter allows 10 failed attempts per source per 10-minute window, counted across
-  both modes. The 11th attempt in that window gets 429 until the window ends. A success does not reset
-  the counter.
-- Per-code lockout (5 failures per code, as the old README said) is **not** implemented. The companion
-  and the browser send only the six digits, so a wrong guess cannot be attributed to a particular code.
-  The per-source counter is the enforced limit in its place.
-- Issue has no separate rate limit beyond replacing the account's live code.
-- The database keeps no raw addresses and no plain codes. Expired codes are deleted after a day, and
-  source counter rows after a day.
+- Issue limit: 5 codes per account per trailing 10 minutes (see Issue). The sixth raises SQLSTATE `53400`.
+
+Failure counters. Two counters live in `public.jarvis_pairing_attempts`, each over a 10-minute window:
+
+- Per source: 10 failed attempts. The key is the `source_hash` from Server behaviour step 3.
+- Global: 50 failed attempts across all sources. One row, keyed by a fixed hash of a constant string,
+  so it cannot collide with a source key.
+
+Rules:
+
+- A failed attempt is a bind or redeem request whose code is unknown, wrong, expired, closed or
+  superseded. Both modes count. A success never counts and never resets a counter.
+- A window is not sliding. It starts at the first failure after the previous window ended, and the
+  counter restarts when the window ends.
+- The counters are checked before the code lookup. While either is at its limit, every request gets
+  429 `too_many_attempts`, whether or not its code is valid, and a blocked request adds no failure. The
+  11th attempt from one source gets 429 until that source's window ends. While the global counter is
+  full, every source gets 429 until the global window ends.
+- The global cap is what stops a client from rotating addresses to get fresh per-source counters. The
+  cost is that a client which fills the global counter blocks pairing for every source for up to
+  10 minutes.
+- Pruning: each check deletes every counter row, for all sources, whose window started more than
+  10 minutes ago. Counter rows are not kept for a day.
+
+Per-code lockout is NOT implemented. The old README's rule (5 failures per code, then the code is
+burned) is not in force. The companion and the browser send only the six digits, so the server cannot
+tell which code a wrong guess was aimed at. A per-code counter needs a code identifier in the request,
+which is a contract change. The per-source and global counters are the enforced limits instead.
+
+Retention:
+
+- Codes whose `expires_at` is more than a day in the past are deleted by their account's next issue.
+  The migration adds no scheduled cleanup job, so an account that never issues again keeps those rows.
+- The database keeps no raw addresses and no plain codes.
+
+## Indexes
+
+| Index | On | Purpose |
+|---|---|---|
+| `jarvis_pairing_codes_live_hash` (UNIQUE, partial) | `code_hash` WHERE `closed_at IS NULL` | One live code per hash. Serves the bind and redeem lookup. |
+| `jarvis_pairing_codes_user_idx` | `user_id` | Issue limit count and cleanup, per account. |
+| `jarvis_pairing_codes_device_idx` | `device_id` | Cleanup join. Supports the `ON DELETE SET NULL` foreign key. |
+| `jarvis_pairing_codes_expires_idx` | `expires_at` | Expiry scans. Without it each issue reads the whole table. |
+| `jarvis_device_tokens` primary key and UNIQUE | `device_id`, `token_hash` | One token row per device. Token hashes are unique. |
+| `jarvis_pairing_attempts` primary key | `source_hash` | One counter row per source and one for the global key. |
+| `jarvis_pairing_attempts_window_idx` | `window_started_at` | Pruning of expired windows. Without it each check scans the table. |
+
+## Not implemented
+
+- Per-code lockout. See Rate limits: it needs a code identifier in the request, a contract change.
+- HMAC of codes. Codes are stored as an unkeyed `sha256(code)`. Six digits give only one million
+  candidates, so a leaked table can be reversed by enumeration. A keyed hash (HMAC with a server-held
+  key) is the intended fix. It is blocked on the owner's choice between two options: move issuance
+  into the edge function, which then holds the key, or keep the key in Vault and have the RPC read it.
+  Neither is in the migration or the function yet.
 
 ## Authentication and secrets
 

@@ -15,6 +15,9 @@ from support import ENGINE_KEY, FakeEngine, MemoryKeyring, terminal_event
 
 
 class _Proc:
+    def signal_tree(self, *, force):
+        pass
+
     def poll(self):
         return None
 
@@ -84,6 +87,17 @@ def test_the_status_line_shows_the_latest_engine_step():
                              active_tasks=("t1",), held_approvals=0, progress=("using web_search",))
 
     assert status_text(status).endswith("1 task(s), now: using web_search")
+
+
+def test_a_run_whose_stop_is_unconfirmed_is_shown_as_running_until_it_is_confirmed(state_dir):
+    companion = _companion(state_dir)
+    companion._relay._detached["run-1"] = "t1"  # a stop the engine has not confirmed
+
+    status = companion.snapshot()
+
+    assert status.active_tasks == ("t1",)
+    assert status.unconfirmed_stops == 1
+    assert "1 stop(s) not confirmed" in status_text(status)
 
 
 def test_keep_tray_visible_toggles_the_persisted_mode_and_shows_as_checked(state_dir):

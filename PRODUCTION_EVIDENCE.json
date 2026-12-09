@@ -1,6 +1,6 @@
 {
   "date": "2026-12-04",
-  "note": "Unverified receipts (reviewed 2026-12-09 at commit 89dec0cc). None of the 29 listed artifacts is tracked in this repository or present in the searched host paths (/home, /opt, /srv, /var, /mnt, /workspace, /root, /tmp) on the reviewing host, so no receipt below can be re-hashed or checked against its file. The sha256 and bytes fields are kept as originally recorded and are unverified. Raw evidence is held outside the repository (see PROGRESS.md). Two zero-byte receipts, new-workflows-validation.log and desktop-credential-electron-types.log, carry the SHA-256 of empty input (e3b0c442...), so they record no output. Do not cite any receipt as verification evidence until its raw artifact is re-attached and re-hashed.",
+  "note": "Unverified receipts (reviewed 2026-12-09 at commit 89dec0cc). None of the 29 listed artifacts is tracked in this repository or present in the searched host paths (/home, /opt, /srv, /var, /mnt, /workspace) on the reviewing host, so no receipt below can be re-hashed or checked against its file. The sha256 and bytes fields are kept as originally recorded and are unverified. Raw evidence is held outside the repository (see PROGRESS.md). Two zero-byte receipts, new-workflows-validation.log and desktop-credential-electron-types.log, carry the SHA-256 of empty input (e3b0c442...), so they record no output. Do not cite any receipt as verification evidence until its raw artifact is re-attached and re-hashed.",
   "receipts": [
     {
       "artifact": "npm-audit-after-lock.json",

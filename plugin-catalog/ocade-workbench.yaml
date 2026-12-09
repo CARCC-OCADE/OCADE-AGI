@@ -1,7 +1,7 @@
 name: ocade-workbench
 repo: https://github.com/sxuff/hermes-workbench
 sha: f07fb5c90e24c1a396604758feb0fd4ae077760b
-description: The Ocade desktop app in your browser. `ocade workbench` serves the desktop interface through the Ocade dashboard, for headless servers, VPSes and tablets. Disclosure — community plugin, not a Nous product. On the first `ocade workbench` run and again after each Ocade update it runs `npm install --ignore-scripts` (guided by Ocade's lockfile) and Vite against your Ocade checkout's desktop sources, writing only under ~/.ocade/ocade-workbench and its own plugin dir (the checkout is only read), and starts `ocade dashboard` on loopback when none is running.
+description: The Ocade desktop app in your browser. `ocade workbench` serves the desktop interface through the Ocade dashboard, for headless servers, VPSes and tablets. Disclosure — community plugin, not a OCADE product. On the first `ocade workbench` run and again after each Ocade update it runs `npm install --ignore-scripts` (guided by Ocade's lockfile) and Vite against your Ocade checkout's desktop sources, writing only under ~/.ocade/ocade-workbench and its own plugin dir (the checkout is only read), and starts `ocade dashboard` on loopback when none is running.
 maintainer: sxuff
 tier: community
 category: desktop

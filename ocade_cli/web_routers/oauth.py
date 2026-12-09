@@ -401,7 +401,7 @@ async def _start_ocade_device_code(profile: Optional[str]) -> dict[str, Any]:
     from ocade_cli.web_server_profiles import _config_profile_scope
     pconfig = PROVIDER_REGISTRY["nous"]
     portal_base_url = (
-        os.getenv("OCADE_PORTAL_BASE_URL") or os.getenv("OCADE_PORTAL_BASE_URL") or pconfig.portal_base_url
+        os.getenv("OCADE_PORTAL_BASE_URL") or pconfig.portal_base_url
     ).rstrip("/")
 
     # The session is registered BEFORE the generator exists, so a cancel landing in the start

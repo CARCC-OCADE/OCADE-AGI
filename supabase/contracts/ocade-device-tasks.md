@@ -9,8 +9,9 @@ Client: the companion's `SupabaseTaskQueue` (`apps/companion/companion/queue.py`
 
 A paired companion pulls the tasks the web app queued for it, claims one, and reports progress,
 result and errors. Tasks live in `public.jarvis_tasks`. Devices never read or write that table; the
-edge function calls four service-role RPCs, and the RPCs enforce device scope and the status machine
-inside one transaction each.
+edge function calls five service-role RPCs, and the RPCs enforce device scope and the status machine
+inside one transaction each. Progress lines are appended to `public.jarvis_task_events` through
+`POST /progress`; the website reads them through RLS.
 
 ## Authentication
 
@@ -85,6 +86,41 @@ Responses:
 | 409 | `{"error": "invalid_transition"}` | The move is not in the machine below. |
 | 415 | `{"error": "content_type_required"}` | Content-Type is not JSON. |
 
+### `POST /progress`
+
+Appends one progress event to a task this device holds. Body:
+
+```json
+{ "task_id": "uuid", "seq": 1, "kind": "tool | message | status", "text": "string, 1 to 2000 characters" }
+```
+
+- Append-only. Idempotent on `(task_id, seq)`: a repeat with the same `kind` and `text` answers 200 with
+  `duplicate: true` and stores nothing. The same `seq` with a different event answers 409 `seq_conflict`.
+- Monotonic per task: a `seq` at or below the task's highest stored `seq` is 409 `seq_out_of_order`. Gaps
+  are allowed, so a dropped event does not block later ones.
+- `text` is bounded by characters, not bytes. The companion sends at most 500 characters per event, the
+  same cap as a result. The server refuses anything over 2000 with 400; it does not clip.
+- Only the device that claimed the task can write, and only while the task is open for it (`claimed`,
+  `running` or `waiting`). The RPC requires `claimed_at` to be set, which only the claim RPC does, so a row
+  the web wrote straight into `running` for a device is not writable. The RPC scopes the write by device
+  and owner, as every other call does.
+- **Redaction is not server-side.** Results are not redacted by this function either; they are stored as
+  sent. The companion removes every registered secret (device token, engine key) and caps the text before
+  it is sent, for progress and results alike.
+
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | `{"seq": n, "duplicate": false}` | Written now. |
+| 200 | `{"seq": n, "duplicate": true}` | An identical event already holds this seq. Safe to retry. |
+| 400 | `{"error": "invalid_request"}` or `{"error": "invalid_kind"}` | Bad body, seq, text or kind. |
+| 404 | `{"error": "not_found"}` | No such task for this device and account, or one this device never claimed (queued tasks included). |
+| 409 | `{"error": "status_locked"}` | The task was cancelled or handed over. Final. Stop the run; do not retry. |
+| 409 | `{"error": "invalid_transition"}` | The task was claimed by this device and has finished (`completed`, `failed` or `denied`). |
+| 409 | `{"error": "seq_conflict"}` | The seq holds a different event. |
+| 409 | `{"error": "seq_out_of_order"}` | The seq is at or below the task's highest seq. |
+| 413 | `{"error": "request_too_large"}` | Body over 16 KiB. |
+| 415 | `{"error": "content_type_required"}` | Content-Type is not JSON. |
+
 Every response carries `Cache-Control: no-store`. No response, and no log line, contains the token, the
 prompt or the result.
 
@@ -112,8 +148,9 @@ Rules that follow from the table:
   `completed` from the same run gets `status_locked`, so it cannot overwrite the handover.
 - **Waiting.** `waiting` is a state the web app sets when the task is paused for the user. The device
   does not set it. A paused task can be resumed (`running`) or finished by the device.
-- **Progress.** `running` to `running` updates `reason`. It is the only way to report progress, and it is
-  an addition to the README's machine, made because the task needs progress reports.
+- **Progress.** `running` to `running` updates `reason`, a one-line note. Richer progress is the append-only
+  event log of `POST /progress`, which does not move the status at all. It is refused on any task not open
+  for the device, so it cannot reopen a finished or sticky task.
 - **Terminal.** `completed`, `failed` and `denied` accept no further device report.
 
 ## Database changes (migration 20261211000100)
@@ -128,6 +165,19 @@ Rules that follow from the table:
   `ocade_device_report_task` are service-role only.
 - `device_id` stays nullable. Deleting a device sets it to NULL on its tasks; it does not fail.
 
+## Database changes (migration 20261211000200, progress events)
+
+- New table `public.jarvis_task_events`: `task_id` (FK to `jarvis_tasks`, cascades on delete), `seq`
+  (>= 1), `kind` (`tool`, `message`, `status`), `text` (1-2000 characters), `created_at`. Primary key
+  `(task_id, seq)`.
+- Append-only: a trigger refuses `UPDATE`. Delete is allowed, so deleting a task removes its events.
+- RLS is on. `anon` has no grant. `authenticated` has `SELECT` only, and the policy shows a row when the
+  task's `user_id` is the caller. No insert, update or delete grant to `authenticated`.
+- `service_role` has `SELECT` and `INSERT`. The only writer is `ocade_device_append_task_event`, a
+  service-role RPC that locks the task row and checks device, owner, open status and seq.
+- The down migration refuses to run while any event exists.
+- Not added: a `supabase_realtime` publication entry. The website reads progress by polling `SELECT`.
+
 ## What the web app does
 
 The web app, not this function, creates tasks. A device task is an ordinary `jarvis_tasks` row with:
@@ -137,6 +187,9 @@ The web app, not this function, creates tasks. A device task is an ordinary `jar
 - `title`, `capability`, `prompt` (required for `queued`).
 
 The web app is the only writer of `waiting`, `blocked` and `stopped` from outside the device.
+
+The website shows progress by reading `jarvis_task_events` for its own tasks (`SELECT`, RLS-scoped, ordered
+by `seq`). It never writes that table.
 
 ## Errors and retries
 
@@ -158,5 +211,6 @@ The web app is the only writer of `waiting`, `blocked` and `stopped` from outsid
 ## Out of scope
 
 - Queuing tasks (the web app's job, above).
-- Progress beyond a text note (no checkpoint or step count in the API yet).
+- Progress beyond a line of text (no checkpoint, percentage or step count in the API yet).
+- Rate limits on progress. A busy run sends one event per tool step; a per-task cap is not enforced yet.
 - A `GET /tasks/{id}` status poll. Cancellation is observed through `status_locked` on the next report.
