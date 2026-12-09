@@ -90,6 +90,17 @@ describe("ConnectComputer", () => {
     expect(screen.getByRole("status").textContent).toBe("Paired Desk.");
   });
 
+  it("sends a browser pairing request whose body is exactly the code", async () => {
+    fake.client.functions.invoke.mockResolvedValue({ data: { device: { id: "device-2", name: "Desk" } }, error: null });
+    render(<ConnectComputer />);
+    await screen.findByText("Living room PC");
+    await submitCode("123456");
+
+    const [name, options] = fake.client.functions.invoke.mock.calls[0];
+    expect(name).toBe(FUNCTION_DEVICE_PAIR);
+    expect(options).toStrictEqual({ body: { code: "123456" } });
+  });
+
   it("says pairing is not connected yet when the function is not deployed", async () => {
     fake.client.functions.invoke.mockResolvedValue({
       data: null,
