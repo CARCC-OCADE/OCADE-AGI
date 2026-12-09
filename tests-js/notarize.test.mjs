@@ -13,7 +13,7 @@ const budget = 4 * 60 * 60 * 1000
 
 function fixture() {
   const root = mkdtempSync(path.join(os.tmpdir(), 'ocade-notary-test-'))
-  mkdirSync(path.join(root, 'Ocade.app'))
+  mkdirSync(path.join(root, 'OCADE.app'))
   const key = path.join(root, 'api-key.p8')
   writeFileSync(key, 'test credential path only')
   return {
