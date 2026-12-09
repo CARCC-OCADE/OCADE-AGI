@@ -675,7 +675,16 @@ export async function handleOnlineIntelligence(
   // or its token never reached one, and reporting an attempt it never made
   // would put phantom provider load in the numbers.
   const attempted: ProviderAttempt = { slot: "none", attempts: 0 };
-  const response = await runOnlineIntelligence(request, deps, attempted);
+  const origin = request.headers.get("origin") ?? "";
+  let response: Response;
+
+  try {
+    response = await runOnlineIntelligence(request, deps, attempted);
+  } catch {
+    // A token check, claim or lookup that throws is a service failure the browser can read, not a
+    // platform 500 without CORS. Only an allowed origin is reflected, as preflight does.
+    response = json(503, { error: "service_unavailable" }, deps.allowedOrigins.has(origin) ? origin : undefined);
+  }
   deps.observe?.(
     buildHealthRecord({
       component: "edge_function",

@@ -68,3 +68,62 @@ Deno.test("an authenticated body past the cap is stopped while streaming, not bu
   // The cap is 24 MiB. The reader stops within one chunk of it, far short of the 64 MiB offered.
   assertEquals(pulled.bytes <= 25 * MIB, true);
 });
+
+const SURFACE_BODY = {
+  messages: [{ role: "user", content: "hi" }],
+  tools: [],
+  attachments: [],
+  privacy: { onlineInferenceConsented: true, sealed: false },
+  generationId: "g1",
+  idempotencyKey: "k1",
+  surface: "chat",
+  permit: { id: "p1", generationId: "g1", idempotencyKey: "k1", source: "server", surface: "chat" },
+};
+
+function authorised(): Request {
+  return new Request(URL_GENERATE, {
+    method: "POST",
+    headers: { origin: ORIGIN, "content-type": "application/json", authorization: "Bearer valid-token" },
+    body: JSON.stringify(SURFACE_BODY),
+  });
+}
+
+Deno.test("a claim that throws is a JSON 503 with CORS, not a platform 500", async () => {
+  const response = await handleOnlineIntelligence(
+    authorised(),
+    deps({
+      verifyJwt: async () => ({ userId: "user-1" }),
+      claimPermit: async () => {
+        throw new Error("network down");
+      },
+    }),
+  );
+
+  assertEquals(response.status, 503);
+  assertEquals(response.headers.get("access-control-allow-origin"), ORIGIN);
+  assertEquals(response.headers.get("content-type")?.startsWith("application/json"), true);
+  assertEquals((await response.json()).error, "service_unavailable");
+});
+
+Deno.test("a token check that throws is a JSON 503 with CORS, and an unlisted origin gets no CORS", async () => {
+  const throwing = deps({
+    verifyJwt: async () => {
+      throw new Error("auth server unreachable");
+    },
+  });
+
+  const thrown = await handleOnlineIntelligence(authorised(), throwing);
+
+  assertEquals(thrown.status, 503);
+  assertEquals(thrown.headers.get("access-control-allow-origin"), ORIGIN);
+
+  const unlisted = new Request(URL_GENERATE, {
+    method: "POST",
+    headers: { origin: "https://evil.example.test", "content-type": "application/json", authorization: "Bearer x" },
+    body: "{}",
+  });
+  const refused = await handleOnlineIntelligence(unlisted, throwing);
+
+  assertEquals(refused.status, 403);
+  assertEquals(refused.headers.get("access-control-allow-origin"), null);
+});
