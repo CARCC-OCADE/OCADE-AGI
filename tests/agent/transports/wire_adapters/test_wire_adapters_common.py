@@ -215,3 +215,36 @@ def test_resolver_is_hidden_from_config_repr(cls, base_url, protocol):
 
     assert SECRET not in repr(config)
     assert config.api_key_resolver() == SECRET
+
+
+@pytest.mark.parametrize(
+    "base_url,allow_loopback",
+    [
+        ("http://api.example.test/v1", False),
+        ("http://api.example.test/v1", True),
+        ("http://127.0.0.1:11434/v1", False),
+        ("http://localhost:11434/v1", False),
+        ("http://localhost.evil.test/v1", True),
+        ("http://localhost@evil.test/v1", True),
+        ("http://127.0.0.1.evil.test/v1", True),
+        ("ftp://127.0.0.1/v1", True),
+        ("https:///v1", False),
+    ],
+)
+def test_base_url_must_be_https_unless_explicit_loopback(base_url, allow_loopback):
+    with pytest.raises(WireConfigError, match="https"):
+        WireConfig(
+            base_url=base_url, model_id="model-alpha", api_key_resolver=lambda: SECRET,
+            allow_insecure_loopback=allow_loopback,
+        )
+
+
+@pytest.mark.parametrize(
+    "base_url",
+    ["http://127.0.0.1:11434/v1", "http://localhost:11434/v1", "http://[::1]:11434/v1", "https://api.example.test/v1"],
+)
+def test_loopback_http_is_accepted_only_with_the_flag(base_url):
+    config = WireConfig(
+        base_url=base_url, model_id="model-alpha", api_key_resolver=lambda: SECRET, allow_insecure_loopback=True,
+    )
+    assert config.base_url == base_url

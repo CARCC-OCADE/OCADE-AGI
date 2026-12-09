@@ -42,6 +42,7 @@ def adapter_from_profile(
     api_key_env: str = "",
     api_key_resolver: Callable[[], str] | None = None,
     http_client: httpx.Client | None = None,
+    allow_insecure_loopback: bool = False,
 ) -> WireAdapter:
     """Build the adapter for *profile* using its base URL and default headers."""
     config = WireConfig(
@@ -50,5 +51,6 @@ def adapter_from_profile(
         api_key_env=api_key_env,
         api_key_resolver=api_key_resolver,
         default_headers=dict(profile.default_headers),
+        allow_insecure_loopback=allow_insecure_loopback,
     )
     return PROTOCOL_ADAPTERS[protocol_for_profile(profile)](config, http_client=http_client)

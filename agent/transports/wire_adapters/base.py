@@ -12,6 +12,7 @@ import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Callable, ClassVar, Mapping, Sequence
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -93,6 +94,9 @@ class WireConfig:
     api_key_resolver: Callable[[], str] | None = field(default=None, repr=False, compare=False)
     timeout: float = DEFAULT_TIMEOUT_SECONDS
     default_headers: Mapping[str, str] = field(default_factory=dict)
+    # Credentials travel in headers, so the base URL must be https. Plain http is allowed only for a
+    # loopback host, and only when the caller sets this flag for a local server it trusts.
+    allow_insecure_loopback: bool = False
 
     def __post_init__(self) -> None:
         if not self.base_url.strip():
@@ -103,6 +107,28 @@ class WireConfig:
             raise WireConfigError("set exactly one of api_key_env or api_key_resolver")
         if self.timeout <= 0:
             raise WireConfigError("timeout must be positive")
+        _require_secure_base_url(self.base_url.strip(), allow_insecure_loopback=self.allow_insecure_loopback)
+
+
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+
+
+def _require_secure_base_url(base_url: str, *, allow_insecure_loopback: bool) -> None:
+    """Reject any base URL that would send a credential over cleartext to a non-loopback host.
+
+    ``hostname`` is the parsed host, so userinfo (``localhost@evil.test``) and suffixes
+    (``localhost.evil.test``) cannot pass as loopback.
+    """
+    parts = urlsplit(base_url)
+    host = parts.hostname
+    if parts.scheme == "https" and host:
+        return
+    if parts.scheme == "http" and host in _LOOPBACK_HOSTS and allow_insecure_loopback:
+        return
+    raise WireConfigError(
+        "base_url must be an https:// URL with a host; http:// is accepted only for a loopback host "
+        "with allow_insecure_loopback=True",
+    )
 
 
 @dataclass(frozen=True)

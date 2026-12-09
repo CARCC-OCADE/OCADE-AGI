@@ -52,6 +52,17 @@ def test_profile_default_headers_and_base_url_carry_into_the_adapter_config():
     assert seen[0].headers["x-test"] == "1"
 
 
+def test_local_profile_needs_the_loopback_flag_to_use_plain_http():
+    profile = _profile("chat_completions", "http://127.0.0.1:11434/v1")
+    with pytest.raises(WireConfigError, match="https"):
+        adapter_from_profile(profile, model_id="model-alpha", api_key_resolver=lambda: SECRET)
+
+    adapter = adapter_from_profile(
+        profile, model_id="model-alpha", api_key_resolver=lambda: SECRET, allow_insecure_loopback=True,
+    )
+    assert adapter.config.base_url == "http://127.0.0.1:11434/v1"
+
+
 def test_unsupported_api_mode_has_no_adapter():
     with pytest.raises(WireConfigError, match="no wire adapter"):
         protocol_for_profile(_profile("bedrock_converse", "https://bedrock.example.test"))
