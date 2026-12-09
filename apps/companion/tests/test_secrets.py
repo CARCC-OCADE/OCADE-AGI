@@ -89,6 +89,22 @@ def test_file_fallback_is_mode_0600_when_no_keyring_exists(state_dir):
     assert store.load(DEVICE_TOKEN_ACCOUNT) == TOKEN
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX mode bits")
+def test_a_fallback_secret_file_that_is_not_0600_is_refused_and_the_value_stays_out_of_the_error(state_dir):
+    store = TokenStore(state_dir, NoBackendKeyring())
+    store.save(DEVICE_TOKEN_ACCOUNT, TOKEN)
+    path = state_dir / f"{DEVICE_TOKEN_ACCOUNT}.secret"
+    os.chmod(path, 0o644)  # another user on this machine could read it
+
+    with pytest.raises(TokenStoreError) as refusal:
+        store.load(DEVICE_TOKEN_ACCOUNT)
+
+    assert str(path) in str(refusal.value), "the error says which file and how to fix it"
+    assert TOKEN not in str(refusal.value)
+    os.chmod(path, 0o600)
+    assert store.load(DEVICE_TOKEN_ACCOUNT) == TOKEN
+
+
 def test_keyring_is_preferred_and_a_stale_file_is_removed(state_dir):
     fallback = TokenStore(state_dir, NoBackendKeyring())
     fallback.save(DEVICE_TOKEN_ACCOUNT, TOKEN)
