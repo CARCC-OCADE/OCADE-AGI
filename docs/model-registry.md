@@ -96,15 +96,25 @@ select public.ocade_revoke_registry_provider_key('<user uuid>', '<provider uuid>
 
 Routing for one request, per provider in priority order:
 
-1. If the user has a live key for this provider (`pending` or `active`), use it.
-2. If that key is refused (401 or 403, or a Gemini `API_KEY_INVALID`), use the provider's managed slots.
-3. If the customer key hits a quota or 5xx, move to the next provider, without managed slots on this one.
+1. **The user has a customer key for this provider** (`pending` or `active`). That key alone serves the
+   request. No managed key is ever spent on it, on this provider or on another.
+   - Served (200): the answer is returned. Not charged to the managed allowance.
+   - Refused (401 or 403, or a Gemini `API_KEY_INVALID`): the key is marked `invalid` and the request
+     answers `401 BYOK_KEY_REJECTED`.
+   - Quota (429): `429 BYOK_PROVIDER_QUOTA`. Outage (5xx), transport failure or an unusable answer:
+     `503 BYOK_PROVIDER_UNAVAILABLE`. None of these marks the key.
+2. **The user has an `invalid` key for this provider.** The request answers `401 BYOK_KEY_REJECTED` with
+   no provider call. It does not fall back to managed. The user must save a new key (see section 4).
+3. **No customer key for this provider** (or the user revoked it). The provider's managed slots serve the
+   request, metered by the allowance (section 5).
 
-A customer key is never sent to a provider other than the one it was saved for. A failed key read
-returns 503 before any upstream call.
+Each outcome in 1 and 2 ends the request. A provider with no customer key for the user is the only
+place a managed key is used. A customer key is never sent to a provider other than the one it was saved
+for. A failed key read, or a failed write that marks a key invalid, returns 503 before any further
+upstream call.
 
-BYOK requests do not touch the allowance. A managed serve, including one that fell back from a refused
-customer key, is charged.
+To recover from `BYOK_KEY_REJECTED`, save a new key for the provider. Saving replaces the `invalid` row
+and makes it `pending` again. The customer-facing path that does this is not built in this change.
 
 ## 5. The allowance
 
@@ -125,7 +135,9 @@ Error codes a client sees from the companion:
 |---|---|---|
 | 401 | `authentication_required` | No valid token. |
 | 403 | `device_revoked` | Device not enrolled for this user. |
-| 401 | `customer_key_refused` | The customer key was refused and no managed slot served the request. |
+| 401 | `BYOK_KEY_REJECTED` | The user's own key was refused, or is marked invalid. No OCADE key was used. |
+| 429 | `BYOK_PROVIDER_QUOTA` | The provider's quota for the user's own key is used up. No OCADE key was used. |
+| 503 | `BYOK_PROVIDER_UNAVAILABLE` | The provider for the user's own key is down or unreachable. No OCADE key was used. |
 | 402 | `allowance_exhausted` | The user's cap for this model and window is used up. |
 | 429 | `provider_quota` | The provider's quota is used up. |
 | 503 | `provider_unavailable` | No candidate answered. |
@@ -170,8 +182,8 @@ Not verified:
 
 Risks and decisions to review:
 
-- **Policy change.** The deployed companion refused on a failed BYOK key and never spent a company key.
-  This change falls back to managed, as the checklist asked. Confirm with the owner.
+- **Isolation, as built.** A customer key never falls back to a managed key. The pending companion in
+  3e51c76a had the same rule. A user whose own key is down gets an error, not a managed answer.
 - **Overcharge on crash.** A crash between grant and refund leaves one use charged.
 - **Separate ledgers.** `ai_usage_windows` is separate from `ocade_commercial_usage`. Existing
   usage dashboards and the `ocade_read_commercial_usage` view do not see registry use.
@@ -179,11 +191,12 @@ Risks and decisions to review:
   Gemini key in the app must be migrated into `ai_provider_keys` before BYOK works for them.
 - **Model listing.** `GET /v1/models` lists every active model, even if no managed key or customer key
   is set for its provider.
-- **Refused customer keys are never marked invalid.** Nothing in this change moves a key to `invalid`.
-  A refused key is tried first on every request. Because the managed fallback then succeeds, the user
-  is charged managed allowance and never sees `customer_key_refused`. This follows directly from the
-  fallback policy above. Mark a key `invalid` by hand (service role) until the validator exists, or the
-  fallback charges repeat on every request.
+- **Invalid keys block until re-saved.** A refused key is marked `invalid` once, and every later request
+  for that provider answers `401 BYOK_KEY_REJECTED` until the user saves a new key. Nothing re-tests
+  the old key. A key the provider refuses for a temporary reason (for example a 403 from a billing
+  hold) also becomes `invalid` and needs a re-save.
+- **A customer key's outage is not masked.** A user with a key for a provider gets 503 when that
+  provider is down, even when a managed key for the same provider would answer. This is intended.
 - **Down migration.** Drops the ledger and its data. Run only before any real use.
 - **Not applied.** Nothing is in production. Apply only after review, with a migration to the real
   project and a re-run of the verify SQL there.
