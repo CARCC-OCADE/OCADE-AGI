@@ -154,6 +154,25 @@ Deno.test("a company request with a registered device is answered from the provi
   assertStringIncludes(calls.upstream[0].url, "https://api.openai.com/v1/chat/completions");
 });
 
+Deno.test("a registry row whose host is off the list for its wire format never receives a company key", async () => {
+  const refused = [
+    { ...COMPANY_ROUTE, base_url: "https://evil.example.test/v1" },
+    { ...COMPANY_ROUTE, base_url: "https://api.openai.com:8443/v1" },
+    { ...COMPANY_ROUTE, base_url: "https://user:pw@api.openai.com/v1" },
+    { ...COMPANY_ROUTE, base_url: "https://api.openai.com/v1/../../evil" },
+    { ...COMPANY_ROUTE, id: "g", wire_format: "google_gemini", base_url: "https://evil.example.test" },
+    { ...COMPANY_ROUTE, id: "a", wire_format: "anthropic_messages", base_url: "http://api.anthropic.com" },
+  ];
+
+  for (const route of refused) {
+    const { env, calls } = fake({ routes: [route], secrets: { OPENAI_KEY_PRIMARY: "company-key", GEMINI_KEY_PRIMARY: "company-key" } });
+    const response = await handleCompanion(chatRequest(), env);
+
+    assertEquals(response.status, 503, route.base_url);
+    assertEquals(calls.upstream.length, 0, route.base_url);
+  }
+});
+
 Deno.test("a BYOK request is refused for a Google row with a port or a path, before any fetch", async () => {
   const gemini = { ...COMPANY_ROUTE, id: "route-gemini", model_id: "gemini-test", wire_format: "google_gemini", key_secret_name: "GEMINI_KEY" };
 

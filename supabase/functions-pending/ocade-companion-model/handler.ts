@@ -134,9 +134,22 @@ function isWireFormat(value: unknown): value is WireFormat {
   return typeof value === "string" && (WIRE_FORMATS as readonly string[]).includes(value);
 }
 
-/** Only an https base and a non-SUPABASE_ env prefix are usable. The service key is never a provider key. */
-function usableProvider(base: string, secretName: string): boolean {
-  return /^https:\/\//.test(base) && SECRET_PREFIX.test(secretName) && !secretName.startsWith("SUPABASE_");
+/**
+ * The only hosts a company key may be sent to, per wire format. Hardcoded on purpose: the
+ * registry is data that a bad row can change, so it cannot also decide where keys go. A new
+ * provider is a reviewed change here. Matching is exact, so a port, userinfo or a path that
+ * escapes the root is never a match.
+ */
+const UPSTREAM_BASES: Readonly<Record<WireFormat, readonly string[]>> = {
+  openai_compatible: ["https://api.openai.com/v1"],
+  google_gemini: ["https://generativelanguage.googleapis.com"],
+  anthropic_messages: ["https://api.anthropic.com"],
+};
+
+/** A provider row is usable only with an allowlisted base for its wire format and a non-SUPABASE_ env prefix. */
+function usableProvider(base: string, format: WireFormat, secretName: string): boolean {
+  return UPSTREAM_BASES[format].includes(base.replace(/\/+$/, "")) && SECRET_PREFIX.test(secretName)
+    && !secretName.startsWith("SUPABASE_");
 }
 
 function toCandidate(row: unknown): Candidate | null {
@@ -147,7 +160,7 @@ function toCandidate(row: unknown): Candidate | null {
     typeof row.id !== "string" || typeof row.model_id !== "string" || typeof row.priority !== "number" ||
     typeof p.id !== "string" || typeof p.slug !== "string" || typeof p.base_url !== "string" ||
     typeof p.key_secret_name !== "string" || typeof p.priority !== "number" || !isWireFormat(p.wire_format) ||
-    !usableProvider(p.base_url, p.key_secret_name)
+    !usableProvider(p.base_url, p.wire_format, p.key_secret_name)
   ) {
     return null;
   }
