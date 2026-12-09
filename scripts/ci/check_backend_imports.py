@@ -34,7 +34,7 @@ from pathlib import Path
 
 _BACKEND = "persistence.sqlite"
 _OWNERS = ("persistence/", "persistence_assembly.py")
-_SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "tests"}
+_SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "tests", ".claude", ".worktrees"}
 _ALLOWED: dict[str, str] = {
     "ocade_state_loop_guard.py": "the debug loop guard wraps the backend holder's two choke points",
     "tools/session_search_tool.py": "the browse-preview redactor recognises the backend's preview cut by its length",
