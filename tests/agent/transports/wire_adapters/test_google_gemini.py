@@ -13,6 +13,24 @@ from .helpers import MESSAGES, OK_PAYLOADS, SECRET, json_response, mock_client, 
 BASE = "https://gemini.example.test/v1beta"
 
 
+@pytest.mark.parametrize(
+    "model_id,encoded_segment",
+    [
+        ("gemini-x?alt=sse", "gemini-x%3Falt%3Dsse"),
+        ("tunedModels/abc", "tunedModels%2Fabc"),
+        ("models/gemini-x?alt=sse", "gemini-x%3Falt%3Dsse"),
+    ],
+)
+def test_model_id_is_percent_encoded_in_the_path(model_id, encoded_segment):
+    seen, handler = recording(lambda request: json_response(200, OK_PAYLOADS["google_gemini"]))
+    config = WireConfig(base_url=BASE, model_id=model_id, api_key_resolver=lambda: SECRET)
+    GoogleGeminiAdapter(config, http_client=mock_client(handler)).complete(MESSAGES)
+
+    (request,) = seen
+    assert request.url.query == b""
+    assert request.url.raw_path == f"/v1beta/models/{encoded_segment}:generateContent".encode()
+
+
 def _adapter(handler=None, model_id="model-alpha"):
     config = WireConfig(base_url=BASE, model_id=model_id, api_key_resolver=lambda: SECRET)
     return GoogleGeminiAdapter(config, http_client=mock_client(handler) if handler else None)
