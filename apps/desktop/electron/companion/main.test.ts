@@ -8,6 +8,7 @@ const native = vi.hoisted(() => ({
   directory: '',
   menu: [] as { label?: string; enabled?: boolean; click?: () => void }[],
   quit: undefined as (() => void) | undefined,
+  handlers: {} as Record<string, (...args: unknown[]) => void>,
   destroyed: false,
   startup: false,
   consent: vi.fn(async () => ({ response: 1 })),
@@ -22,7 +23,11 @@ vi.mock('electron', () => ({
     getAppPath: () => path.resolve(import.meta.dirname, '../..'),
     requestSingleInstanceLock: () => true,
     whenReady: async () => {},
-    on: (event: string, callback: () => void) => { if (event === 'before-quit') { native.quit = callback } },
+    on: (event: string, callback: (...args: unknown[]) => void) => {
+      native.handlers[event] = callback
+
+      if (event === 'before-quit') { native.quit = callback as () => void }
+    },
     setAsDefaultProtocolClient: () => true,
     quit: () => native.quit?.(),
     getLoginItemSettings: () => ({ openAtLogin: native.startup }),
@@ -90,11 +95,31 @@ test('consented startup is offered only where it can launch the Companion, off b
   }
 })
 
-test('only the exact pairing link is accepted from the website', async () => {
-  const { isConnectLink } = await import('./main')
-  expect(isConnectLink('ocade-companion://connect')).toBe(true)
+test('a clicked website link opens consent only when it is the exact pairing link, on every delivery path', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-companion-link-'))
+  native.directory = root
+  native.consent.mockClear()
 
-  for (const other of ['ocade-companion://connect?x=1', 'ocade-companion://run', 'https://ocade.in', '--companion']) {
-    expect(isConnectLink(other)).toBe(false)
+  try {
+    await startCompanion()
+    const event = { preventDefault: vi.fn() }
+
+    native.handlers['open-url']!(event, 'ocade-companion://connect?command=run')
+    native.handlers['open-url']!(event, 'ocade-companion://run')
+    native.handlers['second-instance']!({}, ['ocade', '--companion', 'https://ocade.in'])
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(native.consent).not.toHaveBeenCalled()
+    expect(event.preventDefault).toHaveBeenCalledTimes(2)
+
+    native.handlers['open-url']!(event, 'ocade-companion://connect')
+    await vi.waitFor(() => expect(native.consent).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(native.menu.find(item => item.label === 'Connect computer…')?.enabled).toBe(true))
+    expect(fs.readdirSync(native.directory)).toEqual([])
+
+    native.handlers['second-instance']!({}, ['ocade', '--companion', 'ocade-companion://connect'])
+    await vi.waitFor(() => expect(native.consent).toHaveBeenCalledTimes(2))
+  } finally {
+    native.quit?.()
+    fs.rmSync(root, { recursive: true, force: true })
   }
 })

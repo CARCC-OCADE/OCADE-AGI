@@ -18,6 +18,7 @@ import { type MockServerOptions, startMockServer } from '../../../tests-js/scrip
 
 import { buildAppEnv, createSandbox, launchDesktop, type MockBackendFixture, waitForAppReady } from './fixtures'
 import { allowErrorBanners, expect, test } from './test'
+import { CLASSIC_SHELL } from './ui-preferences-seed'
 
 type Page = MockBackendFixture['page']
 
@@ -40,7 +41,7 @@ function probe(label: string, data: unknown): void {
  */
 async function setupKeyedBackend(mockServer: MockServerOptions, multiplex: boolean): Promise<MockBackendFixture> {
   const mock = await startMockServer(mockServer)
-  const sandbox = createSandbox('mock')
+  const sandbox = createSandbox('mock', CLASSIC_SHELL)
   writeMockProviderConfig(sandbox.ocadeHome, mock.url, undefined, multiplex ? MULTIPLEX : undefined)
   writeEnvFile(sandbox.ocadeHome, 'e2e-mock-key', mock.url)
   const { app, page } = await launchDesktop(buildAppEnv(sandbox))

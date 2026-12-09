@@ -5,9 +5,11 @@ import { app, dialog, Menu, nativeImage, Notification, safeStorage, shell, Tray 
 
 import { appIconCandidates, resolveAppIcon } from '../app-icon'
 import { resolveDesktopUserData } from '../data-paths'
+import { registerDeepLinkProtocol } from '../deep-link-protocol'
 import { watchLinuxTrayHost } from '../tray-host'
 
 import { COMPANION_ORIGIN, CompanionClient, type ComputerConnection } from './client'
+import { COMPANION_PROTOCOL, isConnectLink, PROTOCOL_HANDLER_ARGS } from './connect-link'
 import { CompanionError } from './error'
 import { CompanionIdentity } from './identity'
 import { readRunMode, type RunMode, shouldQuitAfterTask, writeRunMode } from './run-mode'
@@ -19,11 +21,6 @@ const STARTUP_SUPPORTED = process.platform === 'win32'
 
 function startsAtLogin(): boolean {
   return STARTUP_SUPPORTED && app.getLoginItemSettings({ args: STARTUP_ARGS }).openAtLogin
-}
-
-/** Only the exact pairing link counts; any other argument, host or scheme is ignored. */
-export function isConnectLink(argument: string): boolean {
-  return argument === 'ocade-companion://connect'
 }
 
 class CompanionTray {
@@ -114,7 +111,8 @@ class CompanionTray {
 
   /** A website Connect button opens this link; the same consent dialog as the tray item still runs. */
   openConnectLink(): void {
-    if (!this.client) { void this.action(() => this.connect()) }
+    // Already paired: connect() shows the approval/devices dialog again instead of ignoring the click.
+    void this.action(() => this.connect())
   }
 
   private async action(operation: () => Promise<void>): Promise<void> {
@@ -284,16 +282,36 @@ export async function startCompanion(): Promise<void> {
     return
   }
 
+  // macOS hands a clicked link to the running or newly launched app as `open-url`, never as argv,
+  // and it can fire before the tray exists: remember it and open the consent dialog once ready.
+  let tray: CompanionTray | null = null
+  let linkWaiting = false
+
+  app.on('open-url', (event, url) => {
+    event.preventDefault()
+
+    if (!isConnectLink(url)) { return }
+
+    if (tray) { tray.openConnectLink() } else { linkWaiting = true }
+  })
+
   await app.whenReady()
   const companion = new CompanionTray(path.join(directory, 'identity.json'), path.join(directory, 'run-mode.json'))
+  tray = companion
 
-  app.setAsDefaultProtocolClient('ocade-companion')
+  // Windows relaunches the registered command line with the link appended, so the flag travels
+  // with it; Linux (.desktop file) and packaged macOS (Info.plist) start the binary with the link
+  // alone, which entry.ts also recognises. A dev or test run leaves the user's handler untouched.
+  registerDeepLinkProtocol({
+    app, protocol: COMPANION_PROTOCOL, env: process.env, defaultApp: Boolean(process.defaultApp), argv: process.argv,
+    execPath: process.execPath, resolve: path.resolve, log: line => console.log(line), handlerArgs: PROTOCOL_HANDLER_ARGS
+  })
   app.on('second-instance', (_event, args) => { if (connectLink(args)) { companion.openConnectLink() } })
 
   try {
     await companion.start()
 
-    if (connectLink(process.argv)) { companion.openConnectLink() }
+    if (linkWaiting || connectLink(process.argv)) { companion.openConnectLink() }
   } catch (error) {
     companion.close()
 

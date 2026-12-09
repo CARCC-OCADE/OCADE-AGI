@@ -89,3 +89,21 @@ export function staffRow(root: Document, entry: StaffLimits, onSave: (form: HTML
 export function hasUnsavedStaffEdits(root: Document): boolean {
   return root.querySelector('#staff-rows [data-dirty="true"]') !== null
 }
+
+/** Removes everything account-specific from the page: on sign-out and before another account loads. */
+export function clearAccountView(root: Document): void {
+  for (const id of ['usage', 'keys', 'computers', 'staff']) {
+    const section = root.getElementById(id)
+
+    if (section) { section.hidden = true }
+  }
+
+  for (const id of ['account', 'plan', 'windows', 'key-status', 'key-message', 'computer-rows', 'computer-message',
+    'staff-rows', 'staff-message']) {
+    root.getElementById(id)?.replaceChildren()
+  }
+
+  const key = root.getElementById('provider-key')
+
+  if (key instanceof HTMLInputElement) { key.value = '' }
+}
