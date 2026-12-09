@@ -3,7 +3,8 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FUNCTION_DEVICE_TASKS } from "../lib/contracts";
-import type { TaskEvent } from "../lib/task-state";
+import type { TaskEvent, TaskStatus } from "../lib/task-state";
+import type { TaskLink, TaskProgressListener } from "../lib/task-transport";
 import { TaskPage } from "./Task";
 
 const fake = vi.hoisted(() => ({
@@ -19,22 +20,30 @@ vi.mock("../lib/supabase", () => ({
 
 function fakeTransport() {
   const unsubscribe = vi.fn();
-  let emit: ((event: TaskEvent) => void) | null = null;
+  let listener: TaskProgressListener | null = null;
   const transport = {
     start: vi.fn().mockResolvedValue({ taskId: "task-1" }),
     control: vi.fn().mockResolvedValue(undefined),
-    subscribe: vi.fn((_taskId: string, onEvent: (event: TaskEvent) => void) => {
-      emit = onEvent;
+    subscribe: vi.fn((_taskId: string, next: TaskProgressListener) => {
+      listener = next;
       return unsubscribe;
     }),
   };
+  function current(): TaskProgressListener {
+    if (!listener) throw new Error("no subscriber");
+    return listener;
+  }
   return {
     transport,
     unsubscribe,
-    emit: (event: TaskEvent) => {
-      if (!emit) throw new Error("no subscriber");
-      act(() => emit!(event));
-    },
+    emit: (event: TaskEvent) => act(() => current().onEvent(event)),
+    /** Delivers many events in one render, so a long backlog does not re-render once per row. */
+    emitMany: (events: TaskEvent[]) =>
+      act(() => {
+        for (const event of events) current().onEvent(event);
+      }),
+    sync: (status: TaskStatus) => act(() => current().onStatus(status)),
+    link: (next: TaskLink) => act(() => current().onLink(next)),
   };
 }
 
@@ -72,7 +81,10 @@ describe("TaskPage", () => {
       mode: "swarm",
       runMode: "background",
     });
-    expect(transport.subscribe).toHaveBeenCalledWith("task-1", expect.any(Function));
+    expect(transport.subscribe).toHaveBeenCalledWith(
+      "task-1",
+      expect.objectContaining({ onEvent: expect.any(Function), onStatus: expect.any(Function), onLink: expect.any(Function) }),
+    );
     expect(screen.getByRole("status").textContent).toBe("Status: Queued");
   });
 
@@ -158,5 +170,76 @@ describe("TaskPage", () => {
       "Starting a task is not connected yet. The ocade-device-tasks service is not deployed, so nothing was changed.",
     );
     expect(screen.getByRole("status").textContent).toBe("Status: No task yet");
+  });
+
+  it("shows loading while the progress link is opening, then no events yet once it is live", async () => {
+    const { transport, link } = fakeTransport();
+    render(<TaskPage transport={transport} />);
+    await sendInstruction("Summarise my inbox");
+
+    link({ state: "loading" });
+    expect(screen.getByText("Loading task progress...")).toBeTruthy();
+    link({ state: "live" });
+    expect(screen.getByText("No events yet.")).toBeTruthy();
+  });
+
+  it("says progress is not connected yet, and shows no events, when the table is missing", async () => {
+    const { transport, link } = fakeTransport();
+    render(<TaskPage transport={transport} />);
+    await sendInstruction("Summarise my inbox");
+
+    link({ state: "notConnected", message: "Task progress is not connected yet. Nothing to show." });
+    expect(screen.getByText("Task progress is not connected yet. Nothing to show.")).toBeTruthy();
+    expect(screen.queryByText("No events yet.")).toBeNull();
+    expect(screen.queryByText("Loading task progress...")).toBeNull();
+  });
+
+  it("renders progress rows as plain text in seq order, drops repeats, and never builds markup", async () => {
+    const { transport, emit } = fakeTransport();
+    const { container } = render(<TaskPage transport={transport} />);
+    await sendInstruction("Summarise my inbox");
+
+    const row = (seq: number, kind: "tool" | "message" | "status", text: string): TaskEvent => ({
+      id: `progress:${seq}`,
+      type: "progress",
+      seq,
+      kind,
+      text,
+    });
+    emit(row(2, "message", "Second"));
+    emit(row(1, "tool", "<img src=x onerror=alert(1)>"));
+    emit(row(2, "message", "Second"));
+
+    const items = Array.from(container.querySelectorAll(".event-stream li")).map((li) => li.textContent);
+    expect(items).toEqual(["Tool: <img src=x onerror=alert(1)>", "Message: Second"]);
+    expect(container.querySelector(".event-stream img")).toBeNull();
+  });
+
+  it("caps the rendered list and says so", async () => {
+    const { transport, emitMany } = fakeTransport();
+    const { container } = render(<TaskPage transport={transport} />);
+    await sendInstruction("Long task");
+
+    const backlog: TaskEvent[] = [];
+    for (let seq = 1; seq <= 205; seq += 1) {
+      backlog.push({ id: `progress:${seq}`, type: "progress", seq, kind: "status", text: `step ${seq}` });
+    }
+    emitMany(backlog);
+    const items = container.querySelectorAll(".event-stream li");
+    expect(items).toHaveLength(200);
+    expect(items[0]?.textContent).toBe("Status update: step 6");
+    expect(screen.getByText("Showing the latest 200 events.")).toBeTruthy();
+  });
+
+  it("follows the task's status from the database", async () => {
+    const { transport, sync } = fakeTransport();
+    render(<TaskPage transport={transport} />);
+    await sendInstruction("Summarise my inbox");
+    expect(screen.getByRole("status").textContent).toBe("Status: Queued");
+
+    sync("paused");
+    expect(screen.getByRole("status").textContent).toBe("Status: Paused");
+    sync("completed");
+    expect(screen.getByRole("status").textContent).toBe("Status: Completed");
   });
 });

@@ -5,13 +5,15 @@ import {
   canSubmit,
   initialTaskState,
   isActive,
+  MAX_EVENTS,
   taskReducer,
+  type ProgressKind,
   type TaskEvent,
   type TaskMode,
   type TaskRunMode,
   type TaskStatus,
 } from "../lib/task-state";
-import { taskTransport, type TaskControl, type TaskTransport } from "../lib/task-transport";
+import { taskTransport, type TaskControl, type TaskLink, type TaskTransport } from "../lib/task-transport";
 
 /** Produced files are served from the project's storage, so that origin is the only one whose links render. */
 const STORAGE_ORIGIN = supabaseConfig ? new URL(supabaseConfig.url).origin : null;
@@ -27,10 +29,19 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   failed: "Failed",
 };
 
+const KIND_LABEL: Record<ProgressKind, string> = {
+  tool: "Tool",
+  message: "Message",
+  status: "Status update",
+};
+
+/** Plain text only: rows are rendered as React text children, never as HTML. */
 function describeEvent(event: TaskEvent): string {
   switch (event.type) {
     case "log":
       return event.message;
+    case "progress":
+      return `${KIND_LABEL[event.kind]}: ${event.text}`;
     case "file":
       return `Produced file: ${event.name}`;
     case "result":
@@ -46,6 +57,13 @@ function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : "Something went wrong. Try again.";
 }
 
+/** The line shown in place of the list while no rows are rendered. */
+function emptyStreamText(taskId: string | null, link: TaskLink): string | null {
+  if (!taskId || link.state === "live") return "No events yet.";
+  if (link.state === "loading") return "Loading task progress...";
+  return null;
+}
+
 export interface TaskPageProps {
   transport?: TaskTransport;
 }
@@ -57,11 +75,16 @@ export function TaskPage({ transport = taskTransport }: TaskPageProps) {
   const [runMode, setRunMode] = useState<TaskRunMode>("live");
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState<TaskLink>({ state: "loading" });
 
   const { taskId } = state;
   useEffect(() => {
     if (!taskId) return;
-    return transport.subscribe(taskId, (event) => dispatch({ type: "event", event }));
+    return transport.subscribe(taskId, {
+      onEvent: (event) => dispatch({ type: "event", event }),
+      onStatus: (status) => dispatch({ type: "sync", status }),
+      onLink: setLink,
+    });
   }, [transport, taskId]);
 
   const submittable = canSubmit(state.status);
@@ -102,6 +125,7 @@ export function TaskPage({ transport = taskTransport }: TaskPageProps) {
   const canPause = state.status === "running";
   const canResume = state.status === "paused" || state.status === "taken_over";
   const canTakeOver = state.status === "queued" || state.status === "running" || state.status === "paused";
+  const emptyText = emptyStreamText(taskId, link);
 
   return (
     <section className="stack-wide">
@@ -179,14 +203,18 @@ export function TaskPage({ transport = taskTransport }: TaskPageProps) {
 
       <section aria-labelledby="stream-heading">
         <h2 id="stream-heading">Event stream</h2>
+        {link.state === "notConnected" || link.state === "error" ? <p>{link.message}</p> : null}
         {state.events.length === 0 ? (
-          <p>No events yet.</p>
+          emptyText ? <p>{emptyText}</p> : null
         ) : (
-          <ol className="event-stream" aria-live="polite">
-            {state.events.map((event) => (
-              <li key={event.id}>{describeEvent(event)}</li>
-            ))}
-          </ol>
+          <>
+            <ol className="event-stream" aria-live="polite">
+              {state.events.map((event) => (
+                <li key={event.id}>{describeEvent(event)}</li>
+              ))}
+            </ol>
+            {state.events.length >= MAX_EVENTS ? <p>Showing the latest {MAX_EVENTS} events.</p> : null}
+          </>
         )}
       </section>
 
