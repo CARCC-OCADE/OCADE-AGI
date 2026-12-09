@@ -61,6 +61,9 @@ cd OCADE-AGI
 On Linux, macOS or WSL2, review and run `./setup-ocade.sh` from the checkout.
 On native Windows, review and run `./setup-ocade.ps1` under your organization's approved
 PowerShell policy. Do not bypass security policy or antivirus to install this checkout.
+[unverified] For what the PowerShell execution policy means for this step, see
+[docs/companion/limitations.md, section 2](docs/companion/limitations.md#2-windows-execution-policy).
+That section was written for the companion's install step, not for `setup-ocade.ps1`.
 Setup provisions the pinned toolchain through project PM tooling. Native Windows test and
 installer limitations are recorded in the production report; no successful macOS/Linux run
 or signed release is claimed here.
