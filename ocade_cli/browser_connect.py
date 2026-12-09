@@ -1035,7 +1035,10 @@ def find_free_debug_port(preferred: int = DEFAULT_BROWSER_CDP_PORT, attempts: in
             return True
         except OSError:
             return False
-    loopbacks = ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1"))
+    # A loopback this host cannot bind at all (IPv6 switched off) is left out: counting it as taken
+    # would make every port look occupied and the search always fall back to preferred + 1.
+    loopbacks = [(f, h) for f, h in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1"))
+                 if bindable(f, h, 0)]
     ports = range(preferred + 1, preferred + 1 + attempts)
     return next((p for p in ports if all(bindable(f, h, p) for f, h in loopbacks)), preferred + 1)
 
