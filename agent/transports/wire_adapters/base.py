@@ -2,7 +2,8 @@
 
 A wire adapter is a plain HTTP client for one provider protocol. It owns the URL, the body
 shape, the auth header and error mapping for a text completion. It never owns the key: the key
-is resolved from config at send time, placed only in the outgoing headers, and scrubbed from any
+is resolved once when the adapter is built (an env name, from the bound secret scope) or at send
+time (a resolver), placed only in the outgoing headers, and scrubbed from any
 upstream text before it reaches an exception.
 """
 
@@ -17,7 +18,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from agent.retry_utils import parse_retry_after_seconds
-from agent.secret_scope import get_secret_str
+from agent.secret_scope import current_secret_scope, get_secret_str
 from agent.transports.types import NormalizedResponse
 
 logger = logging.getLogger(__name__)
@@ -83,9 +84,9 @@ class WireProtocolError(WireError):
 class WireConfig:
     """What an adapter needs to talk to one endpoint.
 
-    The key is referenced, never stored: either ``api_key_env`` (an environment variable name read
-    through the profile-aware ``get_secret_str`` at each request) or ``api_key_resolver`` (a
-    callable returning the key). Exactly one must be set.
+    The key is referenced, never stored: either ``api_key_env`` (an environment variable name, read
+    once when the adapter is built from the bound profile secret scope) or ``api_key_resolver`` (a
+    callable returning the key, called at each request). Exactly one must be set.
     """
 
     base_url: str
@@ -140,10 +141,19 @@ class WireRequest:
 
 
 def resolve_api_key(config: WireConfig) -> str:
-    """Return the key for one request. Raises WireConfigError (no request is sent) when it is empty."""
+    """Return the key for *config*. Raises WireConfigError (no request is sent) when it is empty.
+
+    An ``api_key_env`` name is read only from the bound profile secret scope. With no scope bound,
+    ``get_secret`` would fall back to ``os.environ``, which holds the launch profile's key.
+    """
     if config.api_key_resolver is not None:
         key = config.api_key_resolver()
     else:
+        if current_secret_scope() is None:
+            raise WireConfigError(
+                f"{config.api_key_env} is read from the profile secret scope; build the adapter inside it "
+                "or pass api_key_resolver",
+            )
         key = get_secret_str(config.api_key_env, "")
     key = (key or "").strip()
     if not key:
@@ -207,6 +217,8 @@ class WireAdapter(ABC):
             raise WireConfigError("an injected http_client must not set follow_redirects")
         self._config = config
         self._http = http_client
+        # An env name is resolved here, inside the caller's secret scope, and never again.
+        self._env_key = resolve_api_key(config) if config.api_key_env else None
 
     @property
     def config(self) -> WireConfig:
@@ -233,7 +245,7 @@ class WireAdapter(ABC):
         self, messages: Sequence[Mapping[str, str]], *, max_tokens: int | None = None, temperature: float | None = None,
     ) -> NormalizedResponse:
         request = self.build_request(messages, max_tokens=max_tokens, temperature=temperature)
-        api_key = resolve_api_key(self._config)
+        api_key = self._env_key if self._env_key is not None else resolve_api_key(self._config)
         payload = self._post(request, api_key)
         return self.parse_response(payload)
 

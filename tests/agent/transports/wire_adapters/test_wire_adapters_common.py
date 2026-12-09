@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import logging
 import traceback
+from contextlib import contextmanager
 
 import httpx
 import pytest
 
+from agent.secret_scope import reset_secret_scope, set_secret_scope
 from agent.transports.wire_adapters import (
     AnthropicMessagesAdapter,
     GoogleGeminiAdapter,
@@ -183,22 +185,63 @@ def test_missing_key_fails_before_any_request(cls, base_url, protocol):
     assert seen == []
 
 
+@contextmanager
+def _secret_scope(secrets):
+    token = set_secret_scope(secrets)
+    try:
+        yield
+    finally:
+        reset_secret_scope(token)
+
+
 @pytest.mark.parametrize("cls,base_url,protocol", ADAPTERS)
-def test_env_reference_is_read_per_request(cls, base_url, protocol, monkeypatch):
+def test_env_reference_is_resolved_at_construction_inside_scope(cls, base_url, protocol, monkeypatch):
     env_name = "WIRE_TEST_API_KEY"
     monkeypatch.delenv(env_name, raising=False)
     seen, handler = recording(lambda request: json_response(200, OK_PAYLOADS[protocol]))
-    adapter = cls(WireConfig(base_url=base_url, model_id="model-alpha", api_key_env=env_name), http_client=mock_client(handler))
 
-    with pytest.raises(WireConfigError) as missing:
-        adapter.complete(MESSAGES)
+    with _secret_scope({}), pytest.raises(WireConfigError) as missing:
+        cls(WireConfig(base_url=base_url, model_id="model-alpha", api_key_env=env_name), http_client=mock_client(handler))
     assert env_name in str(missing.value)
-    assert seen == []
 
-    monkeypatch.setenv(env_name, SECRET)
+    with _secret_scope({env_name: SECRET}):
+        adapter = cls(WireConfig(base_url=base_url, model_id="model-alpha", api_key_env=env_name), http_client=mock_client(handler))
     adapter.complete(MESSAGES)
     assert len(seen) == 1
     assert SECRET not in repr(adapter.config)
+
+
+@pytest.mark.parametrize("cls,base_url,protocol", ADAPTERS)
+def test_env_reference_outside_any_scope_is_refused(cls, base_url, protocol, monkeypatch):
+    """With no scope bound, an env name must not fall back to os.environ (the launch profile's key)."""
+    env_name = "WIRE_TEST_API_KEY"
+    monkeypatch.setenv(env_name, "launch-profile-key")
+    seen, handler = recording(lambda request: json_response(200, OK_PAYLOADS[protocol]))
+
+    with pytest.raises(WireConfigError, match=env_name):
+        cls(WireConfig(base_url=base_url, model_id="model-alpha", api_key_env=env_name), http_client=mock_client(handler))
+    assert seen == []
+
+
+@pytest.mark.parametrize("cls,base_url,protocol", ADAPTERS)
+def test_adapters_built_in_different_scopes_keep_their_own_keys(cls, base_url, protocol, monkeypatch):
+    env_name = "WIRE_TEST_API_KEY"
+    monkeypatch.setenv(env_name, "launch-profile-key")
+    seen, handler = recording(lambda request: json_response(200, OK_PAYLOADS[protocol]))
+    config = WireConfig(base_url=base_url, model_id="model-alpha", api_key_env=env_name)
+
+    with _secret_scope({env_name: "key-for-alpha"}):
+        alpha = cls(config, http_client=mock_client(handler))
+    with _secret_scope({env_name: "key-for-beta"}):
+        beta = cls(config, http_client=mock_client(handler))
+
+    alpha.complete(MESSAGES)
+    beta.complete(MESSAGES)
+
+    alpha_headers, beta_headers = (" ".join(request.headers.values()) for request in seen)
+    assert "key-for-alpha" in alpha_headers and "key-for-beta" not in alpha_headers
+    assert "key-for-beta" in beta_headers and "key-for-alpha" not in beta_headers
+    assert all("launch-profile-key" not in " ".join(request.headers.values()) for request in seen)
 
 
 @pytest.mark.parametrize("cls,base_url,protocol", ADAPTERS)
