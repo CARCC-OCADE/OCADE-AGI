@@ -1364,7 +1364,7 @@ def _ocade_catalog(normalized: str, force_refresh: bool) -> Optional[list[str]]:
             if live:
                 return live
     except Exception:
-        pass
+        logger.debug("live model catalog fetch failed; using the manifest", exc_info=True)
     # Live failed / no creds: the docs-hosted manifest, so new Portal models surface without a release.
     return get_curated_ocade_model_ids() or None
 

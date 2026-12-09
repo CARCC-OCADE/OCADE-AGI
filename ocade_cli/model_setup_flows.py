@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import argparse
+import logging
 import os
 
 from ocade_cli.config import clear_model_endpoint_credentials
@@ -22,6 +23,8 @@ from ocade_cli.model_setup_flows_common import (
 from ocade_cli.model_setup_flows_custom import _model_flow_custom, _model_flow_named_custom
 from ocade_cli.model_setup_flows_azure import _model_flow_azure_foundry
 from ocade_cli.model_setup_flows_bedrock import _model_flow_bedrock
+
+logger = logging.getLogger(__name__)
 
 
 def _env_base_url(base_url_env: str) -> str:
@@ -321,7 +324,7 @@ def _model_flow_ocade(config, current_model="", args=None):
             creds = resolve_ocade_runtime_credentials(force_refresh=True) or creds
         except Exception:
             # Runtime inference has its own paid-entitlement recovery; don't block.
-            pass
+            logger.debug("forced credential refresh failed", exc_info=True)
 
     # Portal URL is needed for upgrade links and the recommendations endpoints.
     _ocade_portal_url = ""

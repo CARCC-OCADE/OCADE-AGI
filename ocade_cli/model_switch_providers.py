@@ -470,7 +470,7 @@ def _ocade_picker_model_ids(curated: dict, force_fresh_ocade_tier: bool) -> list
             model_ids, _ = union_with_portal_paid_recommendations(model_ids, pricing, portal)
             model_ids = union_with_ocade_on_sale_models(model_ids, pricing)
     except Exception:
-        pass
+        logger.debug("portal recommendations unavailable for picker", exc_info=True)
     try:
         from ocade_cli.models_pricing import ocade_policy_allowed_ids, restrict_to_ocade_policy
         model_ids = restrict_to_ocade_policy(model_ids, ocade_policy_allowed_ids(), rescue_empty=True)
@@ -485,7 +485,7 @@ def _ocade_picker_model_ids(curated: dict, force_fresh_ocade_tier: bool) -> list
         if usage is not None:
             model_ids = featured_first(model_ids, usage.featured_model_ids)
     except Exception:
-        pass
+        logger.debug("picker usage ordering unavailable", exc_info=True)
     return model_ids
 
 

@@ -42,7 +42,7 @@ def ocade_tool_gateway_unavailable_message(capability: str = "the OCADE Tool Gat
         if message:
             return message
     except Exception:
-        pass
+        logger.debug("portal entitlement message unavailable", exc_info=True)
     return (f"{capability} is unavailable. Run `ocade model` to refresh your "
             "OCADE Managed login and billing status.")
 

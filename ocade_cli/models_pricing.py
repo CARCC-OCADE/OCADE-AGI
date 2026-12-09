@@ -10,12 +10,15 @@ intercepting.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 import time
 import urllib.request
 from typing import Any, Optional
 from ocade_cli.models_reasoning_caps import _seed_reasoning_caps
+
+logger = logging.getLogger(__name__)
 
 
 # Cache: maps model_id → {"prompt": str, "completion": str} per endpoint
@@ -401,7 +404,7 @@ def _resolve_ocade_pricing_credentials() -> tuple[str, str]:
             api_key = creds.get("api_key", "") or ""
             creds_base = (creds.get("base_url", "") or "").strip()
     except Exception:
-        pass
+        logger.debug("pricing credentials unavailable; using defaults", exc_info=True)
     base_url = (env_base or creds_base or _DEFAULT_OCADE_INFERENCE_BASE).rstrip("/")
     base_url = base_url.removesuffix("/v1")
     return (api_key, base_url)
