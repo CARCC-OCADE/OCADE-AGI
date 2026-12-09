@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
+from urllib.parse import quote
 
 from agent.transports.types import NormalizedResponse, Usage
 
@@ -28,7 +29,10 @@ class GoogleGeminiAdapter(WireAdapter):
 
     def _model_path(self) -> str:
         model = self.config.model_id.strip()
-        return model if model.startswith("models/") else f"models/{model}"
+        if model.startswith("models/"):
+            model = model[len("models/"):]
+        # Encoded as one path segment: a '?' or '/' in a model id must not change the URL's shape.
+        return f"models/{quote(model, safe='')}"
 
     def build_request(
         self, messages: Sequence[Mapping[str, str]], *, max_tokens: int | None = None, temperature: float | None = None,
