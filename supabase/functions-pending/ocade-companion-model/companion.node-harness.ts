@@ -35,10 +35,9 @@ const SECRETS_UNDER_TEST = [SERVICE_KEY, ACCESS_TOKEN, BYOK_KEY, MANAGED_A_PRIMA
 
 function providerRow(id: string, slug: string, baseUrl: string, secretName: string, priority: number, modelId: string, modelPriority: number) {
   return {
-    id: `model-${modelId}`,
+    id: `row-${modelId}`,
     model_id: modelId,
     priority: modelPriority,
-    usage_limit_hundredths: null,
     ai_providers: { id, slug, wire_format: "openai_compatible", base_url: baseUrl, key_secret_name: secretName, priority },
   };
 }
@@ -89,6 +88,10 @@ interface World {
   rpc: Record<string, (body: Record<string, unknown>) => unknown>;
   /** Customer keys in the registry, by provider id. */
   byok: Record<string, string>;
+  /** Usage ledger, keyed by user, model row and window, as the SQL keeps it. */
+  ledger: Record<string, number>;
+  /** Per-model cap in hundredths of a use, by model row id. Absent means no cap. */
+  limits: Record<string, number>;
   /** RPC names that fail with a 500 from PostgREST. */
   rpcFailures: Set<string>;
   models: unknown[];
@@ -96,6 +99,37 @@ interface World {
   /** Answers one upstream attempt by URL and key. Returns "transport" to simulate a network failure. */
   upstream: (url: string, key: string) => Upstream | "transport";
   env: Record<string, string>;
+}
+
+/** Mirrors ocade_registry_grant_permit: check and charge in one step, never past the limit. */
+function grantPermit(world: World, body: Record<string, unknown>): unknown {
+  const modelId = String(body.p_model_id);
+  const cost = Number(body.p_cost_hundredths);
+  const limit = body.p_enforce === true ? world.limits[modelId] ?? null : null;
+  const key = ledgerKey(body);
+  const used = world.ledger[key] ?? 0;
+
+  if (limit !== null && (cost > limit || used + cost > limit)) {
+    return [{ granted: false, window_start: WINDOW_START }];
+  }
+
+  world.ledger[key] = used + cost;
+
+  return [{ granted: true, window_start: WINDOW_START }];
+}
+
+/** Mirrors ocade_registry_refund_permit: gives back a charge for a request that did not succeed. */
+function refundPermit(world: World, body: Record<string, unknown>): unknown {
+  const key = ledgerKey(body);
+  world.ledger[key] = Math.max(0, (world.ledger[key] ?? 0) - Number(body.p_cost_hundredths));
+
+  return null;
+}
+
+const WINDOW_START = "2026-12-09T00:00:00.000Z";
+
+function ledgerKey(body: Record<string, unknown>): string {
+  return `${body.p_user_id}|${body.p_model_id}`;
 }
 
 function newWorld(): World {
@@ -106,8 +140,12 @@ function newWorld(): World {
       ocade_read_provider_key: () => null,
       ocade_account_unlimited: () => [],
       ocade_read_registry_provider_key: (body) => world.byok[String(body.p_provider_id)] ?? null,
+      ocade_registry_grant_permit: (body) => grantPermit(world, body),
+      ocade_registry_refund_permit: (body) => refundPermit(world, body),
     },
     byok: {},
+    ledger: {},
+    limits: { "row-model-a": 10_000, "row-model-b": 10_000 },
     rpcFailures: new Set(),
     models: MODELS,
     devices: [{ id: DEVICE_ID }],
@@ -180,6 +218,10 @@ function chatRequest(opts: { token?: string | null; device?: string | null; body
 /** Everything a client or a log could see: the response body, every log line and every outbound body. */
 function allVisibleText(world: World, responseText: string): string {
   return [responseText, ...world.logs, ...world.calls.map((c) => `${c.url} ${c.body}`)].join("\n");
+}
+
+function rpcCalls(world: World, name: string): Recorded[] {
+  return world.calls.filter((c) => c.url === `${SUPABASE_URL}/rest/v1/rpc/${name}`);
 }
 
 function upstreamCalls(world: World): Recorded[] {
@@ -412,5 +454,161 @@ describe("customer keys (BYOK) from the registry", () => {
     assert.equal(visible.includes(BYOK_KEY), false);
     assert.equal(supabaseBodies.includes(BYOK_KEY), false);
     assert.equal(consoleLines.some((line) => line.includes(BYOK_KEY)), false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Commercial allowance: one permit per managed request per candidate, charged on success,
+// refunded on any other outcome. A customer-key success is never charged here.
+// ---------------------------------------------------------------------------
+
+const A_LEDGER = `${USER_ID}|row-model-a`;
+const B_LEDGER = `${USER_ID}|row-model-b`;
+
+describe("commercial allowance: permit and charge", () => {
+  test("a successful managed request is charged one use on the model it used", async () => {
+    const world = newWorld();
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 200);
+    assert.equal(world.ledger[A_LEDGER], 100);
+    assert.equal(rpcCalls(world, "ocade_registry_refund_permit").length, 0);
+  });
+
+  test("the permit asks for one use (100 hundredths) with enforcement, and names no limit", async () => {
+    const world = newWorld();
+    await makeHandler(world)(chatRequest());
+    const [grant] = rpcCalls(world, "ocade_registry_grant_permit");
+
+    assert.equal(rpcCalls(world, "ocade_registry_grant_permit").length, 1);
+    assert.deepEqual(Object.keys(JSON.parse(grant.body)).sort(), ["p_cost_hundredths", "p_enforce", "p_model_id", "p_user_id"]);
+    assert.equal(JSON.parse(grant.body).p_cost_hundredths, 100);
+    assert.equal(JSON.parse(grant.body).p_enforce, true);
+  });
+
+  test("two key slots for one request are one permit, one charge", async () => {
+    const world = newWorld();
+    world.upstream = (url, key) => (key === MANAGED_A_PRIMARY ? { status: 401, body: { error: "bad key" } } : { status: 200, body: okCompletion("model-a") });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 200);
+    assert.equal(rpcCalls(world, "ocade_registry_grant_permit").length, 1);
+    assert.equal(world.ledger[A_LEDGER], 100);
+  });
+
+  test("the request that would cross the limit is refused; the last allowed one is served", async () => {
+    const world = newWorld();
+    world.limits["row-model-a"] = 200;
+    world.limits["row-model-b"] = 0;
+    const handler = makeHandler(world);
+
+    assert.equal((await handler(chatRequest())).status, 200);
+    assert.equal((await handler(chatRequest())).status, 200);
+    const third = await handler(chatRequest());
+
+    assert.equal(third.status, 402);
+    assert.equal((await third.json()).error.code, "allowance_exhausted");
+    assert.equal(world.ledger[A_LEDGER], 200);
+    assert.equal(upstreamCalls(world).length, 2);
+  });
+
+  test("an exhausted allowance answers 402 before any managed key is spent", async () => {
+    const world = newWorld();
+    world.limits["row-model-a"] = 100;
+    world.limits["row-model-b"] = 100;
+    world.ledger[A_LEDGER] = 100;
+    world.ledger[B_LEDGER] = 100;
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 402);
+    assert.equal((await response.json()).error.code, "allowance_exhausted");
+    assert.equal(upstreamCalls(world).length, 0);
+  });
+
+  test("when every provider fails upstream, every charge is refunded and the ledger returns to zero", async () => {
+    const world = newWorld();
+    world.upstream = () => ({ status: 500, body: { error: "down" } });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 503);
+    assert.equal(world.ledger[A_LEDGER], 0);
+    assert.equal(world.ledger[B_LEDGER], 0);
+    assert.equal(rpcCalls(world, "ocade_registry_refund_permit").length, 2);
+  });
+
+  test("a malformed answer is not a success: it is refunded", async () => {
+    const world = newWorld();
+    world.upstream = () => ({ status: 200, body: { unexpected: true } });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 502);
+    assert.equal(world.ledger[A_LEDGER], 0);
+    assert.equal(rpcCalls(world, "ocade_registry_refund_permit").length, 1);
+  });
+
+  test("a managed 429 that moves to the next provider charges only the provider that serves", async () => {
+    const world = newWorld();
+    world.upstream = (url) => (url.includes("provider-a") ? { status: 429, body: { error: "quota" } } : { status: 200, body: okCompletion("model-b") });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 200);
+    assert.equal(world.ledger[A_LEDGER], 0);
+    assert.equal(world.ledger[B_LEDGER], 100);
+    assert.equal(rpcCalls(world, "ocade_registry_refund_permit").length, 1);
+  });
+
+  test("a customer-key success is not charged to the managed allowance", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 200);
+    assert.equal(rpcCalls(world, "ocade_registry_grant_permit").length, 0);
+    assert.deepEqual(world.ledger, {});
+  });
+
+  test("a refused customer key that falls back to managed is charged for the managed serve", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    world.upstream = (url, key) => (key === BYOK_KEY ? { status: 401, body: { error: "bad key" } } : { status: 200, body: okCompletion("model-a") });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 200);
+    assert.equal(world.ledger[A_LEDGER], 100);
+  });
+
+  test("a refused customer key with no managed allowance left answers 402, not 401 or 503", async () => {
+    const world = newWorld();
+    world.byok[PROVIDER_A_ID] = BYOK_KEY;
+    world.limits["row-model-a"] = 100;
+    world.limits["row-model-b"] = 0;
+    world.ledger[A_LEDGER] = 100;
+    world.upstream = () => ({ status: 401, body: { error: "bad key" } });
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 402);
+    assert.equal((await response.json()).error.code, "allowance_exhausted");
+    assert.deepEqual(keysSentUpstream(world), [BYOK_KEY]);
+  });
+
+  test("an account flagged unlimited is served past its cap, and the ledger still records the use", async () => {
+    const world = newWorld();
+    world.rpc.ocade_account_unlimited = () => [{ user_id: USER_ID }];
+    world.limits["row-model-a"] = 100;
+    world.ledger[A_LEDGER] = 100;
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 200);
+    assert.equal(world.ledger[A_LEDGER], 200);
+    assert.equal(JSON.parse(rpcCalls(world, "ocade_registry_grant_permit")[0].body).p_enforce, false);
+  });
+
+  test("a failed permit RPC fails closed: 503 and no managed upstream call", async () => {
+    const world = newWorld();
+    world.rpcFailures.add("ocade_registry_grant_permit");
+    const response = await makeHandler(world)(chatRequest());
+
+    assert.equal(response.status, 503);
+    assert.equal(upstreamCalls(world).length, 0);
   });
 });
