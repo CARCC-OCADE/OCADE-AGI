@@ -497,19 +497,19 @@ class TestHeaderNormalization:
 
     def test_mixed_case_headers_parsed(self):
         headers = {
-            "X-Nous-Credits-Version": "1",
-            "X-Nous-Credits-Remaining-Micros": micros(5.00),
-            "X-Nous-Credits-Remaining-Usd": "5.00",
-            "X-Nous-Credits-Subscription-Micros": micros(5.00),
-            "X-Nous-Credits-Subscription-Usd": "5.00",
-            "X-Nous-Credits-Rollover-Micros": "0",
-            "X-Nous-Credits-Purchased-Micros": "0",
-            "X-Nous-Credits-Purchased-Usd": "0.00",
-            "X-Nous-Tool-Pool-Micros": "0",
-            "X-Nous-Tool-Pool-Gated-Off": "false",
-            "X-Nous-Credits-Denominator-Kind": "none",
-            "X-Nous-Credits-Paid-Access": "true",
-            "X-Nous-Credits-As-Of-Ms": "1717000000000",
+            "X-NOUS-Credits-Version": "1",
+            "X-NOUS-Credits-Remaining-Micros": micros(5.00),
+            "X-NOUS-Credits-Remaining-Usd": "5.00",
+            "X-NOUS-Credits-Subscription-Micros": micros(5.00),
+            "X-NOUS-Credits-Subscription-Usd": "5.00",
+            "X-NOUS-Credits-Rollover-Micros": "0",
+            "X-NOUS-Credits-Purchased-Micros": "0",
+            "X-NOUS-Credits-Purchased-Usd": "0.00",
+            "X-NOUS-Tool-Pool-Micros": "0",
+            "X-NOUS-Tool-Pool-Gated-Off": "false",
+            "X-NOUS-Credits-Denominator-Kind": "none",
+            "X-NOUS-Credits-Paid-Access": "true",
+            "X-NOUS-Credits-As-Of-Ms": "1717000000000",
         }
         state = parse_credits_headers(headers)
         assert state is not None

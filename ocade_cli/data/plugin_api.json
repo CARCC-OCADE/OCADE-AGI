@@ -322,8 +322,8 @@
         "agent.ssl_verify:resolve_httpx_verify",
         "ocade_cli.auth:default_httpx_verify",
         "ocade_cli.auth:get_provider_auth_state",
-        "ocade_cli.auth:nous_portal_base_url",
-        "ocade_cli.auth:resolve_nous_access_token",
+        "ocade_cli.auth:carcc_portal_base_url",
+        "ocade_cli.auth:resolve_carcc_access_token",
         "ocade_cli.config_providers:get_custom_provider_tls_settings",
         "tools.schema_sanitizer:normalize_type_array"
       ]

@@ -46,7 +46,7 @@ EXPIRY_SECONDS = 7 * 24 * 3600
 MIN_SAMPLES = 2
 #: A learned lifetime whose keep-alive would be due sooner than this is not worth warming.
 MIN_LEARNED_FIRE_SECONDS = 60.0
-#: A hit whose write matches its read within this share re-wrote the very prefix it read (Gemini on Nous:
+#: A hit whose write matches its read within this share re-wrote the very prefix it read (Gemini on CARCC:
 #: read 8,582 and write 8,582 on every call), not a new tail of a different size.
 _SAME_PREFIX_SHARE = 0.05
 #: Routine hits rewrite at most this share of what they read (a tail); used to skip unneeded writes.

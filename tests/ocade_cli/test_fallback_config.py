@@ -80,5 +80,5 @@ class TestFallbackEntryRuntimeKwargs:
 
     def test_omits_absent_endpoint_and_key(self):
         from ocade_cli.fallback_config import fallback_entry_runtime_kwargs
-        assert fallback_entry_runtime_kwargs({"provider": "nous", "model": "m"}) == {
-            "requested": "nous", "target_model": "m"}
+        assert fallback_entry_runtime_kwargs({"provider": "carcc", "model": "m"}) == {
+            "requested": "carcc", "target_model": "m"}

@@ -330,7 +330,7 @@ gateway:
 
     auto_delete: "⏱ ペーストは 6 時間後に自動削除されます。"
 
-    full_logs_hint: "完全なログのアップロードには、CLI から `ocade debug share --nous` を使用してください。"
+    full_logs_hint: "完全なログのアップロードには、CLI から `ocade debug share --carcc` を使用してください。"
 
     share_hint: "サポートを受けるには、このリンクを Ocade チームに共有してください。"
 
@@ -342,7 +342,7 @@ gateway:
 
     upload_hint_local: "何もアップロードされていません。要約レポートをアップロードするには `/debug upload` を、ここで表示するには `/debug local` を送信してください。"
 
-    nous_refused: "何もアップロードされていません。ここからは Nous へのプライベートアップロードは利用できません。ターミナルで `ocade debug share --nous` を実行するか、デスクトップアプリの Send diagnostics を使ってください。`/debug upload` は代わりに要約を公開ペーストにアップロードします。"
+    carcc_refused: "何もアップロードされていません。ここからは CARCC へのプライベートアップロードは利用できません。ターミナルで `ocade debug share --carcc` を実行するか、デスクトップアプリの Send diagnostics を使ってください。`/debug upload` は代わりに要約を公開ペーストにアップロードします。"
 
   deny:
 
@@ -1174,7 +1174,7 @@ gateway:
 
   credits:
 
-    not_logged_in: "Nous Portal にログインしていません。ログインすると残高の確認とチャージができます。"
+    not_logged_in: "CARCC Portal にログインしていません。ログインすると残高の確認とチャージができます。"
 
   verbose:
 
@@ -1796,9 +1796,9 @@ gateway:
 
     db_unavailable: "⚠️ セッションデータベースが利用できません — メッセージが保存されず、/resume が空になる可能性があります。原因: {cause}。{action}"
 
-  nous_grant:
+  carcc_grant:
 
-    expiring: "⚠️ このゲートウェイの Nous Portal サインインは {when} に期限切れになります（あと約 {days} 日）。期限後は、ここで Nous モデルと Tool Gateway のツールが使えなくなります。更新するには、ダイレクトメッセージで /login を送るか、ホストで `ocade auth add nous --type oauth` を実行してください。"
+    expiring: "⚠️ このゲートウェイの CARCC Portal サインインは {when} に期限切れになります（あと約 {days} 日）。期限後は、ここで CARCC モデルと Tool Gateway のツールが使えなくなります。更新するには、ダイレクトメッセージで /login を送るか、ホストで `ocade auth add carcc --type oauth` を実行してください。"
 
   cron_store:
 
@@ -1980,7 +1980,7 @@ gateway:
 
     team_account: "このアカウントは {org} に所属しています。チームは残高を共有します · 資金を追加するには /billing topup を使用してください。"
 
-    header: "💳 **Nous 残高**"
+    header: "💳 **CARCC 残高**"
 
     portal_link: "請求はポータルで管理してください: {url}"
 
@@ -3348,7 +3348,7 @@ slash:
 
   login:
 
-    description: "Nous アカウントでサインイン（コネクターは維持）"
+    description: "CARCC アカウントでサインイン（コネクターは維持）"
 
   backup:
 
@@ -3356,7 +3356,7 @@ slash:
 
   billing:
 
-    description: "Nous の残高とプラン。`topup` でクレジット追加、`upgrade` でプラン変更"
+    description: "CARCC の残高とプラン。`topup` でクレジット追加、`upgrade` でプラン変更"
 
   platforms:
 
@@ -3454,7 +3454,7 @@ cli:
 
     load_failed_label: "請求情報を読み込めませんでした"
 
-    not_logged_in: "Nous Portal にログインしていません。"
+    not_logged_in: "CARCC Portal にログインしていません。"
 
     run_portal_then: "`ocade portal` を実行してログインし、その後 {cmd} を実行してください。"
 
@@ -4988,7 +4988,7 @@ cli:
 
     first_run_no_provider: "☤ 推論プロバイダーがまだ設定されていません — 今から設定しましょう。"
 
-    first_run_pick_provider: "プロバイダー（Nous Portal の OAuth が最速で、API キー不要です）とモデルを選択します。"
+    first_run_pick_provider: "プロバイダー（CARCC Portal の OAuth が最速で、API キー不要です）とモデルを選択します。"
 
     first_run_prompt: "今すぐプロバイダーを設定しますか？ [Y/n]:"
 
@@ -5042,7 +5042,7 @@ cli:
 
     reasoning_more_lines: "... （他 {count} 行 — /reasoning full で全文表示）"
 
-    billing_cta_nous: "[bold]/billing topup[/] でクレジットを追加するか、[bold]/billing upgrade[/] でプランを変更してください。"
+    billing_cta_carcc: "[bold]/billing topup[/] でクレジットを追加するか、[bold]/billing upgrade[/] でプランを変更してください。"
 
     billing_cta_provider: "{provider} でクレジットを追加してください"
 
@@ -6292,7 +6292,7 @@ cli:
 
     fix_config: "対処法: config.yaml で model.context_length を設定するか、サーバーのコンテキスト設定を増やしてください"
 
-    ocade_models_not_agentic: "⚠  Nous Research の Hermes 3 および 4 モデルはエージェント向けではなく、OCADE での使用を想定していません。"
+    ocade_models_not_agentic: "⚠  Nous Research の OCADE 3 および 4 モデルはエージェント向けではなく、OCADE での使用を想定していません。"
 
     ocade_models_lack_tools: "これらのモデルにはエージェントワークフローに必要なツール呼び出し機能がありません。エージェント対応モデル（Claude、GPT、Gemini、DeepSeek など）の使用を検討してください。"
 
@@ -7532,7 +7532,7 @@ tips:
 
   t211: "credential_pool_strategies は fill_first、round_robin、least_used、random のローテーションに対応しています。"
 
-  t212: "ocade auth add nous または ocade auth add openai-codex で、OAuth ベースのプロバイダーを設定できます。"
+  t212: "ocade auth add carcc または ocade auth add openai-codex で、OAuth ベースのプロバイダーを設定できます。"
 
   t213: "API サーバーは Chat Completions と、サーバー側で状態を保持する Responses API の両方に対応しています。"
 
@@ -7724,7 +7724,7 @@ tips:
 
   t307: "credential_pool_strategies.<provider>: round_robin は、デフォルトの fill_first ではなくキーを均等に巡回させます。"
 
-  t308: "ツールごとに use_gateway: true を設定すると、web、image、tts、browser を Nous サブスクリプション経由で使えます。追加のキーは不要です。"
+  t308: "ツールごとに use_gateway: true を設定すると、web、image、tts、browser を CARCC サブスクリプション経由で使えます。追加のキーは不要です。"
 
   t309: "provider_routing.data_collection: deny は、OpenRouter 上でデータを保存するプロバイダーを除外します。"
 
@@ -7890,7 +7890,7 @@ tips:
 
 
 
-# Window plans (Nous subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
+# Window plans (CARCC subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
 
 plan_usage:
 

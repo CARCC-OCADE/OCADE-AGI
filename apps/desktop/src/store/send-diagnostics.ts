@@ -2,13 +2,13 @@
 //
 // Flow: an error card (or any surface) calls requestSendDiagnostics() with
 // optional error context → the modal host renders the privacy notice → the
-// user explicitly clicks Upload → diagnostics.share_nous runs backend-side
-// (collect + force-redact + Nous-S3 upload) → the modal shows the private
-// view link plus the support handoff (GitHub Issues · Nous Portal Support ·
+// user explicitly clicks Upload → diagnostics.share_carcc runs backend-side
+// (collect + force-redact + CARCC-S3 upload) → the modal shows the private
+// view link plus the support handoff (GitHub Issues · CARCC Portal Support ·
 // Discord).
 //
 // Consent is per-upload and explicit — no "always allow", mirroring the CLI's
-// `ocade debug share --nous` confirmation contract. On a remote connection
+// `ocade debug share --carcc` confirmation contract. On a remote connection
 // the backend bundles ITS OWN logs (the runtime that owns the failure); the
 // local desktop.log is attached as a client-side extra so support sees both
 // halves in one bundle.
@@ -63,7 +63,7 @@ export function dismissSendDiagnostics(): void {
   $sendDiagnostics.set(null)
 }
 
-interface ShareNousResponse {
+interface ShareCarccResponse {
   error?: string
   expires_at?: string
   ok: boolean
@@ -117,8 +117,8 @@ export async function confirmSendDiagnostics(): Promise<void> {
       return
     }
 
-    const response = await gateway.request<ShareNousResponse>(
-      'diagnostics.share_nous',
+    const response = await gateway.request<ShareCarccResponse>(
+      'diagnostics.share_carcc',
       {
         ...(current.errorContext ? { error_context: current.errorContext } : {}),
         ...(Object.keys(extraFiles).length ? { extra_files: extraFiles } : {})

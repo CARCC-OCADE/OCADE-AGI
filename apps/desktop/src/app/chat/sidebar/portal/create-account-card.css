@@ -58,7 +58,7 @@
   min-inline-size: 0;
 }
 
-/* Nous/Compact Medium 14, then Nous/Metadata at .8 of the on-brand ink (the redesign's 14px body). */
+/* CARCC/Compact Medium 14, then CARCC/Metadata at .8 of the on-brand ink (the redesign's 14px body). */
 .portal-account-offer-title {
   font-size: var(--portal-type-body-size);
   font-weight: var(--portal-weight-medium);

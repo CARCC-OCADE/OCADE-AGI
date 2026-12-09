@@ -10,7 +10,7 @@ OCADE can optionally hand `openai/*`, `openai-codex/*` and [named custom provide
 This is **opt-in only**. Default OCADE behavior is unchanged unless you flip the flag. OCADE never auto-routes you onto this runtime. Weighing the two? [OCADE vs Codex](https://ocade.carcc.com/compare/codex) compares model choice, platforms and pricing with sources.
 
 :::tip
-Not using OpenAI Codex? `ocade setup --portal` configures a non-Codex backend with Claude/Gemini/etc. in one step. See [Nous Portal](../../integrations/nous-portal.md).
+Not using OpenAI Codex? `ocade setup --portal` configures a non-Codex backend with Claude/Gemini/etc. in one step. See [CARCC Portal](../../integrations/carcc-portal.md).
 :::
 
 ## Why

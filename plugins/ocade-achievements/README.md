@@ -61,13 +61,13 @@ Version `0.2.x` expands the catalog to 60+ achievements, including model/provide
 Clone into your OCADE plugins directory:
 
 ```bash
-git clone https://github.com/PCinkusz/hermes-achievements ~/.ocade/plugins/ocade-achievements
+git clone https://github.com/PCinkusz/ocade-achievements ~/.ocade/plugins/ocade-achievements
 ```
 
 For local development, keep the repo elsewhere and symlink it:
 
 ```bash
-git clone https://github.com/PCinkusz/hermes-achievements ~/ocade-achievements
+git clone https://github.com/PCinkusz/ocade-achievements ~/ocade-achievements
 ln -s ~/ocade-achievements ~/.ocade/plugins/ocade-achievements
 ```
 

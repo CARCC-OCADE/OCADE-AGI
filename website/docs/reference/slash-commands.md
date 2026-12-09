@@ -118,7 +118,7 @@ Type `/` in the CLI to open the autocomplete menu. Built-in commands are case-in
 | `/connectors` | TUI-only. Open the connector accounts list: one row per account, `app · name · status`. Keys: ↑/↓ select, `r` rename (inline input; Enter saves, Esc cancels), `a` add another account (pick the app, enter a name, then open the link), `c` reconnect the selected account (offered only when it needs repair: failed, expired, revoked or inactive), `x` remove (asks to confirm), Tab show or hide retired accounts, Esc or `q` close. See [Multiple connector accounts](../user-guide/features/tool-gateway.md#multiple-connector-accounts). |
 | `/reload [mcp\|skills]` | Bare `/reload` reloads `.env` variables into the running session (picks up new API keys without restarting). `/reload mcp` reloads MCP servers from config.yaml and re-probes tool availability (credentials/daemons that appeared mid-session); it asks first (Approve Once / Always Approve / Cancel), because it invalidates the prompt cache. `/reload skills` re-scans `~/.ocade/skills/` for newly installed or removed skills. |
 | `/plugins [update\|auto-update [on\|off]]` | List installed plugins and their status; `update` updates every plugin that has an update, `auto-update` shows or sets unattended plugin updates |
-| `/pet [list\|hatch <description>\|<slug>]` | Toggle or adopt a [petdex](../user-guide/features/pets.md) mascot. `/pet` toggles the pane, `/pet list` shows installed pets, `/pet <slug>` adopts a specific one, `/pet hatch <description>` generates a brand-new petdex pet from a text description, using the configured image backend (OpenRouter / Nous Portal). |
+| `/pet [list\|hatch <description>\|<slug>]` | Toggle or adopt a [petdex](../user-guide/features/pets.md) mascot. `/pet` toggles the pane, `/pet list` shows installed pets, `/pet <slug>` adopts a specific one, `/pet hatch <description>` generates a brand-new petdex pet from a text description, using the configured image backend (OpenRouter / CARCC Portal). |
 
 ### Info
 
@@ -129,15 +129,15 @@ Type `/` in the CLI to open the autocomplete menu. Built-in commands are case-in
 | `/version` | Show OCADE version, build, and environment info. |
 | `/whoami` | Show your slash command access level (admin / user). |
 | `/usage` | Show token usage, cost breakdown, session duration, and — when available from the active provider — an **Account limits** section with remaining quota / credits / plan usage pulled live from the provider's API. |
-| `/billing [topup\|upgrade]` | Your Nous balance and plan. `/billing topup` shows your balance and manages billing on the portal; `/billing upgrade` views your plan and changes it in the browser. |
-| `/login` | Sign in with a Nous account. Runs off-turn: the consent link and code arrive in the session, and the sign-in settles when you approve it in the browser. |
+| `/billing [topup\|upgrade]` | Your CARCC balance and plan. `/billing topup` shows your balance and manages billing on the portal; `/billing upgrade` views your plan and changes it in the browser. |
+| `/login` | Sign in with a CARCC account. Runs off-turn: the consent link and code arrive in the session, and the sign-in settles when you approve it in the browser. |
 | `/insights` | Show usage insights and analytics (last 30 days) |
 | `/update` | Update OCADE to the latest version. |
 | `/platforms [list\|pause <name>\|resume <name>]` | Bare `/platforms` (or `list`) shows messaging platform status on every surface. In a chat, `pause <name>` stops the reconnect watcher of an adapter that is already failing and `resume <name>` re-queues it; neither acts on a connected adapter. In the CLI and TUI, `pause`/`resume` point you to a messaging chat. |
 | `/paste` | Attach a clipboard image |
 | `/copy [number]` | Copy the last assistant response to clipboard (or the Nth-from-last with a number). CLI-only. |
 | `/image <path>` | Attach a local image file for your next prompt. |
-| `/debug [upload\|nous upload\|local]` | Debug report. Bare `/debug` shows the privacy notice and uploads nothing; `/debug upload` uploads to a public paste and returns shareable links, `/debug nous upload` uploads to Nous-internal storage (classic CLI only: messaging, the TUI and the desktop app refuse it and point to `ocade debug share --nous` or Desktop's Send diagnostics), `/debug local` prints the report without uploading. Also available in messaging. |
+| `/debug [upload\|carcc upload\|local]` | Debug report. Bare `/debug` shows the privacy notice and uploads nothing; `/debug upload` uploads to a public paste and returns shareable links, `/debug carcc upload` uploads to CARCC-internal storage (classic CLI only: messaging, the TUI and the desktop app refuse it and point to `ocade debug share --carcc` or Desktop's Send diagnostics), `/debug local` prints the report without uploading. Also available in messaging. |
 | `/update` | Update OCADE to the latest version. |
 | `/profile` | Show active profile name and home directory |
 
@@ -255,8 +255,8 @@ The messaging gateway supports the following built-in commands inside Telegram, 
 | `/title [name]` | Set or show the session title. |
 | `/resume [all] [full] [search <query> \| <number\|name\|id>]` | Bare `/resume` lists this chat's named sessions ranked by most recent activity, the active one marked `(current)`; `/resume <number>` resumes that row (with the same `all`/`full` words), `/resume <name or id>` resumes it directly. `full` includes unnamed sessions, `search <query>` (alias `find`) filters by title/id match, `all` lists across origins (admin only — non-admins get a notice and the chat-scoped list). |
 | `/usage` | Show token usage, estimated cost breakdown (input/output), context window state, session duration, and — when available from the active provider — an **Account limits** section with remaining quota / credits pulled live from the provider's API. |
-| `/billing [topup\|upgrade]` | Your Nous balance; `/billing topup` is the same view, `/billing upgrade` links the plan page on the portal (Slack: `/ocade billing`). |
-| `/login` | Sign in with a Nous account. **Paired direct messages only** — in a group, channel, or broadcast-shaped platform OCADE refuses. On Slack use `/ocade login`. |
+| `/billing [topup\|upgrade]` | Your CARCC balance; `/billing topup` is the same view, `/billing upgrade` links the plan page on the portal (Slack: `/ocade billing`). |
+| `/login` | Sign in with a CARCC account. **Paired direct messages only** — in a group, channel, or broadcast-shaped platform OCADE refuses. On Slack use `/ocade login`. |
 | `/whoami` | Show your slash command access level (admin / user). |
 | `/insights [days]` | Show usage analytics. |
 | `/reasoning [level\|show\|hide\|full\|clamp] [--global]` | Change reasoning effort (levels up to `max` / `ultra`) or toggle reasoning display (`full` / `clamp` included). `--global` persists to config. |
@@ -296,7 +296,7 @@ The messaging gateway supports the following built-in commands inside Telegram, 
 | `/deny` | Reject a pending dangerous command. |
 | `/update` | Update OCADE to the latest version. |
 | `/restart` | Gracefully restart the gateway after draining active runs. When the gateway comes back online, it sends a confirmation to the requester's chat/thread. |
-| `/debug [upload]` | Bare `/debug` shows the privacy notice and uploads nothing; `/debug upload` uploads an allowlisted summary (versions, config key names, error counts; no log or message text) to a public paste and returns a shareable link; full logs go only to private storage via `ocade debug share --nous`. |
+| `/debug [upload]` | Bare `/debug` shows the privacy notice and uploads nothing; `/debug upload` uploads an allowlisted summary (versions, config key names, error counts; no log or message text) to a public paste and returns a shareable link; full logs go only to private storage via `ocade debug share --carcc`. |
 | `/help [page]` | Show messaging help; `/help <page>` browses all commands and skills page by page |
 | `/<skill-name>` | Invoke any installed skill by name. |
 

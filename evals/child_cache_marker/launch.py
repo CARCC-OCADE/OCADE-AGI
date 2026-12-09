@@ -1,8 +1,8 @@
-"""Resolve the Nous route under the real home, then run worker.py with the key passed by env only."""
+"""Resolve the CARCC route under the real home, then run worker.py with the key passed by env only."""
 import os, subprocess, sys
 from ocade_cli.runtime_provider import resolve_runtime_provider
 arm, out, rep, tree = sys.argv[1:5]
-rt = resolve_runtime_provider(requested="nous")
+rt = resolve_runtime_provider(requested="carcc")
 env = dict(os.environ, RL_TREE=tree, RL_URL=rt["base_url"], RL_KEY=rt["api_key"])
 env.pop("PYTHONPATH", None)
 worker = os.path.join(os.path.dirname(__file__), "worker.py")

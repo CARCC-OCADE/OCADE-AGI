@@ -1,6 +1,6 @@
 """Every old local row the native resume adopts also takes a sidebar edit (#106742).
 
-The resume adopts main's ``desktop`` chats (including those stamped with the signed-in Nous
+The resume adopts main's ``desktop`` chats (including those stamped with the signed-in CARCC
 account) and ``oneshot``/``tool`` CLI runs, but ``authorize_history`` (pin/archive/hide/rename)
 only knew ``cli``/``tui``/``gui``, so the same rows answered ``permission_denied`` on every
 sidebar edit. A served remote backend's login label (``basic:alice``) is that login's ownership,
@@ -33,17 +33,17 @@ def _authorize(store, actor, session_id):
 def test_rows_the_resume_adopts_take_sidebar_edits(tmp_path):
     store = storage_handle(tmp_path)
     for sid, source, user_id in (('old-desktop', 'desktop', None), ('old-oneshot', 'oneshot', None),
-                                 ('old-desktop-nous', 'desktop', 'nous:account'),
+                                 ('old-desktop-carcc', 'desktop', 'carcc:account'),
                                  ('old-desktop-foreign', 'desktop', 'telegram:42'),
-                                 ('old-cli-nous', 'cli', 'nous:account'), ('api-row', 'api_server', None)):
+                                 ('old-cli-carcc', 'cli', 'carcc:account'), ('api-row', 'api_server', None)):
         seed_session(store, sid, source, user_id=user_id)
     actor = SessionActor('uid:1', str(tmp_path), frozenset({'session:read', 'session:create'}), 'native-http:x')
     own_profile = store_owner_name(store.scope.profile_dir)
-    for sid in ('old-desktop', 'old-oneshot', 'old-desktop-nous'):
+    for sid in ('old-desktop', 'old-oneshot', 'old-desktop-carcc'):
         validate_legacy_row(own_profile, session_row(store, sid))  # the resume adopts it ...
         assert _authorize(store, actor, sid) is True, sid  # ... so it takes an edit.
-    # A real foreign identity, a Nous stamp on a non-Desktop row and API rows stay refused.
-    for sid in ('old-desktop-foreign', 'old-cli-nous'):
+    # A real foreign identity, a CARCC stamp on a non-Desktop row and API rows stay refused.
+    for sid in ('old-desktop-foreign', 'old-cli-carcc'):
         try:
             _authorize(store, actor, sid)
         except Exception as exc:

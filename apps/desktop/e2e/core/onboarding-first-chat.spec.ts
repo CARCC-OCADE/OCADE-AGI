@@ -142,7 +142,7 @@ test('classic onboarding (custom endpoint) then first chat renders exactly once'
   // gets, then plain chats: no guest trial, onboarding recorded as done.
   await onboardThenFirstChat(
     'onboard-classic',
-    'nous:\n  guest: false\nonboarding:\n  run: false\n',
+    'carcc:\n  guest: false\nonboarding:\n  run: false\n',
     CLASSIC_SHELL,
     async ({ app, page, provider }) => {
       await test.step('first-run onboarding: custom endpoint', async () => {
@@ -182,7 +182,7 @@ test('onboarding (custom endpoint) then first chat renders exactly once', async 
   // The deterministic guide renders without any provider or free-model allocation.
   await onboardThenFirstChat(
     'onboard',
-    'nous:\n  guest: false\nonboarding:\n  run: true\n',
+    'carcc:\n  guest: false\nonboarding:\n  run: true\n',
     null,
     async ({ app, page, provider, ws }) => {
       await test.step('sessionless setup resumes and connects a custom endpoint', async () => {

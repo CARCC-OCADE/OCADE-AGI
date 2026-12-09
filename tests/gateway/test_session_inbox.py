@@ -190,7 +190,7 @@ async def test_two_first_replies_at_once_both_proceed(owner, tmp_path, monkeypat
 @pytest.mark.parametrize('identity,continues', [
     ({'provider': 'local', 'native_bootstrap': True}, False),  # CLI/TUI native ticket
     ({'user_id': 'server-internal', 'provider': 'server-internal'}, False),  # dashboard's embedded TUI
-    ({'user_id': 'u1', 'provider': 'nous'}, True),  # Web app tab's socket ticket
+    ({'user_id': 'u1', 'provider': 'carcc'}, True),  # Web app tab's socket ticket
 ])
 async def test_only_a_desktop_renderer_continues_an_item_without_the_desktop_declaration(
         owner, tmp_path, monkeypatch, identity, continues):

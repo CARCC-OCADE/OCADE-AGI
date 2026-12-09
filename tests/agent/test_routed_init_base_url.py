@@ -26,7 +26,7 @@ def test_named_profile_keyless_init_keeps_resolved_base_url(tmp_path, monkeypatc
         "default": "z-ai/glm-5.3-flash", "provider": "openrouter",
         "base_url": "https://us.openrouter.ai/api/v1"}}))
     monkeypatch.setenv("OCADE_HOME", str(home))
-    for var in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "NOUS_API_KEY", "OPENROUTER_BASE_URL"):
+    for var in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "CARCC_API_KEY", "OPENROUTER_BASE_URL"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test-dummy")
     from run_agent import AIAgent
@@ -57,7 +57,7 @@ def test_keyless_named_provider_key_stays_on_its_configured_endpoint(tmp_path, m
         "model": {"default": "m1", "provider": "mylab", "base_url": "http://127.0.0.1:9/v1"},
         "providers": {"mylab": {"base_url": "http://127.0.0.1:9/v1", "api_key": "sk-lab-dummy"}}}))
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
-    for var in ("OPENAI_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "NOUS_API_KEY"):
+    for var in ("OPENAI_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "CARCC_API_KEY"):
         monkeypatch.delenv(var, raising=False)
     from run_agent import AIAgent
 

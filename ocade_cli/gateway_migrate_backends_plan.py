@@ -27,7 +27,7 @@ _NEVER_TOUCHED = frozenset({"desktop-ssh", "desktop-local"})
 _AUTH_PREFIX = "OCADE_DASHBOARD_"
 _SECRET_KEY = "OCADE_DASHBOARD_BASIC_AUTH_SECRET"
 # The OCADE_DASHBOARD_* names the bundled sign-in providers read when they register: the ``_settings`` of
-# plugins/dashboard_auth/{basic,self_hosted,nous,drain,session_token} (basic's secret via ``_resolve_secret``).
+# plugins/dashboard_auth/{basic,self_hosted,carcc,drain,session_token} (basic's secret via ``_resolve_secret``).
 _SIGN_IN_KEYS = frozenset({
     "OCADE_DASHBOARD_BASIC_AUTH_USERNAME", "OCADE_DASHBOARD_BASIC_AUTH_PASSWORD",
     "OCADE_DASHBOARD_BASIC_AUTH_PASSWORD_HASH", "OCADE_DASHBOARD_BASIC_AUTH_SECRET",

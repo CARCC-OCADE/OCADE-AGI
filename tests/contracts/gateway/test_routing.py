@@ -769,9 +769,9 @@ def test_gateway_runtime_precedence():
     # Top-level truthy keys next.
     assert gateway_runtime({"provider": "top", "base_url": "", "api_mode": "chat"}) == GatewayRuntime(provider="top", api_mode="chat")
     # The billing provider fills a missing top-level provider, also beside other top-level keys.
-    assert gateway_runtime({}, billing_provider=" nous ") == GatewayRuntime(provider="nous")
-    assert gateway_runtime({"base_url": "https://z"}, billing_provider="nous") == GatewayRuntime(provider="nous", base_url="https://z")
-    assert gateway_runtime({"provider": "top"}, billing_provider="nous") == GatewayRuntime(provider="top")
+    assert gateway_runtime({}, billing_provider=" carcc ") == GatewayRuntime(provider="carcc")
+    assert gateway_runtime({"base_url": "https://z"}, billing_provider="carcc") == GatewayRuntime(provider="carcc", base_url="https://z")
+    assert gateway_runtime({"provider": "top"}, billing_provider="carcc") == GatewayRuntime(provider="top")
     # Bare buckets are not identities.
     for bare in BARE_BILLING_PROVIDERS:
         assert gateway_runtime(None, billing_provider=bare.upper()) == GatewayRuntime()
@@ -782,7 +782,7 @@ def test_gateway_runtime_precedence():
     assert gateway_runtime({}, billing_provider="auto", billing_base_url="https://c") == GatewayRuntime()
     # A provider-less nested object contributes its remaining members last.
     assert gateway_runtime({"gateway_runtime": {"base_url": "https://y"}}) == GatewayRuntime(base_url="https://y")
-    assert gateway_runtime({"gateway_runtime": {"base_url": "https://y"}}, billing_provider="nous") == GatewayRuntime(provider="nous")
+    assert gateway_runtime({"gateway_runtime": {"base_url": "https://y"}}, billing_provider="carcc") == GatewayRuntime(provider="carcc")
     # The nested arm keeps empty strings (only None members are dropped).
     assert gateway_runtime({"gateway_runtime": {"provider": "p", "base_url": "", "api_mode": None}}) == GatewayRuntime(provider="p", base_url="")
     # Non-string members read None; the empty route is empty.
@@ -824,6 +824,6 @@ def test_resume_route_legacy_rows_written_with_the_column():
 
 def test_resume_route_falls_back_to_the_column_and_reads_a_json_config():
     # CONTRACT: the column is the model only when nothing else names one; model_config may arrive as its JSON text, and unparsable text reads as empty.
-    assert resume_route(None, model="m1", billing_provider="nous") == ("m1", GatewayRuntime(provider="nous"))
+    assert resume_route(None, model="m1", billing_provider="carcc") == ("m1", GatewayRuntime(provider="carcc"))
     assert resume_route('{"model": "m2"}', model="m1") == ("m2", GatewayRuntime())
     assert resume_route("not json", model="m1") == ("m1", GatewayRuntime())

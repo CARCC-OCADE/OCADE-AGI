@@ -93,7 +93,7 @@ def test_warnings_that_mention_compression_are_not_compaction(server, monkeypatc
 
     events = _capture(server, monkeypatch)
     lines = [
-        "⚠ Configured auxiliary compression provider 'nous' is unavailable, so older messages in long "
+        "⚠ Configured auxiliary compression provider 'carcc' is unavailable, so older messages in long "
         "chats will be cut without a summary. Sign in to that provider again, or change "
         "auxiliary.compression in your config.",
         "⚠️  Session compressed 3 times — accuracy may degrade. Consider /new to start fresh.",

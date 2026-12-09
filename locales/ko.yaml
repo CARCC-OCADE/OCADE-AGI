@@ -330,7 +330,7 @@ gateway:
 
     auto_delete: "⏱ 페이스트는 6시간 후 자동 삭제됩니다."
 
-    full_logs_hint: "전체 로그 업로드는 CLI에서 `ocade debug share --nous`를 사용하세요."
+    full_logs_hint: "전체 로그 업로드는 CLI에서 `ocade debug share --carcc`를 사용하세요."
 
     share_hint: "지원을 받으려면 이 링크를 Ocade 팀과 공유하세요."
 
@@ -342,7 +342,7 @@ gateway:
 
     upload_hint_local: "아무것도 업로드되지 않았습니다. 요약 보고서를 업로드하려면 `/debug upload`를, 여기에서 보려면 `/debug local`을 보내세요."
 
-    nous_refused: "아무것도 업로드되지 않았습니다. 여기에서는 Nous 비공개 업로드를 사용할 수 없습니다. 터미널에서 `ocade debug share --nous`를 실행하거나 데스크톱 앱의 Send diagnostics를 사용하세요. `/debug upload`는 대신 요약을 공개 paste에 업로드합니다."
+    carcc_refused: "아무것도 업로드되지 않았습니다. 여기에서는 CARCC 비공개 업로드를 사용할 수 없습니다. 터미널에서 `ocade debug share --carcc`를 실행하거나 데스크톱 앱의 Send diagnostics를 사용하세요. `/debug upload`는 대신 요약을 공개 paste에 업로드합니다."
 
   deny:
 
@@ -1174,7 +1174,7 @@ gateway:
 
   credits:
 
-    not_logged_in: "Nous Portal에 로그인되어 있지 않습니다. 로그인하면 크레딧 잔액 확인 및 충전을 할 수 있습니다."
+    not_logged_in: "CARCC Portal에 로그인되어 있지 않습니다. 로그인하면 크레딧 잔액 확인 및 충전을 할 수 있습니다."
 
   verbose:
 
@@ -1796,9 +1796,9 @@ gateway:
 
     db_unavailable: "⚠️ 세션 데이터베이스를 사용할 수 없어요 — 메시지가 저장되지 않을 수 있고 /resume이 비어 있을 거예요. 원인: {cause}. {action}"
 
-  nous_grant:
+  carcc_grant:
 
-    expiring: "⚠️ 이 게이트웨이의 Nous Portal 로그인이 {when}에 만료됩니다(약 {days}일 남음). 그 후에는 여기서 Nous 모델과 Tool Gateway 도구가 작동하지 않습니다. 갱신하려면 다이렉트 메시지로 /login을 보내거나 호스트에서 `ocade auth add nous --type oauth`를 실행하세요."
+    expiring: "⚠️ 이 게이트웨이의 CARCC Portal 로그인이 {when}에 만료됩니다(약 {days}일 남음). 그 후에는 여기서 CARCC 모델과 Tool Gateway 도구가 작동하지 않습니다. 갱신하려면 다이렉트 메시지로 /login을 보내거나 호스트에서 `ocade auth add carcc --type oauth`를 실행하세요."
 
   cron_store:
 
@@ -1980,7 +1980,7 @@ gateway:
 
     team_account: "이 계정은 {org}에 속해 있어요. 팀은 하나의 잔액을 함께 써요 · /billing topup으로 충전할 수 있어요."
 
-    header: "💳 **Nous 잔액**"
+    header: "💳 **CARCC 잔액**"
 
     portal_link: "포털에서 결제 관리: {url}"
 
@@ -3348,7 +3348,7 @@ slash:
 
   login:
 
-    description: "Nous 계정으로 로그인 (커넥터 유지)"
+    description: "CARCC 계정으로 로그인 (커넥터 유지)"
 
   backup:
 
@@ -3356,7 +3356,7 @@ slash:
 
   billing:
 
-    description: "Nous 잔액과 플랜; `topup`은 크레딧 추가, `upgrade`는 플랜 변경"
+    description: "CARCC 잔액과 플랜; `topup`은 크레딧 추가, `upgrade`는 플랜 변경"
 
   platforms:
 
@@ -3454,7 +3454,7 @@ cli:
 
     load_failed_label: "결제 정보를 불러올 수 없어요"
 
-    not_logged_in: "Nous Portal에 로그인되어 있지 않아요."
+    not_logged_in: "CARCC Portal에 로그인되어 있지 않아요."
 
     run_portal_then: "`ocade portal`로 로그인한 뒤 {cmd}을(를) 실행하세요."
 
@@ -4988,7 +4988,7 @@ cli:
 
     first_run_no_provider: "☤ 아직 설정된 추론 제공자가 없어요 — 지금 설정해 볼게요."
 
-    first_run_pick_provider: "제공자(Nous Portal OAuth가 가장 빨라요, API 키 불필요)와 모델을 선택하게 돼요."
+    first_run_pick_provider: "제공자(CARCC Portal OAuth가 가장 빨라요, API 키 불필요)와 모델을 선택하게 돼요."
 
     first_run_prompt: "지금 제공자를 설정할까요? [Y/n]:"
 
@@ -5042,7 +5042,7 @@ cli:
 
     reasoning_more_lines: "... ({count}줄 더 있음 — /reasoning full로 표시)"
 
-    billing_cta_nous: "[bold]/billing topup[/]으로 크레딧을 충전하거나 [bold]/billing upgrade[/]으로 요금제를 변경하세요."
+    billing_cta_carcc: "[bold]/billing topup[/]으로 크레딧을 충전하거나 [bold]/billing upgrade[/]으로 요금제를 변경하세요."
 
     billing_cta_provider: "{provider}에서 크레딧을 충전하세요"
 
@@ -6292,7 +6292,7 @@ cli:
 
     fix_config: "해결법: config.yaml에서 model.context_length를 설정하거나 서버의 컨텍스트 설정을 늘리세요"
 
-    ocade_models_not_agentic: "⚠  Nous Research Hermes 3 & 4 모델은 에이전트용이 아니며 OCADE와 함께 사용하도록 설계되지 않았어요."
+    ocade_models_not_agentic: "⚠  Nous Research OCADE 3 & 4 모델은 에이전트용이 아니며 OCADE와 함께 사용하도록 설계되지 않았어요."
 
     ocade_models_lack_tools: "에이전트 워크플로에 필요한 도구 호출 기능이 없어요. 에이전트용 모델(Claude, GPT, Gemini, DeepSeek 등)을 사용해 보세요."
 
@@ -7532,7 +7532,7 @@ tips:
 
   t211: "credential_pool_strategies는 fill_first, round_robin, least_used, random 순환 방식을 지원해요."
 
-  t212: "ocade auth add nous 또는 ocade auth add openai-codex로 OAuth 기반 제공자를 설정해요."
+  t212: "ocade auth add carcc 또는 ocade auth add openai-codex로 OAuth 기반 제공자를 설정해요."
 
   t213: "API 서버는 Chat Completions와 서버 측 상태를 갖는 Responses API를 모두 지원해요."
 
@@ -7724,7 +7724,7 @@ tips:
 
   t307: "credential_pool_strategies.<provider>: round_robin은 기본값 fill_first 대신 키를 균등하게 순환해요."
 
-  t308: "도구별 use_gateway: true는 web, image, tts, browser를 Nous 구독으로 라우팅해요 — 추가 키가 필요 없어요."
+  t308: "도구별 use_gateway: true는 web, image, tts, browser를 CARCC 구독으로 라우팅해요 — 추가 키가 필요 없어요."
 
   t309: "provider_routing.data_collection: deny는 OpenRouter에서 데이터를 저장하는 제공자를 제외해요."
 
@@ -7890,7 +7890,7 @@ tips:
 
 
 
-# Window plans (Nous subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
+# Window plans (CARCC subscription with included usage): picker chips (Free, the 1× basis line), limit lines.
 
 plan_usage:
 

@@ -1,10 +1,10 @@
 """Solstice sign-in: browser PKCE with a loopback redirect, token exchange and refresh brokered by the
-Nous portal (NAS), which holds the confidential client secret. Ocade keeps its own PKCE verifier and
+CARCC portal (NAS), which holds the confidential client secret. Ocade keeps its own PKCE verifier and
 the user's tokens; NAS never sees a prompt.
 
 The generic ``ocade_cli.auth_oauth_pkce_plugin`` flow runs the browser leg, the credential-pool row
 and the single-use-safe refresh. This module supplies only what is NAS-specific: the client config it
-discovers and the token POSTs it brokers. Every NAS call carries the user's Nous access token.
+discovers and the token POSTs it brokers. Every NAS call carries the user's CARCC access token.
 """
 
 from __future__ import annotations
@@ -23,30 +23,30 @@ def _err(message: str, code: str, *, relogin: bool = False):
 
 
 def _nas_base_url() -> str:
-    """The Nous portal the user is signed into (``OCADE_PORTAL_BASE_URL`` override first)."""
-    from ocade_cli.auth import get_provider_auth_state, nous_portal_base_url
-    return nous_portal_base_url(get_provider_auth_state("nous") or {})
+    """The CARCC portal the user is signed into (``OCADE_PORTAL_BASE_URL`` override first)."""
+    from ocade_cli.auth import get_provider_auth_state, carcc_portal_base_url
+    return carcc_portal_base_url(get_provider_auth_state("carcc") or {})
 
 
 def _nas_request(method: str, path: str, *, json: Mapping[str, Any] | None = None) -> dict[str, Any]:
     import httpx
-    from ocade_cli.auth import default_httpx_verify, resolve_nous_access_token
+    from ocade_cli.auth import default_httpx_verify, resolve_carcc_access_token
 
     try:
-        token = resolve_nous_access_token()
+        token = resolve_carcc_access_token()
     except Exception as exc:
-        raise _err("sign in to Nous Portal first (`ocade auth add nous`).", "solstice_nous_login_required",
+        raise _err("sign in to CARCC Portal first (`ocade auth add carcc`).", "solstice_carcc_login_required",
                    relogin=True) from exc
     try:
         response = httpx.request(method, _nas_base_url() + path, json=json, timeout=_TIMEOUT_SECONDS,
                                  headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
                                  verify=default_httpx_verify())
     except Exception as exc:
-        raise _err(f"Nous portal request failed: {type(exc).__name__}", "solstice_broker_unreachable") from exc
+        raise _err(f"CARCC portal request failed: {type(exc).__name__}", "solstice_broker_unreachable") from exc
     if response.status_code == 404:
-        raise _err("not available on this Nous account yet.", "solstice_not_configured")
+        raise _err("not available on this CARCC account yet.", "solstice_not_configured")
     if response.status_code >= 400:
-        raise _err(f"Nous portal returned HTTP {response.status_code}.", "solstice_broker_failed")
+        raise _err(f"CARCC portal returned HTTP {response.status_code}.", "solstice_broker_failed")
     return response.json()
 
 
@@ -55,7 +55,7 @@ def discover_client() -> dict[str, str]:
     payload = _nas_request("GET", _CONFIG_PATH)
     missing = [k for k in ("client_id", "authorize_url", "scope") if not str(payload.get(k) or "").strip()]
     if missing:
-        raise _err(f"Nous portal config is missing {', '.join(missing)}.", "solstice_config_invalid")
+        raise _err(f"CARCC portal config is missing {', '.join(missing)}.", "solstice_config_invalid")
     return {k: str(payload[k]).strip() for k in ("client_id", "authorize_url", "scope")}
 
 

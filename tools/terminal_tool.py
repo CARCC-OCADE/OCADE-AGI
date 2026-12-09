@@ -54,7 +54,7 @@ from terminal_backends.backends import (
     _record_unavailable_reason, terminal_backend_unavailable_reason,
 )
 # display_ocade_home imported lazily at call site (stale-module safety during ocade update)
-from tools.tool_backend_helpers import coerce_modal_mode, managed_nous_tools_enabled
+from tools.tool_backend_helpers import coerce_modal_mode, managed_carcc_tools_enabled
 
 
 def _safe_parse_import_env(name: str, default: Any, converter, type_label: str):

@@ -448,7 +448,7 @@
     },
     "netscope": {
       "sha": "bd720baeb4c5fde2b39f6d869e7fa4d284442d3d",
-      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/Mxhi-04/Hermes-netscope/' not found"
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/Mxhi-04/OCADE-netscope/' not found"
     },
     "network-xray": {
       "sha": "4c28b7be6116e150b41ce2e62571c63bfc0968ae",
@@ -1175,7 +1175,7 @@
       "sha": "ffc8a77d342dd8db5e680fef92921a9706adf9f8",
       "subdir": "plugins/nostr-vpn"
     },
-    "nous-girl-theme": {
+    "carcc-girl-theme": {
       "sha": "227ec2de49f4988ebb223afc9f3a75c5b546871d"
     },
     "novada-mcp": {

@@ -19,7 +19,7 @@ def _validate(arguments, *, name="process_manage",
     from agent.turn_tool_validation import validate_tool_calls
 
     agent = AIAgent.__new__(AIAgent)
-    agent.provider, agent.model, agent.session_id, agent.tools = "nous", "m", "s1", []
+    agent.provider, agent.model, agent.session_id, agent.tools = "carcc", "m", "s1", []
     agent.valid_tool_names = set(valid_tool_names)
     agent.log_prefix, agent._base_url, agent.api_mode = "", "https://api.example.invalid/v1", "chat_completions"
     agent._invalid_tool_retries = agent._invalid_json_retries = 0

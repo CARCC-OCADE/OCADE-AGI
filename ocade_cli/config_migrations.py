@@ -572,7 +572,7 @@ def _migrate_to_39(results: dict[str, Any], quiet: bool) -> None:
             "removed retired 'bfl' toolset from saved toolset lists",
             "  ✓ Removed the retired BFL FLUX 3 toolset from saved toolset "
             "lists — video generation now lives under `ocade tools` → "
-            "Video Generation (Nous Subscription or FAL).")
+            "Video Generation (CARCC Subscription or FAL).")
 
 
 def _migrate_to_41(results: dict[str, Any], quiet: bool) -> None:
@@ -866,6 +866,61 @@ def _migrate_to_56(results: dict[str, Any], quiet: bool) -> None:
                 "On Free/Go plans pick gpt-6-luna with `ocade moa configure`.")
 
 
+def _migrate_to_57(results: dict[str, Any], quiet: bool) -> None:
+    # 56 → 57: the Nous Portal is CARCC. The ``nous:`` settings section and the ``nous`` provider id
+    # (every ``provider:`` value, the ``providers:`` mapping) move to ``carcc``. A ``carcc`` value the
+    # user already set is kept; the legacy one only fills what is missing.
+    config = read_raw_config()
+    if _rename_legacy_nous(config):
+        _commit(config, results, quiet,
+                "nous -> carcc (CARCC Portal settings and provider id)",
+                "  ✓ Renamed the Nous Portal settings to CARCC (provider id nous -> carcc).")
+
+
+# ``ocade tools`` selections persisted under these keys store the managed Portal row as ``nous``
+# (tools/tool_backend_helpers.py CARCC_MANAGED_PROVIDER). Not named ``provider``, so the generic walk misses them.
+_LEGACY_NOUS_SELECTION_KEYS: dict[str, tuple[str, ...]] = {
+    "browser": ("cloud_provider",),
+    "web": ("backend", "search_backend", "extract_backend"),
+    **dict.fromkeys(("image_gen", "video_gen", "tts", "stt"), ("provider", "backend", "cloud_provider")),
+}
+
+
+def _rename_legacy_nous(config: dict[str, Any]) -> bool:
+    """Rewrite the legacy ``nous`` section, ``providers`` key, ``provider:`` values and the
+    ``ocade tools`` selection values in place. True when anything changed."""
+    changed = False
+    if isinstance(config.get("nous"), dict):
+        config["carcc"] = {**config.pop("nous"), **_dict_at(config, "carcc")}
+        changed = True
+    providers = config.get("providers")
+    if isinstance(providers, dict) and "nous" in providers:
+        legacy = providers.pop("nous")
+        providers.setdefault("carcc", legacy)
+        changed = True
+
+    def walk(node: Any) -> None:
+        nonlocal changed
+        children = node.values() if isinstance(node, dict) else node if isinstance(node, list) else ()
+        for child in children:
+            if isinstance(child, dict) and isinstance(child.get("provider"), str) \
+                    and child["provider"].strip().lower() == "nous":
+                child["provider"] = "carcc"
+                changed = True
+            walk(child)
+
+    walk(config)
+    for section, keys in _LEGACY_NOUS_SELECTION_KEYS.items():
+        block = config.get(section)
+        if not isinstance(block, dict):
+            continue
+        for key in keys:
+            if isinstance(block.get(key), str) and block[key].strip().lower() == "nous":
+                block[key] = "carcc"
+                changed = True
+    return changed
+
+
 def disable_suspicious_mcp_servers(results: dict[str, Any], quiet: bool) -> None:
     """Post-migration: disable exfiltration-shaped MCP stdio entries (hand-edited or from older
     installs). The stanza is preserved for auditability but marked disabled."""
@@ -1045,6 +1100,8 @@ MIGRATIONS: tuple[tuple[int, Callable[[dict[str, Any], bool], None]], ...] = (
     (55, _migrate_to_55),
     # 55 → 56: a MoA Codex advisor on the retired gpt-5.5 moves to gpt-6.1-sol (see _migrate_to_56).
     (56, _migrate_to_56),
+    # 56 -> 57: the Nous Portal's settings and provider id become CARCC (see _migrate_to_57).
+    (57, _migrate_to_57),
 )
 
 #: Steps triggered by a legacy key or identifier (a renamed or retired key, a removed plugin or
@@ -1057,7 +1114,7 @@ MIGRATIONS: tuple[tuple[int, Callable[[dict[str, Any], bool], None]], ...] = (
 #: v41 is left out too: it rewrites profile SOUL.md on a heading match, an artifact whose
 #: provenance the config stamp says nothing about. v56 is in: a retired model id is dead whoever
 #: wrote it.
-LEGACY_KEY_STEPS = frozenset({12, 14, 16, 17, 29, 33, 38, 39, 42, 43, 46, 50, 51, 52, 56})
+LEGACY_KEY_STEPS = frozenset({12, 14, 16, 17, 29, 33, 38, 39, 42, 43, 46, 50, 51, 52, 56, 57})
 
 #: Legacy-key steps that run on every migration pass whatever the stamp says, because a stamp at
 #: or past their version does not prove they ran: unreleased builds of the gateway-runtime branch

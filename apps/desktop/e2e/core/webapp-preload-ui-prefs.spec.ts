@@ -59,7 +59,7 @@ test('Webapp preloads main bundle during ui-preferences boot, downloads assets o
 
         if (window.location.pathname === '/' && !window.sessionStorage.getItem('__e2e_stale_seeded')) {
           window.sessionStorage.setItem('__e2e_stale_seeded', '1')
-          window.localStorage.setItem(skinKey, 'nous')
+          window.localStorage.setItem(skinKey, 'carcc')
           window.localStorage.setItem(favoritesKey, '["stale::local"]')
         }
 

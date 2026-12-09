@@ -202,10 +202,10 @@ def test_timer_delay_keeps_a_ten_second_margin():
 
 
 def test_chat_completions_gateway_is_warmed_on_the_tier_it_keeps(priced, tmp_path, monkeypatch):
-    """A Claude request through a Chat Completions gateway (Nous Portal, OpenRouter) is replayed on
+    """A Claude request through a Chat Completions gateway (CARCC Portal, OpenRouter) is replayed on
     that wire on the ``1h`` schedule it asked for: the Portal keeps 1h like Anthropic."""
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
-    agent = _agent(api_mode="chat_completions", provider="nous", _cache_ttl="1h", client=_Client())
+    agent = _agent(api_mode="chat_completions", provider="carcc", _cache_ttl="1h", client=_Client())
     request = {
         "model": "anthropic/claude-opus-5.5", "max_tokens": 8192, "stream": True,
         "stream_options": {"include_usage": True}, "extra_body": {"reasoning": {"effort": "medium"}},

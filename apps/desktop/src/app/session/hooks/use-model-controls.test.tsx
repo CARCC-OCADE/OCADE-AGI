@@ -182,21 +182,21 @@ describe('useModelControls', () => {
     const queryClient = new QueryClient()
     $activeSessionId.set('runtime-1')
     setCurrentModel('tencent/hy3:free')
-    setCurrentProvider('nous')
+    setCurrentProvider('carcc')
     setCurrentModelSource('manual')
     queryClient.setQueryData(modelOptionsQueryKey('default'), {
       model: 'tencent/hy3:free',
-      provider: 'nous',
+      provider: 'carcc',
       providers: []
     })
     queryClient.setQueryData(modelOptionsQueryKey('default', 'runtime-1'), {
       model: 'tencent/hy3:free',
-      provider: 'nous',
+      provider: 'carcc',
       providers: []
     })
     vi.mocked(getGlobalModelInfo).mockResolvedValue({
       model: 'poolside/laguna-xs-2.1:free',
-      provider: 'nous'
+      provider: 'carcc'
     })
 
     const { result } = renderHook(() =>
@@ -206,16 +206,16 @@ describe('useModelControls', () => {
       })
     )
 
-    result.current.applySavedMainModel('nous', 'poolside/laguna-xs-2.1:free')
+    result.current.applySavedMainModel('carcc', 'poolside/laguna-xs-2.1:free')
     await result.current.refreshCurrentModel()
 
     // Settings changes the profile default, not the active session. The footer
     // and its session-scoped picker cache must keep showing the live runtime.
     expect($currentModel.get()).toBe('tencent/hy3:free')
-    expect($currentProvider.get()).toBe('nous')
+    expect($currentProvider.get()).toBe('carcc')
     expect(queryClient.getQueryData(modelOptionsQueryKey('default', 'runtime-1'))).toMatchObject({
       model: 'tencent/hy3:free',
-      provider: 'nous'
+      provider: 'carcc'
     })
 
     // The global cache reflects the save, and the next fresh draft may reseed
@@ -223,20 +223,20 @@ describe('useModelControls', () => {
     expect(getCurrentModelSource()).toBe('default')
     expect(queryClient.getQueryData(modelOptionsQueryKey('default'))).toMatchObject({
       model: 'poolside/laguna-xs-2.1:free',
-      provider: 'nous'
+      provider: 'carcc'
     })
 
     $activeSessionId.set(null)
     await result.current.refreshCurrentModel()
 
     expect($currentModel.get()).toBe('poolside/laguna-xs-2.1:free')
-    expect($currentProvider.get()).toBe('nous')
+    expect($currentProvider.get()).toBe('carcc')
   })
 
   it('paints a saved profile default immediately when no session is active', () => {
     const queryClient = new QueryClient()
     setCurrentModel('tencent/hy3:free')
-    setCurrentProvider('nous')
+    setCurrentProvider('carcc')
     setCurrentModelSource('manual')
 
     const { result } = renderHook(() =>
@@ -246,19 +246,19 @@ describe('useModelControls', () => {
       })
     )
 
-    result.current.applySavedMainModel('nous', 'poolside/laguna-xs-2.1:free')
+    result.current.applySavedMainModel('carcc', 'poolside/laguna-xs-2.1:free')
 
     expect($currentModel.get()).toBe('poolside/laguna-xs-2.1:free')
-    expect($currentProvider.get()).toBe('nous')
+    expect($currentProvider.get()).toBe('carcc')
     expect(getCurrentModelSource()).toBe('default')
     expect(queryClient.getQueryData(modelOptionsQueryKey('default'))).toEqual({
       model: 'poolside/laguna-xs-2.1:free',
-      provider: 'nous',
+      provider: 'carcc',
       providers: [
         {
           models: ['poolside/laguna-xs-2.1:free'],
-          name: 'nous',
-          slug: 'nous'
+          name: 'carcc',
+          slug: 'carcc'
         }
       ]
     })
@@ -266,11 +266,11 @@ describe('useModelControls', () => {
 
   it('preserves a populated model catalog when painting a saved profile default', () => {
     const queryClient = new QueryClient()
-    const providers = [{ models: ['tencent/hy3:free'], name: 'Nous', slug: 'nous' }]
+    const providers = [{ models: ['tencent/hy3:free'], name: 'CARCC', slug: 'carcc' }]
 
     queryClient.setQueryData(modelOptionsQueryKey('default'), {
       model: 'tencent/hy3:free',
-      provider: 'nous',
+      provider: 'carcc',
       providers
     })
 
@@ -281,11 +281,11 @@ describe('useModelControls', () => {
       })
     )
 
-    result.current.applySavedMainModel('nous', 'poolside/laguna-xs-2.1:free')
+    result.current.applySavedMainModel('carcc', 'poolside/laguna-xs-2.1:free')
 
     expect(queryClient.getQueryData(modelOptionsQueryKey('default'))).toEqual({
       model: 'poolside/laguna-xs-2.1:free',
-      provider: 'nous',
+      provider: 'carcc',
       providers
     })
   })
@@ -454,7 +454,7 @@ describe('useModelControls', () => {
     // who did nothing wrong; the pick still applies to the next turn.
     $activeSessionId.set('session-1')
     setCurrentModel('fable-5')
-    setCurrentProvider('nous')
+    setCurrentProvider('carcc')
 
     const requestGateway = vi.fn(async () => {
       throw new Error('session busy — /interrupt the current turn before switching models')
@@ -474,7 +474,7 @@ describe('useModelControls', () => {
   it('still rolls back and reports a real switch failure', async () => {
     $activeSessionId.set('session-1')
     setCurrentModel('fable-5')
-    setCurrentProvider('nous')
+    setCurrentProvider('carcc')
     setCurrentReasoningEffortWire('max')
 
     const requestGateway = vi.fn(async () => {
@@ -488,7 +488,7 @@ describe('useModelControls', () => {
     await expect(controls.selectModel({ model: 'bogus', provider: 'xai' })).resolves.toBe(false)
 
     expect($currentModel.get()).toBe('fable-5')
-    expect($currentProvider.get()).toBe('nous')
+    expect($currentProvider.get()).toBe('carcc')
     // The old route's clamp is true again once the switch is undone.
     expect($currentReasoningEffortWire.get()).toBe('max')
     expect(notifyError).toHaveBeenCalled()
@@ -695,7 +695,7 @@ describe('useModelControls', () => {
 
   it('refreshes legacy/default-derived composer state from the profile default', async () => {
     setCurrentModel('openai/gpt-5.5')
-    setCurrentProvider('nous')
+    setCurrentProvider('carcc')
     setCurrentModelSource('')
     vi.mocked(getGlobalModelInfo).mockResolvedValue({ model: 'gpt-5.5', provider: 'openai-codex' })
 

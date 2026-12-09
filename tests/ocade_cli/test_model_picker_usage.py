@@ -117,7 +117,7 @@ def test_basis_line_is_the_gateways_name_whenever_a_multiplier_shows():
     assert basis_line(["x"], {"x": {}}, basis=_BASIS) == ""
 
 
-def test_usage_basis_reads_the_top_level_field_kept_with_the_nous_catalog(monkeypatch):
+def test_usage_basis_reads_the_top_level_field_kept_with_the_carcc_catalog(monkeypatch):
     from ocade_cli import models_pricing as mp
     priced = {"prompt": "0.000001", "completion": "0.000002"}
     payload = {"data": [{"id": "a/m", "pricing": priced, "usage_multiplier": 3}],
@@ -413,7 +413,7 @@ def test_featured_first_puts_plan_picks_first_and_keeps_the_rest_in_order():
     assert split_recommended(listed, ()) == ([], listed)
 
 
-def test_catalog_parse_keeps_the_multiplier_for_nous_only(monkeypatch):
+def test_catalog_parse_keeps_the_multiplier_for_carcc_only(monkeypatch):
     from ocade_cli import models_pricing as mp
     priced = {"prompt": "0.000001", "completion": "0.000002"}
     payload = {"data": [
@@ -428,27 +428,27 @@ def test_catalog_parse_keeps_the_multiplier_for_nous_only(monkeypatch):
     ]}
     monkeypatch.setattr(mp, "_get_json", lambda *a, **k: payload)
     monkeypatch.setattr(mp, "_seed_reasoning_caps", lambda *a, **k: None)
-    nous = mp.fetch_models_with_pricing("k", "https://nous.example", force_refresh=True,
+    carcc = mp.fetch_models_with_pricing("k", "https://nous.example", force_refresh=True,
                                         include_sale_original=True)
-    assert nous["a/m"]["usage_multiplier"] == 3 and "usage_basis" not in nous["a/m"]
-    assert nous["base/m"]["usage_multiplier"] == 1 and "usage_basis" not in nous["base/m"]
-    assert not {"usage_multiplier", "usage_basis"} & set(nous["b/m"])
-    assert not {"usage_level", "top_tier", "usage_multiplier"} & set(nous["old/m"])
-    assert not {"usage_multiplier", "usage_basis"} & set(nous["bad/m"])
-    assert "usage_multiplier" not in nous["neg/m"]
+    assert carcc["a/m"]["usage_multiplier"] == 3 and "usage_basis" not in carcc["a/m"]
+    assert carcc["base/m"]["usage_multiplier"] == 1 and "usage_basis" not in carcc["base/m"]
+    assert not {"usage_multiplier", "usage_basis"} & set(carcc["b/m"])
+    assert not {"usage_level", "top_tier", "usage_multiplier"} & set(carcc["old/m"])
+    assert not {"usage_multiplier", "usage_basis"} & set(carcc["bad/m"])
+    assert "usage_multiplier" not in carcc["neg/m"]
     other = mp.fetch_models_with_pricing("k", "https://other.example", force_refresh=True)
     assert not {"usage_multiplier", "usage_basis"} & (set(other["a/m"]) | set(other["base/m"]))
 
 
 def test_account_payload_parses_featured_ids():
-    from ocade_cli import nous_account as na
-    info = na._coerced_dataclass(na.NousUsageWindowInfo, usage_window(featured_model_ids=["a/b", "c/d"]))
+    from ocade_cli import carcc_account as na
+    info = na._coerced_dataclass(na.CarccUsageWindowInfo, usage_window(featured_model_ids=["a/b", "c/d"]))
     assert info.featured_model_ids == ("a/b", "c/d")
 
 
 def _stub_account_cache(monkeypatch, stale, fetched):
     """Fresh cache empty, last snapshot ``stale``; a fetch records its force_fresh and fills the cache."""
-    from ocade_cli import nous_account as na
+    from ocade_cli import carcc_account as na
     calls, fresh = [], {}
 
     def cached(*, any_age=False):
@@ -460,50 +460,50 @@ def _stub_account_cache(monkeypatch, stale, fetched):
             fresh["info"] = fetched
         return fetched
 
-    monkeypatch.setattr(na, "cached_nous_portal_account_info", cached)
-    monkeypatch.setattr(na, "get_nous_portal_account_info", get)
+    monkeypatch.setattr(na, "cached_carcc_portal_account_info", cached)
+    monkeypatch.setattr(na, "get_carcc_portal_account_info", get)
     return calls
 
 
 def test_warm_picker_refetches_a_known_window_plan_past_the_cache_ttl(monkeypatch):
-    from ocade_cli.model_picker_usage import nous_picker_usage
+    from ocade_cli.model_picker_usage import carcc_picker_usage
     window = SimpleNamespace(logged_in=True, subscription=SimpleNamespace(plan="Window Plan"),
                              usage_window=SimpleNamespace(**usage_window(day_used_bp=100, week_used_bp=200)))
     calls = _stub_account_cache(monkeypatch, stale=window, fetched=window)
-    usage = nous_picker_usage(warm=True)
+    usage = carcc_picker_usage(warm=True)
     assert calls == [True]
     assert usage is not None and usage.gauge(GAUGE_TODAY) is not None
 
 
 def test_warm_picker_never_forces_a_fetch_for_a_non_window_account(monkeypatch):
-    from ocade_cli.model_picker_usage import nous_picker_usage
+    from ocade_cli.model_picker_usage import carcc_picker_usage
     credit = SimpleNamespace(logged_in=True, subscription=SimpleNamespace(plan="Credit Plan"), usage_window=None)
     for stale in (credit, None):
         calls = _stub_account_cache(monkeypatch, stale=stale, fetched=credit)
-        assert nous_picker_usage(warm=True) is None
+        assert carcc_picker_usage(warm=True) is None
         assert calls == [False]
 
 
 # ── where the "used up" note reaches outside the pickers above ───────────────────
 
-def test_the_in_chat_cli_picker_says_the_limit_once_on_nous_only(monkeypatch):
+def test_the_in_chat_cli_picker_says_the_limit_once_on_carcc_only(monkeypatch):
     from ocade_cli import model_picker_usage as mpu
 
-    monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: _window_usage(day_used_bp=10_000))
-    rows, line = mpu.annotate_window_plan_rows({"slug": "nous"}, ["paid/m", "gift/m:free"])
+    monkeypatch.setattr(mpu, "carcc_picker_usage", lambda **kw: _window_usage(day_used_bp=10_000))
+    rows, line = mpu.annotate_window_plan_rows({"slug": "carcc"}, ["paid/m", "gift/m:free"])
     # Rows stay the bare ids; the limit is said once, above the list.
     assert rows == ["paid/m", "gift/m:free"] and line.startswith("Daily limit reached")
     # Any other provider, or no fresh snapshot: the bare ids and no line.
     assert mpu.annotate_window_plan_rows({"slug": "example"}, ["paid/m"]) == (["paid/m"], None)
-    monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: None)
-    assert mpu.annotate_window_plan_rows({"slug": "nous"}, ["paid/m"]) == (["paid/m"], None)
+    monkeypatch.setattr(mpu, "carcc_picker_usage", lambda **kw: None)
+    assert mpu.annotate_window_plan_rows({"slug": "carcc"}, ["paid/m"]) == (["paid/m"], None)
 
 
 def test_the_in_chat_cli_picker_shows_multiplier_and_free_chips_on_window_plans_only(monkeypatch):
     from ocade_cli import model_picker_usage as mpu
 
-    monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: None)
-    window = {"slug": "nous", "plan_usage": {"kind": "usage_window"},
+    monkeypatch.setattr(mpu, "carcc_picker_usage", lambda **kw: None)
+    window = {"slug": "carcc", "plan_usage": {"kind": "usage_window"},
               "usage_multipliers": {"example/model-b": 15, "example/model-a": 0.5},
               "usage_basis": "example/model-c",
               "usage_free_models": ["example/model-free:free"]}
@@ -514,7 +514,7 @@ def test_the_in_chat_cli_picker_shows_multiplier_and_free_chips_on_window_plans_
     # Same payload without a window plan (or a stray multipliers map): the bare ids.
     assert mpu.annotate_window_plan_rows({**window, "plan_usage": None}, ids)[0] == ids
     # A ``usage_levels`` payload: no chips at all.
-    old = {"slug": "nous", "plan_usage": {"kind": "usage_window"}, "usage_levels": {"example/model-b": "top_tier"}}
+    old = {"slug": "carcc", "plan_usage": {"kind": "usage_window"}, "usage_levels": {"example/model-b": "top_tier"}}
     assert mpu.annotate_window_plan_rows(old, ids)[0] == ids
 
 
@@ -528,28 +528,28 @@ def test_messaging_pickers_get_multiplier_chips_and_the_limit_line(monkeypatch):
     from ocade_cli import model_switch_providers as msp
     from agent import plan_limits as pl
 
-    monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: _window_usage(week_used_bp=10_000))
+    monkeypatch.setattr(mpu, "carcc_picker_usage", lambda **kw: _window_usage(week_used_bp=10_000))
     monkeypatch.setattr(pl, "cached_pricing", lambda base_url="": dict(_MULTIPLIERS))
-    providers = [{"slug": "nous", "api_url": "https://x/v1", "models": ["example/model-b", "example/model-a"]},
+    providers = [{"slug": "carcc", "api_url": "https://x/v1", "models": ["example/model-b", "example/model-a"]},
                  {"slug": "example", "models": ["example/model-b"]}]
     msp._attach_window_model_notes(providers)
-    nous = providers[0]
-    assert nous["model_labels"] == {"example/model-b": "15×", "example/model-a": "1×"}
-    assert nous["plan_line"].startswith("Weekly limit reached")
-    assert "model_notes" not in nous
-    assert mpu.picker_row_suffix(nous, "example/model-b") == "15×"
-    assert mpu.picker_row_suffix(nous, "example/model-c") == ""
+    carcc = providers[0]
+    assert carcc["model_labels"] == {"example/model-b": "15×", "example/model-a": "1×"}
+    assert carcc["plan_line"].startswith("Weekly limit reached")
+    assert "model_notes" not in carcc
+    assert mpu.picker_row_suffix(carcc, "example/model-b") == "15×"
+    assert mpu.picker_row_suffix(carcc, "example/model-c") == ""
     assert not {"model_labels", "plan_line"} & set(providers[1])
     # Nothing spent: chips only. Not a window plan: no field at all (pickers unchanged).
-    quiet = [{"slug": "nous", "api_url": "https://x/v1", "models": ["example/model-b"]}]
-    monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: _window_usage())
+    quiet = [{"slug": "carcc", "api_url": "https://x/v1", "models": ["example/model-b"]}]
+    monkeypatch.setattr(mpu, "carcc_picker_usage", lambda **kw: _window_usage())
     msp._attach_window_model_notes(quiet)
     assert quiet[0].get("model_labels") == {"example/model-b": "15×"}
     assert "plan_line" not in quiet[0]
-    plain = [{"slug": "nous", "api_url": "https://x/v1", "models": ["example/model-b"]}]
-    monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: None)
+    plain = [{"slug": "carcc", "api_url": "https://x/v1", "models": ["example/model-b"]}]
+    monkeypatch.setattr(mpu, "carcc_picker_usage", lambda **kw: None)
     msp._attach_window_model_notes(plain)
-    assert plain == [{"slug": "nous", "api_url": "https://x/v1", "models": ["example/model-b"]}]
+    assert plain == [{"slug": "carcc", "api_url": "https://x/v1", "models": ["example/model-b"]}]
     assert mpu.picker_row_suffix(plain[0], "example/model-b") == ""
 
 
@@ -562,9 +562,9 @@ def test_catalog_reads_never_answer_from_another_profiles_cache(monkeypatch):
     from ocade_cli import model_switch_providers as msp
     monkeypatch.setattr(mp, "peek_cached_pricing", lambda base_url: dict(_MULTIPLIERS))  # another profile's catalog
     monkeypatch.setattr(mp, "get_pricing_for_provider", lambda provider, **kw: {})  # this profile: cold
-    monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: _window_usage())
+    monkeypatch.setattr(mpu, "carcc_picker_usage", lambda **kw: _window_usage())
     assert pl.cached_pricing("https://inference-api.nousresearch.com/v1") == {}
-    providers = [{"slug": "nous", "api_url": "https://x/v1", "models": ["example/model-b"]}]
+    providers = [{"slug": "carcc", "api_url": "https://x/v1", "models": ["example/model-b"]}]
     msp._attach_window_model_notes(providers)
     assert "model_labels" not in providers[0]
 
@@ -600,25 +600,25 @@ def test_window_plan_feeds_the_existing_usage_chip(monkeypatch):
     from ocade_cli import inventory
     from ocade_cli import model_picker_usage as mpu
     usage = _window_usage(day_used_bp=8_500)
-    monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: usage)
-    row: dict = {"slug": "nous"}
-    inventory._attach_nous_plan_usage(row, warm=False)
+    monkeypatch.setattr(mpu, "carcc_picker_usage", lambda **kw: usage)
+    row: dict = {"slug": "carcc"}
+    inventory._attach_carcc_plan_usage(row, warm=False)
     windows = row["usage"]["windows"]
     assert windows[0] == {**windows[0], "label": "Today", "used_percent": 85.0, "scope": "account"}
     assert all(w["resets_at"] for w in windows)
     # A full allowance: the picker's limit line says it, so no chip repeats it.
-    full: dict = {"slug": "nous"}
-    monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: _window_usage(day_used_bp=10_000))
-    inventory._attach_nous_plan_usage(full, warm=False)
+    full: dict = {"slug": "carcc"}
+    monkeypatch.setattr(mpu, "carcc_picker_usage", lambda **kw: _window_usage(day_used_bp=10_000))
+    inventory._attach_carcc_plan_usage(full, warm=False)
     assert "plan_usage" in full and "usage" not in full
-    paused: dict = {"slug": "nous"}
-    monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: replace(usage, paused_reason="renewal_unpaid"))
-    inventory._attach_nous_plan_usage(paused, warm=False)
+    paused: dict = {"slug": "carcc"}
+    monkeypatch.setattr(mpu, "carcc_picker_usage", lambda **kw: replace(usage, paused_reason="renewal_unpaid"))
+    inventory._attach_carcc_plan_usage(paused, warm=False)
     assert "plan_usage" in paused and "usage" not in paused
-    monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: None)
-    other: dict = {"slug": "nous"}
-    inventory._attach_nous_plan_usage(other, warm=False)
-    assert other == {"slug": "nous"}
+    monkeypatch.setattr(mpu, "carcc_picker_usage", lambda **kw: None)
+    other: dict = {"slug": "carcc"}
+    inventory._attach_carcc_plan_usage(other, warm=False)
+    assert other == {"slug": "carcc"}
 
 
 # ── subscription-billed rows ────────────────────────────────
@@ -660,8 +660,8 @@ def test_window_picker_rows_leave_subscription_billed_rows_unchipped():
 def test_the_in_chat_cli_picker_leaves_subscription_billed_rows_unchipped(monkeypatch):
     from ocade_cli import model_picker_usage as mpu
 
-    monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: None)
-    row = {"slug": "nous",
+    monkeypatch.setattr(mpu, "carcc_picker_usage", lambda **kw: None)
+    row = {"slug": "carcc",
            "plan_usage": {"kind": "usage_window", "subscription_model_ids": ["example/model-sub"]},
            "usage_free_models": ["example/model-sub", "gift/m:free"]}
     rows, _line = mpu.annotate_window_plan_rows(row, ["example/model-sub", "gift/m:free"])
@@ -673,9 +673,9 @@ def test_messaging_pickers_leave_subscription_billed_rows_untagged(monkeypatch):
     from ocade_cli import model_switch_providers as msp
     from agent import plan_limits as pl
 
-    monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: _window_usage())
+    monkeypatch.setattr(mpu, "carcc_picker_usage", lambda **kw: _window_usage())
     monkeypatch.setattr(pl, "cached_pricing", lambda base_url="": dict(_SUBSCRIPTION_BILLED))
-    providers = [{"slug": "nous", "api_url": "https://x/v1", "models": list(_SUBSCRIPTION_BILLED)}]
+    providers = [{"slug": "carcc", "api_url": "https://x/v1", "models": list(_SUBSCRIPTION_BILLED)}]
     msp._attach_window_model_notes(providers)
     assert providers[0]["model_labels"] == {"gift/m:free": "Free", "example/model-b": "15×"}
     assert mpu.picker_row_suffix(providers[0], "example/model-sub") == ""

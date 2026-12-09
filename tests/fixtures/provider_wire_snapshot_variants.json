@@ -1531,7 +1531,7 @@
    ]
   }
  },
- "aux:nous": {
+ "aux:carcc": {
   "aux_options": {},
   "base_url": "https://inference-api.carcc.com/v1",
   "high": {
@@ -1665,7 +1665,7 @@
     }
    ]
   },
-  "provider": "nous",
+  "provider": "carcc",
   "unset": {
    "extra_body": {
     "tags": [

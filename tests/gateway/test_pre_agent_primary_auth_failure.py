@@ -19,7 +19,7 @@ _FALLBACK = {"provider": "anthropic", "model": "claude-sonnet-5", "api_key": "k"
 
 def _primary_auth_fails(**kw):
     if kw.get("requested") is None:  # the primary, resolved from config.yaml
-        raise AuthError("No access token found for Nous Portal", provider="nous")
+        raise AuthError("No access token found for CARCC Portal", provider="carcc")
     return dict(_FALLBACK)
 
 
@@ -37,7 +37,7 @@ def _run(runner, ctx, *extra):
 
     patches = [
         patch("ocade_cli.runtime_provider.resolve_runtime_provider", side_effect=_primary_auth_fails),
-        patch("ocade_cli.runtime_provider._get_model_config", return_value={"provider": "nous", "default": "ocade-5"}),
+        patch("ocade_cli.runtime_provider._get_model_config", return_value={"provider": "carcc", "default": "ocade-5"}),
         patch("gateway.run._load_gateway_config",
               return_value={"fallback_providers": [{"provider": "anthropic", "model": "claude-sonnet-5"}]}),
         patch("gateway.run._resolve_gateway_model", return_value="ocade-5"),
@@ -76,12 +76,12 @@ def test_another_chats_resolution_on_another_thread_keeps_this_turns_primary_fai
     agent = _run(runner, _ctx(), patch.object(run_turn_prepare, "_resolve_channel_runtime",
                                               side_effect=other_chat_resolves_meanwhile))
     failure = agent._primary_auth_failure
-    assert failure is not None and failure.provider == "nous"
+    assert failure is not None and failure.provider == "carcc"
 
 
 def test_a_route_replaced_after_resolution_drops_the_primary_failure():
     """``/model --once`` moves this turn to another provider: the backup the failure names is not the
-    route that runs, so a failure of that route must not tell the user to sign in to Nous."""
+    route that runs, so a failure of that route must not tell the user to sign in to CARCC."""
     runner = _runner_with_real_runtime_resolution()
 
     def once_to_openrouter(_turn, _policy, model, runtime_kwargs):

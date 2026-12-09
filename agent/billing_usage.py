@@ -2,7 +2,7 @@
 
 Terminal surfaces show **dollars**, never "credits"; the plan allowance and top-up
 dollars stay distinctly visible as two SEPARATE bars (a three-segment bar is
-unreadable at terminal widths). Source: ``NousPortalAccountInfo.paid_service_access_info``
+unreadable at terminal widths). Source: ``CarccPortalAccountInfo.paid_service_access_info``
 (USD floats despite the legacy ``*_credits`` names) plus ``subscription.monthly_credits``
 (plan bar denominator) and ``current_period_end``. Fail-open: missing/non-finite fields
 degrade to fewer bars; logged-out / unreachable portal yields ``available=False``.
@@ -38,22 +38,22 @@ def _fmt_usd(value: Optional[float]) -> str:
     return f"${(value or 0.0):,.2f}"
 
 
-def nous_logged_in() -> bool:
-    """Cheap local auth-state check: a Nous access token is present. Fail-closed."""
+def carcc_logged_in() -> bool:
+    """Cheap local auth-state check: a CARCC access token is present. Fail-closed."""
     try:
         from ocade_cli.auth import get_provider_auth_state
-        tok = (get_provider_auth_state("nous") or {}).get("access_token")
+        tok = (get_provider_auth_state("carcc") or {}).get("access_token")
         return isinstance(tok, str) and bool(tok.strip())
     except Exception:
         return False
 
 
-def fetch_nous_account(timeout: float):
+def fetch_carcc_account(timeout: float):
     """Wall-clock-bounded fresh portal account fetch. Raises on failure/timeout.
 
     Shares the one bounded implementation so a stalled portal releases the
     /billing surface at ``timeout`` too (see ``_fetch_portal_account``)."""
-    from agent.account_usage_nous import _fetch_portal_account
+    from agent.account_usage_carcc import _fetch_portal_account
     return _fetch_portal_account(timeout)
 
 
@@ -119,7 +119,7 @@ class UsageModel:
 
 
 def usage_model_from_account(account_info: Any) -> UsageModel:
-    """Build a :class:`UsageModel` from a ``NousPortalAccountInfo``. Never raises."""
+    """Build a :class:`UsageModel` from a ``CarccPortalAccountInfo``. Never raises."""
     try:
         if account_info is None or not getattr(account_info, "logged_in", False):
             return UsageModel(available=False)
@@ -173,7 +173,7 @@ def usage_model_from_account(account_info: Any) -> UsageModel:
 
 
 def usage_model_wire(model: Optional[UsageModel]) -> Optional[dict]:
-    """The model as ``session.account_usage``'s ``nous_usage`` (numbers, not display strings); None when unavailable."""
+    """The model as ``session.account_usage``'s ``carcc_usage`` (numbers, not display strings); None when unavailable."""
     return asdict(model) if model is not None and model.available else None
 
 
@@ -191,10 +191,10 @@ def build_usage_model(*, timeout: float = 10.0) -> UsageModel:
     fixture = _dev_fixture_usage_model()
     if fixture is not None:
         return fixture
-    if not nous_logged_in():
+    if not carcc_logged_in():
         return UsageModel(available=False)
     try:
-        return usage_model_from_account(fetch_nous_account(timeout))
+        return usage_model_from_account(fetch_carcc_account(timeout))
     except Exception:
         logger.debug("usage ▸ portal fetch failed (fail-open)", exc_info=True)
         return UsageModel(available=False)

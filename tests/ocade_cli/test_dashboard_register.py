@@ -8,7 +8,7 @@ Covers the CLI half of self-hosted dashboard registration:
   - portal-URL write logic (only when non-default and not already set)
   - portal HTTP error mapping (401/403)
 
-The portal HTTP call and the Nous token resolution are both mocked — this
+The portal HTTP call and the CARCC token resolution are both mocked — this
 file proves the CLI wiring + env-write behaviour. The live end-to-end token
 round-trip against the Vercel preview build is a separate manual step.
 """
@@ -38,16 +38,16 @@ class TestFastFails:
     def test_not_logged_in_exits_1_with_setup_hint(self, capsys):
         from ocade_cli.auth import AuthError
 
-        err = AuthError("not logged in", provider="nous", relogin_required=True)
+        err = AuthError("not logged in", provider="carcc", relogin_required=True)
         with patch.object(dr, "cmd_dashboard_register", dr.cmd_dashboard_register):
             with patch(
-                "ocade_cli.auth.resolve_nous_access_token", side_effect=err
+                "ocade_cli.auth.resolve_carcc_access_token", side_effect=err
             ), patch("ocade_cli.config.is_managed", return_value=False):
                 with pytest.raises(SystemExit) as exc:
                     dr.cmd_dashboard_register(_ns())
         assert exc.value.code == 1
         out = capsys.readouterr().out
-        assert "not logged into Nous Portal" in out
+        assert "not logged into CARCC Portal" in out
         assert "ocade setup" in out
 
     def test_managed_install_refuses(self, capsys):
@@ -100,7 +100,7 @@ class TestHappyPath:
             return None
 
         with patch(
-            "ocade_cli.auth.resolve_nous_access_token", return_value=account_token
+            "ocade_cli.auth.resolve_carcc_access_token", return_value=account_token
         ), patch("ocade_cli.config.is_managed", return_value=False), patch.object(
             dr, "_resolve_portal_base_url", return_value=portal
         ), patch(
@@ -225,7 +225,7 @@ class TestCustomPortalPersistence:
             return None
 
         with patch(
-            "ocade_cli.auth.resolve_nous_access_token", return_value="tok"
+            "ocade_cli.auth.resolve_carcc_access_token", return_value="tok"
         ), patch("ocade_cli.config.is_managed", return_value=False), patch.dict(
             dr.os.environ, {}, clear=False
         ), patch.object(
@@ -297,7 +297,7 @@ class TestPublicUrlPersistence:
             return None
 
         with patch(
-            "ocade_cli.auth.resolve_nous_access_token", return_value="tok"
+            "ocade_cli.auth.resolve_carcc_access_token", return_value="tok"
         ), patch("ocade_cli.config.is_managed", return_value=False), patch.dict(
             dr.os.environ, {}, clear=False
         ), patch.object(
@@ -349,7 +349,7 @@ class TestPublicUrlPersistence:
             saved[key] = value
 
         with patch(
-            "ocade_cli.auth.resolve_nous_access_token", return_value="tok"
+            "ocade_cli.auth.resolve_carcc_access_token", return_value="tok"
         ), patch("ocade_cli.config.is_managed", return_value=False), patch.dict(
             dr.os.environ, {}, clear=False
         ), patch.object(
@@ -401,7 +401,7 @@ class TestPortalErrors:
         )
 
         with patch(
-            "ocade_cli.auth.resolve_nous_access_token", return_value="tok"
+            "ocade_cli.auth.resolve_carcc_access_token", return_value="tok"
         ), patch("ocade_cli.config.is_managed", return_value=False), patch.object(
             dr, "_resolve_portal_base_url", return_value="https://portal.nousresearch.com"
         ), patch.object(dr.urllib.request, "urlopen", side_effect=err):

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from ocade_agent.compat.paths import PathMoves, moves_from_source
+from scripts.code_health.identifier_renames import head_spelling
 
 
 def git(repo: Path, *args: str, check: bool = True) -> str:
@@ -206,7 +207,8 @@ def first_party_names(repo: Path, tree: str | None) -> frozenset[str]:
 
 
 def known_env_names(repo: Path, tree: str | None) -> set[str]:
-    """Every OCADE_* literal in non-test Python of a tree (the HX002 allow set)."""
+    """Every OCADE_* literal in non-test Python of a tree (the HX002 allow set), plus each one
+    spelled as a rename would spell it: a renamed variable is the same variable, not a new one."""
     args = ["grep", "-h", "-o", "-I", "-E", r"OCADE_[A-Z0-9_]+"]
     if tree is not None:
         args.append(tree)
@@ -216,4 +218,4 @@ def known_env_names(repo: Path, tree: str | None) -> set[str]:
     for line in out.splitlines():
         # `git grep <tree>` prefixes "<tree>:" even with -h on some versions.
         names.add(line.rsplit(":", 1)[-1])
-    return names
+    return names | {head_spelling(name) for name in names}

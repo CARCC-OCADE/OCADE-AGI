@@ -15,7 +15,7 @@ On a fresh install, run `ocade setup`. When it finds `~/.openclaw` it asks **"Im
 :::
 
 :::tip
-If your OpenClaw setup was multi-provider, `ocade setup --portal` collapses it to one OAuth — 300+ models plus the Tool Gateway in a single login. See [Nous Portal](../integrations/nous-portal.md).
+If your OpenClaw setup was multi-provider, `ocade setup --portal` collapses it to one OAuth — 300+ models plus the Tool Gateway in a single login. See [CARCC Portal](../integrations/carcc-portal.md).
 :::
 
 ## Quick start

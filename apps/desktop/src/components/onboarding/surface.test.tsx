@@ -30,7 +30,7 @@ const idle: DesktopOnboardingState = {
   configured: true,
   flow: { status: 'idle' },
   mode: 'oauth',
-  providers: [makeOAuthProvider('nous', 'Nous Portal')],
+  providers: [makeOAuthProvider('carcc', 'CARCC Portal')],
   reason: null,
   requested: false,
   firstRunSkipped: false,

@@ -46,9 +46,9 @@ export const CONTROL_TEXT = 'text-xs'
 
 export const PROVIDER_GROUPS: ProviderPrefix[] = [
   {
-    prefix: 'NOUS_',
-    name: 'Nous Portal',
-    description: 'Hosted Ocade & Nous-trained models',
+    prefix: 'CARCC_',
+    name: 'CARCC Portal',
+    description: 'Hosted Ocade & CARCC-trained models',
     docsUrl: 'https://portal.nousresearch.com',
     priority: 0
   },
@@ -57,7 +57,7 @@ export const PROVIDER_GROUPS: ProviderPrefix[] = [
     name: 'Fireworks AI',
     description: 'OpenAI-compatible direct model API',
     docsUrl: 'https://app.fireworks.ai/settings/users/api-keys',
-    // Slot #2 — mirrors CANONICAL_PROVIDERS (after Nous, ahead of OpenRouter).
+    // Slot #2 — mirrors CANONICAL_PROVIDERS (after CARCC, ahead of OpenRouter).
     // Same numeric priority as OpenRouter; name sort puts Fireworks first.
     priority: 1
   },

@@ -553,16 +553,16 @@ class TestLoadGatewayConfig:
         ocade_home.mkdir()
         (ocade_home / "config.yaml").write_text(
             "gateway:\n"
-            "  room_link_url: https://peer.example.test/hermes\n",
+            "  room_link_url: https://peer.example.test/ocade\n",
             encoding="utf-8",
         )
         monkeypatch.setenv("OCADE_HOME", str(ocade_home))
 
         config = load_gateway_config()
 
-        assert config.room_link_url == "https://peer.example.test/hermes"
+        assert config.room_link_url == "https://peer.example.test/ocade"
         assert GatewayConfig.from_dict(config.to_dict()).room_link_url == (
-            "https://peer.example.test/hermes"
+            "https://peer.example.test/ocade"
         )
 
 

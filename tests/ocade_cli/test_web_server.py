@@ -1279,8 +1279,8 @@ CONFIG_SCHEMA = ProviderConfigSchema(
                     "pairing_id": "pair-restart-fails",
                     "poll_token": "poll-secret",
                     "suggested_username": "ocade_pair_restart_fails_bot",
-                    "deep_link": "https://t.me/newbot/HermesSetupBot/hermes_pair_restart_fails_bot",
-                    "qr_payload": "https://t.me/newbot/HermesSetupBot/hermes_pair_restart_fails_bot",
+                    "deep_link": "https://t.me/newbot/OcadeSetupBot/hermes_pair_restart_fails_bot",
+                    "qr_payload": "https://t.me/newbot/OcadeSetupBot/hermes_pair_restart_fails_bot",
                     "expires_at": "2027-05-18T00:00:00.000Z",
                 }
             assert method == "GET"
@@ -2416,7 +2416,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         """Empty model list must return \"\" so the caller degrades gracefully."""
         from ocade_cli.models import pick_silent_default_model
 
-        assert pick_silent_default_model([], "nous") == ""
+        assert pick_silent_default_model([], "carcc") == ""
         assert pick_silent_default_model([], "") == ""
         assert pick_silent_default_model([], "openrouter") == ""
 
@@ -2794,17 +2794,17 @@ class TestNewEndpoints:
         """Each provider row carries a server-computed readiness `status`.
 
         Regression: the GUI pilled every zero-env-var row "Ready" — including
-        logged-out Nous Subscription rows, xAI TTS without Grok OAuth, and
+        logged-out CARCC Subscription rows, xAI TTS without Grok OAuth, and
         never-installed KittenTTS/Piper. The endpoint now reports the honest
         state so keyless ≠ ready.
         """
         from ocade_cli import tools_config
-        from ocade_cli.nous_account import NousPortalAccountInfo
+        from ocade_cli.carcc_account import CarccPortalAccountInfo
 
-        # Logged out of Nous Portal → managed subscription rows need sign-in.
+        # Logged out of CARCC Portal → managed subscription rows need sign-in.
         monkeypatch.setattr(
-            "ocade_cli.nous_subscription.get_nous_portal_account_info",
-            lambda *a, **k: NousPortalAccountInfo(
+            "ocade_cli.carcc_subscription.get_carcc_portal_account_info",
+            lambda *a, **k: CarccPortalAccountInfo(
                 logged_in=False, source="none", fresh=False, paid_service_access=None
             ),
         )
@@ -2826,7 +2826,7 @@ class TestNewEndpoints:
         # Genuinely-free keyless row stays Ready.
         assert by_name["Microsoft Edge TTS"]["status"] == "ready"
         # Keyless ≠ ready for gated rows:
-        assert by_name["Nous Subscription"]["status"] == "needs_auth"
+        assert by_name["CARCC Subscription"]["status"] == "needs_auth"
         assert by_name["xAI TTS"]["status"] == "needs_auth"
         assert by_name["KittenTTS"]["status"] == "needs_setup"
         assert by_name["Piper"]["status"] == "needs_setup"
@@ -2834,39 +2834,39 @@ class TestNewEndpoints:
         assert by_name["ElevenLabs"]["status"] == "needs_keys"
 
 
-    def test_select_managed_nous_provider_reports_needs_nous_auth(self, monkeypatch):
-        """Selecting a managed Nous row while logged out flags needs_nous_auth.
+    def test_select_managed_carcc_provider_reports_needs_carcc_auth(self, monkeypatch):
+        """Selecting a managed CARCC row while logged out flags needs_carcc_auth.
 
         Regression: the GUI PUT wrote browser.cloud_provider + use_gateway
         but skipped the Portal entitlement handshake the CLI runs inline
-        (ensure_nous_portal_access) — so the row never activated and nothing
+        (ensure_carcc_portal_access) — so the row never activated and nothing
         told the user to sign in. The endpoint now reports the entitlement
-        gap so the client can drive the existing Nous OAuth flow.
+        gap so the client can drive the existing CARCC OAuth flow.
         """
-        from ocade_cli.nous_account import NousPortalAccountInfo
+        from ocade_cli.carcc_account import CarccPortalAccountInfo
 
         monkeypatch.setattr(
-            "ocade_cli.nous_subscription.get_nous_portal_account_info",
-            lambda *a, **k: NousPortalAccountInfo(
+            "ocade_cli.carcc_subscription.get_carcc_portal_account_info",
+            lambda *a, **k: CarccPortalAccountInfo(
                 logged_in=False, source="none", fresh=False, paid_service_access=None
             ),
         )
 
         resp = self.client.put(
             "/api/tools/toolsets/browser/provider",
-            json={"provider": "Nous Subscription (Browser Use cloud)"},
+            json={"provider": "CARCC Subscription (Browser Use cloud)"},
         )
         assert resp.status_code == 200
         data = resp.json()
         assert data["ok"] is True
-        assert data["needs_nous_auth"] is True
+        assert data["needs_carcc_auth"] is True
         assert data["feature"] == "browser"
         # The selection is still persisted — activation is what's gated.
-        # Managed rows store the single 'nous' provider string (the runtime
-        # maps it to the Browser Use cloud through the Nous Tool Gateway).
+        # Managed rows store the single 'carcc' provider string (the runtime
+        # maps it to the Browser Use cloud through the CARCC Tool Gateway).
         from ocade_cli.config import load_config
         cfg = load_config()
-        assert cfg["browser"]["cloud_provider"] == "nous"
+        assert cfg["browser"]["cloud_provider"] == "carcc"
         assert "use_gateway" not in cfg["browser"]
 
 

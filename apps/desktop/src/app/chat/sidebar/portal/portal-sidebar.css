@@ -707,7 +707,7 @@ button.portal-section-title:hover {
   flex: 1;
 }
 
-/* Tags, ages and statuses: Nous/Uppercase, the mono signal font (16292:15539). */
+/* Tags, ages and statuses: CARCC/Uppercase, the mono signal font (16292:15539). */
 .portal-session-meta,
 .portal-machine-status {
   display: flex;
@@ -1040,7 +1040,7 @@ button.portal-section-title:hover {
     var(--portal-sidebar-agent-shadow);
 }
 
-/* The CRT texture (Nous / Wallpaper / CRT / Dark, 16292:15600) dodges into the card's fill at
+/* The CRT texture (CARCC / Wallpaper / CRT / Dark, 16292:15600) dodges into the card's fill at
    Figma's 306px width. */
 .portal-sidebar [data-slot='agent-heading']::before {
   content: '';

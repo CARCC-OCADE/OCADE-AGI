@@ -37,7 +37,7 @@ def _runner(monkeypatch, *, extra=None):
         return func()
 
     runner._run_login_blocking = inline
-    monkeypatch.setattr(anon_auth, "current_nous_state", lambda: None)
+    monkeypatch.setattr(anon_auth, "current_carcc_state", lambda: None)
     return runner
 
 
@@ -191,7 +191,7 @@ async def test_a_failed_code_push_does_not_abort_the_drain(monkeypatch):
 @pytest.mark.asyncio
 async def test_already_signed_in_starts_no_task(monkeypatch):
     runner = _runner(monkeypatch)
-    monkeypatch.setattr(anon_auth, "current_nous_state", lambda: {"auth_method": "oauth"})
+    monkeypatch.setattr(anon_auth, "current_carcc_state", lambda: {"auth_method": "oauth"})
     flow = MagicMock()
     monkeypatch.setattr(anon_auth, "run_sign_in", flow)
 
@@ -204,13 +204,13 @@ async def test_already_signed_in_starts_no_task(monkeypatch):
 async def test_a_refused_grant_gets_a_new_sign_in_code_in_the_dm(monkeypatch):
     """The copy after a refused refresh says "Use /login"; /login must then issue a code (#135518)."""
     from ocade_cli.auth import AuthError
-    from ocade_cli.auth_nous import _quarantine_nous_oauth_state
+    from ocade_cli.auth_carcc import _quarantine_carcc_oauth_state
     state = {"auth_method": "oauth_device_code", "access_token": "dead-at", "refresh_token": "dead-rt"}
-    _quarantine_nous_oauth_state(
-        state, AuthError("Invalid refresh token", provider="nous", code="invalid_grant", relogin_required=True),
+    _quarantine_carcc_oauth_state(
+        state, AuthError("Invalid refresh token", provider="carcc", code="invalid_grant", relogin_required=True),
         reason="runtime_access_refresh_failure")
     runner = _runner(monkeypatch)
-    monkeypatch.setattr(anon_auth, "current_nous_state", lambda: dict(state))
+    monkeypatch.setattr(anon_auth, "current_carcc_state", lambda: dict(state))
     code = anon_auth.Code(link="https://portal.example/device?user_code=ABCD", code="ABCD",
                           expires_in=60, interval=1)
     flow = MagicMock(return_value=iter([code, anon_auth.TimedOut()]))
@@ -233,7 +233,7 @@ async def test_a_grant_inside_its_expiry_warning_gets_a_new_sign_in_code(monkeyp
     state = {"auth_method": "oauth_device_code", "access_token": "at", "refresh_token": "rt",
              "grant_obtained_at": approved}
     runner = _runner(monkeypatch)
-    monkeypatch.setattr(anon_auth, "current_nous_state", lambda: dict(state))
+    monkeypatch.setattr(anon_auth, "current_carcc_state", lambda: dict(state))
     code = anon_auth.Code(link="https://portal.example/device?user_code=ABCD", code="ABCD",
                           expires_in=60, interval=1)
     flow = MagicMock(return_value=iter([code, anon_auth.TimedOut()]))
@@ -350,7 +350,7 @@ async def test_a_replacement_reaches_a_poll_running_on_the_private_executor(monk
 @pytest.mark.asyncio
 async def test_a_completion_evicts_welcome_and_clears_its_override(monkeypatch):
     runner = _runner(monkeypatch)
-    agent = SimpleNamespace(provider="nous", model=anon_auth.GUEST_MODEL)
+    agent = SimpleNamespace(provider="carcc", model=anon_auth.GUEST_MODEL)
     runner._agent_cache = {"k1": (agent, "signature")}
     runner._session_model_overrides["k1"] = {"model": anon_auth.GUEST_MODEL}
 
@@ -380,7 +380,7 @@ def _durable_sweep_runner(monkeypatch, tmp_path):
     runner._async_session_store = AsyncSessionStore(store)
     runner._session_model_overrides[key] = dict(override)
     runner._agent_cache[key] = (
-        SimpleNamespace(provider="nous", model=anon_auth.GUEST_MODEL), "signature")
+        SimpleNamespace(provider="carcc", model=anon_auth.GUEST_MODEL), "signature")
     return runner, store, key, override
 
 
@@ -455,7 +455,7 @@ async def test_durable_clear_fails_twice_keeps_override_and_warns(monkeypatch, t
 async def test_the_sweep_leaves_sessions_on_other_models_alone(monkeypatch):
     runner = _runner(monkeypatch)
     runner._agent_cache = {
-        "k1": (SimpleNamespace(provider="nous", model=anon_auth.GUEST_MODEL), "signature"),
+        "k1": (SimpleNamespace(provider="carcc", model=anon_auth.GUEST_MODEL), "signature"),
         "k2": (SimpleNamespace(provider="openrouter", model="openrouter/x"), "signature"),
     }
     runner._session_model_overrides["k2"] = {"model": "openrouter/x"}
@@ -474,7 +474,7 @@ async def test_the_sweep_leaves_sessions_on_other_models_alone(monkeypatch):
 async def test_the_sweep_is_skipped_when_the_model_did_not_change(monkeypatch):
     runner = _runner(monkeypatch)
     runner._agent_cache = {
-        "k1": (SimpleNamespace(provider="nous", model=anon_auth.GUEST_MODEL), "signature")}
+        "k1": (SimpleNamespace(provider="carcc", model=anon_auth.GUEST_MODEL), "signature")}
 
     await runner._render_login_state(
         SimpleNamespace(source=_source(), attempt_id="attempt"),
@@ -503,7 +503,7 @@ async def test_a_failing_sweep_still_pushes_the_completion(monkeypatch, caplog):
     runner = _runner(monkeypatch)
     runner._evict_cached_agent = MagicMock(side_effect=RuntimeError("boom"))
     runner._agent_cache = {
-        "k1": (SimpleNamespace(provider="nous", model=anon_auth.GUEST_MODEL), "signature")}
+        "k1": (SimpleNamespace(provider="carcc", model=anon_auth.GUEST_MODEL), "signature")}
     attempt = SimpleNamespace(source=_source(), attempt_id="attempt")
     state = anon_auth.Completed(email="person@example.test", model="model-1", model_changed=True)
 

@@ -731,16 +731,16 @@ def fetch_account_usage(
     return snapshot
 
 
-# Published plugin API (ocade_cli/data/plugin_api.json lists this whole module): names that moved to the Nous
-# sibling stay importable here; catalog plugins import build_credits_view and build_nous_credits_snapshot.
+# Published plugin API (ocade_cli/data/plugin_api.json lists this whole module): names that moved to the CARCC
+# sibling stay importable here; catalog plugins import build_credits_view and build_carcc_credits_snapshot.
 # Bottom of the file because the sibling late-imports this facade.
 from agent.usage_gauges import BP_FULL
-from agent.account_usage_nous import (
+from agent.account_usage_carcc import (
     CreditsView,
     apply_header_gauge,
     build_credits_view,
-    build_nous_credits_snapshot,
-    nous_credits_lines,
-    nous_credits_usage_fields,
-    nous_credits_view,
+    build_carcc_credits_snapshot,
+    carcc_credits_lines,
+    carcc_credits_usage_fields,
+    carcc_credits_view,
 )

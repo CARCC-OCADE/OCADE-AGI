@@ -137,7 +137,7 @@ def test_dashboard_scan_does_not_elevate_reserved_identifier(_isolate_ocade_home
 
 def test_index_stamped_official_row_gets_external_panel_and_flat_category(tmp_path, monkeypatch):
     """The install panel and nested-category inference follow the adapter too: an index row stamped
-    ``source: official`` is GitHub content, not a Nous-maintained optional skill."""
+    ``source: official`` is GitHub content, not a CARCC-maintained optional skill."""
     from tools import skills_hub, skills_hub_install, skills_hub_search
 
     q = tmp_path / "q" / "x"

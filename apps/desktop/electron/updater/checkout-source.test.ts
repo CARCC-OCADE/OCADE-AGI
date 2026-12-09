@@ -121,7 +121,7 @@ function channelRecord(channel: 'stable' | 'canary', sequence: number): FixtureR
       displayName: channel === 'stable' ? 'Ocade Stable' : 'Ocade Canary',
       appNamePascal: 'OCADE',
       artifactNamePascal: 'OCADE',
-      appId: 'chat.nous.ocade',
+      appId: 'chat.carcc.ocade',
       msixAppIdWithOrg: 'CARCC.Ocade',
       cliName: 'ocade',
       windowsExecutableName: 'ocade'
@@ -147,7 +147,7 @@ function buildManifest(
     displayName: channel === 'stable' ? 'Ocade Stable' : 'Ocade Canary',
     appNamePascal: 'OCADE',
     artifactNamePascal: 'OCADE',
-    appId: 'chat.nous.ocade',
+    appId: 'chat.carcc.ocade',
     msixAppIdWithOrg: 'CARCC.Ocade',
     cliName: 'ocade',
     windowsExecutableName: 'ocade'
@@ -177,7 +177,7 @@ function buildManifest(
         platform: 'darwin',
         arch: 'arm64',
         variant: 'bundled',
-        identity: 'chat.nous.ocade',
+        identity: 'chat.carcc.ocade',
         version: releaseTagVersion(tag)!,
         teamId: 'TESTTEAM12',
         artifact: {

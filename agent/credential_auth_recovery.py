@@ -1,8 +1,8 @@
 """Credential-pool recovery for an auth failure (401/403) on the dispatched credential.
 
-Nous answers bursts of ``401 {"error": "authentication required"}`` for agent keys that are
+CARCC answers bursts of ``401 {"error": "authentication required"}`` for agent keys that are
 still unexpired and valid a few seconds later. Re-minting cannot fix a server-side blip, and
-each forced refresh redeems the single-use refresh token, so a Nous 401 episode gets exactly
+each forced refresh redeems the single-use refresh token, so a CARCC 401 episode gets exactly
 ONE forced refresh. Any later 401 in the same turn (or a refresh that handed back the bearer
 that just failed) waits out ``TRANSIENT_AUTH_BACKOFF_S`` and retries with the store's current
 key, adopting a peer's rotation but never POSTing again. A dead grant (refresh rejected)
@@ -14,7 +14,7 @@ from __future__ import annotations
 import time
 from typing import Any, Optional
 
-# Waits before each retry of an unexpired Nous key that keeps answering 401 (~50 s in total).
+# Waits before each retry of an unexpired CARCC key that keeps answering 401 (~50 s in total).
 TRANSIENT_AUTH_BACKOFF_S = (5.0, 15.0, 30.0)
 # Cap same-entry OAuth refreshes on a persistent auth failure, else a single-entry pool re-mints forever.
 _MAX_AUTH_REFRESH_ATTEMPTS = 2
@@ -42,16 +42,16 @@ def _episode(agent: Any, provider: str, entry_id: Optional[str]) -> dict[str, An
 
 
 def end_auth_episodes(agent: Any) -> None:
-    """A served response proves the credential authenticates, so the next non-Nous 401 starts a fresh
-    episode. Nous episodes are kept (``nous_pool_refreshed_this_turn`` reads them)."""
+    """A served response proves the credential authenticates, so the next non-CARCC 401 starts a fresh
+    episode. CARCC episodes are kept (``carcc_pool_refreshed_this_turn`` reads them)."""
     counts = getattr(agent, "_auth_pool_refresh_counts", None) or {}
-    agent._auth_pool_refresh_counts = {key: state for key, state in counts.items() if key[0] == "nous"}
+    agent._auth_pool_refresh_counts = {key: state for key, state in counts.items() if key[0] == "carcc"}
 
 
-def nous_pool_refreshed_this_turn(agent: Any) -> bool:
-    """True once the pool spent this turn's forced Nous refresh (the singleton path must not re-POST)."""
+def carcc_pool_refreshed_this_turn(agent: Any) -> bool:
+    """True once the pool spent this turn's forced CARCC refresh (the singleton path must not re-POST)."""
     counts = getattr(agent, "_auth_pool_refresh_counts", None) or {}
-    return any(key[0] == "nous" and state.get("refreshes") for key, state in counts.items())
+    return any(key[0] == "carcc" and state.get("refreshes") for key, state in counts.items())
 
 
 def _interruptible_wait(agent: Any, seconds: float) -> bool:
@@ -63,7 +63,7 @@ def _interruptible_wait(agent: Any, seconds: float) -> bool:
             return False
         time.sleep(min(0.2, max(0.0, deadline - time.monotonic())))
         if time.monotonic() >= next_touch:
-            agent._touch_activity("waiting out a Nous 401 on a valid key")
+            agent._touch_activity("waiting out a CARCC 401 on a valid key")
             next_touch = time.monotonic() + _ACTIVITY_TOUCH_S
     return True
 
@@ -95,7 +95,7 @@ def _retry_after_backoff(agent: Any, pool: Any, episode: dict[str, Any], *, fail
         "retrying in %.0fs (backoff %s/%s, no further refresh)",
         entry_id, wait, step + 1, len(TRANSIENT_AUTH_BACKOFF_S))
     agent._vprint(
-        f"{agent.log_prefix}🔐 Nous rejected a still-valid key (transient); retrying in {wait:.0f}s...",
+        f"{agent.log_prefix}🔐 CARCC rejected a still-valid key (transient); retrying in {wait:.0f}s...",
         force=True, diagnostic=True)
     if not _interruptible_wait(agent, wait):
         # Not recovered: the caller's interrupt check then aborts (or redirects) the turn. A
@@ -104,7 +104,7 @@ def _retry_after_backoff(agent: Any, pool: Any, episode: dict[str, Any], *, fail
     # A peer process may have rotated meanwhile: adopt what the store holds now (no POST).
     entry = _entry_for(pool, credential_id or entry_id, failed_key)
     if entry is not None:
-        if agent._swap_credential(pool._sync_nous_entry_from_auth_store(entry)) is False:
+        if agent._swap_credential(pool._sync_carcc_entry_from_auth_store(entry)) is False:
             return False, has_retried_429
     return True, has_retried_429
 
@@ -124,11 +124,11 @@ def recover_auth_failure(agent, pool, *, status_code, has_retried_429, error_con
     provider = agent.provider
     # Only a 401 is the "valid key refused" shape worth backing off on; a non-entitlement 403
     # keeps the capped-refresh path and fails fast.
-    nous = provider == "nous" and status_code == 401
-    failed = _entry_for(pool, credential_id, api_key_hint) if nous else pool._identify_failed_entry(
+    carcc = provider == "carcc" and status_code == 401
+    failed = _entry_for(pool, credential_id, api_key_hint) if carcc else pool._identify_failed_entry(
         credential_id, api_key_hint)
-    entry_id = getattr(failed, "id", None) or (credential_id if nous else None)
-    if nous:
+    entry_id = getattr(failed, "id", None) or (credential_id if carcc else None)
+    if carcc:
         episode = _episode(agent, provider, entry_id)
         if episode["refreshes"] >= 1:
             # The one forced refresh of this episode already happened: never re-redeem the grant.
@@ -137,7 +137,7 @@ def recover_auth_failure(agent, pool, *, status_code, has_retried_429, error_con
                 credential_id=credential_id, has_retried_429=has_retried_429)
     # At the cap the pool may still adopt a bearer a peer rotated, but it never POSTs again.
     target = entry_id or credential_id
-    capped = not nous and bool(target) and _episode(agent, provider, target)["refreshes"] >= _MAX_AUTH_REFRESH_ATTEMPTS
+    capped = not carcc and bool(target) and _episode(agent, provider, target)["refreshes"] >= _MAX_AUTH_REFRESH_ATTEMPTS
     # Refresh the entry that supplied the failing key, not current(): refreshing a healthy entry
     # burns its single-use refresh token for a failure it never had.
     refresh_kwargs = {"api_key_hint": api_key_hint}
@@ -156,7 +156,7 @@ def recover_auth_failure(agent, pool, *, status_code, has_retried_429, error_con
         # Bench the capped row with the provider's reason; a row already DEAD stays DEAD.
         return (True, False) if rotate_and_swap(401, label, bench=capped) else (False, has_retried_429)
     refreshed_id = getattr(refreshed, "id", None)
-    if nous:
+    if carcc:
         episode = _episode(agent, provider, refreshed_id or entry_id)
         episode["refreshes"] += 1
         if api_key_hint and getattr(refreshed, "runtime_api_key", None) == api_key_hint:

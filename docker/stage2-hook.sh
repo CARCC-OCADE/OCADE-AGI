@@ -509,9 +509,9 @@ elif ! grep -q '^API_SERVER_KEY=..*' "$OCADE_HOME/.env" 2>/dev/null; then
     fi
 fi
 
-# --- Sync deploy-injected Nous routing overrides into every profile .env ---
-# Under multiplex, ocade_cli.auth_nous reads OCADE_PORTAL_BASE_URL (or its
-# NOUS_PORTAL_BASE_URL alias) and NOUS_INFERENCE_BASE_URL through the profile
+# --- Sync deploy-injected CARCC routing overrides into every profile .env ---
+# Under multiplex, ocade_cli.auth_carcc reads OCADE_PORTAL_BASE_URL (or its
+# CARCC_PORTAL_BASE_URL alias) and CARCC_INFERENCE_BASE_URL through the profile
 # secret scope (agent.secret_scope.get_secret, #108319 / #111809), built from
 # <profile>/.env with no os.environ fallback — a value that lives only in the
 # container env is invisible on every routed turn, the Portal URL heals to
@@ -551,7 +551,7 @@ sync_routing_overrides() {
     if refuse_symlinked_path "sync" "$_file"; then
         return 0
     fi
-    for _name in OCADE_PORTAL_BASE_URL NOUS_PORTAL_BASE_URL NOUS_INFERENCE_BASE_URL; do
+    for _name in OCADE_PORTAL_BASE_URL CARCC_PORTAL_BASE_URL CARCC_INFERENCE_BASE_URL; do
         eval "_value=\${$_name:-}"
         _managed="^$_name=.* $_ROUTING_MARK\$"
         if [ -z "$_value" ]; then
@@ -565,7 +565,7 @@ sync_routing_overrides() {
             continue
         fi
         if [ ! -f "$_file" ] && ! (umask 077 && as_ocade touch "$_file") 2>/dev/null; then
-            echo "[stage2] Warning: could not create $_file — the Nous routing overrides will not reach this profile's secret scope"
+            echo "[stage2] Warning: could not create $_file — the CARCC routing overrides will not reach this profile's secret scope"
             return 0
         fi
         if rewrite_env_var "$_file" "$_name" "^$_name=" "$_line"; then
@@ -705,16 +705,16 @@ if [ ! -f "$OCADE_HOME/auth.json" ] && [ -n "${OCADE_AUTH_JSON_BOOTSTRAP:-}" ]; 
     fi
 fi
 
-# auth.json: re-seed a TERMINALLY-DEAD Nous bootstrap session (self-heal).
+# auth.json: re-seed a TERMINALLY-DEAD CARCC bootstrap session (self-heal).
 #
 # The [ ! -f ] guard above deliberately refuses to clobber an existing
-# auth.json, so a container whose Nous bootstrap session took a terminal
-# invalid_grant (tokens cleared, providers.nous.last_auth_error.relogin_required
+# auth.json, so a container whose CARCC bootstrap session took a terminal
+# invalid_grant (tokens cleared, providers.carcc.last_auth_error.relogin_required
 # stamped) can NOT recover from a plain restart — it stays unauthenticated until
 # the credential is replaced. An orchestrator that manages the container can
 # supply a freshly-issued session via OCADE_AUTH_JSON_REBOOTSTRAP (distinct
 # from the create-only *_BOOTSTRAP var); this helper swaps ONLY the
-# providers.nous entry when the on-disk entry is provably terminal OR the
+# providers.carcc entry when the on-disk entry is provably terminal OR the
 # orchestrator seed has a later obtained_at timestamp. The latter covers the
 # stop/update/start sequence where NAS already revoked the still-healthy-looking
 # local session. Older/incomparable seeds remain no-ops, so leaving the env set
@@ -725,9 +725,9 @@ if [ -f "$OCADE_HOME/auth.json" ] && [ -n "${OCADE_AUTH_JSON_REBOOTSTRAP:-}" ]; 
         :
     else
         s6-setuidgid ocade "$INSTALL_DIR/.venv/bin/python" \
-            "$INSTALL_DIR/scripts/docker_rebootstrap_nous_session.py" \
+            "$INSTALL_DIR/scripts/docker_rebootstrap_carcc_session.py" \
             "$OCADE_HOME/auth.json" \
-            || echo "[stage2] Warning: docker_rebootstrap_nous_session.py failed; continuing"
+            || echo "[stage2] Warning: docker_rebootstrap_carcc_session.py failed; continuing"
     fi
 fi
 

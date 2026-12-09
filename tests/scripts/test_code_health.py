@@ -268,3 +268,48 @@ def test_crlf_blob_measures_like_lf(tmp_path, monkeypatch):
         results[name] = sorted((f.rule, f.scope, f.line, f.allowed_reason) for f in findings)
     assert results["lf"] == [("BLE001", "other", 4, "boundary"), ("S110", "other", 4, "boundary")]
     assert results["crlf"] == results["lf"]
+
+
+_NOUS_TOKEN = 'def nous_token():\n    try:\n        return get("nous")\n    except Exception:\n        return None\n'
+_CARCC_TOKEN = 'def carcc_token():\n    try:\n        return get("carcc")\n    except Exception:\n        return None\n'
+_CARCC_MORE = _CARCC_TOKEN + ("\n\ndef carcc_more():\n    try:\n        return 1\n"
+                              "    except Exception:\n        return None\n")
+
+
+def test_a_renamed_unit_keeps_the_debt_it_was_renamed_with(tmp_path, capsys):
+    # The rebrand renames a unit and the words in its body. The catch it had on the base is the
+    # same debt under the new name; a new catch in the renamed code is new.
+    repo, _ = _repo(tmp_path)
+    base = _commit(repo, {"pkg/a.py": _NOUS_TOKEN})
+    code, out = _verdict(repo, base, {"pkg/a.py": _CARCC_TOKEN}, capsys)
+    assert code == 0, out
+    code, out = _verdict(repo, base, {"pkg/a.py": _CARCC_MORE}, capsys)
+    assert code == 1 and "carcc_more" in out and "carcc_token" not in out, out
+
+
+def test_a_renamed_copy_beside_its_original_is_new_debt(tmp_path, capsys):
+    # The original keeps its debt; a renamed copy of it is a second catch, not the same one.
+    repo, _ = _repo(tmp_path)
+    base = _commit(repo, {"pkg/a.py": _NOUS_TOKEN})
+    code, out = _verdict(repo, base, {"pkg/a.py": _NOUS_TOKEN + "\n\n" + _CARCC_TOKEN}, capsys)
+    assert code == 1 and "carcc_token" in out and "nous_token" not in out, out
+
+
+def test_a_renamed_env_var_is_the_same_variable_and_a_new_one_is_not(tmp_path, capsys):
+    repo, _ = _repo(tmp_path)
+    read = 'import os\n\n\ndef timeout():\n    return os.getenv("{}", "15")\n'
+    base = _commit(repo, {"pkg/a.py": read.format("OCADE_NOUS_TIMEOUT_SECONDS")})
+    code, out = _verdict(repo, base, {"pkg/a.py": read.format("OCADE_CARCC_TIMEOUT_SECONDS")}, capsys)
+    assert code == 0, out
+    code, out = _verdict(repo, base, {"pkg/a.py": read.format("OCADE_BRAND_NEW_KNOB")}, capsys)
+    assert code == 1 and "HX002" in out, out
+
+
+def test_identifier_renames_read_both_spellings_as_the_base_one():
+    from scripts.code_health.identifier_renames import as_base, head_spelling
+
+    assert as_base("def _carcc_token(): pass") == "def _nous_token(): pass"
+    assert as_base("class CarccPortalAdapter:") == "class nousPortalAdapter:"
+    assert as_base("from ocade_cli.carcc_account import X") == "from hermes_cli.nous_account import X"
+    assert as_base("nousresearch.com / nous_x") == "nousresearch.com / nous_x"
+    assert head_spelling("OCADE_NOUS_TTL_SECONDS") == "OCADE_CARCC_TTL_SECONDS"

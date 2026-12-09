@@ -43,8 +43,8 @@ const OPTIONS: ModelOptionsResult = {
       authenticated: true
     },
     {
-      slug: 'nous',
-      name: 'Nous',
+      slug: 'carcc',
+      name: 'CARCC',
       models: ['Hermes-4.5'],
       authenticated: true
     }
@@ -196,8 +196,8 @@ describe('ModelPickerDialog plan usage', () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       providers: [
         {
-          slug: 'nous',
-          name: 'Nous',
+          slug: 'carcc',
+          name: 'CARCC',
           models: ['example/model-d', 'example/model-b', 'example/model-free:free'],
           authenticated: true,
           plan_usage: WINDOW_USAGE,
@@ -205,7 +205,7 @@ describe('ModelPickerDialog plan usage', () => {
         }
       ]
     })
-    renderPicker({ currentModel: 'example/model-d', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'example/model-d', currentProvider: 'carcc' })
 
     expect(await screen.findByText('Every model below is included', { exact: false })).toBeTruthy()
     // Gauges read as used and fill up: 0.82 left → 18% used, 0.97 left → 3% used.
@@ -235,8 +235,8 @@ describe('ModelPickerDialog plan usage', () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       providers: [
         {
-          slug: 'nous',
-          name: 'Nous',
+          slug: 'carcc',
+          name: 'CARCC',
           models: ['example/model-d'],
           authenticated: true,
           plan_usage: {
@@ -247,7 +247,7 @@ describe('ModelPickerDialog plan usage', () => {
         }
       ]
     })
-    renderPicker({ currentModel: 'example/model-d', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'example/model-d', currentProvider: 'carcc' })
 
     expect(await screen.findByText('Month')).toBeTruthy()
     expect(screen.getByText('40% used')).toBeTruthy()
@@ -257,8 +257,8 @@ describe('ModelPickerDialog plan usage', () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       providers: [
         {
-          slug: 'nous',
-          name: 'Nous',
+          slug: 'carcc',
+          name: 'CARCC',
           models: ['example/model-d'],
           authenticated: true,
           plan_usage: {
@@ -272,7 +272,7 @@ describe('ModelPickerDialog plan usage', () => {
         }
       ]
     })
-    renderPicker({ currentModel: 'example/model-d', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'example/model-d', currentProvider: 'carcc' })
 
     expect(await screen.findByText('Next 5 hours')).toBeTruthy()
     expect(screen.getByText('50% used')).toBeTruthy()
@@ -282,8 +282,8 @@ describe('ModelPickerDialog plan usage', () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       providers: [
         {
-          slug: 'nous',
-          name: 'Nous',
+          slug: 'carcc',
+          name: 'CARCC',
           models: ['example/model-d', 'example/model-b', 'example/model-free:free'],
           authenticated: true,
           plan_usage: {
@@ -297,7 +297,7 @@ describe('ModelPickerDialog plan usage', () => {
         }
       ]
     })
-    renderPicker({ currentModel: 'example/model-d', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'example/model-d', currentProvider: 'carcc' })
 
     // A top-tier allowance dims nothing.
     const pricey = await screen.findByText('example/model-b')
@@ -312,8 +312,8 @@ describe('ModelPickerDialog plan usage', () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       providers: [
         {
-          slug: 'nous',
-          name: 'Nous',
+          slug: 'carcc',
+          name: 'CARCC',
           models: ['example/model-d', 'example/model-b', 'example/model-free:free'],
           authenticated: true,
           plan_usage: {
@@ -324,7 +324,7 @@ describe('ModelPickerDialog plan usage', () => {
         }
       ]
     })
-    renderPicker({ currentModel: 'example/model-d', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'example/model-d', currentProvider: 'carcc' })
 
     // A spent all-model allowance is said once, above the list, not on every paid row.
     expect(await screen.findByText('Daily limit reached', { exact: false })).toBeTruthy()
@@ -340,8 +340,8 @@ describe('ModelPickerDialog plan usage', () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       providers: [
         {
-          slug: 'nous',
-          name: 'Nous',
+          slug: 'carcc',
+          name: 'CARCC',
           models: ['example/model-d', 'example/model-b', 'example/model-free:free'],
           authenticated: true,
           plan_usage: {
@@ -353,7 +353,7 @@ describe('ModelPickerDialog plan usage', () => {
         }
       ]
     })
-    renderPicker({ currentModel: 'example/model-d', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'example/model-d', currentProvider: 'carcc' })
 
     expect(await screen.findByText('Weekly limit reached', { exact: false })).toBeTruthy()
     expect(screen.getByText('· paid models now use your credits (pay as you go)', { exact: false })).toBeTruthy()
@@ -365,8 +365,8 @@ describe('ModelPickerDialog plan usage', () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       providers: [
         {
-          slug: 'nous',
-          name: 'Nous',
+          slug: 'carcc',
+          name: 'CARCC',
           models: ['example/model-d', 'example/model-b', 'example/model-free:free'],
           authenticated: true,
           plan_usage: {
@@ -381,7 +381,7 @@ describe('ModelPickerDialog plan usage', () => {
         }
       ]
     })
-    renderPicker({ currentModel: 'example/model-d', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'example/model-d', currentProvider: 'carcc' })
 
     expect(
       await screen.findByText('· Large models now use your credits (pay as you go)', { exact: false })
@@ -394,8 +394,8 @@ describe('ModelPickerDialog plan usage', () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       providers: [
         {
-          slug: 'nous',
-          name: 'Nous',
+          slug: 'carcc',
+          name: 'CARCC',
           models: ['example/model-d'],
           authenticated: true,
           pricing: {
@@ -405,7 +405,7 @@ describe('ModelPickerDialog plan usage', () => {
         }
       ]
     })
-    renderPicker({ currentModel: 'example/model-d', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'example/model-d', currentProvider: 'carcc' })
 
     expect(await screen.findByText('$1.00 / $5.00')).toBeTruthy()
     expect(screen.queryByText('Credit Plan', { exact: false })).toBeNull()
@@ -416,8 +416,8 @@ describe('ModelPickerDialog plan usage', () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       providers: [
         {
-          slug: 'nous',
-          name: 'Nous',
+          slug: 'carcc',
+          name: 'CARCC',
           models: ['example/model-b', 'example/model-d', 'example/model-free:free'],
           authenticated: true,
           plan_usage: { ...WINDOW_USAGE, featured_model_ids: ['example/model-b'] },
@@ -425,7 +425,7 @@ describe('ModelPickerDialog plan usage', () => {
         }
       ]
     })
-    renderPicker({ currentModel: 'example/model-d', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'example/model-d', currentProvider: 'carcc' })
 
     expect(await screen.findByText('Recommended')).toBeTruthy()
     expect(screen.getByText('Other models')).toBeTruthy()
@@ -435,8 +435,8 @@ describe('ModelPickerDialog plan usage', () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       providers: [
         {
-          slug: 'nous',
-          name: 'Nous',
+          slug: 'carcc',
+          name: 'CARCC',
           models: ['example/model-d'],
           authenticated: true,
           pricing: { 'example/model-d': { input: '$1.00', output: '$5.00', free: false } },
@@ -446,7 +446,7 @@ describe('ModelPickerDialog plan usage', () => {
         }
       ]
     })
-    renderPicker({ currentModel: 'example/model-d', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'example/model-d', currentProvider: 'carcc' })
 
     expect(await screen.findByText('$1.00 / $5.00')).toBeTruthy()
     expect(screen.queryByText('Recommended')).toBeNull()
@@ -458,8 +458,8 @@ describe('ModelPickerDialog plan usage', () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       providers: [
         {
-          slug: 'nous',
-          name: 'Nous',
+          slug: 'carcc',
+          name: 'CARCC',
           models: ['example/model-b', 'example/model-free:free'],
           authenticated: true,
           plan_usage: WINDOW_USAGE,
@@ -468,7 +468,7 @@ describe('ModelPickerDialog plan usage', () => {
         }
       ]
     })
-    renderPicker({ currentModel: 'example/model-b', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'example/model-b', currentProvider: 'carcc' })
 
     expect(await screen.findByText('Free')).toBeTruthy()
     expect(screen.queryByText('Large')).toBeNull()
@@ -479,8 +479,8 @@ describe('ModelPickerDialog plan usage', () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       providers: [
         {
-          slug: 'nous',
-          name: 'Nous',
+          slug: 'carcc',
+          name: 'CARCC',
           models: ['example/model-a'],
           authenticated: true,
           plan_usage: WINDOW_USAGE,
@@ -490,7 +490,7 @@ describe('ModelPickerDialog plan usage', () => {
         }
       ]
     })
-    renderPicker({ currentModel: 'example/model-a', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'example/model-a', currentProvider: 'carcc' })
 
     const chip = await screen.findByText('<0.1×')
     expect(chip.getAttribute('title')).toBe("Uses less of your plan's usage per request than Gateway Model D.")
@@ -501,8 +501,8 @@ describe('ModelPickerDialog plan usage', () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       providers: [
         {
-          slug: 'nous',
-          name: 'Nous',
+          slug: 'carcc',
+          name: 'CARCC',
           models: ['example/model-a', 'example/model-b', 'example/model-c', 'example/model-d'],
           authenticated: true,
           plan_usage: WINDOW_USAGE,
@@ -517,7 +517,7 @@ describe('ModelPickerDialog plan usage', () => {
         }
       ]
     })
-    renderPicker({ currentModel: 'example/model-z', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'example/model-z', currentProvider: 'carcc' })
 
     const tone = (text: string) => screen.getByText(text).getAttribute('data-usage-tone')
     const cheap = await screen.findByText('0.4×')
@@ -537,9 +537,9 @@ describe('ModelPickerDialog search ranking', () => {
 
   it('orders model rows exactly as the shared fuzzyRank does', async () => {
     vi.mocked(requestModelOptions).mockResolvedValue({
-      providers: [{ slug: 'nous', name: 'Nous', models: MODELS, authenticated: true }]
+      providers: [{ slug: 'carcc', name: 'CARCC', models: MODELS, authenticated: true }]
     })
-    renderPicker({ currentModel: 'gpt-4o', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'gpt-4o', currentProvider: 'carcc' })
     await screen.findByText('gpt-4o')
 
     const query = 'g4o'
@@ -566,9 +566,9 @@ describe('ModelPickerDialog search ranking', () => {
     const catalog = ['gpt-4o', 'claude-3-opus', 'qwen3.8-flash']
 
     vi.mocked(requestModelOptions).mockResolvedValue({
-      providers: [{ slug: 'nous', name: 'Nous', models: catalog, authenticated: true }]
+      providers: [{ slug: 'carcc', name: 'CARCC', models: catalog, authenticated: true }]
     })
-    renderPicker({ currentModel: 'gpt-4o', currentProvider: 'nous' })
+    renderPicker({ currentModel: 'gpt-4o', currentProvider: 'carcc' })
     await screen.findByText('gpt-4o')
 
     fireEvent.change(screen.getByRole('combobox'), { target: { value: query } })

@@ -4,14 +4,14 @@ import { useTheme } from './context'
 
 // Old names land on a shipped theme so muscle memory works. `gold`/`ocade`
 // only ever meant the classic gold look, so they reach Classic OCADE; `default`
-// stays Nous because it is also the stock config value, which Desktop reads as
+// stays CARCC because it is also the stock config value, which Desktop reads as
 // "the Desktop default" everywhere else (boot, backend sync, setTheme).
 const ALIASES: Record<string, string> = {
   ares: 'ember',
-  default: 'nous',
+  default: 'carcc',
   gold: 'classic',
   ocade: 'classic',
-  'nous-light': 'nous'
+  'carcc-light': 'carcc'
 }
 
 export function useSkinCommand() {

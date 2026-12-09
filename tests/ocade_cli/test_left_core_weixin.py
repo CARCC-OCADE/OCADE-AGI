@@ -180,7 +180,7 @@ def test_a_core_era_disable_keeps_weixin_off_through_both_installers(tmp_path, p
     git("init", "-q", "-b", "main")
     git("add", ".")
     git("commit", "-qm", "v1")
-    entry = PluginCatalogEntry(name="weixin", repo="https://example.invalid/nous/weixin.git",
+    entry = PluginCatalogEntry(name="weixin", repo="https://example.invalid/carcc/weixin.git",
                                sha=git("rev-parse", "HEAD"), description="d", maintainer="CARCC",
                                tier="official", default=True)
     monkeypatch.setattr(plugins_cmd_catalog, "get_live_catalog_entry", lambda n: entry if n == "weixin" else None)

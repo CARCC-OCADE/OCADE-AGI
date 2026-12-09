@@ -39,7 +39,7 @@ $ ocade config set display.language pl
 ## Using a pack
 
 ```bash
-ocade plugins install https://github.com/teknium1/hermes-lang-pl   # or a catalog name
+ocade plugins install https://github.com/teknium1/ocade-lang-pl   # or a catalog name
 ocade config set display.language pl
 ```
 

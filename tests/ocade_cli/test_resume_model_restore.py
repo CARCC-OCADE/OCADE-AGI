@@ -69,9 +69,9 @@ def test_session_gateway_runtime_prefers_nested_key():
 
 def test_session_gateway_runtime_falls_back_to_top_level_keys():
     # The TUI gateway's _runtime_model_config writes top-level keys only.
-    meta = _row(model_config={"provider": "nous", "api_mode": "chat_completions"})
+    meta = _row(model_config={"provider": "carcc", "api_mode": "chat_completions"})
     runtime = _stored_runtime(meta)
-    assert runtime == GatewayRuntime(provider="nous", api_mode="chat_completions")
+    assert runtime == GatewayRuntime(provider="carcc", api_mode="chat_completions")
 
 
 def test_session_gateway_runtime_tolerates_garbage():
@@ -467,10 +467,10 @@ def test_session_gateway_runtime_billing_provider_bare_bucket_ignored():
 
 def test_session_gateway_runtime_explicit_provider_wins_over_billing():
     """Explicit model_config provider takes precedence over billing_provider."""
-    meta = _row(model_config={"provider": "nous"})
+    meta = _row(model_config={"provider": "carcc"})
     meta["billing_provider"] = "minimax"
     runtime = _stored_runtime(meta)
-    assert runtime == GatewayRuntime(provider="nous")
+    assert runtime == GatewayRuntime(provider="carcc")
 
 
 def test_session_gateway_runtime_billing_provider_fills_top_level_route_without_provider():

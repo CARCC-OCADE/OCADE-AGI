@@ -1,7 +1,7 @@
 """Tests for inventory._apply_pricing — the pricing/tier enrichment that
 
 feeds the desktop GUI model picker (and onboarding) so it can show $/Mtok
-columns + Free/Pro badges and gate paid models on free Nous accounts, the
+columns + Free/Pro badges and gate paid models on free CARCC accounts, the
 same way the `ocade model` CLI picker does.
 """
 
@@ -18,9 +18,9 @@ from ocade_cli import models_pricing
 
 def _patch_pricing(monkeypatch, *, free_tier, pricing, unavailable=None):
     monkeypatch.setattr(models_pricing, "get_pricing_for_provider", lambda slug, **kw: pricing.get(slug, {}))
-    monkeypatch.setattr(models_mod, "check_nous_free_tier", lambda *, force_fresh=False: free_tier)
+    monkeypatch.setattr(models_mod, "check_carcc_free_tier", lambda *, force_fresh=False: free_tier)
     monkeypatch.setattr(
-        models_mod, "partition_nous_models_by_tier",
+        models_mod, "partition_carcc_models_by_tier",
         lambda ids, pr, free_tier: (
             [m for m in ids if m not in (unavailable or [])],
             list(unavailable or []),
@@ -55,7 +55,7 @@ def test_apply_pricing_free_models_get_flat_100_percent_sale(monkeypatch):
         monkeypatch,
         free_tier=False,
         pricing={
-            "nous": {
+            "carcc": {
                 "a/free": {
                     "prompt": "0",
                     "completion": "0",
@@ -71,7 +71,7 @@ def test_apply_pricing_free_models_get_flat_100_percent_sale(monkeypatch):
             }
         },
     )
-    rows = [{"slug": "nous", "models": ["a/free", "b/natively-free"]}]
+    rows = [{"slug": "carcc", "models": ["a/free", "b/natively-free"]}]
     inv._apply_pricing(rows)
     free = rows[0]["pricing"]["a/free"]
     assert free["free"] is True
@@ -91,7 +91,7 @@ def test_apply_pricing_omits_sale_when_original_not_cheaper(monkeypatch):
         monkeypatch,
         free_tier=False,
         pricing={
-            "nous": {
+            "carcc": {
                 "a/eq": {
                     "prompt": "0.000002",
                     "completion": "0.00001",
@@ -103,7 +103,7 @@ def test_apply_pricing_omits_sale_when_original_not_cheaper(monkeypatch):
             }
         },
     )
-    rows = [{"slug": "nous", "models": ["a/eq"]}]
+    rows = [{"slug": "carcc", "models": ["a/eq"]}]
     inv._apply_pricing(rows)
     assert "discount_percent" not in rows[0]["pricing"]["a/eq"]
 
@@ -111,14 +111,14 @@ def test_apply_pricing_omits_sale_when_original_not_cheaper(monkeypatch):
 def test_apply_pricing_window_plan_drops_prices_and_stamps_plan_usage(monkeypatch):
     _patch_pricing(
         monkeypatch, free_tier=False,
-        pricing={"nous": {
+        pricing={"carcc": {
             "a/m": {"prompt": "0.000001", "completion": "0.000005", "usage_multiplier": 3},
             "base/m": {"prompt": "0.0000003", "completion": "0.0000006", "usage_multiplier": 1},
             "gift/m:free": {"prompt": "0", "completion": "0"},
         }},
     )
     monkeypatch.setattr(
-        "ocade_cli.model_picker_usage.nous_picker_usage",
+        "ocade_cli.model_picker_usage.carcc_picker_usage",
         lambda **_kw: __import__("ocade_cli.model_picker_usage", fromlist=["picker_usage_from_account"]).picker_usage_from_account(
             {"logged_in": True, "subscription": {"plan": "Window Plan"},
              "usage_window": usage_window(day_used_bp=1000, week_used_bp=500, top_tier_used_bp=0,
@@ -127,7 +127,7 @@ def test_apply_pricing_window_plan_drops_prices_and_stamps_plan_usage(monkeypatc
     )
     monkeypatch.setattr("ocade_cli.model_picker_usage.usage_basis",
                         lambda: {"model_id": "base/m", "name": "Base Model"})
-    rows = [{"slug": "nous", "models": ["a/m", "base/m", "gift/m:free"]}]
+    rows = [{"slug": "carcc", "models": ["a/m", "base/m", "gift/m:free"]}]
     inv._apply_pricing(rows)
     assert "pricing" not in rows[0]
     assert rows[0]["plan_usage"]["kind"] == "usage_window"
@@ -143,17 +143,17 @@ def test_apply_pricing_window_plan_drops_prices_and_stamps_plan_usage(monkeypatc
 def test_apply_pricing_credit_grant_keeps_prices_and_stamps_plan_usage(monkeypatch):
     _patch_pricing(
         monkeypatch, free_tier=False,
-        pricing={"nous": {"a/m": {"prompt": "0.000001", "completion": "0.000005"}}},
+        pricing={"carcc": {"a/m": {"prompt": "0.000001", "completion": "0.000005"}}},
     )
     monkeypatch.setattr(
-        "ocade_cli.model_picker_usage.nous_picker_usage",
+        "ocade_cli.model_picker_usage.carcc_picker_usage",
         lambda **_kw: __import__("ocade_cli.model_picker_usage", fromlist=["picker_usage_from_account"]).picker_usage_from_account(
             {"logged_in": True,
              "subscription": {"plan": "Credit Plan", "monthly_credits": 20, "credits_remaining": 8},
              "paid_service_access_info": {"subscription_credits_remaining": 8}}
         ),
     )
-    rows = [{"slug": "nous", "models": ["a/m"]}]
+    rows = [{"slug": "carcc", "models": ["a/m"]}]
     inv._apply_pricing(rows)
     assert rows[0]["pricing"]["a/m"]["input"] == "$1.00"
     # A credit-grant row is exactly main's: prices, no plan_usage.
@@ -217,12 +217,12 @@ def test_model_options_cold_pricing_fetch_runs_off_the_request_path(monkeypatch)
             thread.join(timeout=2)
 
 
-def test_cold_nous_entitlement_keeps_models_unselectable(monkeypatch):
+def test_cold_carcc_entitlement_keeps_models_unselectable(monkeypatch):
     """A cold nonblocking response must not expose paid models fail-open."""
     monkeypatch.setattr(models_pricing, "get_pricing_for_provider", lambda *_args, **_kwargs: {}
     )
-    monkeypatch.setattr(models_mod, "get_cached_nous_free_tier", lambda: None)
-    rows = [{"slug": "nous", "models": ["free/model", "paid/model"]}]
+    monkeypatch.setattr(models_mod, "get_cached_carcc_free_tier", lambda: None)
+    rows = [{"slug": "carcc", "models": ["free/model", "paid/model"]}]
 
     inv._apply_pricing(rows, cached_only=True)
 
@@ -232,9 +232,9 @@ def test_cold_nous_entitlement_keeps_models_unselectable(monkeypatch):
     # surface must say why, without clobbering an existing auth warning.
     assert "entitlement" in rows[0]["warning"]
 
-    rows = [{"slug": "nous", "models": ["m"], "warning": "paste NOUS_API_KEY to activate"}]
+    rows = [{"slug": "carcc", "models": ["m"], "warning": "paste CARCC_API_KEY to activate"}]
     inv._apply_pricing(rows, cached_only=True)
-    assert rows[0]["warning"] == "paste NOUS_API_KEY to activate"
+    assert rows[0]["warning"] == "paste CARCC_API_KEY to activate"
 
 
 def test_prewarm_preserves_context_and_runs_once_per_profile(tmp_path, monkeypatch):
@@ -349,7 +349,7 @@ def test_prewarm_endpoint_rotation_starts_a_new_worker(tmp_path, monkeypatch):
     monkeypatch.setattr(models_pricing, "_pricing_cache", {})
     monkeypatch.setattr(models_pricing, "_pricing_cache_retry_after", {})
     monkeypatch.setattr(models_pricing, "_pricing_provider_cache_keys", {})
-    monkeypatch.setattr(models_pricing, "_resolve_nous_pricing_credentials",
+    monkeypatch.setattr(models_pricing, "_resolve_carcc_pricing_credentials",
         lambda: ("", active_endpoint["value"]),
     )
 
@@ -363,7 +363,7 @@ def test_prewarm_endpoint_rotation_starts_a_new_worker(tmp_path, monkeypatch):
     monkeypatch.setattr(
         inv,
         "_apply_pricing",
-        lambda _rows: models_pricing.get_pricing_for_provider("nous"),
+        lambda _rows: models_pricing.get_pricing_for_provider("carcc"),
     )
 
     token = set_ocade_home_override(str(tmp_path / "profile"))
@@ -371,8 +371,8 @@ def test_prewarm_endpoint_rotation_starts_a_new_worker(tmp_path, monkeypatch):
     try:
         threads.append(
             inv._prewarm_pricing_async(
-                [{"slug": "nous", "models": ["a/model"]}],
-                current_provider="nous",
+                [{"slug": "carcc", "models": ["a/model"]}],
+                current_provider="carcc",
                 current_base_url=endpoint_a,
             )
         )
@@ -381,8 +381,8 @@ def test_prewarm_endpoint_rotation_starts_a_new_worker(tmp_path, monkeypatch):
         active_endpoint["value"] = endpoint_b
         threads.append(
             inv._prewarm_pricing_async(
-                [{"slug": "nous", "models": ["b/model"]}],
-                current_provider="nous",
+                [{"slug": "carcc", "models": ["b/model"]}],
+                current_provider="carcc",
                 current_base_url=endpoint_b,
             )
         )
@@ -392,7 +392,7 @@ def test_prewarm_endpoint_rotation_starts_a_new_worker(tmp_path, monkeypatch):
         threads[1].join(timeout=2)
         assert not threads[1].is_alive()
         assert models_pricing.get_pricing_for_provider(
-            "nous", cached_only=True
+            "carcc", cached_only=True
         ) == expected[endpoint_b]
     finally:
         release_a.set()
@@ -402,8 +402,8 @@ def test_prewarm_endpoint_rotation_starts_a_new_worker(tmp_path, monkeypatch):
         reset_ocade_home_override(token)
 
 
-def test_prewarm_nous_rotation_when_another_provider_is_current(tmp_path, monkeypatch):
-    """Nous endpoint identity must not depend on Nous being selected."""
+def test_prewarm_carcc_rotation_when_another_provider_is_current(tmp_path, monkeypatch):
+    """CARCC endpoint identity must not depend on CARCC being selected."""
     from ocade_constants import (
         reset_ocade_home_override,
         set_ocade_home_override,
@@ -422,10 +422,10 @@ def test_prewarm_nous_rotation_when_another_provider_is_current(tmp_path, monkey
     monkeypatch.setattr(models_pricing, "_pricing_cache", {})
     monkeypatch.setattr(models_pricing, "_pricing_cache_retry_after", {})
     monkeypatch.setattr(models_pricing, "_pricing_provider_cache_keys", {})
-    monkeypatch.setattr(models_pricing, "get_cached_nous_inference_base_url",
+    monkeypatch.setattr(models_pricing, "get_cached_carcc_inference_base_url",
         lambda: active_endpoint["value"],
     )
-    monkeypatch.setattr(models_pricing, "_resolve_nous_pricing_credentials",
+    monkeypatch.setattr(models_pricing, "_resolve_carcc_pricing_credentials",
         lambda: ("", active_endpoint["value"]),
     )
 
@@ -439,7 +439,7 @@ def test_prewarm_nous_rotation_when_another_provider_is_current(tmp_path, monkey
     monkeypatch.setattr(
         inv,
         "_apply_pricing",
-        lambda _rows: models_pricing.get_pricing_for_provider("nous"),
+        lambda _rows: models_pricing.get_pricing_for_provider("carcc"),
     )
 
     token = set_ocade_home_override(str(tmp_path / "profile"))
@@ -447,7 +447,7 @@ def test_prewarm_nous_rotation_when_another_provider_is_current(tmp_path, monkey
     try:
         threads.append(
             inv._prewarm_pricing_async(
-                [{"slug": "nous", "models": ["a/model"]}],
+                [{"slug": "carcc", "models": ["a/model"]}],
                 current_provider="openrouter",
                 current_base_url="https://openrouter.ai/api/v1",
             )
@@ -457,7 +457,7 @@ def test_prewarm_nous_rotation_when_another_provider_is_current(tmp_path, monkey
         active_endpoint["value"] = endpoint_b
         threads.append(
             inv._prewarm_pricing_async(
-                [{"slug": "nous", "models": ["b/model"]}],
+                [{"slug": "carcc", "models": ["b/model"]}],
                 current_provider="openrouter",
                 current_base_url="https://openrouter.ai/api/v1",
             )
@@ -468,7 +468,7 @@ def test_prewarm_nous_rotation_when_another_provider_is_current(tmp_path, monkey
         threads[1].join(timeout=2)
         assert not threads[1].is_alive()
         assert models_pricing.get_pricing_for_provider(
-            "nous", cached_only=True
+            "carcc", cached_only=True
         ) == expected[endpoint_b]
     finally:
         release_a.set()
@@ -641,7 +641,7 @@ def test_cached_only_dynamic_pricing_is_profile_scoped(tmp_path, monkeypatch):
     monkeypatch.setattr(models_pricing, "_pricing_cache_retry_after", {})
     monkeypatch.setattr(models_pricing, "_pricing_provider_cache_keys", {})
     active_endpoint = {"value": endpoint_a}
-    monkeypatch.setattr(models_pricing, "_resolve_nous_pricing_credentials",
+    monkeypatch.setattr(models_pricing, "_resolve_carcc_pricing_credentials",
         lambda: ("", active_endpoint["value"]),
     )
     monkeypatch.setattr(models_pricing, "fetch_models_with_pricing",
@@ -653,7 +653,7 @@ def test_cached_only_dynamic_pricing_is_profile_scoped(tmp_path, monkeypatch):
         active_endpoint["value"] = endpoint
         try:
             return models_pricing.get_pricing_for_provider(
-                "nous", cached_only=cached_only
+                "carcc", cached_only=cached_only
             )
         finally:
             reset_ocade_home_override(token)

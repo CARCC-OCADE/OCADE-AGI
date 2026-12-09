@@ -1,4 +1,4 @@
-"""Nous credits: parse ``x-nous-credits-*`` / ``x-nous-tool-pool-*`` response
+"""CARCC credits: parse ``x-nous-credits-*`` / ``x-nous-tool-pool-*`` response
 headers into a validated CreditsState (depletion = paid_access, subscription-cap
 used_fraction, warn-once schema-version gating) and drive the notice policy.
 Header contract: see ``_HEADER_FIELDS``. Money is micros ints only; ``*_usd``
@@ -389,18 +389,18 @@ def _sticky_notice(text: str, level: str, key: str) -> AgentNotice:
     return AgentNotice(text=text, level=level, kind=CREDITS_NOTICE_KIND, key=key, id=key)
 
 
-def is_nous_route(agent) -> bool:
-    """True for the Nous provider (or a route to a nousresearch.com host): the route whose account the credits
+def is_carcc_route(agent) -> bool:
+    """True for the CARCC provider (or a route to a nousresearch.com host): the route whose account the credits
     lines describe."""
-    if (getattr(agent, "provider", "") or "").strip().lower() == "nous":
+    if (getattr(agent, "provider", "") or "").strip().lower() == "carcc":
         return True
     from utils import base_url_host_matches
     base_url = str(getattr(agent, "base_url", "") or "")
     return bool(base_url) and base_url_host_matches(base_url, "nousresearch.com")
 
 
-def _is_nous_welcome_route(base_url: str) -> bool:
-    """True when *base_url* is the Nous welcome host, which serves only the free tier. Local data only;
+def _is_carcc_welcome_route(base_url: str) -> bool:
+    """True when *base_url* is the CARCC welcome host, which serves only the free tier. Local data only;
     False wherever the free tier is not built in. The host is the evidence, not the model name: the paid
     inference host can serve ``nous/welcome`` to a named account, and that account's depletion is real."""
     try:
@@ -411,8 +411,8 @@ def _is_nous_welcome_route(base_url: str) -> bool:
 
 
 def is_free_tier_model(model: str, base_url: str = "") -> bool:
-    """True when *model* is a Nous free-tier model, using ONLY local data: (1) ``:free`` suffix — canonical
-    Nous free SKU marker; (2) ``stealth/`` prefix — stealth-preview SKUs are free without the suffix
+    """True when *model* is a CARCC free-tier model, using ONLY local data: (1) ``:free`` suffix — canonical
+    CARCC free SKU marker; (2) ``stealth/`` prefix — stealth-preview SKUs are free without the suffix
     (naming-convention trust: a PAID ``stealth/`` model would wrongly suppress the banner); (3) a PEEK into
     ``ocade_cli.models``' pricing cache (filled by the model picker; a miss never fetches). Fail-open to
     False (depleted notice still shows): a wrong warning is recoverable noise; hiding it masks a real block."""
@@ -422,10 +422,10 @@ def is_free_tier_model(model: str, base_url: str = "") -> bool:
         return True
     if not base_url:
         return False
-    # (4) the Nous free tier: the welcome host serves only the free tier. A free-tier identity carries $0
+    # (4) the CARCC free tier: the welcome host serves only the free tier. A free-tier identity carries $0
     # by design, so the portal seed reports paid_access=False for it; that is not a depleted account, and
     # "run /billing topup" means nothing to it. Local data only, same as the rules above.
-    if _is_nous_welcome_route(base_url):
+    if _is_carcc_welcome_route(base_url):
         return True
     try:
         from ocade_cli.models import _is_model_free
@@ -482,7 +482,7 @@ def evaluate_credits_notices(state: CreditsState, latch: dict, *, model_is_free:
             to_clear.append(CREDITS_USAGE_KEY)
             active.discard(CREDITS_USAGE_KEY)
         if target_band is not None:
-            # Absolute dollars used (a bare "N%" is only meaningful against a Nous cap): cap − remaining,
+            # Absolute dollars used (a bare "N%" is only meaningful against a CARCC cap): cap − remaining,
             # clamped [0, cap]; "$?" if a producer set the limit without its *_usd. Re-emits on band change only.
             level = current_band[1]  # type: ignore[index]  (current_band set when target_band set)
             lim = state.subscription_limit_micros or 0
@@ -608,7 +608,7 @@ def parse_credits_headers(headers: Mapping[str, str], provider: str = "") -> Opt
     global _version_warning_emitted
     try:
         # Cheap probe before the lowercase copy (header names are case-insensitive): bail when the
-        # version header is absent — the hot path for non-Nous providers.
+        # version header is absent — the hot path for non-CARCC providers.
         if not any(k.lower() == "x-nous-credits-version" for k in headers):
             return None
         lowered = {k.lower(): v for k, v in headers.items()}
@@ -713,7 +713,7 @@ def dev_fixture_credits_state() -> Optional[CreditsState]:
 
 
 def _credits_state_from_account(info) -> Optional[CreditsState]:
-    """Map a NousPortalAccountInfo into a header-shaped CreditsState for the seed. Float account dollars →
+    """Map a CarccPortalAccountInfo into a header-shaped CreditsState for the seed. Float account dollars →
     micros plus a DISPLAY *_usd (formatting account floats is allowed; parsing a server *_usd is not). Fail-open → None."""
     try:
         acc = getattr(info, "paid_service_access_info", None)
@@ -745,7 +745,7 @@ def _credits_state_from_account(info) -> Optional[CreditsState]:
 
 
 def _window_seed_fields(uw) -> Optional[dict[str, Any]]:
-    """Portal ``usage_window`` (NousUsageWindowInfo or dict) → CreditsState window fields; None unless it
+    """Portal ``usage_window`` (CarccUsageWindowInfo or dict) → CreditsState window fields; None unless it
     carries a readable gauge list with an all-scope allowance (same requirement as the header parser)."""
     if uw is None:
         return None
@@ -789,7 +789,7 @@ def _remember_shown_band(session_id, band) -> None:
 # Window plans: the same per-session memory for the window notices (limit / now-using-credits / paused lines
 # and the 90% heads-ups), so a rebuilt agent does not re-show a line this session already showed.
 _WINDOW_NOTICE_KEYS = (CREDITS_WINDOW_PAYG_KEY, CREDITS_WINDOW_LIMIT_KEY, CREDITS_DEPLETED_KEY)
-# Every sticky line that describes the Nous account (the TTL heads-ups expire on their own).
+# Every sticky line that describes the CARCC account (the TTL heads-ups expire on their own).
 _ROUTE_BOUND_KEYS = (*_WINDOW_NOTICE_KEYS, CREDITS_USAGE_KEY, CREDITS_GRANT_SPENT_KEY)
 _seen_window_notices: dict = {}
 
@@ -825,8 +825,8 @@ def apply_keep_going_change(agent, enabled: bool) -> None:
         agent._credits_state = replace(state, keep_going_on_credits=enabled)
         _rerun_notice_policy(agent)
         from agent.memory_provider import spawn_context_thread
-        from ocade_cli.nous_account import get_nous_portal_account_info
-        spawn_context_thread(lambda: get_nous_portal_account_info(force_fresh=True), name="keep-going-refresh").start()
+        from ocade_cli.carcc_account import get_carcc_portal_account_info
+        spawn_context_thread(lambda: get_carcc_portal_account_info(force_fresh=True), name="keep-going-refresh").start()
     except Exception:
         logger.debug("keep going ▸ local refresh failed", exc_info=True)
 
@@ -836,8 +836,8 @@ def forget_window_notices(session_id) -> None:
     _seen_window_notices.pop(session_id, None)
 
 
-# The sticky Nous lines each session's viewer was last sent (process lifetime, bounded MRU): what a later agent
-# of the session must clear once the session leaves Nous (see clear_off_route_notices).
+# The sticky CARCC lines each session's viewer was last sent (process lifetime, bounded MRU): what a later agent
+# of the session must clear once the session leaves CARCC (see clear_off_route_notices).
 _shown_route_notices: dict = {}
 
 
@@ -848,7 +848,7 @@ def _route_notice_slot(session_id) -> tuple:
 
 
 def remember_shown_notices(session_id, shown_keys, cleared_keys) -> None:
-    """Add the Nous lines just sent to this session's viewer, drop the ones just cleared. A rebuilt agent's latch
+    """Add the CARCC lines just sent to this session's viewer, drop the ones just cleared. A rebuilt agent's latch
     may not know a line an earlier agent showed, so only an explicit clear forgets a key. Never raises."""
     if not session_id:
         return
@@ -862,7 +862,7 @@ def remember_shown_notices(session_id, shown_keys, cleared_keys) -> None:
 
 
 def forget_session_notices(session_id) -> set:
-    """The session left the Nous route: drop every line it remembers showing, so a rebuilt agent restores none.
+    """The session left the CARCC route: drop every line it remembers showing, so a rebuilt agent restores none.
     Returns the keys its viewer was last sent."""
     _seen_window_notices.pop(session_id, None)
     _seen_usage_bands.pop(session_id, None)
@@ -908,30 +908,30 @@ def _rerun_notice_policy(agent) -> None:
         emit()
 
 
-def _warm_nous_pricing_cache() -> None:
-    """Fill the in-process Nous pricing catalog so :func:`is_free_tier_model`'s peek can answer.
+def _warm_carcc_pricing_cache() -> None:
+    """Fill the in-process CARCC pricing catalog so :func:`is_free_tier_model`'s peek can answer.
     The peek never fetches and nothing else warms it during session start, so a cold process reads
     an EMPTY catalog and a subscription-billed model — which spends no credits — still draws the
     depleted banner. Fail-open: a miss leaves the peek exactly as it was."""
     try:
         from ocade_cli.models_pricing import get_pricing_for_provider
 
-        get_pricing_for_provider("nous")
+        get_pricing_for_provider("carcc")
     except Exception:
-        logger.debug("credits ▸ nous pricing warm failed", exc_info=True)
+        logger.debug("credits ▸ carcc pricing warm failed", exc_info=True)
 
 
 def rewarm_pricing_before_depleted_notice(agent) -> bool:
-    """Depleted account, model the peek cannot vouch for, Nous catalog cold: start a background warm
+    """Depleted account, model the peek cannot vouch for, CARCC catalog cold: start a background warm
     whose completion re-runs the policy and return True so the caller defers the depleted decision
     to it — the session-start warm is one-shot but the catalog expires after
-    ``_NOUS_CATALOG_TTL_SECONDS``, and a cold peek would bring the banner back for a
-    subscription-billed model. False = decide now: peek warm, not on Nous, a warm in flight (the
+    ``_CARCC_CATALOG_TTL_SECONDS``, and a cold peek would bring the banner back for a
+    subscription-billed model. False = decide now: peek warm, not on CARCC, a warm in flight (the
     warm's own re-run included — fail-open, a failed fetch leaves the peek cold and the banner
     shows), or a fetch already failed and the cache is still refusing to dial. May raise; the notice
     path that calls it catches."""
     base_url = getattr(agent, "base_url", "") or ""
-    if getattr(agent, "provider", "") != "nous" or not base_url:
+    if getattr(agent, "provider", "") != "carcc" or not base_url:
         return False
     from ocade_cli.models_pricing import peek_cached_pricing, pricing_fetch_suppressed
 
@@ -942,7 +942,7 @@ def rewarm_pricing_before_depleted_notice(agent) -> bool:
         return False
 
     def _warm_then_rerun() -> None:
-        _warm_nous_pricing_cache()
+        _warm_carcc_pricing_cache()
         _rerun_notice_policy(agent)
 
     from agent.memory_provider import spawn_context_thread
@@ -953,13 +953,13 @@ def rewarm_pricing_before_depleted_notice(agent) -> bool:
 
 
 def clear_off_route_notices(agent, shown: Optional[set] = None) -> None:
-    """A turn off the Nous route: clear, once per agent, the Nous lines this session's viewer was last sent. An
+    """A turn off the CARCC route: clear, once per agent, the CARCC lines this session's viewer was last sent. An
     earlier agent of the session may have raised them (a ``/model`` switch can retire the agent, and its latch
     goes with it); nothing on this route would ever clear them. ``shown`` adds the caller's own latch."""
     if getattr(agent, "_credits_off_route_cleared", False) or getattr(agent, "notice_clear_callback", None) is None:
         return  # no viewer bound yet (a session-open seed): the first turn's call clears
     agent._credits_off_route_cleared = True
-    # Session-scoped: another session of the same viewer may still be on Nous and still need the line.
+    # Session-scoped: another session of the same viewer may still be on CARCC and still need the line.
     for key in sorted(forget_session_notices(getattr(agent, "session_id", None)) | (shown or set())):
         agent._emit_notice_clear(key, scope="session")
 
@@ -969,10 +969,10 @@ def seed_credits_at_session_start(agent) -> bool:
     warnings show at session OPEN (TUI/desktop "ready" and plain-CLI first-turn setup). Idempotent once a seed
     or real header populated _credits_state. Returns True iff it seeded this call. Never raises."""
     try:
-        if not is_nous_route(agent):
+        if not is_carcc_route(agent):
             clear_off_route_notices(agent)
             return False
-        if getattr(agent, "provider", "") != "nous":
+        if getattr(agent, "provider", "") != "carcc":
             return False
         if getattr(agent, "_credits_state", None) is not None:
             return False
@@ -988,13 +988,13 @@ def seed_credits_at_session_start(agent) -> bool:
 
         def _bg_seed() -> None:  # FIRE-AND-FORGET: a slow portal must never delay "ready"
             try:
-                from ocade_cli.nous_account import get_nous_portal_account_info
+                from ocade_cli.carcc_account import get_carcc_portal_account_info
                 # BEFORE the policy runs (either branch below): the free-model gate only PEEKS the
                 # pricing cache, and this thread is the first thing a chat session runs that can
                 # afford to fill it.
-                _warm_nous_pricing_cache()
-                info = get_nous_portal_account_info(force_fresh=True)
-                if getattr(agent, "_credits_latch", None) is not latch_at_start or not is_nous_route(agent):
+                _warm_carcc_pricing_cache()
+                info = get_carcc_portal_account_info(force_fresh=True)
+                if getattr(agent, "_credits_latch", None) is not latch_at_start or not is_carcc_route(agent):
                     return  # a /model switch reset the credits while the fetch ran: its account is not this route's
                 if getattr(agent, "_credits_state", None) is not None:
                     # A live inference header beat us — don't clobber it, but DO re-run the policy:

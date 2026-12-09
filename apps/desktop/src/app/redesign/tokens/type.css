@@ -61,7 +61,7 @@
   --portal-settings-h1-tracking: var(--portal-tracking-title);
   --portal-settings-row-label-size: 0.875rem;
   --portal-settings-row-label-line: 1.4;
-  /* Section heads: Nous/Compact SemiBold on a 20px line, at the UI step (Figma's 13 drawn at 14). */
+  /* Section heads: CARCC/Compact SemiBold on a 20px line, at the UI step (Figma's 13 drawn at 14). */
   --portal-settings-section-line: 1.25rem;
   --portal-settings-meta-font: var(--portal-font-body);
 

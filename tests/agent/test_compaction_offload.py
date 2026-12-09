@@ -237,7 +237,7 @@ def test_a_failed_archive_write_keeps_that_result_whole_and_compaction_still_com
 
 
 def test_a_large_result_the_prune_left_whole_is_archived_after_the_summary_replaces_it(home, summarizer):
-    """Live on Nous: a 44 KB read sat inside the summary window, the prune (tail-budget pass) left it whole,
+    """Live on CARCC: a 44 KB read sat inside the summary window, the prune (tail-budget pass) left it whole,
     and the summary replaced it with no copy on disk. The summarizer reads it; the archive follows."""
     big = json.dumps({"content": "1|" + "Q" * 44_000})
     msgs = [{"role": "system", "content": "sys"}, {"role": "user", "content": "read it"}, *_round(0, big),

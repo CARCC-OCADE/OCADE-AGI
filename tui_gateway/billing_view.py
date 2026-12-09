@@ -2,7 +2,7 @@
 
 STRUCTURED envelopes (result.ok / result.error) rather than JSON-RPC errors, so
 rpc() always resolves and the client branches on the typed billing code.
-Data-building lives in agent/billing_view.py + ocade_cli/nous_billing.py.
+Data-building lives in agent/billing_view.py + ocade_cli/carcc_billing.py.
 Bodies are rebound onto server.py's globals at install time (method_ctx.bind_module),
 so tests may still monkeypatch e.g. ``server._usage_payload``.
 """
@@ -27,7 +27,7 @@ def _billing_pick(result: dict, **fields) -> dict:
 
 def _serialize_billing_error(exc) -> dict:
     """Map a BillingError into the result.error envelope the TUI branches on."""
-    from ocade_cli.nous_billing import (
+    from ocade_cli.carcc_billing import (
         BillingRemoteSpendingRevoked, BillingScopeRequired, BillingSessionRevoked, BillingTransient)
     typed = {BillingRemoteSpendingRevoked: "remote_spending_revoked",
              BillingSessionRevoked: "session_revoked", BillingScopeRequired: "insufficient_scope"}
@@ -79,7 +79,7 @@ def _serialize_auto_reload(ar, format_money) -> dict | None:
 
 def _serialize_billing_state(state, *, free_tier_account: bool = False) -> dict:
     """Serialize a BillingState for the wire (Decimals → strings, money-safe). ``free_tier_account`` marks the
-    Nous free tier: no account, no balance, nothing to pay; the renderer branches on it before
+    CARCC free tier: no account, no balance, nothing to pay; the renderer branches on it before
     ``logged_in``."""
     from agent.billing_view import format_money
     from ocade_cli.anon_auth import GUEST_MODEL
@@ -128,12 +128,12 @@ def _plan_usage_payload(state) -> Optional[dict]:
         return None
     try:
         from agent.credits_tracker import _window_seed_fields
-        from ocade_cli.nous_account import cached_nous_portal_account_info
-        snapshot = cached_nous_portal_account_info(any_age=True)
+        from ocade_cli.carcc_account import cached_carcc_portal_account_info
+        snapshot = cached_carcc_portal_account_info(any_age=True)
         if snapshot is None or _window_seed_fields(getattr(snapshot, "usage_window", None)) is None:
             return None
-        from ocade_cli.model_picker_usage import nous_picker_usage
-        usage = nous_picker_usage(warm=True)
+        from ocade_cli.model_picker_usage import carcc_picker_usage
+        usage = carcc_picker_usage(warm=True)
         return usage.to_payload() if usage is not None else None
     except Exception:
         logging.getLogger(__name__).debug("Plan usage payload unavailable", exc_info=True)

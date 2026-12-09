@@ -74,7 +74,7 @@ export const ERROR_CODE_KEYS = [
   // Raised by the desktop, never by the backend: the backend reported a turn
   // over after its events stopped, and no reply reached this window.
   'no_reply',
-  // The Nous free tier refused or could not serve the turn (agent/error_surface.py
+  // The CARCC free tier refused or could not serve the turn (agent/error_surface.py
   // `free_tier_<kind>`). The backend's sentence rides in `message` and is the card body.
   'free_tier_disabled',
   'free_tier_rate_limited',
@@ -105,7 +105,7 @@ export interface ErrorSurface {
    *  the fix is signing in again (expired/revoked grant); `api_key` means a
    *  key needs replacing. Absent from older backends. */
   authKind?: 'api_key' | 'oauth'
-  /** Auth layer only: display name of the failing provider ("Nous Portal"). */
+  /** Auth layer only: display name of the failing provider ("CARCC Portal"). */
   providerLabel?: string
   /** Auth layer, api_key only: the env var holding the rejected key
    *  (OPENAI_API_KEY). Deep-links Settings → Keys to that row. Absent from
@@ -158,7 +158,7 @@ function parseUsageLimit(value: unknown): UsageLimitSurface | undefined {
             model: s.model,
             label: typeof s.label === 'string' && s.label ? s.label : s.model,
             note: typeof s.note === 'string' ? s.note : '',
-            provider: typeof s.provider === 'string' && s.provider ? s.provider : 'nous'
+            provider: typeof s.provider === 'string' && s.provider ? s.provider : 'carcc'
           }
         ]
       : []
@@ -269,7 +269,7 @@ export function formatCountdown(remainingMs: number): string {
   return hours > 0 ? `${hours}h ${tail}` : tail.replace(/^0/, '')
 }
 
-/** True when the Nous free tier refused or could not serve the turn: the way
+/** True when the CARCC free tier refused or could not serve the turn: the way
  *  forward is the free sign-in (or another provider), never an OAuth re-login. */
 export function isFreeTierSurface(surface: ErrorSurface | null | undefined): boolean {
   return typeof surface?.code === 'string' && surface.code.startsWith('free_tier_')
@@ -395,7 +395,7 @@ export const ERROR_SETUP_GUIDE_URLS = {
 /** Provider pages where the user fixes an account-level routing/privacy block. */
 const PROVIDER_SETTINGS_URLS: Record<string, string> = {
   openrouter: 'https://openrouter.ai/settings/privacy',
-  nous: 'https://portal.nousresearch.com'
+  carcc: 'https://portal.nousresearch.com'
 }
 
 /** The provider's own settings page (privacy/data policy), when Ocade knows one. */

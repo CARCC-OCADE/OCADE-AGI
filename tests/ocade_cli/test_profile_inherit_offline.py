@@ -47,7 +47,7 @@ def validation(monkeypatch):
 @pytest.mark.parametrize("schema", ["bare", "providers", "custom_providers", "builtin"])
 def test_inherit_copies_raw_route_without_validation(launch, monkeypatch, validation, schema):
     # A named launch scope must win over the process/default profile's config.
-    config.atomic_config_write(launch / "config.yaml", {"model": {"provider": "nous", "default": "root"}})
+    config.atomic_config_write(launch / "config.yaml", {"model": {"provider": "carcc", "default": "root"}})
     source = launch / "profiles" / "source"
     source.mkdir(parents=True)
     (source / ".env").write_text(

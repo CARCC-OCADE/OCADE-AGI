@@ -57,7 +57,7 @@ function provider(id: string, loggedIn: boolean, patch: Partial<OAuthProvider> =
     docs_url: '',
     flow: 'device_code',
     id,
-    name: id === 'nous' ? 'Nous Portal' : 'MiniMax',
+    name: id === 'carcc' ? 'CARCC Portal' : 'MiniMax',
     status: {
       logged_in: loggedIn
     },
@@ -90,11 +90,11 @@ beforeEach(() => {
   onboarding.set({ manual: false })
   getEnvVars.mockResolvedValue({})
   deleteEnvVar.mockResolvedValue({ ok: true })
-  disconnectOAuthProvider.mockResolvedValue({ ok: true, provider: 'nous' })
+  disconnectOAuthProvider.mockResolvedValue({ ok: true, provider: 'carcc' })
   revealEnvVar.mockResolvedValue({ value: 'old-secret' })
   setEnvVar.mockResolvedValue({ ok: true })
   listOAuthProviders.mockResolvedValue({
-    providers: [provider('nous', true), provider('minimax-oauth', false)]
+    providers: [provider('carcc', true), provider('minimax-oauth', false)]
   })
 })
 
@@ -168,11 +168,11 @@ describe('ProvidersSettings', () => {
       await renderProvidersSettings()
       expect(getEnvVars).toHaveBeenCalledWith('beta')
       expect(listOAuthProviders).toHaveBeenCalledWith('beta')
-      fireEvent.click(await screen.findByText('Nous Portal'))
-      expect(startManualProviderOAuth).toHaveBeenCalledWith('nous', 'beta')
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove Nous Portal' }))
+      fireEvent.click(await screen.findByText('CARCC Portal'))
+      expect(startManualProviderOAuth).toHaveBeenCalledWith('carcc', 'beta')
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove CARCC Portal' }))
       fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
-      await waitFor(() => expect(disconnectOAuthProvider).toHaveBeenCalledWith('nous', 'beta'))
+      await waitFor(() => expect(disconnectOAuthProvider).toHaveBeenCalledWith('carcc', 'beta'))
     } finally {
       $settingsScopeOverride.set(null)
     }
@@ -193,12 +193,12 @@ describe('ProvidersSettings', () => {
     expect(getEnvVars).toHaveBeenCalledWith(owner)
     expect(listOAuthProviders).toHaveBeenCalledWith(owner)
 
-    fireEvent.click(await screen.findByText('Nous Portal'))
-    expect(startManualProviderOAuth).toHaveBeenCalledWith('nous', owner)
+    fireEvent.click(await screen.findByText('CARCC Portal'))
+    expect(startManualProviderOAuth).toHaveBeenCalledWith('carcc', owner)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove Nous Portal' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove CARCC Portal' }))
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Disconnect' }))
-    await waitFor(() => expect(disconnectOAuthProvider).toHaveBeenCalledWith('nous', owner))
+    await waitFor(() => expect(disconnectOAuthProvider).toHaveBeenCalledWith('carcc', owner))
   })
 
   it('opens a provider key card configured only on a non-default profile and removes that key there', async () => {
@@ -238,7 +238,7 @@ describe('ProvidersSettings', () => {
     const hint = 'Signed in through the default profile; disconnect it there.'
     listOAuthProviders.mockResolvedValue({
       providers: [
-        provider('nous', true, {
+        provider('carcc', true, {
           disconnect_hint: hint,
           disconnectable: false,
           status: { inherited: true, logged_in: true }
@@ -251,10 +251,10 @@ describe('ProvidersSettings', () => {
 
       expect((await screen.findAllByText(hint)).length).toBeGreaterThan(0)
       // The default profile owns that login: no destructive action may be offered here.
-      expect(screen.queryByRole('button', { name: 'Remove Nous Portal' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Remove CARCC Portal' })).toBeNull()
 
-      fireEvent.click(screen.getByText('Nous Portal'))
-      expect(startManualProviderOAuth).toHaveBeenCalledWith('nous', 'beta')
+      fireEvent.click(screen.getByText('CARCC Portal'))
+      expect(startManualProviderOAuth).toHaveBeenCalledWith('carcc', 'beta')
     } finally {
       $settingsScopeOverride.set(null)
     }
@@ -291,7 +291,7 @@ describe('ProvidersSettings', () => {
   it('disconnects a connected provider account and refreshes the accounts list', async () => {
     await renderProvidersSettings()
 
-    const remove = await screen.findByRole('button', { name: 'Remove Nous Portal' })
+    const remove = await screen.findByRole('button', { name: 'Remove CARCC Portal' })
     await act(async () => {
       fireEvent.click(remove)
     })
@@ -304,7 +304,7 @@ describe('ProvidersSettings', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
     })
 
-    await waitFor(() => expect(disconnectOAuthProvider).toHaveBeenCalledWith('nous', 'default'))
+    await waitFor(() => expect(disconnectOAuthProvider).toHaveBeenCalledWith('carcc', 'default'))
     expect(listOAuthProviders).toHaveBeenCalledTimes(2)
   })
 
@@ -312,7 +312,7 @@ describe('ProvidersSettings', () => {
     await renderProvidersSettings()
 
     await act(async () => {
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove Nous Portal' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove CARCC Portal' }))
     })
 
     await act(async () => {

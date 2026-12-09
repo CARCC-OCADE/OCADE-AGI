@@ -102,7 +102,7 @@ def test_openai_spec_routes_hold_30_minutes_renewed_by_a_read(monkeypatch):
             ("openai-api", "https://api.openai.com/v1", "gpt-5.6-luna", "codex_responses"),
             ("openai-api", "https://api.openai.com/v1", "gpt-4.1-mini", "chat_completions"),
             ("deepseek", "https://api.deepseek.com/v1", "deepseek-v4", "chat_completions"),
-            ("nous", "https://inference-api.nousresearch.com/v1", "z-ai/glm-5.1", "chat_completions")):
+            ("carcc", "https://inference-api.nousresearch.com/v1", "z-ai/glm-5.1", "chat_completions")):
         agent = _agent(provider, base_url, model, api_mode=api_mode)
         agent._use_prompt_caching = False
         usage = ({"input_tokens": 4000, "output_tokens": 2, "input_tokens_details": {"cached_tokens": 3000}}
@@ -140,27 +140,27 @@ def test_the_cache_moves_with_the_full_route_and_dies_at_compaction(monkeypatch)
     assert _ends(agent)[2] == 1_300.0
 
 
-def test_nous_ceiling_is_data_on_the_wire_and_in_the_clock(tmp_path, monkeypatch):
-    """Nous Portal keeps 1h for Claude, so 1h goes on the wire there (``custom`` at the Portal host
-    too) and the clock declares it. A route ceiling is still a config entry: ``{nous: 5m}`` clamps
+def test_carcc_ceiling_is_data_on_the_wire_and_in_the_clock(tmp_path, monkeypatch):
+    """CARCC Portal keeps 1h for Claude, so 1h goes on the wire there (``custom`` at the Portal host
+    too) and the clock declares it. A route ceiling is still a config entry: ``{carcc: 5m}`` clamps
     the wire and the clock."""
     from agent.prompt_caching import effective_cache_ttl
 
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
     portal = "https://inference-api.nousresearch.com/v1"
-    for provider in ("nous", "custom"):
+    for provider in ("carcc", "custom"):
         assert effective_cache_ttl("1h", provider=provider, model="anthropic/claude-sonnet-4.6", base_url=portal) == "1h"
     usage = {"prompt_tokens": 5000, "completion_tokens": 3,
              "prompt_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 4800}}
-    agent = _agent("nous", portal, "anthropic/claude-sonnet-4.6")
+    agent = _agent("carcc", portal, "anthropic/claude-sonnet-4.6")
     _turn(agent, _marked_request("1h"), usage, sent_at=1_000.0, monkeypatch=monkeypatch)
     assert _ends(agent) == ("1h", "declared", 4_600.0, 4_600.0)
     assert cache_window(agent).reason == "route_ceiling_1h"
 
-    (tmp_path / "config.yaml").write_text("prompt_caching:\n  route_ttl_ceilings:\n    nous: 5m\n", encoding="utf-8")
-    for provider in ("nous", "custom"):
+    (tmp_path / "config.yaml").write_text("prompt_caching:\n  route_ttl_ceilings:\n    carcc: 5m\n", encoding="utf-8")
+    for provider in ("carcc", "custom"):
         assert effective_cache_ttl("1h", provider=provider, model="anthropic/claude-sonnet-4.6", base_url=portal) == "5m"
-    agent = _agent("nous", portal, "anthropic/claude-sonnet-4.6")
+    agent = _agent("carcc", portal, "anthropic/claude-sonnet-4.6")
     usage = {"prompt_tokens": 5000, "completion_tokens": 3,
              "prompt_tokens_details": {"cached_tokens": 4800, "cache_write_tokens": 0}}
     _turn(agent, _marked_request("5m"), usage, sent_at=1_000.0, monkeypatch=monkeypatch)

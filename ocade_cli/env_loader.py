@@ -7,9 +7,10 @@ import io
 import itertools
 import logging
 import os
+import re
 import sys
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, MutableMapping
 from pathlib import Path
 
 # Kept at module level on purpose: importing this module must fail when the dotenv install is
@@ -657,7 +658,23 @@ def _load_dotenv_with_fallback(
     # not strip the launch value from a routed child either (#135200).
     (_MANAGED_DOTENV_KEYS if managed else _LOADED_DOTENV_KEYS).update(
         name for name, _value in assignments if not is_launch_only_env_key(name))
+    mirror_legacy_carcc_env(os.environ)
     _sanitize_loaded_credentials()  # httpx encodes headers as ASCII
+
+
+# A NOUS_* name (a shell export or a .env line written before the Nous Portal became CARCC) is read
+# under its CARCC_* name. Only a NOUS_* name that is not a word inside SYNCHRONOUS_ / PYTHONNOUSERSITE.
+_LEGACY_CARCC_ENV_RE = re.compile(r"(?<![A-Z])NOUS_")
+_MIRRORED_CARCC_ENV: dict[str, str] = {}
+
+
+def mirror_legacy_carcc_env(environ: MutableMapping[str, str]) -> None:
+    """Copy each legacy NOUS_* value to its CARCC_* name, unless the user set the CARCC_* name."""
+    for name in [k for k in environ if _LEGACY_CARCC_ENV_RE.search(k)]:
+        new = _LEGACY_CARCC_ENV_RE.sub("CARCC_", name)
+        current = environ.get(new)
+        if current is None or current == _MIRRORED_CARCC_ENV.get(new):
+            environ[new] = _MIRRORED_CARCC_ENV[new] = environ[name]
 
 
 _LAUNCH_ONLY_WARNED: set[tuple[str, str, str]] = set()
@@ -1004,6 +1021,7 @@ def load_ocade_dotenv(
     if worker_config_snapshot() is not None:
         return []
     _capture_launch_environ()
+    mirror_legacy_carcc_env(os.environ)
     # Process home on purpose (never the per-turn override): a startup .env load must not follow a routed
     # profile — see the multiplex guard below.
     from ocade_constants import get_process_ocade_home

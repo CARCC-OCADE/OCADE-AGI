@@ -356,8 +356,8 @@ export interface SessionUsageResponse {
   credits_usage_window?: boolean
   input?: number
   model?: string
-  // The route is Nous inference: the /topup CTA applies (the balance shows whenever Nous is signed in).
-  nous_route?: boolean
+  // The route is CARCC inference: the /topup CTA applies (the balance shows whenever CARCC is signed in).
+  carcc_route?: boolean
   output?: number
   total?: number
   // Shared dollar usage model (two-bar view) so /usage renders the same bars

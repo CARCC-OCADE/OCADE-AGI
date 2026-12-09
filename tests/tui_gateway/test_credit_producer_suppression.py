@@ -23,7 +23,7 @@ def test_actual_credit_capture_depletion_and_recovery(tmp_path, monkeypatch, set
     cfg = {} if setting is None else {"display": {"suppress_warning_notifications": setting}}
     (tmp_path / "config.yaml").write_text(json.dumps(cfg))
     agent = object.__new__(AIAgent)
-    agent.provider = "nous"
+    agent.provider = "carcc"
     agent.model = "paid-model"
     agent.base_url = ""
     agent._credits_state = agent._credits_session_start_micros = None

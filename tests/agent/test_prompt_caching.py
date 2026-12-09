@@ -861,9 +861,9 @@ class TestOpenCodeGoOneHourPrecedence:
     ("0.0000000000", False), ("0", False), (0.0, False), (None, False), ("free", False), ("nan", False),
     ("-1", False), ("0.000001", True), (3.75, True)])
 def test_only_a_positive_catalog_cache_write_price_buys_markers(cache_write, markers):
-    """The live Nous catalog lists free / automatic caching as ``"0.0000000000"`` (``~x-ai/grok-latest``)."""
+    """The live CARCC catalog lists free / automatic caching as ``"0.0000000000"`` (``~x-ai/grok-latest``)."""
     profile = SimpleNamespace(prompt_cache_markers_from_catalog=True, base_url="https://n.example/v1")
     rows = {"m": {"pricing": {"cache_write": cache_write}}}
     with patch("providers.get_provider_profile", return_value=profile), \
             patch("agent.model_metadata.fetch_endpoint_model_metadata", return_value=rows):
-        assert catalog_cache_markers("nous", "https://n.example/v1", "m") is markers
+        assert catalog_cache_markers("carcc", "https://n.example/v1", "m") is markers

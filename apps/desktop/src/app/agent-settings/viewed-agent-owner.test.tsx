@@ -86,7 +86,7 @@ vi.mock('@/components/chat/code-editor', () => ({
 }))
 
 const config = {
-  model: { default: 'model-a', provider: 'nous' },
+  model: { default: 'model-a', provider: 'carcc' },
   display: { show_reasoning: false },
   browser: { use_real_profile: false },
   delegation: { backend: 'default' }

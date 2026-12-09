@@ -190,7 +190,7 @@ def test_external_process_plugin_relogin_hint_never_names_a_failing_auth_add(ins
     # Handler-shipping plugins and built-ins keep their `ocade auth add` command.
     install_provider("fake-auth")
     assert oauth_relogin_command("fake-auth") == "ocade auth add fake-auth --type oauth"
-    assert oauth_relogin_command("nous") == "ocade portal"
+    assert oauth_relogin_command("carcc") == "ocade portal"
 
 
 def _declares_login(monkeypatch, tmp_path, *, cli="vendor cli/vendor", login_args=("auth", "login")):

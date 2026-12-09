@@ -1,7 +1,7 @@
 """A relay without credentials must not keep dialing a connector that requires them.
 
 Field report: hosted agents whose boot provision was refused (a revoked gatewayId, a
-binding owned by another tenant, a logged-out Nous Portal session) kept dialing the
+binding owned by another tenant, a logged-out CARCC Portal session) kept dialing the
 relay WebSocket with no bearer. The connector closed every upgrade 4401, so each agent
 produced hundreds of rejected upgrades an hour, never recovered on its own, and its
 status said nothing more specific than "unauthorized".
@@ -41,7 +41,7 @@ def _relay_env(monkeypatch):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("GATEWAY_RELAY_PLATFORMS", "slack")
     monkeypatch.setattr("gateway.run._load_gateway_config", dict, raising=False)
-    monkeypatch.setattr("ocade_cli.auth.resolve_nous_access_token", lambda: TOKEN)
+    monkeypatch.setattr("ocade_cli.auth.resolve_carcc_access_token", lambda: TOKEN)
     monkeypatch.setattr(ws_transport, "_CREDENTIALS_REQUIRED_URLS", set(), raising=False)
     monkeypatch.setattr(relay, "_last_provision_problem", None, raising=False)
     platform_registry.unregister("relay")

@@ -44,7 +44,7 @@ OPENROUTER_MODELS: list[tuple[str, str]] = [
     )
 ]
 
-# OpenRouter entries the Nous Portal does not carry (routing/fast variants; ``:free`` SKUs are
+# OpenRouter entries the CARCC Portal does not carry (routing/fast variants; ``:free`` SKUs are
 # dropped separately below).
 _OPENROUTER_ONLY = {
     "meta/muse-spark-1.3-contributor", "openrouter/pareto-code",
@@ -200,7 +200,7 @@ _ALIBABA_TOKEN_PLAN_MODELS = [
 # Curated per-provider lists. ``-cn`` twins share the international catalog on a domestic endpoint.
 _PROVIDER_MODELS: dict[str, list[str]] = _CuratedCatalog({
     "moa": ["default"],
-    "nous": [mid for mid, _ in OPENROUTER_MODELS if mid not in _OPENROUTER_ONLY and not mid.endswith(":free")],
+    "carcc": [mid for mid, _ in OPENROUTER_MODELS if mid not in _OPENROUTER_ONLY and not mid.endswith(":free")],
     # Used by /model counts and provider_model_ids fallback when /v1/models is unavailable.
     "openai": list(_OPENAI_CHAT_MODELS),
     "openai-api": [
@@ -348,7 +348,7 @@ class ProviderEntry(NamedTuple):
 
 
 CANONICAL_PROVIDERS: list[ProviderEntry] = [ProviderEntry(*row) for row in (
-    ("nous", "Nous Portal", "Nous Portal (Everything your agent needs, 300+ models with bundled tool use)"),
+    ("carcc", "CARCC Portal", "CARCC Portal (Everything your agent needs, 300+ models with bundled tool use)"),
     ("fireworks", "Fireworks AI", "Fireworks AI (OpenAI-compatible direct model API)"),
     ("openrouter", "OpenRouter", "OpenRouter (Pay-per-use API aggregator)"),
     ("moa", "Mixture of Agents", "Mixture of Agents (named presets; aggregator acts after reference models)"),
@@ -638,8 +638,8 @@ PREFERRED_SILENT_DEFAULT_MODEL = "z-ai/glm-5.3"
 # otherwise silently bill the most expensive model (863 Opus requests before one user noticed).
 # Network-free (cache-only) on purpose — this is the hot resolution path. The *interactive* default
 # (GUI onboarding / ``ocade model``) uses the tier-aware ``get_recommended_default_model`` in
-# ocade_cli/web_server.py + ``partition_nous_models_by_tier``, which may hit the Portal.
-_SILENT_DEFAULT_PROVIDERS: frozenset[str] = frozenset({"nous", "openrouter"})
+# ocade_cli/web_server.py + ``partition_carcc_models_by_tier``, which may hit the Portal.
+_SILENT_DEFAULT_PROVIDERS: frozenset[str] = frozenset({"carcc", "openrouter"})
 
 
 # Retired model IDs kept for /model auto-detect only — not shown in pickers. DeepSeek cut these
@@ -668,7 +668,7 @@ def static_catalog_providers() -> list[str]:
 
 
 # Plugin profiles with ``aggregator=True`` join at sync time (``sync_plugin_provider_catalog``).
-_AGGREGATOR_PROVIDERS: set[str] = {"nous", "openrouter", "ai-gateway", "kilocode"}
+_AGGREGATOR_PROVIDERS: set[str] = {"carcc", "openrouter", "ai-gateway", "kilocode"}
 sync_plugin_provider_catalog()  # every table it extends is defined above
 
 
@@ -700,7 +700,7 @@ _OPENAI_ULTRAFAST_MODELS: frozenset[str] = frozenset({"gpt-6-astra", "gpt-6.1-so
 # Providers where models.dev is authoritative: the curated list is an offline fallback plus custom
 # additions the registry lacks, merged fresh-first (curated-only names appended) for both the CLI
 # and the gateway /model picker. DELIBERATELY EXCLUDED: "openrouter" (curated list is a hand-picked
-# agentic subset of 400+ models — merging would dump everything), "nous" (curated list + Portal
+# agentic subset of 400+ models — merging would dump everything), "carcc" (curated list + Portal
 # /models are the subscription-tier source of truth), and providers with dedicated live-endpoint
 # branches or a profile catalog hook (anthropic, ai-gateway, ollama-cloud, custom, stepfun, openai-codex).
 _MODELS_DEV_PREFERRED: frozenset[str] = frozenset({

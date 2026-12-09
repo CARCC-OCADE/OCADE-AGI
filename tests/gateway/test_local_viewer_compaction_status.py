@@ -28,7 +28,7 @@ def test_only_a_real_compaction_reaches_local_viewers_as_compacting():
 
     published = []
     turn = _local_turn(published)
-    notice = DiagnosticText("⚠ Configured auxiliary compression provider 'nous' is unavailable, so older "
+    notice = DiagnosticText("⚠ Configured auxiliary compression provider 'carcc' is unavailable, so older "
                             "messages in long chats will be cut without a summary.")
     turn._status_callback_sync('lifecycle', notice)
     turn._status_callback_sync('lifecycle', COMPACTION_STATUS)

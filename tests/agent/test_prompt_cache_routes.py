@@ -14,7 +14,7 @@ import pytest
 import agent.prompt_cache_routes as routes
 from agent.prompt_cache_lifecycle import learned_window
 
-_NOUS = "https://inference-api.nousresearch.com/v1"
+_CARCC = "https://inference-api.nousresearch.com/v1"
 _T0 = 1_000_000.0
 
 
@@ -29,22 +29,22 @@ _SESSIONS = itertools.count()
 
 def _obs(model, *, explicit=True, read=0, write=0, gap=10.0, tier=3600.0, at=_T0, replay=False, session=None):
     """One response's usage; each sample comes from its own chat unless ``session`` names one."""
-    routes.observe(provider="nous", base_url=_NOUS, model=model, explicit=explicit, read=read, write=write,
+    routes.observe(provider="carcc", base_url=_CARCC, model=model, explicit=explicit, read=read, write=write,
                    gap_s=gap, tier_s=tier, now=at, replay=replay, session_id=session or f"chat-{next(_SESSIONS)}")
 
 
 def _agent(model):
-    return SimpleNamespace(provider="nous", base_url=_NOUS, model=model)
+    return SimpleNamespace(provider="carcc", base_url=_CARCC, model=model)
 
 
 def test_a_a_route_that_never_reads_back_is_learned_no_cache_and_loses_its_markers(home, monkeypatch):
     monkeypatch.setattr(routes.time, "time", lambda: _T0)
     _obs("openai/gpt-5.6-luna", write=6013)  # write, read back 2 s later: wrote again
-    assert routes.rule_for("nous", _NOUS, "openai/gpt-5.6-luna", True) is None  # one sample decides nothing
+    assert routes.rule_for("carcc", _CARCC, "openai/gpt-5.6-luna", True) is None  # one sample decides nothing
     _obs("openai/gpt-5.6-luna", write=6013)
-    assert routes.rule_for("nous", _NOUS, "openai/gpt-5.6-luna", True) == "no-cache"
+    assert routes.rule_for("carcc", _CARCC, "openai/gpt-5.6-luna", True) == "no-cache"
     assert learned_window(_agent("openai/gpt-5.6-luna"), (_T0 + 3600, 3600.0), True) == (None, "no-cache")
-    assert routes.marker_preference("nous", _NOUS, "openai/gpt-5.6-luna") is False
+    assert routes.marker_preference("carcc", _CARCC, "openai/gpt-5.6-luna") is False
     # its requests now go without markers; that automatic cache is not warmed until it reads back
     assert learned_window(_agent("openai/gpt-5.6-luna"), (_T0 + 1800, 1800.0), False) == (None, "no-cache")
     assert (home / "a" / "cache" / "prompt_cache_routes.json").is_file()
@@ -56,13 +56,13 @@ def test_b_a_route_that_rewrites_on_every_hit_gets_no_keep_alives(home, monkeypa
     monkeypatch.setattr(routes.time, "time", lambda: _T0)
     for _ in range(2):  # ordinary tool rounds that read the prefix and appended as much: proves nothing
         _obs("openai/gpt-6", read=8582, write=8582)
-    assert routes.rule_for("nous", _NOUS, "openai/gpt-6", True) is None
+    assert routes.rule_for("carcc", _CARCC, "openai/gpt-6", True) is None
     for _ in range(2):  # keep-alives re-sent the prefix unchanged and it was written again
         _obs("google/gemini-3.5-flash", read=8582, write=8582, replay=True)
     assert learned_window(_agent("google/gemini-3.5-flash"), (_T0 + 3600, 3600.0), True) == (None, "write-on-hit")
     _obs("qwen/qwen3.7-max", read=30_597, write=14)  # a normal hit writes only the new tail
     _obs("qwen/qwen3.7-max", read=30_597, write=14)
-    assert routes.rule_for("nous", _NOUS, "qwen/qwen3.7-max", True) is None
+    assert routes.rule_for("carcc", _CARCC, "qwen/qwen3.7-max", True) is None
 
 
 def test_c_two_early_misses_move_keep_alives_onto_the_learned_lifetime(home, monkeypatch):
@@ -84,9 +84,9 @@ def test_d_an_early_dying_automatic_cache_with_a_reading_explicit_one_prefers_ma
     monkeypatch.setattr(routes.time, "time", lambda: _T0)
     for gap in (240, 260):
         _obs("qwen/qwen3.7-plus", explicit=False, gap=gap, tier=1800)
-    assert routes.marker_preference("nous", _NOUS, "qwen/qwen3.7-plus") is None  # explicit not proven yet
+    assert routes.marker_preference("carcc", _CARCC, "qwen/qwen3.7-plus") is None  # explicit not proven yet
     _obs("qwen/qwen3.7-plus", explicit=True, read=8785, write=14, gap=780)
-    assert routes.marker_preference("nous", _NOUS, "qwen/qwen3.7-plus") is True
+    assert routes.marker_preference("carcc", _CARCC, "qwen/qwen3.7-plus") is True
 
 
 def test_a_single_miss_never_downgrades_a_route(home, monkeypatch):
@@ -94,7 +94,7 @@ def test_a_single_miss_never_downgrades_a_route(home, monkeypatch):
     _obs("qwen/qwen3.7-plus", read=8585, gap=2)
     _obs("qwen/qwen3.7-plus", write=8585, gap=2)  # one stray miss at 2 s (routing)
     _obs("qwen/qwen3.7-plus", read=8585, gap=200)
-    assert routes.rule_for("nous", _NOUS, "qwen/qwen3.7-plus", True, tier_s=3600) is None
+    assert routes.rule_for("carcc", _CARCC, "qwen/qwen3.7-plus", True, tier_s=3600) is None
     assert learned_window(_agent("qwen/qwen3.7-plus"), (_T0 + 3600, 3600.0), True) == ((_T0 + 3600, 3600.0), None)
 
 
@@ -104,10 +104,10 @@ def test_a_two_session_rule_survives_one_session_that_keeps_missing(home, monkey
     monkeypatch.setattr(routes.time, "time", lambda: _T0)
     for session in ["s1", *["s2"] * (routes._GAPS_KEPT + 4)]:
         _obs("openai/gpt-5.6-luna", write=6013, session=session)
-    assert routes.rule_for("nous", _NOUS, "openai/gpt-5.6-luna", True) == "no-cache"
+    assert routes.rule_for("carcc", _CARCC, "openai/gpt-5.6-luna", True) == "no-cache"
     for i in range(routes._GAPS_KEPT + 3):  # all sessions unique: still the oldest goes
         _obs("openai/gpt-6", write=6013, session=f"c{i}")
-    entry = routes._entry(routes.route_key("nous", _NOUS, "openai/gpt-6", True), _T0)
+    entry = routes._entry(routes.route_key("carcc", _CARCC, "openai/gpt-6", True), _T0)
     assert entry["miss_gaps_sessions"] == [f"c{i}" for i in range(3, routes._GAPS_KEPT + 3)]
 
 
@@ -115,18 +115,18 @@ def test_learned_facts_expire_after_seven_days(home, monkeypatch):
     for _ in range(2):
         _obs("openai/gpt-5.6-luna", write=6013)
     monkeypatch.setattr(routes.time, "time", lambda: _T0 + routes.EXPIRY_SECONDS - 1)
-    assert routes.rule_for("nous", _NOUS, "openai/gpt-5.6-luna", True) == "no-cache"
+    assert routes.rule_for("carcc", _CARCC, "openai/gpt-5.6-luna", True) == "no-cache"
     monkeypatch.setattr(routes.time, "time", lambda: _T0 + routes.EXPIRY_SECONDS + 1)
-    assert routes.rule_for("nous", _NOUS, "openai/gpt-5.6-luna", True) is None
+    assert routes.rule_for("carcc", _CARCC, "openai/gpt-5.6-luna", True) is None
 
 
 def test_each_profile_learns_on_its_own(home, monkeypatch):
     monkeypatch.setattr(routes.time, "time", lambda: _T0)
     for _ in range(2):
         _obs("openai/gpt-5.6-luna", write=6013)
-    assert routes.rule_for("nous", _NOUS, "openai/gpt-5.6-luna", True) == "no-cache"
+    assert routes.rule_for("carcc", _CARCC, "openai/gpt-5.6-luna", True) == "no-cache"
     monkeypatch.setenv("OCADE_HOME", str(home / "b"))  # another profile, same process
-    assert routes.rule_for("nous", _NOUS, "openai/gpt-5.6-luna", True) is None
+    assert routes.rule_for("carcc", _CARCC, "openai/gpt-5.6-luna", True) is None
     assert not (home / "b" / "cache" / "prompt_cache_routes.json").exists()
 
 
@@ -136,7 +136,7 @@ def test_the_clock_feeds_the_store_from_real_responses(home, monkeypatch):
     from agent.prompt_cache_clock import record_cache_response
     from agent.usage_pricing import CanonicalUsage
 
-    agent = SimpleNamespace(provider="nous", base_url=_NOUS, model="openai/gpt-5.6-luna", api_mode="chat_completions",
+    agent = SimpleNamespace(provider="carcc", base_url=_CARCC, model="openai/gpt-5.6-luna", api_mode="chat_completions",
                             session_id="s", _session_db=None, _prompt_cache_clock_restored=True,
                             context_compressor=SimpleNamespace(compression_count=0))
     for session in ("s1", "s2"):  # two chats, each a write then a miss
@@ -144,6 +144,6 @@ def test_the_clock_feeds_the_store_from_real_responses(home, monkeypatch):
         for at in (_T0, _T0 + 5):
             agent._prompt_cache_attempt = {"sent_at": at, "marker_ttl": "1h"}
             record_cache_response(agent, CanonicalUsage(input_tokens=3, cache_write_tokens=6013), model=agent.model,
-                                  provider="nous", base_url=_NOUS, api_mode="chat_completions")
+                                  provider="carcc", base_url=_CARCC, api_mode="chat_completions")
     monkeypatch.setattr(routes.time, "time", lambda: _T0 + 20)
-    assert routes.rule_for("nous", _NOUS, "openai/gpt-5.6-luna", True) == "no-cache"
+    assert routes.rule_for("carcc", _CARCC, "openai/gpt-5.6-luna", True) == "no-cache"

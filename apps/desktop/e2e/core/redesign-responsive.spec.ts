@@ -77,7 +77,7 @@ test('redesigned web app stays usable on touch screens and restores the classic 
       const consent = page.locator('[data-slot="composer-status-stack"]')
       const consentBounds = await consent.boundingBox()
 
-      for (const name of ['Share with Nous', 'No thanks', 'Details']) {
+      for (const name of ['Share with CARCC', 'No thanks', 'Details']) {
         const choice = consent.getByRole('button', { name, exact: true })
         await expect(choice).toBeVisible()
         const bounds = await choice.boundingBox()

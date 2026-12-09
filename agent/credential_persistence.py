@@ -16,7 +16,7 @@ from typing import Any, Dict, Mapping
 _PERSISTABLE_PROVIDER_SOURCES = frozenset({
     ("anthropic", "ocade_pkce"),
     ("minimax-oauth", "oauth"),
-    ("nous", "device_code"),
+    ("carcc", "device_code"),
     ("openai-codex", "device_code"),
     ("xai-oauth", "device_code"),
 })

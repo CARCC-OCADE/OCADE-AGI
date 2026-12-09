@@ -1,4 +1,4 @@
-"""Streamlined setup flows: the Nous Portal one-shot (`ocade portal`), first-time quick setup,
+"""Streamlined setup flows: the CARCC Portal one-shot (`ocade portal`), first-time quick setup,
 Blank Slate setup and the `--quick` missing-items pass. Names from setup.py are imported lazily
 per function so test patches on ``ocade_cli.setup`` take effect."""
 
@@ -35,32 +35,32 @@ def _reload_config_into(config: dict, *, dict_only: bool = False) -> None:
         config.update(refreshed)
 
 
-def _run_nous_flow(config: dict, *, context: str, cancel_exc: tuple, cancel_lines: tuple, print_error) -> bool:
-    """Run ``_model_flow_nous`` (login, model pick, provider switch, Tool Gateway opt-in) — the
+def _run_carcc_flow(config: dict, *, context: str, cancel_exc: tuple, cancel_lines: tuple, print_error) -> bool:
+    """Run ``_model_flow_carcc`` (login, model pick, provider switch, Tool Gateway opt-in) — the
     single source of truth shared with ``ocade model``. False when cancelled or failed (the
     message is already printed)."""
     from ocade_cli.setup import _info
     try:
-        from ocade_cli.model_setup_flows import _model_flow_nous
-        _model_flow_nous(config)
+        from ocade_cli.model_setup_flows import _model_flow_carcc
+        _model_flow_carcc(config)
         return True
     except cancel_exc:
-        # _login_nous raises SystemExit(130)/(1) on cancel/failure; the expired-session re-login
-        # path inside _model_flow_nous only catches Exception, so SystemExit would kill the CLI.
+        # _login_carcc raises SystemExit(130)/(1) on cancel/failure; the expired-session re-login
+        # path inside _model_flow_carcc only catches Exception, so SystemExit would kill the CLI.
         _info(*cancel_lines)
     except Exception as exc:
-        logger.debug("_model_flow_nous error during %s: %s", context, exc)
+        logger.debug("_model_flow_carcc error during %s: %s", context, exc)
         print_error(exc)
     return False
 
 
 def _run_portal_one_shot(config: dict) -> None:
-    """One-shot Nous Portal setup (``ocade setup --portal`` / ``ocade portal``)."""
+    """One-shot CARCC Portal setup (``ocade setup --portal`` / ``ocade portal``)."""
     from ocade_cli.setup import _info, _print_banner, _record_setup_completed, print_error, print_info, print_success
-    _print_banner("│     ☤ Ocade Setup — Nous Portal (one-shot)             │")
+    _print_banner("│     ☤ Ocade Setup — CARCC Portal (one-shot)             │")
     _info(None, "  One subscription, 300+ models, plus the Tool Gateway:",
           "    web search, image generation, TTS, browser automation",
-          "    — all routed through your Nous Portal sub.", None,
+          "    — all routed through your CARCC Portal sub.", None,
           "  Sign up: https://portal.nousresearch.com/manage-subscription", None)
 
     def _on_error(exc: Exception) -> None:
@@ -71,7 +71,7 @@ def _run_portal_one_shot(config: dict) -> None:
         for line in rest:
             print_info(f"  {line}")
 
-    if not _run_nous_flow(config, context="`ocade portal`", cancel_exc=(KeyboardInterrupt, EOFError, SystemExit),
+    if not _run_carcc_flow(config, context="`ocade portal`", cancel_exc=(KeyboardInterrupt, EOFError, SystemExit),
                           cancel_lines=(None, "  Setup cancelled.", "  You can retry later with `ocade portal`."),
                           print_error=_on_error):
         return
@@ -102,10 +102,10 @@ def _imported_model_label(config: dict) -> str:
     return f"{provider_label(provider)} · {name.strip()}"
 
 
-def _quick_setup_nous_portal(config: dict) -> None:
-    """Quick Setup's Nous Portal step: OAuth login + model selection (provider set to "nous" by the save)."""
+def _quick_setup_carcc_portal(config: dict) -> None:
+    """Quick Setup's CARCC Portal step: OAuth login + model selection (provider set to "carcc" by the save)."""
     from ocade_cli.setup import _info, print_header, print_info, print_warning
-    print_header("Nous Portal", gap=True)
+    print_header("CARCC Portal", gap=True)
     _info("One subscription, 300+ models, plus the Tool Gateway:",
           "  web search, image generation, TTS, browser automation.",
           "Sign up: https://portal.nousresearch.com/manage-subscription", None)
@@ -117,8 +117,8 @@ def _quick_setup_nous_portal(config: dict) -> None:
         for line in rest:
             print_info(line)
 
-    _run_nous_flow(config, context="quick setup", cancel_exc=(KeyboardInterrupt, EOFError),
-                   cancel_lines=(None, "Nous Portal setup cancelled."), print_error=_on_error)
+    _run_carcc_flow(config, context="quick setup", cancel_exc=(KeyboardInterrupt, EOFError),
+                   cancel_lines=(None, "CARCC Portal setup cancelled."), print_error=_on_error)
     # The wizard's later save_config(config) must not clobber the login/model save.
     _reload_config_into(config)
 
@@ -157,13 +157,13 @@ def _own_provider(config: dict) -> None:
 _POWER_ROWS: tuple[tuple[str, str], ...] = (
     ("imported", "Keep my imported model ({label})"),
     ("free", "Free, start now — no account, no API key"),
-    ("portal", "Sign in to Nous Portal — 300+ models + web, image, browser tools"),
+    ("portal", "Sign in to CARCC Portal — 300+ models + web, image, browser tools"),
     ("own", "Use my own API key or a subscription (ChatGPT, OpenCode Go, …)"),
 )
 _POWER_FLOWS = {
     "imported": lambda config: None,
     "free": _claim_free_tier,
-    "portal": lambda config: _quick_setup_nous_portal(config),
+    "portal": lambda config: _quick_setup_carcc_portal(config),
     "own": _own_provider,
 }
 
@@ -200,7 +200,7 @@ def _print_first_run_primer(config: dict) -> None:
     try:
         provider = resolve_provider()
         # On the free tier the welcome host serves only ``nous/welcome`` (``pin_model_for_route``).
-        name = anon_auth.trial_model() if provider == "nous" and anon_auth.trial_model() else configured
+        name = anon_auth.trial_model() if provider == "carcc" and anon_auth.trial_model() else configured
         free = " (free)" if name == anon_auth.GUEST_MODEL else ""
         print_success(f"Ocade is ready. Model: {name}{free}" if name else "Ocade is ready.")
     except AuthError:

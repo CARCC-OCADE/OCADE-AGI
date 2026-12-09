@@ -153,9 +153,9 @@ def _get(path: str) -> dict:
 def portal_agents_url() -> str:
     """The Portal this instance signs in to (operator override, stored login, then default)."""
     from ocade_cli.auth import get_provider_auth_state
-    from ocade_cli.auth_nous import _nous_portal_base_url
+    from ocade_cli.auth_carcc import _carcc_portal_base_url
 
-    return f"{_nous_portal_base_url(get_provider_auth_state('nous') or {})}/agents"
+    return f"{_carcc_portal_base_url(get_provider_auth_state('carcc') or {})}/agents"
 
 
 def managed_by() -> str:
@@ -188,7 +188,7 @@ def request_link(platform: str) -> dict[str, Any]:
     if managed_by() == "portal":
         raise RelayLinkError(
             "managed_by_portal",
-            "Accounts for this agent are linked from Nous Portal: open the agent there and use Message platforms.",
+            "Accounts for this agent are linked from CARCC Portal: open the agent there and use Message platforms.",
             409)
     payload = _post("/manage/link", {"platform": platform})
     code = str(payload.get("code") or "").strip()

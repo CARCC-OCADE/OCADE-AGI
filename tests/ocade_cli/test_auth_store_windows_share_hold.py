@@ -38,7 +38,7 @@ def _hold_without_sharing(path, seconds, ready):
 def test_auth_store_load_under_a_real_no_share_hold(tmp_path, hold_s, readable):
     store = {
         "version": auth.AUTH_STORE_VERSION,
-        "providers": {"nous": {"api_key": "placeholder"}},
+        "providers": {"carcc": {"api_key": "placeholder"}},
     }
     auth_file = tmp_path / "auth.json"
     auth_file.write_text(json.dumps(store), encoding="utf-8")
@@ -51,7 +51,7 @@ def test_auth_store_load_under_a_real_no_share_hold(tmp_path, hold_s, readable):
         assert ready.wait(10), "could not open auth.json without sharing"
         if readable:
             assert (
-                auth._load_auth_store(auth_file)["providers"]["nous"]["api_key"]
+                auth._load_auth_store(auth_file)["providers"]["carcc"]["api_key"]
                 == "placeholder"
             )
         else:

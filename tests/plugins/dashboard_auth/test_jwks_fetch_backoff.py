@@ -2,7 +2,7 @@
 
 PyJWKClient caches only a successful key fetch, so while a firewall refused the Portal's
 ``/.well-known/jwks.json`` every bearer request fetched it again (about 1,200 refused lookups in
-40 minutes in the report), which keeps such a block in place. Real ``NousDashboardAuthProvider``
+40 minutes in the report), which keeps such a block in place. Real ``CarccDashboardAuthProvider``
 against a real local HTTP JWKS endpoint that answers 403, then recovers.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
 import plugins.dashboard_auth._shared as shared
-import plugins.dashboard_auth.nous as nous_plugin
+import plugins.dashboard_auth.carcc as carcc_plugin
 from ocade_cli.dashboard_auth import ProviderError
 
 _INSTANCE = "backoff-instance"
@@ -68,7 +68,7 @@ def test_refused_jwks_is_fetched_once_per_backoff_window_then_recovers(monkeypat
     clock = SimpleNamespace(now=1000.0)
     monkeypatch.setattr(shared, "time", SimpleNamespace(monotonic=lambda: clock.now), raising=False)
     with _portal() as (url, state):
-        provider = nous_plugin.NousDashboardAuthProvider(client_id=f"agent:{_INSTANCE}", portal_url=url)
+        provider = carcc_plugin.CarccDashboardAuthProvider(client_id=f"agent:{_INSTANCE}", portal_url=url)
         token = _mint(url, state["private"])
         for _ in range(8):
             with pytest.raises(ProviderError):

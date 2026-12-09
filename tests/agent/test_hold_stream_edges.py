@@ -184,7 +184,7 @@ def test_a_failed_turn_after_a_lapsed_primary_login_is_rewritten_whole():
         try:
             agent = _agent(server, max_iterations=2)
             attach_primary_auth_failure(agent, PrimaryAuthFailure(
-                provider="nous", error="Portal refused token SECRET-999", relogin="ocade portal", backup="custom"))
+                provider="carcc", error="Portal refused token SECRET-999", relogin="ocade portal", backup="custom"))
             result = agent.run_conversation("show config")
         finally:
             plugins._reset_plugin_managers_for_tests()

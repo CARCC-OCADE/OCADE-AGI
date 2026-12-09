@@ -966,7 +966,7 @@ class TestToolsetsEndpoint:
             "tools.toolsets._get_platform_tools",
             return_value={"default"},
         ), patch(
-            "ocade_cli.tools_config.get_nous_subscription_features",
+            "ocade_cli.tools_config.get_carcc_subscription_features",
             return_value=feature_snapshot,
         ) as resolve_features, patch(
             "ocade_cli.tools_config._toolset_has_keys",

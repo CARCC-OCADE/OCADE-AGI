@@ -98,7 +98,7 @@ function BackupCard({ copy, owner }: { copy: Copy; owner: TransferEndpoint }) {
   )
 }
 
-/** Nous sign-in and agent discovery, with the team picker a multi-team account needs. */
+/** CARCC sign-in and agent discovery, with the team picker a multi-team account needs. */
 function useCloudAgents(onSignedOut: () => void, onError: (message: string, retry: () => void) => void) {
   const [agents, setAgents] = useState<DesktopCloudAgent[] | null>(null)
   const [org, setOrg] = useState<string | undefined>()

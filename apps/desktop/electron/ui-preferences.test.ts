@@ -137,10 +137,10 @@ test('a client’s localStorage import only adds the keys a store lacks', async 
 
   const seeded = await writeUiPreferences(file, {
     seed: true,
-    values: { 'ocade-desktop-mode-v1': 'light', 'ocade-desktop-theme-v2': 'nous' }
+    values: { 'ocade-desktop-mode-v1': 'light', 'ocade-desktop-theme-v2': 'carcc' }
   })
 
-  assert.deepEqual(seeded.values, { 'ocade-desktop-mode-v1': 'dark', 'ocade-desktop-theme-v2': 'nous' })
+  assert.deepEqual(seeded.values, { 'ocade-desktop-mode-v1': 'dark', 'ocade-desktop-theme-v2': 'carcc' })
   assert.deepEqual(readUiPreferences(file).values, seeded.values)
 })
 
@@ -151,7 +151,7 @@ test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
   async () => {
     const home = scratchHome()
     const file = uiPreferencesPath(home)
-    await writeUiPreferences(file, { values: { 'ocade-desktop-theme-v2': 'nous', 'ocade.desktop.keybinds': '{}' } })
+    await writeUiPreferences(file, { values: { 'ocade-desktop-theme-v2': 'carcc', 'ocade.desktop.keybinds': '{}' } })
     const before = fs.readFileSync(file, 'utf8')
     fs.chmodSync(file, 0)
 

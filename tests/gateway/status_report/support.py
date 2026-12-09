@@ -151,7 +151,7 @@ def a_status_source() -> dict:
     return {
         "gateway_running": True, "gateway_state": "running", "gateway_exit_reason": None,
         "gateway_platforms": {"telegram": {"state": "connected"}},
-        "nous_session_valid": "valid",
+        "carcc_session_valid": "valid",
         "install_id": "install-0001", "profiles": ["default", "work"], "active_sessions": 3,
         "version": "9.9.9", "ocade_home": "/srv/ocade",
     }
@@ -194,8 +194,8 @@ def assert_matches_contract(body: dict, kind: str, *, running: bool = True) -> N
     for key, entry in status["gateway_platforms"].items():
         assert isinstance(key, str) and set(entry) <= entry_keys
         assert all(isinstance(value, str) for value in entry.values())
-    if "nous_session_valid" in status:
-        assert status["nous_session_valid"] in {"valid", "terminal", "unknown"}
+    if "carcc_session_valid" in status:
+        assert status["carcc_session_valid"] in {"valid", "terminal", "unknown"}
 
 
 QUICK_RETRY_S = RESPONSES["quick_retry_s"]

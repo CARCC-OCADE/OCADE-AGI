@@ -144,7 +144,7 @@ const buildSubscriptionCtx = (
 
 export const subscriptionCommands: SlashCommand[] = [
   {
-    help: 'View or change your Nous subscription plan',
+    help: 'View or change your CARCC subscription plan',
     name: 'subscription',
     aliases: ['upgrade'],
     // ZERO sub-commands: `/billing upgrade` fetches state and opens the

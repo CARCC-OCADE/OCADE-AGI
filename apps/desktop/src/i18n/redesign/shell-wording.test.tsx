@@ -38,8 +38,8 @@ describe('per-shell wording', () => {
 
     expect(classic.dialog.disconnectBody).toBe('OCADE stops acting as this account. You can connect again at any time.')
     expect(classic.accounts.removeBody).toBe('OCADE stops acting as this account. Your other accounts stay connected.')
-    expect(redesign.dialog.disconnectBody).toMatch(/for all agents using the same Nous account/)
-    expect(redesign.accounts.removeBody).toMatch(/for all agents using the same Nous account/)
+    expect(redesign.dialog.disconnectBody).toMatch(/for all agents using the same CARCC account/)
+    expect(redesign.accounts.removeBody).toMatch(/for all agents using the same CARCC account/)
     expect(TRANSLATIONS.en.cron.blueprints.scheduleIt).toBe('Schedule it')
     expect(TRANSLATIONS.en.cron.blueprints.scheduling).toBe('Scheduling...')
   })

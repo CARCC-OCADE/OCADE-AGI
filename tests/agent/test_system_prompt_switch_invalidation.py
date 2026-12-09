@@ -48,7 +48,7 @@ _ROUTE_COMMITS = {
 @pytest.mark.parametrize("commit", _ROUTE_COMMITS.values(), ids=_ROUTE_COMMITS.keys())
 def test_route_commits_keep_the_stored_prompt(store, commit):
     """Each switch-path writer leaves the stored prompt in place."""
-    prompt = _stored_prompt("x-ai/grok-4.5", "nous")
+    prompt = _stored_prompt("x-ai/grok-4.5", "carcc")
     seed_session(store, SESSION_ID, "discord", model="x-ai/grok-4.5")
     store.sessions.update_system_prompt(SESSION_ID, prompt)
 
@@ -131,7 +131,7 @@ def _run_turn(store, model: str, provider: str, prose: str = "") -> MagicMock:
 
 @pytest.mark.parametrize(
     ("live_model", "live_provider"),
-    [("x-ai/grok-4.5", ""), ("", "nous")],
+    [("x-ai/grok-4.5", ""), ("", "carcc")],
     ids=["provider_empty", "model_empty"],
 )
 def test_emptied_live_identity_rebuilds_once_then_reuses(store, live_model, live_provider):
@@ -140,7 +140,7 @@ def test_emptied_live_identity_rebuilds_once_then_reuses(store, live_model, live
     omits the empty line, and memory/context prose carrying its own ``Provider:``/``Model:`` lines
     must not stand in for it, or every turn would rebuild (a prompt-cache miss per turn)."""
     prose = "MEMORY\nProvider: openrouter\nModel: some/other-model\n\n"
-    stale = _stored_prompt("x-ai/grok-4.5", "nous")
+    stale = _stored_prompt("x-ai/grok-4.5", "carcc")
     seed_session(store, SESSION_ID, "discord", model="x-ai/grok-4.5")
     store.sessions.update_system_prompt(SESSION_ID, stale)
 
@@ -172,7 +172,7 @@ def test_switch_billing_route_keeps_the_stored_prompt(store, writer):
 
     from agent.agent_runtime_helpers import _persist_switch_billing_route
 
-    prompt = _stored_prompt("x-ai/grok-4.5", "nous")
+    prompt = _stored_prompt("x-ai/grok-4.5", "carcc")
     seed_session(store, SESSION_ID, "discord", model="x-ai/grok-4.5")
     store.sessions.update_system_prompt(SESSION_ID, prompt)
     # The agent's store as a client of the file's owner (a managed worker's), whose route write the owner

@@ -243,6 +243,6 @@ class TestInteractiveSurfaces:
         providers = asyncio.run(api_auth_providers())
         assert providers == {"providers": []}
 
-        registry.register_global_provider(self._stub("nous", "CARCC"))
+        registry.register_global_provider(self._stub("carcc", "CARCC"))
         providers = asyncio.run(api_auth_providers())
-        assert [p["name"] for p in providers["providers"]] == ["nous"]
+        assert [p["name"] for p in providers["providers"]] == ["carcc"]

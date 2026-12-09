@@ -30,7 +30,7 @@ def _authority_turn(platform, failure, identity=None):
 
         def run_conversation(self, message, **kwargs):
             return {'final_response': '', 'messages': [], 'failed': True, 'completed': False,
-                    **({} if identity else {'provider': 'nous', 'model': 'free-model'}), **failure}
+                    **({} if identity else {'provider': 'carcc', 'model': 'free-model'}), **failure}
 
     ctx = TurnContext(
         source=SessionSource(platform=platform, chat_id='sid', user_id='u'),
@@ -88,7 +88,7 @@ def test_free_plan_limit_keeps_the_same_org_and_reset_on_both_worker_paths():
 
 
 def test_usage_window_refusal_completes_with_the_window_card():
-    limit = {'limit': 'weekly', 'suggestions': [{'model': 'nous/free-model', 'label': 'Free model'}]}
+    limit = {'limit': 'weekly', 'suggestions': [{'model': 'carcc/free-model', 'label': 'Free model'}]}
     refusal = {'failure_reason': 'billing', 'failure_retryable': False, 'error': 'HTTP 402',
                'usage_window_message': "You've hit your weekly limit.", 'failure_resets_at': 1900000000.0,
                'usage_limit': limit}
@@ -101,7 +101,7 @@ def test_usage_window_refusal_completes_with_the_window_card():
 def test_a_managed_worker_turn_carries_the_free_tier_failure_to_the_owner():
     from agent.managed_worker import accept_result, encode_frame, read_frame, result_frame
 
-    raw = {'final_response': '', 'failed': True, 'completed': False, 'provider': 'nous', 'model': 'free-model',
+    raw = {'final_response': '', 'failed': True, 'completed': False, 'provider': 'carcc', 'model': 'free-model',
            'messages': [], **_FREE_TIER_FULL}
     wire = read_frame(io.BytesIO(encode_frame({'type': 'result', 'result': result_frame(raw)})))
     accepted, usage = accept_result(wire['result'])
@@ -148,7 +148,7 @@ def test_a_successful_turn_completes_without_a_surface():
 
 
 _FALLBACK_SIGNED_OUT = {'failure_reason': 'auth', 'failure_retryable': False, 'error': 'HTTP 401: Not logged in',
-                        'primary_auth_failure': {'provider': 'nous', 'error': 'No access token found for Nous Portal login.',
+                        'primary_auth_failure': {'provider': 'carcc', 'error': 'No access token found for CARCC Portal login.',
                                                  'relogin': 'ocade portal'}}
 _DIRECTSDK = {'provider': 'claude-subscription-directsdk-experimental', 'model': 'claude-opus-5-5'}
 
@@ -158,13 +158,13 @@ def test_a_turn_whose_primary_login_lapsed_offers_the_primary_sign_in(reason):
     """The primary fell back at route time and the fallback failed too: the card's Sign in action is the primary's."""
     failure = {**_FALLBACK_SIGNED_OUT, 'failure_reason': reason}
     surface = _complete(*_authority_turn(Platform.LOCAL, failure, identity=_DIRECTSDK))['error_surface']
-    assert (surface['layer'], surface['auth_kind'], surface['provider']) == ('auth', 'oauth', 'nous')
-    assert surface['provider_label'] == 'Nous Portal'
+    assert (surface['layer'], surface['auth_kind'], surface['provider']) == ('auth', 'oauth', 'carcc')
+    assert surface['provider_label'] == 'CARCC Portal'
 
 
 def test_a_messaging_turn_whose_primary_login_lapsed_also_names_the_primary():
     surface = _complete(*_authority_turn(Platform.TELEGRAM, _FALLBACK_SIGNED_OUT, identity=_DIRECTSDK))['error_surface']
-    assert (surface['provider'], surface['auth_kind']) == ('nous', 'oauth')
+    assert (surface['provider'], surface['auth_kind']) == ('carcc', 'oauth')
 
 
 def test_a_turn_without_a_lapsed_primary_keeps_its_own_provider_on_the_card():

@@ -38,7 +38,7 @@ def _auth_bytes() -> bytes:
 
 def test_a_completed_sign_in_yields_code_waiting_then_completed(portal, free_account):
     _seed_free_tier()
-    _write_model_config({"provider": "nous", "default": anon_auth.GUEST_MODEL, "base_url": WELCOME})
+    _write_model_config({"provider": "carcc", "default": anon_auth.GUEST_MODEL, "base_url": WELCOME})
 
     states = _drain()
 
@@ -85,7 +85,7 @@ def test_no_identity_on_disk_signs_in_without_minting_or_claiming(portal, free_a
 
     assert states[-1].kind == "completed" and states[-1].handoff == ()
     assert portal.claims == []
-    assert not anon_auth.is_guest_state(_load_auth_store()["providers"]["nous"])
+    assert not anon_auth.is_guest_state(_load_auth_store()["providers"]["carcc"])
 
 
 def test_an_expired_code_yields_timed_out_and_keeps_the_enriched_detail(portal):
@@ -97,7 +97,7 @@ def test_an_expired_code_yields_timed_out_and_keeps_the_enriched_detail(portal):
 
     assert state.kind == "timed_out"
     assert state.copy == anon_auth.UPGRADE_TIMED_OUT
-    assert state.detail == auth_device_flow._nous_device_auth_timeout_message(PORTAL)
+    assert state.detail == auth_device_flow._carcc_device_auth_timeout_message(PORTAL)
     assert portal.token_grants == 0
     assert _auth_bytes() == before
 
@@ -123,10 +123,10 @@ def test_the_portal_override_is_read_inside_the_profile_scope(portal, free_accou
         finally:
             in_scope.pop()
 
-    from ocade_cli import auth_nous
+    from ocade_cli import auth_carcc
     reads = []
-    real_override = auth_nous._nous_portal_env_override
-    monkeypatch.setattr(auth_nous, "_nous_portal_env_override",
+    real_override = auth_carcc._carcc_portal_env_override
+    monkeypatch.setattr(auth_carcc, "_carcc_portal_env_override",
                         lambda: (reads.append(bool(in_scope)), real_override())[1])
 
     assert _drain(scope=_scope)[-1].kind == "completed"
@@ -137,7 +137,7 @@ def test_the_portal_override_wins_over_a_saved_portal(portal, monkeypatch):
     guest = _seed_free_tier()
     from ocade_cli.auth import _save_auth_store, _save_provider_state
     store = _load_auth_store()
-    _save_provider_state(store, "nous", {**guest, "portal_base_url": "https://portal.nousresearch.com"})
+    _save_provider_state(store, "carcc", {**guest, "portal_base_url": "https://portal.nousresearch.com"})
     _save_auth_store(store)
     asked = []
 
@@ -172,9 +172,9 @@ def test_a_transport_error_yields_failed_without_leaking_the_detail_into_chat_co
 def test_a_persist_failure_yields_failed_rather_than_raising(portal, free_account, monkeypatch):
     _seed_free_tier()
     settles = []
-    from ocade_cli import auth_nous
+    from ocade_cli import auth_carcc
     monkeypatch.setattr(
-        auth_nous, "persist_nous_credentials", lambda *a, **kw: (_ for _ in ()).throw(OSError("read-only home")))
+        auth_carcc, "persist_carcc_credentials", lambda *a, **kw: (_ for _ in ()).throw(OSError("read-only home")))
     monkeypatch.setattr(anon_auth, "settle_after_upgrade", lambda state: settles.append(state) or {})
 
     states = _drain()
@@ -188,10 +188,10 @@ def test_a_persist_failure_yields_failed_rather_than_raising(portal, free_accoun
 def test_a_settle_failure_yields_failed_rather_than_raising(portal, free_account, monkeypatch):
     _seed_free_tier()
     persists = []
-    from ocade_cli import auth_nous
-    real_persist = auth_nous.persist_nous_credentials
+    from ocade_cli import auth_carcc
+    real_persist = auth_carcc.persist_carcc_credentials
     monkeypatch.setattr(
-        auth_nous, "persist_nous_credentials",
+        auth_carcc, "persist_carcc_credentials",
         lambda state, **kw: (persists.append(state), real_persist(state, **kw))[1])
 
     def _boom(state):
@@ -208,7 +208,7 @@ def test_a_settle_failure_yields_failed_rather_than_raising(portal, free_account
 def test_already_signed_in_short_circuits_before_any_network_unless_replacing(portal):
     from ocade_cli.auth import _save_auth_store, _save_provider_state
     store = _load_auth_store()
-    _save_provider_state(store, "nous", {"auth_method": "oauth_device_code", "access_token": "x"})
+    _save_provider_state(store, "carcc", {"auth_method": "oauth_device_code", "access_token": "x"})
     _save_auth_store(store)
     portal.calls.clear()
 
@@ -225,11 +225,11 @@ def test_already_signed_in_short_circuits_before_any_network_unless_replacing(po
 def _quarantined_account() -> dict:
     """A signed-in account after the Portal refused its refresh (the real quarantine writer)."""
     from ocade_cli.auth import AuthError
-    from ocade_cli.auth_nous import _quarantine_nous_oauth_state
+    from ocade_cli.auth_carcc import _quarantine_carcc_oauth_state
     state = {"auth_method": "oauth_device_code", "portal_base_url": PORTAL, "client_id": "ocade-cli",
              "access_token": "dead-at", "refresh_token": "dead-rt", "expires_at": "2026-01-01T00:00:00+00:00"}
-    _quarantine_nous_oauth_state(
-        state, AuthError("Invalid refresh token", provider="nous", code="invalid_grant", relogin_required=True),
+    _quarantine_carcc_oauth_state(
+        state, AuthError("Invalid refresh token", provider="carcc", code="invalid_grant", relogin_required=True),
         reason="runtime_access_refresh_failure")
     return state
 
@@ -237,14 +237,14 @@ def _quarantined_account() -> dict:
 def test_an_account_whose_grant_was_refused_signs_in_again(portal):
     from ocade_cli.auth import _save_auth_store, _save_provider_state
     store = _load_auth_store()
-    _save_provider_state(store, "nous", _quarantined_account())
+    _save_provider_state(store, "carcc", _quarantined_account())
     _save_auth_store(store)
     portal.calls.clear()
 
     states = _drain()
 
     assert [s.kind for s in states] == ["code", "waiting", "completed"]
-    saved = _load_auth_store()["providers"]["nous"]
+    saved = _load_auth_store()["providers"]["carcc"]
     assert saved["refresh_token"] and "last_auth_error" not in saved
 
 
@@ -329,26 +329,26 @@ def test_persistence_happens_only_after_the_token_grant(portal, free_account):
 
 
 def test_a_token_without_a_scope_keeps_the_requested_scope(portal, free_account, monkeypatch):
-    from ocade_cli import auth_nous
+    from ocade_cli import auth_carcc
     from ocade_cli.auth import PROVIDER_REGISTRY
     real_poll = auth_device_flow._poll_for_token
     monkeypatch.setattr(auth_device_flow, "_poll_for_token",
                         lambda **kw: {k: v for k, v in real_poll(**kw).items() if k != "scope"})
     saved = []
-    real_persist = auth_nous.persist_nous_credentials
-    monkeypatch.setattr(auth_nous, "persist_nous_credentials",
+    real_persist = auth_carcc.persist_carcc_credentials
+    monkeypatch.setattr(auth_carcc, "persist_carcc_credentials",
                         lambda state, **kw: (saved.append(state), real_persist(state, **kw))[1])
 
     assert _drain()[-1].kind == "completed"
-    assert saved[0]["scope"] == PROVIDER_REGISTRY["nous"].scope
+    assert saved[0]["scope"] == PROVIDER_REGISTRY["carcc"].scope
 
 
 def test_the_ca_bundle_is_honoured_for_the_whole_sign_in(portal, free_account, monkeypatch):
     import certifi
     monkeypatch.setenv("OCADE_CA_BUNDLE", certifi.where())
     seen = []
-    from ocade_cli import auth_nous
-    real_client = auth_nous._nous_http_client
+    from ocade_cli import auth_carcc
+    real_client = auth_carcc._carcc_http_client
 
     def _recording(timeout_seconds, verify):
         seen.append(verify)
@@ -395,45 +395,45 @@ def test_the_scope_is_entered_for_the_precondition_and_the_persist_but_never_aro
 ])
 def test_a_refused_portal_inference_url_is_not_stored(portal, free_account, monkeypatch, portal_url):
     # The URL receives the account bearer: off-allowlist / non-https falls back to the registry default.
-    monkeypatch.delenv("NOUS_INFERENCE_BASE_URL", raising=False)
+    monkeypatch.delenv("CARCC_INFERENCE_BASE_URL", raising=False)
     from ocade_cli.auth import PROVIDER_REGISTRY
     from ocade_cli.config import load_config
     _seed_free_tier()
-    _write_model_config({"provider": "nous", "default": anon_auth.GUEST_MODEL, "base_url": WELCOME})
+    _write_model_config({"provider": "carcc", "default": anon_auth.GUEST_MODEL, "base_url": WELCOME})
     portal.token_inference_url = portal_url
 
     assert _drain()[-1].kind == "completed"
 
-    default = PROVIDER_REGISTRY["nous"].inference_base_url.rstrip("/")
-    assert _load_auth_store()["providers"]["nous"]["inference_base_url"] == default
+    default = PROVIDER_REGISTRY["carcc"].inference_base_url.rstrip("/")
+    assert _load_auth_store()["providers"]["carcc"]["inference_base_url"] == default
     assert portal_url not in _auth_bytes().decode()
     assert load_config()["model"]["base_url"] == default
 
 
 def test_an_allowlisted_portal_inference_url_is_stored(portal, free_account, monkeypatch):
-    monkeypatch.delenv("NOUS_INFERENCE_BASE_URL", raising=False)
+    monkeypatch.delenv("CARCC_INFERENCE_BASE_URL", raising=False)
     _seed_free_tier()
     portal.token_inference_url = "https://inference-api.nousresearch.com:8443/v2"
 
     assert _drain()[-1].kind == "completed"
 
-    assert _load_auth_store()["providers"]["nous"]["inference_base_url"] == (
+    assert _load_auth_store()["providers"]["carcc"]["inference_base_url"] == (
         "https://inference-api.nousresearch.com:8443/v2")
 
 
 def test_the_inference_url_override_is_read_inside_the_profile_scope(portal, free_account, monkeypatch):
-    # The NOUS_INFERENCE_BASE_URL exception is a profile secret: a multiplexed host (desktop serve)
+    # The CARCC_INFERENCE_BASE_URL exception is a profile secret: a multiplexed host (desktop serve)
     # resolves it only inside the sign-in's scope, so the allowlist check has to run there too.
     from agent.secret_scope import (
         reset_multiplex_context, reset_secret_scope, set_multiplex_context, set_secret_scope)
     staging = "https://inference-api.staging.example/v1"
-    monkeypatch.delenv("NOUS_INFERENCE_BASE_URL", raising=False)
+    monkeypatch.delenv("CARCC_INFERENCE_BASE_URL", raising=False)
     _seed_free_tier()
     portal.token_inference_url = staging
 
     @contextlib.contextmanager
     def _scope():
-        token = set_secret_scope({"NOUS_INFERENCE_BASE_URL": staging})
+        token = set_secret_scope({"CARCC_INFERENCE_BASE_URL": staging})
         try:
             yield None
         finally:
@@ -444,4 +444,4 @@ def test_the_inference_url_override_is_read_inside_the_profile_scope(portal, fre
         assert _drain(scope=_scope)[-1].kind == "completed"
     finally:
         reset_multiplex_context(multiplexed)
-    assert _load_auth_store()["providers"]["nous"]["inference_base_url"] == staging
+    assert _load_auth_store()["providers"]["carcc"]["inference_base_url"] == staging

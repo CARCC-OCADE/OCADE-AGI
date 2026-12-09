@@ -66,7 +66,7 @@ async function fixture(): Promise<{
     identity: {
       token: '1234567890abcdef',
       displayName: 'Ocade fresh-preview-29',
-      appId: 'chat.nous.ocade.h1234567890abcdef',
+      appId: 'chat.carcc.ocade.h1234567890abcdef',
       appNamePascal: 'OcadeH1234567890abcdef',
       artifactNamePascal: 'OcadeH1234567890abcdef',
       cliName: 'ocade-fresh-preview-29',
@@ -139,7 +139,7 @@ async function retiredFixture(
     f.build = { ...f.build, identity: structuredClone(sourceRecord.identity) }
     f.record.identity = structuredClone(sourceRecord.identity)
   } else {
-    f.record.identity = { ...f.build.identity, appId: 'chat.nous.ocade', token: 'fedcba0987654321' }
+    f.record.identity = { ...f.build.identity, appId: 'chat.carcc.ocade', token: 'fedcba0987654321' }
   }
 
   f.manifest.request = {
