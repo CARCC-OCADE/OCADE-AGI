@@ -1,0 +1,249 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * Smoke tests against the production build (vite build + vite preview), which is
+ * the only place the strict CSP meta tag exists. Every request to the Supabase
+ * origin is intercepted; a request to any other external origin fails the test.
+ */
+
+const MOCK_ORIGIN = "https://mock-project.supabase.test";
+const STORAGE_KEY = "sb-mock-project-auth-token";
+const SIGNED_IN_EMAIL = "member@example.test";
+
+function base64url(value: object): string {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+function signedInSession(): object {
+  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+  return {
+    access_token: `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url({
+      sub: "00000000-0000-4000-8000-000000000001",
+      role: "authenticated",
+      exp: expiresAt,
+    })}.signature`,
+    refresh_token: "refresh-mock",
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: expiresAt,
+    user: {
+      id: "00000000-0000-4000-8000-000000000001",
+      aud: "authenticated",
+      role: "authenticated",
+      email: SIGNED_IN_EMAIL,
+      app_metadata: {},
+      user_metadata: {},
+      created_at: "2026-01-01T00:00:00Z",
+    },
+  };
+}
+
+interface Observed {
+  cspViolations: string[];
+  pageErrors: string[];
+  externalRequests: string[];
+  mockedRequests: { url: string; method: string; body: unknown }[];
+}
+
+async function observe(page: Page): Promise<Observed> {
+  const observed: Observed = { cspViolations: [], pageErrors: [], externalRequests: [], mockedRequests: [] };
+  page.on("console", (message) => {
+    if (/Content Security Policy|Refused to (load|connect|execute|apply)/i.test(message.text())) {
+      observed.cspViolations.push(message.text());
+    }
+  });
+  page.on("pageerror", (error) => observed.pageErrors.push(error.message));
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    const local = url.hostname === "127.0.0.1" || url.hostname === "localhost";
+    if (!local && url.origin !== MOCK_ORIGIN) observed.externalRequests.push(request.url());
+  });
+  await page.route(`${MOCK_ORIGIN}/**`, async (route) => {
+    const request = route.request();
+    let body: unknown = null;
+    try {
+      body = request.postDataJSON();
+    } catch {
+      body = request.postData();
+    }
+    observed.mockedRequests.push({ url: request.url(), method: request.method(), body });
+    const url = request.url();
+    if (url.includes("/rest/v1/jarvis_devices")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          { id: "dev-1", name: "Studio Mac", platform: "darwin", status: "online", last_seen_at: null },
+        ]),
+      });
+    }
+    if (url.includes("/functions/v1/ocade-device-pair")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ device: { id: "dev-2", name: "Office PC" } }),
+      });
+    }
+    if (url.includes("/functions/v1/ocade-provider-keys")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ provider: "anthropic", lastFour: "WXYZ" }),
+      });
+    }
+    if (url.includes("/functions/v1/ocade-account-delete")) {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ deleted: true }) });
+    }
+    return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+  });
+  return observed;
+}
+
+async function expectEveryFieldLabelled(page: Page): Promise<void> {
+  const unlabelled = await page
+    .locator("input:not([type=hidden]), textarea, select")
+    .evaluateAll((elements) =>
+      elements
+        .filter(
+          (el) =>
+            !(el as HTMLInputElement).labels?.length &&
+            !el.getAttribute("aria-label") &&
+            !el.getAttribute("aria-labelledby"),
+        )
+        .map((el) => el.outerHTML),
+    );
+  expect(unlabelled).toEqual([]);
+}
+
+function expectClean(observed: Observed): void {
+  expect(observed.cspViolations).toEqual([]);
+  expect(observed.pageErrors).toEqual([]);
+  expect(observed.externalRequests).toEqual([]);
+}
+
+test.describe("signed out", () => {
+  test("protected route redirects to sign-in", async ({ page }) => {
+    const observed = await observe(page);
+    await page.goto("/account");
+    await expect(page).toHaveURL(/\/sign-in$/);
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    expectClean(observed);
+  });
+
+  test("sign-in labels every field and sends a magic link through the mocked Auth API", async ({ page }) => {
+    const observed = await observe(page);
+    await page.goto("/sign-in");
+    await expectEveryFieldLabelled(page);
+
+    await page.getByLabel("Email address").fill(SIGNED_IN_EMAIL);
+    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await expect(page.getByRole("status")).toContainText("Check your inbox");
+
+    const otp = observed.mockedRequests.find((request) => request.url.includes("/auth/v1/otp"));
+    expect(otp?.method).toBe("POST");
+    expect(otp?.body).toMatchObject({ email: SIGNED_IN_EMAIL });
+    expectClean(observed);
+  });
+
+  test("the landing page has no CSP violations or external requests", async ({ page }) => {
+    const observed = await observe(page);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expectClean(observed);
+  });
+});
+
+test.describe("signed in", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(
+      ([key, session]) => window.localStorage.setItem(key, JSON.stringify(session)),
+      [STORAGE_KEY, signedInSession()] as const,
+    );
+  });
+
+  test("account shows the signed-in address and the delete button stays locked until DELETE is typed", async ({
+    page,
+  }) => {
+    const observed = await observe(page);
+    await page.goto("/account");
+    await expect(page.getByText(SIGNED_IN_EMAIL)).toBeVisible();
+    await expectEveryFieldLabelled(page);
+
+    const deleteButton = page.getByRole("button", { name: "Delete my account" });
+    await expect(deleteButton).toBeDisabled();
+    await page.getByLabel("Type DELETE to confirm").fill("DELETE");
+    await expect(deleteButton).toBeEnabled();
+
+    await deleteButton.click();
+    await expect(page).toHaveURL(/\/$/);
+    const call = observed.mockedRequests.find((request) => request.url.includes("/functions/v1/ocade-account-delete"));
+    expect(call?.body).toEqual({ confirmation: "DELETE" });
+    expectClean(observed);
+  });
+
+  test("connect computer pairs with a spaced code and lists devices from the mocked table", async ({ page }) => {
+    const observed = await observe(page);
+    await page.goto("/connect");
+    await expect(page.getByRole("listitem").filter({ hasText: "Studio Mac" })).toBeVisible();
+    await expectEveryFieldLabelled(page);
+
+    await page.getByLabel("Six-digit pairing code").fill("482 915");
+    await page.getByRole("button", { name: "Pair computer" }).click();
+    await expect(page.getByRole("status")).toContainText("Paired Office PC.");
+
+    const pair = observed.mockedRequests.find((request) => request.url.includes("/functions/v1/ocade-device-pair"));
+    expect(pair?.body).toEqual({ code: "482915" });
+    expectClean(observed);
+  });
+
+  test("settings uses managed models by default and shows only the last four of a saved BYOK key", async ({
+    page,
+  }) => {
+    const observed = await observe(page);
+    await page.goto("/settings");
+    await expect(page.getByLabel("OCADE Managed (default)")).toBeChecked();
+
+    await page.getByLabel("Bring your own key").check();
+    await expectEveryFieldLabelled(page);
+    const keyField = page.getByLabel("API key");
+    await keyField.fill("sk-test-1234567890WXYZ");
+    await page.getByRole("button", { name: "Save key" }).click();
+
+    await expect(page.getByRole("status")).toContainText("ending ••••••••WXYZ");
+    await expect(keyField).toHaveValue("");
+    await expect(page.locator("body")).not.toContainText("sk-test-1234567890");
+
+    const call = observed.mockedRequests.find((request) => request.url.includes("/functions/v1/ocade-provider-keys"));
+    expect(call?.body).toEqual({ provider: "anthropic", apiKey: "sk-test-1234567890WXYZ" });
+    expectClean(observed);
+  });
+
+  test("task page reports a missing backend as an error and keeps the controls honest", async ({ page }) => {
+    const observed = await observe(page);
+    await page.goto("/task");
+    await expectEveryFieldLabelled(page);
+    await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Stop" })).toBeHidden();
+
+    await page.getByLabel("Instruction").fill("Summarise my inbox");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByRole("alert")).toContainText("task backend is not deployed");
+    expectClean(observed);
+  });
+});
+
+test("the built bundle contains a CSP meta tag and no service-role material", () => {
+  const dist = resolve(process.cwd(), "dist");
+  const html = readFileSync(resolve(dist, "index.html"), "utf8");
+  expect(html).toContain('http-equiv="Content-Security-Policy"');
+  expect(html).not.toMatch(/<script(?![^>]*\bsrc=)/i);
+
+  const assets = readdirSync(resolve(dist, "assets")).filter((name) => /\.(js|css|html)$/.test(name));
+  expect(assets.length).toBeGreaterThan(0);
+  // supabase-js contains the bare prefix "sb_secret_" in its own prefix checks; a real key has a body after it.
+  for (const name of assets) {
+    expect(readFileSync(resolve(dist, "assets", name), "utf8")).not.toMatch(/sb_secret_[A-Za-z0-9_-]{8,}/);
+  }
+});
