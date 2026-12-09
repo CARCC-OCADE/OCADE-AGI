@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from companion.controller import CompanionStatus, status_text
+from companion.tray_mode import TrayMode, TrayVisibility
 
 if TYPE_CHECKING:
     from companion.controller import Companion
@@ -112,13 +113,24 @@ def menu_entries(companion: "Companion") -> tuple[MenuEntry, ...]:
         MenuEntry("Take Over", companion.take_over_active, enabled=lambda s: bool(s.active_tasks)),
         MenuEntry("Kill switch", companion.engage_kill_switch, enabled=lambda s: not s.kill_switch),
         MenuEntry("Release kill switch", companion.release_kill_switch, enabled=lambda s: s.kill_switch),
+        MenuEntry("Keep tray visible", companion.toggle_tray_mode,
+                  checked=lambda _s: companion.tray_mode is TrayMode.ALWAYS_ON),
         MenuEntry("Open website", companion.open_website, enabled=lambda _s: companion.website_configured),
     )
 
 
+def refresh_once(tray_icon, companion: "Companion", visibility: TrayVisibility) -> None:
+    """One refresh: visibility from the post-task mode, then the icon colour and the menu labels."""
+    status = companion.snapshot()
+    tray_icon.visible = visibility.update(
+        mode=companion.tray_mode, active_tasks=len(status.active_tasks), finished_tasks=status.finished_tasks)
+    tray_icon.icon = make_icon_image(icon_colour(status))
+    tray_icon.update_menu()
+
+
 def _refresh(tray_icon, companion: "Companion") -> None:
-    """Keeps the icon colour and menu labels current; stops once the companion has quit."""
+    """Keeps the icon and menu current; stops once the companion has quit."""
+    visibility = TrayVisibility()
     while not companion.closed:
         time.sleep(REFRESH_SECONDS)
-        tray_icon.icon = make_icon_image(icon_colour(companion.snapshot()))
-        tray_icon.update_menu()
+        refresh_once(tray_icon, companion, visibility)

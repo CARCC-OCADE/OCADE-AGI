@@ -26,6 +26,8 @@ from companion.queue import COMPLETED, DENIED, FAILED, HANDED_OVER, RUNNING, STO
 
 logger = logging.getLogger("ocade.companion.relay")
 
+ENDED_STATUSES = frozenset({COMPLETED, FAILED, DENIED, STOPPED, HANDED_OVER})
+
 TERMINAL_EVENTS: dict[str, str] = {
     "run.completed": COMPLETED,
     "run.failed": FAILED,
@@ -75,6 +77,7 @@ class TaskRelay:
         self._halted = False
         self._active: dict[str, ActiveRun] = {}
         self._held: list[HeldApproval] = []
+        self._finished = 0
 
     # -- state read by the controller and the tray -----------------------------------------------
 
@@ -95,6 +98,12 @@ class TaskRelay:
     def held_approval_count(self) -> int:
         with self._lock:
             return len(self._held)
+
+    @property
+    def finished_count(self) -> int:
+        """Tasks this relay has decided the end of (completed, failed, denied, stopped or handed over)."""
+        with self._lock:
+            return self._finished
 
     # -- controls (tray thread) ------------------------------------------------------------------
 
@@ -303,6 +312,9 @@ class TaskRelay:
             logger.warning("engine did not confirm the stop; the run is detached locally")
 
     def _report(self, task_id: str, status: str, reason: str = "") -> None:
+        if status in ENDED_STATUSES:
+            with self._lock:
+                self._finished += 1
         try:
             self._queue.report(task_id, status, reason)
         except StatusLocked:

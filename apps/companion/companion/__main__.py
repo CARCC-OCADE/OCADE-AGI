@@ -5,6 +5,7 @@
                                   start the engine supervisor and task relay
     status                        show pairing, kill switch and token storage state
     kill-switch on|off            refuse all tasks and approvals until switched off
+    tray-mode auto-hide|always-on what the tray does after a task (auto-hide is the default)
     install [--channel stable|main] [--dry-run]
                                   run the repository's installer for the engine
 """
@@ -25,6 +26,7 @@ from companion.pairing import PairingClient, enroll, load_device
 from companion.permissions import KillSwitch
 from companion.redact import RedactingFilter
 from companion.token_store import TokenStore
+from companion.tray_mode import TrayMode, load_tray_mode, save_tray_mode
 
 LOG_FILE = "companion.log"
 DEFAULT_DEVICE_NAME = "ocade-companion"
@@ -93,6 +95,7 @@ def _cmd_status(_args: argparse.Namespace) -> int:
     store = TokenStore(directory)
     print(f"paired: {'yes' if load_device(store) else 'no'}")
     print(f"kill switch: {'on' if KillSwitch(directory).engaged() else 'off'}")
+    print(f"tray mode: {load_tray_mode(directory).value.replace('_', '-')}")
     print(f"engine on PATH: {'yes' if engine_on_path() else 'no'}")
     return 0
 
@@ -104,6 +107,14 @@ def _cmd_kill(args: argparse.Namespace) -> int:
     else:
         switch.release()
     print(f"kill switch {args.state}")
+    return 0
+
+
+def _cmd_tray_mode(args: argparse.Namespace) -> int:
+    directory = companion_dir()
+    mode = TrayMode.ALWAYS_ON if args.mode == "always-on" else TrayMode.AUTO_HIDE
+    save_tray_mode(directory, mode)
+    print(f"tray mode: {args.mode}")
     return 0
 
 
@@ -138,6 +149,8 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser("status", help="show companion state")
     kill = sub.add_parser("kill-switch", help="refuse all tasks and approvals")
     kill.add_argument("state", choices=("on", "off"))
+    tray = sub.add_parser("tray-mode", help="leave the tray after each task, or keep it visible")
+    tray.add_argument("mode", choices=("auto-hide", "always-on"))
     install = sub.add_parser("install", help="install or update the engine")
     install.add_argument("--channel", choices=("stable", "main"), default="stable")
     install.add_argument("--dry-run", action="store_true", help="print the command and run nothing")
@@ -149,6 +162,7 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "run": _cmd_run,
     "status": _cmd_status,
     "kill-switch": _cmd_kill,
+    "tray-mode": _cmd_tray_mode,
     "install": _cmd_install,
 }
 
