@@ -105,3 +105,23 @@ grant select on public.ai_customer_provider_keys to service_role;
 
 comment on view public.ai_customer_provider_keys is
   'Customer key metadata only. Never exposes vault_secret_id or any key value.';
+
+-- Deleting a key row (directly, or through the auth.users / ai_providers cascade) must also delete
+-- the Vault secret it points at, or the customer key outlives its account. The Vault extension has
+-- no delete function, so this is a plain delete, as in ocade_cleanup_provider_secret. plpgsql
+-- resolves vault.secrets only when a row is deleted, so the migration still applies without vault.
+create function public.ai_provider_keys_cleanup_secret() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if old.vault_secret_id is not null then
+    delete from vault.secrets where id = old.vault_secret_id;
+  end if;
+  return null;
+end;
+$$;
+
+revoke all on function public.ai_provider_keys_cleanup_secret() from public, anon, authenticated;
+
+create trigger ai_provider_keys_cleanup_secret
+  after delete on public.ai_provider_keys
+  for each row execute function public.ai_provider_keys_cleanup_secret();
