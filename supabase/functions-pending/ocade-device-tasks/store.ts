@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.110.7";
 
 import type { DeviceIdentity, QueuedTask, TaskStore } from "./handler.ts";
+import type { OwnedDevice, OwnerStore } from "./owner.ts";
 
 function unavailable(error: unknown): never {
   if (error) {throw new Error("task store unavailable");}
@@ -86,6 +87,70 @@ export function createTaskStore(db: SupabaseClient): TaskStore {
       if (error) {unavailable(error);}
 
       return (data ?? []).filter((row) => row.paused === true).map((row) => row.key as string);
+    },
+  };
+}
+
+/**
+ * Supabase adapter for OwnerStore. `asUser` builds a client that carries the caller's JWT, so the
+ * device lookup is decided by the jarvis_devices RLS policy. Task rows go through the service-role
+ * client because ocade_device_tasks has no authenticated grant; every query filters on user_id.
+ */
+export function createOwnerStore(db: SupabaseClient, asUser: (jwt: string) => SupabaseClient): OwnerStore {
+  return {
+    async ownedDevice(userJwt, deviceId): Promise<OwnedDevice | null> {
+      const { data, error } = await asUser(userJwt).from("jarvis_devices")
+        .select("id,revoked_at")
+        .eq("id", deviceId)
+        .maybeSingle();
+
+      if (error) {unavailable(error);}
+
+      return data ? { revoked: data.revoked_at !== null } : null;
+    },
+
+    async insertTask({ userId, deviceId, capability, prompt, now }): Promise<string> {
+      const { data, error } = await db.from("ocade_device_tasks")
+        .insert({
+          user_id: userId,
+          device_id: deviceId,
+          capability,
+          prompt,
+          status: "queued",
+          created_at: now.toISOString(),
+          updated_at: now.toISOString(),
+        })
+        .select("id")
+        .single();
+
+      if (error || !data) {unavailable(error);}
+
+      return data.id as string;
+    },
+
+    async ownedStatus(taskId, userId): Promise<string | null> {
+      const { data, error } = await db.from("ocade_device_tasks")
+        .select("status")
+        .eq("id", taskId)
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (error) {unavailable(error);}
+
+      return data ? (data.status as string) : null;
+    },
+
+    async ownerTransition(taskId, userId, from, to, now): Promise<boolean> {
+      const { data, error } = await db.from("ocade_device_tasks")
+        .update({ status: to, updated_at: now.toISOString() })
+        .eq("id", taskId)
+        .eq("user_id", userId)
+        .eq("status", from)
+        .select("id");
+
+      if (error) {unavailable(error);}
+
+      return (data ?? []).length === 1;
     },
   };
 }

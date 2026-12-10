@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 
 import { sha256Hex } from "../_shared/crypto.ts";
 import { handleDeviceTasks, type DeviceIdentity, type QueuedTask, type TaskStore } from "./handler.ts";
+import type { OwnedDevice, OwnerStore } from "./owner.ts";
 
 const BASE = "https://project.example.test/functions/v1/ocade-device-tasks";
 const NOW = new Date("2026-12-09T12:00:00.000Z");
@@ -16,10 +17,16 @@ const TOKEN_B = "fake-device-token-b-for-tests-only";
 const USER = "00000000-0000-4000-8000-0000000000aa";
 const DEVICE_A = "00000000-0000-4000-8000-00000000000a";
 const DEVICE_B = "00000000-0000-4000-8000-00000000000b";
+const OTHER_USER = "00000000-0000-4000-8000-0000000000bb";
+const DEVICE_C = "00000000-0000-4000-8000-00000000000c";
+const JWT_OWNER = "fake-user-jwt-owner-for-tests-only";
+const JWT_OTHER = "fake-user-jwt-other-for-tests-only";
+const SITE = "https://ocade.in";
 const uuid = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 interface Task {
   id: string;
+  userId: string;
   deviceId: string;
   capability: string;
   prompt: string;
@@ -28,8 +35,12 @@ interface Task {
   createdAt: string;
 }
 
-class MemoryTasks implements TaskStore {
+class MemoryTasks implements TaskStore, OwnerStore {
   tasks: Task[] = [];
+  /** User JWT -> user id, as getUser would answer. */
+  users = new Map<string, string>([[JWT_OWNER, USER], [JWT_OTHER, OTHER_USER]]);
+  /** Every JWT the device lookup was made with, so a test can see the RLS read used the caller's JWT. */
+  deviceReadsWith: string[] = [];
   devices = new Map<string, { userId: string; kind: string; revoked: boolean }>();
   tokens = new Map<string, { deviceId: string; revoked: boolean }>();
   controls = new Map<string, boolean>();
@@ -88,6 +99,46 @@ class MemoryTasks implements TaskStore {
   async pausedKeys(keys: readonly string[]): Promise<string[]> {
     return keys.filter((key) => this.controls.get(key) === true);
   }
+
+  /** Mirrors the jarvis_devices RLS policy: a user sees only rows whose user_id is their own. */
+  async ownedDevice(userJwt: string, deviceId: string): Promise<OwnedDevice | null> {
+    this.deviceReadsWith.push(userJwt);
+    const device = this.devices.get(deviceId);
+
+    if (!device || device.userId !== this.users.get(userJwt)) {return null;}
+
+    return { revoked: device.revoked };
+  }
+
+  async insertTask(row: { userId: string; deviceId: string; capability: string; prompt: string; now: Date }): Promise<string> {
+    const id = uuid(900 + this.tasks.length);
+
+    this.tasks.push({
+      id, userId: row.userId, deviceId: row.deviceId, capability: row.capability, prompt: row.prompt,
+      status: "queued", reason: null, createdAt: row.now.toISOString(),
+    });
+
+    return id;
+  }
+
+  async ownedStatus(taskId: string, userId: string): Promise<string | null> {
+    return this.tasks.find((candidate) => candidate.id === taskId && candidate.userId === userId)?.status ?? null;
+  }
+
+  async ownerTransition(taskId: string, userId: string, from: string, to: string): Promise<boolean> {
+    if (this.loseNextTransition) {
+      this.loseNextTransition = false;
+
+      return false;
+    }
+
+    const task = this.tasks.find((candidate) => candidate.id === taskId && candidate.userId === userId);
+
+    if (!task || task.status !== from) {return false;}
+    task.status = to;
+
+    return true;
+  }
 }
 
 async function harness(): Promise<{ store: MemoryTasks }> {
@@ -95,6 +146,7 @@ async function harness(): Promise<{ store: MemoryTasks }> {
 
   store.devices.set(DEVICE_A, { userId: USER, kind: "agent", revoked: false });
   store.devices.set(DEVICE_B, { userId: USER, kind: "agent", revoked: false });
+  store.devices.set(DEVICE_C, { userId: OTHER_USER, kind: "agent", revoked: false });
   store.tokens.set(await sha256Hex(TOKEN_A), { deviceId: DEVICE_A, revoked: false });
   store.tokens.set(await sha256Hex(TOKEN_B), { deviceId: DEVICE_B, revoked: false });
 
@@ -116,12 +168,19 @@ function request(method: string, path: string, options: { token?: string | null;
   });
 }
 
-const run = (store: MemoryTasks, req: Request) => handleDeviceTasks(req, { store, now: () => new Date(NOW) });
+const run = (store: MemoryTasks, req: Request) => handleDeviceTasks(req, {
+  store,
+  owner: store,
+  verifyUser: async (jwt) => store.users.get(jwt) ?? null,
+  now: () => new Date(NOW),
+});
 
 function addTask(store: MemoryTasks, n: number, deviceId = DEVICE_A, status = "queued", createdAt = `2026-12-09T11:0${n}:00.000Z`): string {
   const id = uuid(n);
 
-  store.tasks.push({ id, deviceId, capability: "browser", prompt: `prompt ${n}`, status, reason: null, createdAt });
+  const userId = deviceId === DEVICE_C ? OTHER_USER : USER;
+
+  store.tasks.push({ id, userId, deviceId, capability: "browser", prompt: `prompt ${n}`, status, reason: null, createdAt });
 
   return id;
 }
@@ -433,5 +492,289 @@ describe("routing, origin and errors", () => {
 
     assert.deepEqual(Object.keys(body), ["error"]);
     assert.equal(JSON.stringify(body).includes("    at "), false);
+  });
+});
+
+function ownerRequest(path: string, body: unknown, options: { jwt?: string | null; origin?: string | null; method?: string } = {}): Request {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const jwt = options.jwt === undefined ? JWT_OWNER : options.jwt;
+  const origin = options.origin === undefined ? SITE : options.origin;
+
+  if (jwt) {headers.Authorization = `Bearer ${jwt}`;}
+  if (origin) {headers.Origin = origin;}
+
+  return new Request(`${BASE}${path}`, { method: options.method ?? "POST", headers, body: JSON.stringify(body) });
+}
+
+const START = { device_id: DEVICE_A, capability: "chat.run", prompt: "summarise my inbox" };
+
+describe("owner authentication", () => {
+  test("a missing or invalid user JWT is 401 authentication_required on both owner routes", async () => {
+    const { store } = await harness();
+
+    for (const path of ["/start", "/control"]) {
+      for (const jwt of [null, "fake-unknown-jwt"]) {
+        const response = await run(store, ownerRequest(path, START, { jwt }));
+
+        assert.equal(response.status, 401);
+        assert.deepEqual(await response.json(), { error: "authentication_required" });
+      }
+    }
+    assert.equal(store.tasks.length, 0);
+  });
+
+  test("a device token is not a user JWT, and a user JWT is not a device token", async () => {
+    const { store } = await harness();
+    const deviceOnOwner = await run(store, ownerRequest("/start", START, { jwt: TOKEN_A }));
+    const userOnDevice = await run(store, request("GET", "/tasks", { token: JWT_OWNER }));
+
+    assert.equal(deviceOnOwner.status, 401);
+    assert.equal(userOnDevice.status, 401);
+  });
+
+  test("owner routes need the site origin: a foreign or missing Origin is 403", async () => {
+    const { store } = await harness();
+
+    for (const origin of ["https://evil.example", null]) {
+      const response = await run(store, ownerRequest("/start", START, { origin }));
+
+      assert.equal(response.status, 403);
+      assert.deepEqual(await response.json(), { error: "origin_not_allowed" });
+    }
+    assert.equal(store.tasks.length, 0);
+  });
+
+  test("preflight on an owner route is 204 for the site with POST allowed, and GET is 405", async () => {
+    const { store } = await harness();
+    const preflight = await run(store, new Request(`${BASE}/control`, { method: "OPTIONS", headers: { Origin: SITE } }));
+    const wrong = await run(store, new Request(`${BASE}/start`, { method: "GET", headers: { Origin: SITE } }));
+
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), SITE);
+    assert.equal(preflight.headers.get("Access-Control-Allow-Methods"), "POST, OPTIONS");
+    assert.equal(wrong.status, 405);
+  });
+});
+
+describe("POST /start", () => {
+  test("queues a task for the caller's own device, returns its id, and the device then sees it", async () => {
+    const { store } = await harness();
+    const response = await run(store, ownerRequest("/start", START));
+    const body = (await response.json()) as { id: string; status: string };
+
+    assert.equal(response.status, 201);
+    assert.equal(body.status, "queued");
+    assert.deepEqual(store.deviceReadsWith, [JWT_OWNER]);
+
+    const stored = store.tasks.find((task) => task.id === body.id)!;
+
+    assert.deepEqual(
+      { userId: stored.userId, deviceId: stored.deviceId, capability: stored.capability, prompt: stored.prompt, status: stored.status },
+      { userId: USER, deviceId: DEVICE_A, capability: "chat.run", prompt: "summarise my inbox", status: "queued" },
+    );
+
+    const listed = (await (await run(store, request("GET", "/tasks"))).json()) as { tasks: { id: string }[] };
+
+    assert.deepEqual(listed.tasks.map((task) => task.id), [body.id]);
+  });
+
+  test("another user's device is 404 device_not_found and nothing is queued", async () => {
+    const { store } = await harness();
+    const response = await run(store, ownerRequest("/start", { ...START, device_id: DEVICE_C }));
+
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "device_not_found" });
+    assert.equal(store.tasks.length, 0);
+  });
+
+  test("a revoked device is 409 device_revoked", async () => {
+    const { store } = await harness();
+
+    store.devices.get(DEVICE_A)!.revoked = true;
+    const response = await run(store, ownerRequest("/start", START));
+
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "device_revoked" });
+    assert.equal(store.tasks.length, 0);
+  });
+
+  test("malformed fields are 400 with a field-specific code", async () => {
+    const { store } = await harness();
+    const cases: [unknown, string][] = [
+      ["not an object", "invalid_request"],
+      [{ ...START, device_id: "not-a-uuid" }, "invalid_device"],
+      [{ ...START, capability: "" }, "invalid_capability"],
+      [{ ...START, capability: "Has Spaces" }, "invalid_capability"],
+      [{ ...START, capability: "x".repeat(65) }, "invalid_capability"],
+      [{ ...START, prompt: "   " }, "invalid_prompt"],
+      [{ ...START, prompt: 7 }, "invalid_prompt"],
+      [{ ...START, prompt: "p".repeat(16001) }, "invalid_prompt"],
+    ];
+
+    for (const [body, code] of cases) {
+      const response = await run(store, ownerRequest("/start", body));
+
+      assert.equal(response.status, 400, code);
+      assert.deepEqual(await response.json(), { error: code });
+    }
+    assert.equal(store.tasks.length, 0);
+  });
+});
+
+describe("POST /control", () => {
+  const control = (store: MemoryTasks, taskId: string, action: string, jwt = JWT_OWNER) =>
+    run(store, ownerRequest("/control", { task_id: taskId, action }, { jwt }));
+
+  test("happy path for each action writes the status the device reads", async () => {
+    const { store } = await harness();
+    const cases: [string, string, string][] = [
+      ["queued", "stop", "stopped"],
+      ["running", "stop", "stopped"],
+      ["running", "pause", "paused"],
+      ["paused", "resume", "running"],
+      ["running", "take_over", "handed_over"],
+      ["claimed", "take_over", "handed_over"],
+      ["paused", "take_over", "handed_over"],
+      ["paused", "stop", "stopped"],
+    ];
+
+    for (const [index, [from, action, to]] of cases.entries()) {
+      const id = addTask(store, index + 1, DEVICE_A, from);
+      const response = await control(store, id, action);
+
+      assert.equal(response.status, 200, `${from} --${action}-->`);
+      assert.deepEqual(await response.json(), { id, status: to });
+
+      const seen = await run(store, request("GET", `/tasks/${id}`));
+
+      assert.deepEqual(await seen.json(), { id, status: to });
+    }
+  });
+
+  test("another user's task is 404 task_not_found and is not changed", async () => {
+    const { store } = await harness();
+    const mine = addTask(store, 1, DEVICE_A, "running");
+    const theirs = addTask(store, 2, DEVICE_C, "running");
+
+    for (const action of ["stop", "pause", "take_over"]) {
+      const response = await control(store, theirs, action);
+
+      assert.equal(response.status, 404);
+      assert.deepEqual(await response.json(), { error: "task_not_found" });
+    }
+
+    const otherOnMine = await control(store, mine, "stop", JWT_OTHER);
+
+    assert.equal(otherOnMine.status, 404);
+    assert.equal(store.tasks.find((task) => task.id === theirs)!.status, "running");
+    assert.equal(store.tasks.find((task) => task.id === mine)!.status, "running");
+  });
+
+  test("stop and take_over are terminal: any later action is 409 status_locked", async () => {
+    const { store } = await harness();
+
+    for (const [n, terminal] of [[1, "stopped"], [2, "handed_over"]] as const) {
+      const id = addTask(store, n, DEVICE_A, terminal);
+
+      for (const action of ["stop", "pause", "resume", "take_over"]) {
+        const response = await control(store, id, action);
+
+        assert.equal(response.status, 409, `${terminal} ${action}`);
+        assert.deepEqual(await response.json(), { error: "status_locked" });
+      }
+      assert.equal(store.tasks.find((task) => task.id === id)!.status, terminal);
+    }
+  });
+
+  test("moves the machine does not list are 409 invalid_transition", async () => {
+    const { store } = await harness();
+    const cases: [string, string][] = [
+      ["running", "resume"],
+      ["queued", "resume"],
+      ["queued", "pause"],
+      ["claimed", "pause"],
+      ["paused", "pause"],
+      ["queued", "take_over"],
+      ["completed", "stop"],
+      ["failed", "resume"],
+      ["denied", "take_over"],
+    ];
+
+    for (const [index, [from, action]] of cases.entries()) {
+      const id = addTask(store, index + 1, DEVICE_A, from);
+      const response = await control(store, id, action);
+
+      assert.equal(response.status, 409, `${from} ${action}`);
+      assert.deepEqual(await response.json(), { error: "invalid_transition" });
+      assert.equal(store.tasks.find((task) => task.id === id)!.status, from);
+    }
+  });
+
+  test("a control that loses a race with the device is 409 invalid_transition", async () => {
+    const { store } = await harness();
+    const id = addTask(store, 1, DEVICE_A, "running");
+
+    store.loseNextTransition = true;
+    const response = await control(store, id, "stop");
+
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "invalid_transition" });
+  });
+
+  test("an unknown action or a non-UUID task id is 400", async () => {
+    const { store } = await harness();
+    const id = addTask(store, 1, DEVICE_A, "running");
+    const badAction = await control(store, id, "delete");
+    const proto = await control(store, id, "__proto__");
+    const badId = await control(store, "not-a-uuid", "stop");
+
+    assert.deepEqual(await badAction.json(), { error: "invalid_action" });
+    assert.deepEqual(await proto.json(), { error: "invalid_action" });
+    assert.deepEqual(await badId.json(), { error: "invalid_task" });
+    assert.equal(store.tasks[0].status, "running");
+  });
+});
+
+describe("device view of owner controls", () => {
+  test("GET /tasks/{id} returns this device's task status and 404 for another device's task", async () => {
+    const { store } = await harness();
+    const mine = addTask(store, 1, DEVICE_A, "paused");
+    const theirs = addTask(store, 2, DEVICE_B, "running");
+
+    const own = await run(store, request("GET", `/tasks/${mine}`));
+    const other = await run(store, request("GET", `/tasks/${theirs}`));
+
+    assert.deepEqual(await own.json(), { id: mine, status: "paused" });
+    assert.equal(other.status, 404);
+  });
+
+  test("a paused task cannot be completed or resumed by the device, but may fail", async () => {
+    const { store } = await harness();
+    const id = addTask(store, 1, DEVICE_A, "paused");
+
+    for (const status of ["completed", "running"]) {
+      const response = await run(store, request("PATCH", `/tasks/${id}`, { body: { status } }));
+
+      assert.equal(response.status, 409);
+      assert.deepEqual(await response.json(), { error: "invalid_transition" });
+    }
+
+    const failed = await run(store, request("PATCH", `/tasks/${id}`, { body: { status: "failed", reason: "crashed" } }));
+
+    assert.equal(failed.status, 200);
+  });
+
+  test("after an owner stop or take over, a late device completion is 409 status_locked", async () => {
+    const { store } = await harness();
+
+    for (const [n, action] of [[1, "stop"], [2, "take_over"]] as const) {
+      const id = addTask(store, n, DEVICE_A, "running");
+
+      await run(store, ownerRequest("/control", { task_id: id, action }));
+      const late = await run(store, request("PATCH", `/tasks/${id}`, { body: { status: "completed" } }));
+
+      assert.equal(late.status, 409);
+      assert.deepEqual(await late.json(), { error: "status_locked" });
+    }
   });
 });
