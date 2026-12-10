@@ -128,10 +128,14 @@ async function observe(page: Page): Promise<Observed> {
       return route.fulfill({ status: 200, contentType: "application/json", body: "1" });
     }
     if (url.includes("/functions/v1/ocade-provider-keys")) {
+      // Mirrors supabase/functions/ocade-provider-keys: every answer is KeyMetadata, and
+      // `configured` is always present. Nothing is saved before the first POST.
+      const metadata =
+        request.method() === "POST" ? { configured: true, lastFour: "WXYZ" } : { configured: false };
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ lastFour: "WXYZ" }),
+        body: JSON.stringify(metadata),
       });
     }
     if (url.includes("/functions/v1/ocade-account-delete")) {
@@ -143,6 +147,15 @@ async function observe(page: Page): Promise<Observed> {
           deletion_requested_at: "2026-12-09T10:00:00.000Z",
           purge_after: "2026-12-10T10:00:00.000Z",
         }),
+      });
+    }
+    if (url.includes("/functions/v1/ocade-device-tasks")) {
+      // ocade-device-tasks is implemented but not deployed (supabase/functions-pending), so the
+      // gateway answers 404 for it. The site reads only the status and an `error` code from that.
+      return route.fulfill({
+        status: 404,
+        contentType: "application/json",
+        body: JSON.stringify({ code: "NOT_FOUND", message: "Requested function was not found" }),
       });
     }
     return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
@@ -387,9 +400,12 @@ test.describe("signed in", () => {
     await expect(keyField).toHaveValue("");
     await expect(page.locator("body")).not.toContainText("sk-test-1234567890");
 
-    await expect.poll(() => observed.mockedRequests.some((request) => request.url.includes("/functions/v1/ocade-provider-keys"))).toBe(true);
+    // The page also loads key status with a GET on mount, so select the save call by method.
+    const isSave = (request: { url: string; method: string }) =>
+      request.url.includes("/functions/v1/ocade-provider-keys") && request.method === "POST";
+    await expect.poll(() => observed.mockedRequests.some(isSave)).toBe(true);
 
-    const call = observed.mockedRequests.find((request) => request.url.includes("/functions/v1/ocade-provider-keys"));
+    const call = observed.mockedRequests.find(isSave);
     expect(call?.body).toEqual({ key: "sk-test-1234567890WXYZ" });
     expectClean(observed);
   });
@@ -403,7 +419,7 @@ test.describe("signed in", () => {
 
     await page.getByLabel("Instruction").fill("Summarise my inbox");
     await page.getByRole("button", { name: "Send" }).click();
-    await expect(page.getByRole("alert")).toContainText("not available yet");
+    await expect(page.getByRole("alert")).toContainText("could not complete that");
     expectClean(observed);
   });
 });

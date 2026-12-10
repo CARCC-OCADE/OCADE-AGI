@@ -71,6 +71,10 @@ async function mockBackend(page: Page): Promise<void> {
       ]);
     }
     if (url.includes("/functions/v1/ocade-provider-keys")) return json({ configured: false });
+    // ocade-device-tasks is not deployed yet, so the gateway answers 404.
+    if (url.includes("/functions/v1/ocade-device-tasks")) {
+      return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ code: "NOT_FOUND" }) });
+    }
     return json({});
   });
 }
@@ -235,7 +239,7 @@ for (const width of [375, 1280]) {
       await openPage(page, "/task", true);
       await page.getByLabel("Instruction").fill("Summarise my inbox");
       await page.getByRole("button", { name: "Send" }).click();
-      await expect(page.getByRole("alert")).toContainText("not available yet");
+      await expect(page.getByRole("alert")).toContainText("could not complete that");
       const taskState = await clippedControls(page);
       expect(taskState.overflow, "task alert state overflow").toBeLessThanOrEqual(0);
       expect(taskState.clipped, "task alert state clipped controls").toEqual([]);
