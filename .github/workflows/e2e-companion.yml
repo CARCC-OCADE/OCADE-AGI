@@ -23,6 +23,9 @@ on:
       gemini_model:
         description: "Gemini model id for the engine (cheapest Flash by default)"
         default: "gemini-3.1-flash-lite-preview"
+      scenario:
+        description: "Run one scenario from scripts/ci/e2e-companion/scenarios.json instead of tasks a-c (empty = default suite)"
+        default: ""
       max_gemini_calls:
         description: "Hard cap on Gemini requests per OS job"
         default: "30"
@@ -31,7 +34,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-companion-${{ github.ref }}
+  # Dispatched runs never cancel each other; only newer pushes cancel older push runs.
+  group: e2e-companion-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -120,6 +124,8 @@ jobs:
           [ "$RUNNER_OS" = "Windows" ] && EXE="$EXE.exe"
           [ "$RUNNER_OS" = "macOS" ] && [ ! -f "$EXE" ] && EXE="apps/companion/dist/ocade-companion.app"
           ARGS=(--exe "$EXE" --suite "${{ matrix.suite }}" --out e2e-out)
+          SCENARIO="${{ github.event.inputs.scenario }}"
+          if [ -n "$SCENARIO" ]; then ARGS+=(--scenario "$SCENARIO"); fi
           if [ "${{ steps.gemini.outputs.present }}" = "true" ]; then
             SCRIPTS="$(python -c 'import sysconfig; print(sysconfig.get_path("scripts"))')"
             OCADE="$SCRIPTS/ocade"

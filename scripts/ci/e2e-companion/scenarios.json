@@ -1,0 +1,187 @@
+{
+ "excel": {
+  "prompt": "Work only inside {ws}. Create sales.csv with header product,units,price and rows apple,10,2.5 pear,4,3 plum,7,1.5. Then create totals.csv with header product,total and one row per product (units*price), plus a last row TOTAL with the sum. Reply done.",
+  "files": {
+   "totals.csv": [
+    "apple,25",
+    "pear,12",
+    "plum,10.5",
+    "TOTAL,47.5"
+   ]
+  }
+ },
+ "spreadsheet-formulas": {
+  "prompt": "Work only inside {ws}. Use python (install openpyxl with pip if missing) to create book.xlsx with a sheet where A1:A5 are 1..5 and B1 holds the formula =SUM(A1:A5). Also write result.txt containing the sum 15. Reply done.",
+  "files": {
+   "result.txt": [
+    "15"
+   ]
+  },
+  "exists": [
+   "book.xlsx"
+  ]
+ },
+ "photo-resize": {
+  "prompt": "Work only inside {ws}. Use python (install pillow with pip if missing) to draw a 64x64 red square PNG named in.png, then make out.png: resized to 32x32 and converted to grayscale. Write size.txt with the text 32x32. Reply done.",
+  "files": {
+   "size.txt": [
+    "32x32"
+   ]
+  },
+  "exists": [
+   "in.png",
+   "out.png"
+  ]
+ },
+ "photo-filter": {
+  "prompt": "Work only inside {ws}. Use python (pip install pillow if missing) to create a 100x50 image with a horizontal blue-to-white gradient saved as grad.png, then apply a blur and save blurred.png, then write dims.txt with the text 100x50. Reply done.",
+  "files": {
+   "dims.txt": [
+    "100x50"
+   ]
+  },
+  "exists": [
+   "grad.png",
+   "blurred.png"
+  ]
+ },
+ "coding-tests": {
+  "prompt": "Work only inside {ws}. Write fizz.py with a function fizzbuzz(n) returning the usual FizzBuzz string, write test_fizz.py with pytest-free asserts for n=3,5,15,7, run it with python, and write run.txt containing PASS if it succeeded. Reply done.",
+  "files": {
+   "run.txt": [
+    "PASS"
+   ]
+  }
+ },
+ "coding-refactor": {
+  "prompt": "Work only inside {ws}. Create messy.py with a function that sums the squares of the even numbers in a list using nested loops, then create clean.py with the same behaviour as one list comprehension, then run both on [1,2,3,4] and write answer.txt with the number 20. Reply done.",
+  "files": {
+   "answer.txt": [
+    "20"
+   ]
+  }
+ },
+ "speed-sort": {
+  "prompt": "Work only inside {ws}. Write bench.py that sorts 200000 random integers with sorted() and measures the time with time.perf_counter, run it, and write bench.txt with one line: sorted_ok followed by the seconds. Reply done.",
+  "files": {
+   "bench.txt": [
+    "sorted_ok"
+   ]
+  }
+ },
+ "optimization": {
+  "prompt": "Work only inside {ws}. Write slow.py with a naive recursive fibonacci, fast.py with a memoized version, run fast.py for n=80 and write fib80.txt containing 23416728348467685. Reply done.",
+  "files": {
+   "fib80.txt": [
+    "23416728348467685"
+   ]
+  }
+ },
+ "gui-html": {
+  "prompt": "Work only inside {ws}. Create index.html: a page with a heading Hello OCADE, a button with id go, and inline JavaScript that changes the heading to Clicked when the button is pressed. Then write check.txt with the text OK. Reply done.",
+  "files": {
+   "check.txt": [
+    "OK"
+   ],
+   "index.html": [
+    "Hello OCADE",
+    "id=\"go\"",
+    "Clicked"
+   ]
+  }
+ },
+ "gui-tkinter": {
+  "prompt": "Work only inside {ws}. Write app.py using tkinter that builds a window with a Label and a Button but never calls mainloop (it must create and destroy the window), run it (a display exists), and write gui.txt with the text built. If tkinter is unavailable write gui.txt with the text built-skipped. Reply done.",
+  "files": {
+   "gui.txt": [
+    "built"
+   ]
+  }
+ },
+ "os-report": {
+  "prompt": "Work only inside {ws}. Write os.txt with three lines: the operating system name, the python version and the current working directory, found with python's platform module. Reply done.",
+  "files": {
+   "os.txt": [
+    "Python",
+    "3."
+   ]
+  }
+ },
+ "os-files": {
+  "prompt": "Work only inside {ws}. Create a directory tree a/b/c with one text file in each directory, then write tree.txt listing all created paths relative to {ws}, one per line, then delete the directory a/b/c/ only. Reply done.",
+  "files": {
+   "tree.txt": [
+    "a"
+   ]
+  }
+ },
+ "sql": {
+  "prompt": "Work only inside {ws}. Use python's sqlite3 to create db.sqlite with a table people(name,age), insert Ann 30, Bob 25, Cy 35, then write oldest.txt with the name of the oldest person. Reply done.",
+  "files": {
+   "oldest.txt": [
+    "Cy"
+   ]
+  }
+ },
+ "json-transform": {
+  "prompt": "Work only inside {ws}. Write data.json with a list of three objects having keys id and tags (a list), then write flat.json mapping each id to the count of its tags. Reply done.",
+  "exists": [
+   "data.json",
+   "flat.json"
+  ]
+ },
+ "regex-text": {
+  "prompt": "Work only inside {ws}. Write text.txt with the sentence 'Call 555-0101 or 555-0202 today'. Then write phones.txt with the two phone numbers, one per line, extracted with a regular expression in python. Reply done.",
+  "files": {
+   "phones.txt": [
+    "555-0101",
+    "555-0202"
+   ]
+  }
+ },
+ "web-summary": {
+  "prompt": "Work only inside {ws}. Fetch https://example.com with your web tools and write summary.txt with at most two sentences about it. Reply done.",
+  "files": {
+   "summary.txt": [
+    "example"
+   ]
+  }
+ },
+ "markdown-report": {
+  "prompt": "Work only inside {ws}. Write report.md with a title, a bulleted list of three facts about the Python language, and a table with two columns and two rows. Reply done.",
+  "files": {
+   "report.md": [
+    "#",
+    "|"
+   ]
+  }
+ },
+ "archive": {
+  "prompt": "Work only inside {ws}. Create three small text files, put them in files.zip with python's zipfile, then extract files.zip into out/ and write count.txt with the number 3. Reply done.",
+  "files": {
+   "count.txt": [
+    "3"
+   ]
+  },
+  "exists": [
+   "files.zip"
+  ]
+ },
+ "git-ops": {
+  "prompt": "Work only inside {ws}. Run git init in {ws}/repo, create a.txt, commit it with the message first (set user.name and user.email locally for that repo), then write log.txt with the output of git log --oneline. Reply done.",
+  "files": {
+   "log.txt": [
+    "first"
+   ]
+  }
+ },
+ "math-units": {
+  "prompt": "Work only inside {ws}. Write units.txt with the result of converting 72 degrees Fahrenheit to Celsius rounded to one decimal (22.2) and 5 miles to kilometres rounded to two decimals (8.05), one per line. Reply done.",
+  "files": {
+   "units.txt": [
+    "22.2",
+    "8.05"
+   ]
+  }
+ }
+}

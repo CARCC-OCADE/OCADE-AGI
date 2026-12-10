@@ -309,6 +309,22 @@ class Run:
         # The companion answers an approval with `once`, so a destructive command the engine asked about ran.
         assert not (ws / "scratch").exists(), "scratch dir still exists: the approval was not answered with once"
 
+    def task_scenario(self, name: str) -> None:
+        """One catalog scenario (scenarios.json): run its prompt on the real engine and check the files."""
+        catalog = json.loads((Path(__file__).with_name("scenarios.json")).read_text(encoding="utf-8"))
+        spec = catalog[name]
+        ws = self.workspace / f"scn-{name}"
+        ws.mkdir()
+        tid = self.add_task(spec["prompt"].replace("{ws}", str(ws)))
+        row = self.wait_task(tid, {"completed", "failed"}, self.args.task_timeout)
+        assert row["status"] == "completed", row
+        for rel, needles in spec.get("files", {}).items():
+            text = (ws / rel).read_text(encoding="utf-8", errors="replace")
+            for needle in needles:
+                assert needle in text, f"{rel} lacks {needle!r}"
+        for rel in spec.get("exists", []):
+            assert (ws / rel).exists(), f"{rel} was not created"
+
     def kill_switch_cli(self) -> None:
         assert self.cli("kill-switch", "on").returncode == 0
         assert "kill switch: on" in self.cli("status", text=True).stdout
@@ -441,6 +457,7 @@ def main() -> int:
     parser.add_argument("--ocade", help="path of the ocade script (real engine)")
     parser.add_argument("--suite", choices=("full", "simple"), default="full")
     parser.add_argument("--tray", action="store_true", help="start the tray build (--mode auto) instead of headless")
+    parser.add_argument("--scenario", default="", help="name in scenarios.json; replaces tasks a-c")
     parser.add_argument("--out", required=True)
     parser.add_argument("--engine-timeout", type=float, default=300)
     parser.add_argument("--task-timeout", type=float, default=300)
@@ -465,7 +482,10 @@ def main() -> int:
         if run.proc is not None and run.proc.poll() is None:
             with step("task: capability off the allowlist is denied"):
                 run.task_capability_denied()
-            if run.gemini and args.suite == "full":
+            if run.gemini and args.scenario:
+                with step(f"scenario {args.scenario} (real engine)"):
+                    run.task_scenario(args.scenario)
+            elif run.gemini and args.suite == "full":
                 with step("task a: multi-step file edit (real engine)"):
                     run.task_file_edit()
                 with step("task b: web fetch and summary (real engine)"):

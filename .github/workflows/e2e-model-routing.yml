@@ -14,7 +14,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-model-routing-${{ github.ref }}
+  # Dispatched runs never cancel each other; only newer pushes cancel older push runs.
+  group: e2e-model-routing-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
