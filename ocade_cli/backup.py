@@ -21,11 +21,13 @@ from ocade_constants import (
 from persistence.core.admin import AdminUnsupported
 from persistence_assembly import open_store_admin, profile_scope, store_exists
 from sqlite_support import RETIRED_GENERATION_DIR_SUFFIX, is_zeroed_sqlite_file
+from utils import atomic_write_text
 
 from agent.provider_media import GENERATED_SUBDIR
 from ocade_cli.archive_safe import normalize_archive_parts
 from ocade_cli.backup_atomic import _atomic_output_path, publish_private_tree
 from ocade_cli.backup_integrity import verify_sqlite_integrity
+from ocade_cli.backup_keep_host import canonical_env_text
 from ocade_cli.backup_sqlite import _safe_copy_db
 from ocade_cli.backup_staging import prune_backup_staging, reclaim_backup_staging, staged_backup_file, warn_legacy_backup_file
 from ocade_cli.config_backend import drop_other_access, require_file_tooling, supports_file_tooling
@@ -854,6 +856,16 @@ def _import_external_member(
         return False
 
 
+def _publish_plain_env(zf: zipfile.ZipFile, member: str, target: Path, new_file_mode: Optional[int]) -> None:
+    """A plain import's root ``.env``: the archive's lines, with legacy NOUS_* names under CARCC_*."""
+    raw = zf.read(member).decode("utf-8-sig")
+    canonical = canonical_env_text(raw)
+    if canonical == raw:
+        _extract_member_atomically(zf, member, target, new_file_mode)
+    else:
+        atomic_write_text(target, canonical, preserve_mode=True)
+
+
 def _import_members_exclusive(
     zf: zipfile.ZipFile, members: list[str], prefix: str, ocade_root: Path, file_count: int, keep_host=None,
 ) -> tuple[int, int, list[str], list[str], _ShrunkDbs, _ShrunkDbs]:
@@ -932,7 +944,11 @@ def _import_members_exclusive(
                     db_shrunk.append((rel, before, after))
                 if kanban_before and after and (after[0] < kanban_before[0] or after[1] < kanban_before[1]):
                     kanban_shrunk.append((rel, kanban_before, after))
-            elif keep_host is None or not keep_host.publish(zf, member, parts, target, new_file_mode):
+            elif keep_host is not None and keep_host.publish(zf, member, parts, target, new_file_mode):
+                pass  # the host's own setup merged in by the keep-host publisher
+            elif parts == (".env",):
+                _publish_plain_env(zf, member, target, new_file_mode)
+            else:
                 _extract_member_atomically(zf, member, target, new_file_mode)
             if target.name == "config.yaml":  # extraction keeps the live file's mode
                 drop_other_access(target)

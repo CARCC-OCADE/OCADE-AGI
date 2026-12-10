@@ -60,6 +60,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from ocade_cli.archive_safe import normalize_archive_parts
+from ocade_cli.env_loader import carcc_name_for_legacy
 from ocade_cli.home_data_layout import HOME_ENV_FILES
 
 logger = logging.getLogger(__name__)
@@ -139,6 +140,28 @@ def _env_name(line: str) -> str:
 def _host_lines(text: str) -> list[str]:
     """Every host-owned assignment, in order: .env loading takes the last, so all of them count."""
     return [line for line in text.splitlines() if host_env_key(_env_name(line))]
+
+
+def canonical_env_text(text: str) -> str:
+    """``text`` with each legacy NOUS_* assignment under its CARCC_* name, the name the launch reads.
+    A CARCC_* assignment the file already holds wins, so the legacy line goes. Unchanged text returns
+    as it is, so an archive that needs no rename is written byte for byte."""
+    lines = text.splitlines()
+    names = {_env_name(line) for line in lines}
+    out, changed = [], False
+    for line in lines:
+        name = _env_name(line)
+        new = carcc_name_for_legacy(name) if name else None
+        if new is None:
+            out.append(line)
+        elif new in names:
+            changed = True
+        else:
+            out.append(line.replace(name, new, 1))
+            changed = True
+    if not changed:
+        return text
+    return "\n".join(out) + ("\n" if text.endswith("\n") else "")
 
 
 def merge_env(archive_text: str, host_text: str) -> str:
@@ -662,10 +685,10 @@ def _publish_env(zf: zipfile.ZipFile, member: str, target: Path, mode: Optional[
     from ocade_cli.backup_restore import _extract_member_atomically
     from ocade_cli.config import _env_write_lock
     from utils import atomic_write_text
-    archive = zf.read(member).decode("utf-8-sig")
+    raw = zf.read(member).decode("utf-8-sig")
     with _env_write_lock(target):
-        merged = merge_env(archive, _live(target).decode("utf-8"))
-        if merged == archive:
+        merged = merge_env(canonical_env_text(raw), _live(target).decode("utf-8"))
+        if merged == raw:
             _extract_member_atomically(zf, member, target, mode)
         else:
             atomic_write_text(target, merged, preserve_mode=True)
