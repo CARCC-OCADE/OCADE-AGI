@@ -1,4 +1,4 @@
--- Reverses 20261210000200_session_rpc_auth.sql: restores the definitions that had no auth.uid() check.
+-- Reverses 20261210000500_session_rpc_auth.sql: restores the definitions that had no auth.uid() check.
 -- Pending draft; not applied anywhere. Grants were never changed by the up migration, so none are restored here.
 
 -- list and revoke_account_session: verbatim from 20260902172411_account_session_authority.sql.

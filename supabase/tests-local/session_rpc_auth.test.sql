@@ -1,4 +1,4 @@
--- Local-only test for 20261210000200_session_rpc_auth.sql and its .down.sql.
+-- Local-only test for 20261210000500_session_rpc_auth.sql and its .down.sql.
 -- Run on a scratch database, from the repo root, after local_stub.sql:
 --   psql -d scratch -f supabase/migrations-pending/verify/local_stub.sql
 --   psql -d scratch -v ON_ERROR_STOP=1 -f supabase/tests-local/session_rpc_auth.test.sql
@@ -52,7 +52,7 @@ insert into auth.sessions (id, user_id, refreshed_at, not_after, aal, user_agent
 -- Before the migration, the three functions exist with the old definitions and no caller check.
 \i supabase/migrations/20260902172411_account_session_authority.sql
 \i supabase/migrations/20260902172744_account_session_authority_keep_default.sql
-\i supabase/migrations-pending/20261210000200_session_rpc_auth.sql
+\i supabase/migrations-pending/20261210000500_session_rpc_auth.sql
 
 -- No user JWT: every function raises, and nothing is removed.
 insert into results select 'null uid: list raises 42501', pg_temp.expect_denied($$select * from public.ocade_list_account_sessions('11111111-1111-4111-8111-111111111111')$$);
@@ -87,7 +87,7 @@ insert into results select 'u1: revoke_other with keep omitted removes the rest'
 insert into results select 'u1: u2 sessions untouched by u1 revokes', (select count(*) from auth.sessions where user_id = :'u2') = 2;
 
 -- Down: the previous definitions are back. A null uid no longer raises, which is the old behaviour.
-\i supabase/migrations-pending/20261210000200_session_rpc_auth.down.sql
+\i supabase/migrations-pending/20261210000500_session_rpc_auth.down.sql
 select set_config('request.jwt.claims', '', true);
 insert into results select 'down: null uid list returns u2 sessions again', (select count(*) from public.ocade_list_account_sessions(:'u2')) = 2;
 insert into results select 'down: null uid revoke_account_session of u2 removes 1', public.ocade_revoke_account_session(:'u2', :'s2a') = 1;

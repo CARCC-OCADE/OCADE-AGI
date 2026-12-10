@@ -1,4 +1,4 @@
--- Local-only test for 20261210000100_gemini_legacy_key_copy.sql and its .down.sql.
+-- Local-only test for 20261210000400_gemini_legacy_key_copy.sql and its .down.sql.
 -- Run on a scratch database, from the repo root, after local_stub.sql:
 --   psql -d scratch -f supabase/migrations-pending/verify/local_stub.sql
 --   psql -d scratch -v ON_ERROR_STOP=1 -f supabase/tests-local/gemini_legacy_key_copy.test.sql
@@ -32,7 +32,7 @@ select public.ocade_save_provider_key(:'u3', 'LEGACY-GEMINI-KEY-U3-0003');
 -- Refuses when no Gemini provider exists, and writes nothing. The raise text is checked in the run output.
 \set ON_ERROR_STOP 0
 savepoint no_provider;
-\i supabase/migrations-pending/20261210000100_gemini_legacy_key_copy.sql
+\i supabase/migrations-pending/20261210000400_gemini_legacy_key_copy.sql
 rollback to savepoint no_provider;
 \set ON_ERROR_STOP 1
 insert into results select 'no Gemini provider: copy writes nothing', (select count(*) from public.ai_provider_keys) = 0;
@@ -43,7 +43,7 @@ insert into public.ai_providers (id, slug, wire_format, base_url, key_secret_nam
          (:'dup', 'gemini-dup', 'google_gemini', 'https://generativelanguage.googleapis.com', 'GEMINI_API_KEY', 19);
 \set ON_ERROR_STOP 0
 savepoint two_providers;
-\i supabase/migrations-pending/20261210000100_gemini_legacy_key_copy.sql
+\i supabase/migrations-pending/20261210000400_gemini_legacy_key_copy.sql
 rollback to savepoint two_providers;
 \set ON_ERROR_STOP 1
 insert into results select 'two Gemini providers: copy writes nothing', (select count(*) from public.ai_provider_keys) = 0;
@@ -56,7 +56,7 @@ select public.ocade_revoke_registry_provider_key(:'u3', :'gem');
 select count(*) as v_base from vault.secrets \gset
 
 -- First run.
-\i supabase/migrations-pending/20261210000100_gemini_legacy_key_copy.sql
+\i supabase/migrations-pending/20261210000400_gemini_legacy_key_copy.sql
 insert into results select 'copy: U1 gets one live Gemini row', (select count(*) from public.ai_provider_keys where owner = 'customer' and user_id = :'u1' and provider_id = :'gem' and status <> 'revoked') = 1;
 insert into results select 'copy: status pending and key_last4 from legacy', (select k.status = 'pending' and k.key_last4 = c.last_four from public.ai_provider_keys k join public.ocade_provider_credentials c on c.user_id = k.user_id where k.owner = 'customer' and k.user_id = :'u1');
 insert into results select 'copy: read returns the legacy key', (select api_key from public.ocade_read_registry_provider_key(:'u1', :'gem')) = 'LEGACY-GEMINI-KEY-U1-0001';
@@ -70,14 +70,14 @@ insert into results select 'copy: legacy rows and their Vault secrets kept', (se
 -- Second run changes nothing: same rows, same Vault ids, same Vault count.
 create temp table snap as select id, vault_secret_id from public.ai_provider_keys;
 select count(*) as v_after_first from vault.secrets \gset
-\i supabase/migrations-pending/20261210000100_gemini_legacy_key_copy.sql
+\i supabase/migrations-pending/20261210000400_gemini_legacy_key_copy.sql
 insert into results select 'rerun: no new rows', (select count(*) from public.ai_provider_keys) = (select count(*) from snap);
 insert into results select 'rerun: no new Vault secrets', (select count(*) from vault.secrets) = :v_after_first;
 insert into results select 'rerun: Vault ids unchanged', not exists (select 1 from snap s join public.ai_provider_keys k on k.id = s.id where s.vault_secret_id is distinct from k.vault_secret_id);
 insert into results select 'rerun: U1 key unchanged', (select api_key from public.ocade_read_registry_provider_key(:'u1', :'gem')) = 'LEGACY-GEMINI-KEY-U1-0001';
 
 -- Down: removes only the copy, and its Vault secret goes with it.
-\i supabase/migrations-pending/20261210000100_gemini_legacy_key_copy.down.sql
+\i supabase/migrations-pending/20261210000400_gemini_legacy_key_copy.down.sql
 insert into results select 'down: U1 copy removed', (select count(*) from public.ai_provider_keys where owner = 'customer' and user_id = :'u1') = 0;
 insert into results select 'down: U2 registry key kept', (select api_key from public.ocade_read_registry_provider_key(:'u2', :'gem')) = 'REGISTRY-KEY-U2-0009';
 insert into results select 'down: U3 revoked row kept', (select count(*) from public.ai_provider_keys where owner = 'customer' and user_id = :'u3') = 1;
@@ -85,11 +85,11 @@ insert into results select 'down: Vault back to pre-copy count', (select count(*
 insert into results select 'down: legacy rows and secrets kept', (select count(*) from public.ocade_provider_credentials) = 3 and (select count(*) from public.ocade_provider_credentials c join vault.secrets s on s.id = c.secret_id) = 3;
 
 -- Copy again, then revoke it. A re-run must not bring the revoked copy back.
-\i supabase/migrations-pending/20261210000100_gemini_legacy_key_copy.sql
+\i supabase/migrations-pending/20261210000400_gemini_legacy_key_copy.sql
 insert into results select 'recopy: U1 has a live copy again', (select count(*) from public.ai_provider_keys where owner = 'customer' and user_id = :'u1' and status <> 'revoked') = 1;
 insert into results select 'revoke of the copy returns true', public.ocade_revoke_registry_provider_key(:'u1', :'gem');
 insert into results select 'revoke keeps the legacy row and its Vault secret', (select count(*) from public.ocade_provider_credentials c join vault.secrets s on s.id = c.secret_id where c.user_id = :'u1') = 1;
-\i supabase/migrations-pending/20261210000100_gemini_legacy_key_copy.sql
+\i supabase/migrations-pending/20261210000400_gemini_legacy_key_copy.sql
 insert into results select 'revoked copy not resurrected on rerun', (select count(*) from public.ai_provider_keys where owner = 'customer' and user_id = :'u1' and status <> 'revoked') = 0 and (select count(*) from public.ai_provider_keys where owner = 'customer' and user_id = :'u1') = 1;
 insert into results select 'after revoke: Vault back to pre-copy count', (select count(*) from vault.secrets) = :v_base;
 

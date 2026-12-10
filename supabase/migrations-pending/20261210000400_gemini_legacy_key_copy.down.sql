@@ -1,4 +1,4 @@
--- Reverses 20261210000100_gemini_legacy_key_copy.sql. Pending draft; not applied anywhere.
+-- Reverses 20261210000400_gemini_legacy_key_copy.sql. Pending draft; not applied anywhere.
 -- Run before 20261210000000_model_registry.down.sql, which needs the copied rows gone first.
 --
 -- Deletes only the rows the copy made: a Gemini customer row whose key value equals that user's
