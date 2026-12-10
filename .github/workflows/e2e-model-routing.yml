@@ -1,0 +1,75 @@
+name: e2e-model-routing
+
+# Proves routing through the google_gemini adapter: Deno tests with a stubbed fetch (always),
+# then a live check against the real Gemini API (only when the GEMINI_API_KEY secret exists).
+# Cheap by design: Flash-Lite, output capped at 64 tokens, at most 6 real calls.
+
+on:
+  push:
+    branches:
+      - "claude/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-model-routing-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  model-routing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.9
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
+        with:
+          node-version: "24"
+
+      - name: Deno tests (stubbed fetch)
+        shell: bash
+        working-directory: supabase/functions-pending
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/e2e-logs"
+          deno test _shared/adapters.test.ts ocade-companion-model/handler.gemini.test.ts 2>&1 | tee "$RUNNER_TEMP/e2e-logs/deno-tests.log"
+
+      - name: Live Gemini check
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -o pipefail
+          if [ -n "$GEMINI_API_KEY" ]; then echo "::add-mask::$GEMINI_API_KEY"; fi
+          deno run --allow-net --allow-env scripts/ci/e2e-model-routing/live_gemini.ts 2>&1 | tee "$RUNNER_TEMP/e2e-logs/live-gemini.log"
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## e2e-model-routing"
+            echo
+            echo "- Deno tests: $(grep -Eo '[0-9]+ passed \| [0-9]+ failed' "$RUNNER_TEMP/e2e-logs/deno-tests.log" 2>/dev/null | tail -1 || true)"
+            echo "- Live: $(grep -E '^live_calls=|::notice::' "$RUNNER_TEMP/e2e-logs/live-gemini.log" 2>/dev/null | tail -1 || true)"
+            echo
+            echo '```'
+            grep -E '^(PASS|FAIL)' "$RUNNER_TEMP/e2e-logs/live-gemini.log" 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: e2e-model-routing-logs
+          path: ${{ runner.temp }}/e2e-logs
+          if-no-files-found: ignore
+          retention-days: 7
