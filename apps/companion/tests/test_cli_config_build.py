@@ -118,7 +118,7 @@ def test_cli_pair_without_a_configured_project_fails_without_a_request(capsys):
     assert "supabase_url" in capsys.readouterr().err
 
 
-def test_build_dry_run_prints_the_pyinstaller_command(capsys):
+def test_build_dry_run_prints_the_pyinstaller_command(tmp_path, capsys):
     spec = importlib.util.spec_from_file_location("companion_build", ROOT / "build.py")
     build = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
@@ -132,5 +132,5 @@ def test_build_dry_run_prints_the_pyinstaller_command(capsys):
     for target, backend in (("linux", "pystray._xorg"), ("macos", "pystray._darwin"), ("windows", "pystray._win32")):
         cmd = build.build_command(root=ROOT, target=target, python="python")
         assert cmd[cmd.index("--hidden-import") + 1] == backend, "pystray picks its backend at run time"
-    assert build.main(["--dry-run"]) == 0
+    assert build.main(["--dry-run", "--out-dir", str(tmp_path)]) == 0
     assert "PyInstaller" in capsys.readouterr().out

@@ -1,0 +1,109 @@
+# OCADE companion
+
+The companion runs on your computer and does three things: it supervises the local OCADE engine, it
+pairs this machine with your OCADE account using a 6-digit code from the website, and it relays tasks
+from the website to the engine. A tray icon (or a small floating bar) shows its state and offers
+Stop, Take Over and Quit. Every menu entry calls one controller method.
+
+The companion keeps its state in `$OCADE_HOME/companion/` (or `~/.ocade/companion/` when `OCADE_HOME`
+is unset): `config.json`, `companion.log`, the kill-switch file, and secrets that have no OS keyring
+to go in. The device token goes to the OS keyring; without a keyring backend it goes to a 0600 file
+in that folder.
+
+## Install
+
+At this commit the repository installers install the OCADE engine only. Neither `scripts/install.sh`,
+`scripts/install.ps1` nor `scripts/install.cmd` refers to the companion. From a checkout:
+
+```bash
+bash scripts/install.sh --channel stable --non-interactive     # macOS, Ubuntu
+```
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1 -Channel stable -NonInteractive   # Windows
+```
+
+`scripts/install.cmd` is a launcher that fetches and runs the `install.ps1` published on the website.
+
+Install the companion package from the checkout (`tray` adds the tray icon; `build` adds PyInstaller):
+
+```bash
+python -m pip install "./apps/companion[tray]"
+ocade-companion install         # runs the engine installer (--channel stable|main, --dry-run to print it)
+ocade-companion pair            # prompts for the 6-digit code from the website
+```
+
+The release installer that ships the companion itself is not in this commit. The companion executable
+comes from `apps/companion/build.py`, and `scripts/releases/companion_publish.py` uploads it.
+
+## Update
+
+There is no in-app updater. Reinstall the companion package from the newer checkout, and re-run the
+engine installer (or `ocade-companion install`) to update the engine:
+
+```bash
+python -m pip install --upgrade "./apps/companion[tray]"
+```
+
+`ocade-companion install` updates the engine only. The runbook's update check (CRM-09) runs the newer
+release installer over the existing install; that installer is not part of this commit.
+
+## Uninstall
+
+In progress. This commit has no uninstall command. Until one lands, the companion has no uninstall step,
+and the machine-test runbook records uninstall (CRM-10) as NOT RUN with that reason.
+
+## Run
+
+```bash
+ocade-companion status                  # paired, kill switch, engine on PATH
+ocade-companion run --mode auto         # tray if usable, else floating bar, else headless
+ocade-companion run --mode tray         # fails loudly when pystray, Pillow or a display is missing
+ocade-companion run --mode headless     # no window; waits until stopped
+ocade-companion kill-switch on          # refuse all tasks and approvals until switched off
+```
+
+Logs go to `companion.log` in the companion folder. Secrets are redacted before they are written.
+
+## Build
+
+`apps/companion/build.py` packages the companion as a single PyInstaller executable. Install the
+`build` and `tray` extras first: without `tray`, pystray is not installed, so the executable has no
+tray backend and the LGPL notices for pystray and python-xlib are not written.
+
+```bash
+python -m pip install "./apps/companion[build,tray]"
+python apps/companion/build.py --dry-run     # print the PyInstaller command and write the notices
+python apps/companion/build.py               # build apps/companion/dist/ocade-companion
+python apps/companion/build.py --out-dir DIR # write the executable and notices to DIR instead
+```
+
+Every build also writes `licenses/` (the licence texts of the bundled LGPL packages, pystray and
+python-xlib, when installed) and `SOURCE-OFFER.txt` (where their source is obtained, and the
+companion's repository) next to the executable. A failed build writes no notices. See
+`docs/companion-dependency-licences.md` for what each dependency's licence is.
+
+## Tests
+
+```bash
+cd apps/companion
+python -m pip install -e ".[dev]"   # pytest, plus the runtime dependencies httpx and keyring
+pytest
+```
+
+The tests use a temporary HOME and `OCADE_HOME`, an in-memory keyring and a fake cloud. They never
+touch `~/.ocade` or the desktop keyring, and they start no PyInstaller build.
+
+## Platform notes
+
+- **Windows:** the engine installer is `scripts\install.ps1`. The tray build is windowed, so no console
+  opens. The token is stored in the Windows credential store through
+  `keyring`.
+- **macOS:** the tray uses pystray's macOS backend (`pystray._darwin`). The runbook's clean-machine
+  check grants Accessibility and Screen Recording in System Settings; the code does not check those
+  two permissions itself.
+- **Ubuntu desktop:** the tray uses pystray's Xorg backend (`pystray._xorg`, via python-xlib). It needs
+  `DISPLAY` or `WAYLAND_DISPLAY` set, and a StatusNotifier or AppIndicator host to show the icon. On
+  GNOME that host is the AppIndicator extension. `--mode auto` uses the tray when pystray, Pillow and a
+  display are present, else the floating bar, else headless; `--mode tray` fails loudly when they are
+  missing. Without a Secret Service, tokens go to the 0600 file fallback.

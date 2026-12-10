@@ -1,99 +1,96 @@
 # Companion dependency licences
 
-Scope: `apps/companion/pyproject.toml` at `baf5e195` (branch `claude/cool-carson-2yhcaz`).
-Covers the runtime dependencies and the `tray`, `build` and `dev` extras, with transitive
-dependencies. Windows- and macOS-only requirements are included.
+Scope: every dependency declared in `apps/companion/pyproject.toml`, plus the transitive packages that
+the companion's runtime and its build pull in. Read from the packages' installed metadata and licence
+files, not from memory.
 
-Allowed licences: MIT, BSD, Apache-2.0, ISC, PSF, MPL-2.0. Anything else is flagged.
+**How this was read (2026-12-10):** a throwaway venv outside the repository was populated from PyPI as
+environment setup, using the pyproject version ranges (`httpx`, `keyring`, `pytest`, `pystray`, `Pillow`,
+`pyinstaller`). The installed distributions' `METADATA` was read, and their licence file names were
+listed. The licence file contents were read only where this doc says so. The tests make no network calls.
+`hatchling` (the build backend) was not installed and is marked **to verify**. Versions below are the
+ones installed in that venv; the pyproject ranges are the declared policy.
 
-## Method
+"Ships" means the package's code ends up inside the companion's PyInstaller executable (`apps/companion/build.py`).
+The build bundles what the companion imports at module level and the tray hidden imports
+(`pystray._xorg`, `pystray._darwin`, `pystray._win32`), plus what those import in turn.
 
-- Clean virtualenvs on Python 3.11 (the lower bound of `requires-python`) and 3.13, each with
-  `apps/companion[tray,build,dev]` installed. The 3.11 set is a superset of 3.13, so it is the
-  union reported here.
-- Licence fields come from installed metadata (`importlib.metadata`, cross-checked with
-  `pip-licenses`). Where the metadata field was empty, the shipped LICENSE file was read.
-- Windows and macOS requirements were not installed here. Their licence fields come from the
-  wheel METADATA of the matching platform wheels.
-- Packages used only by the Python 3.11 resolution (`importlib_metadata`, `zipp`,
-  `lazy-importer`, `backports.tarfile`) are marked in the table.
+## Runtime dependencies (`[project] dependencies`)
 
-## Summary
+| Package (range) | Installed for check | Licence | Upstream | Ships in installer |
+|---|---|---|---|---|
+| `httpx>=0.28.1,<1` | 0.29.0 | BSD-3-Clause | https://github.com/encode/httpx | Yes. Imported by `__main__`, `controller`, `engine`, `pairing`, `queue`, `relay`, `supervisor`. |
+| `keyring>=25.7.0,<26` | 25.7.0 | MIT | https://github.com/jaraco/keyring | Yes. Imported by `token_store` and `controller`. |
 
-- 40 packages: 33 on Linux, plus 7 that apply only on Windows or macOS.
-- 6 flagged (see below). None is in the `httpx` path. `cffi` is pulled in on Linux through
-  `keyring`, `SecretStorage` and `cryptography`.
-- Shipped with a frozen tray build: `pystray`, `pillow`, `python-xlib` (Linux only).
-- Build-only: `pyinstaller`, `pyinstaller-hooks-contrib`.
+Transitive runtime packages of `httpx`:
 
-## Table
+| Package | Version | Licence | Upstream | Ships |
+|---|---|---|---|---|
+| httpcore | 1.0.9 | BSD-3-Clause | https://www.encode.io/httpcore | Yes (httpx imports it) |
+| h11 | 0.16.0 | MIT | https://github.com/python-hyper/h11 | Yes |
+| anyio | 4.16.0 | MIT | https://anyio.readthedocs.io | Yes |
+| idna | 3.21 | BSD-3-Clause | https://github.com/kjd/idna | Yes |
+| certifi | 2026.11.20 | MPL-2.0 (file-level copyleft) | https://github.com/certifi/python-certifi | Yes (CA bundle for TLS). **To verify** that its licence file is carried into the bundle; PyInstaller does not copy dist-info unless told to. |
 
-| # | Package | Version | Licence (as declared) | Allowed | Pulled in by | Platform |
-|---|---|---|---|---|---|---|
-| 1 | httpx | 0.29.0 | BSD-3-Clause | yes | direct (runtime) | all |
-| 2 | keyring | 25.7.0 | MIT | yes | direct (runtime) | all |
-| 3 | anyio | 4.16.0 | MIT | yes | httpx | all |
-| 4 | certifi | 2026.11.20 | MPL-2.0 | yes | httpx, httpcore | all |
-| 5 | httpcore | 1.0.9 | BSD-3-Clause | yes | httpx | all |
-| 6 | h11 | 0.16.0 | MIT | yes | httpcore | all |
-| 7 | idna | 3.21 | BSD-3-Clause | yes | httpx, anyio | all |
-| 8 | typing_extensions | 4.16.0 | PSF-2.0 | yes | anyio | all |
-| 9 | jaraco.classes | 3.4.0 | MIT (metadata empty; LICENSE read) | yes | keyring | all |
-| 10 | jaraco.context | 6.1.2 | MIT | yes | keyring | all |
-| 11 | jaraco.functools | 4.6.0 | MIT | yes | keyring | all |
-| 12 | more-itertools | 11.2.1 | MIT | yes | jaraco.classes, jaraco.functools | all |
-| 13 | backports.tarfile | 1.2.0 | MIT (metadata empty; LICENSE read) | yes | jaraco.context (Python < 3.12) | all |
-| 14 | importlib_metadata | 10.2.0 | Apache-2.0 | yes | keyring (Python < 3.12) | all |
-| 15 | zipp | 4.1.2 | MIT | yes | importlib_metadata | all |
-| 16 | lazy-importer | 0.1.0 | Apache-2.0 | yes | importlib_metadata | all |
-| 17 | jeepney | 0.9.0 | MIT | yes | keyring, SecretStorage | Linux |
-| 18 | SecretStorage | 3.5.0 | BSD-3-Clause | yes | keyring | Linux |
-| 19 | cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | yes | SecretStorage | Linux |
-| 20 | cffi | 2.1.1 | **MIT-0** | **FLAG** | cryptography | Linux |
-| 21 | pycparser | 3.12 | BSD-3-Clause | yes | cffi | Linux |
-| 22 | pystray | 0.19.5 | **LGPL-3.0** | **FLAG** | tray extra | all |
-| 23 | pillow | 13.0.0 | **MIT-CMU** | **FLAG** | tray extra (pystray) | all |
-| 24 | python-xlib | 0.33 | **LGPL-2.0-or-later** | **FLAG** | pystray | Linux |
-| 25 | six | 1.17.0 | MIT | yes | pystray, python-xlib | all |
-| 26 | pyinstaller | 6.22.3 | **GPL-2.0-or-later with bootloader exception** | **FLAG** | build extra | all |
-| 27 | pyinstaller-hooks-contrib | 2026.11 | **GPL-2.0-or-later (most hooks); Apache-2.0 (runtime hooks)** | **FLAG** | pyinstaller | all |
-| 28 | altgraph | 0.17.5 | MIT | yes | pyinstaller | all |
-| 29 | packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | yes | pytest, pyinstaller | all |
-| 30 | pefile | 2024.8.26 | MIT | yes | pyinstaller | Windows |
-| 31 | pywin32-ctypes | 0.2.3 | BSD-3-Clause | yes | keyring, pyinstaller | Windows |
-| 32 | macholib | 1.16.4 | MIT | yes | pyinstaller | macOS |
-| 33 | pyobjc-core | 13.1 | MIT | yes | pyobjc-framework-Quartz | macOS |
-| 34 | pyobjc-framework-Quartz | 13.1 | MIT | yes | pystray | macOS |
-| 35 | pyobjc-framework-Cocoa | 13.1 | MIT | yes | pyobjc-framework-Quartz | macOS |
-| 36 | pytest | 8.4.2 | MIT | yes | dev extra | all |
-| 37 | iniconfig | 2.3.1 | MIT | yes | pytest | all |
-| 38 | pluggy | 1.7.0 | MIT | yes | pytest | all |
-| 39 | Pygments | 2.21.0 | BSD-2-Clause | yes | pytest | all |
-| 40 | colorama | 0.4.6 | BSD (classifier) | yes | pytest | Windows |
+Transitive runtime packages of `keyring` on Linux (pulled by keyring's Linux requirements):
 
-## Flags
+| Package | Version | Licence | Upstream | Ships |
+|---|---|---|---|---|
+| SecretStorage | 3.5.0 | BSD-3-Clause | https://github.com/mitya57/secretstorage | **To verify.** Loaded by keyring through entry points, so PyInstaller only includes it if its import is found by static analysis. Check `apps/companion/build/pyinstaller/ocade-companion/warn-ocade-companion.txt` after a build. |
+| jeepney | 0.9.0 | MIT | https://gitlab.com/takluyver/jeepney | **To verify**, as for SecretStorage. |
+| cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | https://cryptography.io | **To verify**, as for SecretStorage (a dependency of SecretStorage). |
+| cffi, pycparser | 2.1.1, 3.12 | cffi: metadata says MIT-0 (licence file not read, to verify); pycparser: BSD-3-Clause (metadata) | https://cffi.readthedocs.io, https://github.com/eliben/pycparser | **To verify**, as for cryptography. |
+| jaraco.classes, jaraco.functools, jaraco.context | 3.4.0, 4.6.0, 6.1.2 | MIT | https://github.com/jaraco | Yes, keyring imports them. |
 
-- **pystray 0.19.5 (LGPL-3.0)**, tray extra. Weak copyleft. Bundling it in a frozen binary
-  carries LGPL obligations (source or relinkability for pystray). Needs a licence review before
-  a tray build ships.
-- **python-xlib 0.33 (LGPL-2.0-or-later)**, Linux tray only. Same obligations as pystray.
-- **pyinstaller 6.22.3 (GPL-2.0-or-later with bootloader exception)**, build only. The exception
-  covers distributing its output. Not part of the app's runtime.
-- **pyinstaller-hooks-contrib 2026.11 (GPL-2.0-or-later for most hooks, Apache-2.0 for runtime
-  hooks)**, build only. Same as pyinstaller.
-- **pillow 13.0.0 (MIT-CMU / HPND)**. Permissive, but not literally MIT. Add to the allow list
-  if approved.
-- **cffi 2.1.1 (MIT-0)**, Linux keyring path. Permissive, no attribution required. Not literally
-  MIT. Add to the allow list if approved.
+## Optional `tray` extra (bundled in the tray build)
 
-Flagged count: 6 (pystray, pillow, python-xlib, cffi, pyinstaller, pyinstaller-hooks-contrib).
+| Package (range) | Installed for check | Licence | Upstream | Ships in installer |
+|---|---|---|---|---|
+| `pystray>=0.19.5,<1` | 0.19.5 | **LGPL-3.0** (metadata `License: LGPLv3`) | https://github.com/moses-palmer/pystray | Yes. Imported lazily by `tray.py`; the build hidden-imports its backend for the target platform. Licence texts `COPYING` and `COPYING.LGPL` are copied into `licenses/`. |
+| `Pillow>=13.0.0,<14` | 13.0.0 | MIT-CMU (metadata `License-Expression`) | https://github.com/python-pillow/Pillow | Yes. Imported lazily by `tray.py` (tray icon image). Wheels bundle native libraries under their own licences; **to verify** which, from the wheel's licence files. |
 
-## Reproduce
+Transitive of `pystray` on Linux:
 
-```
-python3.11 -m venv ENV && ENV/bin/pip install "apps/companion[tray,build,dev]" pip-licenses
-ENV/bin/pip-licenses --with-urls
-```
+| Package | Version | Licence | Upstream | Ships in installer |
+|---|---|---|---|---|
+| **python-xlib** | 0.33 | **LGPL** (metadata `License: LGPLv2+`; the licence file is the LGPL-2.1 text) | https://github.com/python-xlib/python-xlib | Yes, on the Linux tray build: `pystray._xorg` imports `Xlib`. Licence file `LICENSE` is copied into `licenses/` as `python-xlib-0.33-LICENSE`. |
 
-Windows and macOS rows: `pip download --no-deps --only-binary=:all: --platform <tag>
---python-version 3.13 <package>` and read `METADATA` from the wheel.
+## Build and development only (not in the executable's code)
+
+| Package (range) | Installed for check | Licence | Upstream | Ships |
+|---|---|---|---|---|
+| `pyinstaller>=6.11,<7` | 6.22.3 | GPL-2.0-or-later with the PyInstaller bootloader exception (metadata) | https://pyinstaller.org | No, as a library. The bootloader inside the executable is covered by the exception. |
+| pyinstaller-hooks-contrib | 2026.11 | Apache-2.0 and GPL-2.0 (classifiers; licence file `LICENSE`) | https://github.com/pyinstaller/pyinstaller-hooks-contrib | No |
+| altgraph | 0.17.5 | MIT | https://altgraph.readthedocs.io | No |
+| `pytest>=8.3,<9` | 8.4.2 | MIT | https://pytest.org | No |
+| `hatchling>=1.25,<2` (build backend) | not installed | **to verify** | https://github.com/pypa/hatch | No |
+
+## Other components inside the executable
+
+- **CPython runtime** (PSF-2.0): the PyInstaller executable embeds the Python interpreter.
+  **To verify** the exact licence file to ship with the executable; none is written by `build.py` yet.
+
+## LGPL notices
+
+`pystray` (LGPL-3.0) and `python-xlib` (LGPL, licence file is LGPL-2.1) are LGPL-licensed and are
+bundled in the Linux tray build. Each build writes:
+
+- `licenses/pystray-<version>-COPYING` and `licenses/pystray-<version>-COPYING.LGPL`;
+- `licenses/python-xlib-<version>-LICENSE`;
+- `SOURCE-OFFER.txt`, naming each component, its version, its licence, its upstream source URL and the
+  companion's repository (`https://github.com/CARCC-OCADE/OCADE-AGI`).
+
+`build.py` reads the licence files from the installed distributions. If an installed LGPL package has
+no licence file, the build fails rather than ship it without its text. A package that is not installed
+is not bundled, so it gets no notice. The build machine is therefore what decides what is bundled.
+
+## Items to verify before a release
+
+1. Install `hatchling` and read its licence (not installed when this doc was written).
+2. Check `apps/companion/build/pyinstaller/ocade-companion/warn-ocade-companion.txt` after a real build to confirm which keyring
+   backend modules (SecretStorage, jeepney, cryptography) were bundled.
+3. Confirm the Pillow wheel's bundled native library licences for the target platforms.
+4. Confirm the CPython licence file to ship with the executable.
+5. Confirm that the executable carries the licence file of every bundled package, certifi and the
+   Pillow wheel's native libraries included. `build.py` writes only the LGPL texts.
+6. Re-run the metadata read after any pyproject range change.

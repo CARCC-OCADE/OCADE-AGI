@@ -4,7 +4,7 @@ Status: inventory only. Nothing was deleted, relicensed or rewritten in this pas
 
 Base: `claude/cool-carson-2yhcaz` at `baf5e195`, branch `docs/licence-inventory`.
 
-Scope: every tracked file outside `legal/upstream/` that is a LICENSE, COPYING, NOTICE, ATTRIBUTION, PASSKEY-LICENSE or OFL file, carries a licence or copyright header or attribution, or declares a licence in a SKILL.md frontmatter or a package manifest. Paths under `apps/`, `supabase/`, `plugin-catalog/` and nous/hermes-named paths were read-only for this pass (see section 6).
+Scope: every tracked file outside `legal/upstream/` that is a LICENSE, COPYING, NOTICE, ATTRIBUTION, PASSKEY-LICENSE or OFL file, carries a licence or copyright header or attribution, or declares a licence in a SKILL.md frontmatter or a package manifest. Paths under `apps/`, `supabase/`, `plugin-catalog/` and nous/hermes-named paths were read-only for this pass (see section 6). `apps/companion/` was added later and is inventoried in section 9.
 
 ## Owner classes
 
@@ -20,7 +20,7 @@ Scope: every tracked file outside `legal/upstream/` that is a LICENSE, COPYING, 
 | inherited | 18 | 23 | 0 | 147 |
 | unverified | 0 | 0 | 0 | 5 |
 
-Excluded by instruction (section 6): 3 licence files under `apps/` plus `legal/upstream/LICENSE.MIT`.
+Excluded by instruction (section 6): 3 licence files under `apps/` plus `legal/upstream/LICENSE.MIT`. `apps/companion/` has no licence files and is covered in section 9.
 
 ## 1. Licence and notice files
 
@@ -347,3 +347,31 @@ A frontmatter `license: MIT` is not treated as proof of ownership. Every licence
 | `optional-skills/web-development/page-agent/SKILL.md` | MIT | OCADE | OCADE-owned | Replace `license:` value in replacement pass (not deleted) |
 | `optional-skills/web-development/publish-site/SKILL.md` | MIT | OCADE (CARCC) | OCADE-owned | Replace `license:` value in replacement pass (not deleted) |
 | `optional-skills/web-development/scrollcraft/SKILL.md` | MIT | 'nateherkai (upstream scroll-craft), ported by OCADE' | inherited | Keep; third-party author; do not relicense |
+
+## 9. apps/companion
+
+Added with the companion docs pass. Read-only scan of `apps/companion/` at base `7d244144`: `pyproject.toml`,
+`build.py`, `companion/*.py`, `tests/*.py`, and the new `README.md`.
+
+- **Licence files:** none in `apps/companion/` (no LICENSE, COPYING or NOTICE).
+- **Headers:** none. No licence header, copyright line or SPDX identifier in any companion `.py` or `.toml` file.
+- **Manifest:** `apps/companion/pyproject.toml` has no `license` field, the same as the other manifests in section 3.
+- **Owner class of the companion code:** OCADE-owned. Action: add a `license` field to `pyproject.toml` when the new licence lands.
+
+Components that ship in the companion executable, or are needed to build it. Full versions and sources are in
+`docs/companion-dependency-licences.md`.
+
+| Component | Ships in | Licence | Owner class | Action |
+|---|---|---|---|---|
+| pystray 0.19.5 | Tray build, all platforms | LGPL-3.0 (metadata `LGPLv3`) | inherited | Keep. `build.py` copies `COPYING` and `COPYING.LGPL` to `licenses/` and writes `SOURCE-OFFER.txt`. |
+| python-xlib 0.33 | Linux tray build (pulled in by pystray) | LGPL (licence file is LGPL-2.1; metadata `LGPLv2+`) | inherited | Keep. `build.py` copies `LICENSE` to `licenses/`. |
+| httpx, httpcore, h11, anyio, idna, keyring, jaraco.*, Pillow | Executable | BSD-3-Clause, MIT, MIT-CMU | inherited | Keep the upstream licence files in the bundle (**to verify** the bundle includes them). |
+| certifi | Executable (TLS CA bundle) | MPL-2.0 (file-level copyleft) | inherited | Keep. **To verify** that the bundle carries its licence file. |
+| SecretStorage, jeepney, cryptography, cffi, pycparser | Linux keyring backends, **to verify** | BSD-3-Clause, MIT, Apache-2.0 OR BSD-3-Clause, MIT | inherited | Confirm after a build which of these are bundled. |
+| pyinstaller 6.22.3 | Build tool only | GPL-2.0-or-later with the bootloader exception | inherited | Not a library in the executable. The bootloader exception covers the embedded bootloader. |
+
+**Gap for the owner.** The onefile executable statically contains the LGPL code of pystray and python-xlib.
+The notices and source offer make the source obtainable, but the LGPL also expects the user to be able to
+replace the LGPL library. The owner should decide whether a single frozen executable meets that requirement, or
+whether the tray build should ship the LGPL libraries as separate files. This is a legal question, not a
+technical one, and this pass records it without deciding it.
