@@ -26,6 +26,9 @@ test("[auth] a new person signs up with an emailed code, then signs out and sign
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Sign in" })).toBeVisible();
 
+  // The stack's per-address mail limit is one second (patch-config.py). The second request would otherwise
+  // land inside it and be refused with a 429, which the page reports as "We could not send a code".
+  await page.waitForTimeout(1500);
   await signInWithEmailCode(page, email);
   await expectSignedIn(page);
 });
