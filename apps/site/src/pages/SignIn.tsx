@@ -60,8 +60,14 @@ export function SignIn() {
     }
     setError(null);
     setBusy(true);
-    const { error: otpError } = await supabase!.auth.signInWithOtp({ email: address });
-    setBusy(false);
+    let otpError: unknown;
+    try {
+      ({ error: otpError } = await supabase!.auth.signInWithOtp({ email: address }));
+    } catch (thrown) {
+      otpError = thrown;
+    } finally {
+      setBusy(false);
+    }
     if (otpError) {
       setError("We could not send a code. Check the address and try again.");
       return;

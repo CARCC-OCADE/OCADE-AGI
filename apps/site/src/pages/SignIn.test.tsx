@@ -85,4 +85,14 @@ describe("sign-in page", () => {
     expect(await screen.findByText("We could not send a code. Check the address and try again.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Sign in" })).toBeTruthy();
   });
+
+  it("shows a recovery message and re-enables the button when sending the code throws", async () => {
+    mock.auth.signInWithOtp.mockRejectedValue(new TypeError("network down"));
+    renderSignIn();
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "member@example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Email me a sign-in code" }));
+
+    expect(await screen.findByText("We could not send a code. Check the address and try again.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Email me a sign-in code" }) as HTMLButtonElement).disabled).toBe(false);
+  });
 });

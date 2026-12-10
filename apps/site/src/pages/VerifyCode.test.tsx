@@ -137,6 +137,23 @@ describe("email code entry", () => {
     expect(screen.queryByText("Account content")).toBeNull();
   });
 
+  it("blames the connection, not the code, when the request cannot reach the server", async () => {
+    mock.auth.verifyOtp.mockResolvedValue({ data: null, error: { status: 0, message: "fetch failed" } });
+    renderVerify();
+    submitCode("123456");
+
+    expect(await screen.findByText("We could not check your code. Check your connection and try again.")).toBeTruthy();
+  });
+
+  it("re-enables the button when verification throws instead of returning an error", async () => {
+    mock.auth.verifyOtp.mockRejectedValue(new TypeError("network down"));
+    renderVerify();
+    submitCode("123456");
+
+    expect(await screen.findByText("We could not check your code. Check your connection and try again.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Verify code" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("asks the person to wait when verification is rate limited", async () => {
     mock.auth.verifyOtp.mockResolvedValue({ data: null, error: { status: 429, message: "slow down" } });
     renderVerify();

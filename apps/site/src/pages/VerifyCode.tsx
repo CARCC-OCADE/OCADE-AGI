@@ -21,6 +21,7 @@ function stateOf(value: unknown): VerifyState | null {
 
 /** Recovery text for a failed code. Never blames the person who typed it. */
 function describeCodeFailure(status: number | undefined): string {
+  if (status === 0) return "We could not check your code. Check your connection and try again.";
   if (status === 429) return "Too many attempts for now. Wait a minute, then enter the newest code.";
   return "That code did not work. Codes expire after a few minutes. Send a new code and try again.";
 }
@@ -85,10 +86,16 @@ export function VerifyCode() {
     setError(null);
     setStatus(null);
     setBusy(true);
-    const { error: verifyError } = await supabase!.auth.verifyOtp({ email, token: code, type: "email" });
-    setBusy(false);
+    let verifyError: { status?: number } | null;
+    try {
+      ({ error: verifyError } = await supabase!.auth.verifyOtp({ email, token: code, type: "email" }));
+    } catch {
+      verifyError = { status: 0 };
+    } finally {
+      setBusy(false);
+    }
     if (verifyError) {
-      setError(describeCodeFailure((verifyError as { status?: number }).status));
+      setError(describeCodeFailure(verifyError.status));
     }
     // On success the auth listener publishes the session and the guard above navigates on.
   }
@@ -97,8 +104,14 @@ export function VerifyCode() {
     setError(null);
     setStatus(null);
     setBusy(true);
-    const { error: otpError } = await supabase!.auth.signInWithOtp({ email });
-    setBusy(false);
+    let otpError: unknown;
+    try {
+      ({ error: otpError } = await supabase!.auth.signInWithOtp({ email }));
+    } catch (thrown) {
+      otpError = thrown;
+    } finally {
+      setBusy(false);
+    }
     if (otpError) {
       setError("We could not send a new code. Wait a moment, then try again.");
       return;
