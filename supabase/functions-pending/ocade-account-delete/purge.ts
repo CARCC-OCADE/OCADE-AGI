@@ -1,13 +1,10 @@
 /**
- * Purge job STUB. Not scheduled and not deployed.
+ * The purge itself. Removes the auth user for every account whose 24 hour grace period has elapsed.
+ * Deleting the auth user cascades to the rows that reference auth.users with ON DELETE CASCADE. The
+ * cascade proof is tests-local/account_delete_cascade.test.sql. Its open exceptions are listed there.
  *
- * Removes the auth user for every account whose 24 hour grace period has elapsed. Deleting the auth
- * user cascades to the application rows that reference auth.users with ON DELETE CASCADE. Before this
- * job is scheduled, every user-owned table must be checked for that cascade. The check is not done yet.
- *
- * To deploy: a separate edge function (for example ocade-account-purge), invoked by pg_cron or the
- * platform scheduler, that builds PurgeDeps from the service role. Its listRequested reads
- * profiles.deletion_requested_at. Its deleteAuthUser calls auth.admin.deleteUser.
+ * It runs only when the handler receives a POST with the platform secret key (handler.ts, index.ts).
+ * Nothing in this folder schedules it: the caller does (README, "Purge job").
  */
 import { isPurgeDue } from "./state.ts";
 

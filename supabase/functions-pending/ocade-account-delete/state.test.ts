@@ -5,7 +5,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
-import { applyRequest, GRACE_MS, isPurgeDue, purgeAfter, refusalFor } from "./state.ts";
+import { applyRequest, GRACE_MS, isPurgeDue, isRecentAuth, purgeAfter, RECENT_AUTH_MS, refusalFor } from "./state.ts";
 import { purgeDueAccounts, type PendingAccount } from "./purge.ts";
 
 const T0 = new Date("2026-12-09T12:00:00.000Z");
@@ -41,6 +41,22 @@ describe("grace period", () => {
   test("the purge is due exactly at the boundary and after it", () => {
     assert.equal(isPurgeDue(T0, at(hours(24))), true);
     assert.equal(isPurgeDue(T0, at(hours(48))), true);
+  });
+});
+
+describe("recent sign-in window", () => {
+  test("the window is five minutes, and the constant is in code", () => {
+    assert.equal(RECENT_AUTH_MS, 5 * 60 * 1000);
+  });
+
+  test("a proof at the edge of the window is fresh, and one millisecond past it is stale", () => {
+    assert.equal(isRecentAuth(at(0), at(RECENT_AUTH_MS)), true);
+    assert.equal(isRecentAuth(at(0), at(RECENT_AUTH_MS + 1)), false);
+  });
+
+  test("a proof in the future is not fresh, and no proof is not fresh", () => {
+    assert.equal(isRecentAuth(at(1000), at(0)), false);
+    assert.equal(isRecentAuth(null, at(0)), false);
   });
 });
 

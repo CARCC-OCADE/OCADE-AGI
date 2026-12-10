@@ -10,6 +10,13 @@
 
 export const GRACE_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * A deletion request needs a sign-in or second-factor proof this recent. Fixed in code on purpose:
+ * it is a security bound, not a deployment setting. The SQL gate (ocade_recent_proof_window, 10
+ * minutes) also applies, so the stricter of the two is what a request actually meets.
+ */
+export const RECENT_AUTH_MS = 5 * 60 * 1000;
+
 export type AccountState =
   | { readonly kind: "active" }
   | { readonly kind: "deletion_requested"; readonly requestedAt: Date };
@@ -23,6 +30,18 @@ export function applyRequest(state: AccountState, now: Date): AccountState {
 
 export function purgeAfter(requestedAt: Date): Date {
   return new Date(requestedAt.getTime() + GRACE_MS);
+}
+
+/**
+ * True when the last proof is within RECENT_AUTH_MS of now, inclusive. No proof, or a proof stamped
+ * in the future, is refused, as ocade_session_last_proof_at and the SQL gate refuse it.
+ */
+export function isRecentAuth(lastProofAt: Date | null, now: Date): boolean {
+  if (lastProofAt === null) {return false;}
+
+  const age = now.getTime() - lastProofAt.getTime();
+
+  return age >= 0 && age <= RECENT_AUTH_MS;
 }
 
 /** True once the grace period has fully elapsed. Exactly at the boundary the purge is due. */

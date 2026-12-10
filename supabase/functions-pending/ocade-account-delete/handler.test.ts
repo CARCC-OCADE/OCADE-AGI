@@ -8,15 +8,20 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 import { handleAccountDelete, type DeletionDeps, type RequestOutcome } from "./handler.ts";
-import { applyRequest, purgeAfter, refusalFor, type AccountState } from "./state.ts";
+import type { PurgeReport } from "./purge.ts";
+import { applyRequest, purgeAfter, RECENT_AUTH_MS, refusalFor, type AccountState } from "./state.ts";
 
 const SITE = "https://ocade.in";
 const BASE = "https://project.example.test/functions/v1/ocade-account-delete";
+const START = "2026-12-09T12:00:00.000Z";
 const USER = "00000000-0000-4000-8000-0000000000a1";
 const OTHER = "00000000-0000-4000-8000-0000000000b2";
 const TOKEN = "fake-user-access-token-for-tests-only";
 const OTHER_TOKEN = "fake-other-access-token-for-tests-only";
+const SERVICE_KEY = "fake-platform-secret-key-for-tests-only";
+const PUBLISHABLE_KEY = "fake-platform-publishable-key-for-tests-only";
 const HOUR = 60 * 60 * 1000;
+const SECOND = 1000;
 
 interface Account {
   state: AccountState;
@@ -30,7 +35,9 @@ class MemoryAccounts {
     [OTHER, { state: { kind: "active" }, devicesRevoked: false, providerKey: true }],
   ]);
   tokens = new Map([[TOKEN, USER], [OTHER_TOKEN, OTHER]]);
-  clock = { now: new Date("2026-12-09T12:00:00.000Z") };
+  clock = { now: new Date(START) };
+  /** The sign-in proof on the caller's token. Starts fresh. Null models a token with no amr claim. */
+  lastProof: Date | null = new Date(START);
   /** Set to simulate a session without a recent second factor. */
   factorMissing = false;
   reauthNeeded = false;
@@ -38,6 +45,9 @@ class MemoryAccounts {
   failKeys = false;
   sessionsEnded: string[] = [];
   rpcCalls = 0;
+  purgeCalls = 0;
+  purgeReport: PurgeReport = { purged: 0, failed: 0, skipped: 0 };
+  purgeThrows = false;
 
   /** The request function, as the SQL performs it, with the detail the SQLSTATE would carry. */
   rpc(token: string): { date: Date } | { detail: string } {
@@ -63,8 +73,9 @@ function deps(store: MemoryAccounts): DeletionDeps {
     async verifyUser(token) {
       const userId = store.tokens.get(token);
 
-      return userId ? { userId } : null;
+      return userId ? { userId, lastProofAt: store.lastProof } : null;
     },
+    now: () => store.clock.now,
     async requestDeletion(token): Promise<RequestOutcome> {
       const result = store.rpc(token);
 
@@ -80,16 +91,24 @@ function deps(store: MemoryAccounts): DeletionDeps {
 
       if (account) {account.providerKey = false;}
     },
+    isServiceKey: (presented) => presented === SERVICE_KEY,
+    async purge() {
+      store.purgeCalls++;
+      if (store.purgeThrows) {throw new Error("list failed");}
+
+      return store.purgeReport;
+    },
   };
 }
 
-function request(method: string, options: { token?: string | null; body?: unknown; raw?: string; origin?: string | null } = {}): Request {
+function request(method: string, options: { token?: string | null; apikey?: string; body?: unknown; raw?: string; origin?: string | null } = {}): Request {
   const headers: Record<string, string> = {};
   const token = options.token === undefined ? TOKEN : options.token;
   const origin = options.origin === undefined ? SITE : options.origin;
 
   if (token) {headers.Authorization = `Bearer ${token}`;}
   if (origin) {headers.Origin = origin;}
+  if (options.apikey) {headers.apikey = options.apikey;}
   if (options.body !== undefined || options.raw !== undefined) {headers["Content-Type"] = "application/json";}
 
   return new Request(BASE, {
@@ -142,6 +161,65 @@ describe("method, origin and sign-in", () => {
     assert.equal(invalid.status, 401);
     assert.equal(store.rpcCalls, 0);
     assert.equal(store.accounts.get(USER)!.state.kind, "active");
+  });
+});
+
+describe("recent sign-in", () => {
+  test("a sign-in proof exactly five minutes old is accepted", async () => {
+    const store = new MemoryAccounts();
+
+    store.lastProof = new Date(store.clock.now.getTime() - RECENT_AUTH_MS);
+    const response = await run(store, request("POST", { body: CONFIRMED }));
+
+    assert.equal(response.status, 202);
+    assert.equal(store.accounts.get(USER)!.state.kind, "deletion_requested");
+  });
+
+  test("a sign-in proof one second older than five minutes is 403 reauthentication_required with no side effects", async () => {
+    const store = new MemoryAccounts();
+
+    store.lastProof = new Date(store.clock.now.getTime() - RECENT_AUTH_MS - SECOND);
+    const response = await run(store, request("POST", { body: CONFIRMED }));
+
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "reauthentication_required" });
+    assert.equal(store.rpcCalls, 0, "the request function is not called");
+    assert.equal(store.accounts.get(USER)!.state.kind, "active");
+    assert.equal(store.accounts.get(USER)!.providerKey, true);
+    assert.deepEqual(store.sessionsEnded, []);
+  });
+
+  test("a token with no proof claim is refused, not treated as fresh", async () => {
+    const store = new MemoryAccounts();
+
+    store.lastProof = null;
+    const response = await run(store, request("POST", { body: CONFIRMED }));
+
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "reauthentication_required" });
+    assert.equal(store.rpcCalls, 0);
+  });
+
+  test("a proof stamped after now is refused", async () => {
+    const store = new MemoryAccounts();
+
+    store.lastProof = new Date(store.clock.now.getTime() + 60 * SECOND);
+    const response = await run(store, request("POST", { body: CONFIRMED }));
+
+    assert.equal(response.status, 403);
+    assert.equal(store.rpcCalls, 0);
+  });
+
+  test("a stale proof stays stale on a retry", async () => {
+    const store = new MemoryAccounts();
+    const proof = new Date(store.clock.now.getTime());
+
+    store.lastProof = proof;
+    store.clock.now = new Date(proof.getTime() + RECENT_AUTH_MS + SECOND);
+
+    assert.equal((await run(store, request("POST", { body: CONFIRMED }))).status, 403);
+    assert.equal((await run(store, request("POST", { body: CONFIRMED }))).status, 403);
+    assert.equal(store.rpcCalls, 0);
   });
 });
 
@@ -218,6 +296,7 @@ describe("the request step", () => {
     const first = (await (await run(store, request("POST", { body: CONFIRMED }))).json()) as { deletion_requested_at: string };
 
     store.clock.now = new Date(store.clock.now.getTime() + 5 * HOUR);
+    store.lastProof = new Date(store.clock.now.getTime());
     const second = await run(store, request("POST", { body: CONFIRMED }));
     const body = (await second.json()) as { deletion_requested_at: string; purge_after: string };
 
@@ -241,7 +320,7 @@ describe("the recent second-factor gate", () => {
     assert.deepEqual(store.sessionsEnded, []);
   });
 
-  test("a stale proof is 403 reauthentication_required", async () => {
+  test("a stale proof from the request function is 403 reauthentication_required", async () => {
     const store = new MemoryAccounts();
 
     store.reauthNeeded = true;
@@ -292,6 +371,7 @@ describe("retry after a partial failure", () => {
 
     store.failSessions = false;
     store.clock.now = new Date(store.clock.now.getTime() + HOUR);
+    store.lastProof = new Date(store.clock.now.getTime());
     const retried = await run(store, request("POST", { body: CONFIRMED }));
     const body = (await retried.json()) as { deletion_requested_at: string };
 
@@ -325,5 +405,68 @@ describe("retry after a partial failure", () => {
     assert.equal(text.includes(TOKEN), false);
     assert.equal(text.includes(USER), false);
     assert.equal(text.includes("provider key delete failed"), false);
+  });
+});
+
+describe("the purge route", () => {
+  test("the platform secret key runs the purge and returns the counts, without touching any user", async () => {
+    const store = new MemoryAccounts();
+
+    store.purgeReport = { purged: 2, failed: 0, skipped: 1 };
+    const response = await run(store, request("POST", { token: null, origin: null, apikey: SERVICE_KEY }));
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: "purge_complete", purged: 2, failed: 0, skipped: 1 });
+    assert.equal(store.purgeCalls, 1);
+    assert.equal(store.rpcCalls, 0);
+    assert.deepEqual(store.sessionsEnded, []);
+  });
+
+  test("a failed deletion is 500 purge_incomplete with the counts, so the scheduler alerts and the account stays due", async () => {
+    const store = new MemoryAccounts();
+
+    store.purgeReport = { purged: 1, failed: 1, skipped: 0 };
+    const response = await run(store, request("POST", { token: null, origin: null, apikey: SERVICE_KEY }));
+
+    assert.equal(response.status, 500);
+    assert.deepEqual(await response.json(), { error: "purge_incomplete", purged: 1, failed: 1, skipped: 0 });
+  });
+
+  test("a purge that cannot list accounts is 500 purge_failed, with no detail", async () => {
+    const store = new MemoryAccounts();
+
+    store.purgeThrows = true;
+    const response = await run(store, request("POST", { token: null, origin: null, apikey: SERVICE_KEY }));
+    const text = await response.text();
+
+    assert.equal(response.status, 500);
+    assert.deepEqual(JSON.parse(text), { error: "purge_failed" });
+    assert.equal(text.includes("list failed"), false, "the thrown message is not returned");
+  });
+
+  test("a wrong or publishable key is not the purge caller: with no user token it is 401 and nothing is purged", async () => {
+    const store = new MemoryAccounts();
+    const response = await run(store, request("POST", { token: null, apikey: PUBLISHABLE_KEY, body: CONFIRMED }));
+
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: "unauthenticated" });
+    assert.equal(store.purgeCalls, 0);
+  });
+
+  test("an empty apikey header is not the purge caller", async () => {
+    const store = new MemoryAccounts();
+    const req = new Request(BASE, { method: "POST", headers: { apikey: "", Origin: SITE } });
+    const response = await run(store, req);
+
+    assert.equal(response.status, 401);
+    assert.equal(store.purgeCalls, 0);
+  });
+
+  test("the purge route is POST only", async () => {
+    const store = new MemoryAccounts();
+    const response = await run(store, request("GET", { token: null, origin: null, apikey: SERVICE_KEY }));
+
+    assert.equal(response.status, 405);
+    assert.equal(store.purgeCalls, 0);
   });
 });
