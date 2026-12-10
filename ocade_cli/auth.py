@@ -1619,6 +1619,9 @@ def resolve_provider(
     """
     normalized = (requested or "auto").strip().lower()
     normalized = _plugin_aliases().get(normalized, normalized)
+    if normalized == "nous":  # legacy id of CARCC: same reading as providers.normalize_provider
+        from ocade_cli.providers import normalize_provider
+        normalized = normalize_provider(normalized)
 
     if normalized in ("openrouter", "custom") or _registry_lookup(normalized) is not None:
         return normalized
