@@ -7,9 +7,11 @@ import { ConnectComputer } from "./pages/ConnectComputer";
 import { Landing } from "./pages/Landing";
 import { NotFound } from "./pages/NotFound";
 import { ResetPasswordRequest, ResetPasswordUpdate } from "./pages/ResetPassword";
+import { Privacy } from "./pages/Privacy";
 import { SignIn } from "./pages/SignIn";
 import { Settings } from "./pages/Settings";
 import { TaskPage } from "./pages/Task";
+import { Terms } from "./pages/Terms";
 import { VerifyCode } from "./pages/VerifyCode";
 
 /**
@@ -27,6 +29,8 @@ const router = createBrowserRouter([
       { path: "reset-password", element: <ResetPasswordRequest /> },
       // The reset email links here; the redirect target must also be on the Supabase allow-list.
       { path: "reset-password/update", element: <ResetPasswordUpdate /> },
+      { path: "privacy", element: <Privacy /> },
+      { path: "terms", element: <Terms /> },
       { path: "sign-in", element: <SignIn /> },
       { path: "account-settings", element: <RequireAuth><Account /></RequireAuth> },
       { path: "connect", element: <RequireAuth><ConnectComputer /></RequireAuth> },

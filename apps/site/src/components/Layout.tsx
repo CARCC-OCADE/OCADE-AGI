@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
+import { Footer } from "./Footer";
 
 export function Layout() {
   const { session } = useAuth();
@@ -32,6 +33,7 @@ export function Layout() {
       <main id="main" className="site-main" tabIndex={-1}>
         <Outlet />
       </main>
+      <Footer />
     </>
   );
 }

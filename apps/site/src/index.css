@@ -462,3 +462,28 @@ input[type="radio"] {
 .skip-link:focus {
   transform: none;
 }
+
+/* Footer with the legal links. Sits below the page content on every route. */
+.site-footer {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+/* Legal pages: the draft notice is bordered, not coloured, so it reads as status, not error. */
+.legal {
+  line-height: var(--leading);
+}
+
+.legal h2 {
+  font-size: var(--text-lg);
+  margin-top: var(--space-5);
+}
+
+.draft-notice {
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--fg);
+  border-radius: var(--radius);
+  font-weight: 700;
+}
