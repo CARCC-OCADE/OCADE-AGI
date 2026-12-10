@@ -45,7 +45,7 @@ create temp table purge_exceptions (
 
 insert into purge_exceptions (table_name, column_name, expected_action, blocks_purge, reason) values
   ('public.compliance_audit_log', 'user_id', 'n', false, 'Compliance audit rows outlive the account. The user link is cleared.'),
-  ('public.ocade_entitlement_grants', 'granted_by', 'r', true, 'OPEN BLOCKER: a grant made by this user is RESTRICT. Reassign or clear the grant before the purge can delete this user.'),
+  ('public.ocade_entitlement_grants', 'granted_by', 'n', false, 'Entitlement history keeps the grant. The granter link is cleared (migration 20261210000800).'),
   ('public.ocade_entitlement_grants', 'revoked_by', 'n', false, 'Entitlement history keeps the grant. The revoker link is cleared.'),
   ('public.ocade_service_controls', 'changed_by', 'n', false, 'Service control state keeps its value. The staff link is cleared.'),
   ('public.ocade_service_control_events', 'changed_by', 'n', false, 'Service control audit events keep their record. The actor link is cleared.'),

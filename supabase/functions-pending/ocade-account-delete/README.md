@@ -131,7 +131,7 @@ an open blocker remains.
 Last run (scratch PostgreSQL 16, rebuilt from the repo alone): 48 public foreign keys to `auth.users`. Of these, 37
 cascade, 10 are `SET NULL` audit and actor links, and 1 is an open blocker (`RESTRICT`):
 
-- **Open blocker:** `ocade_entitlement_grants.granted_by` is `ON DELETE RESTRICT`. Deleting an admin who granted an
+- **Fixed by pending migration `20261210000800_entitlement_grants_granted_by_set_null` (apply it before the purge):** `ocade_entitlement_grants.granted_by` was `ON DELETE RESTRICT`. Deleting an admin who granted an
   entitlement fails with a foreign-key violation. This was confirmed on the scratch database. Change the key to
   `SET NULL`, or reassign those grants, before scheduling the purge.
 
