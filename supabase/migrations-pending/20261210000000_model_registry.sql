@@ -242,18 +242,20 @@ grant execute on function public.ocade_revoke_registry_provider_key(uuid, uuid) 
 grant execute on function public.ocade_mark_registry_provider_key_invalid(uuid, uuid) to service_role;
 
 -- ---------------------------------------------------------------------------
--- Usage permits. One call checks the window and charges it in one statement, so two
--- concurrent requests cannot both pass a cap that only one fits under. The companion calls
--- it before the first managed upstream attempt of a candidate, refunds it if that candidate
--- does not produce a 200, and keeps the charge when it does. BYOK requests never call it.
--- p_enforce false (an account flagged unlimited) records the use without refusing it.
+-- Usage permits. One RPC call reads the account's unlimited flag, checks the window and
+-- charges it, in one statement for the charge, so two concurrent requests cannot both pass a
+-- cap that only one fits under, and the companion makes no separate flag read it could act on
+-- stale. The companion calls it before the first managed upstream attempt of a candidate,
+-- refunds it if that candidate does not produce a 200, and keeps the charge when it does.
+-- BYOK requests never call it. An account that public.ocade_account_unlimited lists (the
+-- deployed function) is charged but never refused. If that function is missing or fails, the
+-- grant raises and the companion answers 503 before any managed key is used.
 -- A crash between the grant and the refund leaves that one use charged: the one known overcharge.
 -- ---------------------------------------------------------------------------
 
 create function public.ocade_registry_grant_permit(
   p_user_id uuid,
   p_model_id uuid,
-  p_enforce boolean,
   p_cost_hundredths bigint
 )
 -- Output names differ from the table's column names: the ON CONFLICT target uses window_start.
@@ -278,7 +280,7 @@ begin
   end if;
 
   v_start := date_bin(make_interval(secs => v_seconds), statement_timestamp(), timestamptz '2000-01-01 00:00:00+00');
-  if not p_enforce then v_limit := null; end if;
+  if exists (select 1 from public.ocade_account_unlimited(p_user_id)) then v_limit := null; end if;
 
   if v_limit is not null and p_cost_hundredths > v_limit then
     return query select false, v_start;
@@ -311,8 +313,8 @@ language sql security invoker set search_path = '' as $$
      and window_start = p_window_start;
 $$;
 
-revoke all on function public.ocade_registry_grant_permit(uuid, uuid, boolean, bigint) from public, anon, authenticated;
+revoke all on function public.ocade_registry_grant_permit(uuid, uuid, bigint) from public, anon, authenticated;
 revoke all on function public.ocade_registry_refund_permit(uuid, uuid, timestamptz, bigint) from public, anon, authenticated;
 
-grant execute on function public.ocade_registry_grant_permit(uuid, uuid, boolean, bigint) to service_role;
+grant execute on function public.ocade_registry_grant_permit(uuid, uuid, bigint) to service_role;
 grant execute on function public.ocade_registry_refund_permit(uuid, uuid, timestamptz, bigint) to service_role;

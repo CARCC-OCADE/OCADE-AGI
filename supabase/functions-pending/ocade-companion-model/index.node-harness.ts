@@ -17,6 +17,7 @@ const MANAGED_PRIMARY = "FAKE-INDEX-MANAGED-PRIMARY-0001";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const DEVICE_ID = "22222222-2222-4222-8222-222222222222";
 const GOOD_TOKEN = "FAKE-INDEX-ACCESS-TOKEN-0001";
+const BYOK_KEY = "FAKE-INDEX-BYOK-CUSTOMER-KEY-0001";
 const ENDPOINT = "https://edge.fake.test/functions/v1/ocade-companion-model/v1/chat/completions";
 
 const ENV: Record<string, string> = {
@@ -29,6 +30,10 @@ const ENV: Record<string, string> = {
 const calls: { url: string; headers: Record<string, string>; body: string }[] = [];
 const logs: string[] = [];
 let served: ((request: Request) => Promise<Response>) | null = null;
+/** The user's saved customer key for provider A, as ocade_read_registry_provider_key returns it. */
+let savedKey: { key_status: string; api_key: string | null } | null = null;
+/** The status provider A answers with. */
+let upstreamStatus = 200;
 
 (globalThis as Record<string, unknown>).Deno = {
   env: { get: (name: string) => ENV[name] },
@@ -60,12 +65,13 @@ globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
   }
   if (url.startsWith(`${SUPABASE_URL}/rest/v1/rpc/`)) {
     const name = url.slice(`${SUPABASE_URL}/rest/v1/rpc/`.length);
-    if (name === "ocade_read_registry_provider_key") {return Response.json([]);}
-    if (name === "ocade_account_unlimited") {return Response.json([]);}
+    if (name === "ocade_read_registry_provider_key") {return Response.json(savedKey === null ? [] : [savedKey]);}
     if (name === "ocade_registry_grant_permit") {return Response.json([{ is_granted: true, granted_window_start: "2026-12-09T00:00:00.000Z" }]);}
-    return Response.json(null);
+    if (name === "ocade_mark_registry_provider_key_invalid") {return Response.json(true);}
+    return new Response("unknown rpc", { status: 404 });
   }
   if (url.startsWith("https://provider-a.fake.test/")) {
+    if (upstreamStatus !== 200) {return Response.json({ error: { message: "fake upstream failure" } }, { status: upstreamStatus });}
     return Response.json({
       id: "chatcmpl-index-1",
       object: "chat.completion",
@@ -82,6 +88,16 @@ before(async () => {
   register("./npm-stub.node-hooks.mjs", import.meta.url);
   await import("./index.ts");
 });
+
+function rpcNamesSince(start: number): string[] {
+  return calls.slice(start)
+    .filter((c) => c.url.startsWith(`${SUPABASE_URL}/rest/v1/rpc/`))
+    .map((c) => c.url.slice(`${SUPABASE_URL}/rest/v1/rpc/`.length));
+}
+
+function upstreamSince(start: number) {
+  return calls.slice(start).filter((c) => c.url.startsWith("https://provider-a.fake.test/"));
+}
 
 function chat(token: string | null = GOOD_TOKEN): Request {
   const headers: Record<string, string> = { "content-type": "application/json", "x-ocade-device-id": DEVICE_ID };
@@ -128,5 +144,62 @@ describe("index.ts wiring under the Deno shim", () => {
       assert.equal(visible.includes(secret), false);
     }
     assert.equal(logs.some((line) => line.includes(MANAGED_PRIMARY)), false);
+  });
+
+  test("a managed request charges the allowance in exactly one RPC call, with no enforcement flag", async () => {
+    const start = calls.length;
+    const response = await served!(chat());
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(rpcNamesSince(start), ["ocade_read_registry_provider_key", "ocade_registry_grant_permit"]);
+    const grant = calls.slice(start).find((c) => c.url.endsWith("/rpc/ocade_registry_grant_permit"));
+    assert.deepEqual(Object.keys(JSON.parse(grant!.body)).sort(), ["p_cost_hundredths", "p_model_id", "p_user_id"]);
+  });
+});
+
+describe("index.ts BYOK routing under the Deno shim", () => {
+  test("a saved customer key routes to BYOK: the customer key is sent and no allowance RPC runs", async () => {
+    savedKey = { key_status: "active", api_key: BYOK_KEY };
+    upstreamStatus = 200;
+    const start = calls.length;
+    const response = await served!(chat());
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(upstreamSince(start).map((c) => c.headers.authorization), [`Bearer ${BYOK_KEY}`]);
+    assert.deepEqual(rpcNamesSince(start), ["ocade_read_registry_provider_key"]);
+  });
+
+  const errorCases = [
+    { status: 401, code: "BYOK_KEY_REJECTED", http: 401 },
+    { status: 429, code: "BYOK_PROVIDER_QUOTA", http: 429 },
+    { status: 503, code: "BYOK_PROVIDER_UNAVAILABLE", http: 503 },
+  ];
+
+  for (const { status, code, http } of errorCases) {
+    test(`a customer-key upstream ${status} answers ${http} ${code} and never uses the managed key`, async () => {
+      savedKey = { key_status: "active", api_key: BYOK_KEY };
+      upstreamStatus = status;
+      const start = calls.length;
+      const response = await served!(chat());
+      const text = await response.text();
+
+      assert.equal(response.status, http);
+      assert.equal(JSON.parse(text).error.code, code);
+      assert.deepEqual(upstreamSince(start).map((c) => c.headers.authorization), [`Bearer ${BYOK_KEY}`]);
+      assert.equal(rpcNamesSince(start).includes("ocade_registry_grant_permit"), false);
+      assert.equal(text.includes(BYOK_KEY), false);
+      assert.equal(logs.some((line) => line.includes(BYOK_KEY)), false);
+    });
+  }
+
+  test("with no saved key the request routes back to the managed slot", async () => {
+    savedKey = null;
+    upstreamStatus = 200;
+    const start = calls.length;
+    const response = await served!(chat());
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(upstreamSince(start).map((c) => c.headers.authorization), [`Bearer ${MANAGED_PRIMARY}`]);
+    assert.ok(rpcNamesSince(start).includes("ocade_registry_grant_permit"));
   });
 });

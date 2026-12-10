@@ -100,8 +100,6 @@ export interface Scope {
   readonly exhausted: Set<string>;
   allowanceBlocked: boolean;
   quotaSeen: boolean;
-  /** The account's unlimited flag, read at most once per request. */
-  unlimited: Promise<boolean> | null;
 }
 
 /** Company keys: the env secrets named <prefix>_PRIMARY / _SECONDARY / _TERTIARY, only those that are set. */
@@ -155,22 +153,14 @@ export function createRouting(deps: RoutingDeps): {
     return new Map(reads.filter((entry): entry is readonly [string, CustomerKey] => entry !== null));
   }
 
-  /** The account's unlimited flag, read once per request, when the first managed permit is needed. */
-  function accountUnlimited(userId: string, scope: Scope): Promise<boolean> {
-    scope.unlimited ??= service.rpc("ocade_account_unlimited", { target_user: userId }).then(
-      (rows) => Array.isArray(rows) && rows.length > 0,
-    );
-
-    return scope.unlimited;
-  }
-
-  /** One permit per managed candidate: the check and the charge happen in one statement on the service side. */
-  async function grantPermit(userId: string, candidate: Candidate, scope: Scope): Promise<Permit | null> {
-    const enforce = !(await accountUnlimited(userId, scope));
+  /**
+   * One permit per managed candidate, in one RPC call: the service side reads the account's
+   * unlimited flag, checks the window and charges it. The companion sends no enforcement flag.
+   */
+  async function grantPermit(userId: string, candidate: Candidate): Promise<Permit | null> {
     const rows = await service.rpc("ocade_registry_grant_permit", {
       p_user_id: userId,
       p_model_id: candidate.id,
-      p_enforce: enforce,
       p_cost_hundredths: USE_COST_HUNDREDTHS,
     });
     const row = Array.isArray(rows) ? rows[0] : undefined;
@@ -301,7 +291,7 @@ export function createRouting(deps: RoutingDeps): {
       const slot: KeySlot = { ...material, managed: true };
 
       if (held.permit === null) {
-        held.permit = await grantPermit(userId, candidate, scope);
+        held.permit = await grantPermit(userId, candidate);
         if (held.permit === null) {return { kind: "allowance" };}
       }
 
@@ -348,7 +338,7 @@ export function createRouting(deps: RoutingDeps): {
     candidates: readonly Candidate[],
     keys: ReadonlyMap<string, CustomerKey>,
   ): Promise<Response> {
-    const scope: Scope = { exhausted: new Set<string>(), allowanceBlocked: false, quotaSeen: false, unlimited: null };
+    const scope: Scope = { exhausted: new Set<string>(), allowanceBlocked: false, quotaSeen: false };
 
     for (const candidate of candidates) {
       if (scope.exhausted.has(candidate.provider.id)) {continue;}

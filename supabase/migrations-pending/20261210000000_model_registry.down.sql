@@ -6,7 +6,7 @@
 delete from public.ai_provider_keys;
 
 drop function if exists public.ocade_registry_refund_permit(uuid, uuid, timestamptz, bigint);
-drop function if exists public.ocade_registry_grant_permit(uuid, uuid, boolean, bigint);
+drop function if exists public.ocade_registry_grant_permit(uuid, uuid, bigint);
 
 drop trigger if exists ai_provider_keys_cleanup_secret on public.ai_provider_keys;
 drop function if exists public.ocade_cleanup_registry_key_secret();

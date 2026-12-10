@@ -96,6 +96,8 @@ interface World {
   ledger: Record<string, number>;
   /** Per-model cap in hundredths of a use, by model row id. Absent means no cap. */
   limits: Record<string, number>;
+  /** Users the deployed ocade_account_unlimited lists. The grant RPC reads this itself. */
+  unlimitedUsers: Set<string>;
   /** RPC names that fail with a 500 from PostgREST. */
   rpcFailures: Set<string>;
   models: unknown[];
@@ -105,11 +107,15 @@ interface World {
   env: Record<string, string>;
 }
 
-/** Mirrors ocade_registry_grant_permit: check and charge in one step, never past the limit. */
+/**
+ * Mirrors ocade_registry_grant_permit: one call reads the account's unlimited flag, checks the
+ * window and charges it, never past the limit. It refuses an argument the SQL does not take.
+ */
 function grantPermit(world: World, body: Record<string, unknown>): unknown {
+  assert.deepEqual(Object.keys(body).sort(), ["p_cost_hundredths", "p_model_id", "p_user_id"]);
   const modelId = String(body.p_model_id);
   const cost = Number(body.p_cost_hundredths);
-  const limit = body.p_enforce === true ? world.limits[modelId] ?? null : null;
+  const limit = world.unlimitedUsers.has(String(body.p_user_id)) ? null : world.limits[modelId] ?? null;
   const key = ledgerKey(body);
   const used = world.ledger[key] ?? 0;
 
@@ -142,7 +148,6 @@ function newWorld(): World {
     logs: [],
     rpc: {
       ocade_read_provider_key: () => null,
-      ocade_account_unlimited: () => [],
       ocade_read_registry_provider_key: (body) => {
         const id = String(body.p_provider_id);
 
@@ -166,6 +171,7 @@ function newWorld(): World {
     invalidated: [],
     ledger: {},
     limits: { "row-model-a": 10_000, "row-model-b": 10_000 },
+    unlimitedUsers: new Set(),
     rpcFailures: new Set(),
     models: MODELS,
     devices: [{ id: DEVICE_ID }],
@@ -474,15 +480,35 @@ describe("commercial allowance: permit and charge", () => {
     assert.equal(rpcCalls(world, "ocade_registry_refund_permit").length, 0);
   });
 
-  test("the permit asks for one use (100 hundredths) with enforcement, and names no limit", async () => {
+  test("the permit asks for one use (100 hundredths), and names no limit and no enforcement flag", async () => {
     const world = newWorld();
     await makeHandler(world)(chatRequest());
     const [grant] = rpcCalls(world, "ocade_registry_grant_permit");
 
     assert.equal(rpcCalls(world, "ocade_registry_grant_permit").length, 1);
-    assert.deepEqual(Object.keys(JSON.parse(grant.body)).sort(), ["p_cost_hundredths", "p_enforce", "p_model_id", "p_user_id"]);
+    assert.deepEqual(Object.keys(JSON.parse(grant.body)).sort(), ["p_cost_hundredths", "p_model_id", "p_user_id"]);
     assert.equal(JSON.parse(grant.body).p_cost_hundredths, 100);
-    assert.equal(JSON.parse(grant.body).p_enforce, true);
+  });
+
+  test("a served managed request makes exactly one allowance RPC call: the grant, nothing before it", async () => {
+    const world = newWorld();
+    const response = await makeHandler(world)(chatRequest());
+    const rpcNames = world.calls
+      .filter((c) => c.url.startsWith(`${SUPABASE_URL}/rest/v1/rpc/`))
+      .map((c) => c.url.slice(`${SUPABASE_URL}/rest/v1/rpc/`.length))
+      .filter((name) => name !== "ocade_read_registry_provider_key");
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(rpcNames, ["ocade_registry_grant_permit"]);
+  });
+
+  test("the grant is called before the managed key is sent upstream", async () => {
+    const world = newWorld();
+    await makeHandler(world)(chatRequest());
+    const grantAt = world.calls.findIndex((c) => c.url.endsWith("/rpc/ocade_registry_grant_permit"));
+    const upstreamAt = world.calls.findIndex((c) => c.url.startsWith("https://provider-"));
+
+    assert.ok(grantAt >= 0 && upstreamAt > grantAt);
   });
 
   test("two key slots for one request are one permit, one charge", async () => {
@@ -568,14 +594,14 @@ describe("commercial allowance: permit and charge", () => {
 
   test("an account flagged unlimited is served past its cap, and the ledger still records the use", async () => {
     const world = newWorld();
-    world.rpc.ocade_account_unlimited = () => [{ user_id: USER_ID }];
+    world.unlimitedUsers.add(USER_ID);
     world.limits["row-model-a"] = 100;
     world.ledger[A_LEDGER] = 100;
     const response = await makeHandler(world)(chatRequest());
 
     assert.equal(response.status, 200);
     assert.equal(world.ledger[A_LEDGER], 200);
-    assert.equal(JSON.parse(rpcCalls(world, "ocade_registry_grant_permit")[0].body).p_enforce, false);
+    assert.equal(rpcCalls(world, "ocade_registry_grant_permit").length, 1);
   });
 
   test("a failed permit RPC fails closed: 503 and no managed upstream call", async () => {
