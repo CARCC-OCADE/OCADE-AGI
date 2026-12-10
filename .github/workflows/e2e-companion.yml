@@ -46,13 +46,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            suite: full
-          - os: windows-latest
-            suite: simple
-          - os: macos-latest
-            suite: simple
+        # A scenario run is Linux only (cost); the default suite covers all three systems.
+        include: ${{ fromJSON(github.event.inputs.scenario != '' && '[{"os":"ubuntu-latest","suite":"full"}]' || '[{"os":"ubuntu-latest","suite":"full"},{"os":"windows-latest","suite":"simple"},{"os":"macos-latest","suite":"simple"}]') }}
     env:
       GEMINI_MODEL: ${{ inputs.gemini_model || 'gemini-3.1-flash-lite-preview' }}
       MAX_GEMINI_CALLS: ${{ inputs.max_gemini_calls || '30' }}
