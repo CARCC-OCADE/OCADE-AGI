@@ -51,7 +51,7 @@ jobs:
   # PR code: secret-free build + smoke per arch.
   build:
     if: >-
-      github.repository == 'Carcc/ocade-agent' &&
+      github.repository == 'CARCC-OCADE/OCADE-AGI' &&
       (github.event_name != 'workflow_run' ||
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
