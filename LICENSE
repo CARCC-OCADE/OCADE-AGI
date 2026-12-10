@@ -1,29 +1,30 @@
-OCADE PROPRIETARY LICENSE
+OCADE PROPRIETARY NOTICE
 
-Copyright © 2026 CARCC. All Rights Reserved.
+Copyright (c) 2026 [OWNER LEGAL NAME, TO CONFIRM] / CARCC. All rights reserved.
 
-1. Ownership and scope
-This license applies only to original OCADE and CARCC intellectual property
-exclusively owned by HAANS ANTONI, as expressly identified in PROPRIETARY_SCOPE.md.
-CARCC is the owning organization identity for OCADE; this notice does not assert
-a transfer of HAANS ANTONI's rights. No rights in inherited or third-party work
-are claimed by this license.
+1. **Scope.** This notice applies only to original OCADE material that the rights holder exclusively owns and that is identified in `PROPRIETARY_SCOPE.md`. It does not apply to any inherited or third-party component listed in section 4.
 
-2. Restrictions
-Except with the rights holder's prior written authorization, no person may copy,
-modify, redistribute, sublicense, resell, publish, commercially exploit, or make
-derivative works of the proprietary material. No permission is granted by mere
-possession, access, or availability of the repository. Statutory rights that
-cannot lawfully be excluded remain unaffected.
+2. **Reservation of rights.** All rights are reserved. No licence is granted to copy, modify, merge, publish, distribute, sublicense, sell, or make derivative works of the proprietary material, except as granted in a written agreement signed by the rights holder. Possession, access, cloning, or availability of the repository grants no permission.
 
-3. Inherited and third-party material
-Inherited open-source components remain governed by their original licenses,
-including legal/upstream/LICENSE.MIT and applicable component notices. Their
-existing permissions, ownership, and attribution requirements are not revoked
-or restricted by this license. The repository as a whole is not exclusively
-proprietary. Unclear provenance is not treated as exclusive ownership.
+3. **Statutory rights.** Nothing in this notice removes rights that cannot lawfully be excluded.
 
-4. Disclaimer
-To the extent permitted by law, proprietary material is supplied AS IS, without
-warranties of merchantability, fitness for a purpose, or noninfringement. The
-rights holder is not liable for losses arising from its use.
+4. **Inherited and third-party components.** The components below keep their own licences. This notice does not relicense, restrict, or revoke them.
+
+   - Core MIT licence (Nous Research, 2025): `legal/upstream/LICENSE.MIT`. This is the only file currently in `legal/upstream/`.
+   - `plugins/security-guidance/`: Apache License 2.0. See `plugins/security-guidance/LICENSE` and `plugins/security-guidance/NOTICE`.
+   - `plugins/ocade-achievements/`: MIT. See `plugins/ocade-achievements/LICENSE`.
+   - `scripts/whatsapp-bridge/`: MIT, adapted from Baileys. See `scripts/whatsapp-bridge/PASSKEY-LICENSE`.
+   - `apps/desktop/src/plugins/ocade-bots/`: MIT. See `apps/desktop/src/plugins/ocade-bots/LICENSE`.
+   - `apps/desktop/src/fonts/`: SIL Open Font License 1.1. See `MonaSans-OFL.txt` and `Oswald-OFL.txt` in that folder.
+   - `optional-skills/research/research-paper-writing/templates/`: LaTeX Project Public License.
+   - `skills/` and `optional-skills/`: each bundled skill keeps the licence and author named in its own `LICENSE` file or `SKILL.md` frontmatter. See `docs/licence-inventory.md`, sections 1 and 8.
+   - `tests/agent/` pool test files: header names Nous Research under Apache 2.0. Pending owner resolution against the MIT text above.
+   - `ui-tui/packages/ocade-ink`: suspected derivative of Ink and Yoga (MIT). Attribution pending.
+
+   Note: `legal/upstream/` holds only the core MIT licence. Texts for the other components are at the in-tree paths above, not in `legal/upstream/`.
+
+5. **Disclaimer.** To the extent permitted by law, the proprietary material is supplied AS IS, without warranties of merchantability, fitness for a particular purpose, or non-infringement.
+
+6. **Limitation.** To the extent permitted by law, the rights holder is not liable for losses arising from use of the proprietary material.
+
+7. **Governing law and contact.** [OWNER TO SPECIFY]
