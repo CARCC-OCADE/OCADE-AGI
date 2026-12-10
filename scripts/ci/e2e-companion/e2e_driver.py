@@ -309,13 +309,26 @@ class Run:
         # The companion answers an approval with `once`, so a destructive command the engine asked about ran.
         assert not (ws / "scratch").exists(), "scratch dir still exists: the approval was not answered with once"
 
+    def prepare_reference(self, name: str) -> None:
+        """No Gemini key: the tiny engine runs the scenario's reference program as the agent. Must run
+        before the companion starts, because the engine child inherits this environment."""
+        spec = json.loads((Path(__file__).with_name("scenarios.json")).read_text(encoding="utf-8"))[name]
+        ws = self.workspace / f"scn-{name}"
+        ws.mkdir(exist_ok=True)
+        program = self.tmp / f"reference-{name}.py"
+        program.write_text(spec["reference"].replace("{ws}", str(ws)), encoding="utf-8")
+        os.environ["TINY_REFERENCE"] = str(program)
+        os.environ["TINY_REFERENCE_CWD"] = str(ws)
+
     def task_scenario(self, name: str) -> None:
-        """One catalog scenario (scenarios.json): run its prompt on the real engine and check the files."""
+        """One catalog scenario (scenarios.json): run its prompt (Gemini) or its reference program (tiny
+        engine) and check the files."""
         catalog = json.loads((Path(__file__).with_name("scenarios.json")).read_text(encoding="utf-8"))
         spec = catalog[name]
         ws = self.workspace / f"scn-{name}"
-        ws.mkdir()
-        tid = self.add_task(spec["prompt"].replace("{ws}", str(ws)))
+        ws.mkdir(exist_ok=True)
+        prompt = spec["prompt"].replace("{ws}", str(ws))
+        tid = self.add_task(prompt if self.gemini else prompt + "\nTINY_REFERENCE_RUN")
         row = self.wait_task(tid, {"completed", "failed"}, self.args.task_timeout)
         assert row["status"] == "completed", row
         for rel, needles in spec.get("files", {}).items():
@@ -477,13 +490,15 @@ def main() -> int:
         with step("pair against the stub server"):
             run.pair()
         with step("start the companion and wait for the engine"):
+            if args.scenario and not run.gemini:
+                run.prepare_reference(args.scenario)
             run.start_companion()
             run.screenshot("running")
         if run.proc is not None and run.proc.poll() is None:
             with step("task: capability off the allowlist is denied"):
                 run.task_capability_denied()
-            if run.gemini and args.scenario:
-                with step(f"scenario {args.scenario} (real engine)"):
+            if args.scenario:
+                with step(f"scenario {args.scenario} ({'real engine' if run.gemini else 'reference program, tiny engine'})"):
                     run.task_scenario(args.scenario)
             elif run.gemini and args.suite == "full":
                 with step("task a: multi-step file edit (real engine)"):

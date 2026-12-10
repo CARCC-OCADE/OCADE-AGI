@@ -11,12 +11,16 @@ Routes, as ``companion.engine.EngineClient`` uses them (Bearer auth on all but /
 
 The prompt picks the behaviour: contains NEEDS_APPROVAL -> emits ``approval.request`` and waits for the
 answer (``once`` completes, anything else fails the run); contains SLOW -> runs until stopped;
-otherwise completes at once.
+contains TINY_REFERENCE_RUN -> runs the program named by TINY_REFERENCE in TINY_REFERENCE_CWD (a scenario's
+reference solution, see scenarios.json) and completes or fails with its exit code; otherwise completes at once.
 """
 
 import argparse
 import json
+import os
 import secrets
+import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -24,6 +28,7 @@ from urllib.parse import urlsplit
 
 APPROVAL_WAIT_SECONDS = 60.0
 SLOW_MAX_SECONDS = 120.0
+REFERENCE_TIMEOUT_SECONDS = 240.0
 
 
 class Run:
@@ -64,7 +69,22 @@ class Run:
                 self.cond.wait_for(lambda: self.stopped, timeout=SLOW_MAX_SECONDS)
             if self.stopped:
                 return self.emit("run.cancelled")
+        if "TINY_REFERENCE_RUN" in self.prompt:
+            return self._run_reference()
         self.emit("run.completed", output="ok")
+
+    def _run_reference(self) -> None:
+        """Stand-in for the agent when there is no Gemini key: run the scenario's reference program."""
+        program, cwd = os.environ.get("TINY_REFERENCE", ""), os.environ.get("TINY_REFERENCE_CWD", "")
+        if not (program and cwd and os.path.isfile(program)):
+            return self.emit("run.failed", error="no reference program configured")
+        try:
+            proc = subprocess.run([sys.executable, program], cwd=cwd, capture_output=True, text=True, timeout=REFERENCE_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            return self.emit("run.failed", error="reference program timed out")
+        if proc.returncode != 0:
+            return self.emit("run.failed", error=f"reference program exited {proc.returncode}: {proc.stderr[-300:]}")
+        self.emit("run.completed", output="reference program done")
 
 
 class EngineState:

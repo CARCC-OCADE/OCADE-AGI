@@ -97,6 +97,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Install scenario libraries (pillow, openpyxl)
+        if: github.event.inputs.scenario != ''
+        shell: bash
+        run: python -m pip install pillow openpyxl
+
       - name: Install the engine from the repository
         if: steps.gemini.outputs.present == 'true'
         shell: bash

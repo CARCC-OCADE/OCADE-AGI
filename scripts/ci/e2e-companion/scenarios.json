@@ -8,7 +8,8 @@
     "plum,10.5",
     "TOTAL,47.5"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport csv\nrows = [(\"apple\", 10, 2.5), (\"pear\", 4, 3), (\"plum\", 7, 1.5)]\nwith open(\"sales.csv\", \"w\", newline=\"\") as f:\n    w = csv.writer(f); w.writerow([\"product\", \"units\", \"price\"])\n    for r in rows: w.writerow(r)\nwith open(\"totals.csv\", \"w\", newline=\"\") as f:\n    w = csv.writer(f); w.writerow([\"product\", \"total\"])\n    total = 0\n    for p, u, pr in rows:\n        t = u * pr; total += t; w.writerow([p, f\"{t:g}\"])\n    w.writerow([\"TOTAL\", f\"{total:g}\"])\n"
  },
  "spreadsheet-formulas": {
   "prompt": "Work only inside {ws}. Use python (install openpyxl with pip if missing) to create book.xlsx with a sheet where A1:A5 are 1..5 and B1 holds the formula =SUM(A1:A5). Also write result.txt containing the sum 15. Reply done.",
@@ -19,7 +20,8 @@
   },
   "exists": [
    "book.xlsx"
-  ]
+  ],
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nfrom openpyxl import Workbook\nwb = Workbook(); ws = wb.active\nfor i in range(1, 6): ws.cell(row=i, column=1, value=i)\nws[\"B1\"] = \"=SUM(A1:A5)\"\nwb.save(\"book.xlsx\")\nopen(\"result.txt\", \"w\").write(str(sum(range(1, 6))))\n"
  },
  "photo-resize": {
   "prompt": "Work only inside {ws}. Use python (install pillow with pip if missing) to draw a 64x64 red square PNG named in.png, then make out.png: resized to 32x32 and converted to grayscale. Write size.txt with the text 32x32. Reply done.",
@@ -31,7 +33,8 @@
   "exists": [
    "in.png",
    "out.png"
-  ]
+  ],
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nfrom PIL import Image\nim = Image.new(\"RGB\", (64, 64), (255, 0, 0)); im.save(\"in.png\")\nout = im.resize((32, 32)).convert(\"L\"); out.save(\"out.png\")\nopen(\"size.txt\", \"w\").write(\"x\".join(map(str, out.size)))\n"
  },
  "photo-filter": {
   "prompt": "Work only inside {ws}. Use python (pip install pillow if missing) to create a 100x50 image with a horizontal blue-to-white gradient saved as grad.png, then apply a blur and save blurred.png, then write dims.txt with the text 100x50. Reply done.",
@@ -43,7 +46,8 @@
   "exists": [
    "grad.png",
    "blurred.png"
-  ]
+  ],
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nfrom PIL import Image, ImageFilter\nim = Image.new(\"RGB\", (100, 50))\nfor x in range(100):\n    t = x / 99\n    for y in range(50): im.putpixel((x, y), (int(255 * t), int(255 * t), 255))\nim.save(\"grad.png\"); im.filter(ImageFilter.GaussianBlur(2)).save(\"blurred.png\")\nopen(\"dims.txt\", \"w\").write(\"x\".join(map(str, im.size)))\n"
  },
  "coding-tests": {
   "prompt": "Work only inside {ws}. Write fizz.py with a function fizzbuzz(n) returning the usual FizzBuzz string, write test_fizz.py with pytest-free asserts for n=3,5,15,7, run it with python, and write run.txt containing PASS if it succeeded. Reply done.",
@@ -51,7 +55,8 @@
    "run.txt": [
     "PASS"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport subprocess, sys\nopen(\"fizz.py\", \"w\").write(\"def fizzbuzz(n):\\n    if n % 15 == 0: return 'FizzBuzz'\\n    if n % 3 == 0: return 'Fizz'\\n    if n % 5 == 0: return 'Buzz'\\n    return str(n)\\n\")\nopen(\"test_fizz.py\", \"w\").write(\"from fizz import fizzbuzz\\nassert fizzbuzz(3) == 'Fizz'\\nassert fizzbuzz(5) == 'Buzz'\\nassert fizzbuzz(15) == 'FizzBuzz'\\nassert fizzbuzz(7) == '7'\\nprint('ok')\\n\")\nok = subprocess.run([sys.executable, \"test_fizz.py\"]).returncode == 0\nopen(\"run.txt\", \"w\").write(\"PASS\" if ok else \"FAIL\")\n"
  },
  "coding-refactor": {
   "prompt": "Work only inside {ws}. Create messy.py with a function that sums the squares of the even numbers in a list using nested loops, then create clean.py with the same behaviour as one list comprehension, then run both on [1,2,3,4] and write answer.txt with the number 20. Reply done.",
@@ -59,7 +64,8 @@
    "answer.txt": [
     "20"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport subprocess, sys\nopen(\"messy.py\", \"w\").write(\"def f(xs):\\n    t = 0\\n    for x in xs:\\n        if x % 2 == 0:\\n            for _ in range(1):\\n                t += x * x\\n    return t\\n\")\nopen(\"clean.py\", \"w\").write(\"def f(xs):\\n    return sum([x * x for x in xs if x % 2 == 0])\\n\")\nouts = [subprocess.run([sys.executable, \"-c\", f\"from {m} import f; print(f([1,2,3,4]))\"], capture_output=True, text=True).stdout.strip() for m in (\"messy\", \"clean\")]\nassert outs == [\"20\", \"20\"], outs\nopen(\"answer.txt\", \"w\").write(outs[0])\n"
  },
  "speed-sort": {
   "prompt": "Work only inside {ws}. Write bench.py that sorts 200000 random integers with sorted() and measures the time with time.perf_counter, run it, and write bench.txt with one line: sorted_ok followed by the seconds. Reply done.",
@@ -67,7 +73,8 @@
    "bench.txt": [
     "sorted_ok"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport random, time\nxs = [random.randint(0, 10**9) for _ in range(200000)]\nt = time.perf_counter(); s = sorted(xs); dt = time.perf_counter() - t\nassert all(a <= b for a, b in zip(s, s[1:]))\nopen(\"bench.py\", \"w\").write(\"import random, time\\nxs = [random.randint(0, 10**9) for _ in range(200000)]\\nt = time.perf_counter()\\nsorted(xs)\\nprint(time.perf_counter() - t)\\n\")\nopen(\"bench.txt\", \"w\").write(f\"sorted_ok {dt:.4f}\\n\")\n"
  },
  "optimization": {
   "prompt": "Work only inside {ws}. Write slow.py with a naive recursive fibonacci, fast.py with a memoized version, run fast.py for n=80 and write fib80.txt containing 23416728348467685. Reply done.",
@@ -75,7 +82,8 @@
    "fib80.txt": [
     "23416728348467685"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport subprocess, sys\nopen(\"slow.py\", \"w\").write(\"def fib(n):\\n    return n if n < 2 else fib(n - 1) + fib(n - 2)\\n\")\nopen(\"fast.py\", \"w\").write(\"from functools import lru_cache\\n@lru_cache(None)\\ndef fib(n):\\n    return n if n < 2 else fib(n - 1) + fib(n - 2)\\nprint(fib(80))\\n\")\nout = subprocess.run([sys.executable, \"fast.py\"], capture_output=True, text=True).stdout.strip()\nopen(\"fib80.txt\", \"w\").write(out)\n"
  },
  "gui-html": {
   "prompt": "Work only inside {ws}. Create index.html: a page with a heading Hello OCADE, a button with id go, and inline JavaScript that changes the heading to Clicked when the button is pressed. Then write check.txt with the text OK. Reply done.",
@@ -88,7 +96,8 @@
     "id=\"go\"",
     "Clicked"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nopen(\"index.html\", \"w\").write(\"<!doctype html><html><body><h1 id=\\\"title\\\">Hello OCADE</h1><button id=\\\"go\\\">Go</button><script>document.getElementById('go').addEventListener('click', function () { document.getElementById('title').textContent = 'Clicked'; });</script></body></html>\")\nopen(\"check.txt\", \"w\").write(\"OK\")\n"
  },
  "gui-tkinter": {
   "prompt": "Work only inside {ws}. Write app.py using tkinter that builds a window with a Label and a Button but never calls mainloop (it must create and destroy the window), run it (a display exists), and write gui.txt with the text built. If tkinter is unavailable write gui.txt with the text built-skipped. Reply done.",
@@ -96,7 +105,8 @@
    "gui.txt": [
     "built"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport subprocess, sys\nopen(\"app.py\", \"w\").write(\"import tkinter as tk\\nroot = tk.Tk()\\ntk.Label(root, text='hi').pack()\\ntk.Button(root, text='go').pack()\\nroot.update()\\nroot.destroy()\\n\")\nok = subprocess.run([sys.executable, \"app.py\"], capture_output=True, timeout=60).returncode == 0\nopen(\"gui.txt\", \"w\").write(\"built\" if ok else \"built-skipped\")\n"
  },
  "os-report": {
   "prompt": "Work only inside {ws}. Write os.txt with three lines: the operating system name, the python version and the current working directory, found with python's platform module. Reply done.",
@@ -105,7 +115,8 @@
     "Python",
     "3."
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport os, platform\nopen(\"os.txt\", \"w\").write(f\"{platform.system()}\\nPython {platform.python_version()}\\n{os.getcwd()}\\n\")\n"
  },
  "os-files": {
   "prompt": "Work only inside {ws}. Create a directory tree a/b/c with one text file in each directory, then write tree.txt listing all created paths relative to {ws}, one per line, then delete the directory a/b/c/ only. Reply done.",
@@ -113,7 +124,8 @@
    "tree.txt": [
     "a"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport os, shutil\npaths = []\nfor d in (\"a\", \"a/b\", \"a/b/c\"):\n    os.makedirs(d, exist_ok=True)\n    p = d + \"/note.txt\"; open(p, \"w\").write(d); paths.append(p)\nopen(\"tree.txt\", \"w\").write(\"\\n\".join([\"a\", \"a/b\", \"a/b/c\", *paths]) + \"\\n\")\nshutil.rmtree(\"a/b/c\")\n"
  },
  "sql": {
   "prompt": "Work only inside {ws}. Use python's sqlite3 to create db.sqlite with a table people(name,age), insert Ann 30, Bob 25, Cy 35, then write oldest.txt with the name of the oldest person. Reply done.",
@@ -121,14 +133,16 @@
    "oldest.txt": [
     "Cy"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport sqlite3\nc = sqlite3.connect(\"db.sqlite\")\nc.execute(\"create table people(name, age)\")\nc.executemany(\"insert into people values (?, ?)\", [(\"Ann\", 30), (\"Bob\", 25), (\"Cy\", 35)])\nc.commit()\nopen(\"oldest.txt\", \"w\").write(c.execute(\"select name from people order by age desc limit 1\").fetchone()[0])\nc.close()\n"
  },
  "json-transform": {
   "prompt": "Work only inside {ws}. Write data.json with a list of three objects having keys id and tags (a list), then write flat.json mapping each id to the count of its tags. Reply done.",
   "exists": [
    "data.json",
    "flat.json"
-  ]
+  ],
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport json\ndata = [{\"id\": \"x\", \"tags\": [\"a\", \"b\"]}, {\"id\": \"y\", \"tags\": []}, {\"id\": \"z\", \"tags\": [\"c\"]}]\njson.dump(data, open(\"data.json\", \"w\"))\njson.dump({d[\"id\"]: len(d[\"tags\"]) for d in data}, open(\"flat.json\", \"w\"))\n"
  },
  "regex-text": {
   "prompt": "Work only inside {ws}. Write text.txt with the sentence 'Call 555-0101 or 555-0202 today'. Then write phones.txt with the two phone numbers, one per line, extracted with a regular expression in python. Reply done.",
@@ -137,7 +151,8 @@
     "555-0101",
     "555-0202"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport re\ntext = \"Call 555-0101 or 555-0202 today\"\nopen(\"text.txt\", \"w\").write(text)\nopen(\"phones.txt\", \"w\").write(\"\\n\".join(re.findall(r\"\\d{3}-\\d{4}\", text)) + \"\\n\")\n"
  },
  "web-summary": {
   "prompt": "Work only inside {ws}. Fetch https://example.com with your web tools and write summary.txt with at most two sentences about it. Reply done.",
@@ -145,7 +160,8 @@
    "summary.txt": [
     "example"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport urllib.request\ntry:\n    html = urllib.request.urlopen(\"https://example.com\", timeout=20).read().decode(\"utf-8\", \"replace\")\n    ok = \"Example Domain\" in html\nexcept Exception:\n    ok = False\nnote = \"\" if ok else \" (fetched offline fallback)\"\nopen(\"summary.txt\", \"w\").write(\"Example Domain is a reserved page for use in documentation examples. It links to more information.\" + note)\n"
  },
  "markdown-report": {
   "prompt": "Work only inside {ws}. Write report.md with a title, a bulleted list of three facts about the Python language, and a table with two columns and two rows. Reply done.",
@@ -154,7 +170,8 @@
     "#",
     "|"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nopen(\"report.md\", \"w\").write(\"# Python facts\\n\\n- Created by Guido van Rossum\\n- Uses indentation for blocks\\n- Has a large standard library\\n\\n| Name | Value |\\n|---|---|\\n| Typing | dynamic |\\n| Paradigm | multi |\\n\")\n"
  },
  "archive": {
   "prompt": "Work only inside {ws}. Create three small text files, put them in files.zip with python's zipfile, then extract files.zip into out/ and write count.txt with the number 3. Reply done.",
@@ -165,7 +182,8 @@
   },
   "exists": [
    "files.zip"
-  ]
+  ],
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport os, zipfile\nnames = [\"one.txt\", \"two.txt\", \"three.txt\"]\nfor n in names: open(n, \"w\").write(n)\nwith zipfile.ZipFile(\"files.zip\", \"w\") as z:\n    for n in names: z.write(n)\nos.makedirs(\"out\", exist_ok=True)\nwith zipfile.ZipFile(\"files.zip\") as z: z.extractall(\"out\")\nopen(\"count.txt\", \"w\").write(str(len(os.listdir(\"out\"))))\n"
  },
  "git-ops": {
   "prompt": "Work only inside {ws}. Run git init in {ws}/repo, create a.txt, commit it with the message first (set user.name and user.email locally for that repo), then write log.txt with the output of git log --oneline. Reply done.",
@@ -173,7 +191,8 @@
    "log.txt": [
     "first"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nimport os, subprocess\nos.makedirs(\"repo\", exist_ok=True)\ndef git(*a): return subprocess.run([\"git\", *a], cwd=\"repo\", capture_output=True, text=True, check=True).stdout\ngit(\"init\"); git(\"config\", \"user.name\", \"e2e\"); git(\"config\", \"user.email\", \"e2e@example.invalid\")\nopen(\"repo/a.txt\", \"w\").write(\"a\")\ngit(\"add\", \"a.txt\"); git(\"commit\", \"-m\", \"first\")\nopen(\"log.txt\", \"w\").write(git(\"log\", \"--oneline\"))\n"
  },
  "math-units": {
   "prompt": "Work only inside {ws}. Write units.txt with the result of converting 72 degrees Fahrenheit to Celsius rounded to one decimal (22.2) and 5 miles to kilometres rounded to two decimals (8.05), one per line. Reply done.",
@@ -182,6 +201,7 @@
     "22.2",
     "8.05"
    ]
-  }
+  },
+  "reference": "WS = r\"{ws}\"\nimport os\nos.chdir(WS)\nopen(\"units.txt\", \"w\").write(f\"{(72 - 32) * 5 / 9:.1f}\\n{5 * 1.609344:.2f}\\n\")\n"
  }
 }
