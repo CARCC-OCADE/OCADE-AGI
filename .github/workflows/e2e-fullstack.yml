@@ -1,0 +1,160 @@
+# Linux full-stack site e2e: apps/site (production build, vite preview on 127.0.0.1:4173) under Playwright
+# against a REAL local Supabase stack (Docker): auth, Postgres with the repo migrations, edge functions,
+# local mail server. No request is mocked. Design notes: docs/e2e-report.md, "Linux full-stack site e2e".
+#
+# Triggers: push to claude/** and workflow_dispatch only. `suite` selects what runs
+# (all, auth, mfa, reset, settings, byok, connect-task, delete, layout, a11y); every spec title starts
+# with its [suite] tag. Each suite seeds its own users, so suites are independent.
+name: e2e-fullstack
+
+on:
+  push:
+    branches:
+      - "claude/**"
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "Suite: all, auth, mfa, reset, settings, byok, connect-task, delete, layout, a11y"
+        type: string
+        default: "all"
+
+permissions:
+  contents: read
+
+jobs:
+  fullstack:
+    name: fullstack (${{ inputs.suite || 'all' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUITE: ${{ inputs.suite || 'all' }}
+      SUPABASE_CLI_VERSION: "2.122.1"
+      E2E_SITE_ORIGIN: http://127.0.0.1:4173
+      E2E_ARTIFACTS_DIR: ${{ github.workspace }}/e2e-artifacts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check the suite name
+        shell: bash
+        run: |
+          case "$SUITE" in
+            all|auth|mfa|reset|settings|byok|connect-task|delete|layout|a11y) echo "suite: $SUITE" ;;
+            *) echo "::error::unknown suite '$SUITE'"; exit 1 ;;
+          esac
+          mkdir -p "$E2E_ARTIFACTS_DIR"
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
+        with:
+          node-version: 26
+
+      - name: Install tools (Supabase CLI, psql)
+        shell: bash
+        run: |
+          docker version --format '{{.Server.Version}}'
+          npm i -g "supabase@${SUPABASE_CLI_VERSION}"
+          supabase --version
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          psql --version
+
+      - name: Prepare the scratch Supabase project
+        shell: bash
+        run: |
+          echo "SB_DIR=$RUNNER_TEMP/sb" >> "$GITHUB_ENV"
+          bash scripts/ci/e2e-fullstack/prepare-project.sh "$RUNNER_TEMP/sb"
+
+      - name: Start the local Supabase stack
+        shell: bash
+        working-directory: ${{ runner.temp }}/sb
+        run: supabase start
+
+      - name: Apply migrations (migrations, then migrations-pending)
+        shell: bash
+        run: bash scripts/ci/e2e-fullstack/apply-migrations.sh "$E2E_ARTIFACTS_DIR"
+
+      - name: Export keys
+        shell: bash
+        working-directory: ${{ runner.temp }}/sb
+        env:
+          FUNCTIONS_ENV_FILE: ${{ runner.temp }}/functions.env
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/e2e-fullstack/export-env.sh"
+
+      - name: Seed (managed model row, admin API probe user)
+        shell: bash
+        run: bash scripts/ci/e2e-fullstack/seed.sh
+
+      - name: Serve edge functions
+        shell: bash
+        env:
+          FUNCTIONS_ENV_FILE: ${{ runner.temp }}/functions.env
+        run: |
+          bash scripts/ci/e2e-fullstack/serve-functions.sh "$RUNNER_TEMP/sb" "$RUNNER_TEMP/functions.env" "$E2E_ARTIFACTS_DIR"
+
+      - name: Install site dependencies
+        shell: bash
+        working-directory: apps/site
+        run: |
+          pnpm() { npx --yes pnpm@12.15.0 --ignore-workspace "$@"; }
+          pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        shell: bash
+        working-directory: apps/site
+        run: |
+          pnpm() { npx --yes pnpm@12.15.0 --ignore-workspace "$@"; }
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Build the site against the local stack and serve it
+        shell: bash
+        working-directory: apps/site
+        run: |
+          pnpm() { npx --yes pnpm@12.15.0 --ignore-workspace "$@"; }
+          # VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and VITE_SITE_ORIGIN came from export-env.sh.
+          pnpm exec vite build
+          nohup ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort > "$E2E_ARTIFACTS_DIR/vite-preview.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:4173/ && exit 0
+            sleep 1
+          done
+          echo "::error::vite preview did not start"; exit 1
+
+      - name: Run Playwright (suite ${{ inputs.suite || 'all' }})
+        id: playwright
+        shell: bash
+        working-directory: apps/site
+        env:
+          # Only this step sees the provider key. byok.spec.ts disables traces and screenshots.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          pnpm() { npx --yes pnpm@12.15.0 --ignore-workspace "$@"; }
+          args=(-c playwright.fullstack.config.ts)
+          if [ "$SUITE" != "all" ]; then args+=(--grep "\\[$SUITE\\]"); fi
+          pnpm exec playwright test "${args[@]}"
+
+      - name: Collect supabase and docker logs
+        if: always()
+        shell: bash
+        run: |
+          bash scripts/ci/e2e-fullstack/collect-logs.sh "$E2E_ARTIFACTS_DIR/logs"
+          cp -f "$E2E_ARTIFACTS_DIR/functions-serve.log" "$E2E_ARTIFACTS_DIR/logs/" 2>/dev/null || true
+
+      - name: Job summary
+        if: always()
+        shell: bash
+        run: node scripts/ci/e2e-fullstack/summarize.mjs "$E2E_ARTIFACTS_DIR"
+
+      - name: Scan artifacts for the provider key
+        if: always()
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: bash scripts/ci/e2e-fullstack/scan-artifacts.sh "$E2E_ARTIFACTS_DIR"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: e2e-fullstack-${{ inputs.suite || 'all' }}
+          path: e2e-artifacts
+          if-no-files-found: warn
+          retention-days: 7
