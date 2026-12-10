@@ -33,7 +33,7 @@ export class EdgeError extends Error {
 }
 
 export interface EdgeCall {
-  method?: "GET" | "POST" | "PATCH";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   /** Appended to the function URL, for example "/tasks". */
   path?: string;
   body?: unknown;

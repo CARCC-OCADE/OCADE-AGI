@@ -1,53 +1,161 @@
-import { useState, type FormEvent } from "react";
-import { FUNCTION_PROVIDER_KEYS, type ProviderKeyRequest, type ProviderKeyResponse } from "../lib/contracts";
+import { useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "../auth/AuthProvider";
+import { Dialog } from "../components/Dialog";
+import type { ProviderKeyStatus } from "../lib/contracts";
+import { edgeTargetFrom, EdgeError } from "../lib/edge";
+import {
+  isProviderKeyFormat,
+  loadProviderKeyStatus,
+  revokeProviderKey,
+  saveProviderKey,
+} from "../lib/edge-api";
 import { formatLastFour } from "../lib/key-mask";
 import { isOnSiteOrigin, SITE_ORIGIN } from "../lib/origin";
-import { supabase } from "../lib/supabase";
+import { supabaseConfig } from "../lib/supabase";
 
 type ModelSource = "managed" | "byok";
 
-/** Same rule as the live handler: a provider key is 20 to 256 URL-safe characters. */
-const KEY_FORMAT = /^[A-Za-z0-9_-]{20,256}$/;
+interface Failure {
+  /** Stable code support can quote. It is shown, but the message is what the user acts on. */
+  code: string;
+  message: string;
+}
+
+const KEY_INCOMPLETE = "That is not a complete key. Paste the full key from your provider.";
+
+/** Server `error` values from ocade-provider-keys, mapped to the BYOK_* codes this page shows. */
+const SAVE_FAILURES: Readonly<Record<string, Failure>> = {
+  provider_refused: {
+    code: "BYOK_KEY_REJECTED",
+    message:
+      "The provider did not accept this key, so nothing was saved. Check that the whole key is copied and still active in the provider's console, then paste it again.",
+  },
+  provider_quota: {
+    code: "BYOK_PROVIDER_QUOTA",
+    message:
+      "The provider reports no quota left for this key, so nothing was saved. Add quota or wait for it to reset in the provider's console, then paste the key again.",
+  },
+  provider_unavailable: {
+    code: "BYOK_PROVIDER_UNAVAILABLE",
+    message:
+      "The provider could not be reached, so nothing was saved. This is not a problem with the key: try again in a few minutes.",
+  },
+};
+
+/**
+ * The server answers 401 to any account outside its access gate, not only to an expired session,
+ * so the copy must not assume the session ended.
+ */
+const ACCESS_UNCONFIRMED: Failure = {
+  code: "BYOK_ACCESS_UNCONFIRMED",
+  message:
+    "We could not confirm access to provider keys for this account, so nothing was saved. Sign out and back in; if it keeps happening, copy the error details for support.",
+};
+
+const SAVE_FALLBACK: Failure = {
+  code: "BYOK_SAVE_FAILED",
+  message: "We could not save your key. Check your connection, then paste the key again and retry.",
+};
+
+const REVOKE_FAILURE: Failure = {
+  code: "BYOK_REVOKE_FAILED",
+  message: "We could not remove the key. It is still saved. Check your connection, then try again.",
+};
+
+const STATUS_FAILURE: Failure = {
+  code: "BYOK_STATUS_UNAVAILABLE",
+  message: "We could not check for a saved key. Check your connection, then reload this page.",
+};
+
+function saveFailure(err: unknown): Failure {
+  if (!(err instanceof EdgeError)) return SAVE_FALLBACK;
+  if (err.code === "authentication_required") return ACCESS_UNCONFIRMED;
+  return SAVE_FAILURES[err.code] ?? SAVE_FALLBACK;
+}
+
+function statusFailure(err: unknown): Failure {
+  return err instanceof EdgeError && err.code === "authentication_required" ? ACCESS_UNCONFIRMED : STATUS_FAILURE;
+}
+
+/** Copies a support reference only: the code, the route and the time. Never the key. */
+function copyDetails(failure: Failure) {
+  const details = JSON.stringify({
+    code: failure.code,
+    route: window.location.pathname,
+    timestamp: new Date().toISOString(),
+  });
+  navigator.clipboard?.writeText(details).catch(() => undefined);
+}
 
 export function Settings() {
+  const { session } = useAuth();
   const [source, setSource] = useState<ModelSource>("managed");
   const [apiKey, setApiKey] = useState("");
   const [keyError, setKeyError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<ProviderKeyResponse | null>(null);
+  const [status, setStatus] = useState<ProviderKeyStatus | null>(null);
   const [saveDone, setSaveDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
   const onSiteOrigin = isOnSiteOrigin(window.location.origin);
+  const accessToken = session?.access_token ?? null;
+
+  useEffect(() => {
+    if (!supabaseConfig || !accessToken || !onSiteOrigin) return;
+    let cancelled = false;
+    loadProviderKeyStatus(edgeTargetFrom(supabaseConfig), accessToken)
+      .then((next) => {
+        if (!cancelled) setStatus(next);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setFailure(statusFailure(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken, onSiteOrigin]);
 
   function checkKey() {
     const key = apiKey.trim();
-    setKeyError(key !== "" && !KEY_FORMAT.test(key) ? "That is not a complete key. Paste the full key from your provider." : null);
+    setKeyError(key !== "" && !isProviderKeyFormat(key) ? KEY_INCOMPLETE : null);
   }
 
   async function saveKey(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const key = apiKey.trim();
-    if (!supabase || !onSiteOrigin) return;
-    if (!KEY_FORMAT.test(key)) {
-      setKeyError("That is not a complete key. Paste the full key from your provider.");
+    if (!supabaseConfig || !accessToken || !onSiteOrigin) return;
+    if (!isProviderKeyFormat(key)) {
+      setKeyError(KEY_INCOMPLETE);
       return;
     }
     // Clear the field before the request: the key is not kept in component state after it is sent.
     setApiKey("");
     setBusy(true);
-    setError(null);
+    setFailure(null);
     setSaveDone(false);
-    const body: ProviderKeyRequest = { key };
-    const { data, error: invokeError } = await supabase.functions.invoke<ProviderKeyResponse>(FUNCTION_PROVIDER_KEYS, {
-      body,
-    });
-    setBusy(false);
-    if (invokeError) {
-      setError("Your key was not saved. Check your connection, then paste the key again and retry.");
-      return;
+    try {
+      setStatus(await saveProviderKey(edgeTargetFrom(supabaseConfig), accessToken, key));
+      setSaveDone(true);
+    } catch (err) {
+      setFailure(saveFailure(err));
+    } finally {
+      setBusy(false);
     }
-    setSaved(data ?? null);
-    setSaveDone(true);
+  }
+
+  async function removeKey() {
+    if (!supabaseConfig || !accessToken || !onSiteOrigin) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      setStatus(await revokeProviderKey(edgeTargetFrom(supabaseConfig), accessToken));
+      setSaveDone(false);
+    } catch {
+      setFailure(REVOKE_FAILURE);
+    } finally {
+      setRemoveOpen(false);
+      setBusy(false);
+    }
   }
 
   return (
@@ -85,47 +193,76 @@ export function Settings() {
           Provider keys can only be saved from {SITE_ORIGIN}. Open OCADE there to add a key.
         </p>
       ) : (
-        <form onSubmit={saveKey} className="stack" noValidate>
-          <label htmlFor="byok-key">Provider API key</label>
-          <input
-            id="byok-key"
-            name="key"
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            value={apiKey}
-            onChange={(e) => {
-              setApiKey(e.target.value);
-              if (keyError && KEY_FORMAT.test(e.target.value.trim())) setKeyError(null);
-            }}
-            onBlur={checkKey}
-            aria-invalid={keyError ? true : undefined}
-            aria-describedby={keyError ? "byok-key-error" : "byok-hint"}
-          />
-          {keyError ? (
-            <p id="byok-key-error" className="field-error">
-              {keyError}
-            </p>
+        <>
+          {status?.configured && !saveDone ? (
+            <p>{status.lastFour ? `A key is saved, ending ${formatLastFour(status.lastFour)}.` : "A key is saved."}</p>
           ) : null}
-          <p id="byok-hint" className="hint">
-            Stored by the server. This page shows only the last four characters afterwards.
-          </p>
-          <button type="submit" className="button primary" disabled={busy}>
-            Save key
-          </button>
+          <form onSubmit={saveKey} className="stack" noValidate>
+            <label htmlFor="byok-key">Provider API key</label>
+            <input
+              id="byok-key"
+              name="key"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={apiKey}
+              onChange={(e) => {
+                setApiKey(e.target.value);
+                if (keyError && isProviderKeyFormat(e.target.value.trim())) setKeyError(null);
+              }}
+              onBlur={checkKey}
+              aria-invalid={keyError ? true : undefined}
+              aria-describedby={keyError ? "byok-key-error" : "byok-hint"}
+            />
+            {keyError ? (
+              <p id="byok-key-error" className="field-error">
+                {keyError}
+              </p>
+            ) : null}
+            <p id="byok-hint" className="hint">
+              Stored by the server. This page shows only the last four characters afterwards.
+            </p>
+            <button type="submit" className="button primary" disabled={busy}>
+              Save key
+            </button>
 
-          {saveDone ? (
-            <p role="status">
-              {saved?.lastFour ? `Key saved, ending ${formatLastFour(saved.lastFour)}.` : "Key saved."}
-            </p>
+            {saveDone && status?.configured ? (
+              <p role="status">
+                {status.lastFour ? `Key saved, ending ${formatLastFour(status.lastFour)}.` : "Key saved."}
+              </p>
+            ) : null}
+          </form>
+
+          {status?.configured ? (
+            <div className="actions">
+              <button type="button" className="button danger-button" onClick={() => setRemoveOpen(true)} disabled={busy}>
+                Remove key
+              </button>
+            </div>
           ) : null}
-        </form>
+
+          <Dialog open={removeOpen} title="Remove this provider key?" onClose={() => setRemoveOpen(false)}>
+            <p>OCADE stops using this key. You can save a new key at any time.</p>
+            <div className="actions">
+              <button type="button" className="button danger-button" onClick={() => void removeKey()} disabled={busy}>
+                Remove key
+              </button>
+              <button type="button" className="button" onClick={() => setRemoveOpen(false)}>
+                Cancel
+              </button>
+            </div>
+          </Dialog>
+        </>
       )}
 
-      {error ? (
-        <p role="alert" className="notice">
-          {error}
-        </p>
+      {failure ? (
+        <div role="alert" className="notice">
+          <p>{failure.message}</p>
+          <p className="hint">Reference code: {failure.code}</p>
+          <button type="button" className="button" onClick={() => copyDetails(failure)}>
+            Copy error details
+          </button>
+        </div>
       ) : null}
     </section>
   );
