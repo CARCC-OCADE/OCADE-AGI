@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
+import { SecondFactorGate } from "../auth/SecondFactorGate";
 import { rememberReturnPath } from "../lib/return-path";
 import { safeReturnPath } from "../lib/safe-url";
 import { supabase } from "../lib/supabase";
@@ -17,7 +18,13 @@ export function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (ready && session) return <Navigate to={returnPath} replace />;
+  if (ready && session) {
+    return (
+      <SecondFactorGate>
+        <Navigate to={returnPath} replace />
+      </SecondFactorGate>
+    );
+  }
 
   if (!configured || !supabase) {
     return (

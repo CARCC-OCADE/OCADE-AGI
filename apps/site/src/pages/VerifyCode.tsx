@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
+import { SecondFactorGate } from "../auth/SecondFactorGate";
 import { safeReturnPath } from "../lib/safe-url";
 import { supabase } from "../lib/supabase";
 
@@ -42,7 +43,13 @@ export function VerifyCode() {
     return () => window.clearTimeout(timer);
   }, [cooldown]);
 
-  if (ready && session) return <Navigate to={verifyState?.from ?? "/account-settings"} replace />;
+  if (ready && session) {
+    return (
+      <SecondFactorGate>
+        <Navigate to={verifyState?.from ?? "/account-settings"} replace />
+      </SecondFactorGate>
+    );
+  }
 
   if (!configured || !supabase) {
     return (
@@ -104,7 +111,7 @@ export function VerifyCode() {
     <section className="narrow">
       <h1>Enter your code</h1>
       <p>
-        We sent a six-digit code to <strong>{email}</strong>.
+        We sent a six-digit code to <strong>{email}</strong>. You can also open the sign-in link in that email.
       </p>
 
       <form onSubmit={verify} className="stack" noValidate>

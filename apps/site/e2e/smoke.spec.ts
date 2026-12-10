@@ -26,7 +26,7 @@ function signedInSession(): object {
       role: "authenticated",
       session_id: CURRENT_SESSION_ID,
       exp: expiresAt,
-    })}.signature`,
+    })}.${Buffer.from("signature").toString("base64url")}`,
     refresh_token: "refresh-mock",
     token_type: "bearer",
     expires_in: 3600,
@@ -73,6 +73,15 @@ async function observe(page: Page): Promise<Observed> {
     }
     observed.mockedRequests.push({ url: request.url(), method: request.method(), body });
     const url = request.url();
+    if (url.includes("/auth/v1/user")) {
+      // The second-factor check reads the user's factors from here; the fixture user has none.
+      const user = (signedInSession() as { user: object }).user;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ...user, factors: [] }),
+      });
+    }
     if (url.includes("/rest/v1/jarvis_devices")) {
       return route.fulfill({
         status: 200,
@@ -239,6 +248,23 @@ test.describe("email code sign-in", () => {
 
     await expect(page.getByRole("alert")).toContainText("Send a new code");
     await expect(page.getByRole("button", { name: /Send a new code/ })).toBeVisible();
+    expectClean(observed);
+  });
+
+  test("a correct code opens the account page once the second-factor check passes", async ({ page }) => {
+    const observed = await observe(page);
+    await page.route(`${MOCK_ORIGIN}/auth/v1/verify**`, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(signedInSession()) }),
+    );
+    await page.goto("/auth");
+    await page.getByLabel("Email address").fill(SIGNED_IN_EMAIL);
+    await page.getByRole("button", { name: "Email me a sign-in code" }).click();
+    await page.getByLabel("Six-digit code").fill("123456");
+    await page.getByRole("button", { name: "Verify code" }).click();
+
+    // The redirect only happens once the gate clears, so reaching the account page proves no TOTP step was owed.
+    await expect(page).toHaveURL(/\/account-settings$/);
+    await expect(page.getByText("Confirm it is you")).toHaveCount(0);
     expectClean(observed);
   });
 
