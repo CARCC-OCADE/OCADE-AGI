@@ -38,15 +38,19 @@ export type TaskControlAction = (typeof TASK_CONTROL_ACTIONS)[number];
 
 /** Body of POST ocade-device-tasks/start, sent with the user's JWT. */
 export interface StartTaskRequest {
-  instruction: string;
-  mode: "standard" | "swarm";
-  run_mode: "live" | "background";
+  device_id: string;
+  capability: string;
+  prompt: string;
 }
 
 /** Answer of POST ocade-device-tasks/start: the id the control route takes. */
 export interface StartTaskResponse {
-  task_id: string;
+  id: string;
+  status: "queued";
 }
+
+/** The one capability the companion allows by default (apps/companion config `capabilities`). */
+export const TASK_CAPABILITY = "chat.run";
 
 /** Body of POST ocade-device-tasks/control, sent with the user's JWT. */
 export interface ControlTaskRequest {

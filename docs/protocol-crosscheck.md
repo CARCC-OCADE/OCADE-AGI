@@ -70,3 +70,13 @@ Mismatch count: **9** (High 6, Medium 1, Low 2).
   not only a site string.
 - Scope: `apps/site/src/lib/task-state.ts` and `task-transport.ts` also exist on the backend branch, but
   were outside the named site files and were not compared.
+
+## Owner task start contract (resolved)
+
+Decision: the function's contract wins. `POST ocade-device-tasks/start` takes
+`{device_id, capability, prompt}` and returns `201 {id, status: "queued"}`. The site
+(`apps/site/src/lib/task-transport.ts`, `contracts.ts`) now sends exactly that, with
+`capability = "chat.run"` (the companion's default allowlist) and the computer picked on the Task page.
+`mode` and `run_mode` are page-only choices and are not sent. The companion reads the queued row
+unchanged (`id, capability, prompt`). Tests: `task-transport.test.ts`, `pages/Task.test.tsx`,
+`ocade-device-tasks/handler.test.ts` (`START`).

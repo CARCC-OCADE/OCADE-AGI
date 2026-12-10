@@ -13,6 +13,7 @@ import {
 import { edgeTargetFrom } from "../lib/edge";
 import { isOnSiteOrigin } from "../lib/origin";
 import { supabase, supabaseConfig } from "../lib/supabase";
+import { DEVICE_COLUMNS, type JarvisDevice } from "../lib/contracts";
 import { createTaskTransport, userMessageFor, type TaskControl, type TaskTransport } from "../lib/task-transport";
 
 /** Reads the token at call time, so a refreshed session is used without rebuilding the page. */
@@ -54,17 +55,47 @@ function describeEvent(event: TaskEvent): string {
   }
 }
 
-export interface TaskPageProps {
-  transport?: TaskTransport;
+/** RLS limits the rows to the signed-in user's computers; most recently seen first. */
+async function loadOwnDevices(): Promise<JarvisDevice[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.from("jarvis_devices").select(DEVICE_COLUMNS).order("last_seen_at", { ascending: false });
+  if (error) throw new Error("devices");
+  return (data ?? []) as unknown as JarvisDevice[];
 }
 
-export function TaskPage({ transport = siteTransport }: TaskPageProps) {
+export interface TaskPageProps {
+  transport?: TaskTransport;
+  loadDevices?: () => Promise<JarvisDevice[]>;
+}
+
+export function TaskPage({ transport = siteTransport, loadDevices = loadOwnDevices }: TaskPageProps) {
   const [state, dispatch] = useReducer(taskReducer, initialTaskState);
   const [instruction, setInstruction] = useState("");
   const [mode, setMode] = useState<TaskMode>("standard");
   const [runMode, setRunMode] = useState<TaskRunMode>("live");
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const [devices, setDevices] = useState<JarvisDevice[] | null>(null);
+  const [deviceId, setDeviceId] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    loadDevices()
+      .then((rows) => {
+        if (cancelled) return;
+        setDevices(rows);
+        setDeviceId((current) => current || rows[0]?.id || "");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setDevices([]);
+        setActionError("We could not load your computers. Refresh the page to try again.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadDevices]);
 
   const { taskId } = state;
   useEffect(() => {
@@ -73,7 +104,7 @@ export function TaskPage({ transport = siteTransport }: TaskPageProps) {
   }, [transport, taskId]);
 
   const submittable = canSubmit(state.status);
-  const sendDisabled = busy || !submittable || instruction.trim() === "";
+  const sendDisabled = busy || !submittable || instruction.trim() === "" || deviceId === "";
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -82,7 +113,7 @@ export function TaskPage({ transport = siteTransport }: TaskPageProps) {
     setBusy(true);
     setActionError(null);
     try {
-      const started = await transport.start({ instruction: text, mode, runMode });
+      const started = await transport.start({ deviceId, instruction: text, mode, runMode });
       dispatch({ type: "submit", taskId: started.taskId, mode, runMode });
       setInstruction("");
     } catch (err) {
@@ -116,6 +147,20 @@ export function TaskPage({ transport = siteTransport }: TaskPageProps) {
       <h1>Task</h1>
 
       <form onSubmit={send} className="stack">
+        {devices !== null && devices.length === 0 ? (
+          <p className="empty">No computer is connected. Connect one first, then send a task.</p>
+        ) : (
+          <>
+            <label htmlFor="task-device">Computer</label>
+            <select id="task-device" name="device" value={deviceId} onChange={(e) => setDeviceId(e.target.value)} disabled={active}>
+              {(devices ?? []).map((device) => (
+                <option key={device.id} value={device.id}>
+                  {device.name}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         <label htmlFor="task-instruction">Instruction</label>
         <textarea
           id="task-instruction"

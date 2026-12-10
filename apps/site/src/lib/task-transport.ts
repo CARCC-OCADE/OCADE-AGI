@@ -1,5 +1,6 @@
 import {
   FUNCTION_DEVICE_TASKS,
+  TASK_CAPABILITY,
   type ControlTaskRequest,
   type StartTaskRequest,
   type StartTaskResponse,
@@ -10,7 +11,7 @@ import type { TaskEvent, TaskMode, TaskRunMode } from "./task-state";
 
 /**
  * Browser side of the signed-in task routes on ocade-device-tasks:
- *   POST {functionsBase}/ocade-device-tasks/start    body { instruction, mode, run_mode }
+ *   POST {functionsBase}/ocade-device-tasks/start    body { device_id, capability, prompt } -> { id, status }
  *   POST {functionsBase}/ocade-device-tasks/control  body { task_id, action }
  * Both carry the signed-in user's access token as the bearer. The functions base is the
  * project URL the site already has (edgeTargetFrom), so no extra configuration exists.
@@ -23,6 +24,7 @@ import type { TaskEvent, TaskMode, TaskRunMode } from "./task-state";
 export type TaskControl = "stop" | "pause" | "resume" | "takeOver";
 
 export interface StartTaskInput {
+  deviceId: string;
   instruction: string;
   mode: TaskMode;
   runMode: TaskRunMode;
@@ -71,6 +73,10 @@ const CODE_MESSAGES: Readonly<Record<string, string>> = {
   invalid_transition: "That action does not apply to this task's current state.",
   status_locked: "This task has already been stopped or taken over, so it cannot change.",
   task_not_found: "That task no longer exists.",
+  device_not_found: "That computer is not on your account. Pick another one.",
+  device_revoked: "That computer was disconnected. Connect it again or pick another one.",
+  invalid_device: "Pick a computer before you send.",
+  invalid_prompt: "The instruction is empty or too long. Shorten it and try again.",
 };
 
 const TASK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -112,19 +118,19 @@ export function createTaskTransport(options: TaskTransportOptions): TaskTranspor
       return run(async () => {
         const { target, bearer } = await prepare();
         const body: StartTaskRequest = {
-          instruction: input.instruction,
-          mode: input.mode,
-          run_mode: input.runMode,
+          device_id: input.deviceId,
+          capability: TASK_CAPABILITY,
+          prompt: input.instruction,
         };
         const answer = await callEdge<StartTaskResponse>(target, FUNCTION_DEVICE_TASKS, {
           path: "/start",
           body,
           bearer,
         });
-        if (typeof answer.task_id !== "string" || !TASK_ID.test(answer.task_id)) {
+        if (typeof answer.id !== "string" || !TASK_ID.test(answer.id)) {
           throw new TaskTransportError(UNEXPECTED_ANSWER_MESSAGE);
         }
-        return { taskId: answer.task_id };
+        return { taskId: answer.id };
       });
     },
 

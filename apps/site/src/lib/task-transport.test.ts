@@ -15,6 +15,7 @@ import {
 const BASE = "https://p.supabase.co/";
 const TASK_ID = "11111111-2222-4333-8444-555555555555";
 const TOKEN = "user-jwt";
+const DEVICE_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
 interface Recorded {
   url: string;
@@ -65,9 +66,9 @@ async function failureOf(promise: Promise<unknown>): Promise<TaskTransportError>
 }
 
 describe("start", () => {
-  it("posts the instruction, modes and the user's JWT to the start route", async () => {
-    const { transport, calls } = transportWith(() => ({ status: 200, body: { task_id: TASK_ID } }));
-    const started = await transport.start({ instruction: "summarise my inbox", mode: "swarm", runMode: "background" });
+  it("posts the device, capability, prompt and the user's JWT to the start route", async () => {
+    const { transport, calls } = transportWith(() => ({ status: 201, body: { id: TASK_ID, status: "queued" } }));
+    const started = await transport.start({ deviceId: DEVICE_ID, instruction: "summarise my inbox", mode: "swarm", runMode: "background" });
 
     expect(started).toEqual({ taskId: TASK_ID });
     expect(calls).toHaveLength(1);
@@ -75,31 +76,31 @@ describe("start", () => {
     expect(calls[0].method).toBe("POST");
     expect(calls[0].headers.Authorization).toBe(`Bearer ${TOKEN}`);
     expect(calls[0].headers.apikey).toBe("sb_publishable_test");
-    expect(calls[0].body).toEqual({ instruction: "summarise my inbox", mode: "swarm", run_mode: "background" });
+    expect(calls[0].body).toEqual({ device_id: DEVICE_ID, capability: "chat.run", prompt: "summarise my inbox" });
   });
 
   it("refuses an answer without a task id", async () => {
-    const { transport } = transportWith(() => ({ status: 200, body: { id: "x" } }));
-    const err = await failureOf(transport.start({ instruction: "hi", mode: "standard", runMode: "live" }));
+    const { transport } = transportWith(() => ({ status: 200, body: { task_id: "x" } }));
+    const err = await failureOf(transport.start({ deviceId: DEVICE_ID, instruction: "hi", mode: "standard", runMode: "live" }));
     expect(err.message).toMatch(/unexpected answer/);
   });
 
   it("sends nothing when no one is signed in", async () => {
     const { transport, calls } = transportWith(() => OK, null);
-    const err = await failureOf(transport.start({ instruction: "hi", mode: "standard", runMode: "live" }));
+    const err = await failureOf(transport.start({ deviceId: DEVICE_ID, instruction: "hi", mode: "standard", runMode: "live" }));
     expect(err.message).toBe(NOT_SIGNED_IN_MESSAGE);
     expect(calls).toHaveLength(0);
   });
 
   it("shows a session-expired message on 401", async () => {
     const { transport } = transportWith(() => ({ status: 401, body: { error: "unauthenticated" } }));
-    const err = await failureOf(transport.start({ instruction: "hi", mode: "standard", runMode: "live" }));
+    const err = await failureOf(transport.start({ deviceId: DEVICE_ID, instruction: "hi", mode: "standard", runMode: "live" }));
     expect(err.message).toBe(SESSION_EXPIRED_MESSAGE);
   });
 
   it("reports a network failure in plain words", async () => {
     const { transport } = transportWith(() => ({ reject: new TypeError("Failed to fetch") }));
-    const err = await failureOf(transport.start({ instruction: "hi", mode: "standard", runMode: "live" }));
+    const err = await failureOf(transport.start({ deviceId: DEVICE_ID, instruction: "hi", mode: "standard", runMode: "live" }));
     expect(err.message).toBe(NETWORK_MESSAGE);
   });
 });
@@ -179,7 +180,7 @@ describe("control", () => {
 describe("unavailable target", () => {
   it("refuses every call without a request when the page has no site target", async () => {
     const transport: TaskTransport = createTaskTransport({ target: null, getAccessToken: async () => TOKEN });
-    const started = await failureOf(transport.start({ instruction: "hi", mode: "standard", runMode: "live" }));
+    const started = await failureOf(transport.start({ deviceId: DEVICE_ID, instruction: "hi", mode: "standard", runMode: "live" }));
     const controlled = await failureOf(transport.control(TASK_ID, "stop"));
     expect(started.message).toBe(NOT_AVAILABLE_MESSAGE);
     expect(controlled.message).toBe(NOT_AVAILABLE_MESSAGE);
