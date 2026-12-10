@@ -69,7 +69,7 @@ Compiled from eleven read-only audits on branch `claude/cool-carson-2yhcaz` (HEA
 ## C. Physical machines and live evidence
 
 54. **Real-machine runs** per `docs/companion-real-machine-runbook.md`: CRM-01 clean Windows 11, CRM-02 clean macOS (grant Accessibility and Screen Recording), CRM-03 Ubuntu tray, CRM-04 pairing against a live account, CRM-05 to CRM-08 typing, STOP, Take Over, network drop on each platform. Record with `scripts/ci/record_real_machine_result.py`.
-55. **CRM-09** needs a newer build. **CRM-10** needs an uninstaller, which does not exist yet (agent work once you decide the design).
+55. **CRM-09** needs a newer build. **CRM-10** can now run: `ocade-companion uninstall` exists (dry run by default, confirmation, per-platform autostart removal). Run it on a real machine; see the runbook.
 56. **Live browser sign-in** on ocade.in end to end with a Google account and a magic-link account (`docs/security/auth-verification.md` row 19).
 57. **Live provider requests.** One request per wire format with a test key (`docs/model-registry.md` §6).
 58. **Desktop-native items.** Run the 61 `desktop-native-serial` items on a physical or VM desktop, with screenshots (`docs/launch-readiness.md` group 6).
@@ -95,6 +95,6 @@ Compiled from eleven read-only audits on branch `claude/cool-carson-2yhcaz` (HEA
 - Fix the stale required-check name in `.github/workflows/README.md`.
 - Create `apps/companion/README.md` (install, update, uninstall) and `docs/companion-dependency-licences.md` (LGPL notices for pystray and python-xlib, with licence metadata checked). Add companion entries to `docs/licence-inventory.md` (it excludes `apps/`). Ship LGPL texts and a source offer in the installer bundle.
 - Record the CI run counts for the final SHA in `PROGRESS.md` once CI finishes.
-- Build the CRM-10 uninstaller once item 55's design is decided.
-- Site task transport, provider-key customer path and MFA/reset: build after items 4, 6, 8, 9.
+- ~~Build the CRM-10 uninstaller~~ Done: `ocade-companion uninstall` (Windows `%` path fix included). Real-machine run still yours.
+- ~~Site task transport, MFA enrolment UI~~ Done (task start contract aligned; `/security` page). Provider-key customer path and password reset ship; they still need production Supabase settings (see owner list).
 - Final report.

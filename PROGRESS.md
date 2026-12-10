@@ -18,7 +18,7 @@ Acceptance: 12 equally weighted groups. Done: **1 of 12 (8.3%)**. Partial work i
 | 9 | Real computer, browser and professional-application workflows | **Owner action.** No physical-machine run is recorded. | `docs/user-actions.md` items 54-58 |
 | 10 | Windows, macOS and Linux CI and required Actions green | **Owner action.** No Actions run is verified on the final SHA. | `docs/user-actions.md` items 44-48, 62 |
 | 11 | Measured performance, memory and reliability targets | **Owner action.** No benchmark or soak record. | `docs/user-actions.md` item 59 |
-| 12 | Signed build, release and customer documentation | **Owner action / open.** No signed artifact; waiver decision pending. `apps/companion/README.md` is absent. | `docs/user-actions.md` items 51, 60, 66; agent-work list at its end |
+| 12 | Signed build, release and customer documentation | **Owner action / open.** No signed artifact; waiver decision pending. `apps/companion/README.md` exists and the CRM-10 uninstaller (`ocade-companion uninstall`) is built; real-machine runs are still open. | `docs/user-actions.md` items 51, 60, 66; agent-work list at its end |
 
 ## Corrections to earlier records
 

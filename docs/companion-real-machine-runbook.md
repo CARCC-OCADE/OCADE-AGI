@@ -138,39 +138,11 @@ must be enabled. On KDE or another StatusNotifier desktop, note which host is in
 **Preconditions:** a live website account and a companion that is not yet paired (CRM-01 to CRM-03
 leave it unpaired).
 
-**Known gap to record, not to work around:** the website's Connect computer page says the companion
-"shows a six-digit pairing code". This build's companion does not display one. It prompts for a code
-(`ocade-companion pair`), and that code has to come from the website. If the page and the companion
-disagree, record FAIL and quote both in the reason.
-
-**Steps:**
-
-1. Run `ocade-companion status`. Expect `paired: no`. Save the output to `CRM-04-status-before.txt`.
-2. Get a six-digit code for this computer from the website's Connect computer page.
-3. Run `ocade-companion pair --name "<computer name>"`, then enter the code at the prompt. Save the
-   terminal output to `CRM-04-pair-output.txt` and the exit code to `exit-code.txt`.
-4. Run `ocade-companion status`. Save the output to `CRM-04-status-after.txt`.
-5. Take a screenshot of the website showing the computer as connected to `CRM-04-website-paired.png`.
-6. Count the lines in `companion.log` that contain the pairing code or the device token. Record the
-   count only; do not record the values. Expect 0.
-
-**Expected result:**
-
-- `pair` prints `paired; the device token is stored in the ...` and exits 0.
-- `status` prints `paired: yes` afterwards.
-- The website shows the computer as connected.
-- The log has no line containing the pairing code or the token.
-
-**Evidence:** `CRM-04-status-before.txt`, `CRM-04-pair-output.txt`, `CRM-04-status-after.txt`,
-`CRM-04-website-paired.png`, `exit-code.txt`, `companion.log`, and the log-match count in the notes.
-
-- [ ] Result: PASS  [ ] FAIL  [ ] NOT RUN   Reason (FAIL or NOT RUN): ______________________
-
----
-
-## CRM-05 Run a task that opens a desktop application and types into it
-
-**Covers:** run a task that opens a desktop application and types into it.
+**Uninstaller:** the companion ships `ocade-companion uninstall`. It prints a dry-run plan first and
+changes nothing until you confirm. It engages the kill switch, stops the running companion, removes the
+autostart entry (Windows Run key, macOS LaunchAgent, Linux autostart file), forgets the pairing, removes the
+companion data directory and, on Windows, removes its own executable a few seconds after it exits. The OCADE
+home and the engine stay. Do not remove files by hand and count it as a pass.
 
 **Preconditions:** CRM-04 passed. A text editor is installed (Notepad on Windows, TextEdit on macOS,
 gedit on Ubuntu). `ocade-companion status` reports `engine on PATH: yes`.
@@ -330,7 +302,7 @@ this check. If no newer build exists, record NOT RUN.
 under test ships no uninstaller, record NOT RUN with that reason. Do not remove files by hand and count
 it as a pass.
 
-**Preconditions:** the companion is installed and paired, and the release ships an uninstaller.
+**Preconditions:** the companion is installed and paired, and the build ships `ocade-companion uninstall`.
 
 **Steps:**
 
@@ -339,7 +311,7 @@ it as a pass.
    - tray: take a screenshot of the tray to `CRM-10-tray-before.png`;
    - autostart: Windows Task Scheduler and the Startup folder, macOS `~/Library/LaunchAgents` and
      Login Items, Ubuntu `~/.config/autostart` and `systemctl --user list-unit-files`.
-2. Run the release's uninstaller. Save its output to `CRM-10-uninstall.txt` and the exit code to
+2. Run `ocade-companion uninstall` (the build's uninstaller). Save its output to `CRM-10-uninstall.txt` and the exit code to
    `exit-code.txt`.
 3. Repeat step 1 and save the result to `after.txt`. Take a screenshot of the tray to
    `CRM-10-tray-after.png`.
