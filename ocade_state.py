@@ -27,7 +27,7 @@ if _typing.TYPE_CHECKING:
 
 _REMOVAL_RELEASE = "v0.27.0"
 _MIGRATION_GUIDE = (
-    "https://ocade.carcc.com/docs/developer-guide/plugins#hermes_state-deprecated-use-the-storage-interface"
+    "https://ocade.carcc.com/docs/developer-guide/plugins#ocade_state-deprecated-use-the-storage-interface"
 )
 
 _logger = _logging.getLogger("ocade_state")

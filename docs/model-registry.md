@@ -191,11 +191,13 @@ Risks and decisions to review:
 - **Overcharge on crash.** A crash between grant and refund leaves one use charged.
 - **Separate ledgers.** `ai_usage_windows` is separate from `ocade_commercial_usage`. Existing
   usage dashboards and the `ocade_read_commercial_usage` view do not see registry use.
-- **Legacy Gemini key. Blocks deploy.** The companion no longer reads `ocade_provider_credentials`. A user
-  whose Gemini key is only in that table has no row here, so this companion serves their requests with
-  managed keys. That breaks the isolation rule for them. No migration copies those keys yet: it needs the
-  Gemini provider's slug and a re-create of each Vault secret, and this change defines neither. Migrate
-  them (or decide to drop them) before this companion is deployed.
+- **Legacy Gemini keys: copy before deploy.** The companion no longer reads `ocade_provider_credentials`. A
+  user whose Gemini key is only in that table has no row here, so until the copy runs this companion serves
+  their requests with managed keys. That breaks the isolation rule for them. The draft
+  `supabase/migrations-pending/20261210000400_gemini_legacy_key_copy.sql` does the copy: it looks up the
+  Gemini provider row (owner item 14 in `docs/user-actions.md`), re-creates each key in Vault, and skips
+  users who already have a registry row. It is not applied to any project yet. Apply it, or decide to drop
+  those keys, before this companion is deployed.
 - **Model listing.** `GET /v1/models` lists every active model, even if no managed key or customer key
   is set for its provider.
 - **Invalid keys block until re-saved.** A refused key is marked `invalid` once, and every later request
