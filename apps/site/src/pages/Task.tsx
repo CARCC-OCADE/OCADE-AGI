@@ -10,7 +10,23 @@ import {
   type TaskRunMode,
   type TaskStatus,
 } from "../lib/task-state";
-import { unavailableTransport, type TaskControl, type TaskTransport } from "../lib/task-transport";
+import { edgeTargetFrom } from "../lib/edge";
+import { isOnSiteOrigin } from "../lib/origin";
+import { supabase, supabaseConfig } from "../lib/supabase";
+import { createTaskTransport, userMessageFor, type TaskControl, type TaskTransport } from "../lib/task-transport";
+
+/** Reads the token at call time, so a refreshed session is used without rebuilding the page. */
+async function currentAccessToken(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
+/** The server answers 403 to any Origin other than the site's, so this page sends nothing elsewhere. */
+const siteTransport = createTaskTransport({
+  target: supabaseConfig && isOnSiteOrigin(window.location.origin) ? edgeTargetFrom(supabaseConfig) : null,
+  getAccessToken: currentAccessToken,
+});
 
 const STATUS_LABEL: Record<TaskStatus, string> = {
   idle: "No task yet",
@@ -38,15 +54,11 @@ function describeEvent(event: TaskEvent): string {
   }
 }
 
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : "Something went wrong. Try again.";
-}
-
 export interface TaskPageProps {
   transport?: TaskTransport;
 }
 
-export function TaskPage({ transport = unavailableTransport }: TaskPageProps) {
+export function TaskPage({ transport = siteTransport }: TaskPageProps) {
   const [state, dispatch] = useReducer(taskReducer, initialTaskState);
   const [instruction, setInstruction] = useState("");
   const [mode, setMode] = useState<TaskMode>("standard");
@@ -74,7 +86,7 @@ export function TaskPage({ transport = unavailableTransport }: TaskPageProps) {
       dispatch({ type: "submit", taskId: started.taskId, mode, runMode });
       setInstruction("");
     } catch (err) {
-      setActionError(messageOf(err));
+      setActionError(userMessageFor(err));
     } finally {
       setBusy(false);
     }
@@ -88,7 +100,7 @@ export function TaskPage({ transport = unavailableTransport }: TaskPageProps) {
       await transport.control(state.taskId, kind);
       dispatch({ type: kind });
     } catch (err) {
-      setActionError(messageOf(err));
+      setActionError(userMessageFor(err));
     } finally {
       setBusy(false);
     }

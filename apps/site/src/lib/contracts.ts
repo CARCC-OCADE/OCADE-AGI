@@ -32,6 +32,28 @@ export interface DevicePairStartResponse {
   expires_at: string;
 }
 
+/** Actions of POST ocade-device-tasks/control, as the wire names them. */
+export const TASK_CONTROL_ACTIONS = ["stop", "pause", "resume", "take_over"] as const;
+export type TaskControlAction = (typeof TASK_CONTROL_ACTIONS)[number];
+
+/** Body of POST ocade-device-tasks/start, sent with the user's JWT. */
+export interface StartTaskRequest {
+  instruction: string;
+  mode: "standard" | "swarm";
+  run_mode: "live" | "background";
+}
+
+/** Answer of POST ocade-device-tasks/start: the id the control route takes. */
+export interface StartTaskResponse {
+  task_id: string;
+}
+
+/** Body of POST ocade-device-tasks/control, sent with the user's JWT. */
+export interface ControlTaskRequest {
+  task_id: string;
+  action: TaskControlAction;
+}
+
 /** Answer of POST ocade-device-tasks/pause-check. */
 export interface PauseCheckResponse {
   paused: boolean;
