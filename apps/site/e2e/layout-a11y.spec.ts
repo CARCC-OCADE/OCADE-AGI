@@ -24,7 +24,7 @@ function signedInSession(): object {
       role: "authenticated",
       session_id: "cccccccc-0000-4000-8000-000000000003",
       exp: expiresAt,
-    })}.signature`,
+    })}.${Buffer.from("signature").toString("base64url")}`,
     refresh_token: "refresh-mock",
     token_type: "bearer",
     expires_in: 3600,
@@ -45,6 +45,8 @@ async function mockBackend(page: Page): Promise<void> {
   await page.route(`${MOCK_ORIGIN}/**`, (route) => {
     const url = route.request().url();
     const json = (body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    // The second-factor gate reads the user's factors here; the fixture user has none.
+    if (url.includes("/auth/v1/user")) return json({ ...(signedInSession() as { user: object }).user, factors: [] });
     if (url.includes("/rest/v1/jarvis_devices")) {
       return json([{ id: "dev-1", name: "Studio Mac mini in the back room of the office on the third floor", platform: "macos", last_seen_at: null }]);
     }

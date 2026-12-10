@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { LoadingState, useLoadingStage } from "../components/Loading";
 import { Dialog } from "../components/Dialog";
@@ -164,6 +164,10 @@ export function Account() {
           Sign out
         </button>
       </div>
+
+      <p>
+        <Link to="/security">Two-step sign-in</Link>
+      </p>
 
       <section aria-labelledby="sessions-heading">
         <h2 id="sessions-heading">Signed-in sessions</h2>

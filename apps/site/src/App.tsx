@@ -12,6 +12,7 @@ import { SignIn } from "./pages/SignIn";
 import { Settings } from "./pages/Settings";
 import { TaskPage } from "./pages/Task";
 import { Terms } from "./pages/Terms";
+import { TwoFactor } from "./pages/TwoFactor";
 import { VerifyCode } from "./pages/VerifyCode";
 
 /**
@@ -33,6 +34,7 @@ const router = createBrowserRouter([
       { path: "terms", element: <Terms /> },
       { path: "sign-in", element: <SignIn /> },
       { path: "account-settings", element: <RequireAuth><Account /></RequireAuth> },
+      { path: "security", element: <RequireAuth><TwoFactor /></RequireAuth> },
       { path: "connect", element: <RequireAuth><ConnectComputer /></RequireAuth> },
       { path: "task", element: <RequireAuth><TaskPage /></RequireAuth> },
       { path: "settings", element: <RequireAuth><Settings /></RequireAuth> },
