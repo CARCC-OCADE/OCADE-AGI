@@ -1,0 +1,146 @@
+# Companion end-to-end: build the PyInstaller companion on Linux, Windows and macOS hosted runners,
+# install it into a temp dir, pair it against a local stub of the pairing + task edge functions, run it
+# with the real engine on Gemini (bring your own key), run tasks, check STOP / kill switch / uninstall.
+#
+# Linux (full suite): headless under xvfb, three engine tasks (multi-step file edit, web fetch + summary,
+# a tool chain that needs an approval). Windows and macOS (simple suite): tray build in the background,
+# one simple task. Design and per-OS steps: docs/e2e-companion.md
+#
+# Gemini spend is bounded by scripts/ci/e2e-companion/gemini_budget.py (call cap + output-token cap).
+# Without the GEMINI_API_KEY secret the Gemini steps are skipped with a notice and a tiny fake engine
+# stands in, so build, pair, status, kill switch and uninstall still run.
+#
+# NOT covered: signed installers, notarization, a real Supabase project, interactive tray clicks
+# (STOP and approval handling are driven in-process; see docs/e2e-companion.md).
+name: e2e-companion
+
+on:
+  push:
+    branches:
+      - "claude/**"
+  workflow_dispatch:
+    inputs:
+      gemini_model:
+        description: "Gemini model id for the engine (cheapest Flash by default)"
+        default: "gemini-3.1-flash-lite-preview"
+      max_gemini_calls:
+        description: "Hard cap on Gemini requests per OS job"
+        default: "30"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-companion-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: e2e (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            suite: full
+          - os: windows-latest
+            suite: simple
+          - os: macos-latest
+            suite: simple
+    env:
+      GEMINI_MODEL: ${{ inputs.gemini_model || 'gemini-3.1-flash-lite-preview' }}
+      MAX_GEMINI_CALLS: ${{ inputs.max_gemini_calls || '30' }}
+      MAX_OUTPUT_TOKENS: "2048"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+
+      - name: Check for the Gemini key
+        id: gemini
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -n "$GEMINI_API_KEY" ]; then
+            echo "::add-mask::$GEMINI_API_KEY"
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GEMINI_API_KEY secret is not set: Gemini steps are skipped; a tiny fake engine stands in."
+          fi
+
+      - name: Install the companion with build and tray extras
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "apps/companion[build,tray]" pytest
+
+      - name: Test the e2e helpers (stub server, budget proxy, tiny engine, control checks)
+        shell: bash
+        run: python -m pytest apps/companion/tests_e2e -q
+
+      - name: Build the companion executable
+        shell: bash
+        run: python apps/companion/build.py
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: e2e-companion-dist-${{ matrix.os }}
+          path: apps/companion/dist
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Install the engine from the repository
+        if: steps.gemini.outputs.present == 'true'
+        shell: bash
+        run: python -m pip install -e .
+
+      - name: Linux display tools
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+
+      - name: Run the companion end to end
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          EXE=apps/companion/dist/ocade-companion
+          [ "$RUNNER_OS" = "Windows" ] && EXE="$EXE.exe"
+          [ "$RUNNER_OS" = "macOS" ] && [ ! -f "$EXE" ] && EXE="apps/companion/dist/ocade-companion.app"
+          ARGS=(--exe "$EXE" --suite "${{ matrix.suite }}" --out e2e-out)
+          if [ "${{ steps.gemini.outputs.present }}" = "true" ]; then
+            SCRIPTS="$(python -c 'import sysconfig; print(sysconfig.get_path("scripts"))')"
+            OCADE="$SCRIPTS/ocade"
+            [ "$RUNNER_OS" = "Windows" ] && OCADE="$SCRIPTS/ocade.exe"
+            ARGS+=(--engine real --ocade "$OCADE")
+          else
+            ARGS+=(--engine tiny)
+          fi
+          if [ "$RUNNER_OS" != "Linux" ]; then
+            ARGS+=(--tray)
+          fi
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a python scripts/ci/e2e-companion/e2e_driver.py "${ARGS[@]}"
+          else
+            python scripts/ci/e2e-companion/e2e_driver.py "${ARGS[@]}"
+          fi
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: e2e-companion-logs-${{ matrix.os }}
+          path: e2e-out
+          if-no-files-found: ignore
+          retention-days: 14
