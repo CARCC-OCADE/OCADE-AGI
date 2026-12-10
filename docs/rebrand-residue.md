@@ -189,3 +189,56 @@ Breaking changes to record:
 Fixes found in review: model-ID matcher for hermes-3/4 restored; default SOUL legacy text restored to "Nous Research" so existing SOUL.md files upgrade; French pronoun "Nous avons" restored in fr_onboarding.ts.
 
 Open at this commit: `scripts/check` ruff passes; code-health ratchet reports renamed-identifier debt (BLE001, PLC0415, S110, HX002, HX016) that the line-text fingerprint counts as new; `auth.py` offset by moving two helpers to auth_store_read.py. Desktop typecheck passes (apps/desktop tsconfig.json); electron, e2e, web, and ui-tui typecheck status is in the final report.
+
+## CLI and TUI scoped pass (`ocade_cli/`, `cli.py`, `ui-tui/`, `tui_gateway/`)
+
+Branch `feat/rebrand-cli-tui`, base `723e7706`. The counts in the sections above were taken at `9db274e8` and do not apply to this base.
+
+No source file was renamed in this pass. Every in-scope hit is a server-defined or persisted name, a model id, a host, a legacy read path, a historical comment, an attribution, or an owner decision. A word-boundary rename would change a wire contract, an on-disk key or a served id. The pass is docs-only, so no tests were run. `tests/fixtures/prompt_surface/` was not touched; its approval note is under "Required approval" above.
+
+### Section 7 greps, scoped
+
+Pathspec `ocade_cli cli.py ui-tui tui_gateway`, with the section 7 excludes and both rebrand docs excluded.
+
+| Grep | Lines | Files |
+|---|---:|---:|
+| Nous, command 1, as written | 118 | 47 |
+| Nous, command 1 minus `synchronous` / `asynchronous` (3 lines) | 115 | 46 |
+| Hermes, command 2, as written | 6 | 5 |
+| Hermes, command 2 after its allowlist | 1 | 1 |
+| Env names, command 3 (includes one `SYNCHRONOUS_` comment) | 11 | 5 |
+| Paths, command 4 | 0 | 0 |
+
+Substring context: 258 case-insensitive `nous` lines in scope. 138 are `synchronous` / `asynchronous`, and 2 are `PYTHONNOUSERSITE` (one line has both). That leaves 119. 118 match command 1, and the 119th is the gap below.
+
+Gap in command 1: it matches `Nous Research` but not capitalised `Nous Portal`. In scope, one line matches no other token: `ocade_cli/config_migrations.py:1103` (a historical comment). The other six `Nous Portal` lines are caught by other tokens. Add `Nous Portal` to the audit's command 1.
+
+### Residue in scope, by ID (command 1, 115 lines)
+
+| ID | Lines | Where | Decision |
+|---|---:|---|---|
+| N8 | 24 | `nous/welcome` model id: `anon_auth.py`, `auth_carcc.py`, `config_defaults.py`, `model_switch.py`, `model_switch_providers.py`, `runtime_readiness.py`, `setup_quick.py`, `welcome_trial.py`, `cli_commands_mixin.py`, `tui_gateway/methods_config.py`, `tui_gateway/model_switch.py` | Kept. The live Portal serves the id. |
+| N9 | 4 | `x-nous-model-switch` (`anon_auth.py:795,798,920`), `x-nous-refresh-token` (`auth_carcc.py:824`) | Kept. Server-defined header (decision 9). |
+| N2 | 39 | `nousresearch.com` hosts and URLs in `ocade_cli/` and `ui-tui/` (fixtures and one comment in `ui-tui`: `scripts/billing-fixtures.tsx` 68 and 121, `src/__tests__/subscriptionCommand.test.ts:22`, `subscriptionOverlay.test.tsx:121`, `src/app/slash/commands/subscription.ts:27`) | Kept. Decision 2. |
+| N5 / N6 | 10 | `NOUS_*` env names read by the launch mirror (`env_loader.py` 665, 667, 672, 681; `backup.py:860`; `backup_keep_host.py:146`; `config_migrations.py` 882, 913) and the constant `_NOUS_CLOUD_HOSTING` (`web_routers/status.py:547,560`) | Kept. Decision 6 (env) and decision 9 (constant). |
+| N3 | 1 | `ocade_cli/dashboard_auth/login_page.py:6`, `@nous-research/ui` | Kept. Decision 4. |
+| N4 | 3 | "Nous Research" brand: `ocade_cli/default_soul.py:44` (legacy SOUL text, restored in the review pass so existing `SOUL.md` files upgrade), `ocade_cli/model_switch.py:103,108` (also M1) | Kept. Decisions 4 and 8. |
+| N6 | 13 | `nous_` identifiers and values: `auth.py:37,753,758` (`systems["nous_portal"]`, `migrate_legacy_nous_auth_keys`), `auth_carcc.py:438` (`nous_auth.json`), `auth_store_read.py:31`, `backup_restore.py:151`, `carcc_account.py:642` (`nous_client` JWT claim), `observability/schemas/ocade.shared_metrics.v4.schema.json:1253`, `observability/shared_metrics_contract.py:369`, `observability/shared_metrics_install.py:202` (`nous_cloud`), `providers.py:216,230`, `web_routers/oauth.py:332` | Kept. Persisted or wire names. Decisions 5 and 9. |
+| N10 / N11 | 21 | Bare `nous` in legacy read paths and history: `auth_store_read.py:32,36,37,38`, `config_migrations.py` 870–918 (13 lines, step 57), `providers.py:218,226,229`, `subcommands/debug.py:55` (`--nous` alias) | Kept. Pinned by `tests/ocade_cli/test_legacy_persisted_names_migration.py`. |
+
+Total: 24 + 4 + 39 + 10 + 1 + 3 + 13 + 21 = 115.
+
+M1 (model family, decision 8): `ocade_cli/model_switch.py:103,108,130,135`, 4 lines in 1 file. Lines 130 and 135 are "CARCC OCADE 3/4" in code, and 103 and 108 are also counted in N4. Not changed in this pass, because the display name is an owner decision.
+
+Command 2 (Hermes), kept after its allowlist, 5 lines in 4 files: `ocade_cli/model_switch.py:110,112` (upstream model ids and their examples), `ocade_cli/plugins_cmd_catalog.py:150` (see below), `ocade_cli/source_releases.py:16` (`hermes-assets.carcc.com`), `tui_gateway/methods_display.py:201` (`carcc/hermes-sandbox:desktop`). The one line left after the allowlist is `ocade_cli/auth_constants.py:60` (`DEFAULT_CARCC_CLIENT_ID = "hermes-cli"`, H3, decision 2).
+
+Other in-scope substrings: `PYTHONNOUSERSITE` (`ocade_cli/config.py:114`, `ocade_cli/env_loader.py:666`) and `synchronous` / `asynchronous` (138 lines, mostly `ui-tui`). Both are kept.
+
+### Owner decisions raised by this pass
+
+1. `ocade_cli/plugins_cmd_catalog.py:150`: `_HANDOFF_REPOS` maps `github.com/carcc/hermes-plugin-holographic` to `holographic`. The key must match the URL users installed from. `website/docs/user-guide/features/memory-providers.md:602` documents the archived interim copy under this name. Rename only after the repository is moved.
+2. `tui_gateway/methods_display.py:201`: `carcc/hermes-sandbox:desktop` is a published image (audit 2a). Needs registry work.
+3. `ocade_cli/source_releases.py:16`: `hermes-assets.carcc.com` needs an infrastructure rename (decision 2).
+4. `ocade_cli/web_routers/status.py:547`: `_NOUS_CLOUD_HOSTING` is a constant whose value `"nous_cloud"` is on the shared-metrics wire. It was not renamed, because `_CARCC_CLOUD_HOSTING = "nous_cloud"` would mislead. Rename it together with the value (decision 9).
+5. M1 (above): the model-family display name, decision 8.
+6. The command 1 gap (above): add `Nous Portal` to the audit's grep.
