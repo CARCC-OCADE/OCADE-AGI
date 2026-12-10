@@ -1,115 +1,27 @@
 # Production execution progress
 
-Status: active; launch readiness not established. Public upload is gated on a clean secrets/personal-data review.
+Status: active. Launch readiness is not established. Nothing in this file is deployed, published or signed.
+Owner actions are numbered in `docs/user-actions.md`; this file does not repeat them.
 
-## Acceptance tracking
+Acceptance: 12 equally weighted groups. Done: **1 of 12 (8.3%)**. Partial work is not counted.
 
-Progress uses 12 equally weighted acceptance groups. Verified complete: 1/12 (8.3%). Partial work is not counted as complete.
+| # | Group | State | Proof |
+|---|---|---|---|
+| 1 | Recoverable source backup and local Git baseline | **Done.** Import baseline `6ca525da7fea7645149a35c6080ec28e7793698b`. New history, not upstream history. | `PRODUCTION_READINESS_REPORT.md` (Backup and source inventory); commit is in branch history |
+| 2 | Public repository, remote auth, sanitized push, remote-SHA check | **In progress.** `CARCC-OCADE/OCADE-AGI` exists with ADMIN access. The 2026-12-05 push at `752e649f` predates corrected distribution fixes (`9f6242b8`), which are not re-verified on the remote. | `PRODUCTION_READINESS_REPORT.md` (GitHub setup); `docs/user-actions.md` items 53, 62, 63 |
+| 3 | Distributable source scanned; credentials and personal records excluded | **In progress.** Review covers the 2026-12-04 history only. Current history and the upload diff must be rescanned. | `SECRET_SCAN_REVIEW.md`; `docs/user-actions.md` item 53 |
+| 4 | Dependency advisories resolved and rescanned | **In progress.** One Rust maintenance advisory (chrono, RUSTSEC-2026-0543) remains in the lock and still fails blocking OSV scanning. No ignore rule was added. | `PRODUCTION_READINESS_REPORT.md` (chrono and OSV lines) |
+| 5 | Python implementation and platform failures resolved | **In progress.** Full Python suite has not passed. Pre-existing failures are classified but not accepted. | `PRODUCTION_CHECKLIST.json` (61 pending items across suites); `docs/test-classification.md`; `docs/user-actions.md` item 26 |
+| 6 | JavaScript and frontend gates green | **In progress.** No full JavaScript run is recorded as passing on the final source. | `PRODUCTION_CHECKLIST.json`; `docs/gate-report-baseline.md` |
+| 7 | External plugins validated against supported APIs | **Open** (agent work). No validation record in the repo. | `ocade_cli/data/plugin_api.json` (reference API) |
+| 8 | Authentication/OAuth and owned backend infrastructure verified | **Owner action.** Site-side parity gaps are open. Live sign-in is unverified. | `docs/customer-contract.md` section 9; `docs/security/auth-verification.md` row 19; `docs/user-actions.md` items 31, 37-43, 56 |
+| 9 | Real computer, browser and professional-application workflows | **Owner action.** No physical-machine run is recorded. | `docs/user-actions.md` items 54-58 |
+| 10 | Windows, macOS and Linux CI and required Actions green | **Owner action.** No Actions run is verified on the final SHA. | `docs/user-actions.md` items 44-48, 62 |
+| 11 | Measured performance, memory and reliability targets | **Owner action.** No benchmark or soak record. | `docs/user-actions.md` item 59 |
+| 12 | Signed build, release and customer documentation | **Owner action / open.** No signed artifact; waiver decision pending. `apps/companion/README.md` is absent. | `docs/user-actions.md` items 51, 60, 66; agent-work list at its end |
 
-- [x] Recoverable source backup created and local Git main/origin initialized. This is a new import baseline, not recovered upstream history.
-- [ ] Public repository creation, remote authentication, initial sanitized commit/push and independent remote-SHA verification.
-- [ ] All distributable source scanned; credentials and unnecessary personal records excluded.
-- [ ] All dependency advisories across all relevant locks resolved and independently rescanned.
-- [ ] Python implementation/platform failures resolved with behavioral evidence.
-- [ ] JavaScript and frontend gates green.
-- [ ] External plugins validated against supported APIs.
-- [ ] Authentication/OAuth and owned backend infrastructure verified.
-- [ ] Real computer/browser and professional-application workflows validated.
-- [ ] Windows/macOS/Linux CI and required Actions green.
-- [ ] Measured performance, memory and reliability targets met.
-- [ ] Verified signed build/release and complete installation/customer documentation.
+## Corrections to earlier records
 
-## Current evidence and blockers
-
-- GitHub connector identity is CARCC-OCADE; connector has no repository-creation action. CLI identity is a different account with no organization memberships. Browser repository-creation page requires authentication. No repository has been created or uploaded yet.
-- Prior source scan/tests are evidence inputs, not current acceptance. A fresh dependency scan and reproduction are required.
-- OCADE_FINAL_REPORT.md is absent. OCADE_MASTER_AUDIT.md and REBRAND_REPORT.md exist; their earlier completion claims are superseded where contradicted by fresh results.
-- Primary LICENSE remains scoped to exclusively owned material; inherited and third-party licenses remain. Creating a repository/commit does not transfer third-party ownership.
-- Cross-platform hardware, provider credentials, OAuth registrations and CARCC-controlled service/signing infrastructure are not established by this checkout.
-
-## Execution sequence
-
-1. Sanitize distribution and produce redacted security receipts; create truthful import baseline.
-2. Reproduce platform failures and vulnerable dependency graph; fix shared owners and update locks through project tooling.
-3. Run focused checks, then complete release gates; commit coherent verified fixes.
-4. Push once correct-account creation/write access and publication scan are verified; monitor Actions while continuing independent local work.
-5. Record exact tested commit, limitations and evidence in PRODUCTION_READINESS_REPORT.md. Never mark a skipped/unavailable acceptance task complete.
-
-## Verified implementation progress — 2026-12-04
-
-- Recoverable backup: 29,231 files; archive CRC verified. New main-branch import baseline committed as `6ca525da7fea7645149a35c6080ec28e7793698b`; nothing pushed.
-- Workspace advisory baseline: 31 records (1 critical, 24 high, 6 moderate). Updated locked dependencies; fresh pnpm audit reports zero advisories.
-- Independently queried 1,771 unique package/version pairs from the Python and three standalone npm locks: zero OSV matches, zero query errors after remediation. Rust is not covered: no Cargo lock/toolchain is available yet.
-- Restored a mistakenly rebranded operational speech dependency URL to its verified upstream repository and exact commit; PM relock and a fresh isolated test environment succeeded.
-- Fresh TypeScript checks and web production build passed with the patched workspace lock. Current JavaScript rerun has two timeout failures; no successful full-suite claim.
-- Backend reproduction: 13 failures. Current native-host run: 214 passed, 2 failed, 4 platform skips across four files. The two remaining failures exposed additional shared writers inheriting Windows ACLs; fixes are under test.
-- Native Windows private-file creation and exclusivity tests passed. Driver subprocess sanitizer regression was reproduced before the fix and passed after it.
-- Actual pinned computer driver doctor reports healthy Windows UI Automation. Registered application-list tool returned real application results, with a WinRT query warning and 99.14 seconds elapsed; latency and UWP completeness are not accepted.
-- Default secret rules remain enabled. Full Git-history scanner has 540 unresolved candidate findings after narrowly reviewed public-asset exceptions; publication is still blocked pending review. Counts include possible false positives, not 540 confirmed credentials.
-- Commit hooks remain enabled. A shell quoting defect in paths containing spaces was corrected; the next hook attempt exposed bootstrap interpreter discovery failure. No bypass used; follow-up commits are not yet established.
-- Added blocking vulnerability scanning and ecosystem dependency-update configuration locally; Actions have not run remotely.
-
-Verified complete acceptance groups remain 1/12 (8.3%). Dependency remediation is partial until Rust and supported optional/plugin distributions are covered. Passing targeted tests does not satisfy the full Python, feature or release gates.
-
-## Subsequent verification
-
-- Windows remediation committed with enabled hooks: `8d397c816d723da925ceca1bd21c3f782f95ffe0`. Hook Ruff and generated-shim checks passed. No push.
-- Credential-writer siblings passed: nine tests, one foreign-platform skip. Desktop production build completed successfully; dirty-source stamp prevents release acceptance.
-- Root JavaScript run hit its 900-second process deadline under host memory pressure; counted incomplete/failed. An isolated rerun of the Git case-collision file passed 11 tests with four existing platform skips, without changing deadlines or assertions.
-- Full Python run was interrupted after memory pressure; first completed file passed 106 tests with five platform skips. It is not a full-suite pass and must be rescheduled serially.
-- Strict desktop release-gate regressions reproduced three failures. After enabling the application E2E lane and removing its skipped-release exemption, 138 gate tests passed.
-- Snapshot checks exposed `.gitattributes` being converted to CRLF under Windows Git configuration. Added an explicit LF checkout rule; independent recheck is pending. A line-ending inventory process also timed out during the overloaded snapshot run.
-- Independent tracked distribution inventory: 25,838 files, 281,602,042 bytes, 5,622,029 text lines at that snapshot. It found 13,491 legacy-term lines across 3,443 files, including external provider/model IDs, third-party catalog URLs and tests; they are not all unintended branding. No zero-reference claim is made.
-- Actionlint 1.7.12 identified the inherited disabled E2E condition and does not understand the current documented GitHub `cache-mode` property. The disabled E2E condition was repaired; valid cache isolation settings were retained rather than removed to appease an outdated validator.
-
-## GitHub access and expanded verification — 2026-12-04
-
-- CLI authentication changed to CARCC-OCADE. Created the public `CARCC-OCADE/OCADE-AGI` repository; ADMIN access and default branch main verified. No source uploaded yet; no Actions runs exist.
-- Provider secret scanning and push protection are enabled. Enabled Dependabot alerts and automatic security updates. Requests for non-provider patterns and automatic validity checks have not taken effect; these are not claimed enabled.
-- Serial root JavaScript: 49 files passed, 280 tests passed, 34 existing skips; 228.76 seconds process duration. No assertion/deadline weakening.
-- Expanded desktop native tests: 4,404 passed, 60 failed, 240 skipped across 477 files. Web: 634 passed, two failed. TUI: 2,060 passed, 11 failed. Desktop UI reached the 3,600-second process deadline; incomplete, not passed.
-- Fixed both web branding/base-path fixtures; 23 focused tests passed. Fixed TUI branding, locale-independent expectations, actual filesystem failure/retry tests and native terminal configuration; 39 focused tests passed.
-- Native SIGCONT test now preserves Windows' lack of that signal handler and POSIX re-report verification. With the first test no longer leaking a mounted renderer, all 13 resume tests pass.
-- Actual native ACL inspection reproduced permissive image-cache access. Added protected-file creation through the existing managed Python helper architecture, shipping the helper with TUI build inputs. Four actual image-staging tests now pass, including native ACL inspection; no execution-policy bypass.
-- Generated the missing Rust application lock: 530 registry package versions scanned. Four matches are unmaintained-package advisories, not patched CVEs: chrono, zbus_names, zvariant and zvariant_derive. Parent chains are serde_with/tauri-utils and tauri-plugin-opener/zbus. All versions are affected; blindly changing version pins cannot remove these maintenance risks. Migration or upstream dependency changes are required; no ignore rule was added.
-- Installed Rust 1.100.1 in an isolated tool store and pinned it for the crate. Native `cargo test --locked --lib` reproduced missing MSVC linker `link.exe`; Windows C++ Build Tools or cloud native build verification remains required.
-- Repaired 475 obsolete project repository destinations across 247 tracked files, with per-file pre-change backups and exact change receipts. Third-party repository locations were not renamed by this operation.
-- Full-history secret review now has 391 candidates after another 149 exact, independently validated public-image UUID occurrences were reviewed. Further fixture/public-identifier review is pending; no blanket file/rule suppression.
-- PRODUCTION_CHECKLIST.json records every expanded JavaScript failure. Primary acceptance remains 1/12 (8.3%): no incomplete acceptance group counts as complete.
-
-## Current verification update — 2026-12-04
-
-This section supersedes earlier in-progress counts and authentication blockers.
-
-- Public repository creation and CARCC-OCADE ADMIN access are verified. Source upload is pending final publication scans; remote Actions have not run.
-- Commits through `49037eaeb0a97ad6f40c7d36217de652a8b855ad` preserve enabled hooks. Independent snapshot shim and line-ending checks passed.
-- Full TUI: 269 files, 2,071 passed, six existing skips, 247.11 seconds. All 11 reproduced TUI failures are resolved. Types and 17 TUI packaging tests passed.
-- Desktop identity tests passed in isolation with their unchanged deadlines. Earlier loaded-host timeout is not counted as a pass. Other desktop native/UI failures remain open.
-- Required-gate regressions: 148 passed, including native Windows/macOS frontend lanes. New regressions failed against the prior implementation before the gate fix. New workflow syntax checks passed.
-- Removed the unused privileged Tauri opener plugin, replacing its only used operation with the same maintained native open implementation. Rust lock shrank from 530 to 500 packages; three unmaintained components were eliminated. The remaining chrono maintenance advisory is present in the lock but absent from normal/build dependency trees with all targets and all features. No advisory ignore was added. Native compilation still needs an available MSVC toolchain or cloud runner.
-- Full-history Gitleaks review returned zero unreviewed findings on the then-three-commit history. All 130 unique unresolved values received source-context review. Exact historical fixture/public-value exceptions are documented in SECRET_SCAN_REVIEW.md. Current history and upload diff must still be rescanned.
-- Repaired 100 broken provider-portal references across 42 files to the verified functional external service. Restored the live inherited read-only documentation search index after verifying its ACL and successful query. External resource IDs are not CARCC-owned infrastructure.
-
-Acceptance remains 1/12 complete groups (8.3%). No full Python, current desktop, remote Actions, signed release, live professional-app or complete feature acceptance is claimed.
-
-## Public source and cloud verification — 2026-12-05
-
-- Reviewed source pushed to public main at `752e649f6f8e7a18247648f91e5fed77dae596fd`; independent `git ls-remote` matched the local commit. Full six-commit history Gitleaks scan: 251.68 MB, zero unreviewed findings. Actual remote history secret-scanning job passed.
-- Initial cloud CI run `47398390527` exposed executable modes lost during the Windows source import: direct POSIX entry points could not execute. Recovered 468 executable modes from actual first-line shebangs and independently checked the index mode for each. No test or security gate was disabled.
-- Installer pin generation reproduced drift. The previously invented artifact-mirror domain timed out; the actual external content-addressed mirror returned HTTP 200 for a pinned artifact. Restored that operational service and regenerated both installer fragments from the shared authority. Focused tests: nine passed, two foreign-platform skips.
-- Initial OSV cloud scan correctly blocks on the inactive locked chrono maintenance advisory. Dependabot reports zero open vulnerability alerts. Neither result proves absence of unknown vulnerabilities.
-- Additional desktop reproduction: nine failures across four files, plus a dynamic-import collection failure in a fifth file. Corrected native path handling, deterministic plugin Git checkout configuration, branding fixture case, packaged-main fixture setup and static import resolution. Five affected/sibling files now pass 120 tests. Windows SDK packaging proof now reaches its real dependency and fails because the SDK is absent locally; cloud Windows proof remains required.
-
-Acceptance: 2/12 equal groups complete (16.7%): recoverable backup/local Git baseline and reviewed public source publication. Ten groups remain incomplete. Remote full suites, advisory resolution, live features, signing and launch verification remain open. This percentage measures the fixed acceptance checklist, not estimated product quality.
-
-## Native state, static scanning and distribution correction — 2026-12-05
-
-- Native credential creation fix committed/pushed as `335ed048`: two native ACL regressions failed before the fix. Current sibling verification: 54 passed, eight existing platform skips. Scoped Electron typecheck and ESLint passed. Full desktop typecheck hit its 240-second local process deadline and is not counted as passing.
-- Dashboard configuration path validation: four regressions failed before the fix; all five now pass. Fix committed as `71ed7d7e`; publication is pending the distribution repair batch.
-- Initial JavaScript CodeQL scan uploaded 200 findings (117 high, 83 medium). These are scanner candidates, not 200 confirmed exploits. Two native-Map dispatch findings were independently traced to trusted local closures and dismissed as false positives with evidence. Remaining findings require triage. The Python scan is still in progress. PRODUCTION_CHECKLIST.json records the initial inventory; private raw evidence remains outside the repository.
-- Public-distribution exclusion was incorrect: three `ocade_constants_scratch*` modules are production scratch-lifecycle code, not temporary development files. Restore all three and remove that ignore rule. Missing modules caused multiple clean-cloud fixture failures. Focused runtime/catalog run after restoration: 38 passed, 26 native-platform skips. The one additional Windows PID expectation was corrected to verify the real live shell-family process and its working directory, preserving protection assertions.
-- Generated skill docs were stale: regenerated 185 pages and their catalogs/sidebar. All 99 local icon targets render and pass structural checks. Cloud Linux still reports byte drift while the same pinned local Windows renderer produces no tracked changes; pixel equivalence is unverified. Added diagnostic artifact capture without relaxing the icon gate.
-- A full web rerun hit its 300-second process deadline after first-file timeouts. Isolated SessionsPage: five passed with unchanged deadlines/assertions. Cold dynamic-import compilation is being investigated; no current full-web pass is claimed.
-- Superseded main and routine dependency-upgrade CI runs were cancelled to release cloud capacity. Cancelled runs are not counted as passing. Required current-main verification remains pending; no tests or security gates were disabled.
-
-The previous 16.7% publication credit was premature because clean-checkout imports exposed missing runtime files. Acceptance returns to 1/12 complete groups (8.3%) until corrected public distribution is independently verified. No launch approval or final release SHA exists.
+- The 2026-12-05 "2 of 12" publication credit is withdrawn. Clean-checkout imports exposed missing runtime files.
+- Repository identity and CLI authentication are CARCC-OCADE (2026-12-04). Earlier blocker notes are superseded.
+- `OCADE_FINAL_REPORT.md`, `OCADE_MASTER_AUDIT.md` and `REBRAND_REPORT.md` are not in this repo. Do not cite them.

@@ -1,6 +1,6 @@
 # Live customer contract (reconstructed)
 
-Status: read-only reconstruction from the deployed Cloudflare Workers `ocade-web`, `ocade-account`, `ocade-oauth-metadata`. Source base: commit aa0d3c40 (branch claude/cool-carson-2yhcaz). No Cloudflare resource was changed. Secrets and customer data are not in this document.
+Status: read-only reconstruction from the deployed Cloudflare Workers `ocade-web`, `ocade-account`, `ocade-oauth-metadata`. Source base: commit aa0d3c40 (branch claude/cool-carson-2yhcaz). No Cloudflare resource was changed. Secrets and customer data are not in this document. The status lines in section 9 describe only the source on branch `claude/cool-carson-2yhcaz` at `7d244144` plus the docs commit that adds them. Nothing in section 9 is deployed, and the live workers in sections 1-8 are unchanged.
 
 Evidence keys: **B** = line in the saved `ocade-web` bundle (4.37 MB, 113,846 lines), **A** = line in the saved `ocade-account` bundle. Line numbers are for the saved file only. Bundle text is not reproduced.
 
@@ -199,26 +199,64 @@ Sources: `apps/site/src/App.tsx` (routes `/` (index), `/sign-in`, `/account`, `/
 
 Blocking parity (B = blocks cutover; numbering is the order of the top-10 list in the report):
 1. **B. Auth routes.** Live: `/auth`, `/auth/callback`, `/auth/verify`, `/auth/challenge`. Site: `/sign-in` only, no callback, verify, or challenge route. Google `redirectTo` must be allow-listed for the new paths.
+
+   *Status (branch): partly closed.* `/auth`, `/auth/callback` and `/auth/verify` exist (`apps/site/src/App.tsx`); Google `redirectTo` is `/auth/callback` (`apps/site/src/pages/SignIn.tsx`). `/auth/challenge` is absent. Allow-list: `docs/user-actions.md` item 31.
 2. **B. Email sign-in method.** Live: 6-digit code entered on `/auth/verify`, `verifyOtp({type:'email'})`. Site: `signInWithOtp` with `emailRedirectTo` (magic link), no verify route.
+
+   *Status (branch): closed in site code.* `apps/site/src/pages/SignIn.tsx` calls `signInWithOtp({email})` with no redirect; `apps/site/src/pages/VerifyCode.tsx` calls `verifyOtp({type:'email'})` with a six-digit check. Whether the Supabase email template sends the token is not checkable from the repo: `docs/user-actions.md` item 31.
 3. **B. Second factor.** Live: TOTP/WebAuthn enrolment, AAL2 challenge, recovery codes, and `requireAssurance` on 25 high-risk server functions. Site: no `mfa`, `totp`, or recovery-code code (grep of `apps/site/src` empty).
+
+   *Status (branch): open.* No TOTP, WebAuthn, AAL2 challenge or recovery-code code in `apps/site/src`. `apps/site/src/pages/Account.tsx` only maps a `second_factor_required` error to text. Decision: `docs/user-actions.md` item 8.
 4. **B. Provider-key request shape.** Site `Settings.tsx` sends `{provider, apiKey}` (type `ProviderKeyRequest` in `lib/contracts.ts`). The live handler `saveKey` (repo `supabase/functions/ocade-provider-keys/handler.ts` L40) accepts only `{key}` matching `^[A-Za-z0-9_-]{20,256}$` and has no provider field, so the site's POST gets 400.
+
+   *Status (branch): closed in site code.* `apps/site/src/lib/edge-api.ts` (`saveProviderKey`) and `apps/site/src/lib/contracts.ts` send `{key}` only, matching `supabase/functions/ocade-provider-keys/handler.ts` L40. Not deployed; the live worker is unchanged.
 5. **B. Provider-key origin.** The same function requires `Origin: https://ocade.in` (L21) and hard-codes CORS to it. A replacement site on any other origin (preview, new host) gets 403. Fix the allow-list before cutover.
+
+   *Status (branch): open.* `supabase/functions/ocade-provider-keys/handler.ts` L14 and L21 still allow only `https://ocade.in`. The owner/verification-only gate in `supabase/functions/ocade-provider-keys/index.ts` L28-30 is also unchanged: `docs/user-actions.md` items 6 and 43.
 6. **B. Account and key UI host.** Zone route `ocade.in/account/*` sends `/account/*` to `ocade-account`. Site: `/account` SPA route (account deletion) plus `Settings.tsx`. The new site cannot serve `/account/*` while the route stands. Remove the route or move the page.
+
+   *Status (branch): site side closed.* The page is `/account-settings` (`apps/site/src/App.tsx`), and `App.tsx` states `/account` is not a site route. The live zone route is unchanged and needs cutover: `docs/user-actions.md` items 39-40.
 7. **B. Account deletion.** Site calls edge function `ocade-account-delete`, which is only in `functions-pending` (README). Live uses server fn `deleteMyAccount` (aal2).
+
+   *Status (branch): open.* `apps/site/src/pages/Account.tsx` calls `deleteAccount` in `apps/site/src/lib/edge-api.ts`, which invokes `ocade-account-delete`. That function exists only in `supabase/functions-pending/ocade-account-delete/`, and migration `supabase/migrations-pending/20261210000300_ocade_account_deletion.sql` is pending. Owner: `docs/user-actions.md` items 10 and 42.
 8. **B. Device pairing.** Site calls `ocade-device-pair` (pending only). Live uses the signed device protocol `/api/jarvis/enroll|device|continue` and `approveJarvisDevice`. Site has no device signing.
+
+   *Status (branch): open.* `apps/site/src/pages/ConnectComputer.tsx` calls `startDevicePairing`, which posts to `ocade-device-pair/start` (`apps/site/src/lib/edge-api.ts`). The function exists only in `supabase/functions-pending/ocade-device-pair/`. Owner: `docs/user-actions.md` items 5 and 42.
 9. **B. Missing edge function and RPCs.** `ocade-intelligence-service` is absent from the repo, and the live server background model depends on it. Twelve live RPC names have no migration definition (section 2), including push subscribe/unsubscribe, staff suspend and account-deletion, and second-factor set-up helpers.
+
+   *Status (branch): open.* No `ocade-intelligence-service` under `supabase/`. No migration in `supabase/migrations/` or `supabase/migrations-pending/` creates any of the 12 names. Eleven are defined in `supabase/security-review/functions.sql`, a snapshot of production function definitions that is not a migration. `ocade_case_conversations` is defined nowhere in the repo.
 10. **B. Security headers and canonical redirect.** Live sets CSP, HSTS, COOP/COEP isolation, Permissions-Policy, CORP, and 308 canonicalization (`www`, `http`). Site: no HTTP headers config in repo (no `_headers`, wrangler, or server). The only CSP is a build-time `<meta http-equiv="Content-Security-Policy">` injected by `strictCsp` in `apps/site/vite.config.ts`; HSTS, COOP/COEP, Permissions-Policy, CORP and the 308 redirect are absent. Must be reproduced at the edge.
+
+   *Status (branch): open.* `apps/site/` has no `_headers`, wrangler config or server. `apps/site/vite.config.ts` `strictCsp` injects only the CSP meta tag. Edge reproduction is not in the repo.
 
 Non-blocking gaps (live features not in apps/site):
 11. Routes not in site: `/about`, `/help`, `/ocade-jarvis`, `/pricing`, `/privacy`, `/terms`, `/reset-password` (live set-password form), `/robots.txt`, `/sitemap.xml`, `/agent/$file` (R2 downloads), `/api/offline/bytes/$release` (signed release bytes), `/_authenticated/library`, `/_authenticated/admin` (staff console, 23 `staff.functions` server fns in server-functions.md).
+
+   *Status (branch): open* for every listed route except `/account`, which moved (gap 6). `apps/site/src/App.tsx` routes are `/`, `/auth`, `/auth/callback`, `/auth/verify`, `/sign-in`, `/account-settings`, `/connect`, `/task`, `/settings` and `*`. None of the others is present. No privacy or terms document exists: `docs/user-actions.md` item 29.
 12. Companion download: site `COMPANION_DOWNLOAD_URL = /downloads/ocade-companion` (`lib/companion.ts`), no live route serves it. Live serves the agent via `/agent/$file` from R2 `OCADE_MODELS`.
+
+   *Status (branch): open.* `apps/site/src/lib/companion.ts` defaults to `/downloads/ocade-companion` (overridable by `VITE_COMPANION_DOWNLOAD_URL`). `apps/site/` has no `public/` directory to serve it. Installer items: `docs/user-actions.md` items 30a and 66.
 13. JARVIS/chat surface: about 25 JARVIS server fns and conversation/message tables (`ocade_conversations`, `ocade_messages`, `jarvis_*`: activity, tasks, devices, schedules, permissions, memories), generation permits. Site `Task.tsx` uses `unavailableTransport`.
+
+   *Status (branch): open.* `apps/site/src/pages/Task.tsx` defaults to `unavailableTransport` (`apps/site/src/lib/task-transport.ts`), which rejects every start and control call with `TASK_BACKEND_MISSING`. No web task contract exists. Decision: `docs/user-actions.md` item 4.
 14. Offline (IndexedDB `ocade-offline-journal`, `ocade-offline-usage`, lease signing keys). Not in site.
+
+   *Status (branch): open.* No IndexedDB, service-worker or offline code in `apps/site/src`.
 15. Web push: `ocade_push_subscribe/unsubscribe`, `ocade_save_notification_preferences`, `ocade_mark_all_notifications_read`, `ocade_record_notification`. `WEB_PUSH_PRIVATE_KEY` is referenced but not bound.
+
+   *Status (branch): open.* No push-subscription or notification-preference code in `apps/site/src`. `ocade_push_subscribe` appears only in `supabase/security-review/functions.sql`.
 16. Realtime channel `jarvis-actions`, and storage buckets `library`, `avatars`. Not in site.
+
+   *Status (branch): open.* No `jarvis-actions` channel and no `library` or `avatars` bucket use in `apps/site/src`.
 17. Usage and entitlements: `ocade_my_usage`, `ocade_read_commercial_usage`, unlimited grants, service controls, support cases (`ocade_case_*`). Site has none.
+
+   *Status (branch): open.* No `ocade_my_usage`, usage, entitlement or support-case code in `apps/site/src`.
 18. Password reset request: live has only the set-password form; no `resetPasswordForEmail` in bundle. Site has none either. Confirm where the email is triggered.
+
+   *Status (branch): open.* No `/reset-password` route in `apps/site/src/App.tsx`; no `resetPasswordForEmail` or `updateUser` in `apps/site/src`. Owner: `docs/user-actions.md` item 9.
 19. Env naming: live server bindings are `SUPABASE_*`, site build uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (`lib/env.ts`). Same concept, different build. Not a runtime gap by itself.
+
+   *Status (branch): unchanged.* `apps/site/src/lib/env.ts` reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
 ## 10. Redaction
 
