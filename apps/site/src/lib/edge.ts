@@ -21,7 +21,10 @@ export function edgeTargetFrom(config: SupabaseConfig): EdgeTarget {
 
 export class EdgeError extends Error {
   readonly status: number;
-  /** The server's `error` field when it is a short snake_case code, otherwise "unknown". */
+  /**
+   * The server's `error` field when it is a short snake_case code or a BYOK_* code, otherwise "unknown".
+   * Server text never reaches this field, so a provider key echoed back in an error stays out of it.
+   */
   readonly code: string;
 
   constructor(status: number, code: string) {
@@ -40,7 +43,9 @@ export interface EdgeCall {
   bearer?: string;
 }
 
-const CODE = /^[a-z_]{1,40}$/;
+// Lowercase snake_case codes, plus the BYOK_* family the provider-key page reports. Uppercase is
+// admitted only under that prefix, so a provider key-shaped string cannot pass as a code.
+const CODE = /^(?:[a-z_]{1,40}|BYOK_[A-Z_]{1,32})$/;
 const TIMEOUT_MS = 15_000;
 
 function errorCodeOf(parsed: unknown): string {

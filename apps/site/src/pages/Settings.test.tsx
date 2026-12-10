@@ -122,9 +122,14 @@ describe("Settings provider key", () => {
   });
 
   it.each([
+    // provider_* family, as the function handler in supabase/functions emits it today.
     { server: "provider_refused", status: 400, code: "BYOK_KEY_REJECTED", copy: /did not accept this key/ },
     { server: "provider_quota", status: 429, code: "BYOK_PROVIDER_QUOTA", copy: /no quota left/ },
     { server: "provider_unavailable", status: 503, code: "BYOK_PROVIDER_UNAVAILABLE", copy: /could not be reached/ },
+    // BYOK_* family, as docs/model-registry.md names it. The refused key is 401 there.
+    { server: "BYOK_KEY_REJECTED", status: 401, code: "BYOK_KEY_REJECTED", copy: /did not accept this key/ },
+    { server: "BYOK_PROVIDER_QUOTA", status: 429, code: "BYOK_PROVIDER_QUOTA", copy: /no quota left/ },
+    { server: "BYOK_PROVIDER_UNAVAILABLE", status: 503, code: "BYOK_PROVIDER_UNAVAILABLE", copy: /could not be reached/ },
     { server: "service_unavailable", status: 503, code: "BYOK_SAVE_FAILED", copy: /could not save your key/ },
     { server: "authentication_required", status: 401, code: "BYOK_ACCESS_UNCONFIRMED", copy: /could not confirm access/ },
   ])("shows $code with recovery copy when the server answers $server", async ({ server, status, code, copy }) => {
@@ -148,6 +153,51 @@ describe("Settings provider key", () => {
     expect(keyInput().value).toBe("");
     expect(document.body.innerHTML).not.toContain(KEY);
     expect(screen.queryByRole("status")).toBeNull();
+    for (const method of consoleMethods) expect(console[method]).not.toHaveBeenCalled();
+  });
+
+  it("treats a 401 BYOK_KEY_REJECTED as a rejected key, not as an access-gate failure", async () => {
+    installFetch({
+      GET: { status: 200, body: { configured: false } },
+      POST: { status: 401, body: { error: "BYOK_KEY_REJECTED" } },
+    });
+    renderSettings();
+    await openByok();
+    typeKey(KEY);
+    fireEvent.click(screen.getByRole("button", { name: "Save key" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Reference code: BYOK_KEY_REJECTED");
+    expect(alert.textContent).not.toContain("BYOK_ACCESS_UNCONFIRMED");
+  });
+
+  it("gives an unknown or key-shaped error code the generic save copy, never the code text", async () => {
+    installFetch({
+      GET: { status: 200, body: { configured: false } },
+      POST: { status: 400, body: { error: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmn" } },
+    });
+    renderSettings();
+    await openByok();
+    typeKey(KEY);
+    fireEvent.click(screen.getByRole("button", { name: "Save key" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Reference code: BYOK_SAVE_FAILED");
+    expect(alert.textContent).not.toContain("ABCDEFGHIJ");
+  });
+
+  it("maps an inherited object property name to the generic save copy", async () => {
+    installFetch({
+      GET: { status: 200, body: { configured: false } },
+      POST: { status: 400, body: { error: "constructor" } },
+    });
+    renderSettings();
+    await openByok();
+    typeKey(KEY);
+    fireEvent.click(screen.getByRole("button", { name: "Save key" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Reference code: BYOK_SAVE_FAILED");
   });
 
   it("does not blame an expired session when the account is outside the access gate on load", async () => {
@@ -160,12 +210,17 @@ describe("Settings provider key", () => {
     expect(alert.textContent).not.toMatch(/session has ended|check your connection/i);
   });
 
-  it("copies the code and route for support, never the key", async () => {
+  it.each([
+    { server: "provider_refused", status: 400, code: "BYOK_KEY_REJECTED" },
+    { server: "BYOK_KEY_REJECTED", status: 401, code: "BYOK_KEY_REJECTED" },
+    { server: "provider_quota", status: 429, code: "BYOK_PROVIDER_QUOTA" },
+    { server: "BYOK_PROVIDER_UNAVAILABLE", status: 503, code: "BYOK_PROVIDER_UNAVAILABLE" },
+  ])("copies the $code reference for $server, never the key", async ({ server, status, code }) => {
     const writeText = vi.fn(async (_text: string) => undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     installFetch({
       GET: { status: 200, body: { configured: false } },
-      POST: { status: 400, body: { error: "provider_refused" } },
+      POST: { status, body: { error: server } },
     });
     renderSettings();
     await openByok();
@@ -175,9 +230,36 @@ describe("Settings provider key", () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     const copied = JSON.parse(writeText.mock.calls[0][0]) as { code: string; route: string; timestamp: string };
-    expect(copied.code).toBe("BYOK_KEY_REJECTED");
+    expect(copied.code).toBe(code);
     expect(copied.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(writeText.mock.calls[0][0]).not.toContain(KEY);
+  });
+
+  it("shows only the last four characters when the server echoes a longer suffix", async () => {
+    installFetch({ GET: { status: 200, body: { configured: true, lastFour: KEY } } });
+    renderSettings();
+    await openByok();
+
+    const notice = await screen.findByText(/A key is saved, ending/);
+    expect(notice.textContent).toBe("A key is saved, ending ••••••••1234.");
+    expect(document.body.innerHTML).not.toContain("ABCDEFGH");
+    expect(document.body.innerHTML).not.toContain(KEY);
+  });
+
+  it("shows only the last four characters after a save whose answer carries a full key", async () => {
+    installFetch({
+      GET: { status: 200, body: { configured: false } },
+      POST: { status: 200, body: { configured: true, lastFour: KEY } },
+    });
+    renderSettings();
+    await openByok();
+    typeKey(KEY);
+    fireEvent.click(screen.getByRole("button", { name: "Save key" }));
+
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toBe("Key saved, ending ••••••••1234.");
+    expect(document.body.innerHTML).not.toContain("ABCDEFGH");
+    expect(keyInput().value).toBe("");
   });
 
   it("asks for a complete key before sending anything", async () => {

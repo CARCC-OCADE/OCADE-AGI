@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { Dialog } from "../components/Dialog";
 import type { ProviderKeyStatus } from "../lib/contracts";
@@ -23,24 +23,38 @@ interface Failure {
 
 const KEY_INCOMPLETE = "That is not a complete key. Paste the full key from your provider.";
 
-/** Server `error` values from ocade-provider-keys, mapped to the BYOK_* codes this page shows. */
-const SAVE_FAILURES: Readonly<Record<string, Failure>> = {
-  provider_refused: {
-    code: "BYOK_KEY_REJECTED",
-    message:
-      "The provider did not accept this key, so nothing was saved. Check that the whole key is copied and still active in the provider's console, then paste it again.",
-  },
-  provider_quota: {
-    code: "BYOK_PROVIDER_QUOTA",
-    message:
-      "The provider reports no quota left for this key, so nothing was saved. Add quota or wait for it to reset in the provider's console, then paste the key again.",
-  },
-  provider_unavailable: {
-    code: "BYOK_PROVIDER_UNAVAILABLE",
-    message:
-      "The provider could not be reached, so nothing was saved. This is not a problem with the key: try again in a few minutes.",
-  },
+const PROVIDER_REJECTED: Failure = {
+  code: "BYOK_KEY_REJECTED",
+  message:
+    "The provider did not accept this key, so nothing was saved. Check that the whole key is copied and still active in the provider's console, then paste it again.",
 };
+
+const PROVIDER_QUOTA: Failure = {
+  code: "BYOK_PROVIDER_QUOTA",
+  message:
+    "The provider reports no quota left for this key, so nothing was saved. Add quota or wait for it to reset in the provider's console, then paste the key again.",
+};
+
+const PROVIDER_UNAVAILABLE: Failure = {
+  code: "BYOK_PROVIDER_UNAVAILABLE",
+  message:
+    "The provider could not be reached, so nothing was saved. This is not a problem with the key: try again in a few minutes.",
+};
+
+/**
+ * Server `error` values from ocade-provider-keys. The backend has used two code families: the
+ * provider_* names and the BYOK_* names. Both map to the same three messages, and dispatch is by
+ * code, never by HTTP status (BYOK_KEY_REJECTED arrives as 401, which is also the access-gate status).
+ * A Map, not an object literal, so a code such as "constructor" cannot reach an inherited property.
+ */
+const SAVE_FAILURES: ReadonlyMap<string, Failure> = new Map([
+  ["provider_refused", PROVIDER_REJECTED],
+  ["BYOK_KEY_REJECTED", PROVIDER_REJECTED],
+  ["provider_quota", PROVIDER_QUOTA],
+  ["BYOK_PROVIDER_QUOTA", PROVIDER_QUOTA],
+  ["provider_unavailable", PROVIDER_UNAVAILABLE],
+  ["BYOK_PROVIDER_UNAVAILABLE", PROVIDER_UNAVAILABLE],
+]);
 
 /**
  * The server answers 401 to any account outside its access gate, not only to an expired session,
@@ -70,7 +84,7 @@ const STATUS_FAILURE: Failure = {
 function saveFailure(err: unknown): Failure {
   if (!(err instanceof EdgeError)) return SAVE_FALLBACK;
   if (err.code === "authentication_required") return ACCESS_UNCONFIRMED;
-  return SAVE_FAILURES[err.code] ?? SAVE_FALLBACK;
+  return SAVE_FAILURES.get(err.code) ?? SAVE_FALLBACK;
 }
 
 function statusFailure(err: unknown): Failure {
@@ -90,7 +104,8 @@ function copyDetails(failure: Failure) {
 export function Settings() {
   const { session } = useAuth();
   const [source, setSource] = useState<ModelSource>("managed");
-  const [apiKey, setApiKey] = useState("");
+  // The key lives only in the DOM input, read at submit. It is never copied into React state.
+  const keyRef = useRef<HTMLInputElement>(null);
   const [keyError, setKeyError] = useState<string | null>(null);
   const [status, setStatus] = useState<ProviderKeyStatus | null>(null);
   const [saveDone, setSaveDone] = useState(false);
@@ -116,20 +131,21 @@ export function Settings() {
   }, [accessToken, onSiteOrigin]);
 
   function checkKey() {
-    const key = apiKey.trim();
+    const key = (keyRef.current?.value ?? "").trim();
     setKeyError(key !== "" && !isProviderKeyFormat(key) ? KEY_INCOMPLETE : null);
   }
 
   async function saveKey(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const key = apiKey.trim();
+    const field = keyRef.current;
+    const key = (field?.value ?? "").trim();
     if (!supabaseConfig || !accessToken || !onSiteOrigin) return;
     if (!isProviderKeyFormat(key)) {
       setKeyError(KEY_INCOMPLETE);
       return;
     }
-    // Clear the field before the request: the key is not kept in component state after it is sent.
-    setApiKey("");
+    // Clear the field before the request, so the key is never left on the page after submit.
+    if (field) field.value = "";
     setBusy(true);
     setFailure(null);
     setSaveDone(false);
@@ -200,15 +216,14 @@ export function Settings() {
           <form onSubmit={saveKey} className="stack" noValidate>
             <label htmlFor="byok-key">Provider API key</label>
             <input
+              ref={keyRef}
               id="byok-key"
               name="key"
               type="password"
               autoComplete="off"
               spellCheck={false}
-              value={apiKey}
               onChange={(e) => {
-                setApiKey(e.target.value);
-                if (keyError && isProviderKeyFormat(e.target.value.trim())) setKeyError(null);
+                if (keyError && isProviderKeyFormat(e.currentTarget.value.trim())) setKeyError(null);
               }}
               onBlur={checkKey}
               aria-invalid={keyError ? true : undefined}
