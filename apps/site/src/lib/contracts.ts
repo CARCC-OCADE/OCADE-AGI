@@ -56,9 +56,14 @@ export interface ProviderKeyRequest {
   key: string;
 }
 
-/** The server returns only the last four characters; the full key is never echoed back. */
-export interface ProviderKeyResponse {
+/**
+ * Answer of GET, POST and DELETE ocade-provider-keys. The server returns only the last
+ * four characters; the full key is never echoed back.
+ */
+export interface ProviderKeyStatus {
+  configured: boolean;
   lastFour?: string;
+  updatedAt?: string;
 }
 
 /**

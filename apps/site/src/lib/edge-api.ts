@@ -10,6 +10,7 @@ import {
   FUNCTION_ACCOUNT_DELETE,
   FUNCTION_DEVICE_PAIR,
   FUNCTION_DEVICE_TASKS,
+  FUNCTION_PROVIDER_KEYS,
   type AccountDeleteRequest,
   type AccountDeleteResponse,
   type DevicePairStartResponse,
@@ -17,11 +18,15 @@ import {
   type DeviceTaskStatus,
   type DeviceTasksResponse,
   type PauseCheckResponse,
+  type ProviderKeyRequest,
+  type ProviderKeyStatus,
 } from "./contracts";
 import { callEdge, EdgeError, type EdgeTarget } from "./edge";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_REASON = 500;
+/** Same rule as the server handler: a provider key is 20 to 256 URL-safe characters. */
+const PROVIDER_KEY = /^[A-Za-z0-9_-]{20,256}$/;
 
 export class InvalidInputError extends Error {
   constructor(message: string) {
@@ -131,4 +136,24 @@ export async function deleteAccount(target: EdgeTarget, accessToken: string): Pr
     throw new Error("The account deletion was not confirmed.");
   }
   return { purgeAfter };
+}
+
+export function isProviderKeyFormat(key: string): boolean {
+  return PROVIDER_KEY.test(key);
+}
+
+/** Whether the signed-in user has a provider key saved, and its last four characters. */
+export async function loadProviderKeyStatus(target: EdgeTarget, accessToken: string): Promise<ProviderKeyStatus> {
+  return callEdge<ProviderKeyStatus>(target, FUNCTION_PROVIDER_KEYS, { method: "GET", bearer: accessToken });
+}
+
+/** The body carries the key and nothing else; the server takes the account from the JWT. */
+export async function saveProviderKey(target: EdgeTarget, accessToken: string, key: string): Promise<ProviderKeyStatus> {
+  if (!isProviderKeyFormat(key)) throw new InvalidInputError("Provider keys are 20 to 256 URL-safe characters.");
+  const body: ProviderKeyRequest = { key };
+  return callEdge<ProviderKeyStatus>(target, FUNCTION_PROVIDER_KEYS, { method: "POST", body, bearer: accessToken });
+}
+
+export async function revokeProviderKey(target: EdgeTarget, accessToken: string): Promise<ProviderKeyStatus> {
+  return callEdge<ProviderKeyStatus>(target, FUNCTION_PROVIDER_KEYS, { method: "DELETE", bearer: accessToken });
 }
