@@ -9,29 +9,116 @@ identifiers are renamed to OCADE; the third-party `plugin-catalog` entries whose
 hermes or NousResearch repository are deleted. `apps/site`, `apps/companion` and `supabase/`
 are excluded.
 
+## Final verification (base `9db274e8`)
+
+This section is the record of the final run of the audit section 7 greps on the base commit
+`9db274e8` (branch `claude/cool-carson-2yhcaz`). No file was renamed in this run.
+
+Every grep is the section 7 command with one more pathspec, `':!docs/rebrand-residue.md'`,
+because this file quotes the patterns and would otherwise count itself. Use the right-hand
+column for current numbers.
+
+| Grep | As written at `9db274e8` | Excluding this file (use these) |
+|---|---|---|
+| Nous (a)+(b), section 7 command 1 | 1,453 lines / 438 files | 1,419 lines / 437 files |
+| Hermes (a)+(b), after the model-id allowlist, section 7 command 2 | 319 lines / 230 files | 306 lines / 229 files |
+| Env names `NOUS_` / `HERMES_`, section 7 command 3 | 36 lines / 12 files | 31 lines / 11 files |
+| Paths, section 7 command 4 | 0 | 0 |
+| Model-family check `OCADE 3/4`, not a section 7 grep (see M1) | n/a | 30 lines / 22 files |
+
+Reading the counts:
+- Each line of a grep's output goes to exactly one category. The first matching rule wins, in
+  the order of the table below. Category file counts overlap, so they do not sum to the grep's
+  file count.
+- The "owner decision" column is yes for 12 of the 22 categories.
+- The section 7 greps cannot see over-renames, because they search for the old word. M1 was
+  found by a separate search for the new model-family spelling.
+
+### Residue categories
+
+Counts are lines / files, excluding this file. "Pattern" means the section 7 command for that
+grep, plus the filter named in the row, applied to the output (the `file:line:` prefix is not
+part of the match).
+
+**Nous grep (N)**
+
+| ID | Category | Count | File list or pattern | Owner decision | Reason |
+|---|---|---|---|---|---|
+| N1 | Substring false positives: `synchronous`, `asynchronous` | 68 / 23 | The line's only `nous` text is inside `synchronous` or `asynchronous`: delete `[Aa]?synchronous` and no `nous` is left. Examples: `sqlite_support.py`, `tests/persistence_sqlite/core/test_state_synchronous_pragma.py`, `tests/agent/test_auxiliary_client.py`. | no | Not Portal text. The rename uses word boundaries. |
+| N2 | `nousresearch` hosts, GitHub org, and URLs (includes the `misaki` pin) | 540 / 242 | Filter `grep -i nousresearch` (rows N1 excluded). Largest: `tests/tools/test_managed_tool_gateway.py` (16), `tests/ocade_cli/test_auth_carcc_provider.py` (14), `apps/desktop/src/app/settings/billing/use-billing-state.test.ts` (13). | yes (decision 2) | The hosts still resolve to the live Portal. The `*.carcc.com` mirrors are not verified (an HTTPS probe fails), so the strings stay. |
+| N3 | npm scope `@nous-research/*` and its imports | 306 / 67 | Filter `grep -i nous-research` (rows N1 and N2 excluded). Largest: `web/src/plugins/registry.ts`, `web/src/pages/*.tsx`. | yes (audit section 8, item 4) | `@nous-research/ui` and `@nous-research/image-size` are design-system and image packages. Replace or keep them. Lockfiles are excluded from the grep. |
+| N4 | "Nous Research" brand phrase | 42 / 33 | Filter `grep -i 'Nous Research'` (rows N1 to N3 excluded). 16 `locales/*.yaml` files (not only `fr.yaml`); `ocade_cli/model_switch.py`; `agent/agent_init.py:1919`; `apps/desktop/electron/main.ts` (2); `ocade_cli/default_soul.py` (legacy SOUL text); `plugins/model-providers/carcc/__init__.py`; `docs/licence-inventory.md` (7); `docs/licence-proprietary-draft.md` (2); attribution LICENSE files `apps/desktop/src/plugins/ocade-bots/LICENSE`, `skills/productivity/microsoft-office/LICENSE`, `skills/productivity/pdf/LICENSE`. | yes (decisions 4 and 8) | Two kinds: attribution (keep, and LICENSE files must not change) and the model-family line that the rename pass mangled (see M1, which overlaps these 16 locale lines). |
+| N5 | `NOUS_` env names (mirror to `CARCC_*`) | 21 / 9 | Filter `NOUS_` (case-sensitive; rows N1 to N4 excluded). `ocade_cli/config_migrations.py`, `ocade_cli/env_loader.py`, `ocade_cli/web_routers/status.py`, `scripts/code_health/identifier_renames.py`, `tests/scripts/test_code_health.py`, `tests/ocade_cli/test_legacy_persisted_names_migration.py`, `tests/ocade_cli/test_import_keep_host.py`, `tests/ocade_cli/test_shared_metrics_hosting.py`, `plugin-catalog/kfchow-llm-value-router.yaml`. | yes (decision 6) | The mirror is the only path for the launch process. Per-profile `.env` readers, Electron `portal-session.ts` and `docker/stage2-hook.sh` do not use it. |
+| N6 | `nous_` identifiers: legacy stores, config keys, hosting enum, claims | 39 / 15 | Filter `nous_` (case-sensitive; rows N1 to N5 excluded). Includes `ocade_cli/auth.py`, `auth_carcc.py`, `auth_store_read.py`, `backup_restore.py`, `carcc_account.py`, `providers.py`, `web_routers/oauth.py`, `observability/shared_metrics_contract.py`, `observability/shared_metrics_install.py`, the `ocade.shared_metrics.v4` schema, `website/docs/developer-guide/relay-shared-metrics.md`, and tests. | yes (decisions 5 and 9) | Persisted keys (`nous_auth.json`, `systems.nous_portal`) and the hosting value `nous_cloud` are defined by an on-disk format or the server. Renaming them needs a migration and a server change. |
+| N7 | camelCase identifiers (`nousX`, `XNous`) | 4 / 3 | Filter `nous[A-Z]\|[a-z0-9]Nous\|Nous[A-Z]` (rows N1 to N6 excluded). `tests/gateway/relay/test_relay_link.py` (2, Telegram fixture `@NousOcadeBot`), `scripts/code_health/identifier_renames.py:5`, `tests/scripts/test_code_health.py:312`. | no | Test fixtures and the rename tool's own examples. |
+| N8 | Model ids `nous/welcome`, `nous/hermes-*` | 118 / 51 | Filter `nous/` (rows N1 to N7 excluded). | no | Served by the live Portal API. They must not change (see "Kept on purpose"). |
+| N9 | `x-nous-*` HTTP header names | 195 / 25 | Filter `x-nous-` (rows N1 to N8 excluded). Includes `agent/credits_tracker.py` and its tests, and `skills/productivity/google-workspace/scripts/gws_bridge.py:50,54`. | yes (decision 9) | The Portal defines the header names. A rename needs the server to ship the same change; see "Server-defined and persisted names" below. |
+| N10 | Legacy read paths and migrations | 40 / 5 | Filter `legacy\|migrat` in the line or path (rows N1 to N9 excluded). `ocade_cli/config_migrations.py` (13), `tests/ocade_cli/test_legacy_persisted_names_migration.py` (18), `apps/desktop/src/themes/legacy-persisted-theme.test.ts` (7), `ocade_cli/providers.py` (1), `tests/ocade_cli/test_config_retired_key_migrations.py` (1). | no | These read the old names on purpose and are pinned by tests. The policy question is decision 5. |
+| N11 | Other bare `nous` tokens | 46 / 20 | Pattern `(^\|[^A-Za-z])nous([^A-Za-z]\|$)` (case-insensitive; rows N1 to N10 excluded). Test and eval fixture hosts (`nous.test`, `nous.example`, `tek@nous.test`) in `tests/chronos_fixtures.py`, `tests/agent/`, `tests/ocade_cli/test_model_picker_usage.py`, `evals/`; retired skin and accent names in `apps/desktop/src/themes/accents.ts`, `presets.ts`; the `--nous` CLI alias in `ocade_cli/subcommands/debug.py:55`; third-party image URLs in `plugin-catalog/ship-reel.yaml`; `nous-hermes-3` model names in docs and tests. | no | Fixtures, retired-name aliases, and third-party text. Checked line by line. |
+
+**Hermes grep (H)**
+
+| ID | Category | Count | File list or pattern | Owner decision | Reason |
+|---|---|---|---|---|---|
+| H1 | Third-party `plugin-catalog` entries with Hermes wording | 281 / 216 | Section 7 command 2, filtered to `^plugin-catalog/`. (Six more Nous lines in four of these catalog files are counted under N.) | yes (decision 3) | Their `repo:` is third-party. `git grep 'repo:.*hermes' -- plugin-catalog` returns 0, so no entry points at a hermes repo. Kept unchanged so third-party text is not relabelled. Keep, rewrite, or delete is an owner call. |
+| H2a | `hermes_*` identifier in a doc anchor | 1 / 1 | `ocade_state.py:30` | yes (decisions 1 and 9) | The link `#hermes_state-deprecated-use-the-storage-interface` no longer matches the heading in `website/docs/developer-guide/plugins/index.md:316`, which now reads `ocade_state` deprecated. The link is broken on this base. |
+| H2b | Telegram bot and model-id fixtures, and a fixture rename pair | 13 / 6 | `tests/gateway/test_telegram_mention_boundaries.py:106`, `tests/gateway/test_telegram_rich_messages.py:1005,1014`, `tests/ocade_cli/test_telegram_managed_bot.py` (6 lines), `tests/ocade_cli/test_web_server.py:1282,1283`, `tests/ocade_cli/test_carcc_ocade_non_agentic.py:32` (`hermes_4_70b`), `tests/scripts/test_code_health.py:313` (`hermes_cli.nous_account`). | no | Bot usernames, model ids and rename examples are fixtures. The `ocade_*` collision applies to identifiers, not to these strings. |
+| H3 | `hermes-*` names: OAuth client id and sandbox mirror host | 2 / 2 | `ocade_cli/auth_constants.py:60` (`DEFAULT_CARCC_CLIENT_ID = "hermes-cli"`), `scripts/sandbox/generate-e2e-matrix.mjs:144` (`hermes.carcc.com`). | yes (decision 2) | The client id is registered on the server, so it changes only with the server. The `hermes.carcc.com` mirror is not verified. |
+| H4a | Licence and attribution docs | 5 / 1 | `docs/licence-inventory.md` lines 7, 31, 133, 142, 159 | no | Records the inherited attribution, for example the MIT holder "Hermes Achievements contributors". Keep. The file is outside `legal/` but is a licence record. |
+| H4b | French brand line still saying "Hermes" for the model family | 1 / 1 | `locales/fr.yaml:6885` | yes (decisions 4 and 8) | The other 15 locales now say OCADE for this line (see M1). Fix it with the same decision. |
+| H4c | Rename tool and a fixture hostname | 3 / 2 | `scripts/code_health/identifier_renames.py:17` (the rename map), `tests/skills/test_cloudflare_temporary_deploy_skill.py:113,123` (`hermes-temp-hello.serene-temple.workers.dev`) | no | The map is the tool's data. The hostname is a fixture. |
+
+**Env grep (E)**
+
+| ID | Category | Count | File list or pattern | Owner decision | Reason |
+|---|---|---|---|---|---|
+| E1 | `NOUS_*` / `HERMES_*` env names | 21 / 10 | Section 7 command 3, excluding E2. Same files as N5, plus `tests/tools/test_stage2_hook_carcc_routing_env.py` (line 100, `NOUS_INFERENCE_BASE_URL`). The Nous classifier files that line under N2, which is why N5 has 9 files. | yes (decision 6) | Same as N5. |
+| E2 | `SYNCHRONOUS_*` substring false positives | 10 / 2 | `sqlite_support.py` (9), `tests/ocade_cli/test_legacy_persisted_names_migration.py` (1). | no | Substring false positive, as N1. |
+
+**Paths and model family**
+
+| ID | Category | Count | File list or pattern | Owner decision | Reason |
+|---|---|---|---|---|---|
+| P1 | File paths containing a `nous` or `hermes` segment | 0 | `git ls-files \| grep -iE '(^\|[_./-])(nous\|hermes)([_./-]\|$)'` | no | No path residue. |
+| M1 | Model-family mis-rename: "Hermes 3 & 4" / "Hermes-4-70B" shown as "OCADE 3 & 4" / "OCADE 4". Not found by any section 7 grep. | 30 / 22 | `git grep -nIE 'OCADE ?[34]( \|&\|\b\|-)\|OCADE [34]/\|OCADE 4 405B' -- . ':!legal/upstream' ':!*.lock' ':!*lock.yaml' ':!*lock.json' ':!docs/rebrand-residue.md'`. Includes `agent/agent_init.py:1910,1919`, `ocade_cli/model_switch.py` (4 lines), the 16 `locales/*.yaml` `ocade_models_not_agentic` lines, `tests/ocade_cli/test_carcc_ocade_non_agentic.py:41`, `website/docs/integrations/carcc-portal.md` (75 to 79) and its zh-Hans copy, `optional-skills/security/godmode/references/jailbreak-templates.md:78`. | yes (decision 8) | The product model family was renamed as if it were the company name. Overlaps N4. The French line (H4b) still says Hermes, so the locales now disagree. No fix in this run (no renames in this task). |
+
+Category count: 22 (11 Nous, 7 Hermes, 2 env, 1 paths, 1 model-family). Owner decision yes: 12
+(N2, N3, N4, N5, N6, N9, H1, H2a, H3, H4b, E1, M1). Owner decision no: 10.
+
+### Comparison with the figures previously in this file
+
+| Previous figure | Measured at `9db274e8` | Note |
+|---|---|---|
+| `nousresearch.com` host strings, "about 875 lines" | 540 lines / 242 files (548 lines as written) | Not reproducible with the section 7 pathspec. The number is replaced. |
+| Third-party plugin-catalog, "237 files kept, 281 lines" | 281 Hermes lines in 216 files; 218 files including the 6 Nous lines | The line count matches. The file count does not. |
+| `hermes_agent` (229 files), `hermes_state` (156) | `hermes_agent` in 2 files (this file and `plugin-catalog/reme.yaml`); `hermes_state` in 1 line (`ocade_state.py:30`) | These were audit-baseline counts, not residue counts. |
+| "Nine `hermes_*` identifiers" | The nine are present. Two more are fixtures: `hermes_4_70b` and `hermes_cli.nous_account` (H2b). | Table kept as is. |
+| "Company name Nous Research: `locales/fr.yaml:6885`" | 42 lines / 33 files. 16 locale YAMLs, not only `fr.yaml`. | Under-recorded. Now N4 and M1. |
+| Model-family lines | Not previously recorded. 30 lines / 22 files, "OCADE 3/4". | New finding, M1. |
+
 ## Kept on purpose
 
 | Item | Where | Reason |
 |---|---|---|
 | Inherited licence and copyright | `legal/upstream/` (LICENSE.MIT "Nous Research") | Upstream attribution. Keep until the inherited components are removed. |
-| French pronoun "nous" | `locales/fr.yaml`, `apps/desktop/src/i18n/fr*.ts`, `intro-fr.ts`, `redesign/fr.ts` (3 lines: "nous ferons", "nous en examinerons", "où nous en étions") | Lowercase pronoun ("we"), not an identifier. |
-| Company name "Nous Research" | `locales/fr.yaml:6885`, LICENSE, attribution | Company, not the Portal. See owner decision 4. |
+| French pronoun "nous" | `locales/fr.yaml`, `apps/desktop/src/i18n/fr*.ts`, `intro-fr.ts`, `redesign/fr.ts` (3 lines: "nous ferons", "nous en examinerons", "où nous en étions") | Lowercase pronoun ("we"), not an identifier. These paths are excluded from the grep, so they are not in the counts above. |
+| Company name "Nous Research" | LICENSE files, `docs/licence-*.md`, attribution, and the locale and code lines in N4 | Company, not the Portal. Lines in N4 that are not attribution are decision 8 (M1). |
 | Attribution maps | `scripts/releases/authors.py`, `authors_legacy.py` | GitHub handles such as `annguyenNous` are identities, not names. Excluded from the rename. |
 | `PYTHONNOUSERSITE` | Python environment variable | CPython name. |
-| `synchronous` / `asynchronous` / `SYNCHRONOUS_*` | `sqlite_support.py` and tests | Substring false positives (audit section 1). The rename uses word boundaries. |
-| `nousresearch.com` host strings | About 875 lines (`tests/`, `web/`, `apps/desktop/`, `website/`, `ocade_cli/`) | Live hosts the Portal and provider catalogue still resolve to. The owner rule: keep the `*.nousresearch.com` string when a `*.carcc.com` replacement is not verified. See owner decision 2. |
-| `nous/welcome` and `nous/hermes-*` model ids | Provider model catalogue, tests | Model ids served by the live Portal API. Must not change. |
+| `synchronous` / `asynchronous` / `SYNCHRONOUS_*` | `sqlite_support.py` and tests | Substring false positives (N1, E2). The rename uses word boundaries. |
+| `nousresearch.com` host strings | 540 lines in 242 files (N2) | Live hosts the Portal and provider catalogue still resolve to. The owner rule: keep the `*.nousresearch.com` string when a `*.carcc.com` replacement is not verified. See owner decision 2. |
+| `nous/welcome` and `nous/hermes-*` model ids | Provider model catalogue, tests (N8) | Model ids served by the live Portal API. Must not change. |
 | `hermes-*` and `Hermes-*` model ids, `Hermes-4.5`, `hermes_4_70b`, `carcc/hermes-*`, `Carcc/Hermes-4-70B` | Provider catalogues and tests | Upstream model ids (audit section 2d). |
-| `DEFAULT_CARCC_CLIENT_ID = "hermes-cli"` | `ocade_cli/auth_constants.py:60` | OAuth client id registered on the Nous/CARCC server. Changing it needs the server side. |
-| `hermes-assets`, `hermes-sandbox` (image `carcc/hermes-sandbox`), `hermes-parser`, `hermes-estree` | `pm/`, `docker/`, `pnpm-lock.yaml` | Live asset host, published image, and unrelated Meta npm packages. |
-| `hermes.*` and `*.nous.test`, `*.nous.example`, `*.invalid`, `hermes.lan` | Test fixtures | Non-resolving fixture hosts (audit section 2d). |
-| `hermes.carcc.com` | `scripts/sandbox/generate-e2e-matrix.mjs:144` (comment) | Mirror host not verified. See owner decision 2. |
-| Nine `hermes_*` identifiers whose `ocade_*` form already exists | `hermes_agent` (229 files), `hermes_state` (156), `hermes_bot`, `hermes_plugin`, `hermes_provider`, `hermes_ops`, `hermes_hypruse`, `hermes_pair_restart_fails_bot`, `hermes_abcdefghijklmnop_bot` | The owner rule: stop on a token whose `ocade_` form exists. See owner decision 1. |
-| Telegram bot names in tests | `@hermes_bot`, `OcadeSetupBot/hermes_*`, `t.me/NousOcadeBot` | Bot username fixtures. |
-| Legacy read paths | `ocade_cli/providers.py` (`nous` to `carcc`), `ocade_cli/config_migrations.py` (step 57), `ocade_cli/auth.py` (`_migrate_legacy_nous_auth_keys`), `ocade_cli/auth_carcc.py` (`LEGACY_CARCC_SHARED_STORE_FILENAME = "nous_auth.json"`), `ocade_cli/env_loader.py` (`NOUS_*` mirror), desktop `RETIRED_SKINS` and `resolveAccentPick` | These read the old names on purpose. Tests: `tests/ocade_cli/test_legacy_persisted_names_migration.py`, `apps/desktop/src/themes/legacy-persisted-theme.test.ts`. |
-| Third-party plugin-catalog entries (237 files kept, 281 lines) | `plugin-catalog/*.yaml` | Their `repo:` is not a hermes or NousResearch repo, so the owner rule does not delete them. They are excluded from the rename so third-party text is not relabelled. See owner decision 3. |
-| `misaki` git pin | `pyproject.toml` (`NousResearch/misaki.git`), `uv.lock` | Audit section 8 item 5. Residual. |
-| `@nous-research/ui`, `@nous-research/image-size` | `web/package.json`, `website/package.json`, lockfiles | Audit section 8 item 4. Lockfiles are not edited. |
+| `DEFAULT_CARCC_CLIENT_ID = "hermes-cli"` | `ocade_cli/auth_constants.py:60` (H3) | OAuth client id registered on the Nous/CARCC server. Changing it needs the server side. |
+| `hermes-assets`, `hermes-sandbox` (image `carcc/hermes-sandbox`), `hermes-parser`, `hermes-estree` | `pm/`, `docker/`, `pnpm-lock.yaml` | Live asset host, published image, and unrelated Meta npm packages. Excluded by the model-id allowlist or outside the grep scope. |
+| `hermes.*` and `*.nous.test`, `*.nous.example`, `*.invalid`, `hermes.lan` | Test fixtures (N11, H2b, H4c) | Non-resolving fixture hosts (audit section 2d). |
+| `hermes.carcc.com` | `scripts/sandbox/generate-e2e-matrix.mjs:144` (comment, H3) | Mirror host not verified. See owner decision 2. |
+| Nine `hermes_*` identifiers whose `ocade_*` form already exists | `hermes_agent` (2 files), `hermes_state` (1 line, H2a), `hermes_bot`, `hermes_plugin`, `hermes_provider`, `hermes_ops`, `hermes_hypruse`, `hermes_pair_restart_fails_bot`, `hermes_abcdefghijklmnop_bot` | The owner rule: stop on a token whose `ocade_` form exists. See owner decision 1. |
+| Telegram bot names in tests | `@hermes_bot`, `OcadeSetupBot/hermes_*`, `t.me/NousOcadeBot` (H2b, N7) | Bot username fixtures. |
+| Legacy read paths | `ocade_cli/providers.py` (`nous` to `carcc`), `ocade_cli/config_migrations.py` (step 57), `ocade_cli/auth.py` (`_migrate_legacy_nous_auth_keys`), `ocade_cli/auth_carcc.py` (`LEGACY_CARCC_SHARED_STORE_FILENAME = "nous_auth.json"`), `ocade_cli/env_loader.py` (`NOUS_*` mirror), desktop `RETIRED_SKINS` and `resolveAccentPick` (N10) | These read the old names on purpose. Tests: `tests/ocade_cli/test_legacy_persisted_names_migration.py`, `apps/desktop/src/themes/legacy-persisted-theme.test.ts`. |
+| Third-party plugin-catalog entries (218 files, 287 lines) | `plugin-catalog/*.yaml` (H1, and six N-lines) | Their `repo:` is not a hermes or NousResearch repo, so the owner rule does not delete them. They are excluded from the rename so third-party text is not relabelled. See owner decision 3. |
+| `misaki` git pin | `pyproject.toml` (`NousResearch/misaki.git`), `uv.lock` | Audit section 8 item 5. Residual (N2). |
+| `@nous-research/ui`, `@nous-research/image-size` | `web/package.json`, `website/package.json`, lockfiles | Audit section 8 item 4 (N3). Lockfiles are not edited. |
 | `pm/artifact-mirror.json` origin `hermes-assets.nousresearch.com` | `pm/artifact-mirror.json` | Audit section 8 item 7. |
 | `NousResearch/*` GitHub owner | Docs, plugin links | Upstream repository owner. |
 
@@ -46,17 +133,26 @@ are excluded.
    provider host therefore stays on `*.nousresearch.com`. The `carcc` mirrors are
    `inference-api`, `inference`, `config-config`, `welcome-api` and `hermes`. Switch a host
    only after it serves the same API.
-3. **plugin-catalog text.** 237 third-party entries whose repo is not hermes or nous stay,
-   with their Hermes wording (281 lines). Decide whether to keep, rewrite or delete them.
-4. **"Nous Research" company and French brand text.** Kept in attribution and in
-   `locales/fr.yaml:6885`. The other French brand lines now read "CARCC" and need a translator
-   pass because the grammar of French brand sentences changed.
+3. **plugin-catalog text.** 216 third-party entries with Hermes wording (281 lines, H1)
+   stay. Decide whether to keep, rewrite or delete them.
+4. **"Nous Research" company and French brand text.** Attribution is kept. The brand line
+   in the 16 locale YAMLs and in the code (N4) needs a decision with decision 8. The other
+   French brand lines now read "CARCC" and need a translator pass because the grammar of
+   French brand sentences changed.
 5. **Persisted-state mapping.** The legacy provider id `nous` maps to `carcc`, not to `auto`,
    as instructed. The owner should confirm that users on an old Portal login keep their
    session after migration (`auth.json` key move, `nous_auth.json` read fallback).
 6. **Environment names.** `NOUS_*` env names are read through a mirror to `CARCC_*` names
-   (`.env` and shell exports). Remove the mirror in the release after this one.
+   (`.env` and shell exports). Remove the mirror in the release after this one (N5, E1).
 7. **`pm/artifact-mirror.json` origin** still points at the Nous asset host (audit item 7).
+8. **Model-family name (M1).** "Hermes 3 & 4" / "Hermes-4-70B" was renamed to "OCADE 3 & 4" /
+   "OCADE 4" in 22 files, including `agent/agent_init.py`, `ocade_cli/model_switch.py`, the
+   16 locale YAMLs, and the carcc-portal integration page. `locales/fr.yaml:6885` still says
+   Hermes. Decide the display name for this model family (Hermes, OCADE or CARCC) and apply it
+   in every file in one change.
+9. **Broken anchor and wire names (H2a, N6, N9).** `ocade_state.py:30` links to a heading
+   anchor that the rename changed, so the link is broken. Decide the new anchor and whether the
+   wire and on-disk `x-nous-*` and `nous_*` names are renamed on the Portal side first.
 
 ## Secrets and settings the owner must change in GitHub
 
@@ -72,12 +168,12 @@ are excluded.
 - `tests/fixtures/prompt_surface/surfaces.json` is stale on base as well (90 diff lines against
   `scripts/ci/prompt_surface.py render`). The renders of base and rebrand are identical, so this
   pass does not change the stock prompt or `tools[]`. Regenerating the snapshot needs ocade-core
-  approval; it was not regenerated here.
+  approval; it was not regenerated here. This verification run did not touch it.
 
 ## Server-defined and persisted names kept on the Nous wire (review pass)
 
 Reverted to the base spelling because the Portal or an on-disk format defines them:
-- Response headers `x-nous-credits-*`, `x-nous-tool-pool-*`, `x-nous-refresh-token` (agent/credits_tracker.py and the header readers and fixtures).
+- Response headers `x-nous-credits-*`, `x-nous-tool-pool-*`, `x-nous-refresh-token` (agent/credits_tracker.py and the header readers and fixtures; N9).
 - JWT claim `nous_client` (ocade_cli/carcc_account.py).
 - Hosting enum `nous_cloud` in the shared-metrics schema, contract, install snapshot, and the `OCADE_HOSTING` value.
 - Legacy auth.json `systems` key `nous_portal` (auth.py, backup_restore.py, web_routers/oauth.py).
