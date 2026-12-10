@@ -854,7 +854,7 @@ async def test_session_model_lock_endpoint_then_chat_reuses_persisted_lock_and_p
     assert captured["provider"] == "carcc"
     assert captured["model"] == "x-ai/grok-4.5"
     assert captured["api_key"] == "sk-carcc"
-    assert captured["base_url"] == "https://nous.example/v1"
+    assert captured["base_url"] == "https://carcc.example/v1"
     assert payload["runtime"]["provider"] == "carcc"
     assert payload["runtime"]["model"] == "x-ai/grok-4.5"
     assert payload["runtime"]["requested"] == {

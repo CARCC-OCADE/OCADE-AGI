@@ -51,7 +51,7 @@ def homes(tmp_path, monkeypatch):
     src, dst = tmp_path / "src", tmp_path / "dst"
     _write(src, "config.yaml", "model:\n  provider: openrouter\n  default: x/y\ndisplay:\n  skin: ares\n"
                                "platforms:\n  telegram:\n    enabled: true\n")
-    _write(src, ".env", "OPENROUTER_API_KEY=SRC-OR\nTELEGRAM_BOT_TOKEN=SRC-TG\nNOUS_API_KEY=SRC-CARCC\n")
+    _write(src, ".env", "OPENROUTER_API_KEY=SRC-OR\nTELEGRAM_BOT_TOKEN=SRC-TG\nCARCC_API_KEY=SRC-CARCC\n")
     _write(src, "auth.json", json.dumps({"version": 1, "active_provider": "openrouter", "providers": {
         "carcc": {"access_token": "SRC-CARCC", "refresh_token": "SRC-CARCC-RT"},
         "anthropic": {"access_token": "SRC-ANT"}}}))
