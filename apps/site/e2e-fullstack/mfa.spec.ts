@@ -41,7 +41,8 @@ test("[mfa] enrol TOTP on /security, sign out, and sign in again needing the aut
   // Then the right one, from a different 30 s step than the enrolment code.
   await page.getByLabel("Authenticator code").fill(await freshCode(secret, enrolCode));
   await page.getByRole("button", { name: "Verify and continue" }).click();
-  await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Account" })).toBeVisible();
+  // The nav shows "Account" at aal1 too, so wait for the challenge to clear first.
+  await expect(page.getByRole("heading", { name: "Confirm it is you" })).toBeHidden();
   await page.goto("/security");
   await expect(page.getByRole("heading", { name: "Your authenticators" })).toBeVisible();
 });
