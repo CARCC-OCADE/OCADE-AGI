@@ -677,6 +677,12 @@ def mirror_legacy_carcc_env(environ: MutableMapping[str, str]) -> None:
             environ[new] = _MIRRORED_CARCC_ENV[new] = environ[name]
 
 
+def carcc_name_for_legacy(name: str) -> str | None:
+    """The CARCC_* name a leading legacy NOUS_* name is read under; None when ``name`` is not one."""
+    match = _LEGACY_CARCC_ENV_RE.match(name)
+    return None if match is None else "CARCC_" + name[match.end():]
+
+
 _LAUNCH_ONLY_WARNED: set[tuple[str, str, str]] = set()
 
 
