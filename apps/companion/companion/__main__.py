@@ -7,10 +7,13 @@
     kill-switch on|off            refuse all tasks and approvals until switched off
     install [--channel stable|main] [--dry-run]
                                   run the repository's installer for the engine
+    uninstall [--yes] [--dry-run] stop the companion and remove its autostart entries, local
+                                  pairing material, data directory and executable
 """
 
 import argparse
 import logging
+import signal
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -23,8 +26,10 @@ from companion.home import companion_dir
 from companion.installer import engine_on_path, plan_install, run_install
 from companion.pairing import PairingClient, enroll, load_device
 from companion.permissions import KillSwitch
+from companion.pidfile import RunLock
 from companion.redact import RedactingFilter
 from companion.token_store import TokenStore
+from companion.uninstall import Host, UninstallPaths, plan_uninstall, run_uninstall
 
 LOG_FILE = "companion.log"
 DEFAULT_DEVICE_NAME = "ocade-companion"
@@ -62,14 +67,32 @@ def _cmd_run(args: argparse.Namespace) -> int:
     from companion.controller import build_companion
 
     directory = companion_dir()
-    _configure_logging(directory)
-    companion = build_companion(load_config(directory / "config.json"), directory=directory)
-    companion.start()
+    lock = RunLock(directory)
+    if not lock.acquire():
+        raise CompanionError("another ocade-companion is already running for this OCADE home")
     try:
-        _show(companion, args.mode)
+        _configure_logging(directory)
+        companion = build_companion(load_config(directory / "config.json"), directory=directory)
+        _exit_on_sigterm()
+        companion.start()
+        try:
+            _show(companion, args.mode)
+        finally:
+            companion.quit()
     finally:
-        companion.quit()
+        lock.release()
     return 0
+
+
+def _exit_on_sigterm() -> None:
+    """SIGTERM (sent by ``uninstall``) unwinds into ``companion.quit()``, which stops the engine.
+
+    The engine runs in its own session, so without this a terminated companion would orphan it.
+    """
+    def handler(_signum, _frame) -> None:
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, handler)
 
 
 def _show(companion, mode: str) -> None:
@@ -121,6 +144,18 @@ def _cmd_install(args: argparse.Namespace) -> int:
     return run_install(plan, dry_run=args.dry_run)
 
 
+def _cmd_uninstall(args: argparse.Namespace) -> int:
+    paths = UninstallPaths.from_environment()
+    plan = plan_uninstall(platform=_platform_name(), paths=paths, host=Host(),
+                          store=TokenStore(paths.companion_dir))
+    confirm = _ask_yes_no if sys.stdin.isatty() else None
+    return run_uninstall(plan, yes=args.yes, dry_run=args.dry_run, confirm=confirm)
+
+
+def _ask_yes_no(question: str) -> bool:
+    return input(question).strip().lower() in ("y", "yes")
+
+
 def _platform_name() -> str:
     if sys.platform == "win32":
         return "windows"
@@ -141,6 +176,9 @@ def _parser() -> argparse.ArgumentParser:
     install = sub.add_parser("install", help="install or update the engine")
     install.add_argument("--channel", choices=("stable", "main"), default="stable")
     install.add_argument("--dry-run", action="store_true", help="print the command and run nothing")
+    uninstall = sub.add_parser("uninstall", help="stop the companion and remove it from this machine")
+    uninstall.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    uninstall.add_argument("--dry-run", action="store_true", help="list what would be removed and change nothing")
     return parser
 
 
@@ -150,6 +188,7 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "status": _cmd_status,
     "kill-switch": _cmd_kill,
     "install": _cmd_install,
+    "uninstall": _cmd_uninstall,
 }
 
 
