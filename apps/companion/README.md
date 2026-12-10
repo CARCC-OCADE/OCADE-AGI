@@ -50,8 +50,19 @@ release installer over the existing install; that installer is not part of this 
 
 ## Uninstall
 
-In progress. This commit has no uninstall command. Until one lands, the companion has no uninstall step,
-and the machine-test runbook records uninstall (CRM-10) as NOT RUN with that reason.
+```bash
+ocade-companion uninstall --dry-run     # list every step; change nothing
+ocade-companion uninstall               # asks first; --yes skips the question
+```
+
+It stops the running companion (and its engine), removes the autostart entry, deletes the local
+device token and engine key, removes the companion folder under the OCADE home, and removes the
+companion executable. The OCADE home and the engine stay. A failed stop aborts the rest, so the kill
+switch keeps refusing work while the companion is still up. On Windows the executable is deleted a few
+seconds after the command exits, because a running program cannot delete itself.
+
+Your account and this device's record stay on the server; remove the device on the website to revoke it
+there. A companion installed as a Python package is removed with `pip uninstall ocade-companion`.
 
 ## Run
 

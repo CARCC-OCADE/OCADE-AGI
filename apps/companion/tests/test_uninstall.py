@@ -1,13 +1,17 @@
 """The uninstaller: plan, dry run, confirmation, each platform's autostart removal, and stopping a
 running companion through its PID-file lock. Every path is under tmp_path; nothing real is touched."""
 
+import os
+import signal
 import subprocess
 import sys
 import textwrap
+import threading
 from pathlib import Path
 
 import pytest
 
+from companion import controller
 from companion.__main__ import main
 from companion.home import companion_dir, ocade_home
 from companion.permissions import KILL_SWITCH_FILE
@@ -99,7 +103,7 @@ def _actions(plan) -> list[str]:
 def test_the_lock_holder_is_the_running_companion_and_a_stale_file_is_not(tmp_path):
     lock = RunLock(tmp_path)
     assert lock.acquire()
-    assert running_pid(tmp_path) == __import__("os").getpid()
+    assert running_pid(tmp_path) == os.getpid()
     assert RunLock(tmp_path).acquire() is False  # a second companion on the same home is refused
 
     lock.release()
@@ -132,8 +136,8 @@ def test_a_real_running_companion_is_stopped_by_sigterm(tmp_path):
         def handler(*_):
             raise SystemExit(0)
         signal.signal(signal.SIGTERM, handler)
-        print("ready", flush=True)
         try:
+            print("ready", flush=True)  # inside try: a SIGTERM right after it must still clean up
             while True:
                 time.sleep(0.05)
         finally:
@@ -167,24 +171,112 @@ def test_windows_stops_the_companion_and_its_engine_with_taskkill_by_pid(tmp_pat
                           store=TokenStore(paths.companion_dir))
     report = execute(plan)
 
-    pid = str(__import__("os").getpid())
+    pid = str(os.getpid())
     assert ("taskkill", "/PID", pid, "/T", "/F") in runner.calls
     assert report.failed == ()
 
 
-def test_a_companion_that_will_not_stop_is_reported_not_raised(tmp_path):
+def test_a_companion_that_will_not_stop_keeps_the_kill_switch_and_everything_else(tmp_path):
     paths = _paths(tmp_path)
+    store = _installed(paths)
+    desktop = _touch(paths.xdg_config_home / "autostart" / f"{AUTOSTART_NAME}.desktop")
     lock = RunLock(paths.companion_dir)
     assert lock.acquire()
     ticks = iter(range(0, 1000, 5))
     try:
         plan = plan_uninstall(platform="linux", paths=paths,
                               host=_host(kill=lambda pid, sig: None, clock=lambda: float(next(ticks))),
-                              store=TokenStore(paths.companion_dir))
+                              store=store)
         report = execute(plan)
     finally:
         lock.release()
+
     assert any("still running" in line for line in report.failed)
+    # The still-running companion must keep seeing the kill switch, so nothing after the stop runs.
+    assert (paths.companion_dir / KILL_SWITCH_FILE).exists()
+    assert desktop.exists() and store.load(DEVICE_TOKEN_ACCOUNT)
+    assert any(line.startswith("not attempted: remove the companion directory") for line in report.left)
+
+
+def test_a_companion_that_quits_while_the_prompt_is_open_is_not_signalled_again(tmp_path):
+    paths = _paths(tmp_path)
+    _installed(paths)
+    lock = RunLock(paths.companion_dir)
+    assert lock.acquire()
+    plan = plan_uninstall(platform="linux", paths=paths, host=_host(),
+                          store=TokenStore(paths.companion_dir))
+    lock.release()  # the user quit the companion from the tray while the prompt was open
+
+    report = execute(plan)  # _host() fails the test if anything is signalled
+
+    assert report.failed == ()
+    assert not paths.companion_dir.exists()
+
+
+def test_windows_defers_deleting_the_running_executable(tmp_path):
+    exe = _touch(tmp_path / "Programs" / AUTOSTART_NAME / "ocade-companion.exe")
+    paths = _paths(tmp_path, executable=exe)
+    spawned: list[str] = []
+
+    plan = plan_uninstall(platform="windows", paths=paths, host=_host(spawn_detached=spawned.append),
+                          store=TokenStore(paths.companion_dir))
+    report = execute(plan)
+
+    assert report.failed == ()
+    assert exe.exists()  # this process is the executable; the detached cmd removes it after we exit
+    assert len(spawned) == 1
+    assert f'del /f /q "{exe}"' in spawned[0] and f'rmdir "{exe.parent}"' in spawned[0]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="posix only: Windows has no catchable SIGTERM")
+def test_sigterm_during_run_quits_the_companion_and_releases_the_lock(state_dir, monkeypatch):
+    events: list[str] = []
+
+    class FakeCompanion:
+        def start(self) -> None:
+            events.append("start")
+
+        def wait(self) -> None:
+            threading.Timer(0.1, os.kill, (os.getpid(), signal.SIGTERM)).start()
+            threading.Event().wait(10)
+            events.append("wait returned without a signal")
+
+        def quit(self) -> None:
+            events.append("quit")
+
+    monkeypatch.setattr(controller, "build_companion", lambda config, directory: FakeCompanion())
+    previous = signal.getsignal(signal.SIGTERM)
+    try:
+        with pytest.raises(SystemExit):
+            main(["run", "--mode", "headless"])
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+    assert events == ["start", "quit"]  # quit() is what stops the engine through the supervisor
+    assert running_pid(state_dir) is None and not (state_dir / PID_FILE).exists()
+
+
+def test_a_sigterm_while_the_companion_starts_still_quits_it(state_dir, monkeypatch):
+    events: list[str] = []
+
+    class FakeCompanion:
+        def start(self) -> None:
+            events.append("start")
+            raise SystemExit(0)  # what the SIGTERM handler raises when it arrives mid-start
+
+        def quit(self) -> None:
+            events.append("quit")
+
+    monkeypatch.setattr(controller, "build_companion", lambda config, directory: FakeCompanion())
+    previous = signal.getsignal(signal.SIGTERM)
+    try:
+        with pytest.raises(SystemExit):
+            main(["run", "--mode", "headless"])
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+    assert events == ["start", "quit"]  # the engine may already be up; quit() is what stops it
+    assert running_pid(state_dir) is None
 
 
 # -- autostart, one table entry per platform ------------------------------------------------------

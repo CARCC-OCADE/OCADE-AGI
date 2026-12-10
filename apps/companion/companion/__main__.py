@@ -74,8 +74,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
         _configure_logging(directory)
         companion = build_companion(load_config(directory / "config.json"), directory=directory)
         _exit_on_sigterm()
-        companion.start()
         try:
+            companion.start()
             _show(companion, args.mode)
         finally:
             companion.quit()

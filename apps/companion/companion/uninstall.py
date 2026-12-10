@@ -6,7 +6,10 @@ plan and changes nothing. A real run asks for confirmation (``--yes`` skips the 
 items in order and prints what was removed, what failed and what was left.
 
 Order: engage the kill switch, stop the running companion, remove autostart entries, delete local
-pairing material, remove the companion directory, remove the companion executable.
+pairing material, remove the companion directory, remove the companion executable. If the stop fails,
+nothing after it runs: the companion is still up and must keep seeing the kill switch. On Windows a
+running executable cannot be deleted, so a detached ``cmd`` removes it a few seconds after this
+command exits.
 
 What stays:
 
@@ -59,6 +62,7 @@ class Item:
 
     text: str
     apply: Callable[[], None] | None = None
+    required: bool = False  # when it fails, no later step runs (stopping must succeed before removal)
 
 
 @dataclass(frozen=True)
@@ -116,11 +120,20 @@ def _run_command(argv: Sequence[str]) -> int:
                           timeout=COMMAND_TIMEOUT_SECONDS).returncode
 
 
+def _spawn_detached(command_line: str) -> None:
+    """Start a Windows ``cmd`` line that outlives this process (used to delete our own executable)."""
+    # DETACHED_PROCESS: no console window, and the child is not tied to ours.
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    subprocess.Popen(command_line, creationflags=flags, close_fds=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 @dataclass(frozen=True)
 class Host:
     """Everything the uninstaller does to the operating system outside plain file removal."""
 
     runner: Callable[[Sequence[str]], int] = _run_command
+    spawn_detached: Callable[[str], None] = _spawn_detached
     run_key: Callable[[], RunKey] = WindowsRunKey
     kill: Callable[[int, int], None] = os.kill
     uid: Callable[[], int] = lambda: os.getuid()  # posix only; looked up when called, for macOS alone
@@ -154,14 +167,19 @@ def _stop_items(platform: str, paths: UninstallPaths, host: Host) -> list[Item]:
         return [Item("no running companion found (engine and tray are not running under it)")]
 
     def stop() -> None:
-        STOPPERS[platform](pid, host)
+        # The prompt can take minutes: the companion may have quit meanwhile, or another process may
+        # hold the PID now. Ask the lock again and signal only the holder it names right now.
+        current = running_pid(paths.companion_dir)
+        if current is None:
+            return
+        STOPPERS[platform](current, host)
         deadline = host.clock() + STOP_TIMEOUT_SECONDS
         while running_pid(paths.companion_dir) is not None:
             if host.clock() >= deadline:
                 raise UninstallError(f"companion pid {pid} still running after {STOP_TIMEOUT_SECONDS:.0f}s")
             host.sleep(0.2)
 
-    return [Item(f"stop the running companion, its tray and its engine (pid {pid})", stop)]
+    return [Item(f"stop the running companion, its tray and its engine (pid {pid})", stop, required=True)]
 
 
 # -- autostart entries, one function per platform -------------------------------------------------
@@ -249,13 +267,15 @@ def _data_dir_items(paths: UninstallPaths) -> list[Item]:
     return [Item(f"remove the companion directory {target} (config, log, kill switch, secret files)", remove)]
 
 
-def _install_items(paths: UninstallPaths) -> list[Item]:
+def _install_items(platform: str, paths: UninstallPaths, host: Host) -> list[Item]:
     exe = paths.executable
     if exe is None:
         return [Item("the companion is installed as a Python package; "
                      "remove it with: pip uninstall ocade-companion")]
     if exe.name not in EXECUTABLE_NAMES or not exe.is_file():
         return [Item(f"left {exe}: it is not an ocade-companion executable")]
+    if platform == "windows":
+        return [_windows_deferred_delete(exe, paths, host)]
 
     def remove() -> None:
         _refuse_protected(exe, (paths.home, paths.ocade_home))
@@ -265,6 +285,23 @@ def _install_items(paths: UninstallPaths) -> list[Item]:
             folder.rmdir()
 
     return [Item(f"remove the companion executable {exe}", remove)]
+
+
+def _windows_deferred_delete(exe: Path, paths: UninstallPaths, host: Host) -> Item:
+    """Windows will not delete a running executable, and the executable is this process.
+
+    A detached ``cmd`` waits a few seconds for this command to exit, then deletes it (and its folder
+    when that folder is the companion's own and is left empty; ``rmdir`` without ``/s`` refuses a
+    folder that still has files).
+    """
+    def schedule() -> None:
+        _refuse_protected(exe, (paths.home, paths.ocade_home))
+        line = f'cmd /c ping -n 4 127.0.0.1 >nul & del /f /q "{exe}"'
+        if exe.parent.name == AUTOSTART_NAME:
+            line += f' & rmdir "{exe.parent}"'
+        host.spawn_detached(line)
+
+    return Item(f"remove the companion executable {exe} a few seconds after this command exits", schedule)
 
 
 def _kill_switch_items(paths: UninstallPaths) -> list[Item]:
@@ -284,7 +321,7 @@ def plan_uninstall(*, platform: str, paths: UninstallPaths, host: Host, store: T
         *AUTOSTART[platform](paths, host),
         *_pairing_items(store),
         *_data_dir_items(paths),
-        *_install_items(paths),
+        *_install_items(platform, paths, host),
         Item(f"the OCADE home {paths.ocade_home} and the engine stay; they belong to ocade"),
     )
 
@@ -300,18 +337,28 @@ class Report:
 
 
 def execute(plan: Sequence[Item]) -> Report:
+    """Apply each step in order. A failed ``required`` step leaves every later step undone.
+
+    That keeps the kill switch file, which lives in the companion directory, in place while a
+    companion that would not stop is still running.
+    """
     done: list[str] = []
     failed: list[str] = []
-    for item in plan:
+    left = [item.text for item in plan if item.apply is None]
+    for index, item in enumerate(plan):
         if item.apply is None:
             continue
         try:
             item.apply()
         except (OSError, subprocess.SubprocessError, CompanionError) as exc:
             failed.append(f"{item.text}: {exc}")
+            if item.required:
+                left.extend(f"not attempted: {later.text}" for later in plan[index + 1:] if later.apply)
+                left.append("the companion is still running and the kill switch stays on; "
+                            "quit it from the tray, then run uninstall again")
+                break
         else:
             done.append(item.text)
-    left = tuple(item.text for item in plan if item.apply is None)
     return Report(done=tuple(done), failed=tuple(failed), left=tuple(left))
 
 
