@@ -19,7 +19,17 @@ describe("safeReturnPath", () => {
     expect(safeReturnPath("/task")).toBe("/task");
   });
 
-  it.each([undefined, "https://evil.example.test", "//evil.example.test", "/\\evil.example.test", 42])(
+  it.each([
+    undefined,
+    "https://evil.example.test",
+    "//evil.example.test",
+    "/\\evil.example.test",
+    // Browsers strip tab, LF and CR before parsing, so these resolve to another origin.
+    "/\t/evil.example.test",
+    "/\n/evil.example.test",
+    "/\r\\evil.example.test",
+    42,
+  ])(
     "falls back for %j",
     (from) => {
       expect(safeReturnPath(from)).toBe("/account-settings");

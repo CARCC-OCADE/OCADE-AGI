@@ -7,7 +7,7 @@ being followed, the way a tray click would.
 import httpx
 import pytest
 
-from companion.errors import StatusLocked
+from companion.errors import QueueError, StatusLocked
 from companion.queue import COMPLETED, DENIED, HANDED_OVER, RUNNING, STOPPED, LocalFileTaskQueue
 from support import DROP, approval_event, make_harness, status_of, terminal_event
 
@@ -269,3 +269,29 @@ def test_sticky_status_error_is_swallowed_by_the_relay(state_dir):
     with pytest.raises(StatusLocked):
         h.queue.report("t1", COMPLETED)
     h.relay._report("t1", COMPLETED)  # must not raise: the relay logs and moves on
+
+
+class _RunningReportFails(LocalFileTaskQueue):
+    """A queue whose RUNNING report fails after the engine has already accepted the run."""
+
+    def __init__(self, path, error: Exception) -> None:
+        super().__init__(path)
+        self._error = error
+
+    def report(self, task_id, status, reason=""):
+        if status == RUNNING:
+            raise self._error
+        super().report(task_id, status, reason)
+
+
+@pytest.mark.parametrize("error", [httpx.ConnectError("queue unreachable"), QueueError("status update failed (HTTP 500)")])
+def test_a_run_whose_running_report_fails_is_stopped_not_orphaned(state_dir, error):
+    queue = _RunningReportFails(state_dir / "tasks.json", error)
+    h = make_harness(state_dir, queue=queue)
+    h.add_task("t1")
+
+    h.relay.step()
+
+    assert h.engine.started[0]["run_id"] == "run-1"
+    assert h.engine.stopped == ["run-1"], "the engine run must not keep running untracked"
+    assert h.relay.active_task_ids() == ()
