@@ -23,6 +23,8 @@ test("[mfa] enrol TOTP on /security, sign out, and sign in again needing the aut
 
   // Second sign-in: the email code alone must not open the account.
   const mailbox = await openMailbox(user.email);
+  // The local stack allows one email per address per second; wait it out.
+  await page.waitForTimeout(1500);
   await page.goto("/auth");
   await page.getByLabel("Email address").fill(user.email);
   await page.getByRole("button", { name: "Email me a sign-in code" }).click();
