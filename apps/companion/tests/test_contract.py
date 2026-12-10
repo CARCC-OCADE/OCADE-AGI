@@ -49,7 +49,7 @@ def test_pair_200_returns_device_and_token_and_sends_only_the_publishable_key(cl
 def test_malformed_code_never_leaves_the_machine(cloud):
     with _http() as http:
         client = _pairing(cloud, http)
-        for bad in ("12345", "1234567", "12345a", " 123456", "", "١٢٣٤٥٦"):
+        for bad in ("12345", "1234567", "12345a", "12 345", "", "١٢٣٤٥٦"):
             with pytest.raises(PairingRejected, match="6 digits"):
                 client.pair(bad)
     assert cloud.requests == [], "a malformed code must be refused before any request"
@@ -59,7 +59,7 @@ def test_wrong_code_is_rejected_without_echoing_the_code_or_the_body(cloud):
     with _http() as http, pytest.raises(PairingRejected) as caught:
         _pairing(cloud, http).pair("000000")
     message = str(caught.value)
-    assert "pairing code rejected" in message
+    assert "new code" in message
     assert "000000" not in message
     assert "invalid_code" not in message
 

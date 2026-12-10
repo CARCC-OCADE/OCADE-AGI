@@ -100,6 +100,32 @@ Two things the copy must not hide:
 2. **The mode selections have no effect yet.** No engine or contract field carries them. They are
    kept in the bar so the layout and keys are settled; wiring them is a separate change.
 
+## Pairing: the website shows the code, the companion enters it
+
+1. On `/connect` the signed-in user presses **Get a pairing code**. The site calls
+   `POST ocade-device-pair/start` with the user's session and shows the code as `123 456` with a
+   live `m:ss` countdown (10 minutes). At zero the code is hidden and **Get a new code** issues a
+   fresh one. The site never submits a code and never sees or shows the device token.
+2. On the computer, `ocade-companion pair` asks for the code. Spaces and hyphens are dropped, and
+   anything but six digits is refused before any request. The companion posts the code to the
+   function root and keeps the returned device token in the OS keyring, or in a private file when no
+   keyring is available.
+3. Refusals the user sees (no code or response body is echoed; the HTTP status is appended):
+
+   | Server answer | Companion says |
+   |---|---|
+   | `401 invalid_code` | the code is wrong, has expired, or was already used; get a new code on the website |
+   | `429 too_many_attempts` | too many wrong codes from this network; wait 10 minutes |
+   | `400 invalid_request` | update the companion, then try again |
+   | `503` or other 5xx | the pairing service is unavailable; try again in a few minutes |
+   | no connection | could not reach the pairing service; check the connection |
+
+   The server answers a single `invalid_code` for wrong, expired and used codes, so the companion
+   cannot tell the user which one it was.
+
+Sources: `apps/site/src/pages/ConnectComputer.tsx`, `apps/companion/companion/pairing.py`, contract in
+`supabase/functions-pending/ocade-device-pair/README.md`.
+
 ## Verification
 
 - Headless state machine: `apps/companion/tests/test_control_bar.py`. Every combination of paused,

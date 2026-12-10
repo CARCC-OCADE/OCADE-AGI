@@ -20,10 +20,16 @@ function formatCode(code: string): string {
   return `${code.slice(0, 3)} ${code.slice(3)}`;
 }
 
+/** Whole seconds left as m:ss, never negative. */
+function formatRemaining(ms: number): string {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 export function ConnectComputer() {
   const { session } = useAuth();
   const [pairing, setPairing] = useState<PairingCode | null>(null);
-  const [expired, setExpired] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [devices, setDevices] = useState<JarvisDevice[] | null>(null);
@@ -54,14 +60,19 @@ export function ConnectComputer() {
     };
   }, [reloadKey]);
 
-  // The code stops working at its expiry; flip the page to "get a new code" at that moment.
+  const remaining = pairing ? pairing.expiresAt.getTime() - now : 0;
+  const expired = pairing !== null && remaining <= 0;
+
+  // Tick once a second while a code is live; the code is hidden the moment it expires.
   useEffect(() => {
     if (!pairing) return;
-    const remaining = pairing.expiresAt.getTime() - Date.now();
-    setExpired(remaining <= 0);
-    if (remaining <= 0) return;
-    const timer = window.setTimeout(() => setExpired(true), remaining);
-    return () => window.clearTimeout(timer);
+    setNow(Date.now());
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= pairing.expiresAt.getTime()) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
   }, [pairing]);
 
   async function getCode() {
@@ -106,17 +117,18 @@ export function ConnectComputer() {
             <>
               <p className="code">{formatCode(pairing.code)}</p>
               <p className="hint">
-                Enter it in the companion before {pairing.expiresAt.toLocaleTimeString()}. A code works once.
+                Expires in <span role="timer">{formatRemaining(remaining)}</span>. Enter it in the companion on your
+                computer. A code works once.
               </p>
             </>
-          ) : pairing && expired ? (
+          ) : expired ? (
             <p role="status">This code has expired. Get a new code to pair a computer.</p>
           ) : (
             <p className="hint">Get a code, then enter it in the companion on your computer.</p>
           )}
           <div className="actions">
             <button type="button" className="button primary" onClick={getCode} disabled={busy}>
-              {pairing && !expired ? "Get a new code" : "Get a pairing code"}
+              {pairing ? "Get a new code" : "Get a pairing code"}
             </button>
           </div>
         </section>

@@ -1,8 +1,9 @@
 """Pairing client: exchanges the 6-digit website code for a device token.
 
 Contract: ``supabase/functions-pending/ocade-device-pair/README.md``. The code is checked locally
-first, so a malformed code never leaves the machine. Every refusal raises the same message, which
-carries neither the code nor the response body.
+first, so a malformed code never leaves the machine. The website shows the code as ``123 456``, so
+spaces and hyphens are dropped before the check. A refusal is described from the server's enumerated
+``error`` field (or, failing that, the HTTP status); the message never carries the code or the body.
 """
 
 import json
@@ -17,6 +18,17 @@ from companion.token_store import DEVICE_TOKEN_ACCOUNT, TokenStore
 
 PAIR_PATH = "/functions/v1/ocade-device-pair"
 _CODE = re.compile(r"[0-9]{6}")
+_SEPARATORS = str.maketrans("", "", " -")
+
+_GET_NEW_CODE = "Get a new code on the OCADE website, then pair again."
+# The server answers one ``invalid_code`` for a wrong, expired or already used code on purpose,
+# so the message names all three rather than guessing which one it was.
+_REFUSALS = {
+    "invalid_code": "That pairing code is wrong, has expired, or was already used. " + _GET_NEW_CODE,
+    "too_many_attempts": "Too many wrong pairing codes from this network. Wait 10 minutes, then try again.",
+    "invalid_request": "The pairing service could not read this request. Update the companion, then try again.",
+    "service_unavailable": "The pairing service is unavailable right now. Try again in a few minutes.",
+}
 
 
 @dataclass(frozen=True)
@@ -44,16 +56,36 @@ class PairingClient:
         self._platform = platform
 
     def pair(self, code: str) -> PairedDevice:
+        code = code.translate(_SEPARATORS)
         if not _CODE.fullmatch(code):
-            raise PairingRejected("pairing code must be exactly 6 digits")
-        response = self._http.post(
-            self._url,
-            json={"code": code, "device_name": self._device_name, "platform": self._platform},
-            headers={"apikey": self._key},
-        )
+            raise PairingRejected("The pairing code is the 6 digits shown on the OCADE website.")
+        try:
+            response = self._http.post(
+                self._url,
+                json={"code": code, "device_name": self._device_name, "platform": self._platform},
+                headers={"apikey": self._key},
+            )
+        except httpx.TransportError as exc:
+            raise PairingRejected(
+                "Could not reach the pairing service. Check your connection, then try again."
+            ) from exc
         if response.status_code != 200:
-            raise PairingRejected(f"pairing code rejected (HTTP {response.status_code})")
+            raise PairingRejected(_describe_refusal(response))
         return _parse_pairing(response)
+
+
+def _describe_refusal(response: httpx.Response) -> str:
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    error = body.get("error") if isinstance(body, dict) else None
+    status = response.status_code
+    if isinstance(error, str) and error in _REFUSALS:
+        return f"{_REFUSALS[error]} (HTTP {status})"
+    if status >= 500:
+        return f"The pairing service failed. Try again in a few minutes. (HTTP {status})"
+    return f"Pairing code rejected. {_GET_NEW_CODE} (HTTP {status})"
 
 
 def _parse_pairing(response: httpx.Response) -> PairedDevice:
