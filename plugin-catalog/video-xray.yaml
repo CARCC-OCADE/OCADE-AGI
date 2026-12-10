@@ -36,7 +36,7 @@ capabilities:
   requires_env: []
 
 # --- source + review provenance ---
-source: community            # third-party source repo (distinct from the Nous repo)
+source: community            # third-party source repo (distinct from the OCADE repo)
 trust: community             # community-maintained
 hidden: false
 
