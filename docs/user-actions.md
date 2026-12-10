@@ -86,6 +86,8 @@ Compiled from eleven read-only audits on branch `claude/cool-carson-2yhcaz` (HEA
 66. **Installer publish.** Run `scripts/releases/companion_publish.py` once per new version, without `--allow-overwrite`, after the dry-run shows no EXISTS keys (`docs/companion-real-machine-runbook.md`).
 67. **Prompt-surface merge.** Item 24 must be approved before any change under `tests/fixtures/prompt_surface/` merges.
 
+68. **Missing `contract.ts` for `ocade-intelligence` and `ocade-intelligence-verification`.** Both `edge-handler.ts` files import `IntelligenceEvent`, `IntelligencePermit`, `IntelligencePrivacyPolicy`, `NormalizedAttachment`, `NormalizedMessage`, `NormalizedToolCall`, `NormalizedToolDefinition` and `NormalizedUsage` from `./contract.ts`, which is not in the repo or its history. The deployed bundles on project `sazhgaisyhkdbrooycdv` (read-only check: `ocade-intelligence` v16, `ocade-intelligence-verification` v7) contain seven files and no `contract.ts`, so the live code cannot have been built from this source. Supply the real file (or the commit it lives in). The types were not invented.
+
 ## Agent work still open (not yours)
 
 - Remove "OCADE 3 & 4" model-family rename (or apply item 18 once decided).
