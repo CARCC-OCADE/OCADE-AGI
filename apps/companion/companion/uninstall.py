@@ -33,7 +33,7 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -120,11 +120,14 @@ def _run_command(argv: Sequence[str]) -> int:
                           timeout=COMMAND_TIMEOUT_SECONDS).returncode
 
 
-def _spawn_detached(command_line: str) -> None:
-    """Start a Windows ``cmd`` line that outlives this process (used to delete our own executable)."""
+def _spawn_detached(command_line: str, env: Mapping[str, str] | None = None) -> None:
+    """Start a Windows ``cmd`` line that outlives this process (used to delete our own executable).
+
+    *env* adds variables to the child's environment: paths travel there, not in the line (see
+    ``_windows_deferred_delete``)."""
     # DETACHED_PROCESS: no console window, and the child is not tied to ours.
     flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-    subprocess.Popen(command_line, creationflags=flags, close_fds=True,
+    subprocess.Popen(command_line, creationflags=flags, env={**os.environ, **(env or {})}, close_fds=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -133,7 +136,7 @@ class Host:
     """Everything the uninstaller does to the operating system outside plain file removal."""
 
     runner: Callable[[Sequence[str]], int] = _run_command
-    spawn_detached: Callable[[str], None] = _spawn_detached
+    spawn_detached: Callable[[str, Mapping[str, str]], None] = _spawn_detached
     run_key: Callable[[], RunKey] = WindowsRunKey
     kill: Callable[[int, int], None] = os.kill
     uid: Callable[[], int] = lambda: os.getuid()  # posix only; looked up when called, for macOS alone
@@ -296,10 +299,15 @@ def _windows_deferred_delete(exe: Path, paths: UninstallPaths, host: Host) -> It
     """
     def schedule() -> None:
         _refuse_protected(exe, (paths.home, paths.ocade_home))
-        line = f'cmd /c ping -n 4 127.0.0.1 >nul & del /f /q "{exe}"'
+        # cmd expands %NAME% in a command line and cannot escape a literal %, so a path such as
+        # C:\Users\50%OFF\... would be rewritten. Paths go through environment variables instead:
+        # the value of an expanded variable is not expanded again.
+        env = {"OCADE_UNINSTALL_EXE": str(exe)}
+        line = 'cmd /c ping -n 4 127.0.0.1 >nul & del /f /q "%OCADE_UNINSTALL_EXE%"'
         if exe.parent.name == AUTOSTART_NAME:
-            line += f' & rmdir "{exe.parent}"'
-        host.spawn_detached(line)
+            env["OCADE_UNINSTALL_DIR"] = str(exe.parent)
+            line += ' & rmdir "%OCADE_UNINSTALL_DIR%"'
+        host.spawn_detached(line, env)
 
     return Item(f"remove the companion executable {exe} a few seconds after this command exits", schedule)
 

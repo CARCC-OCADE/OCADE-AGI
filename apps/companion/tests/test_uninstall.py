@@ -216,16 +216,48 @@ def test_a_companion_that_quits_while_the_prompt_is_open_is_not_signalled_again(
 def test_windows_defers_deleting_the_running_executable(tmp_path):
     exe = _touch(tmp_path / "Programs" / AUTOSTART_NAME / "ocade-companion.exe")
     paths = _paths(tmp_path, executable=exe)
-    spawned: list[str] = []
+    spawned: list[tuple[str, dict]] = []
 
-    plan = plan_uninstall(platform="windows", paths=paths, host=_host(spawn_detached=spawned.append),
+    plan = plan_uninstall(platform="windows", paths=paths,
+                          host=_host(spawn_detached=lambda line, env: spawned.append((line, dict(env)))),
                           store=TokenStore(paths.companion_dir))
     report = execute(plan)
 
     assert report.failed == ()
     assert exe.exists()  # this process is the executable; the detached cmd removes it after we exit
     assert len(spawned) == 1
-    assert f'del /f /q "{exe}"' in spawned[0] and f'rmdir "{exe.parent}"' in spawned[0]
+    line, env = spawned[0]
+    assert 'del /f /q "%OCADE_UNINSTALL_EXE%"' in line and 'rmdir "%OCADE_UNINSTALL_DIR%"' in line
+    assert env == {"OCADE_UNINSTALL_EXE": str(exe), "OCADE_UNINSTALL_DIR": str(exe.parent)}
+
+
+def test_windows_delete_line_never_carries_the_path(tmp_path):
+    exe = _touch(tmp_path / "50%OFF" / AUTOSTART_NAME / "ocade-companion.exe")
+    paths = _paths(tmp_path, executable=exe)
+    spawned: list[str] = []
+
+    plan = plan_uninstall(platform="windows", paths=paths,
+                          host=_host(spawn_detached=lambda line, env: spawned.append(line)),
+                          store=TokenStore(paths.companion_dir))
+    execute(plan)
+
+    assert "%OFF" not in spawned[0] and "50" not in spawned[0]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="runs the real cmd.exe")
+def test_windows_cmd_deletes_a_path_with_percent_signs(tmp_path):
+    exe = _touch(tmp_path / "50%TEMP%OFF" / AUTOSTART_NAME / "ocade-companion.exe")
+    paths = _paths(tmp_path, executable=exe)
+    lines: list[tuple[str, dict]] = []
+    plan = plan_uninstall(platform="windows", paths=paths,
+                          host=_host(spawn_detached=lambda line, env: lines.append((line, dict(env)))),
+                          store=TokenStore(paths.companion_dir))
+    execute(plan)
+
+    line, env = lines[0]
+    subprocess.run(line.replace("ping -n 4", "ping -n 1"), shell=True, env={**os.environ, **env}, timeout=60, check=False)
+
+    assert not exe.exists() and not exe.parent.exists()
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="posix only: Windows has no catchable SIGTERM")
