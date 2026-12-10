@@ -32,6 +32,9 @@ mkdir -p supabase/functions
 cp -a "$REPO"/supabase/functions/. supabase/functions/
 cp -a "$REPO"/supabase/functions-pending/. supabase/functions/
 rm -f supabase/functions/deno.lock
+# ocade-intelligence* import ./contract.ts, which is not in the repo; the journeys
+# do not use them and they abort `supabase start`.
+rm -rf supabase/functions/ocade-intelligence supabase/functions/ocade-intelligence-verification
 find supabase/functions -name '*.test.ts' -delete
 find supabase/functions -name '*.node-harness.ts' -delete
 find supabase/functions -name 'npm-stub.*' -delete
