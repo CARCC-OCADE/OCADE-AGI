@@ -8,6 +8,7 @@ import { AuthContext, type AuthState } from "../auth/AuthProvider";
 import { Account } from "./Account";
 import { ConnectComputer } from "./ConnectComputer";
 import { SignIn } from "./SignIn";
+import { ResetPasswordRequest, ResetPasswordUpdate } from "./ResetPassword";
 import { Settings } from "./Settings";
 import { VerifyCode } from "./VerifyCode";
 import { TaskPage } from "./Task";
@@ -60,6 +61,9 @@ function renderPage(ui: ReactElement, state: AuthState = signedIn, path = "/") {
 const PAGES: Array<{ name: string; ui: () => ReactElement; state?: AuthState; path?: string }> = [
   { name: "sign in", ui: () => <SignIn />, state: signedOut, path: "/auth" },
   { name: "verify code", ui: () => <VerifyCode />, state: signedOut, path: "/auth/verify" },
+  { name: "reset request", ui: () => <ResetPasswordRequest />, state: signedOut, path: "/reset-password" },
+  // A signed-in state is a recovery visit, so the set-password form is rendered.
+  { name: "reset update", ui: () => <ResetPasswordUpdate />, path: "/reset-password/update" },
   { name: "account", ui: () => <Account />, path: "/account-settings" },
   { name: "connect computer", ui: () => <ConnectComputer />, path: "/connect" },
   { name: "settings", ui: () => <Settings />, path: "/settings" },

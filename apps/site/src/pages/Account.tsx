@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { LoadingState, useLoadingStage } from "../components/Loading";
 import { Dialog } from "../components/Dialog";
@@ -15,13 +16,25 @@ import { firstGroup } from "../lib/grouping";
 import { isOnSiteOrigin } from "../lib/origin";
 import { supabase, supabaseConfig } from "../lib/supabase";
 
+/** Refusals that are fixed by signing in again, not by retrying the same request. */
+const SIGN_IN_AGAIN_CODES = new Set([
+  "second_factor_required",
+  "reauthentication_required",
+  "authentication_required",
+  "unauthenticated",
+]);
+
+function needsSignInAgain(err: unknown): boolean {
+  return err instanceof EdgeError && SIGN_IN_AGAIN_CODES.has(err.code);
+}
+
 /** Recovery text for each refusal the delete route can return. Never blames the user. */
 function describeDeleteFailure(err: unknown): string {
   const code = err instanceof EdgeError ? err.code : "";
   switch (code) {
     case "second_factor_required":
     case "reauthentication_required":
-      return "Confirm it is you before deleting. Sign out, sign in again, then retry. Your account is unchanged.";
+      return "Confirm it is you before deleting. Sign in again, then retry. Your account is unchanged.";
     case "authentication_required":
     case "unauthenticated":
       return "Your session has ended. Sign in again, then retry. Your account is unchanged.";
@@ -45,10 +58,12 @@ function formatWhen(iso: string | null): string {
 
 export function Account() {
   const { session, endSession } = useAuth();
+  const navigate = useNavigate();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmation, setConfirmation] = useState("");
   const [confirmationError, setConfirmationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [signInAgain, setSignInAgain] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sessions, setSessions] = useState<AccountSession[] | null>(null);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
@@ -100,6 +115,7 @@ export function Account() {
     setConfirmation("");
     setConfirmationError(null);
     setError(null);
+    setSignInAgain(false);
   }
 
   async function onDeleteSubmit(event: FormEvent<HTMLFormElement>) {
@@ -107,6 +123,7 @@ export function Account() {
     if (!supabaseConfig || !session || !confirmed || !isOnSiteOrigin(window.location.origin)) return;
     setBusy(true);
     setError(null);
+    setSignInAgain(false);
     try {
       const scheduled = await deleteAccount(edgeTargetFrom(supabaseConfig), session.access_token);
       // Deletion is scheduled, not finished: the server keeps the account for the grace period.
@@ -114,9 +131,22 @@ export function Account() {
     } catch (deleteError) {
       setBusy(false);
       setError(describeDeleteFailure(deleteError));
+      setSignInAgain(needsSignInAgain(deleteError));
       return;
     }
+    // The home page shows the scheduled-deletion notice once the session is gone.
     await endSession();
+  }
+
+  /**
+   * Signs out, then sends the user to sign-in with a way back here. This does not use
+   * endSession: a deliberate end sends the guard to the home page, not to sign-in.
+   */
+  async function onSignInAgain() {
+    if (!supabase) return;
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) await supabase.auth.signOut({ scope: "local" });
+    navigate("/auth", { replace: true, state: { from: "/account-settings" } });
   }
 
   const rows = sessions ?? [];
@@ -240,6 +270,13 @@ export function Account() {
           <p role="alert" className="notice">
             {error}
           </p>
+        ) : null}
+        {signInAgain ? (
+          <div className="actions">
+            <button type="button" className="button primary" onClick={() => void onSignInAgain()}>
+              Sign in again
+            </button>
+          </div>
         ) : null}
       </Dialog>
     </section>
