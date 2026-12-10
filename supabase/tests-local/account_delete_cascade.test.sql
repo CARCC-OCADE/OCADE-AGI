@@ -9,13 +9,15 @@
 -- Also: profiles.id must cascade (the purge finds accounts through profiles.deletion_requested_at).
 -- A self-check adds a non-cascade key inside a savepoint and confirms the checker reports it.
 --
--- Run on a scratch database, never on a live project. It needs the Supabase platform pieces (auth
--- schema, roles, storage, vault) first, then the migrations in filename order, skipping .down files:
---   psql -d scratch -v ON_ERROR_STOP=0 -f <a stand-in for the Supabase auth/storage/vault schemas>
+-- Run on a fresh, empty scratch database, never on a live project. Order:
+--   createdb scratch
+--   psql -d scratch -f supabase/functions-pending/ocade-account-delete/local-platform-stub.sql
 --   for f in supabase/migrations/*.sql supabase/migrations-pending/*.sql; do
 --     case "$f" in *.down.sql) continue;; esac; psql -d scratch -f "$f"; done
 --   psql -d scratch -v ON_ERROR_STOP=1 -f supabase/tests-local/account_delete_cascade.test.sql
 --   psql -d scratch -v ON_ERROR_STOP=1 -v strict_purge=1 -f supabase/tests-local/account_delete_cascade.test.sql
+-- The stub is a local stand-in for the Supabase auth, storage and vault schemas. The migration files are
+-- snapshots: seven of them fail to load on the stub, and six have no SQL at all (see the README).
 -- The strict form also fails while a listed exception blocks the purge (blocks_purge = true).
 -- Everything runs in one transaction and is rolled back. No data is written.
 \set ON_ERROR_STOP 1

@@ -123,22 +123,32 @@ the schema has today and a reason. A key that is neither fails the test. So does
 or whose key no longer exists. The test also checks that `profiles.id` cascades, and it confirms with a savepoint
 that the checker reports a new no-action key.
 
-It runs against a scratch database with the migration chain applied, and it writes nothing. Run it with
-`psql -v ON_ERROR_STOP=1 -f supabase/tests-local/account_delete_cascade.test.sql`. Add `-v strict_purge=1` to also
-fail while an open blocker remains. The file header has the full order of steps.
+It runs against a fresh scratch database, and it writes nothing. The build order is in the test's header:
+`local-platform-stub.sql` (a local stand-in for the Supabase auth, storage and vault schemas, not Supabase), then
+the migrations in filename order, skipping `.down.sql`, then the test. Add `-v strict_purge=1` to also fail while
+an open blocker remains.
 
-Last run (scratch PostgreSQL 16 with a stand-in for the Supabase auth schema, the production migrations, and the
-pending migrations): 48 public foreign keys to `auth.users`. Of these, 37 cascade, 10 are `SET NULL` audit and actor
-links, and 1 is an open blocker (`RESTRICT`):
+Last run (scratch PostgreSQL 16, rebuilt from the repo alone): 48 public foreign keys to `auth.users`. Of these, 37
+cascade, 10 are `SET NULL` audit and actor links, and 1 is an open blocker (`RESTRICT`):
 
 - **Open blocker:** `ocade_entitlement_grants.granted_by` is `ON DELETE RESTRICT`. Deleting an admin who granted an
   entitlement fails with a foreign-key violation. This was confirmed on the scratch database. Change the key to
   `SET NULL`, or reassign those grants, before scheduling the purge.
 
-Caveats on that run. Six production migrations have no recorded SQL (`MISSING_STATEMENTS.txt`), and three snapshot
-files have a broken statement boundary. Any table those migrations create is not in the scratch result. The check
-against the real project schema is still to do. Use a schema-only copy of the production database, not the live
-project.
+**The 48 is a lower bound, not the production inventory.** Seven migrations fail to load on the stub, and six
+migrations have no SQL in the repo at all (`supabase/migrations/MISSING_STATEMENTS.txt`). Their failures are:
+
+- `20261001091000_web_push_subscriptions` and `20261001093000_push_follows_the_session` have no SQL body, only a
+  snapshot note. Any table they create, and any user key it has, is unknown.
+- `20261206100231_production_actor_foreign_key_indexes` and `20261207163859_approved_usage_policy` reference
+  `ocade_usage_adjustments` and `ocade_unlimited_grants`, which no file in the repo creates. Their owning migrations
+  are among the six with no SQL. An actor key to `auth.users` on `ocade_usage_adjustments` is likely and unverified.
+- `20260930090000`, `20260930091000` and `20260930092000` have a broken statement boundary (a `NOTIFY` with no
+  terminator, a stray `COMMIT`). Statements after the break may not have run.
+
+A run against the real production schema will probably report keys the scratch run did not see. That is the test
+working, not failing. The purge must not be scheduled until `strict_purge=1` passes on a schema-only copy of
+production. Use a copy, never the live project.
 
 ## Deviations from the earlier contract (superseded)
 
