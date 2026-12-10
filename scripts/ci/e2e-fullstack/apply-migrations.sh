@@ -43,6 +43,7 @@ run_set() {
   done < <(find "$dir" -maxdepth 1 -type f -name '*.sql' ! -name '*.down.sql' | sort)
 }
 
+psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -f "$(dirname "$0")/baseline-stub.sql" >"$LOGDIR/baseline-stub.log" 2>&1 || { echo "::error::baseline stub failed"; cat "$LOGDIR/baseline-stub.log"; exit 1; }
 run_set migrations supabase/migrations no
 run_set pending supabase/migrations-pending yes
 
