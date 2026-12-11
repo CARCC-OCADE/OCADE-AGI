@@ -233,7 +233,11 @@ export function TaskPage({ transport = siteTransport, loadDevices = loadOwnDevic
       <section aria-labelledby="stream-heading">
         <h2 id="stream-heading">Event stream</h2>
         {state.events.length === 0 ? (
-          <p className="empty">No events yet. Send an instruction to start a task. Events appear here as it runs.</p>
+          <p className="empty">
+            {state.taskId
+              ? "No events yet. Events appear here as the task runs."
+              : "No events yet. Send an instruction to start a task. Events appear here as it runs."}
+          </p>
         ) : (
           <ol className="event-stream" aria-live="polite">
             {state.events.map((event) => (

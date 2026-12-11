@@ -254,9 +254,14 @@ input[type="radio"] {
 
 .notice {
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--danger);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   color: var(--fg);
+}
+
+/* Only errors read as errors: a success or progress notice must not wear the danger border. */
+.notice[role="alert"] {
+  border-color: var(--danger);
 }
 
 .notice .button {
