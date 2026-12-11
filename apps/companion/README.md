@@ -76,6 +76,31 @@ ocade-companion kill-switch on          # refuse all tasks and approvals until s
 
 Logs go to `companion.log` in the companion folder. Secrets are redacted before they are written.
 
+## Secrets: keyring and file fallback
+
+Two secrets are stored: `device-token` (from pairing) and `engine-key` (the local engine's key). Each is
+written to the OS keyring (service name `ocade-companion`). When no keyring backend works (headless
+Linux without a Secret Service), it is written instead to `<companion dir>/<account>.secret` with mode
+0600 (the folder is created 0700, and the write goes through a temp file and an atomic rename). When a
+later save reaches the keyring, the file copy is removed. A read tries the keyring first, then the
+file. `ocade-companion pair` prints which one was used ("keyring" or "file"). Values are never printed
+or logged. `uninstall` deletes both copies.
+
+## Stop, SIGTERM and the kill switch
+
+- **Kill switch:** a marker file named `KILL_SWITCH` in the companion folder. While it exists the
+  permission gate refuses every task and approval (`kill_switch_engaged`), and it survives a restart.
+  Switch it with `ocade-companion kill-switch on|off` or the tray / floating bar entries.
+- **SIGTERM:** `ocade-companion run` turns SIGTERM into a normal exit that calls `companion.quit()`,
+  which stops the engine (it runs in its own session, so it would otherwise be orphaned). On macOS the
+  tray blocks Python's signal handling, so a watcher thread waits for SIGTERM, quits the companion,
+  releases the run lock and exits.
+- **Uninstall order:** `uninstall` engages the kill switch first, then sends SIGTERM to the running
+  companion (Windows has no SIGTERM, so it uses `taskkill /PID <pid> /T /F`). If the companion cannot
+  be stopped, the remaining steps are skipped and the kill switch stays on.
+- Only one companion runs per OCADE home; a second `run` fails with "another ocade-companion is
+  already running".
+
 ## Build
 
 `apps/companion/build.py` packages the companion as a single PyInstaller executable. Install the
