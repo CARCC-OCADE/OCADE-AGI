@@ -477,6 +477,9 @@ def main() -> int:
     args = parser.parse_args()
     if args.engine == "real" and not args.ocade:
         parser.error("--engine real needs --ocade")
+    # A hung step must leave a stack in the log instead of a silent job timeout.
+    import faulthandler
+    faulthandler.dump_traceback_later(600, repeat=True, exit=False)
     run = Run(args)
     if args.engine == "real" and not run.gemini:
         print("::notice::GEMINI_API_KEY is not set: Gemini steps are skipped and a tiny fake /v1/runs engine stands in.")

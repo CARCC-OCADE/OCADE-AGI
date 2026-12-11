@@ -116,6 +116,7 @@ jobs:
 
       - name: Run the companion end to end
         shell: bash
+        timeout-minutes: 20
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
