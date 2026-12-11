@@ -16,6 +16,16 @@ if [ "${#tests[@]}" -eq 0 ]; then
   exit 1
 fi
 
+# Type-check every function entrypoint and test. supabase/functions/ocade-intelligence* is skipped:
+# it imports a contract.ts that is not in the tree yet (owner item 68).
+mapfile -t entries < <(find . -name 'index.ts' -not -path '*/node_modules/*' | sort)
+deno check "${entries[@]}" "${tests[@]}"
+(
+  cd "$root/supabase/functions"
+  mapfile -t live < <(find . -mindepth 2 -name 'index.ts' -not -path './ocade-intelligence*' | sort)
+  if [ "${#live[@]}" -gt 0 ]; then deno check "${live[@]}"; fi
+)
+
 deno test "${tests[@]}"
 if [ "${#boot[@]}" -gt 0 ]; then
   node --test "${boot[@]}"

@@ -14,6 +14,13 @@ function unavailable(error: unknown): never {
   throw new Error("task store returned no row");
 }
 
+/** PostgREST types an embedded to-one select as an array; at runtime it may be an object. */
+export function embeddedOne<T>(value: T | T[] | null | undefined): T | null {
+  const row = Array.isArray(value) ? value[0] : value;
+
+  return row ?? null;
+}
+
 export function createTaskStore(db: SupabaseClient): TaskStore {
   return {
     async identify(tokenHash): Promise<DeviceIdentity | null> {
@@ -23,9 +30,11 @@ export function createTaskStore(db: SupabaseClient): TaskStore {
         .maybeSingle();
 
       if (error) {unavailable(error);}
-      if (!data || data.revoked_at || !data.device || data.device.revoked_at) {return null;}
+      const device = embeddedOne(data?.device);
 
-      return { deviceId: data.device_id, userId: data.user_id, kind: data.device.kind };
+      if (!data || data.revoked_at || !device || device.revoked_at) {return null;}
+
+      return { deviceId: data.device_id, userId: data.user_id, kind: device.kind };
     },
 
     async listQueued(deviceId, limit): Promise<QueuedTask[]> {
