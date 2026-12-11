@@ -180,8 +180,40 @@ class Run:
                           "$g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size);"
                           f"$bmp.Save('{target}')")
                 subprocess.run(["powershell", "-NoProfile", "-Command", script], timeout=60, check=False)
+            elif shutil.which("import") and os.environ.get("DISPLAY"):
+                subprocess.run(["import", "-window", "root", str(target)], timeout=60, check=False)
+            else:
+                print(f"screenshot {name}: no capture tool or DISPLAY on this host")
         except Exception as exc:  # noqa: BLE001 - screenshots are a bonus
             print(f"screenshot {name} failed: {exc}")
+        self.ui_state(name)
+
+    def ui_state(self, name: str) -> None:
+        """Text evidence of what the companion shows: its windows (floating bar / tray host) and status.
+        A screenshot of a hosted runner cannot show the Windows notification area (the runner session has
+        a console and no interactive shell tray), so the window list and `status` output stand in."""
+        lines = [f"== ui state: {name} =="]
+
+        def run(argv: list[str], limit: int = 6000) -> None:
+            try:
+                p = subprocess.run(argv, capture_output=True, text=True, timeout=60, env=os.environ.copy(),
+                                   stdin=subprocess.DEVNULL)
+                lines.append(f"$ {' '.join(argv[:3])}...\n{(p.stdout + p.stderr)[-limit:]}")
+            except Exception as exc:  # noqa: BLE001
+                lines.append(f"{argv[0]} failed: {exc}")
+
+        if IS_WINDOWS:
+            run(["powershell", "-NoProfile", "-Command",
+                 "Get-Process | Where-Object { $_.ProcessName -like '*ocade*' -or $_.MainWindowTitle } | "
+                 "Select-Object Id,ProcessName,MainWindowTitle | Format-Table -AutoSize | Out-String -Width 200"])
+        elif IS_MAC:
+            run(["ps", "-axo", "pid,comm"])
+        elif shutil.which("xwininfo"):
+            run(["xwininfo", "-root", "-tree"])
+        status = self.cli("status", text=True, timeout=60)
+        lines.append("$ companion status\n" + status.stdout + status.stderr)
+        with open(self.out / f"ui-state-{PLATFORM}.txt", "a", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
 
     # -- phases ---------------------------------------------------------------------------------
     def start_servers(self) -> None:
@@ -410,6 +442,17 @@ class Run:
                 self.proc.kill()
         logs = self.out / "logs"
         logs.mkdir(exist_ok=True)
+        # The windowed build writes nothing to stdout/stderr: its output is companion.log. Mirror that into
+        # companion-run-<platform>.log so the run log is never an empty file.
+        run_log = self.out / f"companion-run-{PLATFORM}.log"
+        try:
+            if not run_log.exists() or run_log.stat().st_size == 0:
+                src = self.companion_dir / "companion.log"
+                body = src.read_text(encoding="utf-8", errors="replace") if src.is_file() else "(no companion.log was written)\n"
+                run_log.write_text("# no stdout/stderr from the companion process; contents of companion.log:\n" + body,
+                                   encoding="utf-8")
+        except OSError as exc:
+            print(f"could not mirror companion.log: {exc}")
         for src in (self.companion_dir / "companion.log", self.ocade_home / "logs"):
             if src.is_file():
                 shutil.copy2(src, logs / f"{PLATFORM}-{src.name}")

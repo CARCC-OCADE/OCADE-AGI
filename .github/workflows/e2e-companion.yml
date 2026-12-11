@@ -112,22 +112,24 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb
+          sudo apt-get install -y xvfb imagemagick x11-utils
 
       - name: Run the companion end to end
         shell: bash
         timeout-minutes: 20
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SCENARIO: ${{ github.event.inputs.scenario }}
+          SUITE: ${{ matrix.suite }}
+          GEMINI_PRESENT: ${{ steps.gemini.outputs.present }}
         run: |
           set -euo pipefail
           EXE=apps/companion/dist/ocade-companion
           [ "$RUNNER_OS" = "Windows" ] && EXE="$EXE.exe"
           [ "$RUNNER_OS" = "macOS" ] && [ ! -f "$EXE" ] && EXE="apps/companion/dist/ocade-companion.app"
-          ARGS=(--exe "$EXE" --suite "${{ matrix.suite }}" --out e2e-out)
-          SCENARIO="${{ github.event.inputs.scenario }}"
+          ARGS=(--exe "$EXE" --suite "$SUITE" --out e2e-out)
           if [ -n "$SCENARIO" ]; then ARGS+=(--scenario "$SCENARIO"); fi
-          if [ "${{ steps.gemini.outputs.present }}" = "true" ]; then
+          if [ "$GEMINI_PRESENT" = "true" ]; then
             SCRIPTS="$(python -c 'import sysconfig; print(sysconfig.get_path("scripts"))')"
             OCADE="$SCRIPTS/ocade"
             [ "$RUNNER_OS" = "Windows" ] && OCADE="$SCRIPTS/ocade.exe"

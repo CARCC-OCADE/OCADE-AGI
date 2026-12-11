@@ -1,0 +1,60 @@
+name: Python tests verify (known-red files)
+
+# Dispatch-only. Runs the files behind docs/test-baseline.md through the canonical
+# scripts/run_tests.sh on a real non-root Linux runner and on macOS, and uploads the log.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up locked Python and test dependencies
+        uses: ./.github/actions/setup-pm
+        with:
+          packages: pnpm,ripgrep
+          extras: '["all", "anthropic", "bedrock", "mistral", "fal", "modal", "daytona", "parallel-web", "keychain"]'
+          test-environment: 'true'
+          prune-python-cache: true
+
+      - name: Run the known-red files
+        shell: bash
+        run: |
+          set -uo pipefail
+          scripts/run_tests.sh \
+            tests/ocade_cli/test_anon_challenge.py \
+            tests/ocade_cli/test_backup.py \
+            tests/e2e/core/upgrade/test_fresh_process_entrypoints.py \
+            tests/e2e/core/providers/test_catalog_oauth.py \
+            tests/ocade_cli/test_import_keep_host.py \
+            tests/ocade_cli/test_model_catalog.py \
+            tests/gateway/test_slack.py \
+            tests/gateway/test_slack_block_kit_adapter.py \
+            tests/gateway/test_webapp_listener.py \
+            tests/ocade_cli/test_gateway_migrate_backends_apply.py \
+            -v --tb=short 2>&1 | tee "$RUNNER_TEMP/verify.log"
+          exit "${PIPESTATUS[0]}"
+        env:
+          OCADE_TEST_FILE_TIMEOUT: 600
+          OPENROUTER_API_KEY: ''
+          OPENAI_API_KEY: ''
+          CARCC_API_KEY: ''
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verify-log-${{ matrix.os }}
+          path: ${{ runner.temp }}/verify.log
