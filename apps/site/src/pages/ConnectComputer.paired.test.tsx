@@ -71,7 +71,7 @@ describe("ConnectComputer paired state", () => {
 
     expect(screen.queryByText("482 915")).toBeNull();
     expect(screen.queryByRole("timer")).toBeNull();
-    expect(screen.getByText(/Work laptop is connected/)).toBeTruthy();
+    expect(screen.getByText(/Your computer is connected/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Get a pairing code" })).toBeTruthy();
   });
 });

@@ -129,7 +129,7 @@ export function ConnectComputer() {
           <h2 id="code-heading">Pairing code</h2>
           {paired ? (
             <p role="status" className="paired">
-              Paired: {pairedDevice.name} is connected. The code has been used and is no longer shown.
+              Paired. Your computer is connected, so the code has been used and is no longer shown.
             </p>
           ) : pairing && !expired ? (
             <>
