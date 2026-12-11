@@ -173,6 +173,8 @@ class Run:
             if IS_MAC:
                 subprocess.run(["screencapture", "-x", str(target)], timeout=30, check=False)
             elif IS_WINDOWS:
+                if name == "tray":
+                    self._windows_open_tray()
                 script = ("Add-Type -AssemblyName System.Windows.Forms,System.Drawing;"
                           "$b=[System.Windows.Forms.SystemInformation]::VirtualScreen;"
                           "$bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height;"
@@ -187,6 +189,24 @@ class Run:
         except Exception as exc:  # noqa: BLE001 - screenshots are a bonus
             print(f"screenshot {name} failed: {exc}")
         self.ui_state(name)
+
+    def _windows_open_tray(self) -> None:
+        """Minimize the console and open the notification-area overflow flyout so the tray icon is visible."""
+        script = (
+            "Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes;"
+            "(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2;"
+            "$root=[System.Windows.Automation.AutomationElement]::RootElement;"
+            "$all=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,"
+            "[System.Windows.Automation.Condition]::TrueCondition);"
+            "foreach($e in $all){ $n=$e.Current.Name; $id=$e.Current.AutomationId;"
+            " if($n -match 'hidden icons|Notification Chevron|Show Hidden' -or $id -match 'NotificationChevron'){"
+            "  try{ $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); 'opened: '+$n; break }catch{} } };"
+            "Start-Sleep 2")
+        try:
+            p = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, timeout=120)
+            print("tray flyout:", (p.stdout + p.stderr).strip()[-300:])
+        except Exception as exc:  # noqa: BLE001
+            print(f"tray flyout failed: {exc}")
 
     def ui_state(self, name: str) -> None:
         """Text evidence of what the companion shows: its windows (floating bar / tray host) and status.
@@ -212,6 +232,11 @@ class Run:
             run(["xwininfo", "-root", "-tree"])
         status = self.cli("status", text=True, timeout=60)
         lines.append("$ companion status\n" + status.stdout + status.stderr)
+        # Snapshot companion.log now: uninstall deletes the companion directory before finish() runs.
+        src = self.companion_dir / "companion.log"
+        if src.is_file():
+            (self.out / "logs").mkdir(exist_ok=True)
+            shutil.copy2(src, self.out / "logs" / f"{PLATFORM}-companion.log")
         with open(self.out / f"ui-state-{PLATFORM}.txt", "a", encoding="utf-8") as fh:
             fh.write("\n".join(lines) + "\n")
 
@@ -448,6 +473,8 @@ class Run:
         try:
             if not run_log.exists() or run_log.stat().st_size == 0:
                 src = self.companion_dir / "companion.log"
+                if not src.is_file():
+                    src = self.out / "logs" / f"{PLATFORM}-companion.log"  # snapshot taken before uninstall
                 body = src.read_text(encoding="utf-8", errors="replace") if src.is_file() else "(no companion.log was written)\n"
                 run_log.write_text("# no stdout/stderr from the companion process; contents of companion.log:\n" + body,
                                    encoding="utf-8")
@@ -455,6 +482,8 @@ class Run:
             print(f"could not mirror companion.log: {exc}")
         for src in (self.companion_dir / "companion.log", self.ocade_home / "logs"):
             if src.is_file():
+                if src.name == "companion.log" and (logs / f"{PLATFORM}-companion.log").exists():
+                    continue  # keep the pre-uninstall snapshot
                 shutil.copy2(src, logs / f"{PLATFORM}-{src.name}")
             elif src.is_dir():
                 shutil.copytree(src, logs / f"{PLATFORM}-{src.name}", dirs_exist_ok=True)
@@ -570,6 +599,8 @@ def main() -> int:
                     assert stats["count"] > 0, "no Gemini call went through the budget proxy: the engine bypassed GEMINI_BASE_URL"
                     assert stats["rejected"] == 0, f"budget exhausted: {stats}"
             run.screenshot("after-task")
+            if IS_WINDOWS:
+                run.screenshot("tray")
             with step("kill switch through the CLI"):
                 run.kill_switch_cli()
             with step("uninstall --yes and verify nothing is left"):
