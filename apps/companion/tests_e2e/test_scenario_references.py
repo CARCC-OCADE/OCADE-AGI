@@ -7,6 +7,7 @@ import sys
 import pytest
 
 from conftest import SCRIPTS
+from verify_outputs import verify
 
 pytest.importorskip("PIL")
 pytest.importorskip("openpyxl")
@@ -34,3 +35,4 @@ def test_reference_satisfies_validators(name, tmp_path):
             assert needle in text, f"{rel} lacks {needle!r}"
     for rel in spec.get("exists", []):
         assert (ws / rel).exists(), rel
+    verify(name, ws)  # content-level checks beyond the substring validators
