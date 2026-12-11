@@ -117,20 +117,12 @@ class Run:
             (self.home / "AppData" / "Local").mkdir(parents=True)
             env.update(APPDATA=str(self.home / "AppData" / "Roaming"), LOCALAPPDATA=str(self.home / "AppData" / "Local"))
         if IS_MAC:
-            self._macos_keychain(env)
+            # A headless runner has no unlocked Keychain: the first write blocks on a prompt nobody can
+            # answer (even with a fresh keychain in the isolated HOME). Disable the keyring backend so the
+            # companion takes its documented 0600-file fallback. The real Keychain is not covered here.
+            env["PYTHON_KEYRING_BACKEND"] = "keyring.backends.fail.Keyring"
         os.environ.update(env)  # this process reads the keyring and companion dir the same way the exe does
         return env
-
-    def _macos_keychain(self, env: dict[str, str]) -> None:
-        """A runner has no unlocked login keychain, and with an isolated HOME a Keychain write blocks
-        on a prompt nobody can answer. Give the isolated HOME its own unlocked default keychain."""
-        keychain_dir = self.home / "Library" / "Keychains"
-        keychain_dir.mkdir(parents=True, exist_ok=True)
-        keychain = str(keychain_dir / "e2e.keychain-db")
-        sec_env = {**os.environ, "HOME": str(self.home)}
-        for argv in (["create-keychain", "-p", "e2e", keychain], ["default-keychain", "-s", keychain],
-                     ["unlock-keychain", "-p", "e2e", keychain], ["set-keychain-settings", keychain]):
-            subprocess.run(["security", *argv], env=sec_env, check=True, timeout=60, capture_output=True)
 
     # -- helpers --------------------------------------------------------------------------------
     def cli(self, *argv: str, timeout: float = 120, text: bool = False) -> subprocess.CompletedProcess:
