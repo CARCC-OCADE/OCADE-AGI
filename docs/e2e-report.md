@@ -53,16 +53,19 @@ psql, serves the edge functions, builds `apps/site` against the stack and serves
 5. Key hygiene: only the Playwright step receives `GEMINI_API_KEY`; `scan-artifacts.sh` greps all artifacts and
    archives for it and deletes and fails on a hit.
 
-**Results (final SHA `5990bae1`, branch `claude/cool-carson-2yhcaz`).**
+**Results (final CI SHA `6216d88a`, branch `claude/cool-carson-2yhcaz`).**
 
-| Run | Workflow / suite | Outcome |
+| Run | Workflow | Outcome |
 | --- | --- | --- |
-| 48674776240 | e2e-fullstack, push, all nine suites | success (19 passed, byok skipped: no `GEMINI_API_KEY` secret) |
-| 48674774274 | e2e-fullstack, dispatch, suite `mfa` | success |
-| 48673995457 | e2e-fullstack, suite `auth` | success |
-| 48674776104 | companion-matrix | success |
-| 48674776170 | e2e-model-routing | success (live Gemini steps skipped, no secret) |
-| 48674776230 | e2e-companion (ubuntu, windows, macos) | see `docs/e2e-companion.md` |
+| 48691052677 | e2e-fullstack (all nine suites, real local Supabase, no mocks) | success (19 passed, byok skipped: no `GEMINI_API_KEY` secret) |
+| 48691052651 | e2e-companion (ubuntu, windows, macos; pair, task, approval, kill switch, uninstall) | success on all three |
+| 48691052683 | companion-matrix | success |
+| 48691052661 | e2e-model-routing | success (live Gemini steps skipped, no secret) |
+| 48688399029, 48688403478, 48688407679, 48688412788 | e2e-companion scenarios photo-resize, excel, gui-tkinter, os-files (Linux) | success (reference program on the tiny engine, not a live model) |
+
+Click-through review of the runner screenshots (`e2e-artifacts/shots/`, about 82 PNGs per run) found and fixed two
+site defects (success notice drawn with the error border; stale empty-state copy on /task). Open findings are owner
+items 69 to 72 in `docs/user-actions.md`.
 
 Reds found and fixed on the way (none by weakening a test):
 - Stack would not start: the two `ocade-intelligence*` functions import a `contract.ts` that is not in the repo
@@ -70,6 +73,9 @@ Reds found and fixed on the way (none by weakening a test):
 - Pending migration `20261210000800` needs `ocade_entitlement_grants`, which production has but the repo SQL lacks.
   `baseline-stub.sql` creates the minimum, applied first.
 - `export-env.sh` was never committed because `.gitignore` `export*` hid it.
+- macOS companion job hung on a Keychain write (headless runner, no unlocked Keychain). The job now uses the file
+  fallback there. It then exposed a real defect: the tray's Cocoa run loop never ran the SIGTERM handler, so
+  `uninstall` could not stop the companion. Fixed in `__main__.py` (a thread waits for SIGTERM on macOS).
 - auth and mfa: the local stack allows one email per address per second. The specs now wait out the limit. mfa also
   asserted on the nav "Account" link, which shows at aal1, so it now waits for the challenge heading to clear.
 - Site: a rejected `verifyOtp` or `signInWithOtp` left the button disabled with no message. Fixed with tests.

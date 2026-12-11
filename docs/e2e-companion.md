@@ -71,13 +71,17 @@ file, the allowlist and uninstall.
 
 ## Results
 
-Result tables are filled in by the lead after the first runs.
+Run 48691052651 on SHA `6216d88a` (tiny engine, no `GEMINI_API_KEY` secret): all three jobs green.
 
-| OS | Run | Build | Control checks | Pair | Task(s) | Kill switch | Uninstall | Gemini calls |
-|---|---|---|---|---|---|---|---|---|
-| Linux | | | | | | | | |
-| Windows | | | | | | | | |
-| macOS | | | | | | | | |
+| OS | Build | Control checks | Pair | Task(s) | Kill switch | Uninstall | Gemini calls |
+|---|---|---|---|---|---|---|---|
+| Linux (xvfb) | pass | 6/6 | pass | denied, simple, approval | pass | pass, nothing left | 0 (skipped) |
+| Windows | pass | 6/6 | pass | denied, simple, approval | pass | pass, nothing left | 0 (skipped) |
+| macOS | pass | 6/6 | pass | denied, simple, approval | pass | pass, nothing left | 0 (skipped) |
+
+macOS uses the 0600 file fallback for secrets because a headless runner has no unlocked Keychain; the real
+Keychain is not covered (owner item 72). Twenty scenario runs (Linux, reference program on the tiny engine)
+are green; see `docs/e2e-report.md`. Windows runner screenshots show only the runner console, not the tray.
 
 ## Known limits
 
