@@ -13,8 +13,10 @@
 
 import argparse
 import logging
+import os
 import signal
 import sys
+import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -73,7 +75,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     try:
         _configure_logging(directory)
         companion = build_companion(load_config(directory / "config.json"), directory=directory)
-        _exit_on_sigterm()
+        _exit_on_sigterm(companion, lock)
         try:
             companion.start()
             _show(companion, args.mode)
@@ -84,11 +86,30 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
-def _exit_on_sigterm() -> None:
+def _exit_on_sigterm(companion=None, lock=None) -> None:
     """SIGTERM (sent by ``uninstall``) unwinds into ``companion.quit()``, which stops the engine.
 
     The engine runs in its own session, so without this a terminated companion would orphan it.
+
+    On macOS the tray blocks the main thread in the Cocoa run loop, which never gives Python a chance
+    to run a signal handler, so SIGTERM would be ignored. There a thread waits for the signal itself,
+    quits the companion and exits.
     """
+    if sys.platform == "darwin" and companion is not None:
+        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})  # threads started later inherit the mask
+
+        def wait_and_quit() -> None:
+            signal.sigwait({signal.SIGTERM})
+            try:
+                companion.quit()
+            finally:
+                if lock is not None:
+                    lock.release()
+                os._exit(0)
+
+        threading.Thread(target=wait_and_quit, name="sigterm-watcher", daemon=True).start()
+        return
+
     def handler(_signum, _frame) -> None:
         raise SystemExit(0)
 
