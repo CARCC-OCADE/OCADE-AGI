@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { seedAndSignIn, snap } from "./helpers/ui";
 
 test("[settings] managed models are the default and the BYOK form validates the key shape", async ({ page }) => {
-  await seedAndSignIn(page, "settings");
+  // BYOK is offered only to admitted accounts (owner or production_verification), so flag this one.
+  await seedAndSignIn(page, "settings", { appMetadata: { production_verification: true } });
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await expect(page.getByLabel("OCADE Managed (default)")).toBeChecked();
