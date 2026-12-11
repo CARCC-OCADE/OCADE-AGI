@@ -164,6 +164,10 @@ textarea {
   margin-top: var(--space-2);
 }
 
+.narrow > h1 {
+  margin-bottom: var(--space-4);
+}
+
 .list-actions {
   margin-top: var(--space-4);
 }
@@ -317,6 +321,7 @@ input[type="radio"] {
 }
 
 .divider {
+  margin: var(--space-2) 0;
   color: var(--muted);
   text-align: center;
 }
