@@ -8,8 +8,10 @@ export async function signInWithEmailCode(page: Page, email: string): Promise<vo
   const mailbox = await openMailbox(email);
   await page.goto("/auth");
   await page.getByLabel("Email address").fill(email);
+  await snap(page, "signin-email-filled");
   await page.getByRole("button", { name: "Email me a sign-in code" }).click();
   await expect(page).toHaveURL(/\/auth\/verify$/);
+  await snap(page, "signin-code-page");
   const { code } = await mailbox.next();
   if (!code) throw new Error("the sign-in mail carried no E2E-CODE marker");
   await page.getByLabel("Six-digit code").fill(code);
@@ -18,6 +20,7 @@ export async function signInWithEmailCode(page: Page, email: string): Promise<vo
 
 export async function expectSignedIn(page: Page): Promise<void> {
   await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Account" })).toBeVisible();
+  await snap(page, "signed-in-home");
 }
 
 /** Seeds a fresh user (each suite and test owns its user) and signs it in through the UI. */
@@ -50,4 +53,12 @@ export async function expectNoOverflow(page: Page, label: string): Promise<void>
   });
   expect(result.overflow, `${label} horizontal overflow`).toBeLessThanOrEqual(0);
   expect(result.clipped, `${label} clipped controls`).toEqual([]);
+}
+
+let shotCount = 0;
+/** Full-page evidence screenshot kept even when the test passes (uploaded with the run artifacts). */
+export async function snap(page: Page, name: string): Promise<void> {
+  const dir = `${process.env.E2E_ARTIFACTS_DIR ?? "e2e-artifacts"}/shots`;
+  shotCount += 1;
+  await page.screenshot({ path: `${dir}/${String(shotCount).padStart(3, "0")}-${name}.png`, fullPage: true });
 }

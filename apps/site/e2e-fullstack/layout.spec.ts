@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectNoOverflow, seedAndSignIn } from "./helpers/ui";
+import { expectNoOverflow, seedAndSignIn, snap } from "./helpers/ui";
 
 const SIGNED_OUT = ["/", "/auth", "/auth/verify", "/reset-password", "/privacy", "/terms", "/no-such-page"];
 const SIGNED_IN = ["/", "/account-settings", "/security", "/connect", "/settings", "/task"];
@@ -13,6 +13,7 @@ for (const width of [375, 1280]) {
         await page.goto(route);
         await expect(page.locator("main#main")).toBeVisible();
         await expectNoOverflow(page, route);
+        await snap(page, `out-${width}-${route.replace(/\//g, "_")}`);
       }
     });
 
@@ -22,6 +23,7 @@ for (const width of [375, 1280]) {
         await page.goto(route);
         await expect(page.locator("main#main")).toBeVisible();
         await expectNoOverflow(page, route);
+        await snap(page, `in-${width}-${route.replace(/\//g, "_")}`);
       }
     });
   });

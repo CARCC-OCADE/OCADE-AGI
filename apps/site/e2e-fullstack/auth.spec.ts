@@ -3,7 +3,7 @@ import { findUserByEmail, restGet } from "./helpers/admin";
 import { createUser } from "./helpers/admin";
 import { uniqueEmail } from "./helpers/env";
 import { openMailbox } from "./helpers/mail";
-import { expectSignedIn, signInWithEmailCode } from "./helpers/ui";
+import { expectSignedIn, signInWithEmailCode, snap } from "./helpers/ui";
 import { totp } from "./helpers/totp";
 
 test("[auth] TOTP helper matches the RFC 6238 vector", () => {
@@ -23,6 +23,7 @@ test("[auth] a new person signs up with an emailed code, then signs out and sign
 
   await page.goto("/account-settings");
   await expect(page.getByText(email)).toBeVisible();
+  await snap(page, "account-settings");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Sign in" })).toBeVisible();
 
@@ -45,6 +46,7 @@ test("[auth] a wrong code is refused with recovery text and no session", async (
   await page.getByLabel("Six-digit code").fill(wrong);
   await page.getByRole("button", { name: "Verify code" }).click();
   await expect(page.getByRole("alert")).toContainText("That code did not work");
+  await snap(page, "wrong-code-error");
   await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Sign in" })).toBeVisible();
 });
 
