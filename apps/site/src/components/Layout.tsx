@@ -15,12 +15,16 @@ export function Layout() {
         </Link>
         <nav aria-label="Primary">
           <ul className="nav-list">
-            <li>
-              <NavLink to="/connect">Connect computer</NavLink>
-            </li>
-            <li>
-              <NavLink to="/task">Tasks</NavLink>
-            </li>
+            {session && (
+              <>
+                <li>
+                  <NavLink to="/connect">Connect computer</NavLink>
+                </li>
+                <li>
+                  <NavLink to="/task">Tasks</NavLink>
+                </li>
+              </>
+            )}
             <li>
               <NavLink to="/settings">Settings</NavLink>
             </li>

@@ -1,6 +1,6 @@
 # Cloudflare readiness (read-only check)
 
-Account: `Caeracadane28@gmail.com's Account` (id `00d35d868eb1c8ec6fd9c862f9d1bfb8`).
+Account: `<account-owner>'s Account` (owner email redacted) (id `00d35d868eb1c8ec6fd9c862f9d1bfb8`).
 Method: GET requests only (Cloudflare MCP `execute`, Developer Platform list tools). Nothing was created, updated, deleted or uploaded.
 
 ## R2 buckets

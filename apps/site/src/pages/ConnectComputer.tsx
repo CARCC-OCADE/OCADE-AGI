@@ -35,6 +35,8 @@ export function ConnectComputer() {
   const [devices, setDevices] = useState<JarvisDevice[] | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Device ids that existed when the code was issued; null when the list had not loaded yet.
+  const [baseline, setBaseline] = useState<Set<string> | null>(null);
   const onSiteOrigin = isOnSiteOrigin(window.location.origin);
   const devicesStage = useLoadingStage(devices === null);
 
@@ -60,8 +62,19 @@ export function ConnectComputer() {
     };
   }, [reloadKey]);
 
+  const pairedDevice =
+    pairing && baseline ? (devices ?? []).find((device) => !baseline.has(device.id)) ?? null : null;
+  const paired = pairedDevice !== null;
+
+  // While a code is live, look for the computer that used it.
+  useEffect(() => {
+    if (!supabase || !pairing || paired) return;
+    const timer = window.setInterval(() => setReloadKey((key) => key + 1), 3000);
+    return () => window.clearInterval(timer);
+  }, [pairing, paired]);
+
   const remaining = pairing ? pairing.expiresAt.getTime() - now : 0;
-  const expired = pairing !== null && remaining <= 0;
+  const expired = pairing !== null && !paired && remaining <= 0;
 
   // Tick once a second while a code is live; the code is hidden the moment it expires.
   useEffect(() => {
@@ -79,6 +92,7 @@ export function ConnectComputer() {
     if (!supabaseConfig || !session) return;
     setBusy(true);
     setError(null);
+    setBaseline(devices === null ? null : new Set(devices.map((device) => device.id)));
     try {
       setPairing(await startDevicePairing(edgeTargetFrom(supabaseConfig), session.access_token));
     } catch (err) {
@@ -113,7 +127,11 @@ export function ConnectComputer() {
       ) : (
         <section className="stack" aria-labelledby="code-heading">
           <h2 id="code-heading">Pairing code</h2>
-          {pairing && !expired ? (
+          {paired ? (
+            <p role="status" className="paired">
+              Paired: {pairedDevice.name} is connected. The code has been used and is no longer shown.
+            </p>
+          ) : pairing && !expired ? (
             <>
               <p className="code">{formatCode(pairing.code)}</p>
               <p className="hint">
@@ -128,7 +146,7 @@ export function ConnectComputer() {
           )}
           <div className="actions">
             <button type="button" className="button primary" onClick={getCode} disabled={busy}>
-              {pairing ? "Get a new code" : "Get a pairing code"}
+              {pairing && !paired ? "Get a new code" : "Get a pairing code"}
             </button>
           </div>
         </section>
@@ -159,7 +177,7 @@ export function ConnectComputer() {
               ))}
             </ul>
             {!showAll && deviceRows.length > visibleDevices.length ? (
-              <div>
+              <div className="list-actions">
                 <button type="button" className="button" onClick={() => setShowAll(true)}>
                   Show all {deviceRows.length} computers
                 </button>
@@ -167,7 +185,7 @@ export function ConnectComputer() {
             ) : null}
           </>
         ) : null}
-        <div>
+        <div className="list-actions">
           <button type="button" className="button" onClick={() => setReloadKey((key) => key + 1)}>
             Refresh list
           </button>

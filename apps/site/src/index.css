@@ -147,7 +147,45 @@ textarea {
 }
 
 .narrow {
+  width: 100%;
   max-width: 420px;
+  margin-inline: auto;
+}
+
+/* Labels and buttons keep air from the text above them. */
+.stack > label,
+.stack-wide > label {
+  margin-top: var(--space-2);
+}
+
+.stack > .actions,
+.stack > .button,
+.stack-wide > .actions {
+  margin-top: var(--space-2);
+}
+
+.list-actions {
+  margin-top: var(--space-4);
+}
+
+.paired {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* Status text above a page heading (e.g. the deletion notice) keeps a gap. */
+.hero > [role="status"] {
+  margin-bottom: var(--space-5);
+}
+
+.danger > * + * {
+  margin-top: var(--space-3);
+}
+
+.danger h2 {
+  margin-top: 0;
 }
 
 h1 {
@@ -185,9 +223,12 @@ select {
 }
 
 input[type="radio"] {
-  min-height: 0;
+  width: var(--space-5);
+  height: var(--space-5);
+  min-height: var(--space-5);
+  flex: none;
   padding: 0;
-  margin-right: var(--space-2);
+  margin: 0 var(--space-2) 0 0;
   accent-color: var(--accent);
 }
 

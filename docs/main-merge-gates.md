@@ -80,5 +80,5 @@ Only `ci.yaml`, `security.yml` and `osv-scanner.yml` produce required contexts.
 
 ## Notes
 
-- `.github/workflows/README.md` still names the required check as `All required checks pass (v2)`.
-  The workflow itself uses `(v3)`, and the branch protection requires `(v3)`. The README is stale.
+- `.github/workflows/README.md` and `ci.yaml` both name the required check `All required checks pass (v3)`, and
+  branch protection requires `(v3)`. The earlier note about a stale `(v2)` README no longer applies.

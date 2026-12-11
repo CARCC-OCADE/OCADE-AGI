@@ -6,7 +6,7 @@ Scope: the companion client, the pending Supabase edge functions, and the site.
   (branch `claude/cool-carson-2yhcaz`, HEAD `baf5e195`).
 - **Backend (B):** `supabase/functions-pending/ocade-device-pair/{handler,pairing}.ts`,
   `supabase/functions-pending/ocade-device-tasks/{handler,machine,store}.ts`, both READMEs, and
-  `supabase/migrations-pending/20261210000{100,200}_*.sql` (branch `claude/ocade-backend-pending`).
+  `supabase/migrations-pending/20261210000{100,200}_*.sql` (now on this branch; the branch `claude/ocade-backend-pending` is not present in this repository).
   The live schema is checked against `supabase/migrations/` on `claude/cool-carson-2yhcaz`.
 - **Site (C):** `apps/site/src/lib/contracts.ts`, `apps/site/src/pages/ConnectComputer.tsx`.
 
@@ -22,10 +22,10 @@ Severity: **High** breaks pairing or the site flow. **Medium** wrong behaviour i
 | 3 | Site `contracts.ts:19-21`, `ConnectComputer.tsx:59` sends `{ code }` | Companion `pairing.py:49-53` sends `{code, device_name, platform}`. Backend `pairing.ts:59-69` requires all three. | Request body fields `device_name`, `platform` | Site: `{code}` only. Backend: `device_name` and `platform` are mandatory, so every site request gets `400 invalid_request`. | High |
 | 4 | Site `contracts.ts:23-25`, `ConnectComputer.tsx:69` reads `data.device.name` | Backend `handler.ts:132` returns `{device_id, token}`. Companion `pairing.py:59-69` reads `device_id` and `token`. | Response shape | Site expects `{device: {id, name}}`. Backend and companion agree on `{device_id, token}`. On a real 200, `data.device` is undefined, so the site throws on `.name`. The site also never uses the returned token. | High |
 | 5 | Site `contracts.ts:41` `DEVICE_COLUMNS = "id,name,platform,status,last_seen_at"`, `ConnectComputer.tsx:30-31` | Live schema `supabase/migrations/20260926063648_ocade_jarvis_web.sql:429-447` (`jarvis_devices`) | Column `status` | Site selects `status` from `jarvis_devices`. The table has no `status` column. (The only `status` column added in that area is on `tenants`, in `20260824111612_...sql:17`.) The device list query fails with a PostgREST column error. | High |
-| 6 | Backend `store.ts:55` inserts `kind: "agent"` into `jarvis_devices`. Backend `identify` reads `device:jarvis_devices(kind,revoked_at)`. | Live schema on `main` (`cool-carson`) | Column `kind` (and `enrollment_expires_at`, `jarvis_devices_pending_shape` in README deviation 1) | `kind`, `enrollment_expires_at` and their constraints are added only by `claude/ocade-backend-pending:supabase/migrations/20260926111541_jarvis_device_identity.sql`. That migration is absent from `cool-carson`. Until it lands, every pair insert fails. | High |
+| 6 | Backend `store.ts:55` inserts `kind: "agent"` into `jarvis_devices`. Backend `identify` reads `device:jarvis_devices(kind,revoked_at)`. | Live schema on `main` (`cool-carson`) | Column `kind` (and `enrollment_expires_at`, `jarvis_devices_pending_shape` in README deviation 1) | `kind`, `enrollment_expires_at` and their constraints were added by `supabase/migrations/20260926111541_jarvis_device_identity.sql`, which is now present on this branch (it was absent when this table was written). Until it lands, every pair insert fails. | High |
 | 7 | Companion `pairing.py:62-67`, `__main__.py:135`: `device_name` checked as raw length 1-64, not trimmed | Backend `pairing.ts:65`: `name.trim()` must be 1-64 | Field `device_name` validation | A whitespace-only name passes the companion check and gets `400` (reported as "rejected (HTTP 400)"). A 65-character name with a trailing space is refused by the companion, though the backend would accept it after trimming. | Low |
 | 8 | Companion `queue.py:173-180` raises `StatusLocked` only for `409` + `error == "status_locked"`. `relay.py:290-294` catches only `StatusLocked`. | Backend `handler.ts:149-153` and README "Status machine" return `409 invalid_transition` for any illegal move (also a lost race). | Error code `invalid_transition` | Companion treats `invalid_transition` as a generic `QueueError`. `step()` retries with backoff, and the state never changes, so the relay loops without progress. The README tells the client to treat `409 status_locked` as final but says nothing about this case. | Medium |
-| 9 | Site `contracts.ts:3-6` comment: "ocade-device-pair ... have none" (no definitions) | Backend `ocade-device-pair/README.md` exists on `claude/ocade-backend-pending` | Documentation | The site comment is stale. The README is the contract the site should be checked against, and mismatches 1-4 come from ignoring it. | Low |
+| 9 | Site `contracts.ts:3-6` comment: "ocade-device-pair ... have none" (no definitions) | Backend `supabase/functions-pending/ocade-device-pair/README.md` exists on this branch | Documentation | The site comment is stale. The README is the contract the site should be checked against, and mismatches 1-4 come from ignoring it. | Low |
 
 Mismatch count: **9** (High 6, Medium 1, Low 2).
 
@@ -65,7 +65,7 @@ Mismatch count: **9** (High 6, Medium 1, Low 2).
 - Mismatches 1-4 come from one cause: the site was written against an older pairing design in which the
   companion issues the code. The backend README (deviation 5) already flags this as "must be reconciled".
 - Mismatch 6 means the pending pair and tasks functions cannot be deployed until the
-  `jarvis_device_identity` migration (`claude/ocade-backend-pending`) lands on main.
+  `jarvis_device_identity` migration (`supabase/migrations/20260926111541_jarvis_device_identity.sql`) lands on main.
 - The companion has no code path that displays a pairing code. Mismatch 1 is therefore a flow decision,
   not only a site string.
 - Scope: `apps/site/src/lib/task-state.ts` and `task-transport.ts` also exist on the backend branch, but
@@ -78,5 +78,5 @@ Decision: the function's contract wins. `POST ocade-device-tasks/start` takes
 (`apps/site/src/lib/task-transport.ts`, `contracts.ts`) now sends exactly that, with
 `capability = "chat.run"` (the companion's default allowlist) and the computer picked on the Task page.
 `mode` and `run_mode` are page-only choices and are not sent. The companion reads the queued row
-unchanged (`id, capability, prompt`). Tests: `task-transport.test.ts`, `pages/Task.test.tsx`,
-`ocade-device-tasks/handler.test.ts` (`START`).
+unchanged (`id, capability, prompt`). Tests: `task-transport.test.ts`, `apps/site/src/pages/Task.test.tsx`,
+`supabase/functions-pending/ocade-device-tasks/handler.test.ts` (`START`).

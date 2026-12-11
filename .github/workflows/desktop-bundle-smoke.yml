@@ -96,7 +96,8 @@ jobs:
     runs-on: blacksmith-6vcpu-macos-15
     timeout-minutes: 30
     # Also constrains the recording action's nested cache to read-only.
-    cache-mode: read
+    env:
+      OCADE_CACHE_MODE: read
     outputs:
       smoke-passed: ${{ steps.verdict.outputs.passed == 'true' && 'true' || 'false' }}
     env: &smoke-env
@@ -305,7 +306,8 @@ jobs:
     # windows-11-arm runners are much slower (the dependency install alone runs 12+ minutes and
     # the MSIX leg exceeds 30 total); x64 legs complete in ~14.
     timeout-minutes: 45
-    cache-mode: read
+    env:
+      OCADE_CACHE_MODE: read
     outputs:
       smoke-passed: ${{ steps.verdict.outputs.passed == 'true' && 'true' || 'false' }}
     env: *smoke-env
@@ -317,7 +319,8 @@ jobs:
     if: inputs.platform == 'linux'
     runs-on: ${{ inputs.arch == 'arm64' && 'blacksmith-4vcpu-ubuntu-2404-arm' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 30
-    cache-mode: read
+    env:
+      OCADE_CACHE_MODE: read
     continue-on-error: ${{ inputs.diagnostic == true }}
     outputs:
       smoke-passed: ${{ steps.verdict.outputs.passed == 'true' && 'true' || 'false' }}

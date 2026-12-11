@@ -121,11 +121,11 @@ Gate 14 (gaps 11 and 13, blocking): endpoints used by installed devices and open
 - Evidence: a signed device request reaches `ocade-web` after cutover; `/agent/<file>` returns the expected bytes.
 
 Gate 15 (gap 18 and 19, blocking): build configuration points at the right project.
-- Site uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (`lib/env.ts`). Live uses `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
+- Site uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (`apps/site/src/lib/env.ts`). Live uses `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
 - Evidence: the project ref in the built bundle matches the ref in `ocade-web`'s `SUPABASE_URL`. Keys are not printed. The CSP `connect-src` includes that host.
 
 Gate 16 (gap 12, non-blocking): the companion download resolves.
-- Site `lib/companion.ts` links to `/downloads/ocade-companion`. Live serves the agent via `/agent/$file`. Neither path is served by `ocade-in-site`.
+- Site `apps/site/src/lib/companion.ts` links to `/downloads/ocade-companion`. Live serves the agent via `/agent/$file`. Neither path is served by `ocade-in-site`.
 - Evidence: the link is updated to the live path, or the link is removed with sign-off.
 
 Gate 17 (gaps 13 to 17, non-blocking): live features that the site does not have are accepted.

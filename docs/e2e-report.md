@@ -39,13 +39,13 @@ psql, serves the edge functions, builds `apps/site` against the stack and serves
   `{"default": "<key>"}` in a mode-600 env file.
 
 **Limitations and deliberate deviations.**
-1. The allowed browser Origin is a literal (`_shared/http.ts` SITE_ORIGIN, and two spots in each
+1. The allowed browser Origin is a literal (`supabase/functions-pending/_shared/http.ts` SITE_ORIGIN, and two spots in each
    `ocade-provider-keys*/handler.ts`), not an env var. In the scratch copy only, `https://ocade.in` is rewritten to
    `http://127.0.0.1:4173`; the counts are asserted. The repo source is untouched, so production origin logic is not
    exercised.
-2. Known bug surfaced: `supabase/functions-pending/ocade-account-delete/index.ts:17-18` calls `platformKey(...)` without
-   the env getter that `_shared/service.ts` takes, so the worker should fail to boot. The serve step probes it; the
-   deletion journey is `test.fixme` until the probe reports `ok`, then runs for real.
+2. Bug surfaced at the time of the run: `supabase/functions-pending/ocade-account-delete/index.ts:17-18` called `platformKey(...)` without
+   the env getter that `supabase/functions-pending/_shared/service.ts` takes, so the worker failed to boot. Fixed since in commit `0508c80d` (`index.ts` now passes `env`).
+   The serve step still probes it; the deletion journey is `test.fixme` until the probe reports `ok`, then runs for real.
 3. `ocade-provider-keys` admits only owner accounts or `app_metadata.production_verification = true`; the BYOK test
    seeds that flag. The save makes one real Gemini request (model listing for `gemini-3.5-flash-lite`).
 4. Not verified without Docker: the CLI template and Mailpit API shapes, `--env-file` handling of `SUPABASE_*` names

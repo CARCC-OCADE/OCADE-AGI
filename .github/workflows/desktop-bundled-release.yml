@@ -442,7 +442,8 @@ jobs:
     needs: [validate]
     runs-on: ${{ matrix.target.runner }}
     environment: release-signing
-    cache-mode: write
+    env:
+      OCADE_CACHE_MODE: write
     timeout-minutes: 900
     strategy: &win32-strategy
       fail-fast: false
@@ -807,7 +808,8 @@ jobs:
     needs: [validate]
     runs-on: ${{ matrix.target.runner }}
     environment: release-signing
-    cache-mode: write
+    env:
+      OCADE_CACHE_MODE: write
     timeout-minutes: 900
     strategy: &win32-strategy-arm64
       fail-fast: false
@@ -828,7 +830,8 @@ jobs:
     needs: [validate]
     runs-on: ${{ matrix.target.runner }}
     environment: release-signing
-    cache-mode: read
+    env:
+      OCADE_CACHE_MODE: read
     permissions:
       contents: read
       id-token: write
@@ -849,7 +852,8 @@ jobs:
     needs: [validate]
     runs-on: ${{ matrix.target.runner }}
     environment: release-signing
-    cache-mode: read
+    env:
+      OCADE_CACHE_MODE: read
     permissions:
       contents: read
       id-token: write
@@ -870,10 +874,10 @@ jobs:
       && needs.build-win32-x64-commit.result == 'success'
     runs-on: blacksmith-2vcpu-windows-2025
     environment: release-signing
-    cache-mode: read
     permissions: { contents: read }
     timeout-minutes: 15
     env:
+      OCADE_CACHE_MODE: read
       TARGET: win32-x64
       COMMIT_ARTIFACT_ID: ${{ needs.build-win32-x64-commit.outputs.commit-artifact-id }}
       DOWNLOAD_PATH: staged-artifacts
@@ -973,10 +977,10 @@ jobs:
       && needs.build-win32-arm64-commit.result == 'success'
     runs-on: blacksmith-2vcpu-windows-2025
     environment: release-signing
-    cache-mode: read
     permissions: { contents: read }
     timeout-minutes: 15
     env:
+      OCADE_CACHE_MODE: read
       TARGET: win32-arm64
       COMMIT_ARTIFACT_ID: ${{ needs.build-win32-arm64-commit.outputs.commit-artifact-id }}
       DOWNLOAD_PATH: staged-artifacts
@@ -1045,7 +1049,8 @@ jobs:
     needs: [validate]
     runs-on: ${{ matrix.target.runner }}
     environment: release-signing
-    cache-mode: write
+    env:
+      OCADE_CACHE_MODE: write
     timeout-minutes: 360
     strategy: &darwin-strategy
       fail-fast: false
@@ -1457,7 +1462,8 @@ jobs:
     needs: [validate]
     runs-on: ${{ matrix.target.runner }}
     environment: release-signing
-    cache-mode: read
+    env:
+      OCADE_CACHE_MODE: read
     permissions:
       contents: read
     timeout-minutes: 360
@@ -1477,10 +1483,10 @@ jobs:
       && needs.build-darwin-arm64-commit.result == 'success'
     runs-on: blacksmith-6vcpu-macos-15
     environment: release-signing
-    cache-mode: read
     permissions: { contents: read }
     timeout-minutes: 15
     env:
+      OCADE_CACHE_MODE: read
       TARGET: darwin-arm64
       COMMIT_ARTIFACT_ID: ${{ needs.build-darwin-arm64-commit.outputs.commit-artifact-id }}
       DOWNLOAD_PATH: staged-artifacts
@@ -1526,7 +1532,8 @@ jobs:
     runs-on: ${{ matrix.target.runner }}
     # Stage GPU engines and bootstrap Python in 24.04; build the desktop in 22.04.
     environment: release-signing
-    cache-mode: write
+    env:
+      OCADE_CACHE_MODE: write
     # A failed Linux build stays visible on its job without failing the run.
     continue-on-error: true
     timeout-minutes: 240
@@ -1719,7 +1726,8 @@ jobs:
       image: ${{ matrix.target.image }}
       options: --cap-add SYS_ADMIN
     environment: release-signing
-    cache-mode: write
+    env:
+      OCADE_CACHE_MODE: write
     continue-on-error: true
     timeout-minutes: 240
     outputs:
@@ -1749,12 +1757,12 @@ jobs:
       && needs.build-darwin-arm64.result == 'success'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     environment: release-signing
-    cache-mode: read
     timeout-minutes: 15
     outputs:
       receipt-url: ${{ steps.receipt.outputs.receipt-url }}
       receipt-sha256: ${{ steps.receipt.outputs.receipt-sha256 }}
     env:
+      OCADE_CACHE_MODE: read
       RELEASE_TAG: ${{ inputs.tag }}
       CLOUDFLARE_R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
       CLOUDFLARE_R2_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
@@ -1965,12 +1973,12 @@ jobs:
       && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '')
     runs-on: blacksmith-32vcpu-windows-2025
     environment: release-signing
-    cache-mode: read
     timeout-minutes: 45
     outputs:
       receipt-url: ${{ steps.receipt.outputs.receipt-url }}
       receipt-sha256: ${{ steps.receipt.outputs.receipt-sha256 }}
     env:
+      OCADE_CACHE_MODE: read
       CHANNEL_BUILD: ${{ needs.validate.outputs.channel-build }}
       CHANNEL_REQUEST_SHA256: ${{ needs.validate.outputs.channel-request-sha256 }}
       OCADE_PAYLOAD_TAG: ${{ inputs.tag }}
@@ -2184,12 +2192,12 @@ jobs:
       && needs.smoke-win32-arm64.result == 'success' && needs.smoke-win32-x64.result == 'success'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     environment: release-signing
-    cache-mode: read
     timeout-minutes: 45
     permissions:
       contents: write
       actions: read
     env:
+      OCADE_CACHE_MODE: read
       CHANNEL_BUILD: ${{ needs.validate.outputs.channel-build }}
       CHANNEL_REQUEST_SHA256: ${{ needs.validate.outputs.channel-request-sha256 }}
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -2236,9 +2244,9 @@ jobs:
       && !startsWith(inputs.tag, 'commit.') && !startsWith(inputs.tag, 'channel.')
     runs-on: blacksmith-4vcpu-ubuntu-2404-arm
     environment: release-signing
-    cache-mode: write
     timeout-minutes: 90
     env:
+      OCADE_CACHE_MODE: write
       OCADE_PAYLOAD_TAG: ${{ inputs.tag }}
       # Archive ref for the termux handoff: attempt ref for stable phases.
       OCADE_ARCHIVE_TAG: ${{ needs.validate.outputs.archive-tag }}
@@ -2405,7 +2413,6 @@ jobs:
       && (inputs.build_commit != '' || startsWith(inputs.tag, 'commit.') || startsWith(inputs.tag, 'channel.'))
     runs-on: blacksmith-4vcpu-ubuntu-2404-arm
     environment: release-signing
-    cache-mode: read
     permissions:
       contents: read
       packages: read
@@ -2413,6 +2420,7 @@ jobs:
     outputs:
       commit-artifact-id: ${{ steps.commit_artifact.outputs.artifact-id }}
     env:
+      OCADE_CACHE_MODE: read
       OCADE_PAYLOAD_TAG: ${{ inputs.tag }}
       OCADE_ARCHIVE_TAG: ${{ needs.validate.outputs.archive-tag }}
       OCADE_BUILD_COMMIT: ${{ (inputs.build_commit != '' && needs.validate.outputs.channel-build == '' && needs.validate.outputs.sha) || (inputs.release-phase == 'candidate' && startsWith(inputs.tag, 'commit.') && needs.validate.outputs.sha) || '' }}
@@ -2490,10 +2498,10 @@ jobs:
       && needs.termux-deb-commit.result == 'success'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     environment: release-signing
-    cache-mode: read
     permissions: { contents: read }
     timeout-minutes: 15
     env:
+      OCADE_CACHE_MODE: read
       TARGET: termux
       COMMIT_ARTIFACT_ID: ${{ needs.termux-deb-commit.outputs.commit-artifact-id }}
       DOWNLOAD_PATH: staged-artifacts/deb

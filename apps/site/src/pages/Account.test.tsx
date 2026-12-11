@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthContext, type AuthState } from "../auth/AuthProvider";
 import { EdgeError } from "../lib/edge";
 import { peekDeletionNotice } from "../lib/deletion-notice";
+import { listAccountSessions } from "../lib/account-sessions";
 import { Account } from "./Account";
 
 // Every network-facing module is replaced. The delete call is the only one these tests drive.
@@ -215,5 +216,18 @@ describe("delete errors that a retry can fix", () => {
       expect.stringContaining("Account deletion works only from ocade.in."),
     );
     expect(endSession).not.toHaveBeenCalled();
+  });
+});
+
+describe("sessions panel when the list call fails", () => {
+  it("shows a calm status note with a retry, not an alert", async () => {
+    vi.mocked(listAccountSessions).mockRejectedValueOnce(new Error("permission denied for function"));
+    renderAccount();
+    const note = await screen.findByRole("status");
+    expect(note.textContent).toContain("Other signed-in sessions are not shown right now.");
+    expect(note.textContent).toContain("You are still signed in on this device.");
+    expect(note.textContent).not.toMatch(/could not|error|failed/i);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

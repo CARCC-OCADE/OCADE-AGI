@@ -133,9 +133,9 @@ Admin/staff server functions (`requireStaff` plus RPC `ocade_staff_*`) are under
 | `ocade-intelligence` | ocade-web browser (online intelligence, streaming) | POST JSON | `Authorization: Bearer <user access token>`, `apikey: <publishable key>`, `Content-Type: application/json` | present: `supabase/functions/ocade-intelligence` (POST only; `Origin` must be in `OCADE_ALLOWED_ORIGINS`; body cap 2048 bytes in provider-keys copy, `MAX_BODY_BYTES` in intelligence copy) | B112624 |
 | `ocade-intelligence-service` | ocade-web server (background model), `apikey: <secret key>`, `x-ocade-user: <user id>`, `Accept: text/event-stream` | POST JSON | as shown | **absent** from `supabase/functions/` and `functions-pending/` | B82524 |
 | `ocade-provider-keys` | ocade-account worker (GET status, POST, DELETE); apps/site `Settings.tsx` (POST) | GET; POST body `{key}` (must match `^[A-Za-z0-9_-]{20,256}$`, no provider field); DELETE. apps/site sends `{provider, apiKey}` (mismatch, gap 4) | user JWT via supabase-js `functions.invoke` | present: `supabase/functions/ocade-provider-keys`. Requires `Origin: https://ocade.in` (403 otherwise); CORS allow-origin hard-coded to `https://ocade.in` | A inline `gr()`, `Ns()`; repo handler.ts L14, L21, L40 |
-| `ocade-account-delete` | apps/site `Account.tsx` only | POST `{confirmation:"DELETE"}` | user JWT | **pending only** (`functions-pending/ocade-account-delete/README.md`). Live app does NOT call it; it uses server fn `deleteMyAccount` (B46931, requires aal2) | apps/site `lib/contracts.ts` |
-| `ocade-device-pair` | apps/site `ConnectComputer.tsx` (POST `{code}` only) and companion `apps/companion/companion/pairing.py` (also sends `device_name`, `platform`) | POST `{code}`; backend requires `device_name` and `platform` (protocol-crosscheck #3) | user JWT | **pending only**. Live app does NOT call it; pairing is `/api/jarvis/enroll` + `approveJarvisDevice` | apps/site `lib/contracts.ts` |
-| `ocade-companion-model`, `ocade-device-tasks` | none in live bundle | | | pending only | repo `functions-pending/` |
+| `ocade-account-delete` | apps/site `Account.tsx` only | POST `{confirmation:"DELETE"}` | user JWT | **pending only** (`supabase/functions-pending/ocade-account-delete/README.md`). Live app does NOT call it; it uses server fn `deleteMyAccount` (B46931, requires aal2) | `apps/site/src/lib/contracts.ts` |
+| `ocade-device-pair` | apps/site `ConnectComputer.tsx` (POST `{code}` only) and companion `apps/companion/companion/pairing.py` (also sends `device_name`, `platform`) | POST `{code}`; backend requires `device_name` and `platform` (protocol-crosscheck #3) | user JWT | **pending only**. Live app does NOT call it; pairing is `/api/jarvis/enroll` + `approveJarvisDevice` | `apps/site/src/lib/contracts.ts` |
+| `ocade-companion-model`, `ocade-device-tasks` | none in live bundle | | | pending only | repo `supabase/functions-pending/` |
 
 Supabase JS also calls the Supabase platform endpoints (`/auth/v1`, `/rest/v1`, `/realtime/v1`, `/storage/v1`) from the browser and server; those are not custom functions.
 
@@ -195,7 +195,7 @@ Zone route bindings: see section 1.
 
 ## 9. Gap list: live bundle vs apps/site/src (parity)
 
-Sources: `apps/site/src/App.tsx` (routes `/` (index), `/sign-in`, `/account`, `/connect`, `/task`, `/settings`, `*`), `pages/*`, `lib/contracts.ts` (its own header says the contracts are unconfirmed assumptions), `lib/supabase.ts`, `index.html`. Supabase definitions: `supabase/functions/`, `supabase/functions-pending/`, `supabase/migrations/`.
+Sources: `apps/site/src/App.tsx` (routes `/` (index), `/sign-in`, `/account`, `/connect`, `/task`, `/settings`, `*`), `pages/*`, `apps/site/src/lib/contracts.ts` (its own header says the contracts are unconfirmed assumptions), `apps/site/src/lib/supabase.ts`, `index.html`. Supabase definitions: `supabase/functions/`, `supabase/functions-pending/`, `supabase/migrations/`.
 
 Blocking parity (B = blocks cutover; numbering is the order of the top-10 list in the report):
 1. **B. Auth routes.** Live: `/auth`, `/auth/callback`, `/auth/verify`, `/auth/challenge`. Site: `/sign-in` only, no callback, verify, or challenge route. Google `redirectTo` must be allow-listed for the new paths.
@@ -207,7 +207,7 @@ Blocking parity (B = blocks cutover; numbering is the order of the top-10 list i
 3. **B. Second factor.** Live: TOTP/WebAuthn enrolment, AAL2 challenge, recovery codes, and `requireAssurance` on 25 high-risk server functions. Site: no `mfa`, `totp`, or recovery-code code (grep of `apps/site/src` empty).
 
    *Status (branch): open.* No TOTP, WebAuthn, AAL2 challenge or recovery-code code in `apps/site/src`. `apps/site/src/pages/Account.tsx` only maps a `second_factor_required` error to text. Decision: `docs/user-actions.md` item 8.
-4. **B. Provider-key request shape.** Site `Settings.tsx` sends `{provider, apiKey}` (type `ProviderKeyRequest` in `lib/contracts.ts`). The live handler `saveKey` (repo `supabase/functions/ocade-provider-keys/handler.ts` L40) accepts only `{key}` matching `^[A-Za-z0-9_-]{20,256}$` and has no provider field, so the site's POST gets 400.
+4. **B. Provider-key request shape.** Site `Settings.tsx` sends `{provider, apiKey}` (type `ProviderKeyRequest` in `apps/site/src/lib/contracts.ts`). The live handler `saveKey` (repo `supabase/functions/ocade-provider-keys/handler.ts` L40) accepts only `{key}` matching `^[A-Za-z0-9_-]{20,256}$` and has no provider field, so the site's POST gets 400.
 
    *Status (branch): closed in site code.* `apps/site/src/lib/edge-api.ts` (`saveProviderKey`) and `apps/site/src/lib/contracts.ts` send `{key}` only, matching `supabase/functions/ocade-provider-keys/handler.ts` L40. Not deployed; the live worker is unchanged.
 5. **B. Provider-key origin.** The same function requires `Origin: https://ocade.in` (L21) and hard-codes CORS to it. A replacement site on any other origin (preview, new host) gets 403. Fix the allow-list before cutover.
@@ -233,7 +233,7 @@ Non-blocking gaps (live features not in apps/site):
 11. Routes not in site: `/about`, `/help`, `/ocade-jarvis`, `/pricing`, `/privacy`, `/terms`, `/reset-password` (live set-password form), `/robots.txt`, `/sitemap.xml`, `/agent/$file` (R2 downloads), `/api/offline/bytes/$release` (signed release bytes), `/_authenticated/library`, `/_authenticated/admin` (staff console, 23 `staff.functions` server fns in server-functions.md).
 
    *Status (branch): open* for every listed route except `/account`, which moved (gap 6). `apps/site/src/App.tsx` routes are `/`, `/auth`, `/auth/callback`, `/auth/verify`, `/sign-in`, `/account-settings`, `/connect`, `/task`, `/settings` and `*`. None of the others is present. No privacy or terms document exists: `docs/user-actions.md` item 29.
-12. Companion download: site `COMPANION_DOWNLOAD_URL = /downloads/ocade-companion` (`lib/companion.ts`), no live route serves it. Live serves the agent via `/agent/$file` from R2 `OCADE_MODELS`.
+12. Companion download: site `COMPANION_DOWNLOAD_URL = /downloads/ocade-companion` (`apps/site/src/lib/companion.ts`), no live route serves it. Live serves the agent via `/agent/$file` from R2 `OCADE_MODELS`.
 
    *Status (branch): open.* `apps/site/src/lib/companion.ts` defaults to `/downloads/ocade-companion` (overridable by `VITE_COMPANION_DOWNLOAD_URL`). `apps/site/` has no `public/` directory to serve it. Installer items: `docs/user-actions.md` items 30a and 66.
 13. JARVIS/chat surface: about 25 JARVIS server fns and conversation/message tables (`ocade_conversations`, `ocade_messages`, `jarvis_*`: activity, tasks, devices, schedules, permissions, memories), generation permits. Site `Task.tsx` uses `unavailableTransport`.
@@ -254,7 +254,7 @@ Non-blocking gaps (live features not in apps/site):
 18. Password reset request: live has only the set-password form; no `resetPasswordForEmail` in bundle. Site has none either. Confirm where the email is triggered.
 
    *Status (branch): open.* No `/reset-password` route in `apps/site/src/App.tsx`; no `resetPasswordForEmail` or `updateUser` in `apps/site/src`. Owner: `docs/user-actions.md` item 9.
-19. Env naming: live server bindings are `SUPABASE_*`, site build uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (`lib/env.ts`). Same concept, different build. Not a runtime gap by itself.
+19. Env naming: live server bindings are `SUPABASE_*`, site build uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (`apps/site/src/lib/env.ts`). Same concept, different build. Not a runtime gap by itself.
 
    *Status (branch): unchanged.* `apps/site/src/lib/env.ts` reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
 

@@ -56,6 +56,9 @@ function formatWhen(iso: string | null): string {
   return Number.isNaN(date.getTime()) ? "unknown" : date.toLocaleString();
 }
 
+export const SESSIONS_UNAVAILABLE =
+  "Other signed-in sessions are not shown right now. You are still signed in on this device.";
+
 export function Account() {
   const { session, endSession } = useAuth();
   const navigate = useNavigate();
@@ -83,7 +86,7 @@ export function Account() {
         if (!cancelled) setSessions(rows);
       })
       .catch(() => {
-        if (!cancelled) setSessionsError("We could not load your sessions.");
+        if (!cancelled) setSessionsError(SESSIONS_UNAVAILABLE);
       });
     return () => {
       cancelled = true;
@@ -216,7 +219,7 @@ export function Account() {
           </>
         ) : null}
         {sessionsError ? (
-          <p role="alert" className="notice">
+          <p role={sessionsError === SESSIONS_UNAVAILABLE ? "status" : "alert"} className="notice">
             {sessionsError}{" "}
             <button type="button" className="button" onClick={() => setReloadKey((key) => key + 1)}>
               Try again
