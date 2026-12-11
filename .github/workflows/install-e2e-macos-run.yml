@@ -169,11 +169,15 @@ jobs:
             --gateway-home "$work/home/.ocade" --archive "$work=$work-attempt-1" \
             --phase stage --phase install --phase update -- \
             tests/install/macos-desktop-e2e.sh --phase '{phase}' \
-            --update-method '${{ inputs.update-method }}' \
-            --install-ref '${{ inputs.install-ref }}' \
-            --update-ref '${{ inputs.update-ref }}' \
-            --dmg-url '${{ inputs.dmg-url }}'
+            --update-method "$UPDATE_METHOD" \
+            --install-ref "$INSTALL_REF" \
+            --update-ref "$UPDATE_REF" \
+            --dmg-url "$DMG_URL"
         env:
+          UPDATE_METHOD: ${{ inputs.update-method }}
+          INSTALL_REF: ${{ inputs.install-ref }}
+          UPDATE_REF: ${{ inputs.update-ref }}
+          DMG_URL: ${{ inputs.dmg-url }}
           OCADE_E2E_LOG_DIR: ${{ runner.temp }}/e2e-logs
           OCADE_E2E_WORKROOT: ${{ runner.temp }}/ocade-macos-desktop-e2e
 

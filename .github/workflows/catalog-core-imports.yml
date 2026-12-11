@@ -59,7 +59,7 @@ jobs:
           GIT_TERMINAL_PROMPT: "0"
           ALL: ${{ inputs.all && '--all' || '' }}
         # $ALL is empty or the one flag above, never PR input.
-        run: python3 scripts/ci/catalog_core_imports.py build $ALL
+        run: python3 scripts/ci/catalog_core_imports.py build ${ALL:+"$ALL"}
 
       - name: Open or update the index PR
         env:

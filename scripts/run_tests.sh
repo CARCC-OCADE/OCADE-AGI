@@ -380,7 +380,9 @@ cd "$REPO_ROOT"
 # compiling on first import) avoids redundant work across ~2000 processes.
 # Uses git to list tracked .py files (skips venv, node_modules, etc).
 echo "▶ pre-compiling bytecode cache"
-"$PYTHON" -m compileall -q -j 0 -- $(git ls-files '*.py') >/dev/null 2>&1 || true
+_py_files=()
+while IFS= read -r -d '' _f; do _py_files+=("$_f"); done < <(git ls-files -z '*.py')
+"$PYTHON" -m compileall -q -j 0 -- "${_py_files[@]}" >/dev/null 2>&1 || true
 
 echo "▶ launching test runner"
 exec env -i \

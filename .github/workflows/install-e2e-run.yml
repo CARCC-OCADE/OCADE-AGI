@@ -153,11 +153,15 @@ jobs:
             --archive "$OCADE_E2E_LOG_DIR=$OCADE_E2E_LOG_DIR/attempt-1" --keep recording.mkv \
             --gateway-home "$work/home/.ocade" --archive "$work=$work-attempt-1" -- \
             tests/install/installer-script-e2e.sh \
-            --install-method '${{ inputs.install-method }}' \
-            --update-method '${{ inputs.update-method }}' \
-            --install-ref '${{ inputs.install-ref }}' \
-            --update-ref '${{ inputs.update-ref }}'
+            --install-method "$INSTALL_METHOD" \
+            --update-method "$UPDATE_METHOD" \
+            --install-ref "$INSTALL_REF" \
+            --update-ref "$UPDATE_REF"
         env:
+          INSTALL_METHOD: ${{ inputs.install-method }}
+          UPDATE_METHOD: ${{ inputs.update-method }}
+          INSTALL_REF: ${{ inputs.install-ref }}
+          UPDATE_REF: ${{ inputs.update-ref }}
           # Outside the workspace on purpose: logs written into the repo
           # would trip the driver's own dirty-tree guard.
           OCADE_E2E_LOG_DIR: ${{ runner.temp }}/e2e-logs

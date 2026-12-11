@@ -32,8 +32,7 @@ on:
         default: true
 
 permissions:
-  contents: write # tag push + release create/delete for prune
-  actions: write # release.py dispatches the Stable Release pipeline on the canary tag
+  contents: read
 
 concurrency:
   group: canary-release
@@ -45,6 +44,9 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     # A dispatch from a feature branch would tag unmerged code as the canary.
     if: github.ref_name == github.event.repository.default_branch
+    permissions:
+      contents: write # tag push + release create
+      actions: write # release.py dispatches the Stable Release pipeline on the canary tag
     steps:
       - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
         with:
@@ -70,6 +72,8 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     needs: tag
     environment: release-signing
+    permissions:
+      contents: write # release delete for prune
     # Prune even when this run had nothing new to tag. The release pipeline
     # runs in its own workflow run, so this does not wait on it — the
     # window is 14 days, far wider than any build.
