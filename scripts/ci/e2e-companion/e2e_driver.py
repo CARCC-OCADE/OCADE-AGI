@@ -128,7 +128,7 @@ class Run:
     def cli(self, *argv: str, timeout: float = 120, text: bool = False) -> subprocess.CompletedProcess:
         """Run the installed executable. ``text=True`` is for output that is parsed: the Windows build is
         windowed (no stdout), so there the same command runs through ``python -m companion`` instead."""
-        base = [sys.executable, "-m", "companion"] if (text and IS_WINDOWS) else [str(self.exe)]
+        base = [sys.executable, "-m", "companion"] if (text and (IS_WINDOWS or IS_MAC)) else [str(self.exe)]
         return subprocess.run([*base, *argv], capture_output=True, text=True, timeout=timeout,
                               env=os.environ.copy(), stdin=subprocess.DEVNULL)
 
@@ -219,7 +219,7 @@ class Run:
         shutil.copy2(exe, self.exe)
         self.exe.chmod(0o755)
         proc = self.cli("status")
-        assert proc.returncode == 0, f"status exited {proc.returncode}: {proc.stderr[-500:]}"
+        assert proc.returncode == 0, f"status exited {proc.returncode}: {(proc.stdout + proc.stderr)[-800:]}"
         proc = self.cli("status", text=True)
         assert "paired: no" in proc.stdout and "kill switch: off" in proc.stdout, proc.stdout
         print(proc.stdout)
@@ -228,7 +228,7 @@ class Run:
         self.write_configs()
         self.stub.state.issue_code(PAIR_CODE)
         proc = self.cli("pair", PAIR_CODE, "--name", f"e2e-{PLATFORM}")
-        assert proc.returncode == 0, f"pair exited {proc.returncode}: {proc.stderr[-500:]}"
+        assert proc.returncode == 0, f"pair exited {proc.returncode}: {(proc.stdout + proc.stderr)[-800:]}"
         assert PAIR_CODE not in proc.stdout + proc.stderr
         out = self.cli("status", text=True)
         assert "paired: yes" in out.stdout, out.stdout
@@ -358,9 +358,9 @@ class Run:
     def uninstall_and_verify(self) -> None:
         assert self.proc is not None and self.proc.poll() is None, "companion is not running before uninstall"
         pid = self.proc.pid
-        proc = self.cli("uninstall", "--yes", timeout=180)
+        proc = self.cli("uninstall", "--yes", timeout=180, text=IS_MAC)
         print(proc.stdout[-3000:])
-        assert proc.returncode == 0, f"uninstall exited {proc.returncode}: {proc.stderr[-500:]}"
+        assert proc.returncode == 0, f"uninstall exited {proc.returncode}: {(proc.stdout + proc.stderr)[-800:]}"
         wait_until(lambda: self.proc.poll() is not None, f"companion process {pid} to exit", 30)
         wait_until(lambda: not port_open(ENGINE_PORT), "engine port to close", 30)
         left: list[str] = []
