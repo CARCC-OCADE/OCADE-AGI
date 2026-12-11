@@ -467,19 +467,24 @@ class Run:
                 self.proc.kill()
         logs = self.out / "logs"
         logs.mkdir(exist_ok=True)
-        # The windowed build writes nothing to stdout/stderr: its output is companion.log. Mirror that into
-        # companion-run-<platform>.log so the run log is never an empty file.
+        # The companion process writes nothing to stdout/stderr (windowed/headless build) and companion.log
+        # only receives warnings and lifecycle events, so the run log would be an empty file. Append what the
+        # run did know: the log snapshot (even if empty), and the final state of every task on the stub.
         run_log = self.out / f"companion-run-{PLATFORM}.log"
         try:
-            if not run_log.exists() or run_log.stat().st_size == 0:
-                src = self.companion_dir / "companion.log"
-                if not src.is_file():
-                    src = self.out / "logs" / f"{PLATFORM}-companion.log"  # snapshot taken before uninstall
-                body = src.read_text(encoding="utf-8", errors="replace") if src.is_file() else "(no companion.log was written)\n"
-                run_log.write_text("# no stdout/stderr from the companion process; contents of companion.log:\n" + body,
-                                   encoding="utf-8")
-        except OSError as exc:
-            print(f"could not mirror companion.log: {exc}")
+            snap = self.out / "logs" / f"{PLATFORM}-companion.log"
+            src = self.companion_dir / "companion.log"
+            src = src if src.is_file() else snap
+            body = src.read_text(encoding="utf-8", errors="replace") if src.is_file() else None
+            rows = self.stub.state.snapshot() if self.stub is not None else []
+            tasks = "".join(f"  {t.get('id')} status={t.get('status')} capability={t.get('capability')} "
+                            f"reason={t.get('reason')}\n" for t in rows) or "  (none)\n"
+            with open(run_log, "a", encoding="utf-8") as fh:
+                fh.write(f"# companion process stdout/stderr above ({PLATFORM}; the build is windowed or headless, so usually none)\n"
+                         f"# companion.log: {'not written' if body is None else str(len(body)) + ' chars'}\n"
+                         + (body or "") + f"# tasks seen by the stub server ({len(rows)}):\n{tasks}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"could not write the run log summary: {exc}")
         for src in (self.companion_dir / "companion.log", self.ocade_home / "logs"):
             if src.is_file():
                 if src.name == "companion.log" and (logs / f"{PLATFORM}-companion.log").exists():
