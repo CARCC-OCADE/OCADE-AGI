@@ -358,7 +358,7 @@ class Run:
     def uninstall_and_verify(self) -> None:
         assert self.proc is not None and self.proc.poll() is None, "companion is not running before uninstall"
         pid = self.proc.pid
-        proc = self.cli("uninstall", "--yes", timeout=180, text=IS_MAC)
+        proc = self.cli("uninstall", "--yes", timeout=180)  # the real executable: it removes itself
         print(proc.stdout[-3000:])
         assert proc.returncode == 0, f"uninstall exited {proc.returncode}: {(proc.stdout + proc.stderr)[-800:]}"
         wait_until(lambda: self.proc.poll() is not None, f"companion process {pid} to exit", 30)
