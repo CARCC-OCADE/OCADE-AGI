@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { seedAndSignIn, snap } from "./helpers/ui";
 
-test("[account] the signed-in sessions list loads for a fresh account and marks this device", async ({ page }) => {
+test("[settings] the signed-in sessions list loads for a fresh account and marks this device", async ({ page }) => {
   const rpcStatuses: number[] = [];
   page.on("response", (response) => {
     if (response.url().includes("/rpc/ocade_list_account_sessions")) rpcStatuses.push(response.status());
