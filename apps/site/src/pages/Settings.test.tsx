@@ -67,6 +67,12 @@ async function openByok() {
   fireEvent.click(screen.getByLabelText("Bring your own key"));
 }
 
+/** Opens BYOK and waits until the status check has finished and Save is usable. */
+async function openReadyByok() {
+  await openByok();
+  await waitFor(() => expect((screen.getByRole("button", { name: "Save key" }) as HTMLButtonElement).disabled).toBe(false));
+}
+
 function keyInput(): HTMLInputElement {
   return screen.getByLabelText("Provider API key") as HTMLInputElement;
 }
@@ -104,7 +110,7 @@ describe("Settings provider key", () => {
       POST: { status: 200, body: { configured: true, lastFour: "1234" } },
     });
     renderSettings();
-    await openByok();
+    await openReadyByok();
     typeKey(KEY);
     fireEvent.click(screen.getByRole("button", { name: "Save key" }));
 
@@ -138,7 +144,7 @@ describe("Settings provider key", () => {
       POST: { status, body: { error: server } },
     });
     renderSettings();
-    await openByok();
+    await openReadyByok();
     typeKey(KEY);
     fireEvent.click(screen.getByRole("button", { name: "Save key" }));
 
@@ -162,7 +168,7 @@ describe("Settings provider key", () => {
       POST: { status: 401, body: { error: "BYOK_KEY_REJECTED" } },
     });
     renderSettings();
-    await openByok();
+    await openReadyByok();
     typeKey(KEY);
     fireEvent.click(screen.getByRole("button", { name: "Save key" }));
 
@@ -177,7 +183,7 @@ describe("Settings provider key", () => {
       POST: { status: 400, body: { error: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmn" } },
     });
     renderSettings();
-    await openByok();
+    await openReadyByok();
     typeKey(KEY);
     fireEvent.click(screen.getByRole("button", { name: "Save key" }));
 
@@ -192,7 +198,7 @@ describe("Settings provider key", () => {
       POST: { status: 400, body: { error: "constructor" } },
     });
     renderSettings();
-    await openByok();
+    await openReadyByok();
     typeKey(KEY);
     fireEvent.click(screen.getByRole("button", { name: "Save key" }));
 
@@ -210,6 +216,35 @@ describe("Settings provider key", () => {
     expect(alert.textContent).not.toMatch(/session has ended|check your connection/i);
   });
 
+  it("shows a calm not-enabled state, no error and no form, for an account outside the access gate", async () => {
+    installFetch({ GET: { status: 403, body: { error: "feature_not_enabled" } } });
+    renderSettings();
+    await openByok();
+
+    expect(await screen.findByText(/not enabled for your account yet/i)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save key" })).toBeNull();
+  });
+
+  it("disables Save while the status is unavailable and enables it after a retry succeeds", async () => {
+    const fetchMock = installFetch({ GET: { status: 503, body: { error: "service_unavailable" } } });
+    renderSettings();
+    await openByok();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("BYOK_STATUS_UNAVAILABLE");
+    expect(alert.textContent).toContain("saving is turned off");
+    const save = screen.getByRole("button", { name: "Save key" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+
+    fetchMock.mockImplementation(
+      async () => new Response(JSON.stringify({ configured: false }), { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Save key" }) as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it.each([
     { server: "provider_refused", status: 400, code: "BYOK_KEY_REJECTED" },
     { server: "BYOK_KEY_REJECTED", status: 401, code: "BYOK_KEY_REJECTED" },
@@ -223,7 +258,7 @@ describe("Settings provider key", () => {
       POST: { status, body: { error: server } },
     });
     renderSettings();
-    await openByok();
+    await openReadyByok();
     typeKey(KEY);
     fireEvent.click(screen.getByRole("button", { name: "Save key" }));
     fireEvent.click(await screen.findByRole("button", { name: "Copy error details" }));
@@ -252,7 +287,7 @@ describe("Settings provider key", () => {
       POST: { status: 200, body: { configured: true, lastFour: KEY } },
     });
     renderSettings();
-    await openByok();
+    await openReadyByok();
     typeKey(KEY);
     fireEvent.click(screen.getByRole("button", { name: "Save key" }));
 
@@ -265,7 +300,7 @@ describe("Settings provider key", () => {
   it("asks for a complete key before sending anything", async () => {
     const fetchMock = installFetch({ GET: { status: 200, body: { configured: false } } });
     renderSettings();
-    await openByok();
+    await openReadyByok();
     typeKey("short");
     fireEvent.click(screen.getByRole("button", { name: "Save key" }));
 

@@ -1,4 +1,4 @@
-interface Identity { userId: string }
+interface Identity { userId: string; /** false: a valid account outside the access gate. Absent means admitted. */ admitted?: boolean }
 export interface KeyMetadata { configured: boolean; lastFour?: string; updatedAt?: string }
 export interface KeyDependencies {
   verifyJwt(token: string): Promise<Identity | null>
@@ -62,6 +62,9 @@ export async function handleProviderKeys(request: Request, deps: KeyDependencies
     const identity = await deps.verifyJwt(token)
 
     if (!identity) {return reply(401, { error: 'authentication_required' })}
+
+    // A valid account that is not admitted is not an authentication failure: say so, so clients do not ask it to sign in again.
+    if (identity.admitted === false) {return reply(403, { error: 'feature_not_enabled' })}
 
     if (request.method === 'GET') {return reply(200, await deps.metadata(identity.userId))}
 

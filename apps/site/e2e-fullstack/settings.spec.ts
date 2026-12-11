@@ -21,22 +21,22 @@ test("[settings] managed models are the default and the BYOK form validates the 
   await expect(page.getByText("OCADE Managed uses models included with your plan")).toBeVisible();
 });
 
-test("[settings] BYOK status on a fresh ordinary account (diagnostic)", async ({ page }) => {
+test("[settings] BYOK on a fresh ordinary account never offers a Save that cannot work", async ({ page }) => {
   const seen: string[] = [];
-  page.on("response", async (res) => {
-    if (!res.url().includes("/functions/v1/ocade-provider-keys")) return;
-    const body = await res.text().catch(() => "");
-    const code = /"error"\s*:\s*"([A-Za-z_]{1,40})"/.exec(body)?.[1] ?? "-";
-    seen.push(`${res.request().method()} ${res.status()} error=${code} acao=${res.headers()["access-control-allow-origin"] ?? "-"}`);
-  });
-  page.on("requestfailed", (req) => {
-    if (req.url().includes("/functions/v1/ocade-provider-keys")) seen.push(`FAILED ${req.method()} ${req.failure()?.errorText}`);
+  page.on("response", (res) => {
+    if (res.url().includes("/functions/v1/ocade-provider-keys")) seen.push(`${res.request().method()} ${res.status()}`);
   });
   await seedAndSignIn(page, "settings-byok-status");
   await page.goto("/settings");
   await page.getByLabel("Bring your own key").check();
-  await page.waitForTimeout(3000);
-  console.log(`[byok-status-diag] origin=${new URL(page.url()).origin} responses=${JSON.stringify(seen)}`);
-  console.log(`[byok-status-diag] alert=${JSON.stringify(await page.getByRole("alert").allTextContents())}`);
+  await expect.poll(() => seen.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  console.log(`[byok-status] ordinary account responses=${JSON.stringify(seen)}`);
+  await expect(page.getByText(/not enabled for your account yet|could not check for a saved key/)).toBeVisible();
   await snap(page, "settings-byok-fresh-account");
+  // Either the honest "not enabled" state (no form) or the unavailable state with Save off.
+  const save = page.getByRole("button", { name: "Save key" });
+  if (await save.count()) {
+    await expect(save).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  }
 });

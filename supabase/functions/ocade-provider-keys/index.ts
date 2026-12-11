@@ -24,10 +24,11 @@ Deno.serve(request => handleProviderKeys(request, {
 
     if (error || !data.user) {return null}
     // Internal preview until a dedicated customer-key journey is verified.
+    if (data.user.app_metadata?.production_verification === true) {return { userId: data.user.id, admitted: true }}
     const access = await rpc('ocade_account_unlimited', { target_user: data.user.id })
     const owner = Array.isArray(access) && access.some(row => row?.why === 'owner')
 
-    return owner || data.user.app_metadata?.production_verification === true ? { userId: data.user.id } : null
+    return { userId: data.user.id, admitted: owner }
   },
   async metadata(userId) {
     return await rpc('ocade_provider_key_metadata', { p_user_id: userId }) as KeyMetadata

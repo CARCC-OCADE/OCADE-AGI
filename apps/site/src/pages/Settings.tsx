@@ -78,13 +78,20 @@ const REVOKE_FAILURE: Failure = {
 
 const STATUS_FAILURE: Failure = {
   code: "BYOK_STATUS_UNAVAILABLE",
-  message: "We could not check for a saved key. Check your connection, then reload this page.",
+  message: "We could not check for a saved key, so saving is turned off for now. Check your connection, then try again.",
 };
 
 function saveFailure(err: unknown): Failure {
   if (!(err instanceof EdgeError)) return SAVE_FALLBACK;
   if (err.code === "authentication_required") return ACCESS_UNCONFIRMED;
   return SAVE_FAILURES.get(err.code) ?? SAVE_FALLBACK;
+}
+
+type StatusState = "loading" | "ready" | "not_enabled" | "unavailable";
+
+/** Ordinary accounts are outside the access gate: that is a state to explain, not an error to report. */
+function isNotEnabled(err: unknown): boolean {
+  return err instanceof EdgeError && err.code === "feature_not_enabled";
 }
 
 function statusFailure(err: unknown): Failure {
@@ -108,6 +115,8 @@ export function Settings() {
   const keyRef = useRef<HTMLInputElement>(null);
   const [keyError, setKeyError] = useState<string | null>(null);
   const [status, setStatus] = useState<ProviderKeyStatus | null>(null);
+  const [statusState, setStatusState] = useState<StatusState>("loading");
+  const [attempt, setAttempt] = useState(0);
   const [saveDone, setSaveDone] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
@@ -118,17 +127,27 @@ export function Settings() {
   useEffect(() => {
     if (!supabaseConfig || !accessToken || !onSiteOrigin) return;
     let cancelled = false;
+    setStatusState("loading");
+    setFailure(null);
     loadProviderKeyStatus(edgeTargetFrom(supabaseConfig), accessToken)
       .then((next) => {
-        if (!cancelled) setStatus(next);
+        if (cancelled) return;
+        setStatus(next);
+        setStatusState("ready");
       })
       .catch((err: unknown) => {
-        if (!cancelled) setFailure(statusFailure(err));
+        if (cancelled) return;
+        if (isNotEnabled(err)) {
+          setStatusState("not_enabled");
+          return;
+        }
+        setStatusState("unavailable");
+        setFailure(statusFailure(err));
       });
     return () => {
       cancelled = true;
     };
-  }, [accessToken, onSiteOrigin]);
+  }, [accessToken, onSiteOrigin, attempt]);
 
   function checkKey() {
     const key = (keyRef.current?.value ?? "").trim();
@@ -139,7 +158,7 @@ export function Settings() {
     event.preventDefault();
     const field = keyRef.current;
     const key = (field?.value ?? "").trim();
-    if (!supabaseConfig || !accessToken || !onSiteOrigin) return;
+    if (!supabaseConfig || !accessToken || !onSiteOrigin || statusState !== "ready") return;
     if (!isProviderKeyFormat(key)) {
       setKeyError(KEY_INCOMPLETE);
       return;
@@ -208,6 +227,10 @@ export function Settings() {
         <p role="alert" className="notice">
           Provider keys can only be saved from {SITE_ORIGIN}. Open OCADE there to add a key.
         </p>
+      ) : statusState === "not_enabled" ? (
+        <p role="status" className="notice">
+          Bringing your own key is not enabled for your account yet. OCADE Managed keeps working with no key needed.
+        </p>
       ) : (
         <>
           {status?.configured && !saveDone ? (
@@ -237,7 +260,7 @@ export function Settings() {
             <p id="byok-hint" className="hint">
               Stored by the server. This page shows only the last four characters afterwards.
             </p>
-            <button type="submit" className="button primary" disabled={busy}>
+            <button type="submit" className="button primary" disabled={busy || statusState !== "ready"}>
               Save key
             </button>
 
@@ -247,6 +270,14 @@ export function Settings() {
               </p>
             ) : null}
           </form>
+
+          {statusState === "unavailable" ? (
+            <div className="actions">
+              <button type="button" className="button" onClick={() => setAttempt((n) => n + 1)}>
+                Try again
+              </button>
+            </div>
+          ) : null}
 
           {status?.configured ? (
             <div className="actions">
