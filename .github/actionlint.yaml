@@ -24,3 +24,17 @@ self-hosted-runner:
     - windows-latest-32-arm-core
     - windows-latest-16-core-arm
     - windows-latest-8-core-arm
+
+# actionlint 1.7.12 predates GitHub's job-level `cache-mode` key (documented at jobs.<job_id>.cache-mode
+# in the workflow syntax reference) and reports each use as a syntax error. The key is load-bearing:
+# release and commit build legs select read or write cache access with it, and
+# tests/ci/test_commit_claim_trust_boundary.py pins those values. This ignore covers only that one
+# message, only in the two workflows that declare it, so every other finding, and any use in another
+# workflow, still fails. Remove it once actionlint knows the key.
+paths:
+  .github/workflows/desktop-bundle-smoke.yml:
+    ignore:
+      - '^unexpected key "cache-mode" for "job" section\. '
+  .github/workflows/desktop-bundled-release.yml:
+    ignore:
+      - '^unexpected key "cache-mode" for "job" section\. '

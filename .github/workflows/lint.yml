@@ -69,6 +69,33 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && inputs.python }}
         run: just check --only footguns
 
+      # Git's index mode decides whether a checkout keeps the executable bit. A shell script or a
+      # shebang entry point recorded as 100644 fails with "Permission denied" where it is run
+      # directly (run 47398390527 found 468 such modes lost in a source import). Judged on the
+      # index modes; tests/ci/test_check_exec_bits.py pins the behaviour.
+      - name: Forbid entry points without the executable bit
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && inputs.python }}
+        run: python scripts/ci/check_exec_bits.py
+
+      # Workflow syntax and expressions, checked against actionlint 1.7.12 (the version the readiness
+      # report records). The release archive is pinned by URL and SHA256, so the runner executes only
+      # the bytes that were reviewed. The config (.github/actionlint.yaml) holds the runner labels and
+      # the narrowly scoped cache-mode ignore; it is read from the checkout, not downloaded.
+      - name: Lint workflows with actionlint
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/actionlint"
+          mkdir -p "$dir"
+          url="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --output "$dir/actionlint.tar.gz" "$url"
+          echo "${ACTIONLINT_SHA256}  $dir/actionlint.tar.gz" | sha256sum --check --strict -
+          tar -xzf "$dir/actionlint.tar.gz" -C "$dir" actionlint
+          "$dir/actionlint" -config-file .github/actionlint.yaml
+
       # A child in its own session/group (start_new_session, os.setsid/setpgid) does not die with
       # a SIGKILLed Ocade. Long-lived children start through process_identity.spawn_owned; a line
       # that must stay detached says why with `detached-spawn: ok — <why>`.

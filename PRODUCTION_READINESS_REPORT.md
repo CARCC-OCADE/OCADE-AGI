@@ -25,7 +25,12 @@ contributor records and raw scanner outputs remain outside public distribution.
 ## Dependency security
 
 Initial workspace scan: 31 advisory records (one critical, 24 high, six moderate).
-Patched workspace pnpm audit: zero advisories. Exact security exceptions preserve the
+Patched workspace pnpm audit: zero advisories. [SUPERSEDED 2026-12-12: the zero-advisory result above
+is kept as history and is no longer current. A live `pnpm audit --json` run on 2026-12-12 (02:32 UTC),
+against the workspace `pnpm-lock.yaml` with no `node_modules`, exited 1 and reported one moderate
+advisory: id 1251594, npm `glob` <=14.0.5, installed as glob 7.2.3 at
+`apps__desktop>app-builder-lib>electron-builder-squirrel-windows>electron-winstaller>@electron/asar>glob`.
+Evidence: that command's output, not stored in this repository.] Exact security exceptions preserve the
 normal release-age quarantine for unrelated packages. The Python project was relocked
 through project PM tooling; comparison showed semver 3.1.0 to 3.2.0 and restoration of the
 verified original speech-dependency repository at the unchanged pinned commit.
@@ -169,8 +174,11 @@ Run 47398390527 found executable modes lost at the Windows import. Recovered 468
 shebang entry points as executable, verified independently in the index. Installer generation
 drift was reproduced and corrected from its authority, including restoration of the verified
 external artifact mirror. Nine focused installer/mirror tests passed with two foreign-platform
-skips. Remote complete-history secret scanning passed. Dependabot has zero open vulnerability
-alerts; blocking OSV still reports the inactive locked chrono maintenance notice. Cloud tests
+skips. Remote complete-history secret scanning passed. [UNVERIFIED as of 2026-12-12: the
+"zero open vulnerability alerts" statement was recorded on 2026-12-05 in this cloud verification
+update (run 47398390527 and its Dependabot reading). This session had no authenticated Dependabot
+query: the proxy-injected environment token was not used, so nothing here re-checks it, and it
+must not be cited as current.] Blocking OSV still reports the inactive locked chrono maintenance notice. Cloud tests
 are not green and the published baseline is not approved for launch.
 
 Additional desktop focused verification passed 120 tests across five files. The SDK fixture
