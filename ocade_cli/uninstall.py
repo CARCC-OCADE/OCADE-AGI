@@ -1,6 +1,7 @@
 """OCADE Uninstaller."""
 
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -99,23 +100,72 @@ def _refuse_if_steward_owned() -> None:
     raise SystemExit(1)
 
 
+# Exact lines ``scripts/install.sh`` writes into a shell rc (``wire_shell_path`` /
+# ``append_shell_path``), matched on the stripped line. Keep these in step with
+# SHELL_PATH_LINE and the fish ``fish_add_path`` call in that script.
+_INSTALLER_MARKER = "# OCADE command"
+_INSTALLER_PATH_LINES = frozenset({
+    'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac',
+    'fish_add_path "$HOME/.local/bin"',
+})
+# Markers written by earlier installers, which put a PATH assignment under them.
+_LEGACY_MARKERS = frozenset({"# OCADE", "# ocade-agent"})
+# A real PATH assignment: ``PATH=``, not ``OCADE_PATH=`` or ``fish_add_path``.
+_PATH_ASSIGNMENT = re.compile(r"(?<!\w)PATH=")
+
+
+def _is_ocade_path_assignment(stripped: str, after_marker: bool) -> bool:
+    if stripped in _INSTALLER_PATH_LINES:
+        return True
+    if not _PATH_ASSIGNMENT.search(stripped):
+        return False
+    # Under one of our markers, a PATH line for ~/.local/bin is ours; anywhere else only
+    # a line that names ocade is.
+    return (after_marker and ".local/bin" in stripped) or "ocade" in stripped.lower()
+
+
+def strip_ocade_path_lines(text: str) -> str:
+    """Return ``text`` without the PATH lines the installer wrote, and nothing else.
+
+    The installer prints a blank line, the marker, then its PATH line, so the blank
+    line directly before a marker goes with it. Every other line, blank or not, is
+    kept byte for byte.
+    """
+    kept: list[str] = []
+    after_marker = False
+    for line in text.split("\n"):
+        stripped = line.strip()
+        if stripped == _INSTALLER_MARKER or stripped in _LEGACY_MARKERS:
+            if kept and not kept[-1].strip():
+                kept.pop()
+            after_marker = True
+            continue
+        drop = _is_ocade_path_assignment(stripped, after_marker)
+        after_marker = False
+        if not drop:
+            kept.append(line)
+    return "\n".join(kept)
+
+
 def find_shell_configs() -> list:
-    """Find shell configuration files that might have PATH entries."""
+    """Find the shell rc files ``scripts/install.sh`` may have written a PATH line into."""
     home = Path.home()
     configs = []
-    
+
     candidates = [
         home / ".bashrc",
         home / ".bash_profile",
+        home / ".bash_login",
         home / ".profile",
         home / ".zshrc",
         home / ".zprofile",
+        home / ".config" / "fish" / "config.fish",
     ]
-    
+
     for config in candidates:
         if config.exists():
             configs.append(config)
-    
+
     return configs
 
 
@@ -124,35 +174,9 @@ def remove_path_from_shell_configs():
     removed_from = []
     for config_path in find_shell_configs():
         try:
-            content = config_path.read_text(encoding="utf-8-sig")
-            original_content = content
-            
-            # Remove lines containing ocade-agent or ocade PATH entries
-            new_lines = []
-            skip_next = False
-            
-            for line in content.split('\n'):
-                # Skip the "# OCADE" comment and following line
-                if '# OCADE' in line or '# ocade-agent' in line:
-                    skip_next = True
-                    continue
-                if skip_next and ('ocade' in line.lower() and 'PATH' in line):
-                    skip_next = False
-                    continue
-                skip_next = False
-                
-                # Remove any PATH line containing ocade
-                if 'ocade' in line.lower() and ('PATH=' in line or 'path=' in line.lower()):
-                    continue
-                    
-                new_lines.append(line)
-            
-            new_content = '\n'.join(new_lines)
-            
-            # Clean up multiple blank lines
-            while '\n\n\n' in new_content:
-                new_content = new_content.replace('\n\n\n', '\n\n')
-            
+            original_content = config_path.read_text(encoding="utf-8-sig")
+            new_content = strip_ocade_path_lines(original_content)
+
             if new_content != original_content:
                 from utils import atomic_write_text
                 # The user's own rc, never backed up: a bare write_text() truncates before the new

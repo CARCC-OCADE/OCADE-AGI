@@ -113,3 +113,18 @@ def test_build_failure_without_any_compiler_names_the_install(tmp_path):
     ran = missing.replace("[Errno 2] No such file or directory: 'clang++'",
                           "command '/usr/bin/gcc' failed with exit code 1")
     assert "build-essential" not in classify_uv_failure("pip", 1, ran).remedy
+
+
+def test_remedy_names_the_install_command_for_every_supported_family():
+    """Each package manager PM drives (pm/libatomic.py), plus macOS, gets a command to run."""
+    from pm.build_compilers import missing_compiler_remedy
+
+    missing = "      error: [Errno 2] No such file or directory: 'clang++'\n"
+    remedy = missing_compiler_remedy(missing)
+    for family_command in ("apt install build-essential",     # Debian, Ubuntu, WSL
+                           "dnf install gcc gcc-c++",         # Fedora, RHEL and clones
+                           "pacman -S --needed base-devel",   # Arch and derivatives
+                           "zypper install gcc gcc-c++",      # openSUSE, SLES
+                           "apk add build-base",              # Alpine
+                           "xcode-select --install"):         # macOS
+        assert family_command in remedy, family_command

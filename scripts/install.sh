@@ -622,17 +622,65 @@ install_macos_git() {
     fail "Command Line Tools did not finish within 15 minutes. $_remedy" git_missing
 }
 
+# Pure: print the command that installs the packages named after <sudo-prefix> for the distro
+# that the os-release file <os-release> describes. Prints nothing and returns 1 for a file it
+# cannot read or a family it does not know. Nothing is run: the caller only shows the command.
+# The families match pm/libatomic.py, so the two installers name the same package manager.
+pkg_install_command() {
+    local os_release="$1" priv="$2" id="" id_like="" key value word family="" line
+    shift 2
+    [ -r "$os_release" ] || return 1
+    while IFS='=' read -r key value || [ -n "$key" ]; do
+        value="${value#\"}"; value="${value%\"}"
+        case "$key" in
+            ID) id="$value" ;;
+            ID_LIKE) id_like="$value" ;;
+        esac
+    done < "$os_release"
+    for word in $id $id_like; do
+        case "$word" in
+            debian|ubuntu|linuxmint|pop|raspbian|kali|elementary) family=apt ;;
+            rhel|fedora|centos|rocky|almalinux|ol|oracle|amzn) family=dnf ;;
+            *suse*|sles*) family=zypper ;;
+            arch|manjaro|endeavouros|garuda|artix) family=pacman ;;
+            alpine) family=apk ;;
+        esac
+        if [ -n "$family" ]; then break; fi
+    done
+    case "$family" in
+        apt) line="${priv}apt-get update && ${priv}apt-get install -y $*" ;;
+        dnf) line="${priv}dnf install -y $*" ;;
+        zypper) line="${priv}zypper install -y $*" ;;
+        pacman) line="${priv}pacman -S --needed $*" ;;
+        apk) line="${priv}apk add $*" ;;
+        *) return 1 ;;
+    esac
+    printf '%s\n' "$line"
+}
+
+# "Install it with: <command>" for a missing <tool> on this distro, else the generic line.
+# sudo is named unless the installer runs as root.
+install_hint() {
+    local priv="sudo " cmd
+    [ "$(id -u)" -eq 0 ] && priv=""
+    if cmd="$(pkg_install_command /etc/os-release "$priv" "$1")"; then
+        printf 'Install it with: %s' "$cmd"
+    else
+        printf 'Install it with your system package manager.'
+    fi
+}
+
 stage_prerequisites() {
     # No git on PATH at all is not the stub: report "git is required" below.
     if [ "$(uname -s 2>/dev/null)" = Darwin ] && command -v git >/dev/null 2>&1 && ! git_runs; then
         install_macos_git
     fi
-    command -v git >/dev/null 2>&1 || fail "git is required. Install it with your system package manager." git_missing
+    command -v git >/dev/null 2>&1 || fail "git is required. $(install_hint git)" git_missing
     local _git_err
     if ! _git_err="$(git --version 2>&1)"; then
         fail "git is installed but cannot run: $(printf '%s\n' "$_git_err" | error_line)" git_missing
     fi
-    command -v curl >/dev/null 2>&1 || fail "curl is required. Install it with your system package manager." curl_missing
+    command -v curl >/dev/null 2>&1 || fail "curl is required. $(install_hint curl)" curl_missing
     # PM's Node on musl is the unofficial-builds musl archive, which links the
     # system libstdc++; without it every node/npm stage fails verification.
     local _target

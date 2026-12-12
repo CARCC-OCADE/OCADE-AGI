@@ -37,8 +37,9 @@ _MISSING_COMPILER = (
 )
 _COMPILER_NAME = re.compile(r"(?:clang(?:\+\+)?|g?cc|g\+\+|c\+\+)(?:-[\d.]+)?")
 _COMPILER_REMEDY = ("{what}: install a C/C++ compiler (Debian/Ubuntu/WSL: `sudo apt install build-essential`; "
-                    "Fedora: `sudo dnf install gcc gcc-c++`; macOS: `xcode-select --install`) "
-                    "or point CC/CXX at one, then retry")
+                    "Fedora/RHEL: `sudo dnf install gcc gcc-c++`; Arch: `sudo pacman -S --needed base-devel`; "
+                    "openSUSE/SLES: `sudo zypper install gcc gcc-c++`; Alpine: `sudo apk add build-base`; "
+                    "macOS: `xcode-select --install`) or point CC/CXX at one, then retry")
 
 
 @functools.lru_cache(maxsize=None)  # noqa: UP033 -- functools.cache is 3.9+; the bootstrap runner can be older
