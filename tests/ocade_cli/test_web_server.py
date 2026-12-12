@@ -1180,18 +1180,18 @@ CONFIG_SCHEMA = ProviderConfigSchema(
 
 
     def test_reveal_env_var(self, tmp_path):
-        """POST /api/env/reveal should return the real unredacted value."""
+        """POST /api/env/reveal should return the real unredacted value of a non-secret var."""
         from ocade_cli.config import save_env_value
         from ocade_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN
-        save_env_value("TEST_REVEAL_KEY", "super-secret-value-12345")
+        save_env_value("TEST_REVEAL_SETTING", "super-secret-value-12345")
         resp = self.client.post(
             "/api/env/reveal",
-            json={"key": "TEST_REVEAL_KEY"},
+            json={"key": "TEST_REVEAL_SETTING"},
             headers={_SESSION_HEADER_NAME: _SESSION_TOKEN},
         )
         assert resp.status_code == 200
         data = resp.json()
-        assert data["key"] == "TEST_REVEAL_KEY"
+        assert data["key"] == "TEST_REVEAL_SETTING"
         assert data["value"] == "super-secret-value-12345"
 
 
@@ -1200,10 +1200,10 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         from ocade_cli.config import save_env_value
         from ocade_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN
 
-        save_env_value("TEST_REVEAL_PROXY_AUTH", "secret-value")
+        save_env_value("TEST_REVEAL_PROXY_HEADER", "visible-value")
         resp = self.client.post(
             "/api/env/reveal",
-            json={"key": "TEST_REVEAL_PROXY_AUTH"},
+            json={"key": "TEST_REVEAL_PROXY_HEADER"},
             headers={
                 _SESSION_HEADER_NAME: _SESSION_TOKEN,
                 "Authorization": "Basic dXNlcjpwYXNz",
@@ -1211,17 +1211,17 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         )
 
         assert resp.status_code == 200
-        assert resp.json()["value"] == "secret-value"
+        assert resp.json()["value"] == "visible-value"
 
     def test_reveal_env_var_legacy_authorization_header_still_works(self, tmp_path):
         """Keep old dashboard bundles working while the new header rolls out."""
         from ocade_cli.config import save_env_value
         from ocade_cli.web_server import _SESSION_TOKEN
 
-        save_env_value("TEST_REVEAL_LEGACY_AUTH", "secret-value")
+        save_env_value("TEST_REVEAL_LEGACY_HEADER", "visible-value")
         resp = self.client.post(
             "/api/env/reveal",
-            json={"key": "TEST_REVEAL_LEGACY_AUTH"},
+            json={"key": "TEST_REVEAL_LEGACY_HEADER"},
             headers={"Authorization": f"Bearer {_SESSION_TOKEN}"},
         )
 

@@ -11,6 +11,7 @@ import asyncio
 import time
 import urllib.parse
 from fastapi import APIRouter
+from agent.redact import is_secret_env_name
 from ocade_cli.web_routers._common import (
     REDACTED_CREDENTIAL_WRITE_DETAIL, config_scoped_to_thread, http_failure,
     is_redacted_credential_preview, redacted_credential_preview, scoped_to_thread,
@@ -1209,16 +1210,34 @@ async def remove_env_var(body: EnvVarDelete, profile: Optional[str] = None):
         return result
 
 
+def _env_var_is_secret(key: str) -> bool:
+    """Secret by name, or a password field on the Keys page (hand entry or catalog)."""
+    if is_secret_env_name(key):
+        return True
+    info = OPTIONAL_ENV_VARS.get(key) or {}
+    if "password" in info:
+        return bool(info["password"])
+    return bool((_catalog_provider_env_metadata().get(key) or {}).get("is_password"))
+
+
 @router.post("/api/env/reveal")
 async def reveal_env_var(
     body: EnvVarReveal, request: Request, profile: Optional[str] = None
 ):
-    """Return the real (unredacted) value of a single env var.
+    """Return the real (unredacted) value of one non-secret env var.
 
-    Protected by the ephemeral session token (per server start, injected into
-    the SPA), rate limiting (max 5 reveals per 30s window) and audit logging.
+    Secret values are never returned: the Keys page shows them masked and they
+    stay write-only from the dashboard. On a gated (non-loopback) dashboard the
+    route is reachable only through the existing gate login (``_require_token``
+    defers to it), so this adds no new non-loopback exposure. Refusals happen
+    before the value is read and before a rate-limit slot is consumed.
     """
     _require_token(request)
+    if await asyncio.to_thread(_env_var_is_secret, body.key):
+        raise HTTPException(
+            status_code=403,
+            detail=f"{body.key} is a secret and its value is not revealed.",
+        )
 
     now = time.time()
     cutoff = now - _REVEAL_WINDOW_SECONDS

@@ -1104,6 +1104,13 @@ def is_secret_field_name(key: object) -> bool:
     return isinstance(key, str) and _is_python_repr_secret_key(key)
 
 
+def is_secret_env_name(key: object) -> bool:
+    """True when an environment variable name carries a credential keyword (``KEY``, ``TOKEN``,
+    ``SECRET``, ``PASSWORD``, ``PW``, ...): the word-bounded rule that masks ``NAME=value`` in text,
+    plus the mapping-field policy above."""
+    return is_secret_field_name(key) or (isinstance(key, str) and _key_has_secret_keyword(key))
+
+
 def _redact_python_repr_fields(text: str) -> str:
     """Fully mask credential fields in Python mapping ``repr`` output."""
     def _sub(match: re.Match) -> str:
