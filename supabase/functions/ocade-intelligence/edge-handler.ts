@@ -873,7 +873,21 @@ async function runOnlineIntelligence(
     return json(503, { error: "online_unavailable" }, origin);
   }
 
-  const claimed = await deps.claimPermit({ userId: identity.userId, permit: body.permit });
+  /*
+   * A THROW HERE IS THE PERMIT STORE BEING UNREACHABLE, NOT A REFUSAL. Without
+   * this guard it escaped as an unhandled 500 with no CORS header, so the
+   * browser reported a network error instead of an answer it could read.
+   * Only the error's name is logged: enumerated values, never the message.
+   */
+  let claimed: Awaited<ReturnType<OnlineHandlerDependencies["claimPermit"]>>;
+
+  try {
+    claimed = await deps.claimPermit({ userId: identity.userId, permit: body.permit });
+  } catch (cause) {
+    console.error("ocade.permit_claim_failed", JSON.stringify({ name: cause instanceof Error ? cause.name : "unknown" }));
+
+    return json(503, { error: "online_unavailable" }, origin);
+  }
 
   if (!claimed.ok) {return json(409, { error: "permit_refused", reason: claimed.reason }, origin);}
 
