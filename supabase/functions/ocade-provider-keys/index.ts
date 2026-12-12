@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.7'
 
 import { handleProviderKeys, type KeyMetadata } from './handler.ts'
+import { createWindowLimiter } from './rate-limit.ts'
 import { credentialRpc } from './transport.ts'
 
 function platformKey(plural: string, singular: string, legacy: string): string {
@@ -18,7 +19,11 @@ const auth = createClient(url, publicKey, { auth: { persistSession: false, autoR
 
 const rpc = (name: string, body: Record<string, unknown>) => credentialRpc(url, serviceKey, name, body)
 
+// Five paid validations per user per minute, counted in this isolate only.
+const admitValidation = createWindowLimiter({ limit: 5, windowMs: 60_000 })
+
 Deno.serve(request => handleProviderKeys(request, {
+  admitValidation,
   async verifyJwt(token) {
     const { data, error } = await auth.auth.getUser(token)
 

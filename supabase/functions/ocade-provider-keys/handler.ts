@@ -6,6 +6,8 @@ export interface KeyDependencies {
   save(userId: string, key: string): Promise<void>
   remove(userId: string): Promise<void>
   validate(key: string): Promise<'valid' | 'invalid' | 'quota' | 'unavailable'>
+  /** Whether this user may spend one paid validation now. Each POST makes one. */
+  admitValidation(userId: string): boolean
 }
 
 function reply(status: number, value: unknown): Response {
@@ -65,7 +67,13 @@ export async function handleProviderKeys(request: Request, deps: KeyDependencies
 
     if (request.method === 'GET') {return reply(200, await deps.metadata(identity.userId))}
 
-    if (request.method === 'POST') {return await saveKey(request, deps, identity.userId)}
+    if (request.method === 'POST') {
+      // Checked after auth so an allowance belongs to a verified user, and before
+      // the body is read so a refused request never reaches the paid provider call.
+      if (!deps.admitValidation(identity.userId)) {return reply(429, { error: 'rate_limited' })}
+
+      return await saveKey(request, deps, identity.userId)
+    }
     await deps.remove(identity.userId)
 
     return reply(200, { configured: false })
