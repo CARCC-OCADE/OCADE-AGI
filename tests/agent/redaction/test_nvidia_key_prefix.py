@@ -16,3 +16,9 @@ def test_nvidia_key_in_json_value_is_redacted():
     text = f'{{"query": "{NVIDIA_KEY}"}}'
     result = redact_sensitive_text(text)
     assert NVIDIA_KEY not in result
+
+
+def test_nvapi_prefixed_package_names_are_not_keys():
+    # Hyphenated package/file names that start with nvapi- are not credentials.
+    for text in ("pip install nvapi-python-bindings", "nvapi-config-file"):
+        assert redact_sensitive_text(text) == text
