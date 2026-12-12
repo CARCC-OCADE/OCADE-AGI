@@ -47,7 +47,9 @@ class GitError(RuntimeError):
 
 
 def tracked_regular_files(root: Path) -> list[tuple[str, str]]:
-    proc = subprocess.run(["git", "ls-files", "-s", "-z"], cwd=root, capture_output=True, check=False)
+    proc = subprocess.run(
+        ["git", "ls-files", "-s", "-z"], cwd=root, capture_output=True, check=False, timeout=120
+    )
     if proc.returncode != 0:
         raise GitError(proc.stderr.decode("utf-8", errors="replace").strip())
     files = []
