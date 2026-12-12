@@ -147,7 +147,7 @@ test('checkRootInstall fails when a declared runtime dependency is missing', () 
 // absent optional package is not a partial install.
 test('checkRootInstall ignores missing optionalDependencies', () => {
   const { tempRoot, appDir } = makeTree({
-    manifest: { optionalDependencies: { 'get-windows': '9.3.0' } }
+    manifest: { optionalDependencies: { 'get-windows': '10.0.0' } }
   })
   try {
     assert.deepEqual(checkRootInstall(appDir, tempRoot), { ok: true })
@@ -160,7 +160,7 @@ test('checkRootInstall ignores missing optionalDependencies', () => {
 // hint; the guard ahead of it must not turn that into a failed source build.
 test('checkRootInstall lets a declared get-windows be missing', () => {
   const { tempRoot, appDir } = makeTree({
-    manifest: { dependencies: { 'get-windows': '9.3.0' } }
+    manifest: { dependencies: { 'get-windows': '10.0.0' } }
   })
   try {
     assert.deepEqual(checkRootInstall(appDir, tempRoot), { ok: true })

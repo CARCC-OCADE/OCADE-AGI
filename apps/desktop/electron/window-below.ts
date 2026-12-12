@@ -266,7 +266,8 @@ async function enumerateViaGetWindows(titlesAvailable: boolean): Promise<Enumera
   // honor that (CGWindowList / EnumWindows order). Its lib/linux.js, however,
   // iterates `_NET_CLIENT_LIST_STACKING` in raw xprop order, which EWMH
   // defines as bottom-to-top — so the Linux list arrives back-to-front and
-  // must be reversed to match. (Verified against get-windows 9.3.0.)
+  // must be reversed to match. (Verified against get-windows 9.3.0; 10.0.0's lib/linux.js
+  // reads the same stacking list in the same order.)
   const ordered = process.platform === 'linux' ? [...raw].reverse() : raw
 
   return ordered.map(w => ({
