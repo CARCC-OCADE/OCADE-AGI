@@ -6,6 +6,7 @@ import {
   PROVIDER_KEY_ENVIRONMENT,
   type ProviderKeySlot,
 } from "./online-models.ts";
+import { finalizeGenerationPermit } from "./permit-finalize.ts";
 import { ProviderCredentials } from "./provider-credentials.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -157,21 +158,16 @@ Deno.serve((request) => {
     async finalizePermit({ userId, permit }) {
       // One use, charged here the moment the answer is complete. The browser's
       // own finalize then finds it settled; its "release" can no longer refund it.
-      await fetch(`${SUPABASE_URL}/rest/v1/rpc/ocade_finalize_generation_permit`, {
-        method: "POST",
-        headers: {
-          apikey: SUPABASE_SERVICE_ROLE_KEY,
-          "Content-Type": "application/json",
-          ...(!SUPABASE_SERVICE_ROLE_KEY.startsWith("sb_secret_")
-            ? { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` }
-            : {}),
-        },
-        body: JSON.stringify({
-          p_user_id: userId,
-          p_idempotency_key: permit.idempotencyKey,
-          p_cost_hundredths: 100,
-        }),
+      const result = await finalizeGenerationPermit({
+        supabaseUrl: SUPABASE_URL,
+        serviceKey: SUPABASE_SERVICE_ROLE_KEY,
+        userId,
+        idempotencyKey: permit.idempotencyKey,
       });
+
+      if (!result.ok) {
+        console.error("ocade.permit_finalize_failed", JSON.stringify({ detail: result.detail }));
+      }
     },
     async callProvider({ model, body, signal, slot }) {
       const response = await fetch(
