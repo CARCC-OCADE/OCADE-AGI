@@ -104,6 +104,18 @@ def test_document_declares_every_callback_ocade_can_build(tmp_path, monkeypatch)
             uri = str(_build_client_metadata(cfg).redirect_uris[0])
             assert uri in declared, f"{uri} is not registered in the document"
 
+def test_document_and_code_declare_the_same_redirect_set(tmp_path, monkeypatch):
+    """Exact equality both ways: a stray URI in the document is as wrong as a
+    missing one, since the authorization server matches strings exactly."""
+    monkeypatch.setenv("OCADE_HOME", str(tmp_path))
+    built = {
+        str(_build_client_metadata({"redirect_host": host, "_resolved_port": port}).redirect_uris[0])
+        for host in _CIMD_REDIRECT_HOSTS
+        for port in _CIMD_PORTS
+    }
+
+    assert set(_document()["redirect_uris"]) == built
+
 def test_document_url_passes_the_sdk_validator():
     """The SDK's constructor rejects a URL that fails this check."""
     from mcp.client.auth.utils import is_valid_client_metadata_url
