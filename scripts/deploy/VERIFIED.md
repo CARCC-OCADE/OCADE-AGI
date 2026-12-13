@@ -12,6 +12,7 @@ Scope: `apps/customer-web/wrangler.jsonc`, `apps/account-portal/wrangler.jsonc`,
 | Check | Result |
 |---|---|
 | 1. Wrangler flags valid for the CLI | Pass. Every flag used exists in wrangler 4.173.1. No invalid flag found. |
+| 1b. Output parsing | **Bug found and fixed.** `wrangler deployments list --json` prints oldest first, so `_common.sh` read the oldest deployment as "live". Now selects the newest by `created_on`. |
 | 2. `ocade.in/` route scope | Answered: matches only the root path. |
 | 3. No R2 or KV delete or empty | Pass. No R2 or KV command in scope. |
 | 4. `preview_urls` and `workers_dev` false | Pass for account-portal. customer-web sets neither key (see below). |
@@ -21,17 +22,27 @@ Scope: `apps/customer-web/wrangler.jsonc`, `apps/account-portal/wrangler.jsonc`,
 | Where | Invocation | Verified against |
 |---|---|---|
 | `preview.sh:23` | `wrangler versions upload --keep-vars` | `versions upload` help: `--keep-vars` |
-| `preview.sh:20`, `_common.sh` | `WRANGLER_OUTPUT_FILE_PATH` (ND-JSON); reads `version-upload` entries and their `version_id` | Cloudflare docs, system environment variables |
+| `preview.sh:20`, `_common.sh` | `WRANGLER_OUTPUT_FILE_PATH` (ND-JSON); reads `version-upload` entries and their `version_id` | CLI source (`wrangler-dist/cli.js`: `writeOutput({type: "version-upload", ..., version_id})`) and Cloudflare docs |
 | `_common.sh:37` | `wrangler deployments list --name ... --json` | `deployments list` help: `--name`, `--json` |
 | `promote.sh:36` | `wrangler versions deploy "<id>@100%" -y` | `versions deploy` help: `[version-specs]` shorthand `<id>@<pct>`, `-y, --yes` |
 | `rollback.sh:27` | `wrangler rollback <id> --message "..."` | `rollback` help: `[version-id]`, `-m, --message` |
-| `_common.sh:28,30` | `--config <path>` global flag | `-c, --config` on every command |
+| `_common.sh:28,30` | `--config <path>` before the subcommand | `deployments list --help` accepts `-c, --config` with `--config <abs path>` placed before the subcommand |
+
+Ordering finding (`deployments list --json`): CLI source
+(`wrangler-dist/cli.js`, `versionsDeploymentsListHandler`) runs
+`.sort((a, b) => a.created_on.localeCompare(b.created_on))` before `JSON.stringify`, so the
+output is oldest first. The previous `data[0]` therefore picked the oldest of the ten most
+recent deployments. Effect: `promote.sh` would record and compare against a stale version,
+and `rollback.sh` would target it. Fixed in `_common.sh`: the live deployment is the one with
+the greatest `created_on`, and a missing `created_on` fails closed. Tested by stubbing
+`wrangler`: oldest-first input returns the newest version, split output and missing
+`created_on` both fail.
 
 Version pinning: `apps/account-portal/package.json` has no wrangler dependency, and no
 wrangler entry exists in `pnpm-lock.yaml`. `_common.sh` therefore falls back to
 `npx --yes wrangler@4`, which resolves to the latest 4.x at run time. The comment there
-("so the CLI matches the lockfile") is not accurate for this app. Every flag above is
-available in all 4.x releases, so nothing breaks today. Not changed here. Pinning
+("so the CLI matches the lockfile") is not accurate for this app. Flags were checked only
+against 4.173.1, the version `wrangler@4` resolves to today. Not changed here. Pinning
 wrangler as a devDependency of `apps/account-portal`, with a regenerated lockfile, is a
 separate change.
 
@@ -43,7 +54,9 @@ nothing else. As with a URL, there is an implied path of `/` if you do not speci
 A path only matches beyond `/` when it ends with `*`.
 
 Answer: `ocade.in/` without a wildcard matches only the root path, over both `http://` and
-`https://`.
+`https://`. Route matching covers the whole request URL including the query string, and only
+a trailing `*` matches URLs with query parameters. So `ocade.in/` does not match `/?utm=x`
+either.
 
 Routes in scope: `apps/account-portal/wrangler.jsonc:15` has `ocade.in/account/*`. The docs
 say `path*` matches all suffixes of the path, so this matches `/account/` and everything
@@ -77,7 +90,7 @@ account-portal Worker has only plain-text vars and no R2 or KV binding.
 
 ## Other observations
 
-- `current_production_version` in `_common.sh` reads `data[0]` of `deployments list --json`,
-  which is the most recent deployment. It fails closed on split or unreadable output.
-  Consistent with the docs.
+- `current_production_version` in `_common.sh` now takes the newest entry of
+  `deployments list --json` by `created_on`, not `data[0]` (see the ordering finding above).
+  It fails closed on split or unreadable output.
 - `rollback` can target only the 100 most recent versions. The script comment already says so.

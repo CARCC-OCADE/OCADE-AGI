@@ -42,6 +42,9 @@ if isinstance(data, dict):
     data = data.get("deployments", [])
 if not data:
     sys.exit("no deployments found for the worker")
+# wrangler prints these oldest first (sorted by created_on ascending), so the live deployment is
+# the newest one, not data[0]. A missing created_on raises and fails the script closed.
+live = max(data, key=lambda d: d["created_on"])
 found = set()
 
 def walk(node, under_version=False):
@@ -54,7 +57,7 @@ def walk(node, under_version=False):
     elif under_version and isinstance(node, str) and UUID.match(node):
         found.add(node)
 
-walk(data[0])
+walk(live)
 if len(found) != 1:
     sys.exit(f"expected one version in the live deployment, found {len(found)}")
 print(found.pop())
