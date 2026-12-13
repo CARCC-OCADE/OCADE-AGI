@@ -1,6 +1,8 @@
-import { assert, deepEqual, equal, match, rejects } from "../_testing/assert.ts";
+// deno-lint-ignore-file require-await -- test fakes are async to match the dependency contracts they stand in for
+import { assert, deepEqual, equal, match } from "../_testing/assert.ts";
 
 import { handleOnlineIntelligence, type OnlineHandlerDependencies } from "./edge-handler.ts";
+import { ONLINE_MODEL_REGISTRY_VERSION, resolveOnlineModels } from "./online-models.ts";
 import type { HealthRecord } from "./operation-health.ts";
 
 const origin = "https://ocade.in";
@@ -41,6 +43,7 @@ function answer(text: string, candidate: Record<string, unknown> = {}): Response
 function harness(overrides: Partial<OnlineHandlerDependencies> = {}) {
   const records: HealthRecord[] = [];
   const slots: string[] = [];
+
   const deps: OnlineHandlerDependencies = {
     allowedOrigins: new Set([origin]),
     providerReady: true,
@@ -251,4 +254,83 @@ Deno.test("an unverified caller is refused before any of a chunked body is read"
   equal(response.status, 401);
   assert(pulled <= 1, `the body was read ${pulled} MiB before authentication was checked`);
   deepEqual(slots, []);
+});
+
+function registryEntry(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: "gemini-test-flash",
+    provider: "google",
+    status: "stable",
+    checkedAt: "2026-12-13",
+    capabilities: { vision: true, tools: true },
+    priority: 0,
+    dailyRequestQuota: null,
+    keySlot: "secondary",
+    enabled: true,
+    ...overrides,
+  };
+}
+
+function modelsFrom(entries: Record<string, unknown>[]) {
+  return resolveOnlineModels({ version: ONLINE_MODEL_REGISTRY_VERSION, models: entries }).models;
+}
+
+Deno.test("a registry-routed model is called with its own key slot tried first", async () => {
+  const calls: Array<{ model: string; slot: string }> = [];
+
+  const { deps } = harness({
+    models: async () => modelsFrom([registryEntry()]),
+    providerSlots: ["primary", "secondary"],
+    callProvider: async ({ model, slot }) => {
+      calls.push({ model, slot });
+
+      return answer("I am OCADE.");
+    },
+  });
+
+  equal((await handleOnlineIntelligence(request(), deps)).status, 200);
+  deepEqual(calls, [{ model: "gemini-test-flash", slot: "secondary" }]);
+});
+
+Deno.test("a provider whose daily quota is spent is not routed, and no permit is spent on it", async () => {
+  const { deps, slots } = harness({
+    models: async () => modelsFrom([registryEntry({ dailyRequestQuota: 5 })]),
+    providerUsage: async () => ({ google: 5 }),
+    claimPermit: async () => {
+      throw new Error("a permit must not be claimed for a route nothing can serve");
+    },
+  });
+
+  const response = await handleOnlineIntelligence(request(), deps);
+
+  equal(response.status, 503);
+  deepEqual(await response.json(), { error: "online_unavailable" });
+  deepEqual(slots, []);
+});
+
+Deno.test("an image is routed only to a vision-capable model", async () => {
+  const image = { name: "photo.png", mime: "image/png", sizeBytes: 4, image: "AAAA" };
+
+  const { deps, slots } = harness({
+    models: async () => modelsFrom([registryEntry({ capabilities: { vision: false, tools: true } })]),
+  });
+
+  const response = await handleOnlineIntelligence(request(body(undefined, { attachments: [image] })), deps);
+
+  equal(response.status, 503);
+  deepEqual(slots, []);
+});
+
+Deno.test("each routed provider call is counted against its provider", async () => {
+  const counted: string[] = [];
+
+  const { deps } = harness({
+    models: async () => modelsFrom([registryEntry()]),
+    recordProviderCall: async (provider) => {
+      counted.push(provider);
+    },
+  });
+
+  equal((await handleOnlineIntelligence(request(), deps)).status, 200);
+  deepEqual(counted, ["google"]);
 });

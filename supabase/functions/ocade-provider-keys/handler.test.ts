@@ -1,4 +1,6 @@
+// deno-lint-ignore-file require-await -- test fakes are async to match the dependency contracts they stand in for
 import { assert, deepEqual, equal, match } from "../_testing/assert.ts";
+
 import { handleProviderKeys, type KeyDependencies } from "./handler.ts";
 import { keyCheckFromStatus } from "./validation.ts";
 
@@ -22,6 +24,7 @@ interface Recorded {
 
 function harness(overrides: Partial<KeyDependencies> = {}): { deps: KeyDependencies; seen: Recorded } {
   const seen: Recorded = { saved: [], removed: [], validated: [] };
+
   const deps: KeyDependencies = {
     verifyJwt: async () => ({ userId: "account-a" }),
     metadata: async () => ({ configured: true, lastFour: "7890", updatedAt: "2026-12-01T00:00:00Z" }),

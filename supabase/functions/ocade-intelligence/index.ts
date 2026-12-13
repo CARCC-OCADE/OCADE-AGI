@@ -2,9 +2,9 @@ import { createClient } from "npm:@supabase/supabase-js@2.110.7";
 
 import { handleOnlineIntelligence } from "./edge-handler.ts";
 import {
-  DEFAULT_ONLINE_MODEL,
   PROVIDER_KEY_ENVIRONMENT,
   type ProviderKeySlot,
+  resolveOnlineModels,
 } from "./online-models.ts";
 import { ProviderCredentials } from "./provider-credentials.ts";
 import { serviceRpc } from "./service-rpc.ts";
@@ -62,7 +62,8 @@ const PROVIDER_KEYS: Record<ProviderKeySlot, string> = {
   tertiary: Deno.env.get(PROVIDER_KEY_ENVIRONMENT.tertiary) ?? "",
 };
 
-const GEMINI_MODEL = DEFAULT_ONLINE_MODEL;
+/** The UTC day a provider's daily quota is counted against. */
+const utcDay = (): string => new Date().toISOString().slice(0, 10);
 
 const allowedOrigins = new Set(
   (Deno.env.get("OCADE_ALLOWED_ORIGINS") ?? "")
@@ -91,7 +92,55 @@ Deno.serve((request) => {
      * is the prefix to query on.
      */
     observe: (record) => console.log("ocade.health", JSON.stringify(record)),
-    model: GEMINI_MODEL,
+    /*
+     * The routable catalogue, read at request time so an owner edit needs no
+     * redeploy. A missing or unreachable registry is the pinned model, never an
+     * outage; a rejected document is logged by count only.
+     */
+    async models() {
+      let raw: unknown = null;
+
+      try {
+        const response = await serviceRpc(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, "ocade_read_model_registry", {});
+
+        raw = response.ok ? await response.json().catch(() => null) : null;
+      } catch {
+        raw = null;
+      }
+
+      const resolved = resolveOnlineModels(raw);
+
+      if (resolved.errors.length > 0) {
+        console.log("ocade.registry", JSON.stringify({ source: resolved.source, rejected: resolved.errors.length }));
+      }
+
+      return resolved.models;
+    },
+    /*
+     * Fails closed: a counter that cannot be read refuses the request, so a
+     * fault in it can never be used to spend past a provider's quota.
+     */
+    async providerUsage() {
+      const response = await serviceRpc(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, "ocade_read_provider_usage", {
+        p_day: utcDay(),
+      });
+
+      const value: unknown = response.ok ? await response.json() : null;
+
+      if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        throw new Error("Provider usage unavailable");
+      }
+
+      return Object.fromEntries(Object.entries(value).filter(([, count]) => typeof count === "number"));
+    },
+    async recordProviderCall(provider) {
+      const response = await serviceRpc(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, "ocade_increment_provider_usage", {
+        p_provider: provider,
+        p_day: utcDay(),
+      });
+
+      if (!response.ok) {throw new Error("Provider usage unavailable");}
+    },
     async verifyJwt(token) {
       const auth = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
         auth: { persistSession: false, autoRefreshToken: false },

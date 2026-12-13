@@ -1,4 +1,4 @@
-import { assert, deepEqual, equal, match, rejects } from "../_testing/assert.ts";
+import { assert, equal } from "../_testing/assert.ts";
 
 import { buildHealthRecord } from "./operation-health.ts";
 

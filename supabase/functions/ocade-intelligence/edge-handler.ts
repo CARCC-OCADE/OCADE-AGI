@@ -9,9 +9,12 @@ import type {
   NormalizedUsage,
 } from "./contract.ts";
 import {
-  DEFAULT_ONLINE_MODEL,
+  exhaustedProviders,
   isAllowedOnlineModel,
+  ONLINE_MODEL_CATALOG,
   type OnlineModelId,
+  type OnlineModelRecord,
+  orderOnlineCandidates,
   PROVIDER_KEY_SLOTS,
   type ProviderKeySlot,
 } from "./online-models.ts";
@@ -108,7 +111,18 @@ interface ProviderContent { role: "user" | "model"; parts: ProviderPart[] }
 export interface OnlineHandlerDependencies {
   allowedOrigins: ReadonlySet<string>;
   providerReady: boolean;
-  model?: string;
+  /**
+   * The routable catalogue for this request, read at request time. Absent means
+   * the pinned catalogue, so the pin stays the fallback for every deployment.
+   */
+  models?(): Promise<readonly OnlineModelRecord[]>;
+  /**
+   * Calls made today per provider. A read that fails refuses the request: a
+   * quota must not be evaded by a fault in the counter.
+   */
+  providerUsage?(): Promise<Readonly<Record<string, number>>>;
+  /** Counts one provider call against its provider's daily quota. */
+  recordProviderCall?(provider: string): Promise<void>;
   now?: () => number;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   verifyJwt(token: string): Promise<{ userId: string } | null>;
@@ -629,7 +643,7 @@ function normalizedProviderStream(
   signal: AbortSignal,
   cleanup: () => void,
   cancelProvider: (reason: unknown) => void,
-  delivered: () => Promise<void> = async () => undefined,
+  delivered: () => Promise<void> = () => Promise.resolve(),
 ): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -872,13 +886,10 @@ interface ProviderSelection { ready: boolean; response: Response }
 
 async function selectProvider(
   body: OnlineRequestBody, deps: OnlineHandlerDependencies, attempted: ProviderAttempt,
-  controller: AbortController, configured: OnlineModelId, origin: string,
+  controller: AbortController, candidate: OnlineModelRecord, origin: string,
   sleep: (ms: number, signal: AbortSignal) => Promise<void>,
 ): Promise<ProviderSelection> {
-    const slots: readonly ProviderKeySlot[] =
-      deps.providerSlots && deps.providerSlots.length > 0
-        ? deps.providerSlots
-        : [PROVIDER_KEY_SLOTS[0]];
+    const slots = slotOrder(candidate.keySlot, deps.providerSlots);
 
     let provider: Response | null = null;
     let quotaExhausted = false;
@@ -902,7 +913,7 @@ async function selectProvider(
           attempted.slot = slot;
           attempted.attempts += 1;
           response = await deps.callProvider({
-            model: configured,
+            model: candidate.id,
             body: providerBody(body),
             signal: AbortSignal.any([controller.signal, hung.signal]),
             slot,
@@ -955,6 +966,32 @@ async function selectProvider(
   return {ready: true, response: provider};
 }
 
+/**
+ * The routable model for this request: the best candidate that has the
+ * capabilities the request needs and whose provider still has quota today.
+ */
+async function routeModel(body: OnlineRequestBody, deps: OnlineHandlerDependencies): Promise<OnlineModelRecord | null> {
+  const models = (await deps.models?.()) ?? ONLINE_MODEL_CATALOG;
+  const counts = (await deps.providerUsage?.()) ?? {};
+
+  const need = {
+    vision: body.attachments.some((attachment) => attachment.image !== undefined),
+    tools: !body.research && body.tools.length > 0,
+  };
+
+  const [candidate] = orderOnlineCandidates(models, need, exhaustedProviders(models, counts));
+
+  // The gate the provider call depends on: the routed code must be in the resolved catalogue.
+  return candidate && isAllowedOnlineModel(candidate.id, models) ? candidate : null;
+}
+
+/** The candidate's own key slot is tried first; the others follow as key-local failover. */
+function slotOrder(preferred: ProviderKeySlot, available: readonly ProviderKeySlot[] | undefined): readonly ProviderKeySlot[] {
+  const slots = available && available.length > 0 ? available : [PROVIDER_KEY_SLOTS[0]];
+
+  return [...slots].sort((a, b) => Number(b === preferred) - Number(a === preferred));
+}
+
 async function runOnlineIntelligence(
   request: Request,
   deps: OnlineHandlerDependencies,
@@ -991,11 +1028,12 @@ async function runOnlineIntelligence(
 
   if (!body) {return json(400, { error: "invalid_request" }, origin);}
 
-  const configured = deps.model ?? DEFAULT_ONLINE_MODEL;
+  if (!deps.providerReady) {return json(503, { error: "online_unavailable" }, origin);}
 
-  if (!deps.providerReady || !isAllowedOnlineModel(configured)) {
-    return json(503, { error: "online_unavailable" }, origin);
-  }
+  // Routed before the permit is claimed: a request no provider can serve spends no use.
+  const candidate = await routeModel(body, deps);
+
+  if (!candidate) {return json(503, { error: "online_unavailable" }, origin);}
 
   const claimed = await deps.claimPermit({ userId: identity.userId, permit: body.permit });
 
@@ -1046,7 +1084,8 @@ async function runOnlineIntelligence(
      * response is ok; the stream is handed off after it, and nothing here runs
      * again once a single token has reached the person.
      */
-    const selected = await selectProvider(body, deps, attempted, controller, configured, origin, sleep);
+    await deps.recordProviderCall?.(candidate.provider);
+    const selected = await selectProvider(body, deps, attempted, controller, candidate, origin, sleep);
 
     if (!selected.ready) {return selected.response;}
     const provider = selected.response;

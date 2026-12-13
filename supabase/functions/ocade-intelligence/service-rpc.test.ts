@@ -1,4 +1,5 @@
-import { assert, deepEqual, equal, match, rejects } from "../_testing/assert.ts";
+// deno-lint-ignore-file require-await -- test fakes are async to match the dependency contracts they stand in for
+import { assert, equal, rejects } from "../_testing/assert.ts";
 
 import { serviceRpc } from "./service-rpc.ts";
 

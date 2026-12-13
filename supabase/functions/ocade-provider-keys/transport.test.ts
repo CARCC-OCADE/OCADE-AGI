@@ -1,4 +1,6 @@
+// deno-lint-ignore-file require-await -- test fakes are async to match the dependency contracts they stand in for
 import { deepEqual, equal, rejects } from "../_testing/assert.ts";
+
 import { credentialRpc } from "./transport.ts";
 
 const url = "https://fixture.supabase.co";
