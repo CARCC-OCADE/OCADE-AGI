@@ -621,7 +621,8 @@ function runLocalWindowsCommand(command, stdinData) {
 }
 
 test.skipIf(process.platform !== 'win32')('Windows platform probe executes in real PowerShell', async () => {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-probe-'))
+  // The probe reports long names (Windows PowerShell's .NET expands a RUNNER~1 temp dir).
+  const tempDir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-probe-')))
   const ocadePath = path.join(tempDir, 'ocade.exe')
 
   try {

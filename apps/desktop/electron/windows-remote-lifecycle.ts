@@ -157,7 +157,8 @@ async function probeWindowsFiles(ssh, explicitOcadePath = '') {
     'foreach($candidate in $candidates){Assert-NoReparse $candidate $true;$candidatePython=[IO.Path]::Combine([IO.Path]::GetDirectoryName($candidate), "python.exe");Assert-NoReparse $candidatePython $true;try{$item=Get-Item -LiteralPath $candidate -Force -ErrorAction Stop;if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0 -and -not $item.PSIsContainer){$pair=Test-Path -LiteralPath $candidatePython -PathType Leaf;if($pair -or (Split-Path -Leaf (Split-Path -Parent $candidate)) -ieq "bin"){$ocade=$item.FullName;break}}}catch [Management.Automation.ItemNotFoundException]{continue}}',
     'if(-not $ocade){throw "Ocade is not installed on the remote Windows host."}',
     'Assert-NoReparse $ocade $false',
-    'if($explicit -and $ocade -ne $explicit){throw "The configured Ocade path is not an executable file."}',
+    // FullName is normalized (.NET Framework expands an 8.3 short name), so compare like with like.
+    'if($explicit -and $ocade -ne [IO.Path]::GetFullPath($explicit)){throw "The configured Ocade path is not an executable file."}',
     '$python=[IO.Path]::Combine([IO.Path]::GetDirectoryName($ocade), "python.exe")',
     'if(Test-Path -LiteralPath $python -PathType Leaf){Assert-NoReparse $python $false}else{$python=""}',
     '[ordered]@{os="Windows";arch=$env:PROCESSOR_ARCHITECTURE;ocadeHome=$ocadeHome;ocadePath=$ocade;launcherPath=$ocade;python=$python}|ConvertTo-Json -Compress'
