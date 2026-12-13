@@ -4,9 +4,11 @@
 --    is created, so a grant on one is not a client-reachable surface.
 -- 2. authenticated keeps EXECUTE on has_role(uuid, app_role), which RLS policies call.
 -- 3. A signed-in customer with no staff row is refused, with 42501, by every staff and owner RPC.
---    The refusal must come before any read or write, so the call is made with real arguments.
--- Run with psql as the migration owner on a database that holds the production schema, never on
--- production itself. Everything here is rolled back.
+--    Each call passes real-looking arguments, so a refusal is the gate firing, not a bad call.
+-- Precondition: run as the migration owner on a database where every file in supabase/migrations
+-- is applied, because the owner RPCs (ocade_set_staff_usage_limits, ocade_owner_staff_limits)
+-- come from those migrations. Do not run either supabase/tests file against production.
+-- Everything here is rolled back.
 begin;
 do $$
 declare
