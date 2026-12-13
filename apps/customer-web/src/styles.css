@@ -1,0 +1,55 @@
+/*
+ * GUESSED. The bundle references a compiled stylesheet (`/assets/styles-*.css`) but
+ * the CSS itself is not in the dump. This minimal sheet defines the tokens the components
+ * use. The original design system is not recoverable; see RECONSTRUCTION.md.
+ */
+:root {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --muted-foreground: #a1a1a1;
+  --border: #2a2a2a;
+  --primary: #ededed;
+  --primary-foreground: #0a0a0a;
+  --destructive: #f87171;
+  --ring: #6b6b6b;
+  color-scheme: dark;
+}
+.light {
+  --background: #f1f1f1;
+  --foreground: #111111;
+  --muted-foreground: #545454;
+  --border: #d5d5d5;
+  --primary: #111111;
+  --primary-foreground: #ffffff;
+  color-scheme: light;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.skip-link {
+  position: absolute;
+  left: -9999px;
+}
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+  background: var(--background);
+  color: var(--foreground);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
