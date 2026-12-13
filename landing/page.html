@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OCADE by CARCC — Building the next generation of intelligence</title>
-<meta name="description" content="OCADE is CARCC's AI platform for turning human intent into digital action, with a long-term research vision spanning AGI, ASI and AGSI.">
+<title>OCADE by CARCC — Pursuing AGI, ASI and AGSI</title>
+<meta name="description" content="OCADE by CARCC: a research company pursuing AGI, ASI and AGSI, and looking for the investors who will help India build it.">
 <meta name="theme-color" content="#0b0d10">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://ocade.in/home">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="OCADE">
 <meta property="og:title" content="OCADE by CARCC — Building the next generation of intelligence">
-<meta property="og:description" content="An AI platform for turning human intent into digital action, built by CARCC.">
+<meta property="og:description" content="CARCC is pursuing AGI, ASI and AGSI from India. See what is built, what is planned, and how to invest.">
 <meta property="og:url" content="https://ocade.in/home">
 <meta property="og:image" content="https://ocade.in/brand/ocade-og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -61,102 +61,97 @@ footer a{display:block;text-decoration:none;padding:6px 0}footer a:hover{color:v
 .rise{animation:rise .7s ease both}@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media (max-width:880px){#menu{display:block}nav{display:none;position:absolute;left:0;right:0;top:64px;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 24px 24px}nav.open{display:block}nav ul{flex-direction:column;align-items:stretch;gap:0}nav a{padding:14px 0;width:100%}nav a.btn{margin-top:12px;width:100%}section{padding:64px 0}}
+#fx{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero{position:relative;overflow:hidden;min-height:92vh;display:flex;align-items:center}
+.hero .wrap{position:relative;z-index:1;pointer-events:none}.hero .wrap a,.hero .wrap button{pointer-events:auto}
+#cur{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:1.5px solid var(--blue);border-radius:50%;pointer-events:none;z-index:200;opacity:0;transition:width .2s,height .2s,margin .2s,background .2s,opacity .3s;mix-blend-mode:screen}
+#cur.on{opacity:.9}#cur.big{width:60px;height:60px;margin:-30px 0 0 -30px;background:rgba(76,141,255,.14)}
+.tilt{transform-style:preserve-3d;transition:transform .15s ease-out;will-change:transform}
+.pill{display:inline-block;padding:6px 14px;border:1px solid var(--line);border-radius:99px;color:var(--mute);font-size:14px;margin:0 8px 8px 0}
+.stat{font-size:15px;color:var(--mute)}
+@media (hover:none),(prefers-reduced-motion:reduce){#cur{display:none}}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<div id="cur" aria-hidden="true"></div>
 <header><div class="wrap bar">
 <a class="logo" href="/home" aria-label="OCADE home">OCADE</a>
 <button id="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
 <nav id="nav" aria-label="Primary"><ul>
-<li><a href="#product">Product</a></li><li><a href="#technology">Technology</a></li><li><a href="#research">Research</a></li><li><a href="#vision">Vision</a></li><li><a href="#investors">Investors</a></li><li><a href="#about">About CARCC</a></li>
+<li><a href="#built">What we built</a></li><li><a href="#planned">What is next</a></li><li><a href="#research">AGI · ASI · AGSI</a></li><li><a href="#discover">Discover</a></li><li><a href="#investors">Invest</a></li><li><a href="#about">About CARCC</a></li>
 <li><a class="btn primary" href="/enter">Continue with OCADE</a></li></ul></nav>
 </div></header>
 <main id="main">
-<section id="top" style="padding-top:112px"><div class="wrap rise">
-<p class="eyebrow">OCADE by CARCC</p>
-<h1>Building the next generation of intelligence.</h1>
-<p class="lead">OCADE is CARCC's AI platform for turning human intent into digital action. Our long-term research vision spans artificial general intelligence, artificial superintelligence and artificial general superintelligence.</p>
-<div class="cta"><a class="btn primary" href="/enter">Continue with OCADE</a><a class="btn" href="#vision">Explore Our Vision</a><a class="link" href="#investors">Invest in Our Future</a></div>
+<section class="hero" id="top" style="padding:0"><canvas id="fx" aria-hidden="true"></canvas><div class="wrap rise">
+<p class="eyebrow">OCADE by CARCC · Built in India</p>
+<h1>The search for general intelligence starts here.</h1>
+<p class="lead">CARCC is working toward AGI, ASI and AGSI. OCADE is the product we have already built along the way. We are looking for the investors and partners who want India to build it.</p>
+<div class="cta"><a class="btn primary" href="/enter">Continue with OCADE</a><a class="btn" href="#research">Explore the research</a><a class="link" href="#investors">Invest in Our Future</a></div>
 </div></section>
 
-<section id="product"><div class="wrap">
-<p class="eyebrow">Product</p><h2>What is OCADE?</h2>
-<p class="lead">OCADE is an AI assistant you talk to in plain language. You describe what you want; OCADE answers, researches and works with your files. You stay in control of what it does.</p>
+<section id="built"><div class="wrap">
+<p class="eyebrow">Completed</p><h2>What we have built.</h2>
+<p class="lead">Only things you can use today appear here.</p>
 <div class="grid">
-<div class="card"><h3>What it does</h3><p>Chats with you, answers questions, helps with research and keeps your files in a personal Library.</p></div>
-<div class="card"><h3>Who it serves</h3><p>Individuals and teams who want an assistant that helps with everyday digital work.</p></div>
-<div class="card"><h3>How you stay in control</h3><p>You decide what OCADE can access. Actions that touch your devices are being built around explicit permission, stopping and human takeover.</p></div>
-</div>
-<p class="note">Status today: the OCADE web app is live for AI chat (online, offline and research modes) and a personal Library. Planning, multi-agent coordination and device control are in development and are not yet offered to the public.</p>
-</div></section>
-
-<section id="capabilities"><div class="wrap">
-<p class="eyebrow">Capabilities</p><h2>What is available, and what is not yet.</h2>
-<div class="grid">
-<div class="card"><span class="tag on">Available</span><h3>AI conversations</h3><p>Chat with OCADE in the web app.</p></div>
-<div class="card"><span class="tag on">Available</span><h3>Library</h3><p>Keep your files in one place and chat with them.</p></div>
-<div class="card"><span class="tag">In development</span><h3>Intelligent planning</h3><p>Break a goal into steps and carry them out.</p></div>
-<div class="card"><span class="tag">In development</span><h3>Multi-agent coordination</h3><p>Several agents working on one task together.</p></div>
-<div class="card"><span class="tag">In development</span><h3>Computer interaction</h3><p>Act on your PC through a companion app, with your approval at every step.</p></div>
-<div class="card"><span class="tag">Planned</span><h3>Business and creative workflows</h3><p>Document, spreadsheet and research workflows.</p></div>
+<div class="card tilt"><span class="tag on">Live</span><h3>OCADE web app</h3><p>Chat with OCADE online, offline or in research mode at ocade.in.</p></div>
+<div class="card tilt"><span class="tag on">Live</span><h3>Personal Library</h3><p>Keep your files in one private place and work with them in chat.</p></div>
+<div class="card tilt"><span class="tag on">Live</span><h3>Account and privacy controls</h3><p>Sign-in, per-account data isolation and usage tracking.</p></div>
 </div>
 </div></section>
 
-<section id="technology"><div class="wrap">
-<p class="eyebrow">Technology</p><h2>Intent in, action out.</h2>
-<p class="lead">You state a goal. OCADE interprets it, uses the tools you permit, reports what it did and lets you stop it. We publish only what exists and verify it before we claim it.</p>
-<ul class="plain"><li>Model-agnostic chat with online and offline modes.</li><li>Permissioned tools rather than unrestricted access.</li><li>Our proprietary architecture remains confidential.</li></ul>
+<section id="planned"><div class="wrap">
+<p class="eyebrow">Roadmap</p><h2>What is planned.</h2>
+<p class="lead">In development or on the roadmap. None of this is available to the public yet.</p>
+<div class="grid">
+<div class="card tilt"><span class="tag">In development</span><h3>Planning and multi-agent work</h3><p>Breaking a goal into steps, with several agents cooperating on it.</p></div>
+<div class="card tilt"><span class="tag">In development</span><h3>PC companion</h3><p>Act on your own computer, only with your approval, with instant stop and takeover.</p></div>
+<div class="card tilt"><span class="tag">Planned</span><h3>Proprietary models</h3><p>Our own models and training research.</p></div>
+<div class="card tilt"><span class="tag">Planned</span><h3>Science, engineering, robotics</h3><p>Discovery, simulation, manufacturing and laboratory automation, under human control.</p></div>
+</div>
 </div></section>
 
 <section id="research"><div class="wrap">
-<p class="eyebrow">Research</p><h2>The future of intelligence.</h2>
-<p class="lead">A shared vocabulary for where AI is going. These are definitions, not claims of achievement.</p>
+<p class="eyebrow">The goal</p><h2>AGI, ASI and AGSI.</h2>
+<p class="lead">Definitions, not claims of achievement.</p>
 <ol class="road">
-<li class="now"><strong>AI: Artificial Intelligence</strong><p>Systems that perform cognitive tasks such as understanding language, recognising patterns, reasoning and generating content. OCADE operates here today.</p></li>
-<li><strong>AI Agents</strong><p>Systems that plan and carry out tasks using tools, software and feedback, within defined permissions.</p></li>
+<li class="now"><strong>Where we are</strong><p>OCADE helps people with everyday digital work today. It is not AGI.</p></li>
 <li><strong>AGI: Artificial General Intelligence</strong><p>A proposed form of intelligence able to learn, reason, adapt and transfer knowledge across a broad range of intellectual tasks at roughly human-level general capability.</p></li>
 <li><strong>ASI: Artificial Superintelligence</strong><p>A hypothetical form of intelligence that substantially exceeds human cognitive ability across a broad range of important domains.</p></li>
 <li><strong>AGSI: Artificial General Superintelligence</strong><p>CARCC's proposed research term for broadly general, superhuman intelligence that transfers knowledge and solves unfamiliar problems across domains.</p></li>
 </ol>
 <p class="note">AGSI is CARCC's own proposed terminology, not a standardised scientific category. CARCC has not achieved AGI, ASI or AGSI.</p>
-<div class="grid">
-<div class="card"><h3>Research challenges</h3><p>Reliable reasoning, long-horizon planning, learning from few examples and robust generalisation.</p></div>
-<div class="card"><h3>Evaluation</h3><p>Independent, reproducible benchmarks published with methods, not marketing numbers.</p></div>
-<div class="card"><h3>Safety</h3><p>Human oversight, permissioned tools, immediate stop and clear activity records come first.</p></div>
-</div>
 </div></section>
 
-<section id="vision"><div class="wrap">
-<p class="eyebrow">Vision</p><h2>Long-term ambitions.</h2>
-<p class="lead">These are research and development objectives, not products you can use today.</p>
+<section id="discover"><div class="wrap">
+<p class="eyebrow">Discover</p><h2>Discover the knowledge behind it.</h2>
+<p class="lead">What would general intelligence need, and how would anyone know it was real?</p>
 <div class="grid">
-<div class="card"><h3>AI research</h3><p>Advanced AI research, proprietary models and multi-agent intelligence.</p></div>
-<div class="card"><h3>Science and engineering</h3><p>Scientific discovery, engineering, simulation and intelligent software development.</p></div>
-<div class="card"><h3>Physical world</h3><p>Robotics, manufacturing and research laboratories.</p></div>
-<div class="card"><h3>Human-controlled automation</h3><p>Automation that people can direct, inspect and stop.</p></div>
+<div class="card tilt"><h3>Capabilities</h3><p>Learning from few examples, reliable long-horizon reasoning, transferring skill to unfamiliar problems.</p></div>
+<div class="card tilt"><h3>Challenges</h3><p>Robust generalisation, honest self-knowledge, efficient learning and sustained planning.</p></div>
+<div class="card tilt"><h3>Evaluation</h3><p>Independent, reproducible tests published with their methods.</p></div>
+<div class="card tilt"><h3>Safety</h3><p>Human oversight, permissioned tools, immediate stop and open activity records.</p></div>
 </div>
+<p style="margin-top:28px"><a class="link" href="#investors">Want the full research story? Register your interest below.</a></p>
 </div></section>
 
 <section id="trust"><div class="wrap">
 <p class="eyebrow">Trust and control</p><h2>Control stays with you.</h2>
-<p class="lead">Principles guiding what we build. We list a safeguard as live only after we have verified it.</p>
-<ul class="plain"><li>Permissions you grant and can withdraw.</li><li>Explicit device authorisation before any device action.</li><li>Immediate stop and human takeover for device tasks.</li><li>Per-account data isolation and a visible activity history.</li></ul>
-<p class="note">Device authorisation, stop and takeover are part of the in-development device companion and are not yet publicly available.</p>
+<ul class="plain"><li>Permissions you grant and can withdraw.</li><li>Per-account data isolation.</li><li>Explicit device authorisation before any device action (in development).</li><li>Immediate stop and human takeover for device tasks (in development).</li></ul>
 <p><a class="link" href="/privacy">Privacy Policy</a> · <a class="link" href="/terms">Terms of Service</a></p>
 </div></section>
 
 <section id="investors"><div class="wrap">
-<p class="eyebrow">Investors</p><h2>Invest in the future of intelligence.</h2>
-<p class="lead">CARCC is seeking conversations with early-stage investors, strategic partners and research collaborators who share our ambition to advance intelligent systems, autonomous software and long-term AI research.</p>
+<p class="eyebrow">Invest</p><h2>Help India build general intelligence.</h2>
+<p class="lead">If you believe in this, and you want India to be the place AGI is built, fill in the form. CARCC will get back to you personally with the full story, the pitch deck and the files you need.</p>
 <div class="grid">
-<div class="card"><h3>Mission</h3><p>Turn human intent into trustworthy digital action, and pursue general intelligence responsibly.</p></div>
-<div class="card"><h3>Product</h3><p>OCADE: an AI assistant for individuals and teams, live in early form today.</p></div>
-<div class="card"><h3>Direction</h3><p>Planning, multi-agent coordination and permissioned computer interaction.</p></div>
+<div class="card tilt"><h3>Mission</h3><p>Pursue AGI, ASI and AGSI responsibly, from India.</p></div>
+<div class="card tilt"><h3>Proof so far</h3><p>A live product with real accounts, chat and a Library.</p></div>
+<div class="card tilt"><h3>Next</h3><p>Planning, multi-agent work, the PC companion and our own models.</p></div>
 </div>
 <form class="card" id="invest" style="margin-top:32px;max-width:560px" novalidate>
 <h3>Register your interest</h3>
-<p style="margin-bottom:16px">Share your email and CARCC will contact you about investment or a strategic partnership. No promise of returns is made, and your address is used only for this enquiry.</p>
+<p style="margin-bottom:16px">Enter your email. We will reply with the pitch deck and materials. No promise of returns is made, and your address is used only for this enquiry.</p>
 <label for="inv-email" style="display:block;color:var(--text);margin-bottom:8px">Email address</label>
 <input id="inv-email" name="email" type="email" autocomplete="email" required maxlength="254" style="width:100%;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--mute);background:var(--bg);color:var(--text);font-size:16px">
 <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0">
@@ -166,8 +161,8 @@ footer a{display:block;text-decoration:none;padding:6px 0}footer a:hover{color:v
 </div></section>
 
 <section id="about"><div class="wrap">
-<p class="eyebrow">About CARCC</p><h2>A research company building OCADE.</h2>
-<p class="lead">CARCC builds AI systems and researches the path toward general intelligence. OCADE is our first product.</p>
+<p class="eyebrow">About CARCC</p><h2>A research company, built in India.</h2>
+<p class="lead">CARCC researches the path toward general intelligence. OCADE is our first product.</p>
 <div class="cta"><a class="btn primary" href="/enter">Continue with OCADE</a></div>
 </div></section>
 
@@ -177,22 +172,51 @@ footer a{display:block;text-decoration:none;padding:6px 0}footer a:hover{color:v
 </div></section>
 </main>
 <footer><div class="wrap"><div class="cols">
-<div><h4>OCADE</h4><a href="#product">Product</a><a href="#technology">Technology</a></div>
-<div><h4>CARCC</h4><a href="#research">Research</a><a href="#investors">Investors</a><a href="#about">About</a></div>
+<div><h4>OCADE</h4><a href="#built">What we built</a><a href="#planned">What is next</a></div>
+<div><h4>CARCC</h4><a href="#research">Research</a><a href="#investors">Invest</a><a href="#about">About</a></div>
 <div><h4>Legal</h4><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="/.well-known/security.txt">Security</a></div>
 </div><p style="margin-top:32px">© 2026 CARCC. OCADE is a product of CARCC.</p></div></footer>
 <script>
 var b=document.getElementById('menu'),n=document.getElementById('nav');
+function closeNav(){n.classList.remove('open');b.setAttribute('aria-expanded',false)}
 b.addEventListener('click',function(){var o=n.classList.toggle('open');b.setAttribute('aria-expanded',o)});
-n.addEventListener('click',function(e){if(e.target.tagName==='A'){n.classList.remove('open');b.setAttribute('aria-expanded',false)}});
+n.addEventListener('click',function(e){if(e.target.tagName==='A')closeNav()});
 var f=document.getElementById('invest'),m=document.getElementById('inv-msg');
 f.addEventListener('submit',function(e){e.preventDefault();var v=f.email.value.trim();
 if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){m.textContent='Enter a valid email address, for example name@example.com.';f.email.focus();return}
 m.textContent='Sending...';
 fetch('/api/investor-interest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:v,website:f.website.value})})
-.then(function(r){if(!r.ok)throw 0;m.textContent='Thank you. CARCC will be in touch.';f.email.value=''})
+.then(function(r){if(!r.ok)throw 0;m.textContent='Thank you. CARCC will reply with the pitch deck and materials.';f.email.value=''})
 .catch(function(){m.textContent='Could not send. Please try again in a moment.'})});
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){n.classList.remove('open');b.setAttribute('aria-expanded',false)}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeNav()});
+var still=matchMedia('(prefers-reduced-motion:reduce)').matches,fine=matchMedia('(hover:hover) and (pointer:fine)').matches;
+var mx=0,my=0,tx=0,ty=0;
+/* 3D field: rotating icosahedron wireframe inside a star volume, perspective projected, steered by cursor */
+(function(){var c=document.getElementById('fx'),x=c.getContext('2d'),W,H,dpr=Math.min(devicePixelRatio||1,2),t=0;
+var P=1.618,V=[[-1,P,0],[1,P,0],[-1,-P,0],[1,-P,0],[0,-1,P],[0,1,P],[0,-1,-P],[0,1,-P],[P,0,-1],[P,0,1],[-P,0,-1],[-P,0,1]],
+E=[];for(var i=0;i<12;i++)for(var j=i+1;j<12;j++){var d=Math.hypot(V[i][0]-V[j][0],V[i][1]-V[j][1],V[i][2]-V[j][2]);if(Math.abs(d-2)<.01)E.push([i,j])}
+var S=[];for(i=0;i<160;i++)S.push([(Math.random()-.5)*14,(Math.random()-.5)*8,(Math.random()-.5)*10]);
+function size(){var r=c.getBoundingClientRect();W=c.width=r.width*dpr;H=c.height=r.height*dpr}
+function rot(p,a,b){var X=p[0]*Math.cos(a)+p[2]*Math.sin(a),Z=-p[0]*Math.sin(a)+p[2]*Math.cos(a),Y=p[1]*Math.cos(b)-Z*Math.sin(b);Z=p[1]*Math.sin(b)+Z*Math.cos(b);return[X,Y,Z]}
+function pr(p,s,ox){var k=3.4/(3.4+p[2]*.45+3);return[W*(.5+ox)+p[0]*s*k,H*.5+p[1]*s*k,k]}
+function draw(){t+=.004;tx+=(mx-tx)*.05;ty+=(my-ty)*.05;x.clearRect(0,0,W,H);
+var s=Math.min(W,H)*.2*(W<H?1.3:1),ox=W>H*1.1?.22:0,a=t+tx*1.4,bb=.35+ty*.8;
+x.lineWidth=dpr;S.forEach(function(q){var r=rot(q,a*.4,bb*.4),p=pr(r,s*.9,ox);x.fillStyle='rgba(170,178,189,'+(.15+p[2]*.25)+')';x.fillRect(p[0],p[1],dpr*1.4*p[2],dpr*1.4*p[2])});
+var T=V.map(function(v){return pr(rot(v,a,bb),s,ox)});x.strokeStyle='rgba(76,141,255,.55)';x.beginPath();E.forEach(function(e){x.moveTo(T[e[0]][0],T[e[0]][1]);x.lineTo(T[e[1]][0],T[e[1]][1])});x.stroke();
+x.fillStyle='#9ec2ff';T.forEach(function(p){x.beginPath();x.arc(p[0],p[1],3*dpr*p[2],0,7);x.fill()});
+if(!still)requestAnimationFrame(draw)}
+size();addEventListener('resize',function(){size();if(still)draw()});draw();
+if(!still)addEventListener('pointermove',function(e){var r=c.getBoundingClientRect();mx=(e.clientX-r.left)/r.width-.5;my=(e.clientY-r.top)/r.height-.5},{passive:true});
+})();
+/* cursor ring + 3D card tilt (fine pointers, motion allowed) */
+if(fine&&!still){var cur=document.getElementById('cur'),cx=0,cy=0,px=0,py=0;
+addEventListener('pointermove',function(e){px=e.clientX;py=e.clientY;cur.classList.add('on');
+var el=e.target.closest&&e.target.closest('a,button,input');cur.classList.toggle('big',!!el)},{passive:true});
+document.addEventListener('pointerleave',function(){cur.classList.remove('on')});
+(function loop(){cx+=(px-cx)*.2;cy+=(py-cy)*.2;cur.style.transform='translate('+cx+'px,'+cy+'px)';requestAnimationFrame(loop)})();
+document.querySelectorAll('.tilt').forEach(function(el){
+el.addEventListener('pointermove',function(e){var r=el.getBoundingClientRect(),u=(e.clientX-r.left)/r.width-.5,v=(e.clientY-r.top)/r.height-.5;el.style.transform='perspective(700px) rotateY('+u*10+'deg) rotateX('+-v*10+'deg) translateZ(6px)'});
+el.addEventListener('pointerleave',function(){el.style.transform=''})})}
 </script>
 </body>
 </html>
