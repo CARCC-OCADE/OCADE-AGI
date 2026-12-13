@@ -23,7 +23,7 @@ class _HungMcp:
 
     async def call_tool(self, name, args):
         try:
-            await asyncio.sleep(60)
+            await asyncio.Event().wait()  # never set: the reply never arrives
         except asyncio.CancelledError:
             self.cancelled = True
             raise
