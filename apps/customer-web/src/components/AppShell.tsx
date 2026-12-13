@@ -12,6 +12,7 @@ import { LibraryBig, Menu, MessageSquare, SquarePen } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import { cn } from "../lib/cn";
 import { useSession } from "../lib/auth/session";
+import { signOutHere } from "../lib/auth/sign-out";
 
 const DESTINATIONS = [
   { to: "/", label: "Chat", icon: MessageSquare },
@@ -158,7 +159,7 @@ function AccountRow() {
   const initial = name.trim().charAt(0).toUpperCase() || "O";
   return (
     <div className="shrink-0 border-t border-border/60 p-2">
-      <div className="flex items-center gap-3 rounded-lg px-2.5 py-2">
+      <Link to="/account" className="flex items-center gap-3 rounded-lg px-2.5 py-2 transition-colors hover:bg-accent">
         <span
           className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-medium text-foreground"
           aria-hidden
@@ -166,7 +167,14 @@ function AccountRow() {
           {initial}
         </span>
         <span className="min-w-0 truncate text-sm text-foreground">{name}</span>
-      </div>
+      </Link>
+      <button
+        type="button"
+        onClick={() => void signOutHere()}
+        className="flex h-9 w-full items-center rounded-lg px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      >
+        Sign out
+      </button>
     </div>
   );
 }

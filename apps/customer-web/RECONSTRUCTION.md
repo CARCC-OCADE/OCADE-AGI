@@ -39,6 +39,7 @@ Route tree from `_ssr/router-CbuqDVNT.mjs` and the manifest `_tanstack-start-man
 | `/auth/callback` | Reconstructed | src/routes/auth.callback.tsx |
 | `/auth/challenge` | Partly reconstructed | src/routes/auth.challenge.tsx (TOTP only) |
 | `/auth/verify` | Reconstructed | src/routes/auth.verify.tsx |
+| `/_authenticated/account` | Written, not reconstructed | src/routes/_authenticated/account.tsx (sign out and account deletion request; no bundle source) |
 | `/agent/$file` | Not reconstructed | Device Agent download (R2 binding OCADE_MODELS) |
 | `/api/jarvis/continue` | Not reconstructed | JARVIS API route |
 | `/api/jarvis/device` | Not reconstructed | JARVIS API route |
@@ -214,6 +215,18 @@ Run from `apps/customer-web/`. Dependencies were installed with `npm install --n
   The only matches are the key-format prefixes used to detect new-style keys in `client.ts` and
   `session-guard.ts`.
 - Not run: `wrangler dev`, runtime tests against Supabase, and a browser check.
+
+## Added after the reconstruction
+
+- Sign out: a button under the account row in `src/components/AppShell.tsx`, using
+  `src/lib/auth/sign-out.ts` (local scope, then `/auth`).
+- Account deletion request: `src/routes/_authenticated/account.tsx` and
+  `src/lib/account/account.functions.ts`. The server function calls the RPC
+  `ocade_request_account_deletion` through `requireSession`. **The RPC is not defined in this
+  repository, and no migration for it exists.** Until it is deployed, the request fails and the page
+  shows the error the server returns.
+- Sign-in still offers Google and an email code only. "Use a password instead" is Supabase's email
+  provider, not a third provider.
 
 ## Known gaps and caveats
 
