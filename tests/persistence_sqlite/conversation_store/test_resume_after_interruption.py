@@ -57,7 +57,7 @@ def test_committed_rows_reload_in_order_after_abrupt_stop(interrupted, db_path):
     assert [r["role"] for r in rows] == ["user", "assistant", "tool", "user", "assistant"]
     assert [r["id"] for r in rows] == sorted(r["id"] for r in rows)
 
-    model, display = get_resume_conversations(resumed, SESSION)
+    _model, display = get_resume_conversations(resumed, SESSION)
     assert [m["content"] for m in display if m["role"] == "user"] == ["first ask", "second ask"]
     assert len(display) == len(rows), "the transcript shown on resume keeps every committed row"
 
