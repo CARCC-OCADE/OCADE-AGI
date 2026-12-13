@@ -3,7 +3,7 @@ import { atom, computed } from 'nanostores'
 import type { DesktopBootProgress, UpdateHoldWire } from '@/global'
 import { translateNow } from '@/i18n'
 import { bootReadyCopy, bootStepCopy } from '@/lib/boot-copy'
-import { WEBAPP_LAUNCH_REQUIRED } from '@/lib/browser-launch-session'
+import { WEBAPP_GATEWAY_UNREACHABLE, WEBAPP_LAUNCH_REQUIRED } from '@/lib/browser-launch-session'
 
 export interface DesktopBootState extends DesktopBootProgress {
   visible: boolean
@@ -65,6 +65,16 @@ export function markDesktopBootSessionsLoaded() {
 
 /** A Webapp tab whose sign-in ended: the sign-in view covers it until it signs in again. */
 export const $webappSignedOut = computed($desktopBoot, boot => Boolean(boot.error?.includes(WEBAPP_LAUNCH_REQUIRED)))
+
+/** A Webapp tab with no OCADE behind its origin: the connect view covers it until one answers. */
+export const $webappGatewayUnreachable = computed($desktopBoot, boot => boot.error === WEBAPP_GATEWAY_UNREACHABLE)
+
+/** Boot has not reached a live gateway yet (still starting, or failed). */
+export function desktopBootUnsettled(): boolean {
+  const boot = $desktopBoot.get()
+
+  return boot.running || Boolean(boot.error)
+}
 
 function clampProgress(value: number) {
   if (!Number.isFinite(value)) {

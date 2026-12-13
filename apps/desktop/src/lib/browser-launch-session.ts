@@ -2,6 +2,10 @@ import { GatewayReauthRequiredError } from '@ocade/shared'
 
 export const WEBAPP_LAUNCH_REQUIRED = 'Run ocade webapp on this computer to sign this browser in.'
 
+/** The page that served this tab has no OCADE behind it (a static host, or a stopped webapp). Boot
+ * fails with this once its retries run out, and the startup overlay shows the connect view. */
+export const WEBAPP_GATEWAY_UNREACHABLE = 'OCADE is not reachable from this page.'
+
 /**
  * This tab holds no credential the gateway accepts, and only a new launch link signs it in. The
  * reconnect loop stops on this error and the startup overlay shows the Webapp sign-in view.

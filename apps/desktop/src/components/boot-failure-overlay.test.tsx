@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { en } from '@/i18n/en'
-import { WEBAPP_LAUNCH_REQUIRED } from '@/lib/browser-launch-session'
+import { WEBAPP_GATEWAY_UNREACHABLE, WEBAPP_LAUNCH_REQUIRED } from '@/lib/browser-launch-session'
 import { $desktopBoot } from '@/store/boot'
 import { $notifications } from '@/store/notifications'
 import { $desktopOnboarding } from '@/store/onboarding'
@@ -319,6 +319,27 @@ describe('BootFailureOverlay', () => {
     } finally {
       restore()
     }
+  })
+
+  it('shows the connect steps, not recovery, when no OCADE answers behind the Webapp', async () => {
+    $desktopBoot.set({
+      error: WEBAPP_GATEWAY_UNREACHABLE,
+      fakeMode: false,
+      message: 'boot failed',
+      phase: 'renderer.error',
+      progress: 40,
+      running: false,
+      timestamp: Date.now(),
+      visible: true
+    })
+
+    render(<StartupOverlay />)
+    expect(await screen.findByText(en.boot.failure.offlineTitle)).toBeTruthy()
+    expect(screen.getByText('ocade webapp')).toBeTruthy()
+    expect(screen.getByRole('button', { name: en.boot.failure.offlineRetry })).toBeTruthy()
+    expect(screen.queryByText(en.boot.failure.title)).toBeNull()
+    expect(screen.queryByRole('button', { name: /logs/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /close/i })).toBeNull()
   })
 
   it('shows the recovery steps for any other startup failure', async () => {

@@ -42,23 +42,33 @@ export const enBoot = {
     // Plain causes for a local backend boot failure (`classifyBootFailure`);
     // the raw output stays behind "Show recent logs".
     causes: {
-      exitedEarly: "OCADE' background service stopped right after starting.",
-      timedOut: "OCADE' background service didn't answer in time.",
+      exitedEarly: "OCADE's background service stopped right after starting.",
+      timedOut: "OCADE's background service didn't answer in time.",
       permission: "OCADE couldn't write to its data folder (permission problem).",
       diskFull: 'The disk is full, so OCADE could not start.',
       portInUse: 'Another program is using the network port OCADE needs.',
-      installMissing: "Part of OCADE' installation is missing. Choose Repair install to put it back."
+      installMissing: "Part of OCADE's installation is missing. Choose Repair install to put it back."
     },
     failure: {
       title: "OCADE couldn't start",
       description:
-        "OCADE' background service didn't come up. Try one of the recovery steps below. Nothing here deletes your chats or settings.",
+        "OCADE's background service didn't come up. Try one of the recovery steps below. Nothing here deletes your chats or settings.",
       details: 'Details',
       remoteTitle: 'Remote gateway sign-in required',
       remoteDescription:
         'Your remote gateway session has expired. Sign in again to reconnect. Nothing here deletes your chats or settings.',
       webappTitle: 'Sign in to OCADE',
       webappDescription: 'Run ocade webapp on this computer to sign this browser in.',
+      offlineTitle: 'Connect OCADE to continue',
+      offlineDescription:
+        'This page is the OCADE interface. Your agents, chats and settings live in OCADE on your own computer or server, and it is not reachable from here yet.',
+      offlineStepsLabel: 'Three steps to connect',
+      offlineStepInstall: 'Install OCADE on your computer or server.',
+      offlineStepRun: 'Start the web app there:',
+      offlineStepOpen: 'Open the link it prints. This browser signs in and everything loads.',
+      offlineCopyCommand: 'Copy command',
+      offlineRetry: 'Try again',
+      offlineInstallGuide: 'Installation guide',
       retry: 'Retry',
       repairInstall: 'Repair install',
       useLocalGateway: 'Use local gateway',
@@ -110,7 +120,7 @@ export const enBoot = {
       startAnyway: 'Start anyway…',
       confirmTitle: 'Start OCADE while the update still holds it?',
       confirmBody:
-        "The leftover update process may still be changing OCADE' files. Starting now can load a half-updated install, which may not work until you run the update again. OCADE records this choice in its log and leaves the update marker in place.",
+        "The leftover update process may still be changing OCADE's files. Starting now can load a half-updated install, which may not work until you run the update again. OCADE records this choice in its log and leaves the update marker in place.",
       confirmKeepWaiting: 'Keep waiting',
       confirmStart: 'Start anyway',
       startAnywayRefused: 'What holds the install changed before OCADE could start. Review it and try again.'

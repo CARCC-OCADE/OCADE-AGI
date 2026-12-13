@@ -13,6 +13,7 @@ import {
 import {
   decideBootRetry,
   isRetryableWebappMintError,
+  isWebappGatewayUnreachable,
   WEBAPP_BOOT_RETRY_BASE_DELAY_MS,
   WEBAPP_BOOT_RETRY_CAP_MS,
   WEBAPP_BOOT_RETRY_MAX_ELAPSED_MS
@@ -135,5 +136,21 @@ describe('decideBootRetry', () => {
     })
 
     expect(relayedDecision).toEqual({ retry: false })
+  })
+})
+
+describe('isWebappGatewayUnreachable', () => {
+  const serving = { connectionId: null, registryScoped: false } as const
+
+  it('names an unreachable gateway on the browser-hosted serving connection', () => {
+    document.documentElement.dataset.ocadeDesktopHost = 'browser'
+
+    expect(isWebappGatewayUnreachable(new BrowserApiError(503, 'gateway unavailable'), serving)).toBe(true)
+    expect(isWebappGatewayUnreachable(new BrowserApiError(401, 'Unauthorized'), serving)).toBe(false)
+    expect(isWebappGatewayUnreachable(webappSignInRequired(), serving)).toBe(false)
+  })
+
+  it('leaves native Desktop on its recovery screen', () => {
+    expect(isWebappGatewayUnreachable(new BrowserApiError(503, 'gateway unavailable'), serving)).toBe(false)
   })
 })
