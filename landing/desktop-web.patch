@@ -42,7 +42,7 @@
 -        <GatewayConnectingOverlay />
 +        {import.meta.env.VITE_HOSTED_PREVIEW === 'true' && gatewayState !== 'open' ? (
 +          <div role="status" style={{position:'fixed',bottom:28,left:'50%',transform:'translateX(-50%)',zIndex:35,padding:'6px 12px',borderRadius:8,background:'#22252a',color:'white',fontSize:12,width:'max-content',maxWidth:'88vw'}}>
-+            Desktop preview · Gateway offline · <a style={{textDecoration:'underline'}} href="/?new=true">Open web chat</a>
++            Gateway offline
 +          </div>
 +        ) : <GatewayConnectingOverlay />}
          <StartupOverlay />
