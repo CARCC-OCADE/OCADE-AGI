@@ -243,7 +243,7 @@ class TestIterBackupFiles:
         rel_nested = str(Path("skills/autonomous-ai-agents/ocade/SKILL.md"))
         assert rel_nested in selected
         assert str(Path("models/big.gguf")) not in selected
-        assert not any(s.startswith("ocade") for s in selected)
+        assert not any(Path(s).parts[0] == "ocade" for s in selected)
 
     def test_prunes_browser_use_cli_profiles_at_home_roots_only(self, tmp_path):
         """The Browser Use CLI backend writes ``OCADE_HOME/browser_profiles/`` (underscore) — a
