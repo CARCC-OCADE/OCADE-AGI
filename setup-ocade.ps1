@@ -40,7 +40,13 @@ if (-not $artifact) { throw "no uv artifact for $target" }
 $pyPin = $lock.packages.python
 $pyVersion = if ($pyPin) { ($pyPin.version -split '\+')[0] -replace '^(\d+\.\d+).*', '$1' } else { '3.11' }
 
-$store = if ($env:OCADE_RUNTIME_DIR) { $env:OCADE_RUNTIME_DIR } else { Join-Path $HOME '.ocade/tools' }
+# The Python side's default root on Windows (ocade_constants.get_default_ocade_root):
+# OCADE_HOME when set, else %LOCALAPPDATA%\ocade plus the optional data-dir suffix.
+# ~/.ocade is the POSIX default; using it here would stage uv and seed skills where
+# the app never looks.
+$localAppData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $HOME 'AppData\Local' }
+$ocadeRoot = if ($env:OCADE_HOME) { $env:OCADE_HOME } else { Join-Path $localAppData ('ocade' + $env:OCADE_DATA_DIR_SUFFIX) }
+$store = if ($env:OCADE_RUNTIME_DIR) { $env:OCADE_RUNTIME_DIR } else { Join-Path $ocadeRoot 'tools' }
 $entry = Join-Path $store "uv-$($uvPin.version)-$target"
 $uv = Join-Path $entry 'uv.exe'
 
@@ -52,7 +58,8 @@ if (Test-Path $uv) {
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
         $archive = Join-Path $tmp ([uri]$artifact.url).Segments[-1]
-        Invoke-WebRequest -Uri $artifact.url -OutFile $archive
+        # -UseBasicParsing: Windows PowerShell 5.1 otherwise needs the IE engine.
+        Invoke-WebRequest -Uri $artifact.url -OutFile $archive -UseBasicParsing
         $got = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
         if ($got -ne $artifact.sha256) {
             throw "sha256 mismatch for uv (got $got, pinned $($artifact.sha256))"
@@ -106,28 +113,48 @@ Write-Host 'Tools + dependencies installed (hash-verified via pm + uv.lock)' -Fo
 
 if ($RuntimeOnly) { exit 0 }
 
+# The pm-owned environment. pm creates `.venv`; `venv` is the older name that
+# activate.ps1 also accepts.
+$venvPy = $null
+foreach ($candidate in @((Join-Path $repo '.venv/Scripts/python.exe'), (Join-Path $repo 'venv/Scripts/python.exe'))) {
+    if (Test-Path -LiteralPath $candidate) { $venvPy = $candidate; break }
+}
+
 # ---------------------------------------------------------------------------
-# Environment file
+# Environment file (holds secrets)
 # ---------------------------------------------------------------------------
 $envFile = Join-Path $repo '.env'
+$envTemplate = Join-Path $repo '.env.example'
 if (-not (Test-Path $envFile)) {
-    if (Test-Path (Join-Path $repo '.env.example')) {
-        Copy-Item (Join-Path $repo '.env.example') $envFile
-        Write-Host 'Created .env from template' -ForegroundColor Green
+    if (Test-Path $envTemplate) {
+        if (-not $venvPy) { throw 'no pm environment found; cannot create .env with a protected ACL' }
+        # Created through the shared protected-file helper: the owner-only DACL
+        # exists before the first byte is written, instead of Copy-Item's
+        # inherited checkout ACL. The code string holds no quotes on purpose
+        # (Windows PowerShell 5.1 mangles embedded quotes in native arguments).
+        $copyCode = 'import os, sys; from pathlib import Path; from ocade_platform.private_files import open_private_file; data = Path(sys.argv[1]).read_bytes(); fd = open_private_file(Path(sys.argv[2])); os.write(fd, data); os.close(fd)'
+        Push-Location $repo
+        try {
+            & $venvPy -c $copyCode $envTemplate $envFile
+        } finally {
+            Pop-Location
+        }
+        if ($LASTEXITCODE -ne 0) { throw 'could not create .env with a protected ACL' }
+        Write-Host 'Created .env from template (owner-only permissions)' -ForegroundColor Green
     }
 } else {
     Write-Host '.env exists' -ForegroundColor Green
 }
 
 # ---------------------------------------------------------------------------
-# Seed bundled skills into ~/.ocade/skills/
+# Seed bundled skills into the OCADE home's skills/ directory
 # ---------------------------------------------------------------------------
-$skillsDir = if ($env:OCADE_HOME) { Join-Path $env:OCADE_HOME 'skills' } else { Join-Path $HOME '.ocade/skills' }
+$skillsDir = Join-Path $ocadeRoot 'skills'
 New-Item -ItemType Directory -Force -Path $skillsDir | Out-Null
 $sync = Join-Path $repo 'tools/skills_sync.py'
-$venvPy = Join-Path $repo 'venv/Scripts/python.exe'
-if ((Test-Path $sync) -and (Test-Path $venvPy)) {
-    & $venvPy $sync 2>$null
+if ((Test-Path $sync) -and $venvPy) {
+    & $venvPy $sync
+    if ($LASTEXITCODE -ne 0) { throw 'skills sync failed - see output above.' }
     Write-Host 'Skills synced' -ForegroundColor Green
 }
 

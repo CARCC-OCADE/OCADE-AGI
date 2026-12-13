@@ -18,7 +18,8 @@ try {
     $shell = (Get-Process -Id $PID).Path
     $testArgs = @()
     if ($TestExtras) { $testArgs = @('-TestExtras', $TestExtras) }
-    & $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$repo\setup-ocade.ps1" -RuntimeOnly @testArgs | Out-Host
+    # No execution-policy override: the user's policy governs this child too.
+    & $shell -NoProfile -NonInteractive -File "$repo\setup-ocade.ps1" -RuntimeOnly @testArgs | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'activate: setup failed; shell environment unchanged' }
 } finally {
     foreach ($key in $bootstrapSaved.Keys) {
@@ -33,7 +34,7 @@ foreach ($candidate in @("$repo\.venv\Scripts\python.exe", "$repo\venv\Scripts\p
 }
 if (-not $py) {
     $roots = @($env:OCADE_RUNTIME_DIR, "$repo\..\tools")
-    $homeRoot = if ($env:OCADE_HOME) { $env:OCADE_HOME } else { "$env:LOCALAPPDATA\ocade" }
+    $homeRoot = if ($env:OCADE_HOME) { $env:OCADE_HOME } else { "$env:LOCALAPPDATA\ocade$env:OCADE_DATA_DIR_SUFFIX" }
     $roots += (Join-Path $homeRoot 'tools')
     foreach ($root in $roots) {
         if (-not $root) { continue }
