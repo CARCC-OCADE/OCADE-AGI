@@ -119,6 +119,73 @@ export default {
         "strict-transport-security": "max-age=31536000",
         "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer" } });
     }
+    if (safe && url.pathname === "/home/workspace.js") return new Response(String.raw`
+(()=>{
+const icon=path=>'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
+const cards=[
+['Plan a project','Turn a goal into milestones','M5 21V4m0 1c5-5 9 4 15-1v10c-6 5-10-4-15 1','Build a project plan with milestones, dependencies and a first step for '],
+['Compare options','Weigh costs and trade-offs','M4 20V9h5v11zM15 20V4h5v16z','Compare the following options in a table, including cost, risks and trade-offs: '],
+['Draft an email','Start with a clear first draft','M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4','Draft a concise, professional email to ']];
+function render(){
+for(const b of document.querySelectorAll('main .glass button[aria-pressed]')){
+ if(b.textContent.trim()==='Offline' && b.getAttribute('aria-pressed')==='false') b.hidden=true;
+}
+const h=document.querySelector('main h1'),wrap=h?.parentElement,field=wrap?.querySelector('textarea');
+if(!field||!/^Ask OCADE$/.test(h.textContent.trim())){
+if(!field||!wrap.classList.contains('ow-start')){document.querySelectorAll('.ow-nav,.ow-mark,.ow-cards').forEach(x=>x.remove());document.querySelectorAll('.ow-start').forEach(x=>x.classList.remove('ow-start'))}return}
+if(wrap.classList.contains('ow-start'))return;wrap.classList.add('ow-start');h.textContent='What are we working on?';field.placeholder='Describe a task or ask a question';
+const nav=document.createElement('div');nav.className='ow-nav';nav.innerHTML='<strong>Workspace</strong><a href="/library">Library</a><a href="/home">About OCADE</a>';wrap.append(nav);
+const mark=document.createElement('div');mark.className='ow-mark';mark.innerHTML=icon('M12 2 22 12 12 22 2 12Z M7 12l5-5 5 5-5 5Z')+' OCADE / Work';h.before(mark);
+const row=document.createElement('div');row.className='ow-cards';
+for(const [title,desc,path,prompt] of cards){
+const b=document.createElement('button');b.type='button';b.innerHTML=icon(path)+'<b>'+title+'</b><small>'+desc+'</small>';
+b.onclick=()=>{const value=field.value;Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,value?value+'\n'+prompt:prompt);field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();field.setSelectionRange(field.value.length,field.value.length)};row.append(b)}
+wrap.append(row)}
+let scheduled=false;new MutationObserver(()=>{if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;render()})}}).observe(document.body,{childList:true,subtree:true});render()
+})();
+`, {headers:{"Content-Type":"text/javascript; charset=utf-8","Cache-Control":"no-cache","X-Content-Type-Options":"nosniff"}});
+    if (safe && url.pathname === "/home/workspace.css") return new Response(String.raw`
+body:has(aside[aria-label],aside nav) {--workspace-ink:#eef2fa;--workspace-accent:#a6bcff}
+body>div:has(>aside nav) {background:#0e1015;color:#f2f4fa}
+aside:has(nav){background:#11141b!important;border-color:#272c38!important;color:#e4e8f3;max-height:100dvh;position:sticky;top:0}
+aside a[aria-label="OCADE home"]{display:flex;align-items:center;gap:12px;width:auto;overflow:visible}
+aside a[aria-label="OCADE home"]:after{content:"OCADE";font-size:16px;font-weight:700;letter-spacing:.15em}
+aside:has(nav)>div:first-child{height:76px;padding-left:22px}
+aside nav a{color:#c5ccdb!important;margin-bottom:5px;border-radius:10px}
+aside nav a:hover,aside nav a[aria-current=page]{background:#242b3b!important;color:white!important}
+aside nav a:first-child{background:#cedbff!important;color:#101e42!important;font-weight:600;margin-bottom:20px;padding-left:16px}
+aside .ocade-scroll{border-top:1px solid #292d38;padding-top:20px}
+aside .ocade-scroll button{color:#aab3c5;font-size:13px}
+aside input{background:#191d27!important;color:white!important;border-color:#343a48!important}
+main:has(.ow-start){background:radial-gradient(ellipse at 64% 34%,#1a2440 0%,transparent 52%),#0d1017;color:white;position:relative;color-scheme:dark}
+.ow-start{max-width:800px!important;text-align:left}
+.ow-start h1{font-size:clamp(30px,3.25vw,49px);line-height:1.15;letter-spacing:-.045em;font-weight:550;text-align:left;color:#f5f7fc;margin:16px 0 26px}
+.ow-start>.glass{background:#1b202c!important;border:1px solid #414b61;border-radius:21px;box-shadow:0 18px 50px #0003;padding:21px 19px 15px}
+.ow-start>.glass:focus-within{border-color:#96b4ff;box-shadow:0 0 0 3px #8facff20}
+.ow-start textarea{min-height:80px;font-size:17px;color:#f7f9ff}
+.ow-start textarea::placeholder{color:#acb6c9}
+.ow-start button{color:#c3cbe0}
+.ow-start button[aria-label=Send]{background:#bad0ff;color:#121c33;border-radius:50%}
+.ow-start button[aria-pressed=true]{background:#3a4866;color:white}
+.ow-nav{display:flex;align-items:center;gap:18px;position:absolute;left:4%;right:4%;top:24px;color:#aeb9d1;font-size:13px}
+.ow-nav strong{margin-right:auto;color:#e2e8f9;font-weight:550}
+.ow-nav a:hover{text-decoration:underline}
+.ow-mark{display:flex;align-items:center;gap:14px;color:#b0c6ff;font:600 11px/1.3 system-ui;letter-spacing:.18em;text-transform:uppercase}
+.ow-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px}
+.ow-cards button{text-align:left;padding:17px;background:#161b26;border:1px solid #2a3242;border-radius:15px;transition:background .18s}
+.ow-cards button:hover,.ow-cards button:focus-visible{background:#222c42;border-color:#627bab}
+.ow-cards b,.ow-cards small{display:block}
+.ow-cards b{font-size:15px;font-weight:550;color:#f0f3fc;margin:14px 0 5px}
+.ow-cards small{color:#a9b5cc;font-size:13px;line-height:1.5}
+.ow-cards svg{color:#a6bfff}
+@media(max-width:767px){.ow-nav{display:none}.ow-cards{grid-template-columns:1fr;gap:8px}.ow-cards button{display:flex;align-items:center;gap:12px;padding:13px}.ow-cards b{margin:0}.ow-cards small{display:none}.ow-start>.glass{padding:14px 10px}.ow-start textarea{min-height:58px}}
+@media(max-height:700px){.ow-nav{display:none}.ow-cards small{display:none}.ow-start{padding:18px 0}.ow-start textarea{min-height:42px}}
+main div:has(>.ow-start){padding-bottom:3vh;overflow:auto}
+@media(max-height:560px){main div:has(>.ow-start){justify-content:flex-start}}
+main .glass button[hidden]{display:none!important}
+aside nav a:first-child svg{color:#1d305b}
+
+`, {headers:{"Content-Type":"text/css; charset=utf-8","Cache-Control":"no-cache","X-Content-Type-Options":"nosniff"}});
     if (safe && url.pathname === "/enter") {
       return new Response(null, {
         status: 302,
@@ -131,6 +198,13 @@ export default {
       if (url.pathname === "/") res.headers.set("vary", "cookie");
       return res;
     }
-    return env.APP.fetch(req);
+    const response = await env.APP.fetch(req);
+    if (req.method !== "GET" || url.pathname !== "/" || response.status !== 200 || !response.headers.get("content-type")?.includes("text/html")) return response;
+    const view = new HTMLRewriter().on("head", {element(el) {
+      el.append('<link rel="stylesheet" href="/home/workspace.css"><script defer src="/home/workspace.js"></script>', {html:true});
+    }}).transform(response);
+    view.headers.set("Cache-Control","private, no-store");
+    view.headers.delete("etag");
+    return view;
   },
 };
