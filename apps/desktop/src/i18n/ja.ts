@@ -946,6 +946,7 @@ export const jaOverrides = {
       emptyTitle: '設定項目がありません',
       emptyDesc: 'このセクションには調整できる設定がありません。',
       failedLoad: '設定の読み込みに失敗しました',
+      failedLoadHint: 'OCADE から応答がありません。起動していることを確認してから、もう一度お試しください。',
       autosaveFailed: '自動保存に失敗しました',
       imported: '設定をインポートしました',
       invalidJson: '設定 JSON が無効です',

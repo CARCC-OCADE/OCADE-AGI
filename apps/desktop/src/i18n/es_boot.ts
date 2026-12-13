@@ -48,6 +48,15 @@ export const esBoot = {
       installMissing: 'Falta parte de la instalación de OCADE. Elige Reparar instalación para restaurarla.'
     },
     failure: {
+      offlineTitle: 'Conecta OCADE para continuar',
+      offlineDescription: 'Esta página es la interfaz de OCADE. Tus agentes, chats y ajustes están en OCADE en tu propio equipo o servidor, y todavía no se puede acceder desde aquí.',
+      offlineStepsLabel: 'Tres pasos para conectar',
+      offlineStepInstall: 'Instala OCADE en tu equipo o servidor.',
+      offlineStepRun: 'Inicia allí la aplicación web:',
+      offlineStepOpen: 'Abre el enlace que muestra. Este navegador inicia sesión y todo se carga.',
+      offlineCopyCommand: 'Copiar comando',
+      offlineRetry: 'Reintentar',
+      offlineInstallGuide: 'Guía de instalación',
       title: 'OCADE no pudo iniciarse',
       description:
         'El servicio en segundo plano de OCADE no arrancó. Prueba uno de los pasos de recuperación de abajo. Nada de esto elimina tus chats ni tus ajustes.',

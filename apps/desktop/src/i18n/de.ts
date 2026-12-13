@@ -1548,6 +1548,7 @@ export const deOverrides = {
       emptyTitle: 'Nichts zu konfigurieren',
       emptyDesc: 'Dieser Bereich hat keine einstellbaren Optionen.',
       failedLoad: 'Einstellungen konnten nicht geladen werden',
+      failedLoadHint: 'OCADE hat nicht geantwortet. Prüfe, ob es läuft, und versuche es dann erneut.',
       autosaveFailed: 'Autospeichern fehlgeschlagen',
       imported: 'Konfiguration importiert',
       invalidJson: 'Ungültige Konfigurations-JSON',

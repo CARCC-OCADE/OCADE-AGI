@@ -34,6 +34,15 @@ export const arBoot = {
       ipcBridgeUnavailable: 'جسر IPC لسطح المكتب غير متاح.'
     },
     failure: {
+      offlineTitle: 'اربط OCADE للمتابعة',
+      offlineDescription: 'هذه الصفحة هي واجهة OCADE. وكلاؤك ومحادثاتك وإعداداتك موجودة في OCADE على جهازك أو خادمك، ولا يمكن الوصول إليه من هنا بعد.',
+      offlineStepsLabel: 'ثلاث خطوات للاتصال',
+      offlineStepInstall: 'ثبّت OCADE على جهازك أو خادمك.',
+      offlineStepRun: 'شغّل تطبيق الويب هناك:',
+      offlineStepOpen: 'افتح الرابط الذي يطبعه. يسجّل هذا المتصفح الدخول ويُحمَّل كل شيء.',
+      offlineCopyCommand: 'نسخ الأمر',
+      offlineRetry: 'حاول مرة أخرى',
+      offlineInstallGuide: 'دليل التثبيت',
       title: 'تعذر تشغيل OCADE',
       description: 'لم تعمل البوابة الخلفية. جرب إحدى خطوات الاسترداد أدناه. لن يحذف ذلك محادثاتك أو إعداداتك.',
       remoteTitle: 'تسجيل الدخول للبوابة البعيدة مطلوب',

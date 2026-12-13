@@ -1552,6 +1552,7 @@ export const esOverrides = {
       emptyTitle: 'Nada que configurar',
       emptyDesc: 'Esta sección no tiene ajustes configurables.',
       failedLoad: 'No se pudo cargar la configuración',
+      failedLoadHint: 'OCADE no respondió. Comprueba que se está ejecutando y vuelve a intentarlo.',
       autosaveFailed: 'Falló el autoguardado',
       imported: 'Configuración importada',
       invalidJson: 'JSON de configuración no válido',
