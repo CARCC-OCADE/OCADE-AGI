@@ -375,8 +375,8 @@ def _archive_commit(zip_path: str) -> Optional[str]:
 
 
 def _extracted_root(tmp_dir: str, branch: str) -> str:
-    """GitHub ZIPs extract to ``ocade-agent-<branch>/``; fall back to the first non-``__MACOSX`` dir."""
-    extracted = os.path.join(tmp_dir, f"ocade-agent-{branch}")
+    """GitHub ZIPs extract to ``OCADE-AGI-<branch>/``; fall back to the first non-``__MACOSX`` dir."""
+    extracted = os.path.join(tmp_dir, f"OCADE-AGI-{branch}")
     if not os.path.isdir(extracted):
         for d in os.listdir(tmp_dir):
             candidate = os.path.join(tmp_dir, d)
@@ -577,7 +577,7 @@ def _download_and_swap_zip(branch: str, zip_url: str, target_sha: str | None = N
     tmp_dir = tempfile.mkdtemp(prefix="ocade-update-")
     downloaded = False
     try:
-        zip_path = os.path.join(tmp_dir, f"ocade-agent-{branch}.zip")
+        zip_path = os.path.join(tmp_dir, f"OCADE-AGI-{branch}.zip")
         urlretrieve(zip_url, zip_path)
         downloaded = True
         print("→ Extracting...")
