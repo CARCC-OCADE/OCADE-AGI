@@ -471,13 +471,13 @@ export async function setupDeadBackend(options: DeadBackendOptions = {}): Promis
  */
 function resolvePackagedBinaryPath(): string {
   if (process.platform === 'win32') {
-    return path.join(RELEASE_ROOT, 'win-unpacked', 'Ocade.exe')
+    return path.join(RELEASE_ROOT, 'win-unpacked', 'OCADE.exe')
   }
 
   if (process.platform === 'darwin') {
     const arch = process.arch === 'arm64' ? 'arm64' : 'x64'
 
-    return path.join(RELEASE_ROOT, `mac-${arch}`, 'Ocade.app', 'Contents', 'MacOS', 'OCADE')
+    return path.join(RELEASE_ROOT, `mac-${arch}`, 'OCADE.app', 'Contents', 'MacOS', 'OCADE')
   }
 
   return path.join(RELEASE_ROOT, 'linux-unpacked', 'ocade')
