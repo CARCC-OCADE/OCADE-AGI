@@ -12,9 +12,10 @@ deploy)
     -F "metadata=$meta;type=application/json" \
     -F "worker.mjs=@worker.mjs;type=application/javascript+module" \
     -F "page.html=@page.html;type=text/plain" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d['success'],d['errors'])"
-  for p in "ocade.in/" "ocade.in/home" "ocade.in/enter" "ocade.in/.well-known/security.txt" "www.ocade.in/"; do
-    curl -fsS -X POST "$H/zones/$Z/workers/routes" -H 'content-type: application/json' \
-      -d "{\"pattern\":\"$p\",\"script\":\"ocade-landing\"}" | python3 -c "import sys,json;d=json.load(sys.stdin);print('$p',d['success'])"
+  for p in "ocade.in/" "ocade.in/home" "ocade.in/enter" "ocade.in/api/investor-interest" "ocade.in/investor-leads" "ocade.in/.well-known/security.txt" "www.ocade.in/"; do
+    # 409 = route already exists (idempotent redeploy)
+    curl -sS -X POST "$H/zones/$Z/workers/routes" -H 'content-type: application/json' \
+      -d "{\"pattern\":\"$p\",\"script\":\"ocade-landing\"}" | python3 -c "import sys,json;d=json.load(sys.stdin);print('$p',d['success'] or d['errors'][0]['code'])"
   done ;;
 rollback)
   curl -fsS "$H/zones/$Z/workers/routes" | python3 -c "

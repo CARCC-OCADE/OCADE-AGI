@@ -10,6 +10,39 @@ Canonical: https://ocade.in/.well-known/security.txt
 Expires: 2027-12-13T00:00:00.000Z
 `;
 
+const SUPABASE = "https://sazhgaisyhkdbrooycdv.supabase.co";
+const ANON = "sb_publishable_uFxUZNEZWZIWMB1T8CxXZQ_tyfgnkd9"; // public by design; RLS enforces access
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+const LEADS_PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Investor leads — OCADE</title>
+<style>body{background:#0b0d10;color:#f2f4f7;font:16px system-ui,sans-serif;margin:0;padding:32px}table{border-collapse:collapse;width:100%;max-width:720px}td,th{border-bottom:1px solid #252a32;padding:10px;text-align:left}button{min-height:36px;cursor:pointer}</style></head>
+<body><h1>Investor leads</h1><p id="s" role="status">Loading…</p><table id="t" hidden><thead><tr><th>Email</th><th>Received</th><th></th></tr></thead><tbody></tbody></table>
+<script>
+var K="sb-sazhgaisyhkdbrooycdv-auth-token",s=document.getElementById("s"),t=document.getElementById("t");
+function tok(){try{var v=JSON.parse(localStorage.getItem(K));return v&&v.access_token}catch(e){return null}}
+function h(){return{apikey:"${ANON}",authorization:"Bearer "+tok()}}
+function load(){if(!tok()){s.textContent="Sign in to OCADE with the owner account first, then reopen this page.";return}
+fetch("${SUPABASE}/rest/v1/investor_leads?select=id,email,created_at&order=created_at.desc",{headers:h()}).then(function(r){return r.ok?r.json():Promise.reject()}).then(function(rows){
+t.hidden=false;var b=t.tBodies[0];b.textContent="";s.textContent=rows.length?rows.length+" lead(s)":"No leads yet (or this account is not the owner).";
+rows.forEach(function(x){var r=b.insertRow();r.insertCell().textContent=x.email;r.insertCell().textContent=new Date(x.created_at).toLocaleString();var d=document.createElement("button");d.textContent="Delete";d.onclick=function(){fetch("${SUPABASE}/rest/v1/investor_leads?id=eq."+x.id,{method:"DELETE",headers:h()}).then(load)};r.insertCell().appendChild(d)})}).catch(function(){s.textContent="Could not load. Session expired or not the owner."})}
+load();
+</script></body></html>`;
+
+async function investorInterest(req) {
+  let body;
+  try { body = await req.json(); } catch { return new Response(null, { status: 400 }); }
+  if (body.website) return new Response(null, { status: 204 }); // honeypot
+  const email = typeof body.email === "string" ? body.email.trim() : "";
+  if (email.length > 254 || !EMAIL_RE.test(email)) return new Response(null, { status: 400 });
+  const r = await fetch(`${SUPABASE}/rest/v1/investor_leads`, {
+    method: "POST",
+    headers: { apikey: ANON, authorization: `Bearer ${ANON}`, "content-type": "application/json", prefer: "return=minimal" },
+    body: JSON.stringify({ email }),
+  });
+  // 409: address already registered; still a success for the visitor
+  return new Response(null, { status: r.ok || r.status === 409 ? 204 : 502 });
+}
+
 const script = /<script>([\s\S]*?)<\/script>/.exec(page)[1];
 
 async function sha256b64(text) {
@@ -46,6 +79,13 @@ export default {
     }
     if (safe && url.pathname === "/.well-known/security.txt") {
       return new Response(SECURITY_TXT, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" } });
+    }
+    if (req.method === "POST" && url.pathname === "/api/investor-interest") return investorInterest(req);
+    if (safe && url.pathname === "/investor-leads") {
+      return new Response(LEADS_PAGE, { headers: {
+        "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex",
+        "content-security-policy": `default-src 'none'; script-src 'sha256-${await sha256b64(/<script>([\s\S]*?)<\/script>/.exec(LEADS_PAGE)[1])}'; style-src 'unsafe-inline'; connect-src ${SUPABASE}; base-uri 'none'; frame-ancestors 'none'`,
+        "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer" } });
     }
     if (safe && url.pathname === "/enter") {
       return new Response(null, {

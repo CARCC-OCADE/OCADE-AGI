@@ -154,7 +154,15 @@ footer a{display:block;text-decoration:none;padding:6px 0}footer a:hover{color:v
 <div class="card"><h3>Product</h3><p>OCADE: an AI assistant for individuals and teams, live in early form today.</p></div>
 <div class="card"><h3>Direction</h3><p>Planning, multi-agent coordination and permissioned computer interaction.</p></div>
 </div>
-<div class="note" id="contact">Investor and partnership enquiries: the public contact address is being confirmed and will appear here. We make no promises of investment returns and publish no confidential materials.</div>
+<form class="card" id="invest" style="margin-top:32px;max-width:560px" novalidate>
+<h3>Register your interest</h3>
+<p style="margin-bottom:16px">Share your email and CARCC will contact you about investment or a strategic partnership. No promise of returns is made, and your address is used only for this enquiry.</p>
+<label for="inv-email" style="display:block;color:var(--text);margin-bottom:8px">Email address</label>
+<input id="inv-email" name="email" type="email" autocomplete="email" required maxlength="254" style="width:100%;min-height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--mute);background:var(--bg);color:var(--text);font-size:16px">
+<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0">
+<div class="cta" style="margin-top:16px"><button class="btn primary" type="submit">Contact Us About Investment</button></div>
+<p id="inv-msg" role="status" aria-live="polite" style="margin:16px 0 0;color:var(--text)"></p>
+</form>
 </div></section>
 
 <section id="about"><div class="wrap">
@@ -177,6 +185,13 @@ footer a{display:block;text-decoration:none;padding:6px 0}footer a:hover{color:v
 var b=document.getElementById('menu'),n=document.getElementById('nav');
 b.addEventListener('click',function(){var o=n.classList.toggle('open');b.setAttribute('aria-expanded',o)});
 n.addEventListener('click',function(e){if(e.target.tagName==='A'){n.classList.remove('open');b.setAttribute('aria-expanded',false)}});
+var f=document.getElementById('invest'),m=document.getElementById('inv-msg');
+f.addEventListener('submit',function(e){e.preventDefault();var v=f.email.value.trim();
+if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){m.textContent='Enter a valid email address, for example name@example.com.';f.email.focus();return}
+m.textContent='Sending...';
+fetch('/api/investor-interest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:v,website:f.website.value})})
+.then(function(r){if(!r.ok)throw 0;m.textContent='Thank you. CARCC will be in touch.';f.email.value=''})
+.catch(function(){m.textContent='Could not send. Please try again in a moment.'})});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){n.classList.remove('open');b.setAttribute('aria-expanded',false)}});
 </script>
 </body>
