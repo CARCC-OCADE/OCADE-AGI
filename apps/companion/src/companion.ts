@@ -145,12 +145,23 @@ export function createCompanion(deps: CompanionDeps): Companion {
     pendingDeviceCode = null
   }
 
+  // A channel may still report after disconnect() resolves. Callbacks from a superseded
+  // connection are ignored, so a late `retrying` cannot overwrite `offline`.
+  let channelGeneration = 0
+
   const connectChannel = async (token: string): Promise<void> => {
+    const generation = ++channelGeneration
+    const report = (state: ChannelState) => {
+      if (generation === channelGeneration) {
+        setChannel(state)
+      }
+    }
     setChannel('connecting')
-    await deps.channel.connect(token, setChannel).catch(() => setChannel('offline'))
+    await deps.channel.connect(token, report).catch(() => report('offline'))
   }
 
   const disconnectChannel = async (): Promise<void> => {
+    channelGeneration += 1
     await deps.channel.disconnect().catch(() => undefined)
     setChannel('offline')
   }

@@ -42,7 +42,7 @@ the real HTTP pairing API and the real channel are adapters behind those ports.
 | `src/status.ts` | The versioned, frozen status snapshot that consumers read. |
 | `src/companion.ts` | `createCompanion(deps)`: lifecycle table, serial command queue, poll loop, status. |
 | `src/tray.ts` | `buildTrayMenu(status)` (pure) and `runTrayAction(companion, action)`. |
-| `src/engine.ts` | `EngineLauncher` backed by `python -m ocade_cli.main gateway ensure|stop`. |
+| `src/engine.ts` | `EngineLauncher` backed by `python -m ocade_cli.main gateway attach|ensure|stop`. Stops only a gateway it started. |
 | `src/main.ts` | Headless entry: stdin commands stand in for the tray. `--demo` uses in-memory fakes. |
 | `src/fakes.ts` | In-memory adapters for tests and the demo. |
 | `src/index.ts` | **Public surface.** Other areas import only from here. |
@@ -61,13 +61,27 @@ issued during a pending pairing request waits for that request and does not race
 | `resume` | `paused` | `running` | Undoes Pause. |
 | `pair` | `running`, `paused`, with pairing `unpaired` or `failed` | `awaiting_approval` (or `failed: transport`) | Requests a device code, then polls on the granted interval. |
 | `disconnect` | Pairing `paired`, `awaiting_approval` or `failed`, from any lifecycle | pairing `unpaired`, channel `offline` | Cancels any pending poll. Disconnects the channel. Wipes the credential locally first, then revokes server-side best-effort. **Engine stays up.** |
-| `stop` | `running`, `paused` | `stopped`, engine `down`, channel `offline` | Cancels pairing (`awaiting_approval` returns to `unpaired`). Stops the engine. **Paired state survives**, so the next `start` restores it. The headless entry then exits. |
+| `stop` | `running`, `paused` | `stopped`, engine `down`, channel `offline` | Cancels pairing (`awaiting_approval` returns to `unpaired`). Stops the engine **only if this companion started it** (see Engine ownership). **Paired state survives**, so the next `start` restores it. The headless entry then exits. |
 
 Any other (state, command) pair returns `accepted: false` with the unchanged status. The tests
 cover each illegal pair.
 
 Pause, Resume and Stop are not the same operation: Pause keeps everything connected, and
 Stop tears everything down.
+
+## Engine ownership
+
+`gateway ensure --json` attaches to a gateway that is already serving and does not report whether it
+started one. So the engine adapter probes first with `gateway attach --json` (no `--start`, which never
+starts a gateway):
+
+- Probe succeeds: another owner (desktop, the messaging gateway) runs it. `start` records no ownership,
+  and `stop` leaves it running.
+- Probe fails: `start` runs `ensure`, which starts the gateway for this companion. `stop` runs `gateway stop`.
+
+Residual risk: another client can start a gateway between the probe and `ensure`. The companion then
+owns it by mistake and stops it on Stop. Closing that window needs an ownership signal from `ensure`
+(see Open items).
 
 ## Pairing
 
@@ -155,13 +169,21 @@ the types from this package and routes `start`, `pause` and the rest through its
 2. **Keychain `CredentialStore`.** Not built. The headless build keeps the token in memory, so
    pairing is lost on process restart. This is the largest functional gap.
 3. **HTTP `PairingApi`** against the website endpoints above. Not built, and the website owner must confirm the paths.
-4. **Channel adapter** (outbound WebSocket or long-poll, reconnect with backoff). Not built.
+4. **Channel adapter** (outbound WebSocket or long-poll, reconnect with backoff). Not built. Contract: `onState` must not be called after `disconnect()` resolves. The controller ignores such late reports anyway, but the adapter should not send them.
 5. **Engine not exercised against a live engine.** The Python side was not installed in this checkout.
-   The `ensure` and `stop` exit semantics need checking. `gateway stop` without `--yes` may refuse
+   The probe, `ensure` and `stop` exit codes need checking. `gateway stop` without `--yes` may refuse
    while runs are active. The engine owner should decide the Stop behaviour.
-6. **Package wiring.** `apps/companion` has no `package.json`, so it is not a pnpm workspace package
+6. **Ownership signal.** `ensure --json` should report whether it started a gateway or attached to one.
+   That removes the probe race above. The change belongs to the gateway runtime owner.
+7. **Profile binding.** The engine commands run without `--profile`, so they target the default profile
+   implicitly. The companion should pass its profile explicitly once one is chosen. Root AGENTS.md
+   requires explicit profile binding for code that runs outside a turn.
+8. **Bundled runtime.** The Decision says the engine is bundled. The adapter only runs `python3` (or the
+   path passed on the command line). Bundled-runtime resolution is not built. Reuse
+   `apps/desktop/electron/payload-backend.ts` and `apps/desktop/electron/local-gateway-python.ts` as references.
+9. **Package wiring.** `apps/companion` has no `package.json`, so it is not a pnpm workspace package
    and `pnpm-lock.yaml` is unchanged. Adding one needs a `pnpm-lock.yaml` importer entry, which is outside this area. It must also set `"type": "module"`. Until then, Node prints a module-type reparse warning.
-7. **Lint.** No ESLint config is applied to this folder yet.
+10. **Lint.** No ESLint config is applied to this folder yet.
 
 ## Running
 

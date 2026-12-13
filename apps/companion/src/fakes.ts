@@ -5,6 +5,7 @@
 
 import type {
   Channel,
+  ChannelState,
   Clock,
   CredentialStore,
   DeviceCodeGrant,
@@ -168,17 +169,24 @@ export function createFakeEngine(options: { readonly startError?: string } = {})
 export interface FakeChannel extends Channel {
   readonly connectedTokens: string[]
   readonly disconnects: { count: number }
+  /** Simulates the adapter reporting a state change on the most recent connection. */
+  emit(state: ChannelState): void
 }
 
 /** Reports `online` as soon as it is asked to connect. */
 export function createFakeChannel(): FakeChannel {
   const connectedTokens: string[] = []
   const disconnects = { count: 0 }
+  let latest: ((state: ChannelState) => void) | null = null
   return {
     connectedTokens,
     disconnects,
+    emit(state) {
+      latest?.(state)
+    },
     async connect(token, onState) {
       connectedTokens.push(token)
+      latest = onState
       onState('online')
     },
     async disconnect() {

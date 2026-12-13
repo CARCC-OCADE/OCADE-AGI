@@ -229,6 +229,17 @@ describe('companion disconnect', () => {
     assert.equal(credentials.value, null)
   })
 
+  it('ignores channel reports from a connection that has been disconnected', async () => {
+    const { companion, channel, clock } = rig({ polls: [FAKE_APPROVAL] })
+    await companion.start()
+    await companion.pair()
+    await clock.advance(5_000)
+    assert.equal(companion.getStatus().channel, 'online')
+    await companion.disconnect()
+    channel.emit('retrying')
+    assert.equal(companion.getStatus().channel, 'offline')
+  })
+
   it('rejects Disconnect when there is nothing to disconnect', async () => {
     const { companion } = rig()
     await companion.start()
