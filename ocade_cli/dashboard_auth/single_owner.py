@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from ocade_cli.dashboard_auth.registry import list_session_providers
 
-DOCS_URL = "https://ocade-agent.carcc.com/docs/user-guide/features/web-dashboard#one-owner-per-ocade"
+DOCS_URL = "https://ocade.carcc.com/docs/user-guide/features/web-dashboard#one-owner-per-ocade"
 
 
 def multi_account_providers() -> list[str]:
