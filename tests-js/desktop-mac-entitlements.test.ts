@@ -41,6 +41,9 @@ const BOOTSTRAP_ENTITLEMENTS = path.join(BOOTSTRAP_TAURI_DIR, 'entitlements.plis
 const BOOTSTRAP_INFO_PLIST = path.join(BOOTSTRAP_TAURI_DIR, 'Info.plist')
 
 const DEVICE_PREFIX = 'com.apple.security.device.'
+// Resource-access entitlements (Calendars, Address Book, Location, Photos) are enforced under the hardened
+// runtime the same way as device entitlements: a Helper without them is refused with no TCC prompt.
+const PERSONAL_INFORMATION_PREFIX = 'com.apple.security.personal-information.'
 
 function loadEntitlements(plistPath: string): Record<string, unknown> {
   assert.ok(fs.existsSync(plistPath), `missing entitlements file: ${plistPath}`)
@@ -85,12 +88,15 @@ test('both plists grant Apple Events automation', () => {
   }
 })
 
-test('every device.* entitlement on the main app is also inherited', () => {
+test('every device.* and personal-information.* entitlement on the main app is also inherited', () => {
   const main = loadEntitlements(MAIN_PLIST)
   const inherit = loadEntitlements(INHERIT_PLIST)
 
   const missing = Object.entries(main)
-    .filter(([key, val]) => key.startsWith(DEVICE_PREFIX) && val === true)
+    .filter(
+      ([key, val]) =>
+        (key.startsWith(DEVICE_PREFIX) || key.startsWith(PERSONAL_INFORMATION_PREFIX)) && val === true
+    )
     .map(([key]) => key)
     .filter((key) => inherit[key] !== true)
 
