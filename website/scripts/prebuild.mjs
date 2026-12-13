@@ -70,20 +70,19 @@ function runPython(script, label) {
 }
 
 async function ensureUnifiedIndex() {
-  // If we have a recent copy on disk, trust it.
-  if (existsSync(unifiedIndexFile)) {
-    try {
-      const age = Date.now() - statSync(unifiedIndexFile).mtimeMs;
-      if (age < UNIFIED_INDEX_MAX_AGE_MS) {
-        return true;
-      }
-      console.log(
-        `[prebuild] skills-index.json is ${(age / 3600000).toFixed(1)}h old; ` +
-          `refreshing from ${UNIFIED_INDEX_URL}`,
-      );
-    } catch {
-      // fall through to re-fetch
+  // If we have a recent copy on disk, trust it. stat alone (no exists check
+  // first) so the age read and the later write never race a separate probe.
+  try {
+    const age = Date.now() - statSync(unifiedIndexFile).mtimeMs;
+    if (age < UNIFIED_INDEX_MAX_AGE_MS) {
+      return true;
     }
+    console.log(
+      `[prebuild] skills-index.json is ${(age / 3600000).toFixed(1)}h old; ` +
+        `refreshing from ${UNIFIED_INDEX_URL}`,
+    );
+  } catch {
+    // missing or unreadable: fetch it
   }
 
   try {

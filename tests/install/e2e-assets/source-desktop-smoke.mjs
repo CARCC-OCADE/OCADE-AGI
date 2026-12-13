@@ -45,7 +45,12 @@ if (values.desktop === 'absent') {
   if (result.status !== 0) throw new Error(`Desktop smoke process failed: exit=${result.status}, signal=${result.signal}`);
 } catch (error) {
   const receiptPath = path.join(values.out, `desktop-chat-${values.phase}.json`);
-  const prior = fs.existsSync(receiptPath) ? JSON.parse(fs.readFileSync(receiptPath, 'utf8')) : {};
+  let prior = {};
+  try {
+    prior = JSON.parse(fs.readFileSync(receiptPath, 'utf8'));
+  } catch (readError) {
+    if (readError.code !== 'ENOENT') throw readError;
+  }
   fs.writeFileSync(receiptPath, JSON.stringify({ ...prior, status: 'failed', phase: values.phase,
     origin: 'source', expectedCommit: values['expect-commit'], method: values.method,
     error: String(error) }, null, 2) + '\n');
