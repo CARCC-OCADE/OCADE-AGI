@@ -72,7 +72,9 @@ test('truncation really frees the file, and an append-mode writer restarts at 0'
     const handle = fs.openSync(file, 'a')
 
     try {
-      fs.ftruncateSync(handle, LOG_MAX_BYTES + 1) // Grow without writing GBs.
+      // Grow without writing GBs. By path: Windows refuses to size a file
+      // through an append-only handle.
+      fs.truncateSync(file, LOG_MAX_BYTES + 1)
 
       assert.equal(
         reclaimActiveLogIfOversized(file, {
