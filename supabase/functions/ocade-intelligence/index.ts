@@ -7,6 +7,7 @@ import {
   type ProviderKeySlot,
 } from "./online-models.ts";
 import { ProviderCredentials } from "./provider-credentials.ts";
+import { serviceRpc } from "./service-rpc.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 
@@ -102,10 +103,8 @@ Deno.serve((request) => {
       if (error || !data.user) {return null;}
 
       try {
-        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ocade_read_provider_key`, {
-          method: "POST", headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, "Content-Type": "application/json",
-            ...(!SUPABASE_SERVICE_ROLE_KEY.startsWith("sb_secret_") ? { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` } : {}) },
-          body: JSON.stringify({ p_user_id: data.user.id }), signal: AbortSignal.timeout(10000),
+        const response = await serviceRpc(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, "ocade_read_provider_key", {
+          p_user_id: data.user.id,
         });
 
         if (!response.ok) {throw new Error("Credential selection unavailable");}
@@ -118,32 +117,16 @@ Deno.serve((request) => {
       return { userId: data.user.id };
     },
     async claimPermit({ userId, permit }) {
-      const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ocade_claim_generation_transport`, {
-        method: "POST",
-        headers: {
-          apikey: SUPABASE_SERVICE_ROLE_KEY,
-          "Content-Type": "application/json",
-          // New sb_secret keys must not be presented as bearer JWTs. Legacy
-          // service-role JWTs still require the header on older projects.
-          ...(!SUPABASE_SERVICE_ROLE_KEY.startsWith("sb_secret_")
-            ? { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` }
-            : {}),
-        },
-        body: JSON.stringify({
-          p_user_id: userId,
-          p_permit_id: permit.id,
-          p_generation_id: permit.generationId,
-          p_idempotency_key: permit.idempotencyKey,
-          p_surface: permit.surface,
-        }),
+      const response = await serviceRpc(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, "ocade_claim_generation_transport", {
+        p_user_id: userId,
+        p_permit_id: permit.id,
+        p_generation_id: permit.generationId,
+        p_idempotency_key: permit.idempotencyKey,
+        p_surface: permit.surface,
       });
 
-      if (!response.ok) {
-        return {
-          ok: false as const,
-          reason: "The generation permit could not be verified.",
-        };
-      }
+      // A database that cannot answer is unavailable, not a refusal: the permit was not judged.
+      if (!response.ok) {throw new Error("The generation permit could not be verified.");}
 
       const value = await response.json().catch(() => false);
 
@@ -157,21 +140,17 @@ Deno.serve((request) => {
     async finalizePermit({ userId, permit }) {
       // One use, charged here the moment the answer is complete. The browser's
       // own finalize then finds it settled; its "release" can no longer refund it.
-      await fetch(`${SUPABASE_URL}/rest/v1/rpc/ocade_finalize_generation_permit`, {
-        method: "POST",
-        headers: {
-          apikey: SUPABASE_SERVICE_ROLE_KEY,
-          "Content-Type": "application/json",
-          ...(!SUPABASE_SERVICE_ROLE_KEY.startsWith("sb_secret_")
-            ? { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` }
-            : {}),
-        },
-        body: JSON.stringify({
-          p_user_id: userId,
-          p_idempotency_key: permit.idempotencyKey,
-          p_cost_hundredths: 100,
-        }),
+      const response = await serviceRpc(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, "ocade_finalize_generation_permit", {
+        p_user_id: userId,
+        p_idempotency_key: permit.idempotencyKey,
+        p_cost_hundredths: 100,
       });
+
+      if (!response.ok) {
+        // Status only: the body can name the account or the key path.
+        console.log("ocade.settlement_failure", JSON.stringify({ status: response.status }));
+        throw new Error("The generation permit could not be settled.");
+      }
     },
     async callProvider({ model, body, signal, slot }) {
       const response = await fetch(

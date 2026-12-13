@@ -1,11 +1,33 @@
+import type { KeyCheck } from './validation.ts'
+
 interface Identity { userId: string }
 export interface KeyMetadata { configured: boolean; lastFour?: string; updatedAt?: string }
 export interface KeyDependencies {
   verifyJwt(token: string): Promise<Identity | null>
-  metadata(userId: string): Promise<KeyMetadata>
+  /** Whatever storage returns for the account's masked record. Narrowed by `maskedMetadata`. */
+  metadata(userId: string): Promise<unknown>
   save(userId: string, key: string): Promise<void>
   remove(userId: string): Promise<void>
-  validate(key: string): Promise<'valid' | 'invalid' | 'quota' | 'unavailable'>
+  validate(key: string): Promise<KeyCheck>
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+/**
+ * Only the masked fields leave the boundary. Storage is trusted for the answer
+ * and not for its shape: a record with anything more, or anything malformed,
+ * is cut down to what the browser may show, and a malformed one reads as unset.
+ */
+export function maskedMetadata(value: unknown): KeyMetadata {
+  if (!isRecord(value) || value.configured !== true) {return { configured: false }}
+
+  return {
+    configured: true,
+    ...(typeof value.lastFour === 'string' && /^[A-Za-z0-9_-]{4}$/.test(value.lastFour) ? { lastFour: value.lastFour } : {}),
+    ...(typeof value.updatedAt === 'string' && value.updatedAt.length <= 64 ? { updatedAt: value.updatedAt } : {}),
+  }
 }
 
 function reply(status: number, value: unknown): Response {
@@ -76,7 +98,7 @@ async function saveKey(request: Request, deps: KeyDependencies, userId: string):
   if (result !== 'valid') {return reply(errors[result][0], { error: errors[result][1] })}
   await deps.save(userId, body.key)
 
-  return reply(200, await deps.metadata(userId))
+  return reply(200, maskedMetadata(await deps.metadata(userId)))
 }
 
 /** JWT identity owns every operation; request bodies cannot choose an account. */
@@ -95,7 +117,7 @@ export async function handleProviderKeys(request: Request, deps: KeyDependencies
 
     if (!identity) {return reply(401, { error: 'authentication_required' })}
 
-    if (request.method === 'GET') {return reply(200, await deps.metadata(identity.userId))}
+    if (request.method === 'GET') {return reply(200, maskedMetadata(await deps.metadata(identity.userId)))}
 
     if (request.method === 'POST') {return await saveKey(request, deps, identity.userId)}
     await deps.remove(identity.userId)

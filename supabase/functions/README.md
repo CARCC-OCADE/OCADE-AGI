@@ -12,7 +12,8 @@ real generation checks, then the full authenticated streaming candidate returned
 `I am OCADE.`, usage and a final event. This identity prefix remains stable across
 conversation turns. The core Python agent prompt and tool surface are unchanged.
 
-Run the root JavaScript workspace check with `pnpm --dir tests-js check`. It covers
+Run the root JavaScript workspace check with `pnpm --dir tests-js check`. The Deno
+behaviour tests beside each function run with `deno test --config supabase/functions/deno.json supabase/functions/`. It covers
 identity/history, authentication, permit refusal, quota without key rotation,
 key-local failover, sources, tools, usage and incomplete/blocked streams. The normal
 repository health gates also apply; do not exempt this imported implementation.

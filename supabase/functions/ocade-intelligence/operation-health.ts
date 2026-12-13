@@ -122,7 +122,7 @@ export interface HealthRecord {
   errorClass: ErrorClass;
   latencyBucket: LatencyBucket;
   providerSlot: ProviderSlot;
-  /** How many attempts this operation took, capped so it stays a count. */
+  /** Provider calls this operation made: zero when none was made, capped so it stays a count. */
   attempts: number;
 }
 
@@ -172,9 +172,6 @@ export function buildHealthRecord(observation: HealthObservation): HealthRecord 
     errorClass: outcome === "succeeded" ? "none" : declared === "none" ? "internal" : declared,
     latencyBucket: latencyBucketFor(observation.durationMs ?? 0),
     providerSlot: oneOf(PROVIDER_SLOTS, observation.providerSlot, "none"),
-    attempts: Math.min(
-      MAX_ATTEMPTS,
-      Math.max(1, Math.trunc(Number(observation.attempts ?? 1)) || 1),
-    ),
+    attempts: Math.min(MAX_ATTEMPTS, Math.max(0, Math.trunc(Number(observation.attempts ?? 1)) || 0)),
   };
 }
