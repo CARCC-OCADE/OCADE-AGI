@@ -26,6 +26,13 @@ afterEach((): void => {
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
+// The executable bit is a POSIX mode; Windows reports none to keep.
+function expectExecutable(file: string): void {
+  if (process.platform !== 'win32') {
+    expect(fs.statSync(file).mode & 0o111).toBe(0o111)
+  }
+}
+
 function app(): AppAdapter {
   return {
     version: '0.99.0',
@@ -131,7 +138,7 @@ it('keeps the previous AppImage when the cached download disappears before insta
   expect(errors).toHaveLength(1)
   expect(relaunch).not.toHaveBeenCalled()
   expect(fs.readFileSync(old, 'utf8')).toBe('old build')
-  expect(fs.statSync(old).mode & 0o111).toBe(0o111)
+  expectExecutable(old)
 })
 
 it('keeps the previous AppImage when replacing the destination fails with the download present', () => {
@@ -144,7 +151,7 @@ it('keeps the previous AppImage when replacing the destination fails with the do
   expect(relaunch).not.toHaveBeenCalled()
   expect(fs.readFileSync(downloaded, 'utf8')).toBe('new build')
   expect(fs.readFileSync(old, 'utf8')).toBe('old build')
-  expect(fs.statSync(old).mode & 0o111).toBe(0o111)
+  expectExecutable(old)
   expect(fs.readdirSync(path.dirname(old)).sort()).toEqual([oldName, newName])
 })
 
@@ -159,7 +166,7 @@ it('copies a download from another filesystem beside the AppImage, then swaps it
   expect(errors).toEqual([])
   expect(installed).toBe(true)
   expect(fs.readFileSync(old, 'utf8')).toBe('new build')
-  expect(fs.statSync(old).mode & 0o111).toBe(0o111)
+  expectExecutable(old)
   expect(fs.existsSync(downloaded)).toBe(false)
   expect(fs.readdirSync(path.dirname(old))).toEqual(['Ocade.AppImage'])
   expect(relaunch).toHaveBeenCalledWith(old, expect.any(Object))
