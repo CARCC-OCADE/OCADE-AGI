@@ -1,8 +1,8 @@
 import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useState } from 'react'
 
-import { type ProfileScope } from '@/ocade'
 import { getServers, serverEnabled } from '@/lib/mcp-servers'
+import { type ProfileScope } from '@/ocade'
 import {
   $agentPlugins,
   $agentPluginsOwnerKey,

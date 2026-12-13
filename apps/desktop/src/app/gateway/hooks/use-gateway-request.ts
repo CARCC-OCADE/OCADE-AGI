@@ -1,10 +1,10 @@
-import { isGatewayReauthRequired } from '@ocade/shared'
 import { useStore } from '@nanostores/react'
+import { isGatewayReauthRequired } from '@ocade/shared'
 import { useCallback, useEffect, useRef } from 'react'
 
-import type { OcadeGateway } from '@/ocade'
 import { resolveDesktopGatewayWsUrl } from '@/lib/gateway-ws-url'
 import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/lib/with-timeout'
+import type { OcadeGateway } from '@/ocade'
 import {
   BACKEND_TRANSITION_MAX_MS,
   backendTransitionFor,

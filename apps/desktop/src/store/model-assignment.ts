@@ -1,5 +1,5 @@
-import { type ProfileScope, setModelAssignment } from '@/ocade'
 import { translateNow } from '@/i18n'
+import { type ProfileScope, setModelAssignment } from '@/ocade'
 import { dismissNotification, notify } from '@/store/notifications'
 import type { ModelAssignmentRequest, ModelAssignmentResponse } from '@/types/ocade'
 
