@@ -25,7 +25,6 @@ from ocade_dir_acl import make_user_dir
 
 from agent.image_eviction_policy import image_dimensions_from_bytes
 from tools.computer_use.backend import ActionResult, CaptureResult, ComputerUseBackend, UIElement
-from tools.context import is_interrupted
 
 logger = logging.getLogger(__name__)
 
@@ -357,6 +356,7 @@ def handle_computer_use(args: dict[str, Any], **kwargs) -> Any:
     # the Bot Desktop start-up, an approval prompt or a backend start.
     if (err := _invalid_args(action, args)) is not None:
         return err
+    from tools.context import is_interrupted  # health: allow PLC0415 -- this module must import on a host without fcntl, and tools.context imports utils
     if is_interrupted():
         return json.dumps({"ok": False, "action": action, "code": "interrupted",
                            "error": "Interrupted by the user; no desktop action was taken."})

@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 from agent.provider_base import ProviderBase
-from tools.context import is_interrupted
 
 
 @dataclass
@@ -150,6 +149,7 @@ class ComputerUseBackend(ABC):
 
     def wait(self, seconds: float) -> ActionResult:  # default implementation
         # Polls the turn's interrupt (/stop) so a 30s wait ends within a quarter second of it, not after it.
+        from tools.context import is_interrupted  # health: allow PLC0415 -- this module must import on a host without fcntl, and tools.context imports utils
         slept = max(0.0, min(seconds, 30.0))
         deadline = time.monotonic() + slept
         while (remaining := deadline - time.monotonic()) > 0:
