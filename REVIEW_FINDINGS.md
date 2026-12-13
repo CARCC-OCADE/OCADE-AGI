@@ -25,7 +25,7 @@ filed publicly.
 - `edge-handler.ts:849`: `await request.text()` reads the whole body with no cap.
 - `edge-handler.ts:851-853`: the 24 MiB check runs only after the full read.
 - `edge-handler.ts:866`: `verifyJwt` runs after the read. The `Origin` header is client-supplied, so any non-browser client can pass the origin gate.
-- Repro (scratch script, not committed; `/tmp/claude-0/s/772623998184/scratchpad/integ/repro/repro-body.mjs`, run with Node 22.23 `--experimental-strip-types`): a 64 MiB stream with `Origin: https://ocade.in`, a bearer string, and no `Content-Length`. Result: `status 413`, `bytesReadFromClient 67108864`, `verifyJwtCalls 0`. The same body with a declared `Content-Length` returns 413 after pulling 1 MiB.
+- Repro (scratch script, not committed; kept in the session scratchpad, run with Node 22.23 `--experimental-strip-types`): a 64 MiB stream with `Origin: https://ocade.in`, a bearer string, and no `Content-Length`. Result: `status 413`, `bytesReadFromClient 67108864`, `verifyJwtCalls 0`. The same body with a declared `Content-Length` returns 413 after pulling 1 MiB.
 - The same handler's sibling `ocade-provider-keys/handler.ts:35-62` (`readBounded`) already stops reading at the cap. The fix is to reuse that pattern here.
 - Still present on `origin/claude/nifty-meitner-6te08f` (`edge-handler.ts:849`).
 - Unverified: the Supabase Edge runtime may cap request bodies upstream. That was not tested.
