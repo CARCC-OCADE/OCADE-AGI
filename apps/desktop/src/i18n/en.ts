@@ -1207,6 +1207,7 @@ export const en: Translations = {
       emptyTitle: 'Nothing to configure',
       emptyDesc: 'This section has no adjustable settings.',
       failedLoad: 'Settings failed to load',
+      failedLoadHint: 'OCADE did not answer. Check that it is running, then try again.',
       autosaveFailed: 'Autosave failed',
       imported: 'Config imported',
       invalidJson: 'Invalid config JSON',

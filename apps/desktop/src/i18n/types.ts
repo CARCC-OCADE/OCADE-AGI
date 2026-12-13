@@ -1006,6 +1006,7 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
       emptyTitle: string
       emptyDesc: string
       failedLoad: string
+      failedLoadHint: string
       autosaveFailed: string
       imported: string
       invalidJson: string

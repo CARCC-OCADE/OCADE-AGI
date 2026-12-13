@@ -140,7 +140,7 @@ describe('decideBootRetry', () => {
 })
 
 describe('isWebappGatewayUnreachable', () => {
-  const serving = { connectionId: null, registryScoped: false } as const
+  const serving = { connectionId: undefined, registryScoped: false }
 
   it('names an unreachable gateway on the browser-hosted serving connection', () => {
     document.documentElement.dataset.ocadeDesktopHost = 'browser'
