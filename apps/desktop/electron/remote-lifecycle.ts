@@ -153,6 +153,25 @@ function spawnTokenPath(ownershipId, spawnNonce) {
   return `${ownershipDirectory(ownershipId)}/${validateSpawnNonce(spawnNonce)}.token`
 }
 
+// Exact argv on macOS, which has no /proc: `ps -o command=` joins argv with
+// spaces, so shlex.split misreads any argument that contains one (an install
+// dir with a space). KERN_PROCARGS2 is argc, the exec path, padding, then argv.
+const DARWIN_ARGV_PY = String.raw`def darwin_argv(pid):
+ import ctypes,struct
+ libc=ctypes.CDLL(None,use_errno=True)
+ mib=(ctypes.c_int*3)(1,49,pid)
+ size=ctypes.c_size_t(0)
+ if libc.sysctl(mib,3,None,ctypes.byref(size),None,0)!=0:raise OSError(ctypes.get_errno(),"sysctl")
+ buf=ctypes.create_string_buffer(size.value)
+ if libc.sysctl(mib,3,buf,ctypes.byref(size),None,0)!=0:raise OSError(ctypes.get_errno(),"sysctl")
+ raw=buf.raw[:size.value]
+ try:argc=struct.unpack("i",raw[:4])[0]
+ except struct.error as exc:raise ValueError("short procargs") from exc
+ rest=raw[4:]
+ rest=rest[rest.index(b"\0"):].lstrip(b"\0")
+ return [x.decode("utf-8","surrogateescape") for x in rest.split(b"\0")[:argc]]
+`
+
 // shell-single-quote a value for safe interpolation into a remote command.
 function shq(value) {
   return `'${String(value).replace(/'/g, `'\\''`)}'`
@@ -676,6 +695,7 @@ async function pidIsOurDashboard(
 
   const script =
     'import os,shlex,subprocess,sys\n' +
+    DARWIN_ARGV_PY +
     `pid=${Number(pid)}\n` +
     `expected=os.path.expanduser(${shq(ocadePath)})\n` +
     // The installer-facing launcher is intentionally preserved for invocation
@@ -694,11 +714,16 @@ async function pidIsOurDashboard(
     ' args=[x.decode("utf-8","surrogateescape") for x in raw.split(b"\\0") if x]\n' +
     'except OSError:\n' +
     ' try:\n' +
-    '  line=subprocess.check_output(["ps","-ww","-o","command=","-p",str(pid)],text=True).strip()\n' +
-    ' except subprocess.CalledProcessError:\n' +
-    '  # pid already gone — a dead process is FOREIGN, not a transport error\n' +
-    '  print("FOREIGN");sys.exit(0)\n' +
-    ' args=shlex.split(line)\n' +
+    '  args=darwin_argv(pid) if sys.platform=="darwin" else None\n' +
+    ' except (OSError,ValueError):\n' +
+    '  args=None\n' +
+    ' if args is None:\n' +
+    '  try:\n' +
+    '   line=subprocess.check_output(["ps","-ww","-o","command=","-p",str(pid)],text=True).strip()\n' +
+    '  except subprocess.CalledProcessError:\n' +
+    '   # pid already gone — a dead process is FOREIGN, not a transport error\n' +
+    '   print("FOREIGN");sys.exit(0)\n' +
+    '  args=shlex.split(line)\n' +
     'ok=False\n' +
     'try:\n' +
     // A profile literally named "serve" puts the value token before the
@@ -882,7 +907,7 @@ function buildOwnedTerminationCommand(lock, ownershipId) {
 
   const script = `
 import os,select,shlex,signal,subprocess,sys,time
-pid=${pid}
+${DARWIN_ARGV_PY}pid=${pid}
 expected_creation=${py(lock.creationTime)}
 expected_path=os.path.expanduser(${py(lock.ocadePath)})
 ocade_home=os.path.expanduser(${py(lock.ocadeHome)})
@@ -909,6 +934,9 @@ def argv():
   raw=open(f"/proc/{pid}/cmdline","rb").read()
   return [part.decode("utf-8","surrogateescape") for part in raw.split(b"\\0") if part]
  except OSError:
+  if sys.platform=="darwin":
+   try:return darwin_argv(pid)
+   except (OSError,ValueError):pass
   try:return shlex.split(subprocess.check_output(["ps","-ww","-o","command=","-p",str(pid)],text=True).strip())
   except (OSError,subprocess.CalledProcessError,ValueError):return []
 
@@ -922,7 +950,9 @@ def identity_before_signal():
    line=subprocess.check_output(["ps","-ww","-p",str(pid),"-o","lstart=","-o","command="],text=True).strip()
    prefix=expected_creation.removeprefix("darwin:")
    if not prefix or not line.startswith(prefix):return "",[]
-   return "darwin:"+prefix,shlex.split(line[len(prefix):].strip())
+   try:args=darwin_argv(pid)
+   except (OSError,ValueError):args=shlex.split(line[len(prefix):].strip())
+   return "darwin:"+prefix,args
   except (OSError,subprocess.CalledProcessError,ValueError):return "",[]
  return creation(),argv()
 
