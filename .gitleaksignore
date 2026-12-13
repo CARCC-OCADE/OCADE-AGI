@@ -413,3 +413,7 @@
 6ca525da7fea7645149a35c6080ec28e7793698b:website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/user-guide/messaging/open-webui.md:curl-auth-header:213
 6ca525da7fea7645149a35c6080ec28e7793698b:website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/user-guide/messaging/open-webui.md:curl-auth-header:61
 6ca525da7fea7645149a35c6080ec28e7793698b:website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/user-guide/security.md:discord-client-id:218
+
+# landing/smoke.sh at 667b5dea: Supabase publishable client key, public by design (RLS enforces access); later commit reads it from worker source
+667b5dea4c7528d8b2b05da1a1d554c7e13d6dca:landing/smoke.sh:generic-api-key:14
+667b5dea4c7528d8b2b05da1a1d554c7e13d6dca:landing/smoke.sh:curl-auth-header:9
