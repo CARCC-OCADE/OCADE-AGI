@@ -1,4 +1,4 @@
-import type { KeyCheck } from './validation.ts'
+import type { Candidate, Provider, ProbeResult } from './providers.ts'
 
 interface Identity { userId: string }
 export interface KeyMetadata { configured: boolean; lastFour?: string; updatedAt?: string }
@@ -6,9 +6,10 @@ export interface KeyDependencies {
   verifyJwt(token: string): Promise<Identity | null>
   /** Whatever storage returns for the account's masked record. Narrowed by `maskedMetadata`. */
   metadata(userId: string): Promise<unknown>
+  readStored(userId: string): Promise<string | null>
   save(userId: string, key: string): Promise<void>
   remove(userId: string): Promise<void>
-  validate(key: string): Promise<KeyCheck>
+  validate(candidate: Candidate): Promise<ProbeResult>
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -28,6 +29,29 @@ export function maskedMetadata(value: unknown): KeyMetadata {
     ...(typeof value.lastFour === 'string' && /^[A-Za-z0-9_-]{4}$/.test(value.lastFour) ? { lastFour: value.lastFour } : {}),
     ...(typeof value.updatedAt === 'string' && value.updatedAt.length <= 64 ? { updatedAt: value.updatedAt } : {}),
   }
+}
+
+/** Parsed once at the edge; the body can never choose the account, only what to test or store. */
+type Command =
+  | { kind: 'save'; key: string }
+  | { kind: 'test'; candidate: Candidate }
+  | { kind: 'test-saved' }
+  | { kind: 'invalid'; error: string }
+
+const MAX_BODY_BYTES = 2048
+const KEY_PATTERN = /^[A-Za-z0-9_-]{20,256}$/
+const MODEL_PATTERN = /^[A-Za-z0-9._:/-]{1,128}$/
+const PROVIDERS: readonly Provider[] = ['google', 'openai_compatible']
+
+/** A save only ever stores a Gemini key, so these are the refusals a save can return. */
+const SAVE_REFUSALS: Record<Exclude<ProbeResult, 'valid'>, { status: number; error: string }> = {
+  invalid: { status: 400, error: 'provider_refused' },
+  quota: { status: 429, error: 'provider_quota' },
+  unavailable: { status: 503, error: 'provider_unavailable' },
+  unreachable: { status: 503, error: 'provider_unavailable' },
+  model_unavailable: { status: 503, error: 'provider_model_unavailable' },
+  endpoint_not_found: { status: 400, error: 'endpoint_not_found' },
+  endpoint_refused: { status: 400, error: 'endpoint_refused' }
 }
 
 function reply(status: number, value: unknown): Response {
@@ -50,8 +74,6 @@ function refusal(request: Request): Response | null {
 
   return null
 }
-
-const MAX_BODY_BYTES = 2048
 
 /** Stop reading at the cap so a chunked body without Content-Length cannot be buffered whole. */
 async function readBounded(request: Request): Promise<string | null> {
@@ -83,7 +105,66 @@ async function readBounded(request: Request): Promise<string | null> {
   return new TextDecoder().decode(bytes)
 }
 
-async function saveKey(request: Request, deps: KeyDependencies, userId: string): Promise<Response> {
+function optionalString(record: Record<string, unknown>, name: string): string | undefined | null {
+  const value = record[name]
+
+  if (value === undefined) {return undefined}
+
+  return typeof value === 'string' ? value : null
+}
+
+function parseTest(record: Record<string, unknown>): Command {
+  const provider = PROVIDERS.find(name => name === record.provider)
+  const key = typeof record.key === 'string' && KEY_PATTERN.test(record.key) ? record.key : null
+  const baseUrl = optionalString(record, 'baseUrl')
+  const model = optionalString(record, 'model')
+
+  if (!provider || !key || baseUrl === null || (model !== undefined && (model === null || !MODEL_PATTERN.test(model)))) {
+    return { kind: 'invalid', error: 'invalid_request' }
+  }
+
+  return { kind: 'test', candidate: { provider, key, baseUrl, model } }
+}
+
+function parseCommand(body: unknown): Command {
+  const record = body && typeof body === 'object' ? body as Record<string, unknown> : {}
+
+  if (record.action === 'test-saved') {return { kind: 'test-saved' }}
+
+  if (record.action === 'test') {return parseTest(record)}
+
+  if (record.action !== undefined) {return { kind: 'invalid', error: 'invalid_request' }}
+
+  if (typeof record.key !== 'string' || !KEY_PATTERN.test(record.key)) {return { kind: 'invalid', error: 'invalid_key' }}
+
+  return record.provider === undefined || record.provider === 'google'
+    ? { kind: 'save', key: record.key }
+    : { kind: 'invalid', error: 'provider_unsupported' }
+}
+
+async function execute(command: Command, deps: KeyDependencies, userId: string): Promise<Response> {
+  if (command.kind === 'invalid') {return reply(400, { error: command.error })}
+
+  if (command.kind === 'test') {return reply(200, { result: await deps.validate(command.candidate) })}
+
+  if (command.kind === 'test-saved') {
+    const key = await deps.readStored(userId)
+
+    return reply(200, { result: key === null ? 'not_configured' : await deps.validate({ provider: 'google', key }) })
+  }
+  const result = await deps.validate({ provider: 'google', key: command.key })
+
+  if (result !== 'valid') {
+    const refusal = SAVE_REFUSALS[result]
+
+    return reply(refusal.status, { error: refusal.error })
+  }
+  await deps.save(userId, command.key)
+
+  return reply(200, maskedMetadata(await deps.metadata(userId)))
+}
+
+async function post(request: Request, deps: KeyDependencies, userId: string): Promise<Response> {
   const text = await readBounded(request)
 
   if (text === null) {return reply(413, { error: 'request_too_large' })}
@@ -91,14 +172,7 @@ async function saveKey(request: Request, deps: KeyDependencies, userId: string):
 
   try { body = JSON.parse(text) } catch { return reply(400, { error: 'invalid_json' }) }
 
-  if (!body || typeof body !== 'object' || !('key' in body) || typeof body.key !== 'string' || !/^[A-Za-z0-9_-]{20,256}$/.test(body.key)) {return reply(400, { error: 'invalid_key' })}
-  const result = await deps.validate(body.key)
-  const errors = { invalid: [400, 'provider_refused'], quota: [429, 'provider_quota'], unavailable: [503, 'provider_unavailable'] } as const
-
-  if (result !== 'valid') {return reply(errors[result][0], { error: errors[result][1] })}
-  await deps.save(userId, body.key)
-
-  return reply(200, maskedMetadata(await deps.metadata(userId)))
+  return await execute(parseCommand(body), deps, userId)
 }
 
 /** JWT identity owns every operation; request bodies cannot choose an account. */
@@ -119,7 +193,7 @@ export async function handleProviderKeys(request: Request, deps: KeyDependencies
 
     if (request.method === 'GET') {return reply(200, maskedMetadata(await deps.metadata(identity.userId)))}
 
-    if (request.method === 'POST') {return await saveKey(request, deps, identity.userId)}
+    if (request.method === 'POST') {return await post(request, deps, identity.userId)}
     await deps.remove(identity.userId)
 
     return reply(200, { configured: false })

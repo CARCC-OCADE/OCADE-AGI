@@ -2,6 +2,7 @@
 import { assert, deepEqual, equal, match } from "../_testing/assert.ts";
 
 import { handleProviderKeys, type KeyDependencies } from "./handler.ts";
+import type { Candidate } from "./providers.ts";
 import { keyCheckFromStatus } from "./validation.ts";
 
 const origin = "https://ocade.in";
@@ -28,14 +29,15 @@ function harness(overrides: Partial<KeyDependencies> = {}): { deps: KeyDependenc
   const deps: KeyDependencies = {
     verifyJwt: async () => ({ userId: "account-a" }),
     metadata: async () => ({ configured: true, lastFour: "7890", updatedAt: "2026-12-01T00:00:00Z" }),
+    readStored: async () => key,
     save: async (userId, value) => {
       seen.saved.push([userId, value]);
     },
     remove: async (userId) => {
       seen.removed.push(userId);
     },
-    validate: async (value) => {
-      seen.validated.push(value);
+    validate: async (candidate: Candidate) => {
+      seen.validated.push(candidate.key);
 
       return "valid";
     },
@@ -172,6 +174,40 @@ Deno.test("a chunked body past the cap is refused without being buffered or vali
 
   equal((await handleProviderKeys(chunked, deps)).status, 413);
   assert(pulled < 10, `read ${pulled} KiB past the cap`);
+  deepEqual(seen.validated, []);
+});
+
+Deno.test("a candidate test checks the supplied key and stores nothing, reporting only a category", async () => {
+  const { deps, seen } = harness({ validate: async (candidate: Candidate) => {
+    seen.validated.push(candidate.key);
+
+    return "model_unavailable";
+  } });
+  const response = await handleProviderKeys(request("POST", { action: "test", provider: "google", key }), deps);
+  const text = await response.text();
+
+  equal(response.status, 200);
+  deepEqual(JSON.parse(text), { result: "model_unavailable" });
+  deepEqual(seen.validated, [key]);
+  deepEqual(seen.saved, []);
+  equal(text.includes(key), false);
+});
+
+Deno.test("a saved-key test reads only the caller's stored key and reports not_configured when none is saved", async () => {
+  const configured = harness();
+  deepEqual(await (await handleProviderKeys(request("POST", { action: "test-saved" }), configured.deps)).json(), { result: "valid" });
+  deepEqual(configured.seen.validated, [key]);
+
+  const empty = harness({ readStored: async () => null });
+  deepEqual(await (await handleProviderKeys(request("POST", { action: "test-saved" }), empty.deps)).json(), { result: "not_configured" });
+  deepEqual(empty.seen.validated, []);
+});
+
+Deno.test("an anonymous test request is refused before its body is read or any provider is called", async () => {
+  const { deps, seen } = harness({ verifyJwt: async () => null });
+  const response = await handleProviderKeys(request("POST", { action: "test", provider: "google", key }), deps);
+
+  equal(response.status, 401);
   deepEqual(seen.validated, []);
 });
 
