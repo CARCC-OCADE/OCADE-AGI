@@ -67,11 +67,11 @@ const PARTIAL_PREFIX = '.partial-'
 const BLOCK_SLACK_BYTES = 4096
 const RESERVE_BYTES = 1024 ** 3
 
-/** ocade_cli/gateway.py user_systemd_unit_dir() and _SYSTEM_UNIT_DIR. */
+/** ocade_cli/gateway.py user_systemd_unit_dir() and _SYSTEM_UNIT_DIR. systemd paths are POSIX on every host. */
 export function gatewayUnitDirs(env: NodeJS.ProcessEnv, home: string): string[] {
   const xdg: string | undefined = env.XDG_CONFIG_HOME?.trim()
 
-  return [path.join(xdg || path.join(home, '.config'), 'systemd', 'user'), '/etc/systemd/system']
+  return [path.posix.join(xdg || path.posix.join(home, '.config'), 'systemd', 'user'), '/etc/systemd/system']
 }
 
 export function payloadCopiesRoot(env: NodeJS.ProcessEnv, home: string): string {

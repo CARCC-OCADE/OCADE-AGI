@@ -66,7 +66,9 @@ function makeFakeUnixTerminal(srcRoot) {
 
 // ─── optional native helper tests ───────────────────────────────────
 
-test('a missing Linux HUD toolchain leaves no empty package directories', () => {
+// The early "needs a native build" return fires on any host that is not the target, so this
+// warning-text contract is only reachable on a Linux host.
+test.runIf(process.platform === 'linux')('a missing Linux HUD toolchain leaves no empty package directories', () => {
   const tmp = fs.mkdtempSync(join(os.tmpdir(), 'ocade-hud-'))
   const warnings = []
   const originalWarn = console.warn

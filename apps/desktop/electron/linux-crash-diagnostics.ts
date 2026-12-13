@@ -33,7 +33,7 @@ export function linuxCrashDiagnostics(
   return {
     switches: [
       ['enable-logging', 'file'],
-      ['log-file', path.join(logsDir, CHROMIUM_LOG_FILENAME)],
+      ['log-file', path.posix.join(logsDir, CHROMIUM_LOG_FILENAME)],
       ['log-level', CHROMIUM_LOG_LEVEL_ERROR]
     ],
     crashReporter: { uploadToServer: false, compress: false }
