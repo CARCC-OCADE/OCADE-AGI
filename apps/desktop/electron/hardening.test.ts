@@ -1057,7 +1057,9 @@ test('resolveReadableFileForIpc blocks relocated Ocade stores read through their
 })
 
 test('sensitiveFileBlockReason re-resolves relocated Ocade stores at most once per window', () => {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-desktop-creds-ttl-'))
+  // The relocated store is matched by its real path (macOS /private/var, the
+  // long name behind a Windows 8.3 temp dir); callers check that path too.
+  const tempDir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-desktop-creds-ttl-')))
   const ocadeHome = path.join(tempDir, 'ocade-home')
   const vaultDir = path.join(tempDir, 'data', 'vault')
   const notes = path.join(tempDir, 'project', 'notes.md')

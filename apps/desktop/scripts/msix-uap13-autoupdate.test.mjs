@@ -179,7 +179,8 @@ test('uap13:AutoUpdate lands before the closing </Properties> at any indentation
     /<uap13:AutoUpdate>\s*<uap13:AppInstaller File="app\\resources\\Update\.appinstaller" \/>\s*<\/uap13:AutoUpdate>\s*<\/Properties>/
   )
   // A closing tag that does not start its line has no place to insert: refuse rather than drop the element.
-  const inline = template.replace(/\n[ \t]*<\/Properties>/, '</Properties>')
+  // The whole line break goes: a Windows checkout has the template with CRLF endings.
+  const inline = template.replace(/\r?\n[ \t]*<\/Properties>/, '</Properties>')
   expect(inline).not.toBe(template)
   expect(() => embedAutoUpdateManifest(inline)).toThrow('</Properties>')
 })

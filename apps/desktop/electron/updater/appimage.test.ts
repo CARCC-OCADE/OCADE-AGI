@@ -144,7 +144,8 @@ describe('AppImage strategy', () => {
 })
 
 describe('appImageReplaceable', () => {
-  it('needs write access to the folder holding the AppImage, not to the file', () => {
+  // POSIX folder permissions: Windows ignores chmod on a directory.
+  it.runIf(process.platform !== 'win32')('needs write access to the folder holding the AppImage, not to the file', () => {
     const dir: string = fs.mkdtempSync(path.join(os.tmpdir(), 'appimage-dir-'))
 
     try {

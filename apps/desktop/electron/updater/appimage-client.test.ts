@@ -139,7 +139,10 @@ describe('relaunchUpdatedAppImage', () => {
     return { target, spawn: vi.mocked(spawn) }
   }
 
-  it('hands the new image to the after-exit relauncher with launch flags and without this mount', () => {
+  // The after-exit relauncher is a /bin/sh trampoline, so a relaunch needs a POSIX host.
+  const posixIt = it.runIf(process.platform !== 'win32')
+
+  posixIt('hands the new image to the after-exit relauncher with launch flags and without this mount', () => {
     const { target, spawn } = launch({
       APPIMAGE: IMAGE,
       APPDIR: mount,
@@ -160,7 +163,7 @@ describe('relaunchUpdatedAppImage', () => {
     expect(env).not.toHaveProperty('APPIMAGE_EXTRACT_AND_RUN')
   })
 
-  it('starts the new image without FUSE when this one ran extracted', () => {
+  posixIt('starts the new image without FUSE when this one ran extracted', () => {
     const extracted = '/tmp/appimage_extracted_0123abcd'
     const { spawn } = launch({ APPIMAGE: IMAGE, APPDIR: extracted, PATH: `${extracted}/usr/bin:/usr/bin` })
     expect(spawn.mock.calls[0][2]).toMatchObject({ APPIMAGE_EXTRACT_AND_RUN: '1' })

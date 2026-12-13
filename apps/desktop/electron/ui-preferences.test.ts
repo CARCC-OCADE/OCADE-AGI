@@ -53,7 +53,7 @@ test('native Desktop and the Webapp server resolve the same store from a profile
     env: pythonEnv(home, profileHome)
   }).trim()
 
-  assert.equal(electronFile, path.join(fs.realpathSync(root), 'ui-preferences.json'))
+  assert.equal(electronFile, path.join(fs.realpathSync.native(root), 'ui-preferences.json'))
   assert.equal(pythonFile, electronFile)
 })
 
@@ -74,7 +74,7 @@ test.skipIf(process.platform === 'win32')(
       env: pythonEnv(home, profileHome)
     }).trim()
 
-    assert.equal(electronStorePath(home, profileHome), path.join(fs.realpathSync(root), 'ui-preferences.json'))
+    assert.equal(electronStorePath(home, profileHome), path.join(fs.realpathSync.native(root), 'ui-preferences.json'))
     assert.equal(pythonFile, electronStorePath(home, profileHome))
   }
 )
@@ -92,8 +92,8 @@ test('a custom home inside the default home resolves the same store on both side
     env: pythonEnv(home, sandbox)
   }).trim()
 
-  assert.equal(electronFile, path.join(fs.realpathSync(sandbox), 'ui-preferences.json'))
-  assert.equal(fs.realpathSync(path.dirname(pythonFile)), fs.realpathSync(path.dirname(electronFile)))
+  assert.equal(electronFile, path.join(fs.realpathSync.native(sandbox), 'ui-preferences.json'))
+  assert.equal(fs.realpathSync.native(path.dirname(pythonFile)), fs.realpathSync.native(path.dirname(electronFile)))
 })
 
 test('concurrent native and Webapp writers keep every key the other wrote', async () => {

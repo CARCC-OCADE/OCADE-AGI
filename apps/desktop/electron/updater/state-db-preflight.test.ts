@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 
 import { preflightStateDb, stateDbPreflightTimeoutMs } from './state-db-preflight'
 
@@ -179,8 +179,21 @@ test('the deadline grows with the main database and WAL, but stays bounded', ():
     const withoutWal = stateDbPreflightTimeoutMs(home)
     assert.ok(floor >= 5 * 60_000)
     assert.ok(withWal > withoutWal && withoutWal > floor)
-    fs.truncateSync(path.join(home, 'state.db'), 100 * 1024 ** 3)
-    assert.ok(stateDbPreflightTimeoutMs(home) <= 30 * 60_000)
+    // A 100 GiB database by its reported size: NTFS allocates an extended
+    // file instead of leaving it sparse, so a real one needs the space.
+    const db = path.join(home, 'state.db')
+    const realStat = fs.statSync
+
+    const stat = vi
+      .spyOn(fs, 'statSync')
+      .mockImplementation(((target: fs.PathLike, options?: never) =>
+        String(target) === db ? { ...realStat(target), size: 100 * 1024 ** 3 } : realStat(target, options)) as never)
+
+    try {
+      assert.equal(stateDbPreflightTimeoutMs(home), 30 * 60_000)
+    } finally {
+      stat.mockRestore()
+    }
   } finally {
     fs.rmSync(home, { recursive: true, force: true })
   }
