@@ -17,7 +17,7 @@ Want the full side-by-side? Read [OCADE vs Codex](https://ocade-agent.carcc.com/
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/autonomous-ai-agents\codex` |
+| Path | `skills/autonomous-ai-agents/codex` |
 | Version | `1.0.1` |
 | Author | OCADE |
 | License | MIT |

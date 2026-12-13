@@ -413,3 +413,24 @@
 6ca525da7fea7645149a35c6080ec28e7793698b:website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/user-guide/messaging/open-webui.md:curl-auth-header:213
 6ca525da7fea7645149a35c6080ec28e7793698b:website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/user-guide/messaging/open-webui.md:curl-auth-header:61
 6ca525da7fea7645149a35c6080ec28e7793698b:website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/user-guide/security.md:discord-client-id:218
+
+# Reviewed public Supabase publishable keys, CI stub and synthetic test fixtures.
+# Exact historical findings only. New commits remain scanned.
+123c45736f88e52f4fc976f7ee18763c1b75059c:apps/desktop/electron/updater/channel.test.ts:generic-api-key:142
+123c45736f88e52f4fc976f7ee18763c1b75059c:tests/agent/test_redact.py:generic-api-key:1257
+123c45736f88e52f4fc976f7ee18763c1b75059c:tests/ocade_cli/test_show_config_credential.py:generic-api-key:40
+17d17d598546c858da6efa9d938ae83db8608115:apps/desktop/electron/updater/channel.test.ts:generic-api-key:142
+17d17d598546c858da6efa9d938ae83db8608115:tests/agent/test_redact.py:generic-api-key:1257
+17d17d598546c858da6efa9d938ae83db8608115:tests/ocade_cli/test_show_config_credential.py:generic-api-key:40
+4b730d2d6fb528c74f188bfc59c571322dfcd47c:tests/agent/redaction/test_nvidia_key_prefix.py:generic-api-key:5
+5a0c144a1e145af85c78587312f2494457849fa7:scripts/ci/e2e-companion/stub_server.py:generic-api-key:33
+667b5dea4c7528d8b2b05da1a1d554c7e13d6dca:landing/smoke.sh:curl-auth-header:9
+667b5dea4c7528d8b2b05da1a1d554c7e13d6dca:landing/smoke.sh:generic-api-key:14
+94946d357955a1ce5a13e2b861c163ee2f517967:.github/workflows/deploy-ocade-in-site.yml:generic-api-key:26
+9c55bad33f6a7192c7fd9d9a20ff9e20f81ea37c:apps/site/src/pages/Settings.test.tsx:generic-api-key:19
+9dd3bad00cbbffe318f6dd1e39cde5df9fd69fec:apps/site/e2e/smoke.spec.ts:generic-api-key:219
+a4cbbe0494f4238343df02a1300a65e449ccb0b1:tests/scripts/test_backup_schema.py:jwt:182
+b30c1f14742f294685d958c495dcd6026e854c5b:tests/agent/transports/wire_adapters/helpers.py:generic-api-key:9
+ed50966995ece4ebd973eb923ca11d284a6bf34a:apps/site/src/pages/Settings.test.tsx:generic-api-key:68
+f89aef5da528f5abb31ef0eeadab7392c842caf7:apps/site/e2e/smoke.spec.ts:generic-api-key:282
+fe8e369b0268cb4ac0ac131ddab4cd2a42036da3:tests/scripts/supabase/test_backup_schema.py:generic-api-key:24
