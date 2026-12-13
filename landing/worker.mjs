@@ -28,9 +28,35 @@ rows.forEach(function(x){var r=b.insertRow();r.insertCell().textContent=x.email;
 load();
 </script></body></html>`;
 
+const ORIGIN = "https://ocade.in";
+const MAX_BODY = 2048;
+const RATE_MAX = 5;
+const RATE_WINDOW_MS = 60_000;
+// Best-effort per-isolate throttle: isolates are not shared, so this only slows a single-isolate burst.
+const hits = new Map();
+
+function throttled(ip, now) {
+  for (const [k, v] of hits) if (v.reset <= now) hits.delete(k);
+  const e = hits.get(ip) ?? { n: 0, reset: now + RATE_WINDOW_MS };
+  e.n += 1;
+  hits.set(ip, e);
+  return e.n > RATE_MAX ? Math.ceil((e.reset - now) / 1000) : 0;
+}
+
 async function investorInterest(req) {
+  if (req.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
+  const origin = req.headers.get("origin");
+  if (origin !== null && origin !== ORIGIN) return new Response(null, { status: 403 });
+  if (!/^application\/json\s*(;|$)/i.test(req.headers.get("content-type") ?? "")) return new Response(null, { status: 415 });
+  const retry = throttled(req.headers.get("cf-connecting-ip") ?? "unknown", Date.now());
+  if (retry) return new Response(null, { status: 429, headers: { "retry-after": String(retry) } });
+  const declared = Number(req.headers.get("content-length") ?? 0);
+  if (declared > MAX_BODY) return new Response(null, { status: 413 });
+  const text = await req.text();
+  if (new TextEncoder().encode(text).length > MAX_BODY) return new Response(null, { status: 413 });
   let body;
-  try { body = await req.json(); } catch { return new Response(null, { status: 400 }); }
+  try { body = JSON.parse(text); } catch { return new Response(null, { status: 400 }); }
+  if (body === null || typeof body !== "object") return new Response(null, { status: 400 });
   if (body.website) return new Response(null, { status: 204 }); // honeypot
   const email = typeof body.email === "string" ? body.email.trim() : "";
   if (email.length > 254 || !EMAIL_RE.test(email)) return new Response(null, { status: 400 });
@@ -85,7 +111,7 @@ export default {
     if (safe && url.pathname === "/.well-known/security.txt") {
       return new Response(SECURITY_TXT, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" } });
     }
-    if (req.method === "POST" && url.pathname === "/api/investor-interest") return investorInterest(req);
+    if (url.pathname === "/api/investor-interest") return investorInterest(req);
     if (safe && url.pathname === "/investor-leads") {
       return new Response(LEADS_PAGE, { headers: {
         "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex",
