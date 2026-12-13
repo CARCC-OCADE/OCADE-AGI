@@ -3,7 +3,7 @@
 
 ; Drive the REAL Ocade-Setup.exe (Tauri bootstrap installer) window:
 ; click Install, wait for the install to finish, click Launch, and wait for
-; the real Ocade.exe (Electron desktop) window to appear.
+; the real OCADE.exe (Electron desktop) window to appear.
 ;
 ; Adapted from @ethernet8023's e2e/windows/install-ocade-desktop.ahk
 ; (PR #68183) -- same ImageSearch approach; the install-button template was
@@ -112,7 +112,7 @@ BootstrapLogContains(needle) {
 }
 
 installerWin := "ahk_exe " setupExe
-appWin := "ahk_exe Ocade.exe"
+appWin := "ahk_exe OCADE.exe"
 
 ; Button center as a fraction of the window rect (installer is ~full-screen
 ; on the runner). Measured from a live CI frame where the template match
@@ -206,7 +206,7 @@ Log("Launch clicked; waiting for the Ocade desktop app window")
 try {
     appRect := WaitForRealWindow(appWin, 300000)
 } catch {
-    throw Error("Ocade.exe real-sized window did not appear within 300s of clicking Launch")
+    throw Error("OCADE.exe real-sized window did not appear within 300s of clicking Launch")
 }
 Log(Format("App window appeared at x={1} y={2} w={3} h={4}", appRect.x, appRect.y, appRect.w, appRect.h))
 

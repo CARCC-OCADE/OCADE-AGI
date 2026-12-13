@@ -323,7 +323,7 @@ def test_claim_staging_runs_the_controller_recorder_on_the_built_artifacts(
     built = {path.relative_to(staged).as_posix() for path in staged.rglob("*") if path.is_file()}
     if target == "darwin-arm64":
         ditto = extra_bin / "ditto"
-        ditto.write_text("#!/usr/bin/env bash\nset -e\n[ \"$1\" = -x ] && [ \"$2\" = -k ] && mkdir -p \"$4/Ocade.app\"\n", encoding="utf-8")
+        ditto.write_text("#!/usr/bin/env bash\nset -e\n[ \"$1\" = -x ] && [ \"$2\" = -k ] && mkdir -p \"$4/OCADE.app\"\n", encoding="utf-8")
         ditto.chmod(0o755)
     receipts = tmp_path / "receipts.jsonl"
     context = {

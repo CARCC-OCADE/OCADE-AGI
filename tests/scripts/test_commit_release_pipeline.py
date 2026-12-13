@@ -49,7 +49,7 @@ def _write_msix(path: Path, *, arch: str, version: str, identity: str, stamp: di
         '<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10">'
         f'<Identity Name="{identity}" Publisher="CN=CARCC" Version="{version}" '
         f'ProcessorArchitecture="{arch}" />'
-        '<Applications><Application Id="OcadeBundled" Executable="app\\Ocade.exe" /></Applications>'
+        '<Applications><Application Id="OcadeBundled" Executable="app\\OCADE.exe" /></Applications>'
         '</Package>'
     )
     with zipfile.ZipFile(path, "w") as archive:

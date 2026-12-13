@@ -51,9 +51,9 @@ def _named_profiles(argv: list[str]) -> set[str]:
 def _packaged_exe(root: Path) -> Path:
     desktop_dir = root / "apps" / "desktop"
     if sys.platform == "darwin":
-        exe = desktop_dir / "release" / "mac-arm64" / "Ocade.app" / "Contents" / "MacOS" / "OCADE"
+        exe = desktop_dir / "release" / "mac-arm64" / "OCADE.app" / "Contents" / "MacOS" / "OCADE"
     elif sys.platform == "win32":
-        exe = desktop_dir / "release" / "win-unpacked" / "Ocade.exe"
+        exe = desktop_dir / "release" / "win-unpacked" / "OCADE.exe"
     else:
         exe = desktop_dir / "release" / "linux-unpacked" / "ocade"
         exe.parent.mkdir(parents=True, exist_ok=True)

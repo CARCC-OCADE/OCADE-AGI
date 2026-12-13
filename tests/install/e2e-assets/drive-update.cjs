@@ -1,11 +1,11 @@
-// drive-update.cjs — launch the INSTALLED Ocade.exe (real Electron desktop
+// drive-update.cjs — launch the INSTALLED OCADE.exe (real Electron desktop
 // app) under Playwright's Electron driver and perform the update the way a
 // user does: Settings -> About -> "Update now". Screenshots at every step.
 //
 // Run the current CI checkout's entrypoint with its locked driver deps:
 //
-//   node <this file> <path-to-Ocade.exe> <proof-dir> <old-sha> <target-sha>
-//   node <this file> <path-to-Ocade.exe> <proof-dir> <old-sha> --native-handoff
+//   node <this file> <path-to-OCADE.exe> <proof-dir> <old-sha> <target-sha>
+//   node <this file> <path-to-OCADE.exe> <proof-dir> <old-sha> --native-handoff
 // <target-sha> is the staged Git main the source update must offer.
 // --native-handoff leaves the native UIA caller in charge of clicking Update.
 //
@@ -34,7 +34,7 @@ const nativeHandoff = process.argv[5] === '--native-handoff'
 const targetSha = nativeHandoff ? undefined : process.argv[5]
 
 if (!exePath || !proofDir || !oldSha || !(nativeHandoff || targetSha) || !process.env.OCADE_E2E_MOCK_URL) {
-  console.error('usage: node drive-update.cjs <Ocade.exe> <proof-dir> <old-sha> (<target-sha> | --native-handoff); OCADE_E2E_MOCK_URL required')
+  console.error('usage: node drive-update.cjs <OCADE.exe> <proof-dir> <old-sha> (<target-sha> | --native-handoff); OCADE_E2E_MOCK_URL required')
   process.exit(1)
 }
 
@@ -95,7 +95,7 @@ async function main() {
   recordProcessOutput(child, path.join(proofDir, 'app-output.log'))
 
   const waitForProcessClose = observeProcessClose(child)
-  // On Windows Playwright's child is a shell wrapper, not Ocade.exe.
+  // On Windows Playwright's child is a shell wrapper, not OCADE.exe.
   const appPid = await app.evaluate(() => process.pid)
   log(`launched Electron pid=${appPid}`)
 

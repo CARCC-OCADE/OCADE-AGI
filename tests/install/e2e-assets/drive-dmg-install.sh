@@ -108,9 +108,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/source-driver.sh"
 installed_app() {
   local cand
   for cand in \
-    "$INSTALL_DIR/apps/desktop/release/mac-arm64/Ocade.app" \
-    "$INSTALL_DIR/apps/desktop/release/mac/Ocade.app" \
-    "/Applications/Ocade.app"; do
+    "$INSTALL_DIR/apps/desktop/release/mac-arm64/OCADE.app" \
+    "$INSTALL_DIR/apps/desktop/release/mac/OCADE.app" \
+    "/Applications/OCADE.app"; do
     [ -d "$cand" ] && return 0
   done
   return 1
@@ -154,7 +154,7 @@ FIRST_SHOT=0
 CLICKS=0
 while :; do
   if install_complete; then
-    log "install landed: checkout + source launcher + Ocade.app present"
+    log "install landed: checkout + source launcher + OCADE.app present"
     shot "02-install-landed"
     break
   fi

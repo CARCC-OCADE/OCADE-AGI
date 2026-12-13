@@ -14,7 +14,7 @@ import pytest
 @pytest.mark.parametrize("packaged", [False, True])
 def test_isolated_pm_launch_captures_only_final_electron_spawn(tmp_path, packaged):
     launch_argv = (
-        [str(tmp_path / "apps/desktop/release/mac-arm64/Ocade.app/Contents/MacOS/Ocade")]
+        [str(tmp_path / "apps/desktop/release/mac-arm64/OCADE.app/Contents/MacOS/OCADE")]
         if packaged else ["npm", "exec", "--", "electron", "."]
     )
     root = Path(__file__).resolve().parents[3]

@@ -78,13 +78,13 @@ def _linux_bundle(tmp_path: Path) -> Path:
 def _windows_bundle(tmp_path: Path) -> Path:
     app = tmp_path / "OCADE"
     repo = _payload(app)
-    _exe(app / "Ocade.exe")
-    _exe(app / "Uninstall Ocade.exe")
+    _exe(app / "OCADE.exe")
+    _exe(app / "Uninstall OCADE.exe")
     return repo
 
 
 def _macos_bundle(tmp_path: Path) -> Path:
-    app = tmp_path / "Ocade.app"
+    app = tmp_path / "OCADE.app"
     repo = _payload(app / "Contents", resources_name="Resources")
     _exe(app / "Contents" / "MacOS" / "OCADE")
     return repo
@@ -99,9 +99,9 @@ def _host_bundle(tmp_path: Path) -> tuple[Path, Path]:
     """
     if sys.platform == "win32":
         repo = _windows_bundle(tmp_path)
-        return repo, tmp_path / "OCADE" / "Ocade.exe"
+        return repo, tmp_path / "OCADE" / "OCADE.exe"
     if sys.platform == "darwin":
-        return _macos_bundle(tmp_path), tmp_path / "Ocade.app/Contents/MacOS/Ocade"
+        return _macos_bundle(tmp_path), tmp_path / "OCADE.app/Contents/MacOS/OCADE"
     repo = _linux_bundle(tmp_path)
     return repo, tmp_path / "linux-unpacked" / "OCADE"
 
@@ -118,14 +118,14 @@ class TestResolveBundleLayout:
     def test_windows_launcher_is_never_the_uninstaller(self, tmp_path):
         repo = _windows_bundle(tmp_path)
         layout = resolve_bundle_layout(repo, platform="win32")
-        assert layout.launcher == tmp_path / "OCADE" / "Ocade.exe"
+        assert layout.launcher == tmp_path / "OCADE" / "OCADE.exe"
 
     def test_macos_app_root_climbs_out_of_contents_resources(self, tmp_path):
         repo = _macos_bundle(tmp_path)
         layout = resolve_bundle_layout(repo, platform="darwin")
-        assert layout.app_root == tmp_path / "Ocade.app"
-        assert layout.resources == tmp_path / "Ocade.app" / "Contents" / "Resources"
-        assert layout.launcher == tmp_path / "Ocade.app" / "Contents" / "MacOS" / "OCADE"
+        assert layout.app_root == tmp_path / "OCADE.app"
+        assert layout.resources == tmp_path / "OCADE.app" / "Contents" / "Resources"
+        assert layout.launcher == tmp_path / "OCADE.app" / "Contents" / "MacOS" / "OCADE"
 
     def test_ambiguous_launcher_reports_none_rather_than_guessing(self, tmp_path):
         repo = _windows_bundle(tmp_path)

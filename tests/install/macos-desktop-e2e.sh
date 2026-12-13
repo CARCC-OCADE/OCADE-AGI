@@ -176,8 +176,8 @@ find_installed_app() {
   # Require this installation's app, never an unrelated /Applications copy.
   local cand
   for cand in \
-    "$INSTALL_DIR/apps/desktop/release/mac-arm64/Ocade.app" \
-    "$INSTALL_DIR/apps/desktop/release/mac/Ocade.app"; do
+    "$INSTALL_DIR/apps/desktop/release/mac-arm64/OCADE.app" \
+    "$INSTALL_DIR/apps/desktop/release/mac/OCADE.app"; do
     [ -d "$cand" ] && { printf '%s' "$cand"; return 0; }
   done
   return 1
@@ -251,12 +251,12 @@ phase_install() {
     || fail "read-only verification failed after install"
   OCADE_DISABLE_LAZY_INSTALLS=1 PYTHONDONTWRITEBYTECODE=1 source_build_env "$ocade" --version 2>&1 | ts_prefix > "$LOG_DIR/version-old.log" || fail "ocade --version failed after install"
   ok "ocade --version works: $(head -c 120 "$LOG_DIR/version-old.log" | tr -d '\n')"
-  find_installed_app >/dev/null || fail "no installed Ocade.app after the dmg bootstrap"
+  find_installed_app >/dev/null || fail "no installed OCADE.app after the dmg bootstrap"
   ok "installed app: $(find_installed_app)"
   # The bootstrap can leave its launched app running. Preserve that handoff,
   # then request normal Quit of only this installed binary before smoke owns it.
   local installed_bin
-  installed_bin="$(find_installed_app)/Contents/MacOS/Ocade"
+  installed_bin="$(find_installed_app)/Contents/MacOS/OCADE"
   osascript -l JavaScript -e 'ObjC.import("AppKit"); function run(args) {
     const apps = $.NSWorkspace.sharedWorkspace.runningApplications;
     for (let i = 0; i < apps.count; i++) {
@@ -349,11 +349,11 @@ phase_update() {
       # The desktop stage is this leg's claim: the rebuilt app must exist.
       head_app=""
       for cand in \
-        "$INSTALL_DIR/apps/desktop/release/mac-arm64/Ocade.app" \
-        "$INSTALL_DIR/apps/desktop/release/mac/Ocade.app"; do
+        "$INSTALL_DIR/apps/desktop/release/mac-arm64/OCADE.app" \
+        "$INSTALL_DIR/apps/desktop/release/mac/OCADE.app"; do
         [ -d "$cand" ] && { head_app="$cand"; break; }
       done
-      [ -n "$head_app" ] || fail "no built Ocade.app under the checkout after the +desktop update"
+      [ -n "$head_app" ] || fail "no built OCADE.app under the checkout after the +desktop update"
       ok "rebuilt app present: $head_app"
       ;;
     open-app-update)

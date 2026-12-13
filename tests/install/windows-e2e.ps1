@@ -8,13 +8,13 @@
 #
 #   INSTALL   - downloads the production Ocade-Setup.exe from the website,
 #               launches it HEADED, and AutoHotkey clicks Install, waits,
-#               then clicks Launch. The real Electron Ocade.exe must appear.
+#               then clicks Launch. The real Electron OCADE.exe must appear.
 #               The exe runs EXACTLY as shipped against serve.git, whose
 #               `main` is parked at OLD (-InstallRef, default: the newest
 #               release tag) -- so the install lands on OLD the same way a
 #               user's install landed on whatever main served that day.
 #   UPDATE    - OLD -> HEAD through the route selected by -Route:
-#                 desktop    (implemented) launch the installed Ocade.exe
+#                 desktop    (implemented) launch the installed OCADE.exe
 #                            under Playwright's Electron driver and CLICK
 #                            Settings -> About -> "Update now". The
 #                            production hand-off chain runs untouched:
@@ -361,8 +361,8 @@ function Get-InstalledHead {
 
 function Get-DesktopExe {
     foreach ($c in @(
-        (Join-Path $InstallDir "apps\desktop\release\win-unpacked\Ocade.exe"),
-        (Join-Path $InstallDir "apps\desktop\release\win-arm64-unpacked\Ocade.exe")
+        (Join-Path $InstallDir "apps\desktop\release\win-unpacked\OCADE.exe"),
+        (Join-Path $InstallDir "apps\desktop\release\win-arm64-unpacked\OCADE.exe")
     )) {
         if (Test-Path -LiteralPath $c) { return $c }
     }
@@ -617,7 +617,7 @@ function Invoke-ManualCardUpdate([string]$ReceiptPath, [string]$TargetSha) {
     Invoke-OcadeUpdate
     Assert-True ((Get-InstalledHead) -eq $TargetSha) "manual update landed on target commit"
     Test-OcadeRuns "post-manual-update"
-    Assert-True ($null -ne (Get-DesktopExe)) "Ocade.exe still present after manual update"
+    Assert-True ($null -ne (Get-DesktopExe)) "OCADE.exe still present after manual update"
 }
 
 function Clear-HistoricalInstallerChurn {
@@ -723,7 +723,7 @@ function Invoke-OcadeDesktopAppUpdate([string]$TargetSha) {
 }
 
 # Evidence for a GUI-driver failure, taken while the installer is still alive: which Ocade
-# processes exist (was Ocade.exe ever started, and by whom), the installer's thread states,
+# processes exist (was OCADE.exe ever started, and by whom), the installer's thread states,
 # and a full memory dump of the installer. The installer's tracing log is buffered and never
 # reaches disk when the job kills it; the dump still holds it. A Launch that left the
 # installer on LAUNCHING had no other trace (tests/install/e2e-assets/install-and-launch.ahk).
@@ -818,13 +818,13 @@ function Stop-DesktopRecorder($proc, [string]$OutDir) {
 
 function Stop-OcadeAppProcesses([string]$Label) {
     # Close the desktop app the blunt way between phases (a user quitting).
-    # Only Ocade.exe (Electron) -- never ocade.exe (the venv CLI shim).
+    # Only OCADE.exe (Electron) -- never ocade.exe (the venv CLI shim).
     $procs = @(Get-Process -Name "OCADE" -ErrorAction SilentlyContinue)
     foreach ($p in $procs) {
         try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch {}
     }
     if ($procs.Count -gt 0) {
-        Write-Host "  [$Label] stopped $($procs.Count) Ocade.exe process(es)"
+        Write-Host "  [$Label] stopped $($procs.Count) OCADE.exe process(es)"
         Start-Sleep -Seconds 3
     }
 }
@@ -1009,7 +1009,7 @@ function Invoke-PhaseInstallGui {
         }
         Write-Host "  Ocade-Setup.exe launched (pid $($installer.Id))"
 
-        # Drive it: Install click -> wait -> Launch click -> Ocade.exe window.
+        # Drive it: Install click -> wait -> Launch click -> OCADE.exe window.
         # Arg 3 lets the AHK script use the installer's own log as the
         # install-finished fallback signal.
         $ahk = Start-Process -FilePath $ahkExe `
@@ -1035,7 +1035,7 @@ function Invoke-PhaseInstallGui {
 
         # The Launch hand-off under test: the app the installer spawned must
         # actually be running.
-        Assert-True ($null -ne (Get-Process -Name "OCADE" -ErrorAction SilentlyContinue)) "Ocade.exe process is running (installer Launch hand-off worked)"
+        Assert-True ($null -ne (Get-Process -Name "OCADE" -ErrorAction SilentlyContinue)) "OCADE.exe process is running (installer Launch hand-off worked)"
 
         # Installer should have exited after Launch.
         if (-not $installer.HasExited) {
@@ -1064,7 +1064,7 @@ function Invoke-PhaseInstallGui {
         Assert-True ($installedSha -ne $state.current) "installed checkout differs from HEAD (an update is genuinely available)"
     }
     Test-OcadeRuns "post-$Mode-gui"
-    Assert-True ($null -ne (Get-DesktopExe)) "packaged Desktop Ocade.exe exists"
+    Assert-True ($null -ne (Get-DesktopExe)) "packaged Desktop OCADE.exe exists"
 
     # The installer Launch proof above must pass before a test-owned launch.
     $script:ChatFailure = $true
@@ -1100,7 +1100,7 @@ function Invoke-GuiUpdateDesktopRoute([string]$TargetSha) {
     Write-Host "  serve.git main advanced to $TargetSha"
 
     $desktopExe = Get-DesktopExe
-    Assert-True ($null -ne $desktopExe) "packaged Ocade.exe present before update"
+    Assert-True ($null -ne $desktopExe) "packaged OCADE.exe present before update"
 
     $resultPath = Join-Path $OcadeHome ".ocade-update-result.json"
     $markerPath = Join-Path $OcadeHome ".ocade-update-in-progress"
@@ -1191,11 +1191,11 @@ function Invoke-GuiUpdateDesktopRoute([string]$TargetSha) {
 
         Assert-True ((Get-InstalledHead) -eq $TargetSha) "checkout landed on target commit"
         Test-OcadeRuns "post-update"
-        Assert-True ($null -ne (Get-DesktopExe)) "Ocade.exe still present after update"
+        Assert-True ($null -ne (Get-DesktopExe)) "OCADE.exe still present after update"
 
         # The production hand-off relaunches the desktop (RelaunchExe).
         # A relaunched window is the user-visible proof the update loop closed.
-        Write-Host "  waiting for the relaunched Ocade.exe ..."
+        Write-Host "  waiting for the relaunched OCADE.exe ..."
         $rDeadline = (Get-Date).AddMinutes(5)
         $relaunched = $null
         while ((Get-Date) -lt $rDeadline) {

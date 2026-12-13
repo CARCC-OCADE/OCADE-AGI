@@ -107,7 +107,7 @@ def test_doctor_npm_audit_never_touches_sealed_bundle_or_creates_mirror(monkeypa
     from pathlib import Path
     import ocade_cli.doctor as doctor_mod
 
-    project = tmp_path / "Ocade.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
+    project = tmp_path / "OCADE.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
     install_bridge = project / "scripts" / "whatsapp-bridge"
     install_bridge.mkdir(parents=True)
     (install_bridge / "bridge.js").write_text("// bridge\n", encoding="utf-8")
@@ -144,7 +144,7 @@ def test_doctor_npm_audit_audits_existing_ocade_home_mirror_on_sealed_bundle(mon
     from pathlib import Path
     import ocade_cli.doctor as doctor_mod
 
-    project = tmp_path / "Ocade.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
+    project = tmp_path / "OCADE.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
     install_bridge = project / "scripts" / "whatsapp-bridge"
     install_bridge.mkdir(parents=True)
     (install_bridge / "bridge.js").write_text("// bridge\n", encoding="utf-8")
