@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 
-import type { OcadeGateway } from '@/ocade'
 import type { IconComponent } from '@/lib/icons'
+import type { OcadeGateway } from '@/ocade'
 import type { EnvVarInfo } from '@/types/ocade'
 
 export type SettingsView =

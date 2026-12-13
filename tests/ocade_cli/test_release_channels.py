@@ -142,8 +142,8 @@ def test_passive_reads_and_missing_objects_make_one_attempt(monkeypatch):
 
 
 @pytest.mark.parametrize(("base", "headers", "blocked"), [
-    ("https://hermes-assets.carcc.com", {"Server": "cloudflare", "Content-Type": "text/html"}, True),
-    ("https://hermes-assets.carcc.com", {"Server": "cloudflare", "cf-cache-status": "DYNAMIC"}, False),
+    ("https://releases.ocade.in", {"Server": "cloudflare", "Content-Type": "text/html"}, True),
+    ("https://releases.ocade.in", {"Server": "cloudflare", "cf-cache-status": "DYNAMIC"}, False),
     ("https://other-r2.example", {"Server": "cloudflare", "Content-Type": "text/html"}, False),
 ])
 def test_cdn_firewall_403_names_the_network_not_the_install(base, headers, blocked):

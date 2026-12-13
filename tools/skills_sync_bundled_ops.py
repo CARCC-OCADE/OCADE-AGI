@@ -60,7 +60,7 @@ def reset_bundled_skill(name: str, restore: bool = False) -> dict:
     return {"ok": True, "action": action, "message": message, "synced": synced}
 
 
-_OWN_REPO_PREFIXES = ("CARCC-OCADE/OCADE-AGI/skills/", "skills-sh/CARCC-OCADE/OCADE-AGI/")
+_OWN_REPO_PREFIXES = ("carcc-ocade/ocade-agi/skills/", "skills-sh/carcc-ocade/ocade-agi/")
 
 
 def bundled_skill_for_install(identifier: str) -> Optional[str]:

@@ -1,7 +1,8 @@
-import { APPROVAL_COMMAND_TRIGGER, MOCK_REPLY } from '../../../tests-js/scripts/mock-server'
+import { APPROVAL_COMMAND, APPROVAL_COMMAND_TRIGGER, MOCK_REPLY } from '../../../tests-js/scripts/mock-server'
 
 import { type MockBackendFixture, setupMockBackend, waitForAppReady } from './fixtures'
 import { expect, test } from './test'
+import { CLASSIC_SHELL } from './ui-preferences-seed'
 
 // #91706: a command-approval card in a Bot Mode group room could highlight
 // the clicked choice but never send it — the footer "Respond" button was
@@ -49,9 +50,10 @@ async function createRoom(page: MockBackendFixture['page']) {
   await dialog.getByRole('textbox', { name: 'Group name' }).fill(ROOM)
   await dialog.getByRole('button', { name: 'Create group (2)' }).click()
 
-  const groupTab = page.getByRole('tab', { name: new RegExp(`${ROOM} Close`) })
-  const groupComposer = page.getByRole('textbox', { name: `Message ${ROOM}` }).filter({ visible: true })
+  const groupTab = page.getByRole('tab', { name: ROOM, exact: true })
+  const groupComposer = page.getByRole('textbox', { name: 'Group message', exact: true }).filter({ visible: true })
   await expect(groupTab).toBeVisible({ timeout: 20_000 })
+  await groupTab.click()
   await expect(groupTab).toHaveAttribute('aria-selected', 'true')
   await expect(groupComposer).toBeVisible()
 
@@ -59,7 +61,7 @@ async function createRoom(page: MockBackendFixture['page']) {
 }
 
 test.beforeEach(async () => {
-  fixture = await setupMockBackend({ extraConfig: 'approvals:\n  mode: "manual"\n' })
+  fixture = await setupMockBackend({ uiPreferences: CLASSIC_SHELL, extraConfig: 'approvals:\n  mode: "manual"\n' })
   await waitForAppReady(fixture, 120_000)
 })
 
@@ -71,7 +73,7 @@ test.afterEach(async () => {
 test('clicking an approval choice in a group room submits it (#91706)', async () => {
   test.setTimeout(240_000)
   const page = fixture!.page
-  // Count approval.respond frames on the real gateway socket.
+  // New rooms use the gateway-owned groups protocol, including its task fence.
   await page.evaluate(() => {
     const send = WebSocket.prototype.send
 
@@ -80,7 +82,7 @@ test('clicking an approval choice in a group room submits it (#91706)', async ()
     WebSocket.prototype.send = function (data) {
       const frame = JSON.parse(String(data))
 
-      if (frame.method === 'approval.respond') {
+      if (frame.method === 'groups.approve') {
         ;(window as any).__approvalResponds.push(JSON.stringify(frame.params))
       }
 
@@ -90,16 +92,19 @@ test('clicking an approval choice in a group room submits it (#91706)', async ()
   const groupComposer = await createRoom(page)
 
   await groupComposer.fill(`@programmer ${APPROVAL_COMMAND_TRIGGER}`)
-  await groupComposer.press('Enter')
+  const send = page.getByRole('button', { name: 'Send', exact: true }).filter({ visible: true })
+  await expect(send).toBeEnabled()
+  await send.click()
+  await expect(groupComposer).toHaveValue('')
 
   // The member's gated terminal command surfaces as an approval card in the
   // ROOM. Assert inside the room's own card: the same approval also reaches
   // the Desktop's session-level approval surface, and a build that switches
   // tabs on it would otherwise fail here on visibility instead of on the
   // contract below (the click must be the submit).
-  const groupTab = page.getByRole('tab', { name: new RegExp(`${ROOM} Close`) })
-  const card = page.getByText(/wants to run a command/).locator('xpath=..')
-  const once = card.getByRole('button', { name: 'once', exact: true })
+  const groupTab = page.getByRole('tab', { name: ROOM, exact: true })
+  const card = page.locator('[data-pending-action="approval"]')
+  const once = card.getByRole('button', { name: 'Allow once', exact: true })
 
   await expect(async () => {
     if ((await groupTab.getAttribute('aria-selected')) !== 'true') {
@@ -108,20 +113,25 @@ test('clicking an approval choice in a group room submits it (#91706)', async ()
 
     await expect(card).toBeVisible({ timeout: 5_000 })
   }).toPass({ timeout: 90_000 })
+  await expect(card.getByText(APPROVAL_COMMAND, { exact: true })).toBeVisible()
   await expect(once).toBeVisible()
+  expect(await page.evaluate(() => (window as any).__approvalResponds.length)).toBe(0)
   console.log('APPROVAL CARD: visible; responds so far =', await page.evaluate(() => (window as any).__approvalResponds.length))
   await page.screenshot({ path: test.info().outputPath('approval-card.png') })
 
   await once.click()
 
-  // One approval.respond leaves the Desktop for the click itself — no second
+  // One fenced groups.approve leaves the Desktop for the click itself — no second
   // "Respond" click required (there is none to click for approvals).
   await expect.poll(() => page.evaluate(() => (window as any).__approvalResponds.length), { timeout: 15_000 }).toBe(1)
   await expect(card.getByRole('button', { name: 'Respond', exact: true })).toHaveCount(0)
   expect(await page.evaluate(() => (window as any).__approvalResponds[0])).toContain('once')
+  const response = JSON.parse(await page.evaluate(() => (window as any).__approvalResponds[0]))
+  expect(response).toMatchObject({ choice: 'once', request_id: expect.any(String), task_id: expect.any(String) })
+  expect(response.execution_generation).toBeGreaterThan(0)
 
   // The blocked member resumes: the command runs and its reply lands in the room.
-  await expect(page.getByText(MOCK_REPLY, { exact: true }).first()).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('log').getByText(MOCK_REPLY, { exact: true }).first()).toBeVisible({ timeout: 90_000 })
   await expect(once).toHaveCount(0)
   console.log('APPROVAL: submitted on click; responds =', await page.evaluate(() => (window as any).__approvalResponds))
   await page.screenshot({ path: test.info().outputPath('approval-after.png') })

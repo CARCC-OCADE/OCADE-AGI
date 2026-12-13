@@ -20,6 +20,7 @@ import { writeEnvFile, writeMockProviderConfig } from '../../../tests-js/scripts
 import { startMockServer } from '../../../tests-js/scripts/mock-server'
 
 import { buildAppEnv, createSandbox, launchDesktop, type MockBackendFixture, type Sandbox, waitForAppReady } from './fixtures'
+import { resolveTestPython } from './python'
 import { type ElectronApplication, expect, type Page, test } from './test'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..')
@@ -41,7 +42,7 @@ function seedSession(sandbox: Sandbox, home: string, sessionId: string, marker: 
     "    store.messages.append(sid, NewMessage(role='assistant', content=f'zebra {marker}'))"
   ].join('\n')
 
-  const python = path.join(REPO_ROOT, '.venv', 'bin', 'python')
+  const python = resolveTestPython()
 
   const result = spawnSync(python, ['-c', script, home, sessionId, marker], {
     cwd: REPO_ROOT,

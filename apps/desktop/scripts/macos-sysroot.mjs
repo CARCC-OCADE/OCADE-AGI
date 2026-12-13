@@ -52,5 +52,7 @@ export function macosSysroot(env = process.env) {
 // Preserve xcrun's previous selection when no rung produced a sysroot.
 // `--sdk` must precede the tool name or xcrun passes it to clang.
 export function xcrunClangArgv(sysroot) {
-  return sysroot ? ['clang', '-isysroot', sysroot] : ['--sdk', 'macosx', 'clang']
+  // xcrun locates clang before clang sees -isysroot. Override a stale SDKROOT
+  // for that lookup too, otherwise the validated fallback is never compiled.
+  return sysroot ? ['--sdk', sysroot, 'clang', '-isysroot', sysroot] : ['--sdk', 'macosx', 'clang']
 }

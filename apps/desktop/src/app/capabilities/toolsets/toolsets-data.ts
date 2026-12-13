@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { getToolsets, type ProfileScope, profileScopeKey } from '@/ocade'
 import { isDesktopToolsetVisible } from '@/lib/desktop-toolsets'
 import { normalize } from '@/lib/text'
+import { getToolsets, type ProfileScope, profileScopeKey } from '@/ocade'
 import type { EnvVarInfo, ToolsetInfo } from '@/types/ocade'
 
 import { includesQuery, toolNames, toolsetDisplayLabel } from '../../settings/helpers'

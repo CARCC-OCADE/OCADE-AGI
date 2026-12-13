@@ -20,6 +20,8 @@ export interface DeepLinkProtocolOptions {
   execPath: string
   resolve: (entry: string) => string
   log: (line: string) => void
+  /** Arguments the OS handler passes before the link. Electron honours them on Windows only. */
+  handlerArgs?: readonly string[]
 }
 
 /**
@@ -64,7 +66,7 @@ export function extractDeepLink(argv: unknown, schemes: readonly string[]): stri
 }
 
 export function registerDeepLinkProtocol(options: DeepLinkProtocolOptions): void {
-  const { app, protocol, env, defaultApp, argv, execPath, resolve, log } = options
+  const { app, protocol, env, defaultApp, argv, execPath, resolve, log, handlerArgs = [] } = options
 
   if (env.OCADE_DESKTOP_SKIP_PROTOCOL_REGISTRATION === '1') {
     log(`[deeplink] ${protocol}:// registration skipped (OCADE_DESKTOP_SKIP_PROTOCOL_REGISTRATION)`)
@@ -77,7 +79,9 @@ export function registerDeepLinkProtocol(options: DeepLinkProtocolOptions): void
       // Dev: register with the electron exec path + entry script so the OS can
       // relaunch us with the URL. argv[1] is usually "." when launched via
       // `electron .` from apps/desktop — resolve against cwd.
-      app.setAsDefaultProtocolClient(protocol, execPath, [resolve(argv[1])])
+      app.setAsDefaultProtocolClient(protocol, execPath, [resolve(argv[1]), ...handlerArgs])
+    } else if (handlerArgs.length > 0) {
+      app.setAsDefaultProtocolClient(protocol, execPath, [...handlerArgs])
     } else {
       app.setAsDefaultProtocolClient(protocol)
     }

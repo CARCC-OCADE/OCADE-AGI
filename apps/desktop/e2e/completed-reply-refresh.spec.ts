@@ -87,10 +87,17 @@ test('a delayed history read cannot remove the latest completed reply', async ()
 
     // An actual backend metadata write produces the production change tick.
     await page.evaluate(async sessionId => {
-      await (window as any).ocadeDesktop.api({
+      const api = (window as any).ocadeDesktop.api
+      const snapshot = await api({ path: `/api/sessions/${sessionId}/mutation-snapshot` })
+      await api({
         path: `/api/sessions/${sessionId}`,
         method: 'PATCH',
-        body: { title: 'Completed reply regression' }
+        body: {
+          title: 'Completed reply regression',
+          request_id: crypto.randomUUID(),
+          expected_revision: snapshot.runtime_revision,
+          expected_generation: snapshot.runtime_generation
+        }
       })
     }, stored)
     await expect

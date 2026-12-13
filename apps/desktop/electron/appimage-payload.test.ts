@@ -72,6 +72,9 @@ function mountedResources(root: string): string {
   fs.mkdirSync(path.join(payload, 'ocade', 'empty'), { recursive: true })
   fs.writeFileSync(path.join(payload, 'bin', 'ocade-7b0a2cd'), '#!/bin/sh\necho launcher\n', { mode: 0o755 })
   fs.writeFileSync(path.join(payload, 'tools', 'python', 'bin', 'python3'), 'interpreter bytes', { mode: 0o755 })
+  // The mounted payload's modes are build inputs, independent of the test host's umask.
+  fs.chmodSync(path.join(payload, 'bin', 'ocade-7b0a2cd'), 0o755)
+  fs.chmodSync(path.join(payload, 'tools', 'python', 'bin', 'python3'), 0o755)
   fs.writeFileSync(path.join(payload, 'ocade', 'module.py'), 'print("hi")\n')
   fs.symlinkSync('../../tools/python/bin/python3', path.join(payload, 'venv', 'bin', 'python'))
 
@@ -140,9 +143,9 @@ test('each build gets its own copy key, and a stamp that cannot tell builds apar
 })
 
 test('cleanup looks for gateway units where `ocade gateway install` writes them', (): void => {
-  assert.deepEqual(gatewayUnitDirs({}, '/home/u'), ['/home/u/.config/systemd/user', '/etc/systemd/system'])
+  assert.deepEqual(gatewayUnitDirs({}, '/home/u'), [path.join('/home/u', '.config', 'systemd', 'user'), '/etc/systemd/system'])
   assert.deepEqual(gatewayUnitDirs({ XDG_CONFIG_HOME: '/cfg' }, '/home/u'), [
-    '/cfg/systemd/user',
+    path.join('/cfg', 'systemd', 'user'),
     '/etc/systemd/system'
   ])
 })

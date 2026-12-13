@@ -54,7 +54,9 @@ mock_start() {
   echo $! > "$MOCK_PIDFILE"
 
   local _i
-  for _i in 1 2 3 4 5 6 7 8 9 10; do
+  # Cold Node imports can exceed two seconds while native builds share the host.
+  # The URL file remains the readiness witness; never continue without it.
+  for ((_i = 0; _i < 50; _i++)); do
     [ -s "$MOCK_URLFILE" ] && break
     sleep 0.2
   done

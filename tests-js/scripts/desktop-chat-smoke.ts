@@ -120,7 +120,11 @@ export async function waitForChatReady(page: Page, timeoutMs = 120_000): Promise
     .first()
 
   try {
-    await composer.waitFor({ state: 'visible', timeout: timeoutMs })
+    await expect.poll(async () => {
+      await completeDesktopWelcome(page)
+
+      return composer.isVisible()
+    }, { timeout: timeoutMs }).toBe(true)
     await expect(composer).toBeEditable({ timeout: timeoutMs })
     // Hit-test without scrolling: the composer's centre must reach the composer,
     // not the boot/onboarding overlay. Never use a Playwright pointer action on
@@ -129,7 +133,11 @@ export async function waitForChatReady(page: Page, timeoutMs = 120_000): Promise
     // ancestors. The v0.19.1 desktop's chat surface scrolled that way stays
     // displaced, so its composer was never hittable again (every retry hit
     // <html>, the chat surface or the composer dock, with this poll already true).
-    await expect.poll(async (): Promise<boolean> => composer.evaluate(composerIsTopmost), { timeout: timeoutMs })
+    await expect.poll(async (): Promise<boolean> => {
+      await completeDesktopWelcome(page)
+
+      return await composer.isVisible() && composer.evaluate(composerIsTopmost)
+    }, { timeout: timeoutMs })
       .toBe(true)
   } catch (error) {
     throw new Error(`${(error as Error).message} -- composer not interactable `
@@ -138,6 +146,20 @@ export async function waitForChatReady(page: Page, timeoutMs = 120_000): Promise
   }
 
   return composer
+}
+
+/** Follow the native Desktop's first-run UI before asserting that its composer is reachable. */
+async function completeDesktopWelcome(page: Page): Promise<void> {
+  const welcome = page.locator('[data-splash="first-time"]')
+
+  if (!await welcome.isVisible()) { return }
+
+  if (await welcome.getAttribute('data-step') === 'places') {
+    await welcome.getByRole('button', { name: 'Make it yours', exact: true }).click()
+  }
+
+  await welcome.getByRole('button', { name: 'Let’s get to work', exact: true }).click()
+  await welcome.waitFor({ state: 'hidden' })
 }
 
 /** Runs in the page: the composer's centre hits the composer, not an overlay. */

@@ -16,11 +16,11 @@ describe('Backup & Transfer entry points', () => {
   it('lists exactly one ⌘K row per task', () => {
     expect(backupPaletteEntries(en).map(entry => [entry.id, entry.label])).toEqual([
       ['backup-agent', 'Back up this agent'],
-      ['transfer-to-cloud', 'Transfer to Ocade Cloud']
+      ['transfer-to-cloud', 'Transfer to OCADE Cloud']
     ])
   })
 
-  it('offers only the backup row on a Webapp Ocade Cloud serves', () => {
+  it('offers only the backup row on a Webapp OCADE Cloud serves', () => {
     host.cloud = true
 
     expect(backupPaletteEntries(en).map(entry => entry.id)).toEqual(['backup-agent'])

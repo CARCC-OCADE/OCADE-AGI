@@ -551,7 +551,8 @@ def _extract_member_atomically(
 
     # Truncate the stem: mkstemp adds ~16 characters, and a member already near
     # NAME_MAX would otherwise fail here on a write that used to succeed.
-    fd, tmp_name = mkstemp_beside(target, prefix=f".{target.name[:80]}.", suffix=".partial")
+    fd, tmp_name = mkstemp_beside(
+        target, private=new_file_mode == 0o600, prefix=f".{target.name[:80]}.", suffix=".partial")
     try:
         with os.fdopen(fd, "wb") as dst:
             if mode is not None:

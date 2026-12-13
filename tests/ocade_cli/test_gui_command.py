@@ -131,12 +131,24 @@ def _packaged_exe_rel() -> Path:
     return Path("linux-unpacked") / "ocade"
 
 
+@pytest.mark.platforms("macos")
+@pytest.mark.parametrize("app_name,exe_name", [("OCADE", "OCADE"), ("Ocade", "OCADE"), ("Ocade", "Ocade")])
+def test_packaged_resolver_accepts_current_and_previous_bundle_casing(tmp_path, app_name, exe_name):
+    executable = tmp_path / "mac-arm64" / f"{app_name}.app" / "Contents" / "MacOS" / exe_name
+    executable.parent.mkdir(parents=True)
+    executable.write_bytes(b"binary")
+
+    assert main_desktop._desktop_packaged_executable_in(tmp_path) == executable.resolve()
+
+
 def _pnpm_argv(cmd) -> list:
     """The pnpm command line inside a build call. A direct ``ocade desktop`` build holds the
     checkout lock (review C5), so on POSIX it runs under the custody launcher
     (``python -I -S -c <reaper> <fds> pnpm ...``)."""
     cmd = list(cmd)
-    return cmd[6:] if cmd[1:4] == ["-I", "-S", "-c"] else cmd
+    if cmd[1:4] == ["-I", "-S", "-c"]:
+        return cmd[7:] if sys.platform == "win32" else cmd[6:]
+    return cmd
 
 
 def _pack_into_staging(root: Path, content: str = "", returncode: int = 0):
@@ -327,6 +339,7 @@ def test_gui_close_preview_flag_forwards_to_packaged_exe(tmp_path, monkeypatch):
     with patch("ocade_cli.main_desktop._desktop_build_needed", return_value=False), \
          patch("ocade_cli.main_desktop._desktop_linux_sandbox_fixup", return_value=True), \
          patch("ocade_cli.main_desktop.subprocess.run", side_effect=fake_run), \
+         patch("ocade_cli._subprocess_compat.popen_detached", side_effect=fake_run), \
          pytest.raises(SystemExit) as exc:
         cli_main.cmd_gui(_ns(close_preview=True))
 
@@ -1546,6 +1559,7 @@ def test_gui_foreground_launch_ctrl_c_exits_cleanly(tmp_path, monkeypatch, capsy
 def _gui_build_patches(root: Path, run_side_effect):
     return [
         patch("ocade_cli.main.shutil.which", return_value="/usr/bin/pnpm"),
+        patch("pm.ensure", side_effect=lambda _name, base_env: types.SimpleNamespace(env=base_env)),
         # Staging doubles are text; the PE-validation suite owns real binaries.
         patch("ocade_cli.main_desktop._desktop_exe_integrity_error", return_value=None),
         patch("ocade_cli.source_build.prepare_source_dependencies",
@@ -1671,7 +1685,8 @@ def test_stop_desktop_processes_locking_build_posix_swap_bypasses_early_return(t
 
     monkeypatch.setitem(sys.modules, "psutil", _FakePsutil)
 
-    assert main_desktop._stop_desktop_processes_locking_build(desktop_dir) == []
+    expected_default = [100] if sys.platform == "win32" else []
+    assert main_desktop._stop_desktop_processes_locking_build(desktop_dir) == expected_default
     assert main_desktop._stop_desktop_processes_locking_build(desktop_dir, also_posix=True) == [100]
 
 

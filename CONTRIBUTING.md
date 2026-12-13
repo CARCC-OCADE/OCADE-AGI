@@ -24,8 +24,8 @@ A quick search before you build saves your time and keeps the PR queue clean —
 
 - **Search both open *and* merged PRs and issues** for your topic or error symptom — the duplicate-check in the PR template fires at review time, after you've already done the work:
   ```bash
-  gh search issues --repo Carcc/ocade-agent "<your terms>"
-  gh search prs --repo Carcc/ocade-agent --state all "<your terms>"
+  gh search issues --repo CARCC-OCADE/OCADE-AGI "<your terms>"
+  gh search prs --repo CARCC-OCADE/OCADE-AGI --state all "<your terms>"
   ```
   Or use the web UI: issues · PRs (all states).
 - **The issue tracker can lag the code.** Many requested features are already implemented in-tree, so also search the source (`search_files`, or your editor's grep) for the capability before proposing it.

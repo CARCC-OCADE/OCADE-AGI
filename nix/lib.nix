@@ -162,6 +162,7 @@ let
             "plans"
             # Nix build definitions (Python build doesn't need these)
             "nix"
+            "patches"
             # Skills are shipped via OCADE_BUNDLED_SKILLS /
             # OCADE_OPTIONAL_SKILLS (see ocade.nix), not via the
             # wheel's data_files — setup.py's _data_file_tree returns []
@@ -221,6 +222,7 @@ let
       (repoRoot + "/package.json")
       (repoRoot + "/pnpm-lock.yaml")
       (repoRoot + "/pnpm-workspace.yaml")
+      (repoRoot + "/patches")
     ]
     ++ map (d: repoRoot + "/${d}/package.json") workspaceMemberDirs
   );

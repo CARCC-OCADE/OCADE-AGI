@@ -110,7 +110,7 @@ where pnpm 12 reads one (`pnpm_config_fetch_retries`, or `fetchRetries` in pnpm'
 
 The prepared source needs these inputs:
 
-- Root `package.json`, `pnpm-lock.yaml`, and `pnpm-workspace.yaml`.
+- Root `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, and managed dependency `patches/`.
 - Selected workspace manifests and their `workspace:` dependency sources.
 - Source files and configuration for the selected product.
 - Resolved dependencies: each workspace's `node_modules` links into the root

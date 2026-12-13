@@ -24,9 +24,8 @@ from utils import atomic_json_write
 logger = logging.getLogger(__name__)
 
 DEFAULT_CATALOG_URL = (
-    "https://ocade.carcc.com/docs/api/model-catalog.json")
-# The Docusaurus site sits behind Vercel, which occasionally 403s non-browser clients (bot
-# challenge); the raw GitHub copy is the same manifest and is not bot-gated.
+    "https://github.com/CARCC-OCADE/OCADE-AGI/raw/refs/heads/main/website/static/api/model-catalog.json")
+# Both routes serve the published manifest; the raw endpoint also avoids GitHub's redirect.
 DEFAULT_CATALOG_FALLBACK_URLS: tuple[str, ...] = (
     "https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/website/static/api/model-catalog.json",
 )

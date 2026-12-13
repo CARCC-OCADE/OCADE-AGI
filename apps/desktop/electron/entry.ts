@@ -4,6 +4,7 @@ import path from 'node:path'
 
 import { app } from 'electron'
 
+import { isCompanionLaunch } from './companion/connect-link'
 import { resolveDesktopOcadeHome } from './data-paths'
 import { releasePackagedWorkingDirectory } from './packaged-working-directory'
 import { readDesktopLaunchConfig } from './renderer-heap-flags'
@@ -75,5 +76,10 @@ if (args) {
     process.once(signal, () => child.kill(signal))
   }
 } else {
-  await import('./main')
+  if (isCompanionLaunch(process.argv)) {
+    const { startCompanion } = await import('./companion/main')
+    await startCompanion()
+  } else {
+    await import('./main')
+  }
 }

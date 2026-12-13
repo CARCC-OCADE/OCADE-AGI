@@ -6,7 +6,9 @@ import { writeEnvFile, writeMockProviderConfig } from '../../../tests-js/scripts
 import { startMockServer } from '../../../tests-js/scripts/mock-server'
 
 import { buildAppEnv, createSandbox, launchDesktop } from './fixtures'
+import { resolveTestPython } from './python'
 import { expect, test } from './test'
+import { CLASSIC_SHELL } from './ui-preferences-seed'
 
 // Pre-cutover Desktop rows as main writes them (source='desktop', profile stamped, optional
 // Nous user_id), on an install with a second profile that has history of its own. A native
@@ -21,9 +23,9 @@ const NAMED_ROW = 'legacy-developer-desktop'
 
 test('pre-cutover Desktop conversations remain visible and open across profiles', async () => {
   test.setTimeout(300_000)
-  const sandbox = createSandbox('legacy-desktop-history')
+  const sandbox = createSandbox('legacy-desktop-history', CLASSIC_SHELL)
   const mock = await startMockServer()
-  const python = process.env.OCADE_DESKTOP_PYTHON!
+  const python = resolveTestPython()
   const root = path.resolve(import.meta.dirname, '../../..')
   const env = buildAppEnv(sandbox, { OCADE_DESKTOP_PYTHON: python, TIRITH_ENABLED: 'false' })
   const multiplex = process.env.E2E_MULTIPLEX === '1'

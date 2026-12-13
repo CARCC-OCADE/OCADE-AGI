@@ -73,7 +73,12 @@ def test_an_unread_command_is_approved_one_run_at_a_time(manual_cli):
 
 
 @pytest.mark.parametrize("command", [TEKNIUM_175, GREP_500], ids=["teknium-175-lines", "grep-500"])
-def test_ordinary_scripts_over_the_budget_are_not_hard_blocked(command, manual_cli):
+def test_ordinary_scripts_over_the_budget_are_not_hard_blocked(command, manual_cli, monkeypatch):
+    from approval.detection import parser_budget
+    # Exercise exhaustion explicitly: memoized lexical passes can finish this
+    # input within the production budget, which is a successful full scan.
+    monkeypatch.setattr(parser_budget, "MAX_SCAN_UNITS", 0)
+    monkeypatch.setattr(parser_budget, "SCAN_UNITS_PER_CHAR", 1)
     assert detect_hardline_command(command) == (False, None)
     # Callers without a prompt (gateway session shell, TUI shell.exec) refuse it as dangerous.
     assert detect_dangerous_command(command)[1] == _SCAN_INCOMPLETE_DESCRIPTION

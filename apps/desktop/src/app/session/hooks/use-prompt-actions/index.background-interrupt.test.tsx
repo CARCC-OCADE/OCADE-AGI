@@ -1,8 +1,8 @@
 import { act, cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getLatestSessionMessages } from '@/ocade'
 import { textPart } from '@/lib/chat-messages'
+import { getLatestSessionMessages } from '@/ocade'
 import { $backgroundStatusBySession, reconcileBackgroundProcesses } from '@/store/composer-status'
 import { $gateway } from '@/store/gateway'
 import { clearNotifications } from '@/store/notifications'

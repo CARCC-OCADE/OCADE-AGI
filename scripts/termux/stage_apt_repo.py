@@ -37,6 +37,7 @@ if __package__ in (None, ""):
 
 from scripts.releases.versioning import parse_attempt_ref
 from scripts.termux.deb_version import _TAG_RE as RELEASE_TAG_RE
+from pm.filesystem import long_root
 
 ARCH = "aarch64"
 COMPONENT = "main"
@@ -340,8 +341,8 @@ def stage(
             digest = hashlib.new(algorithm.lower(), data).hexdigest()
             rows.append(f" {digest} {size:8d} {rel}")
             immutable = binary_dir / "by-hash" / algorithm / digest
-            immutable.parent.mkdir(parents=True, exist_ok=True)
-            immutable.write_bytes(data)
+            long_root(immutable.parent).mkdir(parents=True, exist_ok=True)
+            long_root(immutable).write_bytes(data)
     release = "\n".join(release_fields) + "\n"
     release += "SHA256:\n" + "\n".join(checksums) + "\n"
     release += "SHA512:\n" + "\n".join(sha512) + "\n"
@@ -539,7 +540,7 @@ def main(argv: list | None = None) -> int:
     ap.add_argument("--pool", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
     # ocade-nightly is the suite actually published today
-    # (https://hermes-assets.carcc.com/releases/termux/nightly/,
+    # (https://releases.ocade.in/releases/termux/nightly/,
     # verified 2026-09-06); ocade-stable/ocade-canary are what CI stages
     # for the stable/canary channels.
     ap.add_argument(

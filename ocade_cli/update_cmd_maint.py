@@ -38,8 +38,8 @@ _PRE_UPDATE_SNAPSHOT_MAX_FILE_SIZE = 1 << 30  # 1 GiB
 #: Reinstalling through the official installer swaps in a Python whose SQLite is safe; the
 #: one-liner differs per OS (mirrors ``uninstall._REINSTALL_HINT``). windows -> command
 _REINSTALL_ONE_LINER = {
-    True: "iex (irm https://ocade-agent.carcc.com/install.ps1)",
-    False: "curl -fsSL https://ocade-agent.carcc.com/install.sh | bash",
+    True: "iex (irm https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts/install.ps1)",
+    False: "curl -fsSL https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts/install.sh | bash",
 }
 
 

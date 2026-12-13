@@ -1340,6 +1340,10 @@ environments = ["python_version >= '3.14'"]
 
 override-dependencies = [
 
+  # Security fixes for the filelock 4.2.x advisory set; shared by virtualenv
+  # and huggingface-hub. Preserve one reviewed version across all extras.
+  "filelock==4.3.0",
+
   # GHSA-3qgw-g8j9-rcg4: reject vulnerable version-string parsing.
   "semver>=3.1.3,<4",
 

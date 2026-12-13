@@ -6,9 +6,9 @@ import { MemoryRouter } from 'react-router'
 import type * as ReactRouterDom from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type * as OcadeApi from '@/ocade'
 import { TRANSLATIONS } from '@/i18n'
 import { queryClient } from '@/lib/query-client'
+import type * as OcadeApi from '@/ocade'
 import type * as AgentPlugins from '@/store/agent-plugins'
 import type * as HubActions from '@/store/hub-actions'
 

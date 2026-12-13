@@ -1,0 +1,37 @@
+name: Supabase Edge Function verification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'supabase/functions/**'
+      - 'tests-js/supabase-intelligence.test.ts'
+      - '.github/workflows/supabase-functions.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - 'tests-js/supabase-intelligence.test.ts'
+      - '.github/workflows/supabase-functions.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  deno:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pm
+        with:
+          toolchain: node
+      - name: Check the actual Deno entrypoint with frozen dependency integrity
+        env:
+          DENO_DIR: ${{ runner.temp }}/ocade-deno-cache
+          DENO_NO_UPDATE_CHECK: '1'
+        run: npm exec --yes --package=deno@2.1.4 -- deno check --config supabase/functions/deno.json supabase/functions/ocade-intelligence/index.ts supabase/functions/ocade-provider-keys/index.ts
+      - name: Check the checkout is clean
+        uses: ./.github/actions/check-clean-worktree

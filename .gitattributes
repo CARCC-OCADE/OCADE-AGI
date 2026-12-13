@@ -33,6 +33,9 @@ docker/entrypoint.sh text eol=lf
 *.mts   text eol=lf
 *.jsx   text eol=lf
 *.json  text eol=lf
+*.patch text eol=lf
+# Unified diffs require a space prefix on blank context lines.
+patches/*.patch whitespace=-blank-at-eol
 *.yaml  text eol=lf
 *.yml   text eol=lf
 *.toml  text eol=lf

@@ -117,7 +117,8 @@ test('a desktop-only catalog plugin shows installed, turns on, and an older copy
   // What an older build left: the same folder with no recorded entry. Its card offers Install again.
   fs.rmSync(path.join(folder, INSTALL_ORIGIN))
   fs.writeFileSync(path.join(folder, 'state.json'), 'kept\n')
-  await page.getByRole('button', { name: 'Rescan' }).click()
+  await page.getByRole('button', { name: 'Show more', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Rescan', exact: true }).click()
   await expect(addButton).toHaveCount(1, { timeout: 30_000 })
 
   // Installing again adopts that copy in place: no "already exists", nothing in the folder replaced.

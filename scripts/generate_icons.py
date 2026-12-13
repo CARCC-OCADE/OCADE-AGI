@@ -19,8 +19,10 @@ import json
 import math
 import os
 import re
+import struct
 import sys
 import xml.etree.ElementTree as ET
+import zlib
 from pathlib import Path
 
 from PIL import Image
@@ -775,6 +777,96 @@ def target_bytes(art: IconArt, kind: str, arg: object) -> bytes:
     return buf.getvalue()
 
 
+def _png_content(data: bytes) -> tuple:
+    """Keep every PNG field and decoded scanline, excluding only compression choices."""
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Not a PNG")
+    pos, compressed, fields = 8, [], []
+    data_started = data_ended = ended = False
+    while pos < len(data):
+        size = struct.unpack_from(">I", data, pos)[0]
+        end = pos + size + 12
+        if end > len(data):
+            raise ValueError("Truncated PNG chunk")
+        kind, payload = data[pos + 4:pos + 8], data[pos + 8:end - 4]
+        if zlib.crc32(kind + payload) != struct.unpack_from(">I", data, end - 4)[0]:
+            raise ValueError("Invalid PNG checksum")
+        if kind == b"IDAT":
+            if data_ended:
+                raise ValueError("Noncontiguous PNG image data")
+            if not data_started:
+                fields.append((kind, b""))
+            data_started = True
+            compressed.append(payload)
+        else:
+            data_ended = data_started
+            fields.append((kind, payload))
+        pos = end
+        if kind == b"IEND":
+            ended = True
+            break
+    if not ended or pos != len(data) or not data_started or fields[0][0] != b"IHDR":
+        raise ValueError("Invalid PNG structure")
+    decoder = zlib.decompressobj()
+    # The largest target is below 26 MiB even at 16 bits/channel. Bound damaged inputs.
+    raw = decoder.decompress(b"".join(compressed), 64 * 1024 * 1024 + 1)
+    if len(raw) > 64 * 1024 * 1024 or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
+        raise ValueError("Invalid or oversized PNG image data")
+    return tuple(fields), raw
+
+
+def _ico_content(data: bytes) -> tuple:
+    reserved, kind, count = struct.unpack_from("<HHH", data)
+    if reserved or kind != 1 or not count:
+        raise ValueError("Invalid ICO header")
+    offset, images = 6 + count * 16, []
+    for index in range(count):
+        entry = data[6 + index * 16:6 + (index + 1) * 16]
+        size, start = struct.unpack_from("<II", entry, 8)
+        if start != offset or start + size > len(data):
+            raise ValueError("Invalid ICO image range")
+        payload = data[start:start + size]
+        images.append((entry[:8], _png_content(payload) if payload.startswith(b"\x89PNG") else payload))
+        offset += size
+    if offset != len(data):
+        raise ValueError("Unexpected ICO trailing data")
+    return data[:6], tuple(images)
+
+
+def _icns_content(data: bytes) -> tuple:
+    if data[:4] != b"icns" or struct.unpack_from(">I", data, 4)[0] != len(data):
+        raise ValueError("Invalid ICNS header")
+    pos, chunks = 8, []
+    while pos < len(data):
+        kind, size = struct.unpack_from(">4sI", data, pos)
+        if size < 8 or pos + size > len(data):
+            raise ValueError("Invalid ICNS chunk")
+        chunks.append((kind, size, data[pos + 8:pos + size]))
+        pos += size
+    table = b"".join(struct.pack(">4sI", kind, size) for kind, size, _ in chunks if kind != b"TOC ")
+    fields = []
+    for kind, _, payload in chunks:
+        if kind == b"TOC ":
+            if payload != table:
+                raise ValueError("Invalid ICNS table of contents")
+            fields.append((kind, tuple(chunk[0] for chunk in chunks if chunk[0] != b"TOC ")))
+        else:
+            fields.append((kind, _png_content(payload) if payload.startswith(b"\x89PNG") else payload))
+    return tuple(fields)
+
+
+def _same_icon_content(before: bytes, after: bytes) -> bool:
+    if before == after:
+        return True
+    for signature, parser in ((b"\x89PNG", _png_content), (b"\0\0\1\0", _ico_content), (b"icns", _icns_content)):
+        if before.startswith(signature) and after.startswith(signature):
+            try:
+                return parser(before) == parser(after)
+            except (ValueError, struct.error, zlib.error):
+                return False
+    return False
+
+
 def build_art(source: Path) -> tuple[IconArt, IconArt]:
     """Only desktop outputs carry build identity. Shared branding stays stable."""
     art = IconArt(source)
@@ -795,18 +887,25 @@ def cmd_write(source: Path, out: Path) -> int:
     """Return failure when any target cannot be generated or verified."""
     art, desktop_art = build_art(source)
     written = 0
+    unchanged = 0
     failures = 0
     for rel, kind, arg in TARGETS:
         path = out / rel
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             selected = desktop_art if rel.startswith("apps/desktop/") else art
-            path.write_bytes(target_bytes(selected, kind, arg))
-            written += 1
+            encoded = target_bytes(selected, kind, arg)
+            # Pillow bundles different zlib implementations on Windows and Linux.
+            # Preserve compact committed bytes when every image field and scanline agrees.
+            if path.is_file() and _same_icon_content(path.read_bytes(), encoded):
+                unchanged += 1
+            else:
+                path.write_bytes(encoded)
+                written += 1
         except Exception as exc:
             failures += 1
             print(f"  !! {rel}: FAILED ({exc})")
-    print(f"[write] wrote {written}/{len(TARGETS)} files")
+    print(f"[write] processed {written + unchanged}/{len(TARGETS)} files ({written} written, {unchanged} unchanged)")
 
     print("\n[verify]")
     for rel, kind, arg in TARGETS:

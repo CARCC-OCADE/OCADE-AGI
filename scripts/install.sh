@@ -689,7 +689,7 @@ chosen_channel() {
 # ocade_cli.update_channel.default_channel decides.
 is_official_repo() {
     printf '%s' "$1" | tr '[:upper:]' '[:lower:]' \
-        | grep -Eq '^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)CARCC-OCADE/OCADE-AGI(\.git)?/?$'
+        | grep -Eq '^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)carcc-ocade/ocade-agi(\.git)?/?$'
 }
 
 # The latest published stable release (vX.Y.Z), the release `ocade update` resolves for the

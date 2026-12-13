@@ -372,21 +372,24 @@ function UpdateActions({ target, u, view }: UpdateActionsProps): ReactElement | 
  * remote backend's. The actual apply flow stays in the updates overlay —
  * "Update now" opens it and starts the install there.
  */
-export function UpdateStatusCard({
-  target,
-  version
-}: {
+interface UpdateStatusCardProps {
   showReleaseNotes?: boolean
   target: UpdateTarget
   version: DesktopVersionInfo | null
-}): ReactElement {
+}
+
+export function UpdateStatusCard({
+  showReleaseNotes = true,
+  target,
+  version
+}: UpdateStatusCardProps): ReactElement {
   // An installed bundle waiting only for a restart owns the client status; a
   // stale check error beside it contradicts it (#128195).
   if (target === 'client' && version?.bundleSwapPending) {
     return <></>
   }
 
-  return <UpdateStatusCardBody target={target} />
+  return <UpdateStatusCardBody showReleaseNotes={showReleaseNotes && target === 'client'} target={target} />
 }
 
 /** One target's derived update state plus a forced re-check, shared by the status card and the
@@ -427,11 +430,15 @@ export function useUpdateStatusView(target: UpdateTarget) {
   }
 }
 
-function UpdateStatusCardBody({
-  target
-}: {
+interface UpdateStatusCardBodyProps {
+  showReleaseNotes: boolean
   target: UpdateTarget
-}): ReactElement {
+}
+
+function UpdateStatusCardBody({
+  showReleaseNotes,
+  target
+}: UpdateStatusCardBodyProps): ReactElement {
   const { t } = useI18n()
   const u = t.updates
   const { checking, handleCheck, justChecked, status, view } = useUpdateStatusView(target)
@@ -476,7 +483,14 @@ function UpdateStatusCardBody({
           </Button>
 
           <UpdateActions target={target} u={u} view={view} />
-
+          {showReleaseNotes && (
+            <Button asChild size="sm" variant="textStrong">
+              <a href="https://github.com/CARCC-OCADE/OCADE-AGI/releases" rel="noopener noreferrer" target="_blank">
+                <ExternalLink className="size-3" />
+                {u.releaseNotes}
+              </a>
+            </Button>
+          )}
         </div>
       )}
     </div>

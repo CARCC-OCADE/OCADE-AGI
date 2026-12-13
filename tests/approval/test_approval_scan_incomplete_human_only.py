@@ -14,6 +14,7 @@ from ocade_cli import approvals_test
 from approval import gate as approval
 from approval import context as approval_context
 from approval import smart as approval_smart
+from approval.detection import parser_budget
 from approval.gate import check_all_command_guards, check_dangerous_command
 from approval.detection.patterns import (
     _SCAN_INCOMPLETE_DESCRIPTION, detect_hardline_command, hardline_scan_incomplete)
@@ -68,7 +69,11 @@ def gate(monkeypatch):
 
 
 @pytest.mark.parametrize("lines,tail", PADDED_HARDLINE)
-def test_a_hardline_verb_after_budget_tripping_padding_still_hard_refuses(lines, tail, gate):
+def test_a_hardline_verb_after_budget_tripping_padding_still_hard_refuses(lines, tail, gate, monkeypatch):
+    # Exercise the exhausted-budget path deterministically: lexer memoization
+    # can now finish some of these scripts within the normal production budget.
+    monkeypatch.setattr(parser_budget, "MAX_SCAN_UNITS", 0)
+    monkeypatch.setattr(parser_budget, "SCAN_UNITS_PER_CHAR", 0)
     command = _padded(lines, tail)
     assert hardline_scan_incomplete(command)
     assert detect_hardline_command(command)[0] is True
@@ -143,7 +148,11 @@ def test_bear_800_line_script_still_asks_a_human_in_manual_mode(gate):
 
 
 @pytest.mark.parametrize("command", [TEKNIUM_175, GREP_500], ids=["teknium-175", "grep-500"])
-def test_ordinary_long_scripts_are_not_hard_blocked(command, gate):
+def test_ordinary_long_scripts_are_not_hard_blocked(command, gate, monkeypatch):
+    from approval.detection import parser_budget
+    # Force exhaustion independently of improvements to pure scanner memoization.
+    monkeypatch.setattr(parser_budget, "MAX_SCAN_UNITS", 0)
+    monkeypatch.setattr(parser_budget, "SCAN_UNITS_PER_CHAR", 1)
     assert detect_hardline_command(command) == (False, None)
     callback = MagicMock(return_value="once")
     assert check_all_command_guards(command, "local", approval_callback=callback)["approved"] is True

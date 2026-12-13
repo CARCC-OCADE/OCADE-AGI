@@ -12,7 +12,7 @@
  * continues. Never runs for remote backends.
  */
 
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 
 import { mountFreeEnv } from './relaunch-target'
 import { hiddenWindowsChildOptions, windowsShellCommand } from './windows-child-options'
@@ -320,6 +320,8 @@ export async function runDefaultPluginsPreflight(
     let timeoutTimer: ReturnType<typeof setTimeout> | undefined
     let forceKillTimer: ReturnType<typeof setTimeout> | undefined
     let child: ReturnType<typeof spawn> | undefined
+    let treeTermination: Promise<void> | undefined
+    let treeTerminationError: string | null = null
 
     const cleanup = (): void => {
       clearTimeout(timeoutTimer)
@@ -374,19 +376,34 @@ export async function runDefaultPluginsPreflight(
         aborted = true
       }
 
-      if (child) {
+      if (child && isWindows && child.pid && child.exitCode === null && child.signalCode === null) {
+        // Kill descendants before the wrapper exits and loses its tree. Join
+        // completion below without blocking Electron's event loop.
+        treeTermination ??= new Promise<void>(done => {
+          execFile('taskkill', ['/PID', String(child!.pid), '/T', '/F'],
+            { windowsHide: true, timeout: DEFAULT_PLUGINS_FORCE_KILL_MS }, error => {
+              treeTerminationError = error?.message ?? null
+              if (error && child) {
+                safeKill(child, 'SIGKILL')
+              }
+              done()
+            })
+        })
+      } else if (child) {
         safeKill(child, 'SIGTERM')
       }
 
       if (!forceKillTimer) {
-        forceKillTimer = setTimeout(() => {
-          if (child) {
+        forceKillTimer = setTimeout(async () => {
+          if (treeTermination) {
+            await treeTermination
+          } else if (child) {
             safeKill(child, 'SIGKILL')
           }
 
           const message =
             reason === 'timeout'
-              ? `timed out after ${invocation.timeoutSeconds}s (killed)`
+              ? `timed out after ${invocation.timeoutSeconds}s ${treeTerminationError ? `(termination failed): ${treeTerminationError}` : '(killed)'}`
               : 'aborted while starting'
 
           finish({
@@ -453,15 +470,20 @@ export async function runDefaultPluginsPreflight(
       })
     })
 
-    child.on('close', (code: number | null, signalCode: NodeJS.Signals | null) => {
+    child.on('close', async (code: number | null, signalCode: NodeJS.Signals | null) => {
+      if (treeTermination) {
+        await treeTermination
+      }
+
       const parsed = parseDefaultPluginsJsonLine(stdout)
 
       if (timedOut) {
         const stderrTail = lastNonEmptyLine(stderr)
 
+        const outcome = treeTerminationError ? `(termination failed): ${treeTerminationError}` : '(killed)'
         const error = stderrTail
-          ? `timed out after ${invocation.timeoutSeconds}s (killed): ${stderrTail}`
-          : `timed out after ${invocation.timeoutSeconds}s (killed)`
+          ? `timed out after ${invocation.timeoutSeconds}s ${outcome}: ${stderrTail}`
+          : `timed out after ${invocation.timeoutSeconds}s ${outcome}`
 
         finish({
           exitCode: code,

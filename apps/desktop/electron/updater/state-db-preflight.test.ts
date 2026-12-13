@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 
 import { preflightStateDb, stateDbPreflightTimeoutMs } from './state-db-preflight'
 
@@ -165,13 +165,22 @@ test('an older selected checkout without the snapshot helper refuses before back
 
 test('the deadline grows with the main database and WAL, but stays bounded', (): void => {
   const home: string = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-budget-'))
+  // This contract consumes reported sizes, not file contents. Windows truncate
+  // can allocate real disk blocks; never reserve 100 GB to exercise the cap.
+  const logicalSizes = new Map<string, number>()
+  const realStat = fs.statSync
+  const stat = vi.spyOn(fs, 'statSync').mockImplementation(((file: fs.PathLike) => {
+    const actual = realStat(file)
+    const size = logicalSizes.get(String(file))
+    return size === undefined ? actual : Object.assign(actual, { size })
+  }) as typeof fs.statSync)
 
   try {
     const floor = stateDbPreflightTimeoutMs(home)
 
     for (const name of ['state.db', 'state.db-wal']) {
       fs.writeFileSync(path.join(home, name), '')
-      fs.truncateSync(path.join(home, name), 2 * 1024 ** 3)
+      logicalSizes.set(path.join(home, name), 2 * 1024 ** 3)
     }
 
     const withWal = stateDbPreflightTimeoutMs(home)
@@ -179,9 +188,10 @@ test('the deadline grows with the main database and WAL, but stays bounded', ():
     const withoutWal = stateDbPreflightTimeoutMs(home)
     assert.ok(floor >= 5 * 60_000)
     assert.ok(withWal > withoutWal && withoutWal > floor)
-    fs.truncateSync(path.join(home, 'state.db'), 100 * 1024 ** 3)
+    logicalSizes.set(path.join(home, 'state.db'), 100 * 1024 ** 3)
     assert.ok(stateDbPreflightTimeoutMs(home) <= 30 * 60_000)
   } finally {
+    stat.mockRestore()
     fs.rmSync(home, { recursive: true, force: true })
   }
 })

@@ -207,7 +207,7 @@ describe('collapsed sidebar containers roll up live work (HADESK-284)', () => {
     expect(rollup).not.toBeNull()
     expect(rollup.dataset.state).toBe('needs-input')
     expect(rollup.textContent).toBe('1 needs you · 1 working')
-    expect(within(heading).getByRole('button', { name: 'Ocade, 1 needs you, 1 working' })).toBeTruthy()
+    expect(within(heading).getByRole('button', { name: 'OCADE, 1 needs you, 1 working' })).toBeTruthy()
     collapsed.unmount()
 
     const expanded = mountGroups(true, [running, waiting])

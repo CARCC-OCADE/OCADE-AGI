@@ -4,6 +4,14 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// Compile the page during collection, rather than charging cold transforms to the first behavior test.
+import SessionsPage from "./SessionsPage";
+import { I18nProvider } from "@/i18n";
+import { SystemActionsProvider } from "@/contexts/SystemActions";
+import { ProfileProvider } from "@/contexts/ProfileProvider";
+import { PageHeaderProvider } from "@/contexts/PageHeaderProvider";
+import { usePageHeader } from "@/contexts/usePageHeader";
+
 const apiMocks = vi.hoisted(() => ({
   getSessions: vi.fn(),
   getSessionMessages: vi.fn(),
@@ -65,14 +73,6 @@ async function renderSessionsPage(rows: Record<string, unknown>[]) {
     limit,
     offset: 0,
   }));
-  const [{ default: SessionsPage }, { I18nProvider }, { SystemActionsProvider }, { ProfileProvider }, { PageHeaderProvider }] =
-    await Promise.all([
-      import("./SessionsPage"),
-      import("@/i18n"),
-      import("@/contexts/SystemActions"),
-      import("@/contexts/ProfileProvider"),
-      import("@/contexts/PageHeaderProvider"),
-    ]);
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -263,15 +263,6 @@ describe("structured reasoning rendering (#59957)", () => {
 describe("SessionsPage header slots across navigation", () => {
   it("leaves the next page's header action in place", async () => {
     apiMocks.getSessions.mockResolvedValue({ sessions: [], total: 0, limit: 20, offset: 0 });
-    const [{ default: SessionsPage }, { I18nProvider }, { SystemActionsProvider }, { ProfileProvider }, { PageHeaderProvider }, { usePageHeader }] =
-      await Promise.all([
-        import("./SessionsPage"),
-        import("@/i18n"),
-        import("@/contexts/SystemActions"),
-        import("@/contexts/ProfileProvider"),
-        import("@/contexts/PageHeaderProvider"),
-        import("@/contexts/usePageHeader"),
-      ]);
     function NextPage() {
       const { setEnd } = usePageHeader();
       useLayoutEffect(() => {

@@ -12,7 +12,6 @@ import { batch } from 'nanostores'
 
 import { canonicalOwnerProfile } from '@/api/canonical-protocol'
 import type { OcadeConnection } from '@/global'
-import { OcadeGateway } from '@/ocade'
 import { translateNow } from '@/i18n'
 import { UnservedProfileError } from '@/lib/browser-served-profiles'
 import {
@@ -24,6 +23,7 @@ import { isMissingRpcMethod } from '@/lib/gateway-rpc'
 import { traceIdentityChange } from '@/lib/identity-trace'
 import { isPermanentLocalGatewayEnsureError } from '@/lib/local-gateway-ensure-failure'
 import { RECONNECT_ATTEMPT_TIMEOUT_MS, SOURCE_SWITCH_DIAL_TIMEOUT_MS, withTimeout } from '@/lib/with-timeout'
+import { OcadeGateway } from '@/ocade'
 import { recordSecondaryWire } from '@/store/connection-wire'
 import { $gatewayActivationEpoch } from '@/store/gateway-activation-epoch'
 import { isMissingConnectionError, isMissingProfileError, isStalledDialError } from '@/store/gateway-dial-failures'
@@ -634,7 +634,7 @@ async function openSecondary(entry: Secondary): Promise<void> {
       // reconnectSecondary classifies failures by message ("No connection
       // with id", "no longer exists") to fail-stop permanent conditions, and
       // wrapping here would break that. Callers decide surfacing (#81094).
-      console.error(`[gateway] dial failed for scope="${entry.scope}" profile="${entry.profile}":`, error)
+      console.error('[gateway] dial failed for scope=%s profile=%s:', entry.scope, entry.profile, error)
       throw error
     }
 
@@ -829,7 +829,7 @@ async function reconnectSecondary(entry: Secondary): Promise<void> {
     // `ocade gateway ensure` against the same install forever. Park at once, keeping the entry:
     // an explicit open, focus/wake nudge or Reconnect re-arms it after the user's repair.
     if (isPermanentLocalGatewayEnsureError(error)) {
-      console.warn(`[gateway] parking scope="${entry.scope}": local gateway ensure refused permanently`, error)
+      console.warn('[gateway] parking scope=%s: local gateway ensure refused permanently', entry.scope, error)
       entry.wantOpen = false
       entry.stalledDials = 0
     } else if (isStalledDialError(error)) {
@@ -839,9 +839,7 @@ async function reconnectSecondary(entry: Secondary): Promise<void> {
       entry.stalledDials += 1
 
       if (entry.stalledDials >= SECONDARY_STALLED_DIAL_BUDGET) {
-        console.warn(
-          `[gateway] parking scope="${entry.scope}" after ${entry.stalledDials} stalled dials; the next open or wake nudge redials it`
-        )
+        console.warn('[gateway] parking scope=%s after %d stalled dials; next open or wake redials it', entry.scope, entry.stalledDials)
         entry.wantOpen = false
         entry.stalledDials = 0
       }

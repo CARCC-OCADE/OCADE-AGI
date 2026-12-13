@@ -474,12 +474,21 @@ from scripts.bundles.release_artifacts import record, desktop_application
 root = pathlib.Path(sys.argv[2])
 request = json.loads(sys.argv[3])
 package = root / 'Recorder-win-x64.msix'
+manifest = ET.fromstring((root / 'manifest.xml').read_bytes())
+desktop = desktop_application(manifest, request)
 with zipfile.ZipFile(package, 'w') as archive:
     archive.writestr('AppxManifest.xml', (root / 'manifest.xml').read_bytes())
+    archive.writestr(desktop.attrib['Executable'].replace('\\\\', '/'), b'manifest recording fixture')
     archive.writestr('app/resources/install-stamp.json', json.dumps({
         'source': 'channel-build', 'channelBuild': request, 'commit': request['commit'], 'tag': None}))
 out = root / 'metadata.json'
-record('windows', 'x64', root, '', request['commit'], out, channel_request=request)
+# This contract exercises manifest serialization and archive selection. Native
+# Windows SDK contracts separately inspect real PE version resources.
+def manifest_version(executable):
+    assert executable.read_bytes() == b'manifest recording fixture'
+    return manifest.find('{*}Identity').attrib['Version']
+record('windows', 'x64', root, '', request['commit'], out,
+       channel_request=request, executable_version_probe=manifest_version)
 manifest = ET.fromstring((root / 'manifest.xml').read_bytes())
 desktop = desktop_application(manifest, request)
 desktop.set('Id', 'WrongDesktop')

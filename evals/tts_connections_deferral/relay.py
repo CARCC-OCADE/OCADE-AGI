@@ -18,9 +18,9 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
-SOCK, LOG = sys.argv[1], sys.argv[2]
+LOG: str
 AUTH = Path(os.environ.get("OCADE_HOME") or Path.home() / ".ocade") / "auth.json"
 _HOP = {"host", "authorization", "connection", "proxy-connection", "keep-alive", "content-length", "transfer-encoding"}
 _lock = threading.Lock()
@@ -30,6 +30,27 @@ def _upstream():
     nous = json.loads(AUTH.read_text(encoding="utf-8"))["providers"]["nous"]
     url = urlsplit(nous["inference_base_url"])
     return url.hostname, nous["agent_key"]
+
+
+def _allowed_target(target: str) -> bool:
+    """Refuse ambiguous paths a downstream HTTP router could normalize outside /v1/."""
+    try:
+        parts = urlsplit(target)
+    except ValueError:
+        return False
+    if parts.scheme or parts.netloc or parts.fragment or not parts.path.startswith("/v1/"):
+        return False
+    decoded = parts.path
+    for _ in range(4):
+        expanded = unquote(decoded)
+        if expanded == decoded:
+            break
+        decoded = expanded
+    else:
+        return False
+    return (decoded.startswith("/v1/") and "\\" not in decoded
+            and not any(ord(char) < 33 or ord(char) == 127 for char in decoded)
+            and not any(segment in {".", ".."} for segment in decoded.split("/")))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -43,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         host, key = _upstream()
         try:
-            if not self.path.startswith("/v1/"):
+            if not _allowed_target(self.path):
                 status = 403
                 self.send_error(403, "relay forwards /v1/ only")
                 return
@@ -79,11 +100,12 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = _relay
 
 
-class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
-    daemon_threads = True
-
-
 if __name__ == "__main__":
+    SOCK, LOG = sys.argv[1], sys.argv[2]
+
+    class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+        daemon_threads = True
+
     if os.path.exists(SOCK):
         os.unlink(SOCK)
     with Server(SOCK, Handler) as srv:

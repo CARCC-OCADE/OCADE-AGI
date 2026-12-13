@@ -13,7 +13,7 @@ afterEach(async () => { await fs.rm(dir, { recursive: true, force: true }) })
 
 // A POSIX script stands in for the installation launcher's --print-runtime-command boundary.
 async function launcher(body: string): Promise<string> {
-  const file = path.join(dir, 'ocade')
+  const file = path.join(dir, 'ocade-launcher')
   await fs.writeFile(file, `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/argv"\n${body}\n`, { mode: 0o755 })
 
   return file

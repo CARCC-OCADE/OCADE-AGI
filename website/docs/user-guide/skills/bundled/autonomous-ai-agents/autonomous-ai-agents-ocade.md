@@ -15,7 +15,7 @@ Use, configure, theme, extend, and orchestrate OCADE.
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/autonomous-ai-agents\ocade` |
+| Path | `skills/autonomous-ai-agents/ocade` |
 | Version | `3.3.0` |
 | Author | OCADE + Teknium |
 | License | MIT |

@@ -149,6 +149,15 @@ def test_failed_setup_never_runs_child_and_releases_handles(tmp_path, monkeypatc
 
     marker = tmp_path / 'child executed'
     jobs, children, handles = [], [], []
+    primary_threads = {}
+    real_create = subprocess._winapi.CreateProcess
+
+    def create_process(*args, **kwargs):
+        result = real_create(*args, **kwargs)
+        primary_threads[result[2]] = result[3]
+        return result
+
+    monkeypatch.setattr(subprocess._winapi, 'CreateProcess', create_process)
     real_init = processes._WindowsJob.__init__
     real_assign = processes._WindowsJob.assign
 
@@ -174,7 +183,23 @@ def test_failed_setup_never_runs_child_and_releases_handles(tmp_path, monkeypatc
 
     def assign(job, proc):
         children.append(proc)
-        assert psutil.Process(proc.pid).status() == psutil.STATUS_STOPPED
+        # Check the actual primary thread, rather than an aggregate process-status heuristic.
+        api = job._api
+        api.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        api.OpenThread.restype = wintypes.HANDLE
+        for name in ('SuspendThread', 'ResumeThread'):
+            method = getattr(api, name)
+            method.argtypes = [wintypes.HANDLE]
+            method.restype = wintypes.DWORD
+        thread = api.OpenThread(0x0002, False, primary_threads[proc.pid])  # THREAD_SUSPEND_RESUME
+        assert thread
+        try:
+            previous = api.SuspendThread(thread)
+            if previous != 0xffffffff:
+                assert api.ResumeThread(thread) != 0xffffffff  # Restore the original suspend count.
+            assert 1 <= previous < 0xffffffff
+        finally:
+            api.CloseHandle(thread)
         assert not marker.exists()
         # Query the actual kernel object, not implementation source/constants.
         limits = processes._ExtendedLimits()

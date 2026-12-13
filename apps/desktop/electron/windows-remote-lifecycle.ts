@@ -126,7 +126,7 @@ async function probeWindowsFiles(ssh, explicitOcadePath = '') {
     '}',
     '}',
     `$explicit=${explicit}`,
-    'if($explicit){Assert-NoReparse $explicit $false;$explicitPython=[IO.Path]::Combine([IO.Path]::GetDirectoryName($explicit), "python.exe");Assert-NoReparse $explicitPython $true}',
+    'if($explicit){Assert-NoReparse $explicit $false;$explicit=(Get-Item -LiteralPath $explicit -Force -ErrorAction Stop).FullName;$explicitPython=[IO.Path]::Combine([IO.Path]::GetDirectoryName($explicit), "python.exe");Assert-NoReparse $explicitPython $true}',
     // OCADE_HOME is only trusted when it names a directory on the REMOTE: a stale User-scope
     // value (older install.ps1 persisted one) or a client path leaked over SSH otherwise fails
     // assertSafeRemoteHome as "Unsafe remote Ocade home" (#118988).

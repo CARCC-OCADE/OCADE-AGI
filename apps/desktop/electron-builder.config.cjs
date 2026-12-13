@@ -94,6 +94,10 @@ module.exports = {
     {
       name: `${displayName} Protocol`,
       schemes: ['ocade']
+    },
+    {
+      name: `${displayName} Companion Pairing`,
+      schemes: ['ocade-companion']
     }
   ],
   // A store build is archived, never served to a feed — prefix its artifact

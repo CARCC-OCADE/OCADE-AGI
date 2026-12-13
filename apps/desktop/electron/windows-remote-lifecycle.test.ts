@@ -621,7 +621,7 @@ function runLocalWindowsCommand(command, stdinData) {
 }
 
 test.skipIf(process.platform !== 'win32')('Windows platform probe executes in real PowerShell', async () => {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-probe-'))
+  const tempDir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-probe-')))
   const ocadePath = path.join(tempDir, 'ocade.exe')
 
   try {
@@ -640,6 +640,25 @@ test.skipIf(process.platform !== 'win32')('Windows platform probe executes in re
     assert.equal(result.python, path.join(tempDir, 'python.exe'))
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true })
+  }
+})
+
+test.skipIf(process.platform !== 'win32')('Windows explicit executable accepts equivalent parent components', async () => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-probe-components-')))
+
+  try {
+    fs.mkdirSync(path.join(root, 'child'))
+    fs.writeFileSync(path.join(root, 'ocade.exe'), '')
+    fs.writeFileSync(path.join(root, 'python.exe'), '')
+
+    const result = await probeWindowsFiles({
+      exec: (command: string, options: SshExecOptions = {}) => runLocalWindowsCommand(command, options.stdinData)
+    }, `${root}\\child\\..\\ocade.exe`)
+
+    assert.equal(result.ocadePath, path.join(root, 'ocade.exe'))
+    assert.equal(result.python, path.join(root, 'python.exe'))
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
   }
 })
 

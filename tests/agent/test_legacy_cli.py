@@ -1,15 +1,12 @@
-"""The packaged ``ocade`` console script honours argv (#54648).
+"""The legacy single-query runner honours argv (#54648).
 
-A console script calls its target with no arguments; these tests go through the
-target named in pyproject ``[project.scripts]`` exactly the way pip's wrapper does.
+The main console script now selects the full CLI. The legacy parser remains
+available through run_agent.py and must keep forwarding single-query options.
 """
 
 from __future__ import annotations
 
-import importlib
 import sys
-import tomllib
-from pathlib import Path
 
 import pytest
 
@@ -17,11 +14,11 @@ import run_agent
 
 
 def _run_console_script(monkeypatch, *argv: str):
-    pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
-    module, func = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["scripts"]["ocade"].split(":")
+    from agent.legacy_cli import main
+
     monkeypatch.setattr(sys, "argv", ["ocade", *argv])
     try:
-        return getattr(importlib.import_module(module), func)()
+        return main()
     except SystemExit as exc:
         return exc.code
 

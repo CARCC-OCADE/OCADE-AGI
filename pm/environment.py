@@ -19,7 +19,7 @@ import tempfile
 import time
 from typing import TextIO
 
-from pm.filesystem import long_root, native
+from pm.filesystem import long_root, native, subprocess_path
 from pm.index_config import TIMEOUT_HINT, bridged_index_settings, is_forwarded, is_index_redirect
 from pm.package import InstallError
 from pm.progress import LiveTail, TextSink, verbose_output
@@ -235,7 +235,7 @@ def _run_streaming(command: list[str], *, cwd: Path, env: dict[str, str],
                    timeout: int, output: TextSink) -> subprocess.CompletedProcess:
     """Keep CI progress live, a bounded diagnostic tail, and a wall-clock timeout."""
     deadline = time.monotonic() + timeout
-    proc = subprocess.Popen(command, cwd=native(cwd), env=env, stdout=subprocess.PIPE,
+    proc = subprocess.Popen(command, cwd=subprocess_path(cwd), env=env, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=0)
     pipe = proc.stdout
     assert isinstance(pipe, io.TextIOWrapper)  # Popen was given stdout=PIPE and text=True.
@@ -463,8 +463,9 @@ class PythonEnvironment:
             env = {key: value for key, value in env.items() if not is_index_redirect(key)}
         # uv is a child: it gets the ordinary spelling of store paths (pm.filesystem.native),
         # or the venv it writes would record the extended-length one in pyvenv.cfg.
+        long_root(self.cache).mkdir(parents=True, exist_ok=True)
         env.update(UV_PYTHON=native(self.python), UV_PROJECT_ENVIRONMENT=native(self.destination),
-                   UV_CACHE_DIR=native(self.cache), UV_PYTHON_DOWNLOADS="never")
+                   UV_CACHE_DIR=subprocess_path(self.cache), UV_PYTHON_DOWNLOADS="never")
         # CMake 4 removed compatibility with cmake_minimum_required(VERSION < 3.5),
         # so an sdist carrying an old minimum dies at CONFIGURE time: python-olm
         # (mautrix[encryption], the matrix extra) vendors libolm declaring 3.4.
@@ -505,7 +506,7 @@ class PythonEnvironment:
                     else:
                         tail.close(result.returncode == 0)
                     return result
-                return subprocess.run(command, cwd=native(cwd), env=env, capture_output=True,
+                return subprocess.run(command, cwd=subprocess_path(cwd), env=env, capture_output=True,
                                       text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False)
             except subprocess.TimeoutExpired as exc:
                 # A silent stall against an unreachable index is the #95608 shape;

@@ -1588,7 +1588,7 @@ def _prepare_git_command(*, checkout_move=None) -> tuple[bool, list, bool]:
     use_zip_update = not git_dir.exists()
     if use_zip_update and sys.platform != "win32":
         print("✗ Not a git repository. Please reinstall:")
-        print("  curl -fsSL https://ocade-agent.carcc.com/install.sh | bash")
+        print("  curl -fsSL https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts/install.sh | bash")
         _record_stop("not_git_checkout")
         sys.exit(1)
 

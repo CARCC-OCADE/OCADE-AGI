@@ -70,7 +70,7 @@ async function ping(port: number, token: string): Promise<unknown> {
 test.skipIf(process.platform === 'win32')(
   'a PM source launcher reaches real health and RPC without adopting a legacy venv (POSIX)',
   async (): Promise<void> => {
-    const temp: string = fs.mkdtempSync(path.join(os.tmpdir(), 'desktop-pm-start-'))
+    const temp: string = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'desktop-pm-start-')))
     const home: string = path.join(temp, 'home with spaces')
 
     const env: NodeJS.ProcessEnv = Object.fromEntries(
@@ -191,7 +191,7 @@ test.skipIf(process.platform === 'win32')(
               encoding: 'utf8',
               timeout: 15_000
             }),
-            /Ocade/
+            /OCADE/
           )
           assert.equal(fs.existsSync(poison), false)
         }

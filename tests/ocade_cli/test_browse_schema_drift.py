@@ -342,7 +342,7 @@ def test_concurrent_browses_without_a_gateway_all_succeed(tmp_path):
             _open_session_db_at_path(path, read_only=True).close()
             results.append("200")
         except HTTPException as exc:
-            results.append(f"{exc.status_code} {exc.detail}")
+            results.append(f"{exc.status_code} {exc.detail}: {exc.__cause__!r}")
 
     threads = [threading.Thread(target=browse) for _ in range(8)]
     for t in threads:

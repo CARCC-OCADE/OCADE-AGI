@@ -1,11 +1,16 @@
 {
-  "client_id": "https://carcc.github.io/ocade-agent/docs/oauth/client-metadata.json",
+  "client_id": "https://ocade.in/oauth/client-metadata.json",
   "client_name": "OCADE",
-  "client_uri": "https://ocade-agent.carcc.com",
-  "logo_uri": "https://carcc.github.io/ocade-agent/docs/img/logo.png",
+  "client_uri": "https://ocade.in",
+  "logo_uri": "https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/website/static/img/logo.png",
   "application_type": "native",
-  "grant_types": ["authorization_code", "refresh_token"],
-  "response_types": ["code"],
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
   "token_endpoint_auth_method": "none",
   "redirect_uris": [
     "http://127.0.0.1:27890/callback",

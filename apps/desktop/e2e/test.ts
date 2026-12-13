@@ -13,7 +13,7 @@
  * per-spec setup needed.
  */
 
-import { test as base, expect, type Page, type ElectronApplication, _electron } from '@playwright/test'
+import { _electron, test as base, type ElectronApplication, expect, type Page } from '@playwright/test'
 
 // Track error messages per test so afterEach can assert + report.
 const seenErrors: string[] = []
@@ -121,9 +121,9 @@ export async function collectErrorBanners(page: Page | null): Promise<string[]> 
 // Extended test fixture: wraps the default page with the error guard.
 export const test = base.extend({
   // Override the page fixture to auto-install the guard.
-  page: async ({ page }, use) => {
+  page: async ({ page }, providePage) => {
     installErrorBannerGuard(page)
-    await use(page)
+    await providePage(page)
   },
 })
 
@@ -163,4 +163,4 @@ base.afterAll(async () => {
   activePage = null
 })
 
-export { expect, type Page, type ElectronApplication, _electron }
+export { _electron, type ElectronApplication, expect, type Page }

@@ -3,6 +3,7 @@ import asyncio
 import json
 import logging
 from unittest.mock import AsyncMock
+from urllib.parse import unquote
 
 import httpx
 import pytest
@@ -27,6 +28,34 @@ def _make_adapter(monkeypatch, **extra):
     adapter = BlueBubblesAdapter(cfg)
     adapter.set_authorization_check(lambda *args, **kwargs: True)  # the runner wires one at startup
     return adapter
+
+
+@pytest.mark.asyncio
+async def test_attachment_identifier_cannot_select_another_service(monkeypatch):
+    from plugins.platforms.bluebubbles import adapter as module
+
+    adapter = _make_adapter(monkeypatch)
+    guid = "opaque/other?redirect=http://127.0.0.1/private#fragment"
+    requested = []
+
+    def respond(request):
+        requested.append(request.url)
+        return httpx.Response(200, content=b"image")
+
+    cache = AsyncMock(return_value="cached.png")
+    monkeypatch.setattr(module, "cache_image_from_bytes_async", cache)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        adapter.client = client
+        result = await adapter._download_attachment(guid, {"mimeType": "image/png"})
+
+    assert result == "cached.png"
+    [url] = requested
+    assert url.scheme == "http" and url.host == "localhost" and url.port == 1234
+    assert dict(url.params) == {"password": "secret"} and not url.fragment
+    encoded_path = url.raw_path.decode().split("?", 1)[0]
+    assert encoded_path.startswith("/api/v1/attachment/") and encoded_path.endswith("/download")
+    assert unquote(encoded_path[len("/api/v1/attachment/"):-len("/download")]) == guid
+    cache.assert_awaited_once()
 
 
 class TestBlueBubblesConfigLoading:

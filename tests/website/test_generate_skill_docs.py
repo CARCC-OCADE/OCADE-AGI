@@ -29,6 +29,17 @@ def gen_module():
     spec.loader.exec_module(module)
     return module
 
+def test_relative_resource_links_use_portable_repository_paths(gen_module, tmp_path):
+    source = tmp_path / "skills"
+    skill = source / "applications" / "notes" / "SKILL.md"
+    meta = gen_module.derive_skill_meta(skill, source, "bundled")
+    assert meta["rel_path"] == "applications/notes"
+    result = gen_module.rewrite_relative_links("[Guide](references/guide.md)", meta)
+    assert result == (
+        "[Guide](https://github.com/CARCC-OCADE/OCADE-AGI/blob/main/"
+        "skills/applications/notes/references/guide.md)"
+    )
+
 def test_code_block_without_box_chars_is_not_wrapped(gen_module):
     """Plain bash/python code blocks should stay uncluttered."""
     body = "Intro.\n\n```bash\npip install foo\nfoo --run\n```\n\nOutro."

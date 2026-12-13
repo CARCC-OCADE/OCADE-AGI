@@ -1,0 +1,14 @@
+{
+  "name": "ocade-oauth-metadata",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-06",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "ocade.in/oauth/client-metadata.json", "zone_name": "ocade.in" }],
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "head_sampling_rate": 0.1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  }
+}

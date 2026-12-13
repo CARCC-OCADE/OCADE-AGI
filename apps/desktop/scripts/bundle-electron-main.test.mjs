@@ -4,16 +4,17 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { afterAll, beforeAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
 import { bundleElectronMain } from './bundle-electron-main.mjs'
 
 const repo = resolve(import.meta.dirname, '../../..')
+describe.runIf(process.platform === 'linux')('native Linux bundled startup', () => {
 let root
 let bundle
 let preload
 
-// Run the shipped electron-main.mjs under plain Node as if on Linux. The entry
+// Run the shipped electron-main.mjs under plain Node on Linux. The entry
 // relaunches through process.execPath; the preload (inherited through
 // NODE_OPTIONS) makes that child print its argv instead of starting the app.
 beforeAll(async () => {
@@ -26,7 +27,6 @@ beforeAll(async () => {
     `
     import { readFileSync } from 'node:fs'
     import { registerHooks } from 'node:module'
-    Object.defineProperty(process, 'platform', { value: 'linux' })
     if (process.argv.some(arg => arg.startsWith('--ozone-platform='))) {
       console.log(JSON.stringify({ relaunched: process.argv.slice(2) }))
       process.exit(0)
@@ -132,4 +132,5 @@ test('the bundled entry reads desktop.electron_flags from the parent of a profil
       OCADE_HOME: join(home, 'profiles', 'alpha')
     })
   ).toEqual({ relaunched: ['.', '--ozone-platform=x11'] })
+})
 })

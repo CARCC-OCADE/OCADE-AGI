@@ -1,8 +1,8 @@
 import { atom } from 'nanostores'
 
-import type { SessionInfo } from '@/ocade'
 import { isUnderPath } from '@/lib/path-compare'
 import { Codecs, persistentAtom } from '@/lib/persisted'
+import type { SessionInfo } from '@/ocade'
 import { agentSidebarKey, type AgentSidebarOwner } from '@/store/agent-sidebar-preferences'
 
 export interface BackendProjectRecord {

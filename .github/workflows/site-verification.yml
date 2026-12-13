@@ -1,0 +1,68 @@
+name: Site and Companion verification
+
+# One straight run over every check for the account site and the Companion on GitHub-hosted
+# runners. Nothing stops at the first failure: each defect is appended to defects.md (uploaded as an
+# artifact) and the job fails at the end if any were recorded. It never logs in to production and
+# never reports a skipped check as passed.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/account-portal/**'
+      - 'apps/desktop/electron/companion/**'
+      - 'supabase/functions/**'
+      - '.github/workflows/site-verification.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pm
+        with:
+          toolchain: node
+      - name: Install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Run every check and record defects
+        shell: bash
+        run: |
+          : > defects.md
+          run() {
+            name="$1"; shift
+            if "$@" > "log-$(echo "$name" | tr ' /' '__').txt" 2>&1; then
+              echo "PASS  $name" | tee -a results.txt
+            else
+              echo "FAIL  $name" | tee -a results.txt
+              printf '## %s\n\n```\n%s\n```\n\n' "$name" "$(tail -40 "log-$(echo "$name" | tr ' /' '__').txt")" >> defects.md
+            fi
+          }
+          run "portal typecheck, lint, tests" pnpm --dir apps/account-portal check
+          run "portal build" pnpm --dir apps/account-portal build
+          run "site and Supabase function tests" pnpm --dir tests-js exec vitest run account-portal provider-keys
+          run "Companion tests" pnpm --dir apps/desktop exec vitest run electron/companion
+          run "desktop typecheck" pnpm --dir apps/desktop exec tsc --noEmit -p .
+          test ! -s defects.md
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: site-verification-${{ matrix.os }}
+          path: |
+            results.txt
+            defects.md
+            log-*.txt
+          if-no-files-found: warn

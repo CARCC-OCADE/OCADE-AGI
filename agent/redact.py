@@ -1950,6 +1950,14 @@ class RedactingFormatter(logging.Formatter):
     """Redact secrets and prevent message text from forging log records."""
 
     def format(self, record: logging.LogRecord) -> str:
+        try:
+            return self._format_redacted(record)
+        except Exception:  # health: allow BLE001 -- privacy boundary; re-raising or logging exposes the original record to stderr
+            # StreamHandler.handleError otherwise writes the original record
+            # and exception to stderr, bypassing every redaction stage.
+            return "OCADE log entry omitted: redaction failed."
+
+    def _format_redacted(self, record: logging.LogRecord) -> str:
         # Other handlers must receive the original message and exception cache.
         safe_record = copy.copy(record)
         safe_record.msg = _LOG_UNSAFE_CHARS.sub(" ", redact_sensitive_text(record.getMessage()))

@@ -6,6 +6,7 @@ import { MOCK_REPLY } from '../../../tests-js/scripts/mock-server'
 
 import { type MockBackendFixture, setupMockBackend, waitForAppReady } from './fixtures'
 import { expect, test } from './test'
+import { CLASSIC_SHELL } from './ui-preferences-seed'
 
 const SHOTS = path.join(os.tmpdir(), 'botmode-campaign')
 const FIRST_REPLY = 'FIRST_REPLY: initial work completed'
@@ -89,8 +90,8 @@ async function createRoom(page: MockBackendFixture['page']) {
   await dialog.getByRole('textbox', { name: 'Group name' }).fill('Programmer, Reviewer')
   await dialog.getByRole('button', { name: 'Create group (2)' }).click()
 
-  const groupTab = page.getByRole('tab', { name: /Programmer, Reviewer Close/ })
-  const groupComposer = page.getByRole('textbox', { name: 'Message Programmer, Reviewer' }).filter({ visible: true })
+  const groupTab = page.getByRole('tab', { name: 'Programmer, Reviewer', exact: true })
+  const groupComposer = page.getByRole('textbox', { name: 'Group message', exact: true }).filter({ visible: true })
   await expect(groupTab).toBeVisible({ timeout: 20_000 })
   await expect(groupTab).toHaveAttribute('aria-selected', 'true')
   await expect(groupComposer).toBeVisible()
@@ -100,7 +101,7 @@ async function createRoom(page: MockBackendFixture['page']) {
 }
 
 test.beforeEach(async () => {
-  fixture = await setupMockBackend({ mockServer: {
+  fixture = await setupMockBackend({ uiPreferences: CLASSIC_SHELL, mockServer: {
     holdFirstCompletionContaining: 'LANE_A_FIRST',
     replyForPrompt: prompt => prompt.includes('LANE_A_FOLLOWUP') ? FOLLOWUP_REPLY : prompt.includes('LANE_A_FIRST') ? FIRST_REPLY : MOCK_REPLY
   } })

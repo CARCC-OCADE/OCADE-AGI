@@ -20,6 +20,8 @@ import hashlib
 import hmac
 import base64
 import json
+from contextlib import asynccontextmanager
+from urllib.parse import unquote
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -44,6 +46,32 @@ check_requirements = _line.check_requirements
 validate_config = _line.validate_config
 _standalone_send = _line._standalone_send
 _env_enablement = _line._env_enablement
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("message_id", ["123456789", "opaque/other?token=other#fragment"])
+async def test_content_request_keeps_the_message_id_in_one_path_segment(monkeypatch, message_id):
+    from yarl import URL
+
+    requested = []
+
+    class Session:
+        @asynccontextmanager
+        async def get(self, url, **kwargs):
+            requested.append(URL(url))
+            yield MagicMock(status=200, read=AsyncMock(return_value=b"image"))
+
+    @asynccontextmanager
+    async def session(timeout):
+        yield Session()
+
+    monkeypatch.setattr(_line._LineClient, "_session", staticmethod(session))
+    assert await _line._LineClient("fixture-token").fetch_content(message_id) == b"image"
+    [url] = requested
+    assert url.scheme == "https" and url.host == "api-data.line.me"
+    assert not url.query and not url.fragment
+    assert url.raw_path.endswith("/content")
+    assert unquote(url.raw_path.split("/")[-2]) == message_id
 
 
 # ---------------------------------------------------------------------------

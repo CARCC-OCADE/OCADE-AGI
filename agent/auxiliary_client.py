@@ -878,7 +878,7 @@ _PROVIDERS_WITHOUT_VISION: frozenset = frozenset({"kimi-coding-cn"})
 
 # OpenRouter app attribution (always sent). `X-Title` is what the dashboard reads.
 _OR_HEADERS_BASE = {
-    "HTTP-Referer": "https://ocade.carcc.com",
+    "HTTP-Referer": "https://ocade.in",
     "X-Title": "OCADE",
     "X-OpenRouter-Categories": "productivity,cli-agent",
 }
@@ -947,7 +947,7 @@ from ocade_cli.version_info import ocade_user_agent
 
 
 def _ai_gateway_headers() -> dict[str, str]:
-    return {"HTTP-Referer": "https://ocade.carcc.com", "X-Title": "OCADE",
+    return {"HTTP-Referer": "https://ocade.in", "X-Title": "OCADE",
             "User-Agent": ocade_user_agent("OcadeAgent")}
 
 # Nous Portal attribution tags, built per call. They come from agent.portal_tags so the client=

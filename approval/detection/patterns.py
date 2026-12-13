@@ -1338,6 +1338,10 @@ def _skip_shell_whitespace(command: str, pos: int) -> int:
 
 def _read_shell_word(command: str, pos: int) -> tuple[int, int, str]:
     """Read one shell word without executing expansions."""
+    return _parser_budget.memo(_scan_shell_word, command, pos)
+
+
+def _scan_shell_word(command: str, pos: int) -> tuple[int, int, str]:
     start = end = _skip_shell_whitespace(command, pos)
     for kind, i, j, quote in _scan_shell(command, start, subst="u", brace=True):
         if kind == "char" and quote is None and (command[i].isspace() or command[i] in ";&|<>()"):
@@ -1420,6 +1424,12 @@ def _deobfuscate_shell_word(word: str) -> str:
 
 
 def _iter_shell_command_starts(command: str):
+    # Every detection variant asks for these same pure lexical offsets. Keep them
+    # only within the existing per-call budget, never across approval decisions.
+    return iter(_parser_budget.memo(_shell_command_starts, command))
+
+
+def _shell_command_starts(command: str) -> tuple[int, ...]:
     starts = [0]
 
     def scan(start: int, end: int) -> None:
@@ -1445,6 +1455,7 @@ def _iter_shell_command_starts(command: str):
 
     scan(0, len(command))
     seen = set()
+    positions = []
     run_from = run_to = -1
     for start in starts:
         # Each newline of a blank-line run is a start that skips to the same word: reuse the last skip
@@ -1455,10 +1466,11 @@ def _iter_shell_command_starts(command: str):
         if start >= len(command) or start in seen or _is_shell_comment_start(command, start):
             continue
         seen.add(start)
-        yield start
+        positions.append(start)
         _, end, word = _read_shell_word(command, start)
         if word in _SHELL_COMMAND_TRANSITIONS:
             starts.append(end)
+    return tuple(positions)
 
 
 def _mark_command_starts(command: str, marker: str = "\n", skip=()) -> str:

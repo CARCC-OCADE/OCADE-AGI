@@ -296,6 +296,13 @@ vcpkg's `arm64-windows-static-md` triplet. A damaged shared installation
 produces a repair error, not automatic deletion. Compiler and OpenSSL
 environment variables apply only to PM's dependency build, never to your shell.
 
+On Windows, PM uses an existing short directory alias when launching the Python
+dependency builder. This keeps deep workspace paths usable by Python build
+backends on hosts where Windows long paths are disabled. The alias names the
+same files; dependency identities, receipts and stored paths do not change.
+Volumes without short aliases need Windows long-path support for deep builds;
+enabling that system policy may require administrator rights.
+
 Other platforms still require the native compiler tools and libraries needed
 by dependencies without compatible wheels.
 

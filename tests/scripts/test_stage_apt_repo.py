@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 from tests.termux_fixtures import build_deb
+from pm.filesystem import long_root
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO_ROOT / "scripts" / "termux"
@@ -58,9 +59,9 @@ def test_pool_subdir_is_in_the_path_and_the_index(tmp_path):
     make_deb(pool / "ocade_0.21.5_aarch64.deb", "ocade", "0.21.5-1")
     out = tmp_path / "repo"
     assert _stage(pool, out, "ocade-stable", pool_subdir="rc.2-v0.21.5") == 3
-    deb = out / "pool" / "rc.2-v0.21.5" / "h" / "ocade_0.21.5_aarch64.deb"
+    deb = out / "pool" / "rc.2-v0.21.5" / "o" / "ocade_0.21.5_aarch64.deb"
     assert deb.is_file()
-    assert _pool_keys(out, "ocade-stable") == {"pool/rc.2-v0.21.5/h/ocade_0.21.5_aarch64.deb"}
+    assert _pool_keys(out, "ocade-stable") == {"pool/rc.2-v0.21.5/o/ocade_0.21.5_aarch64.deb"}
 
 
 def test_no_pool_subdir_keeps_the_plain_layout(tmp_path):
@@ -69,8 +70,8 @@ def test_no_pool_subdir_keeps_the_plain_layout(tmp_path):
     make_deb(pool / "ocade_1.2.3_aarch64.deb", "ocade", "1.2.3-1")
     out = tmp_path / "repo"
     assert _stage(pool, out, "ocade-canary") == 3
-    assert (out / "pool" / "h" / "ocade_1.2.3_aarch64.deb").is_file()
-    assert _pool_keys(out, "ocade-canary") == {"pool/h/ocade_1.2.3_aarch64.deb"}
+    assert (out / "pool" / "o" / "ocade_1.2.3_aarch64.deb").is_file()
+    assert _pool_keys(out, "ocade-canary") == {"pool/o/ocade_1.2.3_aarch64.deb"}
 
 
 def test_two_attempts_of_one_version_use_different_pool_keys(tmp_path):
@@ -207,7 +208,7 @@ def test_unsigned_multiversion_publication_and_immutable_indexes(tmp_path, capsy
             digest = hashlib.new(algorithm.lower(), data).hexdigest()
             assert [digest, str(len(data)), f"main/binary-aarch64/{name}"] in [line.split() for line in release.splitlines()]
             path = binary / "by-hash" / algorithm / digest
-            assert path.read_bytes() == data
+            assert long_root(path).read_bytes() == data
             immutable[path] = data
     assert stage_apt_repo.existing_published(out, "ocade-canary") == {("ocade", v) for v in versions}
     with pytest.raises(SystemExit) as stopped:
@@ -217,7 +218,7 @@ def test_unsigned_multiversion_publication_and_immutable_indexes(tmp_path, capsy
         old.unlink()
     make_deb(pool / "c.deb", "ocade", "1.2.4-1")
     assert stage_apt_repo.main(args) == 3
-    assert all(path.read_bytes() == data for path, data in immutable.items())
+    assert all(long_root(path).read_bytes() == data for path, data in immutable.items())
 
 
 def test_unsigned_release_exit_3_without_gpg(tmp_path, no_gpg):

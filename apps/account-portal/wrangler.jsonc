@@ -1,0 +1,11 @@
+{
+  // Existing production Worker. Bindings SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are
+  // plain-text and already set on the Worker; deploy with --keep-vars so they are preserved.
+  // Never add a service-role, Gemini, or storage (R2) binding here.
+  "name": "ocade-account",
+  "main": "dist/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "ocade.in/account/*", "zone_id": "8b3700c04da68b6f9198c6b4618a62d1" }]
+}
