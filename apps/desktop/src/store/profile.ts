@@ -671,7 +671,7 @@ async function resolveConnectionForProfile(profile: string): Promise<OcadeConnec
       `Timed out resolving the connection descriptor for profile "${profile}"`
     )
   } catch (err) {
-    console.warn(`[profile] descriptor lookup for "${profile}" failed; keeping the previous connection`, err)
+    console.warn('%s', `[profile] descriptor lookup for "${profile}" failed; keeping the previous connection`, err)
 
     return null
   }
@@ -840,6 +840,7 @@ async function resolveConnectionForAgent(connectionId: string, profile: string):
     )
   } catch (err) {
     console.warn(
+      '%s',
       `[profile] descriptor lookup for agent "${connectionId}:${profile}" failed; keeping the previous connection`,
       err
     )

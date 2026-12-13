@@ -210,13 +210,14 @@ describe('connection-scoped dial failure identity (#95421)', () => {
       await expect(openGatewayForAgent('work', 'default')).rejects.toBe(dialError)
       await expect(openGatewayForAgent('homelab', 'default')).rejects.toBe(dialError)
 
-      const messages = errorSpy.mock.calls.map(([message]) => String(message))
+      const messages = errorSpy.mock.calls.map(([format, message]) => `${String(format)} ${String(message)}`)
 
       expect(messages).toHaveLength(2)
       expect(new Set(messages).size).toBe(2)
       expect(messages.join(' ')).not.toContain('wss://')
 
-      for (const [, error] of errorSpy.mock.calls) {
+      for (const [format, , error] of errorSpy.mock.calls) {
+        expect(format).toBe('%s')
         expect(error).toBe(dialError)
       }
     } finally {

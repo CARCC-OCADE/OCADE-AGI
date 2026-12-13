@@ -385,7 +385,7 @@ describe('BootFailureOverlay', () => {
       expect(screen.getByRole('button', { name: en.boot.failure.useLocalGateway })).toBeTruthy()
       // The electron-built error message (portal / local mode / Discord) is
       // still surfaced in the error box.
-      expect(screen.getByText(/ares-3009\.agents\.carcc\.com/i)).toBeTruthy()
+      expect(screen.getByText(text => text.includes('ares-3009.agents.carcc.com'))).toBeTruthy()
     } finally {
       restore()
     }
