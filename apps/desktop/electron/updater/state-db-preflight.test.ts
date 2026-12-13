@@ -183,6 +183,7 @@ test('the deadline grows with the main database and WAL, but stays bounded', ():
     // file instead of leaving it sparse, so a real one needs the space.
     const db = path.join(home, 'state.db')
     const realStat = fs.statSync
+
     const stat = vi
       .spyOn(fs, 'statSync')
       .mockImplementation(((target: fs.PathLike, options?: never) =>

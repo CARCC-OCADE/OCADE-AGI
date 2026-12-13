@@ -59,6 +59,7 @@ export function xcrunClangArgv(sysroot) {
 // resolver ignored would still fail the build ("Failed to determine realpath");
 // the selected sysroot (or none, for `--sdk macosx`) replaces it.
 export function xcrunEnv(sysroot, env = process.env) {
-  const { SDKROOT: _ignored, ...rest } = env
+  const rest = { ...env }
+  delete rest.SDKROOT
   return sysroot ? { ...rest, SDKROOT: sysroot } : rest
 }
