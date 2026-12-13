@@ -18,6 +18,68 @@ let client: SupabaseClient
 const gate = new RefreshGate()
 let busy = false
 
+/** Plain-language result for each category the key service reports; no provider text is ever shown. */
+const RESULT_TEXT: Record<string, string> = {
+  valid: 'Connection works. The provider accepted this key.',
+  invalid: 'The provider refused this key.',
+  quota: 'The provider reports a quota or rate limit for this key.',
+  unavailable: 'The provider is unavailable right now. Try again later.',
+  unreachable: 'The endpoint could not be reached.',
+  model_unavailable: 'The provider does not list this model.',
+  endpoint_not_found: 'This endpoint has no model list. Check the base URL.',
+  endpoint_refused: 'This endpoint is not allowed. Use an https address with a public host name.',
+  not_configured: 'No key is saved yet.'
+}
+
+/** Only Gemini keys can be stored; an OpenAI-compatible endpoint can be tested but not saved. */
+function syncProvider(): void {
+  const compatible = element<HTMLSelectElement>('provider').value === 'openai_compatible'
+
+  show('endpoint-field', compatible)
+  show('model-field', compatible)
+  element<HTMLButtonElement>('save-key').disabled = compatible
+}
+
+async function runTest(saved: boolean): Promise<void> {
+  if (busy) {return}
+  const provider = element<HTMLSelectElement>('provider').value
+  const key = element<HTMLInputElement>('provider-key').value.trim()
+
+  if (!saved && key === '') {
+    text('test-result', 'Enter a key to test it, or test the saved key.')
+
+    return
+  }
+  busy = true
+  const account = gate.account
+  const controls = ['test-key', 'test-saved-key', 'save-key', 'remove-key'].map(id => element<HTMLButtonElement>(id))
+
+  controls.forEach(control => { control.disabled = true })
+  text('test-result', 'Testing…')
+  const model = element<HTMLInputElement>('model').value.trim()
+  const body = saved ? { action: 'test-saved' }
+    : { action: 'test', provider, key, ...(provider === 'openai_compatible' ? { baseUrl: element<HTMLInputElement>('endpoint').value.trim(), model: model || undefined } : {}) }
+
+  try {
+    const { data, error } = await client.functions.invoke('ocade-provider-keys', { method: 'POST', body })
+
+    // A result for a previous account must never be shown to the one now signed in.
+    if (account !== gate.account) {return}
+
+    if (error) {
+      text('test-result', error.context instanceof Response && error.context.status === 400 ? 'Check the key, endpoint and model format.' : 'The test could not be completed. Refresh and retry.')
+
+      return
+    }
+    text('test-result', typeof data?.result === 'string' && RESULT_TEXT[data.result] ? RESULT_TEXT[data.result] : 'The test could not be completed. Refresh and retry.')
+  } catch { if (account === gate.account) {text('test-result', 'The test could not be completed. Refresh and retry.')} }
+  finally {
+    busy = false
+    controls.forEach(control => { control.disabled = false })
+    syncProvider()
+  }
+}
+
 async function refreshKeys(token?: number): Promise<void> {
   const { data, error } = await client.functions.invoke('ocade-provider-keys', { method: 'GET' })
 
@@ -176,7 +238,7 @@ async function updateKey(method: 'POST' | 'DELETE'): Promise<void> {
     text('key-message', method === 'POST' ? 'Your key is connected.' : 'Personal key disconnected. Included access is now selected.')
     await refreshKeys()
   } catch { if (account === gate.account) { text('key-message', 'The request could not be confirmed. Refresh key status before retrying.'); await refreshKeys() } }
-  finally { busy = false; element<HTMLButtonElement>('save-key').disabled = false; element<HTMLButtonElement>('remove-key').disabled = false }
+  finally { busy = false; syncProvider(); element<HTMLButtonElement>('remove-key').disabled = false }
 }
 
 async function boot(): Promise<void> {
@@ -189,6 +251,10 @@ async function boot(): Promise<void> {
   client = createClient(config.url, config.publishableKey, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true } })
   element('refresh').addEventListener('click', () => { void refresh() })
   element('key-form').addEventListener('submit', event => { event.preventDefault(); void updateKey('POST') })
+  element('provider').addEventListener('change', () => { text('test-result', ''); syncProvider() })
+  element('test-key').addEventListener('click', () => { void runTest(false) })
+  element('test-saved-key').addEventListener('click', () => { void runTest(true) })
+  syncProvider()
   element('remove-key').addEventListener('click', () => {
     if (window.confirm('Disconnect your personal key and return to OCADE included access?')) {void updateKey('DELETE')}
   })

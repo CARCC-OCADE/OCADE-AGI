@@ -1,8 +1,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.7'
 
 import { handleProviderKeys } from './handler.ts'
+import { probeProvider } from './providers.ts'
 import { credentialRpc } from './transport.ts'
-import { keyCheckFromStatus } from './validation.ts'
 
 function platformKey(plural: string, singular: string, legacy: string): string {
   let named = ''
@@ -33,15 +33,13 @@ Deno.serve(request => handleProviderKeys(request, {
   async metadata(userId) {
     return await rpc('ocade_provider_key_metadata', { p_user_id: userId })
   },
+  async readStored(userId) {
+    const key = await rpc('ocade_read_provider_key', { p_user_id: userId })
+
+    if (key === null || typeof key === 'string') {return key}
+    throw new Error('Stored credential unreadable')
+  },
   async save(userId, key) { await rpc('ocade_save_provider_key', { p_user_id: userId, p_key: key }) },
   async remove(userId) { await rpc('ocade_delete_provider_key', { p_user_id: userId }) },
-  async validate(key) {
-    const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite', {
-      headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(10000), redirect: 'error'
-    })
-
-    await response.body?.cancel()
-
-    return keyCheckFromStatus(response.status)
-  }
+  async validate(candidate) { return await probeProvider(candidate) }
 }))
