@@ -21,6 +21,8 @@ const { copyFiles } = await import(
 process.env.OCADE_DESKTOP_VARIANT = 'bundled'
 const config = require('../electron-builder.config.cjs')
 
+const RUN_AGENT = 'print("ocade")\n'
+
 const roots = []
 afterEach(() => {
   vi.restoreAllMocks()
@@ -53,7 +55,7 @@ function packContext(platform = 'linux') {
     : { config, projectDir }
   const context = { appOutDir: path.join(root, `${platform}-unpacked`), electronPlatformName: platform, packager }
   const prepared = path.join(projectDir, 'build', 'agent-payload')
-  write(path.join(prepared, 'ocade', 'run_agent.py'), 'print("ocade")\n')
+  write(path.join(prepared, 'ocade', 'run_agent.py'), RUN_AGENT)
   write(path.join(prepared, 'ocade', 'contributors', 'emails', 'someone@example.com'), 'someone\n')
   write(path.join(prepared, 'ocade', 'contributors', 'emails', '.gitkeep'))
   write(path.join(prepared, 'tools', 'pnpm', 'dist', 'llhttp', '.gitkeep'))
@@ -95,7 +97,7 @@ it('lets an exact payload copy through afterPack and fails a lossy one, naming e
     'missing file of 0 bytes: tools/pnpm/dist/llhttp/.gitkeep',
     'missing directory: tools/pnpm/dist/llhttp',
     'missing directory: uv-cache/builds-v0',
-      'missing file of 15 bytes: ocade/run_agent.py',
+    `missing file of ${Buffer.byteLength(RUN_AGENT)} bytes: ocade/run_agent.py`,
     'tools/pnpm/bin/pnpm: file of 10 bytes became file of 2 bytes',
     'unexpected file of 11 bytes: tools/stray.tmp'
   ]) {
