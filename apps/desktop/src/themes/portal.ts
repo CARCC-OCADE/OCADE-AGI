@@ -7,8 +7,8 @@ export const portalTheme: DesktopTheme = {
   label: 'OCADE Portal',
   description: 'Portal typography and the new OCADE desktop surfaces',
   colors: {
-    background: '#f2f2f2',
-    foreground: '#171719',
+    background: '#ffffff',
+    foreground: '#0a0a0c',
     card: '#fafafa',
     cardForeground: '#171719',
     muted: '#e8e8e8',
@@ -32,29 +32,29 @@ export const portalTheme: DesktopTheme = {
     userBubbleBorder: '#d8d8d8'
   },
   darkColors: {
-    background: '#07071a',
-    foreground: '#f2f2f2',
-    card: '#131325',
-    cardForeground: '#f2f2f2',
-    muted: '#1c1c20',
-    mutedForeground: '#a1a1ab',
-    popover: '#0d0d1e',
-    popoverForeground: '#f2f2f2',
-    primary: '#8585ff',
-    primaryForeground: '#0e0e10',
-    secondary: '#202024',
-    secondaryForeground: '#f2f2f2',
-    accent: '#242429',
-    accentForeground: '#f2f2f2',
-    border: '#29292f',
-    input: '#383840',
-    ring: '#8585ff',
+    background: '#000000',
+    foreground: '#f5f5f7',
+    card: '#0b0b10',
+    cardForeground: '#f5f5f7',
+    muted: '#141418',
+    mutedForeground: '#a3a3ad',
+    popover: '#0a0a0e',
+    popoverForeground: '#f5f5f7',
+    primary: '#7a8cff',
+    primaryForeground: '#000000',
+    secondary: '#16161b',
+    secondaryForeground: '#f5f5f7',
+    accent: '#1b1b21',
+    accentForeground: '#f5f5f7',
+    border: '#23232a',
+    input: '#33333c',
+    ring: '#7a8cff',
     destructive: '#f0949e',
-    destructiveForeground: '#0e0e10',
-    sidebarBackground: '#0a0a1a',
-    sidebarBorder: '#171727',
-    userBubble: '#131325',
-    userBubbleBorder: '#131325'
+    destructiveForeground: '#000000',
+    sidebarBackground: '#000000',
+    sidebarBorder: '#16161c',
+    userBubble: '#0f1020',
+    userBubbleBorder: '#0f1020'
   },
   typography: {
     fontSans: '"Mona Sans", system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", emoji',
@@ -65,17 +65,17 @@ export const portalTheme: DesktopTheme = {
   // Palette surfaces only; brand marks and the flat-overlay look belong to the redesigned shell
   // (app/redesign/tokens/color.css), so they follow the shell rather than this skin.
   // `--portal-skin-window` is the redesigned shell's window canvas (rails and band): dark is the pages'
-  // and Variation 1's navy #0a0a1a (895/856, 147:7470), light Brand rev's #ededed. The panels are
-  // derived from it and from the background above (#07071a, the stage). Nothing outside the
+  // pure black (the OCADE black/white/blue palette), light a near-white #f7f7f8. The panels are
+  // derived from it and from the background above (#000000, the stage), with the brand blue tint. Nothing outside the
   // redesign reads it.
   customCSS: `
     :root {
       --ui-bg-chrome: var(--theme-background-seed);
       --ui-bg-elevated: var(--theme-elevated-seed);
-      --portal-skin-window: #ededed;
+      --portal-skin-window: #f7f7f8;
     }
     :root.dark {
-      --portal-skin-window: #0a0a1a;
+      --portal-skin-window: #000000;
     }
   `
 }

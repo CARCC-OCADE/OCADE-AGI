@@ -110,7 +110,7 @@ const light = portalTheme.colors
 
 // The panels a brand mark sits on. Dark: the skin's window, stage, card and floating seeds, and the
 // conversation stage as color.css flattens it (white .05 / black .85 / blue .60 over the window).
-const darkWindow = rgb('#0a0a1a')
+const darkWindow = rgb('#000000')
 
 const darkPanels: Rgb[] = [
   rgb(dark.background),
@@ -173,7 +173,7 @@ function tokenTable(mode: 'dark' | 'light', accent: PortalAccent): Map<string, s
   const table = new Map<string, string>([
     ['--ui-base', palette.foreground],
     ['--ui-bg-chrome', palette.sidebarBackground ?? palette.background],
-    ['--portal-skin-window', mode === 'dark' ? '#0a0a1a' : '#ededed']
+    ['--portal-skin-window', mode === 'dark' ? '#000000' : '#f7f7f8']
   ])
 
   for (const token of PARSED_TOKENS) {
