@@ -11,6 +11,7 @@ import contextlib
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -24,6 +25,7 @@ from ocade_dir_acl import make_user_dir
 
 from agent.image_eviction_policy import image_dimensions_from_bytes
 from tools.computer_use.backend import ActionResult, CaptureResult, ComputerUseBackend, UIElement
+from tools.context import is_interrupted
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +70,76 @@ def _reject_unsafe(action: str, args: dict[str, Any]) -> Optional[str]:
     if args.get("bring_to_front") and args.get("delivery_mode") != "foreground":
         return json.dumps({"error": "bring_to_front requires delivery_mode='foreground'",
                            "code": "bring_to_front_requires_foreground"})
+    return None
+
+# ── Entry validation ────────────────────────────────────────────────────────
+# Every argument is checked at the door: before the Bot Desktop lease, the screen start-up, any approval prompt or a
+# backend start. A malformed call therefore has no side effect at all. One table, field -> (predicate, what to send).
+def _is_int(v: Any) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+def _is_pos_int(v: Any) -> bool:
+    return _is_int(v) and v >= 1
+
+def _is_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+def _is_point(v: Any) -> bool:
+    """[x, y]; one axis may be null (a scroll at y only), and each axis is numeric (click/drag keep the value)."""
+    return isinstance(v, (list, tuple)) and len(v) == 2 and all(a is None or _is_number(a) for a in v)
+
+def _is_nonempty_str(v: Any) -> bool:
+    return isinstance(v, str) and v != ""
+
+def _one_of(*options: str) -> Callable[[Any], bool]:
+    return lambda v: isinstance(v, str) and v in options
+
+_ARG_RULES: dict[str, tuple[Callable[[Any], bool], str]] = {
+    "element": (_is_pos_int, "a positive integer (the 1-based element index from the last capture)"),
+    "from_element": (_is_pos_int, "a positive integer (the 1-based element index)"),
+    "to_element": (_is_pos_int, "a positive integer (the 1-based element index)"),
+    "pid": (_is_pos_int, "a positive integer"),
+    "window_id": (_is_pos_int, "a positive integer"),
+    "coordinate": (_is_point, "[x, y] with numeric values (one axis may be null)"),
+    "from_coordinate": (_is_point, "[x, y] with numeric values"),
+    "to_coordinate": (_is_point, "[x, y] with numeric values"),
+    "amount": (_is_pos_int, "a positive integer number of wheel ticks"),
+    "seconds": (lambda v: _is_number(v) and 0 <= v <= 30, "a number from 0 to 30"),
+    "direction": (_one_of("up", "down", "left", "right"), "one of up, down, left, right"),
+    "button": (_one_of("left", "right", "middle"), "one of left, right, middle"),
+    "mode": (_one_of("som", "vision", "ax"), "one of som, vision, ax"),
+    "delivery_mode": (_one_of("background", "foreground"), "one of background, foreground"),
+    "modifiers": (lambda v: isinstance(v, list) and all(isinstance(m, str) for m in v), "a list of key names"),
+    "text": (lambda v: isinstance(v, str), "a string"),
+    "value": (lambda v: isinstance(v, str), "a string"),
+    "keys": (_is_nonempty_str, "a non-empty key combo such as 'cmd+s'"),
+    "app": (_is_nonempty_str, "a non-empty app name or bundle id"),
+    "bring_to_front": (lambda v: isinstance(v, bool), "true or false"),
+    "capture_after": (lambda v: isinstance(v, bool), "true or false"),
+    "raise_window": (lambda v: isinstance(v, bool), "true or false"),
+}
+# Arguments an action cannot run without (checked after the per-field rules).
+_REQUIRED_ARGS: dict[str, tuple[str, ...]] = {
+    "type": ("text",), "key": ("keys",), "set_value": ("value",), "focus_app": ("app",),
+}
+
+def _invalid_args(action: str, args: dict[str, Any]) -> Optional[str]:
+    """JSON error for an unknown action or a malformed argument, else None."""
+    def _err(message: str, code: str = "invalid_argument") -> str:
+        return json.dumps({"ok": False, "action": action, "code": code, "error": message})
+    if action not in _ACTIONS:
+        hint = _ACTION_SUGGESTIONS.get(action)
+        return _err(f"unknown action {action!r}" + (f" — did you mean {hint!r}? See the action enum in the tool schema."
+                                                  if hint else ""), "unknown_action")
+    for field, (ok, expected) in _ARG_RULES.items():
+        if (value := args.get(field)) is not None and not ok(value):
+            return _err(f"`{field}` must be {expected}; got {value!r}.")
+    for field in _REQUIRED_ARGS.get(action, ()):
+        if args.get(field) is None:  # presence only: type with "" is a valid call (non-empty is per-field above)
+            return _err(f"{action} requires `{field}`.")
+    if action == "drag" and not any(args.get(src) is not None and args.get(dst) is not None
+                                    for src, dst in (("from_element", "to_element"), ("from_coordinate", "to_coordinate"))):
+        return _err("drag requires from_coordinate/to_coordinate or from_element/to_element.")
     return None
 
 def _input_target_mismatch(backend, requested_app: str) -> Optional[str]:
@@ -281,6 +353,13 @@ def handle_computer_use(args: dict[str, Any], **kwargs) -> Any:
     action = (args.get("action") or "").strip().lower()
     if not action:
         return json.dumps({"error": "missing `action`"})
+    # Refusals that cost nothing run first: a malformed call, or a turn the user has already stopped, never reaches
+    # the Bot Desktop start-up, an approval prompt or a backend start.
+    if (err := _invalid_args(action, args)) is not None:
+        return err
+    if is_interrupted():
+        return json.dumps({"ok": False, "action": action, "code": "interrupted",
+                           "error": "Interrupted by the user; no desktop action was taken."})
     session_id = str(kwargs.get("session_id") or "")  # approval-state / daemon-mode isolation key
     # Bot Desktop lease: while a human drives the screen every action, capture included, is refused.
     from bots.desktop import lease as _bd_lease
@@ -385,8 +464,6 @@ def _do_click(backend, action, args, button=None, count=1, **delivery):
 
 def _do_drag(backend, action, args, **delivery):
     src, dst = args.get("from_coordinate"), args.get("to_coordinate")
-    if (args.get("from_element") is None or args.get("to_element") is None) and not (src and dst):
-        return json.dumps({"error": "drag requires from_coordinate/to_coordinate or from_element/to_element"})
     return backend.drag(from_element=args.get("from_element"), to_element=args.get("to_element"),
                         from_xy=tuple(src) if src else None, to_xy=tuple(dst) if dst else None,
                         button=args.get("button", "left"), modifiers=args.get("modifiers"), **delivery)
@@ -396,8 +473,7 @@ def _do_scroll(backend, action, args, **delivery):
                           element=args.get("element"), **_scroll_xy(args), modifiers=args.get("modifiers"), **delivery)
 
 def _do_capture(backend, action, args, fence=lambda: None, session_id=None, **_):
-    if (mode := str(args.get("mode", "som"))) not in {"som", "vision", "ax"}:
-        return json.dumps({"error": f"bad mode {mode!r}; use som|vision|ax"})
+    mode = args.get("mode") or "som"
     # pid/window_id forwarded only when given so older backends keep their defaults.
     cap = backend.capture(mode=mode, app=args.get("app"), **{k: args[k] for k in ("pid", "window_id") if args.get(k) is not None})
     fence()
@@ -435,12 +511,10 @@ _ACTIONS: dict[str, _ActionSpec] = {
                    summarize=lambda a, args, fg: f"type {args.get('text', '')[:60]!r}" + ("..." if len(args.get("text", "")) > 60 else "") + fg),
     "key": _input(lambda backend, action, args, **delivery: backend.key(args.get("keys", ""), **delivery),
                   summarize=lambda a, args, fg: f"key {args.get('keys', '')!r}{fg}"),
-    "set_value": _input(lambda backend, action, args, **_: (
-        json.dumps({"error": "set_value requires `value`"}) if args.get("value") is None
-        else backend.set_value(value=str(args["value"]), element=args.get("element")))),
-    "focus_app": _ActionSpec(lambda backend, action, args, **_: (
-        json.dumps({"error": "focus_app requires `app`"}) if not args.get("app")
-        else backend.focus_app(args["app"], raise_window=bool(args.get("raise_window")))), destructive=True,
+    "set_value": _input(lambda backend, action, args, **_: backend.set_value(value=str(args["value"]),
+                                                                             element=args.get("element"))),
+    "focus_app": _ActionSpec(lambda backend, action, args, **_: backend.focus_app(
+        args["app"], raise_window=bool(args.get("raise_window"))), destructive=True,
         summarize=lambda a, args, fg: f"focus {args.get('app', '')!r}" + (" (raise)" if args.get("raise_window") else "")),
     "capture": _ActionSpec(_do_capture),
     "wait": _ActionSpec(lambda backend, action, args, **_: _text_response(backend.wait(float(args.get("seconds", 1.0))))),
@@ -461,10 +535,7 @@ def _dispatch(backend: ComputerUseBackend, action: str, args: dict[str, Any], fe
     """``fence`` raises when the screen lease moved since admission; capture paths call it as soon as the
     frame is in hand, before anything derived from it leaves the process (including the screenshot dedup
     cache keyed by ``session_id``)."""
-    spec = _ACTIONS.get(action)
-    if spec is None:
-        return json.dumps({"error": f"unknown action {action!r}" + (f" — did you mean {hint!r}? See the action enum in the tool schema."
-                                                                 if (hint := _ACTION_SUGGESTIONS.get(str(action))) else "")})
+    spec = _ACTIONS[action]  # handle_computer_use validated the action name before any side effect
     # app= guard: input goes to the sticky target from the last capture/focus_app and the backend drops app=
     # silently — refuse a clear mismatch rather than type into the wrong window while reporting ok:true.
     if (spec.input and isinstance(requested_app := args.get("app"), str) and requested_app.strip()
@@ -487,6 +558,8 @@ def _classify_action_result(res: ActionResult) -> dict[str, Any]:
     a confirmed effect nor licenses repeating input."""
     if res.effect == "confirmed" or res.verified is True:
         return {"decision": "done"}
+    if res.code == "interrupted":
+        return {"decision": "stop", "hint": "The user interrupted this turn. Take no further desktop action until they ask."}
     if res.effect == "unverifiable":
         return {"decision": "verify_fresh_state", "hint": ("Input was delivered but not confirmed. Re-capture and check the "
                 "result BEFORE any retry — do not repeat the input on an escalation recommendation alone.")}

@@ -229,12 +229,13 @@ def test_backend_retry_preserves_the_original_human_lease_epoch(runtime, monkeyp
         assert not worker.is_alive()
 
 
-def test_wait_reports_the_seconds_it_slept(monkeypatch):
+def test_wait_is_capped_at_thirty_seconds(monkeypatch):
     from tools.computer_use import backend
 
-    slept = []
-    monkeypatch.setattr(backend.time, "sleep", slept.append)
+    clock = [0.0]  # a fake clock that advances only when the wait sleeps
+    monkeypatch.setattr(backend.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(backend.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
     result = backend.ComputerUseBackend.wait(object(), 45.0)
 
-    assert slept == [30.0]
+    assert clock[0] == pytest.approx(30.0)
     assert result.message == "waited 30.00s"

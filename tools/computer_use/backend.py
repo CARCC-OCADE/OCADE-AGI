@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 from agent.provider_base import ProviderBase
+from tools.context import is_interrupted
 
 
 @dataclass
@@ -148,8 +149,13 @@ class ComputerUseBackend(ABC):
     def set_value(self, value: str, element: Optional[int] = None) -> ActionResult: ...  # e.g. AXPopUpButton selection
 
     def wait(self, seconds: float) -> ActionResult:  # default implementation
+        # Polls the turn's interrupt (/stop) so a 30s wait ends within a quarter second of it, not after it.
         slept = max(0.0, min(seconds, 30.0))
-        time.sleep(slept)
+        deadline = time.monotonic() + slept
+        while (remaining := deadline - time.monotonic()) > 0:
+            if is_interrupted():
+                return ActionResult(ok=False, action="wait", code="interrupted", message="wait stopped by an interrupt")
+            time.sleep(min(remaining, 0.25))
         return ActionResult(ok=True, action="wait", message=f"waited {slept:.2f}s")
 
 
