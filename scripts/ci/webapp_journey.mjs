@@ -1,20 +1,21 @@
 // Browser journey against a real OCADE gateway serving the Webapp: sign in with the one-use launch
 // link, see the gateway connected, send a message, and find the conversation again after a reload.
 // usage: node scripts/ci/webapp_journey.mjs <launch link> <screenshot dir>
-// Run with apps/desktop's node_modules on NODE_PATH (playwright comes from the Desktop workspace).
+// Run with apps/desktop's node_modules on NODE_PATH (@playwright/test comes from the Desktop workspace).
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
 const require = createRequire(join(process.cwd(), 'apps/desktop/package.json'))
-const { chromium, devices } = require('playwright')
+const { chromium, devices } = require('@playwright/test')
 
 const [link, out] = process.argv.slice(2)
 if (!link || !out) throw new Error('usage: node webapp_journey.mjs <launch link> <screenshot dir>')
 mkdirSync(out, { recursive: true })
 
 const PROMPT = `Journey check ${Date.now()}`
-const browser = await chromium.launch()
+// CHROMIUM_PATH: a preinstalled Chromium when the workspace's Playwright has not downloaded its own.
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 const page = await context.newPage()
 const errors = []
