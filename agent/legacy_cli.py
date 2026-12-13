@@ -30,7 +30,7 @@ def _build_parser() -> argparse.ArgumentParser:
     from ocade_cli import __release_date__, __version__
 
     parser = argparse.ArgumentParser(
-        prog="ocade",
+        prog="ocade-legacy",
         description="Legacy single-query OCADE runner. For the full CLI use `ocade`.",
     )
     parser.add_argument("--version", action="version", version=f"OCADE v{__version__} ({__release_date__})")
