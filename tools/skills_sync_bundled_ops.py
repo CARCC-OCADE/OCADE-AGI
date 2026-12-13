@@ -60,13 +60,19 @@ def reset_bundled_skill(name: str, restore: bool = False) -> dict:
     return {"ok": True, "action": action, "message": message, "synced": synced}
 
 
-_OWN_REPO_PREFIXES = ("carcc-ocade/ocade-agi/skills/", "skills-sh/carcc-ocade/ocade-agi/")
+# Lowercase, matched against the lowercased identifier. The ``carcc/ocade-agent`` spelling is the
+# repo's name before the rename; installs recorded under it must keep resolving.
+_OWN_REPO_PREFIXES = (
+    "carcc-ocade/ocade-agi/skills/", "skills-sh/carcc-ocade/ocade-agi/",
+    "carcc/ocade-agent/skills/", "skills-sh/carcc/ocade-agent/",
+)
 
 
 def bundled_skill_for_install(identifier: str) -> Optional[str]:
     """Bundled skill name an install identifier means, else None: a bare bundled name, or this
     repo's own copy of one (``CARCC-OCADE/OCADE-AGI/skills/<cat>/<name>``, which the Skills Hub
-    site hands out for built-ins, or its ``skills-sh/CARCC-OCADE/OCADE-AGI/<name>`` mirror).
+    site hands out for built-ins, or its ``skills-sh/CARCC-OCADE/OCADE-AGI/<name>`` mirror; the
+    pre-rename ``Carcc/ocade-agent`` spelling of either is accepted too).
     Fetched from GitHub, that copy is scanned as a community skill and refused — every time."""
     ident = identifier.strip().strip("/")
     lowered = ident.lower()

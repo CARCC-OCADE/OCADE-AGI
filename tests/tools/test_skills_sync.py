@@ -1035,3 +1035,24 @@ class TestCallTimeDirResolution:
                 ss._rmtree_writable(foreign)
         finally:
             reset_ocade_home_override(token)
+
+
+class TestBundledSkillInstallIdentifier:
+    """A bundled skill's own-repo install id resolves under the current repo name and the
+    `Carcc/ocade-agent` name that existing installs recorded before the rename."""
+
+    @pytest.mark.parametrize("identifier", [
+        "CARCC-OCADE/OCADE-AGI/skills/productivity/pdf",
+        "skills-sh/CARCC-OCADE/OCADE-AGI/pdf",
+        "Carcc/ocade-agent/skills/productivity/pdf",
+        "skills-sh/Carcc/ocade-agent/pdf",
+    ])
+    def test_own_repo_id_resolves_to_bundled_name(self, identifier):
+        from tools.skills_sync_bundled_ops import bundled_skill_for_install
+
+        assert bundled_skill_for_install(identifier) == "pdf"
+
+    def test_same_named_skill_in_another_repo_is_not_bundled(self):
+        from tools.skills_sync_bundled_ops import bundled_skill_for_install
+
+        assert bundled_skill_for_install("someone/else/skills/productivity/pdf") is None
