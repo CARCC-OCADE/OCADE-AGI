@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks that each URL answers HTTP 200. Redirects are followed, so the status is the final one
 # after the redirect chain (a login redirect that ends in 200 passes; one that ends in 302 fails).
-# With no --url, checks the production URL.
+# With no --url, checks the production URL. Only public URLs make sense here: ocade-account has
+# workers.dev and preview URLs disabled, so there is no preview URL to pass.
 #
 # Usage: scripts/deploy/verify.sh [--url URL]...
 set -euo pipefail

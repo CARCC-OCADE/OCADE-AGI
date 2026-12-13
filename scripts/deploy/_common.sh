@@ -11,7 +11,6 @@ REPO_ROOT="$(cd "$DEPLOY_DIR/../.." && pwd)"
 APP_DIR="$REPO_ROOT/apps/account-portal"
 WRANGLER_CONFIG="$APP_DIR/wrangler.jsonc"
 WORKER_NAME="ocade-account"
-PREVIEW_ALIAS="preview"
 PRODUCTION_URL="https://ocade.in/account/"
 STATE_DIR="$DEPLOY_DIR/.state"
 UPLOADED_FILE="$STATE_DIR/uploaded-version"
@@ -62,35 +61,17 @@ print(found.pop())
 '
 }
 
-# Reads a wrangler ND-JSON output file (WRANGLER_OUTPUT_FILE_PATH) and prints two lines: the
-# uploaded version id, and the preview URL for the alias (or the first workers.dev URL if no alias
-# match). Prints empty lines for anything the file does not report.
-version_upload_fields() {
+# Prints the version id reported by a wrangler ND-JSON output file (WRANGLER_OUTPUT_FILE_PATH),
+# or nothing when the file reports none. Preview URLs are disabled for this Worker, so none is read.
+uploaded_version_id() {
   python3 -c '
 import json, sys
-path, alias = sys.argv[1], sys.argv[2]
-version, urls = "", []
-
-def strings(node):
-    if isinstance(node, dict):
-        for value in node.values():
-            yield from strings(value)
-    elif isinstance(node, list):
-        for value in node:
-            yield from strings(value)
-    elif isinstance(node, str):
-        yield node
-
-with open(path, encoding="utf-8") as handle:
+version = ""
+with open(sys.argv[1], encoding="utf-8") as handle:
     for line in handle:
         entry = json.loads(line)
-        if entry.get("type") != "version-upload":
-            continue
-        version = entry.get("version_id") or version
-        urls += [s for s in strings(entry) if s.startswith("https://") and "workers.dev" in s]
-
-preferred = [u for u in urls if u.startswith(f"https://{alias}-")]
+        if entry.get("type") == "version-upload":
+            version = entry.get("version_id") or version
 print(version)
-print((preferred or urls or [""])[0])
-' "$1" "$2"
+' "$1"
 }

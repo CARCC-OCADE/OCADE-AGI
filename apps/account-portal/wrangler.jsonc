@@ -8,9 +8,9 @@
   "name": "ocade-account",
   "main": "dist/worker.mjs",
   "compatibility_date": "2026-12-01",
+  // Per the account-portal README: route only ocade.in/account/* and keep workers.dev and
+  // preview (version) URLs disabled. Uploads therefore have no public preview; see scripts/deploy.
   "workers_dev": false,
-  // Version URLs are the preview path: `wrangler versions upload --preview-alias preview` gives a
-  // workers.dev URL for the uploaded version that takes no production traffic.
-  "preview_urls": true,
+  "preview_urls": false,
   "routes": [{ "pattern": "ocade.in/account/*", "zone_id": "8b3700c04da68b6f9198c6b4618a62d1" }]
 }
