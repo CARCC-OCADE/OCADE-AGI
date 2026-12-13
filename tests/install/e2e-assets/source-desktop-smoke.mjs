@@ -29,8 +29,8 @@ if (values.desktop === 'absent') {
   const release = path.join(values.root, 'apps', 'desktop', 'release');
   const candidates = {
     linux: ['linux-unpacked/Ocade', 'linux-unpacked/ocade'],
-    darwin: [process.arch === 'arm64' ? 'mac-arm64/Ocade.app/Contents/MacOS/Ocade' : 'mac/Ocade.app/Contents/MacOS/Ocade'],
-    win32: [process.arch === 'arm64' ? 'win-arm64-unpacked/Ocade.exe' : 'win-unpacked/Ocade.exe'],
+    darwin: [process.arch === 'arm64' ? 'mac-arm64/OCADE.app/Contents/MacOS/OCADE' : 'mac/OCADE.app/Contents/MacOS/OCADE'],
+    win32: [process.arch === 'arm64' ? 'win-arm64-unpacked/OCADE.exe' : 'win-unpacked/OCADE.exe'],
   }[process.platform];
   if (!candidates) throw new Error(`unsupported source smoke host: ${process.platform}`);
   const executables = candidates.map(p => path.join(release, p)).filter(p => fs.existsSync(p));

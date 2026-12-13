@@ -1,4 +1,4 @@
-"""``ocade update`` refreshes the installed macOS ``Ocade.app`` from the rebuilt bundle (#52339).
+"""``ocade update`` refreshes the installed macOS ``OCADE.app`` from the rebuilt bundle (#52339).
 
 ``ocade desktop --build-only`` only packages into ``apps/desktop/release/``; Finder launches the
 copy in ``/Applications``. These pin the contract of ``_install_rebuilt_macos_bundles``: a stale
@@ -17,7 +17,7 @@ from ocade_cli import main_desktop
 
 
 def _bundle(root: Path, asar: bytes) -> Path:
-    app = root / "Ocade.app"
+    app = root / "OCADE.app"
     (app / "Contents" / "MacOS").mkdir(parents=True)
     (app / "Contents" / "MacOS" / "OCADE").write_bytes(b"\xcf\xfa\xed\xfe")
     (app / "Contents" / "Resources").mkdir()
@@ -44,14 +44,14 @@ def test_stale_and_missing_bundles_are_installed_current_and_running_are_left_al
     current_marker = current / "Contents" / "marker"
     current_marker.write_text("untouched", encoding="utf-8")
 
-    missing = tmp_path / "missing" / "Ocade.app"
+    missing = tmp_path / "missing" / "OCADE.app"
     installed, problems = main_desktop._install_rebuilt_macos_bundles(
         rebuilt, [stale, current, running, missing], running={running.resolve()})
 
     assert installed == [stale, missing]
     assert _asar(stale) == b"rebuilt" and _asar(missing) == b"rebuilt"
-    assert not (stale.parent / "Ocade.app.ocade-update-old").exists()
-    assert not (stale.parent / "Ocade.app.ocade-update-new").exists()
+    assert not (stale.parent / "OCADE.app.ocade-update-old").exists()
+    assert not (stale.parent / "OCADE.app.ocade-update-new").exists()
     assert current_marker.read_text(encoding="utf-8") == "untouched"
     # A live app is reported, never swapped under.
     assert _asar(running) == b"older"
@@ -87,8 +87,8 @@ def test_publisher_signed_install_is_never_replaced_by_local_build(rebuilt, tmp_
     assert "publisher-signed app (Team ID TEAM0123)" in problems[0]
     assert "kept the existing app" in problems[0]
     assert _asar(stale) == b"stale"
-    assert not (stale.parent / "Ocade.app.ocade-update-new").exists()
-    assert not (stale.parent / "Ocade.app.ocade-update-old").exists()
+    assert not (stale.parent / "OCADE.app.ocade-update-new").exists()
+    assert not (stale.parent / "OCADE.app.ocade-update-old").exists()
 
 
 def test_team_id_mismatch_refuses_swap(rebuilt, tmp_path, monkeypatch):
@@ -172,7 +172,7 @@ def test_failed_swap_keeps_the_previous_bundle_launchable(rebuilt, tmp_path, mon
     assert installed == []
     assert len(problems) == 1
     assert stale.is_dir() and _asar(stale) == b"stale"
-    assert not (stale.parent / "Ocade.app.ocade-update-new").exists()
+    assert not (stale.parent / "OCADE.app.ocade-update-new").exists()
 
 
 @pytest.mark.platforms("macos")
@@ -185,9 +185,9 @@ def test_recorded_app_that_went_missing_comes_back_until_gui_uninstall(rebuilt, 
     monkeypatch.setenv("OCADE_HOME", str(home))
     monkeypatch.setattr(ocade_main, "PROJECT_ROOT", home / "ocade")
     (rebuilt / "Contents" / "Resources" / "install-stamp.json").write_text('{"updateMechanism": "self"}', encoding="utf-8")
-    app = tmp_path / "Applications" / "Ocade.app"
+    app = tmp_path / "Applications" / "OCADE.app"
     shutil.copytree(rebuilt, app)
-    user_app = tmp_path / "user" / "Applications" / "Ocade.app"
+    user_app = tmp_path / "user" / "Applications" / "OCADE.app"
     user_app.parent.mkdir(parents=True)
     monkeypatch.setattr(gui_uninstall, "packaged_gui_app_paths", lambda: [app, user_app])
     monkeypatch.setattr(gui_uninstall, "desktop_userdata_dir", lambda: tmp_path / "userdata")

@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   delist:
-    if: github.repository == 'Carcc/ocade-agent'
+    if: github.repository == 'CARCC-OCADE/OCADE-AGI'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     environment: trusted-automation

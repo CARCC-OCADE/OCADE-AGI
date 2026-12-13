@@ -364,7 +364,7 @@ def test_missing_desktop_observation_uses_installed_products(completion, capture
     if installed == "renderer":
         _put(source, "apps/desktop/dist/index.html", "old renderer")
     elif installed == "packaged":
-        executable = ("mac-arm64/Ocade.app/Contents/MacOS/Ocade" if sys.platform == "darwin"
+        executable = ("mac-arm64/OCADE.app/Contents/MacOS/OCADE" if sys.platform == "darwin"
                       else "linux-unpacked/ocade")
         _put(source, f"apps/desktop/release/{executable}", "old packaged app")
     before = context.read_bytes()

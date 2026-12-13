@@ -172,7 +172,7 @@ pub async fn get_bootstrap_status(
 /// a second invoke while the first is still in flight — e.g. the frontend's
 /// recovery timeout re-enabling Launch while the first command is stalled in
 /// its AV-held probe — reports an error instead of spawning a second
-/// Ocade.exe moments before the first one appears.
+/// OCADE.exe moments before the first one appears.
 #[tauri::command]
 pub async fn launch_ocade_desktop(
     app: AppHandle,
@@ -217,7 +217,7 @@ pub async fn launch_ocade_desktop(
     tracing::info!(?exe_path, "launching Ocade desktop");
 
     // Detach from us — the installer is about to exit. On macOS launch the
-    // bundle through LaunchServices instead of exec'ing Contents/MacOS/Ocade
+    // bundle through LaunchServices instead of exec'ing Contents/MacOS/OCADE
     // directly; this matches user double-click/open behavior and avoids cwd /
     // quarantine oddities after a self-update rebuild.
     let mut cmd = desktop_launch_command(&exe_path, &install_root);
@@ -231,7 +231,7 @@ pub async fn launch_ocade_desktop(
     // Spawned: the slot stays claimed for the rest of the process. `app.exit(0)`
     // can return without exiting (update.rs::exit_after_success), and returning
     // Ok would otherwise drop the guard and let a second click spawn another
-    // Ocade.exe once the frontend backstop re-enables Launch.
+    // OCADE.exe once the frontend backstop re-enables Launch.
     std::mem::forget(slot);
 
     // Give Windows ~150ms to actually start the new process before we exit.
@@ -250,13 +250,13 @@ pub(crate) fn resolve_ocade_desktop_exe(install_root: &std::path::Path) -> Optio
     let release_dir = install_root.join("apps").join("desktop").join("release");
     let candidates: &[(&str, &str)] = if cfg!(target_os = "windows") {
         &[
-            ("win-unpacked", "Ocade.exe"),
-            ("win-arm64-unpacked", "Ocade.exe"),
+            ("win-unpacked", "OCADE.exe"),
+            ("win-arm64-unpacked", "OCADE.exe"),
         ]
     } else if cfg!(target_os = "macos") {
         &[
-            ("mac/Ocade.app/Contents/MacOS", "OCADE"),
-            ("mac-arm64/Ocade.app/Contents/MacOS", "OCADE"),
+            ("mac/OCADE.app/Contents/MacOS", "OCADE"),
+            ("mac-arm64/OCADE.app/Contents/MacOS", "OCADE"),
         ]
     } else {
         // electron-builder names the x64 dir `linux-unpacked` and every other
@@ -273,7 +273,7 @@ pub(crate) fn resolve_ocade_desktop_exe(install_root: &std::path::Path) -> Optio
 }
 
 /// One launch may ever run per process: a success exits the installer, and a
-/// second `Ocade.exe` moments after the first would double-launch the app.
+/// second `OCADE.exe` moments after the first would double-launch the app.
 /// The frontend's recovery timeout can re-enable Launch while the first
 /// invoke is still stalled on its (AV-held) exe probe, so the guard lives on
 /// the backend where both invokes land. Compare-and-swap lets exactly one
@@ -307,7 +307,7 @@ pub(crate) fn claim_launch_slot() -> Result<(), String> {
 /// so a probe still blocked past its deadline keeps the slot claimed until it
 /// returns. A successful spawn `mem::forget`s it, so the flag stays claimed
 /// for the life of the process: a second launch attempt racing the exit (or a
-/// wedged `app.exit`) must not spawn another Ocade.exe.
+/// wedged `app.exit`) must not spawn another OCADE.exe.
 struct LaunchSlotReleaseOnExit;
 
 impl Drop for LaunchSlotReleaseOnExit {
@@ -403,7 +403,7 @@ pub(crate) fn resolve_ocade_desktop_app(install_root: &std::path::Path) -> Optio
     let exe = resolve_ocade_desktop_exe(install_root)?;
     #[cfg(target_os = "macos")]
     {
-        // .../Ocade.app/Contents/MacOS/Ocade -> .../Ocade.app
+        // .../OCADE.app/Contents/MacOS/OCADE -> .../OCADE.app
         let app = exe.parent()?.parent()?.parent()?.to_path_buf();
         if app.extension().and_then(|e| e.to_str()) == Some("app") && app.is_dir() {
             return Some(app);
@@ -1302,16 +1302,16 @@ mod tests {
         if cfg!(target_os = "macos") {
             let macos_dir = release
                 .join("mac-arm64")
-                .join("Ocade.app")
+                .join("OCADE.app")
                 .join("Contents")
                 .join("MacOS");
             std::fs::create_dir_all(&macos_dir).unwrap();
             std::fs::write(macos_dir.join("OCADE"), b"#!/bin/sh\n").unwrap();
-            macos_dir.parent().unwrap().parent().unwrap().to_path_buf() // .../Ocade.app
+            macos_dir.parent().unwrap().parent().unwrap().to_path_buf() // .../OCADE.app
         } else if cfg!(target_os = "windows") {
             let dir = release.join("win-unpacked");
             std::fs::create_dir_all(&dir).unwrap();
-            let exe = dir.join("Ocade.exe");
+            let exe = dir.join("OCADE.exe");
             std::fs::write(&exe, b"stub").unwrap();
             exe
         } else {
@@ -1325,7 +1325,7 @@ mod tests {
 
     // The relaunch / install target is derived from the rebuilt desktop app.
     // On macOS this MUST resolve to the .app bundle (what `open` relaunches and
-    // what the updater ditto's over /Applications/Ocade.app). A regression in
+    // what the updater ditto's over /Applications/OCADE.app). A regression in
     // this derivation breaks the post-update auto-relaunch, so guard it.
     #[test]
     fn resolve_ocade_desktop_app_finds_built_bundle() {
@@ -1532,7 +1532,7 @@ mod tests {
     // The frontend's recovery timeout can re-enable Launch while the first
     // invoke is still stalled on its exe probe. The slot guarantees a retry
     // is idempotent: the second invoke is refused instead of spawning a
-    // second Ocade.exe moments before the first one appears.
+    // second OCADE.exe moments before the first one appears.
 
     #[tokio::test]
     async fn a_stalled_probe_settles_with_the_deadline_error() {

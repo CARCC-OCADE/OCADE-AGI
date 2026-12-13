@@ -45,7 +45,7 @@ def source_built_gui_artifacts(ocade_home: Path) -> list[Path]:
 
 
 def desktop_install_record() -> Path:
-    """Where ``ocade update`` records the installed ``Ocade.app`` copies it keeps current. The apps
+    """Where ``ocade update`` records the installed ``OCADE.app`` copies it keeps current. The apps
     are machine-wide, so the record sits under the default root whichever profile runs; deleting it
     is what stops an uninstalled app from being put back by the next update."""
     from ocade_constants import get_default_ocade_root
@@ -58,7 +58,7 @@ def packaged_gui_app_paths() -> list[Path]:
     electron-builder output locations for the "OCADE" product."""
     home = Path.home()
     if sys.platform == "darwin":
-        return [Path("/Applications/Ocade.app"), home / "Applications" / "Ocade.app"]
+        return [Path("/Applications/OCADE.app"), home / "Applications" / "OCADE.app"]
     if sys.platform == "win32":
         local_base = _env_dir("LOCALAPPDATA", home / "AppData" / "Local")
         # NSIS per-user install (perMachine=false), an older/alternate layout, NSIS per-machine (needs admin).

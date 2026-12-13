@@ -10,7 +10,7 @@ description: "Delegate coding to OpenAI Codex CLI (features, PRs)"
 
 Delegate coding to OpenAI Codex CLI (features, PRs).
 
-Want the full side-by-side? Read [OCADE vs Codex](https://ocade-agent.carcc.com/compare/codex).
+Want the full side-by-side? Read [OCADE vs Codex](https://ocade.carcc.com/compare/codex).
 
 ## Skill metadata
 

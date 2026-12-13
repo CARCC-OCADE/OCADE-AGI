@@ -15,7 +15,7 @@
 //     so ShipIt's detached relaunch of the NEW bundle survives our exit.
 //
 // Usage (Playwright resolves from the checkout's tests-js):
-//   node mac-bundled-update-driver.mjs --app-bin <.app/Contents/MacOS/Ocade> \
+//   node mac-bundled-update-driver.mjs --app-bin <.app/Contents/MacOS/OCADE> \
 //     --shots <dir> --close-timeout-ms 420000
 
 import fs from 'node:fs';

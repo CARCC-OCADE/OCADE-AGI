@@ -72,8 +72,8 @@ if _SPEC_PATH:
                 return "source"
             return ""
         # Packaged shape: argv[0] is the packaged app executable under
-        # apps/desktop/release/ (win-unpacked/Ocade.exe, linux-unpacked/...,
-        # mac*/Ocade.app/Contents/MacOS/...).
+        # apps/desktop/release/ (win-unpacked/OCADE.exe, linux-unpacked/...,
+        # mac*/OCADE.app/Contents/MacOS/...).
         first = tokens[0].replace("\\", "/")
         if "apps/desktop/release/" in first:
             return "packaged"

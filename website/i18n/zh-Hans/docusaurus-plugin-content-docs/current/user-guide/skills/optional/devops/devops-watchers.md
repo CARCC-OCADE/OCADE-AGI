@@ -81,7 +81,7 @@ python $OCADE_HOME/skills/devops/watchers/scripts/watch_rss.py \
 
 ```bash
 python $OCADE_HOME/skills/devops/watchers/scripts/watch_github.py \
-  --name ocade-issues --repo Carcc/ocade-agent --scope issues
+  --name ocade-issues --repo CARCC-OCADE/OCADE-AGI --scope issues
 ```
 
 轮询任意 JSON API：

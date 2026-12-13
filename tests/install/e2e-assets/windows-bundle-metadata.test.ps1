@@ -23,14 +23,14 @@ function Reject([scriptblock]$Action) {
     if (-not $rejected) { throw 'Admission unexpectedly accepted invalid metadata' }
 }
 try {
-    $xml = '<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"><Identity Name="Fixture.Ocade" Publisher="CN=Fixture" Version="1.2.3.0" ProcessorArchitecture="arm64"/><Applications><Application Id="OCADE" Executable="app\Ocade.exe"/></Applications></Package>'
+    $xml = '<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"><Identity Name="Fixture.Ocade" Publisher="CN=Fixture" Version="1.2.3.0" ProcessorArchitecture="arm64"/><Applications><Application Id="OCADE" Executable="app\OCADE.exe"/></Applications></Package>'
     $file = Archive 'native.msix' 'AppxManifest.xml' $xml
     $got = Read-BundleSmokeMetadata $file 'arm64' $expected
-    if ($got.Version -cne '1.2.3.0' -or $got.Executable -cne 'app\Ocade.exe') { throw 'MSIX metadata lost' }
+    if ($got.Version -cne '1.2.3.0' -or $got.Executable -cne 'app\OCADE.exe') { throw 'MSIX metadata lost' }
     Reject { Read-BundleSmokeMetadata $file 'x64' $expected }
     $wrong = Archive 'wrong.msix' 'AppxManifest.xml' ($xml.Replace('CN=Fixture', 'CN=Other'))
     Reject { Read-BundleSmokeMetadata $wrong 'arm64' $expected }
-    $escape = Archive 'escape.msix' 'AppxManifest.xml' ($xml.Replace('app\Ocade.exe', '..\outside.exe'))
+    $escape = Archive 'escape.msix' 'AppxManifest.xml' ($xml.Replace('app\OCADE.exe', '..\outside.exe'))
     Reject { Read-BundleSmokeMetadata $escape 'arm64' $expected }
     $bundle = '<Bundle xmlns="http://schemas.microsoft.com/appx/2013/bundle"><Identity Name="Fixture.Ocade" Publisher="CN=Fixture" Version="1.2.3.0"/><Packages><Package Type="application" Architecture="x64" Version="1.2.3.0" FileName="x64.msix"/><Package Type="application" Architecture="arm64" Version="1.2.3.0" FileName="arm64.msix"/></Packages></Bundle>'
     $file = Archive 'universal.msixbundle' 'AppxMetadata/AppxBundleManifest.xml' $bundle @('x64.msix','arm64.msix')

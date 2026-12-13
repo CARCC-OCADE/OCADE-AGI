@@ -209,8 +209,8 @@ assert_desktop_artifact() {
   for cand in \
     "$release_dir/linux-unpacked/Ocade" \
     "$release_dir/linux-unpacked/ocade" \
-    "$release_dir/mac-arm64/Ocade.app" \
-    "$release_dir/mac/Ocade.app"; do
+    "$release_dir/mac-arm64/OCADE.app" \
+    "$release_dir/mac/OCADE.app"; do
     if [ -x "$cand" ] || [ -d "$cand" ]; then
       found="$cand"
       break

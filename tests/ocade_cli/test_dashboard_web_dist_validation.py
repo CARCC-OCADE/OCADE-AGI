@@ -145,7 +145,7 @@ def test_desktop_child_dashboard_drops_packaged_renderer(main_mod, monkeypatch):
     """#116107: every desktop-spawned process inherits OCADE_DESKTOP=1 with the
     packaged dist; a browser `ocade dashboard` from it must not keep serving the
     IPC-only desktop renderer."""
-    packaged = "/Applications/Ocade.app/Contents/Resources/app.asar.unpacked/dist"
+    packaged = "/Applications/OCADE.app/Contents/Resources/app.asar.unpacked/dist"
     monkeypatch.setenv("OCADE_DESKTOP", "1")
     monkeypatch.setenv("OCADE_WEB_DIST", packaged)
     monkeypatch.setenv("OCADE_SERVE_HEADLESS", "1")
@@ -158,7 +158,7 @@ def test_desktop_child_dashboard_drops_packaged_renderer(main_mod, monkeypatch):
 
 def test_desktop_headless_serve_keeps_packaged_renderer(main_mod, monkeypatch):
     """The real Desktop backend remains distinguished by the `serve` entry path."""
-    packaged = "/Applications/Ocade.app/Contents/Resources/app.asar.unpacked/dist"
+    packaged = "/Applications/OCADE.app/Contents/Resources/app.asar.unpacked/dist"
     monkeypatch.setenv("OCADE_DESKTOP", "1")
     monkeypatch.setenv("OCADE_WEB_DIST", packaged)
 
@@ -171,7 +171,7 @@ def test_desktop_owned_fallback_dashboard_keeps_packaged_renderer(main_mod, monk
     """The Desktop's own legacy `dashboard --no-open` fallback spawn (serve probe
     timed out) is not headless but carries the per-spawn session token; stripping
     its dist would send a packaged install into `_build_web_ui(fatal=True)`."""
-    packaged = "/Applications/Ocade.app/Contents/Resources/app.asar.unpacked/dist"
+    packaged = "/Applications/OCADE.app/Contents/Resources/app.asar.unpacked/dist"
     monkeypatch.setenv("OCADE_DESKTOP", "1")
     monkeypatch.setenv("OCADE_DASHBOARD_SESSION_TOKEN", "desktop-spawn-token")
     monkeypatch.setenv("OCADE_WEB_DIST", packaged)

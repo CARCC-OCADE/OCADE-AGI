@@ -1,7 +1,7 @@
 """The desktop subcommand's --local launch flag.
 
 Local models ship on main behind this flag: `ocade desktop --local` (or
-`Ocade.exe --local` directly) shows the local-models GUI surfaces; without
+`OCADE.exe --local` directly) shows the local-models GUI surfaces; without
 it the desktop hides them all, even when local models are configured. These
 tests pin the argparse contract; the pass-through to the Electron argv lives
 in cmd_gui's launch paths.
