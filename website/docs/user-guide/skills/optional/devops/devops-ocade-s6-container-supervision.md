@@ -15,7 +15,7 @@ Modify or debug s6 services in the OCADE Docker image.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/devops/ocade-s6-container-supervision` |
-| Path | `optional-skills/devops\ocade-s6-container-supervision` |
+| Path | `optional-skills/devops/ocade-s6-container-supervision` |
 | Version | `1.0.0` |
 | Author | OCADE |
 | License | MIT |

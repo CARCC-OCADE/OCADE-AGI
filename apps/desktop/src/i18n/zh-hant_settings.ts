@@ -839,6 +839,7 @@ export const zhHantSettings = {
       emptyTitle: '無可設定項目',
       emptyDesc: '此區段沒有可調整的設定。',
       failedLoad: '設定載入失敗',
+      failedLoadHint: 'OCADE 沒有回應。請確認它正在執行，然後重試。',
       autosaveFailed: '自動儲存失敗',
       imported: '設定已匯入',
       invalidJson: '設定 JSON 無效',

@@ -1,12 +1,7 @@
 import { isGatewayReauthRequired, LOCAL_CONNECTION_ID, reconnectBackoffDelayMs } from '@ocade/shared'
 
 import type { OcadeConnection } from '@/global'
-import {
-  BrowserApiError,
-  BrowserNetworkError,
-  BrowserReauthRequiredError,
-  BrowserTimeoutError
-} from '@/lib/browser-transport'
+import { BrowserReauthRequiredError, isGatewayUnreachableError } from '@/lib/browser-transport'
 import { resolveDesktopGatewayWsUrl } from '@/lib/gateway-ws-url'
 import { hasBrowserHostBootstrap, isBrowserHostedDesktop } from '@/lib/platform'
 import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/lib/with-timeout'
@@ -14,8 +9,6 @@ import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/lib/with-timeout'
 export const WEBAPP_BOOT_RETRY_BASE_DELAY_MS = 500
 export const WEBAPP_BOOT_RETRY_CAP_MS = 4_000
 export const WEBAPP_BOOT_RETRY_MAX_ELAPSED_MS = 60_000
-
-const RETRYABLE_WEBAPP_MINT_STATUSES = new Set([502, 503, 504])
 
 export type BootStage = 'connected' | 'dialing' | 'minting' | 'resolving'
 
@@ -38,11 +31,16 @@ export function isRetryableWebappMintError(error: unknown, signal?: AbortSignal)
     return false
   }
 
-  if (error instanceof BrowserTimeoutError || error instanceof BrowserNetworkError) {
-    return true
-  }
+  return isGatewayUnreachableError(error)
+}
 
-  return error instanceof BrowserApiError && RETRYABLE_WEBAPP_MINT_STATUSES.has(error.status)
+/** A browser-hosted boot that ran out of retries on an unreachable gateway: nothing on this
+ * origin answers for OCADE, so the tab needs one connected, not recovery steps. */
+export function isWebappGatewayUnreachable(
+  error: unknown,
+  connection: Pick<OcadeConnection, 'connectionId' | 'registryScoped'> | null
+): boolean {
+  return isBrowserHostedServingBoot(connection) && isRetryableWebappMintError(error)
 }
 
 export function mintBootGatewayWsUrl(

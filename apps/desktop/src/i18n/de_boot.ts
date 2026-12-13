@@ -49,6 +49,15 @@ export const deBoot = {
         'Ein Teil der OCADE-Installation fehlt. Wählen Sie „Installation reparieren“, um sie wiederherzustellen.'
     },
     failure: {
+      offlineTitle: 'OCADE verbinden, um fortzufahren',
+      offlineDescription: 'Diese Seite ist die OCADE-Oberfläche. Deine Agenten, Chats und Einstellungen liegen in OCADE auf deinem eigenen Computer oder Server, und es ist von hier aus noch nicht erreichbar.',
+      offlineStepsLabel: 'Drei Schritte zur Verbindung',
+      offlineStepInstall: 'Installiere OCADE auf deinem Computer oder Server.',
+      offlineStepRun: 'Starte dort die Web-App:',
+      offlineStepOpen: 'Öffne den angezeigten Link. Dieser Browser meldet sich an und alles wird geladen.',
+      offlineCopyCommand: 'Befehl kopieren',
+      offlineRetry: 'Erneut versuchen',
+      offlineInstallGuide: 'Installationsanleitung',
       title: 'OCADE konnte nicht gestartet werden',
       description:
         'Das Hintergrund-Gateway ist nicht gestartet. Probieren Sie einen der Wiederherstellungsschritte unten. Keiner davon löscht Ihre Chats oder Einstellungen.',

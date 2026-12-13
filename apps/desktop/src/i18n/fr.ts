@@ -1557,6 +1557,7 @@ export const frOverrides = {
       emptyTitle: 'Rien à configurer',
       emptyDesc: 'Cette section ne contient aucun paramètre ajustable.',
       failedLoad: 'Échec du chargement des paramètres',
+      failedLoadHint: 'OCADE n\'a pas répondu. Vérifiez qu\'il est lancé, puis réessayez.',
       autosaveFailed: "Échec de l'enregistrement automatique",
       imported: 'Configuration importée',
       invalidJson: 'JSON de configuration invalide',

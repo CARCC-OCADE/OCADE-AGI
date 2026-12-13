@@ -175,6 +175,15 @@ export const zhOverrides = {
       ipcBridgeUnavailable: '桌面 IPC 桥不可用。'
     },
     failure: {
+      offlineTitle: '连接 OCADE 以继续',
+      offlineDescription: '此页面是 OCADE 的界面。你的智能体、聊天和设置都在你自己的电脑或服务器上的 OCADE 中，目前还无法从这里访问。',
+      offlineStepsLabel: '三步完成连接',
+      offlineStepInstall: '在你的电脑或服务器上安装 OCADE。',
+      offlineStepRun: '在那里启动网页应用：',
+      offlineStepOpen: '打开它输出的链接。此浏览器会登录，所有内容都会加载。',
+      offlineCopyCommand: '复制命令',
+      offlineRetry: '重试',
+      offlineInstallGuide: '安装指南',
       title: 'OCADE 无法启动',
       description: '后台网关没有启动。请尝试下面的恢复步骤；这里不会删除你的对话或设置。',
       remoteTitle: '需要重新登录远程网关',
@@ -1275,6 +1284,7 @@ export const zhOverrides = {
       emptyTitle: '无可配置项',
       emptyDesc: '此分区没有可调整的设置。',
       failedLoad: '设置加载失败',
+      failedLoadHint: 'OCADE 没有响应。请确认它正在运行，然后重试。',
       autosaveFailed: '自动保存失败',
       imported: '配置已导入',
       invalidJson: '配置 JSON 无效',

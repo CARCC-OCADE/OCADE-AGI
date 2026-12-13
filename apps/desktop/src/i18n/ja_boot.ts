@@ -33,6 +33,15 @@ export const jaBoot = {
       ipcBridgeUnavailable: 'デスクトップ IPC ブリッジが利用できません。'
     },
     failure: {
+      offlineTitle: '続行するには OCADE を接続してください',
+      offlineDescription: 'このページは OCADE のインターフェースです。エージェント、チャット、設定はご自身のコンピューターまたはサーバー上の OCADE にあり、まだここから接続できません。',
+      offlineStepsLabel: '接続までの3ステップ',
+      offlineStepInstall: 'コンピューターまたはサーバーに OCADE をインストールします。',
+      offlineStepRun: 'そこで Web アプリを起動します:',
+      offlineStepOpen: '表示されたリンクを開きます。このブラウザーがサインインし、すべて読み込まれます。',
+      offlineCopyCommand: 'コマンドをコピー',
+      offlineRetry: '再試行',
+      offlineInstallGuide: 'インストールガイド',
       title: 'OCADE を起動できませんでした',
       description:
         'バックグラウンドゲートウェイが起動しませんでした。以下の回復手順をお試しください。チャットや設定は削除されません。',

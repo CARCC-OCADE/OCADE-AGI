@@ -622,6 +622,7 @@ export const arSettings = {
       emptyTitle: 'لا توجد إعدادات',
       emptyDesc: 'لا يحتوي هذا القسم على إعدادات قابلة للتعديل.',
       failedLoad: 'فشل تحميل الإعدادات',
+      failedLoadHint: 'لم يستجب OCADE. تأكد من أنه يعمل، ثم حاول مرة أخرى.',
       autosaveFailed: 'فشل الحفظ التلقائي',
       imported: 'تم استيراد الإعدادات',
       invalidJson: 'JSON غير صالح',

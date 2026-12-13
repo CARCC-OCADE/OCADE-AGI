@@ -432,7 +432,7 @@ export const en: Translations = {
       gatewayAuthFailed:
         'This OCADE no longer accepts your saved sign-in. Open Gateways and sign in again (or paste a new access token), then retry.',
       methodNotAllowed:
-        "OCADE' background service is out of step with the app, probably after an update. Restart it to fix this.",
+        "OCADE's background service is out of step with the app, probably after an update. Restart it to fix this.",
       microphonePermission: 'Microphone permission was denied.',
       openaiRejectedApiKey: "OpenAI didn't accept your API key. Update it in Settings → Keys, then try again.",
       openaiTtsNeedsKey: 'Voice needs an OpenAI key. Add one in Settings → Keys.',
@@ -1207,6 +1207,7 @@ export const en: Translations = {
       emptyTitle: 'Nothing to configure',
       emptyDesc: 'This section has no adjustable settings.',
       failedLoad: 'Settings failed to load',
+      failedLoadHint: 'OCADE did not answer. Check that it is running, then try again.',
       autosaveFailed: 'Autosave failed',
       imported: 'Config imported',
       invalidJson: 'Invalid config JSON',

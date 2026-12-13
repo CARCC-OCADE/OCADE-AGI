@@ -1,0 +1,14 @@
+// The hosted Webapp at ocade.in/home/desktop/: a static site, no Worker code.
+// .github/workflows/deploy-webapp.yml stages the build under site/home/desktop/ and deploys it.
+// /home/desktop/api/* stays on the ocade-landing Worker (a more specific route), which answers
+// 503 so the app shows its connect view.
+{
+  "name": "ocade-webapp",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./site",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "routes": [{ "pattern": "ocade.in/home/desktop/*", "zone_name": "ocade.in" }]
+}

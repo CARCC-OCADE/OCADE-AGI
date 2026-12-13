@@ -174,10 +174,11 @@ function ConfigLoading({
       <div className="flex h-full min-h-0 flex-1">
         <PanelEmpty
           action={
-            <Button onClick={onRetry} size="sm">
+            <Button className="min-h-11 px-6" onClick={onRetry}>
               {retryLabel}
             </Button>
           }
+          description={t.settings.config.failedLoadHint}
           icon="error"
           title={t.settings.config.failedLoad}
         />

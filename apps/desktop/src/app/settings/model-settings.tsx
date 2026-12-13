@@ -1204,9 +1204,9 @@ export function ModelSettings({
             {!needsSetup && (
               <div className="flex justify-end pt-1">
                 <Button
+                  className="min-w-24"
                   disabled={!selectedProvider || !selectedModel || applying}
                   onClick={() => void applyMainModel()}
-                  size="sm"
                 >
                   {applying && <Loader2 className="size-3.5 animate-spin" />}
                   {applying ? m.applying : t.common.apply}

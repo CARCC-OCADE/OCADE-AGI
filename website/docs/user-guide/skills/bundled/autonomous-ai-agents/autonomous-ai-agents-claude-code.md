@@ -17,7 +17,7 @@ Want the full side-by-side? Read [OCADE vs Claude Code](https://ocade-agent.carc
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/autonomous-ai-agents\claude-code` |
+| Path | `skills/autonomous-ai-agents/claude-code` |
 | Version | `2.2.1` |
 | Author | OCADE + Teknium |
 | License | MIT |
