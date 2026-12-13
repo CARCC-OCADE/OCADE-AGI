@@ -27,6 +27,11 @@ await page.waitForURL((url) => !url.pathname.endsWith('/webapp/launch'), { timeo
 await page.getByText(/^connected$/i).first().waitFor({ timeout: 90_000 })
 await page.screenshot({ path: join(out, 'connected.png') })
 
+// A fresh OCADE home has no model provider, so first run offers provider setup; defer it.
+const later = page.getByRole('button', { name: "I'll choose a provider later" })
+await later.waitFor({ timeout: 30_000 }).then(() => later.click(), () => undefined)
+await page.locator('.onboarding-v2').waitFor({ state: 'detached', timeout: 30_000 }).catch(() => undefined)
+
 await page.getByRole('button', { name: /new chat/i }).first().click()
 const composer = page.locator('[data-slot="composer-rich-input"]:visible').first()
 await composer.waitFor({ timeout: 60_000 })
