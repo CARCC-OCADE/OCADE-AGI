@@ -43,7 +43,12 @@ async function investorInterest(req) {
   return new Response(null, { status: r.ok || r.status === 409 ? 204 : 502 });
 }
 
-const script = /<script>([\s\S]*?)<\/script>/.exec(page)[1];
+// Own-markup extraction, not HTML sanitising: the CSP hash covers the one inline script.
+function inlineScript(html) {
+  const start = html.indexOf("<script>") + "<script>".length;
+  return html.slice(start, html.indexOf("</script>", start));
+}
+const script = inlineScript(page);
 
 async function sha256b64(text) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -84,7 +89,7 @@ export default {
     if (safe && url.pathname === "/investor-leads") {
       return new Response(LEADS_PAGE, { headers: {
         "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex",
-        "content-security-policy": `default-src 'none'; script-src https://static.cloudflareinsights.com 'sha256-${await sha256b64(/<script>([\s\S]*?)<\/script>/.exec(LEADS_PAGE)[1])}'; style-src 'unsafe-inline'; connect-src ${SUPABASE} 'self' https://cloudflareinsights.com; base-uri 'none'; frame-ancestors 'none'`,
+        "content-security-policy": `default-src 'none'; script-src https://static.cloudflareinsights.com 'sha256-${await sha256b64(inlineScript(LEADS_PAGE))}'; style-src 'unsafe-inline'; connect-src ${SUPABASE} 'self' https://cloudflareinsights.com; base-uri 'none'; frame-ancestors 'none'`,
         "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer" } });
     }
     if (safe && url.pathname === "/enter") {
