@@ -756,6 +756,56 @@ class TestPreApiCallSteerDrain:
         assert "focus on error handling" in messages[-1]["content"]
         assert agent._pending_steer is None
 
+    def test_pre_api_drain_never_splices_before_a_persisted_assistant_row(self):
+        """An interim assistant row (a length continuation or codex partial) that was already flushed can
+        follow the newest tool result. The steer must land at the transcript tail: a row spliced before it
+        would make the stored order diverge from the live request."""
+        from agent.context_compressor import _DB_PERSISTED_MARKER
+        from agent.turn_iteration_prep import _inject_steer_after_newest_tool_result
+
+        agent = _bare_agent()
+        messages = [
+            {"role": "user", "content": "do something"},
+            {"role": "assistant", "content": "", "tool_calls": [
+                {"id": "tc1", "function": {"name": "terminal", "arguments": "{}"}}
+            ]},
+            {"role": "tool", "content": "output here", "tool_call_id": "tc1"},
+            # Already flushed to the store: a splice before it would diverge the stored order from the request.
+            {"role": "assistant", "content": "interim partial", "finish_reason": "length",
+             _DB_PERSISTED_MARKER: True},
+        ]
+        before = [dict(m) for m in messages]
+        agent.steer("narrow the search")
+        _inject_steer_after_newest_tool_result(agent, messages, agent._drain_pending_steer(), 0)
+        assert messages[:4] == before
+        assert len(messages) == 5
+        assert messages[4]["role"] == "user"
+        assert "narrow the search" in messages[4]["content"]
+        assert agent._pending_steer is None
+
+    def test_pre_api_drain_keeps_steer_pending_when_the_tail_is_a_user_row(self):
+        """A user row at the tail (the current prompt after an older tool round) leaves no assistant turn for
+        the steer to follow: appending would put two user rows in a row, and splicing after the old tool result
+        would put the steer before rows the model already answered. The text stays buffered for the next
+        tool-round drain instead, so nothing is lost and history is untouched."""
+        from agent.turn_iteration_prep import _inject_steer_after_newest_tool_result
+
+        agent = _bare_agent()
+        messages = [
+            {"role": "user", "content": "first ask"},
+            {"role": "assistant", "content": "", "tool_calls": [
+                {"id": "tc1", "function": {"name": "terminal", "arguments": "{}"}}
+            ]},
+            {"role": "tool", "content": "output here", "tool_call_id": "tc1"},
+            {"role": "assistant", "content": "answered the first ask"},
+            {"role": "user", "content": "second ask"},
+        ]
+        before = [dict(m) for m in messages]
+        agent.steer("also check logs")
+        _inject_steer_after_newest_tool_result(agent, messages, agent._drain_pending_steer(), 4)
+        assert messages == before
+        assert agent._drain_pending_steer() == "also check logs"
+
 
 
 
