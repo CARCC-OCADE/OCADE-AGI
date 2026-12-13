@@ -115,7 +115,8 @@ export default {
     if (safe && url.pathname === "/investor-leads") {
       return new Response(LEADS_PAGE, { headers: {
         "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex",
-        "content-security-policy": `default-src 'none'; script-src https://static.cloudflareinsights.com 'sha256-${await sha256b64(inlineScript(LEADS_PAGE))}'; style-src 'unsafe-inline'; connect-src ${SUPABASE} 'self' https://cloudflareinsights.com; base-uri 'none'; frame-ancestors 'none'`,
+        "content-security-policy": `default-src 'none'; script-src https://static.cloudflareinsights.com 'sha256-${await sha256b64(inlineScript(LEADS_PAGE))}'; style-src 'unsafe-inline'; connect-src ${SUPABASE} 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+        "strict-transport-security": "max-age=31536000",
         "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer" } });
     }
     if (safe && url.pathname === "/enter") {
