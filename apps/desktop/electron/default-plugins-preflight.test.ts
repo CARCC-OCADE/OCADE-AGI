@@ -209,11 +209,12 @@ test('synchronous spawn throw is caught, logged, and never throws', async () => 
 test('timeout kills a hanging child process and resolves cleanly', async () => {
   const pidFile = path.join(tmpDir, 'hung.pid')
 
-  // The hanging process is the launcher's own (sh execs into it; cmd.exe loops in-process), so the
+  // The hanging process is the launcher's own (sh execs into it; cmd.exe loops in-process, starting
+  // no child that would outlive the kill and hold the temp dir open), so the
   // child the preflight spawned is the one that must die. A batch file cannot name its own pid,
   // so the liveness check below runs where the pid is known.
   const hanger = isWindows
-    ? { command: await writeFakeScript('ocade-hang.cmd', '@echo off\r\n:wait\r\nping -n 2 127.0.0.1 >nul 2>nul\r\ngoto wait\r\n'), shell: true }
+    ? { command: await writeFakeScript('ocade-hang.cmd', '@echo off\r\n:wait\r\ngoto wait\r\n'), shell: true }
     : {
         command: await writeFakeScript(
           'ocade-hang',
