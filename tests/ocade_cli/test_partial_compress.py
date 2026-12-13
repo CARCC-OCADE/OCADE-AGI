@@ -38,6 +38,21 @@ def test_keep_flag_forms():
 
 
 
+def test_here_followed_by_prose_is_a_focus_topic_not_a_boundary():
+    """``here`` only opens the boundary form when it stands alone or takes a count. A focus topic that
+    happens to start with the word must reach the summarizer intact, not become a silent partial compress
+    that drops the focus."""
+    partial, _keep, focus = parse_partial_compress_args("here is the auth flow")
+    assert partial is False
+    assert focus == "here is the auth flow"
+
+
+def test_keep_flag_with_a_non_count_is_a_focus_topic():
+    partial, _, focus = parse_partial_compress_args("--keep the schema decisions")
+    assert partial is False
+    assert focus == "--keep the schema decisions"
+
+
 def test_here_count_clamped_low_and_high():
     _, keep_low, _ = parse_partial_compress_args("here 0")
     assert keep_low == 1

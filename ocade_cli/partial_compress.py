@@ -33,18 +33,27 @@ def parse_partial_compress_args(raw_args: str) -> tuple[bool, int, Optional[str]
         lowered = lowered[len("up to ") :]
         text = text[len("up to ") :]
 
+    # Only the exact boundary shapes select partial compression. Any other words are a focus topic:
+    # a prose topic that starts with "here" must not become a silent boundary compress that drops it.
     tokens = lowered.split()
-    head = tokens[0] if tokens else ""
-
-    if head == "here":
-        keep = _coerce_keep(tokens[1]) if len(tokens) >= 2 else DEFAULT_KEEP_LAST
-        return True, keep, None
-    if head in ("--keep", "-k") and len(tokens) >= 2:
+    if tokens[:1] == ["here"] and len(tokens) == 1:
+        return True, DEFAULT_KEEP_LAST, None
+    if tokens[:1] == ["here"] and len(tokens) == 2 and _is_keep_count(tokens[1]):
         return True, _coerce_keep(tokens[1]), None
-    if head.startswith("--keep="):
-        return True, _coerce_keep(head.split("=", 1)[1]), None
+    if len(tokens) == 2 and tokens[0] in ("--keep", "-k") and _is_keep_count(tokens[1]):
+        return True, _coerce_keep(tokens[1]), None
+    if len(tokens) == 1 and tokens[0].startswith("--keep=") and _is_keep_count(tokens[0].split("=", 1)[1]):
+        return True, _coerce_keep(tokens[0].split("=", 1)[1]), None
 
     return False, DEFAULT_KEEP_LAST, text or None
+
+
+def _is_keep_count(token: str) -> bool:
+    try:
+        int(token)
+    except ValueError:
+        return False
+    return True
 
 
 def extract_compress_flags(raw_args: str) -> tuple[str, bool, bool]:
