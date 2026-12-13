@@ -17,7 +17,7 @@ implementation, the operating-system APIs, or the third-party libraries they use
 
 All inherited source, third-party packages, contributor work, required notices,
 and material with unverified ownership are excluded. Inherited core code retains
-the MIT terms in `legal/upstream/LICENSE.MIT`; separately licensed components
+the MIT terms in `legal/upstream/NOUS-RESEARCH-MIT.txt`; separately licensed components
 retain their own notices. Future proprietary code must be explicitly identified
 with ownership/provenance before being added to this scope. This notice does not
 certify exclusive ownership of any additional existing code.

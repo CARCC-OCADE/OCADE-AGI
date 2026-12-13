@@ -1409,6 +1409,7 @@ const BOOT_FAKE_STEP_MS = (() => {
 })()
 
 const APP_NAME: string = IDENTITY_APP_NAME || process.env.OCADE_DESKTOP_APP_NAME || 'OCADE'
+const ABOUT_COPYRIGHT = 'OCADE by CARCC. Includes upstream software: Copyright © 2026 Nous Research.'
 const HUD_WINDOW_TITLE = `${APP_NAME} HUD`
 
 // Native chrome follows the band the renderer draws, from the shell choice in the shared UI
@@ -1808,7 +1809,7 @@ if (IS_WINDOWS) {
 app.setAboutPanelOptions({
   applicationName: APP_NAME,
   applicationVersion: nativeAboutVersion(appVersionInfo(INSTALL_STAMP, '', app.getVersion())),
-  copyright: 'Copyright © 2026 Nous Research'
+  copyright: ABOUT_COPYRIGHT
 })
 
 // Custom scheme for streaming audio/video into the renderer. Local paths read
@@ -16651,7 +16652,7 @@ function showAboutPanelFresh(): void {
     app.setAboutPanelOptions({
       applicationName: APP_NAME,
       applicationVersion: skew.outOfSync ? `${display} — app build out of date, update the desktop app` : display,
-      copyright: 'Copyright © 2026 Nous Research'
+      copyright: ABOUT_COPYRIGHT
     })
     app.showAboutPanel()
   })

@@ -89,7 +89,7 @@ async function stampExeIdentity(
       ProductName: 'OCADE',
       FileDescription: 'OCADE',
       CompanyName: 'CARCC',
-      LegalCopyright: 'Copyright (c) 2026 Nous Research'
+      LegalCopyright: 'OCADE by CARCC. Includes upstream software: Copyright (c) 2026 Nous Research.'
     }
   }
 

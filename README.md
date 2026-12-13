@@ -410,7 +410,7 @@ for activation, daily use, dependency changes, and leaving the environment.
 
 
 
-Original proprietary OCADE material is governed by [LICENSE](LICENSE). Inherited code retains its open-source terms; see [scope](PROPRIETARY_SCOPE.md) and [upstream license](legal/upstream/LICENSE.MIT).
+Original proprietary OCADE material is governed by [LICENSE](LICENSE). Inherited code retains its open-source terms; see [scope](PROPRIETARY_SCOPE.md) and [third-party MIT notice](legal/upstream/NOUS-RESEARCH-MIT.txt).
 
 
 
