@@ -1,0 +1,16 @@
+// ocade.in's landing Worker: the landing page, investor interest, security.txt, the legacy-route
+// retirement and the hosted Webapp's API path. Account, authentication and policy pages are passed to
+// the ocade-web Worker (APP). The Webapp itself is deploy/webapp-site.
+{
+  "name": "ocade-landing",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": false }],
+  "services": [{ "binding": "APP", "service": "ocade-web" }],
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "ocade.in/*", "zone_name": "ocade.in" },
+    { "pattern": "www.ocade.in/*", "zone_name": "ocade.in" },
+    { "pattern": "ocade.in/home/desktop/api/*", "zone_name": "ocade.in" }
+  ]
+}
