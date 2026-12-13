@@ -117,8 +117,9 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
     if (url.pathname === ROOT.slice(0, -1)) return Response.redirect(`${url.origin}${ROOT}${url.search}${url.hash}`, 301);
-    // The hosted Webapp (deploy/webapp-site) serves ROOT; only its API path reaches this Worker. No OCADE
-    // gateway is hosted behind ocade.in, so the app shows its connect view instead of a dead chat.
+    // deploy/webapp-site serves the Webapp at ROOT; only its API path (ocade.in/home/desktop/api/*)
+    // reaches this Worker. No OCADE gateway is hosted behind ocade.in, so it answers 503 and the app
+    // shows its connect view.
     if (url.pathname.startsWith(`${ROOT}api/`)) {
       return Response.json({ error: "OCADE gateway unavailable" }, { status: 503, headers: { "cache-control": "no-store" } });
     }
@@ -167,3 +168,4 @@ export default {
     return response;
   },
 };
+

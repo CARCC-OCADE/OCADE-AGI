@@ -34,8 +34,8 @@
   /* Brand selection: selected destinations, segments, scope chips, choice tiles and the DEFAULT /
      RUNNING chips (856:3444, 1036:7318). */
   --portal-surface-brand-selected: var(--portal-raw-brand-25);
-  --portal-spectrum-red: var(--portal-raw-spectrum-red);
-  --portal-spectrum-yellow: var(--portal-raw-spectrum-yellow);
+  --portal-spectrum-deep: var(--portal-raw-spectrum-deep);
+  --portal-spectrum-light: var(--portal-raw-spectrum-light);
 
   /* Text ladder. Figma steps ink 1 / .8 / .6 / .5 / .4 / .3, but .4 and .3 fail AA for the 12-13px meta
      and labels that use them, so the ladder's floor is 60% ink: the least alpha that keeps readable

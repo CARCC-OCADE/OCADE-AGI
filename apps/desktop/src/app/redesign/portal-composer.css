@@ -97,8 +97,8 @@
   background: linear-gradient(
     to right,
     var(--portal-surface-brand),
-    var(--portal-spectrum-red) 84.135%,
-    var(--portal-spectrum-yellow)
+    var(--portal-spectrum-deep) 84.135%,
+    var(--portal-spectrum-light)
   );
 }
 

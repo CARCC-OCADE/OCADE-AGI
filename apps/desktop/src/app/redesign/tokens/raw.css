@@ -73,9 +73,9 @@
   --portal-raw-danger-soft: #cc8a84;
   /* The danger label on dark (1038:7836): bright enough for 4.5:1 on the danger tint. */
   --portal-raw-danger-bright: #ff7373;
-  /* The composer's spectrum edge (906:19872). */
-  --portal-raw-spectrum-red: #aa1515;
-  --portal-raw-spectrum-yellow: #ddd61c;
+  /* The composer's edge (906:19872), in the brand blues: deep, then light. */
+  --portal-raw-spectrum-deep: #1f3dff;
+  --portal-raw-spectrum-light: #a9b8ff;
   /* The neutral of a hovered sidebar row's gradient (1089:8351): the selected row's brand ramp in
      grayscale. */
   --portal-raw-gray: #797979;
