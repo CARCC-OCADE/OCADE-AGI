@@ -188,8 +188,10 @@ export async function onPseudoFilesystem(target: string): Promise<boolean> {
   return stats !== null && PSEUDO_FS_TYPES.has(Number(stats.type))
 }
 
+// BigInt: an NTFS file id is 64 bits (sequence number above the MFT index),
+// and as a double two neighbouring folders can round to one id.
 const identity = async (target: string): Promise<null | string> => {
-  const stat = await fs.promises.stat(target).catch(() => null)
+  const stat = await fs.promises.stat(target, { bigint: true }).catch(() => null)
 
   return stat ? `${stat.dev}:${stat.ino}` : null
 }
