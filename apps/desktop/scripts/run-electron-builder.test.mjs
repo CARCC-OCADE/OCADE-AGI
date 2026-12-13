@@ -16,8 +16,15 @@ test('validate-only admits real prepared inputs without launching tools and reje
     const electron = path.join(out, 'electron.zip')
     fs.writeFileSync(electron, 'fixture archive')
     const toolsets = { sevenZip: path.join(out, 'sevenZip'), icons: path.join(out, 'icons') }
+    // A Windows target is admitted only with the signing kit and .NET runtime preparation publishes there.
+    let windows
+    if (process.platform === 'win32') {
+      toolsets.winCodeSign = path.join(out, 'winCodeSign')
+      windows = { dotnetRoot: path.join(out, 'dotnet') }
+      fs.mkdirSync(windows.dotnetRoot)
+    }
     for (const dir of Object.values(toolsets)) fs.mkdirSync(dir)
-    const manifest = await publishPackagingInputs({ source, out, target: `${process.platform}-${process.arch}`, formats: ['dir'], electron, toolsets })
+    const manifest = await publishPackagingInputs({ source, out, target: `${process.platform}-${process.arch}`, formats: ['dir'], electron, toolsets, windows })
     const nativeDeps = path.join(out, 'native')
     fs.mkdirSync(path.join(nativeDeps, 'node-pty'), { recursive: true })
     fs.writeFileSync(path.join(nativeDeps, 'node-pty/package.json'), '{}')

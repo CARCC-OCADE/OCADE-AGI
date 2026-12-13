@@ -58,6 +58,11 @@ beforeAll(async () => {
 
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
+// The preload fakes process.platform as linux, but the home resolver then applies POSIX path rules
+// to the host's OCADE_HOME/HOME, so reading config.yaml through it needs a host with POSIX paths
+// (a Windows `C:\…` home is not absolute to path.posix, and os.homedir() ignores HOME there).
+const posixHomeTest = test.runIf(process.platform !== 'win32')
+
 function launch(env, config, extraEnv = {}) {
   const home = mkdtempSync(join(root, 'home-'))
 
@@ -93,7 +98,7 @@ test('the bundled entry keeps the WSLg Wayland relaunch', () => {
   })
 })
 
-test('the bundled entry lets desktop.electron_flags choose the ozone platform', () => {
+posixHomeTest('the bundled entry lets desktop.electron_flags choose the ozone platform', () => {
   const config = 'desktop:\n  electron_flags:\n    - --ozone-platform=x11\n'
 
   expect(launch({ XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0', DISPLAY: ':0' }, config)).toEqual({
@@ -106,7 +111,7 @@ test('the bundled entry lets desktop.electron_flags choose the ozone platform', 
 // profile silently never reaches the relaunch. The two cases below are the
 // ones the inline resolution in configuredElectronFlags() got wrong: the
 // data-dir suffix channel installs rely on, and multiplexed profiles/ homes.
-test('the bundled entry reads desktop.electron_flags through a suffixed home', () => {
+posixHomeTest('the bundled entry reads desktop.electron_flags through a suffixed home', () => {
   const config = 'desktop:\n  electron_flags:\n    - --ozone-platform=x11\n'
   const home = mkdtempSync(join(root, 'suffixed-home-'))
   mkdirSync(join(home, '.ocade-canary'), { recursive: true })
@@ -121,7 +126,7 @@ test('the bundled entry reads desktop.electron_flags through a suffixed home', (
   ).toEqual({ relaunched: ['.', '--ozone-platform=x11'] })
 })
 
-test('the bundled entry reads desktop.electron_flags from the parent of a profiles/-rooted OCADE_HOME', () => {
+posixHomeTest('the bundled entry reads desktop.electron_flags from the parent of a profiles/-rooted OCADE_HOME', () => {
   const config = 'desktop:\n  electron_flags:\n    - --ozone-platform=x11\n'
   const home = mkdtempSync(join(root, 'profiles-home-'))
   mkdirSync(home, { recursive: true })

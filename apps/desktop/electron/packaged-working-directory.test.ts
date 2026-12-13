@@ -107,7 +107,8 @@ test.skipIf(process.platform !== 'win32')(
                 builder.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path: name }) => ({
                   contents:
                     name === 'electron'
-                      ? `export const app = { isPackaged: ${packaged} }`
+                      ? // Every Electron name the entry's imports bind; `session` is never read before main.
+                        `export const app = { isPackaged: ${packaged} }\nexport const session = undefined`
                       : [
                           `import { spawn } from 'node:child_process'`,
                           `spawn(process.env.FIXTURE_NODE, ['-e', ${JSON.stringify(HELPER)}], { detached: true, stdio: ['ignore', 'inherit', 'ignore'] })`,
