@@ -49,6 +49,23 @@ export function buildBundlePlan({ releaseDir, name, version, fileVersion }) {
   ]
 }
 
+const SIGNING_ENV = ['AZURE_SIGN_ENDPOINT', 'AZURE_SIGN_ACCOUNT', 'AZURE_SIGN_PROFILE']
+
+/**
+ * Whether bundles are signed. All three AZURE_SIGN_* values or none: a partial
+ * set is a misconfigured release, which must stop here instead of shipping
+ * unsigned bundles that only fail later in native smoke.
+ *
+ * @param {Record<string, string | undefined>} env
+ */
+export function resolveSigningMode(env) {
+  const present = SIGNING_ENV.filter(name => Boolean(env[name]))
+  if (present.length === 0) return false
+  if (present.length === SIGNING_ENV.length) return true
+  const missing = SIGNING_ENV.filter(name => !env[name])
+  throw new Error(`[stage-msixbundle] partial signing configuration, missing ${missing.join(', ')}`)
+}
+
 function stageFile(src, dst) {
   try {
     fs.linkSync(src, dst)
@@ -204,7 +221,7 @@ async function main() {
     ? { version: channelRequest.windowsVersion, name: channelRequest.identity.artifactNamePascal, fileVersion: channelRequest.version }
     : appIdentity(desktop, tag)
 
-  const signing = Boolean(process.env.AZURE_SIGN_ENDPOINT && process.env.AZURE_SIGN_ACCOUNT && process.env.AZURE_SIGN_PROFILE)
+  const signing = resolveSigningMode(process.env)
   const { makeappx, signtool, dlib, dotnetRoot } = await ensureWindowsBundleTools({ signing })
 
   const plan = buildBundlePlan({ releaseDir, name, version, fileVersion })

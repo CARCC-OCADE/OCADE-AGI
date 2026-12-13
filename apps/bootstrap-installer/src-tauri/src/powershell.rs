@@ -3,10 +3,12 @@
 //! Port of `spawnPowerShell` from bootstrap-runner.ts, with the same
 //! line-buffered stdout/stderr streaming + cancellation semantics.
 //!
-//! On Windows we pass `-NoProfile -ExecutionPolicy Bypass -File <script>`.
+//! On Windows we pass `-NoProfile -File <script>` and never override the
+//! execution policy: the user's policy decides whether the script may run.
 //! On Unix we shell out to `bash <script>` since install.sh expects bash.
 
 use anyhow::{Context, Result};
+use std::ffi::OsString;
 use std::path::Path;
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
@@ -385,6 +387,20 @@ async fn recv_cancel(rx: &mut Option<CancelRx>) {
     }
 }
 
+/// Arguments that run `script_path` under PowerShell. No `-ExecutionPolicy`
+/// override: a machine whose policy refuses local scripts refuses the install
+/// with PowerShell's own error, and the user changes that policy themselves.
+#[cfg(any(target_os = "windows", test))]
+fn windows_script_args(script_path: &Path, args: &[String]) -> Vec<OsString> {
+    let mut argv: Vec<OsString> = vec![
+        OsString::from("-NoProfile"),
+        OsString::from("-File"),
+        script_path.as_os_str().to_os_string(),
+    ];
+    argv.extend(args.iter().map(OsString::from));
+    argv
+}
+
 #[cfg(target_os = "windows")]
 fn build_command(script_path: &Path, args: &[String]) -> Command {
     // We want PowerShell 5.1 / 7. install.ps1 uses 5.1-safe syntax everywhere.
@@ -392,12 +408,7 @@ fn build_command(script_path: &Path, args: &[String]) -> Command {
     // over `pwsh.exe` (7+, may not be present). Resolve it by absolute path —
     // see `windows_powershell_exe`.
     let mut cmd = Command::new(windows_powershell_exe());
-    cmd.arg("-NoProfile");
-    cmd.arg("-ExecutionPolicy").arg("Bypass");
-    cmd.arg("-File").arg(script_path);
-    for a in args {
-        cmd.arg(a);
-    }
+    cmd.args(windows_script_args(script_path, args));
     cmd
 }
 
@@ -564,6 +575,33 @@ info line
         assert!(
             normalized.ends_with("System32/WindowsPowerShell/v1.0/powershell.exe"),
             "unexpected powershell path: {normalized}"
+        );
+    }
+
+    #[test]
+    fn windows_script_args_never_override_execution_policy() {
+        let argv = windows_script_args(
+            Path::new(r"C:\ocade\install.ps1"),
+            &["-Branch".to_string(), "main".to_string()],
+        );
+        let argv: Vec<String> = argv
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            argv,
+            vec![
+                "-NoProfile",
+                "-File",
+                r"C:\ocade\install.ps1",
+                "-Branch",
+                "main",
+            ]
+        );
+        assert!(
+            !argv.iter().any(|a| a.eq_ignore_ascii_case("-ExecutionPolicy")
+                || a.eq_ignore_ascii_case("bypass")),
+            "execution policy must not be overridden: {argv:?}"
         );
     }
 

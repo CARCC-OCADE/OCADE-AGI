@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { expect, test } from 'vitest'
 
-import { buildBundlePlan, stageAndSignBundles } from '../scripts/stage-msixbundle.mjs'
+import { buildBundlePlan, resolveSigningMode, stageAndSignBundles } from '../scripts/stage-msixbundle.mjs'
 
 const VERSION = '2026.7988.2224.0'
 const UNIVERSAL = `OcadeBundled-${VERSION}-win.msixbundle`
@@ -99,4 +99,17 @@ test('a missing input .msix is refused before any tool runs', () => {
   } finally {
     fs.rmSync(releaseDir, { recursive: true, force: true })
   }
+})
+
+test('signing is all-or-nothing: a partial Azure signing config is refused, not shipped unsigned', () => {
+  const full = {
+    AZURE_SIGN_ENDPOINT: 'https://cus.codesigning.azure.net',
+    AZURE_SIGN_ACCOUNT: 'account',
+    AZURE_SIGN_PROFILE: 'profile'
+  }
+
+  expect(resolveSigningMode({})).toBe(false)
+  expect(resolveSigningMode(full)).toBe(true)
+  expect(() => resolveSigningMode({ AZURE_SIGN_ENDPOINT: full.AZURE_SIGN_ENDPOINT }))
+    .toThrow(/missing AZURE_SIGN_ACCOUNT, AZURE_SIGN_PROFILE/)
 })
