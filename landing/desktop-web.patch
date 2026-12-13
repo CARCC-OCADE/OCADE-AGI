@@ -1,0 +1,50 @@
+--- a/apps/desktop/vite.config.ts
++++ b/apps/desktop/vite.config.ts
+@@ -171,6 +171,7 @@
+       output: {
+         advancedChunks: {
+           groups: [
++            {name:'syntax-view',test:new RegExp('/components/chat/shiki-block[.]tsx$'),priority:80},
+             // Shared foundations FIRST (first match wins): an unmatched
+             // module shared by the entry and a heavy chunk gets merged INTO
+             // the heavy chunk, and the entry then statically imports 19 MB of
+@@ -210,6 +211,7 @@
+               test: /node_modules[\\/](shiki|@shikijs|react-shiki|@streamdown[\\/]code|oniguruma-to-es|oniguruma-parser|regex(-[^\\/]+)?)[\\/]/
+             },
+             { name: 'katex', test: /node_modules[\\/]katex[\\/]/ }
++            ,{name:'desktop-ui',test:new RegExp('/src/(?!components/chat/shiki|lib/markdown-code|components/assistant-ui/markdown-text|app/right-sidebar/review|app/chat/right-rail/preview-file)(app/|components/|store/|hooks/|main.tsx)')}
+           ]
+         }
+       }
+--- a/apps/desktop/src/app/contrib/main-window-overlays.tsx
++++ b/apps/desktop/src/app/contrib/main-window-overlays.tsx
+@@ -28,12 +28,12 @@
+   return (
+     <>
+       <DesktopInstallOverlay />
+-      <DesktopOnboardingOverlay
++      {import.meta.env.VITE_HOSTED_PREVIEW !== "true" && <DesktopOnboardingOverlay
+         enabled={enabled}
+         onCompleted={onCompleted}
+         profile={profile}
+         requestGateway={requestGateway}
+-      />
++      />}
+       <OnboardingEnd />
+       <SharedMetricsConsentDialog enabled={enabled} profile={profile} />
+       <FreeTierSignInDialog onSelectModel={onSelectModel} />
+--- a/apps/desktop/src/app/contrib/wiring.tsx
++++ b/apps/desktop/src/app/contrib/wiring.tsx
+@@ -1318,7 +1318,11 @@
+           profile={activeGatewayProfile}
+         />
+         <UpdatesOverlay />
+-        <GatewayConnectingOverlay />
++        {import.meta.env.VITE_HOSTED_PREVIEW === 'true' && gatewayState !== 'open' ? (
++          <div role="status" style={{position:'fixed',bottom:28,left:'50%',transform:'translateX(-50%)',zIndex:35,padding:'6px 12px',borderRadius:8,background:'#22252a',color:'white',fontSize:12,width:'max-content',maxWidth:'88vw'}}>
++            Desktop preview · Gateway offline · <a style={{textDecoration:'underline'}} href="/?new=true">Open web chat</a>
++          </div>
++        ) : <GatewayConnectingOverlay />}
+         <StartupOverlay />
+         <UpdateHoldOverlay />
+         <CommandPalette />
