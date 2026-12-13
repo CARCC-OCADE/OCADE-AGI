@@ -1,0 +1,16 @@
+{
+  // Production Worker for ocade.in/account/*. Source and build (build.mjs -> dist/worker.mjs)
+  // live with the app; this file is only the deploy configuration.
+  //
+  // Plain-text bindings SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are set on the Worker itself.
+  // Every upload must keep them (--keep-vars, see scripts/deploy/preview.sh).
+  // Never add a service-role, Gemini or R2 binding here.
+  "name": "ocade-account",
+  "main": "dist/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  // Version URLs are the preview path: `wrangler versions upload --preview-alias preview` gives a
+  // workers.dev URL for the uploaded version that takes no production traffic.
+  "preview_urls": true,
+  "routes": [{ "pattern": "ocade.in/account/*", "zone_id": "8b3700c04da68b6f9198c6b4618a62d1" }]
+}
