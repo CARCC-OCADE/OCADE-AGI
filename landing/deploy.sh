@@ -6,7 +6,7 @@ A=00d35d868eb1c8ec6fd9c862f9d1bfb8; Z=8b3700c04da68b6f9198c6b4618a62d1; H=https:
 cd "$(dirname "$0")"
 case "${1:-deploy}" in
 deploy)
-  meta='{"main_module":"worker.mjs","compatibility_date":"2026-12-01","bindings":[{"type":"service","name":"APP","service":"ocade-web"}]}'
+  meta='{"main_module":"worker.mjs","compatibility_date":"2026-12-01","bindings":[{"type":"kv_namespace","name":"BUNDLE","namespace_id":"ba0195cb2ce34b30b9429e996c78afdf"},{"type":"service","name":"APP","service":"ocade-web"}]}'
   # page.html is imported as text: ship it as a text module
   curl -fsS -X PUT "$H/accounts/$A/workers/scripts/ocade-landing" \
     -F "metadata=$meta;type=application/json" \
