@@ -1,0 +1,5 @@
+# Build output and local tooling for this app. The root .gitignore covers node_modules.
+.output/
+.wrangler/
+dist/
+.env.local

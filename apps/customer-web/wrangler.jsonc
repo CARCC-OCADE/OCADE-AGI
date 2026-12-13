@@ -1,0 +1,8 @@
+{
+  // Worker name from the deployed bundle. No bindings are declared here: the
+  // customer app holds only the publishable Supabase key, and no service-role or
+  // payment binding is part of this reconstruction.
+  "name": "ocade-web",
+  "compatibility_date": "2026-01-01",
+  "compatibility_flags": ["nodejs_compat"]
+}
