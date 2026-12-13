@@ -1,4 +1,6 @@
 -- Service-role-only tables: anon and authenticated (and PUBLIC) must get no access.
+-- The list and the per-table decisions are in supabase/RLS_SERVICE_ONLY_TABLES.md; a table
+-- that gains a client policy must leave this list and that document in the same change.
 -- Behaviour is proven by switching role. A denied read or write raises 42501, whether the
 -- cause is a missing table grant or row-level security with no policy. A read that returns
 -- zero rows is also treated as no access. service_role is a positive control, so a broken
@@ -18,7 +20,7 @@ declare
     'ocade_offline_usage_allocations', 'ocade_offline_usage_events', 'ocade_push_subscriptions',
     'ocade_service_control_events', 'ocade_service_controls', 'ocade_staff',
     'ocade_staff_invites', 'ocade_support_cases', 'ocade_unlimited_grants',
-    'ocade_usage_adjustments'];
+    'ocade_usage_adjustments', 'ocade_model_registry', 'ocade_provider_usage'];
 begin
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   set local role service_role;
