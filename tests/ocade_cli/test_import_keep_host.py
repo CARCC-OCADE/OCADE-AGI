@@ -40,7 +40,7 @@ def _write(root: Path, rel: str, text: str) -> None:
     (root / rel).write_text(text)
 
 
-DST_CONFIG = ("# Provisioned by Ocade Cloud\nmodel:\n  provider: nous  # host routing\n  default: Ocade-4\n"
+DST_CONFIG = ("# Provisioned by Ocade Cloud\nmodel:\n  provider: nous  # host routing\n  default: Hermes-4\n"
               "nous:\n  guest: false\ncron:\n  preflight: true\ndashboard:\n  oauth:\n    client_id: agent:abc\n"
               "display:\n  skin: mono  # my pick\n")
 
