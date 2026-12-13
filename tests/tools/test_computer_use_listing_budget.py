@@ -133,3 +133,20 @@ def test_cli_fallback_stops_retrying_once_its_budget_is_spent():
 
     # Four attempts with doubling backoff used to take about 3.5s past a 1s budget.
     assert time.monotonic() - started < 2.5
+
+
+@pytest.mark.platforms("windows")
+def test_live_windows_list_apps_answers_within_its_budget():
+    """Live cua-driver on Windows, where a 99s listing was seen in an earlier run. Runs only on a Windows host; on any
+    other host it is reported SKIPPED, never passed. Not verified in the Linux container this suite was written in."""
+    from tools.computer_use import tool as live_tool
+
+    started = time.monotonic()
+    payload = json.loads(live_tool.handle_computer_use({"action": "list_apps"}, session_id="live-listing-budget"))
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 30.0, f"list_apps took {elapsed:.1f}s; the listing budget should bound it"
+    assert "complete" in payload
+    if payload["complete"] is False:
+        assert payload["reason"] in {"timeout", "driver_error", "session_suspect"}
+        assert payload["hint"]

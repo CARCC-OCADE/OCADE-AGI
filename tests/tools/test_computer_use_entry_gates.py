@@ -8,6 +8,9 @@ import time
 
 import pytest
 
+from bots.desktop import lease
+from tests.bot_desktop_lease import reset_lease
+from tests.computer_use_fakes import NoopBackend, reset_backend
 from tools.computer_use import cua_backend, tool
 from tools.computer_use.backend import ActionResult
 from tools.context import set_interrupt
@@ -105,3 +108,30 @@ def test_interrupted_result_stops_the_ladder_instead_of_escalating():
 
     assert verdict["decision"] == "stop"
     assert "escalate" not in json.dumps(verdict)
+
+
+class _TakeoverDuringInput(NoopBackend):
+    """A click that lands while a human takes over and hands the desktop back."""
+
+    def click(self, **kw):
+        lease.acquire("human")
+        lease.release("human")
+        return ActionResult(ok=True, action="click", effect="confirmed")
+
+
+def test_input_result_produced_across_a_takeover_is_discarded(monkeypatch):
+    reset_backend()
+    reset_lease()
+    try:
+        monkeypatch.setattr(tool, "_new_backend", lambda mode: _TakeoverDuringInput())
+        monkeypatch.setattr(tool, "_request_approval", lambda *a, **k: None)
+        payload = json.loads(tool.handle_computer_use({"action": "click", "coordinate": [1, 1]},
+                                                      session_id="fence-input"))
+    finally:
+        reset_backend()
+        reset_lease()
+
+    # The click may have landed, but the result is not returned: it was produced during the human's turn.
+    assert payload["code"] == "human_has_control"
+    assert payload["ok"] is False
+    assert "verdict" not in payload and "effect" not in payload
