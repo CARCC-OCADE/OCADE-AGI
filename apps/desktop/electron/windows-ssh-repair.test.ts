@@ -140,7 +140,7 @@ test('Test and Connect share one verdict on a helper too old for a boot-selected
 })
 
 test.runIf(process.platform === 'win32')('the real Windows probe finds a .cmd-only launcher in the Ocade home off PATH', async () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-probe-home-'))
+  const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-probe-home-')))
   fs.mkdirSync(path.join(home, 'bin'))
   fs.writeFileSync(path.join(home, 'bin', 'ocade.cmd'), '@echo off\r\n')
   const system = process.env.SystemRoot || 'C:\\Windows'
