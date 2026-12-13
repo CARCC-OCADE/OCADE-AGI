@@ -2,11 +2,12 @@ import { createClient } from "npm:@supabase/supabase-js@2.110.7";
 
 import { handleOnlineIntelligence } from "./edge-handler.ts";
 import {
-  DEFAULT_ONLINE_MODEL,
   PROVIDER_KEY_ENVIRONMENT,
   type ProviderKeySlot,
+  resolveOnlineModels,
 } from "./online-models.ts";
 import { ProviderCredentials } from "./provider-credentials.ts";
+import { serviceRpc } from "./service-rpc.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 
@@ -61,7 +62,8 @@ const PROVIDER_KEYS: Record<ProviderKeySlot, string> = {
   tertiary: Deno.env.get(PROVIDER_KEY_ENVIRONMENT.tertiary) ?? "",
 };
 
-const GEMINI_MODEL = DEFAULT_ONLINE_MODEL;
+/** The UTC day a provider's daily quota is counted against. */
+const utcDay = (): string => new Date().toISOString().slice(0, 10);
 
 const allowedOrigins = new Set(
   (Deno.env.get("OCADE_ALLOWED_ORIGINS") ?? "")
@@ -90,7 +92,55 @@ Deno.serve((request) => {
      * is the prefix to query on.
      */
     observe: (record) => console.log("ocade.health", JSON.stringify(record)),
-    model: GEMINI_MODEL,
+    /*
+     * The routable catalogue, read at request time so an owner edit needs no
+     * redeploy. A missing or unreachable registry is the pinned model, never an
+     * outage; a rejected document is logged by count only.
+     */
+    async models() {
+      let raw: unknown = null;
+
+      try {
+        const response = await serviceRpc(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, "ocade_read_model_registry", {});
+
+        raw = response.ok ? await response.json().catch(() => null) : null;
+      } catch {
+        raw = null;
+      }
+
+      const resolved = resolveOnlineModels(raw);
+
+      if (resolved.errors.length > 0) {
+        console.log("ocade.registry", JSON.stringify({ source: resolved.source, rejected: resolved.errors.length }));
+      }
+
+      return resolved.models;
+    },
+    /*
+     * Fails closed: a counter that cannot be read refuses the request, so a
+     * fault in it can never be used to spend past a provider's quota.
+     */
+    async providerUsage() {
+      const response = await serviceRpc(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, "ocade_read_provider_usage", {
+        p_day: utcDay(),
+      });
+
+      const value: unknown = response.ok ? await response.json() : null;
+
+      if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        throw new Error("Provider usage unavailable");
+      }
+
+      return Object.fromEntries(Object.entries(value).filter(([, count]) => typeof count === "number"));
+    },
+    async recordProviderCall(provider) {
+      const response = await serviceRpc(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, "ocade_increment_provider_usage", {
+        p_provider: provider,
+        p_day: utcDay(),
+      });
+
+      if (!response.ok) {throw new Error("Provider usage unavailable");}
+    },
     async verifyJwt(token) {
       const auth = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
         auth: { persistSession: false, autoRefreshToken: false },
@@ -102,10 +152,8 @@ Deno.serve((request) => {
       if (error || !data.user) {return null;}
 
       try {
-        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ocade_read_provider_key`, {
-          method: "POST", headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, "Content-Type": "application/json",
-            ...(!SUPABASE_SERVICE_ROLE_KEY.startsWith("sb_secret_") ? { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` } : {}) },
-          body: JSON.stringify({ p_user_id: data.user.id }), signal: AbortSignal.timeout(10000),
+        const response = await serviceRpc(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, "ocade_read_provider_key", {
+          p_user_id: data.user.id,
         });
 
         if (!response.ok) {throw new Error("Credential selection unavailable");}
@@ -118,32 +166,16 @@ Deno.serve((request) => {
       return { userId: data.user.id };
     },
     async claimPermit({ userId, permit }) {
-      const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ocade_claim_generation_transport`, {
-        method: "POST",
-        headers: {
-          apikey: SUPABASE_SERVICE_ROLE_KEY,
-          "Content-Type": "application/json",
-          // New sb_secret keys must not be presented as bearer JWTs. Legacy
-          // service-role JWTs still require the header on older projects.
-          ...(!SUPABASE_SERVICE_ROLE_KEY.startsWith("sb_secret_")
-            ? { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` }
-            : {}),
-        },
-        body: JSON.stringify({
-          p_user_id: userId,
-          p_permit_id: permit.id,
-          p_generation_id: permit.generationId,
-          p_idempotency_key: permit.idempotencyKey,
-          p_surface: permit.surface,
-        }),
+      const response = await serviceRpc(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, "ocade_claim_generation_transport", {
+        p_user_id: userId,
+        p_permit_id: permit.id,
+        p_generation_id: permit.generationId,
+        p_idempotency_key: permit.idempotencyKey,
+        p_surface: permit.surface,
       });
 
-      if (!response.ok) {
-        return {
-          ok: false as const,
-          reason: "The generation permit could not be verified.",
-        };
-      }
+      // A database that cannot answer is unavailable, not a refusal: the permit was not judged.
+      if (!response.ok) {throw new Error("The generation permit could not be verified.");}
 
       const value = await response.json().catch(() => false);
 
@@ -157,21 +189,17 @@ Deno.serve((request) => {
     async finalizePermit({ userId, permit }) {
       // One use, charged here the moment the answer is complete. The browser's
       // own finalize then finds it settled; its "release" can no longer refund it.
-      await fetch(`${SUPABASE_URL}/rest/v1/rpc/ocade_finalize_generation_permit`, {
-        method: "POST",
-        headers: {
-          apikey: SUPABASE_SERVICE_ROLE_KEY,
-          "Content-Type": "application/json",
-          ...(!SUPABASE_SERVICE_ROLE_KEY.startsWith("sb_secret_")
-            ? { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` }
-            : {}),
-        },
-        body: JSON.stringify({
-          p_user_id: userId,
-          p_idempotency_key: permit.idempotencyKey,
-          p_cost_hundredths: 100,
-        }),
+      const response = await serviceRpc(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, "ocade_finalize_generation_permit", {
+        p_user_id: userId,
+        p_idempotency_key: permit.idempotencyKey,
+        p_cost_hundredths: 100,
       });
+
+      if (!response.ok) {
+        // Status only: the body can name the account or the key path.
+        console.log("ocade.settlement_failure", JSON.stringify({ status: response.status }));
+        throw new Error("The generation permit could not be settled.");
+      }
     },
     async callProvider({ model, body, signal, slot }) {
       const response = await fetch(

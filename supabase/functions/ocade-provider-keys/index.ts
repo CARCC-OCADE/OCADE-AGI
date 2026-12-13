@@ -1,7 +1,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.7'
 
-import { handleProviderKeys, type KeyMetadata } from './handler.ts'
+import { handleProviderKeys } from './handler.ts'
 import { credentialRpc } from './transport.ts'
+import { keyCheckFromStatus } from './validation.ts'
 
 function platformKey(plural: string, singular: string, legacy: string): string {
   let named = ''
@@ -30,7 +31,7 @@ Deno.serve(request => handleProviderKeys(request, {
     return owner || data.user.app_metadata?.production_verification === true ? { userId: data.user.id } : null
   },
   async metadata(userId) {
-    return await rpc('ocade_provider_key_metadata', { p_user_id: userId }) as KeyMetadata
+    return await rpc('ocade_provider_key_metadata', { p_user_id: userId })
   },
   async save(userId, key) { await rpc('ocade_save_provider_key', { p_user_id: userId, p_key: key }) },
   async remove(userId) { await rpc('ocade_delete_provider_key', { p_user_id: userId }) },
@@ -41,10 +42,6 @@ Deno.serve(request => handleProviderKeys(request, {
 
     await response.body?.cancel()
 
-    if (response.ok) {return 'valid'}
-
-    if (response.status === 429) {return 'quota'}
-
-    return response.status >= 500 ? 'unavailable' : 'invalid'
+    return keyCheckFromStatus(response.status)
   }
 }))

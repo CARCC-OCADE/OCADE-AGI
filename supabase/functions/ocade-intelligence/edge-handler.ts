@@ -9,15 +9,19 @@ import type {
   NormalizedUsage,
 } from "./contract.ts";
 import {
-  DEFAULT_ONLINE_MODEL,
+  exhaustedProviders,
   isAllowedOnlineModel,
+  ONLINE_MODEL_CATALOG,
   type OnlineModelId,
+  type OnlineModelRecord,
+  orderOnlineCandidates,
   PROVIDER_KEY_SLOTS,
   type ProviderKeySlot,
 } from "./online-models.ts";
 import {
   buildHealthRecord,
   type ErrorClass,
+  type HealthOutcome,
   type HealthRecord,
   type ProviderSlot,
 } from "./operation-health.ts";
@@ -31,7 +35,16 @@ import { PRODUCT_IDENTITY } from "./product-identity.ts";
  * `online-boundary.test.ts` fails if this list and `GENERATION_SURFACES` ever
  * disagree, so the duplication cannot drift into a second opinion.
  */
-const ALLOWED_SURFACES: readonly string[] = ["chat", "jarvis"];
+const ALLOWED_SURFACES = ["chat", "jarvis"] as const satisfies readonly IntelligencePermit["surface"][];
+const ROLES = ["system", "user", "assistant"] as const satisfies readonly NormalizedMessage["role"][];
+
+function isSurface(value: unknown): value is IntelligencePermit["surface"] {
+  return ALLOWED_SURFACES.some((surface) => surface === value);
+}
+
+function isRole(value: unknown): value is NormalizedMessage["role"] {
+  return ROLES.some((role) => role === value);
+}
 
 /**
  * THE CEILING ON ONE REQUEST.
@@ -88,13 +101,28 @@ interface OnlineRequestBody {
   attachments: NormalizedAttachment[];
   privacy: IntelligencePrivacyPolicy;
   conversationId?: string;
-  research?: boolean;
+  research: boolean;
 }
+
+/** The shape a provider content part may take, as this boundary builds it. */
+type ProviderPart = { text: string } | { inline_data: { mime_type: string; data: string } };
+interface ProviderContent { role: "user" | "model"; parts: ProviderPart[] }
 
 export interface OnlineHandlerDependencies {
   allowedOrigins: ReadonlySet<string>;
   providerReady: boolean;
-  model?: string;
+  /**
+   * The routable catalogue for this request, read at request time. Absent means
+   * the pinned catalogue, so the pin stays the fallback for every deployment.
+   */
+  models?(): Promise<readonly OnlineModelRecord[]>;
+  /**
+   * Calls made today per provider. A read that fails refuses the request: a
+   * quota must not be evaded by a fault in the counter.
+   */
+  providerUsage?(): Promise<Readonly<Record<string, number>>>;
+  /** Counts one provider call against its provider's daily quota. */
+  recordProviderCall?(provider: string): Promise<void>;
   now?: () => number;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   verifyJwt(token: string): Promise<{ userId: string } | null>;
@@ -173,29 +201,93 @@ function boundedString(value: unknown, maximum: number): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= maximum;
 }
 
-function validPermit(value: Record<string, unknown>, permit: Record<string, unknown>): boolean {
-  return !(
+/** Builds the permit only when it is internally consistent and was issued by the server. */
+function permitFrom(value: Record<string, unknown>, permit: Record<string, unknown>): IntelligencePermit | null {
+  if (
     !boundedString(permit.id, 200) ||
     !boundedString(permit.generationId, 200) ||
     !boundedString(permit.idempotencyKey, 200) ||
     permit.source !== "server" ||
     !boundedString(value.generationId, 200) ||
     !boundedString(value.idempotencyKey, 200) ||
+    !isSurface(value.surface) ||
     permit.generationId !== value.generationId ||
     permit.idempotencyKey !== value.idempotencyKey ||
-    permit.surface !== value.surface ||
-    typeof value.surface !== "string" ||
-    !ALLOWED_SURFACES.includes(value.surface)
+    permit.surface !== value.surface
+  ) {
+    return null;
+  }
+
+  return {
+    id: permit.id,
+    generationId: permit.generationId,
+    idempotencyKey: permit.idempotencyKey,
+    surface: value.surface,
+    source: "server",
+  };
+}
+
+function isMessage(value: unknown): value is NormalizedMessage {
+  return (
+    isRecord(value) &&
+    isRole(value.role) &&
+    typeof value.content === "string" &&
+    value.content.length <= 200_000
   );
 }
 
+function isTool(value: unknown): value is NormalizedToolDefinition {
+  return (
+    isRecord(value) &&
+    boundedString(value.name, 128) &&
+    typeof value.description === "string" &&
+    isRecord(value.inputSchema)
+  );
+}
+
+/*
+ * ATTACHMENTS ARE VALIDATED LIKE EVERYTHING ELSE, and until now they were
+ * validated and then dropped: `parseBody` accepted the array and
+ * `providerBody` never read it, so a file a person attached reached the
+ * boundary and went nowhere. It carries one of text or an image, never both
+ * and never neither.
+ */
+function isAttachment(value: unknown): value is NormalizedAttachment {
+  if (
+    !isRecord(value) ||
+    !boundedString(value.name, 256) ||
+    !boundedString(value.mime, 128) ||
+    typeof value.sizeBytes !== "number" ||
+    value.sizeBytes < 0
+  ) {
+    return false;
+  }
+
+  if (typeof value.text === "string" && typeof value.image === "string") {return false;}
+
+  if (typeof value.text === "string") {return value.text.length <= MAX_ATTACHMENT_TEXT;}
+
+  if (typeof value.image === "string") {
+    return value.image.length <= MAX_ATTACHMENT_IMAGE && value.mime.startsWith("image/");
+  }
+
+  return false;
+}
+
+/**
+ * Parses the browser's body into the typed request, or refuses it. Every field
+ * the handler later reads is checked here, and nothing a client sends is
+ * passed through unchecked.
+ */
 function parseBody(value: unknown): OnlineRequestBody | null {
   if (!isRecord(value) || !isRecord(value.permit) || !isRecord(value.privacy)) {return null;}
-  const permit = value.permit;
+  const permit = permitFrom(value, value.permit);
   const privacy = value.privacy;
 
   if (
-    !validPermit(value, permit) ||
+    !permit ||
+    privacy.onlineInferenceConsented !== true ||
+    privacy.sealed !== false ||
     !Array.isArray(value.messages) ||
     value.messages.length === 0 ||
     value.messages.length > MAX_MESSAGES ||
@@ -203,52 +295,32 @@ function parseBody(value: unknown): OnlineRequestBody | null {
     value.tools.length > MAX_TOOLS ||
     !Array.isArray(value.attachments) ||
     value.attachments.length > MAX_ATTACHMENTS ||
-    privacy.onlineInferenceConsented !== true ||
-    privacy.sealed !== false
+    (value.research !== undefined && typeof value.research !== "boolean") ||
+    (value.conversationId !== undefined && !boundedString(value.conversationId, 200))
   ) {
     return null;
   }
 
   if (
-    value.messages.some(
-      (message) =>
-        !isRecord(message) ||
-        !["system", "user", "assistant"].includes(String(message.role)) ||
-        typeof message.content !== "string" ||
-        message.content.length > 200_000,
-    ) ||
-    value.tools.some(
-      (tool) =>
-        !isRecord(tool) ||
-        !boundedString(tool.name, 128) ||
-        typeof tool.description !== "string" ||
-        !isRecord(tool.inputSchema),
-    ) ||
-    /*
-     * ATTACHMENTS ARE VALIDATED LIKE EVERYTHING ELSE, and until now they were
-     * validated and then dropped: `parseBody` accepted the array and
-     * `providerBody` never read it, so a file a person attached reached the
-     * boundary and went nowhere. It carries one of text or an image, never
-     * both and never neither.
-     */
-    value.attachments.some(
-      (attachment) =>
-        !isRecord(attachment) ||
-        !boundedString(attachment.name, 256) ||
-        !boundedString(attachment.mime, 128) ||
-        typeof attachment.sizeBytes !== "number" ||
-        attachment.sizeBytes < 0 ||
-        (typeof attachment.text === "string") === (typeof attachment.image === "string") ||
-        (typeof attachment.text === "string" && attachment.text.length > MAX_ATTACHMENT_TEXT) ||
-        (typeof attachment.image === "string" &&
-          (attachment.image.length > MAX_ATTACHMENT_IMAGE ||
-            !attachment.mime.startsWith("image/"))),
-    )
+    !value.messages.every(isMessage) ||
+    !value.tools.every(isTool) ||
+    !value.attachments.every(isAttachment)
   ) {
     return null;
   }
 
-  return value as unknown as OnlineRequestBody;
+  return {
+    permit,
+    generationId: permit.generationId,
+    idempotencyKey: permit.idempotencyKey,
+    surface: permit.surface,
+    messages: value.messages,
+    tools: value.tools,
+    attachments: value.attachments,
+    privacy: { onlineInferenceConsented: true, sealed: false },
+    ...(typeof value.conversationId === "string" ? { conversationId: value.conversationId } : {}),
+    research: value.research === true,
+  };
 }
 
 function providerBody(body: OnlineRequestBody): Record<string, unknown> {
@@ -259,7 +331,7 @@ function providerBody(body: OnlineRequestBody): Record<string, unknown> {
 
   const system = [PRODUCT_IDENTITY, instructions].filter(Boolean).join("\n\n");
 
-  const contents = body.messages
+  const contents: ProviderContent[] = body.messages
     .filter((message) => message.role !== "system")
     .map((message) => ({
       role: message.role === "assistant" ? "model" : "user",
@@ -280,7 +352,7 @@ function providerBody(body: OnlineRequestBody): Record<string, unknown> {
       if (attachment.image) {
         last.parts.push({
           inline_data: { mime_type: attachment.mime, data: attachment.image },
-        } as never);
+        });
       } else if (attachment.text) {
         last.parts.push({
           text: `\n\n--- attached file: ${attachment.name} ---\n${attachment.text}\n--- end of ${attachment.name} ---`,
@@ -384,6 +456,27 @@ function providerPartEvents(parts: unknown[], toolIndex: { value: number }): Int
   return events;
 }
 
+/**
+ * A source URI the answer may link to: https, parseable, and free of anything
+ * that would end the Markdown link early.
+ */
+function sourceUri(value: unknown): string | null {
+  if (!boundedString(value, 2_000) || /[\s()<>]/.test(value)) {return null;}
+
+  try {
+    return new URL(value).protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A title is one line of link text: whitespace collapsed, brackets removed. */
+function sourceLabel(title: unknown, uri: string): string {
+  if (!boundedString(title, 200)) {return uri;}
+
+  return title.replace(/\s+/g, " ").replace(/[[\]]/g, "").trim() || uri;
+}
+
 function groundingEvents(first: Record<string, unknown> | null): IntelligenceEvent[] {
   const events: IntelligenceEvent[] = [];
 
@@ -396,12 +489,10 @@ function groundingEvents(first: Record<string, unknown> | null): IntelligenceEve
 
     for (const chunk of chunks) {
       if (!isRecord(chunk) || !isRecord(chunk.web)) {continue;}
-      const uri = chunk.web.uri;
-      const title = chunk.web.title;
+      const uri = sourceUri(chunk.web.uri);
 
-      if (!boundedString(uri, 2_000) || !/^https:\/\//i.test(uri)) {continue;}
-      const label = boundedString(title, 200) ? title : uri;
-      const line = `- [${label.replace(/[[\]]/g, "")}](${uri})`;
+      if (!uri) {continue;}
+      const line = `- [${sourceLabel(chunk.web.title, uri)}](${uri})`;
 
       if (!sources.includes(line)) {sources.push(line);}
     }
@@ -552,7 +643,7 @@ function normalizedProviderStream(
   signal: AbortSignal,
   cleanup: () => void,
   cancelProvider: (reason: unknown) => void,
-  delivered: () => Promise<void> = async () => undefined,
+  delivered: () => Promise<void> = () => Promise.resolve(),
 ): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -638,6 +729,8 @@ function errorClassForStatus(status: number): ErrorClass {
 
   if (status === 403) {return "permission";}
 
+  if (status === 409) {return "conflict";}
+
   if (status === 429) {return "quota";}
 
   if (status === 400 || status === 413 || status === 415 || status === 422) {return "validation";}
@@ -649,6 +742,12 @@ function errorClassForStatus(status: number): ErrorClass {
   if (status === 504) {return "timeout";}
 
   return "internal";
+}
+
+function outcomeForStatus(status: number): HealthOutcome {
+  if (status < 400) {return "succeeded";}
+
+  return status === 401 || status === 403 || status === 409 ? "refused" : "failed";
 }
 
 /**
@@ -675,17 +774,23 @@ export async function handleOnlineIntelligence(
   // or its token never reached one, and reporting an attempt it never made
   // would put phantom provider load in the numbers.
   const attempted: ProviderAttempt = { slot: "none", attempts: 0 };
-  const response = await runOnlineIntelligence(request, deps, attempted);
+  let response: Response;
+
+  try {
+    response = await runOnlineIntelligence(request, deps, attempted);
+  } catch {
+    // A dependency threw before any answer began. The browser still needs an
+    // answer it can read, with CORS when the origin is one this boundary serves.
+    const origin = request.headers.get("origin") ?? "";
+
+    response = json(503, { error: "online_unavailable" }, deps.allowedOrigins.has(origin) ? origin : undefined);
+  }
+
   deps.observe?.(
     buildHealthRecord({
       component: "edge_function",
       operation: "generation",
-      outcome:
-        response.status < 400
-          ? "succeeded"
-          : response.status === 401 || response.status === 403
-            ? "refused"
-            : "failed",
+      outcome: outcomeForStatus(response.status),
       errorClass: errorClassForStatus(response.status),
       durationMs: clock() - startedAt,
       providerSlot: attempted.slot,
@@ -722,6 +827,39 @@ async function providerDecision(response: Response): Promise<ProviderDecision> {
   return response.status >= 500 ? "retry" : "reject";
 }
 
+/** Stops reading at the cap, so a chunked body with no Content-Length is never buffered whole. */
+async function readBounded(request: Request): Promise<string | null> {
+  if (!request.body) {return "";}
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+
+    if (done) {break;}
+    total += value.byteLength;
+
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel();
+
+      return null;
+    }
+
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return new TextDecoder().decode(bytes);
+}
+
 function preflight(request: Request, origin: string, allowedOrigins: ReadonlySet<string>): Response | null {
   if (!origin || !allowedOrigins.has(origin))
     {return json(403, { error: "origin_not_allowed" });}
@@ -748,13 +886,10 @@ interface ProviderSelection { ready: boolean; response: Response }
 
 async function selectProvider(
   body: OnlineRequestBody, deps: OnlineHandlerDependencies, attempted: ProviderAttempt,
-  controller: AbortController, configured: OnlineModelId, origin: string,
+  controller: AbortController, candidate: OnlineModelRecord, origin: string,
   sleep: (ms: number, signal: AbortSignal) => Promise<void>,
 ): Promise<ProviderSelection> {
-    const slots: readonly ProviderKeySlot[] =
-      deps.providerSlots && deps.providerSlots.length > 0
-        ? deps.providerSlots
-        : [PROVIDER_KEY_SLOTS[0]];
+    const slots = slotOrder(candidate.keySlot, deps.providerSlots);
 
     let provider: Response | null = null;
     let quotaExhausted = false;
@@ -778,7 +913,7 @@ async function selectProvider(
           attempted.slot = slot;
           attempted.attempts += 1;
           response = await deps.callProvider({
-            model: configured,
+            model: candidate.id,
             body: providerBody(body),
             signal: AbortSignal.any([controller.signal, hung.signal]),
             slot,
@@ -831,6 +966,32 @@ async function selectProvider(
   return {ready: true, response: provider};
 }
 
+/**
+ * The routable model for this request: the best candidate that has the
+ * capabilities the request needs and whose provider still has quota today.
+ */
+async function routeModel(body: OnlineRequestBody, deps: OnlineHandlerDependencies): Promise<OnlineModelRecord | null> {
+  const models = (await deps.models?.()) ?? ONLINE_MODEL_CATALOG;
+  const counts = (await deps.providerUsage?.()) ?? {};
+
+  const need = {
+    vision: body.attachments.some((attachment) => attachment.image !== undefined),
+    tools: !body.research && body.tools.length > 0,
+  };
+
+  const [candidate] = orderOnlineCandidates(models, need, exhaustedProviders(models, counts));
+
+  // The gate the provider call depends on: the routed code must be in the resolved catalogue.
+  return candidate && isAllowedOnlineModel(candidate.id, models) ? candidate : null;
+}
+
+/** The candidate's own key slot is tried first; the others follow as key-local failover. */
+function slotOrder(preferred: ProviderKeySlot, available: readonly ProviderKeySlot[] | undefined): readonly ProviderKeySlot[] {
+  const slots = available && available.length > 0 ? available : [PROVIDER_KEY_SLOTS[0]];
+
+  return [...slots].sort((a, b) => Number(b === preferred) - Number(a === preferred));
+}
+
 async function runOnlineIntelligence(
   request: Request,
   deps: OnlineHandlerDependencies,
@@ -846,11 +1007,14 @@ async function runOnlineIntelligence(
 
   if (!token) {return json(401, { error: "authentication_required" }, origin);}
 
-  const text = await request.text();
+  // Identity first: an unverified caller never gets to make this function read its body.
+  const identity = await deps.verifyJwt(token);
 
-  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) {
-    return json(413, { error: "request_too_large" }, origin);
-  }
+  if (!identity) {return json(401, { error: "authentication_required" }, origin);}
+
+  const text = await readBounded(request);
+
+  if (text === null) {return json(413, { error: "request_too_large" }, origin);}
 
   let parsed: unknown;
 
@@ -863,15 +1027,13 @@ async function runOnlineIntelligence(
   const body = parseBody(parsed);
 
   if (!body) {return json(400, { error: "invalid_request" }, origin);}
-  const identity = await deps.verifyJwt(token);
 
-  if (!identity) {return json(401, { error: "authentication_required" }, origin);}
+  if (!deps.providerReady) {return json(503, { error: "online_unavailable" }, origin);}
 
-  const configured = deps.model ?? DEFAULT_ONLINE_MODEL;
+  // Routed before the permit is claimed: a request no provider can serve spends no use.
+  const candidate = await routeModel(body, deps);
 
-  if (!deps.providerReady || !isAllowedOnlineModel(configured)) {
-    return json(503, { error: "online_unavailable" }, origin);
-  }
+  if (!candidate) {return json(503, { error: "online_unavailable" }, origin);}
 
   const claimed = await deps.claimPermit({ userId: identity.userId, permit: body.permit });
 
@@ -922,7 +1084,8 @@ async function runOnlineIntelligence(
      * response is ok; the stream is handed off after it, and nothing here runs
      * again once a single token has reached the person.
      */
-    const selected = await selectProvider(body, deps, attempted, controller, configured, origin, sleep);
+    await deps.recordProviderCall?.(candidate.provider);
+    const selected = await selectProvider(body, deps, attempted, controller, candidate, origin, sleep);
 
     if (!selected.ready) {return selected.response;}
     const provider = selected.response;
