@@ -41,11 +41,13 @@ class SkinConfig:
                 if isinstance(pair, (list, tuple)) and len(pair) == 2]
 
 
-def _branding(who: str, symbol: str, goodbye: str, prompt: str = "", help_header: str = "") -> dict[str, str]:
-    """Branding block for a "<who> Agent" persona keyed by its glyph."""
+def _branding(who: str, symbol: str, goodbye: str, prompt: str = "", help_header: str = "",
+              agent_name: str = "") -> dict[str, str]:
+    """Branding block for a persona keyed by its glyph, named "<who> Agent" unless *agent_name* is given."""
+    agent_name = agent_name or f"{who} Agent"
     return {
-        "agent_name": f"{who} Agent",
-        "welcome": f"Welcome to {who} Agent! Type your message or /help for commands.",
+        "agent_name": agent_name,
+        "welcome": f"Welcome to {agent_name}! Type your message or /help for commands.",
         "goodbye": goodbye, "response_label": f" {symbol} {who} ", "prompt_symbol": prompt or symbol,
         "help_header": help_header or f"({symbol}) Available Commands"}
 
@@ -58,7 +60,7 @@ def _wings(*glyphs) -> list[list[str]]:
 
 # Branding shared by every Ocade-named built-in (mono/daylight override help_header).
 _OCADE_BRANDING: dict[str, str] = _branding(
-    "OCADE", "☤", "Goodbye! ☤", prompt="❯", help_header="(^_^)? Available Commands")
+    "OCADE", "☤", "Goodbye! ☤", prompt="❯", help_header="(^_^)? Available Commands", agent_name="OCADE")
 
 _BUILTIN_SKINS: dict[str, dict[str, Any]] = {
     "default": {

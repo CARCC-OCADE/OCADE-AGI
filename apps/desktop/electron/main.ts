@@ -319,7 +319,6 @@ import {
   tightenSecretFileMode,
   writeSecretFileAtomic
 } from './hardening'
-import { isOcadeProcess } from './ocade-process'
 import { assertNotPassiveSpawn } from './host-backend-singleton'
 import { requestHudClose } from './hud-close'
 import { cursorPointInWindow } from './hud-cursor'
@@ -429,6 +428,7 @@ import {
 } from './oauth-rest-request'
 import { requestWithSessionCookieRecovery, type SessionCookieOwner } from './oauth-session-recovery'
 import { wireOauthSessionResponse } from './oauth-session-response'
+import { isOcadeProcess } from './ocade-process'
 import { listWindowsProcesses, reapPackageRootedProcesses } from './package-process-reap'
 import {
   installIdForRoot,

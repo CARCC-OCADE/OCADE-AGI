@@ -1240,8 +1240,8 @@ def _perform_uninstall(
 
 
 _REINSTALL_HINT = {
-    True: "  iex (irm https://ocade-agent.carcc.com/install.ps1)",
-    False: "  curl -fsSL https://ocade-agent.carcc.com/install.sh | bash"}
+    True: "  iex (irm https://ocade.carcc.com/install.ps1)",
+    False: "  curl -fsSL https://ocade.carcc.com/install.sh | bash"}
 # windows -> [(line, color or None)]
 _RELOAD_HINT = {
     True: [("Open a new terminal (PowerShell / Windows Terminal) to pick up", Colors.YELLOW),

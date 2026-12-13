@@ -1,7 +1,7 @@
 'use client'
 
-import type { CatalogPluginPresence, PluginsManageResult } from '@ocade/shared'
 import { useStore } from '@nanostores/react'
+import type { CatalogPluginPresence, PluginsManageResult } from '@ocade/shared'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 

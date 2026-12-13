@@ -244,7 +244,7 @@ def test_review_tree_leaves_the_installed_commands_alone(form, path_registration
     Its boot bootstrap runs expose_cli too; republishing there would point every
     console's ``ocade`` at the review tree."""
     home = _windows_home(tmp_path, monkeypatch)
-    installed = _checkout(home / "ocade")
+    installed = _checkout(home / "ocade-agent")
     review = _checkout(home / "reviews" / "pr-1" / "rebuild-wt")
     if form == "exe":
         (home / "bin").mkdir()
@@ -280,7 +280,7 @@ def test_review_tree_publishes_where_no_working_command_exists(path_registration
 @pytest.mark.platforms("windows")
 def test_installed_checkout_takes_its_commands_back(path_registrations, tmp_path, monkeypatch):
     home = _windows_home(tmp_path, monkeypatch)
-    installed = _checkout(home / "ocade")
+    installed = _checkout(home / "ocade-agent")
     review = _checkout(home / "reviews" / "pr-1" / "rebuild-wt")
     _launchers._expose_windows_user_bin(review, create=True)
     assert _launchers._launcher_checkout(_command(home)) == review
@@ -326,8 +326,8 @@ class TestExposeCli:
         assert _launchers.expose_cli(create=False) == {"ok": True, "written": ["ocade-acp"]}
         assert acp.is_file() and not acp.is_symlink() and os.access(acp, os.X_OK)
         assert not dangling.exists()
-        assert not (extra / "ocade").exists()
-        assert not (wrapper_dir / "ocade").exists()
+        assert not (extra / "ocade-agent").exists()
+        assert not (wrapper_dir / "ocade-agent").exists()
         if ocade == "foreign":
             assert (extra / "ocade").read_bytes() == foreign
         else:
@@ -342,8 +342,8 @@ class TestExposeCli:
         home, root = fake_install
         result = _launchers.expose_cli()
         assert result["ok"] is True
-        assert sorted(result["written"]) == ["ocade", "ocade-acp", "ocade"]
-        for name in ("ocade", "ocade", "ocade-acp"):
+        assert sorted(result["written"]) == ["ocade", "ocade-acp", "ocade-agent"]
+        for name in ("ocade", "ocade-agent", "ocade-acp"):
             wrapper = home / ".local" / "bin" / name
             body = wrapper.read_text(encoding="utf-8-sig")
             assert str(root) in body
@@ -364,7 +364,7 @@ class TestExposeCli:
         assert (wrapper_dir / "ocade").read_text(encoding="utf-8-sig") == foreign
         assert "ocade" not in result["written"]
         # The other two had no file at all — those ARE written.
-        assert sorted(result["written"]) == ["ocade-acp", "ocade"]
+        assert sorted(result["written"]) == ["ocade-acp", "ocade-agent"]
 
     @posix_only
     def test_config_gate_disables(self, fake_install, monkeypatch):
@@ -397,7 +397,7 @@ class TestExposeCli:
         (payload / "bin").mkdir(parents=True)
         (payload / "repo").mkdir()
         _write_bundled_stamp(payload / "repo")
-        for name in ("ocade", "ocade", "ocade-acp"):
+        for name in ("ocade", "ocade-agent", "ocade-acp"):
             (payload / "bin" / name).write_text("\x7fELF fake shim\n", encoding="utf-8")
         monkeypatch.setenv("OCADE_INSTALL_ROOT", str(payload / "repo"))
         if not create:
@@ -418,7 +418,7 @@ class TestExposeCli:
         parent = tmp_path / "ocade-home"
         (parent / "bin").mkdir(parents=True)
         (parent / "bin" / "ocade").write_text("#!/bin/sh\n# installer launcher\n", encoding="utf-8")
-        checkout = parent / "ocade"
+        checkout = parent / "ocade-agent"
         checkout.mkdir()
         monkeypatch.setenv("OCADE_INSTALL_ROOT", str(checkout))
         result = _launchers.expose_cli()
@@ -459,7 +459,7 @@ def test_direct_packaged_cli_exposes_shims_before_electron(tmp_path):
     bin_dir = payload / "bin"
     bin_dir.mkdir()
     code = f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parents[2])!r}); from ocade_cli.main import main; main()"
-    for name in ("ocade", "ocade", "ocade-acp"):
+    for name in ("ocade", "ocade-agent", "ocade-acp"):
         shim = bin_dir / name
         shim.write_text(f'#!/bin/sh\nexec {shlex.join([sys.executable, "-I", "-c", code])} "$@"\n', encoding="utf-8")
         shim.chmod(0o755)
@@ -471,7 +471,7 @@ def test_direct_packaged_cli_exposes_shims_before_electron(tmp_path):
     result = subprocess.run([str(bin_dir / "ocade"), "--help"], env=env,
                             capture_output=True, text=True, timeout=30, encoding="utf-8", check=False)
     assert result.returncode == 0, result.stderr
-    for name in ("ocade", "ocade", "ocade-acp"):
+    for name in ("ocade", "ocade-agent", "ocade-acp"):
         assert (home / ".local/bin" / name).is_symlink()
         assert (home / ".local/bin" / name).resolve() == bin_dir / name
 
@@ -489,7 +489,7 @@ class TestSymlinkSealedLaunchers:
         monkeypatch.setattr(Path, "home", staticmethod(lambda: home))
         payload_bin = tmp_path / "Ocade.app" / "Contents" / "Resources" / "agent-payload" / "bin"
         payload_bin.mkdir(parents=True)
-        for name in ("ocade", "ocade", "ocade-acp"):
+        for name in ("ocade", "ocade-agent", "ocade-acp"):
             (payload_bin / name).write_text("fake mach-o shim\n", encoding="utf-8")
         return home, payload_bin
 
@@ -497,8 +497,8 @@ class TestSymlinkSealedLaunchers:
         home, payload_bin = payload
         result = _launchers._symlink_sealed_launchers(payload_bin)
         assert result["ok"] is True
-        assert sorted(result["written"]) == ["ocade", "ocade-acp", "ocade"]
-        for name in ("ocade", "ocade", "ocade-acp"):
+        assert sorted(result["written"]) == ["ocade", "ocade-acp", "ocade-agent"]
+        for name in ("ocade", "ocade-agent", "ocade-acp"):
             link = home / ".local" / "bin" / name
             assert link.is_symlink()
             assert os.readlink(link) == str(payload_bin / name)
@@ -530,8 +530,8 @@ class TestSymlinkSealedLaunchers:
         # …and a live symlink to a different tool.
         other = tmp_path / "other-tool"
         other.write_text("other\n", encoding="utf-8")
-        (link_dir / "ocade").symlink_to(other)
+        (link_dir / "ocade-agent").symlink_to(other)
         result = _launchers._symlink_sealed_launchers(payload_bin)
         assert (link_dir / "ocade").read_text(encoding="utf-8-sig") == "#!/bin/sh\n# pipx launcher\n"
-        assert os.readlink(link_dir / "ocade") == str(other)
+        assert os.readlink(link_dir / "ocade-agent") == str(other)
         assert sorted(result["written"]) == ["ocade-acp"]

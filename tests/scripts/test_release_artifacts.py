@@ -134,7 +134,7 @@ def test_windows_executable_is_found_under_its_percent_encoded_msix_part_name(tm
         '<Identity Name="CARCC.OcadeBundled" Publisher="CN=Test" '
         'Version="2026.7769.1898.0" ProcessorArchitecture="x64"/>'
         '<Applications><Application Id="OcadeBundled" '
-        'Executable="app\\OCADE.exe"/></Applications></Package>'
+        'Executable="app\\Ocade Agent.exe"/></Applications></Package>'
     )
     with zipfile.ZipFile(package, 'w') as archive:
         archive.writestr('AppxManifest.xml', manifest)

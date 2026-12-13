@@ -89,7 +89,7 @@ def _resolve_repo_dir() -> Path | None:
     # process-wide, so a profile's context-local override must not pick it.
     from ocade_constants import get_process_ocade_home
 
-    candidate = get_process_ocade_home() / "ocade-agent"
+    candidate = get_process_ocade_home() / "ocade"
     if (candidate / ".git").exists():
         return candidate
     return None

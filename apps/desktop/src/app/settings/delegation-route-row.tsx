@@ -1,5 +1,5 @@
-import type { ProfileScope } from '@/ocade'
 import { useI18n } from '@/i18n'
+import type { ProfileScope } from '@/ocade'
 import type { OcadeConfigRecord } from '@/types/ocade'
 
 import { FIELD_DESCRIPTIONS } from './constants'

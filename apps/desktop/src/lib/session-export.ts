@@ -1,6 +1,6 @@
+import { translateNow } from '@/i18n'
 import type { ProfileScope, SessionInfo } from '@/ocade'
 import { getAllSessionMessages } from '@/ocade'
-import { translateNow } from '@/i18n'
 import { notify, notifyError } from '@/store/notifications'
 
 interface ExportSessionParams {
