@@ -112,7 +112,7 @@ def validate_manifest(source: Path) -> dict:
 
 def _admitted(source: Path, *, new: bool) -> bool:
     """Refuse a change that newly enables or stages a plugin which does not fit; one enabled
-    before it whose ``ocade-agent`` requirement misses this Ocade sits out (False), as the
+    before it whose ``ocade`` requirement misses this Ocade sits out (False), as the
     build leaves it out, rather than refusing every other plugin's change."""
     from pm.plugin_declarations import read_python_declaration, manifest_version_error
     from pm.workspace import core_requirement_error

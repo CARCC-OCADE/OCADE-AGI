@@ -265,7 +265,7 @@ def _generate_pyproject(plugin_dirs: list[Path] | Mapping[Path, Path], root: Pat
         uv_policy.pop("exclude-newer", None)
         uv_policy.pop("exclude-newer-package", None)
         uv_policy["workspace"] = {"members": sorted(members)}
-        # A member requirement naming core (a selected extra's ``ocade-agent[x] @ git+…``)
+        # A member requirement naming core (a selected extra's ``ocade[x] @ git+…``)
         # names a workspace member, which uv refuses without a source; root sources apply
         # to every member, renamed virtual ones included.
         uv_policy.setdefault("sources", {})[document["project"]["name"]] = {"workspace": True}
@@ -508,7 +508,7 @@ def enabled_member_dirs(*, proposed_home=None, enabled=None, disabled=None,
 
 def build_member_dirs(extras: Iterable[str], python: Path | None = None) -> list[Path]:
     """``enabled_member_dirs`` for a build selecting core *extras*: a plugin extra they select
-    can add a ``ocade-agent`` requirement the running Ocade misses, which sits out too.
+    can add a ``ocade`` requirement the running Ocade misses, which sits out too.
     A build passes its interpreter *python*, whose markers the generation (and so the loader)
     sees; PM itself may run under a bootstrap Python."""
     extras = list(extras)
@@ -677,9 +677,9 @@ def _recorded_extras() -> list[str]:
 
 def core_requirement_error(declaration, extras: Iterable[str] | None = None,
                            target: Mapping[str, str] | None = None) -> Optional[str]:
-    """Why the plugin's applicable requirement on ``ocade-agent`` rejects the running Ocade.
+    """Why the plugin's applicable requirement on ``ocade`` rejects the running Ocade.
 
-    PM satisfies ``ocade-agent`` from the checkout itself: a runtime requirement naming it is
+    PM satisfies ``ocade`` from the checkout itself: a runtime requirement naming it is
     dropped, and a selected extra naming it binds to the workspace root, where uv ignores the
     specifier. So the specifier is judged here, PEP 440 like any requirement, under *extras*
     (the core extras the build selects; ``None`` reads the recorded selection) and the markers
@@ -705,7 +705,7 @@ def core_requirement_error(declaration, extras: Iterable[str] | None = None,
         installed = selected_member_extras(document, _recorded_extras() if extras is None else extras, environment)[0]
         specs += [spec for name, values in document["project"].get("optional-dependencies", {}).items()
                   if _extra_key(name) in installed for spec in values]
-    pins = [requirement for requirement in self_references(specs, "ocade-agent")
+    pins = [requirement for requirement in self_references(specs, "ocade")
             if requirement.specifier and reference_active(requirement, ("", *sorted(installed)), environment)]
     if not pins:
         return None
@@ -721,7 +721,7 @@ def core_requirement_error(declaration, extras: Iterable[str] | None = None,
 
 def ocade_fit_error(declaration, extras: Iterable[str] | None = None) -> Optional[str]:
     """Why this Ocade is not one the plugin accepts: its ``requires_ocade`` or an applicable
-    ``ocade-agent`` requirement rejects the running version. Either verdict is only as good as
+    ``ocade`` requirement rejects the running version. Either verdict is only as good as
     our version identity, so a selected misfit sits out of the build (config untouched) and
     rejoins once it flips; admission refuses it."""
     from ocade_cli.plugins_manifest import requires_ocade_error

@@ -80,7 +80,7 @@ def owning_home_root(project_root: Path) -> Path | None:
     checkout -- its launchers, product builds and install stamp -- exists once. A launch under
     another root (a test's temporary ``OCADE_HOME``, a per-task home, a CI service home) borrows
     it: the root that installed it already holds committed state for it, under the root the
-    checkout sits in (``<root>/ocade-agent``) or else the platform default root. ``None`` when
+    checkout sits in (``<root>/ocade``) or else the platform default root. ``None`` when
     the active root's state is that state (the owner itself, or one of its profiles), and when no
     such root has state for this checkout -- a fresh install, or a custom root that owns its own
     tree -- so those keep today's behaviour (#123238).
