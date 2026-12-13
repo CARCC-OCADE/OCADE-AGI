@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 
+import { useStore } from '@nanostores/react'
 import { renderSync, Text } from '@ocade/ink'
 import { canonicalEvent } from '@ocade/shared/gateway-canonical'
-import { useStore } from '@nanostores/react'
 import React from 'react'
 import { expect, it, vi } from 'vitest'
 

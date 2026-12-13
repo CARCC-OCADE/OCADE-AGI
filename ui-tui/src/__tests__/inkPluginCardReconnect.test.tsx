@@ -69,6 +69,7 @@ it('a hydrated plugin card plus its replayed plugin.card event prints once', asy
   const gw = new GatewayClient(async () => ({ url: 'ws://gateway.test/api/ws', protocols: [], instance_id: 'owner', profile_id: 'fixture' }))
   const sys = vi.fn()
   const appended: Msg[] = []
+
   const onEvent = createGatewayEventHandler({
     composer: { dequeue: () => undefined, queueEditRef: { current: null }, sendQueued: vi.fn(), setInput: vi.fn() },
     gateway: { gw: { request: vi.fn(async () => null) }, rpc: vi.fn(async () => null) },
@@ -78,6 +79,7 @@ it('a hydrated plugin card plus its replayed plugin.card event prints once', asy
     transcript: { appendMessage: (msg: Msg) => appended.push(msg), panel: vi.fn(), setHistoryItems: vi.fn() },
     voice: { setProcessing: vi.fn(), setRecording: vi.fn(), setVoiceEnabled: vi.fn() }
   } as any)
+
   gw.on('event', event => onEvent(event as any))
   let lifecycle!: ReturnType<typeof useSessionLifecycle>
   const history: Msg[][] = []
