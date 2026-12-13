@@ -600,10 +600,12 @@ def _oneshot_spawn_budget(parent_agent: Any, requested: int) -> Optional[str]:
         return None
     spent = getattr(parent_agent, "_oneshot_children_spawned", 0)
     if spent + requested > cap:
+        left = max(0, cap - spent)
         return (
-            f"Delegation budget for this one-shot run is exhausted ({spent}/{cap} subagents used; "
-            f"delegation.oneshot_max_children). Do the remaining work yourself in this session — reviewing "
-            f"your own diff and running the tests inline is expected here, not a delegated review."
+            f"Delegation budget for this one-shot run is exceeded: this call asks for {requested} subagent(s) and "
+            f"{left} of {cap} remain ({spent} already used; delegation.oneshot_max_children). Do the remaining work "
+            f"yourself in this session — reviewing your own diff and running the tests inline is expected here, "
+            f"not a delegated review."
         )
     parent_agent._oneshot_children_spawned = spent + requested
     return None
