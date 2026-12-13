@@ -32,6 +32,35 @@ names, and the prompt-surface snapshot. Owners of other areas are listed under "
 
 - **DocSearch removal (not done here):** `website/docusaurus.config.ts` (Algolia DocSearch block, ~lines 293-305), `website/src/css/custom.css` (`.DocSearch-Button`, ~line 255), `website/scripts/check-live-search.mjs`, `.github/workflows/docs-search-monitor.yml`. Owned-index provisioning is **pending**; the current index is an inherited external resource.
 - **DocSearch mentions in root reports** (`SECRET_SCAN_REVIEW.md`, `PRODUCTION_READINESS_REPORT.md`): not in owned paths.
-- **Repo URL in translations:** `website/i18n/zh-Hans/...` still contains `Carcc/ocade-agent` (about 6 occurrences).
-- **Update/release machinery:** `ocade_cli/update_cmd_git.py` (official remote allowlist, `OFFICIAL_REPO_URL`), `ocade_cli/update_cmd_zip.py`, `gateway/session_context.py` comment, and `.github/` workflows and templates still use `Carcc/ocade-agent`. Changing the update allowlist needs its owner to keep old remotes accepted.
+- **Repo URL in translations:** resolved, see the section below.
+- **Update/release machinery:** `.github/workflows/docker.yml` still names the image `carcc/ocade-agent` (published container image, not a repo URL; changing it renames the published image). The updater allowlist (`ocade_cli/update_cmd_git.py`) already lists only `CARCC-OCADE/OCADE-AGI` and needed no change. See the section below for the rest.
 - **Code identifiers and `hermes` strings** in agent/, gateway/, tools/, tests/, apps/desktop/, ui-tui/: owned by other areas.
+
+## Second pass: obsolete repo references and DocSearch wording
+
+Scope: the named files only. Each item below is a comment, a docs example or a fallback name; nothing
+functional that a live service or a published artifact depends on.
+
+### Changed
+
+| File | Change |
+|---|---|
+| `gateway/session_context.py` (line 275) | Issue reference `Carcc/ocade-agent#53027, #63142` -> `CARCC-OCADE/OCADE-AGI#...` (comment). |
+| `plugins/platforms/telegram/adapter.py` (lines 329, 338) | Issue references `Carcc/ocade-agent#59614`, `#66377` -> `CARCC-OCADE/OCADE-AGI#...` (comments). |
+| `website/i18n/zh-Hans/.../user-guide/skills/optional/devops/devops-watchers.md` (line 84) | `--repo Carcc/ocade-agent` -> `--repo CARCC-OCADE/OCADE-AGI`. The file had one occurrence, not the six the first-pass note estimated. |
+| `ocade_cli/update_cmd_zip.py` (`_extracted_root`, ZIP temp name) | GitHub archive folder prefix `ocade-agent-<branch>` -> `OCADE-AGI-<branch>`, matching the repository name GitHub uses for the archive. The existing first-directory fallback is unchanged. Download URL already pointed at `CARCC-OCADE/OCADE-AGI`. |
+| `website/docusaurus.config.ts` (comments, lines ~293-297) | "Algolia DocSearch (replaces ...)" and "... their first result; DocSearch" -> "Algolia search". Comments only. |
+
+### Kept (deliberate)
+
+| File | Reason |
+|---|---|
+| `website/src/css/custom.css` (`.DocSearch-Button`) | Class emitted by the DocSearch component's DOM. Renaming it removes the button styling. |
+| `website/scripts/check-live-search.mjs` (`.DocSearch-Input`, `.DocSearch-Button`, `.DocSearch-Hit`, `.DocSearch-Modal`) | Selectors for the same component. The probe would fail on every run. |
+| `website/docusaurus.config.ts` `algolia` block, `indexName: 'hermes docs'` | The live search config and index are an inherited external resource (see the first-pass Pending note). Removing the block removes docs search. |
+| `.github/workflows/docs-search-monitor.yml` | Keep. It needs no DocSearch key from repo secrets: the probe reads the Algolia credentials from the deployed bundle. It runs without any new configuration. |
+| `ocade_cli/debug.py` (`--nous`, `_NOUS_BUNDLE_FORMAT`, Nous-S3 upload, "Nous Portal Support" link) | Name of a live diagnostics service and its CLI flag, and a Nous Portal domain (kept by rule). Renaming the flag is a CLI change. `_USER_AGENT = "ocade-agent/debug-share"` is a user-agent string, not a repo reference; left as is. |
+| `ocade_cli/update_cmd*.py` `ocade-agent.carcc.com` docs links | Docs domain, not a repo URL. |
+| `.github/workflows/docker.yml` `carcc/ocade-agent` image name | Published container image name. Changing it renames the image. |
+| `Discord https://discord.gg/Carcc` (`ocade_cli/debug.py`) | CARCC community invite, not the old repo. |
+| `legal/`, `LICENSE`, MIT and third-party copyright lines | Legal text. Untouched. |

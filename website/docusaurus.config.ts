@@ -290,11 +290,11 @@ const config: Config = {
 
     image: 'img/ocade-banner.png',
 
-    // Algolia DocSearch (replaces @easyops-cn/docusaurus-search-local).
+    // Algolia search (replaces @easyops-cn/docusaurus-search-local).
 
     // The local plugin shipped a ~16 MB client-side lunr index that every
 
-    // visitor downloaded and hydrated before their first result; DocSearch
+    // visitor downloaded and hydrated before their first result; Algolia search
 
     // answers from Algolia's servers with no client index at all. These are
 
