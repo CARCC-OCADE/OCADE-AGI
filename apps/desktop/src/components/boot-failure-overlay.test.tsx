@@ -356,8 +356,9 @@ describe('BootFailureOverlay', () => {
 
   it('shows the Nous Cloud down recovery when the backend flags isCloudBackendDown', async () => {
     const restore = stubDesktop(remoteToken)
+    const cloudDownError = 'Nous Cloud agent ares-3009.agents.carcc.com is down (HTTP 503: server-side fault).'
     $desktopBoot.set({
-      error: 'Nous Cloud agent ares-3009.agents.carcc.com is down (HTTP 503: server-side fault).',
+      error: cloudDownError,
       fakeMode: false,
       isCloudBackendDown: true,
       message: 'boot failed',
@@ -385,7 +386,7 @@ describe('BootFailureOverlay', () => {
       expect(screen.getByRole('button', { name: en.boot.failure.useLocalGateway })).toBeTruthy()
       // The electron-built error message (portal / local mode / Discord) is
       // still surfaced in the error box.
-      expect(screen.getByText(text => text.includes('ares-3009.agents.carcc.com'))).toBeTruthy()
+      expect(screen.getByText(cloudDownError)).toBeTruthy()
     } finally {
       restore()
     }
