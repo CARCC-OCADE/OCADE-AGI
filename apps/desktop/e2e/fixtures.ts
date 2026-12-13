@@ -197,6 +197,7 @@ function writeEmptyConfig(ocadeHome: string): void {
  */
 export function buildAppEnv(sandbox: Sandbox, extra: Record<string, string> = {}): Record<string, string> {
   const clean = stripCredentials(process.env)
+  const sourcePython = process.env.OCADE_DESKTOP_PYTHON || process.env.OCADE_PYTHON
 
   // XDG_RUNTIME_DIR is needed for Electron on Linux when running in a
   // headless/CI context — without it the zygote may fail to initialize.
@@ -223,6 +224,12 @@ export function buildAppEnv(sandbox: Sandbox, extra: Record<string, string> = {}
     OCADE_DESKTOP_ISOLATED_BACKEND: '1',
     HOME: sandbox.root,
     OCADE_DESKTOP_OCADE_ROOT: REPO_ROOT,
+    // The root only counts with an interpreter (source-python.ts never takes a
+    // PATH Python), and a PM-managed checkout has no in-tree venv: without this
+    // the root falls through to `bootstrap-needed` and every spec waits behind
+    // the first-run setup choice. PM's selected interpreter is OCADE_PYTHON,
+    // which stripCredentials drops as an inherited runtime var.
+    ...(sourcePython ? { OCADE_DESKTOP_PYTHON: sourcePython } : {}),
     OCADE_DESKTOP_APP_NAME: `OcadeE2E-${Date.now()}`,
     // `app.close()` in teardown must exit even when a spec leaves a turn
     // mid-flight — otherwise the quit confirmation waits on a click that no
