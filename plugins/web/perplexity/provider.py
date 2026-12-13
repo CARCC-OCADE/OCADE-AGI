@@ -55,7 +55,7 @@ _KEY_URL = "https://www.perplexity.ai/account/api"
 # request; the call already carries the user's own API key.
 def _headers() -> dict[str, str]:
     return {
-        "HTTP-Referer": "https://ocade-agent.carcc.com",
+        "HTTP-Referer": "https://ocade.carcc.com",
         "X-Title": "OCADE",
         "User-Agent": ocade_user_agent("OcadeAgent"),
         "X-Pplx-Integration": "ocade-agent",
