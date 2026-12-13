@@ -130,6 +130,12 @@ class ComputerUseBackend(ABC):
     @abstractmethod
     def list_apps(self) -> list[dict[str, Any]]: ...  # running apps with bundle IDs, PIDs, window counts
 
+    def list_apps_bounded(self, budget_s: float = 15.0) -> dict[str, Any]:
+        """The model-facing listing shape: ``{apps, complete, timed_out_after_s, reason, hint}``. A backend that can
+        hang on enumeration overrides this to honour ``budget_s`` and report an incomplete result as
+        ``complete: False`` rather than an empty list; the default trusts ``list_apps`` as complete."""
+        return {"apps": self.list_apps(), "complete": True, "timed_out_after_s": None, "reason": None, "hint": None}
+
     def list_windows(self) -> list[dict[str, Any]]:
         """Visible native windows with PID and window identifiers. Optional compatibility hook: backends that
         predate window discovery stay instantiable and report none."""

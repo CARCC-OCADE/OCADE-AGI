@@ -57,7 +57,13 @@ class _AsyncBridge:
             if asyncio.iscoroutine(coro):
                 coro.close()  # no-op when safe_schedule_threadsafe already closed it
             raise RuntimeError("cua-driver bridge not started")
-        return fut.result(timeout=timeout)
+        try:
+            return fut.result(timeout=timeout)
+        except concurrent.futures.TimeoutError:
+            # The caller has stopped waiting: cancel the coroutine too, or an abandoned MCP request stays pending on
+            # the loop and keeps the session busy after the action has already been reported as outcome-unknown.
+            fut.cancel()
+            raise
 
     def stop(self) -> None:
         if self._loop and self._loop.is_running():
@@ -99,8 +105,11 @@ def _cli_run_json(cmd: list[str], env: dict[str, str], name: str, timeout: float
     import subprocess as _subprocess
     import time as _time
 
-    backoff, last_err = 0.5, ""
+    backoff, last_err, attempts, started = 0.5, "", 0, _time.monotonic()
     for attempt in range(_CLI_ATTEMPTS):
+        if attempts and _time.monotonic() - started >= timeout:
+            break  # the caller's budget is spent: a further attempt would only extend the call past it
+        attempts += 1
         try:
             proc = _subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                                    timeout=max(15.0, timeout), creationflags=windows_hide_flags(), env=env,
@@ -120,10 +129,10 @@ def _cli_run_json(cmd: list[str], env: dict[str, str], name: str, timeout: float
         if attempt < _CLI_ATTEMPTS - 1:  # no JSON (EAGAIN warning / empty) — retry with backoff
             logger.warning("cua-driver CLI fallback for %s got no JSON (attempt %d/%d); "
                            "retrying in %.1fs", name, attempt + 1, _CLI_ATTEMPTS, backoff)
-            _time.sleep(backoff)
+            _time.sleep(max(0.0, min(backoff, timeout - (_time.monotonic() - started))))
             backoff *= 2
-    raise RuntimeError(f"cua-driver CLI fallback for {name} returned no JSON after "
-                       f"{_CLI_ATTEMPTS} attempts: {last_err}")
+    raise RuntimeError(f"cua-driver CLI fallback for {name} returned no JSON after {attempts} attempt(s) "
+                       f"within {timeout:g}s: {last_err}")
 
 def _cli_result(parsed: Any, shot_file: Optional[str]) -> dict[str, Any]:
     """Remap a ``cua-driver call`` JSON body into the ``_extract_tool_result`` shape (no ``image_mime_types`` key)."""

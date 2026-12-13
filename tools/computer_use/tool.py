@@ -406,6 +406,11 @@ def _do_capture(backend, action, args, fence=lambda: None, session_id=None, **_)
 def _do_listing(backend, action, args, key, **_):
     return json.dumps({key: (items := getattr(backend, action)()), "count": len(items)})
 
+def _do_list_apps(backend, action, args, **_):
+    # Always the complete/incomplete shape: an empty list with complete=false is a gap, not a fact about the desktop.
+    listing = backend.list_apps_bounded()
+    return json.dumps({**listing, "count": len(listing["apps"])})
+
 def _summarize_click(action: str, args: dict[str, Any], fg: str) -> str:
     where = (f" element #{args['element']}" if args.get("element") is not None
              else f" at {tuple(args['coordinate'])}" if args.get("coordinate") else "")
@@ -439,7 +444,7 @@ _ACTIONS: dict[str, _ActionSpec] = {
         summarize=lambda a, args, fg: f"focus {args.get('app', '')!r}" + (" (raise)" if args.get("raise_window") else "")),
     "capture": _ActionSpec(_do_capture),
     "wait": _ActionSpec(lambda backend, action, args, **_: _text_response(backend.wait(float(args.get("seconds", 1.0))))),
-    "list_apps": _ActionSpec(partial(_do_listing, key="apps")),
+    "list_apps": _ActionSpec(_do_list_apps),
     "list_windows": _ActionSpec(partial(_do_listing, key="windows")),
 }
 # Native input actions deliver to the backend's sticky target; `app=` is NOT a targeting parameter (guard in _dispatch).
