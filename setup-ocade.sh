@@ -83,6 +83,11 @@ else
     x86_64|amd64) arch=x64 ;;
     *) echo -e "${RED}✗${NC} unsupported arch $(uname -m)" >&2; exit 1 ;;
   esac
+  # A shell under Rosetta on Apple Silicon reports x86_64 from uname -m; hw.optional.arm64 names the hardware,
+  # so the pinned darwin-arm64 uv is staged instead of the translated x64 one.
+  if [ "$os" = darwin ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then
+    arch=arm64
+  fi
 fi
 target="$os-$arch"
 
