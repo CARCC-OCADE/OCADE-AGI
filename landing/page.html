@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCADE by CARCC — Building the next generation of intelligence</title>
+<meta name="description" content="OCADE is CARCC's AI platform for turning human intent into digital action, with a long-term research vision spanning AGI, ASI and AGSI.">
+<meta name="theme-color" content="#0b0d10">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://ocade.in/home">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OCADE">
+<meta property="og:title" content="OCADE by CARCC — Building the next generation of intelligence">
+<meta property="og:description" content="An AI platform for turning human intent into digital action, built by CARCC.">
+<meta property="og:url" content="https://ocade.in/home">
+<meta property="og:image" content="https://ocade.in/brand/ocade-og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icons/ocade-192.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"CARCC","url":"https://ocade.in/home","brand":{"@type":"Brand","name":"OCADE"}}</script>
+<style>
+:root{--bg:#0b0d10;--panel:#14171c;--line:#252a32;--text:#f2f4f7;--mute:#aab2bd;--blue:#4c8dff;--max:1120px}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}a:focus-visible,button:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:6px}
+.skip{position:absolute;left:-999px;top:8px;background:#fff;color:#000;padding:10px 14px;border-radius:6px;z-index:100}.skip:focus{left:8px}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+header{position:sticky;top:0;z-index:50;background:rgba(11,13,16,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
+.logo{font-weight:700;letter-spacing:.18em;text-decoration:none;font-size:18px}
+nav ul{display:flex;gap:22px;list-style:none;margin:0;padding:0;align-items:center}
+nav a{text-decoration:none;color:var(--mute);font-size:15px;padding:10px 2px;display:inline-block}nav a:hover{color:var(--text)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--text);background:transparent;font-size:16px;cursor:pointer;transition:background .2s,border-color .2s}
+.btn:hover{border-color:var(--mute)}.btn.primary{background:var(--blue);border-color:var(--blue);color:#06101f}.btn.primary:hover{background:#6ba3ff}
+nav a.btn{color:#06101f;padding:0 18px;min-height:40px;font-size:15px}
+#menu{display:none;min-height:44px;min-width:44px;background:none;border:1px solid var(--line);color:var(--text);border-radius:8px;font-size:15px;padding:0 14px}
+section{padding:96px 0;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(40px,7vw,76px);line-height:1.04;letter-spacing:-.025em;margin:0 0 24px;max-width:14ch}
+h2{font-size:clamp(30px,4.4vw,48px);line-height:1.1;letter-spacing:-.02em;margin:0 0 20px}
+h3{font-size:20px;margin:0 0 8px}
+.eyebrow{color:var(--blue);font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;margin:0 0 16px}
+.lead{color:var(--mute);font-size:clamp(18px,2vw,21px);max-width:62ch}
+p{margin:0 0 16px;color:var(--mute);max-width:70ch}
+.cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:32px;align-items:center}
+.link{color:var(--text);text-decoration-color:var(--blue);text-underline-offset:5px}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin-top:40px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px}
+.card p{margin:0;font-size:16px}
+.tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mute);margin-bottom:14px}
+.tag.on{color:#9ec2ff;border-color:#2c4f8f}
+.road{list-style:none;margin:40px 0 0;padding:0;display:grid;gap:0;border-left:2px solid var(--line)}
+.road li{padding:0 0 28px 28px;position:relative}
+.road li::before{content:"";position:absolute;left:-7px;top:8px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--mute)}
+.road li.now::before{background:var(--blue);border-color:var(--blue)}
+.road strong{display:block;font-size:20px;color:var(--text)}
+.note{border:1px solid var(--line);border-left:3px solid var(--blue);padding:16px 20px;border-radius:8px;background:var(--panel);color:var(--mute);font-size:15px;max-width:70ch;margin-top:24px}
+ul.plain{color:var(--mute);padding-left:20px;max-width:70ch}ul.plain li{margin-bottom:8px}
+footer{padding:56px 0 72px;color:var(--mute);font-size:15px}
+footer .cols{display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+footer h4{color:var(--text);margin:0 0 12px;font-size:14px;letter-spacing:.08em;text-transform:uppercase}
+footer a{display:block;text-decoration:none;padding:6px 0}footer a:hover{color:var(--text)}
+.rise{animation:rise .7s ease both}@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (max-width:880px){#menu{display:block}nav{display:none;position:absolute;left:0;right:0;top:64px;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 24px 24px}nav.open{display:block}nav ul{flex-direction:column;align-items:stretch;gap:0}nav a{padding:14px 0;width:100%}nav a.btn{margin-top:12px;width:100%}section{padding:64px 0}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="logo" href="/home" aria-label="OCADE home">OCADE</a>
+<button id="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+<nav id="nav" aria-label="Primary"><ul>
+<li><a href="#product">Product</a></li><li><a href="#technology">Technology</a></li><li><a href="#research">Research</a></li><li><a href="#vision">Vision</a></li><li><a href="#investors">Investors</a></li><li><a href="#about">About CARCC</a></li>
+<li><a class="btn primary" href="/enter">Continue with OCADE</a></li></ul></nav>
+</div></header>
+<main id="main">
+<section id="top" style="padding-top:112px"><div class="wrap rise">
+<p class="eyebrow">OCADE by CARCC</p>
+<h1>Building the next generation of intelligence.</h1>
+<p class="lead">OCADE is CARCC's AI platform for turning human intent into digital action. Our long-term research vision spans artificial general intelligence, artificial superintelligence and artificial general superintelligence.</p>
+<div class="cta"><a class="btn primary" href="/enter">Continue with OCADE</a><a class="btn" href="#vision">Explore Our Vision</a><a class="link" href="#investors">Invest in Our Future</a></div>
+</div></section>
+
+<section id="product"><div class="wrap">
+<p class="eyebrow">Product</p><h2>What is OCADE?</h2>
+<p class="lead">OCADE is an AI assistant you talk to in plain language. You describe what you want; OCADE answers, researches and works with your files. You stay in control of what it does.</p>
+<div class="grid">
+<div class="card"><h3>What it does</h3><p>Chats with you, answers questions, helps with research and keeps your files in a personal Library.</p></div>
+<div class="card"><h3>Who it serves</h3><p>Individuals and teams who want an assistant that helps with everyday digital work.</p></div>
+<div class="card"><h3>How you stay in control</h3><p>You decide what OCADE can access. Actions that touch your devices are being built around explicit permission, stopping and human takeover.</p></div>
+</div>
+<p class="note">Status today: the OCADE web app is live for AI chat (online, offline and research modes) and a personal Library. Planning, multi-agent coordination and device control are in development and are not yet offered to the public.</p>
+</div></section>
+
+<section id="capabilities"><div class="wrap">
+<p class="eyebrow">Capabilities</p><h2>What is available, and what is not yet.</h2>
+<div class="grid">
+<div class="card"><span class="tag on">Available</span><h3>AI conversations</h3><p>Chat with OCADE in the web app.</p></div>
+<div class="card"><span class="tag on">Available</span><h3>Library</h3><p>Keep your files in one place and chat with them.</p></div>
+<div class="card"><span class="tag">In development</span><h3>Intelligent planning</h3><p>Break a goal into steps and carry them out.</p></div>
+<div class="card"><span class="tag">In development</span><h3>Multi-agent coordination</h3><p>Several agents working on one task together.</p></div>
+<div class="card"><span class="tag">In development</span><h3>Computer interaction</h3><p>Act on your PC through a companion app, with your approval at every step.</p></div>
+<div class="card"><span class="tag">Planned</span><h3>Business and creative workflows</h3><p>Document, spreadsheet and research workflows.</p></div>
+</div>
+</div></section>
+
+<section id="technology"><div class="wrap">
+<p class="eyebrow">Technology</p><h2>Intent in, action out.</h2>
+<p class="lead">You state a goal. OCADE interprets it, uses the tools you permit, reports what it did and lets you stop it. We publish only what exists and verify it before we claim it.</p>
+<ul class="plain"><li>Model-agnostic chat with online and offline modes.</li><li>Permissioned tools rather than unrestricted access.</li><li>Our proprietary architecture remains confidential.</li></ul>
+</div></section>
+
+<section id="research"><div class="wrap">
+<p class="eyebrow">Research</p><h2>The future of intelligence.</h2>
+<p class="lead">A shared vocabulary for where AI is going. These are definitions, not claims of achievement.</p>
+<ol class="road">
+<li class="now"><strong>AI: Artificial Intelligence</strong><p>Systems that perform cognitive tasks such as understanding language, recognising patterns, reasoning and generating content. OCADE operates here today.</p></li>
+<li><strong>AI Agents</strong><p>Systems that plan and carry out tasks using tools, software and feedback, within defined permissions.</p></li>
+<li><strong>AGI: Artificial General Intelligence</strong><p>A proposed form of intelligence able to learn, reason, adapt and transfer knowledge across a broad range of intellectual tasks at roughly human-level general capability.</p></li>
+<li><strong>ASI: Artificial Superintelligence</strong><p>A hypothetical form of intelligence that substantially exceeds human cognitive ability across a broad range of important domains.</p></li>
+<li><strong>AGSI: Artificial General Superintelligence</strong><p>CARCC's proposed research term for broadly general, superhuman intelligence that transfers knowledge and solves unfamiliar problems across domains.</p></li>
+</ol>
+<p class="note">AGSI is CARCC's own proposed terminology, not a standardised scientific category. CARCC has not achieved AGI, ASI or AGSI.</p>
+<div class="grid">
+<div class="card"><h3>Research challenges</h3><p>Reliable reasoning, long-horizon planning, learning from few examples and robust generalisation.</p></div>
+<div class="card"><h3>Evaluation</h3><p>Independent, reproducible benchmarks published with methods, not marketing numbers.</p></div>
+<div class="card"><h3>Safety</h3><p>Human oversight, permissioned tools, immediate stop and clear activity records come first.</p></div>
+</div>
+</div></section>
+
+<section id="vision"><div class="wrap">
+<p class="eyebrow">Vision</p><h2>Long-term ambitions.</h2>
+<p class="lead">These are research and development objectives, not products you can use today.</p>
+<div class="grid">
+<div class="card"><h3>AI research</h3><p>Advanced AI research, proprietary models and multi-agent intelligence.</p></div>
+<div class="card"><h3>Science and engineering</h3><p>Scientific discovery, engineering, simulation and intelligent software development.</p></div>
+<div class="card"><h3>Physical world</h3><p>Robotics, manufacturing and research laboratories.</p></div>
+<div class="card"><h3>Human-controlled automation</h3><p>Automation that people can direct, inspect and stop.</p></div>
+</div>
+</div></section>
+
+<section id="trust"><div class="wrap">
+<p class="eyebrow">Trust and control</p><h2>Control stays with you.</h2>
+<p class="lead">Principles guiding what we build. We list a safeguard as live only after we have verified it.</p>
+<ul class="plain"><li>Permissions you grant and can withdraw.</li><li>Explicit device authorisation before any device action.</li><li>Immediate stop and human takeover for device tasks.</li><li>Per-account data isolation and a visible activity history.</li></ul>
+<p class="note">Device authorisation, stop and takeover are part of the in-development device companion and are not yet publicly available.</p>
+<p><a class="link" href="/privacy">Privacy Policy</a> · <a class="link" href="/terms">Terms of Service</a></p>
+</div></section>
+
+<section id="investors"><div class="wrap">
+<p class="eyebrow">Investors</p><h2>Invest in the future of intelligence.</h2>
+<p class="lead">CARCC is seeking conversations with early-stage investors, strategic partners and research collaborators who share our ambition to advance intelligent systems, autonomous software and long-term AI research.</p>
+<div class="grid">
+<div class="card"><h3>Mission</h3><p>Turn human intent into trustworthy digital action, and pursue general intelligence responsibly.</p></div>
+<div class="card"><h3>Product</h3><p>OCADE: an AI assistant for individuals and teams, live in early form today.</p></div>
+<div class="card"><h3>Direction</h3><p>Planning, multi-agent coordination and permissioned computer interaction.</p></div>
+</div>
+<div class="note" id="contact">Investor and partnership enquiries: the public contact address is being confirmed and will appear here. We make no promises of investment returns and publish no confidential materials.</div>
+</div></section>
+
+<section id="about"><div class="wrap">
+<p class="eyebrow">About CARCC</p><h2>A research company building OCADE.</h2>
+<p class="lead">CARCC builds AI systems and researches the path toward general intelligence. OCADE is our first product.</p>
+<div class="cta"><a class="btn primary" href="/enter">Continue with OCADE</a></div>
+</div></section>
+
+<section id="final" style="border:0"><div class="wrap">
+<h2>Experience what comes next.</h2>
+<div class="cta"><a class="btn primary" href="/enter">Continue with OCADE</a></div>
+</div></section>
+</main>
+<footer><div class="wrap"><div class="cols">
+<div><h4>OCADE</h4><a href="#product">Product</a><a href="#technology">Technology</a></div>
+<div><h4>CARCC</h4><a href="#research">Research</a><a href="#investors">Investors</a><a href="#about">About</a></div>
+<div><h4>Legal</h4><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="/.well-known/security.txt">Security</a></div>
+</div><p style="margin-top:32px">© 2026 CARCC. OCADE is a product of CARCC.</p></div></footer>
+<script>
+var b=document.getElementById('menu'),n=document.getElementById('nav');
+b.addEventListener('click',function(){var o=n.classList.toggle('open');b.setAttribute('aria-expanded',o)});
+n.addEventListener('click',function(e){if(e.target.tagName==='A'){n.classList.remove('open');b.setAttribute('aria-expanded',false)}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){n.classList.remove('open');b.setAttribute('aria-expanded',false)}});
+</script>
+</body>
+</html>
