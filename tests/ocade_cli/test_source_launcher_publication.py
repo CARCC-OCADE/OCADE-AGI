@@ -267,7 +267,7 @@ def test_boot_migrates_legacy_conveniences_to_selected_runtime(tmp_path, monkeyp
         f'exec "{out}/ocade" acp "$@"\n', encoding="utf-8")
     # Mentions this install only in a comment and runs another checkout's venv.
     foreign = f'#!/bin/sh\n# user note about {repo}/venv/bin/ocade\nexec "{tmp_path}/other/venv/bin/ocade" "$@"\n'
-    (out / "ocade").write_text(foreign, encoding="utf-8")
+    (out / "ocade-agent").write_text(foreign, encoding="utf-8")
 
     result = _launchers.expose_cli()
     assert result["ok"], result
@@ -280,7 +280,7 @@ def test_boot_migrates_legacy_conveniences_to_selected_runtime(tmp_path, monkeyp
         assert receipt["value"] == "migrated"
         assert receipt["argv"] == ["quoted argument"]
         assert Path(receipt["exe"]).samefile(interpreter)
-    assert (out / "ocade").read_text(encoding="utf-8-sig") == foreign
+    assert (out / "ocade-agent").read_text(encoding="utf-8-sig") == foreign
     before = {p: p.stat().st_mtime_ns for p in out.iterdir()}
     assert _launchers.expose_cli()["written"] == []
     assert before == {p: p.stat().st_mtime_ns for p in out.iterdir()}
@@ -453,7 +453,7 @@ def test_windows_repair_upgrades_healthy_old_pm_external_launchers(tmp_path, mon
     from ocade_cli._install_repair import ensure_windows_bin_launchers
 
     repo, home, interpreter = fixture_tree(tmp_path, monkeypatch)
-    managed = home / "ocade"
+    managed = home / "ocade-agent"
     shutil.move(repo, managed)
     external = home / "bin"
     external.mkdir()
