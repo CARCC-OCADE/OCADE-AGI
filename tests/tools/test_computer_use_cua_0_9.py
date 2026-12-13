@@ -260,6 +260,9 @@ def test_concurrent_ocade_sessions_do_not_share_backend_state():
         def list_apps(self):
             return [{"marker": self.marker}]
 
+        def list_apps_bounded(self, budget_s=15.0):
+            return {"apps": self.list_apps(), "complete": True, "timed_out_after_s": None, "reason": None, "hint": None}
+
     def invoke(session_id):
         return json.loads(
             computer_use.handle_computer_use(

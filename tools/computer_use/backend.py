@@ -130,6 +130,12 @@ class ComputerUseBackend(ABC):
     @abstractmethod
     def list_apps(self) -> list[dict[str, Any]]: ...  # running apps with bundle IDs, PIDs, window counts
 
+    def list_apps_bounded(self, budget_s: float = 15.0) -> dict[str, Any]:
+        """The model-facing listing shape: ``{apps, complete, timed_out_after_s, reason, hint}``. A backend that can
+        hang on enumeration overrides this to honour ``budget_s`` and report an incomplete result as
+        ``complete: False`` rather than an empty list; the default trusts ``list_apps`` as complete."""
+        return {"apps": self.list_apps(), "complete": True, "timed_out_after_s": None, "reason": None, "hint": None}
+
     def list_windows(self) -> list[dict[str, Any]]:
         """Visible native windows with PID and window identifiers. Optional compatibility hook: backends that
         predate window discovery stay instantiable and report none."""
@@ -142,8 +148,14 @@ class ComputerUseBackend(ABC):
     def set_value(self, value: str, element: Optional[int] = None) -> ActionResult: ...  # e.g. AXPopUpButton selection
 
     def wait(self, seconds: float) -> ActionResult:  # default implementation
+        # Polls the turn's interrupt (/stop) so a 30s wait ends within a quarter second of it, not after it.
+        from tools.context import is_interrupted  # health: allow PLC0415 -- this module must import on a host without fcntl, and tools.context imports utils
         slept = max(0.0, min(seconds, 30.0))
-        time.sleep(slept)
+        deadline = time.monotonic() + slept
+        while (remaining := deadline - time.monotonic()) > 0:
+            if is_interrupted():
+                return ActionResult(ok=False, action="wait", code="interrupted", message="wait stopped by an interrupt")
+            time.sleep(min(remaining, 0.25))
         return ActionResult(ok=True, action="wait", message=f"waited {slept:.2f}s")
 
 

@@ -973,7 +973,7 @@ def _make_cua_backend_with_tool_result(result: dict[str, Any]):
     from tools.computer_use.cua_backend import CuaDriverBackend
 
     backend = CuaDriverBackend()
-    backend._session = MagicMock()
+    backend._session = MagicMock(_timeout_suspect=False)  # a bare MagicMock would read as a suspect session
     backend._session.call_tool.return_value = result
     return backend
 

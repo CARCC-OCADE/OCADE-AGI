@@ -44,6 +44,17 @@ _FULL_SCREEN_NOTE = ("full-screen capture has no interactable elements; to act o
                      "capture(app='<AppName>') for that app's clickable element list, or capture(app='desktop') for "
                      "the desktop shell (wallpaper icons / taskbar) with elements")
 
+# One listing is a single bounded lookup, not a retry loop. A hung enumeration (Windows UIA, trycua/cua#2110) must
+# not hold the action for a minute; the caller gets the gap reported instead of waiting it out.
+_LIST_APPS_BUDGET_S = 15.0
+_LIST_APPS_INCOMPLETE_HINT = ("app enumeration did not finish, so the list is incomplete; an empty list does not mean "
+                              "no apps are running. capture(app='screen') grabs the desktop without enumerating, and "
+                              "capture(app='<AppName>') targets a window by name.")
+
+def _incomplete_listing(reason: str, timed_out_after_s: Optional[float]) -> dict[str, Any]:
+    return {"apps": [], "complete": False, "timed_out_after_s": timed_out_after_s, "reason": reason,
+            "hint": _LIST_APPS_INCOMPLETE_HINT}
+
 def _linux_x11_active_window_id() -> Optional[int]:
     """Best-effort read of ``_NET_ACTIVE_WINDOW`` via xprop. Never raises."""
     if sys.platform != "linux" or not os.environ.get("DISPLAY"):
@@ -379,7 +390,22 @@ class _CaptureMixin:
                              image_mime_type=image_mime_type, note=_FULL_SCREEN_NOTE)
 
     def list_apps(self) -> list[dict[str, Any]]:
-        out = self._session.call_tool("list_apps", {"session": self._session_id})
+        return self.list_apps_bounded()["apps"]
+
+    def list_apps_bounded(self, budget_s: float = _LIST_APPS_BUDGET_S) -> dict[str, Any]:
+        """One listing inside one wall-clock budget. Returns ``{apps, complete, timed_out_after_s, reason, hint}``;
+        an incomplete listing (timeout, driver error, suspect session) carries ``complete: False`` and a ``reason``,
+        never an empty list that looks like "no apps are running"."""
+        if self._session._timeout_suspect:
+            # A prior MCP timeout left the session suspect; recreating it costs a 30s ready wait, so a listing
+            # reports the gap and the next non-listing call (capture, input) recreates the session.
+            return _incomplete_listing("session_suspect", None)
+        out = self._session.call_tool("list_apps", {"session": self._session_id}, timeout=budget_s)
+        if out.get("isError") is True:
+            structured = out.get("structuredContent")
+            code = structured.get("code") if isinstance(structured, dict) else None
+            return _incomplete_listing("timeout" if code == "timeout_outcome_unknown" else "driver_error",
+                                       budget_s if code == "timeout_outcome_unknown" else None)
         structured, data = out.get("structuredContent"), out.get("data")
         # structuredContent is canonical; empty lists fall through so a populated compatibility envelope
         # (older drivers, CLI fallback) can still recover, then apps derived from the windows payload.
@@ -388,10 +414,11 @@ class _CaptureMixin:
                       lambda: out.get("apps"), lambda: _apps_from_windows(_windows_from_tool_result(out)))
         for candidate in candidates:
             if isinstance((apps := candidate()), list) and apps:
-                return apps
+                return {"apps": apps, "complete": True, "timed_out_after_s": None, "reason": None, "hint": None}
         # Old text-only drivers retain a small, name/PID-only fallback.
-        return [{"name": m.group(1).strip(), "pid": int(m.group(2))}
+        apps = [{"name": m.group(1).strip(), "pid": int(m.group(2))}
                 for m in map(re.compile(r'(.+?)\s+\(pid\s+(\d+)\)').search, data.splitlines()) if m] if isinstance(data, str) else []
+        return {"apps": apps, "complete": True, "timed_out_after_s": None, "reason": None, "hint": None}
 
     def focus_app(self, app: str, raise_window: bool = False) -> ActionResult:
         """Pure window-selector (store pid/window_id so later input hits the right process) — background
