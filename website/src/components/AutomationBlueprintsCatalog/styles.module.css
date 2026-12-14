@@ -6,13 +6,22 @@
 }
 
 .card {
-  border: 1px solid var(--ifm-color-emphasis-300);
-  border-radius: 10px;
+  border: 1px solid var(--ocade-glass-border);
+  border-radius: var(--ocade-radius);
   padding: 1.1rem 1.2rem;
-  background: var(--ifm-card-background-color, var(--ifm-background-surface-color));
+  background: var(--ocade-glass-bg);
+  box-shadow: var(--ocade-shadow);
+  backdrop-filter: var(--ocade-glass-blur);
+  -webkit-backdrop-filter: var(--ocade-glass-blur);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
+}
+
+.card:hover {
+  border-color: var(--ocade-glass-border-hover);
+  box-shadow: var(--ocade-shadow-hover);
 }
 
 .cardHead {
@@ -67,21 +76,25 @@
   font-size: 0.82rem;
   border-radius: 6px;
   background: var(--ifm-color-emphasis-100);
+  border: 1px solid var(--ocade-code-border);
 }
 
 .copyBtn {
   flex-shrink: 0;
-  border: 1px solid var(--ifm-color-emphasis-300);
-  background: transparent;
-  color: var(--ifm-color-emphasis-800);
-  border-radius: 6px;
+  border: 1px solid var(--ocade-glass-border);
+  background: var(--ocade-glass-bg);
+  color: var(--ifm-font-color-base);
+  border-radius: var(--ocade-radius-sm);
   padding: 0.35rem 0.7rem;
   font-size: 0.8rem;
+  font-weight: 500;
   cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease;
 }
 
 .copyBtn:hover {
-  background: var(--ifm-color-emphasis-200);
+  border-color: var(--ocade-glass-border-hover);
+  color: var(--ifm-color-primary);
 }
 
 .actions {
@@ -94,18 +107,21 @@
 .appBtn {
   display: inline-block;
   padding: 0.4rem 0.85rem;
-  border-radius: 6px;
-  background: var(--ifm-color-primary);
-  color: var(--ifm-color-primary-contrast-background, #fff);
+  border-radius: var(--ocade-radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--ocade-accent-gradient);
+  box-shadow: 0 8px 20px -10px rgba(37, 99, 235, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  /* Explicit white: the primary token is a light tint in dark mode and would wash out the label */
+  color: #fff;
   font-size: 0.85rem;
   font-weight: 600;
   text-decoration: none;
 }
 
 .appBtn:hover {
-  background: var(--ifm-color-primary-dark);
+  background: linear-gradient(135deg, #1e40af 0%, #2563eb 100%);
   text-decoration: none;
-  color: var(--ifm-color-primary-contrast-background, #fff);
+  color: #fff;
 }
 
 .hint {
