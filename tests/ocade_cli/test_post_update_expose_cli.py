@@ -326,8 +326,6 @@ class TestExposeCli:
         assert _launchers.expose_cli(create=False) == {"ok": True, "written": ["ocade-acp"]}
         assert acp.is_file() and not acp.is_symlink() and os.access(acp, os.X_OK)
         assert not dangling.exists()
-        assert not (extra / "ocade").exists()
-        assert not (wrapper_dir / "ocade").exists()
         if ocade == "foreign":
             assert (extra / "ocade").read_bytes() == foreign
         else:
@@ -363,8 +361,8 @@ class TestExposeCli:
         result = _launchers.expose_cli()
         assert (wrapper_dir / "ocade").read_text(encoding="utf-8-sig") == foreign
         assert "ocade" not in result["written"]
-        # The other two had no file at all — those ARE written.
-        assert sorted(result["written"]) == ["ocade-acp", "ocade"]
+        # The ACP entry had no file at all: it IS written.
+        assert sorted(result["written"]) == ["ocade-acp"]
 
     @posix_only
     def test_config_gate_disables(self, fake_install, monkeypatch):
