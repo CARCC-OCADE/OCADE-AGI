@@ -11,7 +11,6 @@ on:
 
 jobs:
   check:
-    name: JS & TS checks
     # One 16-core job replaces a 14-leg matrix (32 cores measured only 4%
     # faster, 8 cores 64% slower). The matrix spread about 612s of check
     # payload over 4-core runners. It paid about 371s of repeated setup to do
@@ -19,6 +18,12 @@ jobs:
     #
     # One larger runner installs one time. vitest, tsc and eslint each size
     # their own worker pool from the core count.
+    # Free public-repo runners have 4 vCPU: three shards run the check units side by side.
+    name: JS & TS checks (${{ matrix.shard }}/3)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -111,10 +116,12 @@ jobs:
       # import @whiskeysockets/baileys, so install its own lockfile first;
       # --ignore-scripts because the tests need no native build.
       - name: Install WhatsApp bridge dependencies
+        if: matrix.shard == 1
         uses: ./.github/actions/retry
         with:
           command: just js-install-whatsapp-bridge
       - name: Run WhatsApp bridge node tests
+        if: matrix.shard == 1
         run: just test-whatsapp-bridge
 
       # Every check runs at the same time. The step fails only after all of
@@ -135,7 +142,7 @@ jobs:
       # not an empty run, because an empty run reports green after it checks
       # nothing.
       - name: Run all workspace checks
-        run: just check-js-ci
+        run: node .github/scripts/run-workspace-checks.mjs --shard ${{ matrix.shard }}/3
       - name: Check the checkout is clean
         # Last step of every job (tests/ci/test_clean_worktree_check.py): a test or CI step that
         # leaves an untracked or modified file in the checkout is reported here. Runs only when

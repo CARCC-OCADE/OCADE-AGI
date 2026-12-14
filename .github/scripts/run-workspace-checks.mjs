@@ -83,7 +83,10 @@ function runUnit(unit) {
 
 async function main() {
   const argv = process.argv.slice(2)
-  const units = discoverUnits()
+  const shardIdx = argv.indexOf('--shard')
+  // --shard i/n runs every n-th unit, so parallel CI jobs split the checks between them.
+  const [shard, shards] = shardIdx === -1 ? [1, 1] : argv[shardIdx + 1].split('/').map(Number)
+  const units = discoverUnits().filter((_, i) => i % shards === shard - 1)
 
   if (units.length === 0) {
     console.error(
