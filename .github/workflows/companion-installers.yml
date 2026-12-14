@@ -1,12 +1,12 @@
 name: Companion installers
 
-# One-click OCADE Companion downloads: a Windows .exe and a macOS .app (zipped), built on
-# GitHub-hosted runners and published to the `companion-latest` release from main.
+# One-click OCADE Companion downloads: a Windows .exe, a macOS .app (zipped) and the Android
+# bubble app (.apk), built on GitHub-hosted runners and published to the `companion-latest` release from main.
 on:
   workflow_dispatch:
   push:
     branches: [main, 'claude/**']
-    paths: ['apps/companion/**', '.github/workflows/companion-installers.yml']
+    paths: ['apps/companion/**', 'apps/android/**', '.github/workflows/companion-installers.yml']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -72,9 +72,30 @@ jobs:
           name: ${{ matrix.asset }}
           path: out/${{ matrix.asset }}
 
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6.5.0
+        with:
+          gradle-version: '8.14.3'
+      - name: Build the release APK
+        run: |
+          gradle -p apps/android assembleRelease
+          mkdir -p out && cp apps/android/app/build/outputs/apk/release/app-release.apk out/OCADE-Android.apk
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: OCADE-Android.apk
+          path: out/OCADE-Android.apk
+
   publish:
     if: github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -90,5 +111,5 @@ jobs:
         run: |
           gh release view companion-latest >/dev/null 2>&1 || \
             gh release create companion-latest --target "$GITHUB_SHA" --title "OCADE Companion" \
-              --notes "One-click OCADE Companion for Windows and macOS. Pair it at https://ocade.in/app." --latest=false
+              --notes "One-click OCADE Companion for Windows and macOS, and the OCADE Android bubble app. Pair it at https://ocade.in/app." --latest=false
           gh release upload companion-latest out/* --clobber

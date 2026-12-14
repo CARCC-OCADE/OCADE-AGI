@@ -54,6 +54,7 @@ def main() -> None:
         {"type": "service", "name": "APP", "service": "ocade-web"},
         {"type": "kv_namespace", "name": "BUNDLE", "namespace_id": ids["ocade-desktop-web-static"]},
         {"type": "kv_namespace", "name": "DOCS", "namespace_id": ids["ocade-docs-static"]},
+        {"type": "r2_bucket", "name": "MODELS", "bucket_name": "ocade-private-models"},
         {"type": "plain_text", "name": "SUPABASE_PUBLISHABLE_KEY", "text": args.publishable_key},
     ])
     for pattern in patterns:

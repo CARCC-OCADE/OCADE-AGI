@@ -1,3 +1,94 @@
+// Offline chat: the model is read from the private R2 bucket for signed-in users only, in 16 MiB
+// ranges that Cloudflare's edge cache keeps close to them; the engine is wllama, pinned and proxied.
+const SUPABASE = 'https://sazhgaisyhkdbrooycdv.supabase.co'
+const ISOLATED = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' }
+const APP_CSP =
+  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://sazhgaisyhkdbrooycdv.supabase.co wss://sazhgaisyhkdbrooycdv.supabase.co; manifest-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+const MODEL_PREFIX = 'models/lfm25-vl-450m-q5/'
+const MODEL_FILES = new Set(['LFM2.5-VL-450M-Q5_K_M.gguf', 'mmproj-LFM2.5-VL-450m-Q8_0.gguf'])
+const ENGINE = {
+  'wllama.wasm': 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm',
+  'compat.wasm': 'https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.0.0/wasm/wllama.wasm'
+}
+const RELEASES = 'https://github.com/CARCC-OCADE/OCADE-AGI/releases/download/companion-latest/'
+const DOWNLOADS = {
+  '/download/windows': RELEASES + 'OCADE-Companion-Windows.exe',
+  '/download/macos': RELEASES + 'OCADE-Companion-macOS.zip',
+  '/download/android': RELEASES + 'OCADE-Android.apk'
+}
+const webManifest = JSON.stringify({
+  name: 'OCADE',
+  short_name: 'OCADE',
+  start_url: '/app',
+  scope: '/',
+  display: 'standalone',
+  background_color: '#0b0d14',
+  theme_color: '#0b0d14',
+  icons: [
+    { src: '/investor-assets/icon-192.png', sizes: '192x192', type: 'image/png' },
+    { src: '/investor-assets/icon-512.png', sizes: '512x512', type: 'image/png' },
+    { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }
+  ]
+})
+const signedIn = new Map()
+/** True when the bearer token belongs to a signed-in OCADE user; answers are remembered for 5 minutes. */
+async function isSignedIn(request, env) {
+  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+  if (!token || token.length > 4096) return false
+  const seen = signedIn.get(token)
+  if (seen && seen > Date.now()) return true
+  const r = await fetch(SUPABASE + '/auth/v1/user', { headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + token } })
+  if (!r.ok) return false
+  if (signedIn.size > 5000) signedIn.clear()
+  signedIn.set(token, Date.now() + 300_000)
+  return true
+}
+async function serveModelRange(request, env, ctx, name) {
+  if (!env.MODELS) return new Response('Offline model storage is not configured', { status: 503 })
+  if (!(await isSignedIn(request, env))) return new Response('Sign in to download the offline model', { status: 401 })
+  const head = await env.MODELS.head(MODEL_PREFIX + name)
+  if (!head) return new Response(null, { status: 404 })
+  const size = head.size
+  const match = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get('range') || '')
+  const start = match ? Number(match[1]) : 0
+  const end = match && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1
+  if (start > end || start >= size) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } })
+  const headers = {
+    'Content-Type': 'application/octet-stream',
+    'Cache-Control': 'private, no-store',
+    'Accept-Ranges': 'bytes',
+    'Content-Range': `bytes ${start}-${end}/${size}`,
+    'X-Content-Type-Options': 'nosniff',
+    'Cross-Origin-Resource-Policy': 'same-origin'
+  }
+  // The edge cache key has no token in it: the check above already decided who may read.
+  const key = new Request(`https://ocade.in/__model-cache/${head.etag}/${name}/${start}-${end}`)
+  const cache = caches.default
+  const hit = await cache.match(key)
+  if (hit) return new Response(hit.body, { status: 206, headers })
+  const object = await env.MODELS.get(MODEL_PREFIX + name, { range: { offset: start, length: end - start + 1 } })
+  if (!object) return new Response(null, { status: 404 })
+  const bytes = await new Response(object.body).arrayBuffer()
+  ctx?.waitUntil?.(cache.put(key, new Response(bytes, { headers: { 'Cache-Control': 'public, max-age=2592000' } })))
+  return new Response(bytes, { status: 206, headers })
+}
+async function serveOffline(request, env, url, ctx) {
+  if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 })
+  const name = decodeURIComponent(url.pathname.split('/').pop())
+  if (url.pathname === '/offline/manifest')
+    return new Response(offlineManifest, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...ISOLATED } })
+  if (url.pathname === '/offline/dl.js')
+    return new Response(dlJs, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', ...ISOLATED } })
+  if (url.pathname.startsWith('/offline/model/') && MODEL_FILES.has(name)) return serveModelRange(request, env, ctx, name)
+  if (url.pathname.startsWith('/offline/engine/') && Object.hasOwn(ENGINE, name)) {
+    const upstream = await fetch(ENGINE[name], { cf: { cacheEverything: true, cacheTtl: 31536000 } })
+    if (!upstream.ok) return new Response('Engine unavailable', { status: 502 })
+    return new Response(upstream.body, {
+      headers: { 'content-type': 'application/wasm', 'cache-control': 'public, max-age=31536000, immutable', ...ISOLATED }
+    })
+  }
+  return new Response(null, { status: 404 })
+}
 // Production uses the existing account application for identity, callbacks and admin.
 const desktopRoot = '/home/desktop/'
 const media = {
@@ -104,12 +195,12 @@ function serveApp(request, env, path) {
       'Cache-Control': path === '/app' ? 'no-store' : 'public, max-age=300',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'same-origin',
-      'Content-Security-Policy':
-        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https://sazhgaisyhkdbrooycdv.supabase.co wss://sazhgaisyhkdbrooycdv.supabase.co; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+      ...ISOLATED,
+      'Content-Security-Policy': APP_CSP
     }
   })
 }
-async function routeSite(request, env, url) {
+async function routeSite(request, env, url, ctx) {
   const path = url.pathname
   if (url.hostname === 'www.ocade.in') {
     url.hostname = 'ocade.in'
@@ -133,6 +224,10 @@ async function routeSite(request, env, url) {
     return Response.redirect(url.origin + '/app' + url.search, 302)
   if (path === '/app/' || path === '/app.html') return Response.redirect(url.origin + '/app' + url.search, 308)
   if (['/app', '/app.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path)
+  if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
+  if (path === '/manifest.webmanifest')
+    return new Response(webManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=300' } })
+  if (Object.hasOwn(DOWNLOADS, path)) return Response.redirect(DOWNLOADS[path], 302)
   // The desktop experience on the web is /app until a hosted gateway serves the KV bundle.
   if (
     env.HOSTED_GATEWAY_READY !== 'true' &&
@@ -145,10 +240,9 @@ async function routeSite(request, env, url) {
   if (path === '/.well-known/security.txt')
     return new Response(securityText, { headers: { 'content-type': 'text/plain; charset=utf-8' } })
   if (path === '/sw.js')
-    return new Response(
-      "self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));self.addEventListener('activate',e=>e.waitUntil(self.registration.unregister()));",
-      { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-store' } }
-    )
+    return new Response(swJs, {
+      headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'service-worker-allowed': '/', ...ISOLATED }
+    })
   if (env.DOCS && (path === '/docs' || path.startsWith('/docs/'))) return docs(request, env, url)
   if (!env.APP) return
   if (path === '/') {

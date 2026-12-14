@@ -1,0 +1,62 @@
+// The real offline promise, on a real runner: set up once, go offline, reload ocade.in, chat with text
+// and an image; a second account in the same browser reuses the model without downloading it again.
+import { test, expect } from '@playwright/test'
+import { signInLink, redPng } from './session.mjs'
+
+// Each matrix row has its own pair of accounts, so parallel runners never replace each other's sign-in link.
+const BASE = Number(process.env.CI_ACCOUNT_BASE || 1)
+const NEEDS_INTERNET = ['chat', 'computers', 'tasks']
+
+async function answer(page) {
+  const last = page.locator('#offline-thread .msg.assistant').last()
+  await expect(last).not.toHaveClass(/pending/, { timeout: 10 * 60 * 1000 })
+  return (await last.locator('p').textContent()).trim()
+}
+
+test('offline mode: set up once, works in airplane mode, shared across accounts', async ({ page, context }, info) => {
+  const modelRequests = []
+  page.on('request', r => r.url().includes('/offline/model/') && modelRequests.push(r.url()))
+
+  await page.goto(await signInLink(BASE))
+  const dialog = page.locator('#setup-dialog')
+  await expect(dialog).toBeVisible({ timeout: 60000 })
+  const started = Date.now()
+  await dialog.getByRole('button', { name: 'Set up offline mode' }).click()
+  await expect(page.locator('#offline-badge')).toHaveText(/Ready/, { timeout: 20 * 60 * 1000 })
+  const metrics = await page.evaluate(() => globalThis.__ocadeMetrics)
+  console.log(info.project.name, 'setup seconds', ((Date.now() - started) / 1000).toFixed(1), JSON.stringify(metrics))
+  expect(modelRequests.length).toBeGreaterThan(0)
+
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.locator('#offline')).toBeVisible({ timeout: 60000 })
+  for (const tab of NEEDS_INTERNET) {
+    await page.locator(`[data-tab=${tab}]`).click()
+    await expect(page.locator('#net-gate')).toBeVisible()
+  }
+  await page.locator('#net-gate [data-goto=offline]').click()
+  await expect(page.locator('#net-gate')).toBeHidden()
+
+  await page.locator('#offline-prompt').fill('Reply with one short sentence: what is 2 + 2?')
+  await page.locator('#offline-prompt').press('Enter')
+  const text = await answer(page)
+  console.log('text answer:', text)
+  expect(text.length).toBeGreaterThan(0)
+
+  await page.locator('#offline-image').setInputFiles({ name: 'red.png', mimeType: 'image/png', buffer: await redPng() })
+  await page.locator('#offline-prompt').fill('What colour is this image? Answer with one word.')
+  await page.locator('#offline-prompt').press('Enter')
+  const colour = await answer(page)
+  console.log('image answer:', colour)
+  expect(colour).toMatch(/red/i)
+
+  await context.setOffline(false)
+  await page.locator('[data-tab=settings]').click()
+  await page.locator('#sign-out').click()
+  const before = modelRequests.length
+  await page.goto(await signInLink(BASE + 1))
+  await page.locator('[data-tab=offline]').click()
+  await expect(page.locator('#offline-badge')).toHaveText(/Ready/, { timeout: 60000 })
+  await expect(page.locator('#offline-thread .msg')).toHaveCount(0)
+  expect(modelRequests.length).toBe(before)
+})

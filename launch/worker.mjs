@@ -17,10 +17,10 @@ const pages = new Map([
   ['/admin', '<h1>Administration</h1><div id="admin"></div>']
 ])
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url)
     const path = url.pathname
-    const routed = await routeSite(request, env, url)
+    const routed = await routeSite(request, env, url, ctx)
     if (routed) return routed
     const headers = {
       'X-Content-Type-Options': 'nosniff',

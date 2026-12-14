@@ -72,6 +72,7 @@ class Device:
     def forget(self) -> None:
         self.path.unlink(missing_ok=True)
 
-    def pair(self, code: str) -> None:
-        reply = call("pair", {"code": code, "name": platform.node() or "Computer", "platform": platform.system()})
+    def pair(self, code: str, kind: str | None = None) -> None:
+        name = (platform.node() or "Computer") + (" iPhone" if kind == "ios" else "")
+        reply = call("pair", {"code": code, "name": name, "platform": kind or platform.system()})
         self.save(reply["token"])

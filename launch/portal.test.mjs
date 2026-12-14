@@ -75,3 +75,49 @@ test('desktop paths open the web app until a hosted gateway is available', async
     assert.equal(r.headers.get('location'), 'https://ocade.in/app')
   }
 })
+test('offline: manifest is signed, the model needs a sign-in, the app is cross-origin isolated', async () => {
+  const manifest = await (await get('/offline/manifest')).json()
+  const body = JSON.parse(manifest.body)
+  assert.equal(body.files.length, 2)
+  assert.equal(body.files.reduce((n, f) => n + f.size, 0), 363192800)
+  const { webcrypto } = await import('node:crypto')
+  const key = await webcrypto.subtle.importKey(
+    'spki',
+    Buffer.from('MCowBQYDK2VwAyEAlnlgYhRCZftnJ2I+t72ny0Z5VYV6k3el1W76ubfgrEM=', 'base64'),
+    { name: 'Ed25519' },
+    false,
+    ['verify']
+  )
+  assert.ok(await webcrypto.subtle.verify({ name: 'Ed25519' }, key, Buffer.from(manifest.signature, 'base64'), Buffer.from(manifest.body)))
+  const models = { head: async () => ({ size: 10, etag: 'e' }), get: async () => ({ body: 'x' }) }
+  const denied = await get('/offline/model/LFM2.5-VL-450M-Q5_K_M.gguf', { ...env, MODELS: models })
+  assert.equal(denied.status, 401)
+  assert.equal((await get('/offline/model/other.gguf', { ...env, MODELS: models })).status, 404)
+  const app = await get('/app')
+  assert.equal(app.headers.get('Cross-Origin-Embedder-Policy'), 'require-corp')
+  assert.match(app.headers.get('Content-Security-Policy'), /wasm-unsafe-eval/)
+  assert.match(await (await get('/sw.js')).text(), /ocade-shell-/)
+  assert.match(await (await get('/offline/dl.js')).text(), /createSyncAccessHandle/)
+  assert.equal(JSON.parse(await (await get('/manifest.webmanifest')).text()).start_url, '/app')
+})
+test('downloads route through ocade.in', async () => {
+  for (const os of ['windows', 'macos', 'android'])
+    assert.match((await get('/download/' + os)).headers.get('location'), /^https:\/\/github\.com\/CARCC-OCADE\/OCADE-AGI\/releases\/download\/companion-latest\//)
+})
+test('phone or PC comes from the hardware, not the user agent', async () => {
+  const { detectDevice } = await import('./app/detect.js')
+  const env = ({ coarse, fine, hover, touch, w = 400, h = 800, mobile }) => ({
+    localStorage: { getItem: () => null },
+    matchMedia: q => ({ matches: { '(pointer: coarse)': coarse, '(any-pointer: fine)': fine, '(any-hover: hover)': hover }[q] ?? false }),
+    navigator: { maxTouchPoints: touch, userAgentData: mobile === undefined ? undefined : { mobile } },
+    screen: { width: w, height: h }
+  })
+  assert.equal(detectDevice(env({ coarse: true, fine: false, hover: false, touch: 5, mobile: true })), 'phone')
+  // "Desktop site" mode: the user agent says desktop, the hardware still says phone.
+  assert.equal(detectDevice(env({ coarse: true, fine: false, hover: false, touch: 5, mobile: false })), 'phone')
+  // iPad (Safari calls itself a Mac).
+  assert.equal(detectDevice(env({ coarse: true, fine: false, hover: false, touch: 5, w: 820, h: 1180 })), 'phone')
+  assert.equal(detectDevice(env({ coarse: false, fine: true, hover: true, touch: 0, w: 1920, h: 1080 })), 'pc')
+  // Touchscreen laptop: it also has a trackpad.
+  assert.equal(detectDevice(env({ coarse: true, fine: true, hover: true, touch: 10, w: 1920, h: 1080 })), 'pc')
+})

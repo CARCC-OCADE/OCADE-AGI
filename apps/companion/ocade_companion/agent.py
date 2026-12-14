@@ -23,13 +23,16 @@ def _plan(token: str, task_id: str, contents: list) -> dict | None:
             time.sleep(10 * (attempt + 1))
 
 
-def run_task(token: str, task: dict, log=print) -> tuple[str, str]:
-    """Returns (status, result) after reporting the outcome to ocade.in."""
+def run_task(token: str, task: dict, log=print, run=None) -> tuple[str, str]:
+    """Returns (status, result) after reporting the outcome to ocade.in.
+
+    `run` is the phone tool runner when this Companion drives an iPhone; the computer's tools otherwise.
+    """
     goal = task["goal"]
-    contents = [{"role": "user", "parts": [{"text": (
-        f"Goal: {goal}\nComputer: {platform.system()} {platform.release()}\n"
-        f"Workspace files:\n{tools.list_files()}"
-    )}]}]
+    where = ("Phone: iPhone" if run else
+             f"Computer: {platform.system()} {platform.release()}\nWorkspace files:\n{tools.list_files()}")
+    run = run or tools.run
+    contents = [{"role": "user", "parts": [{"text": f"Goal: {goal}\n{where}"}]}]
     for step in range(MAX_STEPS):
         try:
             content = _plan(token, task["id"], contents)
@@ -51,7 +54,7 @@ def run_task(token: str, task: dict, log=print) -> tuple[str, str]:
                 return _finish(token, task, "done", str(args.get("summary", "done")))
             if name == "fail":
                 return _finish(token, task, "failed", str(args.get("reason", "failed")))
-            ok, output = tools.run(name, args)
+            ok, output = run(name, args)
             log(f"[{step + 1}] {name}: {'ok' if ok else 'error'} - {output}")
             call("report", {"task_id": task["id"], "entry": {"step": step + 1, "action": name, "ok": ok,
                                                               "output": output[:300]}}, token)

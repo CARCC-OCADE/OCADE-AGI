@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OCADE</string>
+    <string name="service_description">Lets OCADE carry out the tasks you send from ocade.in on this phone. While a task runs, the OCADE bubble is on screen and Stop ends it at once. OCADE does nothing when no task is running.</string>
+</resources>

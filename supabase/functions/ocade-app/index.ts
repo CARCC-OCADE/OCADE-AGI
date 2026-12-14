@@ -54,6 +54,36 @@ const TOOLS = [{
   ],
 }];
 
+const PHONE_SYSTEM = `You are OCADE, an AI agent controlling the user's phone through the OCADE bubble.
+Call read_screen first and after every action: it lists what is on screen with an index for each element.
+Prefer tap with an element index; use x and y only for things the list does not show.
+Use open_app to start apps by name. Never buy, pay, send messages or delete anything unless the goal says so.
+Call finish with a short summary when the goal is done, or fail if it cannot be done.`;
+
+const PHONE_TOOLS = [{
+  function_declarations: [
+    { name: "read_screen", description: "List the elements on screen, each with an index, its text and its position.",
+      parameters: { type: "object", properties: {} } },
+    { name: "tap", description: "Tap an element by its index from read_screen, or a point by x and y.",
+      parameters: { type: "object", properties: { index: { type: "number" }, x: { type: "number" }, y: { type: "number" } } } },
+    { name: "type_text", description: "Type text into the focused field, or into the field with this index.",
+      parameters: { type: "object", properties: { text: { type: "string" }, index: { type: "number" } }, required: ["text"] } },
+    { name: "swipe", description: "Scroll or swipe the screen: up, down, left or right.",
+      parameters: { type: "object", properties: { direction: { type: "string", enum: ["up", "down", "left", "right"] } }, required: ["direction"] } },
+    { name: "press", description: "Press a system button: back, home, recents or enter.",
+      parameters: { type: "object", properties: { key: { type: "string", enum: ["back", "home", "recents", "enter"] } }, required: ["key"] } },
+    { name: "open_app", description: "Open an installed app by its name, e.g. Settings, Chrome, Safari, Photos.",
+      parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } },
+    { name: "wait", description: "Wait a number of seconds (max 10).",
+      parameters: { type: "object", properties: { seconds: { type: "number" } }, required: ["seconds"] } },
+    { name: "finish", description: "Report the goal as done.",
+      parameters: { type: "object", properties: { summary: { type: "string" } }, required: ["summary"] } },
+    { name: "fail", description: "Report the goal as impossible.",
+      parameters: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] } },
+  ],
+}];
+const PHONES = new Set(["android", "ios"]);
+
 function reply(status: number, body: unknown, origin = ""): Response {
   const headers: Record<string, string> = { "Content-Type": "application/json", "Cache-Control": "no-store" };
   if (origin === ORIGIN) {
@@ -85,7 +115,7 @@ async function userFrom(request: Request): Promise<string | null> {
 async function deviceFrom(request: Request) {
   const token = bearer(request);
   if (!token.startsWith("ocd_")) return null;
-  const { data } = await db.from("ocade_app_devices").select("id,user_id").eq("token_hash", await sha256(token))
+  const { data } = await db.from("ocade_app_devices").select("id,user_id,platform").eq("token_hash", await sha256(token))
     .is("revoked_at", null).maybeSingle();
   if (data) await db.from("ocade_app_devices").update({ last_seen: new Date().toISOString() }).eq("id", data.id);
   return data;
@@ -219,13 +249,15 @@ async function deviceRoute(request: Request, route: string, body: Record<string,
     // CI is already bounded by its daily task cap, each task by the companion's step cap.
     const limit = device.user_id === await findCi() ? CI_DAILY_TASKS * MAX_TASK_STEPS : DAILY_CALLS;
     if (!(await spend(device.user_id, limit))) return reply(429, { error: "daily_limit" });
+    const phone = PHONES.has(String(device.platform).toLowerCase());
     const result = await gemini({
-      system_instruction: { parts: [{ text: SYSTEM }] }, contents: body.contents, tools: TOOLS,
+      system_instruction: { parts: [{ text: phone ? PHONE_SYSTEM : SYSTEM }] }, contents: body.contents, tools: phone ? PHONE_TOOLS : TOOLS,
       tool_config: { function_calling_config: { mode: "ANY" } }, generationConfig: { maxOutputTokens: 8192 },
     });
     // deno-lint-ignore no-explicit-any
     return reply(200, { content: (result as any).candidates?.[0]?.content ?? null });
   }
+  if (route === "status") return reply(200, { status: task.status, log: (task.log as unknown[]).length });
   if (route === "report") {
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (body.entry !== undefined) update.log = [...(task.log as unknown[]), body.entry].slice(-200);
@@ -240,17 +272,39 @@ async function deviceRoute(request: Request, route: string, body: Record<string,
   return reply(404, { error: "not_found" });
 }
 
+async function fromThisRepo(request: Request): Promise<boolean> {
+  try {
+    const { payload } = await jwtVerify(bearer(request), github, {
+      issuer: "https://token.actions.githubusercontent.com", audience: "ocade-app",
+    });
+    return payload.repository === REPO;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A browser sign-in for the CI accounts (1 to 8), as a one-time magic-link token: the cloud tests sign in
+ * through the real /app page, like a person following an email link.
+ */
+async function ciSession(request: Request, body: Record<string, unknown>) {
+  if (!(await fromThisRepo(request))) return reply(401, { error: "oidc_rejected" });
+  // Each parallel runner signs in its own accounts: a new magic link replaces the user's previous one.
+  const account = Math.trunc(Number(body.account));
+  if (!(account >= 1 && account <= 8)) return reply(400, { error: "bad_request" });
+  const email = account === 1 ? CI_EMAIL : `ci-runner-${account}@ocade.in`;
+  if (!(await db.rpc("ocade_app_user_id", { p_email: email })).data) {
+    const { error } = await db.auth.admin.createUser({ email, email_confirm: true });
+    if (error && !/already/i.test(error.message)) throw error;
+  }
+  const { data, error } = await db.auth.admin.generateLink({ type: "magiclink", email });
+  if (error) throw error;
+  return reply(200, { token_hash: data.properties.hashed_token });
+}
+
 /** GitHub Actions runners of this repository get a quota-limited CI user, device and task. */
 async function ci(request: Request, body: Record<string, unknown>) {
-  try {
-    await jwtVerify(bearer(request), github, {
-      issuer: "https://token.actions.githubusercontent.com", audience: "ocade-app",
-    }).then(({ payload }) => {
-      if (payload.repository !== REPO) throw new Error("repository");
-    });
-  } catch {
-    return reply(401, { error: "oidc_rejected" });
-  }
+  if (!(await fromThisRepo(request))) return reply(401, { error: "oidc_rejected" });
   const goal = String(body.goal ?? "").slice(0, 4000);
   if (!goal) return reply(400, { error: "bad_request" });
   let userId = await findCi();
@@ -297,7 +351,8 @@ Deno.serve(async (request) => {
     if (route === "pair") return await pair(body);
     if (route === "register") return await register(origin, body);
     if (route === "ci") return await ci(request, body);
-    if (["poll", "step", "report"].includes(route)) return await deviceRoute(request, route, body);
+    if (route === "ci-session") return await ciSession(request, body);
+    if (["poll", "step", "report", "status"].includes(route)) return await deviceRoute(request, route, body);
     return reply(404, { error: "not_found" }, origin);
   } catch (error) {
     console.log("ocade-app.error", route, error instanceof Error ? error.message.slice(0, 120) : "unknown");
