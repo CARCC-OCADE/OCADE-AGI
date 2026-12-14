@@ -17,11 +17,11 @@ from collections import deque
 from typing import Any, Dict, List, Optional, Tuple
 
 from tools.computer_use import cua_backend_driver as _driver
-from tools.computer_use.cua_backend_driver import CUA_DRIVER_BUNDLE_ID
 from ocade_cli.process_identity import release_process_group_once_empty, spawn_owned
 
 logger = logging.getLogger("tools.computer_use.cua_backend")
 
+CUA_DRIVER_BUNDLE_ID = "com.trycua.driver"  # the only identity TCC rows and the private daemon are keyed to
 # The only bundle identity the private daemon may launch through, and the teams that sign official
 # releases. Exact matches only: a suffixed identifier or other team is an impostor.
 _CUA_DRIVER_TEAM_IDS = ("4YEC26S9KF", "YCK386LBJ7")

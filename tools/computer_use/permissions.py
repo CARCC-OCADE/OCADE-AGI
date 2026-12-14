@@ -16,7 +16,7 @@ from typing import Any, Dict, Optional
 
 from ocade_cli._subprocess_compat import windows_hide_flags
 from tools.computer_use import cua_backend
-from tools.computer_use.cua_backend_driver import CUA_DRIVER_BUNDLE_ID
+from tools.computer_use.cua_backend_daemon import CUA_DRIVER_BUNDLE_ID
 
 _RUNTIME_PLATFORMS = frozenset({"darwin", "win32", "linux"})  # mirrors the toolset platform_gate
 _BOOLS = ("accessibility", "screen_recording", "screen_recording_capturable")
