@@ -72,7 +72,13 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(page.locator('.cue')).toBeHidden()
   const button = page.getByRole('button', { name: 'Continue with OCADE' })
   await button.focus()
+  await page.route('**/app', route => route.fulfill({ contentType: 'text/html', body: '<title>app</title>' }))
   await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/app$/)
+})
+
+test('launch notice still opens for the desktop updating link', async ({ page }) => {
+  await page.goto('/?desktop=updating')
   await expect(page.getByRole('dialog')).toHaveText(/OCADE is being updated\. We'll be live soon\./)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toBeHidden()

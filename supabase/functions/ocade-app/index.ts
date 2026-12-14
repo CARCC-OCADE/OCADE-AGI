@@ -9,7 +9,7 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 });
 const KEYS = ["GEMINI_API_KEY_PRIMARY", "GEMINI_API_KEY_SECONDARY", "GEMINI_API_KEY_TERTIARY"]
   .map((name) => Deno.env.get(name)).filter((key): key is string => Boolean(key));
-const MODELS = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-2.5-flash"].filter(Boolean))] as string[];
+const MODELS = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"].filter(Boolean))] as string[];
 const ORIGIN = "https://ocade.in";
 const REPO = "CARCC-OCADE/OCADE-AGI";
 const CI_EMAIL = "ci-runner@ocade.in";
@@ -100,8 +100,20 @@ async function spend(userId: string): Promise<boolean> {
   return true;
 }
 
-/** Tries each model, and each configured key in turn: 401/403/429/5xx move to the next key, 404 to the next model. */
+/** Retries a whole pass over models and keys, because Gemini overload (429/503) is usually seconds long. */
 async function gemini(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  let last = "";
+  for (const wait of [0, 3000, 8000]) {
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    const result = await geminiPass(body);
+    if (typeof result !== "string") return result;
+    last = result;
+  }
+  throw new Error(last);
+}
+
+/** Tries each model, and each configured key in turn: 401/403/429/5xx move to the next key, 404 to the next model. */
+async function geminiPass(body: Record<string, unknown>): Promise<Record<string, unknown> | string> {
   let last = "no provider key configured";
   for (const model of MODELS) {
     for (const key of KEYS) {
@@ -118,7 +130,7 @@ async function gemini(body: Record<string, unknown>): Promise<Record<string, unk
       if (![401, 403, 429].includes(response.status) && response.status < 500) throw new Error(last);
     }
   }
-  throw new Error(last);
+  return last;
 }
 
 function validContents(value: unknown): value is unknown[] {

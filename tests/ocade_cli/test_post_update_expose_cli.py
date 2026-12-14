@@ -519,17 +519,22 @@ class TestSymlinkSealedLaunchers:
         assert "ocade" in result["written"]
         assert os.readlink(link_dir / "ocade") == str(payload_bin / "ocade")
 
-    def test_never_touches_a_live_foreign_entry(self, payload, tmp_path):
+    def test_never_touches_a_real_file(self, payload):
         home, payload_bin = payload
         link_dir = home / ".local" / "bin"
         link_dir.mkdir(parents=True)
-        # A real file (pipx-style launcher)…
         (link_dir / "ocade").write_text("#!/bin/sh\n# pipx launcher\n", encoding="utf-8")
-        # …and a live symlink to a different tool.
+        result = _launchers._symlink_sealed_launchers(payload_bin)
+        assert (link_dir / "ocade").read_text(encoding="utf-8-sig") == "#!/bin/sh\n# pipx launcher\n"
+        assert sorted(result["written"]) == ["ocade-acp"]
+
+    def test_never_touches_a_live_foreign_symlink(self, payload, tmp_path):
+        home, payload_bin = payload
+        link_dir = home / ".local" / "bin"
+        link_dir.mkdir(parents=True)
         other = tmp_path / "other-tool"
         other.write_text("other\n", encoding="utf-8")
         (link_dir / "ocade").symlink_to(other)
         result = _launchers._symlink_sealed_launchers(payload_bin)
-        assert (link_dir / "ocade").read_text(encoding="utf-8-sig") == "#!/bin/sh\n# pipx launcher\n"
         assert os.readlink(link_dir / "ocade") == str(other)
         assert sorted(result["written"]) == ["ocade-acp"]

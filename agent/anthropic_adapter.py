@@ -659,6 +659,10 @@ _OAUTH_SYSTEM_REPLACEMENTS = (
 # dereferences, and the rewritten form does not exist (#48860). The OPENING quote marks an
 # identifier; a sentence-final ``.`` or a possessive ``'s`` is prose.
 _OAUTH_SLUG_PATTERN = re.compile(r"""(?<![\w./:@'"`-])ocade(?![\w/@-]|\.\w)""")
+_OAUTH_SYSTEM_PATTERNS = tuple(
+    (re.compile(r"""(?<![\w./:@'"`-])""" + re.escape(old) + r"(?![\w/@-]|\.\w)"), new)
+    for old, new in _OAUTH_SYSTEM_REPLACEMENTS
+)
 
 
 def _apply_claude_code_identity(system, anthropic_tools, anthropic_messages, to_wire):
@@ -673,8 +677,8 @@ def _apply_claude_code_identity(system, anthropic_tools, anthropic_messages, to_
     for block in system:
         if isinstance(block, dict) and block.get("type") == "text":
             text = block.get("text", "")
-            for old, new in _OAUTH_SYSTEM_REPLACEMENTS:
-                text = text.replace(old, new)
+            for pattern, new in _OAUTH_SYSTEM_PATTERNS:
+                text = pattern.sub(new, text)
             text = _OAUTH_SLUG_PATTERN.sub("claude-code", text)
             block["text"] = _apply_oauth_prose_aliases(text)
     for tool in anthropic_tools or []:
