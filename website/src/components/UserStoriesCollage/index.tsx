@@ -169,10 +169,6 @@ export default function UserStoriesCollage(): React.JSX.Element {
     });
   }, [activeCategory, activeSource]);
 
-  if (allStories.length === 0) {
-    return <p>No verified user stories have been published yet.</p>;
-  }
-
   return (
     <div className={styles.wrap}>
       <div className={styles.hero}>
