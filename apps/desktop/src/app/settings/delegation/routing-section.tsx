@@ -3,11 +3,11 @@ import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { DelegationRouting, ProfileScope } from '@/ocade'
 import { useI18n } from '@/i18n'
 import type { DelegationRoutingTranslations } from '@/i18n/types_delegation_routing'
 import { AlertTriangle, Check, GitFork, Plug, SlidersHorizontal } from '@/lib/icons'
 import { cn } from '@/lib/utils'
+import type { DelegationRouting, ProfileScope } from '@/ocade'
 import { $settingsRequestProfile } from '@/store/settings-scope'
 
 import { useOwnerCatalog } from '../delegation-model-provider-field'
@@ -167,7 +167,7 @@ function ModeOption({ routing, mode, selected, blocked, available, onChoose }: M
         'rounded-lg border transition-colors hover:transition-none',
         selected
           ? blocked
-            ? 'border-amber-500/50 bg-amber-500/5'
+            ? 'border-(--ui-yellow)/50 bg-(--ui-yellow)/5'
             : 'border-(--ui-stroke-secondary) bg-(--ui-bg-tertiary)'
           : 'border-(--ui-stroke-tertiary)',
         !selected && available && 'hover:bg-(--chrome-action-hover)'
@@ -229,11 +229,11 @@ function BlockedBanner({ message, action, scope }: { message: string; action?: R
 
   return (
     <div
-      className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2.5"
+      className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md border border-(--ui-yellow)/40 bg-(--ui-yellow)/10 px-3 py-2.5"
       data-slot="delegation-blocked"
       role="alert"
     >
-      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-300" />
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-(--ui-yellow)" />
       <div className="grid min-w-0 flex-1 basis-64 gap-0.5">
         <span className="text-[length:var(--conversation-text-font-size)] font-medium text-foreground">{message}</span>
         <span className="text-[length:var(--conversation-caption-font-size)] leading-(--conversation-caption-line-height) text-(--ui-text-secondary)">
