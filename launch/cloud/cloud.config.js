@@ -5,7 +5,7 @@ export default defineConfig({
   timeout: 30 * 60 * 1000,
   workers: 1,
   reporter: [['list']],
-  use: { baseURL: 'https://ocade.in', screenshot: 'only-on-failure', trace: 'off' },
+  use: { baseURL: 'https://ocade.in', actionTimeout: 60000, navigationTimeout: 60000, screenshot: 'only-on-failure', trace: 'off' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], browserName: 'chromium' } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], browserName: 'webkit' } }

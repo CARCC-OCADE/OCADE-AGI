@@ -98,7 +98,7 @@ test('signed in: chat, pair this computer, PC control, Remote PC, phone setup, v
 
     // Phone view: the phone menu, Remote PC driving the same computer, and phone setup.
     await tab(page, 'settings')
-    await page.locator('[name=view][value=phone]').check()
+    await page.locator('[name=view][value=phone]').click({ noWaitAfter: true })
     await expect(page.locator('body')).toHaveAttribute('data-device', 'phone', { timeout: 30000 })
     for (const name of ['chat', 'offline', 'remote', 'phone', 'settings'])
       await expect(page.locator(`[data-tab=${name}]`)).toBeVisible()
@@ -118,7 +118,7 @@ test('signed in: chat, pair this computer, PC control, Remote PC, phone setup, v
     await expect(page.locator('#phone .task-form button')).toBeDisabled()
 
     await tab(page, 'settings')
-    await page.locator('[name=view][value=auto]').check()
+    await page.locator('[name=view][value=auto]').click({ noWaitAfter: true })
     await expect(page.locator('[data-tab=computers]')).toBeVisible({ timeout: 30000 })
   } finally {
     serve.kill()
