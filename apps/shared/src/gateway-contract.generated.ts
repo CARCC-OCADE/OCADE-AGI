@@ -6071,9 +6071,10 @@ export interface SetupReadyPayload {
   finished_at: number
   [key: string]: unknown
 }
-/** Every ``_emit("error", …)`` site sets exactly ``message``. */
+/** Every ``_emit("error", …)`` site sets ``message``; ``code`` is set only where a client routes on it (agent init with no provider configured: ``provider_not_configured``). */
 export interface ErrorPayload {
   message: string
+  code?: string | null
 }
 /** ``tui_gateway/model_switch.py`` capability-refresh notice. */
 export interface NoticePayload {
