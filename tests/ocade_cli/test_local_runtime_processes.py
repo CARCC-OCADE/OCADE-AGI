@@ -140,6 +140,37 @@ def test_owner_exit_kills_router_tree_not_external(tmp_path, stop_mode, nested):
                 launcher.wait(timeout=10)
 
 
+def _assert_every_thread_suspended(pid):
+    """Read each thread's kernel suspend count (SuspendThread returns the previous one).
+
+    psutil.status() infers STOPPED from the scheduler's wait reason, which a never-started
+    CREATE_SUSPENDED thread does not always report (it reads 'running' on Windows arm64).
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    api = ctypes.WinDLL('kernel32', use_last_error=True)
+    api.OpenThread.restype = wintypes.HANDLE
+    api.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    api.SuspendThread.restype = wintypes.DWORD
+    api.SuspendThread.argtypes = [wintypes.HANDLE]
+    api.ResumeThread.restype = wintypes.DWORD
+    api.ResumeThread.argtypes = [wintypes.HANDLE]
+    api.CloseHandle.argtypes = [wintypes.HANDLE]
+    threads = psutil.Process(pid).threads()
+    assert threads
+    for thread in threads:
+        handle = api.OpenThread(0x0002, False, thread.id)  # THREAD_SUSPEND_RESUME
+        assert handle, ctypes.WinError(ctypes.get_last_error())
+        try:
+            previous = api.SuspendThread(handle)
+            assert previous != 0xFFFFFFFF, ctypes.WinError(ctypes.get_last_error())
+            api.ResumeThread(handle)
+            assert previous >= 1, f'thread {thread.id} of pid {pid} is not suspended'
+        finally:
+            api.CloseHandle(handle)
+
+
 @pytest.mark.platforms("windows")
 @pytest.mark.parametrize('failure', ['assign', 'resume', 'popen', 'configure'])
 def test_failed_setup_never_runs_child_and_releases_handles(tmp_path, monkeypatch, failure):
@@ -174,7 +205,7 @@ def test_failed_setup_never_runs_child_and_releases_handles(tmp_path, monkeypatc
 
     def assign(job, proc):
         children.append(proc)
-        assert psutil.Process(proc.pid).status() == psutil.STATUS_STOPPED
+        _assert_every_thread_suspended(proc.pid)
         assert not marker.exists()
         # Query the actual kernel object, not implementation source/constants.
         limits = processes._ExtendedLimits()
