@@ -48,6 +48,7 @@ import { usePageHeader } from "@/contexts/usePageHeader";
 import { cn, themedBody } from "@/lib/utils";
 import { errorMessage } from "@/lib/api-error";
 import { ProfileCreationReceipt, type CreationReceipt } from "./ProfileCreationReceipt";
+import { PAGE_ROOT } from "@/lib/page-chrome";
 
 
 /** Braille unicode spinner (`unicode-animations`); static first frame when reduced motion is preferred. */
@@ -803,7 +804,7 @@ export default function ProfilesPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={PAGE_ROOT}>
       <Toast toast={toast} />
       <ProfileCreationReceipt receipt={creationReceipt} onDismiss={() => setCreationReceipt(null)} />
 
@@ -1000,7 +1001,7 @@ export default function ProfilesPage() {
 
       {/* Active profile banner */}
       {activeInfo && (
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-xs">
             <span className="flex items-center gap-2 text-muted-foreground">
               <Check className="h-3.5 w-3.5 text-success" />
@@ -1033,7 +1034,7 @@ export default function ProfilesPage() {
         </H2>
 
         {profiles.length === 0 && (
-          <Card>
+          <Card className="glass-surface">
             <CardContent className="py-8 text-center text-sm text-muted-foreground">
               {t.profiles.noProfiles}
             </CardContent>

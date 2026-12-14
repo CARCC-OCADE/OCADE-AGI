@@ -43,6 +43,7 @@ import { cn, themedBody } from "@/lib/utils";
 import { errorMessage } from "@/lib/api-error";
 import { RelayLinkPanel } from "./ChannelsRelayLink";
 import { AvailablePlatforms } from "./ChannelsCatalog";
+import { PAGE_ROOT } from "@/lib/page-chrome";
 
 // State → badge mapping. The backend emits a small, fixed vocabulary plus
 // whatever the live gateway runtime reports (connected/disconnected/fatal).
@@ -405,7 +406,7 @@ export default function ChannelsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={PAGE_ROOT}>
       <Toast toast={toast} />
 
       {/* Restart banner */}
@@ -1026,7 +1027,7 @@ export function WhatsAppOnboardingPanel({
   const pairingBusy = ["starting", "waiting", "applying"].includes(phase);
 
   return (
-    <div className="rounded-sm border border-border bg-background/35 p-4">
+    <div className="glass-surface p-4">
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -1425,7 +1426,7 @@ function TelegramOnboardingPanel({
   );
 
   return (
-    <div className="rounded-sm border border-border bg-background/35 p-4">
+    <div className="glass-surface p-4">
       <div className="grid gap-1">
         <span className="font-mondwest text-sm text-foreground">
           Choose how to connect your Telegram bot

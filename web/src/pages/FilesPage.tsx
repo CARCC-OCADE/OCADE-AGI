@@ -39,6 +39,8 @@ import { api } from "@/lib/api";
 import type { ManagedFileEntry, ManagedFilesResponse } from "@/lib/api";
 import { PluginSlot } from "@/plugins";
 import { errorMessage } from "@/lib/api-error";
+import { PAGE_ROOT } from "@/lib/page-chrome";
+import { cn } from "@/lib/utils";
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -264,7 +266,7 @@ export default function FilesPage() {
   };
 
   return (
-    <div className="flex min-w-0 max-w-full flex-col gap-4">
+    <div className={cn(PAGE_ROOT, "max-w-full")}>
       <Toast toast={toast} />
       <PluginSlot name="files:top" />
       <input

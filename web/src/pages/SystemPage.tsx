@@ -74,6 +74,7 @@ import type {
   GatewayMigratePlan,
 } from "@/lib/api";
 import { apiErrorFromResponse, errorMessage } from "@/lib/api-error";
+import { PAGE_ROOT } from "@/lib/page-chrome";
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -165,7 +166,7 @@ function ActionLogViewer({
   }, [action, onComplete]);
 
   return (
-    <Card>
+    <Card className="glass-surface">
       <CardContent className="py-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
@@ -763,7 +764,7 @@ export default function SystemPage() {
     : HOOK_EVENTS_FALLBACK;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className={PAGE_ROOT}>
       <Toast toast={toast} />
       <input
         ref={importUploadInputRef}
@@ -955,7 +956,7 @@ export default function SystemPage() {
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
           <Server className="h-4 w-4" /> Host
         </H2>
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="py-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-3 gap-x-6 text-sm">
               <div>
@@ -1087,7 +1088,7 @@ export default function SystemPage() {
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
           <Globe className="h-4 w-4" /> Nous Portal
         </H2>
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="flex flex-col gap-3 py-4">
             <div className="flex items-center gap-3">
               <Badge tone={portal?.logged_in ? "success" : "secondary"}>
@@ -1134,7 +1135,7 @@ export default function SystemPage() {
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
           <Sparkles className="h-4 w-4" /> Skill curator
         </H2>
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="flex items-center justify-between py-4">
             <div className="flex items-center gap-3">
               <Badge tone={curator?.paused ? "warning" : curator?.enabled ? "success" : "secondary"}>
@@ -1167,7 +1168,7 @@ export default function SystemPage() {
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
           <Power className="h-4 w-4" /> Gateway
         </H2>
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="flex items-center justify-between py-4">
             <div className="flex items-center gap-3">
               <Badge tone={gatewayRunning ? "success" : "secondary"}>
@@ -1230,7 +1231,7 @@ export default function SystemPage() {
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
           <KeyRound className="h-4 w-4" /> Credential pool
         </H2>
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="flex flex-col gap-4 py-4">
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
               <div className="grid gap-2">
@@ -1283,7 +1284,7 @@ export default function SystemPage() {
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
           <Activity className="h-4 w-4" /> Operations
         </H2>
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="flex flex-wrap gap-2 py-4">
             <Button size="sm" ghost prefix={<Terminal className="h-3.5 w-3.5" />} onClick={() => setConsoleOpen(true)}>
               Open console
@@ -1309,7 +1310,7 @@ export default function SystemPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="flex flex-col gap-4 py-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
               <div className="grid min-w-0 flex-1 gap-2">
@@ -1428,7 +1429,7 @@ export default function SystemPage() {
         {/* Debug share — uploads the allowlisted public summary, returns shareable
             links. Separated from the buttons above because its output is
             persistent, copyable URLs, not a fire-and-forget log tail. */}
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="flex flex-col gap-3 py-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-2">
@@ -1533,7 +1534,7 @@ export default function SystemPage() {
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
           <Database className="h-4 w-4" /> Checkpoints
         </H2>
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="flex items-center justify-between py-4">
             <span className="text-sm text-muted-foreground">
               {checkpoints?.sessions.length ?? 0} session(s) ·{" "}
@@ -1557,7 +1558,7 @@ export default function SystemPage() {
           </Button>
         </div>
         {(!hooks || hooks.hooks.length === 0) && (
-          <Card>
+          <Card className="glass-surface">
             <CardContent className="py-6 text-center text-sm text-muted-foreground">
               No shell hooks configured.
             </CardContent>
@@ -1614,7 +1615,7 @@ function MemorySection({
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
           <Brain className="h-4 w-4" /> Memory
         </H2>
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="flex flex-col gap-4 py-4">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span>
