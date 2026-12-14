@@ -35,7 +35,7 @@
 
 /* Running but no heartbeat: amber crawl — still claimed, health unknown. */
 .kanban-arc--stale {
-  --kanban-tone: #fbbf24;
+  --kanban-tone: var(--ui-warning);
   animation-duration: 6s;
 }
 

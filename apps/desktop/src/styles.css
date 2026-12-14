@@ -240,6 +240,10 @@
     --ui-red: #cf2d56;
     --ui-orange: #db704b;
     --ui-yellow: #c08532;
+    /* Warning as TEXT: --ui-yellow is 3.2:1 on light chrome, so text uses this (>=4.5:1 on every light
+       surface). Fills and graphics keep --ui-yellow. The portal shell bridges this name to its own
+       --portal-status-warning (tokens/bridge.css). */
+    --ui-warning: #8a5a00;
     --ui-green: #1f8a65;
     --ui-cyan: #4c7f8c;
     --ui-blue: #0053fd;
@@ -608,6 +612,7 @@
 
     /* Dark-only accent palette overrides. */
     --ui-red: #e75e78;
+    --ui-warning: #f2b84b;
     --ui-green: #55a583;
     --ui-cyan: #6f9ba6;
     --ui-diff-add-foreground: color-mix(in srgb, var(--ui-green) 62%, #fff);

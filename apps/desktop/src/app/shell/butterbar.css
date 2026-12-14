@@ -43,6 +43,8 @@
 
 [data-slot='butterbar'][data-tone='warn'] {
   --bb-tint: var(--ui-yellow);
+  /* The fill keeps the yellow tint; the text is the contrast-safe warning ink. */
+  --bb-fg: var(--ui-warning);
 }
 
 [data-slot='butterbar'][data-tone='danger'] {

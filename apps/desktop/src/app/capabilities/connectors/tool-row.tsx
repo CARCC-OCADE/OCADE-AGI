@@ -18,7 +18,7 @@ const MAX_ROW_HINTS = 2
 const TONE_CLASS = {
   danger: 'text-(--ui-red)',
   neutral: 'text-(--ui-text-secondary)',
-  notice: 'text-(--ui-yellow)',
+  notice: 'text-(--ui-warning)',
   unknown: 'text-(--ui-purple)'
 } satisfies Record<VocabularyTone, string>
 
