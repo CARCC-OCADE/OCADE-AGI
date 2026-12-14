@@ -49,7 +49,7 @@ import {
   isEventsFeedMessage,
   shouldRetryEventsClose
 } from '@/lib/events-reconnect'
-import { credentialWarning, sidecarErrorMessage } from '@/lib/chat-sidebar-banner'
+import { credentialWarning, PROVIDER_NOT_CONFIGURED_MESSAGE, sidecarErrorMessage } from '@/lib/chat-sidebar-banner'
 import { titleFromSessionInfoPayload } from '@/lib/chat-title'
 
 import { cn } from '@/lib/utils'
@@ -158,6 +158,9 @@ export function ChatSidebar({
   const [info, setInfo] = useState<SessionInfo>({})
   const [modelOpen, setModelOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Agent init failed for want of a provider key (sidecar `error` with code
+  // provider_not_configured). Cleared with the rest of the scope's state.
+  const [providerSetupNeeded, setProviderSetupNeeded] = useState(false)
   // Runtime model identity of the PTY chat session, from its `session.info`
   // broadcasts over the events feed. This is the model actually answering —
   // when a provider fallback replaces the configured primary mid-turn
@@ -234,6 +237,7 @@ export function ChatSidebar({
       if (cancelled) return
       setInfo({})
       setError(null)
+      setProviderSetupNeeded(false)
     })
     const offState = gw.onState(setState)
 
@@ -247,6 +251,14 @@ export function ChatSidebar({
     })
 
     const offError = gw.on('error', ev => {
+      // Not a sidecar fault: the agent never built because no provider has
+      // credentials. Surface the add-key path, not a reconnect banner.
+      if (ev.payload?.code === 'provider_not_configured') {
+        setProviderSetupNeeded(true)
+
+        return
+      }
+
       const message = ev.payload?.message
 
       if (message) {
@@ -536,7 +548,8 @@ export function ChatSidebar({
   // events feed still connecting).
   const modelName = runtimeModel || effectiveModel || info.model || '—'
   const modelLabel = modelName.split('/').slice(-1)[0] ?? '—'
-  const credential = credentialWarning(info.credential_warning)
+  const credential = credentialWarning(info.credential_warning) ??
+    (providerSetupNeeded ? { provider: null, message: PROVIDER_NOT_CONFIGURED_MESSAGE } : null)
   const banner = error ?? credential?.message ?? null
   const showReload = isEventsAuthRejectionMessage(error)
 
