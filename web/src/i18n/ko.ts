@@ -146,6 +146,7 @@ export const ko: Translations = {
     searchPlaceholder: "메시지 내용 검색...",
     noSessions: "아직 세션이 없습니다",
     noSessionsInFilter: "이 필터에 세션이 없습니다",
+    searchChats: "대화 검색",
     noMatch: "검색과 일치하는 세션이 없습니다",
     startConversation: "대화를 시작하면 여기에 표시됩니다",
     noMessages: "메시지가 없습니다",

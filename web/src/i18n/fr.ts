@@ -146,6 +146,7 @@ export const fr: Translations = {
     searchPlaceholder: "Rechercher dans les messages...",
     noSessions: "Aucune session pour l'instant",
     noSessionsInFilter: "Aucune session dans ce filtre",
+    searchChats: "Rechercher des conversations",
     noMatch: "Aucune session ne correspond à votre recherche",
     startConversation: "Démarrez une conversation pour la voir ici",
     noMessages: "Aucun message",

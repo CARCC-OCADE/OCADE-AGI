@@ -146,6 +146,7 @@ export const hu: Translations = {
     searchPlaceholder: "Keresés üzenettartalomban...",
     noSessions: "Még nincsenek munkamenetek",
     noSessionsInFilter: "Nincs munkamenet ebben a szűrőben",
+    searchChats: "Beszélgetések keresése",
     noMatch: "Nincs a keresésnek megfelelő munkamenet",
     startConversation: "Indítson egy beszélgetést, hogy itt megjelenjen",
     noMessages: "Nincsenek üzenetek",

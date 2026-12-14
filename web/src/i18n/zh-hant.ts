@@ -146,6 +146,7 @@ export const zhHant: Translations = {
     searchPlaceholder: "搜尋訊息內容...",
     noSessions: "尚無工作階段",
     noSessionsInFilter: "此篩選條件下沒有工作階段",
+    searchChats: "搜尋對話",
     noMatch: "沒有符合的工作階段",
     startConversation: "開始對話後將顯示於此",
     noMessages: "尚無訊息",

@@ -146,6 +146,7 @@ export const ru: Translations = {
     searchPlaceholder: "Поиск по содержимому сообщений...",
     noSessions: "Сессий пока нет",
     noSessionsInFilter: "В этом фильтре нет сессий",
+    searchChats: "Поиск разговоров",
     noMatch: "Нет сессий, соответствующих запросу",
     startConversation: "Начните разговор, чтобы увидеть его здесь",
     noMessages: "Нет сообщений",

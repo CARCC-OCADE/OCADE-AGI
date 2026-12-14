@@ -145,6 +145,7 @@ export const zh: Translations = {
     searchPlaceholder: "搜索消息内容...",
     noSessions: "暂无会话",
     noSessionsInFilter: "此筛选条件下暂无会话",
+    searchChats: "搜索对话",
     noMatch: "没有匹配的会话",
     startConversation: "开始对话后将显示在此处",
     noMessages: "暂无消息",

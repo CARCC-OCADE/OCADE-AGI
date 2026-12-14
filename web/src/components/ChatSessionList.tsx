@@ -82,6 +82,8 @@ export function ChatSessionList({
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Client-side title filter over the fetched page (no extra API call).
+  const [query, setQuery] = useState("");
   // Bumped to force a refetch (after switching, on Refresh, on mount).
   const [reloadNonce, setReloadNonce] = useState(0);
 
@@ -206,9 +208,22 @@ export function ChatSessionList({
         </div>
       );
     }
+    const needle = query.trim().toLowerCase();
+    const matches = needle
+      ? sessions.filter((s) =>
+          rowLabel(s, t.sessions.untitledSession).toLowerCase().includes(needle),
+        )
+      : sessions;
+    if (matches.length === 0) {
+      return (
+        <div className="px-2 py-6 text-center text-xs text-text-secondary">
+          {t.sessions.noMatch}
+        </div>
+      );
+    }
     return (
       <div className="flex flex-col gap-0.5">
-        {sessions.map((s) => {
+        {matches.map((s) => {
           const isActive = s.id === activeSessionId;
           return (
             <ListItem
@@ -246,7 +261,7 @@ export function ChatSessionList({
         })}
       </div>
     );
-  }, [activeSessionId, error, loading, pick, reload, sessions, t]);
+  }, [activeSessionId, error, loading, pick, query, reload, sessions, t]);
 
   return (
     <aside
@@ -288,6 +303,15 @@ export function ChatSessionList({
       >
         {t.sessions.newChat}
       </Button>
+
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={t.sessions.searchChats}
+        aria-label={t.sessions.searchChats}
+        className="mx-2 mb-2 rounded border border-current/20 bg-transparent px-2 py-1 text-xs text-foreground placeholder:text-text-tertiary focus:outline-none focus:border-current/50"
+      />
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-1">
         {content}

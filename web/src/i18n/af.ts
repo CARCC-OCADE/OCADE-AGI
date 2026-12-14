@@ -146,6 +146,7 @@ export const af: Translations = {
     searchPlaceholder: "Soek boodskap-inhoud...",
     noSessions: "Nog geen sessies nie",
     noSessionsInFilter: "Geen sessies in hierdie filter nie",
+    searchChats: "Soek gesprekke",
     noMatch: "Geen sessies stem ooreen met jou soektog nie",
     startConversation: "Begin 'n gesprek om dit hier te sien",
     noMessages: "Geen boodskappe",

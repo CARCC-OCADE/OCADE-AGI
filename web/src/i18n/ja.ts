@@ -146,6 +146,7 @@ export const ja: Translations = {
     searchPlaceholder: "メッセージ内容を検索...",
     noSessions: "まだセッションがありません",
     noSessionsInFilter: "このフィルターにセッションはありません",
+    searchChats: "会話を検索",
     noMatch: "検索条件に一致するセッションはありません",
     startConversation: "会話を開始するとここに表示されます",
     noMessages: "メッセージがありません",

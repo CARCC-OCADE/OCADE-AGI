@@ -218,6 +218,7 @@ export interface Translations {
     searchPlaceholder: string;
     noSessions: string;
     noSessionsInFilter: string;
+    searchChats: string;
     noMatch: string;
     startConversation: string;
     noMessages: string;

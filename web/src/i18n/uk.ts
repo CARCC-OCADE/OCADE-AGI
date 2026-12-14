@@ -146,6 +146,7 @@ export const uk: Translations = {
     searchPlaceholder: "Пошук у вмісті повідомлень...",
     noSessions: "Поки немає сесій",
     noSessionsInFilter: "У цьому фільтрі немає сесій",
+    searchChats: "Пошук розмов",
     noMatch: "Жодна сесія не відповідає вашому пошуку",
     startConversation: "Почніть розмову, щоб побачити її тут",
     noMessages: "Немає повідомлень",

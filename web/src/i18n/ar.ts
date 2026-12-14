@@ -142,6 +142,7 @@ export const ar = defineLocale({
     sourceFilter: "مصدر الجلسة",
     anySource: "أي مصدر",
     noSessionsInFilter: "لا توجد جلسات في هذا الفلتر",
+    searchChats: "ابحث في المحادثات",
     searchPlaceholder: "بحث في محتوى الرسائل...",
         noSessions: "لا توجد جلسات حتى الآن",
     noMatch: "لا توجد جلسات تطابق بحثك",
