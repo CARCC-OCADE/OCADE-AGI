@@ -230,6 +230,9 @@ def test_slash_worker_close_reaps_zombie_and_closes_fds(monkeypatch):
             raise subprocess.TimeoutExpired(cmd="x", timeout=timeout)
 
     monkeypatch.setattr(server.os, "killpg", lambda pgid, sig: group_signals.append((pgid, sig)), raising=False)
+    # The faked killpg probe says the group exists; its member survives too (424242 is not a real
+    # process, so the psutil member scan would otherwise call it a zombie-only group).
+    monkeypatch.setattr(process_identity, "_group_has_live_member", lambda pgid: True)
     monkeypatch.setattr(process_identity, "release_process_groups", lambda pgids: pytest.fail("a live group was released"))
     worker = object.__new__(server._SlashWorker)
     worker.proc = FakeProc()

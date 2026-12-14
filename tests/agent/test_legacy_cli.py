@@ -1,4 +1,4 @@
-"""The packaged ``ocade`` console script honours argv (#54648).
+"""The packaged ``ocade-legacy`` console script honours argv (#54648).
 
 A console script calls its target with no arguments; these tests go through the
 target named in pyproject ``[project.scripts]`` exactly the way pip's wrapper does.
@@ -18,7 +18,7 @@ import run_agent
 
 def _run_console_script(monkeypatch, *argv: str):
     pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
-    module, func = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["scripts"]["ocade"].split(":")
+    module, func = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["scripts"]["ocade-legacy"].split(":")
     monkeypatch.setattr(sys, "argv", ["ocade", *argv])
     try:
         return getattr(importlib.import_module(module), func)()

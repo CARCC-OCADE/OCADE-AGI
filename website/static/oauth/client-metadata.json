@@ -1,5 +1,5 @@
 {
-  "client_id": "https://carcc.github.io/ocade-agent/docs/oauth/client-metadata.json",
+  "client_id": "https://ocade.in/docs/oauth/client-metadata.json",
   "client_name": "OCADE",
   "client_uri": "https://ocade.in",
   "application_type": "native",
