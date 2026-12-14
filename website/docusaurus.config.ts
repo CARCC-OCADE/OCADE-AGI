@@ -18,7 +18,7 @@ const config: Config = {
 
 
 
-  url: 'https://ocade.carcc.com',
+  url: 'https://ocade.in',
 
   baseUrl: '/docs/',
 
@@ -357,7 +357,7 @@ const config: Config = {
 
         {
 
-          href: 'https://ocade.carcc.com/marketplace',
+          href: 'https://ocade.in/marketplace',
 
           label: 'Marketplace',
 
@@ -367,7 +367,7 @@ const config: Config = {
 
         {
 
-          href: 'https://ocade.carcc.com/',
+          href: 'https://ocade.in/',
 
           label: 'Download',
 
@@ -385,7 +385,7 @@ const config: Config = {
 
         {
 
-          href: 'https://ocade.carcc.com',
+          href: 'https://ocade.in',
 
           label: 'Home',
 
@@ -441,9 +441,9 @@ const config: Config = {
 
           items: [
 
-            { label: 'Desktop Download', href: 'https://ocade.carcc.com/' },
+            { label: 'Desktop Download', href: 'https://ocade.in/' },
 
-            { label: 'Compare OCADE', href: 'https://ocade.carcc.com/compare' },
+            { label: 'Compare OCADE', href: 'https://ocade.in/compare' },
 
 
           ],
