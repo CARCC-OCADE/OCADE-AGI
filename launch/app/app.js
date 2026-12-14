@@ -173,9 +173,11 @@ $('#sign-out').onclick = async () => {
   location.href = '/'
 }
 let timer
-const next = new URLSearchParams(location.search).get('next')
+// Only known same-site pages may be returned to after sign-in.
+const RETURN_TO = { '/admin': '/admin', '/ocade-jarvis': '/ocade-jarvis' }
+const next = RETURN_TO[new URLSearchParams(location.search).get('next')]
 function enter(s) {
-  if (next && /^\/(?!\/)/.test(next) && !next.startsWith('/app')) return location.replace(next)
+  if (next) return location.replace(next)
   session = s
   $('#login').hidden = true
   $('#app').hidden = false
