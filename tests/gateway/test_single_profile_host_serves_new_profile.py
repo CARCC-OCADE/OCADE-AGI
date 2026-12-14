@@ -60,21 +60,41 @@ def _mkprofile(home, name):
 
 @pytest.mark.platforms("linux")
 @pytest.mark.asyncio
-async def test_profile_created_after_a_single_profile_boot_is_served_without_a_restart(standalone_host):
+async def test_profile_created_after_a_single_profile_boot_is_served_without_a_restart(standalone_host, monkeypatch):
     """End to end through the creator's real signal: the control socket's ``rescan-profiles`` verb."""
     from gateway import control_socket
     from gateway.run_bootstrap import _start_gateway_start_control_socket
 
     runner, home, restarts = standalone_host
+    # A control-socket reply can be pending while the original reconciliation
+    # finishes. Observe that request rather than issuing another rescan, which
+    # would lose the first request's added/removed lists.
+    reconcile = runner.reconcile_served_profiles
+    completed = asyncio.Queue()
+
+    async def observe(**kwargs):
+        result = await reconcile(**kwargs)
+        completed.put_nowait(result)
+        return result
+
+    monkeypatch.setattr(runner, "reconcile_served_profiles", observe)
+
+    async def rescan():
+        reply = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
+        result = await asyncio.wait_for(completed.get(), timeout=30)
+        if reply.get("pending"):
+            return {"multiplex": runner.config.multiplex_profiles, **result}
+        return reply
+
     server = await _start_gateway_start_control_socket(runner)
     assert server is not None
     try:
-        answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
+        answer = await rescan()
         assert answer["multiplex"] is False and not is_multiplex_active()
 
         bot = _mkprofile(home, "daily-news-bot")
         (bot / ".env").write_text("OPENAI_API_KEY=bot-own-key\n", encoding="utf-8")
-        answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
+        answer = await rescan()
         assert answer["multiplex"] is True
         assert answer["added"] == ["daily-news-bot"]
         assert answer["served_profiles"] == ["default", "daily-news-bot"]
@@ -100,7 +120,7 @@ async def test_profile_created_after_a_single_profile_boot_is_served_without_a_r
 
         # Deleting it again unserves it in place; the host keeps running.
         shutil.rmtree(bot)
-        answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
+        answer = await rescan()
         assert answer["removed"] == ["daily-news-bot"] and answer["served_profiles"] == ["default"]
         assert restarts == []
     finally:

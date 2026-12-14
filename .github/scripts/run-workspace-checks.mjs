@@ -86,7 +86,12 @@ async function main() {
   const shardIdx = argv.indexOf('--shard')
   // --shard i/n runs every n-th unit, so parallel CI jobs split the checks between them.
   const [shard, shards] = shardIdx === -1 ? [1, 1] : argv[shardIdx + 1].split('/').map(Number)
-  const units = discoverUnits().filter((_, i) => i % shards === shard - 1)
+  const all = discoverUnits()
+  const separateUi = argv.includes('--separate-desktop-ui')
+  /** @param {{pkg: string, script: string}} unit */
+  const isUi = (unit) => unit.pkg === 'apps/desktop' && unit.script === 'check:test:ui'
+  if (separateUi && !all.some(isUi)) throw new Error('Desktop UI check missing from the workspace')
+  const units = all.filter((unit, i) => i % shards === shard - 1 && !(separateUi && isUi(unit)))
 
   if (units.length === 0) {
     console.error(

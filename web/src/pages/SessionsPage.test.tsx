@@ -148,8 +148,8 @@ describe("SessionsPage per-row profile routing (#99387)", () => {
     expect(apiMocks.renameSession).toHaveBeenCalledWith("sid-guanli", "Renamed", "guanli");
 
     await act(async () => click(button("Delete session")));
-    await waitFor(() => Boolean(document.querySelector('[role="alertdialog"]')));
-    const confirm = Array.from(document.querySelectorAll('[role="alertdialog"] button')).find(
+    await waitFor(() => Boolean(document.querySelector('[role="dialog"]')));
+    const confirm = Array.from(document.querySelectorAll('[role="dialog"] button')).find(
       (b) => b.textContent?.trim() === "Delete",
     );
     await act(async () => click(confirm ?? null));
@@ -180,8 +180,8 @@ describe("SessionsPage per-row profile routing (#99387)", () => {
     await waitFor(() => document.body.textContent?.includes("Search hit") === true);
 
     await act(async () => click(button("Delete session")));
-    await waitFor(() => Boolean(document.querySelector('[role="alertdialog"]')));
-    const confirm = Array.from(document.querySelectorAll('[role="alertdialog"] button')).find(
+    await waitFor(() => Boolean(document.querySelector('[role="dialog"]')));
+    const confirm = Array.from(document.querySelectorAll('[role="dialog"] button')).find(
       (b) => b.textContent?.trim() === "Delete",
     );
     await act(async () => click(confirm ?? null));

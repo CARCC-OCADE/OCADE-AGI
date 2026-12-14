@@ -218,24 +218,15 @@ def test_commit_icons_are_red_and_print_only_the_actual_seven_digit_prefix(gener
         (2, 6, 10, 18, 31, 2, 2), (31, 16, 16, 30, 1, 1, 30),
         (14, 16, 16, 30, 17, 17, 14),
     )
-    # The portrait renders in front of the badge (her hair crosses its lower rows), so a
-    # cell is only judged where the stable icon shows no art at that spot; every glyph
-    # must still be identified by a majority of its uncovered cells.
+    # The stamp sits above the mark. Every bitmap cell must be readable.
     for name in ("icon.png", "icon-dark.png"):
         image = Image.open(first / "apps/desktop/assets" / name).convert("RGB")
-        unbadged = Image.open(stable / "apps/desktop/assets" / name).convert("RGB")
-        art = (0, 0, 0) if name == "icon.png" else (255, 255, 255)
         for digit, rows in enumerate(expected):
-            judged = 0
             for y, row in enumerate(rows):
                 for x in range(5):
                     point = (gx + (digit * 6 + x) * 16 + 8, gy + y * 16 + 8)
-                    if unbadged.getpixel(point) == art:
-                        continue
-                    judged += 1
                     pixel = image.getpixel(point)
                     assert (min(pixel) > 240) == bool(row & (1 << (4 - x))), (name, digit, x, y)
-            assert judged >= 18, (name, digit, judged)
     assert_unbranded_outputs(stable, first)
 
 
@@ -281,10 +272,8 @@ def manifest_fills(package):
 
 
 def test_layered_macos_icon_mono_layer_and_flavor_stays_in_the_fill(generate, monkeypatch):
-    """macOS 26 masks the layers itself. The girl is dragged past the plate edge
-    so the mask crops her (no gap below), the mono layer is one image of two
-    materials — near-black frosted ink and white — so nothing stacks, and build
-    flavors recolour the fill in icon.json only; the layers never change."""
+    """The mark has the same silhouette in both themes. The mono layer
+    uses the white material over that whole silhouette, independent of flavor."""
     module = load_generator(monkeypatch)
     stable = generate("v1.2.3") / "apps/desktop/assets" / LAYERED_ICON
     canary = generate("canary.20260911T010203Z-v1.2.3") / "apps/desktop/assets" / LAYERED_ICON
@@ -297,17 +286,15 @@ def test_layered_macos_icon_mono_layer_and_flavor_stays_in_the_fill(generate, mo
         bottom_row = layer.crop((0, canvas - 1, canvas, canvas)).getchannel("A").getbbox()
         assert bottom_row is not None, f"{name}: the girl must reach the plate edge"
     mono = Image.open(stable / "Assets" / "mono.png").convert("RGBA")
-    ink_tone = round(module.MONO_INK[0] * 255)
-    tones = {px[0] for px in mono.getdata() if px[3] > 127}
-    assert tones == {ink_tone, 255}, tones
-    light_art = Image.open(stable / "Assets" / "art-light.png").convert("RGBA")
-    dark_art = Image.open(stable / "Assets" / "art-dark.png").convert("RGBA")
-    for x, y in ((canvas // 2, canvas // 2), (canvas // 3, canvas // 3), (2 * canvas // 3, canvas // 2)):
-        px = mono.getpixel((x, y))
-        if dark_art.getpixel((x, y))[3] > 200:      # the girl's white parts stay white and opaque
-            assert px[:3] == (255, 255, 255) and px[3] == 255, (x, y, px)
-        elif light_art.getpixel((x, y))[3] > 200:   # her black parts become the frosted ink
-            assert px[0] == ink_tone and abs(px[3] - round(module.MONO_INK[1] * 255)) <= 1, (x, y, px)
+    light = Image.open(stable / "Assets" / "art-light.png").convert("RGBA")
+    dark = Image.open(stable / "Assets" / "art-dark.png").convert("RGBA")
+    mask = light.getchannel("A")
+    assert mask.tobytes() == dark.getchannel("A").tobytes()
+    assert mask.getextrema() == (0, 255)
+    assert light.getchannel("R").getextrema()[1] == 0
+    assert dark.getchannel("R").getextrema()[1] == 255
+    assert mono.getchannel("A").tobytes() == mask.point(lambda v: v if v > 127 else 0).tobytes()
+    assert {px[:3] for px in mono.getdata() if px[3]} == {(255, 255, 255)}
 
     for name in ("art-light.png", "art-dark.png", "mono.png"):
         assert (stable / "Assets" / name).read_bytes() == (canary / "Assets" / name).read_bytes(), name
@@ -380,13 +367,13 @@ def test_msix_logos_resolve_every_slot_windows_draws(generate, monkeypatch):
     # Microsoft's own table: 150 @ 125% is 188, not 187.
     assert module.appx_scaled(150, 125) == 188 and module.appx_scaled(44, 400) == 176
     assert {48, 256} <= set(module.APPX_TARGET_SIZES)  # taskbar @200% and the largest Start pin
-    light_plate = Image.open(appx / "Square44x44Logo.png").convert("RGBA").getpixel((2, 22))[:3]
+    light_plate = Image.open(appx / "Square44x44Logo.png").convert("RGBA").getpixel((22, 22))[:3]
     for size in module.APPX_TARGET_SIZES:
         plain = Image.open(appx / f"Square44x44Logo.targetsize-{size}.png").convert("RGBA")
         dark = Image.open(appx / f"Square44x44Logo.targetsize-{size}_altform-unplated.png").convert("RGBA")
         light = Image.open(appx / f"Square44x44Logo.targetsize-{size}_altform-lightunplated.png").convert("RGBA")
         assert plain.size == dark.size == light.size == (size, size)
-        edge = (max(1, size // 24), size // 2)  # on the plate, left of the girl
+        edge = (size // 2, size // 2)  # exposed plate inside the ring
         assert light.getpixel(edge)[:3] == plain.getpixel(edge)[:3] == light_plate == (255, 255, 255), size
         dark_plate = dark.getpixel(edge)
         assert dark_plate[3] == 255 and max(dark_plate[:3]) < 60, (size, dark_plate)

@@ -11,19 +11,12 @@ on:
 
 jobs:
   check:
-    # One 16-core job replaces a 14-leg matrix (32 cores measured only 4%
-    # faster, 8 cores 64% slower). The matrix spread about 612s of check
-    # payload over 4-core runners. It paid about 371s of repeated setup to do
-    # it: 14 checkouts, 14 node installs, 14 node_modules restores.
-    #
-    # One larger runner installs one time. vitest, tsc and eslint each size
-    # their own worker pool from the core count.
-    # Free public-repo runners have 4 vCPU: three shards run the check units side by side.
-    name: JS & TS checks (${{ matrix.shard }}/3)
+    # Split the long desktop UI project itself across four hosted runners.
+    name: JS & TS checks (${{ matrix.shard }})
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, ui-1, ui-2, ui-3, ui-4]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -142,7 +135,14 @@ jobs:
       # not an empty run, because an empty run reports green after it checks
       # nothing.
       - name: Run all workspace checks
-        run: node .github/scripts/run-workspace-checks.mjs --shard ${{ matrix.shard }}/3
+        if: "!startsWith(matrix.shard, 'ui-')"
+        run: node .github/scripts/run-workspace-checks.mjs --shard ${{ matrix.shard }}/3 --separate-desktop-ui
+      - name: Run desktop UI shard
+        if: startsWith(matrix.shard, 'ui-')
+        working-directory: apps/desktop
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: pnpm run test:ui --shard="${SHARD#ui-}/4"
       - name: Check the checkout is clean
         # Last step of every job (tests/ci/test_clean_worktree_check.py): a test or CI step that
         # leaves an untracked or modified file in the checkout is reported here. Runs only when

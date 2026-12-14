@@ -46,16 +46,10 @@ class DiscordAuthorizationMixin:
         # The entry-time scope (and any scope the ingress body prepared before this await) holds a
         # secret snapshot. Rebuild the same transport home's secrets from its files now, off the loop,
         # so an .env edit during SDK I/O is visible even when no Ocade writer bumped the generation.
-        from gateway.run import _profile_runtime_scope
-        from ocade_cli.env_loader import hydrate_profile_secret_sources
+        from gateway.run import _load_profile_secret_scope, _profile_runtime_scope
         from ocade_constants import get_ocade_home
-        from tui_gateway.launch_profile_policy import owner_secret_scope
         home = get_ocade_home()
-
-        def fresh_secrets():
-            hydrate_profile_secret_sources(home)
-            return owner_secret_scope(home)
-        secrets = await asyncio.to_thread(fresh_secrets)
+        secrets = await asyncio.to_thread(_load_profile_secret_scope, home)
         with _profile_runtime_scope(home, secrets):
             current_policy = policy()
         if self._client is not client or current_policy != (roles, guild_id):

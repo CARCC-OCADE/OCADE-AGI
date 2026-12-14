@@ -344,6 +344,8 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────
   portal:
     uses: ./.github/workflows/portal.yml
+    with:
+      commit: ${{ inputs.commit }}
 
   all-checks-pass:
     name: All required checks pass (v3)
