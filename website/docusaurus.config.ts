@@ -288,8 +288,6 @@ const config: Config = {
 
   themeConfig: {
 
-    image: 'img/ocade-banner.png',
-
     // Algolia DocSearch (replaces @easyops-cn/docusaurus-search-local).
 
     // The local plugin shipped a ~16 MB client-side lunr index that every
@@ -342,16 +340,6 @@ const config: Config = {
     navbar: {
 
       title: 'OCADE',
-
-      logo: {
-
-        alt: 'OCADE',
-
-        src: 'img/logo.png',
-
-        srcDark: 'img/logo-dark.png',
-
-      },
 
       items: [
 
