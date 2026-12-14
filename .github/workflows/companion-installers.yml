@@ -34,7 +34,7 @@ jobs:
         run: |
           python -m pip install . "pyinstaller>=6.10,<7"
           pyinstaller --noconfirm --windowed --name "OCADE Companion" \
-            --collect-submodules pystray --hidden-import PIL.ImageGrab packaging/launcher.py \
+            --collect-submodules pystray --hidden-import PIL.ImageGrab installer/launcher.py \
             $([ "$RUNNER_OS" = Windows ] && echo --onefile)
           mkdir -p ../../out
           if [ "$RUNNER_OS" = Windows ]; then
