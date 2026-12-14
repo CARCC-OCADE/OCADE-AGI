@@ -114,8 +114,13 @@ test('signed in: chat, pair this computer, PC control, Remote PC, phone setup, v
     await page.locator('#phone [data-pair]').click()
     await expect(page.locator('#pair-code')).toHaveText(/^\w{6,}$/)
     await page.locator('#pair-dialog button').click()
-    await expect(page.locator('#phone [data-devices=phone]')).toContainText('No phone connected yet.')
-    await expect(page.locator('#phone .task-form button')).toBeDisabled()
+    // Account 1 is shared with the Android and iPhone jobs, so it may already list their phones.
+    const phones = page.locator('#phone [data-devices=phone] li strong')
+    if (await phones.count()) await expect(page.locator('#phone .task-form button')).toBeEnabled()
+    else {
+      await expect(page.locator('#phone [data-devices=phone]')).toContainText('No phone connected yet.')
+      await expect(page.locator('#phone .task-form button')).toBeDisabled()
+    }
 
     await tab(page, 'settings')
     await page.locator('[name=view][value=auto]').click({ noWaitAfter: true })
