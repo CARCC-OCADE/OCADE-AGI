@@ -40,8 +40,8 @@ import {
   mergeSnapshots,
   sessionMarker
 } from '@/app/artifacts/item-index-snapshot'
-import { getSessionMessages, listAllProfileSessions } from '@/ocade'
 import { readJson, readKey, writeJson, writeKey } from '@/lib/storage'
+import { getSessionMessages, listAllProfileSessions } from '@/ocade'
 import type { SessionInfo, SessionMessage } from '@/types/ocade'
 
 import { $activeConnectionId } from './connections'

@@ -1,6 +1,5 @@
 import { PORTAL_SHELL_RELEASE_ENABLED } from '@ocade/shared/portal-shell-flag'
 
-
 import { isTransparentWindow } from './transparent-windows'
 const SHELL_CHOICE_KEY = 'ocade.desktop.agentShell.v1'
 

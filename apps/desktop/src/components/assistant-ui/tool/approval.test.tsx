@@ -4,8 +4,8 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { RICH_INPUT_SLOT } from '@/app/chat/composer/rich-editor'
-import type { OcadeGateway } from '@/ocade'
 import { handleApprovalKey, releaseApprovalKey } from '@/lib/keybinds/approval-keys'
+import type { OcadeGateway } from '@/ocade'
 import { $gateway } from '@/store/gateway'
 import {
   $approvalRequest,
