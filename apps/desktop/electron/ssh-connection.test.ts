@@ -99,7 +99,8 @@ test('controlSocketPath is stable, short, and host-distinct', () => {
   assert.match(path.basename(a), /^[0-9a-f]{16}\.sock$/)
 })
 
-test('controlSocketPath default base stays under sun_path even with the temp-listener suffix', () => {
+// Windows OpenSSH has no ControlMaster, so no AF_UNIX control socket and no sun_path budget.
+test.skipIf(process.platform === 'win32')('controlSocketPath default base stays under sun_path even with the temp-listener suffix', () => {
   // OpenSSH binds a temporary listener at `<ControlPath>.<16 random chars>` (a
   // 17-byte suffix) while opening the master. The macOS regression was the
   // default base under os.tmpdir() (/var/folders/.../T/) pushing it over 104.
@@ -563,7 +564,7 @@ test('mux forward keeps the ControlPersist master alive until the final forward 
   try {
     const spawnFn = scriptedSpawn({ code: 0 })
 
-    const conn = new SshConnection({ host: 'box', user: 'me' }, { spawnFn, controlDir: '/tmp/d' })
+    const conn = new SshConnection({ host: 'box', user: 'me' }, { spawnFn, mux: true, controlDir: '/tmp/d' })
 
     await conn.forward(5000, 6000)
     await conn.forward(5001, 6001)
@@ -731,7 +732,7 @@ test('exec() does not classify a signal death with empty stderr as unreachable',
 
 test('forward() does not classify a signal death with empty stderr as unreachable', async () => {
   const spawnFn = scriptedSpawn([{ signal: 'SIGPIPE', stderr: '' }])
-  const conn = new SshConnection({ host: 'box', user: 'me' }, { spawnFn, controlDir: '/tmp/d' })
+  const conn = new SshConnection({ host: 'box', user: 'me' }, { spawnFn, mux: true, controlDir: '/tmp/d' })
 
   await assert.rejects(
     () => conn.forward(5000, 6000),
@@ -758,6 +759,7 @@ test('close() does not report a signal-killed -O exit with empty stderr as unrea
     { host: 'box', user: 'me' },
     {
       spawnFn,
+      mux: true,
       controlDir: '/tmp/d',
       controlMasterHolders: createControlMasterHolders(),
       rememberLog: line => logs.push(line)

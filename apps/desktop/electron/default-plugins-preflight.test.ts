@@ -26,6 +26,9 @@ import { bundledPayload, payloadPythonPath, payloadTicketRuntime } from './paylo
 import { runPrimaryBackendStartup } from './primary-backend-startup'
 import { createSourcePythonBackend } from './source-backend'
 
+// The fake launchers are `#!/bin/sh` scripts: they only execute on a POSIX host.
+const posix = test.runIf(process.platform !== 'win32')
+
 let tmpDir: string
 
 beforeEach(async () => {
@@ -71,7 +74,7 @@ test('parseDefaultPluginsJsonLine extracts the last JSON object line even with n
   expect(parseDefaultPluginsJsonLine('not json\n[1,2,3]\n')).toBeNull()
 })
 
-test('success (exit 0) parses JSON payload and logs a single [default-plugins] line with elapsed time', async () => {
+posix('success (exit 0) parses JSON payload and logs a single [default-plugins] line with elapsed time', async () => {
   const payload = {
     state: 'installed',
     pending_before: ['langfuse'],
@@ -103,7 +106,7 @@ test('success (exit 0) parses JSON payload and logs a single [default-plugins] l
   expect(logs[0]).toContain('"state":"installed"')
 })
 
-test.each([
+posix.each([
   { code: 2, state: 'owed', owed: ['langfuse'] },
   { code: 3, state: 'timeout', owed: ['langfuse'] },
   { code: 4, state: 'skipped', owed: [] }
@@ -131,7 +134,7 @@ test.each([
   expect(logs[0]).toMatch(/elapsed_ms=\d+$/)
 })
 
-test('crash (non-zero exit without JSON) logs error tail and continues', async () => {
+posix('crash (non-zero exit without JSON) logs error tail and continues', async () => {
   const fakeLauncher = await writeFakeScript(
     'ocade-crash',
     '#!/bin/sh\necho "Traceback (most recent call last):" >&2\necho "ModuleNotFoundError: No module named broken" >&2\nexit 1\n'
@@ -197,7 +200,7 @@ test('synchronous spawn throw is caught, logged, and never throws', async () => 
   expect(logs[0]).toMatch(/^\[default-plugins\] exit=error E2BIG elapsed_ms=\d+$/)
 })
 
-test('timeout kills a hanging child process and resolves cleanly', async () => {
+posix('timeout kills a hanging child process and resolves cleanly', async () => {
   const pidFile = path.join(tmpDir, 'hung.pid')
 
   const hanger = await writeFakeScript(
@@ -609,7 +612,7 @@ test('installed launcher backend uses --run-module and quotes Windows .cmd comma
   expect(inv.env.OCADE_RUNTIME_DIR).toBe('C:\\tools')
 })
 
-test('preflight child observes the exact same env as runGatewayEnsure', async () => {
+posix('preflight child observes the exact same env as runGatewayEnsure', async () => {
   const dumpBin = await writeFakeScript(
     'dump-env',
     `#!${process.execPath}
