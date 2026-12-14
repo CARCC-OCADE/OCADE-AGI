@@ -35,6 +35,7 @@ import { en } from "@/i18n/en";
 import { PluginSlot } from "@/plugins";
 import { cn } from "@/lib/utils";
 import { usePageHeader } from "@/contexts/usePageHeader";
+import { PAGE_ROOT } from "@/lib/page-chrome";
 
 /** Select value for built-in memory (`config` uses empty string). Never use `""` — UI Select maps empty value to an empty label. */
 const MEMORY_PROVIDER_BUILTIN = "__ocade_memory_builtin__";
@@ -563,13 +564,12 @@ export default function PluginsPage() {
     memoryConfig?.fields.filter((field) => fieldIsVisible(field, memoryValues)) ?? [];
 
   return (
-    <div className="flex flex-col gap-4">
-      <PluginSlot name="plugins:top" />
+    <div className={PAGE_ROOT}>
 
       <div className={cn("flex w-full flex-col gap-8")}>
 
         {providers && (
-          <Card>
+          <Card className="glass-surface">
             <CardHeader>
               <CardTitle>{t.pluginsPage.providersHeading}</CardTitle>
               <p className="text-xs tracking-[0.08em] text-text-tertiary">
@@ -812,7 +812,7 @@ export default function PluginsPage() {
           </Card>
         )}
 
-        <Card>
+        <Card className="glass-surface">
           <CardHeader>
             <CardTitle>{t.pluginsPage.installHeading}</CardTitle>
             <p className="text-xs tracking-[0.08em] text-text-tertiary">
@@ -1070,7 +1070,7 @@ function PluginRowCard(props: PluginRowCardProps) {
 
   return (
 
-    <Card className={cn(busy ? "opacity-70" : undefined)}>
+    <Card className={cn("glass-surface", busy ? "opacity-70" : undefined)}>
 
 
       <CardContent className="flex flex-col gap-4 px-6 py-4">
@@ -1300,7 +1300,7 @@ function CatalogEntryCard(props: CatalogEntryCardProps) {
   const docsHref = catalogDocsHref(entry.docs_url);
 
   return (
-    <Card className={cn(busy ? "opacity-70" : undefined)}>
+    <Card className={cn("glass-surface", busy ? "opacity-70" : undefined)}>
       <CardContent className="flex flex-col gap-3 px-6 py-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
