@@ -24,3 +24,16 @@ jobs:
           name: ocade-portal
           path: launch/dist/worker.mjs
           if-no-files-found: error
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Exercise migration, access restrictions, quota and audit in disposable PostgreSQL
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres createdb portal_fixture
+          # Feed the complete transaction over stdin so postgres needs no checkout access.
+          sed '/^\\ir /{
+            r supabase/migrations/20261214090000_ocade_portal.sql
+            d
+          }' launch/schema-test.sql | sudo -u postgres psql -X -v ON_ERROR_STOP=1 portal_fixture

@@ -8,6 +8,8 @@ belong to so the client can resume it; the match markers ``>>>`` / ``<<<`` stay 
 client to render.
 """
 
+import sqlite3
+
 from .method_ctx import HandlerRegistry, bind_module
 
 _registry = HandlerRegistry()
@@ -37,6 +39,7 @@ def _hit_row(hit, title_of) -> dict:
 @method("session.search")
 def _(rid, params: dict) -> dict:
     from persistence.conversation.search import SearchSort
+    from persistence.core.errors import PersistenceError
 
     query = str(params.get("query") or "").strip()
     if not query:
@@ -54,7 +57,7 @@ def _(rid, params: dict) -> dict:
                 query, role_filter=("user", "assistant"), exclude_sources=list(_EXCLUDED_SOURCES),
                 limit=limit, sort=SearchSort.NEWEST, fields=_HIT_FIELDS)
             rows = [_hit_row(hit, persistence.sessions.get_title) for hit in hits]
-        except Exception as exc:
+        except (PersistenceError, sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
             return _err(rid, 5006, f"session search failed: {exc}")
     return _ok(rid, {"query": query, "hits": rows})
 

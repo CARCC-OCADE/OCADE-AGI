@@ -94,7 +94,7 @@ jobs:
         || (inputs.install-method == 'installer-script+desktop' && inputs.tag-has-desktop))
       && (contains(fromJSON('["ocade-update", "installer-script"]'), inputs.update-method)
         || (contains(fromJSON('["installer-script+desktop", "ocade-desktop-app-update"]'), inputs.update-method) && inputs.tag-has-desktop))
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'macos-15' && 'macos-15' || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
 
     steps:

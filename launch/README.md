@@ -1,0 +1,28 @@
+# OCADE web release
+
+The portal is a dedicated Cloudflare Worker. It serves exact routes only. The existing landing Worker still owns the wildcard, investor API, desktop, security file, www and home routes. Leave those routes in place.
+
+## Database and authentication
+
+1. Export all rows and headers from public.investor_leads into restricted storage. Record the count, verify the file and keep it outside Git. The migration also takes a locked snapshot in the private schema.
+2. Apply supabase/migrations/20261214090000_ocade_portal.sql in one transaction on the existing OCADE project. It requires exactly one primary_owner. Membership is separate from legacy staff permissions.
+3. In Supabase Google Auth use the provider credentials from the owner. Set site URL https://ocade.in and allow https://ocade.in/auth/callback without removing existing redirects. Register the Supabase Auth callback with Google. Check that the owner has a confirmed Google identity.
+4. Deploy supabase/functions/ocade-portal/index.ts as ocade-portal. Its public form and settings endpoints require function-level routing with gateway JWT verification off. The function validates protected requests with Auth and checks OAuth and database membership. Never turn off verification on other functions. Check that OCADE_ALLOWED_ORIGINS on ocade-intelligence includes https://ocade.in. Keep Gemini credentials there.
+5. Configure RESEND_API_KEY and PORTAL_FROM in the Edge Function secret store for outbound mail. The sender domain must be verified. Staff invitations are email-bound access grants. Send the admin link separately. No invitation emails go out automatically.
+
+## Hosted rollout
+
+After merge, use the CI dispatch on main and run the Desktop Companion native gateway workflow. The desktop test uses the built Electron app with a scripted model and real gateway, approval and driver. It does not prove installation via a signed package.
+
+On an ubuntu-latest deployment runner use the portal artifact and Docusaurus build for the same main SHA. Configure CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN and SUPABASE_PUBLISHABLE_KEY through protected deployment settings. Never use a service key as the publishable key.
+
+```sh
+python scripts/deploy_docs_site.py website/build
+python scripts/deploy_portal.py launch/dist/worker.mjs
+```
+
+Verify /docs/, a docs 404, /login, Google callback and sign-out, /chat, /contact, /admin, deck intake and investor visibility. Test non-members, read-only and revoked users. Check quota rejection, role changes, email logs and the audit trail with dedicated fixtures. Compare existing desktop and OAuth journeys before and after. Then switch only the apex root with the same portal command plus --switch-root. Repoint the root to ocade-landing to roll back. Never delete the old Worker while it still serves any route.
+
+For signed downloads dispatch bootstrap-installer-build.yml on main with ref and pin_commit set to the exact main SHA, pin_branch main and publish true. It needs the existing release-signing environment with Apple, Azure and R2 credentials. Verify the signatures and complete a clean install on both hosts. The upload job verifies bytes at https://releases.ocade.in/installers/COMMIT_SHA/ for Ocade-Setup.exe, Ocade-Setup.dmg and SHA256SUMS.
+
+The web quota defaults to 50 attempts per UTC day, five per minute, in addition to commercial permits. Failed provider requests can count as attempts. Dashboard lists for mail, leads, staff and audit show at most 500 recent records. CSV exports the displayed lead set. Use a database export for backups.

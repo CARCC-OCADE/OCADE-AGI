@@ -4,7 +4,7 @@
 Creates (or reuses) the KV namespace and the ``ocade-docs`` Worker and adds the
 ``ocade.in/docs/*`` route. It never touches the landing Worker or the "/" route,
 so rollback is deleting that one route. Auth comes from the environment's
-Cloudflare credential; this script never reads or prints a token.
+Cloudflare credential; this script never prints a token.
 
 Usage: python scripts/deploy_docs_site.py website/build
 """
@@ -67,10 +67,16 @@ def upload_site(acct: str, ns: str, build: Path) -> int:
 
 def upload_worker(acct: str, ns: str) -> None:
     source = (ROOT / "docs-site-worker" / "worker.mjs").read_bytes()
+    upload_module(acct, WORKER, source, [
+        {"type": "kv_namespace", "name": "DOCS", "namespace_id": ns},
+    ])
+
+
+def upload_module(acct: str, worker: str, source: bytes, bindings: list[dict]) -> None:
     meta = {
         "main_module": "worker.mjs",
         "compatibility_date": "2026-01-01",
-        "bindings": [{"type": "kv_namespace", "name": "DOCS", "namespace_id": ns}],
+        "bindings": bindings,
     }
     boundary = uuid.uuid4().hex
     parts = [
@@ -81,7 +87,7 @@ def upload_worker(acct: str, ns: str) -> None:
         f"--{boundary}\r\nContent-Disposition: {disp}\r\nContent-Type: {ctype}\r\n\r\n".encode() + data + b"\r\n"
         for disp, ctype, data in parts
     ) + f"--{boundary}--\r\n".encode()
-    call("PUT", f"/accounts/{acct}/workers/scripts/{WORKER}", body, f"multipart/form-data; boundary={boundary}")
+    call("PUT", f"/accounts/{acct}/workers/scripts/{worker}", body, f"multipart/form-data; boundary={boundary}")
 
 
 def ensure_route() -> None:

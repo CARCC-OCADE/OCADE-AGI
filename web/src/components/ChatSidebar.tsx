@@ -135,6 +135,11 @@ export function sidecarSessionCreateParams(profile?: string): Record<string, unk
   }
 }
 
+function sidebarCredential(info: SessionInfo, providerSetupNeeded: boolean) {
+  return credentialWarning(info.credential_warning) ??
+    (providerSetupNeeded ? { provider: null, message: PROVIDER_NOT_CONFIGURED_MESSAGE } : null)
+}
+
 export function ChatSidebar({
   channel,
   profile,
@@ -552,8 +557,7 @@ export function ChatSidebar({
   // events feed still connecting).
   const modelName = runtimeModel || effectiveModel || info.model || '—'
   const modelLabel = modelName.split('/').slice(-1)[0] ?? '—'
-  const credential = credentialWarning(info.credential_warning) ??
-    (providerSetupNeeded ? { provider: null, message: PROVIDER_NOT_CONFIGURED_MESSAGE } : null)
+  const credential = sidebarCredential(info, providerSetupNeeded)
   const banner = error ?? credential?.message ?? null
   const showReload = isEventsAuthRejectionMessage(error)
 
