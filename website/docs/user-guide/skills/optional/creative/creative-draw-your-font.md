@@ -15,7 +15,7 @@ Turn a handwriting photo into an installable TTF font.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/draw-your-font` |
-| Path | `optional-skills/creative\draw-your-font` |
+| Path | `optional-skills/creative/draw-your-font` |
 | Version | `0.1.0` |
 | Author | Danilo Znamerovszkij (), ported by OCADE |
 | License | MIT |

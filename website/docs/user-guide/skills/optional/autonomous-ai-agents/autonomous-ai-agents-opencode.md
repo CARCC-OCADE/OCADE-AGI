@@ -17,7 +17,7 @@ Want the full side-by-side? Read [OCADE vs OpenCode](https://ocade.carcc.com/com
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/autonomous-ai-agents/opencode` |
-| Path | `optional-skills/autonomous-ai-agents\opencode` |
+| Path | `optional-skills/autonomous-ai-agents/opencode` |
 | Version | `1.2.0` |
 | Author | OCADE |
 | License | MIT |
