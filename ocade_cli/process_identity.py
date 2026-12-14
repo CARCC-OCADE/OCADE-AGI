@@ -1039,6 +1039,20 @@ def release_process_groups(pgids) -> None:
     _update_supervised_pgids("unregister", pgids)
 
 
+def _group_has_live_member(pgid: int) -> bool:
+    """True if a non-zombie process is in group ``pgid``. A zombie keeps ``killpg(pgid, 0)``
+    succeeding until its parent reaps it, and in a container whose PID 1 does not reap, orphaned
+    members stay zombies forever; a group of only zombies is empty for release purposes."""
+    import psutil
+    for member in psutil.process_iter():
+        try:
+            if os.getpgid(member.pid) == pgid and member.status() != psutil.STATUS_ZOMBIE:
+                return True
+        except (psutil.Error, OSError):
+            continue
+    return False
+
+
 def release_process_group_once_empty(pgid: int, *, proc=None, timeout: float = 1.0) -> bool:
     """Release ``pgid`` once no member is left; True if released. Polls ``proc`` (its leader) so a
     dead-but-unreaped leader does not keep the group alive, and waits up to ``timeout`` for killed
@@ -1060,6 +1074,10 @@ def release_process_group_once_empty(pgid: int, *, proc=None, timeout: float = 1
             return True
         except OSError:
             pass  # exists but not ours to probe: keep covering it
+        else:
+            if not _group_has_live_member(pgid):
+                release_process_groups([pgid])
+                return True
         if time.monotonic() >= deadline:
             return False
         time.sleep(0.05)
