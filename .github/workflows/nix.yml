@@ -12,6 +12,17 @@ name: Nix flake check
 
 on:
   pull_request:
+    # Free-plan runner slots go to the required gate first: a PR builds this only when its
+    # inputs change. Every main push still runs it in full.
+    paths:
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'nix/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - '.github/workflows/nix.yml'
   push:
     branches: [main]
   workflow_call:

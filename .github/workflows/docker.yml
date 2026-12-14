@@ -15,6 +15,17 @@ on:
   # path publishes only immutable version tags; the ordered stable publication
   # controller moves stable/latest from the receipt-bound registry digest.
   pull_request:
+    # Free-plan runner slots go to the required gate first: a PR builds this only when its
+    # inputs change. Every main push still runs it in full.
+    paths:
+      - 'Dockerfile'
+      - 'docker/**'
+      - 'docker-compose*.yml'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - '.github/workflows/docker.yml'
   push:
     branches: [main]
   workflow_call:
