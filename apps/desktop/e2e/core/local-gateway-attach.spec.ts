@@ -34,6 +34,7 @@ import {
   REPO_ROOT,
   sandboxProcesses,
   send,
+  settleFirstTimeSplash,
   stopSandboxGateway,
   storedSessionForMarker,
   waitForInteractive,
@@ -103,7 +104,10 @@ async function startGatewayFirst(sandbox: CoreSandbox): Promise<{ pid: number; l
 
 async function launchApp(sandbox: CoreSandbox): Promise<{ app: ElectronApplication; page: Page }> {
   if (!PACKAGED_EXE) {
-    return launchCoreApp(coreAppEnv(sandbox))
+    const dev = await launchCoreApp(coreAppEnv(sandbox))
+    await settleFirstTimeSplash(dev.page)
+
+    return dev
   }
 
   const app = await _electron.launch({
@@ -113,7 +117,10 @@ async function launchApp(sandbox: CoreSandbox): Promise<{ app: ElectronApplicati
     cwd: sandbox.root
   })
 
-  return { app, page: await app.firstWindow() }
+  const page = await app.firstWindow()
+  await settleFirstTimeSplash(page)
+
+  return { app, page }
 }
 
 test(`Desktop${PACKAGED_EXE ? ' (packaged)' : ''} attaches to the gateway already running and serves a turn`, async () => {
