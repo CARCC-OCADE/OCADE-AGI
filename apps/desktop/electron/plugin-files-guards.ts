@@ -189,7 +189,9 @@ export async function onPseudoFilesystem(target: string): Promise<boolean> {
 }
 
 const identity = async (target: string): Promise<null | string> => {
-  const stat = await fs.promises.stat(target).catch(() => null)
+  // bigint: an NTFS file ID is 64 bits; as a double neighbouring folders round to one identity and
+  // look like the same folder (a granted folder refused as 'Ocade data').
+  const stat = await fs.promises.stat(target, { bigint: true }).catch(() => null)
 
   return stat ? `${stat.dev}:${stat.ino}` : null
 }

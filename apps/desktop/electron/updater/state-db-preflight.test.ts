@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 
 import { preflightStateDb, stateDbPreflightTimeoutMs } from './state-db-preflight'
 
@@ -169,19 +169,28 @@ test('the deadline grows with the main database and WAL, but stays bounded', ():
   try {
     const floor = stateDbPreflightTimeoutMs(home)
 
+    // Sizes are reported, not allocated: NTFS has no sparse truncate, so 100 GiB would fill the runner.
+    const sizes = new Map<string, number>()
+    const realStat = fs.statSync
+
+    vi.spyOn(fs, 'statSync').mockImplementation(((target: fs.PathLike, ...rest: unknown[]) =>
+      sizes.has(String(target))
+        ? ({ size: sizes.get(String(target)) } as fs.Stats)
+        : (realStat as (...args: unknown[]) => unknown)(target, ...rest)) as typeof fs.statSync)
+
     for (const name of ['state.db', 'state.db-wal']) {
-      fs.writeFileSync(path.join(home, name), '')
-      fs.truncateSync(path.join(home, name), 2 * 1024 ** 3)
+      sizes.set(path.join(home, name), 2 * 1024 ** 3)
     }
 
     const withWal = stateDbPreflightTimeoutMs(home)
-    fs.unlinkSync(path.join(home, 'state.db-wal'))
+    sizes.delete(path.join(home, 'state.db-wal'))
     const withoutWal = stateDbPreflightTimeoutMs(home)
     assert.ok(floor >= 5 * 60_000)
     assert.ok(withWal > withoutWal && withoutWal > floor)
-    fs.truncateSync(path.join(home, 'state.db'), 100 * 1024 ** 3)
+    sizes.set(path.join(home, 'state.db'), 100 * 1024 ** 3)
     assert.ok(stateDbPreflightTimeoutMs(home) <= 30 * 60_000)
   } finally {
+    vi.restoreAllMocks()
     fs.rmSync(home, { recursive: true, force: true })
   }
 })

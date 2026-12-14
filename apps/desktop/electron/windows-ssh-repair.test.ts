@@ -159,7 +159,11 @@ test.runIf(process.platform === 'win32')('the real Windows probe finds a .cmd-on
 
   try {
     const parsed = await probeWindowsFiles(ssh, '')
-    assert.equal(parsed.ocadePath.toLowerCase(), path.join(home, 'bin', 'ocade.cmd').toLowerCase())
+    // PowerShell reports the long spelling of a short 8.3 temp root (RUNNER~1 -> runneradmin).
+    assert.equal(
+      parsed.ocadePath.toLowerCase(),
+      path.join(fs.realpathSync.native(home), 'bin', 'ocade.cmd').toLowerCase()
+    )
   } finally {
     fs.rmSync(home, { recursive: true, force: true })
   }
