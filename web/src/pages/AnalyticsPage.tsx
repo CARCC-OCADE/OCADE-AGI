@@ -16,7 +16,8 @@ import type {
   AnalyticsModelEntry,
   AnalyticsSkillEntry,
 } from "@/lib/api";
-import { timeAgo } from "@/lib/utils";
+import { cn, timeAgo } from "@/lib/utils";
+import { PAGE_ROOT, PAGE_TOUCH_TARGET } from "@/lib/page-chrome";
 import { Button } from "@nous-research/ui/ui/components/button";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Stats } from "@nous-research/ui/ui/components/stats";
@@ -138,7 +139,7 @@ function TokenBarChart({ daily }: { daily: AnalyticsDailyEntry[] }) {
   );
 
   return (
-    <Card>
+    <Card className="glass-surface">
       <CardHeader>
         <div className="flex items-center gap-2">
           <BarChart3 className="h-5 w-5 text-muted-foreground" />
@@ -240,7 +241,7 @@ function DailyTable({ daily }: { daily: AnalyticsDailyEntry[] }) {
   if (daily.length === 0) return null;
 
   return (
-    <Card>
+    <Card className="glass-surface">
       <CardHeader>
         <div className="flex items-center gap-2">
           <TrendingUp className="h-5 w-5 text-muted-foreground" />
@@ -299,7 +300,7 @@ function ModelTable({ models }: { models: AnalyticsModelEntry[] }) {
   if (models.length === 0) return null;
 
   return (
-    <Card>
+    <Card className="glass-surface">
       <CardHeader>
         <div className="flex items-center gap-2">
           <Cpu className="h-5 w-5 text-muted-foreground" />
@@ -356,7 +357,7 @@ function SkillTable({ skills }: { skills: AnalyticsSkillEntry[] }) {
   if (skills.length === 0) return null;
 
   return (
-    <Card>
+    <Card className="glass-surface">
       <CardHeader>
         <div className="flex items-center gap-2">
           <Brain className="h-5 w-5 text-muted-foreground" />
@@ -452,6 +453,7 @@ export default function AnalyticsPage() {
               type="button"
               size="sm"
               outlined={days !== p.days}
+              className={PAGE_TOUCH_TARGET}
               onClick={() => setDays(p.days)}
             >
               {p.label}
@@ -461,7 +463,7 @@ export default function AnalyticsPage() {
             type="button"
             ghost
             size="icon"
-            className="text-muted-foreground hover:text-foreground"
+            className={cn("text-muted-foreground hover:text-foreground", PAGE_TOUCH_TARGET)}
             onClick={load}
             disabled={loading}
             aria-label={t.common.refresh}
@@ -483,11 +485,11 @@ export default function AnalyticsPage() {
   }, [load]);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={PAGE_ROOT}>
       <PluginSlot name="analytics:top" />
 
       {showTokens === false && (
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="py-12">
             <div className="mx-auto flex max-w-2xl flex-col gap-3 text-sm text-muted-foreground">
               <h2 className="font-mondwest text-display text-base tracking-wider text-foreground">
@@ -530,7 +532,7 @@ export default function AnalyticsPage() {
       )}
 
       {showTokens && error && (
-        <Card>
+        <Card className="glass-surface">
           <CardContent className="py-6">
             <p className="text-sm text-destructive text-center">{error}</p>
           </CardContent>
@@ -539,8 +541,8 @@ export default function AnalyticsPage() {
 
       {showTokens && data && (
         <>
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card>
+          <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
+            <Card className="glass-surface">
               <CardContent className="py-6">
                 <Stats
                   items={[
@@ -587,7 +589,7 @@ export default function AnalyticsPage() {
         data.daily.length === 0 &&
         data.by_model.length === 0 &&
         data.skills.top_skills.length === 0 && (
-          <Card>
+          <Card className="glass-surface">
             <CardContent className="py-12">
               <div className="flex flex-col items-center text-muted-foreground">
                 <BarChart3 className="h-8 w-8 mb-3 opacity-40" />
