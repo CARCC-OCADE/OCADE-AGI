@@ -121,7 +121,7 @@ describe('AppImage client wiring', () => {
   })
 })
 
-describe('relaunchUpdatedAppImage', () => {
+describe.skipIf(process.platform === 'win32')('relaunchUpdatedAppImage', () => {
   const mount = '/tmp/.mount_OcadeAb12'
 
   function launch(env: NodeJS.ProcessEnv) {

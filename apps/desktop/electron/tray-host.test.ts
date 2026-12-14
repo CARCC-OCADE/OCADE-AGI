@@ -7,6 +7,9 @@ vi.mock('dbus-native', () => ({ createClient }))
 
 import { watchLinuxTrayHost } from './tray-host'
 
+// The StatusNotifier watcher is Linux-only and reads process.getuid, which Windows lacks.
+const linuxOnly = test.runIf(process.platform === 'linux')
+
 function bus(hostRegistered: boolean) {
   const connection = Object.assign(new EventEmitter(), { stream: { destroy: vi.fn() } })
   const invoke = vi.fn(async (): Promise<unknown> => ({ signature: 'b', value: hostRegistered }))
@@ -22,7 +25,7 @@ function bus(hostRegistered: boolean) {
   return instance
 }
 
-test('a registered host is required, and losing its owner reports loss exactly once', async () => {
+linuxOnly('a registered host is required, and losing its owner reports loss exactly once', async () => {
   const instance = bus(true)
   const lost = vi.fn()
   const dispose = await watchLinuxTrayHost(lost)
@@ -40,7 +43,7 @@ test('a registered host is required, and losing its owner reports loss exactly o
   dispose()
 })
 
-test('dbus-native 0.15 returns the registered flag as a bare boolean', async () => {
+linuxOnly('dbus-native 0.15 returns the registered flag as a bare boolean', async () => {
   const instance = bus(true)
   instance.invoke.mockResolvedValue(true)
   const lost = vi.fn()
@@ -49,7 +52,7 @@ test('dbus-native 0.15 returns the registered flag as a bare boolean', async () 
   dispose()
 })
 
-test('a missing host and a failed query reject without leaving an open bus connection', async () => {
+linuxOnly('a missing host and a failed query reject without leaving an open bus connection', async () => {
   const lost = vi.fn()
   const absent = bus(false)
   await expect(watchLinuxTrayHost(lost)).rejects.toThrow('No system tray host')

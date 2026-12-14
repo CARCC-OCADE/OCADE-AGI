@@ -139,7 +139,7 @@ test('each build gets its own copy key, and a stamp that cannot tell builds apar
   assert.equal(payloadCopyKey(stamp({ source: 'fallback' })), null)
 })
 
-test('cleanup looks for gateway units where `ocade gateway install` writes them', (): void => {
+posix('cleanup looks for gateway units where `ocade gateway install` writes them', (): void => {
   assert.deepEqual(gatewayUnitDirs({}, '/home/u'), ['/home/u/.config/systemd/user', '/etc/systemd/system'])
   assert.deepEqual(gatewayUnitDirs({ XDG_CONFIG_HOME: '/cfg' }, '/home/u'), [
     '/cfg/systemd/user',

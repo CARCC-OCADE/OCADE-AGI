@@ -21,7 +21,7 @@ test('on linux, fatal Chromium output lands in a file under the Ocade logs dir',
   const logFile = switches.get('log-file')
 
   assert.ok(logFile)
-  assert.equal(path.dirname(logFile), '/home/u/.ocade/logs')
+  assert.equal(path.posix.dirname(logFile), '/home/u/.ocade/logs')
   // FATAL (3) must survive the level filter; anything stricter would drop it.
   assert.ok(Number(switches.get('log-level')) <= 3)
   assert.equal(plan.crashReporter.uploadToServer, false)
