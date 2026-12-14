@@ -13,12 +13,12 @@ RETRYABLE = {"network", "unavailable"}
 
 
 def _plan(token: str, task_id: str, contents: list) -> dict | None:
-    """One planning call, retried twice when the network or the model provider is briefly down."""
+    """One planning call, retried twice when the network, the edge worker (5xx) or the model provider is briefly down."""
     for attempt in range(3):
         try:
             return call("step", {"task_id": task_id, "contents": contents}, token)["content"]
         except ApiError as error:
-            if error.code not in RETRYABLE or attempt == 2:
+            if (error.code not in RETRYABLE and error.status < 500) or attempt == 2:
                 raise
             time.sleep(10 * (attempt + 1))
 
