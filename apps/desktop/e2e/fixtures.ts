@@ -33,7 +33,7 @@ import { type MockServerOptions, startMockServer } from '../../../tests-js/scrip
 import { resolveElectronBinary } from './electron-binary'
 import { stopSandboxGatewayDaemons } from './run-tmp-reaper'
 import { installErrorBannerGuard } from './test'
-import { seedUiPreferences } from './ui-preferences-seed'
+import { seedUiPreferences, WELCOME_ALREADY_SEEN } from './ui-preferences-seed'
 
 const DESKTOP_ROOT = path.resolve(import.meta.dirname, '..')
 const REPO_ROOT = path.resolve(DESKTOP_ROOT, '..', '..')
@@ -372,6 +372,10 @@ export async function setupMockBackend(options: MockBackendOptions = {}): Promis
     options.modelContextLength,
   )
   writeEnvFile(sandbox.ocadeHome)
+  // Every sandbox is a brand-new install, and a new install's first settled session list opens
+  // the full-pane "Welcome to Ocade" splash over the composer. These scenarios exercise chat, so
+  // they start as someone who already closed it; the splash's own flow has its own tests.
+  seedUiPreferences(sandbox.ocadeHome, WELCOME_ALREADY_SEEN)
 
   // 3. Build env + launch
   const env = buildAppEnv(sandbox)
