@@ -78,7 +78,7 @@ def _snapshot_recovery_hint() -> str:
             "`/backup snapshot restore <id>` (CLI only).")
 
 # Directory names to skip (matched against each path component). ``ocade`` only matches at
-# the root (``_should_exclude``) so skill dirs like ``skills/.../ocade/`` survive. The
+# the root (``_should_exclude``) so skill dirs like ``skills/.../ocade-agent/`` survive. The
 # dependency/cache entries matter: one plugin venv or pip/uv cache under OCADE_HOME walked
 # file-by-file balloons a backup to hundreds of thousands of entries ("backup stuck for days").
 # Mostly mirrors ``agent.skill_utils.EXCLUDED_SKILL_DIRS``; ``.cache`` is backup-only. ``.archive``
