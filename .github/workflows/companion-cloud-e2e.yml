@@ -6,7 +6,7 @@ name: Companion cloud E2E
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']
     paths: ['apps/companion/**', 'supabase/functions/ocade-app/**', '.github/workflows/companion-cloud-e2e.yml']
 
 permissions:
