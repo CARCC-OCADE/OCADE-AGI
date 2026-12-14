@@ -18,6 +18,8 @@ import { deferred } from '../../test/deferred'
 const requestGateway = vi.fn()
 
 vi.mock('@/i18n', () => ({
+  // store/boot builds its first boot message at import, and store/notifications imports it.
+  translateNow: (key: string) => key,
   useI18n: () => ({
     t: {
       desktop: {

@@ -26,6 +26,8 @@ import { SidebarSessionRow } from './session-row'
 afterEach(cleanup)
 
 vi.mock('@/i18n', () => ({
+  // store/boot builds its first boot message at import, and store/notifications imports it.
+  translateNow: (key: string) => key,
   useI18n: () => ({
     t: {
       sidebar: {

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BootFailureOverlay } from '@/components/boot-failure-overlay'
 import { installBrowserDesktopBridge } from '@/lib/browser-desktop-bridge'
+import { WEBAPP_GATEWAY_UNREACHABLE } from '@/lib/browser-launch-session'
 import { UnservedProfileError } from '@/lib/browser-served-profiles'
 import { $desktopBoot } from '@/store/boot'
 import { closeSecondaryGateways } from '@/store/gateway'
@@ -311,7 +312,7 @@ describe('useGatewayBoot Webapp ticket-mint retries', () => {
     }
 
     expect(mintAttempts).toBe(6)
-    expect($desktopBoot.get().error).toContain('502: Bad Gateway')
+    expect($desktopBoot.get().error).toBe(WEBAPP_GATEWAY_UNREACHABLE)
     expect($desktopBoot.get().running).toBe(false)
 
     await flush(30_000)
@@ -604,7 +605,7 @@ describe('useGatewayBoot Webapp ticket-mint retries', () => {
       }
 
       expect(mintAttempts).toBe(6)
-      expect($desktopBoot.get().error).toContain('502: Bad Gateway')
+      expect($desktopBoot.get().error).toBe(WEBAPP_GATEWAY_UNREACHABLE)
 
       const retryButton = screen.getByRole('button', { name: /retry/i })
       recover = true

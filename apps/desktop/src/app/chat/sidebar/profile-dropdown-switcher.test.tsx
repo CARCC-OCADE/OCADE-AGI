@@ -18,6 +18,8 @@ const setShowAllProfiles = vi.fn()
 vi.mock('react-router', () => ({ useNavigate: () => vi.fn() }))
 
 vi.mock('@/i18n', () => ({
+  // store/boot builds its first boot message at import, and store/notifications imports it.
+  translateNow: (key: string) => key,
   useI18n: () => ({
     t: {
       profiles: {

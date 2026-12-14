@@ -8,7 +8,8 @@ import type { ScreenshotStatus } from '../../../electron/command-screenshot-type
 
 import { ScreenshotSettings } from './screenshot-settings'
 
-vi.mock('@/i18n', () => ({ useI18n: () => ({ t: en }) }))
+// store/boot builds its first boot message at import, and store/notifications imports it.
+vi.mock('@/i18n', () => ({ translateNow: (key: string) => key, useI18n: () => ({ t: en }) }))
 
 const copy = en.settings.screenshot
 
