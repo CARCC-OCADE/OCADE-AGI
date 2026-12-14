@@ -12,6 +12,8 @@ import { SessionsSettings } from './sessions-settings'
 import { settingsPagesCopy } from './settings-pages-copy'
 
 vi.mock('@/i18n', () => ({
+  // store/boot builds its first boot message at import, and store/notifications imports it.
+  translateNow: (key: string) => key,
   isBundledLocale: (locale: string) => locale === 'en',
   useI18n: () => ({ locale: 'en', t: en })
 }))
