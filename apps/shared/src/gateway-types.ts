@@ -316,6 +316,22 @@ export interface SessionMostRecentResponse {
   title?: string
 }
 
+export interface SessionSearchResponse {
+  hits?: SessionSearchHit[]
+  query?: string
+}
+
+export interface SessionSearchHit {
+  message_id?: null | number
+  role?: null | string
+  session_id?: null | string
+  session_started?: null | number
+  snippet?: null | string
+  source?: null | string
+  timestamp?: null | number
+  title?: string
+}
+
 export interface SessionTitleResponse {
   pending?: boolean
   session_key?: string

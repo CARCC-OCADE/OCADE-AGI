@@ -96,6 +96,13 @@ export const slashCmdCoreEn = {
       pageTitle: 'Logs',
       none: 'no gateway logs'
     },
+    search: {
+      usage: 'usage: /search <text>',
+      noMatches: (query: string) => `no saved conversation matches "${query}"`,
+      found: (count: string, query: string) => `${count} saved match${count === '1' ? '' : 'es'} for "${query}"`,
+      resumeHint: 'open one with /resume <session id>',
+      pageTitle: 'Search'
+    },
     find: {
       usage: 'usage: /find <text>',
       noMatches: (query: string) => `no matches for "${query}"`,

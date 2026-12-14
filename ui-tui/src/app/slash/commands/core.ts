@@ -4,6 +4,7 @@ import type {
   ConfigSetResponse,
   SessionExportResponse,
   SessionSaveResponse,
+  SessionSearchResponse,
   SessionStatusResponse,
   SessionSteerResponse,
   SessionTitleResponse,
@@ -18,6 +19,7 @@ import { t } from '../../../i18n/runtime.js'
 import { writeClipboardText } from '../../../lib/clipboard.js'
 import { writeOsc52Clipboard } from '../../../lib/osc52.js'
 import { writeSessionExport } from '../../../lib/sessionExport.js'
+import { formatSessionHits } from '../../../lib/sessionSearch.js'
 import {
   configureDetectedTerminalKeybindings,
   configureTerminalKeybindings,
@@ -601,6 +603,42 @@ export const coreCommands: SlashCommand[] = [
         [t('slashCmd.core.find.found', String(matches.length), query), '', ...lines].join('\n\n'),
         t('slashCmd.core.find.pageTitle')
       )
+    }
+  },
+
+  {
+    help: 'search every saved conversation for text: /search <text>',
+    name: 'search',
+    run: (arg, ctx) => {
+      const query = arg.trim()
+
+      if (!query) {
+        return ctx.transcript.sys(t('slashCmd.core.search.usage'))
+      }
+
+      ctx.gateway
+        .rpc<SessionSearchResponse>('session.search', { limit: 20, query })
+        .then(
+          ctx.guarded<SessionSearchResponse>(r => {
+            const hits = r?.hits ?? []
+
+            if (!hits.length) {
+              return ctx.transcript.sys(t('slashCmd.core.search.noMatches', query))
+            }
+
+            ctx.transcript.page(
+              [
+                t('slashCmd.core.search.found', String(hits.length), query),
+                '',
+                formatSessionHits(hits).join('\n\n'),
+                '',
+                t('slashCmd.core.search.resumeHint')
+              ].join('\n'),
+              t('slashCmd.core.search.pageTitle')
+            )
+          })
+        )
+        .catch(ctx.guardedErr)
     }
   },
 
