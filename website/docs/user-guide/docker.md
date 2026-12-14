@@ -820,7 +820,7 @@ When a migration is needed, OCADE writes timestamped backups next to
 `config.yaml` and `.env` first.
 
 ```sh
-docker pull CARCC-OCADE/OCADE-AGI:latest
+docker pull carcc/ocade-agent:latest
 docker rm -f ocade
 docker run -d \
   --name ocade \
