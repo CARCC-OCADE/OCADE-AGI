@@ -9,6 +9,8 @@ import { Input } from "@nous-research/ui/ui/components/input";
 import { useI18n } from "@/i18n";
 import { cn, themedBody } from "@/lib/utils";
 import { errorMessage } from "@/lib/api-error";
+import { useDialogBehavior } from "@/hooks/useDialogBehavior";
+import { DIALOG_BACKDROP, DIALOG_PANEL } from "@/lib/dialog-chrome";
 
 interface Props {
   provider: OAuthProvider;
@@ -193,6 +195,10 @@ export function OAuthLoginModal({ provider, onClose, onSuccess }: Props) {
     if (e.target === e.currentTarget) handleClose();
   };
 
+  // Escape cancels the pending session, same as the close button. Not
+  // portaled: the sign-in flow is rendered in place and tests rely on that.
+  const panelRef = useDialogBehavior({ open: true, onClose: handleClose });
+
   const fmtTime = (s: number | null) => {
     if (s === null) return "";
     const m = Math.floor(s / 60);
@@ -219,14 +225,14 @@ export function OAuthLoginModal({ provider, onClose, onSuccess }: Props) {
     start?.flow === "device_code" ? start.verification_url : "";
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/85 p-4"
-      onClick={handleBackdrop}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="oauth-modal-title"
-    >
-      <div className={cn(themedBody, "relative w-full max-w-md border border-border bg-card shadow-2xl")}>
+    <div className={DIALOG_BACKDROP} onClick={handleBackdrop}>
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="oauth-modal-title"
+        className={cn(themedBody, DIALOG_PANEL, "max-w-md")}
+      >
         <Button
           ghost
           size="icon"

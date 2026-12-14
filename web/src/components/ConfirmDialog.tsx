@@ -1,7 +1,13 @@
 import { Button } from "@nous-research/ui/ui/components/button";
 import { AlertTriangle } from "lucide-react";
-import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useDialogBehavior } from "@/hooks/useDialogBehavior";
+import {
+  DIALOG_BACKDROP,
+  DIALOG_FOOTER,
+  DIALOG_PANEL,
+  DIALOG_PANEL_DESTRUCTIVE,
+} from "@/lib/dialog-chrome";
 import { cn, themedBody } from "@/lib/utils";
 
 interface ConfirmDialogProps {
@@ -27,57 +33,46 @@ export function ConfirmDialog({
   open,
   title,
 }: ConfirmDialogProps) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-
-    const prevActive = document.activeElement as HTMLElement | null;
-    dialogRef.current
-      ?.querySelector<HTMLButtonElement>("[data-confirm]")
-      ?.focus();
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onCancel();
-      }
-    };
-
-    document.addEventListener("keydown", onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
-      prevActive?.focus?.();
-    };
-  }, [open, onCancel]);
+  // Destructive confirms open on Cancel so a stray Enter cannot delete.
+  const panelRef = useDialogBehavior({
+    open,
+    onClose: onCancel,
+    initialFocus: destructive ? "[data-cancel]" : "[data-confirm]",
+  });
 
   if (!open) return null;
 
   return createPortal(
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-dialog-title"
-      aria-describedby={description ? "confirm-dialog-desc" : undefined}
       onClick={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-background/85 p-4"
+      className={DIALOG_BACKDROP}
     >
       <div
-        ref={dialogRef}
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-title"
+        aria-describedby={description ? "confirm-dialog-desc" : undefined}
         className={cn(
           themedBody,
-          "relative w-full max-w-md border border-border bg-card shadow-2xl",
+          DIALOG_PANEL,
+          "max-w-md",
+          destructive && DIALOG_PANEL_DESTRUCTIVE,
         )}
       >
-        <div className="flex items-start gap-3 p-4 border-b border-border">
+        <div
+          className={cn(
+            "flex items-start gap-3 p-4 border-b border-border",
+            destructive && "bg-destructive/5",
+          )}
+        >
           {destructive && (
-            <div aria-hidden className="mt-0.5 shrink-0 text-destructive">
+            <div
+              aria-hidden
+              className="flex h-8 w-8 shrink-0 items-center justify-center border border-destructive/50 bg-destructive/10 text-destructive"
+            >
               <AlertTriangle className="h-4 w-4" />
             </div>
           )}
@@ -101,8 +96,14 @@ export function ConfirmDialog({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 p-3">
-          <Button type="button" outlined onClick={onCancel} disabled={loading}>
+        <div className={DIALOG_FOOTER}>
+          <Button
+            data-cancel
+            type="button"
+            outlined
+            onClick={onCancel}
+            disabled={loading}
+          >
             {cancelLabel}
           </Button>
           <Button

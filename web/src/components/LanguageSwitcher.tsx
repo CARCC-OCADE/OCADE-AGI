@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useCallback, useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
 import { Button } from "@nous-research/ui/ui/components/button";
@@ -8,6 +8,7 @@ import { useBelowBreakpoint } from "@nous-research/ui/hooks/use-below-breakpoint
 import { useI18n } from "@/i18n/context";
 import { LOCALE_META } from "@/i18n";
 import type { Locale } from "@/i18n";
+import { useMenuKeyboard } from "@/hooks/useDialogBehavior";
 import { cn } from "@/lib/utils";
 
 /**
@@ -35,14 +36,10 @@ export function LanguageSwitcher({ collapsed = false, dropUp = false }: Language
   const narrowViewport = useBelowBreakpoint(640);
   const useMobileSheet = Boolean(dropUp && narrowViewport);
 
-  useEffect(() => {
-    if (!open) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  const closeMenu = useCallback(() => setOpen(false), []);
+
+  // Arrow keys move between languages, Escape closes and refocuses the trigger.
+  useMenuKeyboard({ open, menuRef: dropdownRef, onClose: closeMenu });
 
   useEffect(() => {
     if (!open || useMobileSheet) return;

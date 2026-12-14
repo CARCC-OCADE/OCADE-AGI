@@ -58,7 +58,8 @@ export function SkillEditorDialog({
   // initializers — no reset-on-open effect (react-hooks/set-state-in-effect).
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl">
+      {/* Radix supplies focus trap + Escape; the panel uses the shared opaque chrome. */}
+      <DialogContent className="max-w-3xl border-border bg-card shadow-2xl ring-1 ring-foreground/5">
         {open && (
           <EditorBody
             key={editName ?? "__create__"}
