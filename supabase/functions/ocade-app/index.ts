@@ -126,7 +126,12 @@ async function findCi(): Promise<string | null> {
   return (await db.rpc("ocade_app_user_id", { p_email: CI_EMAIL })).data as string | null;
 }
 
-async function spend(userId: string, limit = DAILY_CALLS): Promise<boolean> {
+/** The CI user's Companion steps share its usage row, so it gets the CI budget for chat too. */
+async function dailyLimit(userId: string): Promise<number> {
+  return userId === await findCi() ? CI_DAILY_TASKS * MAX_TASK_STEPS : DAILY_CALLS;
+}
+
+async function spend(userId: string, limit: number): Promise<boolean> {
   const day = new Date().toISOString().slice(0, 10);
   const { data } = await db.from("ocade_app_usage").select("calls").eq("user_id", userId).eq("day", day).maybeSingle();
   const calls = data?.calls ?? 0;
@@ -189,7 +194,7 @@ async function chat(request: Request, origin: string, body: Record<string, unkno
     role: m?.role === "assistant" ? "model" : "user",
     parts: [{ text: String(m?.text ?? "").slice(0, 20_000) }],
   }));
-  if (!(await spend(userId))) return reply(429, { error: "daily_limit" }, origin);
+  if (!(await spend(userId, await dailyLimit(userId)))) return reply(429, { error: "daily_limit" }, origin);
   const result = await gemini({
     system_instruction: { parts: [{ text: "You are OCADE, a precise and helpful assistant by CARCC." }] },
     contents, generationConfig: { maxOutputTokens: 4096 },
@@ -247,8 +252,7 @@ async function deviceRoute(request: Request, route: string, body: Record<string,
     if (task.status !== "running") return reply(409, { error: "task_" + task.status });
     if (!validContents(body.contents)) return reply(400, { error: "bad_request" });
     // CI is already bounded by its daily task cap, each task by the companion's step cap.
-    const limit = device.user_id === await findCi() ? CI_DAILY_TASKS * MAX_TASK_STEPS : DAILY_CALLS;
-    if (!(await spend(device.user_id, limit))) return reply(429, { error: "daily_limit" });
+    if (!(await spend(device.user_id, await dailyLimit(device.user_id)))) return reply(429, { error: "daily_limit" });
     const phone = PHONES.has(String(device.platform).toLowerCase());
     const result = await gemini({
       system_instruction: { parts: [{ text: phone ? PHONE_SYSTEM : SYSTEM }] }, contents: body.contents, tools: phone ? PHONE_TOOLS : TOOLS,
