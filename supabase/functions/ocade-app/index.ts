@@ -209,25 +209,24 @@ async function ci(request: Request, body: Record<string, unknown>) {
   }
   const goal = String(body.goal ?? "").slice(0, 4000);
   if (!goal) return reply(400, { error: "bad_request" });
-  const findCi = async () =>
-    (await db.auth.admin.listUsers({ page: 1, perPage: 1000 })).data?.users.find((u) => u.email === CI_EMAIL);
-  let user = await findCi();
-  if (!user) {
+  const findCi = async () => (await db.rpc("ocade_app_user_id", { p_email: CI_EMAIL })).data as string | null;
+  let userId = await findCi();
+  if (!userId) {
     const created = await db.auth.admin.createUser({ email: CI_EMAIL, email_confirm: true });
-    user = created.data.user ?? await findCi(); // a parallel runner may have created it first
-    if (!user) throw created.error ?? new Error("ci user");
+    userId = created.data.user?.id ?? await findCi(); // a parallel runner may have created it first
+    if (!userId) throw created.error ?? new Error("ci user");
   }
   const since = new Date(Date.now() - 86_400_000).toISOString();
   const { count } = await db.from("ocade_app_tasks").select("id", { count: "exact", head: true })
-    .eq("user_id", user.id).gt("created_at", since);
+    .eq("user_id", userId).gt("created_at", since);
   if ((count ?? 0) >= CI_DAILY_TASKS) return reply(429, { error: "daily_limit" });
   const token = newToken();
   const { data: device, error } = await db.from("ocade_app_devices").insert({
-    user_id: user.id, name: String(body.name ?? "CI runner").slice(0, 80),
+    user_id: userId, name: String(body.name ?? "CI runner").slice(0, 80),
     platform: String(body.platform ?? "ci").slice(0, 40), token_hash: await sha256(token),
   }).select("id").single();
   if (error) throw error;
-  const { data: task } = await db.from("ocade_app_tasks").insert({ user_id: user.id, device_id: device.id, goal })
+  const { data: task } = await db.from("ocade_app_tasks").insert({ user_id: userId, device_id: device.id, goal })
     .select("id").single();
   return reply(200, { token, device_id: device.id, task_id: task!.id });
 }

@@ -87,3 +87,11 @@ revoke all on function public.ocade_app_pairing_code() from public, anon;
 grant execute on function public.ocade_app_pairing_code() to authenticated;
 revoke all on function public.ocade_app_cancel_task(uuid) from public, anon;
 grant execute on function public.ocade_app_cancel_task(uuid) to authenticated;
+
+-- The ocade-app function finds its CI user by email without paging the Auth admin API.
+create or replace function public.ocade_app_user_id(p_email text)
+returns uuid language sql stable security definer set search_path = auth, public as $$
+  select id from auth.users where lower(email) = lower(p_email) limit 1;
+$$;
+revoke all on function public.ocade_app_user_id(text) from public, anon, authenticated;
+grant execute on function public.ocade_app_user_id(text) to service_role;
