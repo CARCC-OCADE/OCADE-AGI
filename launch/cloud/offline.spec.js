@@ -7,8 +7,10 @@ import { signInLink, redPng } from './session.mjs'
 const BASE = Number(process.env.CI_ACCOUNT_BASE || 1)
 const NEEDS_INTERNET = ['chat', 'computers', 'tasks']
 
-async function answer(page) {
-  const last = page.locator('#offline-thread .msg.assistant').last()
+// Sending reads the image first, so wait for this turn's own reply bubble, not the previous answer.
+async function answer(page, turn) {
+  await expect(page.locator('#offline-thread .msg.assistant')).toHaveCount(turn, { timeout: 60000 })
+  const last = page.locator('#offline-thread .msg.assistant').nth(turn - 1)
   await expect(last).not.toHaveClass(/pending/, { timeout: 10 * 60 * 1000 })
   return (await last.locator('p').textContent()).trim()
 }
@@ -39,14 +41,14 @@ test('offline mode: set up once, works in airplane mode, shared across accounts'
 
   await page.locator('#offline-prompt').fill('Reply with one short sentence: what is 2 + 2?')
   await page.locator('#offline-prompt').press('Enter')
-  const text = await answer(page)
+  const text = await answer(page, 1)
   console.log('text answer:', text)
   expect(text.length).toBeGreaterThan(0)
 
   await page.locator('#offline-image').setInputFiles({ name: 'red.png', mimeType: 'image/png', buffer: await redPng() })
   await page.locator('#offline-prompt').fill('What colour is this image? Answer with one word.')
   await page.locator('#offline-prompt').press('Enter')
-  const colour = await answer(page)
+  const colour = await answer(page, 2)
   console.log('image answer:', colour)
   expect(colour).toMatch(/red/i)
 
