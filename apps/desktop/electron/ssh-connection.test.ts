@@ -426,8 +426,7 @@ test('open() evicts a wedged master (check passes, exec hangs) and dials fresh',
 })
 
 test('close() removes the control socket when -O exit fails', async () => {
-  const dir = path.join(os.tmpdir(), `ocade-ssh-close-${process.pid}-${Date.now()}`)
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-ssh-close-'))
 
   const spawnFn = scriptedSpawn(args => {
     if (args.includes('check')) {
@@ -443,7 +442,7 @@ test('close() removes the control socket when -O exit fails', async () => {
 
   const conn = new SshConnection({ host: 'box', user: 'me' }, { spawnFn, mux: true, controlDir: dir })
   await conn.open()
-  fs.writeFileSync(conn.controlPath, '') // simulate the lingering socket file
+  fs.writeFileSync(conn.controlPath, '', { flag: 'wx', mode: 0o600 }) // simulate the lingering socket file
   await conn.close()
   assert.ok(!fs.existsSync(conn.controlPath), 'failed -O exit drops the socket so the next open dials fresh')
   fs.rmSync(dir, { recursive: true, force: true })

@@ -59,3 +59,15 @@ export function hiddenWindowsChildOptions(
 
   return { ...options, windowsHide: true } as any
 }
+
+/** Only a system cmd.exe can interpret a legacy managed launcher. Never
+ * resolve a shell through the checkout's working directory or ComSpec. */
+export function windowsCommandInterpreter(): string {
+  const root = process.env.SystemRoot
+
+  if (!root || !/^[A-Z]:\\Windows$/i.test(root)) {
+    throw new Error('Unable to locate the Windows system command interpreter.')
+  }
+
+  return `${root}\\System32\\cmd.exe`
+}

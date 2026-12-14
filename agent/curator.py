@@ -692,14 +692,15 @@ def _rewrite_cron_refs(consolidated: list[dict[str, Any]], pruned: list[dict[str
 
 def _write_file(path: Path, label: str, render: Any) -> bool:
     """Best-effort write of *render()* (or the JSON dump of a non-callable payload); True once written.
-    Rendering runs inside the guard so a serialisation error is logged, not raised; a partial file a
-    failed write left behind is removed, so an existing report file is always a complete one."""
+    A failed render or write leaves any previously complete report intact."""
+    from utils.files import atomic_write_text
+
     try:
-        path.write_text(render() if callable(render) else json.dumps(render, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        text = render() if callable(render) else json.dumps(render, indent=2, ensure_ascii=False) + "\n"
+        atomic_write_text(path, text, mode=0o600)
         return True
     except Exception as e:
-        logger.debug("Curator %s write failed: %s", label, e)
-        path.unlink(missing_ok=True)
+        logger.debug("Curator %s write failed: %s", label, type(e).__name__)
         return False
 
 

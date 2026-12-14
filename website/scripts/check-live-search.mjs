@@ -119,7 +119,7 @@ async function checkAlgolia({ appId, apiKey, indexName }) {
   const body = await res.text();
   if (!res.ok) {
     // 403 "Invalid Application-ID or API key" is the deleted-key outage.
-    fail(`Algolia rejected the deployed search key: HTTP ${res.status} ${body.slice(0, 200)}`);
+    fail(`Algolia rejected the deployed search key: HTTP ${res.status}`);
     return [];
   }
   const urls = [];
@@ -196,8 +196,10 @@ async function probe() {
 // alert always carries the real reason.
 function finish() {
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const lines = failures.length ? failures.map((f) => `- ${f}`) : ['- all checks passed'];
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Docs search (${DOCS_URL})\n${lines.join('\n')}\n`);
+    // Remote responses may contain active Markdown. Keep details in the
+    // escaped job annotations and only write trusted text to the summary.
+    const status = failures.length ? 'Checks failed. See job annotations.' : 'All checks passed.';
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Docs search\n${status}\n`);
   }
   process.exit(failures.length ? 1 : 0);
 }

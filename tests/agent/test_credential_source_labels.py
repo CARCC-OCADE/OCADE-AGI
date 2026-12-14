@@ -114,5 +114,5 @@ def test_both_surfaces_share_one_source_table():
     assert t(cs.UNKNOWN_LABEL_KEY) not in labels, "the neutral label must not collide with a vendor label"
 
 
-def test_string_keys_keep_the_masked_form(capsys):
-    assert _banner(capsys, "sk-live-abcdefghijklmnop3456").strip() == "🔑 Using API key: sk-live-...3456"
+def test_string_keys_never_print_key_material(capsys):
+    assert _banner(capsys, "fixture-" + "x" * 24).strip() == "🔑 Using API key: configured"

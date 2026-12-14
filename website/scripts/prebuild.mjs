@@ -23,7 +23,7 @@
 // deploys get real data.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync, existsSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync, existsSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -88,6 +88,8 @@ async function ensureUnifiedIndex() {
 
   try {
     const resp = await fetch(UNIFIED_INDEX_URL, {
+      redirect: "error",
+      signal: AbortSignal.timeout(30000),
       headers: { accept: "application/json" },
     });
     if (!resp.ok) {
@@ -97,22 +99,42 @@ async function ensureUnifiedIndex() {
       );
       return existsSync(unifiedIndexFile);
     }
-    const text = await resp.text();
-    // Sanity check: must be valid JSON with a skills array
-    try {
-      const parsed = JSON.parse(text);
-      if (!parsed || !Array.isArray(parsed.skills)) {
-        console.warn(
-          "[prebuild] skills-index.json from live site has no skills array; ignoring",
-        );
-        return existsSync(unifiedIndexFile);
-      }
-    } catch (e) {
-      console.warn(`[prebuild] skills-index.json from live site is not valid JSON: ${e}`);
-      return existsSync(unifiedIndexFile);
+    // Accept only the public v1 JSON format emitted by build_skills_index.py.
+    // Bound the decoded body even when the origin uses chunked compression.
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of resp.body) {
+      size += chunk.length;
+      if (size > 32 * 1024 * 1024) throw new Error("skills index exceeds 32 MiB");
+      chunks.push(chunk);
     }
-    mkdirSync(dirname(unifiedIndexFile), { recursive: true });
-    writeFileSync(unifiedIndexFile, text);
+    let index;
+    try {
+      index = JSON.parse(Buffer.concat(chunks).toString("utf8"), (key, value) => {
+        if (["__proto__", "constructor", "prototype"].includes(key)) throw new Error("invalid index key");
+        return value;
+      });
+    } catch {
+      throw new Error("malformed skills index");
+    }
+    if (index?.version !== 1 || !Array.isArray(index.skills) || !index.skills.length ||
+        index.skill_count !== index.skills.length || !Number.isFinite(Date.parse(index.generated_at)) ||
+        !index.skills.every(skill => typeof skill?.name === "string" && typeof skill.identifier === "string")) {
+      throw new Error("invalid skills index");
+    }
+    const text = JSON.stringify({
+      version: 1, generated_at: index.generated_at, skill_count: index.skills.length, skills: index.skills,
+    });
+    const directory = dirname(unifiedIndexFile);
+    mkdirSync(directory, { recursive: true });
+    const staging = mkdtempSync(join(directory, ".index-"));
+    try {
+      const file = join(staging, "index.json");
+      writeFileSync(file, text, { flag: "wx", mode: 0o600 });
+      renameSync(file, unifiedIndexFile);
+    } finally {
+      rmSync(staging, { recursive: true, force: true });
+    }
     console.log(
       `[prebuild] downloaded skills-index.json from ${UNIFIED_INDEX_URL} ` +
         `(${(text.length / 1024).toFixed(0)} KB)`,

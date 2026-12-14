@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
-import { hiddenWindowsChildOptions } from '../windows-child-options'
+import { hiddenWindowsChildOptions, windowsCommandInterpreter } from '../windows-child-options'
 
 const DEFAULT_TIMEOUT_MS = 5 * 60_000
 const MAX_TIMEOUT_MS = 30 * 60_000
@@ -70,7 +70,7 @@ export async function preflightStateDb({
     }
 
     const { stdout } = await execFileAsync(
-      viaCmd ? (process.env.ComSpec ?? 'cmd.exe') : command,
+      viaCmd ? windowsCommandInterpreter() : command,
       viaCmd
         ? ['/d', '/v:off', '/s', '/c', `""${command}" ${args.map((arg: string): string => `"${arg}"`).join(' ')}"`]
         : args,

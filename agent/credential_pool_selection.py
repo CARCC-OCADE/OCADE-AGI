@@ -149,7 +149,7 @@ class CredentialPoolSelectionMixin:
             self._sync_device_code_entry_to_auth_store(saved, spent=entry.refresh_token)
         except OSError as exc:  # disk full, a lock timeout: the caller keeps the pair and saves it again
             logger.warning("%s pool: saving a rotated pair before retaking the pool lock failed: %s",
-                           self.provider, exc)
+                           self.provider, type(exc).__name__)
 
     def _regain_pool_lock(self, state: threading.local) -> None:
         """Retake the pool lock released for a POST: drop the store locks, wait for it holding nothing, retake them."""

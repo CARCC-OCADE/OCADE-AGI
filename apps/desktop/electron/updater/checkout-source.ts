@@ -5,7 +5,7 @@ import { promisify } from 'node:util'
 
 import { buildDesktopBackendEnv } from '../backend-env'
 import { resolveInstallationLauncher } from '../updater-process'
-import { hiddenWindowsChildOptions } from '../windows-child-options'
+import { hiddenWindowsChildOptions, windowsCommandInterpreter } from '../windows-child-options'
 
 import { updateProxyEnv } from './system-proxy-env'
 
@@ -124,7 +124,7 @@ export async function readSourceUpdate(probe: SourceUpdateProbe): Promise<Source
   }
 
   const result: { stdout: string; stderr: string } = await execute(
-    viaCmd ? (process.env.ComSpec ?? 'cmd.exe') : command,
+    viaCmd ? windowsCommandInterpreter() : command,
     viaCmd
       ? ['/d', '/v:off', '/s', '/c', `""${command}" ${args.map((arg: string): string => `"${arg}"`).join(' ')}"`]
       : args,

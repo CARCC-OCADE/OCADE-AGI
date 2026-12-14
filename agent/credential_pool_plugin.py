@@ -229,7 +229,7 @@ def recover_failed_plugin_refresh(
         logger.warning(
             "%s refresh token for %s is terminally invalid (%s); the credential leaves rotation. "
             "Re-run 'ocade auth add %s' to sign in again.",
-            pool.provider, entry.label or entry.id[:8], exc, pool.provider,
+            pool.provider, entry.label or entry.id[:8], type(exc).__name__, pool.provider,
         )
         pool._mark_dead_refresh_grant(entry, exc)
         return True, None

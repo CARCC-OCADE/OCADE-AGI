@@ -394,7 +394,7 @@ def _lookup_supports_vision(
         try:
             verdict = probe(provider, model, cfg)
         except Exception as exc:  # pragma: no cover - defensive
-            logger.debug("image_routing: %s failed for %s:%s — %s", label, provider, model, exc)
+            logger.debug("image_routing: %s failed for %s:%s — %s", label, provider, model, type(exc).__name__)
             continue
         if verdict is not None:
             return verdict

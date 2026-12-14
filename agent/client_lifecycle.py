@@ -198,7 +198,7 @@ class ClientLifecycleMixin:
         thread = threading.current_thread()
         return (
             f"thread={thread.name}:{thread.ident} provider={getattr(self, 'provider', 'unknown')} "
-            f"base_url={getattr(self, 'base_url', 'unknown')} model={getattr(self, 'model', 'unknown')}"
+            f"model={getattr(self, 'model', 'unknown')}"
         )
 
     def _anthropic_log_context(self) -> str:
@@ -261,7 +261,7 @@ class ClientLifecycleMixin:
             client.close()
             logger.info("OpenAI client closed (%s, shared=%s, tcp_force_closed=%d) %s", reason, shared, force_closed, ctx)
         except Exception as exc:
-            logger.debug("OpenAI client close failed (%s, shared=%s) %s error=%s", reason, shared, ctx, exc)
+            logger.debug("OpenAI client close failed (%s, shared=%s) %s error=%s", reason, shared, ctx, type(exc).__name__)
 
     def _retire_shared_openai_client(self, client: Any, *, reason: str) -> None:
         """Ownership-safe retirement of a replaced shared OpenAI client: ``shutdown()`` sockets only, FDs to GC.
@@ -285,7 +285,7 @@ class ClientLifecycleMixin:
                 reason, shutdown_count, self._client_log_context(),
             )
         except Exception as exc:
-            logger.debug("Shared OpenAI client retire failed (%s) %s error=%s", reason, self._client_log_context(), exc)
+            logger.debug("Shared OpenAI client retire failed (%s) %s error=%s", reason, self._client_log_context(), type(exc).__name__)
 
     def _drain_transports_after_abandonment(self, *, reason: str) -> int:
         """FD-safe transport drain for an abandoned (timed-out) worker; returns sockets shut down.
@@ -353,7 +353,7 @@ class ClientLifecycleMixin:
                     new_client = self._create_openai_client(self._client_kwargs, reason=reason, shared=True)
             except Exception as exc:
                 logger.warning(
-                    "Failed to rebuild shared primary client (%s) %s error=%s", reason, self._client_log_context(), exc,
+                    "Failed to rebuild shared primary client (%s) %s error=%s", reason, self._client_log_context(), type(exc).__name__,
                 )
                 return False
             self.client = new_client
@@ -375,7 +375,7 @@ class ClientLifecycleMixin:
                 new_client = self._create_openai_client(self._client_kwargs, reason=reason, shared=True)
             except Exception as exc:
                 logger.warning(
-                    "Failed to recreate closed OpenAI client (%s) %s error=%s", reason, self._client_log_context(), exc,
+                    "Failed to recreate closed OpenAI client (%s) %s error=%s", reason, self._client_log_context(), type(exc).__name__,
                 )
                 raise RuntimeError("Failed to recreate closed OpenAI client") from exc
             self.client = new_client
@@ -494,7 +494,7 @@ class ClientLifecycleMixin:
                 label, reason, shutdown_count, context, _NO_SOCKETS_SUFFIX if shutdown_count == 0 else "",
             )
         except Exception as exc:
-            logger.debug("%s client abort failed (%s, shared=False) %s error=%s", label, reason, context, exc)
+            logger.debug("%s client abort failed (%s, shared=False) %s error=%s", label, reason, context, type(exc).__name__)
 
     def _create_request_openai_client(self, *, reason: str, api_kwargs: Optional[dict] = None) -> Any:
         from unittest.mock import Mock

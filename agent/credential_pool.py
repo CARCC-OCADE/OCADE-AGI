@@ -747,7 +747,7 @@ def _write_through_provider_state_to_global_root(
     try:
         auth_mod._persist_provider_state_to_store(provider_id, state, global_path, set_active=False)
     except Exception as exc:  # pragma: no cover - best effort
-        logger.debug("%s pool refresh: write-through to global root failed: %s", provider_id, exc)
+        logger.debug("%s pool refresh: write-through to global root failed: %s", provider_id, type(exc).__name__)
 
 
 def _singleton_target_for_entry(pool: CredentialPool, entry: PooledCredential) -> Optional[Path]:
@@ -884,7 +884,7 @@ def persist_pool_entries(
                 logger.warning(
                     "%s pool: write-through of borrowed root grant failed (%s); "
                     "not materializing a profile-local copy",
-                    provider, exc,
+                    provider, type(exc).__name__,
                 )
             return None
     return write_credential_pool(
@@ -1255,7 +1255,7 @@ class CredentialPool(CredentialPoolSelectionMixin, CredentialPoolAdminMixin, Cre
                 self._replace_entry(entry, stored)
                 return stored
         except Exception as exc:
-            logger.debug("Failed to sync %s OAuth entry from credential pool: %s", display, exc)
+            logger.debug("Failed to sync %s OAuth entry from credential pool: %s", display, type(exc).__name__)
         return entry
 
     _sync_anthropic_entry_from_pool_store = _sync_entry_from_pool_store
@@ -1415,7 +1415,7 @@ class CredentialPool(CredentialPoolSelectionMixin, CredentialPoolAdminMixin, Cre
                     _store_provider_state(auth_store, self.provider, state, set_active=False)
                     _save_auth_store(auth_store)
         except Exception as exc:
-            logger.debug("Failed to sync %s pool entry back to auth store: %s", self.provider, exc)
+            logger.debug("Failed to sync %s pool entry back to auth store: %s", self.provider, type(exc).__name__)
         return True
 
     def _apply_entry_to_singleton_state(self, entry: PooledCredential, state: dict[str, Any]) -> bool:
@@ -1659,7 +1659,7 @@ class CredentialPool(CredentialPoolSelectionMixin, CredentialPoolAdminMixin, Cre
         except _RefreshDone as done:
             return done.result
         except Exception as exc:
-            logger.debug("Credential refresh failed for %s/%s: %s", self.provider, entry.id, exc)
+            logger.debug("Credential refresh failed for %s/%s: %s", self.provider, entry.id, type(exc).__name__)
             return self._recover_failed_refresh(entry, exc)
 
         return self._commit_rotation(entry, updated)
@@ -1748,7 +1748,7 @@ class CredentialPool(CredentialPoolSelectionMixin, CredentialPoolAdminMixin, Cre
                 # silent quarantine looked like "I logged in once and Ocade keeps failing" (#113023).
                 logger.warning(
                     "%s OAuth refresh token is terminally invalid (%s); clearing local token state. "
-                    "Re-run 'ocade auth add %s' to sign in again.", display, exc, self.provider)
+                    "Re-run 'ocade auth add %s' to sign in again.", display, type(exc).__name__, self.provider)
                 # A source label is not a grant (#120741): drop the singleton-seeded rows only when the singleton
                 # held this rejected grant; an independent ``manual:device_code`` login leaves them alone.
                 if self._clear_terminal_tokens_state(entry, exc):

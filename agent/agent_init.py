@@ -626,13 +626,13 @@ def _setup_logging(agent):
 
 
 def _print_key_banner(key, label: str, warn_missing: bool = False) -> None:
-    """Masked credential line. A callable ``key`` (Entra ID, Vertex OAuth, key_cmd, ...) is labelled
+    """Credential status without any key material. A callable ``key`` (Entra ID, Vertex OAuth, key_cmd, ...) is labelled
     by its tagged source and never invoked. Keys ≤ 12 chars (incl. "dummy-key") are not shown."""
     from agent.credential_source import credential_label
     if source_label := credential_label(key):
         print(f"🔑 Using credentials: {source_label}")
     elif isinstance(key, str) and len(key) > 12:
-        print(f"🔑 Using {label}: {key[:8]}...{key[-4:]}")
+        print(f"🔑 Using {label}: configured")
     elif warn_missing:
         print("⚠️  Warning: API key appears invalid or missing")
 
@@ -894,7 +894,7 @@ def _init_openai_client(agent, api_key, base_url, fallback_model, _provider_time
         if not agent.quiet_mode:
             print(f"🤖 AI Agent initialized with model: {agent.model}")
             if base_url:
-                print(f"🔗 Using custom base URL: {base_url}")
+                print("🔗 Using a custom base URL")
             from gateway.warning_notifications import warning_notifications_enabled
             _print_key_banner(client_kwargs.get("api_key", "none"), "API key",
                               warn_missing=warning_notifications_enabled(agent.platform))

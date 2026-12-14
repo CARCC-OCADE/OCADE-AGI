@@ -398,7 +398,7 @@ def resolve_httpx_verify(
             "TLS certificate verification DISABLED (ssl_verify: false) for %s — "
             "this is intended for local development only and is unsafe on any "
             "network you do not fully control.",
-            base_url or "a custom provider endpoint",
+            "[private endpoint]",
         )
         return False
 

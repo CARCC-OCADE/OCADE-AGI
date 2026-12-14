@@ -264,7 +264,7 @@ def t(key: str, lang: str | None = None, **format_kwargs: Any) -> str:
     try:
         return value.format(**format_kwargs)
     except (KeyError, IndexError, ValueError) as exc:
-        logger.warning("i18n format failed for key=%r lang=%r kwargs=%r: %s", key, target, format_kwargs, exc)
+        logger.warning("i18n format failed for key=%r lang=%r argument_count=%d: %s", key, target, len(format_kwargs), type(exc).__name__)
         return value
 
 

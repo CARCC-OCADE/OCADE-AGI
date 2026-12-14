@@ -1869,7 +1869,7 @@ def _maybe_wrap_anthropic(
         logger.warning(
             "Endpoint %s speaks Anthropic Messages but the anthropic SDK is "
             "not installed — falling back to OpenAI-wire (will likely 404).",
-            base_url,
+            "[private endpoint]",
         )
         return client_obj
     try:
@@ -1877,13 +1877,13 @@ def _maybe_wrap_anthropic(
     except Exception as exc:
         logger.warning(
             "Failed to build Anthropic client for %s (%s) — falling back to "
-            "OpenAI-wire client.", base_url, exc,
+            "OpenAI-wire client.", "[private endpoint]", type(exc).__name__,
         )
         return client_obj
     logger.debug(
         "Auxiliary transport: wrapping client in AnthropicAuxiliaryClient "
         "(model=%s, base_url=%s, api_mode=%s)",
-        model, base_url[:60] if base_url else "", api_mode or "auto-detected",
+        model, "[private endpoint]", api_mode or "auto-detected",
     )
     return AnthropicAuxiliaryClient(real_client, model, api_key, base_url, is_oauth=False)
 
@@ -3108,7 +3108,6 @@ def _mark_provider_unhealthy(
     if not label:
         return
     key = _unhealthy_cache_key(label, base_url, model)
-    label = f"{label} model {model}" if model else label
     ttl = _AUX_UNHEALTHY_TTL_SECONDS if ttl is None else ttl
     expires_at = time.time() + ttl
     _aux_unhealthy_until[key] = expires_at
@@ -3117,7 +3116,7 @@ def _mark_provider_unhealthy(
         level,
         "Auxiliary: marking %s unhealthy for %ds (%s). "
         "Subsequent auxiliary calls will skip it until %s.",
-        label, int(ttl), reason, time.strftime("%H:%M:%S", time.localtime(expires_at)),
+        "[private route]", int(ttl), "[private reason]", time.strftime("%H:%M:%S", time.localtime(expires_at)),
     )
 
 
@@ -4698,7 +4697,7 @@ def _wrap_transport(req: _ResolveRequest, client_obj: Any, final_model_str: str,
     if needs_codex:
         logger.debug("resolve_provider_client: wrapping client in CodexAuxiliaryClient "
                      "(api_mode=%s, model=%s, base_url=%s)",
-                     req.api_mode or "auto-detected", final_model_str, base_url_str[:60] if base_url_str else "")
+                     req.api_mode or "auto-detected", final_model_str, "[private endpoint]")
         return CodexAuxiliaryClient(client_obj, final_model_str)
     # A profile that declares the Messages wire (commandcode-anthropic) is on it whatever the URL
     # looks like; the same declaration gates ``_reasoning_config`` in _build_call_kwargs.

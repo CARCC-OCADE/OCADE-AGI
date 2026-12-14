@@ -5,11 +5,12 @@ and run_agent.py for pre-flight context checks.
 """
 
 import contextlib
-import hashlib
+import hmac
 import ipaddress
 import json
 import logging
 import re
+import secrets
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -121,7 +122,7 @@ def _note_endpoint_blackholed(base_url: str) -> None:
     key = _endpoint_host_key(base_url)
     if key is not None:
         _endpoint_blackhole_cache[key] = time.monotonic()
-        logger.debug("Endpoint %s timed out connecting — skipping further probes for %.0fs", key, _ENDPOINT_BLACKHOLE_TTL_SECONDS)
+        logger.debug("Endpoint %s timed out connecting — skipping further probes for %.0fs", "[private route]", _ENDPOINT_BLACKHOLE_TTL_SECONDS)
 
 
 def _endpoint_blackholed(base_url: str) -> bool:
@@ -276,7 +277,7 @@ def _warn_context_length_fallback(model: str, base_url: str) -> None:
     if key not in _FALLBACK_WARNED:
         _FALLBACK_WARNED.add(key)
         logger.warning("Could not determine context length for model %r (base_url=%s) — falling back to %s tokens. "
-                       "Set model.context_length in config.yaml to override.", model, base_url or "default", f"{DEFAULT_FALLBACK_CONTEXT:,}")
+                       "Set model.context_length in config.yaml to override.", model, "[private endpoint]", f"{DEFAULT_FALLBACK_CONTEXT:,}")
 
 
 # Sessions, model switches and cron jobs reject models below this (too little working memory).
@@ -674,9 +675,9 @@ def _reconcile_local_cached_context_length(model: str, base_url: str, cached: in
     if not (live_ctx and live_ctx > 0 and live_ctx != cached):
         return cached
     if live_ctx < MINIMUM_CONTEXT_LENGTH:
-        logger.info("Live local probe for %s@%s reports %s (< minimum %s); invalidating stale cache — agent init should reject", model, base_url, f"{live_ctx:,}", f"{MINIMUM_CONTEXT_LENGTH:,}")
+        logger.info("Live local probe for %s@%s reports %s (< minimum %s); invalidating stale cache — agent init should reject", model, "[private endpoint]", f"{live_ctx:,}", f"{MINIMUM_CONTEXT_LENGTH:,}")
     else:
-        logger.info("Reconciling stale local cache entry %s@%s: %s -> %s (live probe)", model, base_url, f"{cached:,}", f"{live_ctx:,}")
+        logger.info("Reconciling stale local cache entry %s@%s: %s -> %s (live probe)", model, "[private endpoint]", f"{cached:,}", f"{live_ctx:,}")
     _invalidate_cached_context_length(model, base_url)
     if live_ctx >= MINIMUM_CONTEXT_LENGTH:
         _maybe_cache_local_context_length(model, base_url, live_ctx)
@@ -1081,7 +1082,7 @@ def fetch_endpoint_model_metadata(base_url: str, api_key: str = "", force_refres
             last_error = exc
             _note_if_connect_timeout(exc, normalized)
     if last_error:
-        logger.debug("Failed to fetch model metadata from %s/models: %s", normalized, last_error)
+        logger.debug("Failed to fetch model metadata from %s/models: %s", "[private endpoint]", type(last_error).__name__)
     return _remember_endpoint_models(memo_key, {})
 
 
@@ -1139,7 +1140,7 @@ def save_context_length(model: str, base_url: str, length: int, *, source: str =
     """Persist a discovered context length under ``model@base_url`` (same model, different providers, different limits)."""
     # 0/negative is always a bug and would make get_model_context_length() return 0 (`0 is not None`).
     if length <= 0:
-        logger.warning("Refusing to cache non-positive context length %s -> %s tokens", f"{model}@{base_url}", length)
+        logger.warning("Refusing to cache non-positive context length %s -> %s tokens", model, length)
         return
     key = _context_cache_key(model, base_url)
     document = _load_context_cache_document()
@@ -1158,7 +1159,7 @@ def save_context_length(model: str, base_url: str, length: int, *, source: str =
     cache[key] = length
     try:
         _write_context_cache(cache, confirmed)
-        logger.info("Cached context length %s -> %s tokens", key, f"{length:,}")
+        logger.info("Cached context length %s -> %s tokens", "[private route]", f"{length:,}")
     except Exception as e:
         logger.debug("Failed to save context length cache: %s", e)
 
@@ -1820,10 +1821,15 @@ def fetch_codex_catalog_entries(get: Callable[[str], Any], base_url: str = "") -
     return [], status
 
 
+# Catalogs are process-local. A fresh key prevents cross-process correlation
+# and dictionary checks against the in-memory cache identifiers.
+_CATALOG_KEY = secrets.token_bytes(32)
+
+
 def _codex_oauth_token_fingerprint(access_token: str, base_url: str = "") -> str:
-    """Non-secret cache key for a Codex OAuth access token (plus the base it was probed against —
-    a gateway's catalog can differ from chatgpt.com's for the same forwarded token)."""
-    return hashlib.sha256(f"{access_token}\n{(base_url or '').strip().rstrip('/')}".encode()).hexdigest()[:16]
+    """Bind the catalog to both the bearer and the gateway that served it."""
+    identity = json.dumps([access_token, (base_url or "").strip().rstrip("/")]).encode()
+    return hmac.digest(_CATALOG_KEY, identity, "sha256").hex()
 
 
 def _remember_no_codex_catalog(cache_key: str) -> None:
@@ -2049,7 +2055,7 @@ def _resolve_custom_endpoint_context_length(model: str, base_url: str, api_key: 
     logger.info(
         "Could not detect context length for model %r at %s — defaulting to %s tokens (probe-down). "
         "Set model.context_length in config.yaml to override.",
-        model, base_url, f"{DEFAULT_FALLBACK_CONTEXT:,}",
+        model, "[private endpoint]", f"{DEFAULT_FALLBACK_CONTEXT:,}",
     )
     return _catalog_or_fallback(model, base_url)
 
@@ -2080,10 +2086,10 @@ def _resolve_custom_codex_route_context_length(model: str, base_url: str, api_ke
         _fetch_codex_oauth_context_lengths_with_source(api_key, base_url)
         cap = _cached_codex_catalog_max(api_key, base_url, _bare_codex_slug(strip_codex_context_variant_suffix(model)))
         if cap and cap < ctx:
-            logger.info("Route catalog at %s caps %r at max_context_window %s", base_url, model, f"{cap:,}")
+            logger.info("Route catalog at %s caps %r at max_context_window %s", "[private endpoint]", model, f"{cap:,}")
             ctx = cap
     if ctx:
-        logger.info("Using Codex OAuth context length %s for model %r (codex_responses route at %s)", f"{ctx:,}", model, base_url)
+        logger.info("Using Codex OAuth context length %s for model %r (codex_responses route at %s)", f"{ctx:,}", model, "[private endpoint]")
         return ctx
     return _resolve_custom_endpoint_context_length(model, base_url, api_key, provider)
 

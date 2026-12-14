@@ -787,7 +787,7 @@ def _record_stall_interrupted_backoff(
         return False
     logger.info(
         "Recorded stall-interrupted compression backoff (session=%s, %s)", getattr(agent, "session_id", None) or "none",
-        error,
+        type(error).__name__,
     )
     return True
 
@@ -3905,7 +3905,7 @@ def _announce_compression_start(
     """Log the attempt, emit the (engine-customisable) compacting status, return the lifecycle."""
     logger.info(
         "context compression started: session=%s messages=%d tokens=~%s model=%s focus=%r", agent.session_id or "none",
-        message_count, f"{approx_tokens:,}" if approx_tokens else "unknown", agent.model, focus_topic,
+        message_count, f"{approx_tokens:,}" if approx_tokens else "unknown", agent.model, "[private]",
     )
     status = COMPACTION_STATUS
     if not force:

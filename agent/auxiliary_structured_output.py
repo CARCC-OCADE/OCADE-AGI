@@ -106,7 +106,7 @@ def without_unsupported_response_format(
     logger.info(
         "Auxiliary %s: %s (%s) does not accept response_format %s; sending without it "
         "(schema enforcement degrades to prompt compliance)",
-        task or "call", _route_key(provider, base_url) or "provider", model or "model", format_type,
+        task or "call", "[private endpoint]", model or "model", format_type,
     )
     return {k: v for k, v in extra_body.items() if k != "response_format"}
 
