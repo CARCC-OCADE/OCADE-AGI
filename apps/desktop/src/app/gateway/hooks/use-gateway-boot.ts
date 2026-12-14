@@ -209,7 +209,7 @@ async function openWebappTabProfile(desktop: Window['ocadeDesktop'], primary: st
   const routes = await desktop.getProfileRoutes?.([profile]).catch(() => null)
 
   if (routes && !routes.some(route => normalizeProfileKey(route.profile) === normalizeProfileKey(profile))) {
-    console.warn(`[gateway] this gateway has no profile "${profile}" or does not serve it; this tab stays on "${primary}"`)
+    console.warn('[gateway] this gateway has no profile "%s" or does not serve it; this tab stays on "%s"', profile, primary)
     await desktop.profile?.remember?.(primary)
 
     return
@@ -221,7 +221,7 @@ async function openWebappTabProfile(desktop: Window['ocadeDesktop'], primary: st
     // files and the terminal, which fall back to the address's profile, follow it.
     await desktop.profile?.remember?.(normalizeProfileKey(profile))
   } catch (error) {
-    console.warn(`[gateway] could not open this tab on profile "${profile}"; it stays on "${primary}"`, error)
+    console.warn('[gateway] could not open this tab on profile "%s"; it stays on "%s"', profile, primary, error)
   }
 }
 
