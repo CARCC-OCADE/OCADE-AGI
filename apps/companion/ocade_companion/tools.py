@@ -132,7 +132,9 @@ def screenshot(path: str) -> str:
     if SYSTEM == "Darwin":
         subprocess.run(["screencapture", "-x", str(target)], check=True)
     else:
-        _gui().screenshot(str(target))
+        from PIL import ImageGrab
+
+        ImageGrab.grab().save(target)
     return f"saved screenshot {target.name} ({target.stat().st_size} bytes)"
 
 
