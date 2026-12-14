@@ -134,13 +134,13 @@ def client_info() -> dict[str, Any]:
     """The self-reported ``client`` block on a token exchange. It sorts honest clients (which
     surface, which challenge primitives) for the service's rules; it proves nothing, by design."""
     from ocade_cli.version_info import get_version_info
-    return {"name": "ocade-agent", "version": get_version_info().base_version, "surface": client_surface(),
+    return {"name": "ocade", "version": get_version_info().base_version, "surface": client_surface(),
             "platform": sys.platform, "capabilities": [BROWSER_CAPABILITY]}
 
 
 def user_agent() -> str:
     from ocade_cli.version_info import get_version_info
-    return (f"ocade-agent/{get_version_info().base_version} "
+    return (f"ocade/{get_version_info().base_version} "
             f"({client_surface()}; {sys.platform}; {platform.machine() or 'unknown'})")
 
 

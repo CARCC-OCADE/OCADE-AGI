@@ -147,12 +147,12 @@ def get_available_skills() -> dict[str, list[str]]:
 def _resolve_repo_dir() -> Optional[Path]:
     """The active Ocade git checkout, or None if this isn't a git install.
 
-    Prefers the running code's location: ``$OCADE_HOME/ocade-agent/`` may be a stale copy
+    Prefers the running code's location: ``$OCADE_HOME/ocade/`` may be a stale copy
     carried over by ``--clone-all``.
     """
     repo_dir = Path(project_root_str())
     if not (repo_dir / ".git").exists():
-        repo_dir = get_ocade_home() / "ocade-agent"
+        repo_dir = get_ocade_home() / "ocade"
     return repo_dir if (repo_dir / ".git").exists() else None
 
 

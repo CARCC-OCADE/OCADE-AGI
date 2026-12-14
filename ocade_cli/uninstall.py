@@ -374,7 +374,7 @@ def _ocade_path_markers(ocade_home: Path, *, include_managed_bin: bool = False) 
     node...). ``include_managed_bin`` adds ``<root>\bin`` (launchers + managed uv) — only when that
     dir is about to be deleted, so a keep-data uninstall keeps the working uv resolvable."""
     root = str(ocade_home).rstrip("\\/")
-    subs = ("ocade-agent", "git", "node", "venv") + (("bin",) if include_managed_bin else ())
+    subs = ("ocade", "git", "node", "venv") + (("bin",) if include_managed_bin else ())
     return [f"{root}\\{sub}" for sub in subs]
 
 
@@ -731,9 +731,9 @@ def run_gui_uninstall(args):
     print()
     if agent_is_installed(ocade_home):
         print(color("Kept intact:", Colors.GREEN, Colors.BOLD))
-        print(f"  • The Ocade agent at {ocade_home / 'ocade-agent'}")
+        print(f"  • The Ocade agent at {ocade_home / 'ocade'}")
         print(f"  • Your config, sessions, and secrets under {ocade_home}")
-        if (shared_modules := ocade_home / "ocade-agent" / "node_modules").exists():
+        if (shared_modules := ocade_home / "ocade" / "node_modules").exists():
             print(f"  • Shared workspace dependencies at {shared_modules}")
         print()
 
@@ -1240,8 +1240,8 @@ def _perform_uninstall(
 
 
 _REINSTALL_HINT = {
-    True: "  iex (irm https://ocade-agent.carcc.com/install.ps1)",
-    False: "  curl -fsSL https://ocade-agent.carcc.com/install.sh | bash"}
+    True: "  iex (irm https://ocade.carcc.com/install.ps1)",
+    False: "  curl -fsSL https://ocade.carcc.com/install.sh | bash"}
 # windows -> [(line, color or None)]
 _RELOAD_HINT = {
     True: [("Open a new terminal (PowerShell / Windows Terminal) to pick up", Colors.YELLOW),

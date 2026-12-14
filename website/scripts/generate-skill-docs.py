@@ -429,7 +429,7 @@ def render_skill_page(
         compare_line = (
             f"Want the full side-by-side? Read "
             f"[OCADE vs {compare_target}]"
-            f"(https://ocade-agent.carcc.com/compare/{meta['slug']}).\n\n"
+            f"(https://ocade.carcc.com/compare/{meta['slug']}).\n\n"
         )
 
     # Frontmatter for Docusaurus

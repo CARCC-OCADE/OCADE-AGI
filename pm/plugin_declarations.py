@@ -134,7 +134,7 @@ def applicable_requirements(specs: tuple[str, ...] | list[str]) -> tuple[str, ..
     from packaging.utils import canonicalize_name
 
     return tuple(spec for spec in specs
-                 if not (req := Requirement(spec)).url and canonicalize_name(req.name) != "ocade-agent")
+                 if not (req := Requirement(spec)).url and canonicalize_name(req.name) != "ocade")
 
 
 def unsupported_requirements(specs: tuple[str, ...] | list[str]) -> tuple[str, ...]:
@@ -708,7 +708,7 @@ def _optional_dependencies_install(document: dict, *, project_root: Path | None,
         closure = read_core_base_closure(root, target_env=env, root_extras=(extra,))
         # uv evaluates an extra's specs with ``extra`` bound to that extra's name, and unlike
         # base dependencies (stripped by ``applicable_requirements``) optional-dependencies keep
-        # ``ocade-agent[x]`` intact for ``uv sync --all-packages --extra <name>``.
+        # ``ocade[x]`` intact for ``uv sync --all-packages --extra <name>``.
         if _unsatisfied_specs([str(spec) for spec in specs], closure, has_uv_sources=has_uv_sources,
                               env={**env, "extra": str(key)}, allow_marker_skip=allow_marker_skip,
                               include_core_extras=True):
@@ -820,11 +820,11 @@ def _unsatisfied_specs(
             unsatisfied.append(spec)
             continue
         name = canonicalize_name(req.name)
-        if name == "ocade-agent":
-            # In optional-dependencies (``include_core_extras=True``), ``ocade-agent[x]``
+        if name == "ocade":
+            # In optional-dependencies (``include_core_extras=True``), ``ocade[x]``
             # survives into the generated member and activates core extra ``x`` through the
             # workspace root. In base dependencies, ``applicable_requirements`` strips every
-            # ``ocade-agent`` requirement so it is inert.
+            # ``ocade`` requirement so it is inert.
             if include_core_extras and req.extras:
                 unsatisfied.append(spec)
             continue
