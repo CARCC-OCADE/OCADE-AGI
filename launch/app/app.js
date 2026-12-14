@@ -168,7 +168,9 @@ $('#sign-out').onclick = async () => {
   location.href = '/'
 }
 let timer
+const next = new URLSearchParams(location.search).get('next')
 function enter(s) {
+  if (next && /^\/(?!\/)/.test(next) && !next.startsWith('/app')) return location.replace(next)
   session = s
   $('#login').hidden = true
   $('#app').hidden = false

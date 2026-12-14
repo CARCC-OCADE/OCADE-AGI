@@ -32,10 +32,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
     parser.add_argument("--packs", type=Path)
+    parser.add_argument("--publishable-key", required=True, help="Supabase publishable (public) key for /app")
+    parser.add_argument("--namespace", action="append", default=[], metavar="TITLE=ID",
+                        help="KV namespace id, for tokens that cannot list namespaces")
     args = parser.parse_args()
     account = account_id()
-    namespaces = call("GET", f"/accounts/{account}/storage/kv/namespaces?per_page=100")["result"]
-    ids = {n["title"]: n["id"] for n in namespaces}
+    ids = dict(item.split("=", 1) for item in args.namespace)
+    if not ids:
+        namespaces = call("GET", f"/accounts/{account}/storage/kv/namespaces?per_page=100")["result"]
+        ids = {n["title"]: n["id"] for n in namespaces}
     zone = call("GET", f"/zones?name={ZONE_NAME}")["result"][0]["id"]
     endpoint = f"/zones/{zone}/workers/routes"
     existing = {r["pattern"]: r for r in call("GET", endpoint)["result"]}
@@ -49,6 +54,7 @@ def main() -> None:
         {"type": "service", "name": "APP", "service": "ocade-web"},
         {"type": "kv_namespace", "name": "BUNDLE", "namespace_id": ids["ocade-desktop-web-static"]},
         {"type": "kv_namespace", "name": "DOCS", "namespace_id": ids["ocade-docs-static"]},
+        {"type": "plain_text", "name": "SUPABASE_PUBLISHABLE_KEY", "text": args.publishable_key},
     ])
     for pattern in patterns:
         if pattern not in existing:

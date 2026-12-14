@@ -127,6 +127,9 @@ async function routeSite(request, env, url) {
         'Cache-Control': 'no-store'
       }
     })
+  // One sign-in page for the whole site; it returns to `next` afterwards.
+  if (path === '/auth' || path === '/auth/' || path === '/login')
+    return Response.redirect(url.origin + '/app' + url.search, 302)
   if (path === '/app/' || path === '/app.html') return Response.redirect(url.origin + '/app' + url.search, 308)
   if (['/app', '/app.js', '/app.css'].includes(path)) return serveApp(request, env, path)
   // The desktop experience on the web is /app until a hosted gateway serves the KV bundle.
@@ -161,7 +164,6 @@ async function routeSite(request, env, url) {
     return
   if (path === '/portal.js') return new Response(null, { status: 404 })
   if (path === '/contact') return Response.redirect(url.origin + '/#invest', 302)
-  if (path === '/login') return Response.redirect(url.origin + '/auth', 302)
   if (/^\/marketplace(?:\/|$)/.test(path))
     return Response.redirect(url.origin + '/docs/user-guide/features/plugin-catalog/', 302)
   if (path === '/install.ps1' || path === '/install.sh')
