@@ -599,8 +599,7 @@ def _publish_conveniences(root: Path, out_dir: Path, names, *, create: bool = Tr
         if (not create or target.exists() or target.is_symlink()) and not _owns_launcher(target, root):
             continue
         before = target.lstat().st_mtime_ns if target.exists() or target.is_symlink() else None
-        command = [str(root / ".ocade/bin" / name)]
-        if _write_shell(target, command) is None:
+        if _write_shell(target, [str(root / ".ocade/bin" / name)]) is None:
             raise OSError(f"could not publish launcher {target}")
         published[target] = before != target.lstat().st_mtime_ns
     return published
@@ -1156,7 +1155,7 @@ def _symlink_sealed_launchers(payload_bin) -> dict:
     written: list[str] = []
     try:
         link_dir.mkdir(parents=True, exist_ok=True)
-        for name in WINDOWS_BIN_LAUNCHERS:
+        for name in ("ocade", "ocade-acp"):
             source = payload_bin / name
             if not source.is_file():
                 continue
