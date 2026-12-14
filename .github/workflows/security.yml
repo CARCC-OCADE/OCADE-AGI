@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: '31 3 * * 1'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Superseded PR scans stop; main and scheduled scans always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
