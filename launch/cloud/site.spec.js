@@ -109,7 +109,7 @@ test('signed in: chat, pair this computer, PC control, Remote PC, phone setup, v
     expect(existsSync(join(WORKSPACE, 'site-remote.txt'))).toBe(true)
 
     await tab(page, 'phone')
-    await page.locator('#phone summary').click()
+    await page.locator('#phone summary', { hasText: 'Set up a phone' }).click()
     await expect(page.locator('#phone a[href="/download/android"]')).toBeVisible()
     await page.locator('#phone [data-pair]').click()
     await expect(page.locator('#pair-code')).toHaveText(/^\w{6,}$/)
