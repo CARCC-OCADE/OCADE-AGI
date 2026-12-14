@@ -57,9 +57,9 @@ def test_encoded_boundary_long_digit_run_completes_fast(left):
     import time
 
     payload = "dump: " + left + "0" * 100_000 + "\n"
-    start = time.perf_counter()
+    start = time.process_time()
     assert redact_sensitive_text(payload, force=True) == payload
-    assert time.perf_counter() - start < 2.0
+    assert time.process_time() - start < 2.0
 
 
 def test_repr_message_masks_token_without_rewriting_representation():

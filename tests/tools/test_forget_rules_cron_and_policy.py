@@ -69,6 +69,6 @@ def test_scan_for_threats_flags_after_a_long_word():
 def test_scan_for_threats_is_linear_on_long_words():
     # The tail-of-long-word branch ran at every char of a long word: ~1.3 s per MB of `a`s.
     from approval.threat_patterns import scan_for_threats
-    started = time.monotonic()
+    started = time.process_time()
     assert scan_for_threats("a" * 3_000_000, scope="all") == []
-    assert time.monotonic() - started < 2
+    assert time.process_time() - started < 2

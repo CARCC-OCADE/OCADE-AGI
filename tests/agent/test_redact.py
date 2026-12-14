@@ -635,9 +635,9 @@ class TestTelegramTokens:
         import time
 
         text = "_typelessdata: " + "0" * 100_000 + "\n"
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         assert redact_sensitive_text(text, force=True) == text
-        assert time.perf_counter() - t0 < 2.0
+        assert time.process_time() - t0 < 2.0
 
     def test_token_after_long_digit_run_still_redacted(self):
         # The lookbehind must not change matching: a real token whose id
@@ -1029,9 +1029,9 @@ class TestConfigKeyRedosResistance:
 
         # 100 dotted segments with no '=' — worst case for the old pattern.
         text = ".".join(["segment"] * 100) + " end"
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         assert redact_sensitive_text(text) == text
-        assert time.perf_counter() - t0 < 2.0
+        assert time.process_time() - t0 < 2.0
 
     def test_long_dotted_run_with_keyword_completes_fast(self):
         """Exercise _CFG_DOTTED_RE directly (bypasses the keyword pre-gate).
@@ -1044,9 +1044,9 @@ class TestConfigKeyRedosResistance:
         import time
 
         text = ".".join(["segment"] * 100) + ".token end"
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         assert redact_sensitive_text(text) == text
-        assert time.perf_counter() - t0 < 2.0
+        assert time.process_time() - t0 < 2.0
 
     def test_long_dotted_secret_still_redacted(self):
         # Possessive quantifiers must not change matching behavior.
@@ -1064,9 +1064,9 @@ class TestConfigKeyRedosResistance:
         # old unanchored lowercase-env pattern retried its greedy prefix from
         # every byte, making this quadratic while holding the GIL.
         text = "a" * 20_000 + "=value"
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         assert redact_sensitive_text(text, force=True) == text
-        assert time.perf_counter() - t0 < 2.0
+        assert time.process_time() - t0 < 2.0
 
     def test_dotted_cfg_scan_stays_linear_with_keyword_elsewhere(self):
         """_CFG_DOTTED_RE must stay linear once the pre-gate passes.
@@ -1080,10 +1080,10 @@ class TestConfigKeyRedosResistance:
         import time
 
         text = "password=hunter2\n" + "a." * 15_000 + "=value"
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         result = redact_sensitive_text(text, force=True)
         assert "hunter2" not in result
-        assert time.perf_counter() - t0 < 2.0
+        assert time.process_time() - t0 < 2.0
 
     def test_yaml_assign_redos_resistance(self):
         """_YAML_ASSIGN_RE must not backtrack excessively on long inputs."""
@@ -1093,9 +1093,9 @@ class TestConfigKeyRedosResistance:
         # matching colon-value form — stresses the regex without matching.
         line = "a." * 50 + "token not_an_assignment"
         text = "\n".join([line] * 100)
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         redact_sensitive_text(text)
-        assert time.perf_counter() - t0 < 2.0
+        assert time.process_time() - t0 < 2.0
 
     def test_yaml_assign_secret_still_redacted(self):
         # Possessive quantifiers must not change YAML matching behavior.
@@ -1524,9 +1524,9 @@ class TestSecretFileAssignmentRedaction:
         assert out.startswith(rc) and self.SYNTH not in out and "5|MAX_TOKENS: 100" in out and "~/pw" not in out
         # The gutter-tolerant anchors must stay linear: a wide indented line is not a stall.
         wide = "1|" + " " * 20000 + "token:"
-        started = time.perf_counter()
+        started = time.process_time()
         assert redact_sensitive_text(wide, force=True, file_read=True, secret_file=True) == wide
-        assert time.perf_counter() - started < 1.0
+        assert time.process_time() - started < 1.0
 
 
 class TestOcadeHomePathClassification:
@@ -1890,9 +1890,9 @@ class TestFlagAndKeyShapedCredentials:
         import time
 
         text = ('--password "' + "a" * 600 + "\n") * 160 + "--password '" * 8000
-        start = time.perf_counter()
+        start = time.process_time()
         redact_sensitive_text(text, force=True)
-        assert time.perf_counter() - start < 2.0
+        assert time.process_time() - start < 2.0
 
     @pytest.mark.parametrize("text", [
         "DefaultEndpointsProtocol=https;AccountName=a;AccountKey=Zq8xR2vT9pL4mN7kQwErTyUi0==;EndpointSuffix=x",
@@ -1997,6 +1997,6 @@ class TestPasswordOnlyConnStrings:
 
         for unit in ("redis://:", "redis://u:"):
             text = unit * (100_000 // len(unit))
-            t0 = time.perf_counter()
+            t0 = time.process_time()
             redact_sensitive_text(text, force=True)
-            assert time.perf_counter() - t0 < 0.5, unit
+            assert time.process_time() - t0 < 0.5, unit

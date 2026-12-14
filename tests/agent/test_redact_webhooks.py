@@ -177,6 +177,6 @@ class TestWebhookUrlShapes:
     def test_teams_workflows_rule_is_linear_on_repeated_urls(self, text):
         """Attacker-shaped tool output must not stall redaction (the uncapped arm took ~48 s on
         the first input). The bound is generous; the capped rule runs in tens of ms."""
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         redact_sensitive_text(text)
-        assert time.perf_counter() - t0 < 2.0
+        assert time.process_time() - t0 < 2.0

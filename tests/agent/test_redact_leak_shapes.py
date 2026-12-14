@@ -108,9 +108,9 @@ class TestDatabaseClientCredentials:
         # Each key's ``${'…}`` value runs to end of line and is skipped as a template; a later key
         # must not rescan that tail, or the line costs O(n^2).
         line = head + ("${'" + key) * 6000 + "}"
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         redact_terminal_output(line, force=True)
-        assert time.perf_counter() - t0 < 2.0
+        assert time.process_time() - t0 < 2.0
 
     @pytest.mark.parametrize("line", [
         "Server=db;User Id=sa;" + "Pass" + "word=${a'" + "Pass" + "word=s3cretpw}",
