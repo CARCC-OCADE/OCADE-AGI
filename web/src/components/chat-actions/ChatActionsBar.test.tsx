@@ -4,7 +4,6 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CHAT_ACTIONS } from "./actions";
 import { ChatActionsBar } from "./ChatActionsBar";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -48,6 +47,7 @@ describe("ChatActionsBar", () => {
     container.remove();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   function render(ws: WebSocket | null) {
@@ -65,9 +65,18 @@ describe("ChatActionsBar", () => {
     return found;
   }
 
-  it.each(CHAT_ACTIONS.map((a) => [a.command, a.title] as const))(
-    "%s sends its slash command, then Return after the submit delay",
-    (command, title) => {
+  // Literal pairs, not derived from the render table, so a mis-wired button fails here.
+  const EXPECTED: Array<[title: string, command: string]> = [
+    ["Regenerate the last response (resend the last prompt)", "/retry"],
+    ["Edit and resend an earlier prompt", "/rewind"],
+    ["Undo the last turn and re-prompt", "/undo"],
+    ["Branch this conversation into a new session", "/branch"],
+  ];
+
+  it.each(EXPECTED)(
+    "%s sends %s, then Return after the submit delay",
+    (title, command) => {
+      vi.spyOn(window, "confirm").mockReturnValue(true);
       const ws = fakeSocket();
       render(ws);
 
@@ -84,11 +93,23 @@ describe("ChatActionsBar", () => {
     },
   );
 
+  it("asks before undo and sends nothing when the user declines", () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const ws = fakeSocket();
+    render(ws);
+
+    act(() => button("Undo the last turn and re-prompt").click());
+    act(() => vi.advanceTimersByTime(200));
+
+    expect(confirm).toHaveBeenCalledWith("Undo the last turn?");
+    expect(ws.send).not.toHaveBeenCalled();
+  });
+
   it("sends nothing when the chat socket is not open", () => {
     const ws = fakeSocket(0);
     render(ws);
 
-    act(() => button(CHAT_ACTIONS[0].title).click());
+    act(() => button("Regenerate the last response (resend the last prompt)").click());
     act(() => vi.advanceTimersByTime(200));
 
     expect(ws.send).not.toHaveBeenCalled();

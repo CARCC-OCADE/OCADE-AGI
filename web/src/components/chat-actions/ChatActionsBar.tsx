@@ -63,13 +63,16 @@ export function ChatActionsBar({
         className="absolute left-2 top-2 z-10 flex items-center gap-1 sm:left-3 sm:top-3 lg:left-4 lg:top-4"
         style={{ color }}
       >
-        {CHAT_ACTIONS.map(({ command, label, title, icon: Icon }) => (
+        {CHAT_ACTIONS.map(({ command, label, title, icon: Icon, confirm }) => (
           <Button
             key={command}
             ghost
             title={title}
             aria-label={title}
-            onClick={() => sendPtySlashCommand({ wsRef, termRef, command })}
+            onClick={() => {
+              if (confirm && !window.confirm(confirm)) return;
+              sendPtySlashCommand({ wsRef, termRef, command });
+            }}
             className={ACTION_BUTTON_CLASS}
           >
             <span className="inline-flex items-center gap-1.5">

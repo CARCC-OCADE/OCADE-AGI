@@ -12,6 +12,8 @@ export const CHAT_ACTIONS: readonly {
   label: string;
   title: string;
   icon: LucideIcon;
+  /** Browser confirm before sending; for actions that discard conversation state. */
+  confirm?: string;
 }[] = [
   {
     command: "/retry",
@@ -30,6 +32,7 @@ export const CHAT_ACTIONS: readonly {
     label: "undo",
     title: "Undo the last turn and re-prompt",
     icon: Undo2,
+    confirm: "Undo the last turn?",
   },
   {
     command: "/branch",
