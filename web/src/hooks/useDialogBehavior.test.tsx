@@ -47,7 +47,7 @@ afterEach(async () => {
   container.remove();
 });
 
-function press(key: string, init: KeyboardInitDict = {}) {
+function press(key: string, init: KeyboardEventInit = {}) {
   document.dispatchEvent(new KeyboardEvent("keydown", { key, ...init }));
 }
 
