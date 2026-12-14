@@ -32,6 +32,7 @@ def test_module_imports_first_in_fresh_interpreter(module):
     proc = subprocess.run(
         [sys.executable, "-c", f"import {module}"],
         capture_output=True,
+        check=False,
         text=True,
         timeout=120,
     )
@@ -49,6 +50,7 @@ def test_permissions_bundle_id_is_the_identity_the_daemon_checks():
             "print(stale_tcc_grant_hint('accessibility'));print(CUA_DRIVER_BUNDLE_ID)",
         ],
         capture_output=True,
+        check=False,
         text=True,
         timeout=120,
     )

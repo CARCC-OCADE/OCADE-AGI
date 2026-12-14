@@ -10,7 +10,7 @@ description: "Delegate coding to Claude Code CLI (features, PRs)"
 
 Delegate coding to Claude Code CLI (features, PRs).
 
-Want the full side-by-side? Read [OCADE vs Claude Code](https://ocade.carcc.com/compare/claude-code).
+Want the full side-by-side? Read [OCADE vs Claude Code](https://ocade.in/compare/claude-code).
 
 ## Skill metadata
 
