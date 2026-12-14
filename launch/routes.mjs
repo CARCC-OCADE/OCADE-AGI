@@ -87,6 +87,27 @@ async function docs(request, env, url) {
   }
   return new Response('Documentation page not found', { status: 404 })
 }
+function serveApp(request, env, path) {
+  if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 })
+  const key = env.SUPABASE_PUBLISHABLE_KEY ?? ''
+  if (path === '/app' && !/^sb_publishable_[\w-]+$/.test(key))
+    return new Response('Site configuration required', { status: 503 })
+  const [type, body] = {
+    '/app': ['text/html; charset=utf-8', () => appHtml(key)],
+    '/app.js': ['text/javascript; charset=utf-8', () => appJs],
+    '/app.css': ['text/css; charset=utf-8', () => appCss]
+  }[path]
+  return new Response(request.method === 'HEAD' ? null : body(), {
+    headers: {
+      'Content-Type': type,
+      'Cache-Control': path === '/app' ? 'no-store' : 'public, max-age=300',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'same-origin',
+      'Content-Security-Policy':
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https://sazhgaisyhkdbrooycdv.supabase.co wss://sazhgaisyhkdbrooycdv.supabase.co; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+    }
+  })
+}
 async function routeSite(request, env, url) {
   const path = url.pathname
   if (url.hostname === 'www.ocade.in') {
@@ -96,20 +117,24 @@ async function routeSite(request, env, url) {
   if (/^\/(terms|investor-leads|api\/investor-interest)(\/|$)/i.test(path))
     return new Response(null, { status: 404 })
   if (path === '/home' || path === '/home/') return Response.redirect(url.origin + '/', 302)
-  // Keep the KV bundle offline until an authenticated hosted gateway is available.
+  // The web app. Google sign-ins started there come back through /auth/callback with this cookie.
+  if (path === '/auth/callback' && /(?:^|;\s*)ocade_next=app(?:;|$)/.test(request.headers.get('cookie') || ''))
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: url.origin + '/app' + url.search,
+        'Set-Cookie': 'ocade_next=; Path=/; Max-Age=0; Secure; SameSite=Lax',
+        'Cache-Control': 'no-store'
+      }
+    })
+  if (path === '/app/' || path === '/app.html') return Response.redirect(url.origin + '/app' + url.search, 308)
+  if (['/app', '/app.js', '/app.css'].includes(path)) return serveApp(request, env, path)
+  // The desktop experience on the web is /app until a hosted gateway serves the KV bundle.
   if (
     env.HOSTED_GATEWAY_READY !== 'true' &&
     (path.startsWith(desktopRoot) || ['/home/desktop', '/enter', '/desktop', '/home/app'].includes(path))
-  ) {
-    return new Response(null, {
-      status: 303,
-      headers: {
-        Location: url.origin + '/?desktop=updating',
-        'Cache-Control': 'no-store',
-        'Referrer-Policy': 'no-referrer'
-      }
-    })
-  }
+  )
+    return Response.redirect(url.origin + '/app', 302)
   if (path === '/home/desktop' || path === '/enter' || path === '/desktop' || path === '/home/app')
     return Response.redirect(url.origin + desktopRoot + url.search, 302)
   if (path.startsWith(desktopRoot)) return serveDesktop(request, env, path.slice(desktopRoot.length))

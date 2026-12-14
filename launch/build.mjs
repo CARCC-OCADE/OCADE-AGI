@@ -1,5 +1,6 @@
 import sharp from 'sharp'
 import { html } from './story/page.mjs'
+import { appHtml } from './app/page.mjs'
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 const client = await build({
@@ -9,6 +10,15 @@ const client = await build({
   write: false,
   format: 'esm',
   platform: 'browser'
+})
+const appBundle = await build({
+  entryPoints: ['app/app.js'],
+  bundle: true,
+  minify: true,
+  write: false,
+  format: 'esm',
+  platform: 'browser',
+  target: 'es2022'
 })
 const font = readFileSync('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', 'base64')
 const css = readFileSync('style.css', 'utf8').replace('INTER_FONT', font)
@@ -89,6 +99,12 @@ writeFileSync(
     JSON.stringify(css) +
     ',client=' +
     JSON.stringify(client.outputFiles[0].text) +
+    ',appJs=' +
+    JSON.stringify(appBundle.outputFiles[0].text) +
+    ',appCss=' +
+    JSON.stringify(readFileSync('app/app.css', 'utf8')) +
+    ',appHtml=' +
+    appHtml.toString() +
     ';\n' +
     readFileSync('worker.mjs', 'utf8')
 )

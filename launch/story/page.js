@@ -2,8 +2,7 @@ const $ = selector => document.querySelector(selector)
 const modal = $('dialog')
 let scroller
 $('#continue-btn').onclick = () => {
-  scroller?.stop()
-  modal.showModal()
+  location.href = '/app'
 }
 modal.querySelector('button').onclick = () => modal.close()
 modal.onclose = () => scroller?.start()

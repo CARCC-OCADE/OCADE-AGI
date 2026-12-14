@@ -9,7 +9,7 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 });
 const KEYS = ["GEMINI_API_KEY_PRIMARY", "GEMINI_API_KEY_SECONDARY", "GEMINI_API_KEY_TERTIARY"]
   .map((name) => Deno.env.get(name)).filter((key): key is string => Boolean(key));
-const MODEL = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash";
+const MODELS = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-2.5-flash"].filter(Boolean))] as string[];
 const ORIGIN = "https://ocade.in";
 const REPO = "CARCC-OCADE/OCADE-AGI";
 const CI_EMAIL = "ci-runner@ocade.in";
@@ -99,17 +99,21 @@ async function spend(userId: string): Promise<boolean> {
   return true;
 }
 
-/** Tries each configured key in turn; a 429 or 5xx moves to the next. */
+/** Tries each model, and each configured key in turn: 429/5xx moves to the next key, 404 to the next model. */
 async function gemini(body: Record<string, unknown>): Promise<Record<string, unknown>> {
   let last = "no provider key configured";
-  for (const key of KEYS) {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`,
-      { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body) },
-    );
-    if (response.ok) return await response.json();
-    last = `provider ${response.status}`;
-    if (response.status !== 429 && response.status < 500) break;
+  for (const model of MODELS) {
+    for (const key of KEYS) {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body) },
+      );
+      if (response.ok) return await response.json();
+      last = `provider ${response.status}`;
+      await response.body?.cancel();
+      if (response.status === 404) break;
+      if (response.status !== 429 && response.status < 500) throw new Error(last);
+    }
   }
   throw new Error(last);
 }
@@ -205,12 +209,13 @@ async function ci(request: Request, body: Record<string, unknown>) {
   }
   const goal = String(body.goal ?? "").slice(0, 4000);
   if (!goal) return reply(400, { error: "bad_request" });
-  let { data: users } = await db.auth.admin.listUsers({ page: 1, perPage: 200 });
-  let user = users?.users.find((u) => u.email === CI_EMAIL);
+  const findCi = async () =>
+    (await db.auth.admin.listUsers({ page: 1, perPage: 1000 })).data?.users.find((u) => u.email === CI_EMAIL);
+  let user = await findCi();
   if (!user) {
     const created = await db.auth.admin.createUser({ email: CI_EMAIL, email_confirm: true });
-    if (created.error) throw created.error;
-    user = created.data.user!;
+    user = created.data.user ?? await findCi(); // a parallel runner may have created it first
+    if (!user) throw created.error ?? new Error("ci user");
   }
   const since = new Date(Date.now() - 86_400_000).toISOString();
   const { count } = await db.from("ocade_app_tasks").select("id", { count: "exact", head: true })
