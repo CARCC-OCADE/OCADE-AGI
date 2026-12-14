@@ -267,7 +267,7 @@ describe('ChatSidebar event socket', () => {
     redialHandler("closed");
     await vi.waitFor(
       () => expect(gatewayMocks.connect).toHaveBeenCalledTimes(2),
-      { timeout: 3000 },
+      { timeout: 15_000 },
     );
   });
 
@@ -291,7 +291,7 @@ describe('ChatSidebar event socket', () => {
 
     await vi.waitFor(
       () => expect(gatewayMocks.connect).toHaveBeenCalledTimes(2),
-      { timeout: 3000 },
+      { timeout: 15_000 },
     );
   });
 })

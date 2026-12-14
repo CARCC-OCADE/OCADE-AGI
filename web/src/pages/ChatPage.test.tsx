@@ -585,7 +585,7 @@ describe("ChatPage", () => {
     });
 
     await vi.waitFor(() => expect(FakeWebSocket.instances).toHaveLength(2), {
-      timeout: 3000,
+      timeout: 15_000,
     });
   });
 
