@@ -14,7 +14,8 @@ const ORIGIN = "https://ocade.in";
 const REPO = "CARCC-OCADE/OCADE-AGI";
 const CI_EMAIL = "ci-runner@ocade.in";
 const DAILY_CALLS = 200;
-const CI_DAILY_TASKS = 40;
+const CI_DAILY_TASKS = 120;
+const MAX_TASK_STEPS = 30;
 const github = createRemoteJWKSet(new URL("https://token.actions.githubusercontent.com/.well-known/jwks"));
 
 const SYSTEM = `You are OCADE, an AI agent controlling the user's computer through the OCADE Companion.
@@ -91,11 +92,15 @@ async function deviceFrom(request: Request) {
 }
 
 /** Counts one model call against the user's UTC day; false once the day is spent. */
-async function spend(userId: string): Promise<boolean> {
+async function findCi(): Promise<string | null> {
+  return (await db.rpc("ocade_app_user_id", { p_email: CI_EMAIL })).data as string | null;
+}
+
+async function spend(userId: string, limit = DAILY_CALLS): Promise<boolean> {
   const day = new Date().toISOString().slice(0, 10);
   const { data } = await db.from("ocade_app_usage").select("calls").eq("user_id", userId).eq("day", day).maybeSingle();
   const calls = data?.calls ?? 0;
-  if (calls >= DAILY_CALLS) return false;
+  if (calls >= limit) return false;
   await db.from("ocade_app_usage").upsert({ user_id: userId, day, calls: calls + 1 });
   return true;
 }
@@ -211,7 +216,9 @@ async function deviceRoute(request: Request, route: string, body: Record<string,
   if (route === "step") {
     if (task.status !== "running") return reply(409, { error: "task_" + task.status });
     if (!validContents(body.contents)) return reply(400, { error: "bad_request" });
-    if (!(await spend(device.user_id))) return reply(429, { error: "daily_limit" });
+    // CI is already bounded by its daily task cap, each task by the companion's step cap.
+    const limit = device.user_id === await findCi() ? CI_DAILY_TASKS * MAX_TASK_STEPS : DAILY_CALLS;
+    if (!(await spend(device.user_id, limit))) return reply(429, { error: "daily_limit" });
     const result = await gemini({
       system_instruction: { parts: [{ text: SYSTEM }] }, contents: body.contents, tools: TOOLS,
       tool_config: { function_calling_config: { mode: "ANY" } }, generationConfig: { maxOutputTokens: 8192 },
@@ -246,7 +253,6 @@ async function ci(request: Request, body: Record<string, unknown>) {
   }
   const goal = String(body.goal ?? "").slice(0, 4000);
   if (!goal) return reply(400, { error: "bad_request" });
-  const findCi = async () => (await db.rpc("ocade_app_user_id", { p_email: CI_EMAIL })).data as string | null;
   let userId = await findCi();
   if (!userId) {
     const created = await db.auth.admin.createUser({ email: CI_EMAIL, email_confirm: true });
