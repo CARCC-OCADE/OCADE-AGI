@@ -192,7 +192,11 @@ async function setupOffline() {
     await offline.engine()
     say('Offline mode is ready. OCADE now works without internet.')
   } catch (error) {
-    say('Offline setup stopped: ' + error.message + ' Try again to continue where it stopped.')
+    // Safari refuses on-device storage in private windows with an UnknownError.
+    const blocked = error.name === 'UnknownError' || /unknown transient reason/i.test(error.message)
+    say(blocked
+      ? 'Offline setup stopped: this browser window cannot store files on this device. Private windows cannot keep offline mode; open ocade.in in a normal window.'
+      : 'Offline setup stopped: ' + error.message + ' Try again to continue where it stopped.')
   } finally {
     installing = false
     bar.hidden = true

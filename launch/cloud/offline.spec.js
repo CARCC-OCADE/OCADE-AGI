@@ -1,6 +1,9 @@
 // The real offline promise, on a real runner: set up once, go offline, reload ocade.in, chat with text
 // and an image; a second account in the same browser reuses the model without downloading it again.
 import { test, expect } from '@playwright/test'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { signInLink, redPng } from './session.mjs'
 
 // Each matrix row has its own pair of accounts, so parallel runners never replace each other's sign-in link.
@@ -15,7 +18,14 @@ async function answer(page, turn) {
   return (await last.locator('p').textContent()).trim()
 }
 
-test('offline mode: set up once, works in airplane mode, shared across accounts', async ({ page, context }, info) => {
+// A persistent profile, like a person's own browser: Safari refuses on-device storage to throwaway
+// (private-window) sessions, which is what a default test context is.
+test('offline mode: set up once, works in airplane mode, shared across accounts', async ({ playwright }, info) => {
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = info.project.use
+  const context = await playwright[info.project.use.browserName].launchPersistentContext(mkdtempSync(join(tmpdir(), 'ocade-profile-')), {
+    viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL: 'https://ocade.in'
+  })
+  const page = context.pages()[0] || (await context.newPage())
   const modelRequests = []
   page.on('console', m => m.type() === 'error' && console.log('browser:', m.text()))
   page.on('pageerror', e => console.log('page error:', e.message))
@@ -66,4 +76,5 @@ test('offline mode: set up once, works in airplane mode, shared across accounts'
   await expect(page.locator('#offline-badge')).toHaveText(/Ready/, { timeout: 60000 })
   await expect(page.locator('#offline-thread .msg')).toHaveCount(0)
   expect(modelRequests.length).toBe(before)
+  await context.close()
 })
