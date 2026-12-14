@@ -39,7 +39,13 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     })
     await page.waitForTimeout(id === 'origin' ? 3000 : 950)
     await expect(chapter).toBeInViewport()
-    await expect(chapter.locator('.inner')).toBeVisible()
+    await expect.soft(chapter.locator('.inner')).toBeInViewport()
+    const frame = chapter.locator('.frame')
+    const bounds = await frame.boundingBox()
+    expect.soft(Math.abs(bounds.y), id + ' frame must stay at the top').toBeLessThan(3)
+    if (id === 'research' || id === 'objectives') {
+      await expect.soft(chapter.locator('h2')).toBeInViewport()
+    }
     expect(
       await chapter.evaluate(el =>
         [...el.querySelectorAll('h1,h2,p,button,li')].every(node => node.scrollWidth <= innerWidth + 1)

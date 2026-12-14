@@ -66,7 +66,8 @@ export function start(sections) {
       })
   })
   gsap.from(split(hero.querySelector('h1'), true), {
-    opacity: 0.18,
+    opacity: 0.78,
+    textShadow: '0 0 22px #ff6f99',
     duration: 0.65,
     stagger: 0.016,
     ease: 'sine.out'
@@ -77,7 +78,9 @@ export function start(sections) {
     sections.forEach((s, i) => {
       const pin = s.firstElementChild.offsetHeight <= innerHeight + 2 && lengths[i] > 0
       s.classList.toggle('pinned', pin)
-      s.style.paddingBottom = pin ? lengths[i] * innerHeight + 'px' : ''
+      // Sticky bounds end at the parent's content edge. Padding would leave
+      // the frame with zero available travel and create blank gaps.
+      s.style.minHeight = pin ? s.firstElementChild.offsetHeight + lengths[i] * innerHeight + 'px' : ''
     })
     lenis.resize()
   }
@@ -89,7 +92,7 @@ export function start(sections) {
     const heading = q('h2')[0]
     if (heading)
       gsap.from(split(heading, false), {
-        opacity: 0.25,
+        color: '#a9b9e0',
         stagger: 0.09,
         duration: 0.6,
         scrollTrigger: { trigger: heading, start: 'top 95%', once: true }

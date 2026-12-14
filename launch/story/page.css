@@ -182,7 +182,7 @@ nav {
   overflow: clip;
   padding: 110px 0 88px;
 }
-.pinned .frame {
+section.pinned .frame {
   position: sticky;
   top: 0;
 }
@@ -752,7 +752,11 @@ dialog button {
     font-size: 10px;
   }
   .meter {
-    bottom: 22px;
+    background: #03030bf0;
+    mix-blend-mode: normal;
+    padding: 4px 9px;
+    border-radius: 24px;
+    bottom: 6px;
   }
   .meter b {
     width: 44px;
