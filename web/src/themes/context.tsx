@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { relativeLuminance } from "@ocade/shared";
 import { BUILTIN_THEMES, defaultTheme } from "./presets";
 import {
   FONT_CHOICES,
@@ -275,6 +276,12 @@ function applyCustomCSS(css: string | undefined) {
   el.textContent = css;
 }
 
+/** Light canvases get the light UI token set. 0.179 is the WCAG crossover
+ *  luminance: above it black ink measures better than white. */
+function themeMode(background: string): "light" | "dark" {
+  return (relativeLuminance(background) ?? 0) > 0.179 ? "light" : "dark";
+}
+
 function applyLayoutVariant(variant: ThemeLayoutVariant | undefined) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
@@ -385,6 +392,7 @@ function applyTheme(theme: DashboardTheme) {
     root.style.setProperty(k, v);
   }
 
+  root.dataset.themeMode = themeMode(theme.palette.background.hex);
   injectFontStylesheet(theme.typography.fontUrl);
   applyCustomCSS(theme.customCSS);
   applyLayoutVariant(theme.layoutVariant);

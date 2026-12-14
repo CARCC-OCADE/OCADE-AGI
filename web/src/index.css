@@ -100,6 +100,95 @@
   --series-output-token: #34d399;
 }
 
+/* ------------------------------------------------------------------ */
+/* UI tokens — one set for dark and light. Primitives are black, white */
+/* and blue. Semantic tokens (glass, focus, ambient) are built on the   */
+/* live canvas and ink (--background-base / --midground-base) that     */
+/* ThemeProvider writes, so every preset keeps its identity.            */
+/* ThemeProvider sets data-theme-mode="light" on light canvases; the    */
+/* light block below swaps the glass, border and focus values.          */
+/* ------------------------------------------------------------------ */
+:root {
+  color-scheme: dark;
+
+  /* Primitives. */
+  --ocade-black: #000000;
+  --ocade-white: #ffffff;
+  --ocade-blue-400: #60a5fa;
+  --ocade-blue-600: #2563eb;
+  --ocade-blue-700: #1d4ed8;
+
+  /* Spacing — 4px grid, scaled by the theme density multiplier. */
+  --space-1: calc(0.25rem * var(--theme-spacing-mul, 1));
+  --space-2: calc(0.5rem * var(--theme-spacing-mul, 1));
+  --space-3: calc(0.75rem * var(--theme-spacing-mul, 1));
+  --space-4: calc(1rem * var(--theme-spacing-mul, 1));
+  --space-6: calc(1.5rem * var(--theme-spacing-mul, 1));
+  --space-8: calc(2rem * var(--theme-spacing-mul, 1));
+
+  /* Radius — derived from the theme radius so square and round presets both hold. */
+  --radius-control: calc(var(--theme-radius) * 0.75);
+  --radius-card: var(--theme-radius);
+  --radius-pill: 999px;
+
+  /* Motion — durations collapse to 0 under prefers-reduced-motion (below). */
+  --motion-duration-fast: 120ms;
+  --motion-duration-base: 200ms;
+  --motion-duration-slow: 320ms;
+  --motion-ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Focus ring — drawn with outline so component box-shadows survive. */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --focus-ring-color: var(--ocade-blue-400);
+
+  /* Glass — translucent fill, hairline border, blur. Dark is the default. */
+  --glass-blur: blur(18px) saturate(140%);
+  --glass-fill: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ocade-white) 10%, transparent),
+    color-mix(in srgb, var(--ocade-white) 3%, transparent)
+  );
+  --glass-border: color-mix(in srgb, var(--ocade-white) 16%, transparent);
+  --glass-highlight: inset 0 1px 0 color-mix(in srgb, var(--ocade-white) 14%, transparent);
+  --glass-shadow: 0 12px 32px -14px color-mix(in srgb, var(--ocade-black) 60%, transparent);
+  --glass-ambient: color-mix(in srgb, var(--ocade-blue-600) 16%, transparent);
+}
+
+:root[data-theme-mode="light"] {
+  color-scheme: light;
+  /* Light glass is pale, so the secondary and tertiary text tiers need more
+     ink to stay at WCAG AA (dark defaults are 80% / 65%). */
+  --text-secondary: color-mix(in srgb, var(--midground-base) 92%, transparent);
+  --text-tertiary: color-mix(in srgb, var(--midground-base) 90%, transparent);
+  --focus-ring-color: var(--ocade-blue-600);
+  --glass-fill: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ocade-white) 72%, transparent),
+    color-mix(in srgb, var(--ocade-white) 46%, transparent)
+  );
+  --glass-border: color-mix(in srgb, var(--ocade-blue-700) 18%, transparent);
+  --glass-highlight: inset 0 1px 0 color-mix(in srgb, var(--ocade-white) 90%, transparent);
+  --glass-shadow: 0 12px 30px -16px color-mix(in srgb, var(--ocade-blue-700) 30%, transparent);
+  --glass-ambient: color-mix(in srgb, var(--ocade-blue-600) 12%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-fast: 0ms;
+    --motion-duration-base: 0ms;
+    --motion-duration-slow: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Theme tokens cascade into the document root so every descendant inherits
    the font stack, base size, and letter spacing without explicit calls. */
 html {
@@ -265,3 +354,65 @@ html[dir="rtl"] {
   direction: rtl;
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Base element styles driven by the UI tokens. Inside `@layer base`,  */
+/* so every Tailwind utility (and therefore every component that sets  */
+/* its own surface) still wins. Bare buttons stay transparent: only    */
+/* transitions, focus and disabled state are global.                   */
+/* ------------------------------------------------------------------ */
+@layer base {
+  button {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--motion-duration-fast);
+    transition-timing-function: var(--motion-ease-out);
+  }
+
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  input:is(:not([type]), [type='text'], [type='search'], [type='email'], [type='url'],
+    [type='password'], [type='number'], [type='tel']),
+  select,
+  :where(textarea):not(.xterm-helper-textarea) {
+    background-image: var(--glass-fill);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-control);
+    padding: var(--space-2) var(--space-3);
+    box-shadow: var(--glass-highlight);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    transition-property: border-color, box-shadow;
+    transition-duration: var(--motion-duration-base);
+    transition-timing-function: var(--motion-ease-out);
+  }
+
+  input:is(:not([type]), [type='text'], [type='search'], [type='email'], [type='url'],
+    [type='password'], [type='number'], [type='tel'])::placeholder,
+  textarea:not(.xterm-helper-textarea)::placeholder {
+    color: var(--color-text-tertiary);
+    opacity: 1;
+  }
+
+  :focus-visible:not(.xterm-helper-textarea) {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+  }
+}
+
+/* Opt-in glass surface for cards and panels. Not applied to any existing
+   component: a surface only gets it when it asks for it. */
+@utility glass-surface {
+  background-image: var(--glass-fill);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: color-mix(in srgb, var(--midground-base) 6%, var(--background-base));
+  }
+}
