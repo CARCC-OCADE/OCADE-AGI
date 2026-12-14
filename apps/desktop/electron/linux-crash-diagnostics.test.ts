@@ -81,5 +81,5 @@ test('the Chromium log is bounded before Chromium appends to it', () => {
 
   // Electron opens an explicit --log-file with APPEND_TO_OLD_LOG_FILE, so the
   // file it is about to append to is exactly the one that must be reclaimed.
-  assert.deepEqual(reclaimed, [path.join('/home/u/.ocade/logs', CHROMIUM_LOG_FILENAME)])
+  assert.deepEqual(reclaimed, [path.posix.join('/home/u/.ocade/logs', CHROMIUM_LOG_FILENAME)])
 })
