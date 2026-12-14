@@ -1,25 +1,5 @@
 const login = '<button class="primary" data-login>Sign in with Google</button>'
-const deck = '<button data-invest>Request investor access</button>'
 const pages = new Map([
-  [
-    '/',
-    `<section class="hero"><div class="eyebrow">CARCC &nbsp; / &nbsp; OCADE</div>
-<h1>One agent for chat,<br>code and <em>desktop work.</em></h1>
-<p>OCADE connects a conversation to a local gateway that can work with files, run commands and operate desktop applications with your permission.</p>
-<div class="actions">${login}${deck}</div></section>
-<section id="research"><h2>Research objectives</h2><div class="grid">
-<article><b>AGI</b><h3>Artificial General Intelligence</h3><p>Human-like learning and reasoning.</p></article>
-<article><b>ASI</b><h3>Artificial Superintelligence</h3><p>Superhuman expertise across fields.</p></article>
-<article><b>AGSI</b><h3>Artificial General Superintelligence</h3><p>Autonomous discovery and invention.</p></article>
-</div><p>AGI / ASI / AGSI are not achieved.</p></section>
-<section><h2>What works today</h2><p>The launch checks for website chat, the CLI, the desktop Companion and computer control are pending. We will list verified capabilities here as each check passes.</p><a href="/docs/">Read the documentation →</a></section>
-<section><h2>Roadmap</h2><ol><li>Verify Google sign-in and quota enforcement for web chat.</li><li>Test desktop actions through the gateway on macOS and Windows.</li><li>Publish signed installers and document the permissions each platform requires.</li></ol></section>
-<section><h2>Security and privacy</h2><p>Web chat sends the conversation to Gemini after you consent. Provider credentials stay on the server. Desktop actions require separate device permissions.</p><a href="/privacy">Read our privacy policy →</a></section>
-<section><h2>Team</h2><p>CARCC develops OCADE. For engineering questions, partnerships and research enquiries, <a href="/contact">contact the team</a>.</p></section>
-<section><h2>FAQ</h2><details><summary>Does the website control my computer?</summary><p>No. Desktop actions run through the local app and gateway.</p></details>
-<details><summary>What is the Companion?</summary><p>The Companion is the OCADE desktop app for Windows and macOS.</p></details>
-<details><summary>How do I request the investor deck?</summary><p>Send your details for the team to review.</p>${deck}</details></section>`
-  ],
   [
     '/privacy',
     `<h1>Privacy</h1><p>CARCC uses Google account details through Supabase to sign you in and manage access. Your browser stores your session until sign-out. We record usage counters and administrative actions to manage capacity and prevent abuse.</p>
@@ -59,6 +39,19 @@ export default {
       })
     }
     if (!['GET', 'HEAD'].includes(request.method)) return serve('Method not allowed', 'text/plain', 405)
+    if (path === '/') {
+      headers['Content-Security-Policy'] =
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
+      return serve(story, 'text/html')
+    }
+    if (path.startsWith('/investor-assets/')) {
+      if (!Object.hasOwn(assets, path)) return serve('Not found', 'text/plain', 404)
+      const [type, data] = assets[path]
+      const bytes = request.method === 'HEAD' ? null : Uint8Array.from(atob(data), c => c.charCodeAt(0))
+      return new Response(bytes, {
+        headers: { ...headers, 'Content-Type': type, 'Cache-Control': 'public, max-age=0, must-revalidate' }
+      })
+    }
     if (path === '/portal.css') return serve(css, 'text/css')
     if (path === '/portal.js') return serve(client, 'text/javascript')
     const key = env.SUPABASE_PUBLISHABLE_KEY

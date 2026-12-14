@@ -18,7 +18,30 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm test
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Check investor story across browser engines and viewports
+        run: npx playwright test
+      - name: Mobile Lighthouse
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p evidence
+          node story/serve.mjs &
+          server=$!
+          trap 'kill "$server"' EXIT
+          export CHROME_PATH="$(node -p "require('playwright').chromium.executablePath()")"
+          npx lighthouse http://127.0.0.1:4173/ --quiet --chrome-flags="--headless --no-sandbox" \
+            --only-categories=performance,accessibility --output=json --output-path=evidence/mobile.json
+          node story/score.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ !cancelled() }}
+        with:
+          name: investor-story-evidence
+          path: |
+            launch/evidence/
+            launch/test-results/**/*.png
+          if-no-files-found: error
       - run: npm audit
+        if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: ocade-portal

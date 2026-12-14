@@ -11,7 +11,7 @@ from pathlib import Path
 from deploy_docs_site import ZONE_NAME, account_id, call, upload_module
 
 WORKER = "ocade-portal"
-PATHS = ("/portal.css", "/portal.js", "/privacy", "/terms", "/contact", "/login",
+PATHS = ("/investor-assets/*", "/portal.css", "/portal.js", "/privacy", "/terms", "/contact", "/login",
          "/auth/callback", "/chat", "/admin")
 
 

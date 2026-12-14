@@ -9,11 +9,13 @@ for (const path of ['/', '/admin', '/privacy', '/terms', '/contact', '/chat', '/
     assert.equal(r.status, 200)
     assert.match(r.headers.get('Content-Security-Policy'), /frame-ancestors 'none'/)
     const page = await r.text()
-    assert.match(page, /Investing\? Request the deck/)
-    if (path === '/') assert.match(page, /AGI \/ ASI \/ AGSI are not achieved\./)
+    if (path === '/') {
+      assert.match(page, /AGI, ASI and AGSI are not yet achieved/)
+      assert.doesNotMatch(page, /<form|<input|portal\.js|data-invest|data-login/)
+    } else assert.match(page, /Investing\? Request the deck/)
   })
 }
 test('unknown paths return 404 and configuration fails closed', async () => {
   assert.equal((await get('/missing')).status, 404)
-  assert.equal((await get('/', { SUPABASE_PUBLISHABLE_KEY: 'private' })).status, 503)
+  assert.equal((await get('/admin', { SUPABASE_PUBLISHABLE_KEY: 'private' })).status, 503)
 })

@@ -1,6 +1,6 @@
 # OCADE web release
 
-The portal is a dedicated Cloudflare Worker. It serves exact routes only. The existing landing Worker still owns the wildcard, investor API, desktop, security file, www and home routes. Leave those routes in place.
+The portal is a dedicated Cloudflare Worker. It serves exact pages and the /investor-assets/* namespace. The existing landing Worker still owns the wildcard, investor API, desktop, security file, www and home routes. Leave those routes in place.
 
 ## Database and authentication
 
@@ -21,8 +21,14 @@ python scripts/deploy_docs_site.py website/build
 python scripts/deploy_portal.py launch/dist/worker.mjs
 ```
 
-Verify /docs/, a docs 404, /login, Google callback and sign-out, /chat, /contact, /admin, deck intake and investor visibility. Test non-members, read-only and revoked users. Check quota rejection, role changes, email logs and the audit trail with dedicated fixtures. Compare existing desktop and OAuth journeys before and after. Then switch only the apex root with the same portal command plus --switch-root. Repoint the root to ocade-landing to roll back. Never delete the old Worker while it still serves any route.
+Verify /docs/, a docs 404, /login, Google callback and sign-out, /chat, /contact, /admin, deck intake on the portal routes and investor visibility. Test non-members, read-only and revoked users. Check quota rejection, role changes, email logs and the audit trail with dedicated fixtures. Compare existing desktop and OAuth journeys before and after. Then switch only the apex root with the same portal command plus --switch-root. Repoint the root to ocade-landing to roll back. Never delete the old Worker while it still serves any route.
 
 For signed downloads dispatch bootstrap-installer-build.yml on main with ref and pin_commit set to the exact main SHA, pin_branch main and publish true. It needs the existing release-signing environment with Apple, Azure and R2 credentials. Verify the signatures and complete a clean install on both hosts. The upload job verifies bytes at https://releases.ocade.in/installers/COMMIT_SHA/ for Ocade-Setup.exe, Ocade-Setup.dmg and SHA256SUMS.
 
 The web quota defaults to 50 attempts per UTC day, five per minute, in addition to commercial permits. Failed provider requests can count as attempts. Dashboard lists for mail, leads, staff and audit show at most 500 recent records. CSV exports the displayed lead set. Use a database export for backups.
+
+## Investor story
+
+The root document has no authentication dependency. It loads its own styles, scripts and original artwork from /investor-assets/. The Worker embeds the artwork, the social JPEG and the Latin subsets of Inter, JetBrains Mono and Rubik Dirt with their licences. The 28 Days Later listing permits free personal use only. The investment link opens an email draft. It does not submit data to the portal.
+
+The portal job in CI runs the built Worker on loopback. The investor-story-evidence artifact contains viewport captures and the mobile Lighthouse report. The desktop and touch viewport checks are browser simulations. Check frame pacing separately on physical devices before claiming 60 fps. Short viewports allow long chapters to scroll naturally so content remains reachable.

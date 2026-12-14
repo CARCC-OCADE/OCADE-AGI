@@ -1,3 +1,5 @@
+import sharp from 'sharp'
+import { html } from './story/page.mjs'
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 const client = await build({
@@ -10,10 +12,68 @@ const client = await build({
 })
 const font = readFileSync('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', 'base64')
 const css = readFileSync('style.css', 'utf8').replace('INTER_FONT', font)
+
+const assets = {}
+function add(name, mime, bytes) {
+  assets['/investor-assets/' + name] = [mime, Buffer.from(bytes).toString('base64')]
+}
+for (const name of ['page', 'motion', 'space']) {
+  const result = await build({
+    entryPoints: ['story/' + name + '.js'],
+    bundle: true,
+    minify: true,
+    write: false,
+    format: 'esm',
+    external: ['/investor-assets/*']
+  })
+  add(name + '.js', 'text/javascript', result.outputFiles[0].contents)
+}
+add('page.css', 'text/css', readFileSync('story/page.css'))
+add('inter.woff2', 'font/woff2', Buffer.from(font, 'base64'))
+add(
+  'mono.woff2',
+  'font/woff2',
+  readFileSync('node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
+)
+add(
+  'dirt.woff2',
+  'font/woff2',
+  readFileSync('node_modules/@fontsource/rubik-dirt/files/rubik-dirt-latin-400-normal.woff2')
+)
+for (const family of [
+  '@fontsource-variable/inter',
+  '@fontsource-variable/jetbrains-mono',
+  '@fontsource/rubik-dirt'
+]) {
+  add(family.split('/')[1] + '.txt', 'text/plain', readFileSync('node_modules/' + family + '/LICENSE'))
+}
+for (const name of ['world', 'studio']) add(name + '.webp', 'image/webp', readFileSync('story/' + name + '.webp'))
+add(
+  'preview.jpg',
+  'image/jpeg',
+  await sharp('story/world.webp').resize(1200, 630).jpeg({ quality: 90 }).toBuffer()
+)
+const grain = Buffer.alloc(128 * 128 * 4, 255)
+let seed = 17
+for (let i = 3; i < grain.length; i += 4) {
+  seed = (seed * 16807) % 2147483647
+  grain[i] = seed % 30
+}
+add(
+  'grain.png',
+  'image/png',
+  await sharp(grain, { raw: { width: 128, height: 128, channels: 4 } })
+    .png()
+    .toBuffer()
+)
 mkdirSync('dist', { recursive: true })
 writeFileSync(
   'dist/worker.mjs',
-  'const css=' +
+  'const story=' +
+    JSON.stringify(html) +
+    ', assets=' +
+    JSON.stringify(assets) +
+    ', css=' +
     JSON.stringify(css) +
     ',client=' +
     JSON.stringify(client.outputFiles[0].text) +

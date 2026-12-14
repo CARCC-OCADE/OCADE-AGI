@@ -1,0 +1,212 @@
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import Lenis from 'lenis'
+
+function split(heading, letters) {
+  heading.setAttribute('aria-label', heading.innerText.replace(/\s+/g, ' ').trim())
+  const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT)
+  const nodes = []
+  while (walker.nextNode()) nodes.push(walker.currentNode)
+  const spans = []
+  for (const node of nodes) {
+    const parts = node.data.split(letters ? '' : /(\s+)/).map(text => {
+      if (!text.trim()) return text
+      const span = document.createElement('span')
+      span.textContent = text
+      span.setAttribute('aria-hidden', 'true')
+      spans.push(span)
+      return span
+    })
+    node.replaceWith(...parts)
+  }
+  return spans
+}
+
+export function start(sections) {
+  gsap.registerPlugin(ScrollTrigger)
+  const lenis = new Lenis({ anchors: true, lerp: 0.11 })
+  lenis.on('scroll', ScrollTrigger.update)
+  const hero = sections[0],
+    art = hero.querySelector('.art')
+  const symbols = [...hero.querySelectorAll('i')]
+  const pointer = { x: 0.5, y: 0.5 }
+
+  addEventListener(
+    'pointermove',
+    event => {
+      pointer.x = event.clientX / innerWidth
+      pointer.y = event.clientY / innerHeight
+      const panel = event.target.closest('.glass')
+      if (panel) {
+        const rect = panel.getBoundingClientRect()
+        panel.style.setProperty('--x', event.clientX - rect.left + 'px')
+        panel.style.setProperty('--y', event.clientY - rect.top + 'px')
+      }
+    },
+    { passive: true }
+  )
+  gsap.ticker.add(time => {
+    lenis.raf(time * 1000)
+    const width = art.clientWidth,
+      height = art.clientHeight
+    if (scrollY < hero.offsetHeight)
+      symbols.forEach((symbol, i) => {
+        const a = (i * Math.PI) / 6 + time * 0.18
+        symbol.style.transform =
+          'translate3d(' +
+          Math.cos(a) * width * 0.19 +
+          'px,' +
+          Math.sin(a) * height * 0.04 +
+          'px,' +
+          Math.sin(a) * 32 +
+          'px)'
+        symbol.style.left = '50%'
+        symbol.style.top = '50%'
+        symbol.style.opacity = Math.sin(a) < 0 && Math.abs(Math.cos(a)) < 0.68 ? 0 : 0.62
+      })
+  })
+  gsap.from(split(hero.querySelector('h1'), true), {
+    opacity: 0.18,
+    duration: 0.65,
+    stagger: 0.016,
+    ease: 'sine.out'
+  })
+  gsap.from(art, { y: '43vh', duration: 1.85, ease: 'power3.out' })
+  const lengths = [0.85, 0.45, 0.65, 1.4, 1, 0.3, 0.35, 0.35, 0.6, 0.3, 0]
+  function size() {
+    sections.forEach((s, i) => {
+      const pin = s.firstElementChild.offsetHeight <= innerHeight + 2 && lengths[i] > 0
+      s.classList.toggle('pinned', pin)
+      s.style.paddingBottom = pin ? lengths[i] * innerHeight + 'px' : ''
+    })
+    lenis.resize()
+  }
+  size()
+  ScrollTrigger.addEventListener('refreshInit', size)
+  document.fonts.ready.then(() => ScrollTrigger.refresh())
+  for (const section of sections) {
+    const q = gsap.utils.selector(section)
+    const heading = q('h2')[0]
+    if (heading)
+      gsap.from(split(heading, false), {
+        opacity: 0.25,
+        stagger: 0.09,
+        duration: 0.6,
+        scrollTrigger: { trigger: heading, start: 'top 95%', once: true }
+      })
+    const enter = (selector, vars) =>
+      q(selector).forEach((item, i) => {
+        gsap.from(item, {
+          ...vars(i),
+          ease: 'power2.out',
+          scrollTrigger: { trigger: item, start: 'top 100%', end: 'top 72%', scrub: 0.5 }
+        })
+      })
+    switch (section.id) {
+      case 'origin':
+        ScrollTrigger.create({
+          trigger: section,
+          start: 'top top',
+          end: 'bottom 85%',
+          onUpdate: t => {
+            const p = t.progress
+            art.dataset.dissolve = p
+            gsap.set(q('.glyphs,.etch'), { opacity: 1 - p })
+            art.style.opacity = art.classList.contains('live') ? 1 : 1 - 0.85 * p
+          }
+        })
+        break
+      case 'problem':
+        enter('li', i => ({
+          rotationZ: ((i % 4) - 1.5) * 12,
+          rotationX: -42,
+          xPercent: (1.5 - (i % 4)) * 50,
+          z: -220,
+          y: 48
+        }))
+        break
+      case 'response':
+        q('li').forEach((li, i) =>
+          gsap.from(li, {
+            rotationY: 180,
+            ease: 'power2.inOut',
+            scrollTrigger: {
+              trigger: section,
+              start: () => (section.classList.contains('pinned') ? 'top ' + (42 - i * 4) + '%' : 'top 100%'),
+              end: () => (section.classList.contains('pinned') ? 'top ' + (6 - i * 4) + '%' : 'top 44%'),
+              scrub: 0.45
+            }
+          })
+        )
+        break
+      case 'research': {
+        const items = q('li')
+        const turn = gsap.timeline({
+          scrollTrigger: { trigger: section, start: 'top 15%', end: 'bottom 85%', scrub: 0.55 }
+        })
+        items.forEach((item, i) => {
+          turn.to(
+            item,
+            { color: '#ff99b3', textShadow: '0 0 12px #f64a88', duration: 0.5, yoyo: true, repeat: 1 },
+            i
+          )
+          if (item.offsetWidth < section.clientWidth * 0.5) {
+            turn.to(q('.ring'), { rotation: 72 * (i + 1), duration: 1, ease: 'sine.inOut' }, i)
+            turn.to(items, { '--counter': -72 * (i + 1) + 'deg', duration: 1, ease: 'sine.inOut' }, i)
+          }
+        })
+        break
+      }
+      case 'objectives':
+        q('.orb').forEach((orb, i) =>
+          gsap.fromTo(
+            orb,
+            { scale: 0.82, y: 9 },
+            {
+              scale: 1.13,
+              y: -8,
+              yoyo: true,
+              repeat: 1,
+              ease: 'sine.inOut',
+              scrollTrigger: {
+                trigger: section,
+                start: 'top ' + (30 - i * 33) + '%',
+                end: 'top ' + (-22 - i * 33) + '%',
+                scrub: 0.6
+              }
+            }
+          )
+        )
+        break
+      case 'today':
+        enter('.product', () => ({ rotationY: -26, z: -140 }))
+        break
+      case 'roadmap':
+        enter('.tiles li', i => ({ rotationX: 45, z: -100 - i * 15 }))
+        break
+      case 'round':
+        enter('.team', () => ({ rotationX: -35, y: 55 }))
+        break
+      case 'studio':
+        enter('blockquote', () => ({ y: 90, rotationX: 35 }))
+        break
+      case 'invest':
+        enter('.letter', () => ({ rotationX: 22, z: -160 }))
+        break
+      case 'continue':
+        enter('footer', () => ({ z: -230, y: 80 }))
+    }
+  }
+  document.body.dataset.motion = 'ready'
+  const load = async () => {
+    const context = document.createElement('canvas').getContext('webgl2')
+    if (!context) return
+    context.getExtension('WEBGL_lose_context')?.loseContext()
+    const { render } = await import('/investor-assets/space.js')
+    const scene = await render(art, document.querySelector('.room'), pointer)
+    gsap.ticker.add(scene)
+  }
+  if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1600 })
+  else setTimeout(load, 850)
+  return lenis
+}
