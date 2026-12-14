@@ -47,7 +47,12 @@ $('#email-form').onsubmit = async e => {
   e.preventDefault()
   const email = $('#email').value.trim()
   $('#send-code').disabled = true
-  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })
+  await fetch(`${BASE}/functions/v1/ocade-app/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: KEY },
+    body: JSON.stringify({ email })
+  }).catch(() => null)
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
   $('#send-code').disabled = false
   if (error) return say(error.status === 429 ? 'Too many codes requested. Wait a minute.' : 'Could not send a code.')
   $('#code-form').hidden = false

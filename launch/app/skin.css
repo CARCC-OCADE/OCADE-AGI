@@ -1,0 +1,28 @@
+/* The site's look for the pages served by the account application (/admin, /ocade-jarvis, /auth/*). */
+@font-face { font-family: OcadeDirt; src: url(/investor-assets/dirt.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: OcadeInter; src: url(/investor-assets/inter.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+:root, .dark {
+  --background: oklch(9% .03 265); --foreground: oklch(96% .01 265);
+  --card: oklch(16% .04 265 / .55); --card-foreground: oklch(96% .01 265);
+  --popover: oklch(14% .04 265 / .92); --popover-foreground: oklch(96% .01 265);
+  --primary: oklch(62% .2 260); --primary-foreground: oklch(98% 0 0);
+  --secondary: oklch(22% .05 265 / .7); --secondary-foreground: oklch(95% .01 265);
+  --muted: oklch(20% .04 265 / .6); --muted-foreground: oklch(76% .03 265);
+  --accent: oklch(58% .2 15 / .35); --accent-foreground: oklch(98% 0 0);
+  --border: oklch(100% 0 0 / .14); --input: oklch(100% 0 0 / .16); --ring: oklch(70% .15 255);
+  --sidebar: oklch(10% .04 265 / .7); --sidebar-border: oklch(100% 0 0 / .1);
+  --sidebar-primary: oklch(62% .2 260); --sidebar-accent: oklch(58% .2 15 / .3);
+  --accent-ocade: oklch(62% .2 260); --radius: .9rem;
+}
+html body {
+  font-family: OcadeInter, Inter, system-ui, sans-serif;
+  background: radial-gradient(60vmax 60vmax at 85% -10%, rgba(225, 29, 72, .32), transparent 60%),
+    radial-gradient(70vmax 70vmax at -10% 110%, rgba(59, 130, 246, .36), transparent 60%), #03040b fixed;
+}
+h1, h2, [data-slot='card-title'] { font-family: OcadeDirt, OcadeInter, sans-serif; font-weight: 400; letter-spacing: .03em; }
+.bg-card, .bg-popover, .bg-sidebar, [data-slot='card'], [data-slot='sidebar'], aside, header {
+  backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+.bg-primary, button[data-variant='default'] {
+  background-image: linear-gradient(120deg, #3b82f6, #7c3aed 55%, #e11d48); border: 0;
+}

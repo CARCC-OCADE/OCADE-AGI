@@ -68,3 +68,4 @@ li code, p code { display: inline; padding: .1em .4em; }
 [hidden] { display: none !important; }
 @media (max-width: 640px) { .bar { flex-wrap: wrap; } .me span { display: none; } .msg { max-width: 100%; } }
 @media (prefers-reduced-motion: reduce) { *, .sky { animation: none !important; transition: none !important; } }
+.pill-link { display: inline-block; margin: .3rem .4rem .3rem 0; padding: .35em 1em; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.08); text-decoration: none; color: var(--ink); }

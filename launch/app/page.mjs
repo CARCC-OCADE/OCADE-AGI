@@ -39,8 +39,11 @@ export const appHtml = key => `<!doctype html>
   <section id="computers" class="panel" hidden>
     <h2>Your computers</h2>
     <ol class="steps glass">
-      <li>Install the OCADE Companion (Python 3.10+):<code>pip install "ocade-companion @ git+https://github.com/CARCC-OCADE/OCADE-AGI#subdirectory=apps/companion"</code></li>
-      <li>Start it with <code>ocade-companion</code>. It sits quietly in your system tray.</li>
+      <li>Download the OCADE Companion:
+        <a class="pill-link" href="https://github.com/CARCC-OCADE/OCADE-AGI/releases/download/companion-latest/OCADE-Companion-Windows.exe">Windows</a>
+        <a class="pill-link" href="https://github.com/CARCC-OCADE/OCADE-AGI/releases/download/companion-latest/OCADE-Companion-macOS.zip">macOS</a>
+        <small class="muted">Or with Python 3.10+:</small><code>pip install "ocade-companion @ git+https://github.com/CARCC-OCADE/OCADE-AGI#subdirectory=apps/companion"</code></li>
+      <li>Open it. It sits quietly in your system tray and asks for a pairing code.</li>
       <li>Get a pairing code below and enter it in the Companion.</li>
     </ol>
     <button id="pair" class="primary">Get pairing code</button>

@@ -1,4 +1,4 @@
-"""ocade-companion [tray | pair CODE | once | ci GOAL_FILE]"""
+"""ocade-companion [--workspace DIR] [tray | pair CODE | once | ci GOAL_FILE]"""
 
 from __future__ import annotations
 
@@ -8,8 +8,9 @@ import platform
 import sys
 import urllib.request
 
+from . import tools
 from .agent import run_task
-from .client import Device, call
+from .client import ApiError, Device, call
 
 
 def github_oidc() -> str:
@@ -30,14 +31,27 @@ def once(token: str) -> int:
 
 
 def main() -> int:
-    args = sys.argv[1:] or ["tray"]
+    args = sys.argv[1:]
+    if args[:1] == ["--dialog"] and len(args) == 5:
+        from .tray import dialog
+
+        dialog(*args[1:])
+        return 0
+    if args[:1] == ["--workspace"] and len(args) >= 2:
+        tools.use_workspace(args[1])
+        args = args[2:]
+    args = args or ["tray"]
     if args[0] == "tray":
         from .tray import Tray
 
         Tray().run()
         return 0
     if args[0] == "pair" and len(args) == 2:
-        Device().pair(args[1])
+        try:
+            Device().pair(args[1])
+        except ApiError as error:
+            print(f"pairing failed: {error.code}", file=sys.stderr)
+            return 1
         print("paired")
         return 0
     if args[0] == "once":

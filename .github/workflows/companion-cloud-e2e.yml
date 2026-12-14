@@ -22,7 +22,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
-      OCADE_COMPANION_WORKSPACE: ${{ github.workspace }}/ocade-workspace
+      OCADE_WORKSPACE_DIR: ${{ github.workspace }}/ocade-workspace
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
@@ -48,14 +48,14 @@ jobs:
           Risks has likelihood and mitigation, and Summary has the key totals. Then read the file back to check
           it has 10 sheets, and finish.
           EOF
-          python -m ocade_companion ci goal.txt | tee task1.json
+          python -m ocade_companion --workspace "$OCADE_WORKSPACE_DIR" ci goal.txt | tee task1.json
       - name: Verify the workbook
         shell: bash
         run: |
           python - <<'EOF'
           import os, pathlib
           from openpyxl import load_workbook
-          path = pathlib.Path(os.environ["OCADE_COMPANION_WORKSPACE"]) / "OCADE-Business-Plan.xlsx"
+          path = pathlib.Path(os.environ["OCADE_WORKSPACE_DIR"]) / "OCADE-Business-Plan.xlsx"
           book = load_workbook(path)
           print(book.sheetnames)
           assert len(book.sheetnames) == 10, book.sheetnames
@@ -72,12 +72,12 @@ jobs:
           Then open meeting-notes.txt with its desktop application, wait 3 seconds, take a screenshot named
           desktop.png, and finish.
           EOF
-          python -m ocade_companion ci goal.txt | tee task2.json
+          python -m ocade_companion --workspace "$OCADE_WORKSPACE_DIR" ci goal.txt | tee task2.json
       - name: Verify desktop evidence
         shell: bash
         run: |
-          test -s "$OCADE_COMPANION_WORKSPACE/meeting-notes.txt"
-          test -s "$OCADE_COMPANION_WORKSPACE/desktop.png"
+          test -s "$OCADE_WORKSPACE_DIR/meeting-notes.txt"
+          test -s "$OCADE_WORKSPACE_DIR/desktop.png"
           echo "notes and screenshot present"
       - name: Upload evidence
         if: always()

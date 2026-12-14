@@ -141,6 +141,20 @@ async function chat(request: Request, origin: string, body: Record<string, unkno
   return reply(200, { text: parts.map((p: { text?: string }) => p.text ?? "").join("") }, origin);
 }
 
+/**
+ * Supabase's sign-up email has no one-time code, so a new address is created confirmed first;
+ * the sign-in email that follows carries the code. Holding the code is still the only way in.
+ */
+async function register(origin: string, body: Record<string, unknown>) {
+  const email = String(body.email ?? "").trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400, { error: "bad_email" }, origin);
+  if (!(await db.rpc("ocade_app_user_id", { p_email: email })).data) {
+    const { error } = await db.auth.admin.createUser({ email, email_confirm: true });
+    if (error && !/already/i.test(error.message)) throw error;
+  }
+  return reply(200, { ok: true }, origin);
+}
+
 async function pair(body: Record<string, unknown>) {
   const code = String(body.code ?? "").trim().toUpperCase();
   const name = String(body.name ?? "Computer").slice(0, 80) || "Computer";
@@ -252,6 +266,7 @@ Deno.serve(async (request) => {
   try {
     if (route === "chat") return await chat(request, origin, body);
     if (route === "pair") return await pair(body);
+    if (route === "register") return await register(origin, body);
     if (route === "ci") return await ci(request, body);
     if (["poll", "step", "report"].includes(route)) return await deviceRoute(request, route, body);
     return reply(404, { error: "not_found" }, origin);

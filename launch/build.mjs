@@ -103,6 +103,8 @@ writeFileSync(
     JSON.stringify(appBundle.outputFiles[0].text) +
     ',appCss=' +
     JSON.stringify(readFileSync('app/app.css', 'utf8')) +
+    ',skinCss=' +
+    JSON.stringify(readFileSync('app/skin.css', 'utf8')) +
     ',appHtml=' +
     appHtml.toString() +
     ';\n' +

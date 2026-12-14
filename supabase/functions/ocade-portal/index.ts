@@ -177,17 +177,20 @@ async function editCustomer(target: string, action: string, b: Input) {
     check(await db.from('portal_usage').upsert({ user_id: target, banned: b.enabled }))
   }
 }
+const STAFF_ACTIONS = ['lead', 'send', 'quota', 'ban', 'suspend']
+function authorize(role: string, action: string) {
+  if (role === 'readonly' || (role !== 'owner' && !STAFF_ACTIONS.includes(action))) reject(403)
+}
+function targetOf(action: string, b: Input) {
+  if (['invite', 'withdraw', 'send'].includes(action)) return address(b.email)
+  return action === 'settingsUpdate' ? 'site' : uuid(b.id)
+}
 async function manage(uid: string, role: string, action: string, b: Input) {
-  const owner = role === 'owner'
-  if (role === 'readonly' || (!owner && !['lead', 'send', 'quota', 'ban', 'suspend'].includes(action))) reject(403)
+  authorize(role, action)
   async function audit(event: string, target: string) {
     check(await db.from('portal_audit').insert({ actor: uid, action: event, target }))
   }
-  const target = ['invite', 'withdraw', 'send'].includes(action)
-    ? address(b.email)
-    : action === 'settingsUpdate'
-      ? 'site'
-      : uuid(b.id)
+  const target = targetOf(action, b)
   await audit(action + ' requested', target)
   switch (action) {
     case 'invite':

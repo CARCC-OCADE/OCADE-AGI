@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 import threading
+from pathlib import Path
 
 from .agent import run_task
 from .client import ApiError, Device, call, config_dir
@@ -14,15 +16,30 @@ POLL_SECONDS = 3
 
 
 def ask(kind: str, title: str, text: str) -> str | None:
-    """Shows a Tk dialog in a child process, which is safe from any thread on every OS."""
-    script = (
-        "import sys,tkinter as t;from tkinter import messagebox as m,simpledialog as s;r=t.Tk();r.withdraw();"
-        "r.attributes('-topmost',1);k,a,b=sys.argv[1:4];"
-        "v=m.askyesno(a,b) if k=='yes' else s.askstring(a,b,parent=r);print('' if v is None else v)"
-    )
-    done = subprocess.run([sys.executable, "-c", script, kind, title, text], capture_output=True, text=True, check=False)
-    answer = done.stdout.strip()
-    return answer or None
+    """Shows a Tk dialog in a child process, which is safe from any thread on every OS.
+
+    The child writes its answer to a file, because a windowed (frozen) app has no stdout.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        answer = Path(folder) / "answer.txt"
+        launcher = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "ocade_companion"]
+        subprocess.run([*launcher, "--dialog", kind, title, text, str(answer)], check=False, timeout=900)
+        try:
+            return answer.read_text(encoding="utf-8").strip() or None
+        except OSError:
+            return None
+
+
+def dialog(kind: str, title: str, text: str, answer: str) -> None:
+    """The child side of ask()."""
+    import tkinter
+    from tkinter import messagebox, simpledialog
+
+    root = tkinter.Tk()
+    root.withdraw()
+    root.attributes("-topmost", 1)
+    value = messagebox.askyesno(title, text) if kind == "yes" else simpledialog.askstring(title, text, parent=root)
+    Path(answer).write_text("" if value is None else str(value), encoding="utf-8")
 
 
 class Settings:

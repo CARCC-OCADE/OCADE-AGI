@@ -95,7 +95,8 @@ function serveApp(request, env, path) {
   const [type, body] = {
     '/app': ['text/html; charset=utf-8', () => appHtml(key)],
     '/app.js': ['text/javascript; charset=utf-8', () => appJs],
-    '/app.css': ['text/css; charset=utf-8', () => appCss]
+    '/app.css': ['text/css; charset=utf-8', () => appCss],
+    '/ocade-skin.css': ['text/css; charset=utf-8', () => skinCss]
   }[path]
   return new Response(request.method === 'HEAD' ? null : body(), {
     headers: {
@@ -131,7 +132,7 @@ async function routeSite(request, env, url) {
   if (path === '/auth' || path === '/auth/' || path === '/login')
     return Response.redirect(url.origin + '/app' + url.search, 302)
   if (path === '/app/' || path === '/app.html') return Response.redirect(url.origin + '/app' + url.search, 308)
-  if (['/app', '/app.js', '/app.css'].includes(path)) return serveApp(request, env, path)
+  if (['/app', '/app.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path)
   // The desktop experience on the web is /app until a hosted gateway serves the KV bundle.
   if (
     env.HOSTED_GATEWAY_READY !== 'true' &&
@@ -184,7 +185,11 @@ async function routeSite(request, env, url) {
   if (!accountPage && response.headers.get('content-type')?.includes('text/html') && path !== '/ocade-jarvis')
     return new Response(null, { status: 404 })
   // The preserved application renders its own auth shell and rehydrates its navigation.
-  if (request.method === 'GET' && accountPage && response.headers.get('content-type')?.includes('text/html')) {
+  if (
+    request.method === 'GET' &&
+    (accountPage || path === '/ocade-jarvis') &&
+    response.headers.get('content-type')?.includes('text/html')
+  ) {
     return new HTMLRewriter()
       .on('a[href="/terms"]', {
         element(el) {
@@ -199,6 +204,7 @@ async function routeSite(request, env, url) {
       .on('head', {
         element(el) {
           el.prepend('<script src="/investor-assets/navigation.js"></script>', { html: true })
+          el.append('<link rel="stylesheet" href="/ocade-skin.css">', { html: true })
         }
       })
       .transform(response)

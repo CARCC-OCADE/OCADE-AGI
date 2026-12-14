@@ -11,8 +11,16 @@ from pathlib import Path
 SYSTEM = platform.system()
 
 
+_chosen: list[Path] = []
+
+
+def use_workspace(path: str) -> None:
+    """Set by `--workspace`; tasks read and write only inside this folder."""
+    _chosen[:] = [Path(path)]
+
+
 def workspace() -> Path:
-    path = Path(os.environ.get("OCADE_COMPANION_WORKSPACE") or Path.home() / "OCADE Workspace")
+    path = _chosen[0] if _chosen else Path.home() / "OCADE Workspace"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -130,7 +138,7 @@ def wait(seconds: float) -> str:
 def screenshot(path: str) -> str:
     target = inside(path if path.endswith(".png") else path + ".png")
     if SYSTEM == "Darwin":
-        subprocess.run(["screencapture", "-x", str(target)], check=True)
+        subprocess.run(["screencapture", "-x", str(target)], check=True, timeout=30)
     else:
         from PIL import ImageGrab
 
@@ -158,6 +166,6 @@ def run(name: str, args: dict) -> tuple[bool, str]:
         return False, f"unknown action {name}"
     try:
         return True, action(**args)
-    except Exception as error:  # a failed action is reported to the model, which can recover
+    except Exception as error:  # health: allow BLE001 -- the failure is reported to the model, which can recover
         return False, f"{type(error).__name__}: {error}"[:500]
 
