@@ -26,10 +26,11 @@ const SYSTEM_SANS =
 const SYSTEM_MONO =
   'ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace';
 
-/** Mona Sans is loaded by index.html; the system stack is its fallback. */
+/** Inter is loaded by index.html and JetBrains Mono is self-hosted
+ *  (index.css); the system stacks are their fallbacks. */
 const DEFAULT_TYPOGRAPHY: ThemeTypography = {
-  fontSans: `"Mona Sans", ${SYSTEM_SANS}`,
-  fontMono: SYSTEM_MONO,
+  fontSans: `"Inter", ${SYSTEM_SANS}`,
+  fontMono: `"JetBrains Mono", ${SYSTEM_MONO}`,
   baseSize: "15px",
   lineHeight: "1.55",
   letterSpacing: "0",
@@ -68,13 +69,13 @@ export function webPresetFromShared(
 
 export const defaultTheme: DashboardTheme = {
   name: "default",
-  label: "OCADE Teal",
-  description: "Classic dark teal — the canonical OCADE look",
+  label: "OCADE Glass",
+  description: "Black, white and blue glass gradient — the canonical OCADE look",
   palette: {
-    background: { hex: "#041c1c", alpha: 1 },
-    midground: { hex: "#ffe6cb", alpha: 1 },
+    background: { hex: "#050b24", alpha: 1 },
+    midground: { hex: "#eef2ff", alpha: 1 },
     foreground: { hex: "#ffffff", alpha: 0 },
-    warmGlow: "rgba(255, 189, 56, 0.35)",
+    warmGlow: "rgba(96, 165, 250, 0.35)",
     noiseOpacity: 1,
   },
   typography: DEFAULT_TYPOGRAPHY,
@@ -230,8 +231,8 @@ export const nousBlueTheme: DashboardTheme = {
  */
 export const defaultLargeTheme: DashboardTheme = {
   name: "default-large",
-  label: "OCADE Teal (Large)",
-  description: "OCADE Teal with bigger fonts and roomier spacing",
+  label: "OCADE Glass (Large)",
+  description: "OCADE Glass with bigger fonts and roomier spacing",
   palette: defaultTheme.palette,
   typography: {
     ...DEFAULT_TYPOGRAPHY,

@@ -112,7 +112,9 @@ export function QuickEntryApp() {
     >
       <div
         style={{
-          background: 'var(--ui-bg-elevated, var(--background))',
+          background: 'color-mix(in srgb, var(--ui-bg-elevated, var(--background, #05081f)) 80%, transparent)',
+          backdropFilter: 'blur(16px) saturate(1.4)',
+          WebkitBackdropFilter: 'blur(16px) saturate(1.4)',
           border: '1px solid var(--ui-stroke-secondary, rgba(127,127,127,0.35))',
           borderRadius: 12,
           // Shadow budget is capped by the 12px transparent padding around the
@@ -131,7 +133,7 @@ export function QuickEntryApp() {
           <span
             aria-hidden
             style={{
-              color: 'var(--muted-foreground, #8a8a8a)',
+              color: 'var(--muted-foreground, #aab4d4)',
               flexShrink: 0,
               fontSize: 15,
               lineHeight: 1,
@@ -168,7 +170,7 @@ export function QuickEntryApp() {
             style={{
               background: 'transparent',
               border: 'none',
-              color: 'var(--foreground, #eee)',
+              color: 'var(--foreground, #eef2ff)',
               flex: 1,
               fontFamily: 'inherit',
               fontSize: 15,
@@ -182,7 +184,7 @@ export function QuickEntryApp() {
           <label
             htmlFor="quick-entry-target"
             style={{
-              color: 'var(--muted-foreground, #8a8a8a)',
+              color: 'var(--muted-foreground, #aab4d4)',
               flexShrink: 0,
               fontSize: 11,
               userSelect: 'none'
@@ -205,7 +207,7 @@ export function QuickEntryApp() {
               background: 'transparent',
               border: '1px solid var(--ui-stroke-secondary, rgba(127,127,127,0.35))',
               borderRadius: 6,
-              color: 'var(--foreground, #eee)',
+              color: 'var(--foreground, #eef2ff)',
               fontSize: 11,
               maxWidth: 320,
               padding: '2px 6px'

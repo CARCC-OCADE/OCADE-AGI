@@ -17,9 +17,7 @@ export function CatalogDeveloper({ kind, actions }: { kind: CatalogKind; actions
     <section data-catalog-section="developer">
       <header className="catalog-section-heading"><h2>{d.heading}</h2></header>
       <div className="catalog-developer">
-        <div aria-hidden className="catalog-developer-art" />
         <div className="catalog-developer-content">
-          <span aria-hidden className="catalog-developer-mark" />
           <h3>{d.title}</h3>
           <p className="text-sm text-(--ui-text-secondary)">{d.pitch}<br />{d.pitchFollowUp}</p>
           <div className="catalog-developer-ctas">

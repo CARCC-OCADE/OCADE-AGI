@@ -2,14 +2,6 @@
 
 
 
-<p align="center">
-
-  <img src="assets/banner.png" alt="OCADE" width="100%">
-
-</p>
-
-
-
 # ہرمیس ایجنٹ ☤ (OCADE)
 
 
