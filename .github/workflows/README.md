@@ -530,7 +530,7 @@ Re-smoke an already staged artifact without rebuilding:
 ```sh
 gh workflow run desktop-bundle-smoke.yml --ref <test-branch> \
   -f platform=win32 -f arch=x64 -f format=msix -f sha=<built commit> \
-  -f commit-build=true -f public-base=https://ocade-assets.carcc.com/
+  -f commit-build=true -f public-base=https://releases.ocade.in/
 ```
 
 ### Install & update E2E family

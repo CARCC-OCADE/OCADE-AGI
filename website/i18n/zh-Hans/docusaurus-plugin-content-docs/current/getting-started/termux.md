@@ -28,7 +28,7 @@ OCADE 的 Termux 软件包适用于 aarch64（arm64-v8a）设备，目前处于�
    ```bash
    mkdir -p "$PREFIX/etc/apt/keyrings"
    curl -fsSL \
-     https://ocade-assets.carcc.com/releases/termux/canary/key.asc \
+     https://releases.ocade.in/releases/termux/canary/key.asc \
      -o "$PREFIX/etc/apt/keyrings/ocade.asc"
    ```
 
@@ -50,7 +50,7 @@ OCADE 的 Termux 软件包适用于 aarch64（arm64-v8a）设备，目前处于�
 
    ```bash
    printf '%s\n' \
-     "deb [signed-by=$PREFIX/etc/apt/keyrings/ocade.asc] https://ocade-assets.carcc.com/releases/termux/canary ocade-canary main" \
+     "deb [signed-by=$PREFIX/etc/apt/keyrings/ocade.asc] https://releases.ocade.in/releases/termux/canary ocade-canary main" \
      > "$PREFIX/etc/apt/sources.list.d/ocade.list"
    ```
 

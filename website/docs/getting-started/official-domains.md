@@ -14,7 +14,7 @@ CARCC operates `carcc.com` and its subdomains. The ones OCADE uses:
 | Address | What it is |
 |---|---|
 | [ocade.carcc.com](https://ocade.carcc.com/) | Documentation, Desktop downloads, and the `install.sh` / `install.ps1` installers |
-| `ocade-assets.carcc.com` | Release artifacts: Desktop packages and updates, the Termux APT repository, installer mirrors |
+| `releases.ocade.in` | Release artifacts: Desktop packages and updates, the Termux APT repository, installer mirrors |
 | [portal.nousresearch.com](https://portal.nousresearch.com/) | Nous Portal: account sign-in, subscriptions, billing |
 | `inference-api.carcc.com` | The Nous inference API OCADE calls when you use the Nous provider (no web page) |
 | carcc.com | CARCC website |
@@ -40,7 +40,7 @@ curl -fsSL https://ocade.carcc.com/install.sh | bash
 iex (irm https://ocade.carcc.com/install.ps1)
 ```
 
-The other supported routes also stay on official sources: Desktop packages download from the [OCADE website](https://ocade.carcc.com/), Termux uses the signed APT repository on `ocade-assets.carcc.com` (see the [Termux guide](./termux.md), not the script above), Nix builds from the GitHub repository (see [Nix & NixOS](./nix-setup.md)), and Docker pulls `CARCC-OCADE/OCADE-AGI` from Docker Hub. Some guides fetch `install.ps1` straight from the repository at `raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts/install.ps1`; it is the same script.
+The other supported routes also stay on official sources: Desktop packages download from the [OCADE website](https://ocade.carcc.com/), Termux uses the signed APT repository on `releases.ocade.in` (see the [Termux guide](./termux.md), not the script above), Nix builds from the GitHub repository (see [Nix & NixOS](./nix-setup.md)), and Docker pulls `CARCC-OCADE/OCADE-AGI` from Docker Hub. Some guides fetch `install.ps1` straight from the repository at `raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts/install.ps1`; it is the same script.
 
 If an installer, download, image, or "portal" is hosted anywhere other than the sources listed on this page, treat it as untrusted.
 
