@@ -163,7 +163,7 @@ def _desktop_packaged_executable_in(release_dir: Path) -> Optional[Path]:
     stage-and-swap staging dir (#86443).
     """
     if sys.platform == "darwin":
-        candidates = list(release_dir.glob("mac*/Ocade.app/Contents/MacOS/OCADE"))
+        candidates = list(release_dir.glob("mac*/*.app/Contents/MacOS/*"))
     elif sys.platform == "win32":
         candidates = [
             release_dir / d / "Ocade.exe" for d in ("win-unpacked", "win-ia32-unpacked", "win-arm64-unpacked")
@@ -973,7 +973,7 @@ def _running_macos_app_bundles() -> set[Path]:
     bundles: set[Path] = set()
     for proc in psutil.process_iter(["exe"]):
         exe = proc.info.get("exe") or ""
-        if exe.endswith("/Contents/MacOS/OCADE"):
+        if "/Contents/MacOS/" in exe and exe.lower().endswith("/contents/macos/ocade"):
             bundles.add(Path(exe).resolve().parents[2])
     return bundles
 
