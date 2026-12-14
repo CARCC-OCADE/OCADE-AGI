@@ -77,7 +77,7 @@ def read_file(path: str) -> str:
         from openpyxl import load_workbook
 
         book = load_workbook(target, read_only=True)
-        return "; ".join(f"{s.title}: {s.max_row} rows" for s in book.worksheets)
+        return "; ".join(f"{s.title}: header + {max(s.max_row - 1, 0)} data rows" for s in book.worksheets)
     return target.read_text(encoding="utf-8", errors="replace")[:6000]
 
 
