@@ -99,7 +99,7 @@ async function spend(userId: string): Promise<boolean> {
   return true;
 }
 
-/** Tries each model, and each configured key in turn: 429/5xx moves to the next key, 404 to the next model. */
+/** Tries each model, and each configured key in turn: 401/403/429/5xx move to the next key, 404 to the next model. */
 async function gemini(body: Record<string, unknown>): Promise<Record<string, unknown>> {
   let last = "no provider key configured";
   for (const model of MODELS) {
@@ -110,9 +110,11 @@ async function gemini(body: Record<string, unknown>): Promise<Record<string, unk
       );
       if (response.ok) return await response.json();
       last = `provider ${response.status}`;
+      console.log("ocade-app.provider", model, `key${KEYS.indexOf(key) + 1}`, response.status);
       await response.body?.cancel();
       if (response.status === 404) break;
-      if (response.status !== 429 && response.status < 500) throw new Error(last);
+      // A refused, exhausted or failing key moves to the next one; a malformed request will not improve.
+      if (![401, 403, 429].includes(response.status) && response.status < 500) throw new Error(last);
     }
   }
   throw new Error(last);
