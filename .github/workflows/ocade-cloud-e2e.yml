@@ -49,6 +49,17 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
         with:
           node-version: '22'
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Install this runner's OCADE Companion (paired from the site during the test)
+        run: python -m pip install ../apps/companion
+      - name: Desktop session (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb python3-tk scrot >/dev/null
+          Xvfb :99 -screen 0 1600x1000x24 & echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          touch ~/.Xauthority
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Wait for this commit on ocade.in
@@ -59,9 +70,10 @@ jobs:
             sleep 20
           done
           echo "ocade.in serves '$live', not $GITHUB_SHA"; exit 1
-      - name: Offline mode and device menus
+      - name: Whole site click by click, Remote PC on this runner, offline mode, device menus
         env:
           CI_ACCOUNT_BASE: ${{ matrix.accounts }}
+          COMPANION_PYTHON: python
         run: npx playwright test -c cloud/cloud.config.js --project ${{ matrix.browser }}
       - if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
