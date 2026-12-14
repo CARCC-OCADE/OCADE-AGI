@@ -23,6 +23,18 @@ import {
 } from "@/lib/mcp-server-create";
 import { completeMcpDashboardOAuth } from "@/lib/mcp-dashboard-oauth";
 import { errorMessage } from "@/lib/api-error";
+import {
+  DIALOG_BACKDROP,
+  DIALOG_HEADER,
+  DIALOG_PANEL,
+} from "@/lib/dialog-chrome";
+import {
+  PAGE_EMPTY,
+  PAGE_PRIMARY_ACTION,
+  PAGE_ROOT,
+  PAGE_SECTION,
+  PAGE_TOUCH_TARGET,
+} from "@/lib/page-chrome";
 
 function truncateText(value: string, maxLength: number): string {
   return value.length > maxLength ? value.slice(0, maxLength) + "..." : value;
@@ -231,7 +243,7 @@ export default function McpPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={PAGE_ROOT}>
       <Toast toast={toast} />
 
       <DeleteConfirmDialog
@@ -251,7 +263,7 @@ export default function McpPage() {
       {createModalOpen && (
         <div
           ref={createModalRef}
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-background/85 p-4"
+          className={DIALOG_BACKDROP}
           onClick={(e) => e.target === e.currentTarget && closeCreateModal()}
           role="dialog"
           aria-modal="true"
@@ -260,7 +272,8 @@ export default function McpPage() {
           <div
             className={cn(
               themedBody,
-              "relative w-full max-w-lg border border-border bg-card shadow-2xl flex flex-col",
+              DIALOG_PANEL,
+              "max-w-lg",
             )}
           >
             <Button
@@ -273,7 +286,7 @@ export default function McpPage() {
               <X />
             </Button>
 
-            <header className="p-5 pb-3 border-b border-border">
+            <header className={DIALOG_HEADER}>
               <h2
                 id="create-mcp-title"
                 className="font-mondwest text-display text-base tracking-wider"
@@ -399,7 +412,7 @@ export default function McpPage() {
 
               <div className="flex justify-end">
                 <Button
-                  className="uppercase"
+                  className={cn("uppercase", PAGE_PRIMARY_ACTION, PAGE_TOUCH_TARGET)}
                   size="sm"
                   onClick={handleCreate}
                   disabled={creating}
@@ -414,7 +427,7 @@ export default function McpPage() {
       )}
 
       {/* ── Your MCP servers ── */}
-      <div className="flex flex-col gap-3">
+      <section className={cn(PAGE_SECTION, "gap-3")}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <H2
             variant="sm"
@@ -429,13 +442,14 @@ export default function McpPage() {
 
         {servers.length === 0 && (
           <Card>
-            <CardContent className="flex flex-col items-center gap-3 py-8 text-center text-sm text-muted-foreground">
+            <CardContent className={cn(PAGE_EMPTY, "gap-3")}>
               <p>
                 No MCP servers yet. MCP servers give the agent extra tools (GitHub, databases,
                 browsers…). Add one by its URL or command.
               </p>
               <Button
                 size="sm"
+                className={cn(PAGE_PRIMARY_ACTION, PAGE_TOUCH_TARGET)}
                 onClick={() => setCreateModalOpen(true)}
                 prefix={<Plus className="h-3.5 w-3.5" />}
               >
@@ -550,6 +564,7 @@ export default function McpPage() {
                   <Button
                     ghost
                     size="icon"
+                    className={PAGE_TOUCH_TARGET}
                     title="Test connection"
                     aria-label="Test connection"
                     onClick={() => handleTest(server)}
@@ -562,6 +577,7 @@ export default function McpPage() {
                     ghost
                     destructive
                     size="icon"
+                    className={PAGE_TOUCH_TARGET}
                     title="Delete"
                     aria-label="Delete"
                     onClick={() => serverDelete.requestDelete(server.name)}
@@ -573,7 +589,7 @@ export default function McpPage() {
             </Card>
           );
         })}
-      </div>
+      </section>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { cn } from "@/lib/utils";
+import { PAGE_ROOT } from "@/lib/page-chrome";
 import { PluginSlot } from "@/plugins";
 
 export const OCADE_DOCS_URL = "https://ocade.carcc.com/docs/";
@@ -37,19 +38,14 @@ export default function DocsPage() {
   }, [setEnd, t]);
 
   return (
-    <div
-      className={cn(
-        "flex min-h-0 w-full min-w-0 flex-1 flex-col",
-        "pt-1 sm:pt-2",
-      )}
-    >
+    <div className={PAGE_ROOT}>
       <PluginSlot name="docs:top" />
       <iframe
         title={t.app.nav.documentation}
         src={OCADE_DOCS_URL}
         className={cn(
           "min-h-0 w-full min-w-0 flex-1",
-          "rounded-sm border border-current/20",
+          "rounded-[var(--radius-card)] border border-[color:var(--glass-border)] shadow-[var(--glass-shadow)]",
           // Docusaurus paints over a transparent <html> / <body> and
           // relies on the browser's canvas color (light by default) to
           // fill the viewport. Inheriting the dashboard's dark color

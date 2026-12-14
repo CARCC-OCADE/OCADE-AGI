@@ -13,6 +13,14 @@ import { Toast } from "@nous-research/ui/ui/components/toast";
 import { Card, CardContent } from "@nous-research/ui/ui/components/card";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { errorMessage } from "@/lib/api-error";
+import {
+  PAGE_EMPTY,
+  PAGE_PRIMARY_ACTION,
+  PAGE_ROOT,
+  PAGE_SECTION,
+  PAGE_TOUCH_TARGET,
+} from "@/lib/page-chrome";
+import { cn } from "@/lib/utils";
 
 function getUserKey(user: PairingUser): string {
   return `${user.platform}:${user.user_id}`;
@@ -137,7 +145,7 @@ export default function PairingPage() {
     : null;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={PAGE_ROOT}>
       <Toast toast={toast} />
 
       <DeleteConfirmDialog
@@ -155,7 +163,7 @@ export default function PairingPage() {
       />
 
       {/* Pending requests */}
-      <div className="flex flex-col gap-3">
+      <section className={cn(PAGE_SECTION, "gap-3")}>
         <H2
           variant="sm"
           className="flex items-center gap-2 text-muted-foreground"
@@ -166,7 +174,7 @@ export default function PairingPage() {
 
         {pending.length === 0 && (
           <Card>
-            <CardContent className="py-8 text-center text-sm text-muted-foreground">
+            <CardContent className={PAGE_EMPTY}>
               No pending pairing requests
             </CardContent>
           </Card>
@@ -195,7 +203,7 @@ export default function PairingPage() {
                 <div className="flex items-center gap-1 shrink-0">
                   <Button
                     size="sm"
-                    className="uppercase"
+                    className={cn("uppercase", PAGE_PRIMARY_ACTION, PAGE_TOUCH_TARGET)}
                     onClick={() => handleApprove(user)}
                     disabled={approving === key || !user.request_id}
                     prefix={
@@ -213,10 +221,10 @@ export default function PairingPage() {
             </Card>
           );
         })}
-      </div>
+      </section>
 
       {/* Approved users */}
-      <div className="flex flex-col gap-3">
+      <section className={cn(PAGE_SECTION, "gap-3")}>
         <H2
           variant="sm"
           className="flex items-center gap-2 text-muted-foreground"
@@ -227,7 +235,7 @@ export default function PairingPage() {
 
         {approved.length === 0 && (
           <Card>
-            <CardContent className="py-8 text-center text-sm text-muted-foreground">
+            <CardContent className={PAGE_EMPTY}>
               No approved users
             </CardContent>
           </Card>
@@ -258,7 +266,7 @@ export default function PairingPage() {
                     size="icon"
                     title="Revoke"
                     aria-label="Revoke"
-                    className="text-destructive"
+                    className={cn("text-destructive", PAGE_TOUCH_TARGET)}
                     onClick={() => userRevoke.requestDelete(key)}
                   >
                     <X />
@@ -268,7 +276,7 @@ export default function PairingPage() {
             </Card>
           );
         })}
-      </div>
+      </section>
     </div>
   );
 }

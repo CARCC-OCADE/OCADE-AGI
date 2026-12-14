@@ -402,6 +402,23 @@ html[dir="rtl"] {
   }
 }
 
+/* Page canvas — the blue glass gradient behind every dashboard page. Built
+   on the ocade primitives so light and dark both stay on-palette. */
+@utility page-canvas {
+  background-image:
+    radial-gradient(
+      120% 60% at 0% 0%,
+      color-mix(in srgb, var(--ocade-blue-600) 14%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--ocade-blue-700) 10%, var(--background-base)),
+      var(--background-base) 55%,
+      color-mix(in srgb, var(--ocade-black) 40%, var(--background-base))
+    );
+}
+
 /* Opt-in glass surface for cards and panels. Not applied to any existing
    component: a surface only gets it when it asks for it. */
 @utility glass-surface {
