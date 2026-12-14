@@ -298,12 +298,12 @@ def _remove_systemd_gateway() -> bool:
 
 
 # Both gateway LaunchAgent naming schemes: the current ``ai.ocade.gateway*``
-# label and the ``io.carcc.ocade-agent.gateway*`` label older builds
+# label and the ``io.carcc.ocade.gateway*`` label older builds
 # installed. An uninstall must sweep BOTH — a stale agent keeps respawning the
 # gateway after the code tree is gone (#62209).
 _LAUNCHD_GATEWAY_PLIST_PATTERNS = (
     "ai.ocade.gateway*.plist",
-    "io.carcc.ocade-agent.gateway*.plist",
+    "io.carcc.ocade.gateway*.plist",
 )
 
 
