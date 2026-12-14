@@ -693,12 +693,33 @@ async function pidIsOurDashboard(
     ' raw=open(f"/proc/{pid}/cmdline","rb").read()\n' +
     ' args=[x.decode("utf-8","surrogateescape") for x in raw.split(b"\\0") if x]\n' +
     'except OSError:\n' +
-    ' try:\n' +
-    '  line=subprocess.check_output(["ps","-ww","-o","command=","-p",str(pid)],text=True).strip()\n' +
-    ' except subprocess.CalledProcessError:\n' +
-    '  # pid already gone — a dead process is FOREIGN, not a transport error\n' +
-    '  print("FOREIGN");sys.exit(0)\n' +
-    ' args=shlex.split(line)\n' +
+    // `ps` flattens argv into one string, so a path with a space (a home like
+    // "/Users/Jane Doe") splits into several tokens; Darwin's KERN_PROCARGS2
+    // keeps the NUL-separated argv intact.
+    ' args=None\n' +
+    ' if sys.platform=="darwin":\n' +
+    '  try:\n' +
+    '   import ctypes,ctypes.util,struct\n' +
+    '   libc=ctypes.CDLL(ctypes.util.find_library("c"),use_errno=True)\n' +
+    '   mib=(ctypes.c_int*3)(1,49,pid)\n' +
+    '   size=ctypes.c_size_t(0)\n' +
+    '   if libc.sysctl(mib,3,None,ctypes.byref(size),None,0)==0:\n' +
+    '    buf=ctypes.create_string_buffer(size.value)\n' +
+    '    if libc.sysctl(mib,3,buf,ctypes.byref(size),None,0)==0:\n' +
+    '     blob=buf.raw[:size.value]\n' +
+    '     argc=struct.unpack("i",blob[:4])[0]\n' +
+    '     body=blob[4:]\n' +
+    '     start=body.index(b"\\0")\n' +
+    '     while start<len(body) and body[start]==0:start+=1\n' +
+    '     args=[x.decode("utf-8","surrogateescape") for x in body[start:].split(b"\\0")[:argc]]\n' +
+    '  except (OSError,ValueError,struct.error,AttributeError,TypeError):args=None\n' +
+    ' if args is None:\n' +
+    '  try:\n' +
+    '   line=subprocess.check_output(["ps","-ww","-o","command=","-p",str(pid)],text=True).strip()\n' +
+    '  except subprocess.CalledProcessError:\n' +
+    '   # pid already gone — a dead process is FOREIGN, not a transport error\n' +
+    '   print("FOREIGN");sys.exit(0)\n' +
+    '  args=shlex.split(line)\n' +
     'ok=False\n' +
     'try:\n' +
     // A profile literally named "serve" puts the value token before the

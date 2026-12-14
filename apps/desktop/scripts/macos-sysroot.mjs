@@ -54,3 +54,11 @@ export function macosSysroot(env = process.env) {
 export function xcrunClangArgv(sysroot) {
   return sysroot ? ['clang', '-isysroot', sysroot] : ['--sdk', 'macosx', 'clang']
 }
+
+// xcrun resolves SDKROOT itself and aborts on a stale one even when
+// -isysroot already names the SDK, so drop it once a sysroot is chosen.
+export function xcrunEnv(sysroot, env = process.env) {
+  if (!sysroot) return env
+  const { SDKROOT: _ignored, ...rest } = env
+  return rest
+}

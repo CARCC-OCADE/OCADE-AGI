@@ -389,7 +389,7 @@ exit $LASTEXITCODE
       assert.equal(result.status, 0, result.stdout + result.stderr)
       assert.deepEqual(fs.readFileSync(calls, 'utf8').trim().split(/\r?\n/), [
         fallback,
-        'shell:AppsFolder\\audit-only_e60prshbsznhj!Ocade'
+        'shell:AppsFolder\\audit-only_e60prshbsznhj!OCADE'
       ])
     } finally {
       fs.rmSync(root, { recursive: true, force: true })
