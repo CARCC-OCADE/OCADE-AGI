@@ -283,7 +283,7 @@ async def update_ocade():
 
 _NON_APPLYABLE_MESSAGES = {
     "docker": format_docker_update_message,
-    "apt": lambda: "Ocade is managed by Termux APT; run `pkg upgrade ocade-agent`.",
+    "apt": lambda: "Ocade is managed by Termux APT; run `pkg upgrade ocade`.",
 }
 
 

@@ -582,9 +582,9 @@ def render_desktop_entry(exec_command: str, icon: str) -> str:
     return (
         "[Desktop Entry]\n"
         "Type=Application\n"
-        "Name=Ocade\n"
-        "GenericName=Ocade Desktop\n"
-        "Comment=Launch Ocade Desktop\n"
+        "Name=OCADE\n"
+        "GenericName=OCADE Desktop\n"
+        "Comment=Launch OCADE Desktop\n"
         f"Exec={exec_command}\n"
         f"Icon={icon}\n"
         "Terminal=false\n"
@@ -767,6 +767,10 @@ def _launcher_entry_management_enabled() -> bool:
         return True
 
 
+# Entries written before the menu label became the product name ("OCADE") say "Name=Ocade".
+_LEGACY_ENTRY_NAMES = frozenset({"Name=Ocade", "Name=OCADE"})
+
+
 def _alias_legacy_desktop_entry(applications_dir: Path, exec_command: str, icon: str) -> bool:
     """Keep the pre-rename ``ocade.desktop`` as a hidden alias of the app-id entry.
 
@@ -781,7 +785,7 @@ def _alias_legacy_desktop_entry(applications_dir: Path, exec_command: str, icon:
         text = legacy.read_text(encoding="utf-8-sig")
     except OSError:
         return False
-    if not any(line.strip() == "Name=Ocade" for line in text.splitlines()):
+    if not any(line.strip() in _LEGACY_ENTRY_NAMES for line in text.splitlines()):
         return False
     alias_contents = _render_legacy_alias_entry(exec_command, icon)
     if text == alias_contents:

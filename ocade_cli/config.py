@@ -322,7 +322,7 @@ def is_nix_install_method(method: str) -> bool:
 
 _UPDATE_COMMAND_BY_METHOD = {
     "docker": "docker pull carcc/ocade-agent:latest",
-    "apt": "pkg upgrade ocade-agent",  # "apt" == Termux APT by contract; uses Termux's `pkg`.
+    "apt": "pkg upgrade ocade",  # "apt" == Termux APT by contract; uses Termux's `pkg`.
 }
 
 
