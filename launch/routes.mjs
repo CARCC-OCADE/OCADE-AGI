@@ -96,6 +96,20 @@ async function routeSite(request, env, url) {
   if (/^\/(terms|investor-leads|api\/investor-interest)(\/|$)/i.test(path))
     return new Response(null, { status: 404 })
   if (path === '/home' || path === '/home/') return Response.redirect(url.origin + '/', 302)
+  // Keep the KV bundle offline until an authenticated hosted gateway is available.
+  if (
+    env.HOSTED_GATEWAY_READY !== 'true' &&
+    (path.startsWith(desktopRoot) || ['/home/desktop', '/enter', '/desktop', '/home/app'].includes(path))
+  ) {
+    return new Response(null, {
+      status: 303,
+      headers: {
+        Location: url.origin + '/?desktop=updating',
+        'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer'
+      }
+    })
+  }
   if (path === '/home/desktop' || path === '/enter' || path === '/desktop' || path === '/home/app')
     return Response.redirect(url.origin + desktopRoot + url.search, 302)
   if (path.startsWith(desktopRoot)) return serveDesktop(request, env, path.slice(desktopRoot.length))

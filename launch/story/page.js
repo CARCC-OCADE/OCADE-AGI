@@ -7,6 +7,10 @@ $('#continue-btn').onclick = () => {
 }
 modal.querySelector('button').onclick = () => modal.close()
 modal.onclose = () => scroller?.start()
+if (new URLSearchParams(location.search).get('desktop') === 'updating') {
+  history.replaceState(null, '', '/')
+  modal.showModal()
+}
 let toast
 $('#copy').onclick = async () => {
   const out = $('output')
@@ -56,5 +60,6 @@ preference.onchange = () => location.reload()
 if (!preference.matches) {
   import('/investor-assets/motion.js').then(({ start }) => {
     scroller = start(sections)
+    if (modal.open) scroller.stop()
   })
 }

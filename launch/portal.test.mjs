@@ -34,7 +34,10 @@ test('www, callbacks, account service and desktop KV', async () => {
     (await worker.fetch(new Request('https://www.ocade.in/?ref=deck'), app)).headers.get('location'),
     'https://ocade.in/?ref=deck'
   )
-  assert.match(await (await get('/home/desktop/', app)).text(), /assets\/index-/)
+  assert.match(
+    await (await get('/home/desktop/', { ...app, HOSTED_GATEWAY_READY: 'true' })).text(),
+    /assets\/index-/
+  )
   for (const path of ['/terms', '/terms/', '/api/investor-interest', '/investor-leads'])
     assert.equal((await get(path, app)).status, 404)
   for (const [name, size] of [
@@ -44,5 +47,18 @@ test('www, callbacks, account service and desktop KV', async () => {
     const icon = Buffer.from(await (await get('/' + name)).arrayBuffer())
     assert.equal(icon.readUInt32BE(16), size)
     assert.equal(icon.readUInt32BE(20), size)
+  }
+})
+
+test('desktop is offline until a hosted gateway is available', async () => {
+  for (const path of [
+    '/home/desktop',
+    '/home/desktop/',
+    '/home/desktop/assets/index.js',
+    '/home/desktop/api/ws'
+  ]) {
+    const r = await get(path)
+    assert.equal(r.status, 303)
+    assert.equal(r.headers.get('location'), 'https://ocade.in/?desktop=updating')
   }
 })

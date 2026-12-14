@@ -32,3 +32,7 @@ The web quota defaults to 50 attempts per UTC day, five per minute, in addition 
 The root document has no authentication dependency. It loads its own styles, scripts and original artwork from /investor-assets/. The Worker embeds the artwork, the social JPEG and the Latin subsets of Inter, JetBrains Mono and Rubik Dirt with their licences. The 28 Days Later listing permits free personal use only. The investment link opens an email draft. It does not submit data to the portal.
 
 The portal job in CI runs the built Worker on loopback. The investor-story-evidence artifact contains viewport captures and the mobile Lighthouse report. The desktop and touch viewport checks are browser simulations. Check frame pacing separately on physical devices before claiming 60 fps. Short viewports allow long chapters to scroll naturally so content remains reachable.
+
+## Desktop availability
+
+The next launch blocker is an authenticated hosted gateway. Keep HOSTED_GATEWAY_READY unset until a real API and WebSocket service is connected and tested. Requests under /home/desktop/ currently redirect to the update dialog. The desktop KV is retained.
