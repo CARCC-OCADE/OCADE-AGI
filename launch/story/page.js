@@ -40,11 +40,15 @@ const code = `async function discover(goal) {
 $('pre').innerHTML = code.repeat(4).replace(/async|await|for|return|const|function|if/g, '<b>$&</b>')
 const sections = [...document.querySelectorAll('section')]
 const meter = $('.meter')
+const cue = $('.cue')
+const footer = $('footer')
 function progress() {
+  cue.hidden = footer.getBoundingClientRect().top <= innerHeight
   const at = sections.findLastIndex(s => s.getBoundingClientRect().top <= innerHeight * 0.5) + 1
   meter.firstElementChild.textContent = String(at).padStart(2, '0')
   meter.style.setProperty('--read', at / sections.length)
 }
+addEventListener('resize', progress)
 addEventListener('scroll', progress, { passive: true })
 progress()
 const preference = matchMedia('(prefers-reduced-motion: reduce)')

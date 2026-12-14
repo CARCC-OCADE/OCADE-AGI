@@ -56,3 +56,35 @@ jobs:
         # build runs in deploy-site.yml on push-to-main / release.
         # Same pattern Docusaurus uses internally (build:fast --locale en).
         run: just docs-build
+
+      - name: Package documentation for Workers KV
+        run: |
+          python3 launch/pack_docs.py
+          mkdir -p docs-export
+          tar -cf - -C docs-packs . | split -b 25M -d - docs-export/part-
+          du -sh docs-packs
+          test ! -e docs-export/part-04
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: hashFiles('docs-export/part-00') != ''
+        with:
+          name: docs-kv-00
+          path: docs-export/part-00
+          compression-level: 0
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: hashFiles('docs-export/part-01') != ''
+        with:
+          name: docs-kv-01
+          path: docs-export/part-01
+          compression-level: 0
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: hashFiles('docs-export/part-02') != ''
+        with:
+          name: docs-kv-02
+          path: docs-export/part-02
+          compression-level: 0
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: hashFiles('docs-export/part-03') != ''
+        with:
+          name: docs-kv-03
+          path: docs-export/part-03
+          compression-level: 0

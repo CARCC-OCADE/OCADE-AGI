@@ -25,8 +25,7 @@ body {
 header,
 footer,
 nav,
-.actions,
-.bar {
+.actions {
   display: flex;
   align-items: center;
   gap: clamp(12px, 2vw, 28px);
@@ -159,42 +158,16 @@ button:disabled {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
   gap: 16px;
 }
-article,
-dialog,
-.bar {
+article {
   background: linear-gradient(120deg, #182b488f, #101219dc);
   border: 1px solid var(--line);
   backdrop-filter: blur(24px);
   border-radius: 16px;
   padding: 26px;
 }
-.bar {
-  position: fixed;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 5px;
-  white-space: nowrap;
-  box-shadow: 0 8px 30px #0008;
-}
-.bar button {
-  border: 0;
-  color: #deecff;
-}
 details {
   padding: 18px 0;
   border-top: 1px solid var(--line);
-}
-dialog {
-  width: min(500px, 95vw);
-  background: #0d131e;
-  max-height: 90dvh;
-}
-dialog::backdrop {
-  background: #000b;
-}
-.close {
-  float: right;
 }
 form {
   max-width: 620px;

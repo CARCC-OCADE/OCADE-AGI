@@ -83,7 +83,7 @@ const scenes = [
       <h1>We are not <br>creating an <br>invention. <br><em>We are creating <br>an inventor.</em></h1>
       <p class="sub">OCADE by CARCC. Built in India.<br> Built for humanity. Built for the world.</p>
     </div>
-    <a href="#problem" class="scroll label"><span aria-hidden="true">↓</span> Scroll to explore</a>`
+`
   ],
   ['problem', 'The problem', `<h2>Eight challenges.</h2>${cards(0)}`],
   [
@@ -128,7 +128,7 @@ const scenes = [
   [
     'round',
     'The investment',
-    `<h2><span class="amount">₹200 crore,</span> <span class="terms">one coordinated round, negotiable equity, for research and development.</span></h2>
+    `<h2><span class="amount">₹200 crore,</span> <span class="round-detail">one coordinated round, negotiable equity, for research and development.</span></h2>
     <div class="safety">${principles.map(([title, line]) => `<article><h3>${title}</h3><p>${line}</p></article>`).join('')}</div>
     <div class="team glass"><div><span class="label">Bengaluru, India</span><strong>Haans Antoni</strong>Founder &amp; CEO</div><p>We plan to build a team of 40–50 people in Bengaluru. The Chief Scientist and CTO roles are open, with specialists in research, engineering, safety and commercialization to follow.</p></div>`
   ],
@@ -150,12 +150,11 @@ const scenes = [
     'continue',
     'OCADE',
     `<footer><button id="continue-btn" class="pill bright">Continue with OCADE ${arrow}</button>
-    <nav aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a></nav><small>© CARCC</small></footer>`
+    <nav aria-label="Legal"><a href="/privacy">Privacy</a></nav><small>© CARCC</small></footer>`
   ]
 ]
-const title = 'OCADE by CARCC — An inventor built in India'
-const description =
-  'Explore the research, the team and the proposed investment in OCADE, a personal AI agent from Bengaluru.'
+const title = 'OCADE'
+const description = 'OCADE by CARCC: research toward AGI, ASI and AGSI.'
 export const html = `<!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title><meta name="description" content="${description}"><link rel="canonical" href="https://ocade.in/">
@@ -163,7 +162,10 @@ export const html = `<!doctype html><html lang="en"><head>
 <meta property="og:url" content="https://ocade.in/"><meta property="og:image" content="https://ocade.in/investor-assets/preview.jpg">
 <meta property="og:image:alt" content="A crimson world above a strong outstretched hand"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#04040e">
-<link rel="icon" href="data:,"><link rel="preload" as="font" href="/investor-assets/dirt.woff2" type="font/woff2" crossorigin>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="preload" as="font" href="/investor-assets/dirt.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="/investor-assets/world.webp" fetchpriority="high">
 <link rel="stylesheet" href="/investor-assets/page.css"><script type="module" src="/investor-assets/page.js"></script></head>
 <body><a class="skip" href="#invest">Skip to investment contact</a><div class="sky" aria-hidden="true"></div>
@@ -171,6 +173,7 @@ export const html = `<!doctype html><html lang="en"><head>
 <nav aria-label="Chapters"><a href="#research">Research</a><a href="#roadmap">Roadmap</a><a href="#round">Team</a></nav>
 <a class="pill" href="#invest">Invest ${arrow}</a></header>
 <main>${scenes.map(([id, title, content], i) => `<section id="${id}" aria-label="${title}" tabindex="-1"><div class="frame"><div class="inner">${i && i !== 10 ? `<p class="label chapter">${num(i)} / ${title}</p>` : ''}${content}</div></div></section>`).join('')}</main>
+<div class="cue">Scroll down to continue to OCADE<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="m3 6 6 6 6-6" stroke="currentColor" stroke-width="1.7"/></svg></div>
 <div class="meter" aria-hidden="true"><span>01</span><b></b>11</div>
 <dialog class="glass" aria-labelledby="status"><p id="status">OCADE is being updated. We'll be live soon.</p><button class="pill">Close</button></dialog>
 </body></html>`

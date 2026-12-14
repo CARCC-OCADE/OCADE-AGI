@@ -18,6 +18,18 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
   await expect(page.locator('input, form')).toHaveCount(0)
+  await expect(page).toHaveTitle('OCADE')
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'OCADE')
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    'OCADE by CARCC: research toward AGI, ASI and AGSI.'
+  )
+  await expect(page.locator('a[href="/privacy"]')).toHaveCount(1)
+  await expect(page.locator('footer a[href="/privacy"]')).toBeVisible()
+  await expect(page.locator('body')).not.toContainText(/\bterms\b/i)
+  await expect(page.locator('a[href*="/terms"]')).toHaveCount(0)
+  await expect(page.locator('.cue')).toHaveText('Scroll down to continue to OCADE')
+  await expect(page.locator('.cue')).toBeInViewport()
   const chapters = page.locator('main section')
   await expect(chapters).toHaveCount(11)
   const mail = new URL(await page.locator('#email').getAttribute('href'))
@@ -29,7 +41,7 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   )
   const og = await page.request.get('/investor-assets/preview.jpg')
   expect(og.headers()['content-type']).toBe('image/jpeg')
-  const dir = 'evidence/' + info.project.name
+  const dir = (process.env.PRODUCTION ? 'production/' : 'evidence/') + info.project.name
   mkdirSync(dir, { recursive: true })
   for (const chapter of await chapters.all()) {
     const id = await chapter.getAttribute('id')
@@ -43,6 +55,7 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     const frame = chapter.locator('.frame')
     const bounds = await frame.boundingBox()
     expect.soft(Math.abs(bounds.y), id + ' frame must stay at the top').toBeLessThan(3)
+    if (id === 'problem') await expect(page.locator('.cue')).toBeInViewport()
     if (id === 'research' || id === 'objectives') {
       await expect.soft(chapter.locator('h2')).toBeInViewport()
     }
@@ -56,18 +69,20 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
       await page.screenshot({ path: dir + '/' + id + '.jpg', quality: 90 })
     }
   }
+  await expect(page.locator('.cue')).toBeHidden()
   const button = page.getByRole('button', { name: 'Continue with OCADE' })
   await button.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog')).toHaveText(/OCADE is being updated\. We'll be live soon\./)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(page).toHaveURL('http://127.0.0.1:4173/')
+  await expect(page).toHaveURL('/')
 })
 
 test('static story and keyboard access', async ({ page, browserName, context }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
+  await expect(page.locator('.cue')).toBeHidden()
   await page.keyboard.press('Tab')
   await expect(page.locator('.skip')).toBeFocused()
   await page.keyboard.press('Enter')

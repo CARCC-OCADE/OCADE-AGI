@@ -17,7 +17,7 @@ const assets = {}
 function add(name, mime, bytes) {
   assets['/investor-assets/' + name] = [mime, Buffer.from(bytes).toString('base64')]
 }
-for (const name of ['page', 'motion', 'space']) {
+for (const name of ['page', 'motion', 'space', 'navigation']) {
   const result = await build({
     entryPoints: ['story/' + name + '.js'],
     bundle: true,
@@ -28,6 +28,11 @@ for (const name of ['page', 'motion', 'space']) {
   })
   add(name + '.js', 'text/javascript', result.outputFiles[0].contents)
 }
+const orb = readFileSync('story/orb.svg')
+add('favicon.svg', 'image/svg+xml', orb)
+add('favicon.png', 'image/png', await sharp(orb).resize(32, 32).png().toBuffer())
+add('apple-touch-icon.png', 'image/png', await sharp(orb).resize(180, 180).png().toBuffer())
+add('release.txt', 'text/plain', process.env.RELEASE_SHA || 'development')
 add('page.css', 'text/css', readFileSync('story/page.css'))
 add('inter.woff2', 'font/woff2', Buffer.from(font, 'base64'))
 add(
@@ -69,7 +74,14 @@ add(
 mkdirSync('dist', { recursive: true })
 writeFileSync(
   'dist/worker.mjs',
-  'const story=' +
+  readFileSync('desktop-data.mjs', 'utf8').replaceAll('export const ', 'const ') +
+    '\n' +
+    'const securityText=' +
+    JSON.stringify(readFileSync('security.txt', 'utf8')) +
+    ';\n' +
+    readFileSync('routes.mjs', 'utf8') +
+    '\n' +
+    'const story=' +
     JSON.stringify(html) +
     ', assets=' +
     JSON.stringify(assets) +

@@ -33,9 +33,6 @@ async function api(action, body = {}) {
   if (!r.ok) throw r
   return action === 'chat' ? r.body : r.json()
 }
-const dialog = $('dialog')
-for (const button of document.querySelectorAll('[data-invest]')) button.onclick = () => dialog.showModal()
-$('.close').onclick = () => dialog.close()
 for (const form of document.querySelectorAll('[data-form]'))
   form.onsubmit = async e => {
     e.preventDefault()
@@ -44,12 +41,10 @@ for (const form of document.querySelectorAll('[data-form]'))
     try {
       await api(form.dataset.form, Object.fromEntries(new FormData(form)))
       form.reset()
-      dialog.close()
       notify('Thank you. Your message has been received.')
       $('#notice').scrollIntoView()
     } catch (err) {
       report(err)
-      if (dialog.open) $('output').textContent = $('#notice').textContent
     } finally {
       submit.disabled = false
     }

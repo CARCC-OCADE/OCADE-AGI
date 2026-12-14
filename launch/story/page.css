@@ -88,7 +88,7 @@ nav,
 .actions,
 footer,
 .meter,
-.scroll,
+.cue,
 .name {
   display: flex;
   align-items: center;
@@ -267,21 +267,46 @@ h2 + p {
   font-size: clamp(16px, 1.38vw, 23px);
   letter-spacing: -0.015em;
 }
-.scroll {
-  position: absolute;
-  bottom: 3.6svh;
-  left: 7vw;
-  font-size: 11px;
-}
-.scroll span {
-  font: 20px Inter;
+.cue {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: 95vw;
+  padding: 9px 16px;
+  border-radius: 40px;
+  font-size: clamp(12px, 1vw, 16px);
+  font-weight: 500;
+  gap: 8px;
+  background: #040719eb;
   color: white;
-  border: 1px solid var(--line);
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
+  border: 1px solid #ced9ff50;
+  pointer-events: none;
+}
+.cue svg {
+  animation: descend 2s ease-in-out infinite;
+}
+@keyframes descend {
+  50% {
+    transform: translateY(3px);
+    opacity: 0.68;
+  }
+}
+.cue[hidden],
+body:has(dialog[open]) .cue {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cue {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .meter {
+    display: none;
+  }
 }
 #origin .frame {
   background: #03030b;
@@ -523,14 +548,14 @@ dt {
   margin: 1.2em 0 0.35em;
 }
 .amount,
-.terms {
+.round-detail {
   display: block;
 }
 .amount {
   font-size: 1.3em;
   color: var(--pink);
 }
-.terms {
+.round-detail {
   font: 400 clamp(22px, 2.25vw, 42px) / 1.25 Inter;
   max-width: 46ch;
   margin-top: 0.55em;
@@ -786,11 +811,6 @@ dialog button {
   .sub {
     font-size: clamp(14px, 3.95vw, 19px);
     margin-top: 18px;
-  }
-  .scroll {
-    bottom: 15px;
-    left: 6vw;
-    font-size: 9px;
   }
   h2,
   .letter h2 {

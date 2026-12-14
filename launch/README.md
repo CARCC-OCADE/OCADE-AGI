@@ -1,6 +1,6 @@
 # OCADE web release
 
-The portal is a dedicated Cloudflare Worker. It serves exact pages and the /investor-assets/* namespace. The existing landing Worker still owns the wildcard, investor API, desktop, security file, www and home routes. Leave those routes in place.
+The public site uses the BUNDLE KV binding for the desktop app, APP for the existing OAuth and admin service, and DOCS for the packed English Docusaurus build. The dedicated account and OAuth metadata routes take precedence. Switch the two wildcard routes and the exact homepage and asset routes only after verifying staging. Keep a copy of the previous route map until after a successful sign-in and backup. The standalone Supabase portal described below is a separate deployment mode.
 
 ## Database and authentication
 
@@ -21,7 +21,7 @@ python scripts/deploy_docs_site.py website/build
 python scripts/deploy_portal.py launch/dist/worker.mjs
 ```
 
-Verify /docs/, a docs 404, /login, Google callback and sign-out, /chat, /contact, /admin, deck intake on the portal routes and investor visibility. Test non-members, read-only and revoked users. Check quota rejection, role changes, email logs and the audit trail with dedicated fixtures. Compare existing desktop and OAuth journeys before and after. Then switch only the apex root with the same portal command plus --switch-root. Repoint the root to ocade-landing to roll back. Never delete the old Worker while it still serves any route.
+Verify /docs/, a docs 404, /login, Google callback and sign-out, /chat, /contact, /admin, investor visibility. Test non-members, read-only and revoked users. Check quota rejection, role changes, email logs and the audit trail with dedicated fixtures. Compare existing desktop and OAuth journeys before and after. Then switch only the apex root with the same portal command plus --switch-root. Repoint the root to ocade-landing to roll back. Never delete the old Worker while it still serves any route.
 
 For signed downloads dispatch bootstrap-installer-build.yml on main with ref and pin_commit set to the exact main SHA, pin_branch main and publish true. It needs the existing release-signing environment with Apple, Azure and R2 credentials. Verify the signatures and complete a clean install on both hosts. The upload job verifies bytes at https://releases.ocade.in/installers/COMMIT_SHA/ for Ocade-Setup.exe, Ocade-Setup.dmg and SHA256SUMS.
 
