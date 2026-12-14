@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import sys
 import urllib.request
 import uuid
@@ -26,7 +27,10 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def call(method: str, path: str, body: bytes | None = None, ctype: str = "application/json") -> dict:
-    req = urllib.request.Request(f"{API}{path}", data=body, method=method, headers={"content-type": ctype})
+    headers = {"content-type": ctype}
+    if token := os.environ.get("CLOUDFLARE_API_TOKEN"):
+        headers["authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(f"{API}{path}", data=body, method=method, headers=headers)
     with urllib.request.urlopen(req, timeout=120) as resp:
         out = json.load(resp)
     if not out.get("success"):
@@ -35,7 +39,12 @@ def call(method: str, path: str, body: bytes | None = None, ctype: str = "applic
 
 
 def account_id() -> str:
-    return call("GET", "/accounts")["result"][0]["id"]
+    if account := os.environ.get("CLOUDFLARE_ACCOUNT_ID"):
+        return account
+    accounts = call("GET", "/accounts")["result"]
+    if len(accounts) != 1:
+        raise SystemExit("Set CLOUDFLARE_ACCOUNT_ID to select the deployment account")
+    return accounts[0]["id"]
 
 
 def namespace_id(acct: str) -> str:

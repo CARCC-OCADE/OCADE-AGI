@@ -80,3 +80,7 @@ codegen-units = 1
 lto = true
 opt-level = "s"
 strip = true
+
+# The upstream manifest resolves optional chrono even with default features.
+[patch.crates-io]
+serde_with = { path = "vendor/serde_with" }

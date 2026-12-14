@@ -1,14 +1,7 @@
-"""Upgrading a real pre-#106742 install over its running gateway, elevated and not (#134889 W4).
+"""Upgrade over a running gateway, elevated and standard, retaining lock access.
 
-Failure class: the release that introduced the unified gateway runtime (#106742, eb75627faf5)
-changed who owns ``gateway.lock`` and how it is opened. A user upgrading from the release before
-it has that OLD gateway running and holding ``gateway.lock`` when ``ocade update`` starts. The
-update must stop it, take the checkout to the new release, start the NEW gateway on that same
-lock, and leave every file the gateway needs usable by the same user without elevation:
-
-* ``base``: the release before the merge (``d04056d609b``, its first parent), installed with
-  ITS OWN ``install.ps1`` from the local origin, exactly what that user ran then.
-* ``ocade update`` to this checkout's HEAD (current main plus nothing but tests).
+The default is the imported main baseline. Set OCADE_E2E_W4_BASE to an available
+pre-runtime commit to cover the historical lock implementation as well.
 
 Two journeys, one per file-level fixture, each on its own fresh profile:
 
@@ -43,8 +36,7 @@ from tests.fakes.fake_llm_provider import FakeLLMServer
 pytestmark = [pytest.mark.platforms("windows"), pytest.mark.integration,
               pytest.mark.live_system_guard_bypass, REQUIRES_OPT_IN]
 
-# The first parent of the #106742 merge (eb75627faf5): the last main before the unified runtime.
-PRE_RUNTIME_RELEASE = os.environ.get("OCADE_E2E_W4_BASE", "d04056d609bb53530843a6c630493243b2ebdc24")
+UPGRADE_BASE = os.environ.get("OCADE_E2E_W4_BASE", "9f6242b8a939002dfa8fce7856db3f0f710a5048")
 _STATUS_LINE = re.compile(r"^.*[✓✗].*[Gg]ateway.*$", re.MULTILINE)
 _RESTART_FAILURE = re.compile(
     r"^.*(recovery failed|restart could not be verified|restart incomplete|not verified alive).*$", re.MULTILINE)
@@ -115,7 +107,7 @@ def _machine(tmp_path_factory, srv: FakeLLMServer, label: str) -> Machine:
     from tests.e2e.core.windows_update._tokens import grant_user_profile_acl, hand_to_user
 
     machine = new_machine(tmp_path_factory.mktemp(label), srv.base_url, label=label, system_git=True,
-                          base_ref=PRE_RUNTIME_RELEASE)
+                          base_ref=UPGRADE_BASE)
     # A real profile's DACL (the user owns their home), and the origin + gitconfig the user can
     # read: harness facts, so a standard-user verdict is about Ocade and nothing else.
     grant_user_profile_acl(machine.profile)
@@ -156,7 +148,7 @@ def elevated(tmp_path_factory):
             install = j.step("install", machine.install)
             if j.ok("install"):
                 j.step("install_ok", lambda: j.require("install", install.returncode == 0,
-                                                        f"install.ps1 ({PRE_RUNTIME_RELEASE[:11]}) exited "
+                                                        f"install.ps1 ({UPGRADE_BASE[:11]}) exited "
                                                         f"{install.returncode}", install))
             if j.ok("install_ok"):
                 with machine.gateway_phase():
@@ -200,7 +192,7 @@ def standard_user(tmp_path_factory):
             install = j.step("install", lambda: machine.install(as_user=True))
             if j.ok("install"):
                 j.step("install_ok", lambda: j.require("install", install.returncode == 0,
-                                                        f"install.ps1 ({PRE_RUNTIME_RELEASE[:11]}) as a standard "
+                                                        f"install.ps1 ({UPGRADE_BASE[:11]}) as a standard "
                                                         f"user exited {install.returncode}", install))
             if j.ok("install_ok"):
                 with machine.gateway_phase():
@@ -229,7 +221,7 @@ def standard_user(tmp_path_factory):
 def _assert_old_gateway_held_lock(j: Journey) -> None:
     m, state = j.machine, j["old_state"]
     assert j["installed_base"] == m.head, fail_with(
-        m, f"the install is not the pre-runtime release: checkout {j['installed_base']}, expected {m.head}")
+        m, f"the install is not the baseline: checkout {j['installed_base']}, expected {m.head}")
     assert str(state.get("code_sha") or "")[:7] == m.head[:7] or not state.get("code_sha"), fail_with(
         m, f"the gateway before the update serves {state.get('code_sha')!r}, expected the base {m.head}")
     assert j["old_lock_held"], fail_with(
@@ -240,7 +232,7 @@ def _assert_update_replaced_gateway(j: Journey) -> None:
     m, run = j.machine, j["update"]
     failure = _RESTART_FAILURE.search(run.stdout)
     assert run.returncode == 0 and failure is None and m.installed_head() == m.next, fail_with(
-        m, f"ocade update over the running pre-runtime gateway failed (rc={run.returncode}, checkout "
+        m, f"ocade update over the running baseline gateway failed (rc={run.returncode}, checkout "
            f"{m.installed_head()}, expected {m.next}): "
            f"{failure.group(0).strip() if failure else '<no restart message>'}", run)
     state = j["new_state"]

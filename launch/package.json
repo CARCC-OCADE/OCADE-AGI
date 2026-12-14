@@ -1,0 +1,8 @@
+{
+  "name": "ocade-launch",
+  "private": true,
+  "type": "module",
+  "scripts": {"build":"node build.mjs","test":"node --test portal.test.mjs"},
+  "dependencies": {"@supabase/supabase-js":"2.120.0","@fontsource-variable/inter":"5.2.8"},
+  "devDependencies":{"esbuild":"0.28.2"}
+}
