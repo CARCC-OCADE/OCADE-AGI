@@ -135,7 +135,7 @@ export default function ConfigPage() {
       <div className="relative w-full min-w-0 sm:max-w-xs">
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
         <Input
-          className="h-8 pl-8 pr-7 text-xs"
+          className="h-8 pl-8 pr-7 text-xs pointer-coarse:h-11"
           placeholder={t.common.search}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -144,7 +144,7 @@ export default function ConfigPage() {
           <Button
             ghost
             size="xs"
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]"
             onClick={() => setSearchQuery("")}
             aria-label={t.common.clear}
           >
@@ -447,6 +447,7 @@ export default function ConfigPage() {
           <Button
             ghost
             size="icon"
+            className="pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]"
             onClick={handleExport}
             title={t.config.exportConfig}
             aria-label={t.config.exportConfig}
@@ -456,6 +457,7 @@ export default function ConfigPage() {
           <Button
             ghost
             size="icon"
+            className="pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]"
             onClick={() => fileInputRef.current?.click()}
             title={t.config.importConfig}
             aria-label={t.config.importConfig}
@@ -482,6 +484,7 @@ export default function ConfigPage() {
                 <Button
                   ghost
                   size="icon"
+                  className="pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]"
                   onClick={handleReset}
                   title={resetTitle}
                   aria-label={resetTitle}
@@ -575,7 +578,7 @@ export default function ConfigPage() {
                           setSearchQuery("");
                           setActiveCategory(cat);
                         }}
-                        className="rounded-none whitespace-nowrap px-2 py-1 text-xs"
+                        className="rounded-none whitespace-nowrap px-2 py-1 text-xs pointer-coarse:min-h-[44px]"
                       >
                         <CategoryIcon
                           category={cat}

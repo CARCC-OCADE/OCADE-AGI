@@ -133,6 +133,7 @@ function ProfileActionsMenu({
       <Button
         ghost
         size="icon"
+        className="pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]"
         title={labels.actions}
         aria-label={labels.actions}
         aria-haspopup="menu"
@@ -837,7 +838,7 @@ export default function ProfilesPage() {
               ghost
               size="icon"
               onClick={() => setCreateModalOpen(false)}
-              className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
+              className="absolute right-2 top-2 text-muted-foreground hover:text-foreground pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]"
               aria-label="Close"
             >
               <X />
@@ -1262,7 +1263,7 @@ export default function ProfilesPage() {
               ghost
               size="icon"
               onClick={closeEditor}
-              className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
+              className="absolute right-2 top-2 text-muted-foreground hover:text-foreground pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]"
               aria-label="Close"
             >
               <X />
