@@ -121,7 +121,15 @@ async function geminiPass(body: Record<string, unknown>): Promise<Record<string,
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body) },
       );
-      if (response.ok) return await response.json();
+      if (response.ok) {
+        const result = await response.json();
+        // deno-lint-ignore no-explicit-any
+        if ((result as any).candidates?.[0]?.content?.parts?.length) return result;
+        // deno-lint-ignore no-explicit-any
+        last = `empty reply ${(result as any).candidates?.[0]?.finishReason ?? "none"}`;
+        console.log("ocade-app.provider", model, last);
+        break;
+      }
       last = `provider ${response.status}`;
       console.log("ocade-app.provider", model, `key${KEYS.indexOf(key) + 1}`, response.status);
       await response.body?.cancel();

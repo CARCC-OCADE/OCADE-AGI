@@ -3,11 +3,24 @@
 from __future__ import annotations
 
 import platform
+import time
 
 from . import tools
 from .client import ApiError, call
 
 MAX_STEPS = 30
+RETRYABLE = {"network", "unavailable"}
+
+
+def _plan(token: str, task_id: str, contents: list) -> dict | None:
+    """One planning call, retried twice when the network or the model provider is briefly down."""
+    for attempt in range(3):
+        try:
+            return call("step", {"task_id": task_id, "contents": contents}, token)["content"]
+        except ApiError as error:
+            if error.code not in RETRYABLE or attempt == 2:
+                raise
+            time.sleep(10 * (attempt + 1))
 
 
 def run_task(token: str, task: dict, log=print) -> tuple[str, str]:
@@ -19,7 +32,7 @@ def run_task(token: str, task: dict, log=print) -> tuple[str, str]:
     )}]}]
     for step in range(MAX_STEPS):
         try:
-            content = call("step", {"task_id": task["id"], "contents": contents}, token)["content"]
+            content = _plan(token, task["id"], contents)
         except ApiError as error:
             if error.code.startswith("task_"):  # cancelled from the website
                 return "cancelled", "cancelled from ocade.in"

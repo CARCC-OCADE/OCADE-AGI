@@ -39,7 +39,7 @@ def call(route: str, body: dict, token: str = "") -> dict:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:
+        with urllib.request.urlopen(request, timeout=180) as response:
             return json.loads(response.read() or b"{}")
     except urllib.error.HTTPError as error:
         try:
@@ -47,6 +47,8 @@ def call(route: str, body: dict, token: str = "") -> dict:
         except ValueError:
             code = "error"
         raise ApiError(error.code, code) from None
+    except (urllib.error.URLError, TimeoutError):
+        raise ApiError(0, "network") from None
 
 
 class Device:
