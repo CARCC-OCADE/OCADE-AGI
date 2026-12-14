@@ -1,7 +1,7 @@
 # Configuration, Toolsets & Voice
 
 Edit with `ocade config edit` or `ocade config set section.key value`.
-Full reference: https://ocade.carcc.com/docs/user-guide/configuration
+Full reference: https://ocade.in/docs/user-guide/configuration
 
 ### Config Sections (most-used keys)
 

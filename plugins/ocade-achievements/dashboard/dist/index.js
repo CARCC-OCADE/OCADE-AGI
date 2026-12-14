@@ -257,7 +257,7 @@
     ctx.fillStyle = "#8b95a8";
     ctx.font = "600 20px ui-monospace, 'SF Mono', Menlo, monospace";
     ctx.textBaseline = "bottom";
-    ctx.fillText("OCADE AGENT  ·  ocade.carcc.com", 70, H - 40);
+    ctx.fillText("OCADE AGENT  ·  ocade.in", 70, H - 40);
 
     // "UNLOCKED" stamp upper-right
     ctx.textBaseline = "top";
@@ -339,7 +339,7 @@
         tier_part: tierPart,
         name: achievement.name,
       });
-      return tmpl + "\n\n@CARCC · https://ocade.carcc.com";
+      return tmpl + "\n\n@CARCC · https://ocade.in";
     }
 
     function shareOnX() {

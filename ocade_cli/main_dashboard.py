@@ -844,7 +844,7 @@ def _maybe_setup_dashboard_auth_interactively(args) -> None:
             "    ocade dashboard register\n"
             "  It provisions a Nous Portal OAuth client and writes "
             "OCADE_DASHBOARD_OAUTH_CLIENT_ID into ~/.ocade/.env for you.\n"
-            "  Docs: https://ocade.carcc.com/docs/"
+            "  Docs: https://ocade.in/docs/"
             "user-guide/features/web-dashboard#authentication-gated-mode"
         )
         sys.exit(0)

@@ -34,7 +34,7 @@ fireworks = FireworksProfile(
     # Attribution headers (canonical Ocade set); via default_headers so they
     # survive switch_model and credential rotation.
     default_headers=LazyHeaders({
-        "HTTP-Referer": "https://ocade.carcc.com",
+        "HTTP-Referer": "https://ocade.in",
         "X-Title": "OCADE",
         "User-Agent": lambda: ocade_user_agent("OcadeAgent"),
     }),

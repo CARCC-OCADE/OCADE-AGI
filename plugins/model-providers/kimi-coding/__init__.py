@@ -9,7 +9,7 @@ from providers.base import OMIT_TEMPERATURE, LazyHeaders, ProviderProfile
 KIMI_CODE_BASE_URL = "https://api.kimi.com/coding"
 
 _HEADERS = {
-    "HTTP-Referer": "https://ocade.carcc.com",
+    "HTTP-Referer": "https://ocade.in",
     "X-Title": "OCADE",
     "User-Agent": lambda: ocade_user_agent("OcadeAgent"),
     # Exclude brotli: httpx's brotlicffi backend has a streaming decode bug on

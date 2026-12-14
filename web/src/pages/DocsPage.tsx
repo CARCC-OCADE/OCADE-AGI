@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { PAGE_ROOT } from "@/lib/page-chrome";
 import { PluginSlot } from "@/plugins";
 
-export const OCADE_DOCS_URL = "https://ocade.carcc.com/docs/";
+export const OCADE_DOCS_URL = "https://ocade.in/docs/";
 
 const DS_BUTTON_OUTLINED_LINK_CN = cn(
   "group relative inline-grid grid-cols-[auto_1fr_auto] items-center",

@@ -162,7 +162,7 @@ ocade doctor       # Diagnose any issues
 
 
 
-📖 **[Full documentation →](https://ocade.carcc.com/docs/)**
+📖 **[Full documentation →](https://ocade.in/docs/)**
 
 
 
@@ -196,7 +196,7 @@ ocade setup --portal
 
 
 
-That logs you in via OAuth, sets Nous as your provider, and turns on the Tool Gateway. Check what's wired up any time with `ocade portal info`. Full details on the [Tool Gateway docs page](https://ocade.carcc.com/docs/user-guide/features/tool-gateway).
+That logs you in via OAuth, sets Nous as your provider, and turns on the Tool Gateway. Check what's wired up any time with `ocade portal info`. Full details on the [Tool Gateway docs page](https://ocade.in/docs/user-guide/features/tool-gateway).
 
 
 
@@ -240,7 +240,7 @@ OCADE has two entry points: start the terminal UI with `ocade`, or run the gatew
 
 
 
-For the full command lists, see the [CLI guide](https://ocade.carcc.com/docs/user-guide/cli) and the [Messaging Gateway guide](https://ocade.carcc.com/docs/user-guide/messaging).
+For the full command lists, see the [CLI guide](https://ocade.in/docs/user-guide/cli) and the [Messaging Gateway guide](https://ocade.in/docs/user-guide/messaging).
 
 
 
@@ -252,7 +252,7 @@ For the full command lists, see the [CLI guide](https://ocade.carcc.com/docs/use
 
 
 
-All documentation lives at **[ocade.carcc.com/docs](https://ocade.carcc.com/docs/)**:
+All documentation lives at **[ocade.in/docs](https://ocade.in/docs/)**:
 
 
 
@@ -260,35 +260,35 @@ All documentation lives at **[ocade.carcc.com/docs](https://ocade.carcc.com/docs
 
 | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 
-| [Quickstart](https://ocade.carcc.com/docs/getting-started/quickstart)                 | Install → setup → first conversation in 2 minutes          |
+| [Quickstart](https://ocade.in/docs/getting-started/quickstart)                 | Install → setup → first conversation in 2 minutes          |
 
-| [CLI Usage](https://ocade.carcc.com/docs/user-guide/cli)                              | Commands, keybindings, personalities, sessions             |
+| [CLI Usage](https://ocade.in/docs/user-guide/cli)                              | Commands, keybindings, personalities, sessions             |
 
-| [Configuration](https://ocade.carcc.com/docs/user-guide/configuration)                | Config file, providers, models, all options                |
+| [Configuration](https://ocade.in/docs/user-guide/configuration)                | Config file, providers, models, all options                |
 
-| [Messaging Gateway](https://ocade.carcc.com/docs/user-guide/messaging)                | Telegram, Discord, Slack, WhatsApp, Signal, Home Assistant |
+| [Messaging Gateway](https://ocade.in/docs/user-guide/messaging)                | Telegram, Discord, Slack, WhatsApp, Signal, Home Assistant |
 
-| [Security](https://ocade.carcc.com/docs/user-guide/security)                          | Command approval, DM pairing, container isolation          |
+| [Security](https://ocade.in/docs/user-guide/security)                          | Command approval, DM pairing, container isolation          |
 
-| [Tools & Toolsets](https://ocade.carcc.com/docs/user-guide/features/tools)            | 40+ tools, toolset system, terminal backends               |
+| [Tools & Toolsets](https://ocade.in/docs/user-guide/features/tools)            | 40+ tools, toolset system, terminal backends               |
 
-| [Skills System](https://ocade.carcc.com/docs/user-guide/features/skills)              | Procedural memory, Skills Hub, creating skills             |
+| [Skills System](https://ocade.in/docs/user-guide/features/skills)              | Procedural memory, Skills Hub, creating skills             |
 
-| [Memory](https://ocade.carcc.com/docs/user-guide/features/memory)                     | Persistent memory, user profiles, best practices           |
+| [Memory](https://ocade.in/docs/user-guide/features/memory)                     | Persistent memory, user profiles, best practices           |
 
-| [MCP Integration](https://ocade.carcc.com/docs/user-guide/features/mcp)               | Connect any MCP server for extended capabilities           |
+| [MCP Integration](https://ocade.in/docs/user-guide/features/mcp)               | Connect any MCP server for extended capabilities           |
 
-| [Cron Scheduling](https://ocade.carcc.com/docs/user-guide/features/cron)              | Scheduled tasks with platform delivery                     |
+| [Cron Scheduling](https://ocade.in/docs/user-guide/features/cron)              | Scheduled tasks with platform delivery                     |
 
-| [Context Files](https://ocade.carcc.com/docs/user-guide/features/context-files)       | Project context that shapes every conversation             |
+| [Context Files](https://ocade.in/docs/user-guide/features/context-files)       | Project context that shapes every conversation             |
 
-| [Architecture](https://ocade.carcc.com/docs/developer-guide/architecture)             | Project structure, agent loop, key classes                 |
+| [Architecture](https://ocade.in/docs/developer-guide/architecture)             | Project structure, agent loop, key classes                 |
 
-| [Contributing](https://ocade.carcc.com/docs/developer-guide/contributing)             | Development setup, PR process, code style                  |
+| [Contributing](https://ocade.in/docs/developer-guide/contributing)             | Development setup, PR process, code style                  |
 
-| [CLI Reference](https://ocade.carcc.com/docs/reference/cli-commands)                  | All commands and flags                                     |
+| [CLI Reference](https://ocade.in/docs/reference/cli-commands)                  | All commands and flags                                     |
 
-| [Environment Variables](https://ocade.carcc.com/docs/reference/environment-variables) | Complete env var reference                                 |
+| [Environment Variables](https://ocade.in/docs/reference/environment-variables) | Complete env var reference                                 |
 
 
 
@@ -350,7 +350,7 @@ What gets imported from OpenClaw:
 
 
 
-`ocade claw migrate` still works as the older spelling. See the [OpenClaw migration guide](https://ocade.carcc.com/docs/guides/migrate-from-openclaw) and [Import from Other Agents](https://ocade.carcc.com/docs/user-guide/import-from-other-agents).
+`ocade claw migrate` still works as the older spelling. See the [OpenClaw migration guide](https://ocade.in/docs/guides/migrate-from-openclaw) and [Import from Other Agents](https://ocade.in/docs/user-guide/import-from-other-agents).
 
 
 
@@ -362,7 +362,7 @@ What gets imported from OpenClaw:
 
 
 
-We welcome contributions! See the [Contributing Guide](https://ocade.carcc.com/docs/developer-guide/contributing) for development setup, code style, and PR process.
+We welcome contributions! See the [Contributing Guide](https://ocade.in/docs/developer-guide/contributing) for development setup, code style, and PR process.
 
 
 

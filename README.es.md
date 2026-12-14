@@ -2,7 +2,7 @@
 
 <p align="center">
 
-  <a href="https://ocade.carcc.com/">OCADE</a> | <a href="https://ocade.carcc.com/">OCADE Desktop</a>
+  <a href="https://ocade.in/">OCADE</a> | <a href="https://ocade.in/">OCADE Desktop</a>
 
 </p>
 
@@ -61,7 +61,7 @@ Usa cualquier modelo que quieras — [Nous Portal](https://portal.nousresearch.c
 
 ```bash
 
-curl -fsSL https://ocade.carcc.com/install.sh | bash
+curl -fsSL https://ocade.in/install.sh | bash
 
 ```
 
@@ -81,7 +81,7 @@ Ejecuta esto en PowerShell:
 
 ```powershell
 
-iex (irm https://ocade.carcc.com/install.ps1)
+iex (irm https://ocade.in/install.ps1)
 
 ```
 
@@ -97,7 +97,7 @@ del sistema. MSIX/App Installer es una distribución separada.
 
 
 
-> **Android / Termux:** Hay un paquete APT en pruebas para dispositivos aarch64. Incluye Python, Node.js y la TUI. Sigue la [guía de Termux](https://ocade.carcc.com/docs/getting-started/termux), no el script de instalación para escritorio y servidor.
+> **Android / Termux:** Hay un paquete APT en pruebas para dispositivos aarch64. Incluye Python, Node.js y la TUI. Sigue la [guía de Termux](https://ocade.in/docs/getting-started/termux), no el script de instalación para escritorio y servidor.
 
 >
 
@@ -151,7 +151,7 @@ ocade doctor       # Diagnostica cualquier problema
 
 
 
-📖 **[Documentación completa →](https://ocade.carcc.com/docs/)**
+📖 **[Documentación completa →](https://ocade.in/docs/)**
 
 
 
@@ -185,7 +185,7 @@ ocade setup --portal
 
 
 
-Esto te autentica vía OAuth, establece Nous como tu proveedor y activa el Tool Gateway. Comprueba qué está conectado en cualquier momento con `ocade portal info`. Detalles completos en la [página de documentación del Tool Gateway](https://ocade.carcc.com/docs/user-guide/features/tool-gateway).
+Esto te autentica vía OAuth, establece Nous como tu proveedor y activa el Tool Gateway. Comprueba qué está conectado en cualquier momento con `ocade portal info`. Detalles completos en la [página de documentación del Tool Gateway](https://ocade.in/docs/user-guide/features/tool-gateway).
 
 
 
@@ -229,7 +229,7 @@ OCADE tiene dos puntos de entrada: inicia la interfaz de terminal con `ocade`, o
 
 
 
-Para las listas de comandos completas, consulta la [guía de CLI](https://ocade.carcc.com/docs/user-guide/cli) y la [guía del Gateway de Mensajería](https://ocade.carcc.com/docs/user-guide/messaging).
+Para las listas de comandos completas, consulta la [guía de CLI](https://ocade.in/docs/user-guide/cli) y la [guía del Gateway de Mensajería](https://ocade.in/docs/user-guide/messaging).
 
 
 
@@ -241,7 +241,7 @@ Para las listas de comandos completas, consulta la [guía de CLI](https://ocade.
 
 
 
-Toda la documentación está en **[ocade.carcc.com/docs](https://ocade.carcc.com/docs/)**:
+Toda la documentación está en **[ocade.in/docs](https://ocade.in/docs/)**:
 
 
 
@@ -249,35 +249,35 @@ Toda la documentación está en **[ocade.carcc.com/docs](https://ocade.carcc.com
 
 | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 
-| [Inicio rápido](https://ocade.carcc.com/docs/getting-started/quickstart)              | Instalar → configurar → primera conversación en 2 minutos   |
+| [Inicio rápido](https://ocade.in/docs/getting-started/quickstart)              | Instalar → configurar → primera conversación en 2 minutos   |
 
-| [Uso de CLI](https://ocade.carcc.com/docs/user-guide/cli)                             | Comandos, atajos de teclado, personalidades, sesiones        |
+| [Uso de CLI](https://ocade.in/docs/user-guide/cli)                             | Comandos, atajos de teclado, personalidades, sesiones        |
 
-| [Configuración](https://ocade.carcc.com/docs/user-guide/configuration)               | Archivo de configuración, proveedores, modelos, todas las opciones |
+| [Configuración](https://ocade.in/docs/user-guide/configuration)               | Archivo de configuración, proveedores, modelos, todas las opciones |
 
-| [Gateway de Mensajería](https://ocade.carcc.com/docs/user-guide/messaging)           | Telegram, Discord, Slack, WhatsApp, Signal, Home Assistant   |
+| [Gateway de Mensajería](https://ocade.in/docs/user-guide/messaging)           | Telegram, Discord, Slack, WhatsApp, Signal, Home Assistant   |
 
-| [Seguridad](https://ocade.carcc.com/docs/user-guide/security)                        | Aprobación de comandos, emparejamiento por DM, aislamiento en contenedor |
+| [Seguridad](https://ocade.in/docs/user-guide/security)                        | Aprobación de comandos, emparejamiento por DM, aislamiento en contenedor |
 
-| [Herramientas y Toolsets](https://ocade.carcc.com/docs/user-guide/features/tools)   | Más de 40 herramientas, sistema de toolsets, backends de terminal |
+| [Herramientas y Toolsets](https://ocade.in/docs/user-guide/features/tools)   | Más de 40 herramientas, sistema de toolsets, backends de terminal |
 
-| [Sistema de Habilidades](https://ocade.carcc.com/docs/user-guide/features/skills)   | Memoria procedimental, Skills Hub, creación de habilidades   |
+| [Sistema de Habilidades](https://ocade.in/docs/user-guide/features/skills)   | Memoria procedimental, Skills Hub, creación de habilidades   |
 
-| [Memoria](https://ocade.carcc.com/docs/user-guide/features/memory)                   | Memoria persistente, perfiles de usuario, mejores prácticas  |
+| [Memoria](https://ocade.in/docs/user-guide/features/memory)                   | Memoria persistente, perfiles de usuario, mejores prácticas  |
 
-| [Integración MCP](https://ocade.carcc.com/docs/user-guide/features/mcp)              | Conecta cualquier servidor MCP para capacidades extendidas   |
+| [Integración MCP](https://ocade.in/docs/user-guide/features/mcp)              | Conecta cualquier servidor MCP para capacidades extendidas   |
 
-| [Programación Cron](https://ocade.carcc.com/docs/user-guide/features/cron)           | Tareas programadas con entrega a plataforma                  |
+| [Programación Cron](https://ocade.in/docs/user-guide/features/cron)           | Tareas programadas con entrega a plataforma                  |
 
-| [Archivos de Contexto](https://ocade.carcc.com/docs/user-guide/features/context-files) | Contexto de proyecto que da forma a cada conversación      |
+| [Archivos de Contexto](https://ocade.in/docs/user-guide/features/context-files) | Contexto de proyecto que da forma a cada conversación      |
 
-| [Arquitectura](https://ocade.carcc.com/docs/developer-guide/architecture)            | Estructura del proyecto, bucle del agente, clases principales |
+| [Arquitectura](https://ocade.in/docs/developer-guide/architecture)            | Estructura del proyecto, bucle del agente, clases principales |
 
-| [Contribuir](https://ocade.carcc.com/docs/developer-guide/contributing)              | Configuración de desarrollo, proceso de PR, estilo de código |
+| [Contribuir](https://ocade.in/docs/developer-guide/contributing)              | Configuración de desarrollo, proceso de PR, estilo de código |
 
-| [Referencia de CLI](https://ocade.carcc.com/docs/reference/cli-commands)             | Todos los comandos y flags                                   |
+| [Referencia de CLI](https://ocade.in/docs/reference/cli-commands)             | Todos los comandos y flags                                   |
 
-| [Variables de Entorno](https://ocade.carcc.com/docs/reference/environment-variables) | Referencia completa de variables de entorno                  |
+| [Variables de Entorno](https://ocade.in/docs/reference/environment-variables) | Referencia completa de variables de entorno                  |
 
 
 

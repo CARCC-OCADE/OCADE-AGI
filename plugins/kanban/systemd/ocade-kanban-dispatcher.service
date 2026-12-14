@@ -15,7 +15,7 @@
 
 [Unit]
 Description=Ocade Kanban dispatcher (DEPRECATED standalone daemon — prefer gateway-embedded dispatch)
-Documentation=https://ocade.carcc.com/docs/user-guide/features/kanban
+Documentation=https://ocade.in/docs/user-guide/features/kanban
 After=network.target
 
 [Service]

@@ -264,7 +264,7 @@ async function locateOcade(ssh, remoteOcadePath) {
 
   const err: any = new Error(
     'Ocade is not installed on the remote host (could not find a `ocade` executable). ' +
-      'Install it on the remote with:  curl -fsSL https://ocade.carcc.com/install.sh | sh  ' +
+      'Install it on the remote with:  curl -fsSL https://ocade.in/install.sh | sh  ' +
       '— or set the Ocade path explicitly in the SSH connection settings.'
   )
 

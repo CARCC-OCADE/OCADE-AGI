@@ -239,28 +239,28 @@ describe('buildToolView browser_navigate title', () => {
     const view = buildToolView(
       part({
         toolName: 'browser_navigate',
-        args: { url: 'https://ocade.carcc.com/docs' },
+        args: { url: 'https://ocade.in/docs' },
         result: { success: false, error: 'Command timed out after 60 seconds' }
       }),
       ''
     )
 
     expect(view.status).toBe('error')
-    expect(view.title).toContain('ocade.carcc.com/docs')
+    expect(view.title).toContain('ocade.in/docs')
   })
 
   it('shows opened title on success', () => {
     const view = buildToolView(
       part({
         toolName: 'browser_navigate',
-        args: { url: 'https://ocade.carcc.com/docs' },
-        result: { success: true, url: 'https://ocade.carcc.com/docs', title: 'Docs' }
+        args: { url: 'https://ocade.in/docs' },
+        result: { success: true, url: 'https://ocade.in/docs', title: 'Docs' }
       }),
       ''
     )
 
     expect(view.status).toBe('success')
-    expect(view.title).toContain('ocade.carcc.com/docs')
+    expect(view.title).toContain('ocade.in/docs')
   })
 })
 

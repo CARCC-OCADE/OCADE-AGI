@@ -407,7 +407,7 @@ def _beta_header(betas: list) -> dict[str, str]:
 def _attribution_headers() -> dict[str, str]:
     """Same client-attribution set sent to OpenRouter / Vercel AI Gateway / Fireworks."""
     return {
-        "HTTP-Referer": "https://ocade.carcc.com", "X-Title": "OCADE",
+        "HTTP-Referer": "https://ocade.in", "X-Title": "OCADE",
         "User-Agent": f"OcadeAgent/{get_version_info().base_version}",
     }
 
@@ -654,7 +654,7 @@ _OAUTH_SYSTEM_REPLACEMENTS = (
     ("OCADE", "Claude Code"), ("Ocade agent", "Claude Code"), ("CARCC", "Anthropic"),
 )
 # The slug is rewritten only as a standalone prose word. Joined to a host, path, repo, mailbox
-# or quoted as an identifier (``ocade.carcc.com``, ``~/.ocade/ocade/venv``,
+# or quoted as an identifier (``ocade.in``, ``~/.ocade/ocade/venv``,
 # ``CARCC-OCADE/OCADE-AGI``, ``skill_view(name='ocade')``) it is an address the model
 # dereferences, and the rewritten form does not exist (#48860). The OPENING quote marks an
 # identifier; a sentence-final ``.`` or a possessive ``'s`` is prose.

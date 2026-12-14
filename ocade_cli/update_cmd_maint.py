@@ -38,8 +38,8 @@ _PRE_UPDATE_SNAPSHOT_MAX_FILE_SIZE = 1 << 30  # 1 GiB
 #: Reinstalling through the official installer swaps in a Python whose SQLite is safe; the
 #: one-liner differs per OS (mirrors ``uninstall._REINSTALL_HINT``). windows -> command
 _REINSTALL_ONE_LINER = {
-    True: "iex (irm https://ocade.carcc.com/install.ps1)",
-    False: "curl -fsSL https://ocade.carcc.com/install.sh | bash",
+    True: "iex (irm https://ocade.in/install.ps1)",
+    False: "curl -fsSL https://ocade.in/install.sh | bash",
 }
 
 
@@ -104,7 +104,7 @@ def _print_curator_first_run_notice() -> None:
     )
     print("  Preview now:  ocade curator run --dry-run")
     print("  Pause it:     ocade curator pause")
-    print("  Docs:         https://ocade.carcc.com/docs/user-guide/features/curator")
+    print("  Docs:         https://ocade.in/docs/user-guide/features/curator")
 
 
 def _print_fts_optimize_available_notice() -> None:

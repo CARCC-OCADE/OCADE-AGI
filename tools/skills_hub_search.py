@@ -24,7 +24,7 @@ from tools.skills_hub_sources import BrowseShSource, LobeHubSource, UrlSource, W
 # Log-record parity with the origin module.
 logger = logging.getLogger("tools.skills_hub")
 
-OCADE_INDEX_URL = "https://ocade.carcc.com/docs/api/skills-index.json"
+OCADE_INDEX_URL = "https://ocade.in/docs/api/skills-index.json"
 OCADE_INDEX_TTL = 6 * 3600  # 6 hours
 
 

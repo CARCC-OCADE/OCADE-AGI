@@ -25,7 +25,7 @@ import {
   type UpdateTarget
 } from '@/store/updates'
 
-const INSTALLER_URL = 'https://ocade.carcc.com/'
+const INSTALLER_URL = 'https://ocade.in/'
 
 export type UpdateStatusTone = 'idle' | 'available' | 'error' | 'unsupported'
 

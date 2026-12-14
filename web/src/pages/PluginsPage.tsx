@@ -908,7 +908,7 @@ export default function PluginsPage() {
               {t.pluginsPage.catalogEmpty ?? "No catalog entries match."}{" "}
               <a
                 className="underline"
-                href="https://ocade.carcc.com/docs/user-guide/features/plugin-catalog"
+                href="https://ocade.in/docs/user-guide/features/plugin-catalog"
                 target="_blank"
                 rel="noreferrer"
               >
