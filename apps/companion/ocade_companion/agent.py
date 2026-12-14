@@ -1,0 +1,55 @@
+"""Runs one task: Gemini (through ocade-app) plans each step, the tools carry it out."""
+
+from __future__ import annotations
+
+import platform
+
+from . import tools
+from .client import ApiError, call
+
+MAX_STEPS = 30
+
+
+def run_task(token: str, task: dict, log=print) -> tuple[str, str]:
+    """Returns (status, result) after reporting the outcome to ocade.in."""
+    goal = task["goal"]
+    contents = [{"role": "user", "parts": [{"text": (
+        f"Goal: {goal}\nComputer: {platform.system()} {platform.release()}\n"
+        f"Workspace files:\n{tools.list_files()}"
+    )}]}]
+    for step in range(MAX_STEPS):
+        try:
+            content = call("step", {"task_id": task["id"], "contents": contents}, token)["content"]
+        except ApiError as error:
+            if error.code.startswith("task_"):  # cancelled from the website
+                return "cancelled", "cancelled from ocade.in"
+            return _finish(token, task, "failed", f"planning failed: {error.code}")
+        if not content or not content.get("parts"):
+            return _finish(token, task, "failed", "the model returned no step")
+        contents.append(content)
+        calls = [part["functionCall"] for part in content["parts"] if "functionCall" in part]
+        if not calls:
+            contents.append({"role": "user", "parts": [{"text": "Use a tool, or call finish."}]})
+            continue
+        responses = []
+        for fc in calls:
+            name, args = fc.get("name", ""), fc.get("args") or {}
+            if name == "finish":
+                return _finish(token, task, "done", str(args.get("summary", "done")))
+            if name == "fail":
+                return _finish(token, task, "failed", str(args.get("reason", "failed")))
+            ok, output = tools.run(name, args)
+            log(f"[{step + 1}] {name}: {'ok' if ok else 'error'} - {output}")
+            call("report", {"task_id": task["id"], "entry": {"step": step + 1, "action": name, "ok": ok,
+                                                              "output": output[:300]}}, token)
+            responses.append({"functionResponse": {"name": name, "response": {"ok": ok, "output": output}}})
+        contents.append({"role": "user", "parts": responses})
+    return _finish(token, task, "failed", f"stopped after {MAX_STEPS} steps")
+
+
+def _finish(token: str, task: dict, status: str, result: str) -> tuple[str, str]:
+    try:
+        call("report", {"task_id": task["id"], "status": status, "result": result}, token)
+    except ApiError:
+        pass  # the outcome is still returned locally; the website shows the last reported state
+    return status, result

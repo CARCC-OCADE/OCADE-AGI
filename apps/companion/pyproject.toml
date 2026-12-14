@@ -1,0 +1,18 @@
+[project]
+name = "ocade-companion"
+version = "0.1.0"
+description = "OCADE Companion: the tray app that lets ocade.in carry out tasks on this computer."
+requires-python = ">=3.10"
+dependencies = [
+  "openpyxl>=3.1,<4",
+  "pyautogui>=0.9.54,<1",
+  "pystray>=0.19,<1",
+  "pillow>=10,<13",
+]
+
+[project.scripts]
+ocade-companion = "ocade_companion.__main__:main"
+
+[build-system]
+requires = ["setuptools>=69,<81"]
+build-backend = "setuptools.build_meta"
