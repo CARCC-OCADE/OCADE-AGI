@@ -54,7 +54,8 @@ jobs:
           # A windowed app has no console, so the exit code is the signal: 1 means it started,
           # reached ocade.in and was refused the unknown code; a crash or hang fails differently.
           set +e
-          timeout 180 "$app" --workspace "$RUNNER_TEMP/ws" pair BADCODE1
+          limit=$(command -v timeout >/dev/null && echo "timeout 180")  # macOS has no timeout
+          $limit "$app" --workspace "$RUNNER_TEMP/ws" pair BADCODE1
           status=$?
           set -e
           echo "exit status $status"
