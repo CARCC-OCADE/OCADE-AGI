@@ -251,7 +251,25 @@ export async function launchInstalledApp(facts: InstallFacts, env: Record<string
     throw new Error(`installed app never opened a window: ${(error as Error).message.split('\n')[0]}\n${logTail()}`)
   })
 
+  await settleFirstTimeSplash(page)
+
   return { app, page, logs, logTail }
+}
+
+/**
+ * A fresh profile is a newcomer, so the first-time splash ("Welcome to Ocade") covers the composer
+ * the journeys type into. The core specs mark the same guidance ledger before the app boots; the
+ * ledger is read once at boot, so set it and reload before the journeys start watching.
+ */
+async function settleFirstTimeSplash(page: Page): Promise<void> {
+  await page.waitForLoadState('domcontentloaded')
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'ocade.desktop.guidance.v1',
+      JSON.stringify({ firstTimeSplash: 'seen', renameSplash: 'not_applicable' })
+    )
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
 }
 
 // ─── Observation ───────────────────────────────────────────────────────
