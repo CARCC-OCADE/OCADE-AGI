@@ -17,6 +17,8 @@ async function answer(page, turn) {
 
 test('offline mode: set up once, works in airplane mode, shared across accounts', async ({ page, context }, info) => {
   const modelRequests = []
+  page.on('console', m => m.type() === 'error' && console.log('browser:', m.text()))
+  page.on('pageerror', e => console.log('page error:', e.message))
   page.on('request', r => r.url().includes('/offline/model/') && modelRequests.push(r.url()))
 
   await page.goto(await signInLink(BASE))
@@ -24,7 +26,10 @@ test('offline mode: set up once, works in airplane mode, shared across accounts'
   await expect(dialog).toBeVisible({ timeout: 60000 })
   const started = Date.now()
   await dialog.getByRole('button', { name: 'Set up offline mode' }).click()
-  await expect(page.locator('#offline-badge')).toHaveText(/Ready/, { timeout: 20 * 60 * 1000 })
+  // A failed setup shows its reason in the notice; fail with that reason instead of waiting out the timeout.
+  const notice = page.locator('#notice', { hasText: 'Offline setup stopped' })
+  await expect(page.locator('#offline-badge').filter({ hasText: 'Ready' }).or(notice)).toBeVisible({ timeout: 20 * 60 * 1000 })
+  if (await notice.isVisible()) throw new Error(await notice.textContent())
   const metrics = await page.evaluate(() => globalThis.__ocadeMetrics)
   console.log(info.project.name, 'setup seconds', ((Date.now() - started) / 1000).toFixed(1), JSON.stringify(metrics))
   expect(modelRequests.length).toBeGreaterThan(0)
