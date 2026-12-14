@@ -55,3 +55,15 @@ if (process.env.PRODUCTION) {
     await expect.poll(() => reached, { timeout: 18000 }).toBe(true)
   })
 }
+if (process.env.PRODUCTION) {
+  test('account router hands a completed login back to the public Worker', async ({ page }) => {
+    await page.goto('/auth')
+    await expect(page.getByRole('button', { name: /continue with google/i })).toBeVisible()
+    await page.waitForLoadState('load')
+    await page.evaluate(() => {
+      setTimeout(() => history.replaceState({}, '', '/'), 10)
+    })
+    await expect(page.locator('h1')).toContainText('We are not creating an invention.')
+    await expect(page).toHaveTitle('OCADE')
+  })
+}

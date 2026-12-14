@@ -110,7 +110,7 @@ async function routeSite(request, env, url) {
   if (!env.APP) return
   if (path === '/') {
     if (['code', 'error', 'token_hash', 'access_token'].some(k => url.searchParams.has(k)))
-      return env.APP.fetch(request)
+      return Response.redirect(url.origin + '/auth/callback' + url.search, 302)
     return
   }
   if (
@@ -123,13 +123,27 @@ async function routeSite(request, env, url) {
   if (path === '/portal.js') return new Response(null, { status: 404 })
   if (path === '/contact') return Response.redirect(url.origin + '/#invest', 302)
   if (path === '/login') return Response.redirect(url.origin + '/auth', 302)
+  if (/^\/marketplace(?:\/|$)/.test(path))
+    return Response.redirect(url.origin + '/docs/user-guide/features/plugin-catalog/', 302)
+  if (path === '/install.ps1' || path === '/install.sh')
+    return Response.redirect('https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts' + path, 302)
+  if (path === '/robots.txt')
+    return new Response(
+      'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /auth\nSitemap: https://ocade.in/docs/sitemap.xml\n'
+    )
+  if (path === '/sitemap.xml') return Response.redirect(url.origin + '/docs/sitemap.xml', 302)
+  const accountPage = /^\/(?:auth|admin)(?:\/|$)/.test(path)
+  const servicePath =
+    /^\/(?:api|assets|fonts|icons|oauth|account|_serverFn|_server|_build|_actions|_functions|__server|agent|ocade-jarvis)(?:\/|$)/.test(
+      path
+    )
+  if (!accountPage && !servicePath && !['/manifest.webmanifest'].includes(path))
+    return new Response(null, { status: 404 })
   const response = await env.APP.fetch(request)
+  if (!accountPage && response.headers.get('content-type')?.includes('text/html') && path !== '/ocade-jarvis')
+    return new Response(null, { status: 404 })
   // The preserved application renders its own auth shell and rehydrates its navigation.
-  if (
-    request.method === 'GET' &&
-    path.startsWith('/auth') &&
-    response.headers.get('content-type')?.includes('text/html')
-  ) {
+  if (request.method === 'GET' && accountPage && response.headers.get('content-type')?.includes('text/html')) {
     return new HTMLRewriter()
       .on('a[href="/terms"]', {
         element(el) {
@@ -141,9 +155,9 @@ async function routeSite(request, env, url) {
           el.remove()
         }
       })
-      .on('body', {
+      .on('head', {
         element(el) {
-          el.append('<script src="/investor-assets/navigation.js" defer></script>', { html: true })
+          el.prepend('<script src="/investor-assets/navigation.js"></script>', { html: true })
         }
       })
       .transform(response)

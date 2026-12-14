@@ -22,9 +22,13 @@ test('unknown paths return 404 and configuration fails closed', async () => {
 })
 test('www, callbacks, account service and desktop KV', async () => {
   const app = { APP: { fetch: r => new Response('upstream ' + new URL(r.url).pathname) } }
-  for (const path of ['/auth', '/auth/callback', '/admin', '/?code=fixture']) {
+  for (const path of ['/auth', '/auth/callback', '/admin']) {
     assert.equal(await (await get(path, app)).text(), 'upstream ' + path.split('?')[0])
   }
+  assert.equal(
+    (await get('/?code=fixture', app)).headers.get('location'),
+    'https://ocade.in/auth/callback?code=fixture'
+  )
   assert.equal((await get('/?ref=deck', app)).status, 200)
   assert.equal(
     (await worker.fetch(new Request('https://www.ocade.in/?ref=deck'), app)).headers.get('location'),

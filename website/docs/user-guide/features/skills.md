@@ -19,7 +19,7 @@ See also:
 
 ## Desktop install links {#install-from-the-website}
 
-Skill cards on the [OCADE Marketplace](https://ocade.carcc.com/marketplace) have an **Install in OCADE**
+Skill cards on the [OCADE Marketplace](https://ocade.in/marketplace) have an **Install in OCADE**
 button that opens one of these links. OCADE Desktop accepts install links with a URL-encoded, source-qualified skill
 target: `official/...` for optional skills, `clawhub/...` for ClawHub, and an
 explicit repository path for bundled skills rather than an ambiguous bare name.
@@ -826,7 +826,7 @@ ocade skills tap add myorg/skills-repo
 [skills.sh schema](https://skills.sh/schemas/skills.sh.schema.json). Its
 `groupings` (each with a `title` and a list of skill names) are read at index
 time and become the category labels shown in the
-[OCADE Marketplace](https://ocade.carcc.com/marketplace) — instead of a
+[OCADE Marketplace](https://ocade.in/marketplace) — instead of a
 tag-derived guess. This is generic: any tap that ships the file gets real
 categorization, no OCADE-side changes required.
 

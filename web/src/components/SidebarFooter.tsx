@@ -30,7 +30,7 @@ export function SidebarFooter({ status }: SidebarFooterProps) {
         name="footer-right"
         fallback={
           <a
-            href="https://carcc.com"
+            href="https://ocade.in"
             target="_blank"
             rel="noopener noreferrer"
             className={cn(

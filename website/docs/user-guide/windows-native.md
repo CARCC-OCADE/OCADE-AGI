@@ -28,7 +28,7 @@ No admin rights required. The installer goes to `%LOCALAPPDATA%\ocade\` and adds
 **Installer options** use a scriptblock:
 
 ```powershell
-& ([scriptblock]::Create((irm https://ocade.carcc.com/install.ps1))) -NonInteractive -Channel main
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts/install.ps1))) -NonInteractive -Channel main
 ```
 
 | Parameter | Purpose |

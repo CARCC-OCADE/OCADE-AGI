@@ -7,7 +7,7 @@ sidebar_label: Codex App-Server Runtime
 
 OCADE can optionally hand `openai/*`, `openai-codex/*` and [named custom provider](#named-custom-providers) turns to the Codex CLI app-server instead of running its own tool loop. When enabled, terminal commands, file edits, sandboxing, and MCP tool calls all execute inside Codex's runtime — OCADE becomes the shell around it (sessions DB, slash commands, gateway, memory and skill review).
 
-This is **opt-in only**. Default OCADE behavior is unchanged unless you flip the flag. OCADE never auto-routes you onto this runtime. Weighing the two? [OCADE vs Codex](https://ocade.carcc.com/compare/codex) compares model choice, platforms and pricing with sources.
+This is **opt-in only**. Default OCADE behavior is unchanged unless you flip the flag. OCADE never auto-routes you onto this runtime. Weighing the two? [OCADE vs Codex](https://ocade.in/compare/codex) compares model choice, platforms and pricing with sources.
 
 :::tip
 Not using OpenAI Codex? `ocade setup --portal` configures a non-Codex backend with Claude/Gemini/etc. in one step. See [Nous Portal](../../integrations/nous-portal.md).

@@ -52,7 +52,7 @@ Pick the row that matches your goal:
 
 ## 1. Install OCADE
 ### With the OCADE Desktop installer on macOS or Windows (recommended)
-To easily install the command-line and desktop applications, [download the OCADE Desktop installer](https://ocade.carcc.com/) from our website and run it.
+To easily install the command-line and desktop applications, [download the OCADE Desktop installer](https://ocade.in/) from our website and run it.
 
 ### Without OCADE Desktop:
 For a command-line only install without OCADE Desktop, run:
@@ -61,14 +61,14 @@ For aarch64 Android devices, use the separate [Termux APT guide](./termux.md).
 
 #### Linux / macOS / WSL2
 ```bash
-curl -fsSL https://ocade.carcc.com/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts/install.sh | bash
 ```
 
 #### Windows (native)
 
 Run in powershell:
 ```powershell
-iex (irm https://ocade.carcc.com/install.ps1) 
+iex (irm https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts/install.ps1) 
 ```
 
 After it finishes, reload your shell:

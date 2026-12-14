@@ -64,24 +64,14 @@ async function customers() {
 }
 
 type Input = Record<string, unknown>
-async function intake(action: string, b: Input, req: Request) {
+async function intake(b: Input, req: Request) {
   const email = address(b.email),
-    message = field(b.message, 3000, action === 'contact')
+    message = field(b.message, 3000, true)
   const ip = req.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim()
   if (!ip) reject(503)
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip))
   if (!check(await db.rpc('portal_rate', { bucket_id: Array.from(new Uint8Array(hash)).join('-') }))) reject(429)
-  if (action === 'invest')
-    check(
-      await db.from('investor_leads').insert({
-        email,
-        message,
-        name: field(b.name),
-        firm: field(b.firm, 200, false),
-        cheque_size: field(b.cheque_size, 80, false)
-      })
-    )
-  else check(await db.from('portal_mail').insert({ email, message, status: 'received' }))
+  check(await db.from('portal_mail').insert({ email, message, status: 'received' }))
   return reply({ ok: true })
 }
 async function identity(req: Request) {
@@ -259,7 +249,7 @@ async function handle(req: Request) {
   const b = JSON.parse(raw),
     action = field(b.action, 40)
   if (action === 'settings') return reply(check(await db.from('portal_settings').select().single()))
-  if (action === 'invest' || action === 'contact') return intake(action, b, req)
+  if (action === 'contact') return intake(b, req)
   const { uid, authorization } = await identity(req)
   if (action === 'chat') return chat(uid, b, authorization, req)
   check(await db.rpc('portal_claim_invite', { uid }))
