@@ -34,6 +34,15 @@ export const zhHantBoot = {
       ipcBridgeUnavailable: '桌面 IPC 橋接器不可用。'
     },
     failure: {
+      offlineTitle: '連接 OCADE 以繼續',
+      offlineDescription: '此頁面是 OCADE 的介面。你的智慧體、聊天和設定都在你自己的電腦或伺服器上的 OCADE 中，目前還無法從這裡存取。',
+      offlineStepsLabel: '三步完成連接',
+      offlineStepInstall: '在你的電腦或伺服器上安裝 OCADE。',
+      offlineStepRun: '在那裡啟動網頁應用程式：',
+      offlineStepOpen: '開啟它輸出的連結。此瀏覽器會登入，所有內容都會載入。',
+      offlineCopyCommand: '複製指令',
+      offlineRetry: '重試',
+      offlineInstallGuide: '安裝指南',
       title: 'OCADE 無法啟動',
       description: '背景閘道未啟動。請嘗試下面的復原步驟。這裡的操作不會刪除您的聊天或設定。',
       remoteTitle: '需要重新登入遠端閘道',

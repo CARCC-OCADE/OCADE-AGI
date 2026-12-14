@@ -55,6 +55,15 @@ export interface BootTranslations {
     remoteDescription: string
     webappTitle: string
     webappDescription: string
+    offlineTitle: string
+    offlineDescription: string
+    offlineStepsLabel: string
+    offlineStepInstall: string
+    offlineStepRun: string
+    offlineStepOpen: string
+    offlineCopyCommand: string
+    offlineRetry: string
+    offlineInstallGuide: string
     retry: string
     repairInstall: string
     useLocalGateway: string

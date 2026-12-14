@@ -49,6 +49,15 @@ export const frBoot = {
         "Une partie de l'installation de OCADE est manquante. Choisissez Réparer l'installation pour la restaurer."
     },
     failure: {
+      offlineTitle: 'Connectez OCADE pour continuer',
+      offlineDescription: 'Cette page est l\'interface d\'OCADE. Vos agents, discussions et réglages se trouvent dans OCADE sur votre ordinateur ou serveur, qui n\'est pas encore joignable d\'ici.',
+      offlineStepsLabel: 'Trois étapes pour se connecter',
+      offlineStepInstall: 'Installez OCADE sur votre ordinateur ou serveur.',
+      offlineStepRun: 'Lancez-y l\'application web :',
+      offlineStepOpen: 'Ouvrez le lien affiché. Ce navigateur se connecte et tout se charge.',
+      offlineCopyCommand: 'Copier la commande',
+      offlineRetry: 'Réessayer',
+      offlineInstallGuide: 'Guide d\'installation',
       title: "OCADE n'a pas pu démarrer",
       description:
         "Le gateway en arrière-plan n'a pas pu se lancer. Essayez l'une des étapes de récupération ci-dessous. Rien ici ne supprime vos conversations ou paramètres.",

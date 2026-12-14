@@ -1560,16 +1560,16 @@ function Confirm-DesktopArtifact {
     try {
         $desktopDir = Join-Path $InstallDir "apps\desktop"
         $candidates = @(
-            (Join-Path $desktopDir "release\win-unpacked\Ocade.exe"),
-            (Join-Path $desktopDir "release\win-ia32-unpacked\Ocade.exe"),
-            (Join-Path $desktopDir "release\win-arm64-unpacked\Ocade.exe")
+            (Join-Path $desktopDir "release\win-unpacked\OCADE.exe"),
+            (Join-Path $desktopDir "release\win-ia32-unpacked\OCADE.exe"),
+            (Join-Path $desktopDir "release\win-arm64-unpacked\OCADE.exe")
         )
         $desktopExe = $null
         foreach ($cand in $candidates) {
             if (Test-Path $cand) { $desktopExe = $cand; break }
         }
         if (-not $desktopExe) {
-            Fail "desktop build produced no Ocade.exe under $desktopDir\release\*-unpacked" products_build_failed
+            Fail "desktop build produced no OCADE.exe under $desktopDir\release\*-unpacked" products_build_failed
         }
         Write-Ok "Desktop ready: $desktopExe"
 

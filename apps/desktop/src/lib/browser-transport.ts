@@ -108,6 +108,17 @@ function startRequestAbort(request: BrowserFetchRequest): {
   }
 }
 
+const GATEWAY_UNREACHABLE_STATUSES = new Set([502, 503, 504])
+
+/** No OCADE answered behind this origin: a proxy status, a dropped request or a deadline. */
+export function isGatewayUnreachableError(error: unknown): boolean {
+  return (
+    error instanceof BrowserTimeoutError ||
+    error instanceof BrowserNetworkError ||
+    (error instanceof BrowserApiError && GATEWAY_UNREACHABLE_STATUSES.has(error.status))
+  )
+}
+
 export class BrowserReauthRequiredError extends Error {
   readonly loginUrl: string
   readonly needsOauthLogin = true

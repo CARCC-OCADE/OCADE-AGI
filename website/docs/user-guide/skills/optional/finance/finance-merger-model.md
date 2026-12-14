@@ -15,7 +15,7 @@ Build M&A accretion/dilution workbooks in Excel.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/finance/merger-model` |
-| Path | `optional-skills/finance\merger-model` |
+| Path | `optional-skills/finance/merger-model` |
 | Version | `1.0.0` |
 | Author | Anthropic (adapted by CARCC) |
 | License | Apache-2.0 |

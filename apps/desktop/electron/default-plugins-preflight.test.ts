@@ -36,11 +36,23 @@ afterEach(async () => {
   await fs.rm(tmpDir, { recursive: true, force: true })
 })
 
+const isWindows = process.platform === 'win32'
+
 async function writeFakeScript(name: string, body: string): Promise<string> {
   const file = path.join(tmpDir, name)
   await fs.writeFile(file, body, { mode: 0o755 })
 
   return file
+}
+
+/** A fake installed launcher whose behaviour is the Node `script`, launched the way the
+ *  platform launches `ocade`: a sh script directly, or a `.cmd` through cmd.exe (shell). */
+async function writeFakeLauncher(name: string, script: string): Promise<{ command: string; shell: boolean }> {
+  const js = await writeFakeScript(`${name}.js`, script)
+
+  return isWindows
+    ? { command: await writeFakeScript(`${name}.cmd`, `@"${process.execPath}" "${js}" %*\r\n`), shell: true }
+    : { command: await writeFakeScript(name, `#!/bin/sh\nexec "${process.execPath}" "${js}" "$@"\n`), shell: false }
 }
 
 test('resolveDefaultPluginsTimeoutSeconds defaults to 120 and validates explicit overrides', () => {
@@ -80,15 +92,12 @@ test('success (exit 0) parses JSON payload and logs a single [default-plugins] l
     elapsed_ms: 42
   }
 
-  const fakeLauncher = await writeFakeScript(
-    'ocade-ok',
-    `#!/bin/sh\nprintf '%s\\n' '${JSON.stringify(payload)}'\nexit 0\n`
-  )
+  const fakeLauncher = await writeFakeLauncher('ocade-ok', `console.log(${JSON.stringify(JSON.stringify(payload))})\n`)
 
   const logs: string[] = []
 
   const result = await runDefaultPluginsPreflight(
-    { kind: 'command', command: fakeLauncher, env: {}, shell: false },
+    { kind: 'command', ...fakeLauncher, env: {} },
     { cwd: tmpDir, home: tmpDir, parentEnv: { PATH: process.env.PATH }, log: line => logs.push(line) }
   )
 
@@ -110,15 +119,15 @@ test.each([
 ])('exit $code ($state) logs [default-plugins] line and never throws into startup', async ({ code, state, owed }) => {
   const payload = { state, pending_before: owed, installed: [], owed, elapsed_ms: 15 }
 
-  const fakeLauncher = await writeFakeScript(
+  const fakeLauncher = await writeFakeLauncher(
     `ocade-exit-${code}`,
-    `#!/bin/sh\nprintf '%s\\n' '${JSON.stringify(payload)}'\nexit ${code}\n`
+    `console.log(${JSON.stringify(JSON.stringify(payload))})\nprocess.exitCode = ${code}\n`
   )
 
   const logs: string[] = []
 
   const result = await runDefaultPluginsPreflight(
-    { kind: 'command', command: fakeLauncher, env: {}, shell: false },
+    { kind: 'command', ...fakeLauncher, env: {} },
     { cwd: tmpDir, home: tmpDir, parentEnv: { PATH: process.env.PATH }, log: line => logs.push(line) }
   )
 
@@ -132,15 +141,15 @@ test.each([
 })
 
 test('crash (non-zero exit without JSON) logs error tail and continues', async () => {
-  const fakeLauncher = await writeFakeScript(
+  const fakeLauncher = await writeFakeLauncher(
     'ocade-crash',
-    '#!/bin/sh\necho "Traceback (most recent call last):" >&2\necho "ModuleNotFoundError: No module named broken" >&2\nexit 1\n'
+    'console.error("Traceback (most recent call last):")\nconsole.error("ModuleNotFoundError: No module named broken")\nprocess.exitCode = 1\n'
   )
 
   const logs: string[] = []
 
   const result = await runDefaultPluginsPreflight(
-    { kind: 'command', command: fakeLauncher, env: {}, shell: false },
+    { kind: 'command', ...fakeLauncher, env: {} },
     { cwd: tmpDir, home: tmpDir, parentEnv: { PATH: process.env.PATH }, log: line => logs.push(line) }
   )
 
@@ -200,15 +209,24 @@ test('synchronous spawn throw is caught, logged, and never throws', async () => 
 test('timeout kills a hanging child process and resolves cleanly', async () => {
   const pidFile = path.join(tmpDir, 'hung.pid')
 
-  const hanger = await writeFakeScript(
-    'ocade-hang',
-    `#!/bin/sh\necho $$ > "${pidFile}"\nexec "${process.execPath}" -e "setInterval(() => {}, 1000)"\n`
-  )
+  // The hanging process is the launcher's own (sh execs into it; cmd.exe loops in-process, starting
+  // no child that would outlive the kill and hold the temp dir open), so the
+  // child the preflight spawned is the one that must die. A batch file cannot name its own pid,
+  // so the liveness check below runs where the pid is known.
+  const hanger = isWindows
+    ? { command: await writeFakeScript('ocade-hang.cmd', '@echo off\r\n:wait\r\ngoto wait\r\n'), shell: true }
+    : {
+        command: await writeFakeScript(
+          'ocade-hang',
+          `#!/bin/sh\necho $$ > "${pidFile}"\nexec "${process.execPath}" -e "setInterval(() => {}, 1000)"\n`
+        ),
+        shell: false
+      }
 
   const logs: string[] = []
 
   const result = await runDefaultPluginsPreflight(
-    { kind: 'command', command: hanger, env: {}, shell: false },
+    { kind: 'command', ...hanger, env: {} },
     {
       cwd: tmpDir,
       home: tmpDir,
@@ -610,10 +628,9 @@ test('installed launcher backend uses --run-module and quotes Windows .cmd comma
 })
 
 test('preflight child observes the exact same env as runGatewayEnsure', async () => {
-  const dumpBin = await writeFakeScript(
+  const dumpBin = await writeFakeLauncher(
     'dump-env',
-    `#!${process.execPath}
-const out = {
+    `const out = {
   argv: process.argv.slice(2),
   OCADE_HOME: process.env.OCADE_HOME,
   OCADE_RUNTIME_DIR: process.env.OCADE_RUNTIME_DIR,
@@ -641,7 +658,7 @@ console.log(JSON.stringify(out))
     OCADE_HOME: '/wrong-inherited-home'
   }
 
-  const backend = { kind: 'command', command: dumpBin, args: ['gateway', 'ensure', '--json'], env: backendEnv, shell: false }
+  const backend = { kind: 'command', ...dumpBin, args: ['gateway', 'ensure', '--json'], env: backendEnv }
 
   const preflight = await runDefaultPluginsPreflight(backend, { cwd: tmpDir, home, parentEnv })
   const gateway = await runGatewayEnsure(backend, tmpDir, home, parentEnv)

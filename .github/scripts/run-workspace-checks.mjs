@@ -15,6 +15,8 @@
 //
 // This also runs on a laptop: `node .github/scripts/run-workspace-checks.mjs`.
 // `--concurrency N` sets the limit. `--list` prints the units and exits.
+// `--exclude <pkg>::<script>` (repeatable) drops a unit that CI runs in its
+// own sharded job instead; naming a unit that does not exist is an error.
 
 import { execFileSync, spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -83,7 +85,14 @@ function runUnit(unit) {
 
 async function main() {
   const argv = process.argv.slice(2)
-  const units = discoverUnits()
+  const excluded = argv.flatMap((arg, i) => (arg === '--exclude' ? [argv[i + 1]] : []))
+  const discovered = discoverUnits()
+  const unknown = excluded.filter((x) => !discovered.some((u) => `${u.pkg}::${u.script}` === x))
+  if (unknown.length > 0) {
+    console.error(`::error::--exclude names no check unit: ${unknown.join(', ')}`)
+    process.exit(1)
+  }
+  const units = discovered.filter((u) => !excluded.includes(`${u.pkg}::${u.script}`))
 
   if (units.length === 0) {
     console.error(

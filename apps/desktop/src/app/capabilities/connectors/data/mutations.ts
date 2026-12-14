@@ -1,9 +1,9 @@
 import type { ConnectionAnswer, ConnectorAccountsResult, ConnectorPolicyGetResult } from '@ocade/shared'
 import { useCallback, useRef, useState } from 'react'
 
-import type { ProfileScope } from '@/ocade'
 import { translateNow } from '@/i18n'
 import { queryClient } from '@/lib/query-client'
+import type { ProfileScope } from '@/ocade'
 import { notifyError } from '@/store/notifications'
 
 import type { SaveResult } from '../use-tools-editor'

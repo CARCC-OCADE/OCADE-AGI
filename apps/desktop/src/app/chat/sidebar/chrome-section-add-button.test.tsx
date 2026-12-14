@@ -9,6 +9,8 @@ const startNewSessionDrag = vi.hoisted(() => vi.fn())
 vi.mock('@/app/chat/new-session-drag', () => ({ startNewProjectDrag, startNewSessionDrag }))
 
 vi.mock('@/i18n', () => ({
+  // store/boot builds its first boot message at import, and store/notifications imports it.
+  translateNow: (key: string) => key,
   useI18n: () => ({ t: { sidebar: { nav: { 'new-session': 'New session' } } } })
 }))
 

@@ -29,8 +29,10 @@ it('reports a bootstrap that cannot load Ocade once and stops retrying (#138878)
   vi.useFakeTimers()
   vi.stubEnv('OCADE_HOME', home)
   vi.stubEnv('OCADE_TUI_GATEWAY_URL', '')
+
   const bootstrap = vi.fn().mockRejectedValue(new Error(
     'Command failed: python3 gateway_bootstrap.py --start\ngateway unavailable: bootstrap_dependencies\nNo module named \'ruamel\''))
+
   const gw = new GatewayClient(bootstrap)
   const events: any[] = []
   gw.on('event', e => events.push(e))

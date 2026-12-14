@@ -111,12 +111,12 @@ test('mode predicates classify what each mode removes', () => {
 
 test('resolveRemovableAppPath finds the .app bundle on macOS', () => {
   assert.equal(
-    resolveRemovableAppPath('/Applications/Ocade.app/Contents/MacOS/Ocade', 'darwin'),
-    '/Applications/Ocade.app'
+    resolveRemovableAppPath('/Applications/OCADE.app/Contents/MacOS/OCADE', 'darwin'),
+    '/Applications/OCADE.app'
   )
   assert.equal(
-    resolveRemovableAppPath('/Users/x/Applications/Ocade.app/Contents/MacOS/Ocade', 'darwin'),
-    '/Users/x/Applications/Ocade.app'
+    resolveRemovableAppPath('/Users/x/Applications/OCADE.app/Contents/MacOS/OCADE', 'darwin'),
+    '/Users/x/Applications/OCADE.app'
   )
 })
 
@@ -135,17 +135,17 @@ test('resolveRemovableAppPath: dev-run .app resolves (safety is shouldRemoveAppB
 
 test('resolveRemovableAppPath finds the install dir on Windows', () => {
   assert.equal(
-    resolveRemovableAppPath('C:\\Users\\x\\AppData\\Local\\Programs\\Ocade\\Ocade.exe', 'win32'),
-    'C:\\Users\\x\\AppData\\Local\\Programs\\Ocade'
+    resolveRemovableAppPath('C:\\Users\\x\\AppData\\Local\\Programs\\OCADE\\OCADE.exe', 'win32'),
+    'C:\\Users\\x\\AppData\\Local\\Programs\\OCADE'
   )
   assert.equal(
-    resolveRemovableAppPath('C:\\Users\\x\\AppData\\Local\\ocade-desktop\\Ocade.exe', 'win32'),
+    resolveRemovableAppPath('C:\\Users\\x\\AppData\\Local\\ocade-desktop\\OCADE.exe', 'win32'),
     'C:\\Users\\x\\AppData\\Local\\ocade-desktop'
   )
 })
 
 test('resolveRemovableAppPath returns null for an unrecognized Windows dir', () => {
-  assert.equal(resolveRemovableAppPath('C:\\Temp\\foo\\Ocade.exe', 'win32'), null)
+  assert.equal(resolveRemovableAppPath('C:\\Temp\\foo\\OCADE.exe', 'win32'), null)
 })
 
 test('resolveRemovableAppPath uses APPIMAGE on Linux when set', () => {
@@ -178,8 +178,8 @@ test('resolveRemovableAppPath returns null for an empty exe path', () => {
 // --- shouldRemoveAppBundle ---
 
 test('shouldRemoveAppBundle requires packaged AND a resolved path', () => {
-  assert.equal(shouldRemoveAppBundle(true, '/Applications/Ocade.app'), true)
-  assert.equal(shouldRemoveAppBundle(false, '/Applications/Ocade.app'), false)
+  assert.equal(shouldRemoveAppBundle(true, '/Applications/OCADE.app'), true)
+  assert.equal(shouldRemoveAppBundle(false, '/Applications/OCADE.app'), false)
   assert.equal(shouldRemoveAppBundle(true, null), false)
   assert.equal(shouldRemoveAppBundle(false, null), false)
 })
@@ -187,7 +187,7 @@ test('shouldRemoveAppBundle requires packaged AND a resolved path', () => {
 test.skipIf(process.platform === 'win32').each(['gui', 'lite', 'full'] as const)(
   'POSIX cleanup executes %s in its sandbox and preserves its sibling',
   async (mode: string): Promise<void> => {
-    const root: string = fs.mkdtempSync(path.join(os.tmpdir(), "uninstall-o'brien-"))
+    const root: string = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "uninstall-o'brien-")))
     const app: string = path.join(root, 'App with spaces')
     const sibling: string = path.join(root, 'App with spaces-other')
     const recorder: string = path.join(root, "recorder's.cjs")

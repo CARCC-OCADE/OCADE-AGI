@@ -8,3 +8,6 @@ export const DESKTOP_DOCS_URL = 'https://ocade.carcc.com/docs/user-guide/desktop
 
 /** The docs home, for a general "Documentation" link. */
 export const DOCS_URL = 'https://ocade.carcc.com/docs/'
+
+/** Installing OCADE, for setup steps that start from nothing. */
+export const INSTALL_DOCS_URL = 'https://ocade.carcc.com/docs/getting-started/installation'

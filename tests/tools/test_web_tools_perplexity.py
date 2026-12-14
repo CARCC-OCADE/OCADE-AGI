@@ -24,7 +24,7 @@ def _assert_ocade_identity_headers(headers):
     assert headers["HTTP-Referer"] == "https://ocade.carcc.com"
     assert headers["X-Title"] == "OCADE"
     assert headers["User-Agent"] == f"OcadeAgent/{get_version_info().base_version}"
-    assert headers["X-Pplx-Integration"] == "ocade"
+    assert headers["X-Pplx-Integration"] == "ocade-agent"
 
 
 def test_search_dispatch_maps_search_api_shape():

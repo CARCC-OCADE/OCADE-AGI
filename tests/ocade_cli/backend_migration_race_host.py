@@ -73,7 +73,7 @@ def _pause_at_publish(name: str, *, before: bool) -> None:
 def main() -> None:
     engine.VERIFY_SECONDS = 0.0
     engine.ROLLBACK_VERIFY_SECONDS = 0.0
-    host_module.SystemHost = RaceHost
+    engine.SystemHost = RaceHost  # the name cmd_backends looks up
     if name := os.environ.get("KILL_AFTER_PUBLISH"):
         _pause_at_publish(name, before=False)
     if name := os.environ.get("KILL_BEFORE_PUBLISH"):

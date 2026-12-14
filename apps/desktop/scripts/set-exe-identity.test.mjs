@@ -10,7 +10,7 @@ function makeDesktopRoot() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-exe-identity-'))
   fs.mkdirSync(path.join(root, 'assets'))
   fs.writeFileSync(path.join(root, 'assets', 'icon.ico'), 'icon')
-  const exe = path.join(root, 'Ocade.exe')
+  const exe = path.join(root, 'OCADE.exe')
   fs.writeFileSync(exe, 'exe')
   return { exe, root }
 }

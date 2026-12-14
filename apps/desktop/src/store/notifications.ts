@@ -1,9 +1,11 @@
 import { atom } from 'nanostores'
 
 import { translateNow } from '@/i18n'
+import { isGatewayUnreachableError } from '@/lib/browser-transport'
 import { gatewayRefusalDetail, isOutOfSyncRpcParams } from '@/lib/gateway-rpc'
 import { servedByOcadeCloud } from '@/lib/ocade-cloud-host'
 import { isTimeoutError } from '@/lib/with-timeout'
+import { desktopBootUnsettled } from '@/store/boot'
 import { type ErrorToastCategory, recordFriction } from '@/store/desktop-metrics'
 import { requestBackendRestart, requestRoute } from '@/store/recovery-requests'
 
@@ -398,8 +400,15 @@ export function notifyError(
   fallback: string,
   options: { action?: NotificationAction; id?: string } = {}
 ): string {
-  const readable = readableError(error, fallback)
   logErrorToDesktopLog(error, fallback)
+
+  // Until boot reaches a gateway, the startup screen owns "OCADE is unreachable"; every loader
+  // that fails for that same cause would otherwise stack its own copy of it.
+  if (isGatewayUnreachableError(error) && desktopBootUnsettled()) {
+    return ''
+  }
+
+  const readable = readableError(error, fallback)
 
   const category: ErrorToastCategory =
     readable.category === 'unclassified' && isTimeoutError(error) ? 'timeout' : readable.category

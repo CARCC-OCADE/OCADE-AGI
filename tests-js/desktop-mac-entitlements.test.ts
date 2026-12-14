@@ -110,7 +110,7 @@ test('bootstrap installer carries microphone entitlement for launcher attributio
     config.bundle?.macOS?.entitlements,
     'entitlements.plist',
     'the macOS bootstrap installer must sign with its entitlements.plist. ' +
-      'When /Applications/Ocade.app is the setup launcher, macOS TCC treats ' +
+      'When /Applications/OCADE.app is the setup launcher, macOS TCC treats ' +
       'com.carcc.ocade.setup as the responsible process for the desktop ' +
       'app it opens; without audio-input on the setup app, microphone access is ' +
       'denied before a permission prompt can appear.'

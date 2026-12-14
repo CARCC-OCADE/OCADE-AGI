@@ -143,7 +143,7 @@ export const SPEC = {
     install: [
       // irm https://hermes.carcc.com/install.ps1 | iex
       { method: 'installer-script' },
-      // The same one-liner with -IncludeDesktop: builds Ocade.exe AND
+      // The same one-liner with -IncludeDesktop: builds OCADE.exe AND
       // registers Start Menu / Desktop shortcuts, so it is a second real
       // path to a hand-launchable app.
       { method: 'installer-script+desktop' },

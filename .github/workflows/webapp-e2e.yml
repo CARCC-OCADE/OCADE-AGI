@@ -1,0 +1,77 @@
+name: Webapp E2E
+
+# A real browser journey through the hosted Desktop (the Webapp) served by a real OCADE gateway on a
+# GitHub-hosted runner: one-use sign-in, gateway connected, a message sent, the conversation found
+# again after a reload, and the phone layout. No model provider is configured, so the journey stops at
+# the gateway's own storage of the turn.
+
+on:
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - 'apps/shared/**'
+      - 'ocade_cli/web*'
+      - 'ocade_cli/web_routers/**'
+      - 'deploy/**'
+      - 'scripts/ci/webapp_journey.mjs'
+      - '.github/workflows/webapp-e2e.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/desktop/**'
+      - 'ocade_cli/web*'
+      - 'ocade_cli/web_routers/**'
+      - 'scripts/ci/webapp_journey.mjs'
+      - '.github/workflows/webapp-e2e.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webapp-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  journey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Provision the OCADE environment
+        env:
+          OCADE_HOME: ${{ runner.temp }}/ocade-home
+          OCADE_RUNTIME_DIR: ${{ runner.temp }}/ocade-runtime
+        run: |
+          source ./activate
+          pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build the Webapp
+        env:
+          OCADE_HOME: ${{ runner.temp }}/ocade-home
+          OCADE_RUNTIME_DIR: ${{ runner.temp }}/ocade-runtime
+        run: |
+          source ./activate
+          node apps/desktop/scripts/build-webapp.mjs
+
+      - name: Run the journey against a real gateway
+        env:
+          OCADE_HOME: ${{ runner.temp }}/ocade-home
+          OCADE_RUNTIME_DIR: ${{ runner.temp }}/ocade-runtime
+        run: |
+          source ./activate
+          mkdir -p "$OCADE_HOME"
+          printf 'webapp:\n  enabled: true\n' >> "$OCADE_HOME/config.yaml"
+          link="$(.ocade/bin/ocade webapp --no-open --skip-build | grep -o 'http://127[^ ]*')"
+          test -n "$link"
+          (cd apps/desktop && pnpm exec playwright install chromium)
+          node scripts/ci/webapp_journey.mjs "$link" "$RUNNER_TEMP/journey"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: webapp-journey
+          path: ${{ runner.temp }}/journey
+          if-no-files-found: ignore

@@ -6,8 +6,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { startSessionDrag } from '@/app/chat/session-drag'
 import type * as SessionDrag from '@/app/chat/session-drag'
-import type { SessionInfo } from '@/ocade'
 import type * as ChatRuntime from '@/lib/chat-runtime'
+import type { SessionInfo } from '@/ocade'
 import type * as GatewayStore from '@/store/gateway'
 import type * as ProjectsStore from '@/store/projects'
 import type * as SessionStore from '@/store/session'
@@ -62,6 +62,8 @@ vi.mock('@/ocade', async importOriginal => {
   return { ...actual, renameSession: vi.fn() }
 })
 vi.mock('@/i18n', () => ({
+  // store/boot builds its first boot message at import, and store/notifications imports it.
+  translateNow: (key: string) => key,
   useI18n: () => ({
     t: {
       assistant: {

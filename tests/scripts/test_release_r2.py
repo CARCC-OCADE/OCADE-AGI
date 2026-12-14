@@ -127,16 +127,18 @@ def test_disposable_scope_streams_lists_and_never_touches_production(r2_server, 
 
 
 # ── SigV4 vectors ───────────────────────────────────────────────────────────
+# Known-answer vectors computed for these exact request paths; the bucket and object names are
+# arbitrary inputs, kept as recorded so the signatures stay valid.
 
 @pytest.mark.parametrize('method,path,query,payload,scope,signature', [
     ('GET', '/', {}, EMPTY_SHA, 'us-east-1/service',
      '33399fd3d4a9d6104710c7c04005f7c959f8b1f8bf41b823587ed36b079e453f'),
-    ('PUT', '/ocade-releases/OcadeBundled-0.28.0-win-x64.msix', {},
+    ('PUT', '/hermes-releases/HermesBundled-0.28.0-win-x64.msix', {},
      '44ce7dd67c959e0d3524ffac1771dfbba87d2b6b4b4e99e42034a8b803f8b072', 'auto/s3',
      '05ba50acfb54042fac330848af50877e5fb477c4f2063c2f77f9cc80855eb1e9'),
-    ('GET', '/ocade-releases', {'list-type': '2', 'prefix': 'OcadeBundled-0.28.0-', 'max-keys': '1000'},
+    ('GET', '/hermes-releases', {'list-type': '2', 'prefix': 'HermesBundled-0.28.0-', 'max-keys': '1000'},
      EMPTY_SHA, 'auto/s3', '3ec423c452a318664c85fbcc25667ad07201aedce688e3bb6b345b4baaa39d90'),
-    ('DELETE', '/ocade-releases/OcadeBundled-0.28.0+canary.20260818T000000Z-win-arm64.msix', {},
+    ('DELETE', '/hermes-releases/HermesBundled-0.28.0+canary.20260818T000000Z-win-arm64.msix', {},
      EMPTY_SHA, 'auto/s3', '40dba7bf7356837cf496d950605dfc2c62d82ca2b30aa45c8c0dc8dab7bc1bd1'),
 ])
 def test_independent_sigv4_vectors(method, path, query, payload, scope, signature):
@@ -148,7 +150,7 @@ def test_independent_sigv4_vectors(method, path, query, payload, scope, signatur
         signed = 'host;x-amz-content-sha256;x-amz-date'
     encoded = canonical_query(query)
     if query:
-        assert encoded == 'list-type=2&max-keys=1000&prefix=OcadeBundled-0.28.0-'
+        assert encoded == 'list-type=2&max-keys=1000&prefix=HermesBundled-0.28.0-'
     region, service = scope.split('/')
     assert _auth(method=method, host=host, path=path, query=encoded, headers=headers,
                  payload_hash=payload, region=region, service=service) == (
@@ -207,7 +209,7 @@ def test_download_page_keys_and_public_urls():
     assert commit_page_key_for(commit) == f"releases/commit/{commit}/index.html"
     assert commit_prefix_for(commit) == f"releases/commit/{commit}/"
     assert public_url_for("https://cdn.example.com/", "releases/tag/v1/Ocade-1-x64.msix") == (
-        "https://cdn.example.com/releases/tag/v1/Hermes-1-x64.msix"
+        "https://cdn.example.com/releases/tag/v1/Ocade-1-x64.msix"
     )
     # Segment-wise encoding: spaces and non-ASCII survive a link.
     assert public_url_for("https://cdn.example.com", "a b/\u00fc.msix") == (
@@ -219,7 +221,7 @@ def test_public_base_url_precedence(monkeypatch):
     # Explicit value, then $CLOUDFLARE_R2_PUBLIC_URL, then the documented
     # production origin — so a local command always names a real page.
     monkeypatch.delenv("CLOUDFLARE_R2_PUBLIC_URL", raising=False)
-    assert public_base_url() == "https://hermes-assets.carcc.com"
+    assert public_base_url() == "https://ocade-assets.carcc.com"
     monkeypatch.setenv("CLOUDFLARE_R2_PUBLIC_URL", "https://cdn.example.com")
     assert public_base_url() == "https://cdn.example.com"
     assert public_base_url("https://explicit.example.com/") == "https://explicit.example.com"
@@ -231,7 +233,7 @@ def test_channel_public_base_defaults_to_production(monkeypatch):
     # secret, so a local command should not have to hand-set it.
     monkeypatch.delenv("CLOUDFLARE_R2_PUBLIC_URL", raising=False)
     monkeypatch.delenv("R2_DISPOSABLE_RUN", raising=False)
-    assert channel_public_base() == "https://hermes-assets.carcc.com"
+    assert channel_public_base() == "https://ocade-assets.carcc.com"
     monkeypatch.setenv("CLOUDFLARE_R2_PUBLIC_URL", "https://cdn.example.com")
     assert channel_public_base() == "https://cdn.example.com"
     assert channel_public_base("https://explicit.example.com/") == "https://explicit.example.com"
@@ -291,7 +293,7 @@ CANARY_FEED_XML = (
     '<AppInstaller Uri="https://r2.example/releases/win32/canary/canary.appinstaller" '
     'Version="0.27.2.9" xmlns="http://schemas.microsoft.com/appx/appinstaller/2017/2">\n'
     '  <MainPackage Name="CARCC.OcadeBundled" Publisher="CN=..." Version="0.27.2.9" '
-    'Uri="https://r2.example/releases/win32/canary/HermesBundled-0.27.2.9-win.msixbundle" />\n'
+    'Uri="https://r2.example/releases/win32/canary/OcadeBundled-0.27.2.9-win.msixbundle" />\n'
     "</AppInstaller>\n"
 )
 
@@ -304,13 +306,13 @@ def test_referenced_feed_bundle_filenames_reads_main_package_only():
     assert referenced_feed_bundle_filenames("") == []
     assert referenced_feed_bundle_filenames("<html>ServiceUnavailable</html>") == []
     # A bundle Uri OUTSIDE MainPackage/MainBundle is not a reference.
-    assert referenced_feed_bundle_filenames('<Foo Uri="https://x/HermesBundled-1.0.0-win.msixbundle" />') == []
+    assert referenced_feed_bundle_filenames('<Foo Uri="https://x/OcadeBundled-1.0.0-win.msixbundle" />') == []
 
 
 def test_feed_referenced_keys_protects_bundle_and_absolute_tag_uris():
     tag_feed = CANARY_FEED_XML.replace(
-        'Uri="https://r2.example/releases/win32/canary/HermesBundled-0.27.2.9-win.msixbundle"',
-        'Uri="https://r2.example/releases/tag/canary.20260829T000000Z-v0.27.2/HermesBundled-0.27.2-win-x64.msix"',
+        'Uri="https://r2.example/releases/win32/canary/OcadeBundled-0.27.2.9-win.msixbundle"',
+        'Uri="https://r2.example/releases/tag/canary.20260829T000000Z-v0.27.2/OcadeBundled-0.27.2-win-x64.msix"',
     )
     keys = feed_referenced_keys("releases/win32/canary", tag_feed)
     assert "releases/win32/canary/OcadeBundled-0.27.2-win-x64.msix" in keys

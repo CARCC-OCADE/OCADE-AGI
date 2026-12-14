@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { setSessionArchived } from '@/ocade'
 import { en } from '@/i18n/en'
+import { setSessionArchived } from '@/ocade'
 import { $messagingSessions, $sessions, setMessagingSessions, setSessions } from '@/store/session'
 import type { SessionInfo } from '@/types/ocade'
 
@@ -12,6 +12,8 @@ import { SessionsSettings } from './sessions-settings'
 import { settingsPagesCopy } from './settings-pages-copy'
 
 vi.mock('@/i18n', () => ({
+  // store/boot builds its first boot message at import, and store/notifications imports it.
+  translateNow: (key: string) => key,
   isBundledLocale: (locale: string) => locale === 'en',
   useI18n: () => ({ locale: 'en', t: en })
 }))

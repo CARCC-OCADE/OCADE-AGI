@@ -720,7 +720,7 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-raw-green-ink-dark` | `#3fd68a` | ″ |  |
 | `--portal-raw-cyan` | `#00f2f2` | ″ |  |
 | `--portal-raw-cyan-ink-light` | `#00696b` | ″ |  |
-| `--portal-raw-navy` | `#0b0b24` | ″ | The ink on a bright fill: the dark canvas navy (--portal-raw-navy-channels). |
+| `--portal-raw-navy` | `#05050c` | ″ | The ink on a bright fill: the dark canvas navy (--portal-raw-navy-channels). |
 | `--portal-raw-accent` | `var(--portal-raw-blue)` | ″ | The accent the brand gesture wears: the blue, or the person's pick (data-portal-accent, below). The navy family (veils, panels, the composer card) stays on the blue whatever the accent. |
 | `--portal-raw-accent-on` | `var(--portal-raw-white)` | ″ |  |
 | `--portal-raw-accent-ink-light` | `var(--portal-raw-blue)` | ″ |  |
@@ -728,7 +728,7 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-raw-white` | `#f2f2f2` | ″ | Figma primary/white: ink on the brand fill. |
 | `--portal-raw-pure-white` | `#fff` | ″ |  |
 | `--portal-raw-black` | `#000` | ″ |  |
-| `--portal-raw-elevated-dark` | `#0d0d1e` | ″ | The floating fill (menus, popovers, dialogs, drawers, toasts): solid in both modes, never see-through (LB-08; Figma 878:6044 #0D0D1E on dark, white on light). |
+| `--portal-raw-elevated-dark` | `#0a0a10` | ″ | The floating fill (menus, popovers, dialogs, drawers, toasts): solid in both modes, never see-through (LB-08; Figma 878:6044 #0D0D1E on dark, white on light). |
 | `--portal-raw-elevated-light` | `#ffffff` | ″ |  |
 | `--portal-raw-green` | `#00f279` | ″ | Figma secondary/green (live dots and gradients); at .6 it is the connected / online ink on dark (1089:8305). |
 | `--portal-raw-green-60` | `color-mix(in srgb, var(--portal-raw-green) 60%, transparent)` | ″ |  |
@@ -750,10 +750,10 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-raw-danger` | `#a22a20` | ″ | Danger fill and stroke (877:4212, 878:7066, 1038:7836) and its soft status text (877:4312). |
 | `--portal-raw-danger-soft` | `#cc8a84` | ″ |  |
 | `--portal-raw-danger-bright` | `#ff7373` | ″ | The danger label on dark (1038:7836): bright enough for 4.5:1 on the danger tint. |
-| `--portal-raw-spectrum-red` | `#aa1515` | ″ | The composer's spectrum edge (906:19872). |
-| `--portal-raw-spectrum-yellow` | `#ddd61c` | ″ |  |
+| `--portal-raw-spectrum-deep` | `#1f3dff` | ″ | The composer's edge (906:19872), in the brand blues: deep, then light. |
+| `--portal-raw-spectrum-light` | `#a9b8ff` | ″ |  |
 | `--portal-raw-gray` | `#797979` | ″ | The neutral of a hovered sidebar row's gradient (1089:8351): the selected row's brand ramp in grayscale. |
-| `--portal-raw-navy-channels` | `11 11 36` | ″ | The HUD's transcript sheet: the dark canvas navy as channels, laid at the HUD's own alphas (styles.css). Always dark, in both modes: its ink is white over someone else's window. |
+| `--portal-raw-navy-channels` | `5 5 12` | ″ | The HUD's transcript sheet: the dark canvas navy as channels, laid at the HUD's own alphas (styles.css). Always dark, in both modes: its ink is white over someone else's window. |
 | `--portal-raw-shadow-4` | `rgb(0 0 0 / 0.04)` | ″ | Shadow inks. |
 | `--portal-raw-shadow-8` | `rgb(0 0 0 / 0.08)` | ″ |  |
 | `--portal-raw-shadow-20` | `rgb(0 0 0 / 0.2)` | ″ |  |
@@ -795,8 +795,8 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-composer-fill` | `color-mix( in srgb, var(--portal-raw-pure-white) 8%, color-mix( in srgb, var(--portal-surface-tint) 10%, color-mix(in srgb, var(--portal-raw-black) 80%, var(--ui-chat-surface-background)) ) )` | `color-mix(in srgb, var(--portal-raw-pure-white) 98%, var(--ui-chat-surface-background))` | The composer card (msg 16292:15670): white .05 / blue .10 / black .80 at .94, flattened onto the stage so the transcript never shows through. Figma's card lets 6% of the art through, which lifts it to #171635 on Wing; the opaque card takes white .08 to land there. Light draws it white (16292:27185). Its resting prompt is the card's heading line (16292:15681), a step back from typed text. |
 | `--portal-composer-prompt-ink` | `var(--portal-text-tertiary)` | ″ |  |
 | `--portal-surface-brand-selected` | `var(--portal-raw-brand-25)` | `var(--portal-raw-brand-12)` | Brand selection: selected destinations, segments, scope chips, choice tiles and the DEFAULT / RUNNING chips (856:3444, 1036:7318). |
-| `--portal-spectrum-red` | `var(--portal-raw-spectrum-red)` | ″ |  |
-| `--portal-spectrum-yellow` | `var(--portal-raw-spectrum-yellow)` | ″ |  |
+| `--portal-spectrum-deep` | `var(--portal-raw-spectrum-deep)` | ″ |  |
+| `--portal-spectrum-light` | `var(--portal-raw-spectrum-light)` | ″ |  |
 | `--portal-text-primary` | `var(--ui-base)` | ″ | Text ladder. Figma steps ink 1 / .8 / .6 / .5 / .4 / .3, but .4 and .3 fail AA for the 12-13px meta and labels that use them, so the ladder's floor is 60% ink: the least alpha that keeps readable text at every real surface (sidebar, stage, page canvas, cards, popovers, selected rows), with the rungs above spaced by contrast rather than alpha (LB-08). |
 | `--portal-text-secondary` | `color-mix(in srgb, var(--ui-base) 70%, transparent)` | `color-mix(in srgb, var(--ui-base) 80%, transparent)` |  |
 | `--portal-text-tertiary` | `color-mix(in srgb, var(--ui-base) 64%, transparent)` | `color-mix(in srgb, var(--ui-base) 72%, transparent)` |  |

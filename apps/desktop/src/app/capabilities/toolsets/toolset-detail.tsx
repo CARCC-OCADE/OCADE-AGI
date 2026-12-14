@@ -2,8 +2,8 @@ import { compactNumber } from '@ocade/shared'
 import { useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
-import { type ProfileScope, profileScopeKey } from '@/ocade'
 import { useI18n } from '@/i18n'
+import { type ProfileScope, profileScopeKey } from '@/ocade'
 import { usePortalShell } from '@/store/shell-variant'
 import type { ToolsetInfo } from '@/types/ocade'
 

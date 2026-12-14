@@ -8,7 +8,8 @@ import type { HudModifierStatus } from '../../../electron/hud-modifier-types'
 
 import { HudModifierSettings } from './hud-modifier-settings'
 
-vi.mock('@/i18n', () => ({ useI18n: () => ({ t: en }) }))
+// store/boot builds its first boot message at import, and store/notifications imports it.
+vi.mock('@/i18n', () => ({ translateNow: (key: string) => key, useI18n: () => ({ t: en }) }))
 const copy = en.settings.hudModifier
 const common = en.settings.screenshot
 

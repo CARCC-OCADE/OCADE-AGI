@@ -14,9 +14,9 @@ import { createGatewayEventDedupe } from '@/app/gateway/gateway-event-dedupe'
 import { reportStartupLatency } from '@/app/gateway/report-startup-latency'
 import { shouldApplyPostBootProgressError } from '@/components/boot-failure-reauth'
 import type { DesktopBootProgress, OcadeConnection, OcadeWindowState } from '@/global'
-import { OcadeGateway } from '@/ocade'
 import { translateNow } from '@/i18n'
 import { bootStepCopy } from '@/lib/boot-copy'
+import { WEBAPP_GATEWAY_UNREACHABLE } from '@/lib/browser-launch-session'
 import { desktopDefaultCwd } from '@/lib/desktop-fs'
 import { probeGatewayLiveness } from '@/lib/gateway-liveness-policy'
 import { resolveDesktopGatewayWsUrl } from '@/lib/gateway-ws-url'
@@ -28,6 +28,7 @@ import {
   withPausableTimeout,
   withTimeout
 } from '@/lib/with-timeout'
+import { OcadeGateway } from '@/ocade'
 import {
   $desktopBoot,
   applyDesktopBootProgress,
@@ -124,7 +125,12 @@ import { useConnectionsRegistry } from './use-connections-registry'
 import { useDefaultProfilePreference } from './use-default-profile-preference'
 import { useLauncherTransitions } from './use-launcher-transitions'
 import { createWakeRecovery, type ReconnectAttemptSource, type WakeSignalSource } from './wake-recovery'
-import { type BootStage, decideBootRetry, mintBootGatewayWsUrl } from './webapp-boot-mint-retry'
+import {
+  type BootStage,
+  decideBootRetry,
+  isWebappGatewayUnreachable,
+  mintBootGatewayWsUrl
+} from './webapp-boot-mint-retry'
 
 // After the reconnect loop has been failing for this long, raise a NON-blocking
 // warning toast. Full-screen BootFailureOverlay used to lock the user out of
@@ -203,7 +209,7 @@ async function openWebappTabProfile(desktop: Window['ocadeDesktop'], primary: st
   const routes = await desktop.getProfileRoutes?.([profile]).catch(() => null)
 
   if (routes && !routes.some(route => normalizeProfileKey(route.profile) === normalizeProfileKey(profile))) {
-    console.warn(`[gateway] this gateway has no profile "${profile}" or does not serve it; this tab stays on "${primary}"`)
+    console.warn('[gateway] this gateway has no profile "%s" or does not serve it; this tab stays on "%s"', profile, primary)
     await desktop.profile?.remember?.(primary)
 
     return
@@ -215,7 +221,7 @@ async function openWebappTabProfile(desktop: Window['ocadeDesktop'], primary: st
     // files and the terminal, which fall back to the address's profile, follow it.
     await desktop.profile?.remember?.(normalizeProfileKey(profile))
   } catch (error) {
-    console.warn(`[gateway] could not open this tab on profile "${profile}"; it stays on "${primary}"`, error)
+    console.warn('[gateway] could not open this tab on profile "%s"; it stays on "%s"', profile, primary, error)
   }
 }
 
@@ -1834,8 +1840,15 @@ export function useGatewayBoot({
           }
 
           bootFailed = true
-          failDesktopBoot(message)
-          notifyError(err, translateNow('boot.errors.desktopBootFailed'))
+
+          // The connect view is the one notice for an unreachable gateway; a toast would repeat it.
+          if (isWebappGatewayUnreachable(err, bootConnection)) {
+            failDesktopBoot(WEBAPP_GATEWAY_UNREACHABLE)
+          } else {
+            failDesktopBoot(message)
+            notifyError(err, translateNow('boot.errors.desktopBootFailed'))
+          }
+
           setSessionsLoading(false)
         }
       }

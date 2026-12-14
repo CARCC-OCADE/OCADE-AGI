@@ -179,7 +179,7 @@ def test_sealed_bundle_sidecar_mirrors_without_probing_source(tmp_path, monkeypa
     import json
 
     monkeypatch.delenv("PHOTON_SIDECAR_DIR", raising=False)
-    bundle = tmp_path / "Ocade.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
+    bundle = tmp_path / "OCADE.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
     source = bundle / "plugins" / "platforms" / "photon" / "sidecar"
     _seed_source(source)
     (bundle / "install-stamp.json").write_text(
@@ -215,7 +215,7 @@ def test_sealed_bundle_with_baked_deps_runs_in_place_without_creating_lock(tmp_p
     from plugins.platforms.photon import adapter as photon_adapter
 
     monkeypatch.delenv("PHOTON_SIDECAR_DIR", raising=False)
-    bundle = tmp_path / "Ocade.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
+    bundle = tmp_path / "OCADE.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
     source = bundle / "plugins" / "platforms" / "photon" / "sidecar"
     _seed_source(source, with_node_modules=True)
     (source / "node_modules" / "spectrum-ts").mkdir()
@@ -257,7 +257,7 @@ def test_mirror_of_the_shipped_sidecar_carries_every_module(tmp_path, monkeypatc
 def _sealed_bundle_sidecar(tmp_path, *, baked: bool) -> tuple[Path, Path]:
     import json
 
-    bundle = tmp_path / "Ocade.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
+    bundle = tmp_path / "OCADE.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
     source = bundle / "plugins" / "platforms" / "photon" / "sidecar"
     _seed_source(source, with_node_modules=baked)
     if baked:

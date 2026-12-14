@@ -367,6 +367,7 @@ test('actual MSIX manifest writer consumes the channel quad across rollover inst
   }
   interface RecordedMetadata {
     applicationId: string
+    executableVersion: string
     version: string
   }
 
@@ -478,6 +479,9 @@ with zipfile.ZipFile(package, 'w') as archive:
     archive.writestr('AppxManifest.xml', (root / 'manifest.xml').read_bytes())
     archive.writestr('app/resources/install-stamp.json', json.dumps({
         'source': 'channel-build', 'channelBuild': request, 'commit': request['commit'], 'tag': None}))
+# The executable's version comes from the build's sidecar, as in the release job; without it a
+# Windows host extracts and probes the executable, which this manifest-only package does not hold.
+(root / 'version-info-x64.json').write_text(json.dumps({'productVersion': request['windowsVersion']}), encoding='utf-8')
 out = root / 'metadata.json'
 record('windows', 'x64', root, '', request['commit'], out, channel_request=request)
 manifest = ET.fromstring((root / 'manifest.xml').read_bytes())
@@ -501,6 +505,7 @@ print(out.read_text(encoding='utf-8'))
       const metadata: RecordedMetadata = JSON.parse(recorded)
       assert.equal(metadata.applicationId, build.identity.appNamePascal)
       assert.equal(metadata.version, build.windowsVersion)
+      assert.equal(metadata.executableVersion, build.windowsVersion)
       facts.push(row)
     }
 

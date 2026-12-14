@@ -11,14 +11,18 @@ on:
 
 jobs:
   check:
-    name: JS & TS checks
-    # One 16-core job replaces a 14-leg matrix (32 cores measured only 4%
-    # faster, 8 cores 64% slower). The matrix spread about 612s of check
-    # payload over 4-core runners. It paid about 371s of repeated setup to do
-    # it: 14 checkouts, 14 node installs, 14 node_modules restores.
+    name: JS & TS checks (${{ matrix.part }})
+    # The checks run on standard 4-vCPU runners. One job ran every check
+    # together when it had 16 cores; on 4 the desktop UI vitest project alone
+    # takes about 50 minutes and pushed the job past its timeout. That project
+    # is sharded across its own legs with vitest --shard, and the "rest" leg
+    # runs every other check unit at once, as before.
     #
-    # One larger runner installs one time. vitest, tsc and eslint each size
-    # their own worker pool from the core count.
+    # vitest, tsc and eslint each size their own worker pool from the core count.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [rest, ui-1/4, ui-2/4, ui-3/4, ui-4/4]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -111,10 +115,12 @@ jobs:
       # import @whiskeysockets/baileys, so install its own lockfile first;
       # --ignore-scripts because the tests need no native build.
       - name: Install WhatsApp bridge dependencies
+        if: matrix.part == 'rest'
         uses: ./.github/actions/retry
         with:
           command: just js-install-whatsapp-bridge
       - name: Run WhatsApp bridge node tests
+        if: matrix.part == 'rest'
         run: just test-whatsapp-bridge
 
       # Every check runs at the same time. The step fails only after all of
@@ -135,7 +141,14 @@ jobs:
       # not an empty run, because an empty run reports green after it checks
       # nothing.
       - name: Run all workspace checks
-        run: just check-js-ci
+        if: matrix.part == 'rest'
+        run: just check-js-ci --exclude apps/desktop::check:test:ui
+      - name: Run one shard of the desktop UI vitest project
+        if: startsWith(matrix.part, 'ui-')
+        working-directory: apps/desktop
+        env:
+          SHARD: ${{ matrix.part }}
+        run: pnpm exec vitest run --project ui --shard="${SHARD#ui-}"
       - name: Check the checkout is clean
         # Last step of every job (tests/ci/test_clean_worktree_check.py): a test or CI step that
         # leaves an untracked or modified file in the checkout is reported here. Runs only when

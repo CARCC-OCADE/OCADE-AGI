@@ -8,7 +8,7 @@ vi.mock('node:child_process', () => ({
 }))
 
 const { execFileSync } = await import('node:child_process')
-const { macosSysroot, xcrunClangArgv } = await import('./macos-sysroot.mjs')
+const { macosSysroot, xcrunClangArgv, xcrunEnv } = await import('./macos-sysroot.mjs')
 
 const exec = vi.mocked(execFileSync)
 const opts = env => ({ encoding: 'utf8', env, stdio: 'pipe' })
@@ -106,4 +106,11 @@ it('hands SDK selection back to xcrun when xcode-select fails or answers nothing
   exec.mockReturnValue('\n')
   expect(macosSysroot(env)).toBeNull()
   expect(warn).not.toHaveBeenCalled()
+})
+
+it('runs xcrun under the selected sysroot, never a stale SDKROOT it ignored', () => {
+  const stale = { PATH: '/usr/bin', SDKROOT: '/missing/MacOSX99.sdk' }
+  expect(xcrunEnv('/sdk/MacOSX.sdk', stale)).toEqual({ PATH: '/usr/bin', SDKROOT: '/sdk/MacOSX.sdk' })
+  expect(xcrunEnv(null, stale)).toEqual({ PATH: '/usr/bin' })
+  expect(stale.SDKROOT).toBe('/missing/MacOSX99.sdk')
 })

@@ -7,6 +7,10 @@ vi.mock('dbus-native', () => ({ createClient }))
 
 import { watchLinuxTrayHost } from './tray-host'
 
+// The bus is mocked; a fixed session address keeps the Linux-only uid fallback
+// (`/run/user/<uid>`) out of a run on a host without process.getuid.
+vi.stubEnv('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus')
+
 function bus(hostRegistered: boolean) {
   const connection = Object.assign(new EventEmitter(), { stream: { destroy: vi.fn() } })
   const invoke = vi.fn(async (): Promise<unknown> => ({ signature: 'b', value: hostRegistered }))

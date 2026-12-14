@@ -5,13 +5,13 @@ import type {
   CustomEndpointUpdate,
   CustomEndpointValidationResponse,
   EnvVarInfo,
-  OcadeConfig,
-  OcadeConfigRecord,
   LogsResponse,
   OAuthPollResponse,
   OAuthProvidersResponse,
   OAuthStartResponse,
   OAuthSubmitResponse,
+  OcadeConfig,
+  OcadeConfigRecord,
   StatusResponse
 } from '@/types/ocade'
 

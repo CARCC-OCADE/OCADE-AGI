@@ -18,8 +18,8 @@ import run_agent
 
 def _run_console_script(monkeypatch, *argv: str):
     pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
-    module, func = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["scripts"]["ocade"].split(":")
-    monkeypatch.setattr(sys, "argv", ["ocade", *argv])
+    module, func = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["scripts"]["ocade-legacy"].split(":")
+    monkeypatch.setattr(sys, "argv", ["ocade-legacy", *argv])
     try:
         return getattr(importlib.import_module(module), func)()
     except SystemExit as exc:
@@ -35,7 +35,7 @@ def test_metadata_invocations_never_start_an_agent(argv, monkeypatch, capsys):
 
     assert _run_console_script(monkeypatch, *argv) in (0, None)
     out = capsys.readouterr().out
-    assert "usage: ocade" in out or out.startswith("OCADE v")
+    assert "usage: ocade-legacy" in out or out.startswith("OCADE v")
 
 
 def test_query_and_runner_options_reach_the_agent(monkeypatch, capsys):

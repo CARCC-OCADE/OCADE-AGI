@@ -10,14 +10,14 @@ description: "Delegate coding to OpenCode CLI (features, PR review)"
 
 Delegate coding to OpenCode CLI (features, PR review).
 
-Want the full side-by-side? Read [OCADE vs OpenCode](https://ocade-agent.carcc.com/compare/opencode).
+Want the full side-by-side? Read [OCADE vs OpenCode](https://ocade.carcc.com/compare/opencode).
 
 ## Skill metadata
 
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/autonomous-ai-agents/opencode` |
-| Path | `optional-skills/autonomous-ai-agents\opencode` |
+| Path | `optional-skills/autonomous-ai-agents/opencode` |
 | Version | `1.2.0` |
 | Author | OCADE |
 | License | MIT |

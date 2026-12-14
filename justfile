@@ -59,8 +59,8 @@ check-js:
 
 # Run every JS workspace check in parallel, as CI does (.github/scripts/run-workspace-checks.mjs)
 [group('check')]
-check-js-ci:
-    node .github/scripts/run-workspace-checks.mjs
+check-js-ci *ARGS:
+    node .github/scripts/run-workspace-checks.mjs {{ARGS}}
 
 # Fail when the committed icons differ from the generator's output (scripts/ci/check_icons.sh)
 [group('check')]

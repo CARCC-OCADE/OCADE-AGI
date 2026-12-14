@@ -335,13 +335,13 @@ def check_macos_tcc_grants() -> None:
 
 
 def _desktop_app_bundle() -> Path | None:
-    """Locate the locally-built desktop bundle (``apps/desktop/release/mac-<arch>/Ocade.app``), newest first.
+    """Locate the locally-built desktop bundle (``apps/desktop/release/mac-<arch>/OCADE.app``), newest first.
 
-    The only layout whose ad-hoc re-signed bundle can invalidate TCC grants. ``/Applications/Ocade.app`` is
+    The only layout whose ad-hoc re-signed bundle can invalidate TCC grants. ``/Applications/OCADE.app`` is
     deliberately not probed: it is the separately-signed, certificate-anchored Ocade-Setup launcher.
     """
     release_dir = Path(project_root_str()) / "apps" / "desktop" / "release"
-    candidates = [p for p in release_dir.glob("mac*/Ocade.app") if p.is_dir()]
+    candidates = [p for p in release_dir.glob("mac*/OCADE.app") if p.is_dir()]
     return max(candidates, key=lambda p: p.stat().st_mtime) if candidates else None
 
 
@@ -395,7 +395,7 @@ def check_macos_full_disk_access() -> None:
                    "will never trip per-folder dialogs (Desktop/Downloads/Documents/...) again. Open: System Settings → "
                    "Privacy & Security → Full Disk Access — or run:\n"
                    "      open \"x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles\"\n"
-                   "    then enable your terminal (and Ocade.app if you use Desktop), and restart them once. "
+                   "    then enable your terminal (and OCADE.app if you use Desktop), and restart them once. "
                    "With Ocade' stable signing identities the grant survives every update.")
     except OSError:
         pass  # missing dir / other error: indeterminate, stay silent

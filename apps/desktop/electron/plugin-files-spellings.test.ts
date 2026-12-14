@@ -15,6 +15,20 @@ import { loopbackShare, onPseudoFilesystem, overlapsByIdentity, wslProtectedPath
 
 const posix = process.platform !== 'win32'
 
+// macOS volumes are case-insensitive by default (the CI runner's temp dir is),
+// so `Vault` and `vault` can only be two folders where this probe says so.
+const caseSensitiveTmp = (() => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-case-probe-'))
+
+  try {
+    fs.writeFileSync(path.join(dir, 'probe'), '')
+
+    return !fs.existsSync(path.join(dir, 'PROBE'))
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})()
+
 let scratch: string
 let userData: string
 let ocadeHome: string
@@ -29,7 +43,7 @@ const make = (platform?: NodeJS.Platform): PluginFiles =>
   })
 
 beforeEach(() => {
-  scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-plugin-files-spell-')))
+  scratch = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-plugin-files-spell-')))
   userData = path.join(scratch, 'userData')
   ocadeHome = path.join(scratch, 'home', '.ocade')
   vault = path.join(scratch, 'home', 'Vault')
@@ -52,10 +66,10 @@ async function grant(files: PluginFiles, folder = vault): Promise<string> {
   return (granted as { folder: { id: string } }).folder.id
 }
 
-// Linux volumes are case-sensitive, so they stand in for a case-sensitive
-// macOS volume here: `Vault` and `vault` are two folders.
+// A case-sensitive volume (Linux, or a case-sensitive APFS volume) stands in
+// for a case-sensitive macOS volume here: `Vault` and `vault` are two folders.
 describe('case on a case-sensitive macOS volume', () => {
-  it.runIf(posix)('a link from the granted Vault into a sibling vault is outside the folder', async () => {
+  it.runIf(posix && caseSensitiveTmp)('a link from the granted Vault into a sibling vault is outside the folder', async () => {
     const files = make('darwin')
     const id = await grant(files)
     const sibling = path.join(scratch, 'home', 'vault')
@@ -69,7 +83,7 @@ describe('case on a case-sensitive macOS volume', () => {
     expect(JSON.stringify(read)).not.toContain('not granted')
   })
 
-  it.runIf(posix)('a granted Vault replaced by a differently-cased vault must be granted again', async () => {
+  it.runIf(posix && caseSensitiveTmp)('a granted Vault replaced by a differently-cased vault must be granted again', async () => {
     const files = make('darwin')
     const id = await grant(files)
     fs.renameSync(vault, path.join(scratch, 'home', 'vault'))
@@ -83,7 +97,8 @@ describe('case on a case-sensitive macOS volume', () => {
 
   it.runIf(posix)('a differently-cased spelling of the Ocade home still cannot be granted', async () => {
     const lookalike = path.join(scratch, 'home', '.OCADE')
-    fs.mkdirSync(lookalike)
+    // On a case-insensitive volume this spelling already names the home.
+    fs.mkdirSync(lookalike, { recursive: true })
 
     expect(await make('darwin').addGrant('plexus', lookalike)).toMatchObject({ ok: false, error: 'protected' })
   })

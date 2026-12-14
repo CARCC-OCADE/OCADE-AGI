@@ -101,9 +101,9 @@ def _make_packaged_executable(root: Path, monkeypatch) -> Path:
     """
     desktop_dir = root / "apps" / "desktop"
     if sys.platform == "darwin":
-        exe = desktop_dir / "release" / "mac-arm64" / "Ocade.app" / "Contents" / "MacOS" / "OCADE"
+        exe = desktop_dir / "release" / "mac-arm64" / "OCADE.app" / "Contents" / "MacOS" / "OCADE"
     elif sys.platform == "win32":
-        exe = desktop_dir / "release" / "win-unpacked" / "Ocade.exe"
+        exe = desktop_dir / "release" / "win-unpacked" / "OCADE.exe"
     else:
         exe = desktop_dir / "release" / "linux-unpacked" / "ocade"
     exe.parent.mkdir(parents=True, exist_ok=True)
@@ -125,9 +125,9 @@ def _staging_dir_from(cmd) -> Path:
 def _packaged_exe_rel() -> Path:
     """Packaged-exe path relative to electron-builder's output dir on THIS host."""
     if sys.platform == "darwin":
-        return Path("mac-arm64") / "Ocade.app" / "Contents" / "MacOS" / "OCADE"
+        return Path("mac-arm64") / "OCADE.app" / "Contents" / "MacOS" / "OCADE"
     if sys.platform == "win32":
-        return Path("win-unpacked") / "Ocade.exe"
+        return Path("win-unpacked") / "OCADE.exe"
     return Path("linux-unpacked") / "ocade"
 
 
@@ -197,13 +197,13 @@ def _stamped_macos_bundle(app: Path, asar: bytes) -> Path:
 
 @pytest.mark.platforms("macos")
 def test_packaged_launch_opens_the_refreshed_installed_app(tmp_path, monkeypatch):
-    """#52339: Finder and the Dock open the installed Ocade.app, so ``ocade desktop`` must launch
+    """#52339: Finder and the Dock open the installed OCADE.app, so ``ocade desktop`` must launch
     that copy (brought up to the checkout build) instead of a second bundle under release/."""
     import shutil
 
     root = _make_desktop_tree(tmp_path)
-    _stamped_macos_bundle(root / "apps" / "desktop" / "release" / "mac-arm64" / "Ocade.app", b"checkout build")
-    installed = _stamped_macos_bundle(tmp_path / "Applications" / "Ocade.app", b"stale build")
+    _stamped_macos_bundle(root / "apps" / "desktop" / "release" / "mac-arm64" / "OCADE.app", b"checkout build")
+    installed = _stamped_macos_bundle(tmp_path / "Applications" / "OCADE.app", b"stale build")
     monkeypatch.setattr("ocade_cli.gui_uninstall.packaged_gui_app_paths", lambda: [installed])
     monkeypatch.setattr("ocade_constants.get_default_ocade_root", lambda **kw: tmp_path)  # root is its ocade
     monkeypatch.setattr(main_desktop, "_stage_macos_bundle_copy", lambda src, dst: shutil.copytree(src, dst, symlinks=True))
@@ -290,7 +290,7 @@ def test_gui_brew_install_prints_brew_guidance_not_venv_hint(tmp_path, monkeypat
 
 
 def test_gui_brew_install_launches_installed_app_when_present(tmp_path, monkeypatch):
-    """Prefer the separately installed /Applications/Ocade.app over failing."""
+    """Prefer the separately installed /Applications/OCADE.app over failing."""
     root = tmp_path / "Cellar" / "ocade" / "2026.7.7.2" / "libexec" / "site-packages"
     root.mkdir(parents=True)
     monkeypatch.setattr(cli_main, "PROJECT_ROOT", root)
@@ -342,7 +342,7 @@ def test_gui_close_preview_flag_forwards_to_packaged_exe(tmp_path, monkeypatch):
 @pytest.mark.parametrize("exists,platform", [(True, "darwin"), (False, "darwin"), (True, "linux")])
 def test_launch_installed_macos_desktop_app_gates_on_bundle_and_platform(tmp_path, monkeypatch, exists, platform):
     monkeypatch.setattr(main_desktop.sys, "platform", platform)
-    exe = Path("/Applications/Ocade.app/Contents/MacOS/Ocade")
+    exe = Path("/Applications/OCADE.app/Contents/MacOS/OCADE")
     monkeypatch.setattr(main_desktop.Path, "is_file", lambda self: exists if self == exe else Path.is_file(self))
     calls = []
     if exists and platform == "darwin":
@@ -378,18 +378,18 @@ def _write_info_plist(bundle: Path, identifier: str) -> None:
 
 
 def _make_signable_app(desktop_dir: Path) -> Path:
-    """Build a fake packaged Ocade.app with the pieces the signer must find."""
+    """Build a fake packaged OCADE.app with the pieces the signer must find."""
     ent_dir = desktop_dir / "electron"
     ent_dir.mkdir(parents=True, exist_ok=True)
     (ent_dir / "entitlements.mac.plist").write_text("<plist/>", encoding="utf-8")
     (ent_dir / "entitlements.mac.inherit.plist").write_text("<plist/>", encoding="utf-8")
 
-    app = desktop_dir / "release" / "mac-arm64" / "Ocade.app"
+    app = desktop_dir / "release" / "mac-arm64" / "OCADE.app"
     _write_info_plist(app, "com.carcc.ocade")
     (app / "Contents" / "MacOS").mkdir(parents=True)
     (app / "Contents" / "MacOS" / "OCADE").write_text("", encoding="utf-8")
 
-    helper = app / "Contents" / "Frameworks" / "Ocade Helper.app"
+    helper = app / "Contents" / "Frameworks" / "OCADE Helper.app"
     _write_info_plist(helper, "com.carcc.ocade.helper")
 
     framework = app / "Contents" / "Frameworks" / "Electron Framework.framework"
@@ -420,7 +420,7 @@ def test_desktop_macos_local_codesign_signs_native_binaries(tmp_path, monkeypatc
     """The standalone Mach-O pass must actually find files inside the bundle.
 
     Regression: an absolute-path parts check always matches the outer
-    Ocade.app component, silently skipping every .node/.dylib/crashpad
+    OCADE.app component, silently skipping every .node/.dylib/crashpad
     binary — codesign then rejects the outer signature (nested code unsigned).
     """
     desktop_dir = tmp_path / "apps" / "desktop"
@@ -953,7 +953,7 @@ def test_relaunchable_fixup_failed_identity_uses_pinned_adhoc_before_legacy(tmp_
     """
     root = _make_desktop_tree(tmp_path)
     desktop_dir = root / "apps" / "desktop"
-    exe = desktop_dir / "release" / "mac-arm64" / "Ocade.app" / "Contents" / "MacOS" / "OCADE"
+    exe = desktop_dir / "release" / "mac-arm64" / "OCADE.app" / "Contents" / "MacOS" / "OCADE"
     exe.parent.mkdir(parents=True)
     exe.write_text("", encoding="utf-8")
 
@@ -995,7 +995,7 @@ def test_relaunchable_fixup_legacy_when_pinned_adhoc_also_fails(tmp_path, monkey
     """Legacy deep ad-hoc still runs when identifier-pinned signing fails too."""
     root = _make_desktop_tree(tmp_path)
     desktop_dir = root / "apps" / "desktop"
-    exe = desktop_dir / "release" / "mac-arm64" / "Ocade.app" / "Contents" / "MacOS" / "OCADE"
+    exe = desktop_dir / "release" / "mac-arm64" / "OCADE.app" / "Contents" / "MacOS" / "OCADE"
     exe.parent.mkdir(parents=True)
     exe.write_text("", encoding="utf-8")
     app = exe.parents[2]

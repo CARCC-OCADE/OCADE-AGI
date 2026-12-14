@@ -10,14 +10,14 @@ description: "Delegate coding to Claude Code CLI (features, PRs)"
 
 Delegate coding to Claude Code CLI (features, PRs).
 
-Want the full side-by-side? Read [OCADE vs Claude Code](https://ocade-agent.carcc.com/compare/claude-code).
+Want the full side-by-side? Read [OCADE vs Claude Code](https://ocade.carcc.com/compare/claude-code).
 
 ## Skill metadata
 
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/autonomous-ai-agents\claude-code` |
+| Path | `skills/autonomous-ai-agents/claude-code` |
 | Version | `2.2.1` |
 | Author | OCADE + Teknium |
 | License | MIT |

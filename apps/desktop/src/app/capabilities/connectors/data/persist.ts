@@ -1,6 +1,6 @@
-import { type ProfileScope, profileScopeKey } from '@/ocade'
 import { queryClient } from '@/lib/query-client'
 import { readJson, writeJson } from '@/lib/storage'
+import { type ProfileScope, profileScopeKey } from '@/ocade'
 import { $freeTierStatus } from '@/store/free-tier'
 
 import type { LocalServerInput } from '../types'

@@ -94,7 +94,7 @@ def test_sealed_bundle_mirrors_without_probing_install_tree(tmp_path, monkeypatc
     without touching or unlinking .write_test inside the signed bundle."""
     import json
 
-    install_root = tmp_path / "Ocade.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
+    install_root = tmp_path / "OCADE.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
     install_bridge = install_root / "scripts" / "whatsapp-bridge"
     _seed_install_tree(install_bridge)
     (install_root / "install-stamp.json").write_text(
@@ -130,7 +130,7 @@ def test_sealed_bundle_refuses_instead_of_returning_its_own_bridge_dir(tmp_path,
     into whatever dir they get, which would write node_modules into the signed .app."""
     import json
 
-    install_root = tmp_path / "Ocade.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
+    install_root = tmp_path / "OCADE.app" / "Contents" / "Resources" / "agent-payload" / "ocade"
     install_bridge = install_root / "scripts" / "whatsapp-bridge"
     _seed_install_tree(install_bridge)
     (install_root / "install-stamp.json").write_text(

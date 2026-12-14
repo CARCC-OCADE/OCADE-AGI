@@ -1,6 +1,6 @@
 """`ocade gateway install` from a macOS bundle leaves the signed app untouched.
 
-Anything written into ``Ocade.app`` breaks its code seal, and macOS then holds the next update
+Anything written into ``OCADE.app`` breaks its code seal, and macOS then holds the next update
 on a Gatekeeper prompt. The service runs the app's own signed ``bin/ocade`` instead.
 """
 import json
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def _mac_bundle(tmp_path: Path) -> tuple[Path, Path, Path]:
     """The payload a macOS app ships (scripts/build/agent.py) around a stub CLI: app, repo, bin/ocade."""
-    app = tmp_path / "Ocade.app"
+    app = tmp_path / "OCADE.app"
     payload = app / "Contents" / "Resources" / "agent-payload"
     repo = payload / "ocade"
     (repo / "ocade_cli").mkdir(parents=True)

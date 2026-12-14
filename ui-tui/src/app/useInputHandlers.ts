@@ -1,8 +1,8 @@
+import { useStore } from '@nanostores/react'
 import { forceRedraw, type Key, useInput } from '@ocade/ink'
 import { sharedControlParams } from '@ocade/shared/gateway-canonical'
 import type { ConfigSetResponse, SharedControlRespondResponse, VoiceRecordResponse } from '@ocade/shared/gateway-types'
 import { applyCompletion } from '@ocade/shared/slash-input'
-import { useStore } from '@nanostores/react'
 import { useEffect, useRef } from 'react'
 
 import { DASHBOARD_TUI_MODE, NATIVE_MODE } from '../config/env.js'

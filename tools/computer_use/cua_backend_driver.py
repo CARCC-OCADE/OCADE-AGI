@@ -27,6 +27,7 @@ _CUA_DRIVER_RUNTIME_CONTRACT_ARGS = {  # key order feeds the "manifest is missin
     "stop": {"--socket"},
 }
 _SEMVER_RE = re.compile(r"v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?")
+CUA_DRIVER_BUNDLE_ID = "com.trycua.driver"  # the only identity TCC rows and the private daemon are keyed to
 
 
 def _cb():

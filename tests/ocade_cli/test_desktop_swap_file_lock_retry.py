@@ -16,9 +16,9 @@ from ocade_cli import main_desktop
 
 def _packaged_exe_rel() -> Path:
     if sys.platform == "darwin":
-        return Path("mac-arm64") / "Ocade.app" / "Contents" / "MacOS" / "OCADE"
+        return Path("mac-arm64") / "OCADE.app" / "Contents" / "MacOS" / "OCADE"
     if sys.platform == "win32":
-        return Path("win-unpacked") / "Ocade.exe"
+        return Path("win-unpacked") / "OCADE.exe"
     return Path("linux-unpacked") / "ocade"
 
 

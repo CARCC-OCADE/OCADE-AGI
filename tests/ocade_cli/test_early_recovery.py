@@ -295,15 +295,15 @@ def test_an_unparsed_zip_journal_keeps_itself_and_every_backup(tmp_path, monkeyp
 def test_dropping_a_staged_tree_never_changes_a_hardlinked_live_files_mode(tmp_path):
     live = tmp_path / "release"
     live.mkdir()
-    (live / "Ocade.exe").write_bytes(b"app")
+    (live / "OCADE.exe").write_bytes(b"app")
     staging = tmp_path / "apps.ocade-update-staging" / "release"
     staging.mkdir(parents=True)
-    os.link(live / "Ocade.exe", staging / "Ocade.exe")
-    (live / "Ocade.exe").chmod(0o555)
+    os.link(live / "OCADE.exe", staging / "OCADE.exe")
+    (live / "OCADE.exe").chmod(0o555)
     staging.chmod(0o555)  # a read-only dir refuses rmtree: the retry path runs
     erz._drop_path(staging.parent)
     assert not staging.parent.exists()
-    assert (live / "Ocade.exe").stat().st_mode & 0o777 == 0o555
+    assert (live / "OCADE.exe").stat().st_mode & 0o777 == 0o555
 
 
 @pytest.mark.parametrize("body", ['{"attempts": Infinity}', '{"attempts": -Infinity}', '{"attempts": NaN}',

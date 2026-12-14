@@ -262,8 +262,8 @@ function modeRemovesUserData(mode: string) {
  * Resolve the on-disk app bundle/dir to remove for the running desktop app,
  * given the path to the running executable (`process.execPath`) and platform.
  *
- *   macOS:   …/Ocade.app/Contents/MacOS/Ocade  → …/Ocade.app
- *   Windows: …\Ocade\Ocade.exe                 → …\Ocade  (install dir)
+ *   macOS:   …/OCADE.app/Contents/MacOS/OCADE  → …/OCADE.app
+ *   Windows: …\Ocade\OCADE.exe                 → …\Ocade  (install dir)
  *   Linux:   AppImage → APPIMAGE when we run from it; unpacked → the *-unpacked dir
  *
  * Returns null when we can't confidently identify a removable bundle (e.g.
@@ -282,10 +282,10 @@ function resolveRemovableAppPath(execPath, platform, env: any = {}) {
   const p = platform === 'win32' ? path.win32 : path.posix
 
   if (platform === 'darwin') {
-    // …/Ocade.app/Contents/MacOS/Ocade → strip 3 segments to the .app
+    // …/OCADE.app/Contents/MacOS/OCADE → strip 3 segments to the .app
     const macOsDir = p.dirname(exe) // …/Contents/MacOS
     const contents = p.dirname(macOsDir) // …/Contents
-    const appBundle = p.dirname(contents) // …/Ocade.app
+    const appBundle = p.dirname(contents) // …/OCADE.app
 
     if (appBundle.endsWith('.app')) {
       return appBundle
@@ -295,7 +295,7 @@ function resolveRemovableAppPath(execPath, platform, env: any = {}) {
   }
 
   if (platform === 'win32') {
-    // NSIS per-user installs Ocade.exe directly in the install dir.
+    // NSIS per-user installs OCADE.exe directly in the install dir.
     const dir = p.dirname(exe)
 
     if (/[\\/]Ocade$/i.test(dir) || /[\\/]ocade-desktop$/i.test(dir)) {

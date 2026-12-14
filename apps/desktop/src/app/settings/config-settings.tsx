@@ -7,11 +7,11 @@ import { useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { getElevenLabsVoices, getOcadeConfigSchema, saveOcadeConfig } from '@/ocade'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { isSubmitEnter } from '@/lib/ime'
 import { asText } from '@/lib/text'
+import { getElevenLabsVoices, getOcadeConfigSchema, saveOcadeConfig } from '@/ocade'
 import { confirm } from '@/store/confirm'
 import { $activeConnectionId } from '@/store/connections'
 import {
@@ -174,10 +174,11 @@ function ConfigLoading({
       <div className="flex h-full min-h-0 flex-1">
         <PanelEmpty
           action={
-            <Button onClick={onRetry} size="sm">
+            <Button className="min-h-11 px-6" onClick={onRetry}>
               {retryLabel}
             </Button>
           }
+          description={t.settings.config.failedLoadHint}
           icon="error"
           title={t.settings.config.failedLoad}
         />

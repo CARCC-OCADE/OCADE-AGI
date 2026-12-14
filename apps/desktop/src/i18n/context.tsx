@@ -1,5 +1,5 @@
-import { applyDocumentLocale, isRecord } from '@ocade/shared/i18n'
 import { useStore } from '@nanostores/react'
+import { applyDocumentLocale, isRecord } from '@ocade/shared/i18n'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 import { getOcadeConfigRecord, type OcadeConfigRecord, retainConfigReadOrigin, saveOcadeConfig } from '@/ocade'

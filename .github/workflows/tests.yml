@@ -37,20 +37,20 @@ concurrency:
 
 jobs:
   test:
-    # Six 16-core slices instead of one box: on one runner the suite is ~10 min of
-    # nearly fully packed work, and a single bigger runner (96-core) scaled ~1.8x for
-    # 3x the price because files contend for the shared machine. Separate machines
-    # scale linearly: six 16-core slices finish as fast as three 32-core ones (slowest
-    # job 338-378 s vs 365-397 s) for ~6% fewer billed vCPU-minutes.
+    # Twelve slices on GitHub's standard 4-vCPU runners (free for this public repo).
+    # The suite was tuned for six 16-core slices with 16 workers each; running those
+    # 16 workers on 4 cores starved every timing-bounded test and pushed slices to
+    # the job timeout. Separate machines scale linearly, so twice the slices at one
+    # worker per core keeps the wall time without oversubscribing a runner.
     # run_tests_parallel.py partitions from the checkout alone, so every slice agrees
     # on the split without a planning job.
-    name: Run tests (${{ matrix.slice }}/6)
+    name: Run tests (${{ matrix.slice }}/12)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        slice: [1, 2, 3, 4, 5, 6]
+        slice: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -116,9 +116,9 @@ jobs:
         # set is identical to the list the removed matrix job used to pass in.
         run: just test-all
         env:
-          OCADE_TEST_SLICE: ${{ matrix.slice }}/6
+          OCADE_TEST_SLICE: ${{ matrix.slice }}/12
           OCADE_TEST_FORKSERVER: "1"
-          OCADE_TEST_WORKERS: 16
+          OCADE_TEST_WORKERS: 4  # one per standard-runner core
           OCADE_TEST_FILE_TIMEOUT: 600
           # Ensure tests don't accidentally call real APIs
           OPENROUTER_API_KEY: ""

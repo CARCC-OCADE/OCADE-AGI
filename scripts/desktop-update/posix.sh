@@ -622,8 +622,8 @@ swap_checkpoint() { # step
 
 mac_swap() {
   local rebuilt="" c
-  for c in "$INSTALL_ROOT/apps/desktop/release/mac-arm64/Ocade.app" \
-           "$INSTALL_ROOT/apps/desktop/release/mac/Ocade.app"; do
+  for c in "$INSTALL_ROOT/apps/desktop/release/mac-arm64/OCADE.app" \
+           "$INSTALL_ROOT/apps/desktop/release/mac/OCADE.app"; do
     [ -d "$c" ] && { rebuilt="$c"; break; }
   done
 

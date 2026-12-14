@@ -31,7 +31,7 @@ COMMIT = "0123456" + "a" * 33
 COMMIT_TAG = "commit.20261026T180000Z-v0.33.0"
 # What a pre-claim tree's tagless --commit Termux build stamps (build_deb.sh).
 LEGACY_DEB_VERSION = f"0.33.0+commit{COMMIT[:12]}"
-PUBLIC_BASE = "https://hermes-assets.carcc.com"
+PUBLIC_BASE = "https://ocade-assets.carcc.com"
 
 
 def _load_render_module():
@@ -49,7 +49,7 @@ def _write_msix(path: Path, *, arch: str, version: str, identity: str, stamp: di
         '<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10">'
         f'<Identity Name="{identity}" Publisher="CN=CARCC" Version="{version}" '
         f'ProcessorArchitecture="{arch}" />'
-        '<Applications><Application Id="OcadeBundled" Executable="app\\Ocade.exe" /></Applications>'
+        '<Applications><Application Id="OcadeBundled" Executable="app\\OCADE.exe" /></Applications>'
         '</Package>'
     )
     with zipfile.ZipFile(path, "w") as archive:

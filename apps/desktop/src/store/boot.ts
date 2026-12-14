@@ -66,6 +66,13 @@ export function markDesktopBootSessionsLoaded() {
 /** A Webapp tab whose sign-in ended: the sign-in view covers it until it signs in again. */
 export const $webappSignedOut = computed($desktopBoot, boot => Boolean(boot.error?.includes(WEBAPP_LAUNCH_REQUIRED)))
 
+/** Boot has not reached a live gateway yet (still starting, or failed). */
+export function desktopBootUnsettled(): boolean {
+  const boot = $desktopBoot.get()
+
+  return boot.running || Boolean(boot.error)
+}
+
 function clampProgress(value: number) {
   if (!Number.isFinite(value)) {
     return 0

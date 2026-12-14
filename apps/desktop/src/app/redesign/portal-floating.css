@@ -1,6 +1,6 @@
 /* Floating surfaces in the redesign: dropdown/context menus, selects, popovers, pickers, the command
    palette, dialogs and tooltips. Every one of them is body-portalled, so rules gate on the root alone.
-   Figma (Overview 878:*, IA quick win 616:* / 623:*) draws them on the solid floating fill (#0d0d1e on
+   Figma (Overview 878:*, IA quick win 616:* / 623:*) draws them on the solid floating fill (#0a0a10 on
    dark, the theme's --ui-bg-elevated), a hairline stroke (menus none, review 2026-11-17), small radii
    and one soft drop shadow. No backdrop blur anywhere. Light has no Figma frame: the same stroke over a lighter shadow keeps the
    surface separated from #f2f2f2 pages without looking heavy. Menus are r4 (row/filter menus 878:6044), popovers and dialogs r8

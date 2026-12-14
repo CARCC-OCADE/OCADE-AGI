@@ -17,7 +17,7 @@
  *
  * A retry after any failure is idempotent: the backend holds a one-shot
  * launch slot, so a second invoke while the first is still in flight is
- * refused with its own message instead of spawning a second Ocade.exe.
+ * refused with its own message instead of spawning a second OCADE.exe.
  */
 export const LAUNCH_INVOKE_BACKSTOP_MS = 35_000
 

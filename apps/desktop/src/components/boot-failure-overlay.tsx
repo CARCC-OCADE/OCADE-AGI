@@ -9,7 +9,7 @@ import { Loader } from '@/components/ui/loader'
 import { LogView } from '@/components/ui/log-view'
 import type { DesktopConnectionConfig, DesktopOauthLoginResult } from '@/global'
 import { useI18n } from '@/i18n'
-import { WEBAPP_LAUNCH_REQUIRED } from '@/lib/browser-launch-session'
+import { WEBAPP_GATEWAY_UNREACHABLE, WEBAPP_LAUNCH_REQUIRED } from '@/lib/browser-launch-session'
 import { reestablishCloudAgentSession } from '@/lib/cloud-agent-session'
 import { DESKTOP_DOCS_URL } from '@/lib/docs'
 import { openExternalLink } from '@/lib/external-link'
@@ -29,6 +29,7 @@ import {
   signInLabel,
   sshFailureMessage
 } from './boot-failure-reauth'
+import { WebappConnectOverlay } from './webapp-connect-overlay'
 
 // The recovery "Gateway settings" view embeds the real Settings → Gateway panel
 // (identical URL/auth/test/save controls — no parallel form to drift). Lazy so
@@ -183,10 +184,14 @@ function resolveRecoveryActions(input: RecoveryActionsInput): { actions: Recover
 // re-establish the remote session. The detection + copy helpers live in
 // ./boot-failure-reauth so they're unit-testable without a React render.
 
-/** What the app shows over a failed startup: sign-in instructions for a signed-out Webapp tab,
- * recovery steps for everything else. */
+/** What the app shows over a failed startup: connect steps for a Webapp tab with no OCADE behind it,
+ * sign-in instructions for a signed-out one, recovery steps for everything else. */
 export function StartupOverlay() {
   const error = useStore($desktopBoot).error
+
+  if (error === WEBAPP_GATEWAY_UNREACHABLE) {
+    return <WebappConnectOverlay />
+  }
 
   return error?.includes(WEBAPP_LAUNCH_REQUIRED) ? <WebappSignInOverlay /> : <BootFailureOverlay />
 }
