@@ -26,7 +26,7 @@ narrower routes (`ocade_cli/gateway_chat_commands.py`).
 setting to this local session (its next turn and `config.get`), saving config.yaml only where the
 handler does; `client-local (cli_only)` commands are terminal/UI features of a client.
 
-90 registry commands: 26 control, 18 read, 46 refused.
+91 registry commands: 26 control, 18 read, 47 refused.
 
 | Command | Gateway (`slash.exec`) | Classic CLI | Ink | Desktop | ACP | Notes |
 |---|---|---|---|---|---|---|
@@ -55,6 +55,7 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/diff` | read | OcadeCLI._handle_diff_command | slash.exec | slash.exec | slash.exec |  |
 | `/discard` | refused | OcadeCLI._handle_discard_command | slash.exec: refused | unavailable: terminal | prompt.resolve_unknown |  |
 | `/fast` | control | OcadeCLI._handle_fast_command | config.get, config.set | unavailable: advanced | slash.exec | per-session setting (gateway handler) |
+| `/find` | refused | unknown command | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/footer` | control | OcadeCLI._handle_footer_command | slash.exec | unavailable: terminal | slash.exec | per-session setting (gateway handler) |
 | `/goal` | control | OcadeCLI._handle_goal_command | slash.exec | slash.exec | slash.exec |  |
 | `/handoff` | refused | OcadeCLI._handle_handoff_command | slash.exec: refused | action: handoff | slash.exec: refused | client-local (cli_only) |

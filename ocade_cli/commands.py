@@ -315,6 +315,8 @@ COMMAND_REGISTRY: list[CommandDef] = [
     CommandDef("platforms", "Show messaging platform status; pause or resume a failing platform's reconnects", "Info",
                args_hint="[list|pause <name>|resume <name>]", subcommands=("list", "pause", "resume"),
                desktop="terminal"),
+    CommandDef("find", "Find text in this conversation's prompts and replies", "Session",
+               cli_only=True, args_hint="<text>", desktop="terminal"),
     CommandDef("copy", "Copy the last assistant response to clipboard", "Info",
                cli_only=True, args_hint="[number]", desktop="terminal"),
     CommandDef("paste", "Attach clipboard image from your clipboard", "Info",

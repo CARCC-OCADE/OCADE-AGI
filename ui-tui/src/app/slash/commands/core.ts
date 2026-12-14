@@ -23,6 +23,7 @@ import {
   configureTerminalKeybindings,
   isRemoteShellSession
 } from '../../../lib/terminalSetup.js'
+import { findInTranscript } from '../../../lib/transcriptSearch.js'
 import type { Msg, PanelSection } from '../../../types.js'
 import type { StatusBarMode } from '../../interfaces.js'
 import { patchOverlayState } from '../../overlayStore.js'
@@ -566,6 +567,40 @@ export const coreCommands: SlashCommand[] = [
       })
 
       ctx.transcript.page(lines.join('\n\n'), t('slashCmd.core.history.pageTitle'))
+    }
+  },
+
+  {
+    help: 'find text in this conversation: /find <text>',
+    name: 'find',
+    run: (arg, ctx) => {
+      const query = arg.trim()
+
+      if (!query) {
+        return ctx.transcript.sys(t('slashCmd.core.find.usage'))
+      }
+
+      const matches = findInTranscript(ctx.local.getHistoryItems(), query)
+
+      ctx.ran?.()
+
+      if (!matches.length) {
+        return ctx.transcript.sys(t('slashCmd.core.find.noMatches', query))
+      }
+
+      const lines = matches.map(m => {
+        const tag =
+          m.role === 'user'
+            ? t('slashCmd.core.history.youTag', String(m.number))
+            : t('slashCmd.core.history.ocadeTag', String(m.number))
+
+        return `[${tag}]\n${m.snippet}`
+      })
+
+      ctx.transcript.page(
+        [t('slashCmd.core.find.found', String(matches.length), query), '', ...lines].join('\n\n'),
+        t('slashCmd.core.find.pageTitle')
+      )
     }
   },
 

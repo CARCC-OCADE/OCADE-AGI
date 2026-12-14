@@ -96,6 +96,12 @@ export const slashCmdCoreEn = {
       pageTitle: 'Logs',
       none: 'no gateway logs'
     },
+    find: {
+      usage: 'usage: /find <text>',
+      noMatches: (query: string) => `no matches for "${query}"`,
+      found: (count: string, query: string) => `${count} match${count === '1' ? '' : 'es'} for "${query}"`,
+      pageTitle: 'Find'
+    },
     history: {
       noConversation: 'no conversation yet',
       youTag: (index: string) => `You #${index}`,
