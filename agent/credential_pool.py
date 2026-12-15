@@ -1748,7 +1748,7 @@ class CredentialPool(CredentialPoolSelectionMixin, CredentialPoolAdminMixin, Cre
                 # silent quarantine looked like "I logged in once and Ocade keeps failing" (#113023).
                 logger.warning(
                     "%s OAuth refresh token is terminally invalid (%s); clearing local token state. "
-                    "Re-run 'ocade auth add %s' to sign in again.", display, type(exc).__name__, self.provider)
+                    "Re-run 'ocade auth add %s' to sign in again.", display, exc, self.provider)
                 # A source label is not a grant (#120741): drop the singleton-seeded rows only when the singleton
                 # held this rejected grant; an independent ``manual:device_code`` login leaves them alone.
                 if self._clear_terminal_tokens_state(entry, exc):

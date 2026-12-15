@@ -3116,7 +3116,7 @@ def _mark_provider_unhealthy(
         level,
         "Auxiliary: marking %s unhealthy for %ds (%s). "
         "Subsequent auxiliary calls will skip it until %s.",
-        "[private route]", int(ttl), "[private reason]", time.strftime("%H:%M:%S", time.localtime(expires_at)),
+        f"{label} model {model}" if model else label, int(ttl), reason, time.strftime("%H:%M:%S", time.localtime(expires_at)),
     )
 
 

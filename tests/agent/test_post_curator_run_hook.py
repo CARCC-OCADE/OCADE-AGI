@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+import utils.files
+
 
 def _plugins():
     """Resolve ocade_cli.plugins at call time, not import time.
@@ -91,7 +93,7 @@ def test_a_pass_without_its_own_complete_report_fires_nothing(curator_env, monke
         lambda **kw: received.append(kw))
     _run_pass(curator)  # a complete pass first: its report must never be announced again
     received.clear()
-    real_write_text, real_mkdir = Path.write_text, Path.mkdir
+    real_mkdir = Path.mkdir
 
     def _no_run_dir(self, *a, **k):
         if self.parent.name == "curator" and self.parent.parent.name == "logs":
@@ -102,12 +104,14 @@ def test_a_pass_without_its_own_complete_report_fires_nothing(curator_env, monke
     _run_pass(curator)  # no report dir this time; the previous pass's report is still on disk
     monkeypatch.setattr(Path, "mkdir", real_mkdir)
 
-    def _disk_full(self, *a, **k):
-        if self.name == "run.json":
-            raise OSError(28, "No space left on device")
-        return real_write_text(self, *a, **k)
+    real_atomic_write_text = utils.files.atomic_write_text
 
-    monkeypatch.setattr(Path, "write_text", _disk_full)
+    def _disk_full(path, *a, **k):  # the curator writes its report files atomically
+        if Path(path).name == "run.json":
+            raise OSError(28, "No space left on device")
+        return real_atomic_write_text(path, *a, **k)
+
+    monkeypatch.setattr(utils.files, "atomic_write_text", _disk_full)
     _run_pass(curator)
     assert received == []
 

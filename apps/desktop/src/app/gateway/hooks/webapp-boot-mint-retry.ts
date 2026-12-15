@@ -1,6 +1,7 @@
 import { isGatewayReauthRequired, LOCAL_CONNECTION_ID, reconnectBackoffDelayMs } from '@ocade/shared'
 
 import type { OcadeConnection } from '@/global'
+import { WEBAPP_GATEWAY_UNREACHABLE } from '@/lib/browser-launch-session'
 import {
   BrowserApiError,
   BrowserNetworkError,
@@ -43,6 +44,23 @@ export function isRetryableWebappMintError(error: unknown, signal?: AbortSignal)
   }
 
   return error instanceof BrowserApiError && RETRYABLE_WEBAPP_MINT_STATUSES.has(error.status)
+}
+
+/**
+ * The message a failed boot shows. A Webapp tab whose ticket mint ran out of retries names the cause
+ * instead of the proxy's raw status text ("502: Bad Gateway").
+ */
+export function bootFailureMessage(
+  error: unknown,
+  stage: BootStage,
+  connection: Pick<OcadeConnection, 'connectionId' | 'registryScoped'> | null,
+  signal?: AbortSignal
+): string {
+  if (stage === 'minting' && isBrowserHostedServingBoot(connection) && isRetryableWebappMintError(error, signal)) {
+    return WEBAPP_GATEWAY_UNREACHABLE
+  }
+
+  return error instanceof Error ? error.message : String(error)
 }
 
 export function mintBootGatewayWsUrl(

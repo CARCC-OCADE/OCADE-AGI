@@ -70,6 +70,12 @@
     "kind": "bare_which"
   },
   {
+    "path": "apps/companion/ocade_companion/iphone.py",
+    "symbol": "WDA.start",
+    "kind": "bare_which",
+    "reason": "the Companion is a standalone package that does not ship ocade_platform; it only asks whether the user's go-ios `ios` CLI is on PATH to start WebDriverAgent, and falls back to an already-running WebDriverAgent when it is not"
+  },
+  {
     "path": "apps/desktop/electron/fixtures/source-backend.py",
     "symbol": "main",
     "kind": "bare_which"

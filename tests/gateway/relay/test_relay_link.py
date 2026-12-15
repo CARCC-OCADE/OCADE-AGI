@@ -84,7 +84,7 @@ def test_link_code_is_minted_with_the_gateway_bearer_and_points_at_the_shared_bo
 
     assert result["ok"] is True
     assert result["command"] == "/link AB12CD"
-    assert result["bot_url"] == "https://t.me/NousHermesBot"
+    assert result["bot_url"] == "https://t.me/NousOcadeBot"
     assert connector.seen == [("/manage/link", _GATEWAY_ID, {"platform": "telegram"})]
     # A platform the shared bot does not carry never reaches the connector.
     assert relay_link_verb({"action": "request", "platform": "slack"})["error"] == "platform_not_fronted"

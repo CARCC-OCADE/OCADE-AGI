@@ -58,6 +58,7 @@ const en: DesignSystemCopy = {
     layers: 'Layers',
     bridge: 'Bridge',
     sidebar: 'Chat sidebar',
+    glass: 'Glass',
     tailwind: 'Utilities'
   },
   copyName: name => `Copy ${name}`,
@@ -107,6 +108,7 @@ const fr: DesignSystemCopy = {
     layers: 'Calques',
     bridge: 'Pont',
     sidebar: 'Barre latérale du chat',
+    glass: 'Verre',
     tailwind: 'Utilitaires'
   },
   copyName: name => `Copier ${name}`,
@@ -156,6 +158,7 @@ const de: DesignSystemCopy = {
     layers: 'Ebenen',
     bridge: 'Brücke',
     sidebar: 'Chat-Seitenleiste',
+    glass: 'Glas',
     tailwind: 'Hilfsklassen'
   },
   copyName: name => `${name} kopieren`,
@@ -205,6 +208,7 @@ const es: DesignSystemCopy = {
     layers: 'Capas',
     bridge: 'Puente',
     sidebar: 'Barra lateral del chat',
+    glass: 'Vidrio',
     tailwind: 'Utilidades'
   },
   copyName: name => `Copiar ${name}`,
@@ -254,6 +258,7 @@ const ja: DesignSystemCopy = {
     layers: 'レイヤー',
     bridge: 'ブリッジ',
     sidebar: 'チャットサイドバー',
+    glass: 'ガラス',
     tailwind: 'ユーティリティ'
   },
   copyName: name => `${name} をコピー`,
@@ -301,6 +306,7 @@ const zh: DesignSystemCopy = {
     layers: '层级',
     bridge: '桥接',
     sidebar: '聊天侧边栏',
+    glass: '玻璃',
     tailwind: '工具类'
   },
   copyName: name => `复制 ${name}`,
@@ -347,6 +353,7 @@ const zhHant: DesignSystemCopy = {
     layers: '圖層',
     bridge: '橋接',
     sidebar: '聊天側邊欄',
+    glass: '玻璃',
     tailwind: '工具類別'
   },
   copyName: name => `複製 ${name}`,
@@ -394,6 +401,7 @@ const ru: DesignSystemCopy = {
     layers: 'Слои',
     bridge: 'Мост',
     sidebar: 'Боковая панель чата',
+    glass: 'Стекло',
     tailwind: 'Утилиты'
   },
   copyName: name => `Скопировать ${name}`,
@@ -441,6 +449,7 @@ const ar: DesignSystemCopy = {
     layers: 'الطبقات',
     bridge: 'الجسر',
     sidebar: 'الشريط الجانبي للمحادثة',
+    glass: 'الزجاج',
     tailwind: 'الأدوات المساعدة'
   },
   copyName: name => `نسخ ${name}`,

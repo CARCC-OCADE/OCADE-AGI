@@ -264,6 +264,42 @@ async function pair(body: Record<string, unknown>) {
   return reply(200, { token, device_id: device.id });
 }
 
+// deno-lint-ignore no-explicit-any
+type Row = Record<string, any>;
+
+async function stepTask(device: Row, task: Row, body: Record<string, unknown>) {
+  if (task.status !== "running") return reply(409, { error: "task_" + task.status });
+  if (!validContents(body.contents)) return reply(400, { error: "bad_request" });
+  // CI is already bounded by its daily task cap, each task by the companion's step cap.
+  const refusal = await admit(device.user_id, false);
+  if (refusal) return refusal;
+  const phone = PHONES.has(String(device.platform).toLowerCase());
+  const result = await gemini({
+    system_instruction: { parts: [{ text: phone ? PHONE_SYSTEM : SYSTEM }] }, contents: body.contents, tools: phone ? PHONE_TOOLS : TOOLS,
+    tool_config: { function_calling_config: { mode: "ANY" } }, generationConfig: { maxOutputTokens: 8192 },
+  });
+  // deno-lint-ignore no-explicit-any
+  return reply(200, { content: (result as any).candidates?.[0]?.content ?? null });
+}
+
+async function reportTask(task: Row, body: Record<string, unknown>) {
+  const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (body.entry !== undefined) {
+    // deno-lint-ignore no-explicit-any
+    const e = body.entry as any;
+    const entry = { step: Number.isSafeInteger(e?.step) ? e.step : 0, action: String(e?.action ?? "").slice(0, 80),
+      ok: e?.ok === true, output: String(e?.output ?? "").slice(0, 2000) };
+    update.log = [...(task.log as unknown[]), entry].slice(-200);
+  }
+  if (["done", "failed"].includes(String(body.status))) {
+    if (task.status !== "running") return reply(409, { error: "task_" + task.status });
+    update.status = body.status;
+    update.result = String(body.result ?? "").slice(0, 8000);
+  }
+  await db.from("ocade_app_tasks").update(update).eq("id", task.id);
+  return reply(200, { status: update.status ?? task.status });
+}
+
 async function deviceRoute(request: Request, route: string, body: Record<string, unknown>) {
   const device = await deviceFrom(request);
   if (!device) return reply(401, { error: "device_revoked" });
@@ -279,38 +315,9 @@ async function deviceRoute(request: Request, route: string, body: Record<string,
   const { data: task } = await db.from("ocade_app_tasks").select("id,goal,status,log")
     .eq("id", taskId).eq("device_id", device.id).maybeSingle();
   if (!task) return reply(404, { error: "no_task" });
-  if (route === "step") {
-    if (task.status !== "running") return reply(409, { error: "task_" + task.status });
-    if (!validContents(body.contents)) return reply(400, { error: "bad_request" });
-    // CI is already bounded by its daily task cap, each task by the companion's step cap.
-    const refusal = await admit(device.user_id, false);
-    if (refusal) return refusal;
-    const phone = PHONES.has(String(device.platform).toLowerCase());
-    const result = await gemini({
-      system_instruction: { parts: [{ text: phone ? PHONE_SYSTEM : SYSTEM }] }, contents: body.contents, tools: phone ? PHONE_TOOLS : TOOLS,
-      tool_config: { function_calling_config: { mode: "ANY" } }, generationConfig: { maxOutputTokens: 8192 },
-    });
-    // deno-lint-ignore no-explicit-any
-    return reply(200, { content: (result as any).candidates?.[0]?.content ?? null });
-  }
+  if (route === "step") return await stepTask(device, task, body);
   if (route === "status") return reply(200, { status: task.status, log: (task.log as unknown[]).length });
-  if (route === "report") {
-    const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if (body.entry !== undefined) {
-      // deno-lint-ignore no-explicit-any
-      const e = body.entry as any;
-      const entry = { step: Number.isSafeInteger(e?.step) ? e.step : 0, action: String(e?.action ?? "").slice(0, 80),
-        ok: e?.ok === true, output: String(e?.output ?? "").slice(0, 2000) };
-      update.log = [...(task.log as unknown[]), entry].slice(-200);
-    }
-    if (["done", "failed"].includes(String(body.status))) {
-      if (task.status !== "running") return reply(409, { error: "task_" + task.status });
-      update.status = body.status;
-      update.result = String(body.result ?? "").slice(0, 8000);
-    }
-    await db.from("ocade_app_tasks").update(update).eq("id", task.id);
-    return reply(200, { status: update.status ?? task.status });
-  }
+  if (route === "report") return await reportTask(task, body);
   return reply(404, { error: "not_found" });
 }
 
