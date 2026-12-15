@@ -1,0 +1,166 @@
+// The web app against a stubbed Supabase (app/mock.js): chat, history management, OCADE Control, settings, files.
+import { test, expect } from '@playwright/test'
+import { mockBackend, USER } from './mock.js'
+
+const open = async (page, hash = '') => {
+  await page.goto('/app' + hash)
+  await expect(page.locator('#app')).toBeVisible()
+}
+const sendChat = async (page, text) => {
+  await page.fill('#prompt', text)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#messages .msg.assistant .body table').last()).toBeVisible()
+}
+const wide = ({ viewport }) => viewport.width > 900
+
+test('online chat renders answers and keeps per-message controls', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/online')
+  await sendChat(page, 'Show me some formatting please')
+  await expect(page.locator('#view-title')).toHaveText('Show me some formatting please')
+  await expect(page.locator('#messages .codeblock pre')).toHaveText('console.log(1)')
+  await expect(page.locator('#history .convo')).toHaveCount(1)
+  // Rating toggles, regenerate replaces the answer, delete has an undo.
+  const answer = page.locator('#messages .msg.assistant').last()
+  await answer.hover()
+  await answer.getByRole('button', { name: 'Good response' }).click()
+  await expect(answer.getByRole('button', { name: 'Remove good rating' })).toHaveAttribute('aria-pressed', 'true')
+  await answer.getByRole('button', { name: 'Regenerate' }).click()
+  await expect.poll(() => backend.calls.chat.length).toBe(2)
+  await expect(page.locator('#messages .msg')).toHaveCount(2)
+  // Edit the question: the reply below is replaced.
+  await page.locator('#messages .msg.user').hover()
+  await page.locator('#messages .msg.user').getByRole('button', { name: 'Edit' }).click()
+  await page.getByRole('textbox', { name: 'Edit message' }).fill('Edited question')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect.poll(() => backend.calls.chat.at(-1)?.messages.at(-1).text).toBe('Edited question')
+  await expect(page.locator('#messages .msg')).toHaveCount(2)
+})
+
+test('memory and custom instructions reach the online model', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/settings/instructions')
+  await page.getByLabel('What should OCADE know about you?').fill('I run a bakery.')
+  await page.getByLabel('What should OCADE know about you?').blur()
+  await page.goto('/app#/memory')
+  await page.getByRole('textbox', { name: 'New memory' }).fill('Prefers metric units')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByText('Prefers metric units')).toBeVisible()
+  await page.goto('/app#/online')
+  await sendChat(page, 'Hello')
+  const first = backend.calls.chat[0].messages[0].text
+  expect(first).toContain('I run a bakery.')
+  expect(first).toContain('Prefers metric units')
+  // Clearing memory needs a confirmation.
+  await page.goto('/app#/memory')
+  await page.getByRole('button', { name: 'Clear all memories' }).click()
+  await page.getByRole('button', { name: 'Clear all', exact: true }).click()
+  await expect(page.getByText('No memories yet')).toBeVisible()
+})
+
+test('chats can be renamed, pinned, archived, deleted and restored; histories are kept per mode', async ({ page }, info) => {
+  await mockBackend(page)
+  await open(page, '#/online')
+  await sendChat(page, 'First chat')
+  const row = page.locator('#history .convo').first()
+  if (!wide(info.project.use)) await page.getByRole('button', { name: 'Open sidebar' }).click()
+  await row.getByRole('button', { name: /Options for/ }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  await page.getByLabel('Name').fill('Renamed chat')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('#history')).toContainText('Renamed chat')
+  if (!wide(info.project.use)) await page.getByRole('button', { name: 'Open sidebar' }).click()
+  await page.locator('#history .convo').first().getByRole('button', { name: /Options for/ }).click()
+  await page.getByRole('menuitem', { name: 'Pin' }).click()
+  await expect(page.locator('#history .group-label').first()).toHaveText('Pinned')
+  // Offline and OCADE Control keep their own lists.
+  await page.goto('/app#/offline')
+  await expect(page.locator('#history .convo')).toHaveCount(0)
+  await page.goto('/app#/online')
+  await expect(page.locator('#history .convo')).toHaveCount(1)
+  // Delete, then restore from Data controls.
+  if (!wide(info.project.use)) await page.getByRole('button', { name: 'Open sidebar' }).click()
+  await page.locator('#history .convo').first().getByRole('button', { name: /Options for/ }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await expect(page.locator('#history .convo')).toHaveCount(0)
+  await page.goto('/app#/settings/data')
+  await page.getByRole('button', { name: 'Restore' }).click()
+  await page.goto('/app#/online')
+  await expect(page.locator('#history .convo')).toHaveCount(1)
+  // Ctrl+K finds it.
+  await page.keyboard.press('Control+k')
+  await page.fill('#palette-input', 'renamed')
+  await expect(page.locator('#palette-results [role=option]').first()).toContainText('Renamed chat')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#view-title')).toHaveText('Renamed chat')
+})
+
+test('drafts survive a reload and text attachments are sent with the message', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/online')
+  await page.fill('#prompt', 'Unfinished thought')
+  await page.reload()
+  await expect(page.locator('#prompt')).toHaveValue('Unfinished thought')
+  await page.setInputFiles('#file', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('secret sauce recipe') })
+  await expect(page.locator('#attachments .attachment')).toContainText('notes.txt')
+  await page.locator('#prompt').press('Enter')
+  await expect.poll(() => backend.calls.chat.at(-1)?.messages.at(-1).text ?? '').toContain('secret sauce recipe')
+  await expect(page.locator('#messages .file-chip')).toContainText('notes.txt')
+  await page.goto('/app#/files')
+  await expect(page.locator('.page')).toContainText('notes.txt')
+})
+
+test('OCADE Control sends a task, shows live progress and stops it', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/control')
+  await expect(page.locator('#device')).toContainText('Studio PC')
+  await page.fill('#prompt', 'Make a budget spreadsheet')
+  await page.keyboard.press('Enter')
+  const card = page.locator('#messages .task')
+  await expect(card).toContainText('Working')
+  await expect(card).toContainText('launch_app: Opened Excel')
+  await expect(card.getByRole('button', { name: /Pause/ })).toBeDisabled()
+  await card.getByRole('button', { name: 'Stop' }).click()
+  await expect(card).toContainText('Stopped', { timeout: 10000 })
+  expect(backend.tasks[0].status).toBe('cancelled')
+  await expect(page.locator('#history .convo')).toHaveCount(1)
+})
+
+test('appearance settings apply at once and persist', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/settings/appearance')
+  await page.getByLabel('Theme').selectOption('dark')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.getByRole('radio', { name: 'Teal' }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toBe('#0d9488')
+})
+
+test('each account sees only its own history', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/online')
+  await sendChat(page, 'Mine only')
+  await page.evaluate(user => {
+    const other = { ...user, id: '00000000-0000-4000-8000-000000000002', email: 'other@example.com' }
+    const key = 'sb-sazhgaisyhkdbrooycdv-auth-token'
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), user: other }))
+  }, USER)
+  await page.reload()
+  await expect(page.locator('#app')).toBeVisible()
+  await expect(page.locator('#history .convo')).toHaveCount(0)
+})
+
+test('every page renders without errors', async ({ page }) => {
+  await mockBackend(page)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await open(page)
+  for (const hash of ['#/offline', '#/library', '#/files', '#/projects', '#/memory', '#/devices', '#/apps',
+    ...['general', 'appearance', 'personalization', 'instructions', 'accessibility', 'language', 'notifications', 'shortcuts', 'memory', 'privacy', 'data',
+      'security', 'account', 'profile', 'usage', 'subscription', 'offline', 'storage', 'devices', 'apps', 'control', 'help', 'about'].map(s => '#/settings/' + s)]) {
+    await page.goto('/app' + hash)
+    await expect(page.locator(hash.startsWith('#/offline') ? '#offline-setup' : '#page')).toBeVisible()
+  }
+  expect(errors).toEqual([])
+})

@@ -1,28 +1,28 @@
-/* The site's look for the pages served by the account application (/admin, /ocade-jarvis, /auth/*). */
-@font-face { font-family: OcadeDirt; src: url(/investor-assets/dirt.woff2) format('woff2'); font-display: swap; }
+/* The site's look for the pages served by the account application (/admin, /ocade-jarvis, /auth/*):
+   the same neutral black, silver and white as /app, one blue accent, no decorative fonts or glass. */
 @font-face { font-family: OcadeInter; src: url(/investor-assets/inter.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
 :root, .dark {
-  --background: oklch(9% .03 265); --foreground: oklch(96% .01 265);
-  --card: oklch(16% .04 265 / .55); --card-foreground: oklch(96% .01 265);
-  --popover: oklch(14% .04 265 / .92); --popover-foreground: oklch(96% .01 265);
-  --primary: oklch(62% .2 260); --primary-foreground: oklch(98% 0 0);
-  --secondary: oklch(22% .05 265 / .7); --secondary-foreground: oklch(95% .01 265);
-  --muted: oklch(20% .04 265 / .6); --muted-foreground: oklch(76% .03 265);
-  --accent: oklch(58% .2 15 / .35); --accent-foreground: oklch(98% 0 0);
-  --border: oklch(100% 0 0 / .14); --input: oklch(100% 0 0 / .16); --ring: oklch(70% .15 255);
-  --sidebar: oklch(10% .04 265 / .7); --sidebar-border: oklch(100% 0 0 / .1);
-  --sidebar-primary: oklch(62% .2 260); --sidebar-accent: oklch(58% .2 15 / .3);
-  --accent-ocade: oklch(62% .2 260); --radius: .9rem;
+  --background: #0a0a0a; --foreground: #f4f4f5;
+  --card: #161618; --card-foreground: #f4f4f5;
+  --popover: #1c1c1f; --popover-foreground: #f4f4f5;
+  --primary: #2563eb; --primary-foreground: #ffffff;
+  --secondary: #1c1c1f; --secondary-foreground: #f4f4f5;
+  --muted: #18181b; --muted-foreground: #a1a1aa;
+  --accent: #232327; --accent-foreground: #f4f4f5;
+  --border: #26262a; --input: #34343a; --ring: #2563eb;
+  --sidebar: #111112; --sidebar-border: #26262a;
+  --sidebar-primary: #2563eb; --sidebar-accent: #1c1c1f;
+  --accent-ocade: #2563eb; --radius: .625rem;
 }
-html body {
-  font-family: OcadeInter, Inter, system-ui, sans-serif;
-  background: radial-gradient(60vmax 60vmax at 85% -10%, rgba(225, 29, 72, .32), transparent 60%),
-    radial-gradient(70vmax 70vmax at -10% 110%, rgba(59, 130, 246, .36), transparent 60%), #03040b fixed;
+html.light {
+  --background: #ffffff; --foreground: #0a0a0a; --card: #ffffff; --card-foreground: #0a0a0a;
+  --popover: #ffffff; --popover-foreground: #0a0a0a; --secondary: #f4f4f5; --secondary-foreground: #0a0a0a;
+  --muted: #f4f4f5; --muted-foreground: #71717a; --accent: #f4f4f5; --accent-foreground: #0a0a0a;
+  --border: #e4e4e7; --input: #d4d4d8; --sidebar: #f7f7f8; --sidebar-border: #e4e4e7; --sidebar-accent: #ececee;
 }
-h1, h2, [data-slot='card-title'] { font-family: OcadeDirt, OcadeInter, sans-serif; font-weight: 400; letter-spacing: .03em; }
-.bg-card, .bg-popover, .bg-sidebar, [data-slot='card'], [data-slot='sidebar'], aside, header {
-  backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
-}
-.bg-primary, button[data-variant='default'] {
-  background-image: linear-gradient(120deg, #3b82f6, #7c3aed 55%, #e11d48); border: 0;
-}
+html body { font-family: OcadeInter, Inter, system-ui, sans-serif; background: var(--background); }
+h1, h2, [data-slot='card-title'] { font-family: inherit; font-weight: 600; letter-spacing: -.011em; }
+.bg-card, .bg-popover, .bg-sidebar, [data-slot='card'], [data-slot='sidebar'], aside, header { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.bg-primary, button[data-variant='default'] { background-image: none; }
+.glass, .glass-strong { background: var(--card) !important; backdrop-filter: none !important; box-shadow: none !important; border-color: var(--border) !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

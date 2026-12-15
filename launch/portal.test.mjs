@@ -131,3 +131,36 @@ test('moved addresses redirect and the docs llms.txt is served', async () => {
   assert.equal(llms.status, 200)
   assert.match(await llms.text(), /^# OCADE/)
 })
+
+test('account application scripts say OCADE Control and never receive the staff cookie', async () => {
+  const seen = []
+  const app = {
+    APP: {
+      fetch: r => {
+        seen.push(r.headers.get('cookie'))
+        const js = new URL(r.url).pathname.startsWith('/assets/')
+        return new Response(js ? 'label:`OCADE JARVIS`,hint:`JARVIS never buys`,key:`ocade:jarvis:v1`' : '<title>OCADE JARVIS</title><p>JARVIS</p>', {
+          headers: { 'content-type': js ? 'text/javascript' : 'text/html', etag: 'x' }
+        })
+      }
+    }
+  }
+  await worker.fetch(new Request('https://ocade.in/api/x', { headers: { cookie: 'a=1; ocade_staff=secret.token.value.here.long' } }), app)
+  assert.equal(seen[0], 'a=1')
+  const js = await (await get('/assets/ocade-jarvis-x.js', app)).text()
+  assert.equal(js, 'label:`OCADE Control`,hint:`OCADE Control never buys`,key:`ocade:jarvis:v1`')
+})
+test('offline model ranges must be one aligned chunk', async () => {
+  const signedIn = { ...env, MODELS: { head: async () => ({ size: 40 * 2 ** 20, etag: 'e' }), get: async () => ({ body: 'x' }) } }
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async () => new Response('{}', { status: 200 })
+  try {
+    const range = value => worker.fetch(new Request('https://ocade.in/offline/model/LFM2.5-VL-450M-Q5_K_M.gguf', { headers: { authorization: 'Bearer t', range: value } }), signedIn)
+    for (const bad of ['', 'bytes=1-100', 'bytes=0-' + 32 * 2 ** 20]) assert.equal((await range(bad)).status, 416, bad)
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})
+test('every answer is nosniff', async () => {
+  for (const path of ['/', '/robots.txt', '/manifest.webmanifest', '/missing']) assert.equal((await get(path)).headers.get('X-Content-Type-Options'), 'nosniff')
+})

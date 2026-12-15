@@ -1,8 +1,8 @@
 // ocade-app: web chat, computer pairing and the task loop for the tray Companion.
 // Deployed with verify_jwt off because devices and CI authenticate with their own
 // credentials; every route below checks its caller before touching data.
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import { createRemoteJWKSet, jwtVerify } from "npm:jose@5.9.6";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -12,6 +12,11 @@ const KEYS = ["GEMINI_API_KEY_PRIMARY", "GEMINI_API_KEY_SECONDARY", "GEMINI_API_
 const MODELS = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"].filter(Boolean))] as string[];
 const ORIGIN = "https://ocade.in";
 const REPO = "CARCC-OCADE/OCADE-AGI";
+// The workflows that call ci / ci-session. They run on pushes to main and claude/** branches and on
+// manual dispatch, so the ref cannot be pinned to main; the workflow file and event are pinned instead.
+const CI_WORKFLOWS = ["ocade-cloud-e2e.yml", "companion-cloud-e2e.yml", "ocade-site-audit.yml"]
+  .map((file) => `${REPO}/.github/workflows/${file}@`);
+const CI_EVENTS = new Set(["push", "workflow_dispatch"]);
 const CI_EMAIL = "ci-runner@ocade.in";
 const DAILY_CALLS = 200;
 const CI_DAILY_TASKS = 120;
@@ -121,23 +126,47 @@ async function deviceFrom(request: Request) {
   return data;
 }
 
-/** Counts one model call against the user's UTC day; false once the day is spent. */
 async function findCi(): Promise<string | null> {
   return (await db.rpc("ocade_app_user_id", { p_email: CI_EMAIL })).data as string | null;
 }
 
-/** The CI user's Companion steps share its usage row, so it gets the CI budget for chat too. */
-async function dailyLimit(userId: string): Promise<number> {
-  return userId === await findCi() ? CI_DAILY_TASKS * MAX_TASK_STEPS : DAILY_CALLS;
+/**
+ * Applies the admin portal's controls (portal_usage.banned / quota, portal_settings.chat_enabled),
+ * then counts one model call against the user's UTC day. The CI user keeps its own budget, since
+ * its Companion steps share its usage row. Returns the refusal, or null when the call may go ahead.
+ */
+async function admit(userId: string, webChat: boolean, origin = ""): Promise<Response | null> {
+  const [usage, settings, ciId] = await Promise.all([
+    db.from("portal_usage").select("banned").eq("user_id", userId).maybeSingle(),
+    db.from("portal_settings").select("chat_enabled").eq("id", 1).single(),
+    findCi(),
+  ]);
+  if (usage.error || settings.error) throw usage.error ?? settings.error;
+  if (usage.data?.banned) return reply(403, { error: "banned" }, origin);
+  // The portal's switch is labelled "Website chat" and gates only chat, as portal_reserve does.
+  if (webChat && !settings.data.chat_enabled) return reply(503, { error: "chat_paused" }, origin);
+  // portal_usage.quota (default 50) is the portal chat's own allowance; this app keeps its 200-call day.
+  const limit = userId === ciId ? CI_DAILY_TASKS * MAX_TASK_STEPS : DAILY_CALLS;
+  if (!(await spend(userId, limit))) return reply(429, { error: "daily_limit" }, origin);
+  return null;
 }
 
+/** One atomic increment; the function returns null instead of true once the day is spent. */
 async function spend(userId: string, limit: number): Promise<boolean> {
-  const day = new Date().toISOString().slice(0, 10);
-  const { data } = await db.from("ocade_app_usage").select("calls").eq("user_id", userId).eq("day", day).maybeSingle();
-  const calls = data?.calls ?? 0;
-  if (calls >= limit) return false;
-  await db.from("ocade_app_usage").upsert({ user_id: userId, day, calls: calls + 1 });
-  return true;
+  const { data, error } = await db.rpc("ocade_app_spend", { p_user: userId, p_limit: limit });
+  if (error) throw error;
+  return data === true;
+}
+
+/** Fixed one-hour windows: per caller IP and across all callers. */
+async function rateLimited(request: Request): Promise<boolean> {
+  const ip = request.headers.get("cf-connecting-ip")?.trim() || "unknown";
+  for (const [bucket, limit] of [["register:ip:" + await sha256(ip), 5], ["register:all", 500]] as const) {
+    const { data, error } = await db.rpc("ocade_app_rate", { p_bucket: bucket, p_limit: limit });
+    if (error) throw error;
+    if (data !== true) return true;
+  }
+  return false;
 }
 
 /** Retries a whole pass over models and keys, because Gemini overload (429/503) is usually seconds long. */
@@ -194,7 +223,8 @@ async function chat(request: Request, origin: string, body: Record<string, unkno
     role: m?.role === "assistant" ? "model" : "user",
     parts: [{ text: String(m?.text ?? "").slice(0, 20_000) }],
   }));
-  if (!(await spend(userId, await dailyLimit(userId)))) return reply(429, { error: "daily_limit" }, origin);
+  const refusal = await admit(userId, true, origin);
+  if (refusal) return refusal;
   const result = await gemini({
     system_instruction: { parts: [{ text: "You are OCADE, a precise and helpful assistant by CARCC." }] },
     contents, generationConfig: { maxOutputTokens: 4096 },
@@ -208,9 +238,10 @@ async function chat(request: Request, origin: string, body: Record<string, unkno
  * Supabase's sign-up email has no one-time code, so a new address is created confirmed first;
  * the sign-in email that follows carries the code. Holding the code is still the only way in.
  */
-async function register(origin: string, body: Record<string, unknown>) {
+async function register(request: Request, origin: string, body: Record<string, unknown>) {
   const email = String(body.email ?? "").trim().toLowerCase();
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400, { error: "bad_email" }, origin);
+  if (await rateLimited(request)) return reply(429, { error: "rate_limited" }, origin);
   if (!(await db.rpc("ocade_app_user_id", { p_email: email })).data) {
     const { error } = await db.auth.admin.createUser({ email, email_confirm: true });
     if (error && !/already/i.test(error.message)) throw error;
@@ -252,7 +283,8 @@ async function deviceRoute(request: Request, route: string, body: Record<string,
     if (task.status !== "running") return reply(409, { error: "task_" + task.status });
     if (!validContents(body.contents)) return reply(400, { error: "bad_request" });
     // CI is already bounded by its daily task cap, each task by the companion's step cap.
-    if (!(await spend(device.user_id, await dailyLimit(device.user_id)))) return reply(429, { error: "daily_limit" });
+    const refusal = await admit(device.user_id, false);
+    if (refusal) return refusal;
     const phone = PHONES.has(String(device.platform).toLowerCase());
     const result = await gemini({
       system_instruction: { parts: [{ text: phone ? PHONE_SYSTEM : SYSTEM }] }, contents: body.contents, tools: phone ? PHONE_TOOLS : TOOLS,
@@ -264,7 +296,13 @@ async function deviceRoute(request: Request, route: string, body: Record<string,
   if (route === "status") return reply(200, { status: task.status, log: (task.log as unknown[]).length });
   if (route === "report") {
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if (body.entry !== undefined) update.log = [...(task.log as unknown[]), body.entry].slice(-200);
+    if (body.entry !== undefined) {
+      // deno-lint-ignore no-explicit-any
+      const e = body.entry as any;
+      const entry = { step: Number.isSafeInteger(e?.step) ? e.step : 0, action: String(e?.action ?? "").slice(0, 80),
+        ok: e?.ok === true, output: String(e?.output ?? "").slice(0, 2000) };
+      update.log = [...(task.log as unknown[]), entry].slice(-200);
+    }
     if (["done", "failed"].includes(String(body.status))) {
       if (task.status !== "running") return reply(409, { error: "task_" + task.status });
       update.status = body.status;
@@ -281,7 +319,9 @@ async function fromThisRepo(request: Request): Promise<boolean> {
     const { payload } = await jwtVerify(bearer(request), github, {
       issuer: "https://token.actions.githubusercontent.com", audience: "ocade-app",
     });
-    return payload.repository === REPO;
+    const workflow = String(payload.workflow_ref ?? "");
+    return payload.repository === REPO && CI_EVENTS.has(String(payload.event_name))
+      && CI_WORKFLOWS.some((prefix) => workflow.startsWith(prefix));
   } catch {
     return false;
   }
@@ -353,7 +393,7 @@ Deno.serve(async (request) => {
   try {
     if (route === "chat") return await chat(request, origin, body);
     if (route === "pair") return await pair(body);
-    if (route === "register") return await register(origin, body);
+    if (route === "register") return await register(request, origin, body);
     if (route === "ci") return await ci(request, body);
     if (route === "ci-session") return await ciSession(request, body);
     if (["poll", "step", "report", "status"].includes(route)) return await deviceRoute(request, route, body);

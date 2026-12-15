@@ -1,0 +1,171 @@
+// Everything the app keeps lives in this browser, under the account it belongs to: conversations
+// (online, offline and OCADE Control kept apart), projects, memory and per-account settings in
+// localStorage; file bytes in IndexedDB. Nothing here talks to the network.
+export const MODES = ['online', 'offline', 'control']
+const TRASH_DAYS = 30
+const uid = () => crypto.randomUUID()
+const read = (key, fallback) => {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+/** Writes, and on a full quota says so instead of losing the write silently. */
+const write = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+    return true
+  } catch {
+    dispatchEvent(new CustomEvent('ocade:quota'))
+    return false
+  }
+}
+
+// ---------- device preferences (shared by every account in this browser) ----------
+export const PREF_DEFAULTS = {
+  theme: 'system', accent: '#2563eb', fontSize: 'm', density: 'comfortable', reduceMotion: 'system',
+  contrast: false, underlineLinks: false, enterSends: true, sidebar: true, notify: false
+}
+export const prefs = () => ({ ...PREF_DEFAULTS, ...read('ocade.prefs', {}) })
+export const setPref = (key, value) => write('ocade.prefs', { ...prefs(), [key]: value })
+
+// ---------- one account's data ----------
+export function accountStore(accountId) {
+  const k = name => `ocade.v2.${accountId}.${name}`
+  let convos = read(k('convos'), [])
+  const save = () => write(k('convos'), convos)
+  // Remove what has sat in Recently deleted longer than the trash keeps it.
+  const cutoff = Date.now() - TRASH_DAYS * 864e5
+  if (convos.some(c => c.deletedAt && c.deletedAt < cutoff)) {
+    convos = convos.filter(c => !(c.deletedAt && c.deletedAt < cutoff))
+    save()
+  }
+  // The earlier app kept one offline transcript per account: bring it in once as a conversation.
+  const legacy = read('ocade.offline.chat.' + accountId, null)
+  if (Array.isArray(legacy) && legacy.length) {
+    const now = Date.now()
+    convos.unshift({
+      id: uid(), mode: 'offline', title: autoTitle(legacy.find(m => m.role === 'user')?.text || 'Offline chat'), titleAuto: true,
+      created: now, updated: now, messages: legacy.map(m => ({ id: uid(), role: m.role, text: m.text, at: now }))
+    })
+    save()
+    localStorage.removeItem('ocade.offline.chat.' + accountId)
+  }
+  const api = {
+    id: accountId,
+    all: () => convos,
+    get: id => convos.find(c => c.id === id),
+    list(mode, { archived = false, deleted = false } = {}) {
+      return convos
+        .filter(c => (!mode || c.mode === mode) && Boolean(c.deletedAt) === deleted && (deleted || Boolean(c.archived) === archived))
+        .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated - a.updated)
+    },
+    create(mode, extra = {}) {
+      const now = Date.now()
+      const c = { id: uid(), mode, title: 'New chat', titleAuto: true, created: now, updated: now, messages: [], ...extra }
+      convos.unshift(c)
+      save()
+      return c
+    },
+    update(id, patch) {
+      const c = api.get(id)
+      if (!c) return
+      Object.assign(c, patch)
+      if (!('updated' in patch) && !['pinned', 'archived', 'folder', 'deletedAt', 'title'].some(p => p in patch)) c.updated = Date.now()
+      save()
+      return c
+    },
+    touch: id => api.update(id, { updated: Date.now() }),
+    save,
+    remove: id => api.update(id, { deletedAt: Date.now() }),
+    restore: id => api.update(id, { deletedAt: null }),
+    purge(id) {
+      convos = convos.filter(c => c.id !== id)
+      save()
+    },
+    purgeAll(filter = () => true) {
+      convos = convos.filter(c => !filter(c))
+      save()
+    },
+    /** A new conversation with the messages up to and including `messageId`. */
+    branch(id, messageId) {
+      const src = api.get(id)
+      const at = src.messages.findIndex(m => m.id === messageId)
+      const messages = structuredClone(src.messages.slice(0, at + 1)).map(m => ({ ...m, id: uid(), taskId: undefined }))
+      return api.create(src.mode, { title: src.title + ' (branch)', titleAuto: false, folder: src.folder, messages, branchOf: id })
+    },
+    // Projects group conversations from any mode.
+    folders: () => read(k('folders'), []),
+    addFolder(name) {
+      const f = { id: uid(), name: name.slice(0, 60) }
+      write(k('folders'), [...api.folders(), f])
+      return f
+    },
+    renameFolder: (id, name) => write(k('folders'), api.folders().map(f => (f.id === id ? { ...f, name: name.slice(0, 60) } : f))),
+    removeFolder(id) {
+      write(k('folders'), api.folders().filter(f => f.id !== id))
+      for (const c of convos) if (c.folder === id) c.folder = null
+      save()
+    },
+    // Memory and per-account preferences.
+    memory: () => ({ enabled: true, online: true, offline: true, items: [], ...read(k('memory'), {}) }),
+    setMemory: patch => write(k('memory'), { ...api.memory(), ...patch }),
+    settings: () => ({ name: '', instructionsOn: true, about: '', style: '', tone: 'default', replyLanguage: 'auto', keepOnline: true,
+      confirmPhone: true, blocked: [], autoTitle: true, defaultMode: 'online', ...read(k('settings'), {}) }),
+    setSetting: (key, value) => write(k('settings'), { ...api.settings(), [key]: value }),
+    draft: key => localStorage.getItem(k('draft.' + key)) || '',
+    setDraft: (key, text) => (text ? localStorage.setItem(k('draft.' + key), text.slice(0, 20000)) : localStorage.removeItem(k('draft.' + key))),
+    /** Removes everything this account keeps in this browser. */
+    wipe() {
+      for (const key of Object.keys(localStorage)) if (key.startsWith(`ocade.v2.${accountId}.`)) localStorage.removeItem(key)
+      convos = []
+      return files.clear(accountId)
+    }
+  }
+  return api
+}
+
+/** First words of the first message, so lists stay scannable without a model call. */
+export function autoTitle(text) {
+  const clean = String(text).replace(/```[\s\S]*?```/g, ' ').replace(/[#*_`>[\]()]/g, '').replace(/\s+/g, ' ').trim()
+  if (!clean) return 'New chat'
+  const words = clean.split(' ').slice(0, 7).join(' ')
+  return (words.length > 48 ? words.slice(0, 47) + '…' : words).replace(/^./, c => c.toUpperCase())
+}
+
+// ---------- files: bytes in IndexedDB, keyed per account ----------
+let dbPromise
+const db = () =>
+  (dbPromise ||= new Promise((resolve, reject) => {
+    const open = indexedDB.open('ocade-files', 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('files', { keyPath: 'id' }).createIndex('account', 'account')
+    open.onsuccess = () => resolve(open.result)
+    open.onerror = () => reject(open.error)
+  }))
+const tx = async (mode, fn) => {
+  const store = (await db()).transaction('files', mode).objectStore('files')
+  return new Promise((resolve, reject) => {
+    const req = fn(store)
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+export const files = {
+  async add(account, file, source = 'upload') {
+    const record = { id: uid(), account, name: file.name || 'file', type: file.type || 'application/octet-stream', size: file.size,
+      added: Date.now(), source, favorite: false, folder: '', blob: file }
+    await tx('readwrite', s => s.put(record))
+    return record
+  },
+  list: account => tx('readonly', s => s.index('account').getAll(account)),
+  get: id => tx('readonly', s => s.get(id)),
+  async update(id, patch) {
+    const record = await files.get(id)
+    if (record) await tx('readwrite', s => s.put({ ...record, ...patch }))
+  },
+  remove: id => tx('readwrite', s => s.delete(id)),
+  async clear(account) {
+    for (const f of await files.list(account)) await files.remove(f.id)
+  }
+}

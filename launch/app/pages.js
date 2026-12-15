@@ -1,0 +1,583 @@
+// The pages beside the chat: Library, Files, Projects, Memory, Connected devices, Apps and websites, Settings.
+// Each renders into #page from the shared app context (`ctx`), so state and actions have one owner: app.js.
+import { icon } from './icons.js'
+import { files, prefs, setPref, PREF_DEFAULTS } from './store.js'
+
+const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB')
+const date = t => new Date(t).toLocaleDateString([], { dateStyle: 'medium' })
+let c // the app context, set by renderPage
+const h = (...a) => c.el(...a)
+const rows = (...kids) => h('div', { className: 'rows' }, ...kids)
+const section = (title, ...kids) => h('section', { className: 'section' }, title ? h('h2', { textContent: title }) : '', ...kids)
+const line = (title, detail, ...end) => h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: title }), detail ? h('small', { textContent: detail }) : ''), ...end)
+const button = (text, onclick, cls = 'btn small', extra = {}) => h('button', { type: 'button', className: cls, textContent: text, onclick, ...extra })
+const empty = (title, text, action) => h('div', { className: 'empty-state' }, h('strong', { textContent: title }), h('p', { textContent: text }), action || '')
+const head = (text, ...actions) => h('div', { className: 'page-head' }, h('p', { className: 'muted', textContent: text }), ...actions)
+/** A labelled switch; `id` ties the visible label to the control. */
+function toggle(id, label, detail, checked, onchange, disabled = false) {
+  const input = h('input', { type: 'checkbox', className: 'switch', id, checked, disabled, onchange: () => onchange(input.checked) })
+  return h('div', {}, h('label', { className: 'grow', htmlFor: id }, h('span', { textContent: label }), detail ? h('small', { textContent: detail }) : ''), input)
+}
+function choose(id, label, detail, value, options, onchange) {
+  const select = h('select', { id, onchange: () => onchange(select.value) }, ...options.map(([v, t]) => h('option', { value: v, textContent: t, selected: v === value })))
+  return h('div', {}, h('label', { className: 'grow', htmlFor: id }, h('span', { textContent: label }), detail ? h('small', { textContent: detail }) : ''), select)
+}
+
+export function renderPage(container, route, ctx) {
+  c = ctx
+  const inner = h('div', { className: route.view === 'settings' ? '' : 'page-in' })
+  container.replaceChildren(inner)
+  container.scrollTop = 0
+  PAGES[route.view](inner, route.id)
+}
+
+const PAGES = {
+  library, files: filesPage, projects, project, memory: el => memoryPanel(el, true), devices: el => devicesPanel(el, true), apps: appsPanel, settings
+}
+
+// ---------- Library: answers saved from any chat ----------
+function library(root) {
+  const q = h('input', { type: 'search', placeholder: 'Search saved answers', ariaLabel: 'Search saved answers' })
+  const list = h('div')
+  const draw = () => {
+    const term = q.value.trim().toLowerCase()
+    const items = c.state.store.all().filter(x => !x.deletedAt).flatMap(conv => conv.messages.filter(m => m.saved).map(m => ({ conv, m })))
+      .filter(({ m, conv }) => !term || m.text.toLowerCase().includes(term) || conv.title.toLowerCase().includes(term)).sort((a, b) => b.m.at - a.m.at)
+    list.replaceChildren(items.length ? rows(...items.map(({ conv, m }) =>
+      h('div', {}, h('a', { className: 'grow', href: `#/${conv.mode}/${conv.id}` }, h('span', { textContent: m.text.replace(/\s+/g, ' ').slice(0, 160) }), h('small', { textContent: `${conv.title} · ${c.MODES[conv.mode]} · ${date(m.at)}` })),
+        c.iconButton('copy', 'Copy', e => c.copy(m.text, e.currentTarget)),
+        c.iconButton('close', 'Remove from Library', () => { m.saved = false; c.state.store.save(); draw() }))))
+      : empty(term ? 'No saved answers match' : 'Nothing saved yet', term ? 'Try other words.' : 'Open the ⋯ menu on any answer and choose Save to Library to keep it here.'))
+  }
+  q.oninput = draw
+  root.append(head('Answers you saved from any chat.'), h('div', { className: 'toolbar' }, q), list)
+  draw()
+}
+
+// ---------- Files: everything attached or uploaded, kept in this browser ----------
+const KIND = { image: t => t.startsWith('image/'), document: t => !t.startsWith('image/') }
+async function filesPage(root) {
+  const account = c.state.account.id
+  const view = { q: '', kind: 'all', sort: 'new', layout: localStorage.getItem('ocade.filesLayout') || 'grid', favorites: false, folder: '', selected: new Set() }
+  const search = h('input', { type: 'search', placeholder: 'Search files', ariaLabel: 'Search files', oninput: () => { view.q = search.value.trim().toLowerCase(); draw() } })
+  const kind = h('select', { ariaLabel: 'File type', onchange: () => { view.kind = kind.value; draw() } }, ...[['all', 'All types'], ['image', 'Images'], ['document', 'Documents']].map(([v, t]) => h('option', { value: v, textContent: t })))
+  const folder = h('select', { ariaLabel: 'Folder', onchange: () => { view.folder = folder.value; draw() } })
+  const sort = h('select', { ariaLabel: 'Sort by', onchange: () => { view.sort = sort.value; draw() } }, ...[['new', 'Newest'], ['old', 'Oldest'], ['name', 'Name'], ['size', 'Largest']].map(([v, t]) => h('option', { value: v, textContent: t })))
+  const fav = c.iconButton('star', 'Show favorites only', () => { view.favorites = !view.favorites; fav.setAttribute('aria-pressed', String(view.favorites)); draw() }, { ariaPressed: 'false' })
+  const layout = c.iconButton(view.layout === 'grid' ? 'list' : 'grid', 'Switch view', () => {
+    view.layout = view.layout === 'grid' ? 'list' : 'grid'
+    localStorage.setItem('ocade.filesLayout', view.layout)
+    layout.replaceChildren(icon(view.layout === 'grid' ? 'list' : 'grid', 17))
+    draw()
+  })
+  const upload = h('label', { className: 'btn small primary' }, icon('plus', 15), 'Upload', h('input', { type: 'file', multiple: true, hidden: true, onchange: async e => {
+    for (const f of e.target.files) await files.add(account, f, 'upload')
+    c.say(e.target.files.length + ' file(s) added')
+    load()
+  } }))
+  const bar = h('div')
+  const list = h('div', {}, h('div', { className: 'skeleton' }), h('div', { className: 'skeleton' }))
+  root.append(head('Files you attached or uploaded. They stay in this browser and are never uploaded unless you send them in online chat.', upload),
+    h('div', { className: 'toolbar' }, search, kind, folder, sort, fav, layout), bar, list)
+  let all = []
+  const urls = []
+  async function load() {
+    try {
+      all = await files.list(account)
+    } catch {
+      list.replaceChildren(empty('Files could not be opened', 'This browser blocked local storage. Private windows often do this.', button('Try again', load)))
+      return
+    }
+    const folders = [...new Set(all.map(f => f.folder).filter(Boolean))].sort()
+    folder.replaceChildren(h('option', { value: '', textContent: 'All folders' }), ...folders.map(f => h('option', { value: f, textContent: f, selected: f === view.folder })))
+    draw()
+  }
+  function draw() {
+    urls.splice(0).forEach(URL.revokeObjectURL)
+    let shown = all.filter(f => (view.kind === 'all' || KIND[view.kind](f.type)) && (!view.favorites || f.favorite) && (!view.folder || f.folder === view.folder) && (!view.q || f.name.toLowerCase().includes(view.q)))
+    shown = shown.sort({ new: (a, b) => b.added - a.added, old: (a, b) => a.added - b.added, name: (a, b) => a.name.localeCompare(b.name), size: (a, b) => b.size - a.size }[view.sort])
+    for (const id of view.selected) if (!all.some(f => f.id === id)) view.selected.delete(id)
+    bar.replaceChildren(view.selected.size ? h('div', { className: 'selection-bar' }, h('span', { textContent: `${view.selected.size} selected` }),
+      button('Download', () => all.filter(f => view.selected.has(f.id)).forEach(f => c.download(f.name, f.blob))),
+      button('Move to folder', async () => {
+        const name = await c.ask({ title: 'Move to folder', input: 'Folder name', ok: 'Move' })
+        if (!name) return
+        for (const id of view.selected) await files.update(id, { folder: name.slice(0, 60) })
+        view.selected.clear()
+        load()
+      }),
+      button('Delete', () => remove([...view.selected]), 'btn small danger'),
+      c.iconButton('close', 'Clear selection', () => { view.selected.clear(); draw() })) : '')
+    if (!all.length) return list.replaceChildren(empty('No files yet', 'Attach files in a chat, drop them on the composer, or upload them here.'))
+    if (!shown.length) return list.replaceChildren(empty('No files match', 'Change the search or filters.', button('Clear filters', () => { Object.assign(view, { q: '', kind: 'all', favorites: false, folder: '' }); search.value = ''; kind.value = 'all'; folder.value = ''; fav.setAttribute('aria-pressed', 'false'); draw() })))
+    const pick = f => h('input', { type: 'checkbox', className: 'pick', checked: view.selected.has(f.id), ariaLabel: 'Select ' + f.name, onchange: e => { e.target.checked ? view.selected.add(f.id) : view.selected.delete(f.id); draw() } })
+    const more = f => c.iconButton('more', 'Options for ' + f.name, e => c.openMenu(e.currentTarget, [
+      { text: 'Preview', icon: 'image', run: () => preview(f) },
+      { text: 'Download', icon: 'download', run: () => c.download(f.name, f.blob) },
+      { text: f.favorite ? 'Remove from favorites' : 'Add to favorites', icon: 'star', run: async () => { await files.update(f.id, { favorite: !f.favorite }); load() } },
+      { text: 'Rename', icon: 'edit', run: async () => { const name = await c.ask({ title: 'Rename file', input: 'Name', value: f.name, ok: 'Save' }); if (name) { await files.update(f.id, { name: name.slice(0, 200) }); load() } } },
+      { text: 'Move to folder', icon: 'folder', run: async () => { const name = await c.ask({ title: 'Move to folder', input: 'Folder name', value: f.folder, ok: 'Move' }); if (name != null) { await files.update(f.id, { folder: name.slice(0, 60) }); load() } } },
+      '-', { text: 'Delete', icon: 'trash', danger: true, run: () => remove([f.id]) }
+    ]), { ariaHasPopup: 'menu' })
+    const thumb = f => {
+      if (!f.type.startsWith('image/')) return h('div', { className: 'thumb' }, icon('file', 28))
+      const url = URL.createObjectURL(f.blob)
+      urls.push(url)
+      return h('div', { className: 'thumb' }, h('img', { src: url, alt: '', loading: 'lazy' }))
+    }
+    const meta = f => `${size(f.size)} · ${date(f.added)}${f.folder ? ' · ' + f.folder : ''}`
+    list.replaceChildren(view.layout === 'grid'
+      ? h('div', { className: 'cards' }, ...shown.map(f => h('div', { className: 'tile' + (view.selected.has(f.id) ? ' selected' : '') }, pick(f), more(f),
+        h('button', { type: 'button', className: 'link-btn', ariaLabel: 'Preview ' + f.name, onclick: () => preview(f) }, thumb(f)),
+        h('div', { className: 'tile-meta' }, h('strong', { textContent: f.name, title: f.name }), h('small', {}, f.favorite ? h('span', { className: 'fav' }, icon('star', 12)) : '', ' ', meta(f), ' · ', icon('disk', 12), ' On this device')))))
+      : rows(...shown.map(f => h('div', { className: view.selected.has(f.id) ? 'selected' : '' }, pick(f), icon(f.type.startsWith('image/') ? 'image' : 'file', 18),
+        h('button', { type: 'button', className: 'grow link-btn', onclick: () => preview(f) }, h('span', { textContent: f.name }), h('small', { textContent: meta(f) + ' · On this device' })),
+        f.favorite ? h('span', { className: 'fav', title: 'Favorite' }, icon('star', 15)) : '', more(f)))))
+  }
+  async function remove(ids) {
+    if (!(await c.ask({ title: ids.length > 1 ? `Delete ${ids.length} files?` : 'Delete this file?', text: 'Files are removed from this browser. Chats that used them keep their text.', ok: 'Delete', danger: true }))) return
+    for (const id of ids) await files.remove(id)
+    view.selected.clear()
+    c.say(ids.length > 1 ? 'Files deleted' : 'File deleted')
+    load()
+  }
+  async function preview(f) {
+    const d = h('dialog', { className: 'dialog' })
+    d.style.width = 'min(720px, calc(100vw - 32px))'
+    const body = h('div', { className: 'preview' })
+    if (f.type.startsWith('image/')) {
+      const url = URL.createObjectURL(f.blob)
+      body.append(h('img', { src: url, alt: f.name }))
+      d.addEventListener('close', () => URL.revokeObjectURL(url))
+    } else if (f.size < 2e6) body.append(h('pre', { textContent: (await f.blob.text()).slice(0, 200000) }))
+    else body.append(h('p', { className: 'muted', textContent: 'This file is too large to preview. Download it to open it.' }))
+    body.append(h('dl', { className: 'kv' }, h('dt', { textContent: 'Type' }), h('dd', { textContent: f.type }), h('dt', { textContent: 'Size' }), h('dd', { textContent: size(f.size) }),
+      h('dt', { textContent: 'Added' }), h('dd', { textContent: new Date(f.added).toLocaleString() }), h('dt', { textContent: 'Source' }), h('dd', { textContent: f.source === 'chat' ? 'Chat attachment' : 'Uploaded' }),
+      h('dt', { textContent: 'Stored' }), h('dd', { textContent: 'On this device' })))
+    d.append(h('form', { method: 'dialog' }, h('h2', { textContent: f.name }), body,
+      h('div', { className: 'row end' }, button('Download', () => c.download(f.name, f.blob), 'btn'), h('button', { className: 'btn primary', textContent: 'Close' }))))
+    d.addEventListener('close', () => d.remove())
+    document.body.append(d)
+    d.showModal()
+  }
+  load()
+}
+
+// ---------- Projects: folders that group chats from any mode ----------
+function projects(root) {
+  const s = c.state.store
+  const folders = s.folders()
+  const add = button('New project', async () => {
+    const name = await c.ask({ title: 'New project', text: 'Projects keep related chats together.', input: 'Project name', ok: 'Create' })
+    if (name) c.go('#/project/' + s.addFolder(name).id)
+  }, 'btn small primary')
+  root.append(head('Group related chats from online, offline and OCADE Control.', add))
+  if (!folders.length) return root.append(empty('No projects yet', 'Create a project, then use Move to project on any chat.'))
+  const live = s.all().filter(x => !x.deletedAt)
+  root.append(rows(...folders.map(f => {
+    const n = live.filter(x => x.folder === f.id).length
+    return h('div', { className: 'clickable' }, icon('folder', 18), h('a', { className: 'grow', href: '#/project/' + f.id }, h('span', { textContent: f.name }), h('small', { textContent: `${n} chat${n === 1 ? '' : 's'}` })),
+      c.iconButton('more', 'Options for ' + f.name, e => c.openMenu(e.currentTarget, [
+        { text: 'Rename', icon: 'edit', run: async () => { const name = await c.ask({ title: 'Rename project', input: 'Name', value: f.name, ok: 'Save' }); if (name) { s.renameFolder(f.id, name); c.refresh() } } },
+        { text: 'Delete project', icon: 'trash', danger: true, run: async () => { if (await c.ask({ title: `Delete ${f.name}?`, text: 'Its chats are kept and move out of the project.', ok: 'Delete', danger: true })) { s.removeFolder(f.id); c.refresh() } } }
+      ]), { ariaHasPopup: 'menu' }))
+  })))
+}
+function project(root, id) {
+  const s = c.state.store
+  const f = s.folders().find(x => x.id === id)
+  if (!f) return root.append(empty('Project not found', 'It may have been deleted.', h('a', { className: 'btn small', href: '#/projects', textContent: 'All projects' })))
+  const convs = s.all().filter(x => x.folder === id && !x.deletedAt).sort((a, b) => b.updated - a.updated)
+  const start = mode => {
+    const conv = s.create(mode, { folder: id })
+    c.go(`#/${mode}/${conv.id}`)
+  }
+  root.append(head('', h('a', { className: 'btn small', href: '#/projects' }, icon('back', 15), 'Projects'), button('New online chat', () => start('online'), 'btn small primary'), button('New offline chat', () => start('offline'))))
+  root.append(convs.length ? rows(...convs.map(x => h('div', {}, icon(x.mode === 'control' ? 'control' : x.mode === 'offline' ? 'offline' : 'chat', 18),
+    h('a', { className: 'grow', href: `#/${x.mode}/${x.id}` }, h('span', { textContent: x.title }), h('small', { textContent: `${c.MODES[x.mode]} · ${date(x.updated)}${x.archived ? ' · Archived' : ''}` })),
+    c.iconButton('close', 'Remove from project', () => { s.update(x.id, { folder: null }); c.refresh() }))))
+    : empty('No chats in this project', 'Start one here, or use Move to project on an existing chat.'))
+}
+
+// ---------- Memory ----------
+function memoryPanel(root, page) {
+  const s = c.state.store
+  const draw = () => {
+    const m = s.memory()
+    const input = h('input', { placeholder: 'Add something to remember, e.g. "I prefer metric units"', maxLength: 300, ariaLabel: 'New memory' })
+    const add = h('form', { className: 'row', onsubmit: e => { e.preventDefault(); const text = input.value.trim(); if (!text) return; s.setMemory({ items: [...m.items, { id: crypto.randomUUID(), text, at: Date.now() }] }); draw() } },
+      input, h('button', { className: 'btn small primary', textContent: 'Add', disabled: !m.enabled }))
+    add.querySelector('input').style.flex = '1'
+    add.querySelector('input').style.width = 'auto'
+    root.replaceChildren(
+      page ? head('What OCADE remembers about you. It is stored in this browser for this account only.') : '',
+      section('', rows(
+        toggle('mem-on', 'Use memory', 'OCADE adds these notes to your chats so you do not repeat yourself.', m.enabled, v => { s.setMemory({ enabled: v }); draw() }),
+        toggle('mem-online', 'In online chats', 'Notes are sent with your messages to the online model.', m.online, v => s.setMemory({ online: v }), !m.enabled),
+        toggle('mem-offline', 'In offline chats', 'Notes stay on this device.', m.offline, v => s.setMemory({ offline: v }), !m.enabled))),
+      section(`Saved memories (${m.items.length})`, add,
+        m.items.length ? rows(...m.items.map(item => h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: item.text }), h('small', { textContent: date(item.at) })),
+          c.iconButton('edit', 'Edit memory', async () => { const text = await c.ask({ title: 'Edit memory', input: 'Memory', value: item.text, ok: 'Save' }); if (text) { s.setMemory({ items: m.items.map(i => (i.id === item.id ? { ...i, text } : i)) }); draw() } }),
+          c.iconButton('trash', 'Delete memory', () => { s.setMemory({ items: m.items.filter(i => i.id !== item.id) }); draw(); c.say('Memory deleted', { label: 'Undo', run: () => { s.setMemory({ items: m.items }); draw() } }) }))))
+          : empty('No memories yet', 'Add facts and preferences above.'),
+        m.items.length ? h('div', {}, button('Clear all memories', async () => { if (await c.ask({ title: 'Clear all memories?', text: 'This removes every saved memory for this account in this browser. It cannot be undone.', ok: 'Clear all', danger: true })) { s.setMemory({ items: [] }); draw() } }, 'btn small danger')) : ''))
+  }
+  draw()
+}
+
+// ---------- Connected devices ----------
+const tagged = (kind, node) => {
+  node.dataset.devices = kind
+  return node
+}
+function devicesPanel(root, page) {
+  const draw = () => {
+    const devices = c.state.devices
+    const blocked = new Set(c.state.store.settings().blocked)
+    const item = d => h('div', {}, icon(c.deviceIsPhone(d) ? 'phone' : 'control', 18),
+      h('div', { className: 'grow' }, h('span', { textContent: d.name }), h('small', {}, h('span', { className: 'dot' + (c.deviceOnline(d) ? ' on' : '') }), ` ${c.deviceOnline(d) ? 'Connected' : 'Not connected'} · ${d.platform}${d.last_seen ? ' · last seen ' + new Date(d.last_seen).toLocaleString() : ''}${blocked.has(d.id) ? ' · Control off' : ''}`)),
+      button('Remove', async () => {
+        if (!(await c.ask({ title: `Remove ${d.name}?`, text: 'It stops receiving tasks. To use it again, pair it with a new code.', ok: 'Remove', danger: true }))) return
+        const { error } = await c.sb.from('ocade_app_devices').delete().eq('id', d.id)
+        if (error) return c.say('Could not remove the device. Check your connection.')
+        await c.loadDevices()
+        draw()
+      }, 'btn small danger'))
+    const pcs = devices.filter(d => !c.deviceIsPhone(d))
+    const phones = devices.filter(d => c.deviceIsPhone(d))
+    root.replaceChildren(
+      page ? head('Computers and phones that OCADE Control can use.', button('Pair a device', c.pair, 'btn small primary', { disabled: !c.online() })) : h('div', {}, button('Pair a device', c.pair, 'btn small primary', { disabled: !c.online() })),
+      !c.online() ? h('p', { className: 'banner', textContent: 'You are offline. Device status updates when you reconnect.' }) : '',
+      tagged('pc', section('Computers', pcs.length ? rows(...pcs.map(item)) : empty('No computer paired', 'Install the OCADE Companion, then pair it with a code.'))),
+      tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone paired', 'Install the Android app, or set up an iPhone through a Mac.'))),
+      section('How to pair', h('ol', { className: 'steps' },
+        h('li', {}, 'Install the app: ', h('a', { href: '/download/windows', textContent: 'Windows' }), ', ', h('a', { href: '/download/macos', textContent: 'macOS' }), ' or ', h('a', { href: '/download/android', textContent: 'Android' }), '.'),
+        h('li', { textContent: 'Open it. It waits for a pairing code (on Android, turn it on in Settings → Accessibility first).' }),
+        h('li', { textContent: 'Select Pair a device here and type the code there.' }),
+        h('li', {}, 'iPhone: plug it into a Mac running the Companion once, turn on Developer Mode, then run ', h('code', { textContent: 'ocade-companion --iphone pair CODE' }), '.'))))
+  }
+  document.addEventListener('ocade:devices', draw)
+  const off = () => document.removeEventListener('ocade:devices', draw)
+  addEventListener('hashchange', off, { once: true })
+  draw()
+}
+
+// ---------- Apps and websites ----------
+let installPrompt
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault()
+  installPrompt = e
+})
+function appsPanel(root) {
+  const link = (glyph, title, detail, href, label) => h('div', {}, icon(glyph, 18), h('div', { className: 'grow' }, h('span', { textContent: title }), h('small', { textContent: detail })),
+    h('a', { className: 'btn small', href, textContent: label, target: href.startsWith('http') ? '_blank' : undefined, rel: 'noopener' }))
+  root.append(
+    head('OCADE on your other devices, and the places it is available.'),
+    section('Apps', rows(
+      link('control', 'OCADE Companion for Windows', 'Lets OCADE Control work on this PC. Waits in the system tray.', '/download/windows', 'Download'),
+      link('control', 'OCADE Companion for macOS', 'Lets OCADE Control work on this Mac and pair iPhones.', '/download/macos', 'Download'),
+      link('phone', 'OCADE for Android', 'Phone control through an accessibility service.', '/download/android', 'Download'),
+      h('div', {}, icon('apps', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Install this web app' }), h('small', { textContent: installPrompt ? 'Opens in its own window and works offline.' : 'Use your browser menu: Install app or Add to Home Screen.' })),
+        installPrompt ? button('Install', async () => { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; c.refresh() }) : ''))),
+    section('Websites', rows(
+      link('library', 'Documentation', 'Install, configure and extend OCADE.', '/docs/', 'Open'),
+      link('link', 'Command-line install', 'The OCADE agent for terminals, desktop and messaging apps.', '/docs/', 'Guide'),
+      link('link', 'ocade.in', 'The OCADE home page.', '/', 'Open'))))
+}
+
+// ---------- Settings ----------
+export const SECTIONS = [
+  { id: 'general', group: 'Preferences', title: 'General', draw: general },
+  { id: 'appearance', group: 'Preferences', title: 'Appearance', draw: appearance },
+  { id: 'personalization', group: 'Preferences', title: 'Personalization', draw: personalization },
+  { id: 'instructions', group: 'Preferences', title: 'Custom instructions', draw: instructions },
+  { id: 'accessibility', group: 'Preferences', title: 'Accessibility', draw: accessibility },
+  { id: 'language', group: 'Preferences', title: 'Language', draw: language },
+  { id: 'notifications', group: 'Preferences', title: 'Notifications', draw: notifications },
+  { id: 'shortcuts', group: 'Preferences', title: 'Keyboard shortcuts', draw: shortcuts },
+  { id: 'memory', group: 'Data and privacy', title: 'Memory', draw: el => memoryPanel(el, false) },
+  { id: 'privacy', group: 'Data and privacy', title: 'Privacy', draw: privacy },
+  { id: 'data', group: 'Data and privacy', title: 'Data controls', draw: data },
+  { id: 'security', group: 'Data and privacy', title: 'Security', draw: security },
+  { id: 'account', group: 'Account', title: 'Account', draw: account },
+  { id: 'profile', group: 'Account', title: 'Profile', draw: profile },
+  { id: 'usage', group: 'Account', title: 'Usage', draw: usage },
+  { id: 'subscription', group: 'Account', title: 'Subscription', draw: subscription },
+  { id: 'offline', group: 'Offline', title: 'Offline intelligence', draw: offlineSection },
+  { id: 'storage', group: 'Offline', title: 'Model storage', draw: storage },
+  { id: 'devices', group: 'Devices', title: 'Connected devices', draw: el => devicesPanel(el, false) },
+  { id: 'apps', group: 'Devices', title: 'Apps and websites', draw: appsPanel },
+  { id: 'control', group: 'Devices', title: 'OCADE Control permissions', draw: controlPermissions },
+  { id: 'help', group: 'Support', title: 'Help and support', draw: help },
+  { id: 'about', group: 'Support', title: 'About OCADE', draw: about }
+]
+function settings(root, id) {
+  const current = SECTIONS.find(s => s.id === id)
+  const wide = !matchMedia('(max-width: 900px)').matches
+  const shown = current || (wide ? SECTIONS[0] : null)
+  const nav = h('nav', { className: 'settings-nav', ariaLabel: 'Settings sections' })
+  let group
+  for (const s of SECTIONS) {
+    if (s.group !== group) nav.append(h('h2', { textContent: (group = s.group) }))
+    const a = h('a', { href: '#/settings/' + s.id, textContent: s.title })
+    if (s === shown) a.setAttribute('aria-current', 'page')
+    nav.append(a)
+  }
+  const body = h('div', { className: 'settings-body' })
+  if (shown) {
+    if (!wide) body.append(h('a', { className: 'btn small', href: '#/settings' }, icon('back', 15), 'All settings'))
+    body.append(h('h2', { textContent: shown.title }))
+    const inner = h('div', { className: 'settings-body' })
+    body.append(inner)
+    shown.draw(inner)
+  }
+  root.append(h('div', { className: 'settings' + (current ? ' detail' : '') }, nav, body))
+}
+const pref = (key, value) => {
+  setPref(key, value)
+  c.applyPrefs()
+}
+const account_ = () => c.state.store
+
+function general(root) {
+  const s = account_().settings()
+  const view = localStorage.getItem('ocade.view') || 'auto'
+  root.append(rows(
+    choose('g-mode', 'New chats open in', 'The mode New chat uses from outside a chat.', s.defaultMode, [['online', 'Online chat'], ['offline', 'Offline chat']], v => account_().setSetting('defaultMode', v)),
+    toggle('g-enter', 'Enter sends the message', 'Off: Enter adds a line and Ctrl+Enter sends.', prefs().enterSends, v => setPref('enterSends', v)),
+    toggle('g-title', 'Name chats automatically', 'From the first message. You can rename any chat.', s.autoTitle, v => account_().setSetting('autoTitle', v)),
+    choose('g-view', 'Layout', 'Automatic picks phone or computer from your device.', view, [['auto', 'Automatic'], ['phone', 'Phone'], ['pc', 'Computer']], v => {
+      if (v === 'auto') localStorage.removeItem('ocade.view')
+      else localStorage.setItem('ocade.view', v)
+      location.reload()
+    })))
+}
+const ACCENTS = [['#2563eb', 'Blue'], ['#0a0a0a', 'Black'], ['#71717a', 'Silver'], ['#0d9488', 'Teal'], ['#7c3aed', 'Violet'], ['#dc2626', 'Red'], ['#ea580c', 'Orange'], ['#16a34a', 'Green']]
+function appearance(root) {
+  const p = prefs()
+  const swatches = h('div', { className: 'swatches', role: 'radiogroup', ariaLabel: 'Accent colour' })
+  const drawSwatches = () => swatches.replaceChildren(...ACCENTS.map(([hex, name]) => {
+    const b = h('button', { type: 'button', className: 'swatch', role: 'radio', ariaLabel: name, title: name, ariaChecked: String(prefs().accent === hex), onclick: () => { pref('accent', hex); drawSwatches() } })
+    b.style.background = hex
+    return b
+  }), h('input', { type: 'color', value: prefs().accent, ariaLabel: 'Custom accent colour', title: 'Custom colour', onchange: e => { pref('accent', e.target.value); drawSwatches() } }))
+  drawSwatches()
+  root.append(rows(
+    choose('a-theme', 'Theme', 'System follows your device setting.', p.theme, [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], v => pref('theme', v)),
+    h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: 'Accent colour' }), h('small', { textContent: 'Used for primary buttons and selections.' })), swatches),
+    choose('a-font', 'Text size', '', p.fontSize, [['s', 'Small'], ['m', 'Default'], ['l', 'Large']], v => pref('fontSize', v)),
+    choose('a-density', 'Density', 'Compact fits more on screen.', p.density, [['comfortable', 'Comfortable'], ['compact', 'Compact']], v => pref('density', v))),
+    h('div', {}, button('Reset appearance', () => { for (const k of ['theme', 'accent', 'fontSize', 'density']) setPref(k, PREF_DEFAULTS[k]); c.applyPrefs(); c.refresh() })))
+}
+function personalization(root) {
+  const s = account_().settings()
+  const name = h('input', { id: 'p-name', value: s.name, maxLength: 60, placeholder: 'Your name', onchange: () => { account_().setSetting('name', name.value.trim()); c.useAccount(c.state.account) } })
+  root.append(rows(
+    h('div', { className: 'stack' }, h('label', { htmlFor: 'p-name', textContent: 'What should OCADE call you?' }), name),
+    choose('p-tone', 'Response length', 'Applies to online and offline chats.', s.tone, [['default', 'Default'], ['concise', 'Concise'], ['detailed', 'Detailed']], v => account_().setSetting('tone', v))),
+    h('p', { className: 'muted', textContent: 'Personalization is part of your custom instructions and is sent with online chats while instructions are on.' }))
+}
+function instructions(root) {
+  const s = account_().settings()
+  const field = (id, label, hint, key) => {
+    const area = h('textarea', { id, rows: 4, maxLength: 1500, value: s[key], placeholder: hint, onchange: () => { account_().setSetting(key, area.value.trim()); c.say('Saved') } })
+    return h('div', { className: 'stack' }, h('label', { htmlFor: id, textContent: label }), area)
+  }
+  root.append(rows(
+    toggle('i-on', 'Use custom instructions', 'Applies to new messages in online and offline chats.', s.instructionsOn, v => account_().setSetting('instructionsOn', v)),
+    field('i-about', 'What should OCADE know about you?', 'e.g. I run a small bakery in Pune and work mostly on my phone.', 'about'),
+    field('i-style', 'How should OCADE respond?', 'e.g. Use plain words, short paragraphs and bullet points for steps.', 'style')))
+}
+function accessibility(root) {
+  const p = prefs()
+  root.append(rows(
+    choose('x-motion', 'Reduce motion', 'System follows your device setting.', p.reduceMotion, [['system', 'System'], ['reduce', 'Reduce'], ['full', 'Allow animations']], v => pref('reduceMotion', v)),
+    toggle('x-contrast', 'Higher contrast', 'Stronger borders and text.', p.contrast, v => pref('contrast', v)),
+    toggle('x-underline', 'Underline links', '', p.underlineLinks, v => pref('underlineLinks', v)),
+    choose('x-font', 'Text size', '', p.fontSize, [['s', 'Small'], ['m', 'Default'], ['l', 'Large']], v => pref('fontSize', v))),
+    h('p', { className: 'muted', textContent: 'Every action works from the keyboard. Press ? to see shortcuts.' }))
+}
+const LANGS = ['auto', 'English', 'Hindi', 'Bengali', 'Tamil', 'Telugu', 'Marathi', 'Urdu', 'Spanish', 'French', 'German', 'Portuguese', 'Arabic', 'Chinese', 'Japanese']
+function language(root) {
+  const s = account_().settings()
+  root.append(rows(
+    h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: 'Interface language' }), h('small', { textContent: 'English. More languages are planned.' }))),
+    choose('l-reply', 'Reply language', 'Automatic replies in the language you write in.', s.replyLanguage, LANGS.map(l => [l, l === 'auto' ? 'Automatic' : l]), v => account_().setSetting('replyLanguage', v))))
+}
+function notifications(root) {
+  const supported = 'Notification' in globalThis
+  const state = supported ? Notification.permission : 'unsupported'
+  root.append(rows(toggle('n-task', 'When an OCADE Control task finishes', supported ? state === 'denied' ? 'Blocked in your browser settings for ocade.in.' : 'Only while OCADE is open in another tab.' : 'This browser does not support notifications.',
+    prefs().notify && state === 'granted', async v => {
+      if (v && Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') {
+        c.say('Notifications are blocked. Allow them for ocade.in in your browser settings.')
+        return c.refresh()
+      }
+      setPref('notify', v)
+    }, !supported || state === 'denied')))
+}
+const SHORTCUTS = [['Search chats and commands', ['Ctrl', 'K']], ['New chat', ['Ctrl', 'Shift', 'O']], ['Show or hide the sidebar', ['Ctrl', 'Shift', 'S']], ['Attach files', ['Ctrl', 'U']],
+  ['Send message', ['Enter']], ['New line', ['Shift', 'Enter']], ['Edit your last message', ['↑']], ['Stop generating', ['Esc']], ['Focus the message box', ['Shift', 'Esc']],
+  ['Copy the last reply', ['Ctrl', 'Shift', ';']], ['Delete this chat', ['Ctrl', 'Shift', 'Backspace']], ['Show shortcuts', ['?']]]
+function shortcuts(root) {
+  root.append(h('div', { className: 'shortcuts' }, ...SHORTCUTS.flatMap(([label, keys]) => [h('span', { textContent: label }), h('span', {}, ...keys.map(k => h('kbd', { textContent: k })))])),
+    h('p', { className: 'muted', textContent: 'On a Mac, use ⌘ instead of Ctrl.' }))
+}
+function privacy(root) {
+  const s = account_().settings()
+  root.append(
+    section('Where your data goes', rows(
+      line('Offline chats, files and memory', 'Stay in this browser. Offline chat never sends anything over the internet.'),
+      line('Online chats', 'Your messages, including memory and instructions when they are on, go to OCADE\'s online model (Google Gemini through Supabase) to get an answer. The history stays in this browser.'),
+      line('OCADE Control', 'Tasks and their steps are stored in your OCADE account so your devices can run them.'))),
+    section('Controls', rows(
+      toggle('pv-mem', 'Send memory with online chats', 'Off keeps memory for offline chats only.', account_().memory().online, v => account_().setMemory({ online: v })),
+      toggle('pv-ins', 'Send custom instructions', 'Applies to online and offline chats.', s.instructionsOn, v => account_().setSetting('instructionsOn', v)))),
+    h('p', {}, h('a', { href: '/privacy', target: '_blank', textContent: 'Read the privacy notice' })))
+}
+function data(root) {
+  const s = account_()
+  const exportAll = button('Export', async () => {
+    const all = { exported: new Date().toISOString(), account: c.state.account.email, conversations: s.all().filter(x => !x.deletedAt), projects: s.folders(), memory: s.memory(), settings: s.settings() }
+    c.download('ocade-export.json', new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' }))
+  })
+  const archived = s.all().filter(x => x.archived && !x.deletedAt)
+  const deleted = s.all().filter(x => x.deletedAt).sort((a, b) => b.deletedAt - a.deletedAt)
+  root.append(
+    rows(line('Export your data', 'Download chats, projects, memory and settings as JSON.', exportAll)),
+    section(`Archived chats (${archived.length})`, archived.length ? rows(...archived.map(x => h('div', {}, h('a', { className: 'grow', href: `#/${x.mode}/${x.id}` }, h('span', { textContent: x.title }), h('small', { textContent: c.MODES[x.mode] })),
+      button('Unarchive', () => { s.update(x.id, { archived: false }); c.refresh() })))) : h('p', { className: 'muted', textContent: 'No archived chats.' })),
+    section(`Recently deleted (${deleted.length})`, h('p', { className: 'muted', textContent: 'Deleted chats are kept for 30 days, then removed for good.' }),
+      deleted.length ? rows(...deleted.map(x => h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: x.title }), h('small', { textContent: `${c.MODES[x.mode]} · deleted ${date(x.deletedAt)}` })),
+        button('Restore', () => { s.restore(x.id); c.refresh(); c.say('Chat restored') }),
+        button('Delete now', async () => { if (await c.ask({ title: 'Delete permanently?', text: 'This chat cannot be recovered.', ok: 'Delete', danger: true })) { s.purge(x.id); c.refresh() } }, 'btn small danger')))) : ''),
+    section('Danger zone', rows(
+      line('Delete all chats', 'Moves every chat in all three modes to Recently deleted.', button('Delete all', async () => {
+        if (!(await c.ask({ title: 'Delete all chats?', text: 'You can restore them from Recently deleted for 30 days.', ok: 'Delete all', danger: true }))) return
+        for (const x of s.all()) if (!x.deletedAt) x.deletedAt = Date.now()
+        s.save()
+        c.refresh()
+      }, 'btn small danger')),
+      line('Remove all data from this browser', 'Chats, files, memory and settings for this account. Your OCADE account and devices are not affected.', button('Remove', async () => {
+        if (!(await c.ask({ title: 'Remove everything from this browser?', text: 'This cannot be undone. Export first if you want a copy.', ok: 'Remove everything', danger: true }))) return
+        await s.wipe()
+        location.reload()
+      }, 'btn small danger')))))
+}
+function security(root) {
+  const signedIn = Boolean(c.state.session)
+  root.append(rows(
+    line('Signed in as', c.state.account.email + (signedIn ? '' : ' (offline: not verified until you reconnect)')),
+    line('Sign-in method', 'Google or a one-time email code. OCADE never stores a password.'),
+    line('Sign out on every device', 'Ends all your OCADE sessions, including other browsers.', button('Sign out everywhere', async () => {
+      if (!(await c.ask({ title: 'Sign out everywhere?', text: 'You will need to sign in again on each device.', ok: 'Sign out everywhere', danger: true }))) return
+      await c.sb.auth.signOut({ scope: 'global' }).catch(() => {})
+      location.href = '/'
+    }, 'btn small danger', { disabled: !signedIn || !c.online() })),
+    line('Paired devices', `${c.state.devices.length} device${c.state.devices.length === 1 ? '' : 's'} can run tasks for you.`, h('a', { className: 'btn small', href: '#/settings/devices', textContent: 'Review' })),
+    c.state.staff ? line('Staff dashboard', 'Administration for staff and the owner.', h('a', { className: 'btn small', href: '/admin', textContent: 'Open' })) : ''))
+}
+function account(root) {
+  const known = c.knownAccounts()
+  root.append(
+    rows(line('Email', c.state.account.email), line('Status', c.state.session ? 'Signed in' : 'Offline: using this browser\'s saved data'),
+      line('Sign out', 'You can keep or remove this account\'s data in this browser.', button('Sign out', c.signOut, 'btn small', { disabled: !c.state.session }))),
+    section('Accounts in this browser', h('p', { className: 'muted', textContent: 'Each account keeps its own chats, files and memory. Offline, you can open any of them here.' }),
+      rows(...known.map(a => h('div', {}, h('span', { className: 'avatar', textContent: a.email[0].toUpperCase() }), h('div', { className: 'grow' }, h('span', { textContent: a.email }), h('small', { textContent: a.id === c.state.account.id ? 'In use' : 'Saved' })),
+        a.id !== c.state.account.id && !c.state.session ? button('Use offline', () => c.useAccount(a)) : '',
+        a.id !== c.state.account.id ? button('Forget', async () => {
+          if (!(await c.ask({ title: `Forget ${a.email}?`, text: 'Removes its chats, files and memory from this browser.', ok: 'Forget', danger: true }))) return
+          await c.forget(a.id)
+          c.refresh()
+        }, 'btn small danger') : '')))))
+}
+function profile(root) {
+  const s = account_().settings()
+  root.append(h('div', { className: 'row' }, h('span', { className: 'avatar', textContent: (s.name || c.state.account.email)[0].toUpperCase() }), h('div', {}, h('strong', { textContent: s.name || 'No display name' }), h('p', { className: 'muted', textContent: c.state.account.email }))))
+  personalization(root)
+}
+async function usage(root) {
+  const box = h('div', { className: 'skeleton' })
+  root.append(box)
+  await c.refreshUsage()
+  const used = c.state.usage
+  const meter = h('div', { className: 'meter', role: 'progressbar', ariaValueMin: 0, ariaValueMax: c.LIMIT, ariaValueNow: used ?? 0, ariaLabel: 'Online messages used today' }, h('div'))
+  meter.firstChild.style.width = Math.min(100, ((used ?? 0) / c.LIMIT) * 100) + '%'
+  const convs = c.state.store.all().filter(x => !x.deletedAt)
+  box.replaceWith(rows(
+    h('div', { className: 'stack' }, h('div', { className: 'row' }, h('span', { className: 'grow', textContent: 'Online messages today' }), h('strong', { textContent: used == null ? 'Unavailable offline' : `${used} of ${c.LIMIT}` })), meter,
+      h('small', { className: 'muted', textContent: 'Resets at midnight UTC. OCADE Control steps count too. Offline chat has no limit.' })),
+    line('Chats in this browser', `${convs.filter(x => x.mode === 'online').length} online · ${convs.filter(x => x.mode === 'offline').length} offline · ${convs.filter(x => x.mode === 'control').length} Control`)))
+}
+function subscription(root) {
+  root.append(rows(line('Current plan', `Free. Online chat and OCADE Control share ${c.LIMIT} model calls a day; offline chat is unlimited.`),
+    line('Paid plans', 'Not available in the web app yet. Nothing is charged.')))
+}
+async function offlineSection(root) {
+  const draw = async () => {
+    const ready = await c.offline.isReady()
+    const reason = ready ? '' : await c.offline.unsupportedReason()
+    const m = c.offline.metrics
+    const installing = c.state.installing
+    root.replaceChildren(rows(
+      line('Status', ready ? 'Installed. Offline chat works without internet.' : installing ? 'Downloading…' : reason || 'Not installed.',
+        h('span', { className: 'pill ' + (ready ? 'ok' : installing ? 'run' : ''), textContent: ready ? 'Ready' : installing ? 'Downloading' : 'Not set up' })),
+      line('Model', 'LFM2.5-VL 450M (text and images), about 363 MB.'),
+      line('Runtime', ready ? m.engine ? `Running on ${m.engine === 'gpu' ? 'the graphics processor (WebGPU)' : 'the processor (WebAssembly)'}${m.tokensPerSec ? `, ${m.tokensPerSec.toFixed(1)} tokens per second` : ''}.` : 'Loads the first time you send an offline message.' : '—'),
+      installing ? h('div', { className: 'stack' }, h('span', { textContent: 'Downloading' }), h('div', { className: 'meter' }, h('div')), button('Pause download', () => installing.abort())) : '',
+      h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: ready ? 'Remove the model' : 'Install' }), h('small', { textContent: ready ? 'Frees about 363 MB. Your offline chats are kept.' : 'Requires internet once. Interrupted downloads resume.' })),
+        ready ? button('Remove', async () => { if (await c.removeOffline()) draw() }, 'btn small danger') : button('Download', () => c.setupOffline(), 'btn small primary', { disabled: Boolean(installing || reason) || !c.online() || !c.state.session })),
+      ready ? line('Repair', 'If offline answers fail, download the model again.', button('Repair', async () => { if (await c.removeOffline()) c.setupOffline() }, 'btn small', { disabled: !c.online() })) : ''))
+  }
+  const onProgress = e => {
+    const bar = root.querySelector('.meter > div')
+    if (bar && e.detail) bar.style.width = e.detail.pct + '%'
+    else draw()
+  }
+  document.addEventListener('ocade:offline-progress', onProgress)
+  addEventListener('hashchange', () => document.removeEventListener('ocade:offline-progress', onProgress), { once: true })
+  await draw()
+}
+async function storage(root) {
+  const est = (await navigator.storage?.estimate?.()) ?? {}
+  const persisted = (await navigator.storage?.persisted?.()) ?? false
+  const model = (await c.offline.installedFiles()) || []
+  const userFiles = await files.list(c.state.account.id).catch(() => [])
+  const meter = h('div', { className: 'meter' }, h('div'))
+  meter.firstChild.style.width = est.quota ? Math.min(100, (est.usage / est.quota) * 100) + '%' : '0'
+  root.append(rows(
+    h('div', { className: 'stack' }, h('div', { className: 'row' }, h('span', { className: 'grow', textContent: 'Browser storage used by ocade.in' }), h('strong', { textContent: est.quota ? `${size(est.usage)} of ${size(est.quota)}` : 'Unknown' })), meter),
+    line('Offline model', model.length ? model.map(f => `${f.name} (${size(f.size)})`).join(', ') : 'Not installed'),
+    line('Your files', `${userFiles.length} file${userFiles.length === 1 ? '' : 's'}, ${size(userFiles.reduce((n, f) => n + f.size, 0))}`, h('a', { className: 'btn small', href: '#/files', textContent: 'Manage' })),
+    line('Keep storage', persisted ? 'The browser will not clear OCADE\'s data on its own.' : 'The browser may clear offline data when the device is low on space.',
+      persisted ? '' : button('Keep', async () => { c.say((await navigator.storage.persist?.()) ? 'Storage will be kept.' : 'The browser declined. Installing the web app usually helps.'); c.refresh() }))))
+}
+function controlPermissions(root) {
+  const s = account_().settings()
+  const blocked = new Set(s.blocked)
+  root.append(
+    rows(
+      toggle('cp-phone', 'Ask before sending a task to a phone', 'Phones are tapped and typed on directly.', s.confirmPhone, v => account_().setSetting('confirmPhone', v)),
+      line('Purchases and messages', 'OCADE never buys, pays, sends messages or deletes unless your task says so.'),
+      line('Stopping', 'Stop or Take over ends a task right away. Closing the Companion also stops it.')),
+    section('Devices OCADE Control may use', c.state.devices.length ? rows(...c.state.devices.map(d => toggle('cp-' + d.id, d.name, d.platform, !blocked.has(d.id), v => {
+      const next = new Set(account_().settings().blocked)
+      v ? next.delete(d.id) : next.add(d.id)
+      account_().setSetting('blocked', [...next])
+    }))) : empty('No devices paired', 'Pair a computer or phone to control it.', button('Pair a device', c.pair, 'btn small primary'))))
+}
+function help(root) {
+  root.append(rows(
+    line('Documentation', 'Guides for every OCADE feature.', h('a', { className: 'btn small', href: '/docs/', target: '_blank', textContent: 'Open' })),
+    line('Keyboard shortcuts', '', h('a', { className: 'btn small', href: '#/settings/shortcuts', textContent: 'View' })),
+    line('Report a problem', 'Describe what happened and what you expected.', h('a', { className: 'btn small', href: 'https://github.com/CARCC-OCADE/OCADE-AGI/issues', target: '_blank', rel: 'noopener', textContent: 'Open an issue' })),
+    line('Security issues', 'Report privately, never in a public issue.', h('a', { className: 'btn small', href: 'mailto:security@carcc.com', textContent: 'Email' }))))
+}
+async function about(root) {
+  const version = await fetch('/investor-assets/release.txt').then(r => (r.ok ? r.text() : '')).catch(() => '')
+  root.append(rows(
+    line('OCADE', 'A personal AI agent by CARCC: online and offline chat, and control of your computers and phones.'),
+    line('Version', version ? version.slice(0, 12) : 'Unknown'),
+    line('Privacy notice', '', h('a', { className: 'btn small', href: '/privacy', target: '_blank', textContent: 'Read' })),
+    line('Open-source licences', 'The offline engine is llama.cpp through wllama (MIT).')))
+}
