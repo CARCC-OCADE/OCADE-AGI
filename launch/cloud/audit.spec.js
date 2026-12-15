@@ -168,11 +168,12 @@ test('app signed in: every tab and its edge cases', async ({ page, context }, in
   quiet = true // the failures below are made on purpose
   for (const [label, fail] of [['server error', r => r.fulfill({ status: 500, body: '{}' })], ['dropped connection', r => r.abort('connectionreset')]]) {
     await page.route(/functions\/v1\/ocade-app\/chat/, fail)
+    await page.locator('#notice').evaluate(n => (n.textContent = ''))
     await page.locator('#prompt').fill('chaos ' + label)
     await page.locator('#prompt').press('Enter')
-    await expect(page.locator('#notice')).not.toBeEmpty({ timeout: 15000 }).catch(() => note('chat ' + label, 'no message shown'))
-    if ((await page.locator('#prompt').inputValue()) !== 'chaos ' + label) note('chat ' + label, 'the question was lost')
-    if (await page.locator('#messages .msg.pending').count()) note('chat ' + label, '"Thinking…" left on screen')
+    await expect(page.locator('#messages .msg.pending')).toHaveCount(0, { timeout: 30000 }).catch(() => note('chat ' + label, '"Thinking…" left on screen'))
+    await expect(page.locator('#notice')).not.toBeEmpty({ timeout: 5000 }).catch(() => note('chat ' + label, 'no message shown'))
+    await expect(page.locator('#prompt')).toHaveValue('chaos ' + label, { timeout: 5000 }).catch(() => note('chat ' + label, 'the question was lost'))
     await page.unroute(/functions\/v1\/ocade-app\/chat/)
     await page.locator('#prompt').fill('')
   }
