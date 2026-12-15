@@ -1,6 +1,6 @@
 // The whole site, click by click, on a real runner against the live https://ocade.in: public pages and
-// downloads, sign-in, online chat, pairing this runner's own OCADE Companion, PC control and Remote PC tasks
-// carried out on this machine, phone setup, view switching, device removal and sign-out.
+// downloads, sign-in, online chat, pairing this runner's own OCADE Companion, OCADE Control tasks carried out
+// on this machine from the computer and the phone layout, phone setup, device removal and sign-out.
 import { test, expect } from '@playwright/test'
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
@@ -32,109 +32,132 @@ test('public pages and downloads', async ({ page, request }) => {
   await expect(page.locator('#email')).toBeVisible()
 })
 
-async function tab(page, name) {
-  await page.locator(`[data-tab=${name}]`).click()
-  await expect(page.locator('#' + name)).toBeVisible()
+// A sign-in link is honoured only in the browser that asked for it within the hour (app.js start()); this
+// runner is the one that asked, through ci-session, so it marks the request the way the email form does.
+async function signIn(page, account) {
+  const link = await signInLink(account)
+  await page.goto('/app')
+  await page.evaluate(() => localStorage.setItem('ocade.pendingOtp', String(Date.now())))
+  await page.goto(link)
 }
 
-async function sendTask(page, panel, goal) {
-  const form = page.locator(`#${panel} .task-form`)
-  await expect(form.locator('select option')).toHaveCount(1, { timeout: 60000 })
-  await form.locator('textarea').fill(goal)
-  await form.locator('button').click()
-  await expect(page.locator('#notice')).toContainText('Task sent')
-  const task = page.locator(`#${panel} [data-tasks] li.task`).first()
-  await expect(task).toContainText(goal.slice(0, 40))
-  await expect(task.locator('.badge')).toHaveText(/Done|Failed/, { timeout: 8 * 60 * 1000 })
-  await expect(task.locator('.badge')).toHaveText('Done')
+// The sidebar link for a view; on a narrow screen the sidebar is a drawer behind 'Open sidebar'.
+async function go(page, name) {
+  const open = page.getByRole('button', { name: 'Open sidebar' })
+  if (await open.isVisible()) await open.click()
+  await page.locator(`[data-nav=${name}]`).click()
+  await expect(page).toHaveURL(new RegExp(`#/${name}`))
 }
 
-test('signed in: chat, pair this computer, PC control, Remote PC, phone setup, views, sign-out', async ({ page }) => {
+// OCADE Control: choose the device, describe the task, press Enter, and wait for the task card to finish.
+async function sendTask(page, deviceName, goal) {
+  await go(page, 'control')
+  const option = page.locator('#device option', { hasText: deviceName })
+  await expect(option).toHaveCount(1, { timeout: 60000 })
+  await page.locator('#device').selectOption(await option.getAttribute('value'))
+  await page.locator('#prompt').fill(goal)
+  await page.locator('#prompt').press('Enter')
+  await expect(page.locator('#messages .msg.user').last()).toContainText(goal.slice(0, 40))
+  const pill = page.locator('#messages .task').last().locator('.pill')
+  await expect(pill).toHaveText(/Done|Failed|Stopped/, { timeout: 8 * 60 * 1000 })
+  await expect(pill).toHaveText('Done')
+}
+
+async function removeAll(page, scope) {
+  const remove = scope.getByRole('button', { name: 'Remove' })
+  while (await remove.count()) {
+    const before = await remove.count()
+    await remove.first().click()
+    await page.locator('#ask-dialog').getByRole('button', { name: 'Remove' }).click()
+    await expect(remove).toHaveCount(before - 1, { timeout: 20000 })
+  }
+}
+
+test('signed in: chat, pair this computer, OCADE Control, phone layout and setup, sign-out', async ({ page }) => {
   page.on('dialog', dialog => dialog.accept())
-  await page.goto(await signInLink(BASE))
+  await signIn(page, BASE)
   await expect(page.locator('#app')).toBeVisible({ timeout: 60000 })
   const setup = page.locator('#setup-dialog')
-  if (await setup.isVisible({ timeout: 10000 }).catch(() => false)) await setup.getByText('Not now').click()
+  if (await setup.isVisible({ timeout: 10000 }).catch(() => false)) await setup.getByRole('button', { name: 'Not now' }).click()
   await expect(setup).toBeHidden()
 
   // Online chat, a fresh conversation, then New chat clears it.
-  await tab(page, 'chat')
+  await go(page, 'online')
   await page.locator('#new-chat').click()
   await page.locator('#prompt').fill('Reply with exactly one word: pong')
   await page.locator('#prompt').press('Enter')
-  const reply = page.locator('#messages .msg.assistant:not(.pending)')
+  const reply = page.locator('#messages .msg.assistant')
   await expect(reply).toHaveCount(1, { timeout: 120000 })
-  await expect(reply.locator('p')).toContainText(/pong/i)
+  await expect(reply.locator('.typing')).toHaveCount(0, { timeout: 120000 })
+  await expect(reply).not.toHaveClass(/error/)
+  await expect(reply.locator('.body')).toContainText(/pong/i)
   await page.locator('#new-chat').click()
   await expect(page.locator('#messages .msg')).toHaveCount(0)
 
-  // Computers: clear devices left by an earlier run, then pair this runner's Companion with a fresh code.
-  await tab(page, 'computers')
-  const pcs = page.locator('#computers [data-devices=pc]')
-  while (await pcs.getByRole('button', { name: 'Remove' }).count()) {
-    const before = await pcs.getByRole('button', { name: 'Remove' }).count()
-    await pcs.getByRole('button', { name: 'Remove' }).first().click()
-    await expect(pcs.getByRole('button', { name: 'Remove' })).toHaveCount(before - 1, { timeout: 20000 })
-  }
-  await expect(pcs).toContainText('No computer paired yet.')
-  await page.locator('#computers [data-pair]').click()
+  // Devices: clear computers left by an earlier run, then pair this runner's Companion with a fresh code.
+  await go(page, 'devices')
+  const pcs = page.locator('[data-devices=pc]')
+  await removeAll(page, pcs)
+  await expect(pcs).toContainText('No computer paired')
+  await page.getByRole('button', { name: 'Pair a device' }).click()
   await expect(page.locator('#pair-dialog')).toBeVisible()
   const code = (await page.locator('#pair-code').textContent()).trim()
   expect(code).toMatch(/^\w{6,}$/)
   const paired = spawnSync(...companion(['pair', code]), { encoding: 'utf8', timeout: 60000 })
   expect(paired.stdout + paired.stderr).toContain('paired')
-  await page.locator('#pair-dialog button').click()
+  await page.locator('#pair-dialog').getByRole('button', { name: 'Done' }).click()
   await expect(page.locator('#pair-dialog')).toBeHidden()
-  await expect(pcs.locator('li strong')).toHaveCount(1, { timeout: 30000 })
+  await expect(pcs.getByRole('button', { name: 'Remove' })).toHaveCount(1, { timeout: 30000 })
+  const pcName = (await pcs.locator('.rows .grow > span').first().textContent()).trim()
 
   const serve = spawn(...companion(['serve']), { stdio: 'inherit' })
   try {
-    await expect(pcs).toContainText('online', { timeout: 60000 })
+    // Case-sensitive: "Not connected" does not match.
+    await expect(pcs).toContainText('Connected', { timeout: 60000 })
 
-    // PC control: the task runs on this machine and its file appears in the Companion's workspace.
-    await tab(page, 'tasks')
-    await sendTask(page, 'tasks', 'Write a file named site-pc.txt containing the text hello from ocade.in, then finish.')
+    // OCADE Control: the task runs on this machine and its file appears in the Companion's workspace.
+    await sendTask(page, pcName, 'Write a file named site-pc.txt containing the text hello from ocade.in, then finish.')
     expect(readFileSync(join(WORKSPACE, 'site-pc.txt'), 'utf8')).toMatch(/hello from ocade\.in/i)
 
-    // Phone view: the phone menu, Remote PC driving the same computer, and phone setup.
-    await tab(page, 'settings')
-    await page.locator('[name=view][value=phone]').click({ noWaitAfter: true })
+    // Phone layout: the same OCADE Control drives the same computer, and a phone can be set up.
+    await page.goto('/app#/settings/general')
+    await page.locator('#g-view').selectOption('phone')
     await expect(page.locator('body')).toHaveAttribute('data-device', 'phone', { timeout: 30000 })
-    for (const name of ['chat', 'offline', 'remote', 'phone', 'settings'])
-      await expect(page.locator(`[data-tab=${name}]`)).toBeVisible()
-    for (const name of ['computers', 'tasks']) await expect(page.locator(`[data-tab=${name}]`)).toBeHidden()
+    await expect(page.locator('#app')).toBeVisible({ timeout: 60000 })
+    for (const name of ['online', 'offline', 'control', 'devices', 'settings']) await expect(page.locator(`[data-nav=${name}]`)).toHaveCount(1)
 
-    await tab(page, 'remote')
-    await sendTask(page, 'remote', 'Write a file named site-remote.txt containing the text remote from my phone, then finish.')
+    await sendTask(page, pcName, 'Write a file named site-remote.txt containing the text remote from my phone, then finish.')
     expect(existsSync(join(WORKSPACE, 'site-remote.txt'))).toBe(true)
 
-    await tab(page, 'phone')
-    await page.locator('#phone summary', { hasText: 'Set up a phone' }).click()
-    await expect(page.locator('#phone a[href="/download/android"]')).toBeVisible()
-    await page.locator('#phone [data-pair]').click()
+    await go(page, 'devices')
+    await expect(page.locator('#page a[href="/download/android"]')).toBeVisible()
+    await page.getByRole('button', { name: 'Pair a device' }).click()
     await expect(page.locator('#pair-code')).toHaveText(/^\w{6,}$/)
-    await page.locator('#pair-dialog button').click()
+    await page.locator('#pair-dialog').getByRole('button', { name: 'Done' }).click()
     // Account 1 is shared with the Android and iPhone jobs, so it may already list their phones.
-    const phones = page.locator('#phone [data-devices=phone] li strong')
-    if (await phones.count()) await expect(page.locator('#phone .task-form button')).toBeEnabled()
-    else {
-      await expect(page.locator('#phone [data-devices=phone]')).toContainText('No phone connected yet.')
-      await expect(page.locator('#phone .task-form button')).toBeDisabled()
-    }
+    const phones = page.locator('[data-devices=phone]')
+    const phoneNames = await phones.locator('.rows .grow > span').allTextContents()
+    if (phoneNames.length) {
+      await go(page, 'control')
+      await expect(page.locator('#device option', { hasText: phoneNames[0].trim() })).toHaveCount(1)
+    } else await expect(phones).toContainText('No phone paired')
 
-    await tab(page, 'settings')
-    await page.locator('[name=view][value=auto]').click({ noWaitAfter: true })
-    await expect(page.locator('[data-tab=computers]')).toBeVisible({ timeout: 30000 })
+    await page.goto('/app#/settings/general')
+    await page.locator('#g-view').selectOption('auto')
+    await expect(page.locator('body')).toHaveAttribute('data-device', 'pc', { timeout: 30000 })
+    await expect(page.locator('[data-nav=control]')).toBeVisible({ timeout: 30000 })
   } finally {
     serve.kill()
   }
 
-  // Remove the computer, then sign out.
-  await tab(page, 'computers')
-  await pcs.getByRole('button', { name: 'Remove' }).click()
-  await expect(pcs).toContainText('No computer paired yet.', { timeout: 20000 })
-  await tab(page, 'settings')
-  await expect(page.locator('#accounts li')).not.toHaveCount(0)
-  await page.locator('#sign-out').click()
+  // Remove the computer, check the account list, then sign out.
+  await go(page, 'devices')
+  await removeAll(page, pcs)
+  await expect(pcs).toContainText('No computer paired', { timeout: 20000 })
+  await page.goto('/app#/settings/account')
+  await expect(page.locator('#page').getByText('In use')).toBeVisible()
+  await page.locator('#profile').click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await page.locator('#ask-dialog').getByRole('button', { name: 'Sign out and remove data' }).click()
   await expect(page).toHaveURL(/ocade\.in\/$/)
 })
