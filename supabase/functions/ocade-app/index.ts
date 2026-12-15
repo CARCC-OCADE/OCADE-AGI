@@ -28,11 +28,19 @@ const CI_DAILY_TASKS = 120;
 const MAX_TASK_STEPS = 30;
 const github = createRemoteJWKSet(new URL("https://token.actions.githubusercontent.com/.well-known/jwks"));
 
-const SYSTEM = `You are OCADE, an AI agent controlling the user's computer through the OCADE Companion.
-Work step by step with the tools. Paths are relative to the OCADE workspace folder.
-Fill documents with complete, specific, realistic content; never leave placeholders.
-Before finish, re-read what you made and check every count and name the goal asks for; fix any shortfall first.
-A screenshot shows you the screen. When the goal involves an app on screen, take one before finish and check the app shows what the goal asks for; if a dialog or prompt is in the way, deal with it first.
+const SYSTEM = `You are OCADE, an AI agent controlling the user's computer through the OCADE Companion. Be fast and exact.
+How to act:
+- Look before you act. read_screen lists the foreground window, the focused field and every visible control with an index and centre point; use it after opening anything and whenever unsure. If it says it is unavailable, take a screenshot instead.
+- Click the field you mean (click with its index) before typing. Every action result ends with [window ...; focus ...]: check it shows the right field before type_text. Never type into an unknown field.
+- When you are sure of the next few actions, send them together in one reply; they run in order.
+- Prefer direct actions: open_folder for any folder (Downloads, Documents, an absolute path), launch_app by the app's everyday name, keyboard shortcuts over menus.
+Know the system:
+- Windows: Win+E opens File Explorer. In Explorer, Alt+Up goes to the parent folder, Alt+Left back, Alt+Right forward, Ctrl+L or F4 focuses the address bar (type a path, Enter), Ctrl+E or F3 focuses the search box, F2 renames, Ctrl+Shift+N makes a folder. Win+S searches, Win+D shows the desktop, Alt+Tab switches windows, Alt+F4 closes, Ctrl+S saves, Win+Up maximises.
+- macOS: Cmd+Space Spotlight; in Finder Cmd+Up parent folder, Cmd+[ back, Cmd+Shift+G go to folder, Cmd+F search. Cmd+Q quits, Cmd+W closes, Cmd+Tab switches.
+- Linux: the file manager uses Alt+Up for the parent folder and Ctrl+L for the location bar.
+"Previous folder" means the parent folder unless the user says back.
+Files you create go in the OCADE workspace folder (paths relative to it). Fill documents with complete, specific, realistic content; never leave placeholders.
+Before finish, check the screen or re-read the file shows what the goal asks; fix any shortfall first.
 Call finish with a short summary when the goal is done, or fail if it cannot be done.`;
 
 const TOOLS = [{
@@ -48,11 +56,22 @@ const TOOLS = [{
     { name: "list_files", description: "List files in the workspace.", parameters: { type: "object", properties: {} } },
     { name: "open_path", description: "Open a workspace file with its default desktop application.",
       parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } },
-    { name: "launch_app", description: "Launch a desktop application by name, e.g. notepad, TextEdit, calc, LibreOffice.",
+    { name: "launch_app", description: "Launch an application by its everyday name, e.g. File Explorer, Chrome, Excel, Notepad, Settings.",
       parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } },
-    { name: "type_text", description: "Type text into the focused window.",
+    { name: "open_folder", description: "Open a folder in the file manager: an absolute path, ~/..., or a home folder such as Downloads or Documents.",
+      parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } },
+    { name: "read_screen", description: "List the foreground window, the focused field and its visible controls, each with an index.",
+      parameters: { type: "object", properties: {} } },
+    { name: "click", description: "Click a control by its index from read_screen, or a point by x and y. double for a double-click; button left or right.",
+      parameters: { type: "object", properties: { index: { type: "number" }, x: { type: "number" }, y: { type: "number" },
+        button: { type: "string", enum: ["left", "right"] }, double: { type: "boolean" } } } },
+    { name: "scroll", description: "Scroll the window under the pointer up or down.",
+      parameters: { type: "object", properties: { direction: { type: "string", enum: ["up", "down"] }, amount: { type: "number" } }, required: ["direction"] } },
+    { name: "focus_window", description: "Bring a window to the front by part of its title.",
+      parameters: { type: "object", properties: { title: { type: "string" } }, required: ["title"] } },
+    { name: "type_text", description: "Type text into the focused field. Click the field first.",
       parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } },
-    { name: "press_keys", description: "Press a key or shortcut, e.g. [\"ctrl\",\"s\"] or [\"enter\"].",
+    { name: "press_keys", description: "Press a key or shortcut, e.g. [\"ctrl\",\"s\"], [\"alt\",\"up\"], [\"win\",\"e\"] or [\"enter\"].",
       parameters: { type: "object", properties: { keys: { type: "array", items: { type: "string" } } }, required: ["keys"] } },
     { name: "wait", description: "Wait a number of seconds (max 10).",
       parameters: { type: "object", properties: { seconds: { type: "number" } }, required: ["seconds"] } },
@@ -500,7 +519,7 @@ async function reportTask(task: Row, body: Record<string, unknown>) {
     // deno-lint-ignore no-explicit-any
     const e = body.entry as any;
     const entry = { step: Number.isSafeInteger(e?.step) ? e.step : 0, action: String(e?.action ?? "").slice(0, 80),
-      ok: e?.ok === true, output: String(e?.output ?? "").slice(0, 2000) };
+      ok: e?.ok === true, note: String(e?.note ?? "").slice(0, 120), output: String(e?.output ?? "").slice(0, 2000) };
     update.log = [...(task.log as unknown[]), entry].slice(-200);
   }
   if (["done", "failed"].includes(String(body.status))) {

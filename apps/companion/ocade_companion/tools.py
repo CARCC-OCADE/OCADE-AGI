@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import os
 import platform
+import shutil
 import subprocess
 import time
 from pathlib import Path
+
+from . import screen
 
 SYSTEM = platform.system()
 
@@ -98,28 +101,102 @@ def open_path(path: str) -> str:
     return f"opened {target.name}"
 
 
-APPS = {
-    "Windows": {"notepad": ["notepad.exe"], "calculator": ["calc.exe"], "calc": ["calc.exe"],
-                "excel": ["cmd", "/c", "start", "", "excel"], "libreoffice": ["soffice", "--calc"]},
-    "Darwin": {"notepad": ["open", "-a", "TextEdit"], "textedit": ["open", "-a", "TextEdit"],
-               "calculator": ["open", "-a", "Calculator"], "excel": ["open", "-a", "Microsoft Excel"],
-               "libreoffice": ["open", "-a", "LibreOffice"]},
-}
-
-
 def launch_app(name: str) -> str:
-    key = name.strip().lower()
-    command = APPS.get(SYSTEM, {}).get(key)
-    if command is None:
-        command = ["open", "-a", name] if SYSTEM == "Darwin" else [name]
-    subprocess.Popen(command)
-    time.sleep(2)
-    return f"launched {name}"
+    """Starts an app by the name a person would use, through the system's own lookup (no fixed list)."""
+    before = screen.focus()
+    if SYSTEM == "Windows":
+        try:
+            os.startfile(name)  # App Paths and PATH: explorer, chrome, excel, notepad, ...
+        except OSError:
+            _gui().press("win")  # Start menu search finds installed and Store apps by display name
+            time.sleep(0.35)
+            _gui().write(name)
+            time.sleep(0.5)
+            _gui().press("enter")
+    elif SYSTEM == "Darwin":
+        subprocess.run(["open", "-a", name], check=True, timeout=15, capture_output=True)
+    else:
+        found = shutil.which(name) or shutil.which(name.lower().replace(" ", "-"))
+        subprocess.Popen([found] if found else ["gtk-launch", name])
+    _settle(before)
+    return f"launched {name}" + _where()
+
+
+def open_folder(path: str) -> str:
+    """Opens a folder in the file manager: an absolute path, ~/..., or a folder in the home folder such as Downloads."""
+    raw = os.path.expandvars(os.path.expanduser(path.strip()))
+    target = Path(raw)
+    if not target.is_absolute():
+        target = Path.home() / raw
+    if not target.is_dir():
+        raise FileNotFoundError(f"no folder {target}")
+    before = screen.focus()
+    if SYSTEM == "Windows":
+        os.startfile(target)
+    else:
+        subprocess.Popen(["open" if SYSTEM == "Darwin" else "xdg-open", str(target)])
+    _settle(before)
+    return f"opened folder {target}" + _where()
+
+
+def _settle(before: str, limit: float = 4.0) -> None:
+    """Waits until the foreground changes (a window opened) instead of a fixed sleep."""
+    if not screen.available():
+        time.sleep(1.2)
+        return
+    deadline = time.monotonic() + limit
+    while time.monotonic() < deadline and screen.focus() == before:
+        time.sleep(0.1)
+    time.sleep(0.15)
+
+
+def _where() -> str:
+    where = screen.focus()
+    return f" [{where}]" if where else ""
+
+
+def read_screen() -> str:
+    return screen.read()
+
+
+def click(index: int | None = None, x: int | None = None, y: int | None = None, button: str = "left", double: bool = False) -> str:
+    if index is not None:
+        x, y = screen.point(int(index))
+    if x is None or y is None:
+        raise ValueError("give an element index from read_screen, or x and y")
+    _gui().click(int(x), int(y), clicks=2 if double else 1, button=button if button in ("left", "right", "middle") else "left")
+    time.sleep(0.12)
+    return f"clicked ({x},{y})" + _where()
+
+
+def scroll(direction: str = "down", amount: int = 5) -> str:
+    clicks = max(1, min(int(amount), 30)) * 120
+    _gui().scroll(clicks if direction == "up" else -clicks)
+    return f"scrolled {direction}"
+
+
+def focus_window(title: str) -> str:
+    """Brings the first window whose title contains this text to the front."""
+    windows = [w for w in _gui().getWindowsWithTitle(title) if w.title] if SYSTEM == "Windows" else []
+    if not windows:
+        raise LookupError(f"no window titled like {title!r}")
+    window = windows[0]
+    if window.isMinimized:
+        window.restore()
+    window.activate()
+    time.sleep(0.15)
+    return f"focused {window.title!r}" + _where()
 
 
 def type_text(text: str) -> str:
-    _gui().write(text, interval=0.01)
-    return f"typed {len(text)} characters"
+    if text.isascii():
+        _gui().write(text, interval=0)
+    else:  # the keyboard driver only types ASCII; paste anything else
+        import pyperclip
+
+        pyperclip.copy(text)
+        press_keys(["ctrl", "v"])
+    return f"typed {len(text)} characters" + _where()
 
 
 def press_keys(keys: list) -> str:
@@ -127,7 +204,8 @@ def press_keys(keys: list) -> str:
     if SYSTEM == "Darwin":
         keys = ["command" if k in ("ctrl", "control", "cmd") else k for k in keys]
     _gui().hotkey(*keys)
-    return "pressed " + "+".join(keys)
+    time.sleep(0.08)
+    return "pressed " + "+".join(keys) + _where()
 
 
 def wait(seconds: float) -> str:
@@ -165,13 +243,15 @@ def _gui():
     import pyautogui
 
     pyautogui.FAILSAFE = True
+    pyautogui.PAUSE = 0.02  # the default 0.1 s after every call makes a task feel sluggish
     return pyautogui
 
 
 ACTIONS = {
     "create_spreadsheet": create_spreadsheet, "write_file": write_file, "read_file": read_file,
     "list_files": list_files, "open_path": open_path, "launch_app": launch_app, "type_text": type_text,
-    "press_keys": press_keys, "wait": wait, "screenshot": screenshot,
+    "press_keys": press_keys, "wait": wait, "screenshot": screenshot, "open_folder": open_folder,
+    "read_screen": read_screen, "click": click, "scroll": scroll, "focus_window": focus_window,
 }
 
 

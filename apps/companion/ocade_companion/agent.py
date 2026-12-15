@@ -58,7 +58,7 @@ def run_task(token: str, task: dict, log=print, run=None) -> tuple[str, str]:
             ok, output = run(name, args)
             log(f"[{step + 1}] {name}: {'ok' if ok else 'error'} - {output}")
             call("report", {"task_id": task["id"], "entry": {"step": step + 1, "action": name, "ok": ok,
-                                                              "output": output[:300]}}, token)
+                                                              "note": describe(name, args), "output": output[:300]}}, token)
             responses.append({"functionResponse": {"name": name, "response": {"ok": ok, "output": output}}})
             if ok and name == "screenshot" and not run_is_phone:
                 image = {"inlineData": {"mimeType": "image/jpeg", "data": tools.preview(str(args.get("path", "")))}}
@@ -67,6 +67,25 @@ def run_task(token: str, task: dict, log=print, run=None) -> tuple[str, str]:
             responses.append(image)
         contents.append({"role": "user", "parts": responses})
     return _finish(token, task, "failed", f"stopped after {MAX_STEPS} steps")
+
+
+PHRASES = {
+    "read_screen": "Looking at the screen", "screenshot": "Looking at the screen", "launch_app": "Opening {name}",
+    "open_folder": "Opening {path}", "open_path": "Opening {path}", "click": "Clicking", "type_text": "Typing",
+    "press_keys": "Pressing {keys}", "scroll": "Scrolling {direction}", "focus_window": "Switching to {title}",
+    "create_spreadsheet": "Building {path}", "write_file": "Writing {path}", "read_file": "Reading {path}",
+    "list_files": "Checking the workspace", "wait": "Waiting", "tap": "Tapping", "swipe": "Swiping {direction}",
+    "press": "Pressing {key}", "open_app": "Opening {name}",
+}
+
+
+def describe(name: str, args: dict) -> str:
+    """The one-line, present-tense status the website shows while a step runs."""
+    values = {k: ("+".join(map(str, v)) if isinstance(v, list) else str(v))[:60] for k, v in args.items()}
+    try:
+        return PHRASES[name].format_map(values)
+    except (KeyError, IndexError):
+        return PHRASES.get(name, "Working").split(" {")[0]
 
 
 def _drop_images(contents: list) -> None:
