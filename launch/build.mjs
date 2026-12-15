@@ -58,16 +58,16 @@ add(
   'font/woff2',
   readFileSync('node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
 )
-// Rubik Dirt cut to printable ASCII and typographic punctuation (203 KB vs
-// 309 KB): it is preloaded and shares the first bytes with the hero image.
-// Regenerate with: pyftsubset node_modules/@fontsource/rubik-dirt/files/
-// rubik-dirt-latin-400-normal.woff2 --flavor=woff2 --output-file=story/dirt.woff2
-// --unicodes=U+0020-007E,U+00A0,U+2013,U+2014,U+2018,U+2019,U+201C,U+201D,U+2026
-add('dirt.woff2', 'font/woff2', readFileSync('story/dirt.woff2'))
+// Headings: Instrument Serif (21 KB a style, preloaded). Handwritten notes: Caveat, fetched only when shown.
+const fonts = 'node_modules/@fontsource/'
+add('display.woff2', 'font/woff2', readFileSync(fonts + 'instrument-serif/files/instrument-serif-latin-400-normal.woff2'))
+add('display-italic.woff2', 'font/woff2', readFileSync(fonts + 'instrument-serif/files/instrument-serif-latin-400-italic.woff2'))
+add('hand.woff2', 'font/woff2', readFileSync(fonts + 'caveat/files/caveat-latin-500-normal.woff2'))
 for (const family of [
   '@fontsource-variable/inter',
   '@fontsource-variable/jetbrains-mono',
-  '@fontsource/rubik-dirt'
+  '@fontsource/instrument-serif',
+  '@fontsource/caveat'
 ]) {
   add(family.split('/')[1] + '.txt', 'text/plain', readFileSync('node_modules/' + family + '/LICENSE'))
 }

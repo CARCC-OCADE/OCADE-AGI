@@ -221,7 +221,11 @@ export function start(sections) {
     }
   }
   document.body.dataset.motion = 'ready'
+  // The 3D studio is the heaviest download (three.js). Skip it on data saver and low-end devices, and fetch
+  // it only once the visitor interacts, so it never competes with the first paint.
+  const lowEnd = navigator.connection?.saveData || (navigator.deviceMemory || 8) < 4 || (navigator.hardwareConcurrency || 8) < 4
   const load = async () => {
+    if (lowEnd) return
     const context = document.createElement('canvas').getContext('webgl2')
     if (!context) return
     context.getExtension('WEBGL_lose_context')?.loseContext()
@@ -230,7 +234,11 @@ export function start(sections) {
     // Prioritised: the scene reads layout before this frame's style writes.
     gsap.ticker.add(scene, false, true)
   }
-  if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1600 })
-  else setTimeout(load, 850)
+  const once = () => {
+    for (const type of ['pointermove', 'scroll', 'keydown', 'touchstart']) removeEventListener(type, once)
+    if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1200 })
+    else setTimeout(load, 300)
+  }
+  for (const type of ['pointermove', 'scroll', 'keydown', 'touchstart']) addEventListener(type, once, { passive: true, once: true })
   return lenis
 }

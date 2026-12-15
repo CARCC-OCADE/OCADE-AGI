@@ -82,6 +82,7 @@ const scenes = [
       <p class="label">Investor discussion <span>·</span> Pre-seed</p>
       <h1>We are not <br>creating an <br>invention. <br><em>We are creating <br>an inventor.</em></h1>
       <p class="sub">OCADE by CARCC. Built in India.<br> Built for humanity. Built for the world.</p>
+      <p class="scribble" aria-hidden="true"><span>it learns, it tests, it invents</span><svg viewBox="0 0 320 24" preserveAspectRatio="none"><path pathLength="1" d="M4 16c40-9 84-12 128-8s84 9 124 4 40-8 60-6"/></svg></p>
     </div>
 `
   ],
@@ -166,7 +167,8 @@ export const html = `<!doctype html><html lang="en"><head>
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="preload" as="image" href="/investor-assets/world.webp" fetchpriority="high">
-<link rel="preload" as="font" href="/investor-assets/dirt.woff2" type="font/woff2" crossorigin>
+<link rel="preload" as="font" href="/investor-assets/display.woff2" type="font/woff2" crossorigin>
+<link rel="preload" as="font" href="/investor-assets/display-italic.woff2" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/investor-assets/page.css"><script type="module" src="/investor-assets/page.js"></script>
 <noscript><style>.room{background-image:url(/investor-assets/studio.webp)}</style></noscript></head>
 <body><a class="skip" href="#invest">Skip to investment contact</a><div class="sky" aria-hidden="true"></div>

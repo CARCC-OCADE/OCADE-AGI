@@ -80,3 +80,62 @@ if (!preference.matches) {
     if (modal.open) scroller.stop()
   })
 }
+
+// Each chapter heading gets a pen stroke that draws when the heading comes into view.
+const SVG = 'http://www.w3.org/2000/svg'
+const seen = new IntersectionObserver(
+  entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue
+      entry.target.classList.add('seen')
+      seen.unobserve(entry.target)
+    }
+  },
+  { threshold: 0.6 }
+)
+for (const heading of document.querySelectorAll('section h2')) {
+  const svg = document.createElementNS(SVG, 'svg')
+  svg.setAttribute('class', 'stroke')
+  svg.setAttribute('viewBox', '0 0 200 14')
+  svg.setAttribute('preserveAspectRatio', 'none')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS(SVG, 'path')
+  path.setAttribute('pathLength', '1')
+  path.setAttribute('d', 'M3 9c30-6 70-8 110-5s60 5 84 1')
+  svg.append(path)
+  heading.append(svg)
+  seen.observe(heading)
+}
+// Pointer light over the hero, and buttons that lean toward the pointer. One write per frame at most.
+if (!preference.matches && matchMedia('(pointer: fine)').matches) {
+  const art = $('.art')
+  let frame = 0
+  let last
+  addEventListener(
+    'pointermove',
+    event => {
+      last = event
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        const box = art.getBoundingClientRect()
+        const inside = last.clientY < box.bottom && last.clientY > box.top
+        art.style.setProperty('--lit', inside ? '1' : '0')
+        if (inside) {
+          art.style.setProperty('--mx', last.clientX - box.left + 'px')
+          art.style.setProperty('--my', last.clientY - box.top + 'px')
+        }
+      })
+    },
+    { passive: true }
+  )
+  for (const pill of document.querySelectorAll('.pill')) {
+    pill.addEventListener('pointermove', event => {
+      const box = pill.getBoundingClientRect()
+      const x = (event.clientX - box.left - box.width / 2) * 0.18
+      const y = (event.clientY - box.top - box.height / 2) * 0.28
+      pill.style.transform = `translate(${x}px, ${y}px)`
+    })
+    pill.addEventListener('pointerleave', () => (pill.style.transform = ''))
+  }
+}
