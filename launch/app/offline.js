@@ -53,7 +53,7 @@ export async function unsupportedReason() {
   if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') return 'This browser cannot run the offline model.'
   if ((navigator.deviceMemory ?? 4) < 2) return 'This device has too little memory for the offline model.'
   const { quota = 0, usage = 0 } = (await navigator.storage.estimate?.()) ?? {}
-  if (quota && quota - usage < 420e6) return 'Not enough free storage: the offline model needs about 400 MB.'
+  if (quota && quota - usage < 420e6) return 'Not enough free storage on this device for the offline model. Free some space and try again.'
   return ''
 }
 

@@ -43,10 +43,73 @@ public final class MainActivity extends Activity {
         code.setHintTextColor(0xFF9AA3C4);
         code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
         page.addView(code);
-        page.addView(button("Pair this phone", v -> pair(code.getText().toString())));
+        page.addView(button("Connect to my account", v -> connect()));
+        page.addView(button("Pair with a code instead", v -> pair(code.getText().toString())));
         page.addView(button("Turn on OCADE in Accessibility", v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
         page.addView(button("Open ocade.in", v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://ocade.in/app")))));
         setContentView(page);
+        redeem(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        redeem(intent);
+    }
+
+    /** ocade://connect?c=CLAIM from the Connect button on ocade.in, opened on this phone. */
+    private void redeem(Intent intent) {
+        Uri data = intent == null ? null : intent.getData();
+        if (data == null || !"ocade".equals(data.getScheme()) || !"connect".equals(data.getHost())) return;
+        String claim = data.getQueryParameter("c");
+        if (claim == null) return;
+        background(() -> {
+            JSONObject body = describe().put("claim", claim);
+            Store.saveToken(this, Api.call("link-redeem", body, null).getString("token"));
+            return "Connected to your account.";
+        });
+    }
+
+    /** Opens ocade.in, where the signed-in browser approves this phone, then waits for the approval. */
+    private void connect() {
+        background(() -> {
+            JSONObject start = Api.call("link-start", describe(), null);
+            String token = start.getString("token");
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://ocade.in/app#/connect/" + start.getString("claim"))));
+            for (int i = 0; i < 300; i++) {
+                Thread.sleep(2000);
+                if (Api.call("link-status", new JSONObject(), token).optBoolean("paired")) {
+                    Store.saveToken(this, token);
+                    return "Connected to your account.";
+                }
+            }
+            return "Not connected yet. Try again.";
+        });
+    }
+
+    private JSONObject describe() throws org.json.JSONException {
+        return new JSONObject().put("name", Build.MANUFACTURER + " " + Build.MODEL).put("platform", "android");
+    }
+
+    private interface Job { String run() throws Exception; }
+
+    private void background(Job job) {
+        status.setText("Connecting…");
+        new Thread(() -> {
+            String message;
+            try {
+                message = job.run();
+            } catch (Api.Error e) {
+                message = e.code.equals("link_expired") ? "That link has expired. Try again." : "Connecting failed: " + e.code;
+            } catch (Exception e) {
+                message = "Connecting failed.";
+            }
+            String shown = message;
+            runOnUiThread(() -> {
+                status.setText(shown);
+                onResume();
+            });
+        }).start();
     }
 
     @Override
@@ -56,7 +119,7 @@ public final class MainActivity extends Activity {
         String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
         boolean on = enabled != null && enabled.contains(getPackageName());
         boolean paired = !Store.token(this).isEmpty();
-        status.setText((paired ? "✓ Paired with ocade.in" : "1. Get a pairing code on ocade.in → Phone, and enter it below.")
+        status.setText((paired ? "✓ Paired with ocade.in" : "1. Tap Connect to my account, or Connect a device on ocade.in.")
             + "\n" + (on ? "✓ OCADE is on. Send tasks from ocade.in." : "2. Turn on OCADE in Accessibility settings.")
             + "\n\nThe OCADE bubble appears only while a task runs. Tap it, then Stop, to end a task at any time.");
     }

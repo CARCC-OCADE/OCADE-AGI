@@ -231,6 +231,7 @@ function route() {
   if (!state.account) return
   const r = (state.route = parse())
   const chat = r.view in MODES
+  if (r.view === 'connect' && r.id) return approveConnect(r.id)
   if (!chat && !['library', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project'].includes(r.view)) return go('#/online')
   document.body.dataset.view = r.view
   const nav = r.view === 'project' ? 'projects' : r.view
@@ -793,12 +794,78 @@ function taskFinished(t) {
   if (!prefs().notify || document.visibilityState === 'visible' || Notification?.permission !== 'granted') return
   new Notification('OCADE Control: ' + STATUS[t.status][0], { body: t.goal.slice(0, 120), icon: '/favicon.svg', tag: t.id })
 }
+/** Connect a device without a code: an installed Companion opens from the ocade:// link and connects
+ * itself; otherwise its download starts, and on first launch it finishes connecting in this browser. */
 async function pair() {
-  if (!navigator.onLine) return say('Connect to the internet to pair a device.')
+  if (!navigator.onLine) return say('Connect to the internet to add a device.')
+  const d = $('#connect-dialog')
+  const known = new Set(state.devices.map(x => x.id))
+  const phase = name => { d.dataset.phase = name }
+  phase('opening')
+  d.showModal()
+  let claim
+  try {
+    ;({ claim } = await api('link-offer', {}))
+  } catch {
+    d.close()
+    return say('Could not start connecting. Try again.')
+  }
+  const wait = await connectWatcher(known, d)
+  location.href = 'ocade://connect?c=' + encodeURIComponent(claim)
+  // The browser gives no signal when no app handles ocade://; if no device appears shortly, offer the install.
+  setTimeout(() => d.open && d.dataset.phase === 'opening' && phase('install'), 3500)
+  const dev = await wait
+  if (dev) say(`${dev.name} is connected. It waits in the tray for your tasks.`)
+}
+function connectWatcher(known, d) {
+  return new Promise(resolve => {
+    const tick = setInterval(async () => {
+      if (!d.open) return finish(null)
+      await loadDevices()
+      const fresh = state.devices.find(x => !known.has(x.id))
+      if (fresh) finish(fresh)
+    }, 1500)
+    function finish(dev) {
+      clearInterval(tick)
+      if (d.open) d.close()
+      resolve(dev)
+    }
+  })
+}
+/** #/connect/<claim>: a Companion opened this page on its first start; this signed-in browser approves it. */
+async function approveConnect(claim) {
+  history.replaceState(null, '', '#/control')
+  try {
+    let r = await api('link-approve', { claim }).catch(e => e)
+    if (r.message === 'confirm' || r.status === 409) {
+      const ok = await ask({ title: 'Connect this computer?', text: 'A computer on another network asked to join your account. Connect it only if it is yours.', ok: 'Connect' })
+      if (!ok) return route()
+      r = await api('link-approve', { claim, confirm: true })
+    }
+    if (r instanceof Error) throw r
+    await loadDevices()
+    say(`${r.device.name} is connected. You can close the Companion's browser tab.`)
+  } catch (e) {
+    say(e.status === 404 ? 'That connect link has expired. Open the Companion again to get a new one.' : 'Connecting did not finish. Try again.')
+  }
+  route()
+}
+ctx.approveConnect = approveConnect
+const DOWNLOADS = { windows: '/download/windows', mac: '/download/macos', android: '/download/android' }
+function osKey() {
+  const p = (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent).toLowerCase()
+  return /android/.test(navigator.userAgent.toLowerCase()) ? 'android' : /mac/.test(p) ? 'mac' : /win/.test(p) ? 'windows' : 'linux'
+}
+$('[data-action=get-companion]').onclick = () => {
+  const href = DOWNLOADS[osKey()]
+  if (href) location.href = href
+  $('#connect-dialog').dataset.phase = 'waiting'
+}
+$('[data-action=pair-code]').onclick = async () => {
   const { data, error } = await sb.rpc('ocade_app_pairing_code')
   if (error) return say('Could not create a pairing code. Try again.')
   $('#pair-code').textContent = data
-  $('#pair-dialog').showModal()
+  $('#connect-dialog').dataset.phase = 'code'
 }
 $('[data-action=copy-pair]').onclick = e => copy($('#pair-code').textContent, e.currentTarget)
 
@@ -1001,7 +1068,7 @@ async function setupOffline() {
   }
 }
 async function removeOffline() {
-  if (!(await ask({ title: 'Remove the offline model?', text: 'Offline chat stops working until you download it again (about 363 MB). Your offline chats are kept.', ok: 'Remove', danger: true }))) return false
+  if (!(await ask({ title: 'Remove the offline model?', text: 'Offline chat stops working until you download it again. Your offline chats are kept.', ok: 'Remove', danger: true }))) return false
   await offline.remove()
   sessionStorage.setItem('ocade.setupAsked', '1')
   say('Offline model removed.')

@@ -373,3 +373,16 @@ p.code { margin: 0; }
 }
 @media (hover: none) { .actions, .convo .icon-btn { opacity: 1; } .side-new kbd, .side-nav kbd { display: none; } }
 @media print { .sidebar, .topbar, .dock, .actions { display: none !important; } .shell { display: block; } .scroller { overflow: visible; } }
+
+/* One-click Connect */
+.connect section { display: none; gap: 6px; }
+.connect[data-phase=opening] [data-when=opening], .connect[data-phase=install] [data-when=install],
+.connect[data-phase=waiting] [data-when=waiting], .connect[data-phase=code] [data-when=code] { display: grid; }
+.connect[data-phase=code] [data-action=pair-code] { visibility: hidden; }
+.row.between { justify-content: space-between; align-items: center; display: flex; gap: 8px; }
+.connect-orb { position: relative; width: 56px; height: 56px; margin: 4px auto 6px; }
+.connect-orb i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: ripple 2.4s cubic-bezier(.2, .6, .3, 1) infinite; }
+.connect-orb i:nth-child(2) { animation-delay: .8s; } .connect-orb i:nth-child(3) { animation-delay: 1.6s; }
+.connect-orb::after { content: ''; position: absolute; inset: 18px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 24px var(--accent); }
+.connect[data-phase=install] .connect-orb i, .connect[data-phase=code] .connect-orb i { animation-play-state: paused; }
+@keyframes ripple { 0% { transform: scale(.35); opacity: .9; } 100% { transform: scale(1.25); opacity: 0; } }

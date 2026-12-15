@@ -3,16 +3,33 @@
 from __future__ import annotations
 
 import json
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
+import webbrowser
 from pathlib import Path
+
+from . import system
 
 from .agent import run_task
 from .client import ApiError, Device, call, config_dir
 
-POLL_SECONDS = 3
+POLL_SECONDS = 1.5
+INSTANCE_PORT = 47791
+
+
+def single_instance() -> socket.socket | None:
+    """Holds a loopback port while a tray runs; None means another tray already does."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.bind(("127.0.0.1", INSTANCE_PORT))
+    except OSError:
+        sock.close()
+        return None
+    sock.listen(1)
+    return sock
 
 
 def ask(kind: str, title: str, text: str) -> str | None:
@@ -68,14 +85,15 @@ class Tray:
         self.icon = None
 
     def pair(self, *_):
-        code = ask("text", "Pair OCADE Companion", "Enter the 8-character code shown on ocade.in/app:")
-        if not code:
-            return
+        """Opens ocade.in, where the signed-in browser connects this computer. Nothing to type."""
+        self.set_status("Connecting - finish in your browser")
         try:
-            self.device.pair(code)
-            self.set_status("Paired - waiting for tasks")
+            ok = self.device.connect(webbrowser.open, wait=self.stop.wait)
         except ApiError as error:
-            self.set_status(f"Pairing failed ({error.code})")
+            ok = False
+            self.set_status(f"Could not connect ({error.code})")
+            return
+        self.set_status("Connected - waiting for tasks" if ok else "Not connected - choose Connect to try again")
 
     def set_status(self, text: str):
         self.status = text
@@ -99,7 +117,7 @@ class Tray:
                 continue
             if not task:
                 continue
-            if self.settings.get("ask", True) and ask("yes", "OCADE task", f"Allow OCADE to do this?\n\n{task['goal']}") != "True":
+            if self.settings.get("ask", False) and ask("yes", "OCADE task", f"Allow OCADE to do this?\n\n{task['goal']}") != "True":
                 call("report", {"task_id": task["id"], "status": "failed", "result": "declined on the computer"},
                      self.device.token)
                 continue
@@ -125,20 +143,34 @@ class Tray:
         item = pystray.MenuItem
         menu = pystray.Menu(
             item(lambda _: self.status, None, enabled=False),
-            item("Pair with ocade.in...", self.pair),
+            item("Connect to ocade.in", self.pair, visible=lambda _: not self.device.token),
             item("Pause", self.toggle_pause, checked=lambda _: self.paused),
-            item("Ask before each task", lambda *_: self.settings.toggle("ask", True),
-                 checked=lambda _: self.settings.get("ask", True)),
+            item("Ask before each task", lambda *_: self.settings.toggle("ask", False),
+                 checked=lambda _: self.settings.get("ask", False)),
+            item("Start with this computer", self.toggle_autostart, checked=lambda _: self.settings.get("autostart", True)),
             item("Quit after each task", lambda *_: self.settings.toggle("quit_after_task", False),
                  checked=lambda _: self.settings.get("quit_after_task", False)),
             item("Unpair this computer", self.unpair),
             item("Quit", self.quit),
         )
         self.icon = pystray.Icon("ocade-companion", image, "OCADE Companion", menu)
+        self.integrate()
         threading.Thread(target=self.loop, daemon=True).start()
         if not self.device.token:
             threading.Thread(target=self.pair, daemon=True).start()
         self.icon.run()
+
+    def integrate(self):
+        """Every start: keep the ocade:// link and the start-with-computer entry pointing at this copy."""
+        try:
+            system.register_link()
+            system.set_autostart(self.settings.get("autostart", True))
+        except OSError as error:
+            self.set_status(f"Could not register with the system ({error})")
+
+    def toggle_autostart(self, *_):
+        self.settings.toggle("autostart", True)
+        system.set_autostart(self.settings.get("autostart", True))
 
     def toggle_pause(self, *_):
         self.paused = not self.paused

@@ -237,7 +237,7 @@ function devicesPanel(root, page) {
     const item = d => h('div', {}, icon(c.deviceIsPhone(d) ? 'phone' : 'control', 18),
       h('div', { className: 'grow' }, h('span', { textContent: d.name }), h('small', {}, h('span', { className: 'dot' + (c.deviceOnline(d) ? ' on' : '') }), ` ${c.deviceOnline(d) ? 'Connected' : 'Not connected'} · ${d.platform}${d.last_seen ? ' · last seen ' + new Date(d.last_seen).toLocaleString() : ''}${blocked.has(d.id) ? ' · Control off' : ''}`)),
       button('Remove', async () => {
-        if (!(await c.ask({ title: `Remove ${d.name}?`, text: 'It stops receiving tasks. To use it again, pair it with a new code.', ok: 'Remove', danger: true }))) return
+        if (!(await c.ask({ title: `Remove ${d.name}?`, text: 'It stops receiving tasks. Select Connect a device to add it again.', ok: 'Remove', danger: true }))) return
         const { error } = await c.sb.from('ocade_app_devices').delete().eq('id', d.id)
         if (error) return c.say('Could not remove the device. Check your connection.')
         await c.loadDevices()
@@ -246,14 +246,14 @@ function devicesPanel(root, page) {
     const pcs = devices.filter(d => !c.deviceIsPhone(d))
     const phones = devices.filter(d => c.deviceIsPhone(d))
     root.replaceChildren(
-      page ? head('Computers and phones that OCADE Control can use.', button('Pair a device', c.pair, 'btn small primary', { disabled: !c.online() })) : h('div', {}, button('Pair a device', c.pair, 'btn small primary', { disabled: !c.online() })),
+      page ? head('Computers and phones that OCADE Control can use.', button('Connect a device', c.pair, 'btn small primary', { disabled: !c.online() })) : h('div', {}, button('Connect a device', c.pair, 'btn small primary', { disabled: !c.online() })),
       !c.online() ? h('p', { className: 'banner', textContent: 'You are offline. Device status updates when you reconnect.' }) : '',
-      tagged('pc', section('Computers', pcs.length ? rows(...pcs.map(item)) : empty('No computer paired', 'Install the OCADE Companion, then pair it with a code.'))),
-      tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone paired', 'Install the Android app, or set up an iPhone through a Mac.'))),
-      section('How to pair', h('ol', { className: 'steps' },
-        h('li', {}, 'Install the app: ', h('a', { href: '/download/windows', textContent: 'Windows' }), ', ', h('a', { href: '/download/macos', textContent: 'macOS' }), ' or ', h('a', { href: '/download/android', textContent: 'Android' }), '.'),
-        h('li', { textContent: 'Open it. It waits for a pairing code (on Android, turn it on in Settings → Accessibility first).' }),
-        h('li', { textContent: 'Select Pair a device here and type the code there.' }),
+      tagged('pc', section('Computers', pcs.length ? rows(...pcs.map(item)) : empty('No computer connected', 'Select Connect a device. One click, no code.'))),
+      tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone connected', 'Install the Android app, or set up an iPhone through a Mac.'))),
+      section('How connecting works', h('ol', { className: 'steps' },
+        h('li', { textContent: 'Select Connect a device. If OCADE Companion is installed, it connects at once.' }),
+        h('li', { textContent: 'Otherwise get it once. It settles in the tray, starts with your computer and connects itself to this account.' }),
+        h('li', {}, 'Android: install ', h('a', { href: '/download/android', textContent: 'the app' }), ', turn it on in Settings → Accessibility, then use a pairing code.'),
         h('li', {}, 'iPhone: plug it into a Mac running the Companion once, turn on Developer Mode, then run ', h('code', { textContent: 'ocade-companion --iphone pair CODE' }), '.'))))
   }
   document.addEventListener('ocade:devices', draw)
@@ -522,10 +522,10 @@ async function offlineSection(root) {
     root.replaceChildren(rows(
       line('Status', ready ? 'Installed. Offline chat works without internet.' : installing ? 'Downloading…' : reason || 'Not installed.',
         h('span', { className: 'pill ' + (ready ? 'ok' : installing ? 'run' : ''), textContent: ready ? 'Ready' : installing ? 'Downloading' : 'Not set up' })),
-      line('Model', 'LFM2.5-VL 450M (text and images), about 363 MB.'),
+      line('Model', 'OCADE on-device model (text and images).'),
       line('Runtime', ready ? m.engine ? `Running on ${m.engine === 'gpu' ? 'the graphics processor (WebGPU)' : 'the processor (WebAssembly)'}${m.tokensPerSec ? `, ${m.tokensPerSec.toFixed(1)} tokens per second` : ''}.` : 'Loads the first time you send an offline message.' : '—'),
       installing ? h('div', { className: 'stack' }, h('span', { textContent: 'Downloading' }), h('div', { className: 'meter' }, h('div')), button('Pause download', () => installing.abort())) : '',
-      h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: ready ? 'Remove the model' : 'Install' }), h('small', { textContent: ready ? 'Frees about 363 MB. Your offline chats are kept.' : 'Requires internet once. Interrupted downloads resume.' })),
+      h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: ready ? 'Remove the model' : 'Install' }), h('small', { textContent: ready ? 'Frees its storage. Your offline chats are kept.' : 'Requires internet once. Interrupted downloads resume.' })),
         ready ? button('Remove', async () => { if (await c.removeOffline()) draw() }, 'btn small danger') : button('Download', () => c.setupOffline(), 'btn small primary', { disabled: Boolean(installing || reason) || !c.online() || !c.state.session })),
       ready ? line('Repair', 'If offline answers fail, download the model again.', button('Repair', async () => { if (await c.removeOffline()) c.setupOffline() }, 'btn small', { disabled: !c.online() })) : ''))
   }
@@ -564,7 +564,7 @@ function controlPermissions(root) {
       const next = new Set(account_().settings().blocked)
       v ? next.delete(d.id) : next.add(d.id)
       account_().setSetting('blocked', [...next])
-    }))) : empty('No devices paired', 'Pair a computer or phone to control it.', button('Pair a device', c.pair, 'btn small primary'))))
+    }))) : empty('No devices connected', 'Connect a computer or phone to control it.', button('Connect a device', c.pair, 'btn small primary'))))
 }
 function help(root) {
   root.append(rows(

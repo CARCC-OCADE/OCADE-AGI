@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import os
 import platform
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 API = "https://sazhgaisyhkdbrooycdv.supabase.co/functions/v1/ocade-app"
+SITE = "https://ocade.in"
 
 
 class ApiError(Exception):
@@ -71,6 +73,31 @@ class Device:
 
     def forget(self) -> None:
         self.path.unlink(missing_ok=True)
+
+    @staticmethod
+    def describe(kind: str | None = None) -> dict:
+        name = (platform.node() or "Computer") + (" iPhone" if kind == "ios" else "")
+        return {"name": name, "platform": kind or platform.system()}
+
+    def redeem(self, claim: str) -> None:
+        """Browser first: the claim came from ocade.in through an ocade://connect link."""
+        self.save(call("link-redeem", {"claim": claim, **self.describe()})["token"])
+
+    def connect(self, open_page, wait=time.sleep, timeout: float = 600) -> bool:
+        """Companion first: opens ocade.in, where the signed-in browser approves this computer. No code to type."""
+        reply = call("link-start", self.describe())
+        open_page(f"{SITE}/app#/connect/{reply['claim']}")
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            wait(2)
+            try:
+                if call("link-status", {}, reply["token"]).get("paired"):
+                    self.save(reply["token"])
+                    return True
+            except ApiError as error:
+                if error.status == 410:
+                    return False
+        return False
 
     def pair(self, code: str, kind: str | None = None) -> None:
         name = (platform.node() or "Computer") + (" iPhone" if kind == "ios" else "")

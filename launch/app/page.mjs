@@ -69,7 +69,7 @@ export const appHtml = key => `<!doctype html>
       <div id="scroller" class="scroller">
         <div id="offline-setup" class="setup" hidden>
           <h2>Chat without internet</h2>
-          <p class="muted">Download the offline model once (about 363 MB). It runs on this device: chats and images never leave it, and there is no daily limit. Every OCADE account in this browser can use it.</p>
+          <p class="muted">Download the offline model once. It runs on this device: chats and images never leave it, and there is no daily limit. Every OCADE account in this browser can use it.</p>
           <p id="offline-unsupported" class="banner" hidden></p>
           <button id="offline-install" class="btn primary" type="button">Download offline model</button>
           <div id="offline-progress" class="progress" hidden><div class="bar"><div></div></div><span></span>
@@ -118,12 +118,19 @@ export const appHtml = key => `<!doctype html>
 </form></dialog>
 <dialog id="setup-dialog" class="dialog"><form method="dialog">
   <h2>Set up offline chat?</h2>
-  <p class="muted">Download the offline model once (about 363 MB). Then OCADE answers without internet, reads images, and has no daily limit. You can do this later in Offline chat or Settings.</p>
+  <p class="muted">Download the offline model once. Then OCADE answers without internet, reads images, and has no daily limit. You can do this later in Offline chat or Settings.</p>
   <div class="row end"><button value="later" class="btn">Not now</button><button value="setup" class="btn primary">Download</button></div>
 </form></dialog>
-<dialog id="pair-dialog" class="dialog"><form method="dialog">
-  <h2>Pairing code</h2><p class="muted">Enter this code in the OCADE Companion or the Android app. It works once and expires in 10 minutes.</p>
-  <p id="pair-code" class="code"></p>
-  <div class="row end"><button type="button" class="btn" data-action="copy-pair">Copy</button><button class="btn primary">Done</button></div></form></dialog>
+<dialog id="connect-dialog" class="dialog connect" data-phase="opening"><form method="dialog">
+  <div class="connect-orb" aria-hidden="true"><i></i><i></i><i></i></div>
+  <section data-when="opening"><h2>Connecting</h2><p class="muted">Opening OCADE Companion on this computer…</p></section>
+  <section data-when="install"><h2>Add OCADE to this computer</h2>
+    <p class="muted">Get the Companion once. It settles in the tray and connects to your account by itself. No code, nothing to type.</p>
+    <div class="row end"><button type="button" class="btn primary" data-action="get-companion">Get OCADE Companion</button></div></section>
+  <section data-when="waiting"><h2>Waiting for the Companion</h2><p class="muted">Open the download. This window closes when your computer is connected.</p></section>
+  <section data-when="code"><h2>Pairing code</h2><p class="muted">For the Android app and iPhone setup. Works once, for 10 minutes.</p>
+    <p id="pair-code" class="code"></p><div class="row end"><button type="button" class="btn" data-action="copy-pair">Copy</button></div></section>
+  <div class="row between"><button type="button" class="link-btn" data-action="pair-code">Use a pairing code</button><button class="btn">Close</button></div>
+</form></dialog>
 <div id="notice" class="toast" role="status" aria-live="polite"></div>
 </body></html>`

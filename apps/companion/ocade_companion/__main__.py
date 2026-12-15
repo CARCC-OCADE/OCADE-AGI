@@ -1,4 +1,7 @@
-"""ocade-companion [--workspace DIR] [--iphone [WDA_URL]] [tray | pair CODE | once | serve | ci GOAL_FILE]
+"""ocade-companion [--workspace DIR] [--iphone [WDA_URL] | --android [SERIAL]] [tray | connect [LINK] | pair CODE | once | serve | ci GOAL_FILE]
+
+connect with no LINK opens ocade.in to connect this computer; with an ocade://connect link (what the
+browser passes) it connects at once. Then the tray starts, unless it is already running.
 
 --iphone drives an iPhone attached to this computer through WebDriverAgent (default http://127.0.0.1:8100);
 it is paired as its own phone device and `serve` keeps it answering tasks."""
@@ -46,6 +49,39 @@ def serve(token: str, runner) -> int:
         time.sleep(4)
 
 
+def tray() -> int:
+    from .tray import Tray, single_instance
+
+    lock = single_instance()
+    if lock is None:
+        return 0  # already waiting in the tray
+    Tray().run()
+    lock.close()
+    return 0
+
+
+def connect(device: Device, link: str) -> int:
+    import webbrowser
+
+    from .system import claim_from
+
+    try:
+        if link:
+            claim = claim_from(link)
+            if not claim:
+                print("not an OCADE connect link", file=sys.stderr)
+                return 2
+            device.redeem(claim)
+        elif not device.connect(webbrowser.open):
+            print("not connected: the link expired before it was approved", file=sys.stderr)
+            return 1
+    except ApiError as error:
+        print(f"connecting failed: {error.code}", file=sys.stderr)
+        return 1
+    print("connected")
+    return tray()
+
+
 def main() -> int:
     args = sys.argv[1:]
     if args[:1] == ["--dialog"] and len(args) == 5:
@@ -71,10 +107,9 @@ def main() -> int:
         args = args or ["serve"]
     args = args or ["tray"]
     if args[0] == "tray":
-        from .tray import Tray
-
-        Tray().run()
-        return 0
+        return tray()
+    if args[0] == "connect":
+        return connect(device, args[1] if len(args) > 1 else "")
     if args[0] == "pair" and len(args) == 2:
         try:
             device.pair(args[1], "ios" if device.path.name == "iphone.json" else None)

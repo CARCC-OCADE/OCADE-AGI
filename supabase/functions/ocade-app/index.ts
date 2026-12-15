@@ -10,6 +10,11 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const KEYS = ["GEMINI_API_KEY_PRIMARY", "GEMINI_API_KEY_SECONDARY", "GEMINI_API_KEY_TERTIARY"]
   .map((name) => Deno.env.get(name)).filter((key): key is string => Boolean(key));
 const MODELS = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"].filter(Boolean))] as string[];
+// The model picker: "ocade" uses the default chain; others put their model first and keep the chain as fallback.
+const PICKS: Record<string, string> = {
+  "ocade-pro": "gemini-pro-latest", "ocade-fast": "gemini-flash-lite-latest",
+  "gemini-flash": "gemini-flash-latest", "gemini-pro": "gemini-pro-latest", "gemini-flash-lite": "gemini-flash-lite-latest",
+};
 const ORIGIN = "https://ocade.in";
 const REPO = "CARCC-OCADE/OCADE-AGI";
 // The workflows that call ci / ci-session. They run on pushes to main and claude/** branches and on
@@ -160,11 +165,12 @@ async function rateLimited(request: Request): Promise<boolean> {
 }
 
 /** Retries a whole pass over models and keys, because Gemini overload (429/503) is usually seconds long. */
-async function gemini(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+async function gemini(body: Record<string, unknown>, first?: string): Promise<Record<string, unknown>> {
   let last = "";
+  const models = first ? [...new Set([first, ...MODELS])] : MODELS;
   for (const wait of [0, 3000, 8000]) {
     await new Promise((resolve) => setTimeout(resolve, wait));
-    const result = await geminiPass(body);
+    const result = await geminiPass(body, models);
     if (typeof result !== "string") return result;
     last = result;
   }
@@ -172,9 +178,9 @@ async function gemini(body: Record<string, unknown>): Promise<Record<string, unk
 }
 
 /** Tries each model, and each configured key in turn: 401/403/429/5xx move to the next key, 404 to the next model. */
-async function geminiPass(body: Record<string, unknown>): Promise<Record<string, unknown> | string> {
+async function geminiPass(body: Record<string, unknown>, models: string[]): Promise<Record<string, unknown> | string> {
   let last = "no provider key configured";
-  for (const model of MODELS) {
+  for (const model of models) {
     for (const key of KEYS) {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -204,24 +210,240 @@ function validContents(value: unknown): value is unknown[] {
   return Array.isArray(value) && value.length > 0 && value.length <= 80 && JSON.stringify(value).length < 400_000;
 }
 
+const CHAT_SYSTEM = "You are OCADE, a precise and helpful assistant by CARCC. Use connected tools when they help answer.";
+const MAX_TOOL_ROUNDS = 6;
+
 async function chat(request: Request, origin: string, body: Record<string, unknown>) {
   const userId = await userFrom(request);
   if (!userId) return reply(401, { error: "sign_in_required" }, origin);
   const messages = body.messages;
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 60) return reply(400, { error: "bad_request" }, origin);
-  const contents = messages.map((m) => ({
+  const contents: Row[] = messages.map((m) => ({
     role: m?.role === "assistant" ? "model" : "user",
     parts: [{ text: String(m?.text ?? "").slice(0, 20_000) }],
   }));
   const refusal = await admit(userId, origin);
   if (refusal) return refusal;
-  const result = await gemini({
-    system_instruction: { parts: [{ text: "You are OCADE, a precise and helpful assistant by CARCC." }] },
-    contents, generationConfig: { maxOutputTokens: 4096 },
-  });
-  // deno-lint-ignore no-explicit-any
-  const parts = (result as any).candidates?.[0]?.content?.parts ?? [];
-  return reply(200, { text: parts.map((p: { text?: string }) => p.text ?? "").join("") }, origin);
+  const model = PICKS[String(body.model ?? "")];
+  let system = CHAT_SYSTEM;
+  if (body.memory === true) {
+    const { data } = await db.from("ocade_app_memory").select("text").eq("user_id", userId).order("created_at").limit(100);
+    if (data?.length) system += "\nWhat the user asked you to remember:\n" + data.map((r) => "- " + r.text).join("\n");
+  }
+  const tools = body.connectors === false ? new Map<string, McpTool>() : await connectorTools(userId);
+  const activity: string[] = [];
+  for (let round = 0; ; round++) {
+    const request: Record<string, unknown> = { system_instruction: { parts: [{ text: system }] }, contents, generationConfig: { maxOutputTokens: 4096 } };
+    if (tools.size && round < MAX_TOOL_ROUNDS) {
+      request.tools = [{ function_declarations: [...tools.entries()].map(([name, t]) => ({
+        name, description: t.description, parametersJsonSchema: t.schema })) }];
+    }
+    const result = await gemini(request, model);
+    // deno-lint-ignore no-explicit-any
+    const content = (result as any).candidates?.[0]?.content ?? { role: "model", parts: [] };
+    const calls = (content.parts ?? []).filter((p: Row) => p.functionCall).map((p: Row) => p.functionCall);
+    if (!calls.length) {
+      const text = (content.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
+      return reply(200, { text, activity }, origin);
+    }
+    if (await admit(userId, origin)) return reply(200, { text: "I reached today's limit while using your connectors.", activity }, origin);
+    contents.push(content);
+    const responses = [];
+    for (const fc of calls) {
+      const tool = tools.get(String(fc.name));
+      activity.push(tool ? `${tool.server}: ${tool.title}` : String(fc.name));
+      const output = tool ? await mcpTool(tool, fc.args ?? {}) : { error: "unknown tool" };
+      responses.push({ functionResponse: { name: fc.name, response: output } });
+    }
+    contents.push({ role: "user", parts: responses });
+  }
+}
+
+// ---------- remote MCP connectors (streamable HTTP, JSON-RPC 2.0) ----------
+type Connector = { id: string; name: string; url: string; token: string | null };
+type McpTool = { server: string; title: string; tool: string; description: string; schema: unknown; conn: Connector };
+
+/** Refuses hosts that would let a connector reach private networks through this function. */
+function publicHttps(raw: string): URL | null {
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username || url.password) return null;
+    if (host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".localhost")) return null;
+    if (/^[\d.]+$/.test(host) || host.includes(":") || host.startsWith("[")) return null; // IP literals
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+async function mcp(conn: Connector, method: string, params: unknown, session: { id?: string }): Promise<Row> {
+  const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json, text/event-stream",
+    "MCP-Protocol-Version": "2025-06-18" };
+  if (conn.token) headers.Authorization = "Bearer " + conn.token;
+  if (session.id) headers["Mcp-Session-Id"] = session.id;
+  const response = await fetch(conn.url, { method: "POST", headers, redirect: "error", signal: AbortSignal.timeout(20_000),
+    body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method, params }) });
+  session.id = response.headers.get("Mcp-Session-Id") ?? session.id;
+  if (!response.ok) throw new Error(`mcp ${response.status}`);
+  const text = (await response.text()).slice(0, 2_000_000);
+  // A streamable-HTTP server may answer with an SSE stream; the reply is its last data line with a result.
+  const json = response.headers.get("Content-Type")?.includes("text/event-stream")
+    ? text.split("\n").filter((l) => l.startsWith("data:")).map((l) => JSON.parse(l.slice(5))).reverse().find((m) => "result" in m || "error" in m)
+    : JSON.parse(text || "{}");
+  if (!json || json.error) throw new Error(json?.error?.message ?? "mcp error");
+  return json.result ?? {};
+}
+
+async function mcpOpen(conn: Connector) {
+  const session: { id?: string } = {};
+  await mcp(conn, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "ocade", version: "1" } }, session);
+  await fetch(conn.url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream",
+    ...(conn.token ? { Authorization: "Bearer " + conn.token } : {}), ...(session.id ? { "Mcp-Session-Id": session.id } : {}) },
+    body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }), redirect: "error" }).then((r) => r.body?.cancel(), () => {});
+  return session;
+}
+
+async function connectorTools(userId: string): Promise<Map<string, McpTool>> {
+  const tools = new Map<string, McpTool>();
+  const { data } = await db.from("ocade_app_connectors").select("id,name,url,token").eq("user_id", userId).eq("enabled", true).limit(8);
+  await Promise.all((data ?? []).map(async (conn: Connector, index: number) => {
+    try {
+      const session = await mcpOpen(conn);
+      const { tools: list = [] } = await mcp(conn, "tools/list", {}, session);
+      for (const t of (list as Row[]).slice(0, 30)) {
+        const name = `c${index}_${String(t.name).replace(/[^A-Za-z0-9_]/g, "_")}`.slice(0, 64);
+        tools.set(name, { server: conn.name, title: String(t.title ?? t.name), tool: String(t.name),
+          description: String(t.description ?? t.name).slice(0, 1000), schema: t.inputSchema ?? { type: "object" }, conn });
+      }
+    } catch (error) {
+      console.log("ocade-app.mcp", conn.name, error instanceof Error ? error.message.slice(0, 80) : "error");
+    }
+  }));
+  return tools;
+}
+
+async function mcpTool(t: McpTool, args: unknown): Promise<Row> {
+  try {
+    const session = await mcpOpen(t.conn);
+    const result = await mcp(t.conn, "tools/call", { name: t.tool, arguments: args }, session);
+    const text = (result.content as Row[] | undefined ?? []).map((c) => c.type === "text" ? c.text : `[${c.type}]`).join("\n");
+    return { output: text.slice(0, 30_000), isError: result.isError === true };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message.slice(0, 200) : "failed" };
+  }
+}
+
+async function connectorAdd(request: Request, origin: string, body: Record<string, unknown>) {
+  const userId = await userFrom(request);
+  if (!userId) return reply(401, { error: "sign_in_required" }, origin);
+  const url = publicHttps(String(body.url ?? "").trim());
+  const name = String(body.name ?? "").trim().slice(0, 60);
+  const token = String(body.token ?? "").trim().slice(0, 4000) || null;
+  if (!url || !name) return reply(400, { error: "bad_connector" }, origin);
+  const conn = { id: "", name, url: url.href, token };
+  let count = 0;
+  try {
+    const session = await mcpOpen(conn);
+    count = ((await mcp(conn, "tools/list", {}, session)).tools as unknown[] ?? []).length;
+  } catch (error) {
+    return reply(422, { error: "connector_unreachable", detail: error instanceof Error ? error.message.slice(0, 120) : "" }, origin);
+  }
+  const { error } = await db.from("ocade_app_connectors").upsert({ user_id: userId, name, url: url.href, token, enabled: true },
+    { onConflict: "user_id,url" });
+  if (error) throw error;
+  return reply(200, { ok: true, tools: count }, origin);
+}
+
+// ---------- one-click Connect (see migration 20261216090000) ----------
+const LINK = /^[A-Za-z0-9_-]{20,80}$/;
+const ipHash = (request: Request) => sha256("ip:" + (request.headers.get("cf-connecting-ip")?.trim() || request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown"));
+
+/** Companion first: returns the device token (inactive until approved) and the claim it opens at ocade.in. */
+async function linkStart(request: Request, body: Record<string, unknown>) {
+  const ip = await ipHash(request);
+  if (!(await db.rpc("ocade_app_rate", { p_bucket: "link:" + ip, p_limit: 30 })).data) return reply(429, { error: "rate_limited" });
+  const token = newToken();
+  const claim = newToken().slice(4);
+  const { error } = await db.from("ocade_app_links").insert({ claim_hash: await sha256(claim), token_hash: await sha256(token),
+    name: String(body.name ?? "Computer").slice(0, 80) || "Computer", platform: String(body.platform ?? "unknown").slice(0, 40) || "unknown", ip_hash: ip });
+  if (error) throw error;
+  return reply(200, { token, claim });
+}
+
+/** The Companion asks whether its token was approved yet. */
+async function linkStatus(request: Request) {
+  const hash = await sha256(bearer(request));
+  const { data: device } = await db.from("ocade_app_devices").select("id").eq("token_hash", hash).is("revoked_at", null).maybeSingle();
+  if (device) return reply(200, { paired: true, device_id: device.id });
+  const { data: link } = await db.from("ocade_app_links").select("claim_hash").eq("token_hash", hash).gt("expires_at", new Date().toISOString()).maybeSingle();
+  return reply(link ? 200 : 410, link ? { paired: false } : { error: "link_expired" });
+}
+
+/**
+ * The signed-in browser approves a Companion's claim. Same network as the Companion: no question asked.
+ * From another network the page must confirm first, so a link sent by someone else cannot attach their computer silently.
+ */
+async function linkApprove(request: Request, origin: string, body: Record<string, unknown>) {
+  const userId = await userFrom(request);
+  if (!userId) return reply(401, { error: "sign_in_required" }, origin);
+  const claim = String(body.claim ?? "");
+  if (!LINK.test(claim)) return reply(400, { error: "bad_claim" }, origin);
+  const { data: link } = await db.from("ocade_app_links").select("*").eq("claim_hash", await sha256(claim))
+    .gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (!link?.token_hash) return reply(404, { error: "link_expired" }, origin);
+  if (link.ip_hash !== await ipHash(request) && body.confirm !== true) {
+    return reply(409, { error: "confirm", name: link.name, platform: link.platform }, origin);
+  }
+  const { data: device, error } = await db.from("ocade_app_devices")
+    .insert({ user_id: userId, name: link.name, platform: link.platform, token_hash: link.token_hash }).select("id,name").single();
+  if (error) throw error;
+  await db.from("ocade_app_links").delete().eq("claim_hash", link.claim_hash);
+  return reply(200, { device }, origin);
+}
+
+/** Browser first: a claim the installed Companion redeems through ocade://connect. */
+async function linkOffer(request: Request, origin: string) {
+  const userId = await userFrom(request);
+  if (!userId) return reply(401, { error: "sign_in_required" }, origin);
+  const claim = newToken().slice(4);
+  await db.from("ocade_app_links").delete().eq("user_id", userId);
+  const { error } = await db.from("ocade_app_links").insert({ claim_hash: await sha256(claim), user_id: userId, ip_hash: await ipHash(request) });
+  if (error) throw error;
+  return reply(200, { claim }, origin);
+}
+
+async function linkRedeem(body: Record<string, unknown>) {
+  const claim = String(body.claim ?? "");
+  if (!LINK.test(claim)) return reply(400, { error: "bad_claim" });
+  const { data: link } = await db.from("ocade_app_links").delete().eq("claim_hash", await sha256(claim))
+    .gt("expires_at", new Date().toISOString()).not("user_id", "is", null).select("user_id").maybeSingle();
+  if (!link) return reply(404, { error: "link_expired" });
+  const token = newToken();
+  const { data: device, error } = await db.from("ocade_app_devices").insert({ user_id: link.user_id,
+    name: String(body.name ?? "Computer").slice(0, 80) || "Computer", platform: String(body.platform ?? "unknown").slice(0, 40) || "unknown",
+    token_hash: await sha256(token) }).select("id").single();
+  if (error) throw error;
+  return reply(200, { token, device_id: device.id });
+}
+
+/**
+ * Deletes the account everywhere: every ocade_app_* row and portal usage cascade from auth.users; staff
+ * membership and invitations are removed first. The owner account cannot delete itself here.
+ */
+async function deleteAccount(request: Request, origin: string, body: Record<string, unknown>) {
+  const { data } = await db.auth.getUser(bearer(request));
+  const user = data.user;
+  if (!user) return reply(401, { error: "sign_in_required" }, origin);
+  if (String(body.confirm ?? "").trim().toLowerCase() !== (user.email ?? "").toLowerCase()) return reply(400, { error: "confirm_email" }, origin);
+  const { data: admin } = await db.from("admins").select("role").eq("user_id", user.id).maybeSingle();
+  if (admin?.role === "owner") return reply(403, { error: "owner_account" }, origin);
+  if (admin) await db.from("admins").delete().eq("user_id", user.id);
+  await db.from("ocade_staff").delete().eq("user_id", user.id).then(() => {}, () => {}); // legacy staff list, where present
+  if (user.email) await db.from("portal_invites").delete().eq("email", user.email.toLowerCase());
+  const { error } = await db.auth.admin.deleteUser(user.id);
+  if (error) throw error;
+  return reply(200, { deleted: true }, origin);
 }
 
 /**
@@ -389,6 +611,13 @@ Deno.serve(async (request) => {
   }
   try {
     if (route === "chat") return await chat(request, origin, body);
+    if (route === "link-start") return await linkStart(request, body);
+    if (route === "link-status") return await linkStatus(request);
+    if (route === "link-approve") return await linkApprove(request, origin, body);
+    if (route === "link-offer") return await linkOffer(request, origin);
+    if (route === "link-redeem") return await linkRedeem(body);
+    if (route === "connector-add") return await connectorAdd(request, origin, body);
+    if (route === "delete-account") return await deleteAccount(request, origin, body);
     if (route === "pair") return await pair(body);
     if (route === "register") return await register(request, origin, body);
     if (route === "ci") return await ci(request, body);
