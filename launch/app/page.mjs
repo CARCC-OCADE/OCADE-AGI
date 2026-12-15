@@ -54,7 +54,7 @@ export const appHtml = key => `<!doctype html>
     </div>
     <div id="offline-thread" class="thread" aria-live="polite"></div>
     <form id="offline-form" class="composer" hidden>
-      <label class="btn small attach" title="Add an image"><input id="offline-image" type="file" accept="image/*" hidden>📎</label>
+      <label class="btn small attach" title="Add an image"><input id="offline-image" name="image" type="file" accept="image/*" hidden>📎</label>
       <span id="offline-image-name" class="chip" hidden></span>
       <label class="sr" for="offline-prompt">Message</label>
       <textarea id="offline-prompt" rows="1" maxlength="8000" placeholder="Ask anything, works offline"></textarea>
@@ -73,17 +73,17 @@ export const appHtml = key => `<!doctype html>
   </section>
   <section id="tasks" class="panel" data-online>
     <header class="head"><h2>PC control</h2></header>
-    <form class="card composer task-form" data-kind="pc"><label class="sr">Task</label>
-      <textarea rows="3" maxlength="4000" placeholder="e.g. Create a budget spreadsheet with 10 sheets for my shop, then open it."></textarea>
-      <div class="row"><select aria-label="Computer"></select><button class="btn primary">Send task</button></div></form>
+    <form class="card composer task-form" data-kind="pc"><label class="sr" for="tasks-goal">Task</label>
+      <textarea id="tasks-goal" name="goal" rows="3" maxlength="4000" placeholder="e.g. Create a budget spreadsheet with 10 sheets for my shop, then open it."></textarea>
+      <div class="row"><select id="tasks-device" name="device" aria-label="Computer"></select><button class="btn primary" disabled>Send task</button></div></form>
     <ul class="list" data-tasks="pc"></ul>
   </section>
   <section id="remote" class="panel" data-online>
     <header class="head"><h2>Remote PC</h2></header>
     <p class="muted">Tell your computer what to do. It works while the OCADE Companion is running there.</p>
-    <form class="card composer task-form" data-kind="pc"><label class="sr">Task</label>
-      <textarea rows="3" maxlength="4000" placeholder="e.g. Write tomorrow's meeting notes and open them."></textarea>
-      <div class="row"><select aria-label="Computer"></select><button class="btn primary">Send</button></div></form>
+    <form class="card composer task-form" data-kind="pc"><label class="sr" for="remote-goal">Task</label>
+      <textarea id="remote-goal" name="goal" rows="3" maxlength="4000" placeholder="e.g. Write tomorrow's meeting notes and open them."></textarea>
+      <div class="row"><select id="remote-device" name="device" aria-label="Computer"></select><button class="btn primary" disabled>Send</button></div></form>
     <ul class="list" data-tasks="pc"></ul>
   </section>
   <section id="phone" class="panel" data-online>
@@ -96,9 +96,9 @@ export const appHtml = key => `<!doctype html>
       <button class="btn primary" data-pair>Get pairing code</button>
     </details>
     <ul class="list" data-devices="phone"></ul>
-    <form class="card composer task-form" data-kind="phone"><label class="sr">Task</label>
-      <textarea rows="3" maxlength="4000" placeholder="e.g. Open Settings and turn on dark mode."></textarea>
-      <div class="row"><select aria-label="Phone"></select><button class="btn primary">Send task</button></div></form>
+    <form class="card composer task-form" data-kind="phone"><label class="sr" for="phone-goal">Task</label>
+      <textarea id="phone-goal" name="goal" rows="3" maxlength="4000" placeholder="e.g. Open Settings and turn on dark mode."></textarea>
+      <div class="row"><select id="phone-device" name="device" aria-label="Phone"></select><button class="btn primary" disabled>Send task</button></div></form>
     <ul class="list" data-tasks="phone"></ul>
   </section>
   <section id="settings" class="panel">

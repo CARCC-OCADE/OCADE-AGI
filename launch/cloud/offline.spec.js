@@ -145,6 +145,8 @@ test('offline journey: setup, resume, update, airplane restart, chat, accounts, 
   await page.locator('[data-tab=offline]').click()
   await expect(page.locator('#offline-badge')).toHaveText('Not set up')
   const beforeReinstall = modelRequests.length
+  // A fresh page, as after coming back later: a phone browser cannot hold the old engine and a new download at once.
+  await page.reload()
   await page.locator('[data-tab=settings]').click()
   await page.locator('#settings-install').click()
   await untilReady(page)
