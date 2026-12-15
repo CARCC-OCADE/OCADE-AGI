@@ -58,10 +58,14 @@ test('offline journey: setup, resume, update, airplane restart, chat, accounts, 
   let { context, page } = await open(playwright, info)
   await page.goto(await signInLink(BASE))
   await expect(page.locator('#setup-dialog')).toBeVisible({ timeout: 60000 })
+  // A fast runner can fetch the whole model in seconds: slow each range so the reload really interrupts it.
+  const slow = route => setTimeout(() => route.continue().catch(() => {}), 5000)
+  await context.route('**/offline/model/**', slow)
   await page.locator('#setup-dialog').getByRole('button', { name: 'Set up offline mode' }).click()
   await expect.poll(() => modelRequests.length, { timeout: 5 * 60 * 1000 }).toBeGreaterThanOrEqual(8)
-  await page.waitForTimeout(3000)
+  await page.waitForTimeout(2000)
   await page.reload()
+  await context.unroute('**/offline/model/**', slow)
   await page.locator('[data-tab=offline]').click()
   await expect(page.locator('#offline-badge')).toHaveText('Not set up')
 

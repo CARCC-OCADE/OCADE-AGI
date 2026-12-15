@@ -18,9 +18,25 @@ async function fetchRange(url, token, start, end, attempt = 0) {
   }
 }
 
+// After a reload the previous page's download worker can still hold the file for a moment: wait for it.
+async function openHandle(dir, name) {
+  const file = await dir.getFileHandle(name, { create: true })
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await file.createSyncAccessHandle()
+    } catch (error) {
+      if (error.name !== 'NoModificationAllowedError' || attempt >= 40) throw error
+      await new Promise(res => setTimeout(res, 250))
+    }
+  }
+}
+
 async function downloadFile(dir, file, base, token, progress) {
-  const handle = await (await dir.getFileHandle(file.name, { create: true })).createSyncAccessHandle()
-  const doneHandle = await (await dir.getFileHandle(file.name + '.done', { create: true })).createSyncAccessHandle()
+  const handle = await openHandle(dir, file.name)
+  const doneHandle = await openHandle(dir, file.name + '.done').catch(error => {
+    handle.close()
+    throw error
+  })
   try {
     const done = new Uint8Array(file.chunks.length)
     if (doneHandle.getSize() === done.length) doneHandle.read(done, { at: 0 })
