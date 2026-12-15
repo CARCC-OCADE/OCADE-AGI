@@ -48,6 +48,7 @@ def work(token: str, task_id: str, goal: str, run=None, log=print, role: str = "
     run = run or tools.run
     contents = [{"role": "user", "parts": [{"text": f"Goal: {goal}\n{where}"}]}]
     label = f"{role} · " if role else ""
+    seen = ""
     for step in range(MAX_STEPS):
         try:
             content = _plan(token, task_id, contents)
@@ -79,6 +80,12 @@ def work(token: str, task_id: str, goal: str, run=None, log=print, role: str = "
         if image:
             _drop_images(contents)  # only the newest screen is worth its size in the request
             responses.append(image)
+            # An unchanged screen after actions means they had no visible effect: say so, or the
+            # planner keeps repeating them against a window that is not responding.
+            if image["inlineData"]["data"] == seen:
+                responses.append({"text": "This screenshot is identical to your previous one: nothing on screen changed. "
+                                          "If the goal's steps are done, call finish."})
+            seen = image["inlineData"]["data"]
         contents.append({"role": "user", "parts": responses})
     return "failed", f"stopped after {MAX_STEPS} steps"
 

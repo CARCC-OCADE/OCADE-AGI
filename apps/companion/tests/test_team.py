@@ -51,3 +51,25 @@ def test_screen_actions_wait_while_the_person_types(tmp_path, monkeypatch):
     start = time.monotonic()
     assert tools.run("press_keys", {"keys": ["a"]}) == (True, "pressed")
     assert time.monotonic() - start >= 0.25
+
+
+def test_unchanged_screenshot_is_reported_to_the_planner(monkeypatch):
+    from ocade_companion import agent
+
+    sent = []
+
+    def plan(token, task_id, contents):
+        sent.append(contents[-1])
+        if len(sent) > 2:
+            return {"parts": [{"functionCall": {"name": "finish", "args": {"summary": "ok"}}}]}
+        return {"parts": [{"functionCall": {"name": "screenshot", "args": {"path": "s"}}}]}
+
+    monkeypatch.setattr(agent, "_plan", plan)
+    monkeypatch.setattr(agent, "call", lambda *a, **k: {})
+    monkeypatch.setattr(agent.tools, "preview", lambda path: "same")
+    monkeypatch.setattr(agent.tools, "run", lambda name, args: (True, "saved"))
+    status, _ = agent.work("t", "id", "goal", run=None, log=lambda *_: None)
+    texts = [[p.get("text", "") for p in c["parts"]] for c in sent[1:]]
+    assert status == "done"
+    assert not any("identical" in t for t in texts[0])
+    assert any("identical" in t for t in texts[1])
