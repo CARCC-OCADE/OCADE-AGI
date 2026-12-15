@@ -52,6 +52,17 @@ async function isSignedIn(request, env) {
   signedIn.set(token, Date.now() + 300_000)
   return true
 }
+/** True when the ocade_staff cookie holds the session of a staff member or the owner. */
+async function isStaff(request, env) {
+  const token = /(?:^|;\s*)ocade_staff=([\w.-]{20,4096})/.exec(request.headers.get('cookie') || '')?.[1]
+  if (!token) return false
+  const r = await fetch(SUPABASE + '/rest/v1/rpc/ocade_my_staff', {
+    method: 'POST',
+    headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    body: '{}'
+  })
+  return r.ok && (await r.json()).length > 0
+}
 async function serveModelRange(request, env, ctx, name) {
   if (!env.MODELS) return new Response('Offline model storage is not configured', { status: 503 })
   if (!(await isSignedIn(request, env))) return new Response('Sign in to download the offline model', { status: 401 })
@@ -279,7 +290,7 @@ async function routeSite(request, env, url, ctx) {
     return Response.redirect('https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts' + path, 302)
   if (path === '/robots.txt')
     return new Response(
-      'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /auth\nSitemap: https://ocade.in/docs/sitemap.xml\n'
+      'User-agent: *\nAllow: /\nDisallow: /auth\nSitemap: https://ocade.in/docs/sitemap.xml\n'
     )
   if (path === '/sitemap.xml') return Response.redirect(url.origin + '/docs/sitemap.xml', 302)
   const accountPage = /^\/(?:auth|admin)(?:\/|$)/.test(path)
@@ -289,6 +300,8 @@ async function routeSite(request, env, url, ctx) {
     )
   if (!accountPage && !servicePath && !['/manifest.webmanifest'].includes(path))
     return new Response(null, { status: 404 })
+  // The dashboard does not exist for anyone but staff and the owner: everyone else gets a plain 404.
+  if (/^\/admin(?:\/|$)/.test(path) && !(await isStaff(request, env))) return new Response(null, { status: 404 })
   const response = await env.APP.fetch(request)
   if (!accountPage && response.headers.get('content-type')?.includes('text/html') && path !== '/ocade-jarvis')
     return new Response(null, { status: 404 })
