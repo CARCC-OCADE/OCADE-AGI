@@ -7,6 +7,12 @@ import { formatElapsed, useElapsedSeconds } from '@/components/chat/activity-tim
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { useViewedInterval } from '@/hooks/use-viewed-interval'
+import { useI18n } from '@/i18n'
+import type { WebAccessTranslations } from '@/i18n/types_gateway_host'
+import { ExternalLink } from '@/lib/external-link'
+import { hostHas } from '@/lib/host-capabilities'
+import { AlertTriangle, Globe, Loader2, Network } from '@/lib/icons'
 import {
   getWebAccessStatus,
   restartWebAccess,
@@ -17,12 +23,6 @@ import {
   type WebAccessStartProgress,
   type WebAccessStatus
 } from '@/ocade'
-import { useViewedInterval } from '@/hooks/use-viewed-interval'
-import { useI18n } from '@/i18n'
-import type { WebAccessTranslations } from '@/i18n/types_gateway_host'
-import { ExternalLink } from '@/lib/external-link'
-import { hostHas } from '@/lib/host-capabilities'
-import { AlertTriangle, Globe, Loader2, Network } from '@/lib/icons'
 import { notify, notifyError } from '@/store/notifications'
 import { $connection } from '@/store/session'
 
@@ -38,7 +38,7 @@ const STATUS_POLL_MS = 10_000
 // While a Start builds and registers, the status names its step: read it often enough to follow.
 const START_PROGRESS_POLL_MS = 1000
 // Ocade has one owner: why a sign-in that admits several accounts warrants a warning, and what to do instead.
-const ONE_OWNER_DOCS_URL = 'https://ocade.carcc.com/docs/user-guide/features/web-dashboard#one-owner-per-ocade'
+const ONE_OWNER_DOCS_URL = 'https://ocade.in/docs/user-guide/features/web-dashboard#one-owner-per-ocade'
 
 /**
  * The config says what the gateway serves from its next start; the gateway says what it serves now.

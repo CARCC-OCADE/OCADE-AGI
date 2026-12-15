@@ -43,11 +43,14 @@ class DiscordAuthorizationMixin:
             member = await asyncio.wait_for(guild.fetch_member(uid), timeout=10)
         except (HTTPException, TimeoutError, OSError):
             return False
-        # The entry-time ContextVar contains a secret snapshot. Reload the same
-        # transport home after SDK I/O so an intervening .env edit is visible too.
-        from gateway.run import _profile_runtime_scope
+        # The entry-time scope (and any scope the ingress body prepared before this await) holds a
+        # secret snapshot. Rebuild the same transport home's secrets from its files now, off the loop,
+        # so an .env edit during SDK I/O is visible even when no Ocade writer bumped the generation.
+        from gateway.run import _load_profile_secret_scope, _profile_runtime_scope
         from ocade_constants import get_ocade_home
-        with _profile_runtime_scope(get_ocade_home()):
+        home = get_ocade_home()
+        secrets = await asyncio.to_thread(_load_profile_secret_scope, home)
+        with _profile_runtime_scope(home, secrets):
             current_policy = policy()
         if self._client is not client or current_policy != (roles, guild_id):
             return False

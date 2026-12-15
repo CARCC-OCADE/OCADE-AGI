@@ -1524,7 +1524,7 @@ export const en: Translations = {
       sshErrHostKey:
         'The host key has CHANGED since you last connected. Verify this is expected, then run ssh-keygen -R <host> and reconnect.',
       sshErrNotInstalled:
-        'OCADE is not installed on the remote host. Install it there (curl -fsSL https://ocade.carcc.com/install.sh | sh) or set the OCADE path.',
+        'OCADE is not installed on the remote host. Install it there (curl -fsSL https://ocade.in/install.sh | sh) or set the OCADE path.',
       sshErrPlatform:
         'Unsupported remote platform. OCADE Desktop SSH mode supports Linux, macOS, and Windows remote hosts.',
       sshErrTimeout: 'SSH connection timed out. The host may be unreachable or asleep.',

@@ -58,6 +58,7 @@ import { Segmented } from "@nous-research/ui/ui/components/segmented";
 import { AutomationBlueprints } from "@/components/AutomationBlueprints";
 import { cn, themedBody } from "@/lib/utils";
 import { errorMessage } from "@/lib/api-error";
+import { PAGE_ROOT } from "@/lib/page-chrome";
 
 function formatTime(iso?: string | null): string {
   if (!iso) return "—";
@@ -890,8 +891,7 @@ export default function CronPage() {
     : null;
 
   return (
-    <div className="flex flex-col gap-6">
-      <PluginSlot name="cron:top" />
+    <div className={PAGE_ROOT}>
       <Toast toast={toast} />
 
       {jobsLoadError && (
@@ -1110,7 +1110,7 @@ export default function CronPage() {
         </div>
 
         {jobs.length === 0 && !jobsLoadError && (
-          <Card>
+          <Card className="glass-surface">
             <CardContent className="flex flex-col items-center gap-3 py-8 text-center text-sm text-muted-foreground">
               <span>{t.cron.noJobs}</span>
               <Button
@@ -1145,7 +1145,7 @@ export default function CronPage() {
           const lastResult = cronLastResult(job);
 
           return (
-            <Card key={jobKey}>
+            <Card key={jobKey} className="glass-surface">
               <CardContent className="flex items-start gap-4 py-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 mb-1">

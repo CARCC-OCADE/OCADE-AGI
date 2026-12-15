@@ -4,10 +4,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type * as OcadeApi from '@/ocade'
-import type { AutomationBlueprint, CronJob, ProfileInfo } from '@/ocade'
 import { en } from '@/i18n/en'
 import { queryClient } from '@/lib/query-client'
+import type * as OcadeApi from '@/ocade'
+import type { AutomationBlueprint, CronJob, ProfileInfo } from '@/ocade'
 import { agentSidebarKey } from '@/store/agent-sidebar-preferences'
 import { $cronJobs, setCronFocusJobId, setCronJobs } from '@/store/cron'
 import { setInterfaceMode } from '@/store/interface-mode'

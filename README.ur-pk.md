@@ -2,14 +2,6 @@
 
 
 
-<p align="center">
-
-  <img src="assets/banner.png" alt="OCADE" width="100%">
-
-</p>
-
-
-
 # ہرمیس ایجنٹ ☤ (OCADE)
 
 
@@ -72,7 +64,7 @@
 
 ```bash
 
-curl -fsSL https://ocade.carcc.com/install.sh | bash
+curl -fsSL https://ocade.in/install.sh | bash
 
 ```
 
@@ -100,7 +92,7 @@ curl -fsSL https://ocade.carcc.com/install.sh | bash
 
 ```powershell
 
-iex (irm https://ocade.carcc.com/install.ps1)
+iex (irm https://ocade.in/install.ps1)
 
 ```
 
@@ -120,11 +112,11 @@ iex (irm https://ocade.carcc.com/install.ps1)
 
 
 
-> **اینڈرائیڈ / ٹرمکس (Android / Termux):** aarch64 آلات کے لیے آزمائشی APT پیکیج دستیاب ہے۔ اس میں Python، Node.js اور TUI شامل ہیں۔ ڈیسک ٹاپ اور سرور کے انسٹالیشن اسکرپٹ کے بجائے [Termux گائیڈ](https://ocade.carcc.com/docs/getting-started/termux) استعمال کریں۔
+> **اینڈرائیڈ / ٹرمکس (Android / Termux):** aarch64 آلات کے لیے آزمائشی APT پیکیج دستیاب ہے۔ اس میں Python، Node.js اور TUI شامل ہیں۔ ڈیسک ٹاپ اور سرور کے انسٹالیشن اسکرپٹ کے بجائے [Termux گائیڈ](https://ocade.in/docs/getting-started/termux) استعمال کریں۔
 
 >
 
-> **ونڈوز (Windows):** مقامی سورس انسٹال کے لیے اوپر دیا گیا PowerShell کمانڈ استعمال کریں۔ WSL2 میں لینکس کمانڈ استعمال ہوتا ہے۔ مقامی ڈیٹا `%LOCALAPPDATA%\ocade` میں اور WSL2 کا ڈیٹا `~/.ocade` میں ہوتا ہے۔ ڈیش بورڈ چیٹ مقامی Windows پر pywinpty/ConPTY استعمال کرتا ہے؛ پلیٹ فارم کی حدود [Windows گائیڈ](https://ocade.carcc.com/docs/user-guide/windows-native) میں درج ہیں۔
+> **ونڈوز (Windows):** مقامی سورس انسٹال کے لیے اوپر دیا گیا PowerShell کمانڈ استعمال کریں۔ WSL2 میں لینکس کمانڈ استعمال ہوتا ہے۔ مقامی ڈیٹا `%LOCALAPPDATA%\ocade` میں اور WSL2 کا ڈیٹا `~/.ocade` میں ہوتا ہے۔ ڈیش بورڈ چیٹ مقامی Windows پر pywinpty/ConPTY استعمال کرتا ہے؛ پلیٹ فارم کی حدود [Windows گائیڈ](https://ocade.in/docs/user-guide/windows-native) میں درج ہیں۔
 
 
 
@@ -190,7 +182,7 @@ ocade doctor       # کسی بھی مسئلے کی تشخیص کریں
 
 
 
-📖 **[مکمل دستاویزات →](https://ocade.carcc.com/docs/)**
+📖 **[مکمل دستاویزات →](https://ocade.in/docs/)**
 
 
 
@@ -232,7 +224,7 @@ ocade setup --portal
 
 
 
-یہ آپ کو OAuth کے ذریعے لاگ ان کرواتا ہے، Nous کو آپ کا پرووائیڈر مقرر کرتا ہے، اور ٹول گیٹ وے کو آن کر دیتا ہے۔ `ocade portal info` کمانڈ استعمال کر کے آپ کسی بھی وقت چیک کر سکتے ہیں کہ کون کون سی سروسز منسلک ہیں۔ مکمل تفصیلات [Tool Gateway دستاویزات کے صفحے](https://ocade.carcc.com/docs/user-guide/features/tool-gateway) پر موجود ہیں۔
+یہ آپ کو OAuth کے ذریعے لاگ ان کرواتا ہے، Nous کو آپ کا پرووائیڈر مقرر کرتا ہے، اور ٹول گیٹ وے کو آن کر دیتا ہے۔ `ocade portal info` کمانڈ استعمال کر کے آپ کسی بھی وقت چیک کر سکتے ہیں کہ کون کون سی سروسز منسلک ہیں۔ مکمل تفصیلات [Tool Gateway دستاویزات کے صفحے](https://ocade.in/docs/user-guide/features/tool-gateway) پر موجود ہیں۔
 
 
 
@@ -284,7 +276,7 @@ ocade setup --portal
 
 
 
-مکمل کمانڈ لسٹ کے لیے، [CLI گائیڈ](https://ocade.carcc.com/docs/user-guide/cli) اور [میسجنگ گیٹ وے گائیڈ](https://ocade.carcc.com/docs/user-guide/messaging) دیکھیں۔
+مکمل کمانڈ لسٹ کے لیے، [CLI گائیڈ](https://ocade.in/docs/user-guide/cli) اور [میسجنگ گیٹ وے گائیڈ](https://ocade.in/docs/user-guide/messaging) دیکھیں۔
 
 
 
@@ -296,7 +288,7 @@ ocade setup --portal
 
 
 
-تمام دستاویزات **[ocade.carcc.com/docs](https://ocade.carcc.com/docs/)** پر موجود ہیں:
+تمام دستاویزات **[ocade.in/docs](https://ocade.in/docs/)** پر موجود ہیں:
 
 
 
@@ -308,35 +300,35 @@ ocade setup --portal
 
 | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 
-| [فوری آغاز (Quickstart)](https://ocade.carcc.com/docs/getting-started/quickstart)     | انسٹالیشن → سیٹ اپ → 2 منٹ میں پہلی بات چیت شروع کریں       |
+| [فوری آغاز (Quickstart)](https://ocade.in/docs/getting-started/quickstart)     | انسٹالیشن → سیٹ اپ → 2 منٹ میں پہلی بات چیت شروع کریں       |
 
-| [CLI کا استعمال](https://ocade.carcc.com/docs/user-guide/cli)                         | کمانڈز، کی بائنڈنگز (keybindings)، پرسنلٹیز (personalities)، سیشنز |
+| [CLI کا استعمال](https://ocade.in/docs/user-guide/cli)                         | کمانڈز، کی بائنڈنگز (keybindings)، پرسنلٹیز (personalities)، سیشنز |
 
-| [کنفیگریشن (Configuration)](https://ocade.carcc.com/docs/user-guide/configuration)    | کنفگ فائل، پرووائیڈرز، ماڈلز، اور تمام آپشنز               |
+| [کنفیگریشن (Configuration)](https://ocade.in/docs/user-guide/configuration)    | کنفگ فائل، پرووائیڈرز، ماڈلز، اور تمام آپشنز               |
 
-| [میسجنگ گیٹ وے](https://ocade.carcc.com/docs/user-guide/messaging)                    | ٹیلی گرام، ڈسکارڈ، سلیک، واٹس ایپ، سگنل، ہوم اسسٹنٹ         |
+| [میسجنگ گیٹ وے](https://ocade.in/docs/user-guide/messaging)                    | ٹیلی گرام، ڈسکارڈ، سلیک، واٹس ایپ، سگنل، ہوم اسسٹنٹ         |
 
-| [سیکیورٹی (Security)](https://ocade.carcc.com/docs/user-guide/security)              | کمانڈ کی منظوری، DM پیئرنگ (pairing)، کنٹینر آئسولیشن       |
+| [سیکیورٹی (Security)](https://ocade.in/docs/user-guide/security)              | کمانڈ کی منظوری، DM پیئرنگ (pairing)، کنٹینر آئسولیشن       |
 
-| [ٹولز اور ٹول سیٹس](https://ocade.carcc.com/docs/user-guide/features/tools)          | 40 سے زائد ٹولز، ٹول سیٹ سسٹم، ٹرمینل بیک اینڈز             |
+| [ٹولز اور ٹول سیٹس](https://ocade.in/docs/user-guide/features/tools)          | 40 سے زائد ٹولز، ٹول سیٹ سسٹم، ٹرمینل بیک اینڈز             |
 
-| [مہارتوں کا سسٹم (Skills System)](https://ocade.carcc.com/docs/user-guide/features/skills)| پروسیجرل (Procedural) میموری، سکلز ہب، نئی مہارتیں بنانا    |
+| [مہارتوں کا سسٹم (Skills System)](https://ocade.in/docs/user-guide/features/skills)| پروسیجرل (Procedural) میموری، سکلز ہب، نئی مہارتیں بنانا    |
 
-| [میموری (Memory)](https://ocade.carcc.com/docs/user-guide/features/memory)            | مستقل میموری، یوزر پروفائلز، بہترین طریقہ کار              |
+| [میموری (Memory)](https://ocade.in/docs/user-guide/features/memory)            | مستقل میموری، یوزر پروفائلز، بہترین طریقہ کار              |
 
-| [MCP انضمام (Integration)](https://ocade.carcc.com/docs/user-guide/features/mcp)      | صلاحیتوں کو بڑھانے کے لیے کسی بھی MCP سرور کو جوڑیں        |
+| [MCP انضمام (Integration)](https://ocade.in/docs/user-guide/features/mcp)      | صلاحیتوں کو بڑھانے کے لیے کسی بھی MCP سرور کو جوڑیں        |
 
-| [کرون (Cron) شیڈیولنگ](https://ocade.carcc.com/docs/user-guide/features/cron)         | پلیٹ فارم ڈیلیوری کے ساتھ شیڈول کیے گئے کام                 |
+| [کرون (Cron) شیڈیولنگ](https://ocade.in/docs/user-guide/features/cron)         | پلیٹ فارم ڈیلیوری کے ساتھ شیڈول کیے گئے کام                 |
 
-| [کانٹیکسٹ (Context) فائلز](https://ocade.carcc.com/docs/user-guide/features/context-files)| پروجیکٹ کا سیاق و سباق (context) جو ہر بات چیت پر اثر انداز ہوتا ہے |
+| [کانٹیکسٹ (Context) فائلز](https://ocade.in/docs/user-guide/features/context-files)| پروجیکٹ کا سیاق و سباق (context) جو ہر بات چیت پر اثر انداز ہوتا ہے |
 
-| [آرکیٹیکچر (Architecture)](https://ocade.carcc.com/docs/developer-guide/architecture) | پروجیکٹ کا ڈھانچہ، ایجنٹ لوپ، اہم کلاسز                    |
+| [آرکیٹیکچر (Architecture)](https://ocade.in/docs/developer-guide/architecture) | پروجیکٹ کا ڈھانچہ، ایجنٹ لوپ، اہم کلاسز                    |
 
-| [تعاون (Contributing)](https://ocade.carcc.com/docs/developer-guide/contributing)     | ڈیویلپمنٹ سیٹ اپ، PR کا طریقہ کار، کوڈنگ کا انداز          |
+| [تعاون (Contributing)](https://ocade.in/docs/developer-guide/contributing)     | ڈیویلپمنٹ سیٹ اپ، PR کا طریقہ کار، کوڈنگ کا انداز          |
 
-| [CLI حوالہ جات (Reference)](https://ocade.carcc.com/docs/reference/cli-commands)      | تمام کمانڈز اور فلیگز (flags)                              |
+| [CLI حوالہ جات (Reference)](https://ocade.in/docs/reference/cli-commands)      | تمام کمانڈز اور فلیگز (flags)                              |
 
-| [انوائرمنٹ ویری ایبلز](https://ocade.carcc.com/docs/reference/environment-variables)  | مکمل انوائرمنٹ ویری ایبل حوالہ جات                         |
+| [انوائرمنٹ ویری ایبلز](https://ocade.in/docs/reference/environment-variables)  | مکمل انوائرمنٹ ویری ایبل حوالہ جات                         |
 
 
 
@@ -422,7 +414,7 @@ ocade claw migrate --overwrite  # موجودہ متصادم فائلوں کو ا
 
 
 
-ہم آپ کے تعاون کا خیرمقدم کرتے ہیں! ڈیویلپمنٹ سیٹ اپ، کوڈ کے انداز اور PR کے طریقہ کار کے لیے براہ کرم ہماری [Contributing گائیڈ](https://ocade.carcc.com/docs/developer-guide/contributing) دیکھیں۔
+ہم آپ کے تعاون کا خیرمقدم کرتے ہیں! ڈیویلپمنٹ سیٹ اپ، کوڈ کے انداز اور PR کے طریقہ کار کے لیے براہ کرم ہماری [Contributing گائیڈ](https://ocade.in/docs/developer-guide/contributing) دیکھیں۔
 
 
 

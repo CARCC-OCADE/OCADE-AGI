@@ -49,7 +49,7 @@ import {
   isEventsFeedMessage,
   shouldRetryEventsClose
 } from '@/lib/events-reconnect'
-import { credentialWarning, sidecarErrorMessage } from '@/lib/chat-sidebar-banner'
+import { credentialWarning, PROVIDER_NOT_CONFIGURED_MESSAGE, sidecarErrorMessage } from '@/lib/chat-sidebar-banner'
 import { titleFromSessionInfoPayload } from '@/lib/chat-title'
 
 import { cn } from '@/lib/utils'
@@ -81,6 +81,10 @@ const HEALTHY_OPEN_GRACE_MS = 10_000;
 const SIDE_CAR_GAVE_UP_MESSAGE =
   "gateway sidecar disconnected — gave up after " +
   `${SIDE_CAR_MAX_RECONNECT_ATTEMPTS} attempts, use Reconnect`;
+
+// Banner actions and the model trigger grow to a 44px hit area on touch
+// screens only; desktop keeps the compact sm button.
+const TOUCH_TARGET = 'min-h-[24px] pointer-coarse:min-h-[44px]';
 
 const STATE_LABEL: Record<ConnectionState, string> = {
   idle: 'idle',
@@ -131,6 +135,11 @@ export function sidecarSessionCreateParams(profile?: string): Record<string, unk
   }
 }
 
+function sidebarCredential(info: SessionInfo, providerSetupNeeded: boolean) {
+  return credentialWarning(info.credential_warning) ??
+    (providerSetupNeeded ? { provider: null, message: PROVIDER_NOT_CONFIGURED_MESSAGE } : null)
+}
+
 export function ChatSidebar({
   channel,
   profile,
@@ -158,6 +167,9 @@ export function ChatSidebar({
   const [info, setInfo] = useState<SessionInfo>({})
   const [modelOpen, setModelOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Agent init failed for want of a provider key (sidecar `error` with code
+  // provider_not_configured). Cleared with the rest of the scope's state.
+  const [providerSetupNeeded, setProviderSetupNeeded] = useState(false)
   // Runtime model identity of the PTY chat session, from its `session.info`
   // broadcasts over the events feed. This is the model actually answering —
   // when a provider fallback replaces the configured primary mid-turn
@@ -234,6 +246,7 @@ export function ChatSidebar({
       if (cancelled) return
       setInfo({})
       setError(null)
+      setProviderSetupNeeded(false)
     })
     const offState = gw.onState(setState)
 
@@ -247,6 +260,14 @@ export function ChatSidebar({
     })
 
     const offError = gw.on('error', ev => {
+      // Not a sidecar fault: the agent never built because no provider has
+      // credentials. Surface the add-key path, not a reconnect banner.
+      if (ev.payload?.code === 'provider_not_configured') {
+        setProviderSetupNeeded(true)
+
+        return
+      }
+
       const message = ev.payload?.message
 
       if (message) {
@@ -536,14 +557,14 @@ export function ChatSidebar({
   // events feed still connecting).
   const modelName = runtimeModel || effectiveModel || info.model || '—'
   const modelLabel = modelName.split('/').slice(-1)[0] ?? '—'
-  const credential = credentialWarning(info.credential_warning)
+  const credential = sidebarCredential(info, providerSetupNeeded)
   const banner = error ?? credential?.message ?? null
   const showReload = isEventsAuthRejectionMessage(error)
 
   return (
     <aside
       className={cn(
-        'flex h-full w-full min-w-0 shrink-0 flex-col gap-3 overflow-y-auto overflow-x-hidden pr-1',
+        'flex h-full w-full min-w-0 shrink-0 flex-col gap-2 overflow-y-auto overflow-x-hidden pr-1',
         className
       )}
     >
@@ -556,8 +577,9 @@ export function ChatSidebar({
             size="sm"
             onClick={() => setModelOpen(true)}
             className={cn(
-              'max-w-full min-w-0 px-0 py-0',
+              'max-w-full min-w-0 px-0 py-1',
               'self-start normal-case tracking-normal text-sm font-medium',
+              TOUCH_TARGET,
               'hover:underline disabled:no-underline'
             )}
             title={modelName === '—' ? 'switch model' : modelName}
@@ -609,7 +631,7 @@ export function ChatSidebar({
               <Button
                 size="sm"
                 outlined
-                className="mt-1"
+                className={cn('mt-1', TOUCH_TARGET)}
                 onClick={() => window.location.reload()}
                 prefix={<RefreshCw />}
               >
@@ -617,7 +639,7 @@ export function ChatSidebar({
               </Button>
             )}
             {error && !showReload && (
-              <Button size="sm" outlined className="mt-1" onClick={reconnect} prefix={<RefreshCw />}>
+              <Button size="sm" outlined className={cn('mt-1', TOUCH_TARGET)} onClick={reconnect} prefix={<RefreshCw />}>
                 Reconnect side panel
               </Button>
             )}
@@ -626,6 +648,7 @@ export function ChatSidebar({
                 <Button
                   size="sm"
                   outlined
+                  className={TOUCH_TARGET}
                   prefix={<KeyRound />}
                   // Router navigation: a full page load would tear down the
                   // xterm scrollback and the chat sockets. (The mobile portal
@@ -634,7 +657,7 @@ export function ChatSidebar({
                 >
                   Add key
                 </Button>
-                <Button size="sm" outlined onClick={() => setModelOpen(true)}>
+                <Button size="sm" outlined className={TOUCH_TARGET} onClick={() => setModelOpen(true)}>
                   Switch model
                 </Button>
               </div>

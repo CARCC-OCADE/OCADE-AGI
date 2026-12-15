@@ -11,7 +11,7 @@ export function SidebarFooter({ status }: SidebarFooterProps) {
     <div
       className={cn(
         "flex shrink-0 items-center justify-between gap-2",
-        "px-5 py-2.5",
+        "px-4 py-1.5",
         "border-t border-current/10",
       )}
     >
@@ -30,12 +30,12 @@ export function SidebarFooter({ status }: SidebarFooterProps) {
         name="footer-right"
         fallback={
           <a
-            href="https://carcc.com"
+            href="https://ocade.in"
             target="_blank"
             rel="noopener noreferrer"
             className={cn(
               "font-sans text-display text-xs tracking-[0.12em] text-midground",
-              "inline-flex items-center min-h-[24px]",
+              "inline-flex items-center min-h-[24px] pointer-coarse:min-h-[44px]",
               "transition-opacity hover:opacity-90",
               "focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-midground/40",
             )}

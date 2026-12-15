@@ -163,7 +163,7 @@ def _desktop_packaged_executable_in(release_dir: Path) -> Optional[Path]:
     stage-and-swap staging dir (#86443).
     """
     if sys.platform == "darwin":
-        candidates = list(release_dir.glob("mac*/Ocade.app/Contents/MacOS/Ocade"))
+        candidates = list(release_dir.glob("mac*/*.app/Contents/MacOS/*"))
     elif sys.platform == "win32":
         candidates = [
             release_dir / d / "Ocade.exe" for d in ("win-unpacked", "win-ia32-unpacked", "win-arm64-unpacked")
@@ -973,7 +973,7 @@ def _running_macos_app_bundles() -> set[Path]:
     bundles: set[Path] = set()
     for proc in psutil.process_iter(["exe"]):
         exe = proc.info.get("exe") or ""
-        if exe.endswith("/Contents/MacOS/Ocade"):
+        if "/Contents/MacOS/" in exe and exe.lower().endswith("/contents/macos/ocade"):
             bundles.add(Path(exe).resolve().parents[2])
     return bundles
 
@@ -1663,7 +1663,7 @@ def _launch_installed_macos_desktop_app() -> bool:
     """
     if sys.platform != "darwin":
         return False
-    executable = Path("/Applications/Ocade.app/Contents/MacOS/Ocade")
+    executable = Path("/Applications/Ocade.app/Contents/MacOS/OCADE")
     if not executable.is_file():
         return False
     from ocade_cli.bundled_app import launch_detached
@@ -1719,7 +1719,7 @@ def cmd_gui(args: argparse.Namespace):
             print(
                 "  This Ocade came from Homebrew, which does not ship the desktop app's\n"
                 "  source tree, so it cannot be built from this install.\n"
-                "  Install the desktop app from https://ocade.carcc.com,\n"
+                "  Install the desktop app from https://ocade.in,\n"
                 "  or run `ocade desktop` from a source checkout."
             )
         sys.exit(1)

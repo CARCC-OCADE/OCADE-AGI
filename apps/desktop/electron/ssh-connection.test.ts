@@ -99,7 +99,8 @@ test('controlSocketPath is stable, short, and host-distinct', () => {
   assert.match(path.basename(a), /^[0-9a-f]{16}\.sock$/)
 })
 
-test('controlSocketPath default base stays under sun_path even with the temp-listener suffix', () => {
+// Windows OpenSSH has no ControlMaster, so no AF_UNIX control socket and no sun_path budget.
+test.skipIf(process.platform === 'win32')('controlSocketPath default base stays under sun_path even with the temp-listener suffix', () => {
   // OpenSSH binds a temporary listener at `<ControlPath>.<16 random chars>` (a
   // 17-byte suffix) while opening the master. The macOS regression was the
   // default base under os.tmpdir() (/var/folders/.../T/) pushing it over 104.
@@ -425,8 +426,7 @@ test('open() evicts a wedged master (check passes, exec hangs) and dials fresh',
 })
 
 test('close() removes the control socket when -O exit fails', async () => {
-  const dir = path.join(os.tmpdir(), `ocade-ssh-close-${process.pid}-${Date.now()}`)
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-ssh-close-'))
 
   const spawnFn = scriptedSpawn(args => {
     if (args.includes('check')) {
@@ -442,7 +442,7 @@ test('close() removes the control socket when -O exit fails', async () => {
 
   const conn = new SshConnection({ host: 'box', user: 'me' }, { spawnFn, mux: true, controlDir: dir })
   await conn.open()
-  fs.writeFileSync(conn.controlPath, '') // simulate the lingering socket file
+  fs.writeFileSync(conn.controlPath, '', { flag: 'wx', mode: 0o600 }) // simulate the lingering socket file
   await conn.close()
   assert.ok(!fs.existsSync(conn.controlPath), 'failed -O exit drops the socket so the next open dials fresh')
   fs.rmSync(dir, { recursive: true, force: true })
@@ -563,7 +563,7 @@ test('mux forward keeps the ControlPersist master alive until the final forward 
   try {
     const spawnFn = scriptedSpawn({ code: 0 })
 
-    const conn = new SshConnection({ host: 'box', user: 'me' }, { spawnFn, controlDir: '/tmp/d' })
+    const conn = new SshConnection({ host: 'box', user: 'me' }, { spawnFn, mux: true, controlDir: '/tmp/d' })
 
     await conn.forward(5000, 6000)
     await conn.forward(5001, 6001)
@@ -731,7 +731,7 @@ test('exec() does not classify a signal death with empty stderr as unreachable',
 
 test('forward() does not classify a signal death with empty stderr as unreachable', async () => {
   const spawnFn = scriptedSpawn([{ signal: 'SIGPIPE', stderr: '' }])
-  const conn = new SshConnection({ host: 'box', user: 'me' }, { spawnFn, controlDir: '/tmp/d' })
+  const conn = new SshConnection({ host: 'box', user: 'me' }, { spawnFn, mux: true, controlDir: '/tmp/d' })
 
   await assert.rejects(
     () => conn.forward(5000, 6000),
@@ -758,6 +758,7 @@ test('close() does not report a signal-killed -O exit with empty stderr as unrea
     { host: 'box', user: 'me' },
     {
       spawnFn,
+      mux: true,
       controlDir: '/tmp/d',
       controlMasterHolders: createControlMasterHolders(),
       rememberLog: line => logs.push(line)

@@ -270,6 +270,8 @@
   --portal-status-online: var(--portal-raw-green-60);
   --portal-status-pending: var(--portal-raw-orange);
   --portal-status-attention: var(--portal-raw-amber);
+  /* Warning text, the portal half of classic's --ui-warning (bridge.css): amber on the dark panels. */
+  --portal-status-warning: var(--portal-raw-amber);
   --portal-status-error-ink: var(--portal-raw-danger-soft);
   --portal-focus-ring-color: var(--portal-text-brand);
   /* Interactive control state fills and strokes. */
@@ -388,6 +390,8 @@
   --portal-status-online: var(--portal-raw-mint-deep);
   --portal-status-pending: color-mix(in srgb, var(--portal-raw-orange) 70%, var(--portal-raw-black));
   --portal-status-attention: var(--portal-raw-badge-amber);
+  /* Warning text on the light panels: the deepened badge amber (6.8:1 on white), not the raw amber. */
+  --portal-status-warning: var(--portal-raw-badge-amber);
   --portal-status-error-ink: var(--portal-raw-danger);
   --portal-surface-card-inline: color-mix(in srgb, var(--ui-base) 2%, var(--ui-chat-surface-background));
   /* High-contrast light-mode orb masks & swatches for yellow, green, and cyan (HADESK-233). */

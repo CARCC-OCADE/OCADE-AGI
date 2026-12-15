@@ -18,7 +18,7 @@ const config: Config = {
 
 
 
-  url: 'https://ocade.carcc.com',
+  url: 'https://ocade.in',
 
   baseUrl: '/docs/',
 
@@ -288,8 +288,6 @@ const config: Config = {
 
   themeConfig: {
 
-    image: 'img/ocade-banner.png',
-
     // Algolia DocSearch (replaces @easyops-cn/docusaurus-search-local).
 
     // The local plugin shipped a ~16 MB client-side lunr index that every
@@ -343,16 +341,6 @@ const config: Config = {
 
       title: 'OCADE',
 
-      logo: {
-
-        alt: 'OCADE',
-
-        src: 'img/logo.png',
-
-        srcDark: 'img/logo-dark.png',
-
-      },
-
       items: [
 
         {
@@ -369,7 +357,7 @@ const config: Config = {
 
         {
 
-          href: 'https://ocade.carcc.com/marketplace',
+          href: 'https://ocade.in/marketplace',
 
           label: 'Marketplace',
 
@@ -379,7 +367,7 @@ const config: Config = {
 
         {
 
-          href: 'https://ocade.carcc.com/',
+          href: 'https://ocade.in/',
 
           label: 'Download',
 
@@ -397,7 +385,7 @@ const config: Config = {
 
         {
 
-          href: 'https://ocade.carcc.com',
+          href: 'https://ocade.in',
 
           label: 'Home',
 
@@ -453,9 +441,9 @@ const config: Config = {
 
           items: [
 
-            { label: 'Desktop Download', href: 'https://ocade.carcc.com/' },
+            { label: 'Desktop Download', href: 'https://ocade.in/' },
 
-            { label: 'Compare OCADE', href: 'https://ocade.carcc.com/compare' },
+            { label: 'Compare OCADE', href: 'https://ocade.in/compare' },
 
 
           ],

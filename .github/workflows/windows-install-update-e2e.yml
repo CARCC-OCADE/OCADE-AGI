@@ -55,7 +55,7 @@ jobs:
     # leaves each journey's lock uncontended. A new test_*.py gets its own job without editing
     # this file.
     name: Plan Windows install + update journeys
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       shards: ${{ steps.plan.outputs.shards }}

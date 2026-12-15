@@ -37,20 +37,15 @@ concurrency:
 
 jobs:
   test:
-    # Six 16-core slices instead of one box: on one runner the suite is ~10 min of
-    # nearly fully packed work, and a single bigger runner (96-core) scaled ~1.8x for
-    # 3x the price because files contend for the shared machine. Separate machines
-    # scale linearly: six 16-core slices finish as fast as three 32-core ones (slowest
-    # job 338-378 s vs 365-397 s) for ~6% fewer billed vCPU-minutes.
-    # run_tests_parallel.py partitions from the checkout alone, so every slice agrees
-    # on the split without a planning job.
-    name: Run tests (${{ matrix.slice }}/6)
-    runs-on: ubuntu-24.04
+    # Keep one worker per hosted vCPU. Spread files across runners so process
+    # cleanup, gateway startup and other deadline-sensitive tasks can run on time.
+    name: Run tests (${{ matrix.slice }}/18)
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        slice: [1, 2, 3, 4, 5, 6]
+        slice: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -116,9 +111,9 @@ jobs:
         # set is identical to the list the removed matrix job used to pass in.
         run: just test-all
         env:
-          OCADE_TEST_SLICE: ${{ matrix.slice }}/6
+          OCADE_TEST_SLICE: ${{ matrix.slice }}/18
           OCADE_TEST_FORKSERVER: "1"
-          OCADE_TEST_WORKERS: 16
+          OCADE_TEST_WORKERS: 4
           OCADE_TEST_FILE_TIMEOUT: 600
           # Ensure tests don't accidentally call real APIs
           OPENROUTER_API_KEY: ""
@@ -147,7 +142,7 @@ jobs:
     # The core suites spawn real serve / gateway / tui_gateway / MCP / SQLite
     # writer processes per test; a 4-vCPU runner serialises them into timeouts.
     if: inputs.e2e
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout code
@@ -277,7 +272,7 @@ jobs:
     # carries the whole tree's wall time against the 60-minute timeout.
     # Skipping this job skips every e2e-upgrade shard with it.
     if: inputs.e2e_upgrade
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
@@ -323,7 +318,7 @@ jobs:
     needs: e2e-upgrade-plan
     # 8 vCPU ran each moved shard within 13% of 16; git was already 11% slower on 16
     # than on 32 vCPU, so it was not halved again.
-    runs-on: ${{ matrix.shard == 'git' && 'ubuntu-24.04' || 'ubuntu-24.04' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -337,6 +332,12 @@ jobs:
           # The upgrade start version is the newest release behind HEAD (tests/e2e/core/upgrade/_install_helpers.upgrade_base).
           fetch-depth: 0
           fetch-tags: true
+
+      - name: Use the imported main baseline until the first release
+        run: |
+          if [[ -z "$(git tag --merged HEAD --no-contains HEAD --list 'v[0-9]*')" ]]; then
+            echo "OCADE_E2E_UPGRADE_BASE=9f6242b8a939002dfa8fce7856db3f0f710a5048" >> "$GITHUB_ENV"
+          fi
 
       - name: Set up Node
         # `ocade update` builds the web UI / TUI workspaces.

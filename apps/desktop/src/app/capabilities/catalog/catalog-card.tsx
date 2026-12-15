@@ -52,12 +52,8 @@ export function CatalogImage({ src, className }: { src: string; className?: stri
 // let the style engine reuse computed styles across cards. catalog.css paints them.
 const CARD_ACCENTS = [
   '[--catalog-accent:var(--ui-blue)]',
-  '[--catalog-accent:var(--ui-orange)]',
-  '[--catalog-accent:var(--ui-purple)]',
-  '[--catalog-accent:var(--ui-green)]',
-  '[--catalog-accent:var(--ui-red)]',
   '[--catalog-accent:var(--ui-cyan)]',
-  '[--catalog-accent:var(--ui-yellow)]'
+  '[--catalog-accent:color-mix(in_srgb,var(--ui-blue)_60%,var(--ui-base))]'
 ]
 
 export type CatalogCardVariant = 'default' | 'hero' | 'showcase' | 'compact' | 'horizontal'

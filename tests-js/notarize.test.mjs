@@ -13,12 +13,13 @@ const budget = 4 * 60 * 60 * 1000
 
 function fixture() {
   const root = mkdtempSync(path.join(os.tmpdir(), 'ocade-notary-test-'))
-  mkdirSync(path.join(root, 'Ocade.app'))
+  const productFilename = 'OCADE'
+  mkdirSync(path.join(root, `${productFilename}.app`))
   const key = path.join(root, 'api-key.p8')
   writeFileSync(key, 'test credential path only')
   return {
     root,
-    context: { electronPlatformName: 'darwin', appOutDir: root, packager: { appInfo: { productFilename: 'OCADE' } } },
+    context: { electronPlatformName: 'darwin', appOutDir: root, packager: { appInfo: { productFilename } } },
     environments: [
       { APPLE_NOTARY_PROFILE: 'test-profile' },
       { APPLE_API_KEY: key, APPLE_API_KEY_ID: 'test-key', APPLE_API_ISSUER: 'test-issuer' }

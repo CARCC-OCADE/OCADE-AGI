@@ -15,8 +15,8 @@ import {
 import { EmptyState } from '@/components/ui/empty-state'
 import { Switch } from '@/components/ui/switch'
 import { Tip } from '@/components/ui/tooltip'
-import type { ProfileScope } from '@/ocade'
 import { useI18n } from '@/i18n'
+import type { ProfileScope } from '@/ocade'
 
 import { StatusLabel } from '../../../redesign/status-label'
 import type { McpServersController } from '../../mcp/use-mcp-servers'

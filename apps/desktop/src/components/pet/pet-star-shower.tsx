@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react'
  * under `prefers-reduced-motion`.
  */
 
-const GOLD = '#ffd76a'
+const GOLD = '#8fb4ff'
 const BURST = 15
 const VELOCITY = 500
 const DECAY = 0.9
@@ -36,7 +36,7 @@ interface Star {
 }
 
 function readAccent(el: HTMLElement): string {
-  return getComputedStyle(el).getPropertyValue('--ui-accent').trim() || '#9aa0ff'
+  return getComputedStyle(el).getPropertyValue('--ui-accent').trim() || '#7aa2ff'
 }
 
 function sparkle(ctx: CanvasRenderingContext2D, size: number, rot: number, color: string): void {

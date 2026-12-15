@@ -431,7 +431,7 @@ def _ollama_context_limit_error(agent: Any, request_tokens: int) -> Optional[str
         "Ollama runtime context too small for Ocade tool use: model=%s provider=%s base_url=%s "
         "runtime_context=%d minimum_context=%d estimated_request_tokens=%d tool_count=%d session=%s",
         model, getattr(agent, "provider", "") or "unknown",
-        getattr(agent, "base_url", "") or "unknown base URL", runtime_ctx, MINIMUM_CONTEXT_LENGTH,
+        "[private endpoint]", runtime_ctx, MINIMUM_CONTEXT_LENGTH,
         request_tokens, len(getattr(agent, "tools", None) or []),
         getattr(agent, "session_id", None) or "none",
     )

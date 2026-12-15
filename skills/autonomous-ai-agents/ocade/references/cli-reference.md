@@ -1,7 +1,7 @@
 # OCADE CLI Reference
 
 Live sources when anything looks stale: `ocade --help`, `ocade <command> --help`,
-https://ocade.carcc.com/docs/reference/cli-commands
+https://ocade.in/docs/reference/cli-commands
 
 ### Global Flags
 
@@ -79,7 +79,7 @@ ocade gateway run|install|start|stop|restart|status|setup
 ```
 
 20+ platforms: Telegram, Discord, Slack, WhatsApp (Baileys + Business Cloud API), iMessage (Photon — `ocade photon setup`), Signal, Email, SMS, Matrix, Mattermost, Teams, LINE, SimpleX, ntfy, Google Chat, Home Assistant, DingTalk, Feishu, WeCom, Weixin, API Server, Webhooks. Open WebUI connects via the API Server adapter. Most adapters ship under `plugins/platforms/`.
-Docs: https://ocade.carcc.com/docs/user-guide/messaging/
+Docs: https://ocade.in/docs/user-guide/messaging/
 
 ### Sessions
 
@@ -142,10 +142,10 @@ Plugin- and provider-supplied subcommands (e.g. `ocade photon setup`) only appea
 
 | Looking for... | Location |
 |---|---|
-| Config options | `ocade config edit` · [Configuration docs](https://ocade.carcc.com/docs/user-guide/configuration) |
-| Tools / toolsets | `ocade tools list` · [Tools reference](https://ocade.carcc.com/docs/reference/tools-reference) |
-| Skills catalog | `ocade skills browse` · [Skills catalog](https://ocade.carcc.com/docs/reference/skills-catalog) |
-| Provider setup | `ocade model` · [Providers guide](https://ocade.carcc.com/docs/integrations/providers) |
-| Env variables | `ocade config env-path` · [Env vars reference](https://ocade.carcc.com/docs/reference/environment-variables) |
+| Config options | `ocade config edit` · [Configuration docs](https://ocade.in/docs/user-guide/configuration) |
+| Tools / toolsets | `ocade tools list` · [Tools reference](https://ocade.in/docs/reference/tools-reference) |
+| Skills catalog | `ocade skills browse` · [Skills catalog](https://ocade.in/docs/reference/skills-catalog) |
+| Provider setup | `ocade model` · [Providers guide](https://ocade.in/docs/integrations/providers) |
+| Env variables | `ocade config env-path` · [Env vars reference](https://ocade.in/docs/reference/environment-variables) |
 | Gateway logs | `~/.ocade/logs/gateway.log` (or `ocade logs`) |
 | Sessions | `ocade sessions browse` (reads state.db) |

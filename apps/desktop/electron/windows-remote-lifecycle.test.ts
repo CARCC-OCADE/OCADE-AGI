@@ -636,8 +636,11 @@ test.skipIf(process.platform !== 'win32')('Windows platform probe executes in re
     )
 
     assert.equal(result.os, 'Windows')
-    assert.equal(result.ocadePath, ocadePath)
-    assert.equal(result.python, path.join(tempDir, 'python.exe'))
+    // The probe reports long names: a short 8.3 temp root (RUNNER~1) comes back as its real spelling.
+    const real = fs.realpathSync.native(tempDir)
+
+    assert.equal(result.ocadePath, path.join(real, 'ocade.exe'))
+    assert.equal(result.python, path.join(real, 'python.exe'))
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true })
   }

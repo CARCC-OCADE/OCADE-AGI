@@ -264,7 +264,7 @@ def interactive_setup() -> None:
         "1. Open https://discord.com/developers/applications → New Application",
         "2. Open the Bot page → Reset Token → copy the token",
         "Ocade checks the token, the intents and the invite link for you next.",
-        "Guide: https://ocade.carcc.com/docs/user-guide/messaging/discord",
+        "Guide: https://ocade.in/docs/user-guide/messaging/discord",
     ):
         print_info(line)
     token, check = _prompt_checked_token(prompt)

@@ -29,14 +29,14 @@ def test_prune_keeps_actual_apt_pool_after_desktop_only_canaries(request, tmp_pa
         if path.is_file():
             server.store[ROOT + path.relative_to(staged).as_posix()] = (path.read_bytes(), '"apt"')
     live_pool = {key for key in server.store if key.startswith(ROOT + "pool/")}
-    assert live_pool == {f"{ROOT}pool/{OLD}/h/{filename}"}
+    assert live_pool == {f"{ROOT}pool/{OLD}/o/{filename}"}
     assert lanes.jobs_to_run(lanes.CANARY - {"termux"}, "canary")["publish-canary"]
     server.store["releases/canary/release-candidates.json"] = (json.dumps({"archive": NEW}).encode(), '"head"')
     for key, text in canary_head_objects(NEW).items():
         server.store[key] = (text.encode(), '"channel"')
     current = f"releases/tag/{NEW}/desktop.zip"
-    stale = {f"releases/tag/{OLD}/desktop.zip", f"{ROOT}pool/{OLD}/h/unreferenced.deb"}
-    stable = "releases/termux/stable/pool/rc.1-v1.2.3/h/ocade.deb"
+    stale = {f"releases/tag/{OLD}/desktop.zip", f"{ROOT}pool/{OLD}/o/unreferenced.deb"}
+    stable = "releases/termux/stable/pool/rc.1-v1.2.3/o/ocade.deb"
     for key in {current, stable, *stale}:
         server.store[key] = (b"artifact", '"object"')
     before = dict(server.store)
@@ -53,10 +53,10 @@ def test_prune_keeps_actual_apt_pool_after_desktop_only_canaries(request, tmp_pa
 
 @pytest.mark.parametrize("text", [
     None, "", "<html>upstream error</html>", "Package: ocade\nVersion: 1.2.3\n",
-    "Package: ocade\nFilename: ../stable/pool/h/ocade.deb\n",
-    "Package: ocade\nFilename: pool/h/ocade.deb\nFilename: pool/h/other.deb\n",
-    "Package: ocade\nFilename: pool/h/ocade.deb\n\nPackage: missing-filename\n",
-    "Package: ocade\nFilename: pool/h/ocade.deb\n malformed continuation\n",
+    "Package: ocade\nFilename: ../stable/pool/o/ocade.deb\n",
+    "Package: ocade\nFilename: pool/o/ocade.deb\nFilename: pool/o/other.deb\n",
+    "Package: ocade\nFilename: pool/o/ocade.deb\n\nPackage: missing-filename\n",
+    "Package: ocade\nFilename: pool/o/ocade.deb\n malformed continuation\n",
 ])
 def test_prune_refuses_unreadable_or_ambiguous_live_apt_indices(request, text):
     server = request.getfixturevalue("r2_server")
@@ -65,7 +65,7 @@ def test_prune_refuses_unreadable_or_ambiguous_live_apt_indices(request, text):
     server.store[index + ".gz"] = (b"compressed index marker", '"gzip"')
     if text is not None:
         server.store[index] = (text.encode(), '"index"')
-    server.store[f"{ROOT}pool/{OLD}/h/ocade.deb"] = (b"live package", '"pool"')
+    server.store[f"{ROOT}pool/{OLD}/o/ocade.deb"] = (b"live package", '"pool"')
     server.store[f"releases/tag/{OLD}/desktop.zip"] = (b"expired archive", '"archive"')
     before = dict(server.store)
     with pytest.raises((RuntimeError, r2.R2RequestError), match="APT.*refusing to prune|R2 GET.*Packages"):
@@ -76,7 +76,7 @@ def test_prune_refuses_unreadable_or_ambiguous_live_apt_indices(request, text):
 
 def test_missing_apt_indices_keep_the_pool_until_references_can_be_established(request):
     server = request.getfixturevalue("r2_server")
-    pool = f"{ROOT}pool/{OLD}/h/ocade.deb"
+    pool = f"{ROOT}pool/{OLD}/o/ocade.deb"
     archive = f"releases/tag/{OLD}/desktop.zip"
     server.store.update({pool: (b"package", '"pool"'), archive: (b"expired archive", '"archive"')})
     r2.prune(14, now_epoch=NOW)

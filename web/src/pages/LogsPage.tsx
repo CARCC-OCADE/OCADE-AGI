@@ -23,6 +23,8 @@ import { PluginSlot } from "@/plugins";
 // text like "parse_errors=0" can't render an INFO line red.
 import { classifyLine } from "@/lib/log-classify";
 import { errorMessage } from "@/lib/api-error";
+import { PAGE_ROOT } from "@/lib/page-chrome";
+import { cn } from "@/lib/utils";
 
 const FILES = ["agent", "errors", "gateway"] as const;
 const LEVELS = ["ALL", "DEBUG", "INFO", "WARNING", "ERROR"] as const;
@@ -158,7 +160,7 @@ export default function LogsPage() {
   }, [autoRefresh, fetchLogs]);
 
   return (
-    <div className="flex min-w-0 max-w-full flex-col gap-4">
+    <div className={cn(PAGE_ROOT, "max-w-full")}>
       <PluginSlot name="logs:top" />
       <div
         role="toolbar"
@@ -207,7 +209,7 @@ export default function LogsPage() {
         </FilterGroup>
       </div>
 
-      <Card className="min-w-0 max-w-full overflow-hidden">
+      <Card className="glass-surface min-w-0 max-w-full overflow-hidden">
         <CardHeader className="py-3 px-4">
           <CardTitle className="text-sm flex items-center gap-2">
             <FileText className="h-4 w-4" />

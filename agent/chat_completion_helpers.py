@@ -1218,7 +1218,7 @@ def _resolve_nonstream_watchdogs(agent, api_kwargs: dict) -> _NonStreamWatchdogs
         if local_ceiling > ttfb_timeout:
             logger.info("Local provider detected (%s) — no-event TTFB watchdog raised from %.0fs to %.0fs "
                 "(agent.local_stream_stale_timeout); set OCADE_CODEX_TTFB_TIMEOUT_SECONDS for an explicit cutoff.",
-                base_url, ttfb_timeout, local_ceiling)
+                "[private endpoint]", ttfb_timeout, local_ceiling)
             ttfb_timeout = local_ceiling
     if ttfb_enabled and not ttfb_explicit:
         # High-effort thinking precedes the first event; the floor outranks the cap.
@@ -2826,7 +2826,7 @@ class _StreamingCall(StreamingWaitMonitor):
         stale = self._stream_stale_timeout
         if read == 120.0 and waits_like_local(self.agent.base_url, self.agent.provider):
             read = base  # local providers prefill for minutes
-            logger.debug("Local provider detected (%s) — stream read timeout raised to %.0fs", self.agent.base_url, read)
+            logger.debug("Local provider detected (%s) — stream read timeout raised to %.0fs", "[private endpoint]", read)
         elif read == 120.0 and stale is not None and stale != float("inf") and stale > read:
             # Reasoning models pause mid-stream for minutes; the stale detector
             # tolerates that, so the raw read timeout must not fire first.
@@ -3785,7 +3785,7 @@ class _StreamingCall(StreamingWaitMonitor):
                 and waits_like_local(self.agent.base_url, self.agent.provider)):
             self._stream_stale_timeout = _local_stream_stale_timeout_default()
             logger.debug("Local provider detected (%s) — stale stream timeout set to %.0fs",
-                self.agent.base_url, self._stream_stale_timeout)
+                "[private endpoint]", self._stream_stale_timeout)
             return
         self._stream_stale_timeout = _cloud_stale_timeout_for(self.agent, self.api_kwargs)
 

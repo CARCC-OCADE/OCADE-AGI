@@ -12,10 +12,10 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import type { OcadeConnection } from '@/global'
-import { saveOcadeConfigRecord } from '@/ocade'
 import { useI18n } from '@/i18n'
 import { Check, Globe } from '@/lib/icons'
 import { claimPreviewSigninsSync, syncPreviewSignins } from '@/lib/preview-signins'
+import { saveOcadeConfigRecord } from '@/ocade'
 import { notify, notifyError } from '@/store/notifications'
 import {
   $realProfilePromptClaim,

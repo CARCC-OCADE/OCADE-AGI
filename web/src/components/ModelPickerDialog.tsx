@@ -15,6 +15,12 @@ import { cn, themedBody } from "@/lib/utils";
 import { queryMatchesProviderOnly } from "@/lib/model-picker-filter";
 import { fuzzyRank, modelSearchText } from "@ocade/shared";
 import { errorMessage } from "@/lib/api-error";
+import { useDialogBehavior, moveListFocus } from "@/hooks/useDialogBehavior";
+import {
+  DIALOG_BACKDROP,
+  DIALOG_HEADER,
+  DIALOG_PANEL,
+} from "@/lib/dialog-chrome";
 import {
   formatPickerCurrentLabel,
   isAutoPickerCurrent,
@@ -192,17 +198,13 @@ export function ModelPickerDialog(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Esc closes.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  // Esc closes, Tab stays inside the panel. While the expensive-model confirm
+  // is open it is the top of the dialog stack and owns both keys instead.
+  const panelRef = useDialogBehavior({
+    open: true,
+    onClose,
+    initialFocus: "[data-picker-search]",
+  });
 
   const selectedProvider = useMemo(
     () => providers.find((p) => p.slug === selectedSlug) ?? null,
@@ -352,13 +354,16 @@ export function ModelPickerDialog(props: Props) {
   // Toast.tsx for the same pattern.
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/85 p-4"
+      className={DIALOG_BACKDROP}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="model-picker-title"
     >
-      <div className={cn(themedBody, "relative w-full max-w-3xl max-h-[80vh] border border-border bg-card shadow-2xl flex flex-col")}>
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="model-picker-title"
+        className={cn(themedBody, DIALOG_PANEL, "max-h-[80vh] max-w-3xl")}
+      >
         <Button
           ghost
           size="icon"
@@ -369,7 +374,7 @@ export function ModelPickerDialog(props: Props) {
           <X />
         </Button>
 
-        <header className="p-5 pb-3 border-b border-border">
+        <header className={DIALOG_HEADER}>
           <h2
             id="model-picker-title"
             className="font-mondwest text-display text-base tracking-wider"
@@ -390,6 +395,7 @@ export function ModelPickerDialog(props: Props) {
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               autoFocus
+              data-picker-search
               placeholder="Filter providers and models…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -528,7 +534,10 @@ function ProviderColumn({
   onClose(): void;
 }) {
   return (
-    <div className="border-r border-border overflow-y-auto">
+    <div
+      className="border-r border-border overflow-y-auto"
+      onKeyDown={(e) => moveListFocus(e, e.currentTarget, "button")}
+    >
       {loading && (
         <div className="flex items-center gap-2 p-4 text-xs text-muted-foreground">
           <Spinner className="text-xs" /> loading…
@@ -621,7 +630,10 @@ function ModelColumn({
   }
 
   return (
-    <div className="overflow-y-auto">
+    <div
+      className="overflow-y-auto"
+      onKeyDown={(e) => moveListFocus(e, e.currentTarget, "button")}
+    >
       {provider.warning && (
         <div className="p-3 text-xs text-destructive border-b border-border">
           {provider.warning}

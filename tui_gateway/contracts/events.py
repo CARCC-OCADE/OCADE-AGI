@@ -114,9 +114,11 @@ event("free_tier.challenge", FreeTierChallengePayload,
 
 
 class ErrorPayload(Payload):
-    """Every ``_emit("error", …)`` site sets exactly ``message``."""
+    """Every ``_emit("error", …)`` site sets ``message``; ``code`` is set only where a client routes on it
+    (agent init with no provider configured: ``provider_not_configured``)."""
 
     message: str
+    code: str | None = None
 
 
 event("error", ErrorPayload, doc="A session-level failure outside a turn (agent init, model switch, compression, resume).")

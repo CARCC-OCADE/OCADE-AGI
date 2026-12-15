@@ -3494,6 +3494,26 @@ export interface SessionMostRecentResult {
   started_at?: number | null
   source?: string | null
 }
+export interface SessionSearchParams {
+  profile?: string | null
+  query: string
+  limit?: number | null
+}
+export interface SessionSearchResult {
+  query: string
+  hits: SessionSearchHit[]
+}
+/** ``methods_session_search._hit_row``: one matching prompt or reply, with the session it belongs to. */
+export interface SessionSearchHit {
+  message_id?: number | null
+  session_id?: string | null
+  title?: string
+  role?: string | null
+  snippet?: string | null
+  timestamp?: number | null
+  source?: string | null
+  session_started?: number | null
+}
 export interface SessionActiveListParams {
   profile?: string | null
   current_session_id?: string | null
@@ -6071,9 +6091,10 @@ export interface SetupReadyPayload {
   finished_at: number
   [key: string]: unknown
 }
-/** Every ``_emit("error", …)`` site sets exactly ``message``. */
+/** Every ``_emit("error", …)`` site sets ``message``; ``code`` is set only where a client routes on it (agent init with no provider configured: ``provider_not_configured``). */
 export interface ErrorPayload {
   message: string
+  code?: string | null
 }
 /** ``tui_gateway/model_switch.py`` capability-refresh notice. */
 export interface NoticePayload {
@@ -6914,6 +6935,8 @@ export interface RpcMethods {
   'session.resume': { params: SessionResumeParams; result: SessionResumeResult }
   /** Export the transcript to ~/.ocade/sessions/saved (classic /save). */
   'session.save': { params: SessionSaveParams; result: SessionSaveResult }
+  /** Cross-session full-text search over prompts and replies, newest first; internal sources excluded. */
+  'session.search': { params: SessionSearchParams; result: SessionSearchResult }
   /** Set/clear hidden (out of the default list, still resumable by its owner) on a session + lineage. */
   'session.set_hidden': { params: SessionSetHiddenParams; result: SessionSetHiddenResult }
   /** Rendered /status text for the session. */
@@ -7244,6 +7267,7 @@ export const RPC_METHODS = [
   'session.redirect',
   'session.resume',
   'session.save',
+  'session.search',
   'session.set_hidden',
   'session.status',
   'session.steer',

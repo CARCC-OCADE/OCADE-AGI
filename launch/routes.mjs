@@ -1,0 +1,307 @@
+// Offline chat: the model is read from the private R2 bucket for signed-in users only, in 16 MiB
+// ranges that Cloudflare's edge cache keeps close to them; the engine is wllama, pinned and proxied.
+const SUPABASE = 'https://sazhgaisyhkdbrooycdv.supabase.co'
+const ISOLATED = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' }
+const APP_CSP =
+  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://sazhgaisyhkdbrooycdv.supabase.co wss://sazhgaisyhkdbrooycdv.supabase.co; manifest-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+const MODEL_PREFIX = 'models/lfm25-vl-450m-q5/'
+const MODEL_FILES = new Set(['LFM2.5-VL-450M-Q5_K_M.gguf', 'mmproj-LFM2.5-VL-450m-Q8_0.gguf'])
+const ENGINE = {
+  'ocade.wasm': 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm',
+  'ocade-compat.wasm': 'https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.0.0/wasm/wllama.wasm'
+}
+const RELEASES = 'https://github.com/CARCC-OCADE/OCADE-AGI/releases/download/companion-latest/'
+const DOWNLOADS = {
+  '/download/windows': RELEASES + 'OCADE-Companion-Windows.exe',
+  '/download/macos': RELEASES + 'OCADE-Companion-macOS.zip',
+  '/download/android': RELEASES + 'OCADE-Android.apk'
+}
+const webManifest = JSON.stringify({
+  name: 'OCADE',
+  short_name: 'OCADE',
+  start_url: '/app',
+  scope: '/',
+  display: 'standalone',
+  background_color: '#0b0d14',
+  theme_color: '#0b0d14',
+  icons: [
+    { src: '/investor-assets/icon-192.png', sizes: '192x192', type: 'image/png' },
+    { src: '/investor-assets/icon-512.png', sizes: '512x512', type: 'image/png' },
+    { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }
+  ]
+})
+const signedIn = new Map()
+/** True when the bearer token belongs to a signed-in OCADE user; answers are remembered for 5 minutes. */
+async function isSignedIn(request, env) {
+  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+  if (!token || token.length > 4096) return false
+  const seen = signedIn.get(token)
+  if (seen && seen > Date.now()) return true
+  const r = await fetch(SUPABASE + '/auth/v1/user', { headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + token } })
+  if (!r.ok) return false
+  if (signedIn.size > 5000) signedIn.clear()
+  signedIn.set(token, Date.now() + 300_000)
+  return true
+}
+async function serveModelRange(request, env, ctx, name) {
+  if (!env.MODELS) return new Response('Offline model storage is not configured', { status: 503 })
+  if (!(await isSignedIn(request, env))) return new Response('Sign in to download the offline model', { status: 401 })
+  const head = await env.MODELS.head(MODEL_PREFIX + name)
+  if (!head) return new Response(null, { status: 404 })
+  const size = head.size
+  const match = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get('range') || '')
+  const start = match ? Number(match[1]) : 0
+  const end = match && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1
+  if (start > end || start >= size) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } })
+  const headers = {
+    'Content-Type': 'application/octet-stream',
+    'Cache-Control': 'private, no-store',
+    'Accept-Ranges': 'bytes',
+    'Content-Range': `bytes ${start}-${end}/${size}`,
+    'X-Content-Type-Options': 'nosniff',
+    'Cross-Origin-Resource-Policy': 'same-origin'
+  }
+  // The edge cache key has no token in it: the check above already decided who may read.
+  const key = new Request(`https://ocade.in/__model-cache/${head.etag}/${name}/${start}-${end}`)
+  const cache = caches.default
+  const hit = await cache.match(key)
+  if (hit) return new Response(hit.body, { status: 206, headers })
+  const object = await env.MODELS.get(MODEL_PREFIX + name, { range: { offset: start, length: end - start + 1 } })
+  if (!object) return new Response(null, { status: 404 })
+  const bytes = await new Response(object.body).arrayBuffer()
+  ctx?.waitUntil?.(cache.put(key, new Response(bytes, { headers: { 'Cache-Control': 'public, max-age=2592000' } })))
+  return new Response(bytes, { status: 206, headers })
+}
+async function serveOffline(request, env, url, ctx) {
+  if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 })
+  const name = decodeURIComponent(url.pathname.split('/').pop())
+  if (url.pathname === '/offline/manifest')
+    return new Response(offlineManifest, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...ISOLATED } })
+  if (url.pathname === '/offline/dl.js')
+    return new Response(dlJs, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', ...ISOLATED } })
+  if (url.pathname.startsWith('/offline/model/') && MODEL_FILES.has(name)) return serveModelRange(request, env, ctx, name)
+  if (url.pathname.startsWith('/offline/engine/') && Object.hasOwn(ENGINE, name)) {
+    const upstream = await fetch(ENGINE[name], { cf: { cacheEverything: true, cacheTtl: 31536000 } })
+    if (!upstream.ok) return new Response('Engine unavailable', { status: 502 })
+    return new Response(upstream.body, {
+      headers: { 'content-type': 'application/wasm', 'cache-control': 'public, max-age=31536000, immutable', ...ISOLATED }
+    })
+  }
+  return new Response(null, { status: 404 })
+}
+// Production uses the existing account application for identity, callbacks and admin.
+const desktopRoot = '/home/desktop/'
+const media = {
+  js: 'text/javascript',
+  css: 'text/css',
+  woff: 'font/woff',
+  woff2: 'font/woff2',
+  ttf: 'font/ttf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  avif: 'image/avif',
+  webp: 'image/webp',
+  json: 'application/json',
+  svg: 'image/svg+xml'
+}
+async function serveDesktop(request, env, name) {
+  if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 })
+  const head = request.method === 'HEAD'
+  if (!name || name === 'index.html')
+    return new Response(head ? null : desktopIndex, {
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'same-origin',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy':
+          "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' wss://ocade.in; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+      }
+    })
+  if (!Object.hasOwn(files, name)) return new Response(null, { status: 404 })
+  const [gzip, ranges] = files[name]
+  const headers = {
+    'Content-Type': media[name.split('.').pop()] || 'application/octet-stream',
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': name.startsWith('assets/') ? 'public,max-age=31536000,immutable' : 'public,max-age=600',
+    Vary: 'Accept-Encoding'
+  }
+  if (head) return new Response(null, { headers })
+  const parts = await Promise.all(
+    ranges.map(async ([i, start, length]) => {
+      const bytes = await env.BUNDLE.get(packs[i], { type: 'arrayBuffer', cacheTtl: 86400 })
+      if (!bytes || bytes.byteLength < start + length) throw Error('Incomplete desktop bundle')
+      return new Uint8Array(bytes, start, length)
+    })
+  )
+  const body = new Blob(parts).stream()
+  if (gzip && /\bgzip\b/i.test(request.headers.get('accept-encoding') || '')) {
+    headers['Content-Encoding'] = 'gzip'
+    return new Response(body, { headers, encodeBody: 'manual' })
+  }
+  return new Response(gzip ? body.pipeThrough(new DecompressionStream('gzip')) : body, { headers })
+}
+async function docs(request, env, url) {
+  if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 })
+  if (url.pathname === '/docs') return Response.redirect(url.origin + '/docs/' + url.search, 308)
+  let key
+  try {
+    key = decodeURIComponent(url.pathname.slice(1))
+  } catch {
+    return new Response(null, { status: 400 })
+  }
+  if (key.split('/').some(x => x === '..' || x === '.') || new TextEncoder().encode(key).length > 495)
+    return new Response(null, { status: 404 })
+  const options = key.endsWith('/') ? [key + 'index.html'] : [key, key + '.html', key + '/index.html']
+  const index = await env.DOCS.get('site:index', { type: 'json', cacheTtl: 60 })
+  if (!index) return new Response('Documentation pending publication', { status: 404 })
+  for (const path of options) {
+    if (!Object.hasOwn(index, path)) continue
+    const [pack, start, size, mime, gzip] = index[path]
+    const buffer = await env.DOCS.get(pack, { type: 'arrayBuffer', cacheTtl: 3600 })
+    if (!buffer) throw Error('Incomplete documentation bundle')
+    const value = new Blob([new Uint8Array(buffer, start, size)]).stream()
+    const metadata = { mime, gzip }
+    const headers = {
+      'Content-Type': metadata?.mime || 'application/octet-stream',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'public,max-age=300',
+      Vary: 'Accept-Encoding'
+    }
+    if (request.method === 'HEAD') return new Response(null, { headers })
+    if (metadata?.gzip && /\bgzip\b/i.test(request.headers.get('accept-encoding') || '')) {
+      headers['Content-Encoding'] = 'gzip'
+      return new Response(value, { headers, encodeBody: 'manual' })
+    }
+    return new Response(metadata?.gzip ? value.pipeThrough(new DecompressionStream('gzip')) : value, { headers })
+  }
+  return new Response('Documentation page not found', { status: 404 })
+}
+function serveApp(request, env, path) {
+  if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 })
+  const key = env.SUPABASE_PUBLISHABLE_KEY ?? ''
+  if (path === '/app' && !/^sb_publishable_[\w-]+$/.test(key))
+    return new Response('Site configuration required', { status: 503 })
+  const [type, body] = {
+    '/app': ['text/html; charset=utf-8', () => appHtml(key)],
+    '/app.js': ['text/javascript; charset=utf-8', () => appJs],
+    '/app.css': ['text/css; charset=utf-8', () => appCss],
+    '/ocade-skin.css': ['text/css; charset=utf-8', () => skinCss]
+  }[path]
+  return new Response(request.method === 'HEAD' ? null : body(), {
+    headers: {
+      'Content-Type': type,
+      'Cache-Control': path === '/app' ? 'no-store' : 'public, max-age=300',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'same-origin',
+      ...ISOLATED,
+      'Content-Security-Policy': APP_CSP
+    }
+  })
+}
+async function routeSite(request, env, url, ctx) {
+  const path = url.pathname
+  if (url.hostname === 'www.ocade.in') {
+    url.hostname = 'ocade.in'
+    return Response.redirect(url.href, 308)
+  }
+  if (/^\/(terms|investor-leads|api\/investor-interest)(\/|$)/i.test(path))
+    return new Response(null, { status: 404 })
+  if (path === '/home' || path === '/home/') return Response.redirect(url.origin + '/', 302)
+  // The web app. Google sign-ins started there come back through /auth/callback with this cookie.
+  if (path === '/auth/callback' && /(?:^|;\s*)ocade_next=app(?:;|$)/.test(request.headers.get('cookie') || ''))
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: url.origin + '/app' + url.search,
+        'Set-Cookie': 'ocade_next=; Path=/; Max-Age=0; Secure; SameSite=Lax',
+        'Cache-Control': 'no-store'
+      }
+    })
+  // One sign-in page for the whole site; it returns to `next` afterwards.
+  if (path === '/auth' || path === '/auth/' || path === '/login')
+    return Response.redirect(url.origin + '/app' + url.search, 302)
+  if (path === '/app/' || path === '/app.html') return Response.redirect(url.origin + '/app' + url.search, 308)
+  if (['/app', '/app.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path)
+  if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
+  if (path === '/manifest.webmanifest')
+    return new Response(webManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=300' } })
+  if (Object.hasOwn(DOWNLOADS, path)) return Response.redirect(DOWNLOADS[path], 302)
+  // The desktop experience on the web is /app until a hosted gateway serves the KV bundle.
+  if (
+    env.HOSTED_GATEWAY_READY !== 'true' &&
+    (path.startsWith(desktopRoot) || ['/home/desktop', '/enter', '/desktop', '/home/app'].includes(path))
+  )
+    return Response.redirect(url.origin + '/app', 302)
+  if (path === '/home/desktop' || path === '/enter' || path === '/desktop' || path === '/home/app')
+    return Response.redirect(url.origin + desktopRoot + url.search, 302)
+  if (path.startsWith(desktopRoot)) return serveDesktop(request, env, path.slice(desktopRoot.length))
+  if (path === '/.well-known/security.txt')
+    return new Response(securityText, { headers: { 'content-type': 'text/plain; charset=utf-8' } })
+  if (path === '/sw.js')
+    return new Response(swJs, {
+      headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'service-worker-allowed': '/', ...ISOLATED }
+    })
+  if (env.DOCS && (path === '/docs' || path.startsWith('/docs/'))) return docs(request, env, url)
+  if (!env.APP) return
+  if (path === '/') {
+    if (['code', 'error', 'token_hash', 'access_token'].some(k => url.searchParams.has(k)))
+      return Response.redirect(url.origin + '/auth/callback' + url.search, 302)
+    return
+  }
+  if (
+    path === '/privacy' ||
+    path === '/portal.css' ||
+    path.startsWith('/investor-assets/') ||
+    ['/favicon.ico', '/favicon.png', '/favicon.svg', '/apple-touch-icon.png'].includes(path)
+  )
+    return
+  if (path === '/portal.js') return new Response(null, { status: 404 })
+  if (path === '/contact') return Response.redirect(url.origin + '/#invest', 302)
+  if (/^\/marketplace(?:\/|$)/.test(path))
+    return Response.redirect(url.origin + '/docs/user-guide/features/plugin-catalog/', 302)
+  if (path === '/install.ps1' || path === '/install.sh')
+    return Response.redirect('https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts' + path, 302)
+  if (path === '/robots.txt')
+    return new Response(
+      'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /auth\nSitemap: https://ocade.in/docs/sitemap.xml\n'
+    )
+  if (path === '/sitemap.xml') return Response.redirect(url.origin + '/docs/sitemap.xml', 302)
+  const accountPage = /^\/(?:auth|admin)(?:\/|$)/.test(path)
+  const servicePath =
+    /^\/(?:api|assets|fonts|icons|oauth|account|_serverFn|_server|_build|_actions|_functions|__server|agent|ocade-jarvis)(?:\/|$)/.test(
+      path
+    )
+  if (!accountPage && !servicePath && !['/manifest.webmanifest'].includes(path))
+    return new Response(null, { status: 404 })
+  const response = await env.APP.fetch(request)
+  if (!accountPage && response.headers.get('content-type')?.includes('text/html') && path !== '/ocade-jarvis')
+    return new Response(null, { status: 404 })
+  // The preserved application renders its own auth shell and rehydrates its navigation.
+  if (
+    request.method === 'GET' &&
+    (accountPage || path === '/ocade-jarvis') &&
+    response.headers.get('content-type')?.includes('text/html')
+  ) {
+    return new HTMLRewriter()
+      .on('a[href="/terms"]', {
+        element(el) {
+          el.remove()
+        }
+      })
+      .on('main div.mt-6.text-muted-foreground', {
+        element(el) {
+          el.remove()
+        }
+      })
+      .on('head', {
+        element(el) {
+          el.prepend('<script src="/investor-assets/navigation.js"></script>', { html: true })
+          el.append('<link rel="stylesheet" href="/ocade-skin.css">', { html: true })
+        }
+      })
+      .transform(response)
+  }
+  return response
+}

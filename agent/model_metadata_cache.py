@@ -70,7 +70,7 @@ def drop_context_cache_rows(stale_keys: set[str], label: str) -> None:
     try:
         _write_context_cache(cache, confirmed)
     except Exception:
-        logger.debug("Failed to invalidate context length cache entry %s", label, exc_info=True)
+        logger.debug("Failed to invalidate context length cache entry")
 
 
 def validate_cached_context_length(model: str, base_url: str, cached: int, *, api_key: str = "") -> Optional[int]:
@@ -100,7 +100,7 @@ def validate_cached_context_length(model: str, base_url: str, cached: int, *, ap
     # Nous Portal: /v1/models is authoritative. Bypass (don't drop) the cache so step
     # 5b reconciles OR-seeded entries without touching disk when the portal is down.
     if _infer_provider_from_url(base_url) == "nous" and not model_metadata_http.is_offline():
-        logger.debug("Bypassing persistent cache for %s@%s (Nous portal authoritative)", model, base_url)
+        logger.debug("Bypassing persistent cache for %s@%s (Nous portal authoritative)", model, "[private endpoint]")
         return None
 
     # For local endpoints, run the probe that respects configured Modelfile context values first.

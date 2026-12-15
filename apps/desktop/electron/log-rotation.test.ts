@@ -69,10 +69,12 @@ test('truncation really frees the file, and an append-mode writer restarts at 0'
 
   try {
     // Stand in for Chromium: an O_APPEND handle held across the reclaim.
-    const handle = fs.openSync(file, 'a')
+    // Grown by path first: Windows refuses ftruncate on an append-only handle (EPERM).
+    fs.writeFileSync(file, '')
+    fs.truncateSync(file, LOG_MAX_BYTES + 1) // Grow without writing GBs.
+    const handle = fs.openSync(file, 'a+')
 
     try {
-      fs.ftruncateSync(handle, LOG_MAX_BYTES + 1) // Grow without writing GBs.
 
       assert.equal(
         reclaimActiveLogIfOversized(file, {
@@ -83,7 +85,11 @@ test('truncation really frees the file, and an append-mode writer restarts at 0'
       )
 
       fs.writeSync(handle, 'FATAL:after\n')
-      assert.equal(fs.readFileSync(file, 'utf8'), 'FATAL:after\n')
+      assert.equal(fs.fstatSync(handle).size, Buffer.byteLength('FATAL:after\n'))
+      const bytes = Buffer.alloc(Buffer.byteLength('FATAL:after\n'))
+
+      fs.readSync(handle, bytes, 0, bytes.length, 0)
+      assert.equal(bytes.toString('utf8'), 'FATAL:after\n')
     } finally {
       fs.closeSync(handle)
     }

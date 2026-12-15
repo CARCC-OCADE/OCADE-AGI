@@ -67,6 +67,7 @@ import { usePageHeader } from "@/contexts/usePageHeader";
 import { PluginSlot } from "@/plugins";
 import { errorMessage } from "@/lib/api-error";
 import { installedHubEntry } from "@/lib/skill-hub-installed";
+import { PAGE_ROOT } from "@/lib/page-chrome";
 
 /* ------------------------------------------------------------------ */
 /*  Types & helpers                                                    */
@@ -390,8 +391,7 @@ export default function SkillsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <PluginSlot name="skills:top" />
+    <div className={PAGE_ROOT}>
       <Toast toast={toast} />
 
       {loadError && (
@@ -489,7 +489,7 @@ export default function SkillsPage() {
 
         <div className="flex-1 min-w-0">
           {isSearching ? (
-            <Card className="rounded-none">
+            <Card className="glass-surface rounded-none">
               <CardHeader className="py-3 px-4">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm flex items-center gap-2">
@@ -529,7 +529,7 @@ export default function SkillsPage() {
             </Card>
           ) : view === "skills" ? (
             /* Skills list */
-            <Card className="rounded-none">
+            <Card className="glass-surface rounded-none">
               <CardHeader className="py-3 px-4">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm flex items-center gap-2">
@@ -605,7 +605,7 @@ export default function SkillsPage() {
             /* Toolsets grid */
             <>
               {filteredToolsets.length === 0 ? (
-                <Card className="rounded-none">
+                <Card className="glass-surface rounded-none">
                   <CardContent className="py-8 text-center text-sm text-muted-foreground">
                     {t.skills.noToolsetsMatch}
                   </CardContent>
@@ -1037,7 +1037,7 @@ function HubBrowser({
   return (
     <div className="flex flex-col gap-3">
       {/* ── Search bar ── */}
-      <Card className="rounded-none">
+      <Card className="glass-surface rounded-none">
         <CardContent className="py-4 flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -1077,7 +1077,7 @@ function HubBrowser({
 
       {/* ── Install/update action log ── */}
       {action && (
-        <Card className="rounded-none">
+        <Card className="glass-surface rounded-none">
           <CardContent className="py-3">
             <div className="flex items-center gap-2 mb-2">
               <Download className="h-3.5 w-3.5 text-muted-foreground" />
@@ -1135,7 +1135,7 @@ function HubBrowser({
               ))}
             </div>
           ) : (
-            <Card className="rounded-none">
+            <Card className="glass-surface rounded-none">
               <CardContent className="py-10 text-center text-sm text-muted-foreground">
                 Search the hub above to browse installable skills from the
                 connected sources.
@@ -1162,7 +1162,7 @@ function HubBrowser({
             ms={searchMs}
           />
           {results.length === 0 ? (
-            <Card className="rounded-none">
+            <Card className="glass-surface rounded-none">
               <CardContent className="py-8 text-center text-sm text-muted-foreground">
                 No matching skills found in the hub.
               </CardContent>
@@ -1300,7 +1300,7 @@ function HubResultCard({
 }) {
   const trust = trustVisual(result.trust_level);
   return (
-    <Card className="rounded-none transition-colors hover:bg-muted/30">
+    <Card className="glass-surface rounded-none transition-colors hover:bg-muted/30">
       <CardContent className="py-3 flex items-start gap-3">
         <button
           type="button"

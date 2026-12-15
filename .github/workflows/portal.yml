@@ -1,0 +1,120 @@
+name: OCADE portal
+on:
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: false
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: launch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+        env:
+          RELEASE_SHA: ${{ inputs.commit || github.event.pull_request.head.sha || github.sha }}
+      - run: npm test
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Check investor story across browser engines and viewports
+        run: npx playwright test
+      - name: Mobile Lighthouse
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p evidence
+          node story/serve.mjs &
+          server=$!
+          trap 'kill "$server"' EXIT
+          export CHROME_PATH="$(node -p "require('playwright').chromium.executablePath()")"
+          npx lighthouse http://127.0.0.1:4173/ --quiet --chrome-flags="--headless --no-sandbox" \
+            --only-categories=performance,accessibility --output=json --output-path=evidence/mobile.json
+          node story/score.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ !cancelled() }}
+        with:
+          name: investor-story-evidence
+          path: |
+            launch/evidence/
+            launch/test-results/**/*.png
+          if-no-files-found: error
+      - run: npm audit
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ocade-portal
+          path: launch/dist/worker.mjs
+          if-no-files-found: error
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.commit }}
+      - name: Exercise migration, access restrictions, quota and audit in disposable PostgreSQL
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres createdb portal_fixture
+          # Feed the complete transaction over stdin so postgres needs no checkout access.
+          sed '/^\\ir /{
+            r supabase/migrations/20261214090000_ocade_portal.sql
+            d
+          }' launch/schema-test.sql | sudo -u postgres psql -X -v ON_ERROR_STOP=1 portal_fixture
+  production:
+    if: github.event_name == 'pull_request' && github.head_ref == 'claude/vibrant-galileo-jk5wtw'
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    defaults:
+      run:
+        working-directory: launch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.commit || github.event.pull_request.head.sha }}
+      - name: Detect explicit release verification request
+        id: release
+        run: |
+          if git log -1 --format=%s | grep -Fq '[verify ocade.in]'; then echo 'live=true' >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        if: steps.release.outputs.live == 'true'
+        with:
+          node-version: 24
+      - name: Wait for the reviewed Worker and documentation
+        if: steps.release.outputs.live == 'true'
+        env:
+          SHA: ${{ inputs.commit || github.event.pull_request.head.sha }}
+        run: |
+          for attempt in {1..170}; do
+            if [[ "$(curl -fs --max-time 8 https://ocade.in/investor-assets/release.txt)" == "$SHA" ]] &&
+               [[ "$(curl -s --max-time 8 -o /dev/null -w '%{http_code}' https://ocade.in/docs/)" == 200 ]]; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "Deployment not observed" >&2
+          exit 1
+      - name: Exercise the published site in all three browser engines
+        if: steps.release.outputs.live == 'true'
+        env:
+          PRODUCTION: '1'
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium firefox webkit
+          npx playwright test
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ !cancelled() && steps.release.outputs.live == 'true' }}
+        with:
+          name: production-browser-evidence
+          path: launch/production/
+          if-no-files-found: error

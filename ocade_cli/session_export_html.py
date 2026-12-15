@@ -54,7 +54,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 --bg-color: #000101;
                 --text-color: #FFF8DC;
                 --secondary-text: #94A3B8;
-                --user-bg: #041c1c;
+                --user-bg: #050b24;
                 --assistant-bg: #0c1a1a;
                 --border-color: #CD7F32;
                 --accent-color: #FFD700;
@@ -64,7 +64,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 --tool-bg: #0c4a6e;
                 --tool-border: #075985;
                 --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -2px rgb(0 0 0 / 0.3);
-                --sidebar-bg: #041c1c;
+                --sidebar-bg: #050b24;
             }}
         }}
 
@@ -289,7 +289,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             }}
 
             .message-assistant {{
-                background-color: #041c1c;
+                background-color: #050b24;
             }}
 
             .message-system {{

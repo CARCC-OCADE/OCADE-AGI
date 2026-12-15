@@ -31,7 +31,7 @@ _connection_profile_home: contextvars.ContextVar[str | None] = contextvars.Conte
 # foreign-history import (new rows only).
 _SESSION_NAMESPACES = ("session.", "prompt.", "message.")
 _SESSION_FALLBACK_ALLOWED = frozenset({
-    "session.most_recent", "session.active_list", "session.events.stats",
+    "session.most_recent", "session.active_list", "session.events.stats", "session.search",
     "session.foreign.list", "session.foreign.preview", "session.foreign.import",
 })
 # Sidecar verbs whose handler acts on PROCESS-global state. In a TUI's own sidecar that state was

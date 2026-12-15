@@ -87,10 +87,15 @@ export function readFacts(): InstallFacts {
 
 /** One new upstream commit on origin/main (the release the user updates to); returns its sha. */
 export function publishUpstream(message: string, relPath: string, content: string): string {
-  const file = path.join(UPDATE_ROOT, 'publish-content')
-  fs.writeFileSync(file, content)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocade-publish-'))
+  const file = path.join(dir, 'content')
 
-  return seed(['publish', UPDATE_ROOT, message, relPath, file]).split('\n').pop()!
+  try {
+    fs.writeFileSync(file, content, { flag: 'wx', mode: 0o600 })
+    return seed(['publish', UPDATE_ROOT, message, relPath, file]).split('\n').pop()!
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 }
 
 export function git(cwd: string, ...args: string[]): string {
@@ -193,8 +198,12 @@ export function appEnv(facts: InstallFacts, extra: Record<string, string> = {}):
   fs.mkdirSync(userDataDir(facts), { recursive: true })
   const windowState = path.join(userDataDir(facts), 'window-state.json')
 
-  if (!fs.existsSync(windowState)) {
-    fs.writeFileSync(windowState, JSON.stringify({ x: 0, y: 0, width: 1280, height: 860, isMaximized: false }))
+  try {
+    const initial = { x: 0, y: 0, width: 1280, height: 860, isMaximized: false }
+
+    fs.writeFileSync(windowState, JSON.stringify(initial), { flag: 'wx', mode: 0o600 })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
   }
 
   return {
@@ -251,7 +260,25 @@ export async function launchInstalledApp(facts: InstallFacts, env: Record<string
     throw new Error(`installed app never opened a window: ${(error as Error).message.split('\n')[0]}\n${logTail()}`)
   })
 
+  await settleFirstTimeSplash(page)
+
   return { app, page, logs, logTail }
+}
+
+/**
+ * A fresh profile is a newcomer, so the first-time splash ("Welcome to Ocade") covers the composer
+ * the journeys type into. The core specs mark the same guidance ledger before the app boots; the
+ * ledger is read once at boot, so set it and reload before the journeys start watching.
+ */
+async function settleFirstTimeSplash(page: Page): Promise<void> {
+  await page.waitForLoadState('domcontentloaded')
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'ocade.desktop.guidance.v1',
+      JSON.stringify({ firstTimeSplash: 'seen', renameSplash: 'not_applicable' })
+    )
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
 }
 
 // ─── Observation ───────────────────────────────────────────────────────

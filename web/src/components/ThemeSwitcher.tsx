@@ -9,6 +9,7 @@ import { useBelowBreakpoint } from "@nous-research/ui/hooks/use-below-breakpoint
 import { BUILTIN_THEMES, THEME_DEFAULT_FONT_ID, useTheme } from "@/themes";
 import type { DashboardTheme, FontChoice, ThemeListEntry } from "@/themes";
 import { useI18n } from "@/i18n";
+import { useMenuKeyboard } from "@/hooks/useDialogBehavior";
 import { cn } from "@/lib/utils";
 
 /**
@@ -35,14 +36,8 @@ export function ThemeSwitcher({ collapsed = false, dropUp = false }: ThemeSwitch
 
   const close = useCallback(() => setOpen(false), []);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, close]);
+  // Arrow keys move between themes/fonts, Escape closes and refocuses the trigger.
+  useMenuKeyboard({ open, menuRef: dropdownRef, onClose: close });
 
   useEffect(() => {
     if (!open || useMobileSheet) return;

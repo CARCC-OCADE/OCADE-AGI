@@ -1,0 +1,34 @@
+name: Desktop Companion native gateway
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup-pm
+        id: pm
+        with:
+          toolchain: all
+          extras: '[]'
+          test-environment: 'true'
+      - uses: ./.github/actions/retry
+        with:
+          command: just js-install
+      - shell: bash
+        run: |
+          just electron-runtime
+          just desktop-build
+      - working-directory: apps/desktop
+        shell: bash
+        env:
+          OCADE_E2E_PYTHON: ${{ steps.pm.outputs.python-path }}
+        run: pnpm exec playwright test -c e2e/core/native.config.ts

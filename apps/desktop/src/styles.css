@@ -240,6 +240,10 @@
     --ui-red: #cf2d56;
     --ui-orange: #db704b;
     --ui-yellow: #c08532;
+    /* Warning as TEXT: --ui-yellow is 3.2:1 on light chrome, so text uses this (>=4.5:1 on every light
+       surface). Fills and graphics keep --ui-yellow. The portal shell bridges this name to its own
+       --portal-status-warning (tokens/bridge.css). */
+    --ui-warning: #8a5a00;
     --ui-green: #1f8a65;
     --ui-cyan: #4c7f8c;
     --ui-blue: #0053fd;
@@ -471,7 +475,7 @@
     --dt-user-bubble-border: var(--ui-stroke-tertiary);
 
     --dt-font-sans:
-      'Segoe WPC', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif,
+      'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif,
       'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji', emoji;
     /* Key caps always use the native UI face — never theme typography overrides. */
     --dt-font-kbd: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
@@ -608,6 +612,7 @@
 
     /* Dark-only accent palette overrides. */
     --ui-red: #e75e78;
+    --ui-warning: #f2b84b;
     --ui-green: #55a583;
     --ui-cyan: #6f9ba6;
     --ui-diff-add-foreground: color-mix(in srgb, var(--ui-green) 62%, #fff);
@@ -2029,68 +2034,6 @@ body.guest-pointer-lock :is(webview, iframe) {
   line-height: 0.9;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-}
-
-/* The wing Ocade' own empty chat is titled with, in Figma's brand blue on every
-   theme: it is a mark, not text, and its colour fringes are tuned to that blue.
-   It is the catalog banner's drawing (catalog-discovery.css): the upright wing
-   read as a luminance mask, laid on its side by Figma's 45° turn (Prod - Desktop
-   18563:14170). The box is the turned wing's ink, 1008.72 × 433.61 there; the
-   upright drawing sits in it where Figma centres it. Physical offsets on
-   purpose: the artwork does not mirror for right-to-left. It spans 48rem, less
-   in a narrow column or a short window. boot-failure.ts restates this geometry
-   inline, for when this stylesheet never loaded. */
-.brand-wing {
-  position: relative;
-  /* The fringes dodge against the wing alone, never the surface behind it. */
-  isolation: isolate;
-  color: #0000f2;
-  width: min(48rem, 100% - 1rem, 80vh);
-  aspect-ratio: 1008.72 / 433.61;
-  margin-inline: auto;
-}
-
-.brand-wing > * {
-  position: absolute;
-  top: 45.957%;
-  left: 48.262%;
-  width: 50.142%;
-  aspect-ratio: 78.1 / 156.92;
-  background: currentColor;
-  mask: url('./assets/catalog-wing-retro.svg') center / contain no-repeat;
-  mask-mode: luminance;
-  translate: -50% -50%;
-  rotate: 45deg;
-}
-
-/* Figma's colour fringes (G 18563:14174, R 18563:14177): the same drawing twice
-   more, green then red, colour-dodged. Figma sets them at .2, 2.81px right and
-   down and 4.68px left and 1.87px up of the wing in its 1008.72 × 433.61 box.
-   Here they are louder: twice those offsets (as shares of the box) at .45.
-   --wing-pull-x/-y is the pointer's pull (the Wing component sets it): green
-   leans toward the pointer and red away, so the split widens as it moves. */
-.brand-wing > :nth-child(n + 2) {
-  opacity: 0.45;
-  mix-blend-mode: color-dodge;
-}
-
-.brand-wing > :nth-child(2) {
-  top: calc(45.957% + 1.296%);
-  left: calc(48.262% + 0.558%);
-  background: #79f200;
-  translate: calc(-50% + var(--wing-pull-x, 0px)) calc(-50% + var(--wing-pull-y, 0px));
-}
-
-.brand-wing > :nth-child(3) {
-  top: calc(45.957% - 0.862%);
-  left: calc(48.262% - 0.928%);
-  background: #f20000;
-  translate: calc(-50% - var(--wing-pull-x, 0px)) calc(-50% - var(--wing-pull-y, 0px));
-}
-
-/* Only the settle back to rest eases; following the pointer is immediate. */
-.brand-wing:not([data-pulled]) > :nth-child(n + 2) {
-  transition: translate 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .fit-text > [aria-hidden] {

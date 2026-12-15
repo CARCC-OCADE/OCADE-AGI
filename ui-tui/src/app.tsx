@@ -1,5 +1,5 @@
-import { useStdout } from '@ocade/ink'
 import { useStore } from '@nanostores/react'
+import { useStdout } from '@ocade/ink'
 
 import { GatewayProvider } from './app/gatewayContext.js'
 import { $uiState } from './app/uiStore.js'

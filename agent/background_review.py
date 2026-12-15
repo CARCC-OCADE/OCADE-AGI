@@ -374,7 +374,7 @@ def _warn_review_routing_fallback(agent: Any, task_provider: str, task_model: st
     error_line = str(error).splitlines()[0] if str(error) else ""
     logger.warning(
         "auxiliary.background_review.provider=%r (model %r) could not be resolved: %s — background reviews "
-        "run on the main model %s/%s instead.", task_provider, task_model, error_line, agent.provider, agent.model)
+        "run on the main model %s/%s instead.", task_provider, task_model, "[private]", agent.provider, agent.model)
     message = t("display.review.routing_fallback_warning", task_provider=task_provider, task_model=task_model,
                 error=error_line, provider=agent.provider, model=agent.model)
     if getattr(agent, "_warned_bg_review_routing", False):

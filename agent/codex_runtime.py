@@ -1478,7 +1478,7 @@ def run_codex_stream(agent, api_kwargs: dict, client: Any = None, on_first_delta
                 logger.debug(
                     "Codex Responses stream connect failed (attempt %s/%s); retrying. %s error=%s" if event_stream is None
                     else "Codex Responses stream transport failed mid-iteration (attempt %s/%s); retrying. %s error=%s",
-                    attempt + 1, max_stream_retries + 1, agent._client_log_context(), exc,
+                    attempt + 1, max_stream_retries + 1, agent._client_log_context(), type(exc).__name__,
                 )
                 if not intercepted_events:  # zero-event attempt: never resend a pathological payload silently
                     api_kwargs = _prune_zero_event_retry_payload(api_kwargs, attempt + 1, max_stream_retries + 1)
@@ -1497,7 +1497,7 @@ def run_codex_stream(agent, api_kwargs: dict, client: Any = None, on_first_delta
                         and isinstance(exc.__cause__, _httpx.TransportError)):
                     logger.debug(
                         "Codex Responses pre-stream connect failed (attempt %s/%s); retrying. %s error=%s",
-                        attempt + 1, max_stream_retries + 1, agent._client_log_context(), exc,
+                        attempt + 1, max_stream_retries + 1, agent._client_log_context(), type(exc).__name__,
                     )
                     continue
                 _log_failure(exc)
@@ -1507,7 +1507,7 @@ def run_codex_stream(agent, api_kwargs: dict, client: Any = None, on_first_delta
             if final.status in {"incomplete", "failed"}:
                 logger.warning("Codex Responses stream terminal status=%s "
                                "(incomplete_details=%s, error=%s, streamed_chars=%d). %s",
-                               final.status, final.incomplete_details, final.error,
+                               final.status, "[private]", type(final.error).__name__,
                                sum(len(p) for p in agent._codex_streamed_text_parts), agent._client_log_context())
             return final
         finally:

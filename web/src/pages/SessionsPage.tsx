@@ -43,7 +43,7 @@ import type {
   SessionStoreStats,
   StatusResponse,
 } from "@/lib/api";
-import { timeAgo } from "@/lib/utils";
+import { cn, timeAgo } from "@/lib/utils";
 import { Markdown } from "@/components/Markdown";
 import {
   AUTOMATION_SESSION_SOURCES,
@@ -84,7 +84,7 @@ import { usePageHeader } from "@/contexts/usePageHeader";
 import { PluginSlot } from "@/plugins";
 import { isDashboardEmbeddedChatEnabled } from "@/lib/dashboard-flags";
 import { apiErrorFromResponse, errorMessage } from "@/lib/api-error";
-
+import { PAGE_ROOT } from "@/lib/page-chrome";
 
 /** Render an FTS5 snippet with highlighted matches.
  *  The backend wraps matches in >>> and <<< delimiters. */
@@ -1532,7 +1532,7 @@ export default function SessionsPage() {
   }
 
   return (
-    <div className="flex min-w-0 w-full max-w-full flex-col gap-4">
+    <div className={cn(PAGE_ROOT, "max-w-full")}>
       <PluginSlot name="sessions:top" />
       <Toast toast={toast} />
       <input

@@ -6,9 +6,6 @@ import { bootRenderer } from './ui-preferences/boot'
 
 let root: HTMLDivElement
 
-/** The brand wing: the decorative block the notice opens with, just before its alert. */
-const wingOf = (alert: HTMLElement) => alert.previousElementSibling as HTMLElement
-
 beforeEach(() => {
   localStorage.clear()
   root = document.createElement('div')
@@ -120,24 +117,13 @@ it('shows the notice in an opaque secondary window', () => {
   expect(within(root).getByRole('button', { name: 'Reload' })).toBeTruthy()
 })
 
-it('shows a decorative wing above the accessible heading without app CSS', () => {
+it('shows the accessible heading without app CSS', () => {
   showBootFailure(new Error('CSS failed'), vi.fn())
 
   const heading = within(root).getByRole('heading', { level: 1, name: 'Ocade couldn’t load' })
   const alert = within(root).getByRole('alert')
-  const wing = wingOf(alert)
-  expect(wing.getAttribute('aria-hidden')).toBe('true')
-  expect(wing.textContent).toBe('')
   expect(alert.contains(heading)).toBe(true)
   expect(within(root).getByRole('main').getAttribute('lang')).toBe('en')
-  // The wing in the brand blue, then its green and red fringes, on any theme.
-  expect(wing.style.color).toBe('rgb(0, 0, 242)')
-  expect(wing.style.marginBottom).toBe('24px')
-  expect([...wing.children].map(layer => (layer as HTMLElement).style.background)).toEqual([
-    'currentcolor',
-    'rgb(121, 242, 0)',
-    'rgb(242, 0, 0)'
-  ])
   expect(heading.style.fontSize).toBe('1.125rem')
   expect(heading.style.fontWeight).toBe('600')
   const message = within(alert).getByText('Part of the app didn’t load; reloading usually fixes it.')
@@ -169,7 +155,6 @@ it('paints its own background and ink from the theme snapshot, whatever the page
   expect(notice.style.color).toBe(palette.foreground)
   expect(notice.style.position).toBe('fixed')
   expect(notice.style.inset).toBe('0px')
-  expect(wingOf(within(root).getByRole('alert')).style.color).toBe('rgb(0, 0, 242)')
   const button = within(root).getByRole('button', { name: 'Reload' })
   expect(button.style.backgroundColor).toBe(palette.accent)
   expect(button.style.color).toBe(palette.accentForeground)
@@ -205,12 +190,4 @@ it.each([
   expect(button.style.borderTopWidth).toBe('1px')
   expect(button.style.borderTopStyle).toBe('solid')
   expect(button.style.borderTopColor).toBe('currentcolor')
-})
-
-it('draws its wing without another asset request', () => {
-  showBootFailure(new Error('Assets unavailable'), vi.fn())
-
-  const mask = (wingOf(within(root).getByRole('alert')).firstElementChild as HTMLElement).style.mask
-
-  expect(mask.startsWith('url("data:image/svg+xml')).toBe(true)
 })

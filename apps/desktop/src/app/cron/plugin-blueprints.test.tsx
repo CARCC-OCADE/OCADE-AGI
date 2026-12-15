@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { atom } from 'nanostores'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AutomationBlueprint, CronJob } from '@/ocade'
 import { TRANSLATIONS } from '@/i18n'
+import type { AutomationBlueprint, CronJob } from '@/ocade'
 import { $shellChoice } from '@/store/shell-variant'
 
 const ocade = vi.hoisted(() => ({

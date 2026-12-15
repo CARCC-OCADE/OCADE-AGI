@@ -15,7 +15,7 @@ Author in-repo SKILL.md files: frontmatter and structure.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/software-development/ocade-skill-authoring` |
-| Path | `optional-skills/software-development\ocade-skill-authoring` |
+| Path | `optional-skills/software-development/ocade-skill-authoring` |
 | Version | `2.0.0` |
 | Author | OCADE |
 | License | MIT |

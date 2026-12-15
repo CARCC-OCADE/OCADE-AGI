@@ -78,7 +78,7 @@ It builds and launches the GUI against your existing install — same config, ke
 
 
 
-Prebuilt installers are built and distributed via [the OCADE Desktop website.](https://ocade.carcc.com/).
+Prebuilt installers are built and distributed via [the OCADE Desktop website.](https://ocade.in/).
 
 
 
@@ -524,7 +524,7 @@ Remove-Item -Recurse -Force "$env:LOCALAPPDATA\ocade\ocade\venv"
 
 - 💬 Discord
 
-- 📖 [Documentation](https://ocade.carcc.com/docs/)
+- 📖 [Documentation](https://ocade.in/docs/)
 
 - 🐛 Issues
 

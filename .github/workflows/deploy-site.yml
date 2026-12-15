@@ -43,7 +43,7 @@ jobs:
     # a skills-index PR that doesn't touch website/** paths and so
     # doesn't auto-deploy via the deploy-docs path.
     if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Trigger Vercel Deploy
@@ -52,14 +52,14 @@ jobs:
         run: curl -fsS --retry 3 --retry-delay 10 -X POST "$VERCEL_DEPLOY_HOOK"
 
   deploy-docs:
-    if: github.repository == 'Carcc/ocade-agent'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    if: github.repository == 'CARCC-OCADE/OCADE-AGI'
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0  # extract-plugins.py derives each catalog entry's added/updated dates from git log
 
@@ -152,7 +152,7 @@ jobs:
 
           echo "Downloading currently live skills index"
           if curl -fsSL --retry 3 --retry-delay 5 \
-            "https://ocade-agent.carcc.com/docs/api/skills-index.json" \
+            "https://ocade.in/docs/api/skills-index.json" \
             -o "$INDEX_PATH" && validate_index; then
             exit 0
           fi
@@ -194,7 +194,7 @@ jobs:
           mkdir -p _site/docs
           cp -r website/build/* _site/docs/
           # llms.txt / llms-full.txt are also published at the site root
-          # (https://ocade-agent.carcc.com/llms.txt) because some
+          # (https://ocade.in/llms.txt) because some
           # agents and IDE plugins probe the classic root-level path rather
           # than /docs/llms.txt. Same file, two URLs, one source of truth.
           if [ -f website/build/llms.txt ]; then
@@ -207,6 +207,8 @@ jobs:
           # this copy, missing /docs/* paths get GitHub's generic 404 instead of
           # the Docusaurus page (whose /docs/ asset URLs resolve via the proxy).
           cp website/build/404.html _site/404.html
+          # Custom domain: Pages needs CNAME at the artifact root.
+          echo ocade.in > _site/CNAME
 
       # Pages serves exactly the newest artifact, so each deploy used to delete
       # the previous build's content-hashed JS/CSS while edge caches (Vercel →

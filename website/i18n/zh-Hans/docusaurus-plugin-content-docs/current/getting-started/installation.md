@@ -17,7 +17,7 @@ description: "在 Linux、macOS、WSL2 或原生 Windows 上安装 OCADE"
 基于 git 的安装方式，跟踪 `main` 分支，可立即获取最新变更：
 
 ```bash
-curl -fsSL https://ocade.carcc.com/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts/install.sh | bash
 ```
 
 <a id="windows原生powershell"></a>
@@ -29,7 +29,7 @@ curl -fsSL https://ocade.carcc.com/install.sh | bash
 打开 PowerShell 并运行：
 
 ```powershell
-iex (irm https://ocade.carcc.com/install.ps1)
+iex (irm https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts/install.ps1)
 ```
 
 源码安装脚本克隆仓库，再由 PM 准备 Python 3.14、Node.js、npm、pnpm、ripgrep、FFmpeg 和 Python 依赖。

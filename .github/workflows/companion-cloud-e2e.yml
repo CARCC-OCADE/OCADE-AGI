@@ -1,0 +1,96 @@
+name: Companion cloud E2E
+
+# Real end-to-end run of the tray Companion on GitHub's Windows and macOS computers:
+# the runner proves itself to ocade-app with its GitHub OIDC token, Gemini plans every
+# step server-side, and the Companion carries the steps out on the machine.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['apps/companion/**', 'supabase/functions/ocade-app/**', '.github/workflows/companion-cloud-e2e.yml']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A newer push supersedes a branch run; main runs (which publish) always finish.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15, windows-11-arm, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      OCADE_WORKSPACE_DIR: ${{ github.workspace }}/ocade-workspace
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: apps/companion/pyproject.toml
+      - name: Install the Companion
+        run: python -m pip install ./apps/companion
+      - name: Desktop session (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb python3-tk scrot >/dev/null
+          Xvfb :99 -screen 0 1600x1000x24 & echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          touch ~/.Xauthority
+      - name: Task 1 - ten-sheet workbook planned by Gemini
+        shell: bash
+        run: |
+          cat > goal.txt <<'EOF'
+          Create a spreadsheet OCADE-Business-Plan.xlsx with exactly 10 sheets named Budget, Sales, Inventory,
+          Staff, Schedule, Customers, Marketing, Expenses, Risks and Summary. Give every sheet a header row and at
+          least 6 detailed, realistic data rows for a small coffee shop: Budget has monthly amounts, Sales has
+          daily revenue, Inventory has stock levels and reorder points, Staff has roles and wages, Schedule has
+          weekly shifts, Customers has segments, Marketing has campaigns with costs, Expenses has categories,
+          Risks has likelihood and mitigation, and Summary has the key totals. Then read the file back to check
+          it has 10 sheets, and finish.
+          EOF
+          python -m ocade_companion --workspace "$OCADE_WORKSPACE_DIR" ci goal.txt | tee task1.json
+      - name: Verify the workbook
+        shell: bash
+        run: |
+          python - <<'EOF'
+          import os, pathlib
+          from openpyxl import load_workbook
+          path = pathlib.Path(os.environ["OCADE_WORKSPACE_DIR"]) / "OCADE-Business-Plan.xlsx"
+          book = load_workbook(path)
+          print(book.sheetnames)
+          assert len(book.sheetnames) == 10, book.sheetnames
+          for sheet in book.worksheets:
+              assert sheet.max_row >= 7, (sheet.title, sheet.max_row)
+              assert sheet.max_column >= 2, (sheet.title, sheet.max_column)
+          print("10 sheets, each with a header and 6+ rows")
+          EOF
+      - name: Task 2 - desktop control (app, typing, save, screenshot)
+        shell: bash
+        run: |
+          cat > goal.txt <<'EOF'
+          Write a file meeting-notes.txt containing a short agenda for a product launch meeting with five points.
+          Then open meeting-notes.txt with its desktop application, wait 3 seconds, take a screenshot named
+          desktop.png, and finish.
+          EOF
+          python -m ocade_companion --workspace "$OCADE_WORKSPACE_DIR" ci goal.txt | tee task2.json
+      - name: Verify desktop evidence
+        shell: bash
+        run: |
+          test -s "$OCADE_WORKSPACE_DIR/meeting-notes.txt"
+          test -s "$OCADE_WORKSPACE_DIR/desktop.png"
+          echo "notes and screenshot present"
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: companion-evidence-${{ matrix.os }}
+          path: |
+            ocade-workspace
+            task*.json

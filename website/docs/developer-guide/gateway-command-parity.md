@@ -26,7 +26,7 @@ narrower routes (`ocade_cli/gateway_chat_commands.py`).
 setting to this local session (its next turn and `config.get`), saving config.yaml only where the
 handler does; `client-local (cli_only)` commands are terminal/UI features of a client.
 
-90 registry commands: 26 control, 18 read, 46 refused.
+92 registry commands: 26 control, 18 read, 48 refused.
 
 | Command | Gateway (`slash.exec`) | Classic CLI | Ink | Desktop | ACP | Notes |
 |---|---|---|---|---|---|---|
@@ -55,6 +55,7 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/diff` | read | OcadeCLI._handle_diff_command | slash.exec | slash.exec | slash.exec |  |
 | `/discard` | refused | OcadeCLI._handle_discard_command | slash.exec: refused | unavailable: terminal | prompt.resolve_unknown |  |
 | `/fast` | control | OcadeCLI._handle_fast_command | config.get, config.set | unavailable: advanced | slash.exec | per-session setting (gateway handler) |
+| `/find` | refused | unknown command | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/footer` | control | OcadeCLI._handle_footer_command | slash.exec | unavailable: terminal | slash.exec | per-session setting (gateway handler) |
 | `/goal` | control | OcadeCLI._handle_goal_command | slash.exec | slash.exec | slash.exec |  |
 | `/handoff` | refused | OcadeCLI._handle_handoff_command | slash.exec: refused | action: handoff | slash.exec: refused | client-local (cli_only) |
@@ -96,11 +97,12 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/rewind` | refused | OcadeCLI._handle_rewind_command | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/rollback` | refused | OcadeCLI._handle_rollback_command | rollback.diff, rollback.list, rollback.restore | action: rollback | slash.exec: refused | restores filesystem checkpoints |
 | `/save` | refused | OcadeCLI.save_conversation | canonical route | action: save | slash.exec: refused | the gateway handler writes its file on the gateway host; Desktop saves `session.export` text through its own dialog |
+| `/search` | refused | unknown command | sidecar: session.search | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/sethome` | refused | messaging-only: unknown command | slash.exec: refused | unavailable: messaging | slash.exec: refused | messaging-only |
 | `/skills` | read (bare/`pending`/`diff`; `approve`/`reject`/`approval` control; hub refused) | OcadeCLI._cmd_skills | slash.exec; sidecar: skills.manage | slash.exec | slash.exec | client-local (cli_only) |
 | `/skin` | refused | OcadeCLI._handle_skin_command | config.get, config.set | action: skin | slash.exec: refused | client-local (cli_only) |
 | `/start` | refused | messaging-only: unknown command | slash.exec: refused | unavailable: messaging | slash.exec: refused | messaging-only |
-| `/status` | read | OcadeCLI._show_session_status | canonical route | slash.exec (rpc fallback) | slash.exec | TUI session: main's `OCADE TUI Status` |
+| `/status` | read | OcadeCLI._show_session_status | canonical route | slash.exec (rpc fallback) | slash.exec | TUI session: main's `Ocade TUI Status` |
 | `/statusbar` (/sb) | refused | OcadeCLI._cmd_statusbar | local (preference not saved) | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/steer` (/s) | refused | OcadeCLI._cmd_steer | canonical route | action: steer | session.steer |  |
 | `/stop` | refused | OcadeCLI._handle_stop_command | canonical route | action: stop | slash.exec: refused |  |

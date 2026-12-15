@@ -28,6 +28,7 @@ import { Label } from "@nous-research/ui/ui/components/label";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { cn, themedBody } from "@/lib/utils";
 import { errorMessage } from "@/lib/api-error";
+import { PAGE_ROOT } from "@/lib/page-chrome";
 
 interface CreatedWebhook {
   url: string;
@@ -329,7 +330,7 @@ export default function WebhooksPage() {
   const pendingName = webhookDelete.pendingId ?? "";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={PAGE_ROOT}>
       <Toast toast={toast} />
 
       <DeleteConfirmDialog
@@ -504,7 +505,7 @@ export default function WebhooksPage() {
       )}
 
       {!enabled && (
-        <Card className="border-warning/50">
+        <Card className="glass-surface border-warning/50">
           <CardContent className="flex flex-col gap-4 py-6 text-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <Webhook className="h-5 w-5 shrink-0 text-warning" />
@@ -532,7 +533,7 @@ export default function WebhooksPage() {
       )}
 
       {restartMessage && !restartNeeded && (
-        <Card className="border-border">
+        <Card className="glass-surface border-border">
           <CardContent className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
             <RotateCw className="h-4 w-4 shrink-0 text-warning" />
             <span>{restartMessage}</span>
@@ -541,7 +542,7 @@ export default function WebhooksPage() {
       )}
 
       {restartNeeded && (
-        <Card className="border-warning/50">
+        <Card className="glass-surface border-warning/50">
           <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2 text-sm">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
@@ -578,7 +579,7 @@ export default function WebhooksPage() {
         </p>
 
         {subscriptions.length === 0 && (
-          <Card>
+          <Card className="glass-surface">
             <CardContent className="py-8 text-center text-sm text-muted-foreground">
               No webhook subscriptions yet.
             </CardContent>
@@ -586,7 +587,7 @@ export default function WebhooksPage() {
         )}
 
         {subscriptions.map((sub: WebhookRoute) => (
-          <Card key={sub.name}>
+          <Card key={sub.name} className="glass-surface">
             <CardContent className="flex items-start gap-4 py-4">
               <div className={cn("flex-1 min-w-0", !sub.enabled && "opacity-60")}>
                 <div className="flex items-center gap-2 mb-1 flex-wrap">

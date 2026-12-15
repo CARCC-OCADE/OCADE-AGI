@@ -14,10 +14,10 @@ import './kanban.css'
 import {
   cn,
   Codicon,
-  type OcadePlugin,
   host,
   type KeybindContribution,
   KEYBINDS_AREA,
+  type OcadePlugin,
   PALETTE_AREA,
   type PaletteContribution,
   type RouteContribution,

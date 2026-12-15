@@ -1,0 +1,123 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import worker from './dist/worker.mjs'
+const env = { SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture' }
+const get = (path, config = env) => worker.fetch(new Request('https://ocade.in' + path), config)
+for (const path of ['/', '/admin', '/privacy', '/contact', '/chat', '/auth/callback']) {
+  test(path, async () => {
+    const r = await get(path)
+    assert.equal(r.status, 200)
+    assert.match(r.headers.get('Content-Security-Policy'), /frame-ancestors 'none'/)
+    const page = await r.text()
+    if (path === '/') {
+      assert.match(page, /AGI, ASI and AGSI are not yet achieved/)
+      assert.doesNotMatch(page, /<form|<input|portal\.js|data-invest|data-login/)
+    }
+    assert.doesNotMatch(page, /\bterms\b|data-invest|data-form="invest"/i)
+  })
+}
+test('unknown paths return 404 and configuration fails closed', async () => {
+  assert.equal((await get('/missing')).status, 404)
+  assert.equal((await get('/admin', { SUPABASE_PUBLISHABLE_KEY: 'private' })).status, 503)
+})
+test('www, callbacks, account service and desktop KV', async () => {
+  const app = { APP: { fetch: r => new Response('upstream ' + new URL(r.url).pathname) } }
+  for (const path of ['/auth/callback', '/admin']) {
+    assert.equal(await (await get(path, app)).text(), 'upstream ' + path.split('?')[0])
+  }
+  for (const path of ['/auth', '/login'])
+    assert.equal((await get(path + '?next=%2Fadmin', app)).headers.get('location'), 'https://ocade.in/app?next=%2Fadmin')
+  const back = await worker.fetch(
+    new Request('https://ocade.in/auth/callback?code=fixture', { headers: { cookie: 'ocade_next=app' } }),
+    app
+  )
+  assert.equal(back.headers.get('location'), 'https://ocade.in/app?code=fixture')
+  assert.equal(
+    (await get('/?code=fixture', app)).headers.get('location'),
+    'https://ocade.in/auth/callback?code=fixture'
+  )
+  assert.equal((await get('/?ref=deck', app)).status, 200)
+  assert.equal(
+    (await worker.fetch(new Request('https://www.ocade.in/?ref=deck'), app)).headers.get('location'),
+    'https://ocade.in/?ref=deck'
+  )
+  assert.match(
+    await (await get('/home/desktop/', { ...app, HOSTED_GATEWAY_READY: 'true' })).text(),
+    /assets\/index-/
+  )
+  for (const path of ['/terms', '/terms/', '/api/investor-interest', '/investor-leads'])
+    assert.equal((await get(path, app)).status, 404)
+  for (const [name, size] of [
+    ['favicon.png', 32],
+    ['apple-touch-icon.png', 180]
+  ]) {
+    const icon = Buffer.from(await (await get('/' + name)).arrayBuffer())
+    assert.equal(icon.readUInt32BE(16), size)
+    assert.equal(icon.readUInt32BE(20), size)
+  }
+})
+
+test('the web app serves its page and fails closed without a key', async () => {
+  for (const path of ['/app', '/app.js', '/app.css']) assert.equal((await get(path)).status, 200)
+  assert.match(await (await get('/app')).text(), /Continue with Google/)
+  assert.equal((await get('/app', {})).status, 503)
+})
+
+test('desktop paths open the web app until a hosted gateway is available', async () => {
+  for (const path of [
+    '/home/desktop',
+    '/home/desktop/',
+    '/home/desktop/assets/index.js',
+    '/home/desktop/api/ws'
+  ]) {
+    const r = await get(path)
+    assert.equal(r.status, 302)
+    assert.equal(r.headers.get('location'), 'https://ocade.in/app')
+  }
+})
+test('offline: manifest is signed, the model needs a sign-in, the app is cross-origin isolated', async () => {
+  const manifest = await (await get('/offline/manifest')).json()
+  const body = JSON.parse(manifest.body)
+  assert.equal(body.files.length, 2)
+  assert.equal(body.files.reduce((n, f) => n + f.size, 0), 363192800)
+  const { webcrypto } = await import('node:crypto')
+  const key = await webcrypto.subtle.importKey(
+    'spki',
+    Buffer.from('MCowBQYDK2VwAyEAlnlgYhRCZftnJ2I+t72ny0Z5VYV6k3el1W76ubfgrEM=', 'base64'),
+    { name: 'Ed25519' },
+    false,
+    ['verify']
+  )
+  assert.ok(await webcrypto.subtle.verify({ name: 'Ed25519' }, key, Buffer.from(manifest.signature, 'base64'), Buffer.from(manifest.body)))
+  const models = { head: async () => ({ size: 10, etag: 'e' }), get: async () => ({ body: 'x' }) }
+  const denied = await get('/offline/model/LFM2.5-VL-450M-Q5_K_M.gguf', { ...env, MODELS: models })
+  assert.equal(denied.status, 401)
+  assert.equal((await get('/offline/model/other.gguf', { ...env, MODELS: models })).status, 404)
+  const app = await get('/app')
+  assert.equal(app.headers.get('Cross-Origin-Embedder-Policy'), 'require-corp')
+  assert.match(app.headers.get('Content-Security-Policy'), /wasm-unsafe-eval/)
+  assert.match(await (await get('/sw.js')).text(), /ocade-shell-/)
+  assert.match(await (await get('/offline/dl.js')).text(), /createSyncAccessHandle/)
+  assert.equal(JSON.parse(await (await get('/manifest.webmanifest')).text()).start_url, '/app')
+})
+test('downloads route through ocade.in', async () => {
+  for (const os of ['windows', 'macos', 'android'])
+    assert.match((await get('/download/' + os)).headers.get('location'), /^https:\/\/github\.com\/CARCC-OCADE\/OCADE-AGI\/releases\/download\/companion-latest\//)
+})
+test('phone or PC comes from the hardware, not the user agent', async () => {
+  const { detectDevice } = await import('./app/detect.js')
+  const env = ({ coarse, fine, hover, touch, w = 400, h = 800, mobile }) => ({
+    localStorage: { getItem: () => null },
+    matchMedia: q => ({ matches: { '(pointer: coarse)': coarse, '(any-pointer: fine)': fine, '(any-hover: hover)': hover }[q] ?? false }),
+    navigator: { maxTouchPoints: touch, userAgentData: mobile === undefined ? undefined : { mobile } },
+    screen: { width: w, height: h }
+  })
+  assert.equal(detectDevice(env({ coarse: true, fine: false, hover: false, touch: 5, mobile: true })), 'phone')
+  // "Desktop site" mode: the user agent says desktop, the hardware still says phone.
+  assert.equal(detectDevice(env({ coarse: true, fine: false, hover: false, touch: 5, mobile: false })), 'phone')
+  // iPad (Safari calls itself a Mac).
+  assert.equal(detectDevice(env({ coarse: true, fine: false, hover: false, touch: 5, w: 820, h: 1180 })), 'phone')
+  assert.equal(detectDevice(env({ coarse: false, fine: true, hover: true, touch: 0, w: 1920, h: 1080 })), 'pc')
+  // Touchscreen laptop: it also has a trackpad.
+  assert.equal(detectDevice(env({ coarse: true, fine: true, hover: true, touch: 10, w: 1920, h: 1080 })), 'pc')
+})

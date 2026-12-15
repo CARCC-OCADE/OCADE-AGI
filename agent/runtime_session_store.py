@@ -456,7 +456,7 @@ class RuntimeSessionStore(RuntimeSessionCompressionMixin, RuntimeSessionLifecycl
                 if remaining <= 0 or remaining < slowest:
                     raise
                 logger.warning('worker.persist seq %s: %s; resending on a new connection (%.0fs left)',
-                               entry['sequence'], exc, remaining)
+                               entry['sequence'], type(exc).__name__, remaining)
 
     @staticmethod
     def _owner_unreachable(exc):

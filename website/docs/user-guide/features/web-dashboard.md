@@ -1723,8 +1723,8 @@ Built-in themes:
 
 | Theme | Character |
 |-------|-----------|
-| **OCADE Teal** (`default`) | Dark teal + cream, system fonts, comfortable spacing |
-| **OCADE Teal (Large)** (`default-large`) | Same as default with 18px text and roomier spacing |
+| **OCADE Glass** (`default`) | Dark teal + cream, system fonts, comfortable spacing |
+| **OCADE Glass (Large)** (`default-large`) | Same as default with 18px text and roomier spacing |
 | **Nous Blue** (`nous-blue`) | Nous-branded blue accents with airy spacing |
 | **Midnight** (`midnight`) | Deep blue-violet, Inter + JetBrains Mono |
 | **Ember** (`ember`) | Warm crimson + bronze, Spectral serif + IBM Plex Mono |

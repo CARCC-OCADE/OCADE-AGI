@@ -57,6 +57,6 @@ def test_key_past_a_match_contained_in_an_earlier_one_is_masked(refresh):
 
 def test_many_short_glued_lines_stay_linear():
     text = "my-sk-a.\n" * 11_112  # 100k chars, every line a skipped glued candidate
-    t0 = time.perf_counter()
+    t0 = time.process_time()
     assert redact_sensitive_text(text, force=True) == text
-    assert time.perf_counter() - t0 < 2.0
+    assert time.process_time() - t0 < 2.0

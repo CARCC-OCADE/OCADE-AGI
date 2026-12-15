@@ -25,6 +25,7 @@ import {
 } from "@/lib/mcp-server-create";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "@/lib/api-error";
+import { PAGE_ROOT } from "@/lib/page-chrome";
 
 
 type StepId = "identity" | "model" | "skills" | "mcp" | "review";
@@ -280,7 +281,7 @@ export default function ProfileBuilderPage() {
   const canAdvance = step !== "identity" || nameValid;
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 p-4">
+    <div className={cn(PAGE_ROOT, "mx-auto max-w-3xl")}>
       <div className="flex items-center justify-between">
         <H2>New profile</H2>
         <Button ghost onClick={() => navigate("/profiles")}>
@@ -311,7 +312,7 @@ export default function ProfileBuilderPage() {
         ))}
       </div>
 
-      <Card>
+      <Card className="glass-surface">
         <CardContent className="space-y-4 p-5">
           {step === "identity" && (
             <div className="space-y-4">

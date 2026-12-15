@@ -1,0 +1,84 @@
+/* Glass layer: translucent panels with backdrop blur over a black/white/blue gradient. Dark runs black to
+   deep blue with white highlights; light runs white to blue tints with black text. Only chrome that sits
+   on the canvas goes glass (rails, menus, popovers, dialogs, cards, secondary buttons); text keeps the
+   ink ladder in color.css, so AA contrast holds against the darkest and lightest gradient stops. */
+:root[data-shell='portal'] {
+  --glass-blur: blur(16px) saturate(1.4);
+  --glass-fill: color-mix(in srgb, var(--ui-bg-chrome) 58%, transparent);
+  --glass-fill-strong: color-mix(in srgb, var(--ui-bg-chrome) 84%, transparent);
+  --glass-stroke: color-mix(in srgb, var(--ui-base) 16%, transparent);
+  --glass-highlight: inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent);
+  --ocade-canvas: linear-gradient(160deg, #000000 0%, #05081f 45%, #0a1a4d 100%);
+}
+
+:root[data-shell='portal']:not(.dark) {
+  --glass-fill: color-mix(in srgb, #fff 62%, transparent);
+  --glass-fill-strong: color-mix(in srgb, #fff 86%, transparent);
+  --glass-highlight: inset 0 1px 0 color-mix(in srgb, #fff 80%, transparent);
+  --ocade-canvas: linear-gradient(160deg, #ffffff 0%, #eaf1ff 55%, #d6e4ff 100%);
+}
+
+:root[data-shell='portal'] body {
+  background: var(--ocade-canvas) fixed;
+}
+
+:root[data-shell='portal'] .portal-rail,
+:root[data-shell='portal'] .portal-global-nav {
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-stroke);
+}
+
+:root[data-shell='portal'] [data-slot='dialog-content'],
+:root[data-shell='portal'] [data-slot='sheet-content'],
+:root[data-shell='portal'] [data-slot='popover-content'],
+:root[data-shell='portal'] [data-slot='select-content'],
+:root[data-shell='portal'] [data-slot='dropdown-menu-content'],
+:root[data-shell='portal'] [data-slot='dropdown-menu-sub-content'],
+:root[data-shell='portal'] [data-slot='context-menu-content'],
+:root[data-shell='portal'] [data-slot='command'] {
+  background: var(--glass-fill-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-stroke);
+  box-shadow: var(--glass-highlight);
+}
+
+:root[data-shell='portal'] [data-slot='dialog-overlay'],
+:root[data-shell='portal'] [data-slot='sheet-overlay'] {
+  background: color-mix(in srgb, #000 45%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+:root[data-shell='portal'] [data-slot='button'][data-variant='secondary'],
+:root[data-shell='portal'] [data-slot='button'][data-variant='outline'] {
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-stroke);
+  box-shadow: var(--glass-highlight);
+}
+
+:root[data-shell='portal'] :focus-visible {
+  outline: 2px solid var(--portal-text-brand, currentColor);
+  outline-offset: 2px;
+}
+
+/* Fitts: 44px targets on coarse pointers. */
+@media (pointer: coarse) {
+  :root[data-shell='portal'] [data-slot='button'],
+  :root[data-shell='portal'] [role='tab'],
+  :root[data-shell='portal'] [role='menuitem'] {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-shell='portal'] {
+    --glass-blur: none;
+    --glass-fill: var(--ui-bg-chrome);
+    --glass-fill-strong: var(--ui-bg-chrome);
+  }
+}

@@ -89,7 +89,7 @@ function NoticeCard({ inStack = false, notice }: { inStack?: boolean; notice: Bi
       <div
         className={cn(
           'text-[length:var(--conversation-text-font-size)] font-medium',
-          warn ? 'text-(--ui-yellow)' : 'text-foreground'
+          warn ? 'text-(--ui-warning)' : 'text-foreground'
         )}
       >
         {notice.title}
@@ -393,7 +393,7 @@ function UsageRow({ row }: { row: BillingUsageRowView }) {
             row.bar?.state === 'danger'
               ? 'text-destructive'
               : row.bar?.state === 'warn'
-                ? 'text-(--ui-yellow)'
+                ? 'text-(--ui-warning)'
                 : 'text-foreground'
           )}
         >

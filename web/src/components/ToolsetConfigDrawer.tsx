@@ -15,6 +15,8 @@ import { Badge } from "@nous-research/ui/ui/components/badge";
 import { Switch } from "@nous-research/ui/ui/components/switch";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Toast } from "@nous-research/ui/ui/components/toast";
+import { useDialogBehavior } from "@/hooks/useDialogBehavior";
+import { DIALOG_BACKDROP, DIALOG_PANEL } from "@/lib/dialog-chrome";
 import { cn, themedBody } from "@/lib/utils";
 
 interface Props {
@@ -210,20 +212,28 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
     }
   };
 
+  // Escape closes (no in-flight session to cancel here); Tab stays in the panel.
+  const panelRef = useDialogBehavior({ open: true, onClose });
+
   const labelText = toolset.label?.trim() || toolset.name;
   const platformText = toolset.platform_label?.trim() || toolset.platform;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/85 p-4"
+      className={DIALOG_BACKDROP}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="toolset-drawer-title"
         className={cn(
           themedBody,
-          "relative w-full max-w-2xl max-h-[85vh] border border-border bg-card shadow-2xl flex flex-col",
+          DIALOG_PANEL,
+          "max-w-2xl max-h-[85vh]",
         )}
       >
         <Button
@@ -239,7 +249,10 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
         {/* Header — toolset identity + enable toggle */}
         <header className="p-5 pb-3 border-b border-border">
           <div className="flex items-center gap-3 pr-8">
-            <span className="font-mondwest text-display text-base tracking-wider">
+            <span
+              id="toolset-drawer-title"
+              className="font-mondwest text-display text-base tracking-wider"
+            >
               {labelText}
             </span>
             <Badge tone={enabled ? "success" : "outline"} className="text-xs">

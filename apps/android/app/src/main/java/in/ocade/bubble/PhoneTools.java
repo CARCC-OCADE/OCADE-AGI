@@ -1,0 +1,192 @@
+package in.ocade.bubble;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.DisplayMetrics;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONObject;
+
+/** The phone tool set the server plans with: the screen comes from the accessibility tree, not pixels. */
+final class PhoneTools {
+    private final AccessibilityService service;
+    private final List<AccessibilityNodeInfo> elements = new ArrayList<>();
+
+    PhoneTools(AccessibilityService service) {
+        this.service = service;
+    }
+
+    /** Runs one tool; returns {ok, output}. */
+    Object[] run(String name, JSONObject args) {
+        try {
+            switch (name) {
+                case "read_screen": return ok(readScreen());
+                case "tap": return ok(tap(args));
+                case "type_text": return ok(typeText(args.getString("text"), args.has("index") ? args.getInt("index") : -1));
+                case "swipe": return ok(swipe(args.getString("direction")));
+                case "press": return ok(press(args.getString("key")));
+                case "open_app": return ok(openApp(args.getString("name")));
+                case "wait":
+                    Thread.sleep((long) (Math.min(args.optDouble("seconds", 1), 10) * 1000));
+                    return ok("waited");
+                default: return new Object[] {false, "unknown tool " + name};
+            }
+        } catch (Exception e) {
+            String message = e.getClass().getSimpleName() + ": " + e.getMessage();
+            return new Object[] {false, message.length() > 500 ? message.substring(0, 500) : message};
+        }
+    }
+
+    private static Object[] ok(String output) {
+        return new Object[] {true, output.length() > 6000 ? output.substring(0, 6000) : output};
+    }
+
+    String readScreen() {
+        elements.clear();
+        StringBuilder out = new StringBuilder();
+        List<AccessibilityNodeInfo> roots = new ArrayList<>();
+        for (AccessibilityWindowInfo window : service.getWindows()) {
+            AccessibilityNodeInfo root = window.getRoot();
+            if (root != null && !root.getPackageName().toString().equals(service.getPackageName())) roots.add(root);
+        }
+        if (roots.isEmpty() && service.getRootInActiveWindow() != null) roots.add(service.getRootInActiveWindow());
+        for (AccessibilityNodeInfo root : roots) {
+            out.append("App: ").append(root.getPackageName()).append('\n');
+            walk(root, out, 0);
+        }
+        return elements.isEmpty() ? "(nothing readable on screen)" : out.toString();
+    }
+
+    private void walk(AccessibilityNodeInfo node, StringBuilder out, int depth) {
+        if (node == null || depth > 40 || elements.size() >= 200) return;
+        if (node.isVisibleToUser()) {
+            CharSequence text = node.getText() != null ? node.getText() : node.getContentDescription();
+            boolean useful = (text != null && text.length() > 0) || node.isClickable() || node.isEditable() || node.isCheckable();
+            if (useful) {
+                Rect r = new Rect();
+                node.getBoundsInScreen(r);
+                if (r.width() > 0 && r.height() > 0) {
+                    elements.add(node);
+                    String kind = node.getClassName() == null ? "View" : node.getClassName().toString().replaceAll(".*\\.", "");
+                    out.append('[').append(elements.size() - 1).append("] ").append(kind)
+                        .append(" '").append(text == null ? "" : text.toString().replace('\n', ' ')).append("' (")
+                        .append(r.centerX()).append(',').append(r.centerY()).append(')');
+                    if (node.isEditable()) out.append(" editable");
+                    if (node.isCheckable()) out.append(node.isChecked() ? " on" : " off");
+                    out.append('\n');
+                }
+            }
+        }
+        for (int i = 0; i < node.getChildCount(); i++) walk(node.getChild(i), out, depth + 1);
+    }
+
+    private String tap(JSONObject args) throws Exception {
+        if (args.has("index")) {
+            AccessibilityNodeInfo node = element(args.getInt("index"));
+            for (AccessibilityNodeInfo n = node; n != null; n = n.getParent())
+                if (n.isClickable() && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "tapped element " + args.getInt("index");
+            Rect r = new Rect();
+            node.getBoundsInScreen(r);
+            return gesture(r.centerX(), r.centerY(), r.centerX(), r.centerY(), 60) ? "tapped element " + args.getInt("index") : "tap was not delivered";
+        }
+        if (!args.has("x") || !args.has("y")) throw new IllegalArgumentException("give an element index, or x and y");
+        float x = (float) args.getDouble("x"), y = (float) args.getDouble("y");
+        return gesture(x, y, x, y, 60) ? "tapped (" + (int) x + "," + (int) y + ")" : "tap was not delivered";
+    }
+
+    private AccessibilityNodeInfo element(int index) {
+        if (index < 0 || index >= elements.size()) throw new IllegalArgumentException("no element " + index + " on the last read_screen");
+        return elements.get(index);
+    }
+
+    private String typeText(String text, int index) {
+        AccessibilityNodeInfo target = index >= 0 ? element(index) : null;
+        if (target == null && service.getRootInActiveWindow() != null)
+            target = service.getRootInActiveWindow().findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (target == null) throw new IllegalStateException("no text field is focused; tap one first");
+        if (index >= 0) target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        Bundle bundle = new Bundle();
+        CharSequence before = target.getText();
+        String value = target.isShowingHintText() || before == null ? text : before + text;
+        bundle.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
+        if (!target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, bundle)) throw new IllegalStateException("that field does not accept text");
+        return "typed " + text.length() + " characters";
+    }
+
+    private String swipe(String direction) throws Exception {
+        DisplayMetrics m = service.getResources().getDisplayMetrics();
+        float w = m.widthPixels, h = m.heightPixels;
+        float[] p;
+        switch (direction) {
+            case "up": p = new float[] {w / 2, h * .75f, w / 2, h * .25f}; break;
+            case "down": p = new float[] {w / 2, h * .25f, w / 2, h * .75f}; break;
+            case "left": p = new float[] {w * .85f, h / 2, w * .15f, h / 2}; break;
+            case "right": p = new float[] {w * .15f, h / 2, w * .85f, h / 2}; break;
+            default: throw new IllegalArgumentException("direction must be up, down, left or right");
+        }
+        return gesture(p[0], p[1], p[2], p[3], 350) ? "swiped " + direction : "swipe was not delivered";
+    }
+
+    private boolean gesture(float x1, float y1, float x2, float y2, long ms) throws InterruptedException {
+        Path path = new Path();
+        path.moveTo(x1, y1);
+        path.lineTo(x2, y2);
+        GestureDescription g = new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path, 0, ms)).build();
+        CountDownLatch latch = new CountDownLatch(1);
+        boolean[] done = {false};
+        service.dispatchGesture(g, new AccessibilityService.GestureResultCallback() {
+            @Override public void onCompleted(GestureDescription d) { done[0] = true; latch.countDown(); }
+            @Override public void onCancelled(GestureDescription d) { latch.countDown(); }
+        }, null);
+        latch.await(5, TimeUnit.SECONDS);
+        Thread.sleep(400);
+        return done[0];
+    }
+
+    private String press(String key) {
+        int action;
+        switch (key) {
+            case "back": action = AccessibilityService.GLOBAL_ACTION_BACK; break;
+            case "home": action = AccessibilityService.GLOBAL_ACTION_HOME; break;
+            case "recents": action = AccessibilityService.GLOBAL_ACTION_RECENTS; break;
+            case "enter":
+                AccessibilityNodeInfo root = service.getRootInActiveWindow();
+                AccessibilityNodeInfo focus = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                if (focus != null && Build.VERSION.SDK_INT >= 30
+                        && focus.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())) return "pressed enter";
+                throw new IllegalStateException("enter is not available here");
+            default: throw new IllegalArgumentException("key must be back, home, recents or enter");
+        }
+        if (!service.performGlobalAction(action)) throw new IllegalStateException(key + " was not delivered");
+        return "pressed " + key;
+    }
+
+    private String openApp(String name) {
+        PackageManager pm = service.getPackageManager();
+        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        String wanted = name.trim().toLowerCase(Locale.ROOT);
+        ResolveInfo best = null;
+        for (ResolveInfo info : pm.queryIntentActivities(launcher, 0)) {
+            String label = info.loadLabel(pm).toString().toLowerCase(Locale.ROOT);
+            if (label.equals(wanted)) { best = info; break; }
+            if (best == null && label.contains(wanted)) best = info;
+        }
+        if (best == null) throw new IllegalArgumentException("no app named " + name + " is installed");
+        Intent open = pm.getLaunchIntentForPackage(best.activityInfo.packageName);
+        if (open == null) throw new IllegalStateException(name + " cannot be opened");
+        service.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        return "opened " + best.loadLabel(pm);
+    }
+}

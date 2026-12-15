@@ -144,6 +144,6 @@ def calibrate_from_usage(agent: Any, messages: list[dict[str, Any]], prompt_toke
         logger.debug("image token cost persist failed", exc_info=True)
     logger.info(
         "Image token cost calibrated from provider usage: %s images priced %s tokens each (learned %s for %s)",
-        n_images, f"{per_image:,}", f"{learned:,}", key,
+        n_images, f"{per_image:,}", f"{learned:,}", "[private route]",
     )
     return learned

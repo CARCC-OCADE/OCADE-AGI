@@ -267,8 +267,8 @@
   // Docs link — surfaced as a `?` icon next to the board switcher and as
   // `title=` hints on unlabelled controls. Kept in one place so rebrands or
   // path changes are a single edit.
-  const DOCS_URL = "https://ocade.carcc.com/docs/user-guide/features/kanban";
-  const DOCS_TUTORIAL_URL = "https://ocade.carcc.com/docs/user-guide/features/kanban-tutorial";
+  const DOCS_URL = "https://ocade.in/docs/user-guide/features/kanban";
+  const DOCS_TUTORIAL_URL = "https://ocade.in/docs/user-guide/features/kanban-tutorial";
 
   // localStorage key for the user's selected board. Independent of the
   // CLI's on-disk ``<root>/kanban/current`` pointer so browser users
@@ -661,7 +661,7 @@
     // a new event for that task id. TaskDrawer useEffect-depends on its
     // own task's counter so it reloads itself on live events instead of
     // showing stale data.
-    const [taskEventTick, setTaskEventTick] = useState({});
+    const [taskEventTick, setTaskEventTick] = useState(() => new Map());
 
     const cursorRef = useRef(0);
     const reloadTimerRef = useRef(null);
@@ -777,9 +777,11 @@
                 cursorRef.current = msg.cursor || cursorRef.current;
                 // Stamp per-task signal so the TaskDrawer can reload itself.
                 setTaskEventTick(function (prev) {
-                  const next = Object.assign({}, prev);
+                  const next = new Map(prev);
                   for (const e of msg.events) {
-                    if (e && e.task_id) next[e.task_id] = (next[e.task_id] || 0) + 1;
+                    if (e && typeof e.task_id === "string" && e.task_id) {
+                      next.set(e.task_id, (next.get(e.task_id) || 0) + 1);
+                    }
                   }
                   return next;
                 });
@@ -1367,7 +1369,7 @@
           renderMarkdown: renderMd,
           allTasks: boardData.columns.reduce(function (acc, c) { return acc.concat(c.tasks); }, []),
           assignees: (boardData && boardData.assignees) || [],
-          eventTick: taskEventTick[selectedTaskId] || 0,
+          eventTick: taskEventTick.get(selectedTaskId) || 0,
           // Hook for the side-drawer's doPatch to use the same in-app
           // dialog machinery as the column-card flow. TaskDetail also
           // owns its own kanbanDialogs so the dialog portal mounts in

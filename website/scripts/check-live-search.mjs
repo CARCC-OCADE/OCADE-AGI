@@ -9,7 +9,7 @@
 // hits, and then drives the real search modal in a headless browser.
 //
 // Usage: node website/scripts/check-live-search.mjs [--no-browser]
-//   DOCS_URL       site to probe (default https://ocade-agent.carcc.com/docs)
+//   DOCS_URL       site to probe (default https://ocade.in/docs)
 //   PLAYWRIGHT_DIR directory holding node_modules/playwright (browser check)
 // Exit 0 = search works; exit 1 = broken. Reasons go to stderr and, in
 // Actions, to the step summary and `::error::` annotations (alert receivers
@@ -19,7 +19,7 @@ import { appendFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-const DOCS_URL = (process.env.DOCS_URL || 'https://ocade-agent.carcc.com/docs').replace(/\/$/, '');
+const DOCS_URL = (process.env.DOCS_URL || 'https://ocade.in/docs').replace(/\/$/, '');
 const ORIGIN = new URL(DOCS_URL).origin;
 // Terms that must always match many pages; one per major area of the docs.
 const QUERIES = ['telegram', 'install', 'skills'];
@@ -119,7 +119,7 @@ async function checkAlgolia({ appId, apiKey, indexName }) {
   const body = await res.text();
   if (!res.ok) {
     // 403 "Invalid Application-ID or API key" is the deleted-key outage.
-    fail(`Algolia rejected the deployed search key: HTTP ${res.status} ${body.slice(0, 200)}`);
+    fail(`Algolia rejected the deployed search key: HTTP ${res.status}`);
     return [];
   }
   const urls = [];
@@ -196,8 +196,10 @@ async function probe() {
 // alert always carries the real reason.
 function finish() {
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const lines = failures.length ? failures.map((f) => `- ${f}`) : ['- all checks passed'];
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Docs search (${DOCS_URL})\n${lines.join('\n')}\n`);
+    // Remote responses may contain active Markdown. Keep details in the
+    // escaped job annotations and only write trusted text to the summary.
+    const status = failures.length ? 'Checks failed. See job annotations.' : 'All checks passed.';
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Docs search\n${status}\n`);
   }
   process.exit(failures.length ? 1 : 0);
 }

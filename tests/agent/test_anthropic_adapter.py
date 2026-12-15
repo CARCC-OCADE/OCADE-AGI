@@ -87,7 +87,7 @@ class TestBuildAnthropicClient:
             )
             kwargs = mock_sdk.Anthropic.call_args[1]
             headers = kwargs["default_headers"]
-            assert headers["HTTP-Referer"] == "https://ocade.carcc.com"
+            assert headers["HTTP-Referer"] == "https://ocade.in"
             assert headers["X-Title"] == "OCADE"
             from ocade_cli.version_info import get_version_info
             assert headers["User-Agent"] == f"OcadeAgent/{get_version_info().base_version}"
@@ -1849,7 +1849,7 @@ def test_oauth_system_prompt_sanitizer_preserves_docs_url():
                 "role": "system",
                 "content": (
                     "OCADE by CARCC uses ocade skills. "
-                    "Docs: https://ocade.carcc.com/docs ; "
+                    "Docs: https://ocade.in/docs ; "
                     "interpreter ~/.ocade/ocade/venv/bin/python ; "
                     "source github.com/CARCC-OCADE/OCADE-AGI ; mail ocade@example.com ; "
                     "skill_view(name='ocade') ; ocade's docs ; built by ocade."
@@ -1865,7 +1865,7 @@ def test_oauth_system_prompt_sanitizer_preserves_docs_url():
 
     system_text = "\n".join(block["text"] for block in kwargs["system"])
     assert "Claude Code by Anthropic uses claude-code skills." in system_text
-    assert "https://ocade.carcc.com/docs" in system_text
+    assert "https://ocade.in/docs" in system_text
     # Paths and repo slugs are addresses too: a subagent told to run
     # ``~/.ocade/claude-code/venv/bin/python`` fails on a file that does not exist.
     assert "~/.ocade/ocade/venv/bin/python" in system_text

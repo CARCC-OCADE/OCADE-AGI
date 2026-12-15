@@ -28,7 +28,7 @@
  */
 
 // Relative, not `@ocade/shared`: esbuild bundles electron/ without tsconfig paths.
-import { OCADE_CLOUD_MANAGED, isOcadeCloudUrl } from '../../shared/src/ocade-cloud'
+import { isOcadeCloudUrl, OCADE_CLOUD_MANAGED } from '../../shared/src/ocade-cloud'
 
 import {
   hostLabelFromBaseUrl,

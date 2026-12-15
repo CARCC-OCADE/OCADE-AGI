@@ -3,7 +3,7 @@ name: Bootstrap installer build
 # Hand-dispatched, signed builds of the Tauri bootstrap installer
 # (apps/bootstrap-installer, "Ocade-Setup"): Windows x64 exe signed with
 # Azure Trusted Signing, macOS arm64 dmg signed with the Developer ID cert and
-# notarized. Uploaded as run artifacts only; nothing is published.
+# notarized. Publishing requires both signed artifacts pinned to main.
 #
 # No caches of any kind: no actions/cache, no setup-pm cache, and fresh
 # pnpm/cargo/electron-builder cache dirs under RUNNER_TEMP (setup-pm keeps
@@ -12,6 +12,10 @@ name: Bootstrap installer build
 on:
   workflow_dispatch:
     inputs:
+      publish:
+        type: boolean
+        description: Publish signed installers for the exact main SHA
+        default: false
       ref:
         description: Commit, branch or tag to build
         required: true
@@ -42,11 +46,11 @@ env:
 jobs:
   windows-x64:
     name: Ocade-Setup.exe (windows x64, signed)
-    runs-on: blacksmith-2vcpu-windows-2025
+    runs-on: windows-2025
     environment: release-signing
     timeout-minutes: 90
     steps:
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0
@@ -154,11 +158,11 @@ jobs:
 
   macos-arm64:
     name: Ocade-Setup.dmg (macos arm64, signed + notarized)
-    runs-on: blacksmith-12vcpu-macos-latest
+    runs-on: macos-15
     environment: release-signing
     timeout-minutes: 90
     steps:
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0
@@ -289,3 +293,34 @@ jobs:
           name: Ocade-Setup-macos-arm64
           path: ${{ runner.temp }}/out/Ocade-Setup.dmg
           if-no-files-found: error
+
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.ref == github.sha && inputs.pin_commit == github.sha && inputs.publish
+    needs: [windows-x64, macos-arm64]
+    runs-on: ubuntu-latest
+    environment: release-signing
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          pattern: Ocade-Setup-*
+          merge-multiple: true
+          path: signed
+      - name: Publish signed installers and compare public downloads
+        working-directory: signed
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          ACCOUNT: ${{ secrets.CLOUDFLARE_R2_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          : "${ACCOUNT:?}" "${AWS_ACCESS_KEY_ID:?}" "${AWS_SECRET_ACCESS_KEY:?}"
+          sha256sum Ocade-Setup.exe Ocade-Setup.dmg > SHA256SUMS
+          for file in Ocade-Setup.exe Ocade-Setup.dmg SHA256SUMS; do
+            key="installers/$GITHUB_SHA/$file"
+            aws --endpoint-url "https://$ACCOUNT.r2.cloudflarestorage.com" s3 cp "$file" "s3://ocade-releases/$key" --only-show-errors
+            curl --fail --silent --show-error --retry 3 "https://releases.ocade.in/$key" | cmp "$file" -
+            echo "https://releases.ocade.in/$key" >> "$GITHUB_STEP_SUMMARY"
+          done

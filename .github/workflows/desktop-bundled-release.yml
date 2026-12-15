@@ -234,7 +234,7 @@ jobs:
     # One dispatch: in disposable mode the allocation steps run first (the
     # channel pin comes from them), then admission validates the build source.
     # A failed allocation fails this job and skips everything downstream.
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     # Public root is an environment variable, not a repository variable. No
     # secret is injected into admission; downstream jobs consume its outputs.
     environment: release-signing
@@ -279,7 +279,7 @@ jobs:
       channel-request-sha256: ${{ ((inputs.disposable_channel != '' || inputs.channel != '') && steps.allocate.outputs.channel_request_sha256) || '' }}
       disposable-run: ${{ (inputs.disposable_channel != '' && github.run_id) || inputs.disposable_run || '' }}
     steps:
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ (inputs.build_commit != '' || inputs.channel != '' || inputs.release-phase != '') && github.sha || inputs.tag }}
           # Full checkout, always. Commit admission (require_pushed) needs the
@@ -443,13 +443,13 @@ jobs:
     runs-on: ${{ matrix.target.runner }}
     environment: release-signing
     cache-mode: write
-    timeout-minutes: 900
+    timeout-minutes: 360
     strategy: &win32-strategy
       fail-fast: false
       matrix:
         target:
           - label: win32-x64
-            runner: blacksmith-32vcpu-windows-2025
+            runner: windows-2025
     env: &win32-env
       CHANNEL_BUILD: ${{ needs.validate.outputs.channel-build }}
       OCADE_DESKTOP_VARIANT: bundled
@@ -469,6 +469,12 @@ jobs:
       CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
       CLOUDFLARE_R2_PUBLIC_URL: ${{ needs.validate.outputs.public-root }}
     steps: &win32-steps
+      - name: Require native ARM64 for ARM64 payloads
+        if: endsWith(matrix.target.label, '-arm64') && runner.arch != 'ARM64'
+        shell: bash
+        run: |
+          echo "::error::Native ARM64 payloads cannot be produced on this hosted architecture."
+          exit 1
       - name: Exclude build write paths from Defender scanning
         shell: powershell
         run: |
@@ -493,7 +499,7 @@ jobs:
       # Check out the SHA the validate job admitted — never the tag ref,
       # which a force-push can move between jobs. This is the privileged
       # (release-signing) build; it must run the reviewed bytes.
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
           fetch-depth: ${{ (inputs.build_commit != '' || needs.validate.outputs.channel-build != '') && 1 || 0 }}
@@ -503,7 +509,7 @@ jobs:
 
       - name: Check out trusted channel controller
         if: needs.validate.outputs.channel-build != ''
-        uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.sha }}
           path: .build/channel-controller
@@ -655,7 +661,7 @@ jobs:
 
       - name: Build and package
         shell: powershell
-        timeout-minutes: 900
+        timeout-minutes: 360
         # A Store-only build gets no signing vars: after-pack and electron-builder sign payload binaries
         # whenever they are set, and this job skips the Azure login that would let them.
         env:
@@ -808,13 +814,13 @@ jobs:
     runs-on: ${{ matrix.target.runner }}
     environment: release-signing
     cache-mode: write
-    timeout-minutes: 900
+    timeout-minutes: 360
     strategy: &win32-strategy-arm64
       fail-fast: false
       matrix:
         target:
           - label: win32-arm64
-            runner: windows-latest-32-arm-core
+            runner: windows-2025
     env: *win32-env
     steps: *win32-steps
 
@@ -832,7 +838,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    timeout-minutes: 900
+    timeout-minutes: 360
     outputs:
       commit-artifact-id: ${{ steps.commit_artifact.outputs.artifact-id }}
     strategy: *win32-strategy
@@ -853,7 +859,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    timeout-minutes: 900
+    timeout-minutes: 360
     outputs:
       commit-artifact-id: ${{ steps.commit_artifact.outputs.artifact-id }}
     strategy: *win32-strategy-arm64
@@ -868,7 +874,7 @@ jobs:
       && needs.validate.outputs.win32-x64 == 'true'
       && inputs.release-phase == 'candidate' && startsWith(inputs.tag, 'commit.')
       && needs.build-win32-x64-commit.result == 'success'
-    runs-on: blacksmith-2vcpu-windows-2025
+    runs-on: windows-2025
     environment: release-signing
     cache-mode: read
     permissions: { contents: read }
@@ -879,7 +885,7 @@ jobs:
       DOWNLOAD_PATH: staged-artifacts
       STAGE_INCLUDES: --include *.msix --include metadata-windows-x64.json
     steps: &stage-commit-steps
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 1
@@ -971,7 +977,7 @@ jobs:
       && needs.validate.outputs.win32-arm64 == 'true'
       && inputs.release-phase == 'candidate' && startsWith(inputs.tag, 'commit.')
       && needs.build-win32-arm64-commit.result == 'success'
-    runs-on: blacksmith-2vcpu-windows-2025
+    runs-on: windows-2025
     environment: release-signing
     cache-mode: read
     permissions: { contents: read }
@@ -994,7 +1000,7 @@ jobs:
     # The trust-branch legs are read through needs.*.result below, so they must
     # stay in the list — the result job gates on their outcomes, not its own.
     needs: [validate, build-win32-x64-release, build-win32-x64-commit, stage-commit-win32-x64]
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     permissions: {}
     timeout-minutes: 5
     env:
@@ -1017,7 +1023,7 @@ jobs:
       && (inputs.release-phase == '' || inputs.release-phase == 'candidate')
       && needs.validate.result == 'success'
     needs: [validate, build-win32-arm64-release, build-win32-arm64-commit, stage-commit-win32-arm64]
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     permissions: {}
     timeout-minutes: 5
     env:
@@ -1052,7 +1058,7 @@ jobs:
       matrix:
         target:
           - label: darwin-arm64
-            runner: blacksmith-12vcpu-macos-15
+            runner: macos-15
     env: &darwin-env
       CHANNEL_BUILD: ${{ needs.validate.outputs.channel-build }}
       OCADE_DESKTOP_VARIANT: bundled
@@ -1080,7 +1086,7 @@ jobs:
       # Check out the SHA the validate job admitted — never the tag ref,
       # which a force-push can move between jobs. This is the privileged
       # (release-signing) build; it must run the reviewed bytes.
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
           # Channel/commit builds derive versions from the request/env, not
@@ -1096,7 +1102,7 @@ jobs:
         if: >-
           needs.validate.outputs.channel-build != ''
           || (inputs.release-phase == 'candidate' && inputs.build_commit == '' && inputs.channel == '')
-        uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.sha }}
           path: .build/channel-controller
@@ -1475,7 +1481,7 @@ jobs:
       && needs.validate.outputs.darwin-arm64 == 'true'
       && inputs.release-phase == 'candidate' && startsWith(inputs.tag, 'commit.')
       && needs.build-darwin-arm64-commit.result == 'success'
-    runs-on: blacksmith-6vcpu-macos-15
+    runs-on: macos-15
     environment: release-signing
     cache-mode: read
     permissions: { contents: read }
@@ -1494,7 +1500,7 @@ jobs:
       && (inputs.release-phase == '' || inputs.release-phase == 'candidate')
       && needs.validate.result == 'success'
     needs: [validate, build-darwin-arm64-release, build-darwin-arm64-commit, stage-commit-darwin-arm64]
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     permissions: {}
     timeout-minutes: 5
     env:
@@ -1537,7 +1543,7 @@ jobs:
       matrix:
         target:
           - label: linux-x64
-            runner: blacksmith-32vcpu-ubuntu-2404
+            runner: ubuntu-latest
             image: ubuntu:22.04
             python: python3.11
             alsa: libasound2
@@ -1553,6 +1559,12 @@ jobs:
       CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
       CLOUDFLARE_R2_PUBLIC_URL: ${{ needs.validate.outputs.public-root }}
     steps: &linux-steps
+      - name: Require native ARM64 for ARM64 payloads
+        if: endsWith(matrix.target.label, '-arm64') && runner.arch != 'ARM64'
+        shell: bash
+        run: |
+          echo "::error::Native ARM64 payloads cannot be produced on this hosted architecture."
+          exit 1
       - name: Provision Git in the arm64 job container
         if: matrix.target.label == 'linux-arm64'
         shell: bash
@@ -1560,7 +1572,7 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends git ca-certificates
 
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
           fetch-depth: 0
@@ -1729,7 +1741,7 @@ jobs:
       matrix:
         target:
           - label: linux-arm64
-            runner: blacksmith-32vcpu-ubuntu-2404-arm
+            runner: ubuntu-latest
             image: ubuntu:24.04
             python: python3.12
             alsa: libasound2t64
@@ -1747,7 +1759,7 @@ jobs:
       && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
       && needs.validate.outputs.darwin-arm64 == 'true'
       && needs.build-darwin-arm64.result == 'success'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     environment: release-signing
     cache-mode: read
     timeout-minutes: 15
@@ -1762,7 +1774,7 @@ jobs:
       CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
       CLOUDFLARE_R2_PUBLIC_URL: ${{ needs.validate.outputs.public-root }}
     steps:
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ startsWith(inputs.tag, 'commit.') && github.sha || needs.validate.outputs.sha }}
           # Claim custody is re-checked in place: full history and the tags.
@@ -1963,7 +1975,7 @@ jobs:
       && (needs.validate.outputs.win32-arm64 != 'true' || needs.build-win32-arm64.result == 'success')
       && (inputs.release-phase == '' || inputs.release-phase == 'candidate')
       && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '')
-    runs-on: blacksmith-32vcpu-windows-2025
+    runs-on: windows-2025
     environment: release-signing
     cache-mode: read
     timeout-minutes: 45
@@ -1996,7 +2008,7 @@ jobs:
     steps:
       # Full checkout: stage-msixbundle.mjs imports ./msix-shared.mjs and the
       # job runs it with no checkout at all today — ERR_MODULE_NOT_FOUND.
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           # Channel and commit-claim assembly/receipt code stays at the trusted controller
           # so pre-PR commits remain compatible and unreviewed commits never own assembly code.
@@ -2182,7 +2194,7 @@ jobs:
       && needs.assemble-win32-bundle.result == 'success'
       && needs.smoke-darwin-arm64.result == 'success'
       && needs.smoke-win32-arm64.result == 'success' && needs.smoke-win32-x64.result == 'success'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     environment: release-signing
     cache-mode: read
     timeout-minutes: 45
@@ -2201,7 +2213,7 @@ jobs:
       CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
       CLOUDFLARE_R2_PUBLIC_URL: ${{ needs.validate.outputs.public-root }}
     steps:
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.sha }}
           # require_pushed proves commit-build ancestry from local history;
@@ -2234,7 +2246,7 @@ jobs:
       && (inputs.upload_release == true || inputs.release-phase == 'candidate')
       && inputs.build_commit == ''
       && !startsWith(inputs.tag, 'commit.') && !startsWith(inputs.tag, 'channel.')
-    runs-on: blacksmith-4vcpu-ubuntu-2404-arm
+    runs-on: ubuntu-latest
     environment: release-signing
     cache-mode: write
     timeout-minutes: 90
@@ -2257,7 +2269,7 @@ jobs:
       CLOUDFLARE_R2_PUBLIC_URL: ${{ vars.CLOUDFLARE_R2_PUBLIC_URL }}
     steps:
       # Use the admitted commit, not a tag that can move after validation.
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
           fetch-depth: 0
@@ -2266,7 +2278,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out controller Termux build action
-        uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.sha }}
           path: .build/termux-action
@@ -2403,7 +2415,7 @@ jobs:
       && needs.validate.outputs.termux == 'true'
       && (inputs.release-phase == '' || inputs.release-phase == 'candidate')
       && (inputs.build_commit != '' || startsWith(inputs.tag, 'commit.') || startsWith(inputs.tag, 'channel.'))
-    runs-on: blacksmith-4vcpu-ubuntu-2404-arm
+    runs-on: ubuntu-latest
     environment: release-signing
     cache-mode: read
     permissions:
@@ -2421,7 +2433,7 @@ jobs:
       CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
       CLOUDFLARE_R2_PUBLIC_URL: ${{ vars.CLOUDFLARE_R2_PUBLIC_URL }}
     steps:
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
           fetch-depth: 1
@@ -2430,7 +2442,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out controller Termux build action
-        uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.sha }}
           path: .build/termux-action
@@ -2488,7 +2500,7 @@ jobs:
       && needs.validate.outputs.termux == 'true'
       && inputs.release-phase == 'candidate' && startsWith(inputs.tag, 'commit.')
       && needs.termux-deb-commit.result == 'success'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     environment: release-signing
     cache-mode: read
     permissions: { contents: read }
@@ -2508,7 +2520,7 @@ jobs:
       && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '')
       && needs.validate.result == 'success'
     needs: [validate, termux-deb-release, termux-deb-commit, stage-commit-termux]
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     permissions: {}
     timeout-minutes: 5
     env:
@@ -2535,13 +2547,13 @@ jobs:
       always() && inputs.build_commit != '' && inputs.channel == '' && inputs.disposable_channel == ''
       && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
       && needs.validate.outputs.all-jobs == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     environment: release-signing
     permissions:
       contents: write
       actions: read
     steps:
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           # Runs from the admitted commit so the renderer matches the built bytes.
           ref: ${{ needs.validate.outputs.sha }}
@@ -2582,7 +2594,7 @@ jobs:
     name: Verify published candidate files
     needs: validate
     if: inputs.release-phase == 'publish'
-    runs-on: blacksmith-32vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     environment: release-signing
     timeout-minutes: 90
     env:
@@ -2596,7 +2608,7 @@ jobs:
       CLOUDFLARE_R2_BUCKET: ${{ vars.CLOUDFLARE_R2_BUCKET }}
       CLOUDFLARE_R2_PUBLIC_URL: ${{ vars.CLOUDFLARE_R2_PUBLIC_URL }}
     steps:
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
       - uses: ./.github/actions/setup-pm
@@ -2617,7 +2629,7 @@ jobs:
     # The Store is not a release gate: a failed submission leaves the release publishable
     # and the summary names the Store package for a manual Partner Center upload.
     continue-on-error: true
-    runs-on: blacksmith-32vcpu-windows-2025
+    runs-on: windows-2025
     environment: release-signing
     timeout-minutes: 60
     env:
@@ -2632,7 +2644,7 @@ jobs:
       MS_STORE_CLIENT_SECRET: ${{ secrets.MS_STORE_CLIENT_SECRET }}
       MS_STORE_PRODUCT_ID: ${{ vars.MS_STORE_PRODUCT_ID }}
     steps:
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
       - uses: ./.github/actions/setup-pm
@@ -2681,9 +2693,9 @@ jobs:
         stable-publish,
         stable-store
       ]
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     steps:
-      - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.sha }}
       - name: Require every phase job

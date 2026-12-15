@@ -533,7 +533,7 @@ export default function App() {
         )}
         style={{
           background:
-            "var(--component-header-background, var(--background-base))",
+            "var(--component-header-background, var(--glass-bg-strong))",
           borderImage: "var(--component-header-border-image)",
           clipPath: "var(--component-header-clip-path)",
         }}
@@ -592,7 +592,7 @@ export default function App() {
             )}
             style={{
               background:
-                "var(--component-sidebar-background, var(--background-base))",
+                "var(--component-sidebar-background, var(--glass-bg-strong))",
               clipPath: "var(--component-sidebar-clip-path)",
               borderImage: "var(--component-sidebar-border-image)",
             }}

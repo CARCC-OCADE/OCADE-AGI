@@ -19,7 +19,8 @@ class FakeChild extends EventEmitter {
   kill = vi.fn((_signal?: NodeJS.Signals) => true)
 }
 
-test('launches the unpacked helper without prompting and delivers only validated capture messages', () => {
+// The macOS helper path is composed with the host's path module; POSIX spellings only hold on a POSIX host.
+test.skipIf(process.platform === 'win32')('launches the unpacked helper without prompting and delivers only validated capture messages', () => {
   const child = new FakeChild()
   const spawn = vi.fn((_command: string, _args: string[], _options: SpawnOptions) => child)
   const captures: CommandScreenshotCapture[] = []

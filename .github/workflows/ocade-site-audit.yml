@@ -1,0 +1,28 @@
+name: OCADE site audit
+
+# Page-by-page Playwright + Chrome DevTools audit of the live https://ocade.in, run on demand.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: launch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Audit every page and feature
+        env:
+          CI_AUDIT_ACCOUNT: '12'
+        run: npx playwright test -c cloud/cloud.config.js --project audit --project audit-phone

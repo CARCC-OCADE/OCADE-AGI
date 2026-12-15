@@ -1,6 +1,6 @@
 import { $apiRequestScope, resolveOwnerNow } from '@/api/client'
-import { getOcadeConfigRecord, getProfileSoul, getSkills, getToolsets } from '@/ocade'
 import { queryClient } from '@/lib/query-client'
+import { getOcadeConfigRecord, getProfileSoul, getSkills, getToolsets } from '@/ocade'
 import { $activeConnectionId } from '@/store/connections'
 import { $defaultProfileRoute } from '@/store/default-profile'
 import { $fleetRoster } from '@/store/fleet-roster'

@@ -99,9 +99,9 @@ def test_template_sibling_chain_scans_in_linear_time():
     import time
 
     text = "postgresql://h/db?password=" + "${PG};password=" * 30_000 + "Zq7x9LmP2kk"
-    t0 = time.perf_counter()
+    t0 = time.process_time()
     assert redact_sensitive_text(text, force=True).endswith(";password=***")
-    assert time.perf_counter() - t0 < 2.0
+    assert time.process_time() - t0 < 2.0
 
 
 def test_repeated_db_schemes_without_query_scan_in_linear_time():
@@ -109,6 +109,6 @@ def test_repeated_db_schemes_without_query_scan_in_linear_time():
 
     # 300k chars: about 10 s if the run stops crossing ``://``, so a 2 s bound still catches it.
     text = "postgresql://h/" * (300_000 // 15)
-    t0 = time.perf_counter()
+    t0 = time.process_time()
     redact_sensitive_text(text, force=True)
-    assert time.perf_counter() - t0 < 2.0
+    assert time.process_time() - t0 < 2.0

@@ -328,7 +328,7 @@ def _resolve_child_credential_pool(
             if not effective_base_url or _pool_serves_endpoint(parent_pool, effective_provider, effective_base_url):
                 return parent_pool
             logger.debug("Parent %s pool has no entry for child endpoint %s; not sharing it",
-                         effective_provider, effective_base_url)
+                         effective_provider, "[private endpoint]")
         pool = _loaded_pool(effective_provider)
         if pool is not None and effective_base_url and not _pool_serves_endpoint(pool, effective_provider, effective_base_url):
             return None  # child keeps its fixed credential

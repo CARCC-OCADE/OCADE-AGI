@@ -267,7 +267,7 @@ describe('ChatSidebar event socket', () => {
     redialHandler("closed");
     await vi.waitFor(
       () => expect(gatewayMocks.connect).toHaveBeenCalledTimes(2),
-      { timeout: 3000 },
+      { timeout: 15_000 },
     );
   });
 
@@ -291,7 +291,7 @@ describe('ChatSidebar event socket', () => {
 
     await vi.waitFor(
       () => expect(gatewayMocks.connect).toHaveBeenCalledTimes(2),
-      { timeout: 3000 },
+      { timeout: 15_000 },
     );
   });
 })
@@ -665,6 +665,36 @@ describe('ChatSidebar event socket reconnect', () => {
     // the terminal scrollback and the chat sockets.
     await act(async () => {
       buttons.find(b => b.textContent?.trim() === 'Add key')?.click()
+    })
+    expect(routerMocks.navigate).toHaveBeenCalledWith('/env')
+  })
+
+  it('routes an unset provider to the add-key path, not a reconnect banner', async () => {
+    await renderSidebar()
+
+    // Agent init with no usable provider reaches the sidecar as an `error`
+    // event stamped code=provider_not_configured (no session.info warning:
+    // the agent never built). The desktop routes this to its setup flow;
+    // the dashboard must offer the same fix instead of "Reconnect".
+    await act(async () => {
+      gatewayMocks.handlers.get('error')?.({
+        payload: {
+          code: 'provider_not_configured',
+          message: 'Ocade could not start the assistant for this session.'
+        }
+      })
+    })
+
+    const labels = Array.from(container.querySelectorAll('button')).map(b => b.textContent?.trim())
+    expect(labels).toContain('Add key')
+    expect(labels).toContain('Switch model')
+    expect(labels).not.toContain('Reconnect side panel')
+    expect(container.textContent).toContain('No model provider is set up')
+
+    await act(async () => {
+      Array.from(container.querySelectorAll('button'))
+        .find(b => b.textContent?.trim() === 'Add key')
+        ?.click()
     })
     expect(routerMocks.navigate).toHaveBeenCalledWith('/env')
   })

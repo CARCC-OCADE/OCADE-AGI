@@ -1,6 +1,6 @@
 # Contributor Quick Reference
 
-For occasional contributors and PR authors. Full developer docs: https://ocade.carcc.com/docs/developer-guide/
+For occasional contributors and PR authors. Full developer docs: https://ocade.in/docs/developer-guide/
 
 ### Project Layout
 

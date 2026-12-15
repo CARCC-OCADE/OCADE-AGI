@@ -15,7 +15,7 @@ YouTube transcripts to summaries, threads, blogs.
 | | |
 |---|---|
 | Source | Bundled (installed by default) |
-| Path | `skills/media\youtube-content` |
+| Path | `skills/media/youtube-content` |
 | Version | `1.0.0` |
 | Author | Teknium (teknium1), OCADE |
 | License | MIT |
@@ -43,7 +43,7 @@ Use `terminal` with the Python from a PM-prepared OCADE source checkout. The
 OCADE with raw pip or project-discovering `uv run`.
 
 From that checkout, first follow the isolated development-home setup in
-[Package Management](https://ocade.carcc.com/docs/reference/package-management#developer-workflow),
+[Package Management](https://ocade.in/docs/reference/package-management#developer-workflow),
 then prepare the extra and reactivate before running the helper:
 
 ```bash

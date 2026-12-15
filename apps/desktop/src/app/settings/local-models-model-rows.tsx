@@ -89,8 +89,13 @@ function EjectModelButton({ modelId }: ModelIdProps): ReactElement {
 
   return (
     <Tip label={scope.copy.ejectTip}>
-      <Button onClick={() => void ejectModel(scope, modelId)} size="icon" variant="ghost">
-        <Eject />
+      <Button
+        aria-label={scope.copy.ejectTip}
+        onClick={() => void ejectModel(scope, modelId)}
+        size="icon"
+        variant="ghost"
+      >
+        <Eject aria-hidden />
       </Button>
     </Tip>
   )

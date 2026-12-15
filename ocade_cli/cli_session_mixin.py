@@ -421,6 +421,47 @@ class CLISessionMixin:
         _cli_visible_print()
         return True
 
+    def _handle_find_command(self, command: str) -> None:
+        """Match visible messages in this session without sending them to a model."""
+        from cli import _cli_visible_print
+
+        query = command.split(maxsplit=1)
+        if len(query) < 2:
+            _cli_visible_print("Usage: /find <text>")
+            return
+        needle = query[1].casefold()
+        found = False
+        for message in self.conversation_history:
+            role = message.get("role")
+            content = message.get("content")
+            if role in ("user", "assistant") and isinstance(content, str) and needle in content.casefold():
+                _cli_visible_print(f"{role}: {content}")
+                found = True
+        if not found:
+            _cli_visible_print("No matches in this conversation.")
+
+    def _handle_search_command(self, command: str) -> None:
+        """Use the same profile-scoped message search as the TUI."""
+        from cli import _cli_visible_print
+
+        query = command.split(maxsplit=1)
+        if len(query) < 2:
+            _cli_visible_print("Usage: /search <text>")
+            return
+        if not self._session_db:
+            _cli_visible_print("Session storage unavailable.")
+            return
+        try:
+            result = self._session_db.call("session.search", query=query[1])
+        except (OSError, ValueError, RuntimeError):
+            _cli_visible_print("Session search unavailable.")
+            return
+        hits = result.get("hits", [])
+        if not hits:
+            _cli_visible_print("No matching sessions.")
+        for hit in hits:
+            _cli_visible_print(f"{hit['session_id']} ({hit['role']}): {hit['snippet']}")
+
     def show_history(self):
         """Display conversation history."""
         from cli import _cli_visible_print

@@ -7,11 +7,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type * as ProfileTagModule from '@/app/chat/profile-tag'
 import { registry } from '@/contrib/registry'
-import type { SessionInfo } from '@/ocade'
 import { createClientSessionState } from '@/lib/chat-runtime'
 import type * as ChatRuntime from '@/lib/chat-runtime'
 import { SESSION_ROW_AREAS, type SessionRowSlotProps } from '@/lib/session-row-slots'
 import type * as Time from '@/lib/time'
+import type { SessionInfo } from '@/ocade'
 import type * as ComposerStatusStore from '@/store/composer-status'
 import { $sidebarRowMeta } from '@/store/layout'
 import { $pullRequestsByBranch, branchPrKey } from '@/store/pull-requests'
@@ -26,6 +26,8 @@ import { SidebarSessionRow } from './session-row'
 afterEach(cleanup)
 
 vi.mock('@/i18n', () => ({
+  // store/boot builds its first boot message at import, and store/notifications imports it.
+  translateNow: (key: string) => key,
   useI18n: () => ({
     t: {
       sidebar: {

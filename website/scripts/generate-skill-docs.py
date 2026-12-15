@@ -303,7 +303,7 @@ def derive_skill_meta(skill_path: Path, source_dir: Path, source_kind: str) -> d
         "category": category,
         "sub": sub,
         "slug": slug,
-        "rel_path": str(rel),
+        "rel_path": rel.as_posix(),
     }
 
 
@@ -429,7 +429,7 @@ def render_skill_page(
         compare_line = (
             f"Want the full side-by-side? Read "
             f"[OCADE vs {compare_target}]"
-            f"(https://ocade-agent.carcc.com/compare/{meta['slug']}).\n\n"
+            f"(https://ocade.in/compare/{meta['slug']}).\n\n"
         )
 
     # Frontmatter for Docusaurus

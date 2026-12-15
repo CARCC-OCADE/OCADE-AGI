@@ -44,8 +44,10 @@ def cache_path(kind: str, prefix: str, extension: str) -> Path:
 
 def save_bytes(kind: str, raw: bytes, *, prefix: str, extension: str) -> Path:
     """Write raw bytes to the cache and return the absolute path."""
+    from utils.files import atomic_write_bytes
+
     path = cache_path(kind, prefix, extension)
-    path.write_bytes(raw)
+    atomic_write_bytes(path, raw, mode=0o600)
     return path
 
 

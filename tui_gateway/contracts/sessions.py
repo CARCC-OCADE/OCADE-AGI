@@ -264,6 +264,33 @@ method("session.most_recent", params=SessionMostRecentParams, result=SessionMost
        doc="Most recent human-facing session; errors fold into a null session_id.")
 
 
+class SessionSearchParams(ProfileParams):
+    query: str
+    limit: int | None = None
+
+
+class SessionSearchHit(Result):
+    """``methods_session_search._hit_row``: one matching prompt or reply, with the session it belongs to."""
+
+    message_id: int | None = None
+    session_id: str | None = None
+    title: str = ""
+    role: str | None = None
+    snippet: str | None = None
+    timestamp: float | None = None
+    source: str | None = None
+    session_started: float | None = None
+
+
+class SessionSearchResult(Result):
+    query: str
+    hits: list[SessionSearchHit]
+
+
+method("session.search", params=SessionSearchParams, result=SessionSearchResult,
+       doc="Cross-session full-text search over prompts and replies, newest first; internal sources excluded.")
+
+
 class SessionActiveListParams(ProfileParams):
     current_session_id: str | None = None
 

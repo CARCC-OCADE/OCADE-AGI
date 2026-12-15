@@ -34,6 +34,7 @@ import {
   REPO_ROOT,
   sandboxProcesses,
   send,
+  settleFirstTimeSplash,
   stopSandboxGateway,
   storedSessionForMarker,
   waitForInteractive,
@@ -68,6 +69,15 @@ function alive(pid: number): boolean {
 }
 
 /** `ocade gateway run`, detached and windowless, as a login item / console starts it. */
+function logTail(file: string): string {
+  try {
+    return fs.readFileSync(file, 'utf8').slice(-4000)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    return ''
+  }
+}
+
 async function startGatewayFirst(sandbox: CoreSandbox): Promise<{ pid: number; log: string }> {
   const log = path.join(sandbox.root, 'gateway-run.log')
   const out = fs.openSync(log, 'a')
@@ -93,7 +103,7 @@ async function startGatewayFirst(sandbox: CoreSandbox): Promise<{ pid: number; l
       {
         timeout: 180_000,
         intervals: [500],
-        message: `the pre-started gateway reports running\n${fs.existsSync(log) ? fs.readFileSync(log, 'utf8').slice(-4000) : ''}`
+        message: `the pre-started gateway reports running\n${logTail(log)}`
       }
     )
     .toBe(true)
@@ -103,7 +113,10 @@ async function startGatewayFirst(sandbox: CoreSandbox): Promise<{ pid: number; l
 
 async function launchApp(sandbox: CoreSandbox): Promise<{ app: ElectronApplication; page: Page }> {
   if (!PACKAGED_EXE) {
-    return launchCoreApp(coreAppEnv(sandbox))
+    const dev = await launchCoreApp(coreAppEnv(sandbox))
+    await settleFirstTimeSplash(dev.page)
+
+    return dev
   }
 
   const app = await _electron.launch({
@@ -113,7 +126,10 @@ async function launchApp(sandbox: CoreSandbox): Promise<{ app: ElectronApplicati
     cwd: sandbox.root
   })
 
-  return { app, page: await app.firstWindow() }
+  const page = await app.firstWindow()
+  await settleFirstTimeSplash(page)
+
+  return { app, page }
 }
 
 test(`Desktop${PACKAGED_EXE ? ' (packaged)' : ''} attaches to the gateway already running and serves a turn`, async () => {

@@ -9,6 +9,11 @@
 export const SIDECAR_DISCONNECTED_MESSAGE =
   'The chat side panel (model and tool activity) could not connect. Chat still works. Click Reconnect side panel to try again.'
 
+/** The agent could not start because no model provider has usable credentials. The remedy is
+ *  setup (the gateway stamps `error` with code `provider_not_configured`), not a reconnect. */
+export const PROVIDER_NOT_CONFIGURED_MESSAGE =
+  'No model provider is set up, so messages will fail. Add a key under Keys, or pick a different provider.'
+
 /** Transport-level texts the shared JSON-RPC client can throw. All mean "sidecar down". */
 const SIDECAR_TRANSPORT_ERRORS = [
   'WebSocket connection failed',

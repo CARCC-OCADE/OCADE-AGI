@@ -146,6 +146,7 @@ export const ga: Translations = {
     searchPlaceholder: "Cuardaigh ábhar teachtaireachta...",
     noSessions: "Gan seisiúin go fóill",
     noSessionsInFilter: "Níl aon seisiún sa scagaire seo",
+    searchChats: "Cuardaigh comhráite",
     noMatch: "Níl seisiún ar bith ag teacht le do chuardach",
     startConversation: "Tosaigh comhrá chun é a fheiceáil anseo",
     noMessages: "Gan teachtaireachtaí",

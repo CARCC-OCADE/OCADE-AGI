@@ -648,7 +648,7 @@ class SessionManager:
             # origin (a row stamped by an earlier fallback build, #142714) would send it there.
             if base_url and runtime.get("base_url") and not _same_origin(base_url, runtime["base_url"]):
                 logger.warning("ACP session %s: recorded endpoint %s is not the resolved provider's "
-                               "endpoint %s; using the resolved one", session_id, base_url, runtime["base_url"])
+                               "endpoint %s; using the resolved one", session_id, "[private endpoint]", "[private endpoint]")
                 base_url, api_mode = None, None
             kwargs.update({
                 "provider": runtime.get("provider"), "api_mode": api_mode or runtime.get("api_mode"),

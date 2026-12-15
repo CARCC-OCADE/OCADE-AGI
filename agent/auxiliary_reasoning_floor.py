@@ -121,6 +121,6 @@ def known_reasoning_floor(
         return reasoning_config
     logger.info(
         "Auxiliary %s: %s (%s) cannot disable reasoning; sending effort=%s up front",
-        task or "call", _route_key(provider, base_url) or "provider", model or "model", REASONING_FLOOR_EFFORT,
+        task or "call", "[private endpoint]", model or "model", REASONING_FLOOR_EFFORT,
     )
     return floor_reasoning_config(reasoning_config)

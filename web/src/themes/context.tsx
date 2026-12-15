@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { relativeLuminance } from "@ocade/shared";
 import { BUILTIN_THEMES, defaultTheme } from "./presets";
 import {
   FONT_CHOICES,
@@ -210,7 +211,8 @@ function assetVars(assets: ThemeAssets | undefined): Record<string, string> {
       return trimmed;
     }
     // Bare path / http(s) URL / data: URL → wrap in url().
-    return `url("${trimmed.replace(/"/g, '\\"')}")`;
+    const escaped = trimmed.replace(/[\\"\u0000-\u001f\u007f]/g, (ch) => `\\${ch.charCodeAt(0).toString(16)} `);
+    return `url("${escaped}")`;
   };
   for (const key of NAMED_ASSET_KEYS) {
     const val = assets[key];
@@ -273,6 +275,12 @@ function applyCustomCSS(css: string | undefined) {
     document.head.appendChild(el);
   }
   el.textContent = css;
+}
+
+/** Light canvases get the light UI token set. 0.179 is the WCAG crossover
+ *  luminance: above it black ink measures better than white. */
+function themeMode(background: string): "light" | "dark" {
+  return (relativeLuminance(background) ?? 0) > 0.179 ? "light" : "dark";
 }
 
 function applyLayoutVariant(variant: ThemeLayoutVariant | undefined) {
@@ -385,6 +393,7 @@ function applyTheme(theme: DashboardTheme) {
     root.style.setProperty(k, v);
   }
 
+  root.dataset.themeMode = themeMode(theme.palette.background.hex);
   injectFontStylesheet(theme.typography.fontUrl);
   applyCustomCSS(theme.customCSS);
   applyLayoutVariant(theme.layoutVariant);

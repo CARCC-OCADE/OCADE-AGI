@@ -7,6 +7,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { RelaunchingAppImageUpdater } from './appimage-client'
 
+// AppImage is a Linux packaging format; Windows has no FUSE mounts, POSIX modes or rename(2) semantics to model.
+const linuxOnly = it.skipIf(process.platform === 'win32')
+
 let dir: string
 let appImage: string | undefined
 
@@ -89,7 +92,7 @@ function crossDevice(): void {
   })
 }
 
-it('replaces an unversioned AppImage in place and relaunches it through Ocade, not a direct spawn', () => {
+linuxOnly('replaces an unversioned AppImage in place and relaunches it through Ocade, not a direct spawn', () => {
   const { old, installed, relaunch, errors } = install('Ocade.AppImage', 'Ocade-0.99.1-linux-arm64.AppImage')
   expect(errors).toEqual([])
   expect(installed).toBe(true)
@@ -97,7 +100,7 @@ it('replaces an unversioned AppImage in place and relaunches it through Ocade, n
   expect(relaunch).toHaveBeenCalledWith(old, expect.objectContaining({ APPIMAGE_SILENT_INSTALL: 'true' }))
 })
 
-it('relaunches the new file when a versioned AppImage takes the new name', () => {
+linuxOnly('relaunches the new file when a versioned AppImage takes the new name', () => {
   const { old, installed, relaunch } = install(
     'Ocade-0.99.0-linux-arm64.AppImage',
     'Ocade-0.99.1-linux-arm64.AppImage'
@@ -110,7 +113,7 @@ it('relaunches the new file when a versioned AppImage takes the new name', () =>
   expect(relaunch).toHaveBeenCalledWith(renamed, expect.any(Object))
 })
 
-it('installs over an APPIMAGE path spelled with ./ that already has the download name', () => {
+linuxOnly('installs over an APPIMAGE path spelled with ./ that already has the download name', () => {
   const name = 'Ocade-0.99.1-linux-arm64.AppImage'
   const { old, installed, relaunch, errors } = install(name, name, 'dotted-path')
 
@@ -120,7 +123,7 @@ it('installs over an APPIMAGE path spelled with ./ that already has the download
   expect(relaunch).toHaveBeenCalledWith(process.env.APPIMAGE, expect.any(Object))
 })
 
-it('keeps the previous AppImage when the cached download disappears before install', () => {
+linuxOnly('keeps the previous AppImage when the cached download disappears before install', () => {
   const { old, installed, relaunch, errors } = install(
     'Ocade.AppImage',
     'Ocade-0.99.1-linux-arm64.AppImage',
@@ -134,7 +137,7 @@ it('keeps the previous AppImage when the cached download disappears before insta
   expect(fs.statSync(old).mode & 0o111).toBe(0o111)
 })
 
-it('keeps the previous AppImage when replacing the destination fails with the download present', () => {
+linuxOnly('keeps the previous AppImage when replacing the destination fails with the download present', () => {
   const oldName = 'Ocade-0.99.0-linux-arm64.AppImage'
   const newName = 'Ocade-0.99.1-linux-arm64.AppImage'
   const { old, downloaded, installed, relaunch, errors } = install(oldName, newName, 'blocked-destination')
@@ -148,7 +151,7 @@ it('keeps the previous AppImage when replacing the destination fails with the do
   expect(fs.readdirSync(path.dirname(old)).sort()).toEqual([oldName, newName])
 })
 
-it('copies a download from another filesystem beside the AppImage, then swaps it in', () => {
+linuxOnly('copies a download from another filesystem beside the AppImage, then swaps it in', () => {
   crossDevice()
 
   const { old, downloaded, installed, relaunch, errors } = install(
@@ -165,7 +168,7 @@ it('copies a download from another filesystem beside the AppImage, then swaps it
   expect(relaunch).toHaveBeenCalledWith(old, expect.any(Object))
 })
 
-it('keeps the AppImage whole when the disk fills while copying from another filesystem', () => {
+linuxOnly('keeps the AppImage whole when the disk fills while copying from another filesystem', () => {
   crossDevice()
   vi.spyOn(fs, 'copyFileSync').mockImplementation((_from: fs.PathLike, to: fs.PathLike): void => {
     fs.writeFileSync(to, 'half a build')
@@ -185,7 +188,7 @@ it('keeps the AppImage whole when the disk fills while copying from another file
   expect(fs.readdirSync(path.dirname(old))).toEqual(['Ocade.AppImage'])
 })
 
-it('keeps the AppImage and the download, and no staging copy, when a cross-filesystem swap fails', () => {
+linuxOnly('keeps the AppImage and the download, and no staging copy, when a cross-filesystem swap fails', () => {
   crossDevice()
   const oldName = 'Ocade-0.99.0-linux-arm64.AppImage'
   const newName = 'Ocade-0.99.1-linux-arm64.AppImage'

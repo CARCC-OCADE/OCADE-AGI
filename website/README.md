@@ -3,7 +3,7 @@
 This website is built using [Docusaurus](https://docusaurus.io/), a modern static website generator.
 
 > **Reading the docs on GitHub?** The Markdown under `docs/` is authored for the rendered site at
-> <https://ocade-agent.carcc.com/docs/>. Cross-page links are relative Markdown paths, so they
+> <https://ocade.in/docs/>. Cross-page links are relative Markdown paths, so they
 > follow through on GitHub's file viewer too. Every page on the site has an **Edit this page** link
 > that opens the source file here.
 
@@ -45,19 +45,13 @@ This command generates static content into the `build` directory and can be serv
 
 ## Deployment
 
-Using SSH:
+Production deploys are CI-driven. See [Deploy Site](../.github/workflows/deploy-site.yml):
 
-```bash
-USE_SSH=true yarn deploy
-```
+- `deploy-docs` (upstream repository only) runs on a push to `main` that touches `website/**`, `skills/**`, `optional-skills/**`, `plugin-catalog/**` or the workflow itself, on `release: published`, and on `workflow_dispatch`. It regenerates the skill docs (`just docs-generate`), runs `npm run build`, and publishes through GitHub Pages (`actions/deploy-pages`), not the `gh-pages` branch.
+- `deploy-vercel` POSTs the Vercel deploy hook on `release: published` and `workflow_dispatch` only, not on path pushes.
+- Out-of-band deploy: `gh workflow run deploy-site.yml`.
 
-Not using SSH:
-
-```bash
-GIT_USER=<Your GitHub username> yarn deploy
-```
-
-If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
+`yarn deploy` is the stock Docusaurus command that pushes to the `gh-pages` branch. CI does not use it; it only applies to a fork that hosts on GitHub Pages branch mode.
 
 ## Diagram Linting
 

@@ -66,7 +66,8 @@ function makeFakeUnixTerminal(srcRoot) {
 
 // ─── optional native helper tests ───────────────────────────────────
 
-test('a missing Linux HUD toolchain leaves no empty package directories', () => {
+// Cross-host builds return before any toolchain probe, so the missing-toolchain path only exists on a Linux host.
+test.skipIf(process.platform !== 'linux')('a missing Linux HUD toolchain leaves no empty package directories', () => {
   const tmp = fs.mkdtempSync(join(os.tmpdir(), 'ocade-hud-'))
   const warnings = []
   const originalWarn = console.warn

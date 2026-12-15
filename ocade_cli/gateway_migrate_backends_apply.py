@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from ocade_cli.gateway_migrate_backends_host import SystemHost
+from ocade_cli import gateway_migrate_backends_host
 from ocade_platform.private_files import open_private_file
 
 from ocade_cli.gateway_migrate_backends_plan import (
@@ -598,7 +598,7 @@ def apply(host, plan: BackendPlan, *, detached: bool = False, force_interrupt: b
 _LAUNCHD_NOTE = "  The gateway is a launchd agent of this user: like the old backend, it starts when you log in."
 
 
-def _linger_note(host: SystemHost, linger: Optional[bool]) -> str:
+def _linger_note(host: gateway_migrate_backends_host.SystemHost, linger: Optional[bool]) -> str:
     if linger is True:
         return "  Lingering is on: the gateway starts at boot without anyone logging in."
     if linger is False:
@@ -1809,7 +1809,7 @@ def cmd_backends(args) -> None:
     if (err := _usage_error(args)) is not None:
         print(f"✗ {err}", file=sys.stderr)
         sys.exit(EXIT_USAGE)
-    host = SystemHost(get_ocade_home())
+    host = gateway_migrate_backends_host.SystemHost(get_ocade_home())
     if getattr(args, "status", False):
         sys.exit(print_status(host, bool(getattr(args, "json", False))))
     from ocade_cli.profiles_run_elsewhere import run_elsewhere_refusal

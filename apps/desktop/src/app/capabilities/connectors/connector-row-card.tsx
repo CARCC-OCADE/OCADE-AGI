@@ -25,7 +25,7 @@ const REASON_TONE = {
   broken: 'text-(--ui-red)',
   connected: '',
   connecting: 'text-(--ui-text-secondary)',
-  expired: 'text-(--ui-orange)',
+  expired: 'text-(--ui-warning)',
   off: '',
   unknown: ''
 } satisfies Record<ConnectorState, string>

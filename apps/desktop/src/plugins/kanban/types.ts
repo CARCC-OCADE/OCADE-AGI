@@ -243,7 +243,7 @@ export const COLUMN_META: Record<string, { codicon: string; tone: string }> = {
   ready: { codicon: 'play-circle', tone: '#60a5fa' },
   running: { codicon: 'sync', tone: '#34d399' },
   blocked: { codicon: 'error', tone: '#f87171' },
-  review: { codicon: 'eye', tone: '#fbbf24' },
+  review: { codicon: 'eye', tone: 'var(--ui-warning)' },
   done: { codicon: 'pass', tone: 'var(--ui-text-tertiary)' },
   archived: { codicon: 'archive', tone: 'var(--ui-text-quaternary)' }
 }
@@ -254,5 +254,5 @@ export const columnMeta = (name: string) =>
 export const SEVERITY_TONE: Record<Diagnostic['severity'], string> = {
   critical: 'var(--destructive, #f87171)',
   error: 'var(--destructive, #f87171)',
-  warning: '#fbbf24'
+  warning: 'var(--ui-warning)'
 }

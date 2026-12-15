@@ -15,7 +15,7 @@ Spaced-repetition flashcards: create, review, quiz, export.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/productivity/memento-flashcards` |
-| Path | `optional-skills/productivity\memento-flashcards` |
+| Path | `optional-skills/productivity/memento-flashcards` |
 | Version | `1.0.0` |
 | Author | Memento AI |
 | License | MIT |
@@ -228,7 +228,7 @@ python -c "import youtube_transcript_api; print(youtube_transcript_api.__file__)
 ```
 
 Follow the isolated development-home setup in
-[Package Management](https://ocade.carcc.com/docs/reference/package-management#developer-workflow)
+[Package Management](https://ocade.in/docs/reference/package-management#developer-workflow)
 before preparation. Retry `youtube_quiz.py` with that Python and the actual
 skill directory returned by `skill_view`. For a remote or sandbox terminal,
 prepare an independent helper environment on that host. Never pip-install into

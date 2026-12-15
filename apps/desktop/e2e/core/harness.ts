@@ -280,6 +280,21 @@ export async function launchCoreApp(env: Record<string, string>): Promise<{ app:
   return { app, page }
 }
 
+/**
+ * A fresh profile is a newcomer, so the first-time splash covers the composer the journeys type
+ * into. The guidance ledger is read once at boot: mark it seen, then reload.
+ */
+export async function settleFirstTimeSplash(page: Page): Promise<void> {
+  await page.waitForLoadState('domcontentloaded')
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'ocade.desktop.guidance.v1',
+      JSON.stringify({ firstTimeSplash: 'seen', renameSplash: 'not_applicable' })
+    )
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+}
+
 const APP_LOGS = new WeakMap<ElectronApplication, string[]>()
 
 /** Last main-process output lines of `app` (for failure messages). */

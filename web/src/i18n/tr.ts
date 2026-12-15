@@ -146,6 +146,7 @@ export const tr: Translations = {
     searchPlaceholder: "Mesaj içeriğinde ara...",
     noSessions: "Henüz oturum yok",
     noSessionsInFilter: "Bu filtrede oturum yok",
+    searchChats: "Sohbetlerde ara",
     noMatch: "Aramanızla eşleşen oturum yok",
     startConversation: "Burada görmek için bir konuşma başlatın",
     noMessages: "Mesaj yok",

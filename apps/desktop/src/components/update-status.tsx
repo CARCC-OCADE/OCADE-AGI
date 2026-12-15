@@ -8,6 +8,7 @@ import type { DesktopUpdateStatus, DesktopVersionInfo } from '@/global'
 import { type Translations, useI18n } from '@/i18n'
 import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, RefreshCw } from '@/lib/icons'
 import { rollbackRelease } from '@/lib/update-copy'
+import { updateNotesUrl } from '@/lib/update-notes'
 import { cn } from '@/lib/utils'
 import { shortVersion } from '@/lib/version-label'
 import {
@@ -25,7 +26,9 @@ import {
   type UpdateTarget
 } from '@/store/updates'
 
-const INSTALLER_URL = 'https://ocade.carcc.com/'
+const INSTALLER_URL = 'https://ocade.in/'
+// The client card's notes: the repository's newest release (this card knows no target tag).
+const RELEASE_NOTES_URL = updateNotesUrl({ kind: 'release', tag: null }, {})
 
 export type UpdateStatusTone = 'idle' | 'available' | 'error' | 'unsupported'
 
@@ -373,6 +376,7 @@ function UpdateActions({ target, u, view }: UpdateActionsProps): ReactElement | 
  * "Update now" opens it and starts the install there.
  */
 export function UpdateStatusCard({
+  showReleaseNotes = true,
   target,
   version
 }: {
@@ -386,7 +390,7 @@ export function UpdateStatusCard({
     return <></>
   }
 
-  return <UpdateStatusCardBody target={target} />
+  return <UpdateStatusCardBody showReleaseNotes={showReleaseNotes} target={target} />
 }
 
 /** One target's derived update state plus a forced re-check, shared by the status card and the
@@ -428,8 +432,10 @@ export function useUpdateStatusView(target: UpdateTarget) {
 }
 
 function UpdateStatusCardBody({
+  showReleaseNotes,
   target
 }: {
+  showReleaseNotes: boolean
   target: UpdateTarget
 }): ReactElement {
   const { t } = useI18n()
@@ -477,6 +483,21 @@ function UpdateStatusCardBody({
 
           <UpdateActions target={target} u={u} view={view} />
 
+          {showReleaseNotes && (
+            <a
+              className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline"
+              href={RELEASE_NOTES_URL}
+              onClick={event => {
+                event.preventDefault()
+                void window.ocadeDesktop?.openExternal?.(event.currentTarget.href)
+              }}
+              rel="noreferrer"
+              target="_blank"
+            >
+              <ExternalLink className="size-3" />
+              {u.releaseNotes}
+            </a>
+          )}
         </div>
       )}
     </div>

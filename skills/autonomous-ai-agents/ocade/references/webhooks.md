@@ -86,7 +86,7 @@ ocade webhook subscribe todoist-ocade \
   --deliver telegram --deliver-chat-id "12345"
 ```
 
-Full filter syntax: https://ocade.carcc.com/docs/user-guide/messaging/webhooks#payload-filters
+Full filter syntax: https://ocade.in/docs/user-guide/messaging/webhooks#payload-filters
 
 ### List subscriptions
 ```bash

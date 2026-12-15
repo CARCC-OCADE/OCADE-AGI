@@ -144,6 +144,6 @@ ocade kanban create "Wire the webhook" --project payments
 - `references/background-systems.md` — kanban overview.
 - `references/project-context-files.md` — a different feature: `AGENTS.md` / `.ocade.md` /
   `CLAUDE.md` instruction files that load into a session.
-- https://ocade.carcc.com/docs/user-guide/features/kanban#managing-boards-from-the-dashboard
+- https://ocade.in/docs/user-guide/features/kanban#managing-boards-from-the-dashboard
   (board ↔ project binding) and
-  https://ocade.carcc.com/docs/reference/cli-commands#hermes-project
+  https://ocade.in/docs/reference/cli-commands#hermes-project

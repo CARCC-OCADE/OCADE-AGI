@@ -52,6 +52,8 @@ vi.mock('@/i18n', () => ({
       sessions: {
         newChat: 'New chat',
         noSessions: 'No sessions',
+        noMatch: 'No sessions match your search',
+        searchChats: 'Search conversations',
         title: 'Sessions',
         untitledSession: 'Untitled session'
       }
@@ -157,6 +159,43 @@ describe('ChatSessionList', () => {
 
     expect(getSessions).toHaveBeenCalledTimes(2)
     expect(container.textContent).toContain('Newly created session')
+  })
+
+  it('filters loaded sessions by title without refetching', async () => {
+    getSessions.mockResolvedValueOnce({
+      sessions: [session('a', 'Deploy notes'), session('b', 'Garden plan')],
+      total: 2,
+      limit: 30,
+      offset: 0
+    })
+
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <ChatSessionList activeSessionId={null} />
+        </MemoryRouter>
+      )
+    })
+
+    const input = container.querySelector<HTMLInputElement>('input[type="search"]')!
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    const type = async (text: string) => {
+      await act(async () => {
+        setValue.call(input, text)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+
+    await type('  DEPLOY ')
+    expect(container.textContent).toContain('Deploy notes')
+    expect(container.textContent).not.toContain('Garden plan')
+
+    await type('zzz')
+    expect(container.textContent).toContain('No sessions match your search')
+
+    await type('')
+    expect(container.textContent).toContain('Garden plan')
+    expect(getSessions).toHaveBeenCalledTimes(1)
   })
 
   it('waits for the Chat tab to become active before loading or polling', async () => {

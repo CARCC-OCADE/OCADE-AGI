@@ -1,6 +1,6 @@
+import { useStore } from '@nanostores/react'
 import type { ModelOptionProvider } from '@ocade/shared'
 import { DEFAULT_REASONING_EFFORT, REASONING_EFFORT_VALUES } from '@ocade/shared'
-import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, ReactNode, SetStateAction } from 'react'
 
@@ -10,14 +10,21 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { useI18n } from '@/i18n'
+import { isCodeSkewRestartRequired } from '@/lib/code-skew-error'
+import { AlertTriangle, ChevronDown, Cpu, Loader2 } from '@/lib/icons'
+import { isSubmitEnter } from '@/lib/ime'
+import { catalogProviderMatches, findCatalogProvider } from '@/lib/model-options'
+import { composerServiceTier } from '@/lib/model-status-label'
+import { cn } from '@/lib/utils'
 import {
   getAuxiliaryModels,
   getGlobalModelInfo,
   getGlobalModelOptions,
   getMoaModels,
   getRecommendedDefaultModel,
-  saveOcadeConfig,
   saveMoaModels,
+  saveOcadeConfig,
   setEnvVar,
   setModelAssignment
 } from '@/ocade'
@@ -30,13 +37,6 @@ import type {
   ProfileScope,
   StaleAuxAssignment
 } from '@/ocade'
-import { useI18n } from '@/i18n'
-import { isCodeSkewRestartRequired } from '@/lib/code-skew-error'
-import { AlertTriangle, ChevronDown, Cpu, Loader2 } from '@/lib/icons'
-import { isSubmitEnter } from '@/lib/ime'
-import { catalogProviderMatches, findCatalogProvider } from '@/lib/model-options'
-import { composerServiceTier } from '@/lib/model-status-label'
-import { cn } from '@/lib/utils'
 import { $customModels, withCustomModels } from '@/store/custom-models'
 import { setMainModelAssignment } from '@/store/model-assignment'
 import { notify, notifyError, readableError } from '@/store/notifications'
@@ -44,7 +44,7 @@ import { startManualLocalEndpoint, startManualOnboarding, startManualProviderOAu
 import type { OcadeConfigRecord } from '@/types/ocade'
 
 import { useAgentSettingsLayoutCopy } from '../agent-settings/settings-layout-copy'
-import { ocadeConfigCacheWriter, invalidateOcadeConfig, useOcadeConfigRecord } from '../hooks/use-config-record'
+import { invalidateOcadeConfig, ocadeConfigCacheWriter, useOcadeConfigRecord } from '../hooks/use-config-record'
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
 import { PanelEmpty } from '../overlays/panel'
 
@@ -283,7 +283,7 @@ function StaleAuxWarning({ applying, onDismiss, onReset, slots, taskLabel }: Sta
   const names = slots.map(slot => taskLabel(slot.task)).join(', ')
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-400/60 bg-amber-500/15 px-3 py-2.5 text-sm text-amber-600 dark:text-amber-300">
+    <div className="flex flex-wrap items-center gap-2 rounded-md border border-(--ui-yellow)/60 bg-(--ui-yellow)/15 px-3 py-2.5 text-sm text-(--ui-yellow)">
       <AlertTriangle className="size-4 shrink-0" />
       <span className="grow font-medium">
         {m.staleAuxBefore(slots.length, names)}

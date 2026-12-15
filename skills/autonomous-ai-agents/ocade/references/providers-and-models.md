@@ -2,7 +2,7 @@
 
 Set via `ocade model` (picker) or `ocade setup`. 35+ provider profiles ship as
 plugins under `plugins/model-providers/`; user plugins of the same name override.
-Full docs: https://ocade.carcc.com/docs/integrations/providers
+Full docs: https://ocade.in/docs/integrations/providers
 
 ### Providers
 

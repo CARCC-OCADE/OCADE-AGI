@@ -15,7 +15,7 @@ HeartMuLa: Suno-like song generation from lyrics + tags.
 | | |
 |---|---|
 | Source | Optional — install with `ocade skills install official/creative/heartmula` |
-| Path | `optional-skills/creative\heartmula` |
+| Path | `optional-skills/creative/heartmula` |
 | Version | `1.0.0` |
 | Author | Teknium (teknium1), OCADE |
 | License | MIT |

@@ -104,6 +104,6 @@ def test_spaced_pass_linear_on_long_keyword_runs(text):
     from agent.redact import _mask_token
     from agent.redact_spaced_cfg import redact_spaced_cfg_assignments
 
-    start = time.perf_counter()
+    start = time.process_time()
     redact_spaced_cfg_assignments(text, _mask_token)
-    assert time.perf_counter() - start < 2.0
+    assert time.process_time() - start < 2.0

@@ -1,0 +1,126 @@
+import sharp from 'sharp'
+import { html } from './story/page.mjs'
+import { appHtml } from './app/page.mjs'
+import { build } from 'esbuild'
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+const client = await build({
+  entryPoints: ['client.js'],
+  bundle: true,
+  minify: true,
+  write: false,
+  format: 'esm',
+  platform: 'browser'
+})
+const appBundle = await build({
+  entryPoints: ['app/app.js'],
+  bundle: true,
+  minify: true,
+  write: false,
+  format: 'esm',
+  platform: 'browser',
+  target: 'es2022'
+})
+const dlWorker = await build({ entryPoints: ['app/dl-worker.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022' })
+const release = process.env.RELEASE_SHA || 'development'
+const swJs =
+  `const VERSION=${JSON.stringify(release)};\n` +
+  (await build({ entryPoints: ['app/sw.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022' })).outputFiles[0].text
+const offlineManifest = readFileSync('app/offline-manifest.json', 'utf8')
+const font = readFileSync('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', 'base64')
+const css = readFileSync('style.css', 'utf8').replace('INTER_FONT', font)
+
+const assets = {}
+function add(name, mime, bytes) {
+  assets['/investor-assets/' + name] = [mime, Buffer.from(bytes).toString('base64')]
+}
+for (const name of ['page', 'motion', 'space', 'navigation']) {
+  const result = await build({
+    entryPoints: ['story/' + name + '.js'],
+    bundle: true,
+    minify: true,
+    write: false,
+    format: 'esm',
+    external: ['/investor-assets/*']
+  })
+  add(name + '.js', 'text/javascript', result.outputFiles[0].contents)
+}
+const orb = readFileSync('story/orb.svg')
+add('favicon.svg', 'image/svg+xml', orb)
+add('favicon.png', 'image/png', await sharp(orb).resize(32, 32).png().toBuffer())
+add('apple-touch-icon.png', 'image/png', await sharp(orb).resize(180, 180).png().toBuffer())
+add('icon-192.png', 'image/png', await sharp(orb).resize(192, 192).png().toBuffer())
+add('icon-512.png', 'image/png', await sharp(orb).resize(512, 512).png().toBuffer())
+add('release.txt', 'text/plain', release)
+add('page.css', 'text/css', readFileSync('story/page.css'))
+add('inter.woff2', 'font/woff2', Buffer.from(font, 'base64'))
+add(
+  'mono.woff2',
+  'font/woff2',
+  readFileSync('node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
+)
+add(
+  'dirt.woff2',
+  'font/woff2',
+  readFileSync('node_modules/@fontsource/rubik-dirt/files/rubik-dirt-latin-400-normal.woff2')
+)
+for (const family of [
+  '@fontsource-variable/inter',
+  '@fontsource-variable/jetbrains-mono',
+  '@fontsource/rubik-dirt'
+]) {
+  add(family.split('/')[1] + '.txt', 'text/plain', readFileSync('node_modules/' + family + '/LICENSE'))
+}
+for (const name of ['world', 'studio']) add(name + '.webp', 'image/webp', readFileSync('story/' + name + '.webp'))
+add(
+  'preview.jpg',
+  'image/jpeg',
+  await sharp('story/world.webp').resize(1200, 630).jpeg({ quality: 90 }).toBuffer()
+)
+const grain = Buffer.alloc(128 * 128 * 4, 255)
+let seed = 17
+for (let i = 3; i < grain.length; i += 4) {
+  seed = (seed * 16807) % 2147483647
+  grain[i] = seed % 30
+}
+add(
+  'grain.png',
+  'image/png',
+  await sharp(grain, { raw: { width: 128, height: 128, channels: 4 } })
+    .png()
+    .toBuffer()
+)
+mkdirSync('dist', { recursive: true })
+writeFileSync(
+  'dist/worker.mjs',
+  readFileSync('desktop-data.mjs', 'utf8').replaceAll('export const ', 'const ') +
+    '\n' +
+    'const securityText=' +
+    JSON.stringify(readFileSync('security.txt', 'utf8')) +
+    ';\n' +
+    readFileSync('routes.mjs', 'utf8') +
+    '\n' +
+    'const story=' +
+    JSON.stringify(html) +
+    ', assets=' +
+    JSON.stringify(assets) +
+    ', css=' +
+    JSON.stringify(css) +
+    ',client=' +
+    JSON.stringify(client.outputFiles[0].text) +
+    ',appJs=' +
+    JSON.stringify(appBundle.outputFiles[0].text) +
+    ',appCss=' +
+    JSON.stringify(readFileSync('app/app.css', 'utf8')) +
+    ',skinCss=' +
+    JSON.stringify(readFileSync('app/skin.css', 'utf8')) +
+    ',dlJs=' +
+    JSON.stringify(dlWorker.outputFiles[0].text) +
+    ',swJs=' +
+    JSON.stringify(swJs) +
+    ',offlineManifest=' +
+    JSON.stringify(offlineManifest) +
+    ',appHtml=' +
+    appHtml.toString() +
+    ';\n' +
+    readFileSync('worker.mjs', 'utf8')
+)

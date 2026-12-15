@@ -1,0 +1,101 @@
+"""ocade-companion [--workspace DIR] [--iphone [WDA_URL]] [tray | pair CODE | once | serve | ci GOAL_FILE]
+
+--iphone drives an iPhone attached to this computer through WebDriverAgent (default http://127.0.0.1:8100);
+it is paired as its own phone device and `serve` keeps it answering tasks."""
+
+from __future__ import annotations
+
+import json
+import os
+import platform
+import sys
+import time
+import urllib.request
+
+from . import tools
+from .agent import run_task
+from .client import ApiError, Device, call
+
+
+def github_oidc() -> str:
+    url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=ocade-app"
+    request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read())["value"]
+
+
+def once(token: str, runner=None) -> int:
+    task = call("poll", {}, token).get("task")
+    if not task:
+        print("no queued task")
+        return 0
+    status, result = run_task(token, task, run=runner)
+    print(json.dumps({"task_id": task["id"], "status": status, "result": result}))
+    return 0 if status == "done" else 1
+
+
+def serve(token: str, runner) -> int:
+    """Answers tasks until stopped (Ctrl+C)."""
+    while True:
+        try:
+            once(token, runner)
+        except ApiError as error:
+            if error.code == "device_revoked":
+                print("this device was removed on ocade.in", file=sys.stderr)
+                return 1
+        time.sleep(4)
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if args[:1] == ["--dialog"] and len(args) == 5:
+        from .tray import dialog
+
+        dialog(*args[1:])
+        return 0
+    if args[:1] == ["--workspace"] and len(args) >= 2:
+        tools.use_workspace(args[1])
+        args = args[2:]
+    runner, device = None, Device()
+    if args[:1] == ["--iphone"]:
+        url = args[1] if len(args) > 1 and args[1].startswith("http") else "http://127.0.0.1:8100"
+        args = args[2:] if len(args) > 1 and args[1].startswith("http") else args[1:]
+        from .client import config_dir
+        from .iphone import WDA, tools_for
+
+        device = Device(config_dir() / "iphone.json")
+        if args[:1] != ["pair"]:
+            wda = WDA(url)
+            wda.start()
+            runner = tools_for(wda)
+        args = args or ["serve"]
+    args = args or ["tray"]
+    if args[0] == "tray":
+        from .tray import Tray
+
+        Tray().run()
+        return 0
+    if args[0] == "pair" and len(args) == 2:
+        try:
+            device.pair(args[1], "ios" if device.path.name == "iphone.json" else None)
+        except ApiError as error:
+            print(f"pairing failed: {error.code}", file=sys.stderr)
+            return 1
+        print("paired")
+        return 0
+    if args[0] == "once":
+        return once(device.token, runner)
+    if args[0] == "serve":
+        return serve(device.token, runner)
+    if args[0] == "ci" and len(args) == 2:
+        with open(args[1], encoding="utf-8") as handle:
+            goal = handle.read().strip()
+        kind = "ios" if runner else platform.system()
+        reply = call("ci", {"goal": goal, "name": "GitHub runner", "platform": kind}, github_oidc())
+        return once(reply["token"], runner)
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

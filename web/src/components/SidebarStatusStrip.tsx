@@ -10,7 +10,7 @@ export function SidebarStatusStrip({ status }: SidebarStatusStripProps) {
 
   if (status === null) {
     return (
-      <div className="px-5 py-1.5" aria-hidden>
+      <div className="px-4 py-1.5" aria-hidden>
         <div className="h-2 w-[80%] max-w-full animate-pulse rounded-sm bg-midground/10" />
       </div>
     );
@@ -24,27 +24,28 @@ export function SidebarStatusStrip({ status }: SidebarStatusStripProps) {
       to="/sessions"
       title={t.app.statusOverview}
       className={cn(
-        "block text-left",
-        "px-5 pb-2 pt-0.5",
+        "flex flex-col justify-center text-left",
+        "px-4 py-1 pointer-coarse:min-h-[44px]",
         "text-text-secondary",
         "transition-colors hover:text-midground",
         "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-midground/40",
         "focus-visible:ring-inset",
       )}
     >
-      <div className="flex flex-col gap-1 font-sans text-xs leading-snug tracking-[0.08em]">
-        <p className="break-words">
-          <span className="text-text-tertiary">{gatewayStatusLabel}</span>{" "}
-          <span className={cn("font-medium", gw.tone)}>{gw.label}</span>
-        </p>
+      {/* Label/value rows: the label recedes, the value carries the weight. */}
+      <dl className="flex flex-col gap-0.5 font-sans text-xs leading-snug tracking-[0.08em]">
+        <div className="flex items-baseline justify-between gap-2">
+          <dt className="text-text-tertiary">{gatewayStatusLabel}</dt>
+          <dd className={cn("m-0 truncate font-medium", gw.tone)}>{gw.label}</dd>
+        </div>
 
-        <p className="break-words">
-          <span className="text-text-tertiary">{activeSessionsLabel}</span>{" "}
-          <span className="tabular-nums text-text-secondary">
+        <div className="flex items-baseline justify-between gap-2">
+          <dt className="text-text-tertiary">{activeSessionsLabel}</dt>
+          <dd className="m-0 tabular-nums text-text-secondary">
             {status.active_sessions}
-          </span>
-        </p>
-      </div>
+          </dd>
+        </div>
+      </dl>
     </Link>
   );
 }

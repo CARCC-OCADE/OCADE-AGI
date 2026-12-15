@@ -216,7 +216,7 @@ def locate_ocade(ssh: SshConnection, remote_ocade_path: str) -> str:
     except SshReachError:
         pass
     # The installer's command locations (scripts/install.sh): per-user, root/FHS, legacy venv.
-    candidates += ["~/.local/bin/ocade", "/usr/local/bin/ocade", "~/.ocade/ocade-agent/venv/bin/ocade"]
+    candidates += ["~/.local/bin/ocade", "/usr/local/bin/ocade", "~/.ocade/ocade/venv/bin/ocade"]
     for candidate in candidates:
         if candidate and _is_executable(ssh, candidate):
             return candidate
@@ -392,7 +392,7 @@ expected=os.path.expanduser({ocade_path})
 ocade_home=os.path.expanduser({ocade_home}) if {ocade_home} else ""
 expected_entries={{expected}}
 if ocade_home:
- expected_entries.add(os.path.join(ocade_home,"ocade-agent","venv","bin","ocade"))
+ expected_entries.add(os.path.join(ocade_home,"ocade","venv","bin","ocade"))
 expected_token=os.path.expanduser({token_path})
 expected_profile={profile}
 nonce={nonce}

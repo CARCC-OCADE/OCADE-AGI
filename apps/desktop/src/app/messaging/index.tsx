@@ -20,6 +20,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { ResponsiveTabs } from '@/components/ui/tab-dropdown'
 import { Tip } from '@/components/ui/tooltip'
+import { type Translations, useI18n } from '@/i18n'
+import { openExternalLink } from '@/lib/external-link'
+import { AlertTriangle, ExternalLink, RefreshCw, Save, Trash2 } from '@/lib/icons'
+import { platformStatusTone } from '@/lib/platform-status'
+import { normalize } from '@/lib/text'
+import { cn } from '@/lib/utils'
 import type { ProfileScope } from '@/ocade'
 import {
   approvePairing,
@@ -35,12 +41,6 @@ import {
   type TelegramOnboardingApplyResponse,
   updateMessagingPlatform
 } from '@/ocade'
-import { type Translations, useI18n } from '@/i18n'
-import { openExternalLink } from '@/lib/external-link'
-import { AlertTriangle, ExternalLink, RefreshCw, Save, Trash2 } from '@/lib/icons'
-import { platformStatusTone } from '@/lib/platform-status'
-import { normalize } from '@/lib/text'
-import { cn } from '@/lib/utils'
 import { $activeConnectionId } from '@/store/connections'
 import { $changeEventsAvailable, $pairingChangeTick, $platformsChangeTick } from '@/store/live-sync'
 import { notify, notifyError } from '@/store/notifications'
@@ -281,7 +281,7 @@ function AgentMessaging({
 
 const CHANNEL_STATUS_CLASS: Record<StatusTone, string> = {
   good: 'text-(--ui-green)',
-  warn: 'text-(--ui-yellow)',
+  warn: 'text-(--ui-warning)',
   bad: 'text-destructive',
   muted: 'text-(--ui-text-tertiary)'
 }
@@ -305,7 +305,7 @@ function AgentChannelRow({ platform, pending, onEdit }: AgentChannelRowProps) {
       <PlatformAvatar platformId={platform.id} platformName={platform.name} />
       <div className="min-w-0 flex-1">
         <p className="agent-messaging-name">{platform.name}</p>
-        {detail && <p className={cn('agent-messaging-detail', pending > 0 && 'text-(--ui-yellow)')}>{detail}</p>}
+        {detail && <p className={cn('agent-messaging-detail', pending > 0 && 'text-(--ui-warning)')}>{detail}</p>}
       </div>
       <span className={cn('agent-messaging-status', CHANNEL_STATUS_CLASS[tone])}>
         <StatusDot className={tone === 'good' ? 'bg-(--ui-green)' : undefined} tone={tone} />
@@ -874,6 +874,7 @@ export function MessagingView({ embedded = false, setStatusbarItemGroup: _setSta
   }
 
   const embeddedInRedesign = embedded && portal
+
   const sticky = buildMessagingStickyProps({
     activeStatusFilter,
     embeddedInRedesign,
@@ -948,6 +949,7 @@ export function MessagingView({ embedded = false, setStatusbarItemGroup: _setSta
     </PageSearchShell>
   )
 }
+
 function buildMessagingStickyProps({
   activeStatusFilter,
   embeddedInRedesign,
@@ -970,6 +972,7 @@ function buildMessagingStickyProps({
   tryHint: (name: string) => string
 }) {
   const searchHints = platforms?.slice(0, 5).map(platform => tryHint(platform.name.toLowerCase()))
+
   const statusTabs =
     presentTones.length > 1 ? (
       <ResponsiveTabs
@@ -979,6 +982,7 @@ function buildMessagingStickyProps({
         value={activeStatusFilter}
       />
     ) : null
+
   const searchHidden = (platforms?.length ?? 0) === 0
 
   return {

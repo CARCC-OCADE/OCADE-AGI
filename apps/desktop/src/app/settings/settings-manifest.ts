@@ -1,7 +1,7 @@
 import type { Translations } from '@/i18n'
 import { getRuntimeI18nLocale } from '@/i18n/runtime'
-import { servedByOcadeCloud } from '@/lib/ocade-cloud-host'
 import { hostHas } from '@/lib/host-capabilities'
+import { servedByOcadeCloud } from '@/lib/ocade-cloud-host'
 import { isBrowserHostedDesktop } from '@/lib/platform'
 import { NATIVE_NOTIFICATION_KINDS } from '@/store/native-notifications'
 import { canUseQuickEntry } from '@/store/quick-entry'

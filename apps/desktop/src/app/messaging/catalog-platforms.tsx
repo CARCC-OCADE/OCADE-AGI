@@ -3,11 +3,11 @@ import { useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { ErrorBanner } from '@/components/ui/error-state'
-import { installMessagingCatalogPlatform, type MessagingCatalogPlatform, type ProfileScope } from '@/ocade'
 import { useI18n } from '@/i18n'
 import { Download } from '@/lib/icons'
 import { normalize } from '@/lib/text'
 import { cn } from '@/lib/utils'
+import { installMessagingCatalogPlatform, type MessagingCatalogPlatform, type ProfileScope } from '@/ocade'
 import { notify } from '@/store/notifications'
 
 import { PlatformAvatar } from './platform-icon'

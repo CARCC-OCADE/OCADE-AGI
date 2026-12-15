@@ -1,0 +1,145 @@
+name: OCADE cloud E2E
+
+# Real runs on GitHub's computers against the live ocade.in and ocade-app:
+# - web: offline mode set up once, then airplane mode (text + image), shared across two accounts,
+#   and the phone/PC menus, on Linux, Windows and macOS (Chromium; WebKit on macOS for Safari);
+# - android: the bubble app on an emulator carries out a Gemini-planned phone task;
+# - iphone: the Companion drives an iOS simulator through WebDriverAgent.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['launch/**', 'apps/android/**', 'apps/companion/**', 'supabase/functions/ocade-app/**',
+            '.github/workflows/ocade-cloud-e2e.yml']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  web:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            browser: chromium
+            accounts: 1
+          - os: windows-2025
+            browser: chromium
+            accounts: 3
+          - os: macos-15
+            browser: chromium
+            accounts: 5
+          - os: macos-15
+            browser: webkit
+            accounts: 7
+          - os: ubuntu-24.04
+            browser: chromium
+            project: android
+            accounts: 9
+          - os: macos-15
+            browser: webkit
+            project: iphone
+            accounts: 11
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: launch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Install this runner's OCADE Companion (paired from the site during the test)
+        run: python -m pip install ../apps/companion
+      - name: Desktop session (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb python3-tk scrot >/dev/null
+          Xvfb :99 -screen 0 1600x1000x24 & echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          touch ~/.Xauthority
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Wait for this commit on ocade.in
+        run: |
+          for i in $(seq 1 90); do
+            live=$(curl -fsS https://ocade.in/investor-assets/release.txt || true)
+            [ "$live" = "$GITHUB_SHA" ] && exit 0
+            sleep 20
+          done
+          echo "ocade.in serves '$live', not $GITHUB_SHA"; exit 1
+      - name: Whole site click by click, Remote PC on this runner, offline mode, device menus
+        env:
+          CI_ACCOUNT_BASE: ${{ matrix.accounts }}
+          COMPANION_PYTHON: python
+        run: npx playwright test -c cloud/cloud.config.js --project ${{ matrix.project || matrix.browser }}
+      - if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: web-${{ matrix.os }}-${{ matrix.project || matrix.browser }}
+          path: launch/test-results
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6.5.0
+        with:
+          gradle-version: '8.14.3'
+      - run: gradle -p apps/android assembleDebug
+      - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash apps/android/ci-e2e.sh
+
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Companion unit tests
+        run: |
+          python -m pip install ./apps/companion pytest
+          python -m pytest apps/companion/tests -q
+      - name: Boot an iPhone simulator and start WebDriverAgent
+        run: |
+          git clone --depth 1 --branch v16.15.3 https://github.com/appium/WebDriverAgent.git "$RUNNER_TEMP/wda"
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for r in d if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$udid"
+          cd "$RUNNER_TEMP/wda"
+          nohup xcodebuild test -project WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner \
+            -destination "id=$udid" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/wda.log" 2>&1 &
+          for i in $(seq 1 90); do curl -fsS http://127.0.0.1:8100/status && exit 0; sleep 10; done
+          tail -50 "$RUNNER_TEMP/wda.log"; exit 1
+      - name: Gemini-planned task on the iPhone
+        run: |
+          echo "Open the Settings app, then finish." > goal.txt
+          python -m ocade_companion --iphone http://127.0.0.1:8100 ci goal.txt

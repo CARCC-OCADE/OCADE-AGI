@@ -36,7 +36,7 @@ _IN_NIX_BUILD = os.environ.get("OCADE_NIX_BUILD") == "1"
 _BLOCK_MESSAGE = (
     "Building wheels or sdists for ocade is not supported.\n"
     "Ocade is distributed via the shell installer, Docker image, or Nix.\n"
-    "See: https://ocade.carcc.com/docs/getting-started/installation\n"
+    "See: https://ocade.in/docs/getting-started/installation\n"
     "\n"
     "If you are developing, use an editable install instead:\n"
     "  source ./activate  # PowerShell: . .\\activate.ps1\n"

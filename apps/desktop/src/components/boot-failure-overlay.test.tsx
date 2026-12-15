@@ -364,7 +364,7 @@ describe('BootFailureOverlay', () => {
       expect(screen.getByRole('button', { name: en.boot.failure.useLocalGateway })).toBeTruthy()
       // The electron-built error message (portal / local mode / Discord) is
       // still surfaced in the error box.
-      expect(screen.getByText(/ares-3009\.agents\.carcc\.com/i)).toBeTruthy()
+      expect(screen.getByText('ares-3009.agents.nousresearch.com', { exact: false })).toBeTruthy()
     } finally {
       restore()
     }
@@ -403,7 +403,7 @@ describe('BootFailureOverlay', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /reinstall the app/i }))
       await waitFor(() =>
-        expect(openExternal).toHaveBeenCalledWith('https://ocade.carcc.com/docs/user-guide/desktop')
+        expect(openExternal).toHaveBeenCalledWith('https://ocade.in/docs/user-guide/desktop')
       )
     } finally {
       restore()
