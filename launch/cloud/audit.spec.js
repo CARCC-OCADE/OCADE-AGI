@@ -268,7 +268,7 @@ test('security, resilience and release probes', async ({ page, request, context 
     if ((await request.get(path)).status() === 200) note('traversal', path + ' answered 200')
   if ((await request.post('/', { data: 'x' })).status() < 400) note('methods', 'POST / accepted')
   for (const path of ['//evil.example/', '/%2F%2Fevil.example', '/\\evil.example']) {
-    const location = (await request.get(path, { maxRedirects: 0 })).headers().location || ''
+    const location = (await request.get(ORIGIN + path, { maxRedirects: 0 })).headers().location || ''
     if (/evil\.example/.test(new URL(location || '/', ORIGIN).host)) note('open redirect', `${path} -> ${location}`)
   }
   // The API: no answers without sign-in or with a forged token; CORS only for ocade.in; CI sign-in needs CI.
