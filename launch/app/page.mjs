@@ -81,6 +81,13 @@ export const appHtml = key => `<!doctype html>
   <section id="remote" class="panel" data-online>
     <header class="head"><h2>Remote PC</h2></header>
     <p class="muted">Tell your computer what to do. It works while the OCADE Companion is running there.</p>
+    <details class="card"><summary>Set up a computer</summary>
+      <p>On the computer, download the OCADE Companion
+        (<a href="/download/windows">Windows</a> or <a href="/download/macos">macOS</a>), open it,
+        then enter the pairing code from here.</p>
+      <button class="btn primary" data-pair>Get pairing code</button>
+    </details>
+    <ul class="list" data-devices="pc"></ul>
     <form class="card composer task-form" data-kind="pc"><label class="sr" for="remote-goal">Task</label>
       <textarea id="remote-goal" name="goal" rows="3" maxlength="4000" placeholder="e.g. Write tomorrow's meeting notes and open them."></textarea>
       <div class="row"><select id="remote-device" name="device" aria-label="Computer"></select><button class="btn primary" disabled>Send</button></div></form>

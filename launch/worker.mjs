@@ -15,8 +15,20 @@ const pages = new Map([
   ['/login', '<h1>Sign in</h1>' + login],
   ['/admin', '<h1>Administration</h1><div id="admin"></div>']
 ])
+// Every answer: browsers keep to HTTPS, and pages that set no framing rule of their own (the docs) cannot be framed.
+function harden(response) {
+  if (response.status === 101) return response
+  const hardened = new Response(response.body, response)
+  hardened.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+  if (!(hardened.headers.get('Content-Security-Policy') || '').includes('frame-ancestors')) hardened.headers.set('X-Frame-Options', 'DENY')
+  return hardened
+}
 export default {
   async fetch(request, env, ctx) {
+    return harden(await handle(request, env, ctx))
+  }
+}
+async function handle(request, env, ctx) {
     const url = new URL(request.url)
     const path = url.pathname
     const routed = await routeSite(request, env, url, ctx)
@@ -67,5 +79,4 @@ export default {
       'text/html',
       pages.has(path) ? 200 : 404
     )
-  }
 }
