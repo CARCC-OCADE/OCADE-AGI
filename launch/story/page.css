@@ -357,6 +357,7 @@ body:has(dialog[open]) .cue {
 }
 .glyphs i {
   position: absolute;
+  will-change: transform;
   color: #ffe7f4;
   font: normal calc(var(--w) * 0.009) var(--mono);
   text-shadow: 0 0 8px #ff346f;
@@ -580,8 +581,11 @@ dt {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  background-image: url(studio.webp);
   container-type: inline-size;
+}
+/* Set by page.js as the chapter approaches (noscript in page.mjs otherwise). */
+.room.near:not(.live) {
+  background-image: url(studio.webp);
 }
 .room:after {
   content: '';
