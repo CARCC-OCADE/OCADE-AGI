@@ -351,6 +351,7 @@ $$('[name=view]').forEach(r => (r.onchange = () => {
   location.reload()
 }))
 $('#sign-out').onclick = async () => {
+  document.cookie = 'ocade_staff=; path=/admin; max-age=0; secure'
   await sb.auth.signOut().catch(() => {})
   location.href = '/'
 }
@@ -370,8 +371,18 @@ function openShell() {
   $('#app').hidden = false
   applyNetwork()
 }
+/** Only staff and the owner get the dashboard link and the cookie the server checks before /admin exists for them. */
+async function staffGate(s) {
+  const { data } = await sb.rpc('ocade_my_staff').catch(() => ({}))
+  const staff = Boolean(data?.length)
+  document.cookie = staff
+    ? `ocade_staff=${s.access_token}; path=/admin; max-age=3600; samesite=strict; secure`
+    : 'ocade_staff=; path=/admin; max-age=0; secure'
+  $('#staff-link').hidden = !staff
+}
 async function enter(s) {
-  if (next) return location.replace(next)
+  if (next) return staffGate(s).then(() => location.replace(next))
+  staffGate(s)
   if (session?.user.id === s.user.id) return void (session = s) // a refreshed token, same account
   session = s
   remember(s.user)

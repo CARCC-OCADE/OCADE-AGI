@@ -7,7 +7,7 @@ import { signInLink } from './session.mjs'
 
 const ACCOUNT = Number(process.env.CI_AUDIT_ACCOUNT || 12)
 const ORIGIN = 'https://ocade.in'
-const PAGES = ['/', '/privacy', '/docs/', '/app', '/admin', '/ocade-jarvis']
+const PAGES = ['/', '/privacy', '/docs/', '/app', '/ocade-jarvis']
 const STATIC = { '/robots.txt': 200, '/sitemap.xml': 200, '/.well-known/security.txt': 200, '/favicon.ico': 200, '/manifest.webmanifest': 200, '/sw.js': 200, '/nope-not-a-page': 404 }
 const REDIRECTS = { '/contact': '/#invest', '/home': '/', '/login': '/app', '/enter': '/app', '/desktop': '/app', '/app/': '/app', '/docs': '/docs/' }
 

@@ -35,7 +35,7 @@ export const appHtml = key => `<!doctype html>
       <button role="tab" data-tab="phone"><i>📱</i><span>Phone</span></button>
       <button role="tab" data-tab="settings"><i>⚙️</i><span>Settings</span></button>
     </div>
-    <div class="me"><span id="net" class="net"></span><span id="who"></span></div>
+    <div class="me"><span id="net" class="net"></span><span id="who"></span><a id="staff-link" class="btn small" href="/admin" hidden>Staff dashboard</a></div>
   </nav>
   <section id="chat" class="panel" data-online>
     <header class="head"><h2>Chat</h2><button id="new-chat" class="btn small">New chat</button></header>
