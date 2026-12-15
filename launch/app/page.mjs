@@ -11,7 +11,7 @@ export const appHtml = key => `<!doctype html>
     <a class="logo" href="/"><span class="mark">O</span>OCADE</a>
     <h1>Welcome to OCADE</h1>
     <p class="muted">Sign in with Google, or get a one-time code by email.</p>
-    <p id="login-offline" class="banner" hidden>You are offline. Connect to the internet to sign in. After a one-time setup, offline chat works anywhere.</p>
+    <p id="login-offline" class="banner" hidden>No internet connection. Connect to sign in. After a one-time setup, offline chat works anywhere.</p>
     <button id="google" class="btn primary wide">Continue with Google</button>
     <div class="or"><span>or</span></div>
     <form id="email-form"><label for="email">Email address</label>
@@ -112,7 +112,7 @@ export const appHtml = key => `<!doctype html>
     <div class="card"><h3>Accounts on this device</h3><ul id="accounts" class="list"></ul>
       <button id="sign-out" class="btn">Sign out</button></div>
   </section>
-  <div id="net-gate" class="gate" hidden><div class="card"><h3>Connect to the internet</h3>
+  <div id="net-gate" class="gate" hidden><div class="card"><h3>No internet connection</h3>
     <p class="muted">This needs the internet. Offline chat keeps working without it.</p>
     <button class="btn primary" data-goto="offline">Open offline chat</button></div></div>
 </div>

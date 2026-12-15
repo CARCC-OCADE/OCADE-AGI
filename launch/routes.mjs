@@ -7,8 +7,8 @@ const APP_CSP =
 const MODEL_PREFIX = 'models/lfm25-vl-450m-q5/'
 const MODEL_FILES = new Set(['LFM2.5-VL-450M-Q5_K_M.gguf', 'mmproj-LFM2.5-VL-450m-Q8_0.gguf'])
 const ENGINE = {
-  'wllama.wasm': 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm',
-  'compat.wasm': 'https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.0.0/wasm/wllama.wasm'
+  'ocade.wasm': 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm',
+  'ocade-compat.wasm': 'https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.0.0/wasm/wllama.wasm'
 }
 const RELEASES = 'https://github.com/CARCC-OCADE/OCADE-AGI/releases/download/companion-latest/'
 const DOWNLOADS = {

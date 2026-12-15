@@ -88,8 +88,8 @@ let wllama = null
 let loading = null
 
 async function load(files, gpu) {
-  const instance = new Wllama({ default: '/offline/engine/wllama.wasm' }, { suppressNativeLog: true })
-  instance.setCompat({ wasm: '/offline/engine/compat.wasm' })
+  const instance = new Wllama({ default: '/offline/engine/ocade.wasm' }, { suppressNativeLog: true })
+  instance.setCompat({ wasm: '/offline/engine/ocade-compat.wasm' })
   const phone = matchMedia('(pointer: coarse)').matches
   await instance.loadModel(files, { n_ctx: phone ? 2048 : 4096, ...(gpu ? {} : { n_gpu_layers: 0 }) })
   return instance
@@ -115,7 +115,7 @@ export function engine() {
     const started = performance.now()
     let choice = localStorage.getItem(ENGINE_KEY)
     if (!choice) {
-      const probe = new Wllama({ default: '/offline/engine/wllama.wasm' })
+      const probe = new Wllama({ default: '/offline/engine/ocade.wasm' })
       choice = 'cpu'
       if (probe.isSupportWebGPU()) {
         try {

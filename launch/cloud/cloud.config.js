@@ -8,6 +8,9 @@ export default defineConfig({
   use: { baseURL: 'https://ocade.in', actionTimeout: 60000, navigationTimeout: 60000, screenshot: 'only-on-failure', trace: 'off' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], browserName: 'chromium' } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'], browserName: 'webkit' } }
+    { name: 'webkit', use: { ...devices['Desktop Safari'], browserName: 'webkit' } },
+    // Phone browsers: Android Chrome's engine with a Pixel profile, iOS Safari's engine with an iPhone profile.
+    { name: 'android', testMatch: 'offline.spec.js', use: { ...devices['Pixel 7'], browserName: 'chromium' } },
+    { name: 'iphone', testMatch: 'offline.spec.js', use: { ...devices['iPhone 15'], browserName: 'webkit' } }
   ]
 })

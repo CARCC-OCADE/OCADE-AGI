@@ -64,7 +64,7 @@ function show(tab) {
 }
 function applyNetwork() {
   document.body.classList.toggle('is-offline', !online())
-  $('#net').textContent = online() ? '' : 'Offline'
+  $('#net').textContent = online() ? '' : 'No internet connection'
   // With no internet only offline chat works, so it comes forward.
   if (!online() && $('#' + current).hasAttribute('data-online')) show('offline')
   else show(current)
@@ -139,7 +139,7 @@ $('#chat-form').onsubmit = async e => {
   } catch (err) {
     wait.parentElement.remove()
     chatLog.pop()
-    say(err.status === 429 ? 'Daily limit reached. Try offline chat, it has no limit.' : 'OCADE could not answer just now.')
+    say(err.status === 429 ? 'Daily limit reached. Try offline chat, it has no limit.' : !online() || err instanceof TypeError ? 'No internet connection. Offline chat still works.' : 'OCADE could not answer just now.')
   }
 }
 const enterSends = (area, form) =>
@@ -172,12 +172,13 @@ async function refreshOffline() {
   $('#offline-setup').hidden = ready
   $('#offline-form').hidden = !ready
   $('#offline-install').disabled = installing || !online() || !session
-  $('#offline-install').textContent = online() ? 'Set up offline mode' : 'Connect to the internet to set up'
+  $('#offline-install').textContent = online() ? 'Set up offline mode' : 'No internet connection'
   return ready
 }
 async function setupOffline() {
   if (installing) return
-  if (!online() || !session) return say('Connect to the internet and sign in to set up offline mode.')
+  if (!online()) return say('No internet connection. Connect once to set up offline mode.')
+  if (!session) return say('Sign in to set up offline mode.')
   installing = true
   show('offline')
   const bar = $('#offline-progress')
@@ -196,7 +197,9 @@ async function setupOffline() {
     const blocked = error.name === 'UnknownError' || /unknown transient reason/i.test(error.message)
     say(blocked
       ? 'Offline setup stopped: this browser window cannot store files on this device. Private windows cannot keep offline mode; open ocade.in in a normal window.'
-      : 'Offline setup stopped: ' + error.message + ' Try again to continue where it stopped.')
+      : !online()
+        ? 'Offline setup stopped: No internet connection. Set it up again when you are back online; it continues where it stopped.'
+        : 'Offline setup stopped: ' + error.message + ' Try again to continue where it stopped.')
   } finally {
     installing = false
     bar.hidden = true
@@ -320,7 +323,7 @@ async function renderSettings() {
   const reason = ready ? '' : await offline.unsupportedReason()
   $('#settings-offline').textContent = ready
     ? 'Installed in this browser and shared by every OCADE account here. Works without internet.'
-    : reason || 'Not installed. Set it up once to chat without internet.'
+    : reason || (online() ? 'Not installed. Set it up once to chat without internet.' : 'No internet connection. Connect once to set up offline mode.')
   $('#settings-install').hidden = ready
   $('#settings-install').disabled = !online() || !session || Boolean(reason)
   $('#settings-remove').hidden = !ready

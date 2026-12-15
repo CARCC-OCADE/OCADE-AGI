@@ -288,14 +288,14 @@ async function fromThisRepo(request: Request): Promise<boolean> {
 }
 
 /**
- * A browser sign-in for the CI accounts (1 to 8), as a one-time magic-link token: the cloud tests sign in
+ * A browser sign-in for the CI accounts (1 to 12), as a one-time magic-link token: the cloud tests sign in
  * through the real /app page, like a person following an email link.
  */
 async function ciSession(request: Request, body: Record<string, unknown>) {
   if (!(await fromThisRepo(request))) return reply(401, { error: "oidc_rejected" });
   // Each parallel runner signs in its own accounts: a new magic link replaces the user's previous one.
   const account = Math.trunc(Number(body.account));
-  if (!(account >= 1 && account <= 8)) return reply(400, { error: "bad_request" });
+  if (!(account >= 1 && account <= 12)) return reply(400, { error: "bad_request" });
   const email = account === 1 ? CI_EMAIL : `ci-runner-${account}@ocade.in`;
   if (!(await db.rpc("ocade_app_user_id", { p_email: email })).data) {
     const { error } = await db.auth.admin.createUser({ email, email_confirm: true });
