@@ -91,8 +91,11 @@ test('app signed out: sign-in screen edge cases', async ({ page, context }, info
   if (await valid('')) note('/app login', 'empty email accepted')
   if (await valid('not-an-email')) note('/app login', 'malformed email accepted')
   // A broken sign-in link must explain itself, not hang.
+  quiet = true // the sign-in service rightly answers 403 to the fake token
   await page.goto('/app?type=magiclink&token_hash=not-a-real-token')
   await expect(page.locator('#login')).toBeVisible({ timeout: 30000 }).catch(() => note('/app bad link', 'sign-in screen did not come back'))
+  await page.waitForLoadState('networkidle')
+  quiet = false
   // Google sign-in starts a real OAuth redirect (stopped before leaving the site).
   quiet = true
   await page.route(/accounts\.google\.com|\/auth\/v1\/authorize/, route => route.abort())
