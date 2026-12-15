@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import worker from './dist/worker.mjs'
 const env = { SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture' }
 const get = (path, config = env) => worker.fetch(new Request('https://ocade.in' + path), config)
-for (const path of ['/', '/admin', '/privacy', '/contact', '/auth/callback']) {
+for (const path of ['/', '/admin', '/privacy', '/terms', '/contact', '/auth/callback']) {
   test(path, async () => {
     const r = await get(path)
     assert.equal(r.status, 200)
@@ -13,7 +13,12 @@ for (const path of ['/', '/admin', '/privacy', '/contact', '/auth/callback']) {
       assert.match(page, /AGI, ASI and AGSI are not yet achieved/)
       assert.doesNotMatch(page, /<form|<input|portal\.js|data-invest|data-login/)
     }
-    assert.doesNotMatch(page, /\bterms\b|data-invest|data-form="invest"/i)
+    assert.doesNotMatch(page, /data-invest|data-form="invest"/i)
+    if (path === '/terms' || path === '/privacy') {
+      assert.match(page, path === '/terms' ? /<h1>Terms of Use<\/h1>/ : /<h1>Privacy Policy<\/h1>/)
+      assert.match(page, /<nav class="toc"/)
+      assert.doesNotMatch(page, /portal\.js/)
+    }
   })
 }
 test('unknown paths return 404 and configuration fails closed', async () => {
@@ -44,7 +49,7 @@ test('www, callbacks, account service and desktop KV', async () => {
     await (await get('/home/desktop/', { ...app, HOSTED_GATEWAY_READY: 'true' })).text(),
     /assets\/index-/
   )
-  for (const path of ['/terms', '/terms/', '/api/investor-interest', '/investor-leads'])
+  for (const path of ['/api/investor-interest', '/investor-leads'])
     assert.equal((await get(path, app)).status, 404)
   for (const [name, size] of [
     ['favicon.png', 32],

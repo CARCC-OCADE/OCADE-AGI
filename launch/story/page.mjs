@@ -151,7 +151,7 @@ const scenes = [
     'continue',
     'OCADE',
     `<footer><button id="continue-btn" class="pill bright">Continue with OCADE ${arrow}</button>
-    <nav aria-label="Legal"><a href="/privacy">Privacy</a></nav><small>© CARCC</small></footer>`
+    <nav aria-label="Legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav><small>© CARCC</small></footer>`
   ]
 ]
 const title = 'OCADE'

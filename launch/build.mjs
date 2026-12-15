@@ -95,6 +95,8 @@ writeFileSync(
   'dist/worker.mjs',
   readFileSync('desktop-data.mjs', 'utf8').replaceAll('export const ', 'const ') +
     '\n' +
+    readFileSync('legal.mjs', 'utf8').replaceAll('export const ', 'const ') +
+    '\n' +
     'const securityText=' +
     JSON.stringify(readFileSync('security.txt', 'utf8')) +
     ';\n' +

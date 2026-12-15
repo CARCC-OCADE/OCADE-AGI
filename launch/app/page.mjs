@@ -24,7 +24,7 @@ export const appHtml = key => `<!doctype html>
     <form id="code-form" hidden><label for="code">6-digit code</label>
       <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" required>
       <button class="btn primary wide">Verify and sign in</button></form>
-    <p class="fine"><a href="/privacy">Privacy</a><span aria-hidden="true">·</span><a href="/docs/">Documentation</a></p>
+    <p class="fine"><a href="/terms">Terms</a><span aria-hidden="true">·</span><a href="/privacy">Privacy</a><span aria-hidden="true">·</span><a href="/docs/">Documentation</a></p>
   </div>
 </main>
 <div id="app" class="shell" hidden>

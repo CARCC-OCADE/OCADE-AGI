@@ -251,7 +251,7 @@ async function routeSite(request, env, url, ctx) {
     url.hostname = 'ocade.in'
     return Response.redirect(url.href, 308)
   }
-  if (/^\/(terms|investor-leads|api\/investor-interest)(\/|$)/i.test(path))
+  if (/^\/(investor-leads|api\/investor-interest)(\/|$)/i.test(path))
     return new Response(null, { status: 404 })
   if (path === '/home' || path === '/home/') return Response.redirect(url.origin + '/', 302)
   // The web app. Google sign-ins started there come back through /auth/callback with this cookie.
@@ -302,6 +302,7 @@ async function routeSite(request, env, url, ctx) {
   }
   if (
     path === '/privacy' ||
+    path === '/terms' ||
     path === '/portal.css' ||
     path.startsWith('/investor-assets/') ||
     ['/favicon.ico', '/favicon.png', '/favicon.svg', '/apple-touch-icon.png'].includes(path)
@@ -341,11 +342,6 @@ async function routeSite(request, env, url, ctx) {
     response.headers.get('content-type')?.includes('text/html')
   ) {
     return new HTMLRewriter()
-      .on('a[href="/terms"]', {
-        element(el) {
-          el.remove()
-        }
-      })
       .on('main div.mt-6.text-muted-foreground', {
         element(el) {
           el.remove()

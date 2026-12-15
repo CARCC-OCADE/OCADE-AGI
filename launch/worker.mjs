@@ -1,12 +1,7 @@
 const login = '<button class="primary" data-login>Sign in with Google</button>'
 const pages = new Map([
-  [
-    '/privacy',
-    `<h1>Privacy</h1><p>CARCC uses Google account details through Supabase to sign you in and manage access. Your browser stores your session until sign-out. We record usage counters and administrative actions to manage capacity and prevent abuse.</p>
-<p>When you use online chat, your recent messages, and the memory and custom instructions you turned on, are processed by Supabase and Google Gemini to produce an answer. Avoid sending sensitive information. Chat history, memory and attached files stay in your browser, under your account, until you delete them. Offline chat runs on your device and sends nothing. OCADE Control tasks are stored with your account so your devices can run them.</p>
-<p>We store contact details, messages and investor enquiries in Supabase for follow-up. Authorised staff may access them. Outgoing replies use Resend. Cloudflare serves this site. These providers may process data outside your country.</p>
-<p>We retain records for operational and legal needs. To request access, correction or deletion, <a href="/contact">contact CARCC</a>.</p>`
-  ],
+  ['/privacy', privacy],
+  ['/terms', terms],
   [
     '/contact',
     '<h1>Contact CARCC</h1><form data-form="contact"><label>Email<input type="email" name="email" required maxlength="254"></label><label>Message<textarea name="message" required maxlength="3000"></textarea></label><button class="primary">Send message</button></form>'
@@ -69,14 +64,15 @@ async function handle(request, env, ctx) {
     if (path === '/portal.js') return serve(client, 'text/javascript')
     if (!pages.has(path)) return serve('Not found', 'text/plain', 404)
     const key = env.SUPABASE_PUBLISHABLE_KEY
-    if (path !== '/privacy' && !/^sb_publishable_[\w-]+$/.test(key ?? ''))
+    const legalPage = path === '/privacy' || path === '/terms'
+    if (!legalPage && !/^sb_publishable_[\w-]+$/.test(key ?? ''))
       return serve('Site configuration required', 'text/plain', 503)
     return serve(
       `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OCADE</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/portal.css">${path === '/privacy' ? '' : '<script type="module" src="/portal.js"></script>'}</head>
-<body data-key="${path === '/privacy' ? '' : key}"><header><a class="brand" href="/">OCADE</a><nav><a href="/app">Chat</a><a href="/docs/">Docs</a><a href="/contact">Contact</a>${path === '/privacy' ? '<a href="/auth">Sign in</a>' : '<button id="account" data-login>Sign in</button>'}</nav></header>
+<title>${{ '/terms': 'Terms of Use · OCADE', '/privacy': 'Privacy Policy · OCADE' }[path] ?? 'OCADE'}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/portal.css">${legalPage ? '' : '<script type="module" src="/portal.js"></script>'}</head>
+<body data-key="${legalPage ? '' : key}"><header><a class="brand" href="/">OCADE</a><nav><a href="/app">Chat</a><a href="/docs/">Docs</a><a href="/contact">Contact</a>${legalPage ? '<a href="/auth">Sign in</a>' : '<button id="account" data-login>Sign in</button>'}</nav></header>
 <main><aside id="announcement"></aside><div id="notice" role="status"></div>${pages.get(path) ?? '<h1>Page not found</h1><a href="/">Return home</a>'}</main>
-<footer><span>CARCC</span><a href="/privacy">Privacy</a><a href="/contact">Contact</a></footer>
+<footer><span>CARCC</span><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a></footer>
 </body></html>`,
       'text/html',
       pages.has(path) ? 200 : 404
