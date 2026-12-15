@@ -113,3 +113,12 @@ Acceptance: 2/12 equal groups complete (16.7%): recoverable backup/local Git bas
 - Superseded main and routine dependency-upgrade CI runs were cancelled to release cloud capacity. Cancelled runs are not counted as passing. Required current-main verification remains pending; no tests or security gates were disabled.
 
 The previous 16.7% publication credit was premature because clean-checkout imports exposed missing runtime files. Acceptance returns to 1/12 complete groups (8.3%) until corrected public distribution is independently verified. No launch approval or final release SHA exists.
+
+## 2026-12-15: ocade.in web app redesign (PR CARCC-OCADE/OCADE-AGI#33)
+
+- Done: `/app` rewrite (shell, sidebar, three per-account histories, message controls, composer, Control, Library, Files, Projects, Memory, Devices, Apps, 23 Settings sections). Evidence: `launch/app/app.spec.js` passes 16/16 locally (desktop and mobile Chromium, mocked Supabase). `npm test` passes 16/16.
+- Done: Worker hardening (staff cookie stripped before proxying, model range capped at one chunk, nosniff, Referrer-Policy, Jarvis renamed to OCADE Control in proxied pages). Covered by `launch/portal.test.mjs`.
+- Done in source, not live: hardening of the `ocade-app` function and migration `20261215090000_ocade_app_hardening.sql`. Both were validated against a disposable Postgres 16. Neither is applied to production yet.
+- Updated: cloud specs in `launch/cloud/`. They run against the live site and can only pass after deployment.
+- Open: landing-page performance, CI fixes, merge, Worker and function deploy, and live verification.
+- Deferred, low severity: hash-pinning the jsDelivr WASM engine, an HttpOnly HMAC staff cookie (needs a new secret), and a CSP for the docs pages.

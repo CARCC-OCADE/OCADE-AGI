@@ -70,9 +70,13 @@ async function serveModelRange(request, env, ctx, name) {
   if (!head) return new Response(null, { status: 404 })
   const size = head.size
   const match = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get('range') || '')
-  const start = match ? Number(match[1]) : 0
-  const end = match && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1
-  if (start > end || start >= size) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } })
+  // One aligned 16 MiB chunk per request, as the downloader asks: whole-file or odd ranges would buffer
+  // hundreds of MB in the Worker and fill the edge cache with one-off entries.
+  const CHUNK = 16 * 2 ** 20
+  const start = match ? Number(match[1]) : -1
+  const end = Math.min(start + CHUNK - 1, size - 1)
+  if (!match || start % CHUNK || start >= size || (match[2] && Number(match[2]) !== end))
+    return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } })
   const headers = {
     'Content-Type': 'application/octet-stream',
     'Cache-Control': 'private, no-store',
@@ -108,6 +112,20 @@ async function serveOffline(request, env, url, ctx) {
     })
   }
   return new Response(null, { status: 404 })
+}
+/**
+ * The account application still names its computer-control page JARVIS; on ocade.in it is OCADE Control.
+ * Only upper-case display text is renamed, so identifiers, storage keys and routes in its code keep working.
+ */
+async function rebrand(path, response) {
+  const type = response.headers.get('content-type') || ''
+  const page = path === '/ocade-jarvis' && type.includes('text/html')
+  const script = path.startsWith('/assets/') && type.includes('javascript')
+  if (!response.ok || !(page || script)) return response
+  const text = (await response.text()).replaceAll('OCADE JARVIS', 'OCADE Control').replace(/\bJARVIS\b/g, 'OCADE Control')
+  const headers = new Headers(response.headers)
+  for (const name of ['content-length', 'etag', 'content-encoding']) headers.delete(name)
+  return new Response(text, { status: response.status, statusText: response.statusText, headers })
 }
 // Production uses the existing account application for identity, callbacks and admin.
 const desktopRoot = '/home/desktop/'
@@ -302,7 +320,12 @@ async function routeSite(request, env, url, ctx) {
     return new Response(null, { status: 404 })
   // The dashboard does not exist for anyone but staff and the owner: everyone else gets a plain 404.
   if (/^\/admin(?:\/|$)/.test(path) && !(await isStaff(request, env))) return new Response(null, { status: 404 })
-  const response = await env.APP.fetch(request)
+  // The staff cookie holds a session token: the account application has no use for it.
+  const cookie = (request.headers.get('cookie') || '').split(/;\s*/).filter(c => c && !c.startsWith('ocade_staff=')).join('; ')
+  const upstream = new Request(request)
+  if (cookie) upstream.headers.set('cookie', cookie)
+  else upstream.headers.delete('cookie')
+  const response = await rebrand(path, await env.APP.fetch(upstream))
   if (!accountPage && response.headers.get('content-type')?.includes('text/html') && path !== '/ocade-jarvis')
     return new Response(null, { status: 404 })
   // The preserved application renders its own auth shell and rehydrates its navigation.

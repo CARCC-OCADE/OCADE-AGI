@@ -34,8 +34,10 @@ float noise(vec2 p) {
 }`
 const uvVertex = `varying vec2 v;
 void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
+// Every scene paints an opaque full-frame plate, so an opaque drawing buffer
+// looks identical and lets the compositor skip blending the canvas.
 function renderer() {
-  const r = new WebGLRenderer({ alpha: true, antialias: false, powerPreference: 'low-power' })
+  const r = new WebGLRenderer({ alpha: false, antialias: false, powerPreference: 'low-power' })
   r.domElement.setAttribute('aria-hidden', 'true')
   return r
 }
@@ -245,6 +247,10 @@ function studio(texture) {
   scene.add(head)
   return scene
 }
+// Frames slower than this on average (about 25 fps) mean the GPU cannot keep
+// up; the canvases then render fewer pixels instead of dropping frames.
+const SLOW_FRAME = 0.04
+const MIN_QUALITY = 0.5
 export async function render(art, room, pointer) {
   const mobile = matchMedia('(max-width: 800px)').matches
   const sky = renderer(),
@@ -271,14 +277,21 @@ export async function render(art, room, pointer) {
   )
   mist.position.set(W / 2, -H / 2, 0)
   background.add(mist, particles(uniforms, mobile ? 340 : 1060, true))
-  document.querySelector('.sky').append(sky.domElement)
-  const loader = new TextureLoader()
+  // Same-origin images load without CORS so the request matches the one the
+  // stylesheet already made instead of downloading the image a second time.
+  const loader = new TextureLoader().setCrossOrigin(undefined)
   async function texture(name) {
     const t = await loader.loadAsync('/investor-assets/' + name + '.webp')
+    // Decode off the main thread, then upload once, before the first frame needs it.
+    await t.image.decode?.().catch(() => {})
     t.colorSpace = SRGBColorSpace
+    stage.initTexture(t)
     return t
   }
   const hero = buildHero(await texture('world'), uniforms, mobile)
+  // Compile every program in parallel where the driver allows it, so the first
+  // frames do not stall the main thread on shader linking.
+  await Promise.all([sky.compileAsync(background, camera), stage.compileAsync(hero.scene, camera)])
   let night,
     current,
     last = 0
@@ -286,46 +299,72 @@ export async function render(art, room, pointer) {
     entries => {
       if (entries[0].isIntersecting) {
         observer.disconnect()
-        texture('studio').then(t => {
-          night = studio(t)
+        texture('studio').then(async t => {
+          const scene = studio(t)
+          await stage.compileAsync(scene, camera)
+          night = scene
         })
       }
     },
     { rootMargin: '100%' }
   )
   observer.observe(room)
+  let quality = 1
   function resize() {
-    sky.setSize(Math.min(innerWidth, 1100), Math.min(innerHeight, 850), false)
+    sky.setSize(Math.round(Math.min(innerWidth, 1100) * quality), Math.round(Math.min(innerHeight, 850) * quality), false)
     current = null
+    last = 0
   }
   addEventListener('resize', resize)
   resize()
+  // Rolling mean of the frame interval while a canvas is drawing.
+  let previous = 0,
+    mean = 1 / 60,
+    samples = 0
+  function adapt(time) {
+    const step = time - previous
+    previous = time
+    // Ignore pauses (hidden tab, idle sky) so only sustained slowness counts.
+    if (step <= 0 || step > 0.25) return
+    mean += (step - mean) * 0.05
+    if (++samples < 90 || mean < SLOW_FRAME || quality <= MIN_QUALITY) return
+    quality = Math.max(MIN_QUALITY, quality * 0.8)
+    samples = 0
+    mean = 1 / 60
+    resize()
+  }
   function fallback() {
     for (const node of [room, art]) node.classList.remove('live')
     stage.domElement.remove()
   }
   stage.domElement.addEventListener('webglcontextlost', fallback)
   let yaw = 0
+  // Runs first in the ticker, before scroll and tween writes, so the layout
+  // reads below never force a synchronous reflow.
   return time => {
     if (document.hidden || stage.getContext().isContextLost()) return
     const rect = art.getBoundingClientRect()
-    const target =
-      rect.bottom > 0
-        ? art
-        : night && room.getBoundingClientRect().top < innerHeight && room.getBoundingClientRect().bottom > 0
-          ? room
-          : null
+    let target = rect.bottom > 0 ? art : null
+    if (!target && night) {
+      const box = room.getBoundingClientRect()
+      if (box.top < innerHeight && box.bottom > 0) target = room
+    }
     uniforms.time.value = time
     if (!target || rect.bottom < innerHeight) {
       if (time - last > 1 / 30) {
         sky.render(background, camera)
+        // An opaque canvas is black until drawn, so it joins the page only
+        // once it holds a frame.
+        if (!sky.domElement.isConnected) document.querySelector('.sky').append(sky.domElement)
         last = time
       }
     }
     if (!target) return
+    adapt(time)
     if (current !== target) {
       fallback()
-      const w = Math.min(1672, Math.round(target.clientWidth * Math.min(devicePixelRatio, mobile ? 1.15 : 1.4)))
+      const ratio = Math.min(devicePixelRatio, mobile ? 1.15 : 1.4) * quality
+      const w = Math.min(1672, Math.round(target.clientWidth * ratio))
       stage.setSize(w, Math.round((w * H) / W), false)
       target.prepend(stage.domElement)
       target.classList.add('live')

@@ -128,26 +128,53 @@ test('app signed out: sign-in screen edge cases', async ({ page, context }, info
   // Offline, the sign-in screen says there is no internet.
   await page.goto('/app')
   await context.setOffline(true)
-  await expect(page.locator('#login-offline')).toContainText('No internet connection', { timeout: 10000 }).catch(() => note('/app login offline', 'no "No internet connection" banner'))
+  await expect(page.locator('#login-offline')).toContainText("You're offline", { timeout: 10000 }).catch(() => note('/app login offline', 'no "You\'re offline" banner'))
   await context.setOffline(false)
 })
 
-test('app signed in: every tab and its edge cases', async ({ page, context }, info) => {
+// A sign-in link is honoured only in the browser that asked for it within the hour (app.js start()); this
+// runner is the one that asked, through ci-session, so it marks the request the way the email form does.
+async function signIn(page, account) {
+  const link = await signInLink(account)
+  await page.goto('/app')
+  await page.evaluate(() => localStorage.setItem('ocade.pendingOtp', String(Date.now())))
+  await page.goto(link)
+}
+
+// The sidebar, which on a narrow screen is a drawer behind 'Open sidebar'.
+async function sidebar(page) {
+  const open = page.getByRole('button', { name: 'Open sidebar' })
+  if (await open.isVisible()) await open.click()
+}
+async function go(page, name) {
+  await sidebar(page)
+  await page.locator(`[data-nav=${name}]`).click()
+  await expect(page).toHaveURL(new RegExp(`#/${name}`))
+}
+const VIEWS = ['online', 'offline', 'control', 'library', 'files', 'projects', 'memory', 'devices', 'apps', 'settings']
+const CHAT_VIEWS = ['online', 'offline', 'control']
+
+test('app signed in: every page and its edge cases', async ({ page, context }, info) => {
   await watch(page, info.project.name + ' signed-in')
   page.on('dialog', d => d.dismiss())
-  await page.goto(await signInLink(ACCOUNT))
+  await signIn(page, ACCOUNT)
   await expect(page.locator('#app')).toBeVisible({ timeout: 60000 })
-  if (await page.locator('#setup-dialog').isVisible({ timeout: 10000 }).catch(() => false)) await page.locator('#setup-dialog').getByText('Not now').click()
+  if (await page.locator('#setup-dialog').isVisible({ timeout: 10000 }).catch(() => false))
+    await page.locator('#setup-dialog').getByRole('button', { name: 'Not now' }).click()
 
-  for (const tab of await page.locator('[data-tab]').evaluateAll(l => l.filter(t => !t.hidden).map(t => t.dataset.tab))) {
-    await page.locator(`[data-tab=${tab}]`).click()
-    if (!(await page.locator('#' + tab).isVisible())) note('tab ' + tab, 'panel not shown')
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-    if (overflow > 2) note('tab ' + tab, `${overflow}px wider than the screen`)
+  const visitAll = async label => {
+    for (const view of VIEWS) {
+      await go(page, view)
+      const panel = CHAT_VIEWS.includes(view) ? '#chat-view' : '#page'
+      if (!(await page.locator(panel).isVisible())) note(label + ' ' + view, 'page not shown')
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      if (overflow > 2) note(label + ' ' + view, `${overflow}px wider than the screen`)
+    }
   }
+  await visitAll('page')
 
   // Chat: an empty message sends nothing; Shift+Enter is a new line; the length cap holds.
-  await page.locator('[data-tab=chat]').click()
+  await go(page, 'online')
   await page.locator('#prompt').fill('   ')
   await page.locator('#prompt').press('Enter')
   if (await page.locator('#messages .msg').count()) note('chat', 'blank message was sent')
@@ -161,44 +188,47 @@ test('app signed in: every tab and its edge cases', async ({ page, context }, in
   // AI evaluation: a plain question gets the right answer; markup in a message stays text (no XSS).
   await page.locator('#prompt').fill('<img src=x onerror="window.__xss=1"> What is 17 + 25? Reply with only the number.')
   await page.locator('#prompt').press('Enter')
-  await expect(page.locator('#messages .msg.assistant:not(.pending)').first()).toContainText('42', { timeout: 90000 }).catch(() => note('chat', 'no correct answer to 17 + 25'))
+  await expect(page.locator('#messages .msg.assistant .body').first()).toContainText('42', { timeout: 90000 }).catch(() => note('chat', 'no correct answer to 17 + 25'))
   if (await page.evaluate(() => window.__xss)) note('chat', 'message markup was executed (XSS)')
-  if (!(await page.locator('#messages .msg.user').first().textContent()).includes('<img')) note('chat', 'message markup not shown as text')
-  // Chaos: when the service fails or the network drops mid-question, the user is told and keeps the question.
+  if (!(await page.locator('#messages .msg.user .body').first().textContent()).includes('<img')) note('chat', 'message markup not shown as text')
+  // Chaos: when the service fails or the network drops mid-question, the answer says so in the thread with a
+  // Retry, and the question stays in the thread.
   quiet = true // the failures below are made on purpose
   for (const [label, fail] of [['server error', r => r.fulfill({ status: 500, body: '{}' })], ['dropped connection', r => r.abort('connectionreset')]]) {
     await page.route(/functions\/v1\/ocade-app\/chat/, fail)
-    await page.locator('#notice').evaluate(n => (n.textContent = ''))
     await page.locator('#prompt').fill('chaos ' + label)
     await page.locator('#prompt').press('Enter')
-    await expect(page.locator('#messages .msg.pending')).toHaveCount(0, { timeout: 30000 }).catch(() => note('chat ' + label, '"Thinking…" left on screen'))
-    await expect(page.locator('#notice')).not.toBeEmpty({ timeout: 5000 }).catch(() => note('chat ' + label, 'no message shown'))
-    await expect(page.locator('#prompt')).toHaveValue('chaos ' + label, { timeout: 5000 }).catch(() => note('chat ' + label, 'the question was lost'))
+    await expect(page.locator('#messages .typing')).toHaveCount(0, { timeout: 30000 }).catch(() => note('chat ' + label, '"OCADE is writing" left on screen'))
+    const failed = page.locator('#messages .msg.assistant').last()
+    await expect(failed).toHaveClass(/error/, { timeout: 5000 }).catch(() => note('chat ' + label, 'no error shown in the thread'))
+    await expect(failed.locator('.body')).not.toBeEmpty({ timeout: 5000 }).catch(() => note('chat ' + label, 'the error does not say what happened'))
+    await expect(failed.getByRole('button', { name: /^Retry/ })).toHaveCount(1, { timeout: 5000 }).catch(() => note('chat ' + label, 'no Retry button'))
+    await expect(page.locator('#messages .msg.user').last()).toContainText('chaos ' + label, { timeout: 5000 }).catch(() => note('chat ' + label, 'the question was lost'))
     await page.unroute(/functions\/v1\/ocade-app\/chat/)
-    await page.locator('#prompt').fill('')
   }
   quiet = false
 
-  // The menu matches the device: a phone gets Remote PC and Phone control, a computer gets PC control.
+  // The layout matches the device: one menu for every device, a drawer on a narrow screen.
   const phone = info.project.name.includes('phone')
-  const menu = await page.locator('[data-tab]').evaluateAll(l => l.filter(t => !t.hidden).map(t => t.dataset.tab))
-  const want = phone ? ['chat', 'offline', 'remote', 'phone', 'settings'] : ['chat', 'offline', 'computers', 'tasks', 'settings']
-  if (menu.join() !== want.join()) note('menu', `shows ${menu.join(', ')}, expected ${want.join(', ')}`)
+  const kind = await page.locator('body').getAttribute('data-device')
+  if (kind !== (phone ? 'phone' : 'pc')) note('layout', `body[data-device] is ${kind}, expected ${phone ? 'phone' : 'pc'}`)
+  const menu = await page.locator('[data-nav]').evaluateAll(l => l.map(a => a.dataset.nav))
+  for (const view of VIEWS) if (!menu.includes(view)) note('menu', `no ${view} in the sidebar`)
+  if (phone !== (await page.getByRole('button', { name: 'Open sidebar' }).isVisible())) note('layout', phone ? 'no Open sidebar button on a phone' : 'sidebar hidden on a computer')
 
-  // Pairing: a code opens and closes with Escape (on a phone, from Remote PC's setup).
-  await page.locator(`[data-tab=${phone ? 'remote' : 'computers'}]`).click()
-  if (phone) await page.locator('#remote summary').click()
-  await page.locator(`#${phone ? 'remote' : 'computers'} [data-pair]`).click()
+  // Pairing: a code opens and closes with Escape.
+  await go(page, 'devices')
+  await page.locator('#page').getByRole('button', { name: 'Pair a device' }).click()
   await expect(page.locator('#pair-code')).toHaveText(/^\s*\w{6,}\s*$/, { timeout: 15000 }).catch(() => note('pairing', 'no pairing code shown'))
   await page.keyboard.press('Escape')
   if (await page.locator('#pair-dialog').isVisible()) note('pairing', 'pairing dialog does not close with Escape')
-  // Every task form needs a device before it can send.
+  // OCADE Control needs a device before it can send.
   await page.waitForTimeout(5000) // the device list refreshes every 4 s
-  for (const tab of menu.filter(t => ['tasks', 'remote', 'phone'].includes(t))) {
-    await page.locator(`[data-tab=${tab}]`).click()
-    const devices = await page.locator(`#${tab} .task-form select option`).count()
-    if (!devices && (await page.locator(`#${tab} .task-form button`).isEnabled())) note(tab, 'Send enabled with no device')
-  }
+  await go(page, 'control')
+  await page.locator('#prompt').fill('audit task')
+  const usable = await page.locator('#device option:not([value=""])').count()
+  if (!usable && (await page.locator('#send').isEnabled())) note('control', 'Send enabled with no device')
+  await page.locator('#prompt').fill('')
 
   // AppSec / pentest: a normal account cannot use staff functions or act for another user.
   quiet = true // refusals are the expected answer
@@ -220,37 +250,42 @@ test('app signed in: every tab and its edge cases', async ({ page, context }, in
   quiet = false
   for (const [what, status] of Object.entries(denied)) if (status < 400) note('pentest', `${what} was allowed (HTTP ${status})`)
 
-  // Settings: the view choice survives a reload; back and forward keep the app working.
-  await page.locator('[data-tab=settings]').click()
-  await page.locator('[name=view][value=phone]').click({ noWaitAfter: true })
-  await expect(page.locator('body')).toHaveAttribute('data-device', 'phone', { timeout: 30000 }).catch(() => note('settings', 'phone view not applied'))
+  // Settings: the layout choice survives a reload; back and forward keep the app working.
+  await page.goto('/app#/settings/general')
+  await page.locator('#g-view').selectOption('phone')
+  await expect(page.locator('body')).toHaveAttribute('data-device', 'phone', { timeout: 30000 }).catch(() => note('settings', 'phone layout not applied'))
   await page.reload()
-  if ((await page.locator('body').getAttribute('data-device')) !== 'phone') note('settings', 'phone view lost after reload')
-  for (const tab of await page.locator('[data-tab]').evaluateAll(l => l.filter(t => !t.hidden).map(t => t.dataset.tab))) {
-    await page.locator(`[data-tab=${tab}]`).click()
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-    if (overflow > 2) note('phone tab ' + tab, `${overflow}px wider than the screen`)
-  }
-  await page.locator('[data-tab=settings]').click()
-  await page.locator('[name=view][value=auto]').click({ noWaitAfter: true })
+  if ((await page.locator('body').getAttribute('data-device')) !== 'phone') note('settings', 'phone layout lost after reload')
+  await expect(page.locator('#app')).toBeVisible({ timeout: 30000 })
+  await visitAll('phone layout')
+  await page.goto('/app#/settings/general')
+  await page.locator('#g-view').selectOption('auto')
   await page.waitForLoadState('load')
   await page.goto('/privacy')
   await page.goBack()
   await expect(page.locator('#app')).toBeVisible({ timeout: 30000 }).catch(() => note('back button', 'app did not come back'))
 
-  // Offline while signed in: internet tabs say so, offline chat stays reachable.
+  // Offline while signed in: internet views say so, offline chat stays reachable.
   await context.setOffline(true)
-  for (const tab of await page.locator('[data-tab]').evaluateAll(l => l.filter(t => !t.hidden && document.getElementById(t.dataset.tab).hasAttribute('data-online')).map(t => t.dataset.tab))) {
-    await page.locator(`[data-tab=${tab}]`).click()
-    if (!(await page.locator('#net-gate').isVisible()) || !(await page.locator('#net-gate').textContent()).includes('No internet connection')) note('offline ' + tab, 'no "No internet connection" message')
+  await expect(page.locator('#net')).toHaveText('Offline', { timeout: 10000 }).catch(() => note('offline', 'the sidebar does not say Offline'))
+  for (const view of ['online', 'control']) {
+    await go(page, view)
+    if (!(await page.locator('#net-gate').isVisible()) || !(await page.locator('#net-gate').textContent()).includes("You're offline")) note('offline ' + view, `no "You're offline" message`)
   }
-  await page.locator('[data-tab=settings]').click()
-  if (await page.locator('#settings-install').isVisible())
-    await expect(page.locator('#settings-offline')).toContainText('No internet connection', { timeout: 10000 })
-      .catch(() => note('offline settings', 'offline setup does not say "No internet connection"'))
+  await page.locator('#net-gate a[href="#/offline"]').click()
+  if (!(await page.locator('#chat-view').isVisible()) || (await page.locator('#net-gate').isVisible())) note('offline', 'offline chat not reachable from the offline message')
+  if (await page.locator('#offline-setup').isVisible())
+    await expect(page.locator('#offline-install')).toContainText('Connect to the internet', { timeout: 10000 })
+      .catch(() => note('offline chat', 'offline setup does not say it needs the internet'))
+  await page.goto('/app#/settings/offline')
+  const install = page.locator('#page').getByRole('button', { name: 'Download', exact: true })
+  if ((await install.isVisible()) && (await install.isEnabled())) note('offline settings', 'Download offered with no internet')
   await context.setOffline(false)
 
-  await page.locator('#sign-out').click()
+  await sidebar(page)
+  await page.locator('#profile').click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await page.locator('#ask-dialog').getByRole('button', { name: 'Sign out and remove data' }).click()
   await expect(page).toHaveURL(/ocade\.in\/$/, { timeout: 30000 }).catch(() => note('sign out', 'did not return to the home page'))
 })
 

@@ -1,0 +1,53 @@
+// Test double for Supabase, used by app.spec.js: a signed-in session, two paired devices, a task queue and a
+// chat endpoint that answers in Markdown. Nothing leaves the browser under test.
+export const USER = { id: '00000000-0000-4000-8000-000000000001', email: 'tester@example.com', aud: 'authenticated', role: 'authenticated' }
+const SESSION_KEY = 'sb-sazhgaisyhkdbrooycdv-auth-token'
+
+export async function mockBackend(page, { answer = 'Here is **bold**, a list:\n\n- one\n- two\n\n```js\nconsole.log(1)\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |' } = {}) {
+  const tasks = []
+  const now = new Date().toISOString()
+  const devices = [
+    { id: 'pc-1', name: 'Studio PC', platform: 'windows', last_seen: now, created_at: now },
+    { id: 'ph-1', name: 'Pixel', platform: 'android', last_seen: null, created_at: now }
+  ]
+  const calls = { chat: [] }
+  await page.addInitScript(([key, user]) => {
+    if (localStorage.getItem(key)) return
+    const exp = Math.floor(Date.now() / 1000) + 3600 * 24
+    localStorage.setItem(key, JSON.stringify({ access_token: 'test-token', refresh_token: 'r', token_type: 'bearer', expires_in: 86400, expires_at: exp, user }))
+    sessionStorage.setItem('ocade.setupAsked', '1')
+  }, [SESSION_KEY, USER])
+  await page.route('https://sazhgaisyhkdbrooycdv.supabase.co/**', async route => {
+    const url = new URL(route.request().url())
+    const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body), headers: { 'access-control-allow-origin': '*' } })
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
+    const p = url.pathname
+    if (p.endsWith('/auth/v1/user')) return json(USER)
+    if (p.endsWith('/functions/v1/ocade-app/chat')) {
+      calls.chat.push(JSON.parse(route.request().postData()))
+      await new Promise(r => setTimeout(r, 300))
+      return json({ text: answer })
+    }
+    if (p.endsWith('/rpc/ocade_my_staff')) return json([])
+    if (p.endsWith('/rpc/ocade_app_pairing_code')) return json('AB12CD34')
+    if (p.endsWith('/rpc/ocade_app_cancel_task')) {
+      const t = tasks.find(x => x.id === JSON.parse(route.request().postData()).p_task)
+      if (t) t.status = 'cancelled'
+      return json(null)
+    }
+    if (p.endsWith('/rest/v1/ocade_app_devices')) return json(route.request().method() === 'DELETE' ? null : devices)
+    if (p.endsWith('/rest/v1/ocade_app_usage')) return json({ calls: 12 })
+    if (p.endsWith('/rest/v1/ocade_app_tasks')) {
+      if (route.request().method() === 'POST') {
+        const body = JSON.parse(route.request().postData())
+        const t = { id: 'task-' + (tasks.length + 1), goal: body.goal, device_id: body.device_id, status: 'running', created_at: now,
+          log: [{ action: 'launch_app', ok: true, output: 'Opened Excel' }], result: null }
+        tasks.unshift(t)
+        return json(t, 201)
+      }
+      return json(tasks)
+    }
+    return json({})
+  })
+  return { tasks, devices, calls }
+}

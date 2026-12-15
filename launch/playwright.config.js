@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test'
 export default defineConfig({
-  testDir: 'story',
+  testDir: '.',
+  testMatch: ['story/*.spec.js', 'app/*.spec.js'],
   timeout: 120000,
   workers: 1,
   webServer: process.env.PRODUCTION

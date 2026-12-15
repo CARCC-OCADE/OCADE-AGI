@@ -26,6 +26,9 @@ export function start(sections) {
   gsap.registerPlugin(ScrollTrigger)
   const lenis = new Lenis({ anchors: true, lerp: 0.11 })
   lenis.on('scroll', ScrollTrigger.update)
+  // Lenis drives the scroll from gsap's clock; lag smoothing would rewrite that
+  // clock after a slow frame and make the page lurch.
+  gsap.ticker.lagSmoothing(0)
   const hero = sections[0],
     art = hero.querySelector('.art')
   const symbols = [...hero.querySelectorAll('i')]
@@ -45,25 +48,40 @@ export function start(sections) {
     },
     { passive: true }
   )
+  // Layout values are cached from observers: reading them inside the ticker,
+  // after Lenis and ScrollTrigger have written styles, forces a reflow per frame.
+  let width = art.clientWidth,
+    height = art.clientHeight,
+    heroVisible = true
+  new ResizeObserver(() => {
+    width = art.clientWidth
+    height = art.clientHeight
+  }).observe(art)
+  new IntersectionObserver(entries => (heroVisible = entries.at(-1).isIntersecting)).observe(hero)
+  const shown = []
+  function orbit(time) {
+    symbols.forEach((symbol, i) => {
+      const a = (i * Math.PI) / 6 + time * 0.18
+      symbol.style.transform =
+        'translate3d(' +
+        Math.cos(a) * width * 0.19 +
+        'px,' +
+        Math.sin(a) * height * 0.04 +
+        'px,' +
+        Math.sin(a) * 32 +
+        'px)'
+      const opacity = Math.sin(a) < 0 && Math.abs(Math.cos(a)) < 0.68 ? 0 : 0.62
+      if (shown[i] !== opacity) symbol.style.opacity = shown[i] = opacity
+    })
+  }
+  for (const symbol of symbols) {
+    symbol.style.left = '50%'
+    symbol.style.top = '50%'
+  }
+  orbit(gsap.ticker.time)
   gsap.ticker.add(time => {
     lenis.raf(time * 1000)
-    const width = art.clientWidth,
-      height = art.clientHeight
-    if (scrollY < hero.offsetHeight)
-      symbols.forEach((symbol, i) => {
-        const a = (i * Math.PI) / 6 + time * 0.18
-        symbol.style.transform =
-          'translate3d(' +
-          Math.cos(a) * width * 0.19 +
-          'px,' +
-          Math.sin(a) * height * 0.04 +
-          'px,' +
-          Math.sin(a) * 32 +
-          'px)'
-        symbol.style.left = '50%'
-        symbol.style.top = '50%'
-        symbol.style.opacity = Math.sin(a) < 0 && Math.abs(Math.cos(a)) < 0.68 ? 0 : 0.62
-      })
+    if (heroVisible) orbit(time)
   })
   gsap.from(split(hero.querySelector('h1'), true), {
     opacity: 0.78,
@@ -106,7 +124,8 @@ export function start(sections) {
         })
       })
     switch (section.id) {
-      case 'origin':
+      case 'origin': {
+        const marks = q('.glyphs,.etch')
         ScrollTrigger.create({
           trigger: section,
           start: 'top top',
@@ -114,11 +133,12 @@ export function start(sections) {
           onUpdate: t => {
             const p = t.progress
             art.dataset.dissolve = p
-            gsap.set(q('.glyphs,.etch'), { opacity: 1 - p })
+            gsap.set(marks, { opacity: 1 - p })
             art.style.opacity = art.classList.contains('live') ? 1 : 1 - 0.85 * p
           }
         })
         break
+      }
       case 'problem':
         enter('li', i => ({
           rotationZ: ((i % 4) - 1.5) * 12,
@@ -207,7 +227,8 @@ export function start(sections) {
     context.getExtension('WEBGL_lose_context')?.loseContext()
     const { render } = await import('/investor-assets/space.js')
     const scene = await render(art, document.querySelector('.room'), pointer)
-    gsap.ticker.add(scene)
+    // Prioritised: the scene reads layout before this frame's style writes.
+    gsap.ticker.add(scene, false, true)
   }
   if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1600 })
   else setTimeout(load, 850)

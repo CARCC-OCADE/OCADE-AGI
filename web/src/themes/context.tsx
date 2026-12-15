@@ -211,6 +211,7 @@ function assetVars(assets: ThemeAssets | undefined): Record<string, string> {
       return trimmed;
     }
     // Bare path / http(s) URL / data: URL → wrap in url().
+    // eslint-disable-next-line no-control-regex -- control characters are exactly what a CSS string must escape
     const escaped = trimmed.replace(/[\\"\u0000-\u001f\u007f]/g, (ch) => `\\${ch.charCodeAt(0).toString(16)} `);
     return `url("${escaped}")`;
   };

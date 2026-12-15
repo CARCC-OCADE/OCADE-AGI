@@ -58,7 +58,7 @@ export async function unsupportedReason() {
 }
 
 /** Downloads (or resumes) the model into OPFS. `token` is the signed-in user's access token. */
-export async function install(token, onProgress) {
+export async function install(token, onProgress, signal) {
   const reason = await unsupportedReason()
   if (reason) throw new Error(reason)
   await navigator.storage.persist?.()
@@ -77,6 +77,11 @@ export async function install(token, onProgress) {
       worker.terminate()
       reject(new Error(e.message || 'download worker failed'))
     }
+    // Cancelling stops the worker; the ranges already written stay, so the next attempt resumes.
+    signal?.addEventListener('abort', () => {
+      worker.terminate()
+      reject(new DOMException('Download cancelled', 'AbortError'))
+    })
     worker.postMessage({ files: info.files, base: '/offline/model', token, dirName: MODEL })
   })
   metrics.downloadMs = Math.round(performance.now() - started)

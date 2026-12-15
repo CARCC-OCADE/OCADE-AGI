@@ -124,7 +124,7 @@ import { useConnectionsRegistry } from './use-connections-registry'
 import { useDefaultProfilePreference } from './use-default-profile-preference'
 import { useLauncherTransitions } from './use-launcher-transitions'
 import { createWakeRecovery, type ReconnectAttemptSource, type WakeSignalSource } from './wake-recovery'
-import { type BootStage, decideBootRetry, mintBootGatewayWsUrl } from './webapp-boot-mint-retry'
+import { bootFailureMessage, type BootStage, decideBootRetry, mintBootGatewayWsUrl } from './webapp-boot-mint-retry'
 
 // After the reconnect loop has been failing for this long, raise a NON-blocking
 // warning toast. Full-screen BootFailureOverlay used to lock the user out of
@@ -1800,7 +1800,7 @@ export function useGatewayBoot({
         void warnIfTerminalBackendUnavailable()
       } catch (err) {
         if (!cancelled) {
-          const message = err instanceof Error ? err.message : String(err)
+          const message = bootFailureMessage(err, stage, bootConnection, bootAbort.signal)
 
           // Main's classification (#82679) still decides every failure it can
           // see. The one it cannot see is the renderer-owned WebSocket dial:

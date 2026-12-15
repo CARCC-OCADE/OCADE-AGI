@@ -3,7 +3,7 @@ const pages = new Map([
   [
     '/privacy',
     `<h1>Privacy</h1><p>CARCC uses Google account details through Supabase to sign you in and manage access. Your browser stores your session until sign-out. We record usage counters and administrative actions to manage capacity and prevent abuse.</p>
-<p>When you consent to online chat, recent messages are processed by Supabase and Google Gemini. Avoid sending sensitive information. The chat page keeps the transcript in memory until you leave or reload.</p>
+<p>When you use online chat, your recent messages, and the memory and custom instructions you turned on, are processed by Supabase and Google Gemini to produce an answer. Avoid sending sensitive information. Chat history, memory and attached files stay in your browser, under your account, until you delete them. Offline chat runs on your device and sends nothing. OCADE Control tasks are stored with your account so your devices can run them.</p>
 <p>We store contact details, messages and investor enquiries in Supabase for follow-up. Authorised staff may access them. Outgoing replies use Resend. Cloudflare serves this site. These providers may process data outside your country.</p>
 <p>We retain records for operational and legal needs. To request access, correction or deletion, <a href="/contact">contact CARCC</a>.</p>`
   ],
@@ -20,6 +20,8 @@ function harden(response) {
   if (response.status === 101) return response
   const hardened = new Response(response.body, response)
   hardened.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+  hardened.headers.set('X-Content-Type-Options', 'nosniff')
+  if (!hardened.headers.has('Referrer-Policy')) hardened.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
   if (!(hardened.headers.get('Content-Security-Policy') || '').includes('frame-ancestors')) hardened.headers.set('X-Frame-Options', 'DENY')
   return hardened
 }

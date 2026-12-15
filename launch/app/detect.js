@@ -27,8 +27,3 @@ export function setViewOverride(value) {
 
 export const MOBILE_PLATFORMS = new Set(['android', 'ios'])
 
-/** The features each kind of device shows; tabs not listed are hidden. */
-export const MENUS = {
-  phone: ['chat', 'offline', 'remote', 'phone', 'settings'],
-  pc: ['chat', 'offline', 'computers', 'tasks', 'settings']
-}

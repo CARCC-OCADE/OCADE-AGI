@@ -165,9 +165,10 @@ export const html = `<!doctype html><html lang="en"><head>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-<link rel="preload" as="font" href="/investor-assets/dirt.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="/investor-assets/world.webp" fetchpriority="high">
-<link rel="stylesheet" href="/investor-assets/page.css"><script type="module" src="/investor-assets/page.js"></script></head>
+<link rel="preload" as="font" href="/investor-assets/dirt.woff2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/investor-assets/page.css"><script type="module" src="/investor-assets/page.js"></script>
+<noscript><style>.room{background-image:url(/investor-assets/studio.webp)}</style></noscript></head>
 <body><a class="skip" href="#invest">Skip to investment contact</a><div class="sky" aria-hidden="true"></div>
 <header><a href="#origin" class="name">OCADE <span>/</span> CARCC</a>
 <nav aria-label="Chapters"><a href="#research">Research</a><a href="#roadmap">Roadmap</a><a href="#round">Team</a></nav>
