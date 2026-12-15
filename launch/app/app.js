@@ -53,8 +53,18 @@ function applyPrefs() {
   root.toggleAttribute('data-contrast', p.contrast)
   root.toggleAttribute('data-underline', p.underlineLinks)
   $('#app').classList.toggle('collapsed', !p.sidebar)
+  const dark = p.theme === 'dark' || (p.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+  const toggle = $('#theme-toggle')
+  toggle.replaceChildren(icon(dark ? 'sun' : 'moon', 18))
+  toggle.ariaLabel = dark ? 'Light mode' : 'Dark mode'
 }
 applyPrefs()
+$('#theme-toggle').onclick = () => {
+  const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches)
+  setPref('theme', dark ? 'light' : 'dark')
+  applyPrefs()
+}
+const ready = () => $('#boot').classList.add('done')
 
 // ---------- feedback ----------
 let noticeTimer
@@ -96,7 +106,8 @@ function openMenu(anchor, items) {
       item === '-' ? el('hr') : item.label && !item.run && !item.href ? el('div', { className: 'label', textContent: item.label })
         : el(item.href ? 'a' : 'button', { type: item.href ? undefined : 'button', role: 'menuitem', className: item.danger ? 'danger' : '', href: item.href || undefined,
           disabled: Boolean(item.disabled), title: item.hint || '', tabIndex: -1,
-          onclick: () => { closeMenu(); item.run?.() } }, item.icon ? icon(item.icon, 16) : '', item.text))
+          onclick: () => { closeMenu(); item.run?.() } }, item.icon ? icon(item.icon, 16) : '',
+          item.sub ? el('span', { className: 'menu-two' }, el('span', { textContent: item.text }), el('small', { textContent: item.sub })) : item.text))
   )
   menu.hidden = false
   const box = anchor.getBoundingClientRect()
@@ -181,6 +192,7 @@ ctx.forget = forget
 
 // ---------- sign-in ----------
 function showLogin() {
+  ready()
   $('#app').hidden = true
   $('#login').hidden = false
   $('#login-offline').hidden = navigator.onLine
@@ -569,6 +581,11 @@ function preface(mode) {
   }
   if (s.replyLanguage !== 'auto') parts.push('Reply in ' + s.replyLanguage + '.')
   if (mem.enabled && mem[mode] && mem.items.length) parts.push('Things to remember about me:\n' + mem.items.map(i => '- ' + i.text).join('\n'))
+  // Chat memory: the topics of recent chats in this mode, so OCADE can pick up earlier threads.
+  if (mem.enabled && mem.history !== false && mode !== 'control') {
+    const recent = state.store.list(mode).filter(c => c.id !== state.conv?.id).slice(0, 8).map(c => c.title)
+    if (recent.length) parts.push('My recent chats: ' + recent.join('; '))
+  }
   return parts.length ? `[Context from my OCADE settings — use it when relevant, do not repeat it.]\n${parts.join('\n')}\n\n` : ''
 }
 const withFiles = m => (m.context ? m.text + '\n\n' + m.context : m.text)
@@ -599,6 +616,7 @@ async function send(text) {
   state.store.touch(conv.id)
   state.attachments = []
   $('#prompt').value = ''
+  clearTimeout(draftTimer)
   state.store.setDraft(draftKey(), '')
   autosize()
   renderAttachments()
@@ -625,7 +643,8 @@ async function reply(conv, cont) {
   if (cont) turns.push({ role: 'user', text: 'Continue exactly where your last answer stopped. Do not repeat anything.' })
   try {
     if (conv.mode === 'online') {
-      const { text } = await api('chat', { messages: turns.slice(-30) }, controller.signal)
+      const { text, activity } = await api('chat', { messages: turns.slice(-30), model: prefs().model, memory: state.store.memory().enabled && state.store.memory().account !== false }, controller.signal)
+      if (activity?.length) m.activity = activity.join(' · ')
       m.text = cont ? before + text : text || '(No answer)'
       refreshUsage()
     } else {
@@ -692,6 +711,7 @@ async function sendTask(goal) {
   if (conv.titleAuto) conv.title = autoTitle(goal)
   state.store.touch(conv.id)
   $('#prompt').value = ''
+  clearTimeout(draftTimer)
   state.store.setDraft(draftKey(), '')
   autosize()
   openConversation(conv)
@@ -862,16 +882,44 @@ $('[data-action=pair-code]').onclick = async () => {
 }
 $('[data-action=copy-pair]').onclick = e => copy($('#pair-code').textContent, e.currentTarget)
 
+// ---------- model picker (online chat) ----------
+export const MODELS = [
+  { id: 'ocade', name: 'OCADE', hint: 'Best for everyday work. Picks the right model for you.' },
+  { id: 'ocade-pro', name: 'OCADE Pro', hint: 'Thinks longer for hard questions, code and analysis.' },
+  { id: 'ocade-fast', name: 'OCADE Fast', hint: 'Quickest answers for simple tasks.' },
+  '-',
+  { label: 'Other models' },
+  { id: 'gemini-flash', name: 'Gemini Flash', hint: 'Google. Fast and capable.' },
+  { id: 'gemini-pro', name: 'Gemini Pro', hint: 'Google. Most capable.' },
+  { id: 'gemini-flash-lite', name: 'Gemini Flash-Lite', hint: 'Google. Lightest and fastest.' }
+]
+const modelName = id => MODELS.find(m => m.id === id)?.name || 'OCADE'
+function showModel() {
+  $('#model-name').textContent = modelName(prefs().model)
+}
+$('#model').onclick = e => openMenu(e.currentTarget, MODELS.map(m => m === '-' || m.label ? m
+  : { text: m.name, sub: m.hint, icon: prefs().model === m.id ? 'check' : 'spark', run: () => { setPref('model', m.id); showModel(); $('#prompt').focus() } }))
+showModel()
+
 // ---------- composer ----------
 const draftKey = () => state.conv?.id || 'new-' + state.mode
 function restoreDraft() {
   $('#prompt').value = state.store.draft(draftKey())
   autosize()
 }
+/** Grows or shrinks the message box from its current height, so the change animates instead of jumping. */
 function autosize() {
   const area = $('#prompt')
+  const from = area.offsetHeight
+  area.style.transition = 'none'
   area.style.height = 'auto'
-  area.style.height = Math.min(area.scrollHeight, innerHeight * 0.4) + 'px'
+  const to = Math.min(area.scrollHeight, innerHeight * 0.4)
+  area.style.height = from + 'px'
+  if (from !== to) {
+    void area.offsetHeight // commit the start height before animating
+    area.style.transition = ''
+    area.style.height = to + 'px'
+  } else area.style.transition = ''
   updateComposer()
 }
 function updateComposer() {
@@ -881,7 +929,10 @@ function updateComposer() {
   const empty = !$('#prompt').value.trim() && !state.attachments.length
   const netless = needsNet(mode) && !navigator.onLine
   send.classList.toggle('stop', busy)
-  send.replaceChildren(icon(busy ? 'stop' : 'send', 18))
+  if (send.dataset.icon !== (busy ? 'stop' : 'send')) {
+    send.dataset.icon = busy ? 'stop' : 'send'
+    send.replaceChildren(icon(send.dataset.icon, 18))
+  }
   send.ariaLabel = send.title = busy ? 'Stop generating (Esc)' : 'Send (Enter)'
   send.disabled = !busy && (empty || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !state.devices.length))
   $('#attach').hidden = mode === 'control'
@@ -891,11 +942,25 @@ function updateComposer() {
     : netless ? 'Offline: connect to send'
       : mode === 'online' && used != null && used >= LIMIT * 0.8 ? `${Math.max(0, LIMIT - used)} messages left today` : ''
   $('#mic').hidden = !Recognition || mode === 'offline'
+  $('#model').hidden = mode !== 'online'
 }
+let draftTimer
 $('#prompt').oninput = () => {
-  state.store.setDraft(draftKey(), $('#prompt').value)
   autosize()
+  // Saving on every key makes typing stutter on slow devices; save once the typing pauses.
+  clearTimeout(draftTimer)
+  const key = draftKey()
+  draftTimer = setTimeout(() => state.store.setDraft(key, $('#prompt').value), 250)
 }
+// A reload or closed tab must not lose the last keys typed.
+const flushDraft = () => {
+  if (!state.store || !draftTimer) return
+  clearTimeout(draftTimer)
+  draftTimer = 0
+  state.store.setDraft(draftKey(), $('#prompt').value)
+}
+addEventListener('pagehide', flushDraft)
+$('#prompt').addEventListener('blur', flushDraft)
 $('#prompt').onkeydown = e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && (prefs().enterSends || e.ctrlKey || e.metaKey)) {
     e.preventDefault()
@@ -1149,6 +1214,27 @@ async function refreshUsage() {
 ctx.refreshUsage = refreshUsage
 
 // ---------- sign-out ----------
+let leaving = false // set while this page navigates away after signing out
+/** Deletes the account on the server (every device, task, memory and connector with it), then this browser's copy. */
+async function deleteAccount() {
+  const email = await ask({ title: 'Delete your OCADE account?', text: `This permanently deletes ${state.account.email}, its connected devices, tasks, saved memory and connectors on every device, and this browser's chats and files. It cannot be undone. Type your email to confirm.`, input: 'Email address', ok: 'Delete account', danger: true })
+  if (!email) return
+  if (email.toLowerCase() !== (state.account.email || '').toLowerCase()) return say('That email does not match this account.')
+  try {
+    await api('delete-account', { confirm: email })
+  } catch (e) {
+    return say(e.message === 'owner_account' ? 'The owner account cannot be deleted here.' : 'The account could not be deleted. Check your connection and try again.')
+  }
+  const id = state.account.id
+  await forget(id)
+  for (const key of Object.keys(localStorage)) if (key.includes(id)) localStorage.removeItem(key)
+  leaving = true
+  await sb.auth.signOut({ scope: 'local' }).catch(() => {})
+  location.href = '/?deleted=1'
+}
+ctx.deleteAccount = deleteAccount
+ctx.api = (route, body) => api(route, body)
+
 async function signOut() {
   const keep = await new Promise(resolve => {
     const d = $('#ask-dialog')
@@ -1161,6 +1247,7 @@ async function signOut() {
   const id = state.account.id
   document.cookie = 'ocade_staff=; path=/admin; max-age=0; secure'
   if (!keep) await forget(id)
+  leaving = true
   await sb.auth.signOut().catch(() => {})
   location.href = '/'
 }
@@ -1180,6 +1267,7 @@ ctx.useAccount = a => {
   route()
 }
 function openShell() {
+  ready()
   $('#login').hidden = true
   $('#app').hidden = false
   if (!location.hash) history.replaceState(null, '', '#/' + (state.store.settings().defaultMode || 'online'))
@@ -1256,6 +1344,6 @@ async function start() {
 }
 sb.auth.onAuthStateChange((event, s) => {
   if (s && event === 'SIGNED_IN' && s.access_token !== state.session?.access_token) enter(s)
-  else if (event === 'SIGNED_OUT' && navigator.onLine) location.reload()
+  else if (event === 'SIGNED_OUT' && navigator.onLine && !leaving) location.reload()
 })
 start()

@@ -220,9 +220,49 @@ function memoryPanel(root, page) {
           c.iconButton('edit', 'Edit memory', async () => { const text = await c.ask({ title: 'Edit memory', input: 'Memory', value: item.text, ok: 'Save' }); if (text) { s.setMemory({ items: m.items.map(i => (i.id === item.id ? { ...i, text } : i)) }); draw() } }),
           c.iconButton('trash', 'Delete memory', () => { s.setMemory({ items: m.items.filter(i => i.id !== item.id) }); draw(); c.say('Memory deleted', { label: 'Undo', run: () => { s.setMemory({ items: m.items }); draw() } }) }))))
           : empty('No memories yet', 'Add facts and preferences above.'),
-        m.items.length ? h('div', {}, button('Clear all memories', async () => { if (await c.ask({ title: 'Clear all memories?', text: 'This removes every saved memory for this account in this browser. It cannot be undone.', ok: 'Clear all', danger: true })) { s.setMemory({ items: [] }); draw() } }, 'btn small danger')) : ''))
+        m.items.length ? h('div', {}, button('Clear all memories', async () => { if (await c.ask({ title: 'Clear all memories?', text: 'This removes every saved memory for this account in this browser. It cannot be undone.', ok: 'Clear all', danger: true })) { s.setMemory({ items: [] }); draw() } }, 'btn small danger')) : ''),
+      section('Chat memory', rows(
+        toggle('mem-history', 'Reference recent chats', 'OCADE sees the titles of your recent chats, so it can pick up where you left off.', m.history !== false, v => s.setMemory({ history: v }), !m.enabled))),
+      accountMemory)
+  }
+  // Account memory lives on the server, so every browser and device signed in to this account shares it.
+  const accountMemory = h('div', { className: 'section' })
+  const drawAccount = async () => {
+    if (!c.state.session) return accountMemory.replaceChildren()
+    accountMemory.replaceChildren(h('h2', { textContent: 'Account memory' }), h('div', { className: 'skeleton' }))
+    const { data, error } = await c.sb.from('ocade_app_memory').select('id,text,created_at').order('created_at')
+    const items = data || []
+    const input = h('input', { placeholder: 'Remember on every device, e.g. "I live in Pune"', maxLength: 300, ariaLabel: 'New account memory' })
+    input.style.flex = '1'
+    input.style.width = 'auto'
+    const m = s.memory()
+    accountMemory.replaceChildren(h('h2', { textContent: `Account memory (${items.length})` }),
+      rows(toggle('mem-account', 'Use account memory', 'Online chats on every device use these notes.', m.account !== false, v => s.setMemory({ account: v }), !m.enabled)),
+      h('form', { className: 'row', onsubmit: async e => {
+        e.preventDefault()
+        const text = input.value.trim()
+        if (!text) return
+        const { error } = await c.sb.from('ocade_app_memory').insert({ text, user_id: c.state.session.user.id })
+        if (error) return c.say('Could not save that memory. Check your connection.')
+        drawAccount()
+      } }, input, h('button', { className: 'btn small primary', textContent: 'Remember' })),
+      error ? h('p', { className: 'banner', textContent: 'Account memory could not be loaded.' })
+        : items.length ? rows(...items.map(item => h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: item.text }), h('small', { textContent: date(new Date(item.created_at).getTime()) })),
+          c.iconButton('trash', 'Delete account memory', async () => {
+            const { error } = await c.sb.from('ocade_app_memory').delete().eq('id', item.id)
+            if (error) return c.say('Could not delete that memory.')
+            c.say('Memory deleted')
+            drawAccount()
+          }))))
+          : empty('Nothing saved to your account yet', 'Notes here follow you to every device.'),
+      items.length ? h('div', {}, button('Delete all account memory', async () => {
+        if (!(await c.ask({ title: 'Delete all account memory?', text: 'Removes these notes from your account on every device. It cannot be undone.', ok: 'Delete all', danger: true }))) return
+        await c.sb.from('ocade_app_memory').delete().eq('user_id', c.state.session.user.id)
+        drawAccount()
+      }, 'btn small danger')) : '')
   }
   draw()
+  drawAccount()
 }
 
 // ---------- Connected devices ----------
@@ -272,17 +312,83 @@ function appsPanel(root) {
   const link = (glyph, title, detail, href, label) => h('div', {}, icon(glyph, 18), h('div', { className: 'grow' }, h('span', { textContent: title }), h('small', { textContent: detail })),
     h('a', { className: 'btn small', href, textContent: label, target: href.startsWith('http') ? '_blank' : undefined, rel: 'noopener' }))
   root.append(
-    head('OCADE on your other devices, and the places it is available.'),
+    head('OCADE on your other devices, the services it can use, and where it is available.'),
     section('Apps', rows(
       link('control', 'OCADE Companion for Windows', 'Lets OCADE Control work on this PC. Waits in the system tray.', '/download/windows', 'Download'),
       link('control', 'OCADE Companion for macOS', 'Lets OCADE Control work on this Mac and pair iPhones.', '/download/macos', 'Download'),
       link('phone', 'OCADE for Android', 'Phone control through an accessibility service.', '/download/android', 'Download'),
       h('div', {}, icon('apps', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Install this web app' }), h('small', { textContent: installPrompt ? 'Opens in its own window and works offline.' : 'Use your browser menu: Install app or Add to Home Screen.' })),
         installPrompt ? button('Install', async () => { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; c.refresh() }) : ''))),
+    connectorsSection(),
     section('Websites', rows(
       link('library', 'Documentation', 'Install, configure and extend OCADE.', '/docs/', 'Open'),
       link('link', 'Command-line install', 'The OCADE agent for terminals, desktop and messaging apps.', '/docs/', 'Guide'),
       link('link', 'ocade.in', 'The OCADE home page.', '/', 'Open'))))
+}
+
+// ---------- Connectors: remote MCP servers online chat can use ----------
+const CONNECTORS = [
+  { name: 'GitHub', url: 'https://api.githubcopilot.com/mcp/', note: 'Repositories, issues and pull requests. Needs a personal access token.' },
+  { name: 'Canva', url: 'https://mcp.canva.com/mcp', note: 'Designs and brand assets. Needs a Canva access token.' },
+  { name: 'Notion', url: 'https://mcp.notion.com/mcp', note: 'Pages and databases. Needs a Notion access token.' },
+  { name: 'Linear', url: 'https://mcp.linear.app/mcp', note: 'Issues and projects. Needs a Linear API key.' },
+  { name: 'Hugging Face', url: 'https://huggingface.co/mcp', note: 'Models, datasets and Spaces. A token is optional.' }
+]
+function connectorsSection() {
+  const box = h('section', { className: 'section' })
+  const form = preset => {
+    const name = h('input', { id: 'cn-name', value: preset?.name || '', maxLength: 60, required: true })
+    const url = h('input', { id: 'cn-url', type: 'url', value: preset?.url || '', placeholder: 'https://example.com/mcp', required: true })
+    const token = h('input', { id: 'cn-token', type: 'password', autocomplete: 'off', placeholder: 'Only if the server needs one' })
+    const save = h('button', { className: 'btn small primary', textContent: 'Connect' })
+    const f = h('form', { className: 'rows connector-form', onsubmit: async e => {
+      e.preventDefault()
+      save.disabled = true
+      save.replaceChildren(h('span', { className: 'spinner' }), 'Checking')
+      try {
+        const r = await c.api('connector-add', { name: name.value.trim(), url: url.value.trim(), token: token.value.trim() })
+        c.say(`${name.value.trim()} connected with ${r.tools} tool${r.tools === 1 ? '' : 's'}. Online chat can use it now.`)
+        draw()
+      } catch (err) {
+        save.disabled = false
+        save.textContent = 'Connect'
+        c.say(err.message === 'connector_unreachable' ? 'OCADE could not reach that server, or it refused the token. Check the address and token.'
+          : err.message === 'bad_connector' ? 'Use a public https address and a name.' : 'Could not add the connector. Try again.')
+      }
+    } },
+    h('div', { className: 'stack' }, h('label', { htmlFor: 'cn-name', textContent: 'Name' }), name),
+    h('div', { className: 'stack' }, h('label', { htmlFor: 'cn-url', textContent: 'Server address (MCP, streamable HTTP)' }), url),
+    h('div', { className: 'stack' }, h('label', { htmlFor: 'cn-token', textContent: 'Access token' }), token,
+      h('small', { textContent: 'Stored with your account and sent only to this server. You can remove it at any time.' })),
+    h('div', { className: 'row end' }, button('Cancel', () => draw()), save))
+    box.replaceChildren(h('h2', { textContent: 'Add a connector' }), f)
+    ;(preset ? token : name).focus()
+  }
+  const draw = async () => {
+    if (!c.state.session) return box.replaceChildren()
+    box.replaceChildren(h('h2', { textContent: 'Connectors' }), h('div', { className: 'skeleton' }))
+    const { data, error } = await c.sb.from('ocade_app_connectors').select('id,name,url,enabled,created_at').order('created_at')
+    const list = data || []
+    const added = new Set(list.map(x => x.url))
+    box.replaceChildren(h('h2', { textContent: 'Connectors' }),
+      h('p', { className: 'muted', textContent: 'Give online chat tools from other services through MCP. OCADE uses them when a question needs them, and shows which one it used.' }),
+      error ? h('p', { className: 'banner', textContent: 'Connectors could not be loaded.' }) : list.length ? rows(...list.map(x => h('div', {}, icon('plug', 18),
+        h('div', { className: 'grow' }, h('span', { textContent: x.name }), h('small', { textContent: x.url })),
+        h('input', { type: 'checkbox', className: 'switch', checked: x.enabled, ariaLabel: 'Use ' + x.name, onchange: async e => {
+          const { error } = await c.sb.from('ocade_app_connectors').update({ enabled: e.target.checked }).eq('id', x.id)
+          if (error) { e.target.checked = !e.target.checked; c.say('Could not change that connector.') }
+        } }),
+        button('Remove', async () => {
+          if (!(await c.ask({ title: `Remove ${x.name}?`, text: 'Online chat stops using it and its token is deleted.', ok: 'Remove', danger: true }))) return
+          await c.sb.from('ocade_app_connectors').delete().eq('id', x.id)
+          draw()
+        }, 'btn small danger')))) : '',
+      rows(...CONNECTORS.filter(p => !added.has(p.url)).map(p => h('div', {}, icon('plug', 18),
+        h('div', { className: 'grow' }, h('span', { textContent: p.name }), h('small', { textContent: p.note })), button('Add', () => form(p)))),
+        h('div', {}, icon('plus', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Custom MCP server' }), h('small', { textContent: 'Any public MCP server that speaks streamable HTTP.' })), button('Add', () => form(null)))))
+  }
+  draw()
+  return box
 }
 
 // ---------- Settings ----------
@@ -306,7 +412,7 @@ export const SECTIONS = [
   { id: 'offline', group: 'Offline', title: 'Offline intelligence', draw: offlineSection },
   { id: 'storage', group: 'Offline', title: 'Model storage', draw: storage },
   { id: 'devices', group: 'Devices', title: 'Connected devices', draw: el => devicesPanel(el, false) },
-  { id: 'apps', group: 'Devices', title: 'Apps and websites', draw: appsPanel },
+  { id: 'apps', group: 'Devices', title: 'Apps and connectors', draw: appsPanel },
   { id: 'control', group: 'Devices', title: 'OCADE Control permissions', draw: controlPermissions },
   { id: 'help', group: 'Support', title: 'Help and support', draw: help },
   { id: 'about', group: 'Support', title: 'About OCADE', draw: about }
@@ -352,7 +458,7 @@ function general(root) {
       location.reload()
     })))
 }
-const ACCENTS = [['#2563eb', 'Blue'], ['#0a0a0a', 'Black'], ['#71717a', 'Silver'], ['#0d9488', 'Teal'], ['#7c3aed', 'Violet'], ['#dc2626', 'Red'], ['#ea580c', 'Orange'], ['#16a34a', 'Green']]
+const ACCENTS = [['#2a4bd7', 'Thunder blue'], ['#2563eb', 'Blue'], ['#0a0a0a', 'Black'], ['#71717a', 'Silver'], ['#0d9488', 'Teal'], ['#7c3aed', 'Violet'], ['#dc2626', 'Red'], ['#ea580c', 'Orange'], ['#16a34a', 'Green']]
 function appearance(root) {
   const p = prefs()
   const swatches = h('div', { className: 'swatches', role: 'radiogroup', ariaLabel: 'Accent colour' })
@@ -481,7 +587,8 @@ function account(root) {
   const known = c.knownAccounts()
   root.append(
     rows(line('Email', c.state.account.email), line('Status', c.state.session ? 'Signed in' : 'Offline: using this browser\'s saved data'),
-      line('Sign out', 'You can keep or remove this account\'s data in this browser.', button('Sign out', c.signOut, 'btn small', { disabled: !c.state.session }))),
+      line('Sign out', 'You can keep or remove this account\'s data in this browser.', button('Sign out', c.signOut, 'btn small', { disabled: !c.state.session })),
+      line('Delete account', 'Permanently deletes your account, devices, tasks, memory and connectors everywhere, and this browser\'s data.', button('Delete account', c.deleteAccount, 'btn small danger', { disabled: !c.state.session || !c.online() }))),
     section('Accounts in this browser', h('p', { className: 'muted', textContent: 'Each account keeps its own chats, files and memory. Offline, you can open any of them here.' }),
       rows(...known.map(a => h('div', {}, h('span', { className: 'avatar', textContent: a.email[0].toUpperCase() }), h('div', { className: 'grow' }, h('span', { textContent: a.email }), h('small', { textContent: a.id === c.state.account.id ? 'In use' : 'Saved' })),
         a.id !== c.state.account.id && !c.state.session ? button('Use offline', () => c.useAccount(a)) : '',

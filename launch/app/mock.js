@@ -11,6 +11,8 @@ export async function mockBackend(page, { answer = 'Here is **bold**, a list:\n\
     { id: 'ph-1', name: 'Pixel', platform: 'android', last_seen: null, created_at: now }
   ]
   const calls = { chat: [] }
+  const memory = []
+  const connectors = []
   await page.addInitScript(([key, user]) => {
     if (localStorage.getItem(key)) return
     const exp = Math.floor(Date.now() / 1000) + 3600 * 24
@@ -39,6 +41,25 @@ export async function mockBackend(page, { answer = 'Here is **bold**, a list:\n\
       devices.push({ id: 'pc-3', name: 'Office Mac', platform: 'Darwin', last_seen: new Date().toISOString(), created_at: now })
       return json({ device: { id: 'pc-3', name: 'Office Mac' } })
     }
+    if (p.endsWith('/functions/v1/ocade-app/delete-account')) {
+      calls.deleted = JSON.parse(route.request().postData())
+      return json({ deleted: true })
+    }
+    if (p.endsWith('/functions/v1/ocade-app/connector-add')) {
+      const body = JSON.parse(route.request().postData())
+      connectors.push({ id: 'cn-' + (connectors.length + 1), name: body.name, url: body.url, enabled: true, created_at: now })
+      return json({ ok: true, tools: 3 })
+    }
+    if (p.endsWith('/rest/v1/ocade_app_connectors')) {
+      if (route.request().method() === 'DELETE') connectors.splice(0)
+      return json(route.request().method() === 'GET' ? connectors : null)
+    }
+    if (p.endsWith('/rest/v1/ocade_app_memory')) {
+      const method = route.request().method()
+      if (method === 'POST') memory.push({ id: 'm' + (memory.length + 1), ...JSON.parse(route.request().postData()), created_at: now })
+      if (method === 'DELETE') memory.splice(0)
+      return json(method === 'GET' ? memory : null, method === 'POST' ? 201 : 200)
+    }
     if (p.endsWith('/rpc/ocade_my_staff')) return json([])
     if (p.endsWith('/rpc/ocade_app_pairing_code')) return json('AB12CD34')
     if (p.endsWith('/rpc/ocade_app_cancel_task')) {
@@ -60,5 +81,5 @@ export async function mockBackend(page, { answer = 'Here is **bold**, a list:\n\
     }
     return json({})
   })
-  return { tasks, devices, calls }
+  return { tasks, devices, calls, memory, connectors }
 }

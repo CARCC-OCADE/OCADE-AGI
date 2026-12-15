@@ -24,11 +24,15 @@ const write = (key, value) => {
 
 // ---------- device preferences (shared by every account in this browser) ----------
 export const PREF_DEFAULTS = {
-  theme: 'system', accent: '#2563eb', fontSize: 'm', density: 'comfortable', reduceMotion: 'system',
-  contrast: false, underlineLinks: false, enterSends: true, sidebar: true, notify: false
+  theme: 'system', accent: '#2a4bd7', fontSize: 'm', density: 'comfortable', reduceMotion: 'system',
+  contrast: false, underlineLinks: false, enterSends: true, sidebar: true, notify: false, model: 'ocade'
 }
-export const prefs = () => ({ ...PREF_DEFAULTS, ...read('ocade.prefs', {}) })
-export const setPref = (key, value) => write('ocade.prefs', { ...prefs(), [key]: value })
+export const prefs = () => {
+  const saved = read('ocade.prefs', {})
+  if (saved.accent === '#2563eb' && !saved.accentChosen) delete saved.accent // the old default moves to Thunder blue
+  return { ...PREF_DEFAULTS, ...saved }
+}
+export const setPref = (key, value) => write('ocade.prefs', { ...prefs(), [key]: value, ...(key === 'accent' ? { accentChosen: true } : {}) })
 
 // ---------- one account's data ----------
 export function accountStore(accountId) {

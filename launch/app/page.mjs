@@ -8,6 +8,7 @@ export const appHtml = key => `<!doctype html>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="/app.css"><script type="module" src="/app.js"></script></head>
 <body data-key="${key}">
+<div id="boot" class="boot" aria-hidden="true"><span class="mark">O</span></div>
 <a class="skip" href="#prompt">Skip to message</a>
 <main id="login" class="auth" hidden>
   <div class="auth-card">
@@ -43,7 +44,7 @@ export const appHtml = key => `<!doctype html>
       <a href="#/projects" data-nav="projects" data-icon="folder">Projects</a>
       <a href="#/memory" data-nav="memory" data-icon="memory">Memory</a>
       <a href="#/devices" data-nav="devices" data-icon="devices">Connected devices</a>
-      <a href="#/apps" data-nav="apps" data-icon="apps">Apps and websites</a>
+      <a href="#/apps" data-nav="apps" data-icon="plug">Apps and connectors</a>
     </nav>
     <section class="history" aria-labelledby="history-title">
       <div class="history-head"><h2 id="history-title">Chats</h2>
@@ -63,6 +64,7 @@ export const appHtml = key => `<!doctype html>
       <button class="icon-btn open-side" data-action="toggle-sidebar" aria-label="Open sidebar" title="Open sidebar (Ctrl+Shift+S)" data-icon="menu"></button>
       <h1 id="view-title" class="view-title">OCADE</h1>
       <div id="top-actions" class="top-actions"></div>
+      <button id="theme-toggle" class="icon-btn theme-btn" type="button" aria-label="Dark mode" title="Switch between light and dark"></button>
     </header>
     <div id="net-gate" class="strip" role="status" hidden>You're offline. Online chat and OCADE Control need the internet. <a href="#/offline">Use offline chat</a></div>
     <section id="chat-view" class="chat-view" hidden>
@@ -91,6 +93,7 @@ export const appHtml = key => `<!doctype html>
               <button type="button" role="radio" data-mode="online">Online</button>
               <button type="button" role="radio" data-mode="offline">Offline</button>
             </div>
+            <button id="model" class="model-pick" type="button" aria-haspopup="menu" title="Choose a model"><span id="model-name">OCADE</span></button>
             <label class="sr" for="device">Device</label><select id="device" class="device-select" hidden></select>
             <span id="status" class="status" role="status"></span>
             <button id="mic" class="icon-btn" type="button" aria-label="Voice input" title="Voice input" data-icon="mic"></button>
