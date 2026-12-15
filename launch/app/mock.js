@@ -28,6 +28,17 @@ export async function mockBackend(page, { answer = 'Here is **bold**, a list:\n\
       await new Promise(r => setTimeout(r, 300))
       return json({ text: answer })
     }
+    if (p.endsWith('/functions/v1/ocade-app/link-offer')) {
+      calls.offer = (calls.offer || 0) + 1
+      // The installed Companion redeems the claim a moment later: a new device appears.
+      setTimeout(() => devices.push({ id: 'pc-2', name: 'New Laptop', platform: 'Windows', last_seen: new Date().toISOString(), created_at: now }), 600)
+      return json({ claim: 'claim-abcdefghijklmnopqrstuvwxyz' })
+    }
+    if (p.endsWith('/functions/v1/ocade-app/link-approve')) {
+      calls.approve = JSON.parse(route.request().postData())
+      devices.push({ id: 'pc-3', name: 'Office Mac', platform: 'Darwin', last_seen: new Date().toISOString(), created_at: now })
+      return json({ device: { id: 'pc-3', name: 'Office Mac' } })
+    }
     if (p.endsWith('/rpc/ocade_my_staff')) return json([])
     if (p.endsWith('/rpc/ocade_app_pairing_code')) return json('AB12CD34')
     if (p.endsWith('/rpc/ocade_app_cancel_task')) {
@@ -41,7 +52,7 @@ export async function mockBackend(page, { answer = 'Here is **bold**, a list:\n\
       if (route.request().method() === 'POST') {
         const body = JSON.parse(route.request().postData())
         const t = { id: 'task-' + (tasks.length + 1), goal: body.goal, device_id: body.device_id, status: 'running', created_at: now,
-          log: [{ action: 'launch_app', ok: true, output: 'Opened Excel' }], result: null }
+          log: [{ action: 'launch_app', note: 'Opening Excel', ok: true, output: 'Opened Excel' }], result: null }
         tasks.unshift(t)
         return json(t, 201)
       }

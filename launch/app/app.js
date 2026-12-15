@@ -434,7 +434,7 @@ function messageNode(conv, m, index) {
   const body = el('div', { className: 'body' })
   const busy = state.busy.get(conv.id)?.messageId === m.id
   if (m.taskId) body.append(taskCard(conv, m))
-  else if (m.role === 'assistant' && !m.text && busy) body.append(el('span', { className: 'typing', ariaLabel: 'OCADE is writing' }, el('i'), el('i'), el('i')))
+  else if (m.role === 'assistant' && !m.text && busy) body.append(liveLine(m.activity || (conv.mode === 'offline' ? 'Thinking on this device' : 'Thinking')))
   else if (m.role === 'assistant') body.append(markdown(m.text || '', (code, button) => copy(code, button)))
   else body.textContent = m.text
   if (m.state === 'error') body.append(el('p', { textContent: m.error || 'OCADE could not answer.' }))
@@ -685,7 +685,7 @@ async function sendTask(goal) {
     state.conv = conv
     history.replaceState(null, '', `#/control/${conv.id}`)
   }
-  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id }).select('id,goal,status,log,result,created_at,device_id').single()
+  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id }).select('id,goal,status,log,result,created_at,updated_at,device_id').single()
   if (error) return say('The task could not be sent. Check your connection and try again.')
   state.tasks.set(data.id, data)
   conv.messages.push({ id: crypto.randomUUID(), role: 'user', text: goal, at: Date.now() }, { id: crypto.randomUUID(), role: 'assistant', text: '', taskId: data.id, deviceId, at: Date.now() })
@@ -698,42 +698,39 @@ async function sendTask(goal) {
   renderHistory()
   scrollToEnd()
 }
+/** A running task is one quiet line that keeps changing, as in ChatGPT and Claude; the result replaces it. */
 function taskCard(conv, m) {
   const t = state.tasks.get(m.taskId)
   const dev = state.devices.find(d => d.id === m.deviceId)
   const status = t?.status || (m.text ? 'done' : 'queued')
-  const [label, tone] = STATUS[status] || [status, '']
   const live = ['queued', 'running'].includes(status)
-  const card = el('div', { className: 'task' },
-    el('div', { className: 'task-head' }, el('span', { className: 'dot' + (dev && ctx.deviceOnline(dev) ? ' on' : '') }), el('strong', { textContent: dev?.name || 'Removed device' }),
-      dev ? el('span', { className: 'muted', textContent: ctx.deviceOnline(dev) ? 'Connected' : 'Not connected' }) : '',
-      el('span', { className: 'pill ' + tone, textContent: label }), t?.log?.length ? el('span', { className: 'muted', textContent: `${t.log.length} step${t.log.length === 1 ? '' : 's'}` }) : ''))
-  if (live) card.append(el('div', { className: 'meter' + (status === 'queued' ? ' indeterminate' : ''), role: 'progressbar', ariaLabel: 'Task progress' }, progressFill(t)))
-  if (status === 'queued' && dev && !ctx.deviceOnline(dev))
-    card.append(el('p', { className: 'muted', textContent: `${dev.name} is not connected. Open the OCADE Companion there; the task starts when it connects.` }))
-  if (t?.log?.length) {
-    const steps = el('ol', { className: 'task-steps' }, ...t.log.slice(-40).map(s => el('li', { className: s.ok === false ? 'fail' : '', textContent: `${s.action}${s.output ? ': ' + String(s.output).slice(0, 240) : ''}` })))
-    card.append(live ? steps : el('details', {}, el('summary', { textContent: 'Show steps' }), steps))
+  const box = el('div', { className: 'task' })
+  box.dataset.status = status
+  if (live) {
+    const offline = status === 'queued' && dev && !ctx.deviceOnline(dev)
+    const line = offline ? `Waiting for ${dev.name} to come online`
+      : status === 'queued' ? `Reaching ${dev?.name || 'your device'}` : t?.log?.at(-1)?.note || t?.log?.at(-1)?.action || 'Starting'
+    box.append(liveLine(line),
+      el('div', { className: 'task-controls' },
+        el('button', { type: 'button', className: 'link-btn', title: 'Stop OCADE and use the device yourself', onclick: () => cancelTask(t, true) }, 'Take over'),
+        el('button', { type: 'button', className: 'link-btn', onclick: () => cancelTask(t) }, 'Stop')))
+    return box
   }
   const result = t?.result || m.text
-  if (result) card.append(el('div', { className: 'body' }, markdown(result, (code, b) => copy(code, b))))
-  if (status === 'failed') card.append(el('p', { className: 'muted', textContent: 'Retry runs the same task again. Check that the app or file it needs exists on the device.' }))
-  const controls = el('div', { className: 'row' })
-  if (live) {
-    const noPause = 'Pausing needs a newer OCADE Companion. Use Stop or Take over.'
-    controls.append(
-      el('button', { type: 'button', className: 'btn small', disabled: true, title: noPause, ariaLabel: 'Pause (not available yet)' }, icon('pause', 15), 'Pause'),
-      el('button', { type: 'button', className: 'btn small', title: 'Stop OCADE and use the device yourself', onclick: () => cancelTask(t, true) }, icon('hand', 15), 'Take over'),
-      el('button', { type: 'button', className: 'btn small danger', onclick: () => cancelTask(t) }, icon('stop', 15), 'Stop'))
-  } else if (['failed', 'cancelled'].includes(status) && conv.messages.at(-1) === m)
-    controls.append(el('button', { type: 'button', className: 'btn small', onclick: () => retryTask(conv, m), disabled: !navigator.onLine }, icon('refresh', 15), 'Retry'))
-  if (controls.childNodes.length) card.append(controls)
-  return card
+  if (t?.log?.length) {
+    const took = Math.max(1, Math.round((new Date(t.updated_at || t.created_at) - new Date(t.created_at)) / 1000))
+    box.append(el('details', { className: 'activity' },
+      el('summary', { textContent: `${status === 'done' ? 'Worked' : 'Tried'} for ${took < 90 ? took + 's' : Math.round(took / 60) + 'm'}` }),
+      el('div', { className: 'activity-lines' }, ...t.log.slice(-60).map(s => el('p', { className: s.ok === false ? 'fail' : '', textContent: s.note || s.action })))))
+  }
+  if (result) box.append(el('div', { className: 'body' }, markdown(result, (code, b) => copy(code, b))))
+  if (['failed', 'cancelled'].includes(status) && conv.messages.at(-1) === m)
+    box.append(el('div', { className: 'task-controls' }, el('button', { type: 'button', className: 'link-btn', onclick: () => retryTask(conv, m), disabled: !navigator.onLine }, 'Try again')))
+  return box
 }
-function progressFill(t) {
-  const fill = el('div')
-  if (t?.status === 'running') fill.style.width = Math.min(95, 10 + (t.log?.length || 0) * 6) + '%'
-  return fill
+/** The shimmering one-line status: the text sweeps like a watermark and fades when it changes. */
+export function liveLine(text) {
+  return el('p', { className: 'live-line', role: 'status', ariaLive: 'polite' }, el('span', { textContent: text }))
 }
 async function cancelTask(t, takeOver) {
   if (!t) return
@@ -769,7 +766,7 @@ async function loadDevices() {
   if (['devices', 'settings'].includes(state.route.view)) document.dispatchEvent(new CustomEvent('ocade:devices'))
 }
 async function loadTasks() {
-  const { data } = await sb.from('ocade_app_tasks').select('id,goal,status,log,result,created_at,device_id').order('created_at', { ascending: false }).limit(50)
+  const { data } = await sb.from('ocade_app_tasks').select('id,goal,status,log,result,created_at,updated_at,device_id').order('created_at', { ascending: false }).limit(50)
   let changed = false
   for (const t of data || []) {
     const old = state.tasks.get(t.id)
@@ -803,15 +800,11 @@ async function pair() {
   const phase = name => { d.dataset.phase = name }
   phase('opening')
   d.showModal()
-  let claim
-  try {
-    ;({ claim } = await api('link-offer', {}))
-  } catch {
-    d.close()
-    return say('Could not start connecting. Try again.')
-  }
-  const wait = await connectWatcher(known, d)
-  location.href = 'ocade://connect?c=' + encodeURIComponent(claim)
+  const wait = connectWatcher(known, d)
+  // Without a claim (server unreachable) the install and pairing-code paths still work.
+  const claim = await api('link-offer', {}).then(r => r.claim, () => null)
+  if (claim) location.href = 'ocade://connect?c=' + encodeURIComponent(claim)
+  else phase('install')
   // The browser gives no signal when no app handles ocade://; if no device appears shortly, offer the install.
   setTimeout(() => d.open && d.dataset.phase === 'opening' && phase('install'), 3500)
   const dev = await wait
@@ -1210,10 +1203,15 @@ async function enter(s) {
   openShell()
   refreshOffline()
   refreshUsage()
-  const poll = () => document.visibilityState === 'visible' && navigator.onLine && loadDevices().then(loadTasks)
+  // Poll quickly while a task runs, so its status line keeps up; slowly otherwise.
+  const poll = async () => {
+    if (document.visibilityState === 'visible' && navigator.onLine) await loadDevices().then(loadTasks).catch(() => {})
+    const live = [...state.tasks.values()].some(t => ['queued', 'running'].includes(t.status))
+    clearTimeout(timer)
+    timer = setTimeout(poll, live ? 1200 : 4000)
+  }
+  clearTimeout(timer)
   poll()
-  clearInterval(timer)
-  timer = setInterval(poll, 4000)
   // Offer offline chat once per sign-in; declining is fine, it stays available in Offline chat and Settings.
   if (navigator.onLine && !sessionStorage.getItem('ocade.setupAsked') && !(await offline.isReady()) && !(await offline.unsupportedReason())) {
     sessionStorage.setItem('ocade.setupAsked', '1')

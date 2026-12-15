@@ -58,9 +58,9 @@ async function sendTask(page, deviceName, goal) {
   await page.locator('#prompt').fill(goal)
   await page.locator('#prompt').press('Enter')
   await expect(page.locator('#messages .msg.user').last()).toContainText(goal.slice(0, 40))
-  const pill = page.locator('#messages .task').last().locator('.pill')
-  await expect(pill).toHaveText(/Done|Failed|Stopped/, { timeout: 8 * 60 * 1000 })
-  await expect(pill).toHaveText('Done')
+  const task = page.locator('#messages .task').last()
+  await expect(task).toHaveAttribute('data-status', /done|failed|cancelled/, { timeout: 8 * 60 * 1000 })
+  await expect(task).toHaveAttribute('data-status', 'done')
 }
 
 async function removeAll(page, scope) {
@@ -88,7 +88,7 @@ test('signed in: chat, pair this computer, OCADE Control, phone layout and setup
   await page.locator('#prompt').press('Enter')
   const reply = page.locator('#messages .msg.assistant')
   await expect(reply).toHaveCount(1, { timeout: 120000 })
-  await expect(reply.locator('.typing')).toHaveCount(0, { timeout: 120000 })
+  await expect(reply.locator('.live-line')).toHaveCount(0, { timeout: 120000 })
   await expect(reply).not.toHaveClass(/error/)
   await expect(reply.locator('.body')).toContainText(/pong/i)
   await page.locator('#new-chat').click()
@@ -98,15 +98,15 @@ test('signed in: chat, pair this computer, OCADE Control, phone layout and setup
   await go(page, 'devices')
   const pcs = page.locator('[data-devices=pc]')
   await removeAll(page, pcs)
-  await expect(pcs).toContainText('No computer paired')
-  await page.getByRole('button', { name: 'Pair a device' }).click()
-  await expect(page.locator('#pair-dialog')).toBeVisible()
+  await expect(pcs).toContainText('No computer connected')
+  await page.getByRole('button', { name: 'Connect a device' }).click()
+  await page.locator('#connect-dialog').getByRole('button', { name: 'Use a pairing code' }).click()
+  await expect(page.locator('#pair-code')).toHaveText(/^\w{6,}$/, { timeout: 15000 })
   const code = (await page.locator('#pair-code').textContent()).trim()
-  expect(code).toMatch(/^\w{6,}$/)
   const paired = spawnSync(...companion(['pair', code]), { encoding: 'utf8', timeout: 60000 })
   expect(paired.stdout + paired.stderr).toContain('paired')
-  await page.locator('#pair-dialog').getByRole('button', { name: 'Done' }).click()
-  await expect(page.locator('#pair-dialog')).toBeHidden()
+  // The dialog closes by itself once the new computer shows up.
+  await expect(page.locator('#connect-dialog')).toBeHidden({ timeout: 20000 })
   await expect(pcs.getByRole('button', { name: 'Remove' })).toHaveCount(1, { timeout: 30000 })
   const pcName = (await pcs.locator('.rows .grow > span').first().textContent()).trim()
 
@@ -131,16 +131,17 @@ test('signed in: chat, pair this computer, OCADE Control, phone layout and setup
 
     await go(page, 'devices')
     await expect(page.locator('#page a[href="/download/android"]')).toBeVisible()
-    await page.getByRole('button', { name: 'Pair a device' }).click()
+    await page.getByRole('button', { name: 'Connect a device' }).click()
+  await page.locator('#connect-dialog').getByRole('button', { name: 'Use a pairing code' }).click()
     await expect(page.locator('#pair-code')).toHaveText(/^\w{6,}$/)
-    await page.locator('#pair-dialog').getByRole('button', { name: 'Done' }).click()
+    await page.locator('#connect-dialog').getByRole('button', { name: 'Close' }).click()
     // Account 1 is shared with the Android and iPhone jobs, so it may already list their phones.
     const phones = page.locator('[data-devices=phone]')
     const phoneNames = await phones.locator('.rows .grow > span').allTextContents()
     if (phoneNames.length) {
       await go(page, 'control')
       await expect(page.locator('#device option', { hasText: phoneNames[0].trim() })).toHaveCount(1)
-    } else await expect(phones).toContainText('No phone paired')
+    } else await expect(phones).toContainText('No phone connected')
 
     await page.goto('/app#/settings/general')
     await page.locator('#g-view').selectOption('auto')
@@ -153,7 +154,7 @@ test('signed in: chat, pair this computer, OCADE Control, phone layout and setup
   // Remove the computer, check the account list, then sign out.
   await go(page, 'devices')
   await removeAll(page, pcs)
-  await expect(pcs).toContainText('No computer paired', { timeout: 20000 })
+  await expect(pcs).toContainText('No computer connected', { timeout: 20000 })
   await page.goto('/app#/settings/account')
   await expect(page.locator('#page').getByText('In use')).toBeVisible()
   await page.locator('#profile').click()

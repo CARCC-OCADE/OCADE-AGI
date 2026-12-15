@@ -198,7 +198,7 @@ test('app signed in: every page and its edge cases', async ({ page, context }, i
     await page.route(/functions\/v1\/ocade-app\/chat/, fail)
     await page.locator('#prompt').fill('chaos ' + label)
     await page.locator('#prompt').press('Enter')
-    await expect(page.locator('#messages .typing')).toHaveCount(0, { timeout: 30000 }).catch(() => note('chat ' + label, '"OCADE is writing" left on screen'))
+    await expect(page.locator('#messages .live-line')).toHaveCount(0, { timeout: 30000 }).catch(() => note('chat ' + label, '"OCADE is writing" left on screen'))
     const failed = page.locator('#messages .msg.assistant').last()
     await expect(failed).toHaveClass(/error/, { timeout: 5000 }).catch(() => note('chat ' + label, 'no error shown in the thread'))
     await expect(failed.locator('.body')).not.toBeEmpty({ timeout: 5000 }).catch(() => note('chat ' + label, 'the error does not say what happened'))
@@ -218,10 +218,11 @@ test('app signed in: every page and its edge cases', async ({ page, context }, i
 
   // Pairing: a code opens and closes with Escape.
   await go(page, 'devices')
-  await page.locator('#page').getByRole('button', { name: 'Pair a device' }).click()
+  await page.locator('#page').getByRole('button', { name: 'Connect a device' }).click()
+  await page.locator('#connect-dialog').getByRole('button', { name: 'Use a pairing code' }).click()
   await expect(page.locator('#pair-code')).toHaveText(/^\s*\w{6,}\s*$/, { timeout: 15000 }).catch(() => note('pairing', 'no pairing code shown'))
   await page.keyboard.press('Escape')
-  if (await page.locator('#pair-dialog').isVisible()) note('pairing', 'pairing dialog does not close with Escape')
+  if (await page.locator('#connect-dialog').isVisible()) note('pairing', 'pairing dialog does not close with Escape')
   // OCADE Control needs a device before it can send.
   await page.waitForTimeout(5000) // the device list refreshes every 4 s
   await go(page, 'control')

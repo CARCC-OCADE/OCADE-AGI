@@ -117,11 +117,12 @@ test('OCADE Control sends a task, shows live progress and stops it', async ({ pa
   await page.fill('#prompt', 'Make a budget spreadsheet')
   await page.keyboard.press('Enter')
   const card = page.locator('#messages .task')
-  await expect(card).toContainText('Working')
-  await expect(card).toContainText('launch_app: Opened Excel')
-  await expect(card.getByRole('button', { name: /Pause/ })).toBeDisabled()
+  // One live line says what OCADE is doing; there is no step list or progress box while it works.
+  await expect(card.locator('.live-line')).toHaveText('Opening Excel')
+  await expect(card.locator('ol, .meter')).toHaveCount(0)
   await card.getByRole('button', { name: 'Stop' }).click()
   await expect(card).toContainText('Stopped', { timeout: 10000 })
+  await expect(card.locator('.live-line')).toHaveCount(0)
   expect(backend.tasks[0].status).toBe('cancelled')
   await expect(page.locator('#history .convo')).toHaveCount(1)
 })
@@ -163,4 +164,22 @@ test('every page renders without errors', async ({ page }) => {
     await expect(page.locator(hash.startsWith('#/offline') ? '#offline-setup' : '#page')).toBeVisible()
   }
   expect(errors).toEqual([])
+})
+
+test('Connect a device needs no code: an installed Companion joins and the dialog closes', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/devices')
+  await page.locator('#page').getByRole('button', { name: 'Connect a device' }).click()
+  await expect(page.locator('#connect-dialog')).toBeVisible()
+  await expect(page.locator('#connect-dialog')).toBeHidden({ timeout: 10000 })
+  await expect(page.locator('#notice')).toContainText('New Laptop is connected')
+  expect(backend.calls.offer).toBe(1)
+})
+
+test('a Companion\'s connect page is approved by the signed-in browser', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/connect/claim-abcdefghijklmnopqrstuvwxyz')
+  await expect(page.locator('#notice')).toContainText('Office Mac is connected')
+  expect(backend.calls.approve).toEqual({ claim: 'claim-abcdefghijklmnopqrstuvwxyz' })
+  await expect(page).toHaveURL(/#\/control$/)
 })
