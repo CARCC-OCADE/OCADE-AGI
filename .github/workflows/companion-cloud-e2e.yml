@@ -5,6 +5,11 @@ name: Companion cloud E2E
 # step server-side, and the Companion carries the steps out on the machine.
 on:
   workflow_dispatch:
+    inputs:
+      goals:
+        description: 'Ad-hoc goals, one per line. When set, only these run, and only on Windows.'
+        required: false
+        default: ''
   push:
     branches: [main, 'claude/**']
     paths: ['apps/companion/**', 'supabase/functions/ocade-app/**', '.github/workflows/companion-cloud-e2e.yml']
@@ -23,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15, windows-11-arm, ubuntu-24.04]
+        os: ${{ fromJSON(inputs.goals && '["windows-2025"]' || '["windows-2025", "macos-15", "windows-11-arm", "ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
@@ -43,7 +48,23 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb python3-tk scrot >/dev/null
           Xvfb :99 -screen 0 1600x1000x24 & echo "DISPLAY=:99" >> "$GITHUB_ENV"
           touch ~/.Xauthority
+      - name: Ad-hoc goals
+        if: inputs.goals
+        shell: bash
+        env:
+          GOALS: ${{ inputs.goals }}
+        run: |
+          n=0; status=0
+          while IFS= read -r goal; do
+            [ -z "$goal" ] && continue
+            n=$((n+1)); printf '%s\n' "$goal" > goal.txt
+            echo "::group::Goal $n: $goal"
+            python -m ocade_companion --workspace "$OCADE_WORKSPACE_DIR" ci goal.txt | tee "task-adhoc-$n.json" || status=1
+            echo "::endgroup::"
+          done <<< "$GOALS"
+          exit $status
       - name: Task 1 - ten-sheet workbook planned by Gemini
+        if: ${{ !inputs.goals }}
         shell: bash
         run: |
           cat > goal.txt <<'EOF'
@@ -57,6 +78,7 @@ jobs:
           EOF
           python -m ocade_companion --workspace "$OCADE_WORKSPACE_DIR" ci goal.txt | tee task1.json
       - name: Verify the workbook
+        if: ${{ !inputs.goals }}
         shell: bash
         run: |
           python - <<'EOF'
@@ -72,6 +94,7 @@ jobs:
           print("10 sheets, each with a header and 6+ rows")
           EOF
       - name: Task 2 - desktop control (app, typing, save, screenshot)
+        if: ${{ !inputs.goals }}
         shell: bash
         run: |
           cat > goal.txt <<'EOF'
@@ -81,6 +104,7 @@ jobs:
           EOF
           python -m ocade_companion --workspace "$OCADE_WORKSPACE_DIR" ci goal.txt | tee task2.json
       - name: Verify desktop evidence
+        if: ${{ !inputs.goals }}
         shell: bash
         run: |
           test -s "$OCADE_WORKSPACE_DIR/meeting-notes.txt"

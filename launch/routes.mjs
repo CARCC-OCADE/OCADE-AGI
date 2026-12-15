@@ -41,6 +41,13 @@ const webManifest = JSON.stringify({
 })
 const signedIn = new Map()
 /** True when the bearer token belongs to a signed-in OCADE user; answers are remembered for 5 minutes. */
+// One answer for every missing page, /admin included, so a refusal looks like any other unknown path.
+const notFound = () =>
+  new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not found · OCADE</title><p>Page not found. <a href="/">Return home</a></p>', {
+    status: 404,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+  })
+
 async function isSignedIn(request, env) {
   const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
   if (!token || token.length > 4096) return false
@@ -316,10 +323,9 @@ async function routeSite(request, env, url, ctx) {
     /^\/(?:api|assets|fonts|icons|oauth|account|_serverFn|_server|_build|_actions|_functions|__server|agent|ocade-jarvis)(?:\/|$)/.test(
       path
     )
-  if (!accountPage && !servicePath && !['/manifest.webmanifest'].includes(path))
-    return new Response(null, { status: 404 })
+  if (!accountPage && !servicePath && !['/manifest.webmanifest'].includes(path)) return notFound()
   // The dashboard does not exist for anyone but staff and the owner: everyone else gets a plain 404.
-  if (/^\/admin(?:\/|$)/.test(path) && !(await isStaff(request, env))) return new Response(null, { status: 404 })
+  if (/^\/admin(?:\/|$)/.test(path) && !(await isStaff(request, env))) return notFound()
   // The staff cookie holds a session token: the account application has no use for it.
   const cookie = (request.headers.get('cookie') || '').split(/;\s*/).filter(c => c && !c.startsWith('ocade_staff=')).join('; ')
   const upstream = new Request(request)
@@ -327,7 +333,7 @@ async function routeSite(request, env, url, ctx) {
   else upstream.headers.delete('cookie')
   const response = await rebrand(path, await env.APP.fetch(upstream))
   if (!accountPage && response.headers.get('content-type')?.includes('text/html') && path !== '/ocade-jarvis')
-    return new Response(null, { status: 404 })
+    return notFound()
   // The preserved application renders its own auth shell and rehydrates its navigation.
   if (
     request.method === 'GET' &&

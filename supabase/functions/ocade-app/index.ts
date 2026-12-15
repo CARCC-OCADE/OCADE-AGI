@@ -27,6 +27,7 @@ const SYSTEM = `You are OCADE, an AI agent controlling the user's computer throu
 Work step by step with the tools. Paths are relative to the OCADE workspace folder.
 Fill documents with complete, specific, realistic content; never leave placeholders.
 Before finish, re-read what you made and check every count and name the goal asks for; fix any shortfall first.
+A screenshot shows you the screen. When the goal involves an app on screen, take one before finish and check the app shows what the goal asks for; if a dialog or prompt is in the way, deal with it first.
 Call finish with a short summary when the goal is done, or fail if it cannot be done.`;
 
 const TOOLS = [{
@@ -131,22 +132,11 @@ async function findCi(): Promise<string | null> {
 }
 
 /**
- * Applies the admin portal's controls (portal_usage.banned / quota, portal_settings.chat_enabled),
- * then counts one model call against the user's UTC day. The CI user keeps its own budget, since
- * its Companion steps share its usage row. Returns the refusal, or null when the call may go ahead.
+ * Counts one model call against the user's UTC day. The CI user keeps its own budget, since its
+ * Companion steps share its usage row. Returns the refusal, or null when the call may go ahead.
  */
-async function admit(userId: string, webChat: boolean, origin = ""): Promise<Response | null> {
-  const [usage, settings, ciId] = await Promise.all([
-    db.from("portal_usage").select("banned").eq("user_id", userId).maybeSingle(),
-    db.from("portal_settings").select("chat_enabled").eq("id", 1).single(),
-    findCi(),
-  ]);
-  if (usage.error || settings.error) throw usage.error ?? settings.error;
-  if (usage.data?.banned) return reply(403, { error: "banned" }, origin);
-  // The portal's switch is labelled "Website chat" and gates only chat, as portal_reserve does.
-  if (webChat && !settings.data.chat_enabled) return reply(503, { error: "chat_paused" }, origin);
-  // portal_usage.quota (default 50) is the portal chat's own allowance; this app keeps its 200-call day.
-  const limit = userId === ciId ? CI_DAILY_TASKS * MAX_TASK_STEPS : DAILY_CALLS;
+async function admit(userId: string, origin = ""): Promise<Response | null> {
+  const limit = userId === await findCi() ? CI_DAILY_TASKS * MAX_TASK_STEPS : DAILY_CALLS;
   if (!(await spend(userId, limit))) return reply(429, { error: "daily_limit" }, origin);
   return null;
 }
@@ -223,7 +213,7 @@ async function chat(request: Request, origin: string, body: Record<string, unkno
     role: m?.role === "assistant" ? "model" : "user",
     parts: [{ text: String(m?.text ?? "").slice(0, 20_000) }],
   }));
-  const refusal = await admit(userId, true, origin);
+  const refusal = await admit(userId, origin);
   if (refusal) return refusal;
   const result = await gemini({
     system_instruction: { parts: [{ text: "You are OCADE, a precise and helpful assistant by CARCC." }] },
@@ -271,7 +261,7 @@ async function stepTask(device: Row, task: Row, body: Record<string, unknown>) {
   if (task.status !== "running") return reply(409, { error: "task_" + task.status });
   if (!validContents(body.contents)) return reply(400, { error: "bad_request" });
   // CI is already bounded by its daily task cap, each task by the companion's step cap.
-  const refusal = await admit(device.user_id, false);
+  const refusal = await admit(device.user_id);
   if (refusal) return refusal;
   const phone = PHONES.has(String(device.platform).toLowerCase());
   const result = await gemini({

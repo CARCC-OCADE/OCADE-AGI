@@ -31,6 +31,7 @@ def run_task(token: str, task: dict, log=print, run=None) -> tuple[str, str]:
     goal = task["goal"]
     where = ("Phone: iPhone" if run else
              f"Computer: {platform.system()} {platform.release()}\nWorkspace files:\n{tools.list_files()}")
+    run_is_phone = run is not None
     run = run or tools.run
     contents = [{"role": "user", "parts": [{"text": f"Goal: {goal}\n{where}"}]}]
     for step in range(MAX_STEPS):
@@ -47,7 +48,7 @@ def run_task(token: str, task: dict, log=print, run=None) -> tuple[str, str]:
         if not calls:
             contents.append({"role": "user", "parts": [{"text": "Use a tool, or call finish."}]})
             continue
-        responses = []
+        responses, image = [], None
         for fc in calls:
             name, args = fc.get("name", ""), fc.get("args") or {}
             if name == "finish":
@@ -59,8 +60,18 @@ def run_task(token: str, task: dict, log=print, run=None) -> tuple[str, str]:
             call("report", {"task_id": task["id"], "entry": {"step": step + 1, "action": name, "ok": ok,
                                                               "output": output[:300]}}, token)
             responses.append({"functionResponse": {"name": name, "response": {"ok": ok, "output": output}}})
+            if ok and name == "screenshot" and not run_is_phone:
+                image = {"inlineData": {"mimeType": "image/jpeg", "data": tools.preview(str(args.get("path", "")))}}
+        if image:
+            _drop_images(contents)  # only the newest screen is worth its size in the request
+            responses.append(image)
         contents.append({"role": "user", "parts": responses})
     return _finish(token, task, "failed", f"stopped after {MAX_STEPS} steps")
+
+
+def _drop_images(contents: list) -> None:
+    for turn in contents:
+        turn["parts"] = [part for part in turn["parts"] if "inlineData" not in part]
 
 
 def _finish(token: str, task: dict, status: str, result: str) -> tuple[str, str]:
