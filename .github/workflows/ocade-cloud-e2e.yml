@@ -4,7 +4,8 @@ name: OCADE cloud E2E
 # - web: offline mode set up once, then airplane mode (text + image), shared across two accounts,
 #   and the phone/PC menus, on Linux, Windows and macOS (Chromium; WebKit on macOS for Safari);
 # - android: the bubble app on an emulator carries out a Gemini-planned phone task;
-# - iphone: the Companion drives an iOS simulator through WebDriverAgent.
+# - iphone: the Companion drives an iOS simulator through WebDriverAgent;
+# - computer: the Companion carries out a Gemini-planned file task on a Linux runner.
 on:
   workflow_dispatch:
   push:
@@ -143,5 +144,21 @@ jobs:
           tail -50 "$RUNNER_TEMP/wda.log"; exit 1
       - name: Gemini-planned task on the iPhone
         run: |
-          echo "Open the Settings app, then finish." > goal.txt
+          echo "Open the Settings app, then open General, then open About, then finish." > goal.txt
           python -m ocade_companion --iphone http://127.0.0.1:8100 ci goal.txt
+
+  computer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Gemini-planned task on the computer
+        run: |
+          python -m pip install ./apps/companion
+          mkdir -p "$RUNNER_TEMP/ws"
+          echo "Create a file named hello.txt containing the word OCADE, then finish." > goal.txt
+          python -m ocade_companion --workspace "$RUNNER_TEMP/ws" ci goal.txt
+          grep -q OCADE "$(find "$RUNNER_TEMP/ws" -name hello.txt | head -1)"
