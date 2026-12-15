@@ -13,7 +13,7 @@ export default defineConfig({
     { name: 'android', testMatch: 'offline.spec.js', use: { ...devices['Pixel 7'], browserName: 'chromium' } },
     { name: 'iphone', testMatch: 'offline.spec.js', use: { ...devices['iPhone 15'], browserName: 'webkit' } },
     // The DevTools audit (ocade-site-audit.yml): desktop Chrome and a phone-sized Chrome.
-    { name: 'audit', testMatch: 'audit.spec.js', use: { ...devices['Desktop Chrome'], browserName: 'chromium' } },
-    { name: 'audit-phone', testMatch: 'audit.spec.js', use: { ...devices['Pixel 7'], browserName: 'chromium' } }
+    { name: 'audit', testMatch: 'audit.spec.js', use: { ...devices['Desktop Chrome'], browserName: 'chromium', channel: 'chromium' } },
+    { name: 'audit-phone', testMatch: 'audit.spec.js', use: { ...devices['Pixel 7'], browserName: 'chromium', channel: 'chromium' } }
   ]
 })

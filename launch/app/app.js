@@ -129,7 +129,7 @@ $('#chat-form').onsubmit = async e => {
   if (!online()) return show('chat')
   $('#prompt').value = ''
   chatLog.push({ role: 'user', text })
-  bubble($('#messages'), 'user', text)
+  const mine = bubble($('#messages'), 'user', text)
   const wait = bubble($('#messages'), 'assistant pending', 'Thinking…')
   try {
     const { text: answer } = await api('chat', { messages: chatLog.slice(-30) })
@@ -138,7 +138,9 @@ $('#chat-form').onsubmit = async e => {
     bubble($('#messages'), 'assistant', answer || '(no answer)')
   } catch (err) {
     wait.parentElement.remove()
+    mine.parentElement.remove()
     chatLog.pop()
+    $('#prompt').value ||= text // keep the question so it can be sent again
     say(err.status === 429 ? 'Daily limit reached. Try offline chat, it has no limit.' : !online() || err instanceof TypeError ? 'No internet connection. Offline chat still works.' : 'OCADE could not answer just now.')
   }
 }
