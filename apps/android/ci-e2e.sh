@@ -7,7 +7,7 @@ adb wait-for-device
 adb install -r "$APK"
 adb shell settings put secure enabled_accessibility_services in.ocade.bubble/in.ocade.bubble.OcadeService
 adb shell settings put secure accessibility_enabled 1
-REPLY=$(python3 apps/android/ci_task.py create "Open the Settings app, then open the Display settings, then go back to the home screen and finish.")
+REPLY=$(python3 apps/android/ci_task.py create "Open the Settings app, then open About phone, then finish.")
 TOKEN=$(python3 -c "import json,sys;print(json.loads(sys.argv[1])['token'])" "$REPLY")
 TASK=$(python3 -c "import json,sys;print(json.loads(sys.argv[1])['task_id'])" "$REPLY")
 adb shell am start -n in.ocade.bubble/.MainActivity --es ci_token "$TOKEN"
