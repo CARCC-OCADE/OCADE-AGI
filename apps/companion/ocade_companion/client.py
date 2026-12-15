@@ -12,6 +12,7 @@ from pathlib import Path
 
 API = "https://sazhgaisyhkdbrooycdv.supabase.co/functions/v1/ocade-app"
 SITE = "https://ocade.in"
+PHONE_KIND = {"iphone.json": "ios", "android.json": "android"}  # phones driven from this computer
 
 
 class ApiError(Exception):
@@ -58,6 +59,7 @@ class Device:
 
     def __init__(self, path: Path | None = None):
         self.path = path or config_dir() / "device.json"
+        self.kind = PHONE_KIND.get(self.path.name)
 
     @property
     def token(self) -> str:
@@ -76,16 +78,16 @@ class Device:
 
     @staticmethod
     def describe(kind: str | None = None) -> dict:
-        name = (platform.node() or "Computer") + (" iPhone" if kind == "ios" else "")
+        name = (platform.node() or "Computer") + {"ios": " iPhone", "android": " Android"}.get(kind or "", "")
         return {"name": name, "platform": kind or platform.system()}
 
     def redeem(self, claim: str) -> None:
         """Browser first: the claim came from ocade.in through an ocade://connect link."""
-        self.save(call("link-redeem", {"claim": claim, **self.describe()})["token"])
+        self.save(call("link-redeem", {"claim": claim, **self.describe(self.kind)})["token"])
 
     def connect(self, open_page, wait=time.sleep, timeout: float = 600) -> bool:
         """Companion first: opens ocade.in, where the signed-in browser approves this computer. No code to type."""
-        reply = call("link-start", self.describe())
+        reply = call("link-start", self.describe(self.kind))
         open_page(f"{SITE}/app#/connect/{reply['claim']}")
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -100,6 +102,5 @@ class Device:
         return False
 
     def pair(self, code: str, kind: str | None = None) -> None:
-        name = (platform.node() or "Computer") + (" iPhone" if kind == "ios" else "")
-        reply = call("pair", {"code": code, "name": name, "platform": kind or platform.system()})
+        reply = call("pair", {"code": code, **self.describe(kind)})
         self.save(reply["token"])

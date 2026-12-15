@@ -29,7 +29,7 @@ def run_task(token: str, task: dict, log=print, run=None) -> tuple[str, str]:
     `run` is the phone tool runner when this Companion drives an iPhone; the computer's tools otherwise.
     """
     goal = task["goal"]
-    where = ("Phone: iPhone" if run else
+    where = ("Phone: the user's phone, controlled by touch" if run else
              f"Computer: {platform.system()} {platform.release()}\nWorkspace files:\n{tools.list_files()}")
     run_is_phone = run is not None
     run = run or tools.run

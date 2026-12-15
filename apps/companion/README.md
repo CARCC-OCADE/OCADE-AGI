@@ -7,14 +7,19 @@ pip install "ocade-companion @ git+https://github.com/CARCC-OCADE/OCADE-AGI#subd
 ocade-companion
 ```
 
-1. Sign in at ocade.in/app, open **Computers** and press **Get pairing code**.
-2. Enter the code in the Companion's pairing window. It then waits quietly in the system tray.
-3. Send a task from **Tasks**. Gemini plans each step on the server; the Companion asks before it
-   starts (turn off with *Ask before each task*) and reports every step back to the website.
+1. Sign in at ocade.in/app and press **Connect a device**. An installed Companion connects at once
+   through the `ocade://` link; otherwise get it, and on its first start it opens ocade.in, where your
+   signed-in browser connects it. No code to type.
+2. It waits in the system tray and starts with the computer (turn off with *Start with this computer*).
+3. Send a task from **OCADE Control**. Gemini plans each step on the server, reading the screen through
+   UI Automation on Windows; the website shows one live line of what OCADE is doing.
 
-Tray menu: Pause, Ask before each task, Quit after each task, Unpair this computer, Quit.
+Tray menu: Pause, Ask before each task, Start with this computer, Quit after each task, Unpair this computer, Quit.
+
+Phones: `ocade-companion --android [SERIAL]` drives an Android phone over adb (USB debugging, nothing
+installed on the phone); `--iphone` drives an iPhone through WebDriverAgent. Each pairs as its own device.
 Files the Companion creates stay in `~/OCADE Workspace`.
 
-Other commands: `ocade-companion pair CODE`, `ocade-companion once` (run one queued task and exit).
+Other commands: `ocade-companion connect`, `ocade-companion pair CODE`, `ocade-companion once` (run one queued task and exit).
 `.github/workflows/companion-cloud-e2e.yml` runs real tasks on GitHub's Windows, macOS and Linux
 computers, authenticated by the runner's OIDC token.
