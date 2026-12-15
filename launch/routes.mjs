@@ -4,6 +4,15 @@ const SUPABASE = 'https://sazhgaisyhkdbrooycdv.supabase.co'
 const ISOLATED = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' }
 const APP_CSP =
   "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://sazhgaisyhkdbrooycdv.supabase.co wss://sazhgaisyhkdbrooycdv.supabase.co; manifest-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+// The docs link /docs/llms.txt (the llms.txt convention): a short map of the site for coding agents.
+const LLMS_TXT = `# OCADE
+
+> OCADE is a personal AI agent by CARCC: one agent core across a CLI, a TUI, a desktop app, a web app and messaging platforms.
+
+- [Documentation](https://ocade.in/docs/): install, configure and extend OCADE with plugins and skills
+- [Web app](https://ocade.in/app): chat online or offline, and control your computers and phones
+- [Privacy](https://ocade.in/privacy)
+`
 const MODEL_PREFIX = 'models/lfm25-vl-450m-q5/'
 const MODEL_FILES = new Set(['LFM2.5-VL-450M-Q5_K_M.gguf', 'mmproj-LFM2.5-VL-450m-Q8_0.gguf'])
 const ENGINE = {
@@ -243,6 +252,11 @@ async function routeSite(request, env, url, ctx) {
     return new Response(swJs, {
       headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'service-worker-allowed': '/', ...ISOLATED }
     })
+  // Old and linked addresses that have moved: the chat is the app, the comparison lives in the docs.
+  if (path === '/chat') return Response.redirect(url.origin + '/app' + url.search, 302)
+  if (path === '/compare') return Response.redirect(url.origin + '/docs/', 302)
+  if (path === '/docs/llms.txt' || path === '/docs/llms-full.txt')
+    return new Response(LLMS_TXT, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } })
   if (env.DOCS && (path === '/docs' || path.startsWith('/docs/'))) return docs(request, env, url)
   if (!env.APP) return
   if (path === '/') {

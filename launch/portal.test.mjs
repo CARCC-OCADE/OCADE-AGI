@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import worker from './dist/worker.mjs'
 const env = { SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture' }
 const get = (path, config = env) => worker.fetch(new Request('https://ocade.in' + path), config)
-for (const path of ['/', '/admin', '/privacy', '/contact', '/chat', '/auth/callback']) {
+for (const path of ['/', '/admin', '/privacy', '/contact', '/auth/callback']) {
   test(path, async () => {
     const r = await get(path)
     assert.equal(r.status, 200)
@@ -120,4 +120,15 @@ test('phone or PC comes from the hardware, not the user agent', async () => {
   assert.equal(detectDevice(env({ coarse: false, fine: true, hover: true, touch: 0, w: 1920, h: 1080 })), 'pc')
   // Touchscreen laptop: it also has a trackpad.
   assert.equal(detectDevice(env({ coarse: true, fine: true, hover: true, touch: 10, w: 1920, h: 1080 })), 'pc')
+})
+
+test('moved addresses redirect and the docs llms.txt is served', async () => {
+  for (const [path, to] of [['/chat', '/app'], ['/compare', '/docs/']]) {
+    const reply = await get(path, env)
+    assert.equal(reply.status, 302)
+    assert.equal(new URL(reply.headers.get('location')).pathname, to)
+  }
+  const llms = await get('/docs/llms.txt', env)
+  assert.equal(llms.status, 200)
+  assert.match(await llms.text(), /^# OCADE/)
 })

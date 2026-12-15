@@ -13,7 +13,6 @@ const pages = new Map([
   ],
   ['/auth/callback', '<h1>Completing sign-in</h1><p>Return to this browser to finish signing in.</p>'],
   ['/login', '<h1>Sign in</h1>' + login],
-  ['/chat', '<h1>Chat</h1><div id="chat"></div>'],
   ['/admin', '<h1>Administration</h1><div id="admin"></div>']
 ])
 export default {
@@ -61,7 +60,7 @@ export default {
     return serve(
       `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OCADE</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/portal.css">${path === '/privacy' ? '' : '<script type="module" src="/portal.js"></script>'}</head>
-<body data-key="${path === '/privacy' ? '' : key}"><header><a class="brand" href="/">OCADE</a><nav><a href="/chat">Chat</a><a href="/docs/">Docs</a><a href="/contact">Contact</a>${path === '/privacy' ? '<a href="/auth">Sign in</a>' : '<button id="account" data-login>Sign in</button>'}</nav></header>
+<body data-key="${path === '/privacy' ? '' : key}"><header><a class="brand" href="/">OCADE</a><nav><a href="/app">Chat</a><a href="/docs/">Docs</a><a href="/contact">Contact</a>${path === '/privacy' ? '<a href="/auth">Sign in</a>' : '<button id="account" data-login>Sign in</button>'}</nav></header>
 <main><aside id="announcement"></aside><div id="notice" role="status"></div>${pages.get(path) ?? '<h1>Page not found</h1><a href="/">Return home</a>'}</main>
 <footer><span>CARCC</span><a href="/privacy">Privacy</a><a href="/contact">Contact</a></footer>
 </body></html>`,

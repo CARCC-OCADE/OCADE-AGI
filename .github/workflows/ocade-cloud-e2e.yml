@@ -105,7 +105,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6.5.0
         with:
           gradle-version: '8.14.3'
-      - run: gradle -p apps/android assembleDebug
+      # Maven Central answers 429 to busy shared runner IPs now and then; dependencies already fetched stay cached.
+      - name: Build the test app
+        run: for i in 1 2 3; do gradle -p apps/android assembleDebug && exit 0; sleep $((i * 60)); done; exit 1
       - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
         with:
           api-level: 34

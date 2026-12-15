@@ -12,16 +12,18 @@ const STATIC = { '/robots.txt': 200, '/sitemap.xml': 200, '/.well-known/security
 const REDIRECTS = { '/contact': '/#invest', '/home': '/', '/login': '/app', '/enter': '/app', '/desktop': '/app', '/app/': '/app', '/docs': '/docs/' }
 
 const findings = []
+// Set while the audit itself blocks a request (the Google sign-in redirect), whose failure is expected.
+let quiet = false
 const note = (where, what) => findings.push(`${where}: ${what}`)
 
 // Console errors, page errors, failed requests and DevTools issues for one page.
 async function watch(page, label) {
   const where = () => label + ' ' + new URL(page.url() || ORIGIN).pathname
-  page.on('console', m => m.type() === 'error' && note(where(), 'console error: ' + m.text().slice(0, 300)))
+  page.on('console', m => m.type() === 'error' && !quiet && note(where(), 'console error: ' + m.text().slice(0, 300)))
   page.on('pageerror', e => note(where(), 'page error: ' + e.message.slice(0, 300)))
   page.on('requestfailed', r => {
     const reason = r.failure()?.errorText || ''
-    if (!/ERR_ABORTED|cancelled|NS_BINDING_ABORTED/i.test(reason)) note(where(), `request failed: ${r.url()} ${reason}`)
+    if (!quiet && !/ERR_ABORTED|cancelled|NS_BINDING_ABORTED/i.test(reason)) note(where(), `request failed: ${r.url()} ${reason}`)
   })
   page.on('response', r => {
     const url = new URL(r.url())
@@ -38,21 +40,26 @@ async function watch(page, label) {
   }
 }
 
-async function checkPage(page, path) {
-  const response = await page.goto(path, { waitUntil: 'networkidle' })
+// Each page in its own tab, so a crash is reported for that page and the audit carries on.
+async function checkPage(context, label, path) {
+  const page = await context.newPage()
+  await watch(page, label)
+  const response = await page.goto(path, { waitUntil: 'networkidle' }).catch(e => note(path, 'did not load: ' + e.message.split('\n')[0]))
+  if (!response) return page.close().then(() => [])
   if (response.status() !== 200) note(path, 'status ' + response.status())
   if (!(await page.title()).trim()) note(path, 'no <title>')
   if (!(await page.locator('meta[name=viewport]').count())) note(path, 'no viewport meta')
   for (const img of await page.locator('img:not([alt])').all()) note(path, 'image without alt: ' + (await img.getAttribute('src')))
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   if (overflow > 2) note(path, `page is ${overflow}px wider than the screen`)
-  return page.locator('a[href]').evaluateAll(list => list.map(a => a.href))
+  const links = await page.locator('a[href]').evaluateAll(list => list.map(a => a.href))
+  await page.close()
+  return links
 }
 
-test('public pages, links, redirects and static files', async ({ page, request }, info) => {
-  await watch(page, info.project.name)
+test('public pages, links, redirects and static files', async ({ context, request }, info) => {
   const links = new Set()
-  for (const path of PAGES) for (const href of await checkPage(page, path)) links.add(href.split('#')[0])
+  for (const path of PAGES) for (const href of await checkPage(context, info.project.name, path)) links.add(href.split('#')[0])
   for (const href of links) {
     const url = new URL(href)
     if (!['http:', 'https:'].includes(url.protocol)) continue
@@ -84,14 +91,20 @@ test('app signed out: sign-in screen edge cases', async ({ page, context }, info
   if (await valid('')) note('/app login', 'empty email accepted')
   if (await valid('not-an-email')) note('/app login', 'malformed email accepted')
   // A broken sign-in link must explain itself, not hang.
+  quiet = true // the sign-in service rightly answers 403 to the fake token
   await page.goto('/app?type=magiclink&token_hash=not-a-real-token')
   await expect(page.locator('#login')).toBeVisible({ timeout: 30000 }).catch(() => note('/app bad link', 'sign-in screen did not come back'))
+  await page.waitForLoadState('networkidle')
+  quiet = false
   // Google sign-in starts a real OAuth redirect (stopped before leaving the site).
+  quiet = true
   await page.route(/accounts\.google\.com|\/auth\/v1\/authorize/, route => route.abort())
   const authorize = page.waitForRequest(/\/auth\/v1\/authorize/, { timeout: 15000 }).catch(() => null)
   await page.locator('#google').click()
   if (!(await authorize)) note('/app login', 'Continue with Google did not start sign-in')
   await page.unroute(/accounts\.google\.com|\/auth\/v1\/authorize/)
+  await page.goto('/app')
+  quiet = false
   // Offline, the sign-in screen says there is no internet.
   await page.goto('/app')
   await context.setOffline(true)
@@ -128,10 +141,11 @@ test('app signed in: every tab and its edge cases', async ({ page, context }, in
   // Computers: a pairing code opens and closes with Escape; tasks need a device.
   await page.locator('[data-tab=computers]').click()
   await page.locator('#computers [data-pair]').click()
-  if (!/^\w{6,}$/.test(((await page.locator('#pair-code').textContent()) || '').trim())) note('computers', 'no pairing code shown')
+  await expect(page.locator('#pair-code')).toHaveText(/^\s*\w{6,}\s*$/, { timeout: 15000 }).catch(() => note('computers', 'no pairing code shown'))
   await page.keyboard.press('Escape')
   if (await page.locator('#pair-dialog').isVisible()) note('computers', 'pairing dialog does not close with Escape')
   await page.locator('[data-tab=tasks]').click()
+  await page.waitForTimeout(5000) // the device list refreshes every 4 s
   const send = page.locator('#tasks .task-form button')
   const devices = await page.locator('#tasks .task-form select option').count()
   if (!devices && (await send.isEnabled())) note('tasks', 'Send task enabled with no computer')
@@ -161,8 +175,9 @@ test('app signed in: every tab and its edge cases', async ({ page, context }, in
     if (!(await page.locator('#net-gate').isVisible()) || !(await page.locator('#net-gate').textContent()).includes('No internet connection')) note('offline ' + tab, 'no "No internet connection" message')
   }
   await page.locator('[data-tab=settings]').click()
-  if (!(await page.locator('#settings-offline').textContent()).includes('No internet connection') && (await page.locator('#settings-install').isVisible()))
-    note('offline settings', 'offline setup does not say "No internet connection"')
+  if (await page.locator('#settings-install').isVisible())
+    await expect(page.locator('#settings-offline')).toContainText('No internet connection', { timeout: 10000 })
+      .catch(() => note('offline settings', 'offline setup does not say "No internet connection"'))
   await context.setOffline(false)
 
   await page.locator('#sign-out').click()
