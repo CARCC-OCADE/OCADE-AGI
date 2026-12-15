@@ -513,6 +513,28 @@ async function stepTask(device: Row, task: Row, body: Record<string, unknown>) {
   return reply(200, { content: (result as any).candidates?.[0]?.content ?? null });
 }
 
+/** Team mode: the leader splits a goal into independent parts, marking those that need the screen. */
+async function planTask(device: Row, task: Row) {
+  if (task.status !== "running") return reply(409, { error: "task_" + task.status });
+  const refusal = await admit(device.user_id);
+  if (refusal) return refusal;
+  const result = await gemini({
+    system_instruction: { parts: [{ text: "You lead a team of computer-use agents. Split the goal into 2 to 5 independent parts that can be done separately and together complete it. Each part is a complete instruction. Set screen false only for parts that just create or edit files in the workspace. If the goal cannot be split, return one part." }] },
+    contents: [{ role: "user", parts: [{ text: String(task.goal) }] }],
+    generationConfig: { maxOutputTokens: 2048, responseMimeType: "application/json", responseSchema: {
+      type: "object", properties: { parts: { type: "array", items: { type: "object",
+        properties: { goal: { type: "string" }, screen: { type: "boolean" } }, required: ["goal", "screen"] } } }, required: ["parts"] } },
+  });
+  // deno-lint-ignore no-explicit-any
+  const text = (result as any).candidates?.[0]?.content?.parts?.[0]?.text ?? "{}";
+  try {
+    const parts = (JSON.parse(text).parts ?? []).slice(0, 5).map((p: Row) => ({ goal: String(p.goal ?? "").slice(0, 2000), screen: p.screen !== false }));
+    return reply(200, { parts });
+  } catch {
+    return reply(200, { parts: [] });
+  }
+}
+
 async function reportTask(task: Row, body: Record<string, unknown>) {
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (body.entry !== undefined) {
@@ -535,18 +557,28 @@ async function deviceRoute(request: Request, route: string, body: Record<string,
   const device = await deviceFrom(request);
   if (!device) return reply(401, { error: "device_revoked" });
   if (route === "poll") {
-    const { data: task } = await db.from("ocade_app_tasks").select("id,goal").eq("device_id", device.id)
+    const { data: task } = await db.from("ocade_app_tasks").select("id,goal,team").eq("device_id", device.id)
       .eq("status", "queued").order("created_at").limit(1).maybeSingle();
     if (!task) return reply(200, { task: null });
     await db.from("ocade_app_tasks").update({ status: "running", updated_at: new Date().toISOString() })
       .eq("id", task.id).eq("status", "queued");
     return reply(200, { task });
   }
+  if (route === "submit") {
+    // The Companion's floating bubble sends a task to its own device.
+    const goal = String(body.goal ?? "").trim().slice(0, 4000);
+    if (!goal) return reply(400, { error: "bad_request" });
+    const { data: task, error } = await db.from("ocade_app_tasks")
+      .insert({ user_id: device.user_id, device_id: device.id, goal, team: body.team === true }).select("id").single();
+    if (error) throw error;
+    return reply(200, { task_id: task.id });
+  }
   const taskId = String(body.task_id ?? "");
   const { data: task } = await db.from("ocade_app_tasks").select("id,goal,status,log")
     .eq("id", taskId).eq("device_id", device.id).maybeSingle();
   if (!task) return reply(404, { error: "no_task" });
   if (route === "step") return await stepTask(device, task, body);
+  if (route === "plan") return await planTask(device, task);
   if (route === "status") return reply(200, { status: task.status, log: (task.log as unknown[]).length });
   if (route === "report") return await reportTask(task, body);
   return reply(404, { error: "not_found" });
@@ -641,7 +673,7 @@ Deno.serve(async (request) => {
     if (route === "register") return await register(request, origin, body);
     if (route === "ci") return await ci(request, body);
     if (route === "ci-session") return await ciSession(request, body);
-    if (["poll", "step", "report", "status"].includes(route)) return await deviceRoute(request, route, body);
+    if (["poll", "step", "report", "status", "plan", "submit"].includes(route)) return await deviceRoute(request, route, body);
     return reply(404, { error: "not_found" }, origin);
   } catch (error) {
     console.log("ocade-app.error", route, error instanceof Error ? error.message.slice(0, 120) : "unknown");

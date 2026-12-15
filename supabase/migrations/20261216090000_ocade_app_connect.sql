@@ -61,3 +61,6 @@ drop policy if exists "own connectors toggle" on public.ocade_app_connectors;
 create policy "own connectors toggle" on public.ocade_app_connectors for update using (user_id = auth.uid()) with check (user_id = auth.uid());
 drop policy if exists "own connectors delete" on public.ocade_app_connectors;
 create policy "own connectors delete" on public.ocade_app_connectors for delete using (user_id = auth.uid());
+
+-- Team mode: a leader splits the task between several agents on the device (apps/companion/ocade_companion/team.py).
+alter table public.ocade_app_tasks add column if not exists team boolean not null default false;

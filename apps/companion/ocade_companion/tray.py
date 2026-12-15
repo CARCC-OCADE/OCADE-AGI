@@ -83,6 +83,7 @@ class Tray:
         self.paused = False
         self.stop = threading.Event()
         self.icon = None
+        self.bubble = None
 
     def pair(self, *_):
         """Opens ocade.in, where the signed-in browser connects this computer. Nothing to type."""
@@ -97,6 +98,10 @@ class Tray:
 
     def set_status(self, text: str):
         self.status = text
+        try:
+            (config_dir() / "status.txt").write_text(text, encoding="utf-8")
+        except OSError:
+            pass
         if self.icon:
             self.icon.title = f"OCADE Companion - {text}"
             self.icon.update_menu()
@@ -129,6 +134,7 @@ class Tray:
 
     def quit(self, *_):
         self.stop.set()
+        self.show_bubble(False)
         if self.icon:
             self.icon.stop()
 
@@ -148,6 +154,7 @@ class Tray:
             item("Ask before each task", lambda *_: self.settings.toggle("ask", False),
                  checked=lambda _: self.settings.get("ask", False)),
             item("Start with this computer", self.toggle_autostart, checked=lambda _: self.settings.get("autostart", True)),
+            item("Show floating bubble", self.toggle_bubble, checked=lambda _: self.settings.get("bubble", True)),
             item("Quit after each task", lambda *_: self.settings.toggle("quit_after_task", False),
                  checked=lambda _: self.settings.get("quit_after_task", False)),
             item("Unpair this computer", self.unpair),
@@ -155,6 +162,7 @@ class Tray:
         )
         self.icon = pystray.Icon("ocade-companion", image, "OCADE Companion", menu)
         self.integrate()
+        self.show_bubble(self.settings.get("bubble", True))
         threading.Thread(target=self.loop, daemon=True).start()
         if not self.device.token:
             threading.Thread(target=self.pair, daemon=True).start()
@@ -167,6 +175,17 @@ class Tray:
             system.set_autostart(self.settings.get("autostart", True))
         except OSError as error:
             self.set_status(f"Could not register with the system ({error})")
+
+    def show_bubble(self, on: bool):
+        if on and not (self.bubble and self.bubble.poll() is None):
+            self.bubble = subprocess.Popen([*system.launcher(), "--bubble"])
+        elif not on and self.bubble:
+            self.bubble.terminate()
+            self.bubble = None
+
+    def toggle_bubble(self, *_):
+        self.settings.toggle("bubble", True)
+        self.show_bubble(self.settings.get("bubble", True))
 
     def toggle_autostart(self, *_):
         self.settings.toggle("autostart", True)

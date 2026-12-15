@@ -94,6 +94,7 @@ export const appHtml = key => `<!doctype html>
               <button type="button" role="radio" data-mode="offline">Offline</button>
             </div>
             <button id="model" class="model-pick" type="button" aria-haspopup="menu" title="Choose a model"><span id="model-name">OCADE</span></button>
+            <button id="team" class="model-pick team-pick" type="button" aria-pressed="false" title="A leader splits big tasks between several agents with their own cursors" hidden>Team</button>
             <label class="sr" for="device">Device</label><select id="device" class="device-select" hidden></select>
             <span id="status" class="status" role="status"></span>
             <button id="mic" class="icon-btn" type="button" aria-label="Voice input" title="Voice input" data-icon="mic"></button>

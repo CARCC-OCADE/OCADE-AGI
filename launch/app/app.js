@@ -704,7 +704,8 @@ async function sendTask(goal) {
     state.conv = conv
     history.replaceState(null, '', `#/control/${conv.id}`)
   }
-  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id }).select('id,goal,status,log,result,created_at,updated_at,device_id').single()
+  const team = $('#team').getAttribute('aria-pressed') === 'true' && !ctx.deviceIsPhone(target)
+  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, ...(team ? { team } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id').single()
   if (error) return say('The task could not be sent. Check your connection and try again.')
   state.tasks.set(data.id, data)
   conv.messages.push({ id: crypto.randomUUID(), role: 'user', text: goal, at: Date.now() }, { id: crypto.randomUUID(), role: 'assistant', text: '', taskId: data.id, deviceId, at: Date.now() })
@@ -943,7 +944,9 @@ function updateComposer() {
       : mode === 'online' && used != null && used >= LIMIT * 0.8 ? `${Math.max(0, LIMIT - used)} messages left today` : ''
   $('#mic').hidden = !Recognition || mode === 'offline'
   $('#model').hidden = mode !== 'online'
+  $('#team').hidden = mode !== 'control'
 }
+$('#team').onclick = e => e.currentTarget.setAttribute('aria-pressed', String(e.currentTarget.getAttribute('aria-pressed') !== 'true'))
 let draftTimer
 $('#prompt').oninput = () => {
   autosize()

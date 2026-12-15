@@ -88,6 +88,11 @@ def connect(device: Device, link: str) -> int:
 
 def main() -> int:
     args = sys.argv[1:]
+    if args[:1] == ["--bubble"]:
+        from .bubble import main as bubble
+
+        bubble()
+        return 0
     if args[:1] == ["--dialog"] and len(args) == 5:
         from .tray import dialog
 

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import os
 import platform
 import shutil
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -255,11 +257,57 @@ ACTIONS = {
 }
 
 
+# Actions that use the one mouse and keyboard. Team agents take turns on them, and every agent waits
+# while the person types in the floating bubble, so OCADE never types into what they are writing.
+SCREEN = {"launch_app", "open_folder", "click", "scroll", "focus_window", "type_text", "press_keys", "open_path"}
+INPUT = threading.RLock()
+_agent = threading.local()
+TYPING_PAUSE = 1.2
+
+
+def set_agent(role: str, colour: str) -> None:
+    _agent.role, _agent.colour = role, colour
+
+
+def _wait_for_person() -> None:
+    from .client import config_dir
+
+    mark = config_dir() / "typing"
+    while True:
+        try:
+            idle = time.time() - mark.stat().st_mtime
+        except OSError:
+            return
+        if idle >= TYPING_PAUSE:
+            return
+        time.sleep(TYPING_PAUSE - idle)
+
+
+def _show_cursor() -> None:
+    """Tells the bubble which agent is acting, so it draws that agent's coloured cursor."""
+    role = getattr(_agent, "role", "")
+    if not role:
+        return
+    from .client import config_dir
+
+    try:
+        x, y = _gui().position()
+        (config_dir() / "cursor.json").write_text(json.dumps({"role": role, "colour": _agent.colour, "x": x, "y": y, "at": time.time()}))
+    except OSError:
+        pass
+
+
 def run(name: str, args: dict) -> tuple[bool, str]:
     action = ACTIONS.get(name)
     if action is None:
         return False, f"unknown action {name}"
     try:
+        if name in SCREEN:
+            with INPUT:
+                _wait_for_person()
+                result = action(**args)
+                _show_cursor()
+                return True, result
         return True, action(**args)
     except Exception as error:  # health: allow BLE001 -- the failure is reported to the model, which can recover
         return False, f"{type(error).__name__}: {error}"[:500]

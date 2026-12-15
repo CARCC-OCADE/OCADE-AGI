@@ -26,23 +26,37 @@ def _plan(token: str, task_id: str, contents: list) -> dict | None:
 def run_task(token: str, task: dict, log=print, run=None) -> tuple[str, str]:
     """Returns (status, result) after reporting the outcome to ocade.in.
 
-    `run` is the phone tool runner when this Companion drives an iPhone; the computer's tools otherwise.
+    `run` is the phone tool runner when this Companion drives a phone; the computer's tools otherwise.
+    A task sent with team on is split between several agents (see team.py).
     """
-    goal = task["goal"]
+    if task.get("team") and run is None:
+        from .team import run_team
+
+        status, result = run_team(token, task, log)
+    else:
+        status, result = work(token, task["id"], task["goal"], run=run, log=log)
+    if status == "cancelled":
+        return status, result
+    return _finish(token, task, status, result)
+
+
+def work(token: str, task_id: str, goal: str, run=None, log=print, role: str = "") -> tuple[str, str]:
+    """One agent's loop on one goal: plan a step, act, repeat. Returns (status, result) without finishing the task."""
     where = ("Phone: the user's phone, controlled by touch" if run else
              f"Computer: {platform.system()} {platform.release()}\nWorkspace files:\n{tools.list_files()}")
     run_is_phone = run is not None
     run = run or tools.run
     contents = [{"role": "user", "parts": [{"text": f"Goal: {goal}\n{where}"}]}]
+    label = f"{role} · " if role else ""
     for step in range(MAX_STEPS):
         try:
-            content = _plan(token, task["id"], contents)
+            content = _plan(token, task_id, contents)
         except ApiError as error:
             if error.code.startswith("task_"):  # cancelled from the website
                 return "cancelled", "cancelled from ocade.in"
-            return _finish(token, task, "failed", f"planning failed: {error.code}")
+            return "failed", f"planning failed: {error.code}"
         if not content or not content.get("parts"):
-            return _finish(token, task, "failed", "the model returned no step")
+            return "failed", "the model returned no step"
         contents.append(content)
         calls = [part["functionCall"] for part in content["parts"] if "functionCall" in part]
         if not calls:
@@ -52,13 +66,13 @@ def run_task(token: str, task: dict, log=print, run=None) -> tuple[str, str]:
         for fc in calls:
             name, args = fc.get("name", ""), fc.get("args") or {}
             if name == "finish":
-                return _finish(token, task, "done", str(args.get("summary", "done")))
+                return "done", str(args.get("summary", "done"))
             if name == "fail":
-                return _finish(token, task, "failed", str(args.get("reason", "failed")))
+                return "failed", str(args.get("reason", "failed"))
             ok, output = run(name, args)
-            log(f"[{step + 1}] {name}: {'ok' if ok else 'error'} - {output}")
-            call("report", {"task_id": task["id"], "entry": {"step": step + 1, "action": name, "ok": ok,
-                                                              "note": describe(name, args), "output": output[:300]}}, token)
+            log(f"[{label}{step + 1}] {name}: {'ok' if ok else 'error'} - {output}")
+            call("report", {"task_id": task_id, "entry": {"step": step + 1, "action": name, "ok": ok,
+                                                          "note": label + describe(name, args), "output": output[:300]}}, token)
             responses.append({"functionResponse": {"name": name, "response": {"ok": ok, "output": output}}})
             if ok and name == "screenshot" and not run_is_phone:
                 image = {"inlineData": {"mimeType": "image/jpeg", "data": tools.preview(str(args.get("path", "")))}}
@@ -66,7 +80,7 @@ def run_task(token: str, task: dict, log=print, run=None) -> tuple[str, str]:
             _drop_images(contents)  # only the newest screen is worth its size in the request
             responses.append(image)
         contents.append({"role": "user", "parts": responses})
-    return _finish(token, task, "failed", f"stopped after {MAX_STEPS} steps")
+    return "failed", f"stopped after {MAX_STEPS} steps"
 
 
 PHRASES = {

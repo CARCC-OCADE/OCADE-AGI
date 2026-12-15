@@ -518,3 +518,5 @@ select { appearance: none; padding-right: 32px; cursor: pointer;
 .theme-btn .icon { transition: transform 400ms var(--ease); }
 .theme-btn:hover .icon { transform: rotate(-20deg); }
 :root[data-motion=reduce] .shell::before { display: none; }
+.team-pick::after { display: none; }
+.team-pick[aria-pressed=true] { background: var(--active); color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
