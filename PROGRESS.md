@@ -122,3 +122,11 @@ The previous 16.7% publication credit was premature because clean-checkout impor
 - Updated: cloud specs in `launch/cloud/`. They run against the live site and can only pass after deployment.
 - Open: landing-page performance, CI fixes, merge, Worker and function deploy, and live verification.
 - Deferred, low severity: hash-pinning the jsDelivr WASM engine, an HttpOnly HMAC staff cookie (needs a new secret), and a CSP for the docs pages.
+
+## 2026-12-15: ocade.in upgrade, branch `claude/lucid-allen-mj70f0`
+
+- Done: browser Connect pairing (`ocade://connect` link, `link-*` routes, migration `20261216090000_ocade_app_connect.sql`), Companion tray autostart and single instance, Android Connect intent. A browser cannot install or start an app silently; the closest flow is one click plus one OS "open app" confirmation.
+- Done: PC control through Windows UI Automation (`screen.py`, `read_screen`, `click`, `focus_window`, `open_folder`), focus verification after typing; Android control over adb; team mode (leader, workers, advisor, monitor, coloured cursors, shared input lock); floating bubble mini composer that pauses agents while the person types.
+- Done: web app single live status line, model picker, Thunder blue glass skin with theme toggle, boot splash, chat and account memory, account deletion (`delete-account` removes auth user and cascaded rows), MCP connectors page; landing page fonts and handwritten motion; `/terms` and `/privacy` documents.
+- Evidence: Companion pytest 24 passed, ruff clean; `npm test` 17 passed; Playwright app and story specs (desktop and mobile Chromium) all passed locally; edge function `deno check` passes.
+- Not live: the edge function, migration and Worker are not deployed (deployment is not authorized). Cloud specs run against production and cannot exercise the new routes until deployment. The Android app was not compiled locally (no Android SDK).
