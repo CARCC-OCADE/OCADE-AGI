@@ -342,6 +342,7 @@ $('#settings-install').onclick = setupOffline
 $('#settings-remove').onclick = async () => {
   if (!confirm('Remove the offline model from this browser? Offline chat will need a new download.')) return
   await offline.remove()
+  sessionStorage.setItem('ocade.setupAsked', '1') // they just chose to remove it: do not ask to set it up again right away
   say('Offline model removed.')
   renderSettings()
 }
