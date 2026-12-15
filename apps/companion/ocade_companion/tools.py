@@ -146,6 +146,21 @@ def screenshot(path: str) -> str:
     return f"saved screenshot {target.name} ({target.stat().st_size} bytes)"
 
 
+def preview(path: str) -> str:
+    """The saved screenshot as a small base64 JPEG, so the planner can see the screen it acts on."""
+    import base64
+    import io
+
+    from PIL import Image
+
+    with Image.open(inside(path if path.endswith(".png") else path + ".png")) as image:
+        image = image.convert("RGB")
+        image.thumbnail((1280, 1280))
+        buffer = io.BytesIO()
+        image.save(buffer, "JPEG", quality=60)
+    return base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
 def _gui():
     import pyautogui
 
