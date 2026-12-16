@@ -16,9 +16,24 @@ const loop = [
   ['Learn', 'Retain improvements that pass verification.']
 ]
 const worlds = [
-  ['AGI', 'Artificial General Intelligence', 'Human-like learning and reasoning.'],
-  ['ASI', 'Artificial Superintelligence', 'Superhuman expertise across fields.'],
-  ['AGSI', 'Artificial General Superintelligence', 'Autonomous discovery and invention.']
+  [
+    'AGI',
+    'Artificial General Intelligence',
+    'Learns and reasons across most tasks at the level of a skilled adult.',
+    'Test: matches skilled people on tasks it was never trained for.'
+  ],
+  [
+    'ASI',
+    'Artificial Superintelligence',
+    'Exceeds the best human experts in virtually every field.',
+    'Test: outperforms leading specialists across many fields, not one.'
+  ],
+  [
+    'AGSI',
+    'Artificial General Superintelligence',
+    'Our term: superintelligence that invents. It forms its own questions, runs the experiments and produces discoveries others can verify.',
+    'Test: matches years of work by large expert teams, with results that reproduce.'
+  ]
 ]
 const capital = [
   'Scientific and engineering talent',
@@ -104,8 +119,8 @@ const scenes = [
     'objectives',
     'Intelligence roadmap',
     `<h2>Three horizons.</h2>
-    <p class="notice">Research objectives. AGI, ASI and AGSI are not yet achieved.</p>
-    <ol class="worlds">${worlds.map(([abbr, name, description]) => `<li><div class="orb" aria-hidden="true"></div><h3>${abbr}</h3><strong>${name}</strong><p>${description}</p></li>`).join('')}</ol>`
+    <p class="notice">Research objectives, not achievements. No system has reached any of them, and there is no agreed definition of when one would.</p>
+    <ol class="worlds">${worlds.map(([abbr, name, description, test]) => `<li><div class="orb" aria-hidden="true"></div><h3>${abbr}</h3><strong>${name}</strong><p>${description}</p><p class="test">${test}</p></li>`).join('')}</ol>`
   ],
   [
     'today',

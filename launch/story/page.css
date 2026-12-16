@@ -1082,3 +1082,11 @@ html {
     rotate: none !important;
   }
 }
+/* Each horizon states how it would be measured. */
+.worlds .test {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff1a;
+  font-size: 0.82em;
+  color: #ffd4e1cc;
+}
