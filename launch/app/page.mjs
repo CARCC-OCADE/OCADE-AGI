@@ -47,6 +47,9 @@ export const appHtml = (key, v) => `<!doctype html>
       <h2 class="side-group">Connections</h2>
       <a href="#/devices" data-nav="devices" data-icon="devices">Connected devices</a>
       <a href="#/apps" data-nav="apps" data-icon="plug">Apps and connectors</a>
+      <h2 class="side-group" data-staff hidden>Admin</h2>
+      <a href="#/admin" data-nav="admin" data-icon="chart" data-staff hidden>Owner dashboard</a>
+      <a href="#/admin/roles" data-nav="staff" data-icon="shield" data-staff hidden>Staff</a>
     </nav>
     <section class="history" aria-labelledby="history-title">
       <div class="history-head"><h2 id="history-title">Chats</h2>

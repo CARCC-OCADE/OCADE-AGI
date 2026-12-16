@@ -519,6 +519,13 @@ test('the owner dashboard is reachable only for staff and changes features live'
   const backend = await mockBackend(page, { staff: true })
   await open(page, '#/admin')
   await expect(page.getByRole('heading', { name: 'OCADE control room' })).toBeVisible()
+  if (wide({ viewport: page.viewportSize() })) {
+    await expect(page.locator('#sidebar').getByRole('link', { name: 'Owner dashboard' })).toHaveAttribute('aria-current', 'page')
+    await page.locator('#sidebar').getByRole('link', { name: 'Staff', exact: true }).click()
+    await expect(page).toHaveURL(/#\/admin\/roles/)
+    await expect(page.locator('#sidebar').getByRole('link', { name: 'Staff', exact: true })).toHaveAttribute('aria-current', 'page')
+    await page.locator('#sidebar').getByRole('link', { name: 'Owner dashboard' }).click()
+  }
   await expect(page.locator('.stat').first()).toContainText('19')
   await page.getByRole('link', { name: 'Users' }).click()
   await expect(page.getByText('asha@example.com')).toBeVisible()
@@ -533,6 +540,8 @@ test('a person without a role never sees the dashboard', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/admin')
   await expect(page.getByText('This page is not available for your account.')).toBeVisible()
+  await expect(page.locator('[data-staff]')).toHaveCount(3)
+  for (const n of await page.locator('[data-staff]').all()) await expect(n).toBeHidden()
 })
 
 test('turned-off features disappear everywhere', async ({ page }) => {

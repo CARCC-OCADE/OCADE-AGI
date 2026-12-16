@@ -260,7 +260,7 @@ function route() {
   if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', 'admin'].includes(r.view)) return go('#/online')
   if ((r.view === 'offline' && !flagOn('offline_chat')) || (r.view === 'control' && !flagOn('control'))) return go('#/online')
   document.body.dataset.view = r.view
-  const nav = r.view === 'project' ? 'projects' : r.view
+  const nav = r.view === 'project' ? 'projects' : r.view === 'admin' && r.id === 'roles' ? 'staff' : r.view
   for (const a of $$('[data-nav]')) a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
   $('#chat-view').hidden = !chat
   $('#page').hidden = chat
@@ -1617,6 +1617,7 @@ async function signOut() {
   if (keep === null) return
   const id = state.account.id
   document.cookie = 'ocade_staff=; path=/admin; max-age=0; secure'
+  for (const n of $$('[data-staff]')) n.hidden = true
   if (!keep) await forget(id)
   leaving = true
   await sb.auth.signOut().catch(() => {})
@@ -1648,6 +1649,10 @@ function openShell() {
 async function staffGate(s) {
   const { data } = await sb.rpc('ocade_my_staff').then(r => r, () => ({}))
   state.staff = Boolean(data?.length)
+  for (const n of $$('[data-staff]')) n.hidden = !state.staff
+  const owner = data?.some?.(x => x.role === 'primary_owner' || x.role === 'backup_owner')
+  const dash = $('[data-nav=admin]')
+  if (dash) dash.lastChild.textContent = owner ? 'Owner dashboard' : 'Staff dashboard'
   document.cookie = state.staff
     ? `ocade_staff=${s.access_token}; path=/admin; max-age=3600; samesite=strict; secure`
     : 'ocade_staff=; path=/admin; max-age=0; secure'
