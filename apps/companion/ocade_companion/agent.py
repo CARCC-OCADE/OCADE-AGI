@@ -5,7 +5,7 @@ from __future__ import annotations
 import platform
 import time
 
-from . import tools
+from . import memory, tools
 from .client import ApiError, call
 
 MAX_STEPS = 30
@@ -46,8 +46,14 @@ def work(token: str, task_id: str, goal: str, run=None, log=print, role: str = "
              f"Computer: {platform.system()} {platform.release()}\nWorkspace files:\n{tools.list_files()}")
     run_is_phone = run is not None
     run = run or tools.run
-    contents = [{"role": "user", "parts": [{"text": f"Goal: {goal}\n{where}"}]}]
     label = f"{role} · " if role else ""
+    done_steps: list[tuple[str, dict]] = []
+    hint = ""
+    if not run_is_phone:
+        finished, hint = _replay(token, task_id, goal, run, log, label, done_steps)
+        if finished:
+            return finished
+    contents = [{"role": "user", "parts": [{"text": f"Goal: {goal}\n{where}{hint}"}]}]
     seen = ""
     for step in range(MAX_STEPS):
         try:
@@ -67,10 +73,15 @@ def work(token: str, task_id: str, goal: str, run=None, log=print, role: str = "
         for fc in calls:
             name, args = fc.get("name", ""), fc.get("args") or {}
             if name == "finish":
-                return "done", str(args.get("summary", "done"))
+                summary = str(args.get("summary", "done"))
+                if not run_is_phone:
+                    memory.learn(goal, done_steps, summary)
+                return "done", summary
             if name == "fail":
                 return "failed", str(args.get("reason", "failed"))
             ok, output = run(name, args)
+            if ok:
+                done_steps.append((name, args))
             log(f"[{label}{step + 1}] {name}: {'ok' if ok else 'error'} - {output}")
             call("report", {"task_id": task_id, "entry": {"step": step + 1, "action": name, "ok": ok,
                                                           "note": label + describe(name, args), "output": output[:300]}}, token)
@@ -88,6 +99,28 @@ def work(token: str, task_id: str, goal: str, run=None, log=print, role: str = "
             seen = image["inlineData"]["data"]
         contents.append({"role": "user", "parts": responses})
     return "failed", f"stopped after {MAX_STEPS} steps"
+
+
+def _replay(token: str, task_id: str, goal: str, run, log, label: str, done_steps: list) -> tuple[tuple | None, str]:
+    """Runs a remembered routine for this goal. Returns (("done", summary), "") when it finished, or
+    (None, a note for the planner) when there was none or a step failed."""
+    routine = memory.recall(goal)
+    if routine is None:
+        return None, ""
+    started = time.monotonic()
+    for i, (name, args) in enumerate(routine["steps"]):
+        ok, output = run(name, args)
+        log(f"[{label}memory {i + 1}] {name}: {'ok' if ok else 'error'} - {output}")
+        call("report", {"task_id": task_id, "entry": {"step": i + 1, "action": name, "ok": ok,
+                                                      "note": label + "From memory: " + describe(name, args),
+                                                      "output": output[:300]}}, token)
+        if not ok:
+            memory.forget(goal)
+            return None, (f"\nOCADE replayed {i} remembered steps for this goal, then {name} failed: {output[:300]}. "
+                          "Check the current state and finish the goal from here.")
+        done_steps.append((name, args))
+    took = time.monotonic() - started
+    return ("done", f"{routine['summary']} (repeated from memory in {took:.1f}s, no model call)"), ""
 
 
 PHRASES = {
