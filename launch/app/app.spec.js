@@ -603,3 +603,21 @@ test('share link, own API key and the form-fill panel', async ({ page }) => {
   await expect.poll(() => backend.calls.answers[0]?.p_answers).toEqual({ full_name: 'Asha Rao', country: 'Japan', dob: '' })
   await expect(panel).toBeHidden()
 })
+
+test('chats can be selected all at once and deleted together', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/online')
+  for (const text of ['First chat', 'Second chat']) {
+    await page.goto('/app#/online')
+    await page.fill('#prompt', text)
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#messages .msg.assistant .body table')).toBeVisible()
+  }
+  await page.goto('/app#/settings/data')
+  await page.getByRole('button', { name: 'Select all' }).click()
+  await expect(page.getByText('2 selected')).toBeVisible()
+  await page.locator('.section', { hasText: 'Manage chats' }).getByRole('button', { name: 'Delete' }).click()
+  await page.locator('#ask-dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('heading', { name: 'Manage chats (0)' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Recently deleted (2)' })).toBeVisible()
+})

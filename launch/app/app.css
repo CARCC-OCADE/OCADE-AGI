@@ -722,3 +722,5 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 .perm { display: flex; gap: 6px; align-items: center; font-size: .82rem; font-family: var(--mono); }
 .row.between { justify-content: space-between; }
 @media (max-width: 640px) { .owner { padding: 12px; } .owner-row { flex-wrap: wrap; } .owner-row code { max-width: 100%; } }
+.chat-pick { max-height: 360px; overflow-y: auto; }
+.chat-pick label { display: flex; align-items: center; gap: 10px; cursor: pointer; }

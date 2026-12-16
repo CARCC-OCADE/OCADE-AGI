@@ -149,6 +149,11 @@ async function filesPage(root) {
     shown = shown.sort({ new: (a, b) => b.added - a.added, old: (a, b) => a.added - b.added, name: (a, b) => a.name.localeCompare(b.name), size: (a, b) => b.size - a.size }[view.sort])
     for (const id of view.selected) if (!all.some(f => f.id === id)) view.selected.delete(id)
     bar.replaceChildren(view.selected.size ? h('div', { className: 'selection-bar' }, h('span', { textContent: `${view.selected.size} selected` }),
+      button(shown.every(f => view.selected.has(f.id)) ? 'Select none' : 'Select all', () => {
+        if (shown.every(f => view.selected.has(f.id))) view.selected.clear()
+        else for (const f of shown) view.selected.add(f.id)
+        draw()
+      }),
       button('Download', () => all.filter(f => view.selected.has(f.id)).forEach(f => c.download(f.name, f.blob))),
       button('Move to folder', async () => {
         const name = await c.ask({ title: 'Move to folder', input: 'Folder name', ok: 'Move' })
@@ -624,6 +629,8 @@ function data(root) {
   const deleted = s.all().filter(x => x.deletedAt).sort((a, b) => b.deletedAt - a.deletedAt)
   root.append(
     rows(line('Export your data', 'Download chats, projects, memory and settings as JSON.', exportAll)),
+    chatManager(s),
+    sharedLinks(),
     section(`Archived chats (${archived.length})`, archived.length ? rows(...archived.map(x => h('div', {}, h('a', { className: 'grow', href: `#/${x.mode}/${x.id}` }, h('span', { textContent: x.title }), h('small', { textContent: c.MODES[x.mode] })),
       button('Unarchive', () => { s.update(x.id, { archived: false }); c.refresh() })))) : h('p', { className: 'muted', textContent: 'No archived chats.' })),
     section(`Recently deleted (${deleted.length})`, h('p', { className: 'muted', textContent: 'Deleted chats are kept for 30 days, then removed for good.' }),
@@ -642,6 +649,45 @@ function data(root) {
         await s.wipe()
         location.reload()
       }, 'btn small danger')))))
+}
+/** Every chat in one list: search, select all, then delete, archive or export the selection. */
+function chatManager(s) {
+  const picked = new Set()
+  const box = h('section', { className: 'section' })
+  const q = h('input', { type: 'search', placeholder: 'Search chats', ariaLabel: 'Search chats to manage' })
+  const draw = () => {
+    const term = q.value.trim().toLowerCase()
+    const chats = s.all().filter(x => !x.deletedAt && !x.temporary && (!term || x.title.toLowerCase().includes(term)))
+    for (const id of picked) if (!chats.some(x => x.id === id)) picked.delete(id)
+    const all = chats.length && chats.every(x => picked.has(x.id))
+    const list = h('div', { className: 'rows chat-pick' }, ...chats.slice(0, 500).map(x => h('label', {},
+      h('input', { type: 'checkbox', checked: picked.has(x.id), ariaLabel: 'Select ' + x.title, onchange: e => { e.target.checked ? picked.add(x.id) : picked.delete(x.id); draw() } }),
+      h('span', { className: 'grow', textContent: x.title }), h('small', { className: 'muted', textContent: c.MODES[x.mode] }))))
+    const act = (label, run, cls) => button(label, async () => { if (picked.size) { await run([...picked]); picked.clear(); c.refresh() } }, cls, { disabled: !picked.size })
+    box.replaceChildren(h('h2', { textContent: `Manage chats (${chats.length})` }),
+      h('div', { className: 'toolbar' }, q, button(all ? 'Select none' : 'Select all', () => { all ? picked.clear() : chats.forEach(x => picked.add(x.id)); draw() }),
+        h('span', { className: 'muted', textContent: `${picked.size} selected` }),
+        act('Archive', ids => ids.forEach(id => s.update(id, { archived: true }))),
+        act('Export', ids => c.download('ocade-chats.json', new Blob([JSON.stringify(s.all().filter(x => ids.includes(x.id)), null, 2)], { type: 'application/json' }))),
+        act('Delete', async ids => { if (await c.ask({ title: `Delete ${ids.length} chat(s)?`, text: 'They stay in Recently deleted for 30 days.', ok: 'Delete', danger: true })) ids.forEach(id => s.remove(id)) }, 'btn small danger')),
+      list)
+  }
+  q.oninput = draw
+  draw()
+  return box
+}
+/** Links made with Share link: open or delete them. */
+function sharedLinks() {
+  const box = h('section', { className: 'section' }, h('h2', { textContent: 'Shared links' }), h('p', { className: 'muted', textContent: 'Loading…' }))
+  if (!c.state.session) return ''
+  c.sb.from('ocade_app_shares').select('id,title,created_at').order('created_at', { ascending: false }).then(({ data }) => {
+    const links = Array.isArray(data) ? data : []
+    box.replaceChildren(h('h2', { textContent: `Shared links (${links.length})` }), links.length ? rows(...links.map(l => h('div', {},
+      h('a', { className: 'grow', href: '/s/' + l.id, target: '_blank', rel: 'noopener' }, h('span', { textContent: l.title }), h('small', { textContent: 'Shared ' + date(l.created_at) })),
+      button('Delete link', async () => { await c.sb.from('ocade_app_shares').delete().eq('id', l.id); c.say('Link deleted. It no longer opens.'); c.refresh() }, 'btn small danger'))))
+      : h('p', { className: 'muted', textContent: 'You have not shared any chats.' }))
+  }, () => {})
+  return box
 }
 function security(root) {
   const signedIn = Boolean(c.state.session)
