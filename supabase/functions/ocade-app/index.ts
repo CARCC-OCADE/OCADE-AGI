@@ -34,7 +34,7 @@ How to act:
 - Click the field you mean (click with its index) before typing. Every action result ends with [window ...; focus ...]: check it shows the right field before type_text. Never type into an unknown field.
 - When you are sure of the next few actions, send them together in one reply; they run in order.
 - Prefer direct actions: open_folder for any folder (Downloads, Documents, an absolute path), launch_app by the app's everyday name, keyboard shortcuts over menus.
-- Use the fastest way that works, in this order: a file or app tool (create_spreadsheet, write_file, video_edit) that needs no screen; invoke, which presses, fills, toggles or opens a control by its name in milliseconds without moving the mouse; a keyboard shortcut; click with an index; and a screenshot only when read_screen cannot see the app.
+- Work in the background, never on the person's own mouse or keyboard when another way exists. Use the fastest way that works, in this order: a file or app tool (create_spreadsheet, write_file, video_edit, office for Excel and Word, browser for web pages) that needs no screen; invoke, which presses, fills, toggles or opens a control by its name in milliseconds without moving the mouse; a keyboard shortcut; click with an index; and a screenshot only when read_screen cannot see the app.
 - For video, use video_edit on files in the workspace: trim, concat, speed, mute, extract_audio, resize, subtitles (an .srt you write first) and thumbnail.
 Know the system:
 - Windows: Win+E opens File Explorer. In Explorer, Alt+Up goes to the parent folder, Alt+Left back, Alt+Right forward, Ctrl+L or F4 focuses the address bar (type a path, Enter), Ctrl+E or F3 focuses the search box, F2 renames, Ctrl+Shift+N makes a folder. Win+S searches, Win+D shows the desktop, Alt+Tab switches windows, Alt+F4 closes, Ctrl+S saves, Win+Up maximises.
@@ -86,6 +86,13 @@ const TOOLS = [{
       parameters: { type: "object", properties: { operation: { type: "string", enum: ["trim", "concat", "speed", "mute", "extract_audio", "resize", "subtitles", "thumbnail"] },
         input: { type: "string" }, inputs: { type: "array", items: { type: "string" } }, output: { type: "string" }, start: { type: "string" }, end: { type: "string" },
         factor: { type: "number" }, width: { type: "number" }, subtitles: { type: "string" } }, required: ["operation", "output"] } },
+    { name: "browser", description: "Use web pages in a hidden browser tab of your own, without the screen or mouse: open a url, look lists the page's controls, click or fill a control by CSS selector or the words on it (submit true sends its form), read the page or one element's text, back.",
+      parameters: { type: "object", properties: { action: { type: "string", enum: ["open", "look", "click", "fill", "read", "back"] },
+        url: { type: "string" }, target: { type: "string" }, text: { type: "string" }, submit: { type: "boolean" } }, required: ["action"] } },
+    { name: "office", description: "Excel or Word in a hidden instance, without the screen or mouse. excel: set cells from cell (values are rows), get a cell or range, run a macro, or save as pdf. word: read, append text, replace find with text, or save as pdf.",
+      parameters: { type: "object", properties: { app: { type: "string", enum: ["excel", "word"] }, action: { type: "string", enum: ["set", "get", "macro", "pdf", "read", "append", "replace"] },
+        path: { type: "string" }, sheet: { type: "string" }, cell: { type: "string" }, values: { type: "array", items: { type: "array", items: { type: "string" } } },
+        text: { type: "string" }, find: { type: "string" }, macro: { type: "string" } }, required: ["app", "action", "path"] } },
     { name: "finish", description: "Report the goal as done.",
       parameters: { type: "object", properties: { summary: { type: "string" } }, required: ["summary"] } },
     { name: "fail", description: "Report the goal as impossible.",
@@ -529,7 +536,7 @@ async function planTask(device: Row, task: Row) {
   const refusal = await admit(device.user_id);
   if (refusal) return refusal;
   const result = await gemini({
-    system_instruction: { parts: [{ text: "You are the Supervisor of a swarm of up to ten computer-use agents working at the same time. Split the goal into 2 to 10 parts that can be done separately and together complete it; use more parts only when the work really divides. Each part is a complete instruction. Set screen false for parts that only create or edit files, or use an app tool (video_edit, invoke), without the mouse and keyboard. In uses, list every file name, app or window the part reads or changes, so parts sharing one can take turns. If the goal cannot be split, return one part." }] },
+    system_instruction: { parts: [{ text: "You are the Supervisor of a swarm of up to ten computer-use agents working at the same time. Split the goal into 2 to 10 parts that can be done separately and together complete it; use more parts only when the work really divides. Each part is a complete instruction. Agents never use the person's mouse or keyboard: they work through files, office (Excel, Word), browser (web pages), video_edit and invoke (controls by name). Set screen false for parts that only create or edit files or use office, browser or video_edit; set it true only for parts that must act on an app's window through invoke. In uses, list every file name, app or window the part reads or changes, so parts sharing one can take turns. If the goal cannot be split, return one part." }] },
     contents: [{ role: "user", parts: [{ text: String(task.goal) }] }],
     generationConfig: { maxOutputTokens: 2048, responseMimeType: "application/json", responseSchema: {
       type: "object", properties: { parts: { type: "array", items: { type: "object",

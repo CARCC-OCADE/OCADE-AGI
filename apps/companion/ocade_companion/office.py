@@ -11,6 +11,7 @@ import platform
 import re
 from contextlib import contextmanager
 
+from .tools import _cell as _number
 from .tools import inside
 
 EXCEL = ("set", "get", "macro", "pdf")
@@ -46,11 +47,18 @@ def _app(name: str):
 
 
 def _rows(values) -> list[list]:
+    """One value, a row or rows, with numbers sent as text ("1200") stored as numbers."""
     if values is None:
         raise ValueError("set needs values: one value, a row, or rows")
     if not isinstance(values, list):
-        return [[values]]
-    return [row if isinstance(row, list) else [row] for row in values] if any(isinstance(v, list) for v in values) else [values]
+        values = [[values]]
+    elif not any(isinstance(v, list) for v in values):
+        values = [values]
+    return [[_cell_value(v) for v in (row if isinstance(row, list) else [row])] for row in values]
+
+
+def _cell_value(value):
+    return _number(value) if isinstance(value, str) else value
 
 
 def _cell(cell: str) -> str:

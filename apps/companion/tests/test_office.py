@@ -17,7 +17,7 @@ def _workspace(tmp_path, monkeypatch):
 
 def test_excel_cells_without_opening_excel(_workspace):
     ok, out = tools.run("office", {"app": "excel", "action": "set", "path": "budget", "cell": "b2",
-                                   "values": [["Rent", 1200], ["Coffee", 300]]})
+                                   "values": [["Rent", "1200"], ["Coffee", 300]]})
     assert (ok, out) == (True, "wrote 4 cells from B2")
     page = load_workbook(_workspace / "budget.xlsx").active
     assert [[c.value for c in row] for row in page["B2:C3"]] == [["Rent", 1200], ["Coffee", 300]]
