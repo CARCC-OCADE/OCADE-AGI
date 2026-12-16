@@ -64,6 +64,13 @@ def shared(parts: list[dict]) -> dict[str, list[int]]:
     return {name: who for name, who in sorted(users.items()) if len(who) > 1}
 
 
+def brief(part: dict, task: dict) -> str:
+    """A worker's instruction: its own part first, then the goal every agent shares, so each part serves it."""
+    return (f"{part['goal']}\nTeam goal shared by every agent: {task['goal']}\n"
+            "Do only your part; the other agents do theirs at the same time. Work fast: use files, office, browser or "
+            "commands over clicking, and finish as soon as your part is done.")
+
+
 def _agent(role: str, token: str, task_id: str, goal: str, log, screen: bool = True,
            locks: Locks | None = None, uses=()) -> tuple[str, str]:
     """Agents work in the background (invoke, office, browser, files), so they all run at once. Only when the
@@ -123,7 +130,7 @@ def run_team(token: str, task: dict, log=print) -> tuple[str, str]:
     # Every worker runs at once. As each finishes, the Advisor checks it at once (the others keep working):
     # a finished part is marked Done, a failed one goes straight to the Advisor to finish another way.
     with ThreadPoolExecutor(max_workers=len(parts) + 1) as pool:
-        running = {pool.submit(_agent, role, token, task["id"], str(p["goal"]), log, p.get("screen") is not False,
+        running = {pool.submit(_agent, role, token, task["id"], brief(p, task), log, p.get("screen") is not False,
                                locks, p.get("uses") or ()): i for i, (role, p) in enumerate(zip(roles, parts))}
         rescued: set[int] = set()
         while running:

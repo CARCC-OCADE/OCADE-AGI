@@ -18,7 +18,7 @@ def test_parts_run_then_advisor_and_monitor(monkeypatch):
 
     def fake_work(token, task_id, goal, run=None, log=print, role=""):
         calls.append((role, goal.splitlines()[0], tools.INPUT._is_owned()))
-        return ("failed", "no excel") if goal == "open the sheet" else ("done", f"{role} ok")
+        return ("failed", "no excel") if goal.splitlines()[0] == "open the sheet" else ("done", f"{role} ok")
 
     monkeypatch.setattr(team, "call", fake_call)
     monkeypatch.setattr(team, "work", fake_work)
@@ -238,3 +238,9 @@ def test_each_agent_reports_its_own_cursor(tmp_path, monkeypatch):
     assert set(marks) >= {"Worker 1", "Worker 2"}
     assert marks["Worker 2"]["colour"] == "#ec4899"
     assert "x" not in marks["Worker 1"]  # off-screen work goes in the column beside the bubble
+
+
+def test_every_worker_carries_the_shared_goal():
+    text = team.brief({"goal": "fill column B"}, {"goal": "build the staff budget"})
+    assert text.splitlines()[0] == "fill column B"
+    assert "Team goal shared by every agent: build the staff budget" in text
