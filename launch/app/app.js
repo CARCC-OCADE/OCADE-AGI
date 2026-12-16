@@ -47,6 +47,7 @@ function applyPrefs() {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(p.accent.slice(i, i + 2), 16) / 255)
   root.style.setProperty('--on-accent', 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6 ? '#0a0a0a' : '#ffffff')
   root.dataset.font = p.fontSize
+  root.dataset.caret = p.caret
   root.dataset.density = p.density
   if (p.reduceMotion === 'system') delete root.dataset.motion
   else root.dataset.motion = p.reduceMotion
@@ -1062,6 +1063,12 @@ $('#mic').onclick = () => {
 
 // Keep the newest message in view unless the reader scrolled up.
 const scroller = $('#scroller')
+// The top bar frosts once any view has scrolled, so content reads as passing under glass.
+const topbar = $('.topbar')
+addEventListener('scroll', event => {
+  if (event.target.closest?.('.scroller, .page')) topbar.classList.toggle('scrolled', event.target.scrollTop > 4)
+}, { capture: true, passive: true })
+addEventListener('hashchange', () => topbar.classList.remove('scrolled'))
 let pinned = true
 scroller.onscroll = () => {
   pinned = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80

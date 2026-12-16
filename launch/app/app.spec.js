@@ -136,6 +136,12 @@ test('appearance settings apply at once and persist', async ({ page }) => {
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toBe('#0d9488')
+  const caret = () => page.evaluate(() => getComputedStyle(document.querySelector('input, textarea')).caretColor)
+  expect(await caret()).toBe('rgb(44, 103, 197)')
+  await page.getByLabel('Cursor colour in dark mode').selectOption('white')
+  expect(await caret()).toBe('rgb(255, 255, 255)')
+  await page.getByLabel('Theme').selectOption('light')
+  expect(await caret()).toBe('rgb(13, 13, 13)')
 })
 
 test('each account sees only its own history', async ({ page }) => {
@@ -230,4 +236,15 @@ test('a connector is added from its preset and can be removed', async ({ page })
   await page.locator('#page').getByRole('button', { name: 'Remove' }).click()
   await page.locator('#ask-dialog').getByRole('button', { name: 'Remove' }).click()
   await expect(page.getByRole('checkbox', { name: 'Use GitHub' })).toHaveCount(0)
+})
+
+test('top bar frosts once a view scrolls', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/settings/appearance')
+  const bar = page.locator('.topbar')
+  await expect(bar).not.toHaveClass(/scrolled/)
+  await page.locator('.page').evaluate(view => view.scrollBy(0, 200))
+  await expect(bar).toHaveClass(/scrolled/)
+  await page.locator('.page').evaluate(view => view.scrollTo(0, 0))
+  await expect(bar).not.toHaveClass(/scrolled/)
 })
