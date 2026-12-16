@@ -315,19 +315,19 @@ def real_mouse_allowed() -> bool:
         return False
 
 
-def aim(x: int, y: int) -> None:
-    """Where this agent is acting on screen; its coloured cursor glides there."""
-    _agent.point = (x, y)
+def aim(x: int, y: int, window: int = 0) -> None:
+    """Where this agent is acting on screen, inside which app window. Its coloured cursor glides there and is
+    drawn only while that window is the one on top at that spot, never over another app."""
+    _agent.point, _agent.window = (x, y), window
 
 
-def _point(on_screen: bool) -> tuple[int, int] | None:
-    point, _agent.point = screen.target() or getattr(_agent, "point", None), None
-    if point is None and on_screen:
-        try:
-            return tuple(_gui().position())
-        except Exception:  # health: allow BLE001 -- no display: the cursor goes in the strip instead
-            return None
-    return point
+def _point() -> tuple[int, int, int] | None:
+    point = screen.target()
+    if point is not None:
+        return (*point, screen.target_window())
+    point, window = getattr(_agent, "point", None), getattr(_agent, "window", 0)
+    _agent.point, _agent.window = None, 0
+    return (*point, window) if point else None
 
 
 def _wait_for_person() -> None:
@@ -348,18 +348,20 @@ _marks: dict[str, dict] = {}
 _marks_lock = threading.Lock()
 
 
-def _show_cursor(name: str, on_screen: bool) -> None:
-    """Tells the bubble what each agent is doing, so it draws one coloured cursor per agent: gliding to the
-    control the agent acted on, or in a strip beside the bubble for agents working inside hidden apps."""
+def _show_cursor(name: str, args: dict | None = None) -> None:
+    """Tells the bubble what each agent is doing, so it draws one coloured cursor per agent, gliding to the spot
+    the agent acted on inside the app's own window. Agents working in hidden apps or files show no cursor."""
     role = getattr(_agent, "role", "")
-    point = _point(on_screen)
+    point = _point()
     if not role:
         return
     from .client import config_dir
 
-    mark = {"colour": _agent.colour, "action": name, "at": time.time()}
-    if point:
-        mark["x"], mark["y"] = point
+    from .cursors import doing
+
+    mark = {"colour": _agent.colour, "action": name, "detail": doing(name, args or {}), "at": time.time()}
+    if point and point[2]:  # a spot inside a known app window; otherwise no cursor is drawn
+        mark["x"], mark["y"], mark["window"] = point
     with _marks_lock:
         _marks[role] = mark
         fresh = {r: m for r, m in _marks.items() if time.time() - m["at"] < 30}
@@ -393,10 +395,10 @@ def run(name: str, args: dict) -> tuple[bool, str]:
             with INPUT:
                 _wait_for_person()
                 result = action(**args) + _popups(name)
-                _show_cursor(name, True)
+                _show_cursor(name, args)
                 return True, result
         result = action(**args) + _popups(name)
-        _show_cursor(name, False)
+        _show_cursor(name, args)
         return True, result
     except Exception as error:  # health: allow BLE001 -- the failure is reported to the model, which can recover
         return False, f"{type(error).__name__}: {error}"[:500]

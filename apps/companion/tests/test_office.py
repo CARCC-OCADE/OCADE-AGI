@@ -39,3 +39,55 @@ def test_office_refuses_what_it_cannot_do_here():
     for args, message in cases:
         ok, out = tools.run("office", args)
         assert not ok and message in out, (args, out)
+
+
+def test_agents_fill_one_workbook_at_once_without_losing_anything(_workspace):
+    """Names, numbers and salaries go in from three agents at the same time while a fourth styles the header."""
+    import threading
+
+    from ocade_companion import team
+
+    people = [("Asha", "98450 11223", "52000"), ("Ravi", "98860 44556", "61000"), ("Meera", "99000 77889", "58500")]
+    jobs = {
+        "Worker 1": [("set", "A1", [["Name"]])] + [("set", f"A{i + 2}", [[p[0]]]) for i, p in enumerate(people)],
+        "Worker 2": [("set", "B1", [["Phone"]])] + [("set", f"B{i + 2}", [[p[1]]]) for i, p in enumerate(people)],
+        "Worker 3": [("set", "C1", [["Salary"]])] + [("set", f"C{i + 2}", [[p[2]]]) for i, p in enumerate(people)],
+    }
+    results = []
+
+    def agent(role, steps):
+        tools.set_agent(role, team.COLOURS[role], background=True)
+        try:
+            for action, cell, values in steps:
+                results.append(tools.run("office", {"app": "excel", "action": action, "path": "staff", "cell": cell,
+                                                    "values": values}))
+        finally:
+            tools.set_agent("", "")
+
+    threads = [threading.Thread(target=agent, args=job) for job in jobs.items()]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert all(ok for ok, _ in results), results
+    ok, out = tools.run("office", {"app": "excel", "action": "format", "path": "staff", "cell": "A1:C1", "bold": True,
+                                   "fill": "#1F2937", "colour": "#FFFFFF", "width": 18})
+    assert ok, out
+    assert tools.run("office", {"app": "excel", "action": "format", "path": "staff", "cell": "C2:C4",
+                                "number_format": "#,##0"})[0]
+    page = load_workbook(_workspace / "staff.xlsx").active
+    assert [[c.value for c in row] for row in page["A1:C4"]] == [
+        ["Name", "Phone", "Salary"], ["Asha", "98450 11223", 52000], ["Ravi", "98860 44556", 61000],
+        ["Meera", "99000 77889", 58500]]
+    assert page["A1"].font.bold and page["B1"].fill.fgColor.rgb.endswith("1F2937")
+    assert page.column_dimensions["C"].width == 18 and page["C3"].number_format == "#,##0"
+
+
+def test_open_explains_when_libreoffice_is_missing(monkeypatch):
+    from ocade_companion import calc
+
+    monkeypatch.setattr(calc, "available", lambda: False)
+    ok, out = tools.run("office", {"app": "excel", "action": "open", "path": "staff"})
+    assert not ok and "needs LibreOffice" in out
+    ok, out = tools.run("office", {"app": "excel", "action": "set", "path": "staff", "values": [["x"]]})
+    assert not ok and "needs cell" in out

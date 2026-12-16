@@ -142,6 +142,12 @@ def target() -> tuple[int, int] | None:
     return point
 
 
+def target_window() -> int:
+    """The top-level window (HWND) of the control the last invoke acted on: its cursor shows only over it."""
+    window, _target.window = getattr(_target, "window", 0), 0
+    return window
+
+
 def _send(control, message: int, text: str = "") -> bool:
     handle = getattr(control, "NativeWindowHandle", 0)
     if not handle:
@@ -157,6 +163,10 @@ def _act(control, action: str, value: str) -> str:
     rect = control.BoundingRectangle
     if rect.width() > 0 and rect.height() > 0:
         _target.point = (rect.xcenter(), rect.ycenter())
+        try:
+            _target.window = control.GetTopLevelControl().NativeWindowHandle
+        except Exception:  # health: allow BLE001 -- no top-level window known: the cursor stays hidden
+            _target.window = 0
     label = f"{control.ControlTypeName.removesuffix('Control')} {control.Name!r}"
     if action == "set":
         pattern = control.GetValuePattern()

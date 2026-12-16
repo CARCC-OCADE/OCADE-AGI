@@ -151,7 +151,7 @@ def test_cursor_glides_to_the_control_invoke_pressed(_settings, monkeypatch):
     finally:
         tools.set_agent("", "")
     mark = json.loads((_settings / "swarm.json").read_text())["Worker 4"]
-    assert (mark["x"], mark["y"], mark["action"]) == (150, 220, "invoke")
+    assert (mark["x"], mark["y"], mark["window"], mark["action"], mark["detail"]) == (150, 220, 77, "invoke", "pressing Save")
     assert screen.target() is None  # the point is used once
 
 
@@ -173,6 +173,9 @@ class _Control:
     ControlTypeName = "ButtonControl"
     BoundingRectangle = _Rect()
     NativeWindowHandle = 77
+
+    def GetTopLevelControl(self):
+        return self
 
     def __init__(self, name, patterns=True):
         self.Name, self.patterns, self.done = name, patterns, []

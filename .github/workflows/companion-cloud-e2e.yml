@@ -55,27 +55,30 @@ jobs:
           python -m pip install -q "pytest>=8,<10"
           python -m pytest -q apps/companion/tests/test_browser.py apps/companion/tests/test_office.py \
             apps/companion/tests/test_cursors.py apps/companion/tests/test_team.py
-      - name: Swarm cursor overlay draws and animates
+      - name: Swarm cursors draw only over their own app window
         if: ${{ !inputs.goals }}
         shell: bash
         run: |
           python - <<'EOF'
-          import json, os, pathlib, time, tkinter as tk
+          import json, time, tkinter as tk
           from ocade_companion import bubble, client
           from ocade_companion.team import COLOURS
+          root = tk.Tk(); root.geometry("52x52+1200+700")
+          app = tk.Toplevel(root); app.title("Workbook"); app.geometry("700x420+100+100"); app.update()
+          system = root.tk.call("tk", "windowingsystem")
+          window = int(app.wm_frame(), 16) if system == "win32" else (app.winfo_id() or 1)
           now = time.time()
-          marks = {role: {"colour": COLOURS[role], "action": "invoke", "at": now, "x": 200 + 90 * i, "y": 300 + 40 * i}
+          marks = {role: {"colour": COLOURS[role], "action": "office", "detail": "filling A%d" % (i + 2), "at": now,
+                          "x": 160 + 90 * i, "y": 180 + 40 * i, "window": window}
                    for i, role in enumerate(("Worker 1", "Worker 2", "Worker 3"))}
-          marks["Monitor"] = {"colour": COLOURS["Monitor"], "action": "browser", "at": now}
-          (client.config_dir() / "swarm.json").write_text(json.dumps(marks))
-          root = tk.Tk(); root.geometry("52x52+900+600")
+          marks["Monitor"] = {"colour": COLOURS["Monitor"], "action": "list_files", "at": now}  # no app: no cursor
+          path = client.config_dir() / "swarm.json"
+          path.write_text(json.dumps(marks))
           cursors = bubble.Cursors(root)
-          cursors.read((900, 600)); cursors.frame()
+          cursors.read(); cursors.frame()
           seen = []
           def move():
-              marks["Worker 1"].update(x=700, y=500, at=time.time())
-              (client.config_dir() / "swarm.json").write_text(json.dumps(marks))
-              cursors.read((900, 600))
+              marks["Worker 1"].update(x=600, y=420, at=time.time()); path.write_text(json.dumps(marks)); cursors.read()
           def check():
               seen.append(cursors.windows["Worker 1"][0].winfo_x())
               if len(seen) < 12:
@@ -85,10 +88,9 @@ jobs:
           root.after(400, move); root.after(420, check)
           root.mainloop()
           print("cursor x over the glide:", seen)
-          assert len(cursors.windows) == 4, list(cursors.windows)
-          assert len(set(seen)) > 4, "the cursor should pass through many positions, not jump"
-          assert seen == sorted(seen), "the glide moves steadily toward the target"
-          print("4 coloured cursors drawn; Worker 1 glided smoothly")
+          assert set(cursors.windows) == {"Worker 1", "Worker 2", "Worker 3"}, list(cursors.windows)
+          assert len(set(seen)) > 4 and seen == sorted(seen), seen
+          print("3 cursors drawn over their app, none for file work; Worker 1 glided smoothly")
           EOF
       - name: Swarm car advert in Blender and Shotcut (Linux)
         if: ${{ !inputs.goals && runner.os == 'Linux' }}

@@ -7,6 +7,7 @@ here, OCADE's screen actions wait (tools.TYPING_PAUSE), so a task never types in
 
 from __future__ import annotations
 
+import ctypes
 import json
 import time
 
@@ -48,20 +49,145 @@ def _click_through(window) -> None:
     user32.SetWindowLongW(hwnd, -20, user32.GetWindowLongW(hwnd, -20) | 0x80000 | 0x20 | 0x80 | 0x8000000)
 
 
+def _windows_on_top(app: int, x: int, y: int) -> bool:
+    """Windows: whether the app's window is the top-level window at (x, y). Transparent windows (OCADE's own
+    click-through cursors) and hidden ones are skipped, so only real app windows count."""
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    user32.ChildWindowFromPointEx.argtypes = [wintypes.HWND, wintypes.POINT, wintypes.UINT]
+    user32.ChildWindowFromPointEx.restype = wintypes.HWND
+    hit = user32.ChildWindowFromPointEx(user32.GetDesktopWindow(), wintypes.POINT(int(x), int(y)), 0x0001 | 0x0004)
+    return bool(hit) and user32.GetAncestor(hit, 2) == user32.GetAncestor(app, 2) and not user32.IsIconic(app)
+
+
+class _Attributes(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_int), ("y", ctypes.c_int), ("width", ctypes.c_int), ("height", ctypes.c_int),
+                ("border_width", ctypes.c_int), ("depth", ctypes.c_int), ("visual", ctypes.c_void_p),
+                ("root", ctypes.c_ulong), ("klass", ctypes.c_int), ("bit_gravity", ctypes.c_int),
+                ("win_gravity", ctypes.c_int), ("backing_store", ctypes.c_int), ("backing_planes", ctypes.c_ulong),
+                ("backing_pixel", ctypes.c_ulong), ("save_under", ctypes.c_int), ("colormap", ctypes.c_ulong),
+                ("map_installed", ctypes.c_int), ("map_state", ctypes.c_int), ("all_event_masks", ctypes.c_long),
+                ("your_event_mask", ctypes.c_long), ("do_not_propagate_mask", ctypes.c_long),
+                ("override_redirect", ctypes.c_int), ("screen", ctypes.c_void_p)]
+
+
+class _Shaper:
+    """X11 has no see-through windows, so each cursor window is cut to the exact pixels of its arrow and label
+    with the X SHAPE extension: what shows is the cursor, never a box around it. The same connection answers
+    which app window is on top at a spot, so a cursor shows only over its own app."""
+
+    class Rect(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_short), ("y", ctypes.c_short), ("width", ctypes.c_ushort), ("height", ctypes.c_ushort)]
+
+    def __init__(self) -> None:
+        import ctypes.util
+
+        self.x11 = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11"))
+        self.xext = ctypes.cdll.LoadLibrary(ctypes.util.find_library("Xext"))
+        self.x11.XOpenDisplay.restype = ctypes.c_void_p
+        self.x11.XDefaultRootWindow.restype = ctypes.c_ulong
+        # A window can close between listing it and asking about it. Xlib's default answer to that is to end
+        # the process, so errors on OCADE's own connection are ignored; others go to the handler Tk set.
+        handler = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+        self.x11.XSetErrorHandler.restype = ctypes.c_void_p
+        self.x11.XSetErrorHandler.argtypes = [handler]
+        previous = None
+
+        def ignore(display, event):
+            if display == self.display.value or previous is None:
+                return 0
+            return handler(previous)(display, event)
+
+        self._handler = handler(ignore)  # kept alive for as long as Xlib may call it
+        previous = self.x11.XSetErrorHandler(self._handler)
+        self.display = ctypes.c_void_p(self.x11.XOpenDisplay(None))
+        self.done: dict[int, tuple] = {}
+
+    def _tree(self, xid: int) -> tuple[int, int, list[int]]:
+        """(root, parent, children bottom to top) of a window."""
+        root, parent, children, count = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.POINTER(ctypes.c_ulong)(), ctypes.c_uint()
+        self.x11.XQueryTree(self.display, ctypes.c_ulong(xid), ctypes.byref(root), ctypes.byref(parent),
+                            ctypes.byref(children), ctypes.byref(count))
+        kids = [children[i] for i in range(count.value)]
+        if children:
+            self.x11.XFree(children)
+        return root.value, parent.value, kids
+
+    def _top(self, xid: int) -> int:
+        """Tk wraps each toplevel in a window of its own; that wrapper is what sits on the screen."""
+        root, parent, _ = self._tree(xid)
+        return parent if parent and parent != root else xid
+
+    def screen_window(self, xid: int) -> int:
+        """The window directly under the root that holds `xid`: the app's window as the screen stacks it."""
+        while True:
+            root, parent, _ = self._tree(xid)
+            if not parent or parent == root:
+                return xid
+            xid = parent
+
+    def on_top(self, app: int, x: int, y: int, ours: set[int]) -> bool:
+        """Whether the app's window is the topmost one at (x, y), not counting OCADE's own cursor windows."""
+        root = self.x11.XDefaultRootWindow(self.display)
+        for child in reversed(self._tree(root)[2]):
+            if child in ours:
+                continue
+            attributes = _Attributes()
+            if not self.x11.XGetWindowAttributes(self.display, ctypes.c_ulong(child), ctypes.byref(attributes)):
+                continue
+            if attributes.map_state == 2 and attributes.x <= x < attributes.x + attributes.width \
+                    and attributes.y <= y < attributes.y + attributes.height:  # IsViewable
+                return child == self.screen_window(app)
+        return False
+
+    def apply(self, window, rects: list[tuple[int, int, int, int]]) -> None:
+        xid = self._top(window.winfo_id())
+        key = tuple(rects)
+        if self.done.get(xid) == key:
+            return
+        array = (self.Rect * len(rects))(*[self.Rect(*r) for r in rects])
+        # XShapeCombineRectangles(display, window, ShapeBounding, x, y, rects, n, ShapeSet, Unsorted)
+        self.xext.XShapeCombineRectangles(self.display, ctypes.c_ulong(xid), 0, 0, 0, array, len(rects), 0, 0)
+        self.x11.XFlush(self.display)
+        self.done[xid] = key
+
+
 class Cursors:
     """One small borderless window per Swarm agent, holding its coloured arrow, click ring and label. Each
     frame the window moves along its agent's glide, so ten cursors move smoothly and independently."""
 
     def __init__(self, root) -> None:
         self.root, self.glides, self.windows = root, {}, {}
+        self.shaper = None
+        self.system = root.tk.call("tk", "windowingsystem")
+        self.seen: dict[str, tuple[float, bool]] = {}  # role -> (when checked, its app is on top)
 
-    def read(self, home: tuple[int, int]) -> None:
+    def _visible(self, role: str, app: int, x: float, y: float) -> bool:
+        """A cursor shows only while its own app window is the one on top at its spot: never over another
+        app, a meeting, or anything else on the screen. Checked a few times a second, not every frame."""
+        when, shown = self.seen.get(role, (0.0, False))
+        if time.monotonic() - when < 0.15:
+            return shown
+        if self.system == "win32":
+            shown = _windows_on_top(app, int(x), int(y))
+        elif self.system == "x11":
+            if self.shaper is None:
+                self.shaper = _Shaper()
+            ours = {self.shaper.screen_window(w.winfo_id()) for w, _ in self.windows.values()}
+            ours.add(self.shaper.screen_window(self.root.winfo_id()))
+            shown = self.shaper.on_top(app, int(x), int(y), ours)
+        else:
+            shown = True  # macOS: no stacking query here; the cursor follows the app's own spots
+        self.seen[role] = (time.monotonic(), shown)
+        return shown
+
+    def read(self) -> None:
         try:
             marks = json.loads((config_dir() / "swarm.json").read_text())
         except (OSError, ValueError):
             marks = {}
-        self.glides = motion.step(self.glides, marks if isinstance(marks, dict) else {}, home,
-                                  time.monotonic(), time.time())
+        self.glides = motion.step(self.glides, marks if isinstance(marks, dict) else {}, time.monotonic(), time.time())
         for role in [r for r in self.windows if r not in self.glides]:
             self.windows.pop(role)[0].destroy()
 
@@ -86,7 +212,9 @@ class Cursors:
                 window.configure(bg="systemTransparent")
                 canvas.configure(bg="systemTransparent")
             self.windows[role] = (window, canvas)
-            canvas.flat = system not in ("win32", "aqua")  # X11 has no see-through windows: draw a compact chip
+            canvas.shaped = system == "x11"
+            if canvas.shaped and self.shaper is None:
+                self.shaper = _Shaper()
         return self.windows[role]
 
     def frame(self) -> None:
@@ -94,13 +222,22 @@ class Cursors:
         for role, glide in self.glides.items():
             window, canvas = self._window(role)
             x, y = glide.position(now)
+            if not self._visible(role, glide.window, glide.end[0], glide.end[1]):
+                window.withdraw()
+                continue
+            if window.state() == "withdrawn":
+                window.deiconify()
             canvas.delete("all")
-            text = motion.label(role, glide.action)
-            if canvas.flat:  # the tag itself is the cursor: an arrow and the label on the agent's colour
-                window.geometry(f"+{int(x) - 2}+{int(y) - 2}")
-                canvas.configure(bg=glide.colour, width=26 + int(6.2 * len(text)), height=22)
-                canvas.create_polygon(motion.arrow(4, 3, 0.8), fill="white", outline="#111827", width=1)
-                canvas.create_text(20, 11, text=text, anchor="w", fill=motion.ink(glide.colour), font=("Segoe UI", 8, "bold"))
+            text = motion.label(role, glide.action, glide.detail)
+            if canvas.shaped:  # the window is cut to the arrow and label, so nothing else shows
+                label = 10 + int(6.2 * len(text))
+                window.geometry(f"{label + 16}x40+{int(x) - 2}+{int(y) - 2}")
+                canvas.configure(width=label + 16, height=40)
+                canvas.create_polygon(motion.arrow(2, 2), fill=glide.colour, outline="white", width=1.5)
+                canvas.create_rectangle(14, 18, 14 + label, 36, fill=glide.colour, outline="")
+                canvas.create_text(19, 27, text=text, anchor="w", fill=motion.ink(glide.colour), font=("Segoe UI", 8, "bold"))
+                window.update_idletasks()
+                self.shaper.apply(window, motion.shape(1.1, label))
                 continue
             window.geometry(f"+{int(x) - PAD}+{int(y) - PAD}")
             ring = glide.ripple(now)
@@ -199,7 +336,7 @@ def main() -> None:
                 status.config(text=line[:60], fg=INK)
         except OSError:
             pass
-        cursors.read((root.winfo_x(), root.winfo_y()))
+        cursors.read()
         root.after(100, tick)
 
     place(52, 52)
