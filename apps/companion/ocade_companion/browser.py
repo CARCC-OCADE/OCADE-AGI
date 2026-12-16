@@ -91,7 +91,7 @@ def _start() -> int:
     profile = config_dir() / "browser"
     profile.mkdir(parents=True, exist_ok=True)
     marker = profile / "DevToolsActivePort"
-    marker.unlink(missing_ok=True)
+    _remove(marker)
     args = [find_browser(), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={profile}",
             "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--window-size=1366,900"]
     if getattr(os, "geteuid", lambda: 1)() == 0:
@@ -99,7 +99,10 @@ def _start() -> int:
     _state["process"] = subprocess.Popen(args + ["about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     deadline = time.monotonic() + START_LIMIT
     while time.monotonic() < deadline:
-        lines = marker.read_text().split() if marker.is_file() else []
+        try:
+            lines = marker.read_text().split() if marker.is_file() else []
+        except OSError:  # Windows: Chromium is still writing it
+            lines = []
         if lines and lines[0].isdigit() and _answers(int(lines[0])):
             _state["port"], _state["tabs"] = int(lines[0]), {}
             return _state["port"]
@@ -114,6 +117,19 @@ def _answers(port: int) -> bool:
         return bool(_http(port, "/json/version"))
     except (OSError, ValueError):
         return False
+
+
+def _remove(path, wait: float = 10.0) -> None:
+    """Deletes a file a closing browser may still hold open on Windows, waiting for it to let go."""
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.2)
 
 
 def stop() -> None:
