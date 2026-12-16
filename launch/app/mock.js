@@ -55,6 +55,10 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
       await new Promise(r => setTimeout(r, 300))
       if (body.search) return json({ text: 'Fresh answer from the web.', sources: [{ url: 'https://example.com/news', title: 'Example News' }] })
       const ask = body.messages.at(-1)?.text || ''
+      if (ask.startsWith('You are a graphic designer')) return json({ text: '```json\n' + JSON.stringify({ width: 1080, height: 1080, background: { from: '#0f172a', to: '#312e81', angle: 135 }, layers: [
+        { type: 'ellipse', name: 'Sun', x: 340, y: 200, w: 400, h: 400, fill: { from: '#f59e0b', to: '#ef4444', angle: 90 } },
+        { type: 'text', name: 'Title', x: 540, y: 820, text: 'Golden Hour', size: 120, weight: 800, fill: '#ffffff', align: 'center' },
+        { type: 'bogus', x: 1 }] }) + '\n```' })
       if (ask.startsWith('You are the Planner')) return json({ text: '1. Add a counter to app.js\n2. Show it in index.html' })
       if (ask.startsWith('You are the Coder')) return json({ text: 'Added a counter.\n\n```file:counter.js\nlet n = 0\nconsole.log(\'count\', ++n)\n```' })
       if (ask.startsWith('You are the Reviewer')) return json({ text: 'Looks good: the counter logs once.' })
