@@ -1,7 +1,9 @@
-// The form-fill side panel. When an OCADE Control agent meets a form that needs the person's own details, it
-// sends the form's fields (labels, types, dropdown options) and waits; this panel mirrors them so the person types
-// or speaks every answer in one place, then the agent fills the real form. Answers can be remembered on this
-// device (never on the server) to prefill the next form.
+// The floating form-fill window. When an OCADE Control agent meets a form that needs the person's own details,
+// it sends the form's fields (labels, types, dropdown options) and waits; this window mirrors them so the person
+// types or speaks every answer in one place, then confirms and the agent fills the real form.
+// It floats free of the page: draggable anywhere, and "Pop out" lifts it into an always-on-top window of its own
+// (Document Picture-in-Picture) that stays over other apps while the agent works. "Answer by voice" reads each
+// question aloud and listens, then asks to confirm. Answers can be remembered on this device (never the server).
 import { icon } from './icons.js'
 
 const MEMORY = 'ocade.formMemory'
@@ -68,14 +70,97 @@ export function renderFormPanel(ctx, tasks) {
   } },
   ...fields,
   el('label', { className: 'check' }, keep, el('span', { textContent: 'Remember these details on this device (never passwords or card numbers)' })),
-  el('div', { className: 'row end' }, el('button', { type: 'submit', className: 'btn primary', textContent: 'Send to OCADE' })))
+  el('div', { className: 'row end' },
+    Recognition && 'speechSynthesis' in globalThis ? el('button', { type: 'button', className: 'btn', textContent: 'Answer by voice', onclick: () => byVoice(inputs, form, Recognition, say) }) : '',
+    el('button', { type: 'submit', className: 'btn primary', textContent: 'Confirm and fill' })))
   panel.replaceChildren(
     el('header', { className: 'ff-head' }, el('div', {}, el('h2', { id: 'form-title', textContent: task.form.title || 'Details needed' }),
       el('p', { className: 'muted', textContent: 'OCADE is filling a form for “' + task.goal.slice(0, 80) + '”. Type or speak your answers; it fills them in.' })),
-    el('button', { type: 'button', className: 'icon-btn', ariaLabel: 'Hide panel', title: 'Hide (the task keeps waiting)', onclick: () => { panel.hidden = true } }, icon('close', 17))),
+    el('div', { className: 'row' },
+      globalThis.documentPictureInPicture ? el('button', { type: 'button', className: 'icon-btn', ariaLabel: 'Pop out', title: 'Pop out: float above every app', onclick: () => popOut(panel) }, icon('external', 17)) : '',
+      el('button', { type: 'button', className: 'icon-btn', ariaLabel: 'Hide panel', title: 'Hide (the task keeps waiting)', onclick: () => { panel.hidden = true } }, icon('close', 17)))),
     form)
   panel.hidden = false
+  draggable(panel)
   panel.querySelector('input,select,textarea')?.focus()
+}
+
+/** Drag the window by its header; it stays inside the viewport. */
+function draggable(panel) {
+  const head = panel.querySelector('.ff-head')
+  head.onpointerdown = e => {
+    if (e.target.closest('button') || panel.ownerDocument !== document) return
+    const box = panel.getBoundingClientRect()
+    const dx = e.clientX - box.left
+    const dy = e.clientY - box.top
+    head.setPointerCapture(e.pointerId)
+    head.onpointermove = m => {
+      panel.style.left = Math.max(0, Math.min(innerWidth - box.width, m.clientX - dx)) + 'px'
+      panel.style.top = Math.max(0, Math.min(innerHeight - 60, m.clientY - dy)) + 'px'
+      panel.style.right = panel.style.bottom = 'auto'
+    }
+    head.onpointerup = () => (head.onpointermove = null)
+  }
+}
+
+/** Moves the window into an always-on-top Picture-in-Picture window, and back when that closes. */
+async function popOut(panel) {
+  const pip = await globalThis.documentPictureInPicture.requestWindow({ width: 420, height: 640 })
+  for (const sheet of document.styleSheets) {
+    try {
+      const style = pip.document.createElement('style')
+      style.textContent = [...sheet.cssRules].map(r => r.cssText).join('\n')
+      pip.document.head.append(style)
+    } catch {}
+  }
+  pip.document.documentElement.className = document.documentElement.className
+  for (const a of ['data-theme', 'data-glass', 'dir', 'lang']) if (document.documentElement.hasAttribute(a)) pip.document.documentElement.setAttribute(a, document.documentElement.getAttribute(a))
+  panel.classList.add('popped')
+  pip.document.body.append(panel)
+  pip.addEventListener('pagehide', () => {
+    panel.classList.remove('popped')
+    document.body.append(panel)
+  })
+}
+
+const voice = () => speechSynthesis.getVoices().find(v => /female|zira|samantha|aria|jenny|google uk english female|victoria|karen/i.test(v.name)) || null
+function speak(text) {
+  return new Promise(resolve => {
+    const u = new SpeechSynthesisUtterance(text)
+    u.voice = voice()
+    u.onend = u.onerror = resolve
+    speechSynthesis.speak(u)
+  })
+}
+function listen(Recognition) {
+  return new Promise(resolve => {
+    const rec = new Recognition()
+    rec.lang = navigator.language
+    let heard = ''
+    rec.onresult = r => (heard = r.results[0][0].transcript.trim())
+    rec.onend = () => resolve(heard)
+    rec.onerror = () => resolve('')
+    rec.start()
+  })
+}
+/** Reads each empty question aloud, fills in what it hears, then asks to confirm and sends. */
+async function byVoice(inputs, form, Recognition, say) {
+  for (const [f, input] of inputs) {
+    if (input.type === 'checkbox' || input.value || /password|card|cvv|otp|pin/i.test(f.label + f.name)) continue
+    input.focus()
+    await speak(f.label || f.name)
+    const heard = await listen(Recognition)
+    if (!heard) continue
+    if (input.tagName === 'SELECT') {
+      const option = [...input.options].find(o => o.value && o.text.toLowerCase().includes(heard.toLowerCase()))
+      if (option) input.value = option.value
+    } else input.value = heard
+    input.dispatchEvent(new Event('input'))
+  }
+  await speak('Say confirm to send, or cancel to check first.')
+  const answer = (await listen(Recognition)).toLowerCase()
+  if (/confirm|yes|send|submit|haan|ok/.test(answer)) form.requestSubmit()
+  else say('Not sent. Check the answers, then press Confirm and fill.')
 }
 
 /** Shows the panel again after the person hid it. */
