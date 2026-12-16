@@ -91,7 +91,8 @@ export function printPdf(html, title, dir = 'ltr') {
   const style = doc.createElement('style')
   style.textContent = 'body{font:12pt/1.55 system-ui,sans-serif;margin:18mm;color:#111}pre,code{font-family:ui-monospace,monospace;font-size:10pt}pre{white-space:pre-wrap;border:1px solid #ddd;padding:8px;border-radius:6px}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}h1,h2,h3{line-height:1.25}@page{margin:14mm}'
   doc.head.append(style)
-  doc.body.innerHTML = html
+  if (typeof html === 'string') doc.body.innerHTML = html
+  else doc.body.append(doc.importNode(html, true))
   for (const n of doc.querySelectorAll('button, script')) n.remove()
   frame.contentWindow.focus()
   frame.contentWindow.print()

@@ -179,10 +179,10 @@ export async function codePage(root, ctx, query = '') {
     log.append(el('p', { className: 'me', textContent: request }))
     try {
       if (mode.value === 'ask' || mode.value === 'planner') {
-        log.append(el('div', { className: 'agent', innerHTML: ctx.markdown(await ask1(mode.value, request)) }))
+        log.append(el('div', { className: 'agent' }, ctx.markdown(await ask1(mode.value, request))))
       } else {
         const plan = mode.value === 'team' ? await ask1('planner', request) : ''
-        if (plan) log.append(el('details', {}, el('summary', { textContent: 'Plan' }), el('div', { innerHTML: ctx.markdown(plan) })))
+        if (plan) log.append(el('details', {}, el('summary', { textContent: 'Plan' }), el('div', {}, ctx.markdown(plan))))
         const answer = await ask1('coder', request, plan)
         let changes = edits(answer)
         if (changes.length) apply(changes)
