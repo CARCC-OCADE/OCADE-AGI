@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import platform
+import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -127,6 +128,48 @@ def _walk(window):
 PATTERNS = {"click": ("GetInvokePattern", "Invoke"), "toggle": ("GetTogglePattern", "Toggle"),
             "expand": ("GetExpandCollapsePattern", "Expand"), "select": ("GetSelectionItemPattern", "Select")}
 ACTIONS = ("set", *PATTERNS)
+# Window messages for controls without a UI Automation pattern (older Win32 apps): still no mouse or focus.
+WM_SETTEXT, BM_CLICK = 0x000C, 0x00F5
+_target = threading.local()
+
+
+def target() -> tuple[int, int] | None:
+    """The centre of the control the last invoke on this thread acted on, then forgets it. The agent's
+    coloured cursor glides there, so the person sees where each agent works while their own pointer stays put."""
+    point, _target.point = getattr(_target, "point", None), None
+    return point
+
+
+def _send(control, message: int, text: str = "") -> bool:
+    handle = getattr(control, "NativeWindowHandle", 0)
+    if not handle:
+        return False
+    import ctypes
+
+    ctypes.windll.user32.SendMessageW(handle, message, 0, ctypes.c_wchar_p(text) if text else 0)
+    return True
+
+
+def _act(control, action: str, value: str) -> str:
+    """Runs one action on a found control: its UI Automation pattern first, a window message second."""
+    rect = control.BoundingRectangle
+    if rect.width() > 0 and rect.height() > 0:
+        _target.point = (rect.xcenter(), rect.ycenter())
+    label = f"{control.ControlTypeName.removesuffix('Control')} {control.Name!r}"
+    if action == "set":
+        pattern = control.GetValuePattern()
+        if pattern is not None:
+            pattern.SetValue(value)
+        elif not _send(control, WM_SETTEXT, value):
+            raise LookupError(f"{label} takes no text; use click with its index and type_text instead")
+        return f"set {label} to {value[:40]!r}"
+    getter, method = PATTERNS[action]
+    pattern = getattr(control, getter)()
+    if pattern is not None:
+        getattr(pattern, method)()
+    elif not (action == "click" and _send(control, BM_CLICK)):
+        raise LookupError(f"{label} cannot {action}; use click with its index instead")
+    return f"{action} {label}"
 
 
 def invoke(name: str, action: str = "click", value: str = "", kind: str = "", window: str = "") -> str:
@@ -144,13 +187,4 @@ def invoke(name: str, action: str = "click", value: str = "", kind: str = "", wi
         control = _match(root, name, kind)
         if control is None:
             raise LookupError(f"no control named like {name!r}; call read_screen to see the names")
-        label = f"{control.ControlTypeName.removesuffix('Control')} {control.Name!r}"
-        if action == "set":
-            control.GetValuePattern().SetValue(value)
-            return f"set {label} to {value[:40]!r}"
-        getter, method = PATTERNS[action]
-        pattern = getattr(control, getter)()
-        if pattern is None:
-            raise LookupError(f"{label} cannot {action}; use click with its index instead")
-        getattr(pattern, method)()
-        return f"{action} {label}"
+        return _act(control, action, value)

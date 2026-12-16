@@ -25,8 +25,8 @@ def test_parts_run_then_advisor_and_monitor(monkeypatch):
     status, result = team.run_team("tok", {"id": "t1", "goal": "big goal"})
     assert (status, result) == ("done", "Monitor ok")
     roles = {c[0]: c for c in calls}
-    assert roles["Worker 1"][2] is False  # a file-only part does not hold the mouse and keyboard
-    assert roles["Worker 2"][2] is True
+    assert roles["Worker 1"][2] is False  # agents work in the background: nobody holds the real mouse
+    assert roles["Worker 2"][2] is False
     assert roles["Advisor"][1].startswith("Worker 2 could not finish")
     assert calls[-1][0] == "Monitor"
     assert reports[0]["entry"]["note"] == "Supervisor · Split into 2 parts"
@@ -108,7 +108,101 @@ def test_parts_that_share_a_resource_never_overlap(monkeypatch):
 def test_advisor_review_names_shared_resources():
     parts = [{"goal": "a", "uses": ["Report.docx"]}, {"goal": "b", "uses": ["report.docx "]}, {"goal": "c", "screen": False}]
     assert team.shared(parts) == {"report.docx": [1, 2]}
-    assert team._review(parts) == ["report.docx: parts 1, 2 take turns", "mouse and keyboard: parts 1, 2 take turns"]
+    assert team._review(parts) == ["report.docx: parts 1, 2 take turns"]  # nobody uses the real mouse
+
+
+def _allow_real_mouse(tmp_path):
+    (tmp_path / "settings.json").write_text('{"swarm_real_mouse": true}')
+
+
+def test_real_mouse_only_when_the_person_allows_it(_settings, monkeypatch):
+    parts = [{"goal": "a", "uses": ["Report.docx"]}, {"goal": "b", "uses": ["report.docx"]}]
+    _allow_real_mouse(_settings)
+    assert team._review(parts)[-1] == "mouse and keyboard: parts 1, 2 take turns"
+    held = []
+    monkeypatch.setattr(team, "work", lambda *a, **k: held.append(tools.INPUT._is_owned()) or ("done", ""))
+    team._agent("Worker 1", "tok", "t", "g", print)
+    assert held == [True]
+
+
+def test_swarm_agents_never_take_the_persons_mouse(_settings, monkeypatch):
+    pressed = []
+    monkeypatch.setitem(tools.ACTIONS, "click", lambda **a: pressed.append(a) or "clicked")
+    tools.set_agent("Worker 3", team.COLOURS["Worker 3"], background=True)
+    try:
+        ok, out = tools.run("click", {"x": 5, "y": 5})
+        assert not ok and "invoke" in out and pressed == []
+        _allow_real_mouse(_settings)
+        assert tools.run("click", {"x": 5, "y": 5}) == (True, "clicked")
+    finally:
+        tools.set_agent("", "")
+    assert tools.run("click", {"x": 1, "y": 1}) == (True, "clicked")  # a single agent still may
+
+
+def test_cursor_glides_to_the_control_invoke_pressed(_settings, monkeypatch):
+    import json
+
+    from ocade_companion import screen
+
+    monkeypatch.setitem(tools.ACTIONS, "invoke", lambda **a: screen._act(_Control("Save"), "click", ""))
+    tools.set_agent("Worker 4", team.COLOURS["Worker 4"], background=True)
+    try:
+        assert tools.run("invoke", {"name": "Save"}) == (True, "click Button 'Save'")
+    finally:
+        tools.set_agent("", "")
+    mark = json.loads((_settings / "swarm.json").read_text())["Worker 4"]
+    assert (mark["x"], mark["y"], mark["action"]) == (150, 220, "invoke")
+    assert screen.target() is None  # the point is used once
+
+
+class _Rect:
+    def width(self):
+        return 100
+
+    def height(self):
+        return 40
+
+    def xcenter(self):
+        return 150
+
+    def ycenter(self):
+        return 220
+
+
+class _Control:
+    ControlTypeName = "ButtonControl"
+    BoundingRectangle = _Rect()
+    NativeWindowHandle = 77
+
+    def __init__(self, name, patterns=True):
+        self.Name, self.patterns, self.done = name, patterns, []
+
+    def GetInvokePattern(self):
+        return self if self.patterns else None
+
+    def GetValuePattern(self):
+        return self if self.patterns else None
+
+    def Invoke(self):
+        self.done.append("invoke")
+
+    def SetValue(self, value):
+        self.done.append(("set", value))
+
+
+def test_controls_without_patterns_get_window_messages(monkeypatch):
+    from ocade_companion import screen
+
+    sent = []
+    monkeypatch.setattr(screen, "_send", lambda control, message, text="": sent.append((message, text)) or True)
+    bare = _Control("OK", patterns=False)
+    assert screen._act(bare, "click", "") == "click Button 'OK'"
+    assert screen._act(bare, "set", "hi") == "set Button 'OK' to 'hi'"
+    assert sent == [(screen.BM_CLICK, ""), (screen.WM_SETTEXT, "hi")]
+    full = _Control("OK")
+    screen._act(full, "set", "x")
+    assert full.done == [("set", "x")] and len(sent) == 2
+    assert screen.target() == (150, 220)
 
 
 def test_every_swarm_role_has_its_own_colour():

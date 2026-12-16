@@ -7,9 +7,9 @@
 - Workers 1-10: one part each, all at the same time.
 
 Conflicts are prevented by locks, not by luck. A part holds a lock on every resource it names for its whole
-run (taken in sorted order, so two parts can never wait on each other). Parts that use the screen also share
-the one mouse and keyboard (tools.INPUT): only one acts at a time, while file and app-API parts keep working.
-Each agent has its own cursor colour, which the floating bubble draws while that agent acts."""
+run (taken in sorted order, so two parts can never wait on each other). Agents never touch the person's own
+mouse or keyboard: they act through invoke, office, browser and file tools in the background. Each agent has
+its own coloured cursor, which the floating bubble animates to the control that agent works on."""
 
 from __future__ import annotations
 
@@ -59,12 +59,13 @@ def shared(parts: list[dict]) -> dict[str, list[int]]:
 
 def _agent(role: str, token: str, task_id: str, goal: str, log, screen: bool = True,
            locks: Locks | None = None, uses=()) -> tuple[str, str]:
-    """A screen part holds the mouse and keyboard for its whole run, so two agents never interleave clicks
-    in different windows; file-only parts run alongside it."""
-    tools.set_agent(role, COLOURS.get(role, "#2a4bd7"))
+    """Agents work in the background (invoke, office, browser, files), so they all run at once. Only when the
+    person allows the real mouse does a screen part hold it for its whole run, so clicks never interleave."""
+    real = tools.real_mouse_allowed()
+    tools.set_agent(role, COLOURS.get(role, "#2a4bd7"), background=not real)
     try:
         with (locks or Locks()).hold(uses):
-            if screen:
+            if screen and real:
                 with tools.INPUT:
                     return work(token, task_id, goal, log=log, role=role)
             return work(token, task_id, goal, log=log, role=role)
@@ -94,7 +95,7 @@ def _parts(token: str, task: dict) -> list[dict] | None:
 def _review(parts: list[dict]) -> list[str]:
     review = [f"{name}: parts {', '.join(map(str, who))} take turns" for name, who in shared(parts).items()]
     screen_parts = [i + 1 for i, p in enumerate(parts) if p.get("screen") is not False]
-    if len(screen_parts) > 1:
+    if len(screen_parts) > 1 and tools.real_mouse_allowed():
         review.append(f"mouse and keyboard: parts {', '.join(map(str, screen_parts))} take turns")
     return review
 

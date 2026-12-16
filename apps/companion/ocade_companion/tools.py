@@ -166,6 +166,7 @@ def click(index: int | None = None, x: int | None = None, y: int | None = None, 
         x, y = screen.point(int(index))
     if x is None or y is None:
         raise ValueError("give an element index from read_screen, or x and y")
+    aim(int(x), int(y))
     _gui().click(int(x), int(y), clicks=2 if double else 1, button=button if button in ("left", "right", "middle") else "left")
     time.sleep(0.12)
     return f"clicked ({x},{y})" + _where()
@@ -259,8 +260,20 @@ def video_edit(**args) -> str:
     return edit(**args)
 
 
+def office(**args) -> str:
+    from .office import office as run_office
+
+    return run_office(**args)
+
+
+def browser(**args) -> str:
+    from .browser import browser as run_browser
+
+    return run_browser(**args)
+
+
 ACTIONS = {
-    "invoke": invoke, "video_edit": video_edit,
+    "invoke": invoke, "video_edit": video_edit, "office": office, "browser": browser,
     "create_spreadsheet": create_spreadsheet, "write_file": write_file, "read_file": read_file,
     "list_files": list_files, "open_path": open_path, "launch_app": launch_app, "type_text": type_text,
     "press_keys": press_keys, "wait": wait, "screenshot": screenshot, "open_folder": open_folder,
@@ -271,13 +284,44 @@ ACTIONS = {
 # Actions that use the one mouse and keyboard. Team agents take turns on them, and every agent waits
 # while the person types in the floating bubble, so OCADE never types into what they are writing.
 SCREEN = {"launch_app", "open_folder", "click", "scroll", "focus_window", "type_text", "press_keys", "open_path"}
+# The person's own mouse and keyboard. Swarm agents never use them unless settings.json allows it
+# ("swarm_real_mouse": true): they work through invoke, office, browser and file tools in the background.
+REAL_INPUT = {"click", "scroll", "type_text", "press_keys"}
 INPUT = threading.RLock()
 _agent = threading.local()
 TYPING_PAUSE = 1.2
 
 
-def set_agent(role: str, colour: str) -> None:
-    _agent.role, _agent.colour = role, colour
+def set_agent(role: str, colour: str, background: bool = False) -> None:
+    _agent.role, _agent.colour, _agent.background = role, colour, background
+
+
+def agent_role() -> str:
+    return getattr(_agent, "role", "")
+
+
+def real_mouse_allowed() -> bool:
+    from .client import config_dir
+
+    try:
+        return json.loads((config_dir() / "settings.json").read_text()).get("swarm_real_mouse") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def aim(x: int, y: int) -> None:
+    """Where this agent is acting on screen; its coloured cursor glides there."""
+    _agent.point = (x, y)
+
+
+def _point(on_screen: bool) -> tuple[int, int] | None:
+    point, _agent.point = screen.target() or getattr(_agent, "point", None), None
+    if point is None and on_screen:
+        try:
+            return tuple(_gui().position())
+        except Exception:  # health: allow BLE001 -- no display: the cursor goes in the strip instead
+            return None
+    return point
 
 
 def _wait_for_person() -> None:
@@ -299,19 +343,17 @@ _marks_lock = threading.Lock()
 
 
 def _show_cursor(name: str, on_screen: bool) -> None:
-    """Tells the bubble what each agent is doing, so it draws one coloured cursor per agent: at the real
-    pointer for the agent that holds the mouse, in a column beside the bubble for agents working off screen."""
+    """Tells the bubble what each agent is doing, so it draws one coloured cursor per agent: gliding to the
+    control the agent acted on, or in a strip beside the bubble for agents working inside hidden apps."""
     role = getattr(_agent, "role", "")
+    point = _point(on_screen)
     if not role:
         return
     from .client import config_dir
 
     mark = {"colour": _agent.colour, "action": name, "at": time.time()}
-    if on_screen:
-        try:
-            mark["x"], mark["y"] = _gui().position()
-        except Exception:  # health: allow BLE001 -- no display: the cursor goes in the column instead
-            pass
+    if point:
+        mark["x"], mark["y"] = point
     with _marks_lock:
         _marks[role] = mark
         fresh = {r: m for r, m in _marks.items() if time.time() - m["at"] < 30}
@@ -327,6 +369,9 @@ def run(name: str, args: dict) -> tuple[bool, str]:
     action = ACTIONS.get(name)
     if action is None:
         return False, f"unknown action {name}"
+    if name in REAL_INPUT and getattr(_agent, "background", False) and not real_mouse_allowed():
+        return False, (f"{name} would take the person's own mouse or keyboard, which Swarm agents never use. "
+                       "Use invoke (press, fill, toggle by name), browser, office or a file tool instead.")
     try:
         if name in SCREEN:
             with INPUT:

@@ -10,6 +10,8 @@ dependencies = [
   "pillow>=10,<13",
   "pyperclip>=1.9,<2",
   "uiautomation>=2.0.20,<3; sys_platform == 'win32'",
+  "pywin32>=306,<312; sys_platform == 'win32'",
+  "websocket-client>=1.8,<2",
 ]
 
 [project.scripts]

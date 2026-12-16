@@ -1,5 +1,6 @@
 """The floating bubble: a small always-on-top dot. Click it for a mini composer that sends a task to this
-computer; it shows the live status line while OCADE works, and the coloured cursor of the agent acting.
+computer; it shows the live status line while OCADE works. In Swarm mode it also animates one coloured
+cursor per agent, gliding to the control that agent works on and rippling as it acts (see cursors.py).
 
 It runs in its own process (Tk wants its own main thread; the tray has pystray's). While the person types
 here, OCADE's screen actions wait (tools.TYPING_PAUSE), so a task never types into the message."""
@@ -9,6 +10,7 @@ from __future__ import annotations
 import json
 import time
 
+from . import cursors as motion
 from .client import ApiError, Device, call, config_dir
 
 ACCENT = "#2a4bd7"
@@ -28,6 +30,84 @@ def submit(goal: str, team: bool, device: Device | None = None) -> str:
     except ApiError as error:
         return f"Could not send ({error.code})"
     return "Sent. OCADE is on it."
+
+
+FRAME_MS = 16  # about 60 frames a second
+KEY = "#010203"  # the overlay colour Windows makes see-through
+PAD = 34  # room around the arrow tip for the click ring
+
+
+def _click_through(window) -> None:
+    """Windows: the overlay ignores the mouse and never takes focus, so the person's clicks pass straight
+    through to the app beneath, and the cursor windows stay out of Alt+Tab."""
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    hwnd = user32.GetParent(window.winfo_id()) or window.winfo_id()
+    # WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
+    user32.SetWindowLongW(hwnd, -20, user32.GetWindowLongW(hwnd, -20) | 0x80000 | 0x20 | 0x80 | 0x8000000)
+
+
+class Cursors:
+    """One small borderless window per Swarm agent, holding its coloured arrow, click ring and label. Each
+    frame the window moves along its agent's glide, so ten cursors move smoothly and independently."""
+
+    def __init__(self, root) -> None:
+        self.root, self.glides, self.windows = root, {}, {}
+
+    def read(self, home: tuple[int, int]) -> None:
+        try:
+            marks = json.loads((config_dir() / "swarm.json").read_text())
+        except (OSError, ValueError):
+            marks = {}
+        self.glides = motion.step(self.glides, marks if isinstance(marks, dict) else {}, home,
+                                  time.monotonic(), time.time())
+        for role in [r for r in self.windows if r not in self.glides]:
+            self.windows.pop(role)[0].destroy()
+
+    def _window(self, role: str):
+        if role not in self.windows:
+            import tkinter as tk
+
+            window = tk.Toplevel(self.root)
+            window.overrideredirect(True)
+            window.attributes("-topmost", True)
+            canvas = tk.Canvas(window, width=PAD + 190, height=PAD * 2, highlightthickness=0, bd=0)
+            canvas.pack()
+            system = window.tk.call("tk", "windowingsystem")
+            if system == "win32":
+                window.configure(bg=KEY)
+                canvas.configure(bg=KEY)
+                window.attributes("-transparentcolor", KEY)
+                window.update_idletasks()
+                _click_through(window)
+            elif system == "aqua":
+                window.attributes("-transparent", True)
+                window.configure(bg="systemTransparent")
+                canvas.configure(bg="systemTransparent")
+            else:
+                canvas.configure(bg=PANEL)
+            self.windows[role] = (window, canvas)
+        return self.windows[role]
+
+    def frame(self) -> None:
+        now = time.monotonic()
+        for role, glide in self.glides.items():
+            window, canvas = self._window(role)
+            x, y = glide.position(now)
+            window.geometry(f"+{int(x) - PAD}+{int(y) - PAD}")
+            canvas.delete("all")
+            ring = glide.ripple(now)
+            if ring:
+                radius, strength = ring
+                canvas.create_oval(PAD - radius, PAD - radius, PAD + radius, PAD + radius, outline=glide.colour,
+                                   width=max(1, round(3 * strength)))
+            canvas.create_polygon(motion.arrow(PAD, PAD), fill=glide.colour, outline="white", width=1.5)
+            text = motion.label(role, glide.action)
+            canvas.create_rectangle(PAD + 14, PAD + 20, PAD + 22 + 6.2 * len(text), PAD + 38, fill=glide.colour,
+                                    outline="")
+            canvas.create_text(PAD + 18, PAD + 29, text=text, anchor="w", fill=motion.ink(glide.colour), font=("Segoe UI", 8, "bold"))
+        self.root.after(FRAME_MS, self.frame)
 
 
 def main() -> None:
@@ -102,19 +182,7 @@ def main() -> None:
     dot.bind("<B1-Motion>", move)
     dot.bind("<ButtonRelease-1>", release)
 
-    # One coloured cursor per swarm agent: beside the real pointer for the agent holding the mouse,
-    # stacked in a column next to the bubble for agents working through files and app APIs.
-    tags: dict[str, tuple] = {}
-
-    def tag_for(role: str):
-        if role not in tags:
-            window = tk.Toplevel(root)
-            window.overrideredirect(True)
-            window.attributes("-topmost", True)
-            label = tk.Label(window, text=role, fg="white", font=("Segoe UI", 8, "bold"), padx=6, pady=1)
-            label.pack()
-            tags[role] = (window, label)
-        return tags[role]
+    cursors = Cursors(root)
 
     def tick() -> None:
         try:
@@ -123,27 +191,11 @@ def main() -> None:
                 status.config(text=line[:60], fg=INK)
         except OSError:
             pass
-        try:
-            marks = json.loads((config_dir() / "swarm.json").read_text())
-        except (OSError, ValueError):
-            marks = {}
-        live = {role: m for role, m in marks.items() if isinstance(m, dict) and time.time() - m.get("at", 0) < 2.5}
-        column = 0
-        for role, mark in sorted(live.items()):
-            window, label = tag_for(role)
-            label.config(bg=mark.get("colour", "#2a4bd7"), text=f"{role} · {mark.get('action', '')}"[:40])
-            if "x" in mark:
-                window.geometry(f"+{int(mark['x']) + 14}+{int(mark['y']) + 16}")
-            else:
-                window.geometry(f"+{root.winfo_x() - 170}+{root.winfo_y() + column * 22}")
-                column += 1
-            window.deiconify()
-        for role, (window, _) in tags.items():
-            if role not in live:
-                window.withdraw()
-        root.after(250, tick)
+        cursors.read((root.winfo_x(), root.winfo_y()))
+        root.after(100, tick)
 
     place(52, 52)
     dot.pack()
     tick()
+    cursors.frame()
     root.mainloop()
