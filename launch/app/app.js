@@ -732,7 +732,7 @@ function taskCard(conv, m) {
     const offline = status === 'queued' && dev && !ctx.deviceOnline(dev)
     const line = offline ? `Waiting for ${dev.name} to come online`
       : status === 'queued' ? `Reaching ${dev?.name || 'your device'}` : t?.log?.at(-1)?.note || t?.log?.at(-1)?.action || 'Starting'
-    box.append(liveLine(line),
+    box.append(liveLine(line), ...swarmLanes(t),
       el('div', { className: 'task-controls' },
         el('button', { type: 'button', className: 'link-btn', title: 'Stop OCADE and use the device yourself', onclick: () => cancelTask(t, true) }, 'Take over'),
         el('button', { type: 'button', className: 'link-btn', onclick: () => cancelTask(t) }, 'Stop')))
@@ -749,6 +749,25 @@ function taskCard(conv, m) {
   if (['failed', 'cancelled'].includes(status) && conv.messages.at(-1) === m)
     box.append(el('div', { className: 'task-controls' }, el('button', { type: 'button', className: 'link-btn', onclick: () => retryTask(conv, m), disabled: !navigator.onLine }, 'Try again')))
   return box
+}
+// Swarm colours match the Companion's cursors (apps/companion/ocade_companion/team.py).
+const SWARM = { Supervisor: '#2a4bd7', Advisor: '#8b5cf6', Monitor: '#f59e0b' }
+;['#10b981', '#ec4899', '#06b6d4', '#84cc16', '#f97316', '#ef4444', '#14b8a6', '#a855f7', '#eab308', '#3b82f6']
+  .forEach((c, i) => (SWARM['Worker ' + (i + 1)] = c))
+/** A swarm task shows one lane per agent: its colour and its latest step, so ten workers read at a glance. */
+export function swarmLanes(t) {
+  const latest = new Map()
+  for (const s of t?.log || []) {
+    const [role, ...rest] = String(s.note || '').split(' · ')
+    if (rest.length && SWARM[role]) latest.set(role, { text: rest.join(' · '), ok: s.ok !== false })
+  }
+  if (latest.size < 2) return []
+  const order = Object.keys(SWARM)
+  return [el('ul', { className: 'swarm', ariaLabel: 'Swarm agents' }, ...[...latest].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([role, s]) => {
+    const dot = el('span', { className: 'swarm-dot', ariaHidden: 'true' })
+    dot.style.background = SWARM[role]
+    return el('li', { className: s.ok ? '' : 'fail' }, dot, el('strong', { textContent: role }), el('span', { textContent: s.text }))
+  }))]
 }
 /** The shimmering one-line status: the text sweeps like a watermark and fades when it changes. */
 export function liveLine(text) {

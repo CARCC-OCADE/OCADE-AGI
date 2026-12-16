@@ -510,3 +510,10 @@ input:focus, textarea:focus, .composer:focus-within { box-shadow: 0 0 0 3px colo
 .topbar.scrolled { background: color-mix(in srgb, var(--bg) 72%, transparent); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); box-shadow: 0 1px 0 var(--line); }
 .main:has(.topbar.scrolled) .scroller, .main:has(.topbar.scrolled) .page { margin-top: -52px; padding-top: 60px; }
 @media (prefers-reduced-motion: reduce) { .page { scroll-behavior: auto; } }
+/* Swarm lanes: one row per agent with its cursor colour. */
+.swarm { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 2px; font-size: .82rem; }
+.swarm li { display: flex; align-items: center; gap: 8px; min-height: 24px; color: var(--muted); }
+.swarm li.fail { color: var(--bad); }
+.swarm strong { color: var(--ink); font-weight: 500; min-width: 84px; }
+.swarm span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.swarm-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }

@@ -127,6 +127,19 @@ test('OCADE Control sends a task, shows live progress and stops it', async ({ pa
   await expect(page.locator('#history .convo')).toHaveCount(1)
 })
 
+test('a Swarm task shows one coloured lane per agent', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/control')
+  await page.getByRole('button', { name: 'Swarm' }).click()
+  await page.fill('#prompt', 'Research and write a report')
+  await page.keyboard.press('Enter')
+  const lanes = page.locator('#messages .task .swarm li')
+  await expect(lanes).toHaveCount(4)
+  await expect(lanes.nth(0)).toContainText('Supervisor')
+  await expect(lanes.nth(2)).toContainText('Worker 1Writing notes.txt')
+  await expect(lanes.nth(3)).toHaveClass('fail')
+})
+
 test('appearance settings apply at once and persist', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/settings/appearance')

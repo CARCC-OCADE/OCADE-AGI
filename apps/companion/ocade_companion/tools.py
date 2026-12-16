@@ -283,18 +283,33 @@ def _wait_for_person() -> None:
         time.sleep(TYPING_PAUSE - idle)
 
 
-def _show_cursor() -> None:
-    """Tells the bubble which agent is acting, so it draws that agent's coloured cursor."""
+_marks: dict[str, dict] = {}
+_marks_lock = threading.Lock()
+
+
+def _show_cursor(name: str, on_screen: bool) -> None:
+    """Tells the bubble what each agent is doing, so it draws one coloured cursor per agent: at the real
+    pointer for the agent that holds the mouse, in a column beside the bubble for agents working off screen."""
     role = getattr(_agent, "role", "")
     if not role:
         return
     from .client import config_dir
 
-    try:
-        x, y = _gui().position()
-        (config_dir() / "cursor.json").write_text(json.dumps({"role": role, "colour": _agent.colour, "x": x, "y": y, "at": time.time()}))
-    except OSError:
-        pass
+    mark = {"colour": _agent.colour, "action": name, "at": time.time()}
+    if on_screen:
+        try:
+            mark["x"], mark["y"] = _gui().position()
+        except Exception:  # health: allow BLE001 -- no display: the cursor goes in the column instead
+            pass
+    with _marks_lock:
+        _marks[role] = mark
+        fresh = {r: m for r, m in _marks.items() if time.time() - m["at"] < 30}
+        _marks.clear()
+        _marks.update(fresh)
+        try:
+            (config_dir() / "swarm.json").write_text(json.dumps(fresh))
+        except OSError:
+            pass
 
 
 def run(name: str, args: dict) -> tuple[bool, str]:
@@ -306,9 +321,10 @@ def run(name: str, args: dict) -> tuple[bool, str]:
             with INPUT:
                 _wait_for_person()
                 result = action(**args)
-                _show_cursor()
+                _show_cursor(name, True)
                 return True, result
-        return True, action(**args)
+        result = action(**args)
+        _show_cursor(name, False)
+        return True, result
     except Exception as error:  # health: allow BLE001 -- the failure is reported to the model, which can recover
         return False, f"{type(error).__name__}: {error}"[:500]
-

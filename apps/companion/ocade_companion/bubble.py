@@ -102,13 +102,19 @@ def main() -> None:
     dot.bind("<B1-Motion>", move)
     dot.bind("<ButtonRelease-1>", release)
 
-    # The acting agent's cursor: a coloured ring with its role, next to the real pointer.
-    cursor = tk.Toplevel(root)
-    cursor.overrideredirect(True)
-    cursor.attributes("-topmost", True)
-    tag = tk.Label(cursor, text="", fg="white", font=("Segoe UI", 8, "bold"), padx=6, pady=1)
-    tag.pack()
-    cursor.withdraw()
+    # One coloured cursor per swarm agent: beside the real pointer for the agent holding the mouse,
+    # stacked in a column next to the bubble for agents working through files and app APIs.
+    tags: dict[str, tuple] = {}
+
+    def tag_for(role: str):
+        if role not in tags:
+            window = tk.Toplevel(root)
+            window.overrideredirect(True)
+            window.attributes("-topmost", True)
+            label = tk.Label(window, text=role, fg="white", font=("Segoe UI", 8, "bold"), padx=6, pady=1)
+            label.pack()
+            tags[role] = (window, label)
+        return tags[role]
 
     def tick() -> None:
         try:
@@ -118,16 +124,23 @@ def main() -> None:
         except OSError:
             pass
         try:
-            mark = json.loads((config_dir() / "cursor.json").read_text())
-            fresh = time.time() - mark["at"] < 2.5
-        except (OSError, ValueError, KeyError):
-            fresh = False
-        if fresh:
-            tag.config(text=mark["role"], bg=mark["colour"])
-            cursor.geometry(f"+{int(mark['x']) + 14}+{int(mark['y']) + 16}")
-            cursor.deiconify()
-        else:
-            cursor.withdraw()
+            marks = json.loads((config_dir() / "swarm.json").read_text())
+        except (OSError, ValueError):
+            marks = {}
+        live = {role: m for role, m in marks.items() if isinstance(m, dict) and time.time() - m.get("at", 0) < 2.5}
+        column = 0
+        for role, mark in sorted(live.items()):
+            window, label = tag_for(role)
+            label.config(bg=mark.get("colour", "#2a4bd7"), text=f"{role} · {mark.get('action', '')}"[:40])
+            if "x" in mark:
+                window.geometry(f"+{int(mark['x']) + 14}+{int(mark['y']) + 16}")
+            else:
+                window.geometry(f"+{root.winfo_x() - 170}+{root.winfo_y() + column * 22}")
+                column += 1
+            window.deiconify()
+        for role, (window, _) in tags.items():
+            if role not in live:
+                window.withdraw()
         root.after(250, tick)
 
     place(52, 52)

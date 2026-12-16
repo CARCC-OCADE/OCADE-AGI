@@ -513,22 +513,27 @@ async function stepTask(device: Row, task: Row, body: Record<string, unknown>) {
   return reply(200, { content: (result as any).candidates?.[0]?.content ?? null });
 }
 
-/** Team mode: the leader splits a goal into independent parts, marking those that need the screen. */
+/** Swarm mode: the Supervisor splits a goal into up to ten parts, marking those that need the screen and naming
+ * the files, apps and windows each uses, so the Companion can keep parts that share one from overlapping. */
 async function planTask(device: Row, task: Row) {
   if (task.status !== "running") return reply(409, { error: "task_" + task.status });
   const refusal = await admit(device.user_id);
   if (refusal) return refusal;
   const result = await gemini({
-    system_instruction: { parts: [{ text: "You lead a team of computer-use agents. Split the goal into 2 to 5 independent parts that can be done separately and together complete it. Each part is a complete instruction. Set screen false only for parts that just create or edit files in the workspace. If the goal cannot be split, return one part." }] },
+    system_instruction: { parts: [{ text: "You are the Supervisor of a swarm of up to ten computer-use agents working at the same time. Split the goal into 2 to 10 parts that can be done separately and together complete it; use more parts only when the work really divides. Each part is a complete instruction. Set screen false for parts that only create or edit files, or use an app tool (video_edit, invoke), without the mouse and keyboard. In uses, list every file name, app or window the part reads or changes, so parts sharing one can take turns. If the goal cannot be split, return one part." }] },
     contents: [{ role: "user", parts: [{ text: String(task.goal) }] }],
     generationConfig: { maxOutputTokens: 2048, responseMimeType: "application/json", responseSchema: {
       type: "object", properties: { parts: { type: "array", items: { type: "object",
-        properties: { goal: { type: "string" }, screen: { type: "boolean" } }, required: ["goal", "screen"] } } }, required: ["parts"] } },
+        properties: { goal: { type: "string" }, screen: { type: "boolean" }, uses: { type: "array", items: { type: "string" } } },
+        required: ["goal", "screen", "uses"] } } }, required: ["parts"] } },
   });
   // deno-lint-ignore no-explicit-any
   const text = (result as any).candidates?.[0]?.content?.parts?.[0]?.text ?? "{}";
   try {
-    const parts = (JSON.parse(text).parts ?? []).slice(0, 5).map((p: Row) => ({ goal: String(p.goal ?? "").slice(0, 2000), screen: p.screen !== false }));
+    const parts = (JSON.parse(text).parts ?? []).slice(0, 10).map((p: Row) => ({
+      goal: String(p.goal ?? "").slice(0, 2000), screen: p.screen !== false,
+      uses: (Array.isArray(p.uses) ? p.uses : []).slice(0, 12).map((u: unknown) => String(u).slice(0, 120)),
+    }));
     return reply(200, { parts });
   } catch {
     return reply(200, { parts: [] });

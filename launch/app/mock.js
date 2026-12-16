@@ -73,7 +73,10 @@ export async function mockBackend(page, { answer = 'Here is **bold**, a list:\n\
       if (route.request().method() === 'POST') {
         const body = JSON.parse(route.request().postData())
         const t = { id: 'task-' + (tasks.length + 1), goal: body.goal, device_id: body.device_id, status: 'running', created_at: now,
-          log: [{ action: 'launch_app', note: 'Opening Excel', ok: true, output: 'Opened Excel' }], result: null }
+          log: body.team
+            ? [{ action: 'plan', note: 'Supervisor · Split into 2 parts', ok: true }, { action: 'plan', note: 'Advisor · No conflicts', ok: true },
+                { action: 'write_file', note: 'Worker 1 · Writing notes.txt', ok: true }, { action: 'click', note: 'Worker 2 · Clicking', ok: false }]
+            : [{ action: 'launch_app', note: 'Opening Excel', ok: true, output: 'Opened Excel' }], result: null }
         tasks.unshift(t)
         return json(t, 201)
       }
