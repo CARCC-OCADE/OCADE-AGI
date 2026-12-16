@@ -113,6 +113,7 @@ class Tray:
         self.icon = None
         self.bubble = None
         self.slots = Slots()
+        self.window = None
 
     def pair(self, *_):
         """Opens ocade.in, where the signed-in browser connects this computer. Nothing to type."""
@@ -137,6 +138,7 @@ class Tray:
 
     def loop(self):
         while not self.stop.wait(POLL_SECONDS):
+            self.obey_window()
             if self.paused or not self.device.token:
                 continue
             self.slots.wait()  # only take a task when a slot is free, so queued tasks stay cancellable
@@ -159,6 +161,20 @@ class Tray:
             slot = self.slots.take()
             threading.Thread(target=self.work, args=(task, slot), daemon=True).start()
 
+    def obey_window(self):
+        """Carries out what was pressed in the Companion window."""
+        from .panel import take_command
+
+        command = take_command()
+        if command == "connect" and not self.device.token:
+            threading.Thread(target=self.pair, daemon=True).start()
+        elif command in ("pause", "resume") and self.paused != (command == "pause"):
+            self.toggle_pause()
+
+    def show_window(self, *_):
+        if not (self.window and self.window.poll() is None):
+            self.window = subprocess.Popen([*system.launcher(), "--window"])
+
     def work(self, task: dict, slot: int):
         """One task in its own thread, so several tasks run at once instead of queueing behind each other.
         Slot 0 may use the real mouse and keyboard; the others work in the background with their own cursor."""
@@ -179,6 +195,8 @@ class Tray:
     def quit(self, *_):
         self.stop.set()
         self.show_bubble(False)
+        if self.window:
+            self.window.terminate()
         if self.icon:
             self.icon.stop()
 
@@ -192,7 +210,8 @@ class Tray:
         draw.ellipse((22, 14, 54, 46), fill=(220, 38, 38, 230))
         item = pystray.MenuItem
         menu = pystray.Menu(
-            item(lambda _: self.status, None, enabled=False),
+            item(lambda _: self.status, self.show_window, default=True),
+            item("Open OCADE Companion", self.show_window),
             item("Connect to ocade.in", self.pair, visible=lambda _: not self.device.token),
             item("Pause", self.toggle_pause, checked=lambda _: self.paused),
             item("Ask before each task", lambda *_: self.settings.toggle("ask", False),
@@ -207,6 +226,7 @@ class Tray:
         self.icon = pystray.Icon("ocade-companion", image, "OCADE Companion", menu)
         self.integrate()
         self.show_bubble(self.settings.get("bubble", True))
+        self.show_window()
         threading.Thread(target=self.loop, daemon=True).start()
         if not self.device.token:
             threading.Thread(target=self.pair, daemon=True).start()
