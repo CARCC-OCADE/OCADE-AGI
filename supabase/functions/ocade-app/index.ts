@@ -56,6 +56,9 @@ Look and verify:
   Click the field you mean before type_text; never type into an unknown field.
 - Before finish, check the screen, the file or the command output shows the goal is met; fix any shortfall first.
 Work in the background whenever another way exists; the person's mouse and keyboard are the last resort.
+Forms: read every field first (browser look, or read_screen), fill what the goal and your notes already give, then
+call ask_person once with all the remaining fields (labels, types and dropdown options exactly as on the form) and
+fill them from the answers. Never invent personal details. Submit only when the goal says to.
 For 3D: write a Blender Python script (bpy) and run it with run_command or render app blender. Build from primitives
 with bevel and subdivision modifiers, Principled materials, area lights and a camera with eased keyframed moves; use
 Cycles on the CPU with use_denoising False, 16-32 samples, 1280x720 or smaller, short shots, so renders take minutes.
@@ -128,6 +131,11 @@ const TOOLS = [{
       parameters: { type: "object", properties: { command: { type: "string" }, timeout: { type: "number" }, cwd: { type: "string" } }, required: ["command"] } },
     { name: "mcp", description: "Use a local MCP server for an app or service. server is its start command (e.g. npx -y @modelcontextprotocol/server-filesystem ~); with no tool, lists the server's tools; with tool and arguments, calls it.",
       parameters: { type: "object", properties: { server: { type: "string" }, tool: { type: "string" }, arguments: { type: "string", description: "The tool's arguments as a JSON object." } }, required: ["server"] } },
+    { name: "ask_person", description: "Ask the person for details only they know (a form's personal data, a choice), in a side panel on ocade.in where they type or speak each answer. List every field the form has, with the label, type and dropdown options exactly as on the form. Returns their answers by field name.",
+      parameters: { type: "object", properties: { title: { type: "string" }, fields: { type: "array", items: { type: "object", properties: {
+        name: { type: "string" }, label: { type: "string" }, type: { type: "string", enum: ["text", "email", "tel", "number", "date", "select", "textarea", "checkbox"] },
+        options: { type: "array", items: { type: "string" } }, required: { type: "boolean" }, hint: { type: "string" }, value: { type: "string" } }, required: ["name", "label", "type"] } } },
+        required: ["title", "fields"] } },
     { name: "plan", description: "Write or revise your plan: the remaining steps to the finished, verified goal, in order. Call it first and whenever the plan changes.",
       parameters: { type: "object", properties: { steps: { type: "array", items: { type: "string" } } }, required: ["steps"] } },
     { name: "finish", description: "Report the goal as done, after checking it is.",
@@ -769,6 +777,18 @@ async function deviceRoute(request: Request, route: string, body: Record<string,
   if (route === "step") return await stepTask(device, task, body);
   if (route === "plan") return await planTask(device, task);
   if (route === "status") return reply(200, { status: task.status, log: (task.log as unknown[]).length });
+  if (route === "ask") {
+    const form = body.form as Row;
+    if (!form || !Array.isArray(form.fields) || JSON.stringify(form).length > 50_000) return reply(400, { error: "bad_form" });
+    await db.from("ocade_app_tasks").update({ form: { title: String(form.title ?? "Details needed").slice(0, 200), fields: form.fields.slice(0, 60) }, answers: null,
+      updated_at: new Date().toISOString() }).eq("id", task.id);
+    return reply(200, { ok: true });
+  }
+  if (route === "answers") {
+    const { data } = await db.from("ocade_app_tasks").select("answers,status").eq("id", task.id).single();
+    if (data?.answers) await db.from("ocade_app_tasks").update({ form: null }).eq("id", task.id);
+    return reply(200, { answers: data?.answers ?? null, status: data?.status });
+  }
   if (route === "report") return await reportTask(task, body);
   return reply(404, { error: "not_found" });
 }
@@ -867,7 +887,7 @@ Deno.serve(async (request) => {
     if (route === "register") return await register(request, origin, body);
     if (route === "ci") return await ci(request, body);
     if (route === "ci-session") return await ciSession(request, body);
-    if (["poll", "step", "report", "status", "plan", "submit"].includes(route)) return await deviceRoute(request, route, body);
+    if (["poll", "step", "report", "status", "plan", "submit", "ask", "answers"].includes(route)) return await deviceRoute(request, route, body);
     return reply(404, { error: "not_found" }, origin);
   } catch (error) {
     const message = error instanceof Error ? error.message : "";

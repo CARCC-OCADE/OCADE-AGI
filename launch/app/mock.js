@@ -6,14 +6,21 @@ const SESSION_KEY = 'sb-sazhgaisyhkdbrooycdv-auth-token'
 const PAGE_ANSWER = 'Here is your page:\n\n```html\n<!doctype html><title>Hi</title><h1 id=hello>Hello from the canvas</h1>' +
   '<script>try { localStorage.setItem("x", "1"); document.body.dataset.storage = "open" } catch (e) { document.body.dataset.storage = "blocked" }</script>\n```'
 
-export async function mockBackend(page, { answer = 'Here is **bold**, a list:\n\n- one\n- two\n\n```js\nconsole.log(1)\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |' } = {}) {
+export async function mockBackend(page, { fresh = false, staff = false, flags = {}, notices = [], answer = 'Here is **bold**, a list:\n\n- one\n- two\n\n```js\nconsole.log(1)\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |' } = {}) {
   const tasks = []
   const now = new Date().toISOString()
   const devices = [
     { id: 'pc-1', name: 'Studio PC', platform: 'windows', last_seen: now, created_at: now },
     { id: 'ph-1', name: 'Pixel', platform: 'android', last_seen: null, created_at: now }
   ]
-  const calls = { chat: [] }
+  const calls = { chat: [], terms: 0, tour: 0, enhance: [], share: [], admin: [], answers: [] }
+  const site = [
+    { key: 'flags', value: { online_chat: true, offline_chat: true, control: true, swarm: true, web_search: true, voice: true, attachments: true, enhance: true, share: true, byok: true, connectors: true, canvas: true, signups: true, maintenance: false, ...flags } },
+    { key: 'models', value: { default: 'gemini-3.5-flash-lite', choices: [{ id: 'ocade', label: 'OCADE', model: 'gemini-3.5-flash-lite' }, { id: 'ocade-pro', label: 'OCADE Pro', model: 'gemini-pro-latest' }] } },
+    { key: 'limits', value: { window_minutes: 388, free: { chat: 28, task: 10 }, pro: { chat: 100, task: 100 } } },
+    { key: 'terms', value: { version: '2026-12-17' } }
+  ]
+  const usage = { plan: 'free', window_start: now, window_end: new Date(Date.now() + 3 * 3600e3).toISOString(), chat: { used: 7, limit: 28 }, task: { used: 1, limit: 10 } }
   const memory = []
   const connectors = []
   await page.addInitScript(([key, user]) => {
@@ -65,7 +72,49 @@ export async function mockBackend(page, { answer = 'Here is **bold**, a list:\n\
       if (method === 'DELETE') memory.splice(0)
       return json(method === 'GET' ? memory : null, method === 'POST' ? 201 : 200)
     }
-    if (p.endsWith('/rpc/ocade_my_staff')) return json([])
+    if (p.endsWith('/rpc/ocade_my_staff')) return json(staff ? [{ role: 'primary_owner', permissions: [], second_factor: false }] : [])
+    if (p.endsWith('/rest/v1/ocade_app_settings')) return json(site)
+    if (p.endsWith('/rest/v1/ocade_app_notices')) return json(notices)
+    if (p.endsWith('/rest/v1/ocade_app_accounts')) return json(fresh && !calls.terms ? {} : { terms_version: '2026-12-17', tour_done: !fresh })
+    if (p.endsWith('/rpc/ocade_app_my_usage')) return json(usage)
+    if (p.endsWith('/rpc/ocade_app_accept_terms')) { calls.terms++; return json(null) }
+    if (p.endsWith('/rpc/ocade_app_tour_done')) { calls.tour++; return json(null) }
+    if (p.endsWith('/rpc/ocade_app_answer_form')) {
+      const body = JSON.parse(route.request().postData())
+      calls.answers.push(body)
+      const t = tasks.find(x => x.id === body.p_task)
+      if (t) t.answers = body.p_answers
+      return json(true)
+    }
+    if (p.endsWith('/functions/v1/ocade-app/enhance')) {
+      const body = JSON.parse(route.request().postData())
+      calls.enhance.push(body)
+      return json({ text: 'Write a clear, friendly email to my landlord asking to fix the heating this week.' })
+    }
+    if (p.endsWith('/functions/v1/ocade-app/share')) {
+      calls.share.push(JSON.parse(route.request().postData()))
+      return json({ id: 'abcdefghijklmnopqrstuv' })
+    }
+    if (p.endsWith('/functions/v1/ocade-app/byok-status')) return json({ key: calls.byok || null, enabled: true })
+    if (p.endsWith('/functions/v1/ocade-app/byok-test')) return json({ provider: 'openai', ok: true, status: 200, models: ['gpt-test-1', 'gpt-test-2'], message: 'Connected. 2 models available.' })
+    if (p.endsWith('/functions/v1/ocade-app/byok-save')) {
+      calls.byok = { provider: 'openai', last_four: 'abcd', model: 'gpt-test-1', status: 'Connected.' }
+      return json({ provider: 'openai', ok: true, saved: true, models: [], message: 'Connected.' })
+    }
+    if (p.endsWith('/functions/v1/ocade-app/admin')) {
+      const body = JSON.parse(route.request().postData())
+      calls.admin.push(body)
+      if (!staff) return json({ error: 'not_found' }, 404)
+      const series = Array.from({ length: 30 }, (_, i) => ({ day: new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10), count: i % 5 }))
+      return json({
+        whoami: { role: 'primary_owner', permissions: ['customers.read', 'usage.read', 'usage.manage', 'grants.manage', 'accounts.manage', 'audit.read', 'staff.manage'], strong: true, owner: true },
+        overview: { totals: { users: 19, new7: 3, active7: 7, pro: 2, banned: 0, devices: 4, revenue_cents: 4800, refunded_cents: 0, tasks30: 40, failed30: 2 },
+          series: { signups: series, active: series, messages: series, tasks: series, revenue: series } },
+        users: [{ id: 'u1', email: 'asha@example.com', created_at: now, last_sign_in_at: now, confirmed: true, provider: 'google', plan: 'free', plan_until: null, extra_chat: 0, extra_tasks: 0, banned: false, terms_at: now, role: null, devices: 1, used_chat: 14, used_task: 2 }],
+        staff: { staff: [{ user_id: USER.id, role: 'primary_owner', email: USER.email, granted: [], denied: [], created_at: now }], invites: [] },
+        keys: { keys: [], env: ['GEMINI_API_KEY_PRIMARY'] }, notices: [], payments: { payments: [], provider: null }, audit: []
+      }[body.action] ?? { ok: true })
+    }
     if (p.endsWith('/rpc/ocade_app_pairing_code')) return json('AB12CD34')
     if (p.endsWith('/rpc/ocade_app_cancel_task')) {
       const t = tasks.find(x => x.id === JSON.parse(route.request().postData()).p_task)
@@ -78,6 +127,8 @@ export async function mockBackend(page, { answer = 'Here is **bold**, a list:\n\
       if (route.request().method() === 'POST') {
         const body = JSON.parse(route.request().postData())
         const t = { id: 'task-' + (tasks.length + 1), goal: body.goal, device_id: body.device_id, status: 'running', created_at: now,
+          form: /form/i.test(body.goal) ? { title: 'Visa application', fields: [{ name: 'full_name', label: 'Full name', type: 'text', required: true },
+            { name: 'country', label: 'Country', type: 'select', options: ['India', 'Japan'] }, { name: 'dob', label: 'Date of birth', type: 'date' }] } : null, answers: null,
           log: body.team
             ? [{ action: 'plan', note: 'Supervisor · Split into 2 parts', ok: true }, { action: 'plan', note: 'Advisor · No conflicts', ok: true },
                 { action: 'write_file', note: 'Worker 1 · Writing notes.txt', ok: true }, { action: 'click', note: 'Worker 2 · Clicking', ok: false }]

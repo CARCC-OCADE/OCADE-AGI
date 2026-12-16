@@ -371,6 +371,8 @@ function appsPanel(root) {
       h('div', {}, icon('apps', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Install this web app' }), h('small', { textContent: installPrompt ? 'Opens in its own window and works offline.' : 'Use your browser menu: Install app or Add to Home Screen.' })),
         installPrompt ? button('Install', async () => { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; c.refresh() }) : ''))),
     connectorsSection(),
+    section('Computer tool servers (OCADE Control)', h('p', { className: 'muted', textContent: 'The Companion starts these MCP servers on your computer when a task needs them, so OCADE can drive almost any app without screenshots. Nothing to set up.' }),
+      rows(...LOCAL_MCP.map(([name, cmd, note]) => h('div', {}, icon('plug', 18), h('div', { className: 'grow' }, h('span', { textContent: name }), h('small', { textContent: note })), h('code', { textContent: cmd }))))),
     section('Websites', rows(
       link('library', 'Documentation', 'Install, configure and extend OCADE.', '/docs/', 'Open'),
       link('link', 'Command-line install', 'The OCADE agent for terminals, desktop and messaging apps.', '/docs/', 'Guide'),
@@ -383,7 +385,25 @@ const CONNECTORS = [
   { name: 'Canva', url: 'https://mcp.canva.com/mcp', note: 'Designs and brand assets. Needs a Canva access token.' },
   { name: 'Notion', url: 'https://mcp.notion.com/mcp', note: 'Pages and databases. Needs a Notion access token.' },
   { name: 'Linear', url: 'https://mcp.linear.app/mcp', note: 'Issues and projects. Needs a Linear API key.' },
-  { name: 'Hugging Face', url: 'https://huggingface.co/mcp', note: 'Models, datasets and Spaces. A token is optional.' }
+  { name: 'Hugging Face', url: 'https://huggingface.co/mcp', note: 'Models, datasets and Spaces. A token is optional.' },
+  { name: 'Gmail, Calendar, Sheets and 8,000 apps (Zapier)', url: '', note: 'Paste your personal MCP URL from zapier.com/mcp after choosing the apps and actions OCADE may use.' },
+  { name: 'Gmail, Drive, Slack and more (Composio)', url: '', note: 'Paste your MCP URL from composio.dev after connecting the apps.' },
+  { name: 'Stripe', url: 'https://mcp.stripe.com', note: 'Payments, customers and invoices. Needs a restricted API key.' },
+  { name: 'Sentry', url: 'https://mcp.sentry.dev/mcp', note: 'Errors and performance issues. Needs a Sentry token.' },
+  { name: 'Supabase', url: 'https://mcp.supabase.com/mcp', note: 'Databases, tables and functions. Needs a personal access token.' },
+  { name: 'Context7', url: 'https://mcp.context7.com/mcp', note: 'Current documentation for thousands of libraries. No token needed.' },
+  { name: 'DeepWiki', url: 'https://mcp.deepwiki.com/mcp', note: 'Ask questions about any public GitHub repository. No token needed.' },
+  { name: 'Cloudflare Docs', url: 'https://docs.mcp.cloudflare.com/mcp', note: 'Cloudflare documentation search. No token needed.' },
+  { name: 'Exa search', url: 'https://mcp.exa.ai/mcp', note: 'Web search and page contents. An Exa API key raises the limits.' }
+]
+// Servers the Companion can start on a computer for OCADE Control (it picks them by itself when useful).
+const LOCAL_MCP = [
+  ['Windows desktop', 'uvx windows-mcp', 'Any Windows app through UI Automation.'],
+  ['Browser', 'npx -y @playwright/mcp@latest', 'Websites through a real browser engine.'],
+  ['Files', 'npx -y @modelcontextprotocol/server-filesystem ~', 'Read, write and search files.'],
+  ['Git', 'uvx mcp-server-git', 'Repositories, commits and branches.'],
+  ['Excel files', 'npx -y @negokaz/excel-mcp-server', 'Read and write workbooks without Excel.'],
+  ['Blender', 'uvx blender-mcp', 'Scenes and objects, with the Blender add-on running.']
 ]
 function connectorsSection() {
   const box = h('section', { className: 'section' })
@@ -460,6 +480,7 @@ export const SECTIONS = [
   { id: 'profile', group: 'Account', title: 'Profile', draw: profile },
   { id: 'usage', group: 'Account', title: 'Usage', draw: usage },
   { id: 'subscription', group: 'Account', title: 'Subscription', draw: subscription },
+  { id: 'keys', group: 'Account', title: 'API keys', draw: keysPanel },
   { id: 'offline', group: 'Offline', title: 'Offline intelligence', draw: offlineSection },
   { id: 'storage', group: 'Offline', title: 'Model storage', draw: storage },
   { id: 'devices', group: 'Devices', title: 'Connected devices', draw: el => devicesPanel(el, false) },
@@ -656,21 +677,69 @@ function profile(root) {
   personalization(root)
 }
 async function usage(root) {
-  const box = h('div', { className: 'skeleton' })
+  const box = h('p', { className: 'muted', textContent: 'Loading usage…' })
   root.append(box)
   await c.refreshUsage()
-  const used = c.state.usage
-  const meter = h('div', { className: 'meter', role: 'progressbar', ariaValueMin: 0, ariaValueMax: c.LIMIT, ariaValueNow: used ?? 0, ariaLabel: 'Online messages used today' }, h('div'))
-  meter.firstChild.style.width = Math.min(100, ((used ?? 0) / c.LIMIT) * 100) + '%'
+  const u = c.state.usage
   const convs = c.state.store.all().filter(x => !x.deletedAt)
+  if (!u) return box.replaceWith(rows(line('Usage', 'Connect to the internet to see your usage. Offline chat has no limit.')))
+  const bar = (label, kind) => {
+    const pct = c.usedPct(kind)
+    const meter = h('div', { className: 'meter' + (pct >= 90 ? ' hot' : ''), role: 'progressbar', ariaValueMin: 0, ariaValueMax: 100, ariaValueNow: pct, ariaLabel: label + ' used' }, h('div'))
+    meter.firstChild.style.width = pct + '%'
+    return h('div', { className: 'stack' }, h('div', { className: 'row' }, h('span', { className: 'grow', textContent: label }), h('strong', { textContent: pct + '% used' })), meter)
+  }
   box.replaceWith(rows(
-    h('div', { className: 'stack' }, h('div', { className: 'row' }, h('span', { className: 'grow', textContent: 'Online messages today' }), h('strong', { textContent: used == null ? 'Unavailable offline' : `${used} of ${c.LIMIT}` })), meter,
-      h('small', { className: 'muted', textContent: 'Resets at midnight UTC. OCADE Control steps count too. Offline chat has no limit.' })),
+    line('Plan', u.plan === 'pro' ? 'Pro (weekly)' : 'Free'),
+    bar('Online chat', 'chat'), bar('OCADE Control tasks', 'task'),
+    h('small', { className: 'muted', textContent: `This window refills at ${c.resetAt()} (every 6 h 28 min). Offline chat is unlimited. With your own API key (Settings → API keys), online chat is not counted.` }),
     line('Chats in this browser', `${convs.filter(x => x.mode === 'online').length} online · ${convs.filter(x => x.mode === 'offline').length} offline · ${convs.filter(x => x.mode === 'control').length} Control`)))
 }
 function subscription(root) {
-  root.append(rows(line('Current plan', `Free. Online chat and OCADE Control share ${c.LIMIT} model calls a day; offline chat is unlimited.`),
-    line('Paid plans', 'Not available in the web app yet. Nothing is charged.')))
+  const pro = c.state.usage?.plan === 'pro'
+  const plan = (name, price, points, current) => h('div', { className: 'plan-card' + (current ? ' current' : '') }, h('strong', { textContent: name }), h('span', { className: 'price', textContent: price }),
+    h('ul', {}, ...points.map(p => h('li', { textContent: p }))), current ? h('span', { className: 'pill ok', textContent: 'Your plan' }) : '')
+  root.append(h('div', { className: 'plans' },
+    plan('Free', '$0', ['Online chat: a full allowance every 6 h 28 min', 'OCADE Control: 10 tasks per window', 'Offline chat: unlimited', 'Bring your own key: unlimited online chat'], !pro),
+    plan('Pro (weekly)', 'Ask us', ['About 3.5× the online chat allowance', 'OCADE Control: 100 tasks per window', 'Swarm agents and priority models', 'Everything in Free'], pro)),
+  rows(line('Upgrade', 'Paid plans are activated by the OCADE team for now. Nothing is charged automatically.', h('a', { className: 'btn small', href: 'mailto:support@ocade.in?subject=OCADE%20Pro', textContent: 'Contact us' }))))
+}
+// ---------- Bring your own key ----------
+const BYOK_PROVIDERS = [['auto', 'Detect from the key'], ['gemini', 'Google Gemini'], ['openai', 'OpenAI'], ['anthropic', 'Anthropic Claude'], ['xai', 'xAI Grok'],
+  ['openrouter', 'OpenRouter'], ['groq', 'Groq'], ['deepseek', 'DeepSeek'], ['mistral', 'Mistral'], ['custom', 'Any OpenAI-compatible API']]
+async function keysPanel(root) {
+  const status = h('div', { className: 'rows' }, line('Your key', 'Loading…'))
+  root.append(head('Use your own AI provider key for online chat and OCADE Control. It is tested, encrypted on the server and never shown again. Chats on your own key do not count against your plan.'), status)
+  const draw = async () => {
+    let state
+    try { state = await c.api('byok-status', {}) } catch { return status.replaceChildren(line('Your key', 'Connect to the internet to manage keys.')) }
+    const provider = h('select', { id: 'byok-provider' }, ...BYOK_PROVIDERS.map(([v, t]) => h('option', { value: v, textContent: t })))
+    const key = h('input', { id: 'byok-key', type: 'password', autocomplete: 'off', placeholder: 'Paste your API key', maxLength: 400 })
+    const base = h('input', { id: 'byok-base', type: 'url', placeholder: 'https://api.example.com/v1', hidden: true })
+    const model = h('select', { id: 'byok-model' }, h('option', { value: '', textContent: 'Test the key to choose a model' }))
+    const result = h('p', { className: 'muted', role: 'status' })
+    provider.onchange = () => { base.hidden = provider.value !== 'custom' }
+    const body = () => ({ provider: provider.value === 'auto' ? undefined : provider.value, key: key.value.trim(), base_url: base.value.trim() || undefined, model: model.value || undefined })
+    const run = async (route, label) => {
+      if (!key.value.trim()) return (result.textContent = 'Paste a key first.')
+      result.textContent = label
+      try {
+        const out = await c.api(route, body())
+        result.textContent = (out.ok ? '✓ ' : '✗ ') + out.message + (out.saved ? ' Saved: OCADE now uses your key.' : '')
+        if (out.models?.length && route === 'byok-test') model.replaceChildren(...out.models.map(m => h('option', { value: m, textContent: m })))
+        if (out.saved) { key.value = ''; draw() }
+      } catch (e) {
+        result.textContent = e.message === 'choose_provider' ? 'Choose the provider: this key does not say which it is.' : e.message === 'feature_off' ? 'Own keys are turned off right now.' : 'That did not work: ' + e.message
+      }
+    }
+    status.replaceChildren(
+      state.key ? line(`${state.key.provider} key ····${state.key.last_four}`, `${state.key.model || 'default model'} · ${state.key.status || ''}`, button('Remove', async () => { await c.api('byok-remove', {}); c.say('Your key was removed.'); draw() }, 'btn small danger'))
+        : line('Your key', state.enabled ? 'None. OCADE uses its own models.' : 'Own keys are turned off on OCADE right now.'),
+      state.enabled ? h('div', { className: 'stack byok' }, h('label', { htmlFor: 'byok-provider', textContent: 'Provider' }), provider, h('label', { htmlFor: 'byok-key', textContent: 'API key' }), key, base,
+        h('label', { htmlFor: 'byok-model', textContent: 'Model' }), model,
+        h('div', { className: 'row' }, button('Test connection', () => run('byok-test', 'Testing…')), button('Save key', () => run('byok-save', 'Testing and saving…'), 'btn small primary')), result) : '')
+  }
+  draw()
 }
 async function offlineSection(root) {
   const draw = async () => {

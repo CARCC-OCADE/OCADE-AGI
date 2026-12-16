@@ -56,6 +56,7 @@ export const appHtml = (key, v) => `<!doctype html>
       <div id="history" class="history-list"></div>
     </section>
     <div class="side-foot">
+      <a id="meter" class="meter-card" href="#/settings/usage" hidden></a>
       <a href="#/settings" data-nav="settings" class="side-link" data-icon="settings">Settings</a>
       <button id="profile" class="profile" type="button" aria-haspopup="menu"><span id="avatar" class="avatar" aria-hidden="true"></span>
         <span class="who"><span id="who"></span><span id="net" class="net">Online</span></span></button>
@@ -67,8 +68,10 @@ export const appHtml = (key, v) => `<!doctype html>
       <button class="icon-btn open-side" data-action="toggle-sidebar" aria-label="Open sidebar" title="Open sidebar (Ctrl+Shift+S)" data-icon="menu"></button>
       <h1 id="view-title" class="view-title">OCADE</h1>
       <div id="top-actions" class="top-actions"></div>
+      <button id="bell" class="icon-btn bell" type="button" aria-label="Notifications" title="Notifications" aria-haspopup="menu" data-icon="bell"><span id="bell-count" class="count" hidden></span></button>
       <button id="theme-toggle" class="icon-btn theme-btn" type="button" aria-label="Dark mode" title="Switch between light and dark"></button>
     </header>
+    <div id="maintenance" class="strip warn" role="status" hidden>OCADE is being updated. Online features are paused for a few minutes; offline chat keeps working.</div>
     <div id="net-gate" class="strip" role="status" hidden>You're offline. Online chat and OCADE Control need the internet. <a href="#/offline">Use offline chat</a></div>
     <section id="chat-view" class="chat-view" hidden>
       <div id="scroller" class="scroller">
@@ -102,6 +105,7 @@ export const appHtml = (key, v) => `<!doctype html>
             <button id="team" class="model-pick team-pick" type="button" aria-pressed="false" title="Swarm: a Supervisor, Advisor and Monitor lead up to ten agents, each with its own cursor" hidden>Swarm</button>
             <label class="sr" for="device">Device</label><select id="device" class="device-select" hidden></select>
             <span id="status" class="status" role="status"></span>
+            <button id="enhance" class="icon-btn" type="button" aria-label="Enhance prompt" title="Enhance prompt: rewrite it clearly (Ctrl+E)" data-icon="wand" hidden></button>
             <button id="mic" class="icon-btn" type="button" aria-label="Voice input" title="Voice input" data-icon="mic"></button>
             <button id="talk" class="icon-btn" type="button" aria-label="Voice conversation" aria-pressed="false" title="Talk with OCADE hands-free" data-icon="speaker"></button>
             <button id="send" class="send" type="submit" aria-label="Send message" title="Send (Enter)" data-icon="send"></button>
@@ -143,6 +147,21 @@ export const appHtml = (key, v) => `<!doctype html>
     <p id="pair-code" class="code"></p><div class="row end"><button type="button" class="btn" data-action="copy-pair">Copy</button></div></section>
   <div class="row between"><button type="button" class="link-btn" data-action="pair-code">Use a pairing code</button><button class="btn">Close</button></div>
 </form></dialog>
+<dialog id="terms-dialog" class="dialog terms"><form method="dialog">
+  <div class="terms-mark" aria-hidden="true">O</div>
+  <h2>Welcome to OCADE</h2>
+  <p class="muted">Before you start, please read and accept how OCADE works.</p>
+  <ul class="terms-points">
+    <li>OCADE acts on your computer only for tasks you give it, and you can stop any task at any time.</li>
+    <li>Your chats and files are protected. Online chat is processed by our AI providers; offline chat never leaves this device.</li>
+    <li>Answers can be wrong. Check important information before you rely on it.</li>
+  </ul>
+  <label class="check"><input id="terms-agree" type="checkbox" required> <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
+  <label class="check"><input id="terms-notify" type="checkbox" checked> <span>Notify me about finished tasks and OCADE updates.</span></label>
+  <div class="row end"><button id="terms-accept" value="ok" class="btn primary" disabled>Accept and continue</button></div>
+</form></dialog>
+<aside id="form-panel" class="form-panel" role="dialog" aria-modal="false" aria-labelledby="form-title" hidden></aside>
+<div id="tour" class="tour" hidden></div>
 <div id="agents" aria-live="polite"></div>
 <div id="notice" class="toast" role="status" aria-live="polite"></div>
 </body></html>`

@@ -1,6 +1,12 @@
 // Line icons on a 24px grid, 1.75 stroke, drawn with DOM calls so the app's CSP needs no inline markup.
 const P = {
   plus: 'M12 5v14M5 12h14',
+  wand: 'M4 20 15 9M13 7l4 4M17 3v3M15.5 4.5h3M20 8v2M19 9h2M8 3v2M7 4h2',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+  shield: 'M12 3 4 6v6c0 4.4 3.4 8 8 9 4.6-1 8-4.6 8-9V6z',
+  key: 'M14 4a6 6 0 1 0 1.5 11.8L18 18.3V21h3v-3h-2.7l-2.5-2.5A6 6 0 0 0 14 4ZM15 8.5h.01',
+  form: 'M5 3h14v18H5zM8 8h8M8 12h8M8 16h5',
+  chart: 'M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-8',
   ghost: 'M5 21V11a7 7 0 0 1 14 0v10l-2.3-1.8L14.3 21 12 19.2 9.7 21l-2.4-1.8zM9.5 11h.01M14.5 11h.01',
   spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z',
   plug: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',

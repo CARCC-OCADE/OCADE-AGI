@@ -254,6 +254,31 @@ function serveApp(request, env, path, url) {
     }
   })
 }
+// A chat someone shared (app.js shareConversation): read-only, rendered on the server, no scripts at all.
+const escapeHtml = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch])
+async function sharedPage(request, id) {
+  if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 })
+  const notFound = () => new Response('<!doctype html><title>Not found</title><p>This shared chat does not exist or was deleted.</p>', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } })
+  if (!/^[A-Za-z0-9_-]{16,40}$/.test(id)) return notFound()
+  const r = await fetch(SUPABASE + '/functions/v1/ocade-app/shared', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) })
+  if (!r.ok) return notFound()
+  const chat = await r.json()
+  const turns = (chat.messages || []).map(m => `<article class="${m.role === 'assistant' ? 'ai' : 'you'}"><h2>${m.role === 'assistant' ? 'OCADE' : 'Question'}</h2><div>${escapeHtml(m.text)}</div></article>`).join('')
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${escapeHtml(chat.title)} · OCADE</title><style>
+:root{color-scheme:light dark;--fg:#16161d;--muted:#6b6b76;--line:#e7e7ee;--bg:#fbfbfd;--you:#eef0ff}
+@media (prefers-color-scheme:dark){:root{--fg:#ececf1;--muted:#9a9aa6;--line:#2a2a33;--bg:#0e0e12;--you:#1b1d33}}
+body{margin:0;font:16px/1.65 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:760px;margin:0 auto;padding:40px 20px 80px}header{border-bottom:1px solid var(--line);margin-bottom:24px;padding-bottom:16px}
+header a{color:inherit;font-weight:700;text-decoration:none}h1{font-size:1.6rem;margin:.4rem 0}small{color:var(--muted)}
+article{margin:18px 0;padding:14px 18px;border-radius:14px}article.you{background:var(--you)}h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 6px}
+article div{white-space:pre-wrap;overflow-wrap:anywhere}footer{margin-top:40px;color:var(--muted)}footer a{color:inherit}
+</style></head><body><main><header><a href="/">OCADE</a><h1>${escapeHtml(chat.title)}</h1><small>Shared ${escapeHtml(new Date(chat.created_at).toDateString())} · read-only</small></header>
+${turns}<footer>Made with OCADE. <a href="/app">Start your own chat</a></footer></main></body></html>`
+  return new Response(request.method === 'HEAD' ? null : html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60',
+    'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex',
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } })
+}
 async function routeSite(request, env, url, ctx) {
   const path = url.pathname
   if (url.hostname === 'www.ocade.in') {
@@ -277,6 +302,7 @@ async function routeSite(request, env, url, ctx) {
   if (path === '/auth' || path === '/auth/' || path === '/login')
     return Response.redirect(url.origin + '/app' + url.search, 302)
   if (path === '/app/' || path === '/app.html') return Response.redirect(url.origin + '/app' + url.search, 308)
+  if (path.startsWith('/s/')) return sharedPage(request, path.slice(3))
   if (path === '/canvas')
     return new Response(request.method === 'HEAD' ? null : CANVAS_HTML, { headers: { 'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED } })

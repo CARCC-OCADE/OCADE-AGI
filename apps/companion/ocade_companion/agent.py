@@ -86,6 +86,10 @@ def work(token: str, task_id: str, goal: str, run=None, log=print, role: str = "
                 return "done", summary
             if name == "fail":
                 return "failed", str(args.get("reason", "failed"))
+            if name == "ask_person":
+                answers = ask_person(token, task_id, args, log)
+                responses.append({"functionResponse": {"name": name, "response": answers}})
+                continue
             if name == "plan":  # the agent's own running plan: shown on ocade.in, nothing to run
                 steps = [str(s)[:200] for s in (args.get("steps") or [])][:20]
                 note = f"Plan: {len(steps)} steps" + (f", next: {steps[0]}" if steps else "")
@@ -116,6 +120,26 @@ def work(token: str, task_id: str, goal: str, run=None, log=print, role: str = "
             seen = image["inlineData"]["data"]
         contents.append({"role": "user", "parts": responses})
     return "failed", f"stopped after {MAX_STEPS} steps"
+
+
+ASK_TIMEOUT = 15 * 60
+
+
+def ask_person(token: str, task_id: str, form: dict, log=print, wait=time.sleep, clock=time.monotonic) -> dict:
+    """Shows a form's fields in the side panel on ocade.in and waits for the person's answers."""
+    call("ask", {"task_id": task_id, "form": form}, token)
+    call("report", {"task_id": task_id, "entry": {"action": "ask_person", "ok": True,
+                                                  "note": "Waiting for your details: " + str(form.get("title", ""))[:80]}}, token)
+    log("waiting for the person's answers")
+    started = clock()
+    while clock() - started < ASK_TIMEOUT:
+        reply = call("answers", {"task_id": task_id}, token)
+        if reply.get("answers"):
+            return {"ok": True, "answers": reply["answers"]}
+        if reply.get("status") not in (None, "running"):
+            return {"ok": False, "output": "the task was stopped"}
+        wait(2)
+    return {"ok": False, "output": "no answer in 15 minutes; fill what you can and say what is missing"}
 
 
 def _replay(token: str, task_id: str, goal: str, run, log, label: str, done_steps: list) -> tuple[tuple | None, str]:

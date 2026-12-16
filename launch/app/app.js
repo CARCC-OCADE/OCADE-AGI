@@ -10,6 +10,10 @@ import { renderPage, SECTIONS } from './pages.js'
 import { SWARM, dropStage, progress, swarmLanes, swarmStage, swarmSteps } from './swarm.js'
 import { openCanvas } from './canvas.js'
 import { addRecipe } from './recipes.js'
+import { LIMITS, base64, inspect } from './intake.js'
+import { onboard, startTour } from './onboard.js'
+import { ownerPage } from './owner.js'
+import { renderFormPanel, reopenFormPanel } from './formpanel.js'
 
 const BASE = 'https://sazhgaisyhkdbrooycdv.supabase.co'
 const KEY = document.body.dataset.key
@@ -28,13 +32,13 @@ export const el = (tag, props = {}, ...kids) => {
 }
 export const iconButton = (name, label, onclick, extra = {}) =>
   el('button', { type: 'button', className: 'icon-btn', title: label, ariaLabel: label, onclick, ...extra }, icon(name, 17))
-const LIMIT = 200
 const MODES = { online: 'Online chat', offline: 'Offline chat', control: 'OCADE Control' }
 const device = detectDevice()
 const state = { session: null, account: null, store: null, route: { view: 'online' }, conv: null, devices: [], tasks: new Map(),
-  busy: new Map(), attachments: [], installing: null, offlineReady: false, staff: false, usage: null }
+  busy: new Map(), attachments: [], installing: null, offlineReady: false, staff: false, usage: null,
+  site: { flags: {}, models: { choices: [] }, limits: null, terms: null }, notices: [] }
 export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, download, setupOffline, removeOffline,
-  pair, loadDevices, signOut, applyPrefs, openConversation, newChat, useRecipe, cancelTask, MODES, LIMIT, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
+  pair, loadDevices, signOut, applyPrefs, openConversation, newChat, useRecipe, cancelTask, MODES, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
   deviceOnline: d => Boolean(d.last_seen && Date.now() - new Date(d.last_seen) < 20000), online: () => navigator.onLine, offline, device }
 
 document.body.dataset.device = device
@@ -251,7 +255,8 @@ function route() {
   const r = (state.route = parse())
   const chat = r.view in MODES
   if (r.view === 'connect' && r.id) return approveConnect(r.id)
-  if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project'].includes(r.view)) return go('#/online')
+  if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', 'admin'].includes(r.view)) return go('#/online')
+  if ((r.view === 'offline' && !flagOn('offline_chat')) || (r.view === 'control' && !flagOn('control'))) return go('#/online')
   document.body.dataset.view = r.view
   const nav = r.view === 'project' ? 'projects' : r.view
   for (const a of $$('[data-nav]')) a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
@@ -269,7 +274,11 @@ function route() {
     $('#view-title').textContent = r.view === 'project' ? state.store.folders().find(f => f.id === r.id)?.name || 'Project'
       : r.view === 'settings' ? 'Settings' : $(`[data-nav=${r.view}]`)?.textContent.trim() || 'OCADE'
     $('#top-actions').replaceChildren()
-    renderPage($('#page'), r, ctx)
+    if (r.view === 'admin') {
+      $('#view-title').textContent = 'Owner dashboard'
+      $('#page').replaceChildren()
+      ownerPage($('#page'), ctx, r.id)
+    } else renderPage($('#page'), r, ctx)
   }
   renderHistory()
   renderAgentsBar()
@@ -303,7 +312,8 @@ $('#profile').onclick = e =>
     { text: 'Settings', icon: 'settings', run: () => go('#/settings') },
     { text: 'Keyboard shortcuts', icon: 'apps', run: () => go('#/settings/shortcuts') },
     { text: 'Help and support', icon: 'link', run: () => go('#/settings/help') },
-    state.staff && { text: 'Staff dashboard', icon: 'library', href: '/admin' },
+    state.staff && { text: 'Owner dashboard', icon: 'chart', run: () => go('#/admin') },
+    { text: 'Take the tour', icon: 'spark', run: () => startTour(ctx) },
     '-',
     state.session ? { text: 'Sign out', icon: 'logout', run: signOut } : { text: 'Sign in', icon: 'user', run: () => { state.account = null; showLogin() } }
   ])
@@ -355,7 +365,7 @@ export function conversationMenu(c) {
     { text: 'Rename', icon: 'edit', run: () => renameConversation(c) },
     { text: 'Move to project', icon: 'folder', run: () => moveToProject(c) },
     { text: 'Export', icon: 'download', run: () => exportConversation(c) },
-    c.mode === 'online' && navigator.share && { text: 'Share', icon: 'share', run: () => shareConversation(c) },
+    c.mode === 'online' && ctx.flagOn?.('share') && { text: 'Share link', icon: 'share', run: () => shareConversation(c) },
     { text: c.archived ? 'Unarchive' : 'Archive', icon: 'archive', run: () => {
       s.update(c.id, { archived: !c.archived })
       if (state.conv?.id === c.id && c.archived) go('#/' + c.mode)
@@ -400,11 +410,18 @@ function exportConversation(c) {
   const name = c.title.replace(/[^\w -]+/g, '').trim().slice(0, 60) || 'chat'
   download(name + '.md', new Blob([transcript(c)], { type: 'text/markdown' }))
 }
+/** A public, read-only link to a snapshot of the chat (as ChatGPT and Claude share links). */
 async function shareConversation(c) {
+  if (!flagOn('share') || !state.session) return exportConversation(c)
+  if (!(await ask({ title: 'Create a link to this chat?', text: 'Anyone with the link can read the chat as it is now. Attachments are not included. You can delete the link in Settings → Data controls.', ok: 'Create link' }))) return
   try {
-    await navigator.share({ title: c.title, text: transcript(c) })
+    const { id } = await api('share', { title: c.title, messages: c.messages.filter(m => m.text && m.state !== 'error').map(m => ({ role: m.role, text: m.text })) })
+    const url = location.origin + '/s/' + id
+    await navigator.clipboard?.writeText(url).catch(() => {})
+    if (navigator.share && device === 'phone') navigator.share({ title: c.title, url }).catch(() => {})
+    say('Link copied: ' + url, { label: 'Open', run: () => open(url, '_blank', 'noopener') })
   } catch (e) {
-    if (e.name !== 'AbortError') say('Sharing did not work here. Use Export instead.')
+    say(ERRORS[e.message]?.() || 'The link could not be created. Try again.')
   }
 }
 
@@ -429,7 +446,8 @@ function openConversation(conv) {
   actions.replaceChildren()
   if (conv) {
     actions.append(iconButton('more', 'Chat options', e => openMenu(e.currentTarget, conversationMenu(conv)), { ariaHasPopup: 'menu' }))
-    if (conv.mode !== 'offline') actions.prepend(iconButton(navigator.share && conv.mode === 'online' ? 'share' : 'download', navigator.share && conv.mode === 'online' ? 'Share' : 'Export', () => (navigator.share && conv.mode === 'online' ? shareConversation(conv) : exportConversation(conv))))
+    if (conv.mode !== 'offline') actions.prepend(conv.mode === 'online' && flagOn('share')
+      ? iconButton('share', 'Share link', () => shareConversation(conv)) : iconButton('download', 'Export', () => exportConversation(conv)))
   }
   renderEmpty()
   renderThread()
@@ -541,7 +559,7 @@ function readAloud(text, button) {
     speechSynthesis.cancel()
     return
   }
-  const u = new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, ''))
+  const u = ocadeVoice(new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, '')))
   u.lang = document.documentElement.lang
   button.setAttribute('aria-pressed', 'true')
   u.onend = u.onerror = () => button.setAttribute('aria-pressed', 'false')
@@ -622,7 +640,8 @@ async function send(text) {
   if (needsNet(mode) && !navigator.onLine) return say(mode === 'control' ? 'You are offline. OCADE Control needs the internet.' : 'You are offline. Switch to offline chat to keep going.')
   if (mode === 'offline' && !state.offlineReady) return say('Download the offline model first.')
   const attached = state.attachments
-  if (mode === 'online' && attached.some(a => a.type.startsWith('image/'))) return say('Online chat reads text files only. Images work in offline chat.')
+  if (mode === 'online' && attached.filter(a => a.kind !== 'text').reduce((n, a) => n + a.file.size, 0) > LIMITS.binaryTotal)
+    return say('PDFs and pictures in one message can total 12 MB. Send fewer at a time.')
   if (mode === 'control') return sendTask(text)
   let conv = state.conv
   if (!conv) {
@@ -633,7 +652,7 @@ async function send(text) {
   const message = { id: crypto.randomUUID(), role: 'user', text: text || (attached.length ? 'Describe the attached file.' : ''), at: Date.now() }
   if (attached.length) {
     const stored = await Promise.all(attached.map(a => files.add(state.account.id, a.file, 'chat')))
-    message.files = stored.map(r => ({ id: r.id, name: r.name, type: r.type, size: r.size }))
+    message.files = stored.map((r, i) => ({ id: r.id, name: r.name, type: attached[i].type, size: r.size, kind: attached[i].kind }))
     const texts = attached.filter(a => a.text != null).map(a => `[Attached file: ${a.file.name}]\n\`\`\`\n${a.text}\n\`\`\``)
     if (texts.length) message.context = texts.join('\n\n').slice(0, 60000)
   }
@@ -666,6 +685,15 @@ async function reply(conv, cont) {
   const history = conv.messages.filter(x => x !== m || cont).filter(x => x.state !== 'error' && (x.text || x.context))
   const prefix = preface(conv.mode)
   const turns = history.map((x, i) => ({ role: x.role, text: (i === 0 ? prefix : '') + withFiles(x) }))
+  // The newest message's PDFs and pictures travel with it; earlier ones were already read.
+  const lastFiles = !cont && conv.mode === 'online' && [...history].reverse().find(x => x.role === 'user')
+  if (lastFiles?.files?.some(f => f.kind === 'pdf' || f.kind === 'image')) {
+    const turn = turns[history.indexOf(lastFiles)]
+    turn.files = (await Promise.all(lastFiles.files.filter(f => f.kind === 'pdf' || f.kind === 'image').map(async f => {
+      const record = await files.get(f.id)
+      return record && { name: f.name, type: f.type, data: await base64(record.blob) }
+    }))).filter(Boolean)
+  }
   if (cont) turns.push({ role: 'user', text: 'Continue exactly where your last answer stopped. Do not repeat anything.' })
   try {
     if (conv.mode === 'online') {
@@ -698,11 +726,11 @@ async function reply(conv, cont) {
       m.text ||= ''
     } else {
       m.state = 'error'
-      m.error = error.status === 429 ? `You've reached today's limit of ${LIMIT} online messages. Offline chat has no limit.`
+      m.error = ERRORS[error.message]?.() || (error.status === 429 ? `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`
         : error.status === 403 ? 'Online chat is turned off for this account. Contact support if this is unexpected.'
           : error.status === 503 ? 'Online chat is paused for maintenance. Try again soon, or use offline chat.'
             : !navigator.onLine || error instanceof TypeError ? 'Connection lost. Retry when you are back online.'
-              : conv.mode === 'offline' ? 'The offline model stopped: ' + error.message : 'OCADE could not answer just now. Retry in a moment.'
+              : conv.mode === 'offline' ? 'The offline model stopped: ' + error.message : 'OCADE could not answer just now. Retry in a moment.')
     }
   } finally {
     state.busy.delete(conv.id)
@@ -736,7 +764,9 @@ async function sendTask(goal) {
   }
   const team = $('#team').getAttribute('aria-pressed') === 'true' && !ctx.deviceIsPhone(target)
   const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, ...(team ? { team } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id').single()
-  if (error) return say('The task could not be sent. Check your connection and try again.')
+  if (error) return say(/task_limit/.test(error.message) ? `You've used 100% of OCADE Control for this window. It resets at ${resetAt()}.`
+    : /control_disabled/.test(error.message) ? 'OCADE Control is turned off right now.' : 'The task could not be sent. Check your connection and try again.')
+  refreshUsage()
   state.tasks.set(data.id, data)
   conv.messages.push({ id: crypto.randomUUID(), role: 'user', text: goal, at: Date.now() }, { id: crypto.randomUUID(), role: 'assistant', text: '', taskId: data.id, deviceId, at: Date.now() })
   if (conv.titleAuto) conv.title = autoTitle(goal)
@@ -763,6 +793,7 @@ function taskCard(conv, m) {
       : status === 'queued' ? `Reaching ${dev?.name || 'your device'}` : t?.log?.at(-1)?.note || t?.log?.at(-1)?.action || 'Starting'
     box.append(liveLine(line), ...swarmStage(t), ...swarmLanes(t),
       el('div', { className: 'task-controls' },
+        t?.form && !t.answers ? el('button', { type: 'button', className: 'btn small primary', onclick: () => reopenFormPanel(ctx, t) }, 'Fill in details') : '',
         el('button', { type: 'button', className: 'link-btn', title: 'Stop OCADE and use the device yourself', onclick: () => cancelTask(t, true) }, 'Take over'),
         el('button', { type: 'button', className: 'link-btn', onclick: () => cancelTask(t) }, 'Stop')))
     return box
@@ -876,11 +907,12 @@ async function loadDevices() {
   if (['devices', 'settings'].includes(state.route.view)) document.dispatchEvent(new CustomEvent('ocade:devices'))
 }
 async function loadTasks() {
-  const { data } = await sb.from('ocade_app_tasks').select('id,goal,status,log,result,created_at,updated_at,device_id').order('created_at', { ascending: false }).limit(50)
+  const { data } = await sb.from('ocade_app_tasks').select('id,goal,status,log,result,created_at,updated_at,device_id,form,answers').order('created_at', { ascending: false }).limit(50)
   let changed = false
+  renderFormPanel(ctx, data || [])
   for (const t of data || []) {
     const old = state.tasks.get(t.id)
-    if (old && old.status === t.status && old.log.length === t.log.length && old.result === t.result) continue
+    if (old && old.status === t.status && old.log.length === t.log.length && old.result === t.result && Boolean(old.form) === Boolean(t.form)) continue
     state.tasks.set(t.id, t)
     changed = true
     if (old && ['queued', 'running'].includes(old.status) && !['queued', 'running'].includes(t.status)) taskFinished(t)
@@ -986,7 +1018,7 @@ $('[data-action=pair-code]').onclick = async () => {
 // After the ocade:// hand-off Chrome can drop the dialog's built-in Escape (its close request needs a fresh user
 // activation), so Escape always closes an open dialog here, the way people expect.
 addEventListener('keydown', e => {
-  const open = e.key === 'Escape' && [...document.querySelectorAll('dialog[open]')].at(-1)
+  const open = e.key === 'Escape' && [...document.querySelectorAll('dialog[open]:not([data-locked])')].at(-1)
   if (open && !e.defaultPrevented) {
     e.preventDefault()
     open.close()
@@ -994,23 +1026,14 @@ addEventListener('keydown', e => {
 })
 $('[data-action=copy-pair]').onclick = e => copy($('#pair-code').textContent, e.currentTarget)
 
-// ---------- model picker (online chat) ----------
-export const MODELS = [
-  { id: 'ocade', name: 'OCADE', hint: 'Best for everyday work. Picks the right model for you.' },
-  { id: 'ocade-pro', name: 'OCADE Pro', hint: 'Thinks longer for hard questions, code and analysis.' },
-  { id: 'ocade-fast', name: 'OCADE Fast', hint: 'Quickest answers for simple tasks.' },
-  '-',
-  { label: 'Other models' },
-  { id: 'gemini-flash', name: 'Gemini Flash', hint: 'Google. Fast and capable.' },
-  { id: 'gemini-pro', name: 'Gemini Pro', hint: 'Google. Most capable.' },
-  { id: 'gemini-flash-lite', name: 'Gemini Flash-Lite', hint: 'Google. Lightest and fastest.' }
-]
-const modelName = id => MODELS.find(m => m.id === id)?.name || 'OCADE'
+// ---------- model picker (online chat): the choices come from the owner dashboard, live ----------
+const choices = () => (state.site.models.choices?.length ? state.site.models.choices : [{ id: 'ocade', label: 'OCADE' }])
+const modelName = id => choices().find(m => m.id === id)?.label || choices()[0].label
 function showModel() {
   $('#model-name').textContent = modelName(prefs().model)
 }
-$('#model').onclick = e => openMenu(e.currentTarget, MODELS.map(m => m === '-' || m.label ? m
-  : { text: m.name, sub: m.hint, icon: prefs().model === m.id ? 'check' : 'spark', run: () => { setPref('model', m.id); showModel(); $('#prompt').focus() } }))
+$('#model').onclick = e => openMenu(e.currentTarget, choices().map(m =>
+  ({ text: m.label, icon: (prefs().model || choices()[0].id) === m.id ? 'check' : 'spark', run: () => { setPref('model', m.id); showModel(); $('#prompt').focus() } })))
 showModel()
 
 // ---------- composer ----------
@@ -1049,16 +1072,19 @@ function updateComposer() {
   send.disabled = !busy && (empty || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !state.devices.length))
   $('#attach').hidden = mode === 'control'
   $('#prompt').disabled = mode === 'offline' && !state.offlineReady
-  const used = state.usage
+  const kind = mode === 'control' ? 'task' : 'chat'
   $('#status').textContent = busy ? (mode === 'offline' ? 'Thinking on this device…' : 'Thinking…')
     : netless ? 'Offline: connect to send'
-      : mode === 'online' && used != null && used >= LIMIT * 0.8 ? `${Math.max(0, LIMIT - used)} messages left today` : ''
+      : mode !== 'offline' && usedPct(kind) >= 80 ? `${usedPct(kind)}% used · resets ${resetAt()}` : ''
+  $('#enhance').hidden = !flagOn('enhance') || mode === 'offline' || !state.session
+  $('#attach').hidden ||= !flagOn('attachments')
   $('#mic').hidden = !Recognition || mode === 'offline'
-  $('#talk').hidden = !Recognition || !('speechSynthesis' in globalThis) || mode !== 'online'
+  $('#talk').hidden = !Recognition || !('speechSynthesis' in globalThis) || mode === 'offline' || !flagOn('voice')
+  $('#mic').hidden ||= !flagOn('voice')
   $('#model').hidden = mode !== 'online'
-  $('#team').hidden = mode !== 'control'
+  $('#team').hidden = mode !== 'control' || !flagOn('swarm')
   const web = $('#web')
-  web.hidden = mode !== 'online'
+  web.hidden = mode !== 'online' || !flagOn('web_search')
   web.setAttribute('aria-pressed', String(prefs().webSearch === true))
   const temp = $('#temporary')
   temp.hidden = mode === 'control'
@@ -1116,25 +1142,24 @@ $('#composer').onsubmit = e => {
 }
 for (const b of $$('#mode-switch [data-mode]')) b.onclick = () => go('#/' + b.dataset.mode)
 
-// Attachments: text is read up front so online chat can include it; bytes go to Files when sent.
-const TEXT = /^(text\/|application\/(json|xml|javascript|x-yaml|x-sh|sql))/
-const TEXT_EXT = /\.(md|txt|csv|tsv|json|ya?ml|xml|html?|css|js|ts|jsx|tsx|py|rb|go|rs|java|kt|c|cc|cpp|h|cs|php|sh|sql|log|ini|toml)$/i
+// Attachments: each file is checked by its own bytes (intake.js). Text, code and Office documents are read
+// into text up front; PDFs and pictures are sent to the model as data. Bytes go to Files when sent.
 async function attach(list) {
   if (state.mode === 'control') return say('OCADE Control tasks take text only.')
+  if (!flagOn('attachments')) return say('Attachments are turned off right now.')
   for (const file of list) {
-    if (state.attachments.length >= 8) return say('Attach up to 8 files at a time.')
-    if (file.size > 25 * 1048576) {
-      say(`${file.name} is larger than 25 MB.`)
+    if (state.attachments.length >= LIMITS.count) return say(`Attach up to ${LIMITS.count} files at a time.`)
+    const seen = await inspect(file)
+    if (seen.refused) {
+      say(`${file.name} was not attached: ${seen.refused}.`)
       continue
     }
-    const isText = TEXT.test(file.type) || TEXT_EXT.test(file.name)
-    if (!isText && !file.type.startsWith('image/')) {
-      say(`${file.name}: attach text, code or image files.`)
+    if (seen.kind === 'pdf' && state.mode === 'offline') {
+      say('Offline chat reads text and pictures. PDFs work in online chat.')
       continue
     }
-    if (file.type.startsWith('image/') && state.mode === 'online') say('Images are read by offline chat. Online chat reads text files.')
-    const text = isText ? (file.size > 300000 ? (await file.slice(0, 300000).text()) + '\n[truncated]' : await file.text()) : null
-    state.attachments.push({ file, type: file.type || 'text/plain', text, url: file.type.startsWith('image/') ? URL.createObjectURL(file) : '' })
+    state.attachments.push({ file, kind: seen.kind, type: seen.mime || file.type || 'text/plain', text: seen.text ?? null,
+      url: seen.kind === 'image' ? URL.createObjectURL(file) : '' })
   }
   renderAttachments()
 }
@@ -1210,13 +1235,26 @@ function listenOnce() {
     if (!state.talk) return
     if (!heard) return stopTalk('Voice conversation ended.')
     setTalkStatus('Thinking…')
+    // In OCADE Control a spoken sentence is a command for the computer: it becomes a task right away.
+    if (state.mode === 'control') return send(heard).then(() => speakThenListen('On it. Tell me the next thing whenever you like.'))
     send(heard)
   }
   setTalkStatus('Listening…')
   rec.start()
 }
+/** OCADE speaks with a female voice when the browser has one for this language. */
+const FEMALE = /female|woman|samantha|victoria|karen|moira|tessa|fiona|zira|aria|jenny|sonia|libby|natasha|hazel|susan|serena|allison|ava|nova|emma|joanna|salli|kendra|heera|veena/i
+function ocadeVoice(u) {
+  const lang = (document.documentElement.lang || navigator.language || 'en').slice(0, 2).toLowerCase()
+  const voices = speechSynthesis.getVoices().filter(v => v.lang?.toLowerCase().startsWith(lang))
+  u.voice = voices.find(v => FEMALE.test(v.name) && v.localService === false) || voices.find(v => FEMALE.test(v.name)) || voices[0] || null
+  u.pitch = 1.05
+  u.rate = 1.02
+  return u
+}
+if ('speechSynthesis' in globalThis) speechSynthesis.getVoices() // starts loading the list early
 function speakThenListen(text) {
-  const u = new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, ''))
+  const u = ocadeVoice(new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, '')))
   u.lang = document.documentElement.lang
   u.onend = u.onerror = () => listenOnce()
   setTalkStatus('Speaking…')
@@ -1385,6 +1423,7 @@ addEventListener('keydown', e => {
   else if (mod && e.shiftKey && k === 'o') run(() => newChat())
   else if (mod && e.shiftKey && k === 's') run(() => toggleSidebar())
   else if (mod && !e.shiftKey && k === 'u' && !$('#chat-view').hidden) run(() => $('#file').click())
+  else if (mod && !e.shiftKey && k === 'e' && !$('#chat-view').hidden && !$('#enhance').hidden) run(() => $('#enhance').click())
   else if (mod && e.shiftKey && (k === ';' || e.code === 'Semicolon')) run(() => {
     const last = [...(state.conv?.messages || [])].reverse().find(m => m.role === 'assistant' && m.text)
     last ? copy(last.text) : say('No reply to copy yet.')
@@ -1395,14 +1434,146 @@ addEventListener('keydown', e => {
   else if (e.key === '?' && !typing) run(() => go('#/settings/shortcuts'))
 })
 
-// ---------- usage ----------
+// ---------- usage: each plan has a budget per window (6 h 28 min by default), shown as a percentage ----------
+const usedPct = kind => {
+  const u = state.usage?.[kind]
+  return u?.limit ? Math.min(100, Math.round((u.used / u.limit) * 100)) : u ? 100 : 0
+}
+const resetAt = () => (state.usage ? new Date(state.usage.window_end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'soon')
+ctx.usedPct = usedPct
+ctx.resetAt = resetAt
+const ERRORS = {
+  chat_limit: () => `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`,
+  feature_off: () => 'This feature is turned off right now.',
+  file_type: () => 'One of the attachments is not a PDF or picture OCADE accepts.',
+  file_active_content: () => 'A PDF was refused because it contains scripts or embedded files.',
+  files_too_large: () => 'The attachments are too large together. Send up to 12 MB of PDFs and pictures per message.',
+  too_many_files: () => 'Attach up to 8 files per message.',
+  own_key_failed: () => 'Your own API key did not answer. Check it in Settings → API keys, or remove it to use OCADE\'s models.',
+  too_large: () => 'This message is too large. Send fewer or smaller files.'
+}
 async function refreshUsage() {
   if (!state.session || !navigator.onLine) return
-  const { data } = await sb.from('ocade_app_usage').select('calls').eq('day', new Date().toISOString().slice(0, 10)).maybeSingle()
-  state.usage = data?.calls ?? 0
+  const { data } = await sb.rpc('ocade_app_my_usage').then(r => r, () => ({}))
+  state.usage = data || null
+  renderMeter()
   updateComposer()
 }
 ctx.refreshUsage = refreshUsage
+function renderMeter() {
+  const box = $('#meter')
+  box.hidden = !state.usage
+  if (!state.usage) return
+  const pro = state.usage.plan === 'pro'
+  box.title = 'Usage this window. Offline chat is unlimited.'
+  box.replaceChildren(el('div', { className: 'meter-head' }, el('strong', { textContent: pro ? 'Pro plan' : 'Free plan' }), el('small', { textContent: 'Resets ' + resetAt() })),
+    ...[['chat', 'Online chat', flagOn('online_chat')], ['task', 'OCADE Control', flagOn('control')]].filter(r => r[2]).map(([kind, label]) => {
+      const pct = usedPct(kind)
+      const bar = el('div', { className: 'meter-bar' + (pct >= 90 ? ' hot' : pct >= 70 ? ' warm' : ''), role: 'progressbar', ariaLabel: label + ' used', ariaValueMin: 0, ariaValueMax: 100, ariaValueNow: pct }, el('i'))
+      bar.firstChild.style.width = pct + '%'
+      return el('div', { className: 'meter-row' }, el('span', { textContent: label }), el('small', { textContent: pct + '%' }), bar)
+    }))
+}
+
+// ---------- site settings: feature flags, models and limits, applied live (Realtime) without a reload ----------
+const flagOn = name => state.site.flags.maintenance !== true && state.site.flags[name] !== false
+ctx.flagOn = flagOn
+function applySite() {
+  for (const n of $$('[data-nav=offline], [data-mode=offline]')) n.hidden = !flagOn('offline_chat')
+  for (const n of $$('[data-nav=control]')) n.hidden = !flagOn('control')
+  for (const n of $$('[data-nav=apps]')) n.hidden = !flagOn('connectors')
+  $('#maintenance').hidden = state.site.flags.maintenance !== true
+  showModel()
+  renderMeter()
+  updateComposer()
+  const v = state.route?.view
+  if ((v === 'offline' && !flagOn('offline_chat')) || (v === 'control' && !flagOn('control'))) go('#/online')
+}
+async function loadSite() {
+  const { data } = await sb.from('ocade_app_settings').select('key,value').then(r => r, () => ({}))
+  for (const r of Array.isArray(data) ? data : []) state.site[r.key] = r.value
+  applySite()
+}
+let siteChannel
+function watchSite() {
+  if (siteChannel) return
+  siteChannel = sb.channel('ocade-site')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'ocade_app_settings' }, p => {
+      if (!p.new?.key) return
+      state.site[p.new.key] = p.new.value
+      applySite()
+      if (p.new.key === 'limits') refreshUsage()
+    })
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ocade_app_notices' }, p => {
+      state.notices.unshift(p.new)
+      renderBell()
+      say(p.new.title, { label: 'View', run: () => $('#bell').click() })
+    })
+    .subscribe()
+}
+
+// ---------- notifications from the OCADE team ----------
+const readNotices = () => new Set(JSON.parse(localStorage.getItem('ocade.notices.read') || '[]'))
+async function loadNotices() {
+  const { data } = await sb.from('ocade_app_notices').select('*').order('created_at', { ascending: false }).limit(20).then(r => r, () => ({}))
+  state.notices = Array.isArray(data) ? data : []
+  renderBell()
+}
+function renderBell() {
+  const unread = state.notices.filter(n => !readNotices().has(n.id)).length
+  $('#bell-count').hidden = !unread
+  $('#bell-count').textContent = unread > 9 ? '9+' : String(unread)
+  $('#bell').ariaLabel = unread ? `Notifications, ${unread} unread` : 'Notifications'
+}
+$('#bell').onclick = e => {
+  const read = readNotices()
+  openMenu(e.currentTarget, state.notices.length ? state.notices.slice(0, 10).map(n => ({ text: n.title, sub: n.body ? n.body.slice(0, 140) : new Date(n.created_at).toLocaleString(), icon: read.has(n.id) ? 'check' : n.level === 'warning' ? 'alert' : 'bell', run: () => {} }))
+    : [{ label: 'No notifications yet' }])
+  localStorage.setItem('ocade.notices.read', JSON.stringify([...new Set([...read, ...state.notices.map(n => n.id)])].slice(-200)))
+  renderBell()
+}
+
+// ---------- live updates: a new release applies itself, without losing anything ----------
+const MY_VERSION = new URL(document.querySelector('script[src*="/app.js"]')?.src || location.href).searchParams.get('v')
+let updating = false
+async function checkRelease() {
+  if (!navigator.onLine || !MY_VERSION || updating) return
+  const html = await fetch('/app', { cache: 'no-store', credentials: 'same-origin' }).then(r => (r.ok ? r.text() : ''), () => '')
+  const v = html.match(/\/app\.js\?v=([\w-]+)/)?.[1]
+  if (!v || v === MY_VERSION) return
+  updating = true
+  const idle = () => !state.busy.size && !$('#prompt').value.trim() && !document.querySelector('dialog[open]')
+  const apply = () => { flushDraft(); location.reload() }
+  // A hidden, idle tab refreshes by itself; an open one offers it, as ChatGPT does.
+  if (document.hidden && idle()) return apply()
+  say('A new version of OCADE is ready.', { label: 'Update', run: apply })
+  document.addEventListener('visibilitychange', () => { if (document.hidden && idle()) apply() })
+}
+setInterval(checkRelease, 5 * 60_000)
+addEventListener('focus', () => checkRelease())
+
+// ---------- prompt enhancer (the magic pen) ----------
+$('#enhance').onclick = async () => {
+  const box = $('#prompt')
+  const before = box.value.trim()
+  if (!before) return say('Type a rough idea first, then press the magic pen.')
+  const button = $('#enhance')
+  button.disabled = true
+  button.classList.add('working')
+  try {
+    const { text } = await api('enhance', { text: before, mode: state.mode })
+    box.value = text
+    autosize()
+    flushDraft()
+    say('Prompt enhanced.', { label: 'Undo', run: () => { box.value = before; autosize(); flushDraft() } })
+  } catch (e) {
+    say(e.status === 429 ? 'Too many enhancements this hour. Try again later.' : ERRORS[e.message]?.() || 'The prompt could not be enhanced right now.')
+  } finally {
+    button.disabled = false
+    button.classList.remove('working')
+    box.focus()
+  }
+}
 
 // ---------- sign-out ----------
 let leaving = false // set while this page navigates away after signing out
@@ -1425,6 +1596,7 @@ async function deleteAccount() {
 }
 ctx.deleteAccount = deleteAccount
 ctx.api = (route, body) => api(route, body)
+ctx.renderBell = () => renderBell()
 
 async function signOut() {
   const keep = await new Promise(resolve => {
@@ -1481,7 +1653,13 @@ async function enter(s) {
   useAccount({ id: s.user.id, email: s.user.email || 'Signed in' })
   openShell()
   refreshOffline()
+  await loadSite()
+  watchSite()
   refreshUsage()
+  loadNotices()
+  checkRelease()
+  // First sign-in, or new terms: accept them, then a short tour of where things are.
+  if (await onboard(ctx)) sessionStorage.setItem('ocade.setupAsked', '1')
   // Poll quickly while a task runs, so its status line keeps up; slowly otherwise.
   const poll = async () => {
     if (document.visibilityState === 'visible' && navigator.onLine) await loadDevices().then(loadTasks).catch(() => {})
@@ -1492,7 +1670,7 @@ async function enter(s) {
   clearTimeout(timer)
   poll()
   // Offer offline chat once per sign-in; declining is fine, it stays available in Offline chat and Settings.
-  if (navigator.onLine && !sessionStorage.getItem('ocade.setupAsked') && !(await offline.isReady()) && !(await offline.unsupportedReason())
+  if (navigator.onLine && flagOn('offline_chat') && !sessionStorage.getItem('ocade.setupAsked') && !(await offline.isReady()) && !(await offline.unsupportedReason())
     && !document.querySelector('dialog[open]') && location.hash.startsWith('#/online')) {
     // Asked only on a calm chat screen: never stacked over another dialog or a page the person opened.
     sessionStorage.setItem('ocade.setupAsked', '1')

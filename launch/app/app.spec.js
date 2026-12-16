@@ -417,7 +417,7 @@ test('account memory is saved to the account and the account can be deleted ever
 test('a connector is added from its preset and can be removed', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/apps')
-  const github = page.locator('#page .rows > div', { hasText: 'GitHub' })
+  const github = page.locator('#page .rows > div', { hasText: 'GitHub' }).first()
   await github.getByRole('button', { name: 'Add' }).click()
   await page.getByLabel('Access token').fill('ghp_test')
   await page.getByRole('button', { name: 'Connect' }).click()
@@ -452,7 +452,7 @@ test('Recipes match a described job, run with Swarm on, save, rate and share', a
   await expect(page.locator('.recipe').first().getByRole('button', { name: '4 of 5' })).toHaveAttribute('aria-pressed', 'true')
   await page.getByLabel('Find a recipe').fill('')
   await page.getByLabel('Name').fill('Weekly sales summary')
-  await page.getByLabel('Task').fill('Summarise sales.xlsx into a one-page report')
+  await page.getByLabel('Task', { exact: true }).fill('Summarise sales.xlsx into a one-page report')
   await page.getByRole('button', { name: 'Save recipe' }).click()
   await expect(page.locator('.recipe').first()).toContainText('Weekly sales summary')
   await page.locator('.recipe').first().getByRole('button', { name: 'Run Weekly sales summary' }).click()
@@ -469,4 +469,137 @@ test('a shared recipe link offers to add the recipe', async ({ page }) => {
   await page.getByRole('button', { name: 'Add to my recipes' }).click()
   await expect(page).toHaveURL(/#\/recipes$/)
   await expect(page.locator('.recipe').first()).toContainText('Friend recipe')
+})
+
+// ---------- control plane: usage windows, magic pen, safe attachments, onboarding, owner dashboard ----------
+test('usage shows as a percentage of the window and the magic pen rewrites a rough prompt', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/online')
+  if (wide({ viewport: page.viewportSize() })) {
+    await expect(page.locator('#meter')).toContainText('Free plan')
+    await expect(page.locator('#meter .meter-row').first()).toContainText('25%') // 7 of 28
+  }
+  await page.fill('#prompt', 'email landlord heating broke fix pls')
+  await page.getByRole('button', { name: 'Enhance prompt' }).click()
+  await expect(page.locator('#prompt')).toHaveValue(/clear, friendly email to my landlord/)
+  expect(backend.calls.enhance[0]).toEqual({ text: 'email landlord heating broke fix pls', mode: 'online' })
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('#prompt')).toHaveValue('email landlord heating broke fix pls')
+})
+
+test('attachments are checked by their bytes: PDFs go to the model, Word is read as text, programs are refused', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/online')
+  const docx = await page.evaluate(async () => {
+    // A minimal .docx: one stored (uncompressed) entry, word/document.xml.
+    const xml = new TextEncoder().encode('<w:document><w:body><w:p><w:r><w:t>Quarterly plan</w:t></w:r></w:p><w:p><w:r><w:t>Grow 20%</w:t></w:r></w:p></w:body></w:document>')
+    const name = new TextEncoder().encode('word/document.xml')
+    const crc = 0
+    const local = new Uint8Array(30 + name.length + xml.length)
+    const dv = new DataView(local.buffer)
+    dv.setUint32(0, 0x04034b50, true); dv.setUint16(8, 0, true); dv.setUint32(14, crc, true)
+    dv.setUint32(18, xml.length, true); dv.setUint32(22, xml.length, true); dv.setUint16(26, name.length, true)
+    local.set(name, 30); local.set(xml, 30 + name.length)
+    const central = new Uint8Array(46 + name.length)
+    const cv = new DataView(central.buffer)
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(10, 0, true); cv.setUint32(20, xml.length, true); cv.setUint32(24, xml.length, true)
+    cv.setUint16(28, name.length, true); cv.setUint32(42, 0, true); central.set(name, 46)
+    const end = new Uint8Array(22)
+    const ev = new DataView(end.buffer)
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, 1, true); ev.setUint16(10, 1, true); ev.setUint32(12, central.length, true); ev.setUint32(16, local.length, true)
+    return [...local, ...central, ...end]
+  })
+  await page.setInputFiles('#file', [
+    { name: 'report.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\n1 0 obj << >> endobj\n%%EOF') },
+    { name: 'plan.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from(docx) },
+    { name: 'setup.pdf', mimeType: 'application/pdf', buffer: Buffer.from('MZ\x90\x00 this is a program') }
+  ])
+  await expect(page.locator('#attachments .attachment')).toHaveCount(2)
+  await expect(page.locator('#notice')).toContainText('setup.pdf was not attached: it is a program')
+  await page.fill('#prompt', 'Summarise these')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => backend.calls.chat.length).toBe(1)
+  const last = backend.calls.chat[0].messages.at(-1)
+  expect(last.files).toEqual([{ name: 'report.pdf', type: 'application/pdf', data: Buffer.from('%PDF-1.7\n1 0 obj << >> endobj\n%%EOF').toString('base64') }])
+  expect(last.text).toContain('Quarterly plan\nGrow 20%')
+})
+
+test('a first sign-in accepts the terms, then gets a short tour', async ({ page }) => {
+  const backend = await mockBackend(page, { fresh: true })
+  await page.goto('/app#/online')
+  const terms = page.locator('#terms-dialog')
+  await expect(terms).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(terms).toBeVisible() // the terms must be answered
+  await expect(page.getByRole('button', { name: 'Accept and continue' })).toBeDisabled()
+  await page.locator('#terms-agree').check()
+  await page.getByRole('button', { name: 'Accept and continue' }).click()
+  await expect.poll(() => backend.calls.terms).toBe(1)
+  const card = page.locator('.tour-card')
+  await expect(card).toBeVisible()
+  await expect(card).toContainText('1 of')
+  await card.getByRole('button', { name: 'Next' }).click()
+  await expect(card).toContainText('2 of')
+  await card.getByRole('button', { name: 'Skip tour' }).click()
+  await expect(card).toHaveCount(0)
+  await expect.poll(() => backend.calls.tour).toBe(1)
+})
+
+test('the owner dashboard is reachable only for staff and changes features live', async ({ page }) => {
+  const backend = await mockBackend(page, { staff: true })
+  await open(page, '#/admin')
+  await expect(page.getByRole('heading', { name: 'OCADE control room' })).toBeVisible()
+  await expect(page.locator('.stat').first()).toContainText('19')
+  await page.getByRole('link', { name: 'Users' }).click()
+  await expect(page.getByText('asha@example.com')).toBeVisible()
+  await page.getByRole('link', { name: 'Features' }).click()
+  await page.getByRole('checkbox', { name: 'Offline chat' }).uncheck()
+  await expect.poll(() => backend.calls.admin.find(a => a.action === 'flags-set')?.flags).toEqual({ offline_chat: false })
+  await page.getByRole('link', { name: 'Models and keys' }).click()
+  await expect(page.getByText('From Supabase secrets: GEMINI_API_KEY_PRIMARY')).toBeVisible()
+})
+
+test('a person without a role never sees the dashboard', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/admin')
+  await expect(page.getByText('This page is not available for your account.')).toBeVisible()
+})
+
+test('turned-off features disappear everywhere', async ({ page }) => {
+  await mockBackend(page, { flags: { offline_chat: false, enhance: false } })
+  await open(page, '#/offline')
+  await expect(page).toHaveURL(/#\/online/)
+  await expect(page.locator('[data-mode=offline]')).toBeHidden()
+  await expect(page.locator('#enhance')).toBeHidden()
+})
+
+test('share link, own API key and the form-fill panel', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/online')
+  await page.fill('#prompt', 'Hello there')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#messages .msg.assistant .body table')).toBeVisible()
+  await page.getByRole('button', { name: 'Share link' }).click()
+  await page.getByRole('button', { name: 'Create link' }).click()
+  await expect(page.locator('#notice')).toContainText('/s/abcdefghijklmnopqrstuv')
+  expect(backend.calls.share[0].messages.map(m => m.role)).toEqual(['user', 'assistant'])
+  // Bring your own key: test lists models, save stores it.
+  await page.goto('/app#/settings/keys')
+  await page.getByLabel('API key').fill('sk-test-abcd')
+  await page.getByRole('button', { name: 'Test connection' }).click()
+  await expect(page.getByText('Connected. 2 models available.')).toBeVisible()
+  await expect(page.locator('#byok-model option')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Save key' }).click()
+  await expect(page.getByText('openai key ····abcd')).toBeVisible()
+  // A Control task that meets a form asks for the details in the glass side panel.
+  await page.goto('/app#/control')
+  await page.fill('#prompt', 'Fill the visa form on the embassy site')
+  await page.keyboard.press('Enter')
+  const panel = page.locator('#form-panel')
+  await expect(panel).toBeVisible()
+  await panel.getByLabel('Full name *').fill('Asha Rao')
+  await panel.getByLabel('Country').selectOption('Japan')
+  await panel.getByRole('button', { name: 'Send to OCADE' }).click()
+  await expect.poll(() => backend.calls.answers[0]?.p_answers).toEqual({ full_name: 'Asha Rao', country: 'Japan', dob: '' })
+  await expect(panel).toBeHidden()
 })

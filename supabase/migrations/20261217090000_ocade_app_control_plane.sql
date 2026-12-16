@@ -265,3 +265,21 @@ $$;
 drop trigger if exists ocade_app_audit_frozen on public.ocade_app_audit;
 create trigger ocade_app_audit_frozen before update or delete on public.ocade_app_audit
   for each statement execute function public.ocade_app_audit_frozen();
+
+-- ---------- form fill: an agent asks the person for a form's details in a side panel ----------
+alter table public.ocade_app_tasks add column if not exists form jsonb;
+alter table public.ocade_app_tasks add column if not exists answers jsonb;
+-- The person answers only their own task's open form; nothing else on the task can change this way.
+create or replace function public.ocade_app_answer_form(p_task uuid, p_answers jsonb)
+returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  if jsonb_typeof(p_answers) <> 'object' or length(p_answers::text) > 100000 then
+    raise exception 'bad_answers' using errcode = '22023';
+  end if;
+  update public.ocade_app_tasks set answers = p_answers, updated_at = now()
+   where id = p_task and user_id = auth.uid() and form is not null and status = 'running';
+  return found;
+end;
+$$;
+revoke all on function public.ocade_app_answer_form(uuid, jsonb) from public, anon;
+grant execute on function public.ocade_app_answer_form(uuid, jsonb) to authenticated;

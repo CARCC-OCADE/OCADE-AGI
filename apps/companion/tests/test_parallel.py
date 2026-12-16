@@ -32,3 +32,17 @@ def test_plan_is_reported_not_run(monkeypatch):
         agent.work("t", "task", "build a car", run=lambda n, a: (ran.append(n), (True, ""))[1], log=lambda *_: None)
     assert (status, result) == ("done", "car done")
     assert ran == [] and reported[0]["entry"]["action"] == "plan" and "add wheels" in reported[0]["entry"]["output"]
+
+
+def test_ask_person_waits_for_answers(monkeypatch):
+    replies = iter([{"answers": None, "status": "running"}, {"answers": {"name": "Asha"}, "status": "running"}])
+    sent = []
+
+    def fake(route, body, token):
+        sent.append(route)
+        return next(replies) if route == "answers" else {}
+
+    monkeypatch.setattr(agent, "call", fake)
+    out = agent.ask_person("t", "task", {"title": "Visa form", "fields": [{"name": "name", "label": "Name", "type": "text"}]},
+                           log=lambda *_: None, wait=lambda s: None)
+    assert out == {"ok": True, "answers": {"name": "Asha"}} and sent[:2] == ["ask", "report"]
