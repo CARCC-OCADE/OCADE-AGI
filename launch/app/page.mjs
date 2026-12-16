@@ -47,6 +47,8 @@ export const appHtml = (key, v) => `<!doctype html>
       <a href="#/recipes" data-nav="recipes" data-icon="spark">Recipes</a>
       <a href="#/files" data-nav="files" data-icon="files">Files</a>
       <a href="#/projects" data-nav="projects" data-icon="folder">Projects</a>
+      <h2 class="side-group">Studios</h2>
+      <a href="#/code" data-nav="code" data-icon="code">MADEE <span class="beta">Beta</span></a>
       <h2 class="side-group">Connections</h2>
       <a href="#/devices" data-nav="devices" data-icon="devices">Connected devices</a>
       <a href="#/apps" data-nav="apps" data-icon="plug">Apps and connectors</a>

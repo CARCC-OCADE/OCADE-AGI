@@ -13,6 +13,7 @@ import { addRecipe } from './recipes.js'
 import { LANGUAGES, languageName, setLanguage } from './i18n.js'
 import { mentionMenu } from './mention.js'
 import { docx, printPdf, slug } from './docs.js'
+import { codePage } from './madee.js'
 import { COMMANDS as SLASH, parse as parseCommand, slashMenu } from './slash.js'
 import { LIMITS, base64, inspect } from './intake.js'
 import { onboard, startTour } from './onboard.js'
@@ -41,7 +42,7 @@ const device = detectDevice()
 const state = { session: null, account: null, store: null, route: { view: 'online' }, conv: null, devices: [], tasks: new Map(),
   busy: new Map(), attachments: [], installing: null, offlineReady: false, staff: false, usage: null,
   site: { flags: {}, models: { choices: [] }, limits: null, terms: null }, notices: [] }
-export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, download, setupOffline, removeOffline,
+export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, download, api: (...a) => api(...a), prefs, markdown, setupOffline, removeOffline,
   pair, loadDevices, signOut, applyPrefs, applyLanguage, openConversation, newChat, useRecipe, cancelTask, MODES, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
   deviceOnline: d => Boolean(d.last_seen && Date.now() - new Date(d.last_seen) < 20000), online: () => navigator.onLine, offline, device }
 
@@ -269,10 +270,14 @@ $('#code-form').onsubmit = async e => {
   if (error) say('That code did not match or has expired. Request a new one.')
 }
 
+// Full-page workspaces beside the chats, each its own module.
+const STUDIOS = { code: codePage }
+
 // ---------- routing: #/online/<id>, #/offline, #/control/<id>, #/settings/<section>, #/files … ----------
 function parse() {
-  const [view = 'online', id = ''] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
-  return { view, id }
+  const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?')
+  const [view = 'online', id = ''] = path.split('/').map(decodeURIComponent)
+  return { view: view || 'online', id, query }
 }
 function go(hash) {
   if (location.hash === hash) route()
@@ -285,7 +290,7 @@ function route() {
   const r = (state.route = parse())
   const chat = r.view in MODES
   if (r.view === 'connect' && r.id) return approveConnect(r.id)
-  if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', 'admin'].includes(r.view)) return go('#/online')
+  if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', 'admin', ...Object.keys(STUDIOS)].includes(r.view)) return go('#/online')
   if ((r.view === 'offline' && !flagOn('offline_chat')) || (r.view === 'control' && !flagOn('control'))) return go('#/online')
   document.body.dataset.view = r.view
   const nav = r.view === 'project' ? 'projects' : r.view === 'admin' && r.id === 'roles' ? 'staff' : r.view
@@ -308,6 +313,10 @@ function route() {
       $('#view-title').textContent = 'Owner dashboard'
       $('#page').replaceChildren()
       ownerPage($('#page'), ctx, r.id)
+    } else if (STUDIOS[r.view]) {
+      $('#view-title').textContent = $(`[data-nav=${r.view}]`)?.firstChild.textContent.trim() || 'OCADE'
+      $('#page').replaceChildren()
+      STUDIOS[r.view]($('#page'), ctx, r.query)
     } else renderPage($('#page'), r, ctx)
   }
   renderHistory()

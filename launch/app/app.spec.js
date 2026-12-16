@@ -808,3 +808,28 @@ test('an answer downloads as Markdown or Word, and a chat continues as a Control
   await expect(page).toHaveURL(/#\/control/)
   await expect(page.locator('#prompt')).toHaveValue(/^Do this on my computer: Plan a budget sheet/)
 })
+
+test('MADEE: the team of agents plans, writes a file and reviews; the terminal runs it sandboxed', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/code')
+  await expect(page.getByRole('navigation', { name: 'Files' })).toContainText('index.html')
+  await expect(page.locator('.madee-frame')).toBeVisible()
+  await page.getByLabel('Ask the coding agent').fill('Add a counter')
+  await page.getByRole('button', { name: 'Run agent' }).click()
+  await expect(page.locator('.madee-tasks li.done')).toHaveCount(3)
+  await expect(page.getByRole('navigation', { name: 'Files' })).toContainText('counter.js')
+  await expect(page.locator('.madee-log')).toContainText('Changed counter.js')
+  expect(backend.calls.chat[1].messages[0].text).toContain('--- index.html') // the coder sees the project
+  await page.getByLabel('Terminal command').fill('run counter.js')
+  await page.getByLabel('Terminal command').press('Enter')
+  await expect(page.locator('.madee-term')).toContainText('count 1')
+  await page.getByLabel('Terminal command').fill('undo')
+  await page.getByLabel('Terminal command').press('Enter')
+  await expect(page.getByRole('navigation', { name: 'Files' })).not.toContainText('counter.js')
+  const zip = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export ZIP' }).click()
+  expect((await zip).suggestedFilename()).toBe('My-first-app.zip')
+  // The project stays on this device across reloads.
+  await page.reload()
+  await expect(page.getByRole('navigation', { name: 'Files' })).toContainText('style.css')
+})

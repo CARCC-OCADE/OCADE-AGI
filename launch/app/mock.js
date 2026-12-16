@@ -54,6 +54,10 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
       calls.chat.push(body)
       await new Promise(r => setTimeout(r, 300))
       if (body.search) return json({ text: 'Fresh answer from the web.', sources: [{ url: 'https://example.com/news', title: 'Example News' }] })
+      const ask = body.messages.at(-1)?.text || ''
+      if (ask.startsWith('You are the Planner')) return json({ text: '1. Add a counter to app.js\n2. Show it in index.html' })
+      if (ask.startsWith('You are the Coder')) return json({ text: 'Added a counter.\n\n```file:counter.js\nlet n = 0\nconsole.log(\'count\', ++n)\n```' })
+      if (ask.startsWith('You are the Reviewer')) return json({ text: 'Looks good: the counter logs once.' })
       return json({ text: /make a page/i.test(body.messages.at(-1)?.text) ? PAGE_ANSWER : answer })
     }
     if (p.endsWith('/functions/v1/ocade-app/link-offer')) {
