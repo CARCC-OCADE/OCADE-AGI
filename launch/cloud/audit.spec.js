@@ -276,10 +276,11 @@ test('app signed in: every page and its edge cases', async ({ page, context }, i
   await expect(page.locator('#net')).toHaveText('Offline', { timeout: 10000 }).catch(() => note('offline', 'the sidebar does not say Offline'))
   for (const view of ['online', 'control']) {
     await go(page, view)
-    if (!(await page.locator('#net-gate').isVisible()) || !(await page.locator('#net-gate').textContent()).includes("You're offline")) note('offline ' + view, `no "You're offline" message`)
+    await expect(page.locator('#net-gate')).toContainText("You're offline", { timeout: 5000 }).catch(() => note('offline ' + view, `no "You're offline" message`))
   }
   await page.locator('#net-gate a[href="#/offline"]').click()
-  if (!(await page.locator('#chat-view').isVisible()) || (await page.locator('#net-gate').isVisible())) note('offline', 'offline chat not reachable from the offline message')
+  await expect(page.locator('#chat-view')).toBeVisible({ timeout: 5000 }).catch(() => note('offline', 'offline chat not reachable from the offline message'))
+  await expect(page.locator('#net-gate')).toBeHidden({ timeout: 5000 }).catch(() => note('offline', 'offline chat not reachable from the offline message'))
   if (await page.locator('#offline-setup').isVisible())
     await expect(page.locator('#offline-install')).toContainText('Connect to the internet', { timeout: 10000 })
       .catch(() => note('offline chat', 'offline setup does not say it needs the internet'))

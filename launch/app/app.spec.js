@@ -264,6 +264,18 @@ test('after Connect a device hands off to the Companion, Escape closes it and li
   await expect(page).toHaveURL(/#\/control/, { timeout: 3000 })
 })
 
+test('on a phone, tapping the page you are on closes the menu', async ({ page }, info) => {
+  test.skip(wide(info.project.use), 'the menu is a drawer only on narrow screens')
+  await mockBackend(page)
+  await open(page, '#/online')
+  await page.getByRole('button', { name: 'Open sidebar' }).click()
+  await page.locator('[data-nav=online]').click()
+  await expect(page.locator('#app')).not.toHaveClass(/drawer/)
+  await page.getByRole('button', { name: 'Open sidebar' }).click()
+  await page.locator('[data-nav=library]').click()
+  await expect(page).toHaveURL(/#\/library/)
+})
+
 test('appearance settings apply at once and persist', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/settings/appearance')

@@ -288,6 +288,10 @@ function toggleSidebar(force) {
   }
 }
 $$('[data-action=toggle-sidebar]').forEach(b => (b.onclick = () => toggleSidebar()))
+// On a phone, tapping any page in the drawer closes it, the current page included (that tap changes no route).
+$('#sidebar').addEventListener('click', e => {
+  if (e.target.closest('a[href^="#/"]') && $('#app').classList.contains('drawer')) toggleSidebar(false)
+})
 $('[data-action=search]').onclick = () => openPalette()
 $('#new-chat').onclick = () => newChat()
 $('#history-filter').oninput = () => renderHistory()
