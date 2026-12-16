@@ -116,7 +116,7 @@ export function accountStore(accountId) {
     // Memory and per-account preferences.
     memory: () => ({ enabled: true, online: true, offline: true, items: [], ...read(k('memory'), {}) }),
     setMemory: patch => write(k('memory'), { ...api.memory(), ...patch }),
-    settings: () => ({ name: '', instructionsOn: true, about: '', style: '', tone: 'default', replyLanguage: 'auto', keepOnline: true,
+    settings: () => ({ name: '', instructionsOn: true, about: '', style: '', tone: 'default', personality: 'default', replyLanguage: 'auto', keepOnline: true,
       confirmPhone: true, blocked: [], autoTitle: true, defaultMode: 'online', ...read(k('settings'), {}) }),
     setSetting: (key, value) => write(k('settings'), { ...api.settings(), [key]: value }),
     draft: key => localStorage.getItem(k('draft.' + key)) || '',

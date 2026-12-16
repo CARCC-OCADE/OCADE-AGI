@@ -654,3 +654,12 @@ test('a long paste becomes a text file attachment; a short one stays in the box'
   await expect.poll(() => backend.calls.chat.length).toBe(1)
   expect(backend.calls.chat[0].messages.at(-1).text).toContain('[Attached file: Pasted text.txt]')
 })
+
+test('the chosen tone travels with online chats', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/settings/personalization')
+  await page.getByLabel('Tone').selectOption('debate')
+  await page.goto('/app#/online')
+  await sendChat(page, 'Cats are better than dogs')
+  expect(backend.calls.chat[0].messages[0].text).toContain('sharp debater')
+})

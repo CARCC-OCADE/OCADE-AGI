@@ -559,6 +559,7 @@ function personalization(root) {
   const name = h('input', { id: 'p-name', value: s.name, maxLength: 60, placeholder: 'Your name', onchange: () => { account_().setSetting('name', name.value.trim()); c.useAccount(c.state.account) } })
   root.append(rows(
     h('div', { className: 'stack' }, h('label', { htmlFor: 'p-name', textContent: 'What should OCADE call you?' }), name),
+    choose('p-voice', 'Tone', 'How OCADE talks to you. Also: /tone in the message box.', s.personality, [['default', 'Default'], ['friendly', 'Friendly'], ['professional', 'Professional'], ['strict', 'Strict'], ['romantic', 'Warm and affectionate'], ['debate', 'Debate partner']], v => account_().setSetting('personality', v)),
     choose('p-tone', 'Response length', 'Applies to online and offline chats.', s.tone, [['default', 'Default'], ['concise', 'Concise'], ['detailed', 'Detailed']], v => account_().setSetting('tone', v))),
     h('p', { className: 'muted', textContent: 'Personalization is part of your custom instructions and is sent with online chats while instructions are on.' }))
 }

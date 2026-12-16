@@ -615,6 +615,14 @@ function continueReply(conv, m) {
 
 // ---------- sending ----------
 /** The account's memory, custom instructions and reply language, as a preface for the model. */
+// Tone of voice. Each stays honest and safe: the tone changes how OCADE speaks, never what is true.
+const PERSONALITIES = {
+  friendly: 'Speak warmly and casually, like a helpful friend.',
+  professional: 'Speak in a clear, polished, professional tone.',
+  strict: 'Be strict and direct: no small talk, point out mistakes plainly.',
+  romantic: 'Speak in a warm, affectionate, poetic tone, while staying respectful and appropriate.',
+  debate: 'Take the role of a sharp debater: challenge my claims, argue the other side and ask for evidence, while staying civil and factual.'
+}
 function preface(mode) {
   const s = state.store.settings()
   const mem = state.conv?.temporary ? { enabled: false } : state.store.memory()
@@ -625,6 +633,7 @@ function preface(mode) {
     if (s.style) parts.push('How to respond: ' + s.style)
     if (s.tone !== 'default') parts.push(`Keep answers ${s.tone}.`)
   }
+  if (PERSONALITIES[s.personality]) parts.push(PERSONALITIES[s.personality])
   if (s.replyLanguage !== 'auto') parts.push('Reply in ' + s.replyLanguage + '.')
   if (mem.enabled && mem[mode] && mem.items.length) parts.push('Things to remember about me:\n' + mem.items.map(i => '- ' + i.text).join('\n'))
   // Chat memory: the topics of recent chats in this mode, so OCADE can pick up earlier threads.
