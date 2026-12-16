@@ -569,3 +569,8 @@ input:focus, textarea:focus, .composer:focus-within { box-shadow: 0 0 0 3px colo
 body.with-canvas .main { margin-right: min(46vw, 720px); }
 @media (max-width: 900px) { .canvas { width: 100%; } body.with-canvas .main { margin-right: 0; } }
 @media (prefers-reduced-motion: reduce) { .canvas { animation: none; } }
+
+/* Web search sources under an answer. */
+.sources { margin: 12px 0 0; padding: 10px 0 0 1.4em; border-top: 1px solid var(--line); font-size: .85rem; display: grid; gap: 4px; }
+.sources a { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.sources a:hover { color: var(--ink); }

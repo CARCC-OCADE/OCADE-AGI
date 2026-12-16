@@ -179,9 +179,9 @@ test('Swarm cursors stand still for people who reduce motion', async ({ page }) 
 test('a temporary chat is not saved and leaves memory alone', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  await page.getByRole('button', { name: 'Temporary' }).click()
+  await page.getByRole('button', { name: 'Temporary chat' }).click()
   await expect(page.locator('#empty h2')).toHaveText('Temporary chat')
-  await expect(page.getByRole('button', { name: 'Temporary' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Temporary chat' })).toHaveAttribute('aria-pressed', 'true')
   await sendChat(page, 'Show me some formatting please')
   expect(backend.calls.chat.at(-1).memory).toBe(false)
   await expect(page.locator('#history .convo')).toHaveCount(0)
@@ -190,7 +190,7 @@ test('a temporary chat is not saved and leaves memory alone', async ({ page }) =
   await expect(page.locator('#history .convo')).toHaveCount(0)
   // Turning it off brings back saved chats with memory.
   await page.goto('/app#/online')
-  await expect(page.getByRole('button', { name: 'Temporary' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { name: 'Temporary chat' })).toHaveAttribute('aria-pressed', 'false')
   await sendChat(page, 'Show me some formatting please')
   await expect(page.locator('#history .convo')).toHaveCount(1)
   expect(backend.calls.chat.at(-1).memory).toBe(true)
@@ -214,6 +214,17 @@ test('an HTML answer opens in a sandboxed canvas that can be edited live', async
   await expect(frame.locator('#hello')).toHaveText('Edited live')
   await canvas.getByRole('button', { name: 'Close canvas' }).click()
   await expect(canvas).toHaveCount(0)
+})
+
+test('web search answers cite their sources', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/online')
+  await page.getByRole('button', { name: 'Search the web' }).click()
+  await page.fill('#prompt', 'What happened today?')
+  await page.keyboard.press('Enter')
+  const sources = page.getByRole('list', { name: 'Sources' })
+  await expect(sources.getByRole('link', { name: 'Example News' })).toHaveAttribute('href', 'https://example.com/news')
+  expect(backend.calls.chat.at(-1).search).toBe(true)
 })
 
 test('appearance settings apply at once and persist', async ({ page }) => {

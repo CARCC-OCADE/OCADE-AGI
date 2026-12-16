@@ -462,6 +462,8 @@ function messageNode(conv, m, index) {
   else body.textContent = m.text
   if (m.state === 'error') body.append(el('p', { textContent: m.error || 'OCADE could not answer.' }))
   if (m.state === 'stopped') body.append(el('p', { className: 'muted', textContent: 'Stopped.' }))
+  if (m.sources?.length) body.append(el('ol', { className: 'sources', ariaLabel: 'Sources' }, ...m.sources.map(s =>
+    el('li', {}, el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', textContent: s.title || new URL(s.url).hostname })))))
   node.append(body)
   if ((m.text || '').length > LONG && !m.expanded) {
     node.classList.add('clamped')
@@ -654,8 +656,11 @@ async function reply(conv, cont) {
   if (cont) turns.push({ role: 'user', text: 'Continue exactly where your last answer stopped. Do not repeat anything.' })
   try {
     if (conv.mode === 'online') {
-      const { text, activity } = await api('chat', { messages: turns.slice(-30), model: prefs().model, memory: !conv.temporary && state.store.memory().enabled && state.store.memory().account !== false }, controller.signal)
+      const search = prefs().webSearch === true
+      if (search) m.activity = 'Searching the web'
+      const { text, activity, sources } = await api('chat', { messages: turns.slice(-30), model: prefs().model, search, memory: !conv.temporary && state.store.memory().enabled && state.store.memory().account !== false }, controller.signal)
       if (activity?.length) m.activity = activity.join(' · ')
+      if (sources?.length) m.sources = sources
       m.text = cont ? before + text : text || '(No answer)'
       refreshUsage()
     } else {
@@ -957,12 +962,21 @@ function updateComposer() {
   $('#mic').hidden = !Recognition || mode === 'offline'
   $('#model').hidden = mode !== 'online'
   $('#team').hidden = mode !== 'control'
+  const web = $('#web')
+  web.hidden = mode !== 'online'
+  web.setAttribute('aria-pressed', String(prefs().webSearch === true))
   const temp = $('#temporary')
   temp.hidden = mode === 'control'
   temp.setAttribute('aria-pressed', String(Boolean(state.temporary || state.conv?.temporary)))
 }
 // Temporary chat (as Claude's incognito, ChatGPT's temporary and Grok's private chats): the next chat is not
 // saved and leaves memory alone. Turning it on or off starts a fresh chat in the same mode.
+// Web search (as ChatGPT search, Claude's web search and Grok's DeepSearch): answers cite their sources.
+$('#web').onclick = e => {
+  setPref('webSearch', prefs().webSearch !== true)
+  e.currentTarget.setAttribute('aria-pressed', String(prefs().webSearch))
+  say(prefs().webSearch ? 'Web search on: answers cite their sources.' : 'Web search off.')
+}
 $('#temporary').onclick = () => {
   state.temporary = !(state.temporary || state.conv?.temporary)
   say(state.temporary ? 'Temporary chat on: this chat will not be saved.' : 'Temporary chat off.')

@@ -32,6 +32,7 @@ export async function mockBackend(page, { answer = 'Here is **bold**, a list:\n\
       const body = JSON.parse(route.request().postData())
       calls.chat.push(body)
       await new Promise(r => setTimeout(r, 300))
+      if (body.search) return json({ text: 'Fresh answer from the web.', sources: [{ url: 'https://example.com/news', title: 'Example News' }] })
       return json({ text: /make a page/i.test(body.messages.at(-1)?.text) ? PAGE_ANSWER : answer })
     }
     if (p.endsWith('/functions/v1/ocade-app/link-offer')) {

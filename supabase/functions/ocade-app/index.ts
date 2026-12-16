@@ -270,11 +270,15 @@ async function chat(request: Request, origin: string, body: Record<string, unkno
     const { data } = await db.from("ocade_app_memory").select("text").eq("user_id", userId).order("created_at").limit(100);
     if (data?.length) system += "\nWhat the user asked you to remember:\n" + data.map((r) => "- " + r.text).join("\n");
   }
-  const tools = body.connectors === false ? new Map<string, McpTool>() : await connectorTools(userId);
+  // Web search grounds the answer in Google Search and returns its sources; it replaces connectors for that
+  // message, since the model takes one kind of tool at a time.
+  const search = body.search === true;
+  const tools = search || body.connectors === false ? new Map<string, McpTool>() : await connectorTools(userId);
   const activity: string[] = [];
   for (let round = 0; ; round++) {
     const request: Record<string, unknown> = { system_instruction: { parts: [{ text: system }] }, contents, generationConfig: { maxOutputTokens: 4096 } };
-    if (tools.size && round < MAX_TOOL_ROUNDS) {
+    if (search) request.tools = [{ google_search: {} }];
+    else if (tools.size && round < MAX_TOOL_ROUNDS) {
       request.tools = [{ function_declarations: [...tools.entries()].map(([name, t]) => ({
         name, description: t.description, parametersJsonSchema: t.schema })) }];
     }
@@ -284,7 +288,10 @@ async function chat(request: Request, origin: string, body: Record<string, unkno
     const calls = (content.parts ?? []).filter((p: Row) => p.functionCall).map((p: Row) => p.functionCall);
     if (!calls.length) {
       const text = (content.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
-      return reply(200, { text, activity }, origin);
+      // deno-lint-ignore no-explicit-any
+      const chunks = ((result as any).candidates?.[0]?.groundingMetadata?.groundingChunks ?? []) as Row[];
+      const sources = [...new Map(chunks.filter((c) => c.web?.uri).map((c) => [c.web.uri, { url: String(c.web.uri), title: String(c.web.title ?? c.web.uri).slice(0, 120) }])).values()].slice(0, 10);
+      return reply(200, { text, activity, sources }, origin);
     }
     if (await admit(userId, origin)) return reply(200, { text: "I reached today's limit while using your connectors.", activity }, origin);
     contents.push(content);
