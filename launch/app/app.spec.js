@@ -457,7 +457,7 @@ test('usage shows as a percentage of the window and the magic pen rewrites a rou
   await expect(page.locator('#prompt')).toHaveValue('email landlord heating broke fix pls')
 })
 
-test('attachments are checked by their bytes: PDFs go to the model, Word is read as text, programs are refused', async ({ page }) => {
+test('attachments are checked by their bytes: PDFs go to the model, Word is read as text, risky files are disarmed, not refused', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
   const docx = await page.evaluate(async () => {
@@ -482,16 +482,20 @@ test('attachments are checked by their bytes: PDFs go to the model, Word is read
   await page.setInputFiles('#file', [
     { name: 'report.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\n1 0 obj << >> endobj\n%%EOF') },
     { name: 'plan.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from(docx) },
-    { name: 'setup.pdf', mimeType: 'application/pdf', buffer: Buffer.from('MZ\x90\x00 this is a program') }
+    { name: 'setup.pdf', mimeType: 'application/pdf', buffer: Buffer.from('MZ\x90\x00 this is a program') },
+    { name: 'invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\n1 0 obj << /OpenAction << /S /JavaScript /JS (app.alert(1)) >> /Names << /J#61vaScript 2 0 R >> >> endobj\n%%EOF') }
   ])
-  await expect(page.locator('#attachments .attachment')).toHaveCount(2)
-  await expect(page.locator('#notice')).toContainText('setup.pdf was not attached: it is a program')
+  await expect(page.locator('#attachments .attachment')).toHaveCount(4)
   await page.fill('#prompt', 'Summarise these')
   await page.keyboard.press('Enter')
   await expect.poll(() => backend.calls.chat.length).toBe(1)
   const last = backend.calls.chat[0].messages.at(-1)
-  expect(last.files).toEqual([{ name: 'report.pdf', type: 'application/pdf', data: Buffer.from('%PDF-1.7\n1 0 obj << >> endobj\n%%EOF').toString('base64') }])
+  expect(last.files[0]).toEqual({ name: 'report.pdf', type: 'application/pdf', data: Buffer.from('%PDF-1.7\n1 0 obj << >> endobj\n%%EOF').toString('base64') })
+  const cleaned = Buffer.from(last.files[1].data, 'base64').toString('latin1')
+  expect(cleaned).toBe('%PDF-1.7\n1 0 obj << /XpenAction << /S /XavaScript /XS (app.alert(1)) >> /Names << /X#61vaScript 2 0 R >> >> endobj\n%%EOF')
+  expect(last.files).toHaveLength(2) // the program is never sent as data
   expect(last.text).toContain('Quarterly plan\nGrow 20%')
+  expect(last.text).toContain('setup.pdf: a program or script. OCADE kept the file but did not open or run it.')
 })
 
 test('a first sign-in accepts the terms, then gets a short tour', async ({ page }) => {

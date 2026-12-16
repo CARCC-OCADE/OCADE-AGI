@@ -74,6 +74,7 @@ Deno.test("attachments are checked by their bytes", () => {
   const pdf = btoa("%PDF-1.7 hello");
   assertEquals(typeof parts([{ name: "a.pdf", data: pdf }]), "object");
   assertEquals(parts([{ name: "a.pdf", data: btoa("MZ\x90\x00 exe") }]), "file_type");
-  assertEquals(parts([{ name: "x.pdf", data: btoa("%PDF-1.4 /OpenAction << /S /JavaScript /JS (app.alert(1)) >>") }]), "file_active_content");
+  const out = parts([{ name: "x.pdf", data: btoa("%PDF-1.4 /OpenAction << /S /JavaScript /JS (app.alert(1)) /J#61vaScript >>") }]) as { parts: { inline_data?: { data: string } }[] };
+  assertEquals(atob(out.parts[1].inline_data!.data), "%PDF-1.4 /XpenAction << /S /XavaScript /XS (app.alert(1)) /X#61vaScript >>");
   assertEquals(parts([{ name: "x", data: "not base64!" }]), "bad_file");
 });

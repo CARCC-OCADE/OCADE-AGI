@@ -642,7 +642,7 @@ async function send(text) {
   if (needsNet(mode) && !navigator.onLine) return say(mode === 'control' ? 'You are offline. OCADE Control needs the internet.' : 'You are offline. Switch to offline chat to keep going.')
   if (mode === 'offline' && !state.offlineReady) return say('Download the offline model first.')
   const attached = state.attachments
-  if (mode === 'online' && attached.filter(a => a.kind !== 'text').reduce((n, a) => n + a.file.size, 0) > LIMITS.binaryTotal)
+  if (mode === 'online' && attached.filter(a => a.kind === 'pdf' || a.kind === 'image').reduce((n, a) => n + a.file.size, 0) > LIMITS.binaryTotal)
     return say('PDFs and pictures in one message can total 12 MB. Send fewer at a time.')
   if (mode === 'control') return sendTask(text)
   let conv = state.conv
@@ -1155,13 +1155,15 @@ for (const b of $$('#mode-switch [data-mode]')) b.onclick = () => go('#/' + b.da
 async function attach(list) {
   if (state.mode === 'control') return say('OCADE Control tasks take text only.')
   if (!flagOn('attachments')) return say('Attachments are turned off right now.')
-  for (const file of list) {
+  for (let file of list) {
     if (state.attachments.length >= LIMITS.count) return say(`Attach up to ${LIMITS.count} files at a time.`)
     const seen = await inspect(file)
     if (seen.refused) {
       say(`${file.name} was not attached: ${seen.refused}.`)
       continue
     }
+    if (seen.cleaned) say(`${file.name}: ${seen.cleaned}. Attached safely.`)
+    if (seen.file) file = seen.file
     if (seen.kind === 'pdf' && state.mode === 'offline') {
       say('Offline chat reads text and pictures. PDFs work in online chat.')
       continue

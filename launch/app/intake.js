@@ -1,11 +1,14 @@
 // What OCADE accepts as an attachment, decided by each file's own bytes, never by its name or claimed type.
 // Text and code are read as text; Word, Excel and PowerPoint files are unpacked here and only their text is kept
-// (macros and embedded objects are never opened); PDFs and pictures go to the model as data. Programs, installers,
-// disk images and macro-enabled documents are refused. Nothing an attachment contains is ever run.
+// (macros and embedded objects are never opened); PDFs and pictures go to the model as data. Nothing is turned away
+// for what it might carry: a PDF's scripts and auto-actions are disarmed in place, macros are dropped with the rest
+// of the binary parts, and programs, installers and other unreadable files are kept as files whose contents are
+// never opened. Nothing an attachment contains is ever run.
 const MB = 1048576
 export const LIMITS = { count: 8, each: 25 * MB, binaryTotal: 12 * MB, text: 300_000, unzipped: 60 * MB }
 
-const EXECUTABLE_EXT = /\.(exe|dll|msi|msix|appx|scr|com|cpl|sys|lnk|jar|apk|aab|ipa|app|dmg|pkg|deb|rpm|iso|img|vhdx?|reg|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam)$/i
+const EXECUTABLE_EXT = /\.(exe|dll|msi|msix|appx|scr|com|cpl|sys|lnk|jar|apk|aab|ipa|app|dmg|pkg|deb|rpm|iso|img|vhdx?|reg|bat|cmd|ps1|vbs|js|hta|wsf)$/i
+const MACRO_EXT = /\.(docm|dotm|xlsm|xltm|xlam|pptm|potm|ppam)$/i
 const starts = (b, ...bytes) => bytes.every((x, i) => b[i] === x)
 
 /** The file's real kind from its first bytes. */
@@ -66,7 +69,12 @@ const text = xml => entity(xml.replace(/<[^>]+>/g, ''))
 /** Word, Excel and PowerPoint (OOXML) to plain text. Refuses documents that carry macros. */
 async function officeText(buffer) {
   const { names, out } = await unzip(buffer, n => /^(word\/document\.xml|xl\/sharedStrings\.xml|xl\/worksheets\/sheet\d+\.xml|ppt\/slides\/slide\d+\.xml)$/.test(n))
-  if (names.some(n => /vbaProject\.bin$/i.test(n))) return { refused: 'it contains macros' }
+  const macros = names.some(n => /vbaProject\.bin$/i.test(n)) // never unpacked: only the text parts above are read
+  const read = (await officeParts(out)) ?? { refused: 'it is an archive OCADE does not open' }
+  return macros && read.text != null ? { ...read, cleaned: 'macros removed' } : read
+}
+
+async function officeParts(out) {
   if (out.has('word/document.xml')) {
     const xml = out.get('word/document.xml')
     return { text: xml.split(/<\/w:p>/).map(p => text((p.match(/<w:t[^>]*>[^<]*<\/w:t>|<w:tab\/>/g) || []).map(t => (t === '<w:tab/>' ? '\t' : t)).join(''))).join('\n').replace(/\n{3,}/g, '\n\n').trim() }
@@ -82,43 +90,64 @@ async function officeText(buffer) {
   }
   const slides = [...out.keys()].filter(n => n.startsWith('ppt/slides/')).sort(natural)
   if (slides.length) return { text: slides.map((name, i) => `## Slide ${i + 1}\n` + (out.get(name).match(/<a:t>[^<]*<\/a:t>/g) || []).map(text).join('\n')).join('\n\n') }
-  return { refused: 'it is an archive OCADE does not open' }
+  return null
 }
 
+// PDF names that run code or act on their own. A name may hide behind #xx escapes (/J#61vaScript), so each name
+// is decoded before the check. Disarming swaps the name's first letter for X: same length, so every byte offset in
+// the file stays valid and the PDF still opens, but no reader knows the key any more.
+const ACTIVE = new Set(['JavaScript', 'JS', 'Launch', 'EmbeddedFile', 'EmbeddedFiles', 'OpenAction', 'AA', 'RichMedia', 'SubmitForm', 'ImportData', 'GoToR', 'GoToE', 'XFA'])
+export function disarmPdf(bytes) {
+  const raw = new TextDecoder('latin1').decode(bytes)
+  const out = new Uint8Array(bytes)
+  let hits = 0
+  for (const m of raw.matchAll(/\/([A-Za-z0-9#]+)/g)) {
+    const name = m[1].replace(/#([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    if (!ACTIVE.has(name)) continue
+    out[m.index + 1] = 0x58 // 'X'
+    hits++
+  }
+  return { bytes: out, hits }
+}
+
+/** A line the model reads in place of a file whose contents OCADE keeps closed. */
+const kept = (file, why) => ({ kind: 'stored', text: `[${file.name}: ${why}. OCADE kept the file but did not open or run it.]`, cleaned: 'kept unopened' })
+
 /**
- * Classifies one file. Resolves { kind: 'text', text } | { kind: 'image'|'pdf', mime } | { refused: reason }.
+ * Classifies one file. Resolves { kind: 'text'|'stored', text } | { kind: 'image'|'pdf', mime, file? } | { refused } (size only),
+ * with `cleaned` saying what was disarmed. `file`, when present, is the disarmed copy to use in place of the original.
  * Text is capped; binary kinds are what online chat sends to the model and offline chat reads (images).
  */
 export async function inspect(file) {
   if (file.size > LIMITS.each) return { refused: 'it is larger than 25 MB' }
-  if (EXECUTABLE_EXT.test(file.name)) return { refused: 'programs, installers and macro-enabled documents are not accepted' }
   const head = new Uint8Array(await file.slice(0, 16).arrayBuffer())
   const kind = sniff(head)
-  if (kind === 'program') return { refused: 'it is a program' }
-  if (kind === 'legacy-office') return { refused: 'old .doc, .xls and .ppt files can carry macros; save it as .docx, .xlsx or .pptx' }
+  if (kind === 'program' || (EXECUTABLE_EXT.test(file.name) && !kind.startsWith?.('image/'))) return kept(file, 'a program or script')
+  if (kind === 'legacy-office') return kept(file, 'an old Office file, which can hide macros')
   if (kind.startsWith('image/')) return { kind: 'image', mime: kind }
   if (kind === 'application/pdf') {
-    const sample = new TextDecoder('latin1').decode(new Uint8Array(await file.slice(0, Math.min(file.size, 4 * MB)).arrayBuffer()))
-    if (/\/(JavaScript|JS|Launch|EmbeddedFile)\b/.test(sample)) return { refused: 'the PDF contains scripts or embedded files' }
-    return { kind: 'pdf', mime: kind }
+    const { bytes, hits } = disarmPdf(new Uint8Array(await file.arrayBuffer()))
+    if (!hits) return { kind: 'pdf', mime: kind }
+    return { kind: 'pdf', mime: kind, file: new File([bytes], file.name, { type: kind }), cleaned: 'scripts and auto-actions removed' }
   }
   if (kind === 'zip') {
     try {
       const result = await officeText(await file.arrayBuffer())
-      if (result.refused) return result
-      return { kind: 'text', text: result.text.slice(0, LIMITS.text) + (result.text.length > LIMITS.text ? '\n[truncated]' : '') }
+      if (result.refused) return kept(file, 'an archive')
+      return { kind: 'text', text: result.text.slice(0, LIMITS.text) + (result.text.length > LIMITS.text ? '\n[truncated]' : ''), cleaned: result.cleaned }
     } catch (e) {
-      return { refused: e.message === 'too large when unpacked' ? 'it is too large when unpacked' : 'it could not be read' }
+      return e.message === 'too large when unpacked' ? kept(file, 'an archive too large to unpack safely') : kept(file, 'a damaged archive')
     }
   }
-  // Anything else must be real text: no NUL bytes and valid UTF-8.
+  if (MACRO_EXT.test(file.name)) return kept(file, 'a macro-enabled document')
+  // Anything else is read only if it is real text: no NUL bytes and valid UTF-8.
   const sample = new Uint8Array(await file.slice(0, Math.min(file.size, LIMITS.text)).arrayBuffer())
-  if (sample.includes(0)) return { refused: 'this file type is not supported' }
+  if (sample.includes(0)) return kept(file, 'a binary file')
   try {
     const body = new TextDecoder('utf-8', { fatal: true }).decode(sample)
     return { kind: 'text', text: body + (file.size > LIMITS.text ? '\n[truncated]' : '') }
   } catch {
-    return { refused: 'this file type is not supported' }
+    return kept(file, 'a binary file')
   }
 }
 
