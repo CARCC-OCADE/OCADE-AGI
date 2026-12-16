@@ -5,7 +5,7 @@ from __future__ import annotations
 import platform
 import time
 
-from . import memory, tools
+from . import memory, receipt, tools
 from .client import ApiError, call
 
 MAX_STEPS = 30
@@ -35,6 +35,13 @@ def run_task(token: str, task: dict, log=print, run=None) -> tuple[str, str]:
         status, result = run_team(token, task, log)
     else:
         status, result = work(token, task["id"], task["goal"], run=run, log=log)
+    if run is None:  # computer tasks, cancelled ones included, leave a receipt in the workspace
+        try:
+            proof = receipt.write(task, status, result)
+            if status != "cancelled":
+                result += f"\n\nProof receipt: {proof} in the OCADE workspace."
+        except OSError as error:
+            log(f"receipt not saved: {error}")
     if status == "cancelled":
         return status, result
     return _finish(token, task, status, result)
@@ -79,7 +86,9 @@ def work(token: str, task_id: str, goal: str, run=None, log=print, role: str = "
                 return "done", summary
             if name == "fail":
                 return "failed", str(args.get("reason", "failed"))
+            began = time.monotonic()
             ok, output = run(name, args)
+            receipt.record(task_id, role, name, args, ok, output, time.monotonic() - began)
             if ok:
                 done_steps.append((name, args))
             log(f"[{label}{step + 1}] {name}: {'ok' if ok else 'error'} - {output}")
@@ -109,7 +118,9 @@ def _replay(token: str, task_id: str, goal: str, run, log, label: str, done_step
         return None, ""
     started = time.monotonic()
     for i, (name, args) in enumerate(routine["steps"]):
+        began = time.monotonic()
         ok, output = run(name, args)
+        receipt.record(task_id, label.removesuffix(" · "), name, args, ok, output, time.monotonic() - began)
         log(f"[{label}memory {i + 1}] {name}: {'ok' if ok else 'error'} - {output}")
         call("report", {"task_id": task_id, "entry": {"step": i + 1, "action": name, "ok": ok,
                                                       "note": label + "From memory: " + describe(name, args),
