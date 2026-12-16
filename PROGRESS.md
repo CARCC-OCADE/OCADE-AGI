@@ -178,4 +178,4 @@ The previous 16.7% publication credit was premature because clean-checkout impor
 - Done: voice conversation (hands-free: listen, answer aloud, listen again) in online chat.
 - Evidence: real run on LibreOffice in this container, recorded: eight agents, 40 of 40 API calls succeeded (names, phones and salaries for 8 people in parallel, header styling, banding, number format, Advisor and Monitor checks); cursors on the real cells, hidden while a meeting window covered the sheet. Companion pytest 75 passed; Playwright and portal suites green.
 - Remaining gaps against ChatGPT, Claude and Grok: image generation, scheduled tasks, shareable chat links, deep-research reports, code execution in chat. Ahead of them: parallel Swarm agents with their own cursors inside real apps, background API control with pop-up handling, live workbooks, proof receipts, muscle memory, offline chat.
-- Pending: the planner's new office actions and team guidance need an edge function deploy (owner approval).
+- Done: planner deployed (ocade-app version 20) with the new office actions and split-by-column guidance.
