@@ -632,3 +632,16 @@ test('a running task can be steered without stopping it', async ({ page }) => {
   await page.locator('#ask-dialog').getByRole('button', { name: 'Send' }).click()
   await expect.poll(() => backend.calls.steer).toEqual({ p_task: 'task-1', p_text: 'Make the car red' })
 })
+
+test('glass gradient themes switch live and persist', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/settings/appearance')
+  await page.getByLabel('Glass').selectOption('sky')
+  await expect(page.locator('html')).toHaveAttribute('data-glass', 'sky')
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundImage)).toContain('gradient')
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.sidebar')).backdropFilter)).toContain('blur')
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-glass', 'sky')
+  await page.getByLabel('Glass').selectOption('off')
+  await expect(page.locator('html')).not.toHaveAttribute('data-glass', /./)
+})

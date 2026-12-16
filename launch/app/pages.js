@@ -547,11 +547,12 @@ function appearance(root) {
   drawSwatches()
   root.append(rows(
     choose('a-theme', 'Theme', 'System follows your device setting.', p.theme, [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], v => pref('theme', v)),
+    choose('a-glass', 'Glass', 'Frosted panels over a soft gradient.', p.glass, [['off', 'Off'], ['frost', 'Frost'], ['sky', 'Sky blue'], ['aurora', 'Aurora'], ['dusk', 'Dusk']], v => pref('glass', v)),
     h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: 'Accent colour' }), h('small', { textContent: 'Used for primary buttons and selections.' })), swatches),
     choose('a-caret', 'Cursor colour in dark mode', 'Light mode always uses black.', p.caret, [['blue', 'Blue'], ['white', 'White']], v => pref('caret', v)),
     choose('a-font', 'Text size', '', p.fontSize, [['s', 'Small'], ['m', 'Default'], ['l', 'Large']], v => pref('fontSize', v)),
     choose('a-density', 'Density', 'Compact fits more on screen.', p.density, [['comfortable', 'Comfortable'], ['compact', 'Compact']], v => pref('density', v))),
-    h('div', {}, button('Reset appearance', () => { for (const k of ['theme', 'accent', 'caret', 'fontSize', 'density']) setPref(k, PREF_DEFAULTS[k]); c.applyPrefs(); c.refresh() })))
+    h('div', {}, button('Reset appearance', () => { for (const k of ['theme', 'glass', 'accent', 'caret', 'fontSize', 'density']) setPref(k, PREF_DEFAULTS[k]); c.applyPrefs(); c.refresh() })))
 }
 function personalization(root) {
   const s = account_().settings()

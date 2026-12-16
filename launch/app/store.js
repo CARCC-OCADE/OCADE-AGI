@@ -24,7 +24,7 @@ const write = (key, value) => {
 
 // ---------- device preferences (shared by every account in this browser) ----------
 export const PREF_DEFAULTS = {
-  theme: 'system', accent: '#2c67c5', fontSize: 'm', density: 'comfortable', reduceMotion: 'system', caret: 'blue',
+  theme: 'system', accent: '#2c67c5', fontSize: 'm', density: 'comfortable', reduceMotion: 'system', caret: 'blue', glass: 'off',
   contrast: false, underlineLinks: false, enterSends: true, sidebar: true, notify: false, model: 'ocade'
 }
 export const prefs = () => {

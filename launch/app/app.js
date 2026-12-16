@@ -59,6 +59,8 @@ function applyPrefs() {
   root.dataset.font = p.fontSize
   root.dataset.caret = p.caret
   root.dataset.density = p.density
+  if (p.glass === 'off') delete root.dataset.glass
+  else root.dataset.glass = p.glass
   if (p.reduceMotion === 'system') delete root.dataset.motion
   else root.dataset.motion = p.reduceMotion
   root.toggleAttribute('data-contrast', p.contrast)

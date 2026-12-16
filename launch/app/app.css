@@ -741,3 +741,22 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
   a, button, [role=button], label, select, summary, input[type=checkbox], input[type=radio] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2.5l15 8.2-6.4 1.7 3.9 7.1-2.8 1.5-3.9-7.1L5.2 18z' fill='%230b0c0d' stroke='%23fff' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, pointer; }
 }
 @media (pointer: fine) { :root[data-theme=dark] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2.5l15 8.2-6.4 1.7 3.9 7.1-2.8 1.5-3.9-7.1L5.2 18z' fill='%23fff' stroke='%230b0c0d' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, auto; --hand: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2.5l15 8.2-6.4 1.7 3.9 7.1-2.8 1.5-3.9-7.1L5.2 18z' fill='%23fff' stroke='%230b0c0d' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, pointer; } :root[data-theme=dark] :is(a, button, [role=button], label, select, summary) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2.5l15 8.2-6.4 1.7 3.9 7.1-2.8 1.5-3.9-7.1L5.2 18z' fill='%23fff' stroke='%230b0c0d' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, pointer; } }
+
+/* Glass themes: a soft gradient wall behind frosted panels. The wall carries the colour; panels stay neutral
+   white or graphite glass so text contrast never depends on the gradient behind it. */
+:root[data-glass] {
+  --bg: transparent; --side: rgb(255 255 255 / .55); --surface: rgb(255 255 255 / .62); --raised: rgb(255 255 255 / .82); --sunken: rgb(255 255 255 / .45);
+  --line: rgb(255 255 255 / .7); --line-2: rgb(20 30 50 / .14); --blur: saturate(1.6) blur(22px);
+}
+:root[data-glass][data-theme=dark] {
+  --side: rgb(18 20 26 / .55); --surface: rgb(30 33 40 / .6); --raised: rgb(34 37 45 / .86); --sunken: rgb(30 33 40 / .45);
+  --line: rgb(255 255 255 / .1); --line-2: rgb(255 255 255 / .18);
+}
+:root[data-glass=frost] body { background: radial-gradient(120% 80% at 10% 0%, #ffffff, #e9ebef 45%, #d6d9e0); }
+:root[data-glass=sky] body { background: radial-gradient(90% 70% at 0% 0%, #ffffff, transparent 60%), linear-gradient(160deg, #eaf2ff, #bcd4ff 55%, #8fb3f5); }
+:root[data-glass=aurora] body { background: radial-gradient(60% 50% at 15% 10%, #ffd6e8, transparent 70%), radial-gradient(60% 50% at 90% 20%, #c9e4ff, transparent 70%), radial-gradient(70% 60% at 50% 100%, #d8ffe9, transparent 70%), #f4f1fb; }
+:root[data-glass=dusk] body { background: radial-gradient(60% 50% at 10% 0%, #3b2a6b, transparent 70%), radial-gradient(60% 60% at 100% 100%, #0f4c5c, transparent 70%), #0c0d14; }
+:root[data-glass][data-theme=dark]:not([data-glass=dusk]) body { background-color: #0c0d14; background-blend-mode: multiply; }
+:root[data-glass] body { background-attachment: fixed; }
+:root[data-glass] :is(.sidebar, .side-foot, .composer, .menu, dialog, .card, .side-new) { -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+:root[data-glass] .side-foot { background: var(--side); }
