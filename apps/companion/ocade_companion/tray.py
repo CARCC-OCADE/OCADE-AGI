@@ -17,6 +17,34 @@ from .agent import run_task
 from .client import ApiError, Device, call, config_dir
 
 POLL_SECONDS = 1.5
+PARALLEL = 4  # tasks this computer works on at the same time
+
+
+class Slots:
+    """A fixed set of numbered slots: which parallel task is which agent (colour and cursor)."""
+
+    def __init__(self, size: int = PARALLEL):
+        self._free = list(range(size))
+        self._size = size
+        self._cond = threading.Condition()
+
+    def take(self) -> int | None:
+        with self._cond:
+            return self._free.pop(0) if self._free else None
+
+    def give(self, slot: int) -> None:
+        with self._cond:
+            self._free.append(slot)
+            self._free.sort()
+            self._cond.notify()
+
+    def wait(self) -> None:
+        with self._cond:
+            self._cond.wait_for(lambda: bool(self._free))
+
+    def busy(self) -> int:
+        with self._cond:
+            return self._size - len(self._free)
 INSTANCE_PORT = 47791
 
 
@@ -84,6 +112,7 @@ class Tray:
         self.stop = threading.Event()
         self.icon = None
         self.bubble = None
+        self.slots = Slots()
 
     def pair(self, *_):
         """Opens ocade.in, where the signed-in browser connects this computer. Nothing to type."""
@@ -110,6 +139,7 @@ class Tray:
         while not self.stop.wait(POLL_SECONDS):
             if self.paused or not self.device.token:
                 continue
+            self.slots.wait()  # only take a task when a slot is free, so queued tasks stay cancellable
             try:
                 task = call("poll", {}, self.device.token).get("task")
             except ApiError as error:
@@ -126,11 +156,25 @@ class Tray:
                 call("report", {"task_id": task["id"], "status": "failed", "result": "declined on the computer"},
                      self.device.token)
                 continue
-            self.set_status("Working: " + task["goal"][:60])
+            slot = self.slots.take()
+            threading.Thread(target=self.work, args=(task, slot), daemon=True).start()
+
+    def work(self, task: dict, slot: int):
+        """One task in its own thread, so several tasks run at once instead of queueing behind each other.
+        Slot 0 may use the real mouse and keyboard; the others work in the background with their own cursor."""
+        from .team import WORKER_COLOURS
+        from .tools import set_agent
+
+        set_agent(f"Task {slot + 1}" if slot else "", WORKER_COLOURS[slot % len(WORKER_COLOURS)] if slot else "", background=slot > 0)
+        try:
+            self.set_status(f"Working on {self.slots.busy()} task(s): " + task["goal"][:60])
             status, _ = run_task(self.device.token, task)
             self.set_status(f"Last task {status}")
-            if self.settings.get("quit_after_task", False):
-                self.quit()
+        finally:
+            set_agent("", "")
+            self.slots.give(slot)
+        if self.settings.get("quit_after_task", False) and not self.slots.busy():
+            self.quit()
 
     def quit(self, *_):
         self.stop.set()

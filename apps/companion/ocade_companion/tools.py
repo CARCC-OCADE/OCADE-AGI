@@ -278,7 +278,20 @@ def browser(**args) -> str:
     return run_browser(**args)
 
 
+def run_command(**args) -> str:
+    from .command import run_command as run_shell
+
+    return run_shell(**args)
+
+
+def mcp(**args) -> str:
+    from .command import mcp as run_mcp
+
+    return run_mcp(**args)
+
+
 ACTIONS = {
+    "run_command": run_command, "mcp": mcp,
     "invoke": invoke, "video_edit": video_edit, "office": office, "browser": browser, "render": render,
     "create_spreadsheet": create_spreadsheet, "write_file": write_file, "read_file": read_file,
     "list_files": list_files, "open_path": open_path, "launch_app": launch_app, "type_text": type_text,

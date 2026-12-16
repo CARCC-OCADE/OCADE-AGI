@@ -8,7 +8,7 @@ import time
 from . import memory, receipt, tools
 from .client import ApiError, call
 
-MAX_STEPS = 30
+MAX_STEPS = 80  # big jobs (a whole 3D model, a long edit) need room; the planner finishes as soon as it is done
 RETRYABLE = {"network", "unavailable"}
 
 
@@ -86,6 +86,14 @@ def work(token: str, task_id: str, goal: str, run=None, log=print, role: str = "
                 return "done", summary
             if name == "fail":
                 return "failed", str(args.get("reason", "failed"))
+            if name == "plan":  # the agent's own running plan: shown on ocade.in, nothing to run
+                steps = [str(s)[:200] for s in (args.get("steps") or [])][:20]
+                note = f"Plan: {len(steps)} steps" + (f", next: {steps[0]}" if steps else "")
+                log(f"[{label}{step + 1}] plan - " + " | ".join(steps))
+                call("report", {"task_id": task_id, "entry": {"step": step + 1, "action": "plan", "ok": True,
+                                                              "note": label + note, "output": "\n".join(steps)[:300]}}, token)
+                responses.append({"functionResponse": {"name": name, "response": {"ok": True, "output": "Plan noted. Carry on."}}})
+                continue
             began = time.monotonic()
             ok, output = run(name, args)
             receipt.record(task_id, role, name, args, ok, output, time.monotonic() - began)
@@ -142,7 +150,7 @@ PHRASES = {
     "list_files": "Checking the workspace", "wait": "Waiting", "tap": "Tapping", "swipe": "Swiping {direction}",
     "press": "Pressing {key}", "open_app": "Opening {name}", "invoke": "Using {name}", "video_edit": "Editing video {output}",
     "browser": "Browsing in the background", "office": "Working in {app} in the background",
-    "render": "Rendering in {app}",
+    "render": "Rendering in {app}", "run_command": "Running a command", "mcp": "Using a tool server",
 }
 
 
