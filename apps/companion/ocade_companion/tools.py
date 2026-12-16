@@ -249,7 +249,18 @@ def _gui():
     return pyautogui
 
 
+def invoke(name: str, action: str = "click", value: str = "", kind: str = "", window: str = "") -> str:
+    return screen.invoke(name, action, value, kind, window) + _where()
+
+
+def video_edit(**args) -> str:
+    from .video import video_edit as edit
+
+    return edit(**args)
+
+
 ACTIONS = {
+    "invoke": invoke, "video_edit": video_edit,
     "create_spreadsheet": create_spreadsheet, "write_file": write_file, "read_file": read_file,
     "list_files": list_files, "open_path": open_path, "launch_app": launch_app, "type_text": type_text,
     "press_keys": press_keys, "wait": wait, "screenshot": screenshot, "open_folder": open_folder,

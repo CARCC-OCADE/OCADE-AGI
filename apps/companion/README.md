@@ -14,6 +14,16 @@ ocade-companion
 3. Send a task from **OCADE Control**. Gemini plans each step on the server, reading the screen through
    UI Automation on Windows; the website shows one live line of what OCADE is doing.
 
+
+How it acts, fastest first: file and app tools (spreadsheets, text, `video_edit` through FFmpeg), then
+`invoke` (press, fill or toggle a control by its name through UI Automation, no mouse), then keyboard
+shortcuts, clicks by index, and screenshots only when nothing else can see the app.
+
+**Swarm** (the Swarm button in OCADE Control): a Supervisor splits the goal into up to ten parts, an
+Advisor orders parts that share a file, app or window so they never touch it at once, workers run in
+parallel, and a Monitor checks the result. Screen parts take turns on the one mouse and keyboard; each
+agent has its own coloured cursor beside the bubble.
+
 Tray menu: Pause, Ask before each task, Start with this computer, Quit after each task, Unpair this computer, Quit.
 
 Phones: `ocade-companion --android [SERIAL]` drives an Android phone over adb (USB debugging, nothing

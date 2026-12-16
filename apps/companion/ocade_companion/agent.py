@@ -96,7 +96,7 @@ PHRASES = {
     "press_keys": "Pressing {keys}", "scroll": "Scrolling {direction}", "focus_window": "Switching to {title}",
     "create_spreadsheet": "Building {path}", "write_file": "Writing {path}", "read_file": "Reading {path}",
     "list_files": "Checking the workspace", "wait": "Waiting", "tap": "Tapping", "swipe": "Swiping {direction}",
-    "press": "Pressing {key}", "open_app": "Opening {name}",
+    "press": "Pressing {key}", "open_app": "Opening {name}", "invoke": "Using {name}", "video_edit": "Editing video {output}",
 }
 
 

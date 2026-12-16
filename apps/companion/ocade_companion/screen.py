@@ -101,3 +101,56 @@ def point(index: int) -> tuple[int, int]:
         if item.index == index:
             return item.x, item.y
     raise LookupError(f"no element {index}; call read_screen again")
+
+
+def _match(window, name: str, kind: str):
+    """The first visible control whose name equals `name` (case-insensitive), else the first that contains it."""
+    wanted, partial = name.strip().lower(), None
+    for control, _depth in _walk(window):
+        if kind and control.ControlTypeName.removesuffix("Control").lower() != kind.lower():
+            continue
+        label = (control.Name or "").strip().lower()
+        if label == wanted:
+            return control
+        if partial is None and wanted and wanted in label:
+            partial = control
+    return partial
+
+
+def _walk(window):
+    import uiautomation as auto
+
+    return auto.WalkControl(window, maxDepth=MAX_DEPTH)
+
+
+# action -> (UI Automation pattern getter, pattern method)
+PATTERNS = {"click": ("GetInvokePattern", "Invoke"), "toggle": ("GetTogglePattern", "Toggle"),
+            "expand": ("GetExpandCollapsePattern", "Expand"), "select": ("GetSelectionItemPattern", "Select")}
+ACTIONS = ("set", *PATTERNS)
+
+
+def invoke(name: str, action: str = "click", value: str = "", kind: str = "", window: str = "") -> str:
+    """Acts on a control by its name through UI Automation patterns, without moving the mouse or taking focus:
+    click presses a button or menu item, set writes a field's value, toggle flips a checkbox, expand opens a
+    menu or tree item, select picks a list item. A few milliseconds per action."""
+    if not available():
+        raise RuntimeError("invoke needs Windows UI Automation; use click and type_text instead")
+    if action not in ACTIONS:
+        raise ValueError(f"action must be one of {', '.join(ACTIONS)}")
+    with _uia() as auto:
+        root = auto.WindowControl(searchDepth=1, SubName=window) if window else auto.GetForegroundControl()
+        if window and not root.Exists(0.5):
+            raise LookupError(f"no window titled like {window!r}")
+        control = _match(root, name, kind)
+        if control is None:
+            raise LookupError(f"no control named like {name!r}; call read_screen to see the names")
+        label = f"{control.ControlTypeName.removesuffix('Control')} {control.Name!r}"
+        if action == "set":
+            control.GetValuePattern().SetValue(value)
+            return f"set {label} to {value[:40]!r}"
+        getter, method = PATTERNS[action]
+        pattern = getattr(control, getter)()
+        if pattern is None:
+            raise LookupError(f"{label} cannot {action}; use click with its index instead")
+        getattr(pattern, method)()
+        return f"{action} {label}"

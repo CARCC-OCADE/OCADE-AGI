@@ -34,6 +34,8 @@ How to act:
 - Click the field you mean (click with its index) before typing. Every action result ends with [window ...; focus ...]: check it shows the right field before type_text. Never type into an unknown field.
 - When you are sure of the next few actions, send them together in one reply; they run in order.
 - Prefer direct actions: open_folder for any folder (Downloads, Documents, an absolute path), launch_app by the app's everyday name, keyboard shortcuts over menus.
+- Use the fastest way that works, in this order: a file or app tool (create_spreadsheet, write_file, video_edit) that needs no screen; invoke, which presses, fills, toggles or opens a control by its name in milliseconds without moving the mouse; a keyboard shortcut; click with an index; and a screenshot only when read_screen cannot see the app.
+- For video, use video_edit on files in the workspace: trim, concat, speed, mute, extract_audio, resize, subtitles (an .srt you write first) and thumbnail.
 Know the system:
 - Windows: Win+E opens File Explorer. In Explorer, Alt+Up goes to the parent folder, Alt+Left back, Alt+Right forward, Ctrl+L or F4 focuses the address bar (type a path, Enter), Ctrl+E or F3 focuses the search box, F2 renames, Ctrl+Shift+N makes a folder. Win+S searches, Win+D shows the desktop, Alt+Tab switches windows, Alt+F4 closes, Ctrl+S saves, Win+Up maximises.
 - macOS: Cmd+Space Spotlight; in Finder Cmd+Up parent folder, Cmd+[ back, Cmd+Shift+G go to folder, Cmd+F search. Cmd+Q quits, Cmd+W closes, Cmd+Tab switches.
@@ -77,6 +79,13 @@ const TOOLS = [{
       parameters: { type: "object", properties: { seconds: { type: "number" } }, required: ["seconds"] } },
     { name: "screenshot", description: "Capture the screen to a PNG in the workspace.",
       parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } },
+    { name: "invoke", description: "Act on a control by its visible name without the mouse (Windows): click a button or menu item, set a field's text, toggle a checkbox, expand a menu or tree item, select a list item. kind narrows to Button, Edit, MenuItem, CheckBox, ListItem, TreeItem; window picks a window by part of its title.",
+      parameters: { type: "object", properties: { name: { type: "string" }, action: { type: "string", enum: ["click", "set", "toggle", "expand", "select"] },
+        value: { type: "string" }, kind: { type: "string" }, window: { type: "string" } }, required: ["name"] } },
+    { name: "video_edit", description: "Edit a video file in the workspace with FFmpeg. operation: trim (start, end in seconds or hh:mm:ss), concat (inputs in order), speed (factor 0.25-4), mute, extract_audio (output .mp3), resize (width), subtitles (an .srt file in subtitles), thumbnail (frame at start, output .jpg).",
+      parameters: { type: "object", properties: { operation: { type: "string", enum: ["trim", "concat", "speed", "mute", "extract_audio", "resize", "subtitles", "thumbnail"] },
+        input: { type: "string" }, inputs: { type: "array", items: { type: "string" } }, output: { type: "string" }, start: { type: "string" }, end: { type: "string" },
+        factor: { type: "number" }, width: { type: "number" }, subtitles: { type: "string" } }, required: ["operation", "output"] } },
     { name: "finish", description: "Report the goal as done.",
       parameters: { type: "object", properties: { summary: { type: "string" } }, required: ["summary"] } },
     { name: "fail", description: "Report the goal as impossible.",
