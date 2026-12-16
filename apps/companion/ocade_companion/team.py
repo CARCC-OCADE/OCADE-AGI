@@ -1,8 +1,8 @@
 """Swarm mode: three leads and up to ten workers share one computer without getting in each other's way.
 
 - Supervisor: splits the goal into parts, each naming the files, apps or windows it uses.
-- Advisor: before anything runs, orders parts that share a resource so they never touch it at once; after a
-  part fails, it tries another way to finish that part.
+- Advisor: before anything runs, orders parts that share a resource so they never touch it at once; while the
+  workers run, checks each part as it finishes, and takes over any part that failed while the others keep going.
 - Monitor: checks the whole result at the end and fixes any gap.
 - Workers 1-10: one part each, all at the same time.
 
@@ -14,7 +14,7 @@ its own coloured cursor, which the floating bubble animates to the control that 
 from __future__ import annotations
 
 import threading
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import ExitStack
 
 from . import tools
@@ -112,19 +112,31 @@ def run_team(token: str, task: dict, log=print) -> tuple[str, str]:
           "; ".join(review))
     roles = [f"Worker {i + 1}" for i in range(len(parts))]
     locks = Locks()
-    with ThreadPoolExecutor(max_workers=len(parts)) as pool:
-        futures = [pool.submit(_agent, role, token, task["id"], str(p["goal"]), log, p.get("screen") is not False,
-                               locks, p.get("uses") or ()) for role, p in zip(roles, parts)]
-        outcomes = [f.result() for f in futures]
-    if any(status == "cancelled" for status, _ in outcomes):
+    outcomes: list = [None] * len(parts)
+    # Every worker runs at once. As each finishes, the Advisor checks it at once (the others keep working):
+    # a finished part is marked Done, a failed one goes straight to the Advisor to finish another way.
+    with ThreadPoolExecutor(max_workers=len(parts) + 1) as pool:
+        running = {pool.submit(_agent, role, token, task["id"], str(p["goal"]), log, p.get("screen") is not False,
+                               locks, p.get("uses") or ()): i for i, (role, p) in enumerate(zip(roles, parts))}
+        rescued: set[int] = set()
+        while running:
+            done, _ = wait(running, return_when=FIRST_COMPLETED)
+            for future in done:
+                i = running.pop(future)
+                status, result = future.result()
+                outcomes[i] = (status, result)
+                if status == "failed" and i not in rescued:
+                    rescued.add(i)
+                    _note(token, task["id"], "Advisor", f"Taking over {roles[i]}'s part", result)
+                    running[pool.submit(_agent, "Advisor", token, task["id"],
+                                        f"{roles[i]} could not finish this part: {parts[i]['goal']}\nIt reported: {result}\n"
+                                        "Find another way to get this part done.", log)] = i
+                elif status == "done":
+                    finished = sum(1 for o in outcomes if o and o[0] == "done")
+                    _note(token, task["id"], roles[i], "Done", result)
+                    _note(token, task["id"], "Advisor", f"Checked {roles[i]} ({finished} of {len(parts)} done)", result)
+    if any(o[0] == "cancelled" for o in outcomes):
         return "cancelled", "cancelled from ocade.in"
-    for i, (role, part, (status, result)) in enumerate(zip(roles, parts, outcomes)):
-        if status == "failed":
-            outcomes[i] = _agent("Advisor", token, task["id"],
-                                 f"{role} could not finish this part: {part['goal']}\nIt reported: {result}\n"
-                                 "Find another way to get this part done.", log)
-            if outcomes[i][0] == "cancelled":
-                return outcomes[i]
     summary = "\n".join(f"- {role}: {result}" for role, (_, result) in zip(roles, outcomes))
     return _agent("Monitor", token, task["id"],
                   f"Check that this whole goal is done, fix any gap, then finish with a short summary.\n"

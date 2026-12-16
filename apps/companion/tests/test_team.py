@@ -31,6 +31,9 @@ def test_parts_run_then_advisor_and_monitor(monkeypatch):
     assert calls[-1][0] == "Monitor"
     assert reports[0]["entry"]["note"] == "Supervisor · Split into 2 parts"
     assert reports[1]["entry"]["note"] == "Advisor · No conflicts"
+    notes = [r["entry"]["note"] for r in reports]
+    assert "Worker 1 · Done" in notes and "Advisor · Checked Worker 1 (1 of 2 done)" in notes
+    assert "Advisor · Taking over Worker 2's part" in notes  # while it works, the others are not waited on
 
 
 def test_single_part_runs_as_one_agent(monkeypatch):
