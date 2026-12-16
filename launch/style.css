@@ -1,4 +1,4 @@
-/* Portal pages (/privacy, /contact, /admin shell): the same neutral palette and blue accent as /app. */
+/* Portal pages (/privacy, /contact, /admin shell): the same tokens as /app (launch/DESIGN.md): black and white, blue only on buttons. */
 @font-face {
   font-family: Inter;
   src: url(data:font/woff2;base64,INTER_FONT);
@@ -12,26 +12,28 @@
   color-scheme: light dark;
   --bg: #fff;
   --surface: #fff;
-  --sunken: #f4f4f5;
-  --ink: #0a0a0a;
-  --muted: #52525b;
-  --line: #e4e4e7;
-  --line-2: #d4d4d8;
-  --accent: #2563eb;
+  --sunken: #f4f4f4;
+  --ink: #0d0d0d;
+  --muted: rgb(13 13 13 / 0.65);
+  --line: rgb(0 0 0 / 0.1);
+  --line-2: rgb(0 0 0 / 0.16);
+  --accent: #2c67c5;
+  --caret: #0d0d0d;
   background: var(--bg);
   color: var(--ink);
   font: 15px/1.6 Inter, system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0a0a0a;
-    --surface: #161618;
-    --sunken: #141416;
-    --ink: #f4f4f5;
-    --muted: #a1a1aa;
-    --line: #26262a;
-    --line-2: #34343a;
-    --accent: #3b82f6;
+    --bg: #000;
+    --surface: #191919;
+    --sunken: #191919;
+    --ink: #e6e5e3;
+    --muted: rgb(230 229 227 / 0.65);
+    --line: rgb(255 255 255 / 0.1);
+    --line-2: rgb(255 255 255 / 0.16);
+    --accent: #2c67c5;
+    --caret: #2c67c5;
   }
 }
 body {
@@ -139,7 +141,7 @@ textarea:focus,
 select:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--caret) 5%, transparent), 0 0 14px color-mix(in srgb, var(--caret) 5%, transparent);
 }
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -150,6 +152,9 @@ summary {
   cursor: pointer;
 }
 button {
+  border-radius: 999px;
+  min-height: 40px;
+  padding-inline: 18px;
   font-size: 0.9rem;
   font-weight: 500;
   transition: background 0.15s;
@@ -171,7 +176,7 @@ button:disabled {
 article {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 20px;
 }
 form {
@@ -259,7 +264,7 @@ output:not(:empty) {
   margin: 24px 0;
   padding: 16px 20px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
 }
 .toc ol {
   margin: 0;
@@ -270,4 +275,16 @@ output:not(:empty) {
 .toc li {
   break-inside: avoid;
   margin: 0 0 6px;
+}
+input,
+textarea {
+  caret-color: var(--caret);
+}
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
