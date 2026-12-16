@@ -1103,7 +1103,7 @@ async function setupOffline() {
   const progress = (fraction, bytes) => {
     const pct = Math.round(fraction * 100)
     $('#offline-progress .bar div').style.width = pct + '%'
-    $('#offline-progress span').textContent = `${pct}% · ${(bytes / 1e6).toFixed(0)} of 363 MB`
+    $('#offline-progress span').textContent = `${pct}%`
     document.dispatchEvent(new CustomEvent('ocade:offline-progress', { detail: { pct, bytes } }))
   }
   $('#offline-progress').hidden = false
