@@ -10,6 +10,8 @@ import { renderPage, SECTIONS } from './pages.js'
 import { SWARM, progress, swarmLanes, swarmSteps } from './swarm.js'
 import { openCanvas } from './canvas.js'
 import { addRecipe } from './recipes.js'
+import { LANGUAGES, languageName, setLanguage } from './i18n.js'
+import { COMMANDS as SLASH, parse as parseCommand, slashMenu } from './slash.js'
 import { LIMITS, base64, inspect } from './intake.js'
 import { onboard, startTour } from './onboard.js'
 import { ownerPage } from './owner.js'
@@ -38,7 +40,7 @@ const state = { session: null, account: null, store: null, route: { view: 'onlin
   busy: new Map(), attachments: [], installing: null, offlineReady: false, staff: false, usage: null,
   site: { flags: {}, models: { choices: [] }, limits: null, terms: null }, notices: [] }
 export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, download, setupOffline, removeOffline,
-  pair, loadDevices, signOut, applyPrefs, openConversation, newChat, useRecipe, cancelTask, MODES, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
+  pair, loadDevices, signOut, applyPrefs, applyLanguage, openConversation, newChat, useRecipe, cancelTask, MODES, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
   deviceOnline: d => Boolean(d.last_seen && Date.now() - new Date(d.last_seen) < 20000), online: () => navigator.onLine, offline, device }
 
 document.body.dataset.device = device
@@ -72,6 +74,7 @@ function applyPrefs() {
   toggle.ariaLabel = dark ? 'Light mode' : 'Dark mode'
 }
 applyPrefs()
+if (prefs().uiLang && prefs().uiLang !== 'en') queueMicrotask(() => applyLanguage())
 $('#theme-toggle').onclick = () => {
   const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches)
   setPref('theme', dark ? 'light' : 'dark')
@@ -92,7 +95,7 @@ function say(text, action) {
 addEventListener('ocade:quota', () => say('This browser is out of storage space. Delete old chats or files in Settings → Data controls.'))
 
 /** Confirm or prompt in a dialog. Resolves true / the entered text, or null when cancelled. */
-function ask({ title, text = '', ok = 'Continue', input, value = '', danger = false }) {
+function ask({ title, text = '', ok = 'Continue', input, value = '', danger = false, type = 'text' }) {
   const d = $('#ask-dialog')
   $('#ask-title').textContent = title
   $('#ask-text').textContent = text
@@ -102,6 +105,7 @@ function ask({ title, text = '', ok = 'Continue', input, value = '', danger = fa
   $('#ask-input').hidden = $('#ask-label').hidden = !input
   $('#ask-label').textContent = input || ''
   $('#ask-input').value = value
+  $('#ask-input').type = type
   $('#ask-input').required = Boolean(input)
   d.showModal()
   if (input) $('#ask-input').select()
@@ -180,6 +184,11 @@ async function api(route, body, signal) {
   if (!r.ok) throw Object.assign(new Error(data.error || 'error'), { status: r.status })
   return data
 }
+// Interface language: translated on this device when the browser can, else online once and cached.
+const translateOnline = body => (state.session && navigator.onLine ? api('translate', body) : Promise.reject(new Error('offline')))
+function applyLanguage() {
+  return setLanguage(prefs().uiLang || 'en', translateOnline)
+}
 function applyNetwork() {
   const on = navigator.onLine
   document.body.classList.toggle('is-offline', !on)
@@ -216,9 +225,26 @@ $('#google').onclick = async () => {
   const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/auth/callback' } })
   if (error) say('Google sign-in could not start. Try again.')
 }
+// Password sign-in, for people who set one in Settings → Security. New accounts start with an email code.
+$('#use-password').onclick = () => {
+  const on = $('#password').hidden
+  for (const n of $$('.pw')) n.hidden = !on
+  $('#password').required = on
+  $('#send-code').textContent = on ? 'Sign in' : 'Email me a code'
+  $('#use-password').textContent = on ? 'Email me a code instead' : 'Use a password instead'
+  ;(on ? $('#password') : $('#email')).focus()
+}
 $('#email-form').onsubmit = async e => {
   e.preventDefault()
   const email = $('#email').value.trim()
+  if (!$('#password').hidden) {
+    $('#send-code').disabled = true
+    const { error } = await sb.auth.signInWithPassword({ email, password: $('#password').value })
+    $('#send-code').disabled = false
+    $('#password').value = ''
+    if (error) say(error.status === 429 ? 'Too many tries. Wait a minute and try again.' : 'That email and password did not match. Use an email code if you have not set a password.')
+    return
+  }
   $('#send-code').disabled = true
   $('#send-code').textContent = 'Sending…'
   await fetch(`${BASE}/functions/v1/ocade-app/register`, {
@@ -644,6 +670,48 @@ function preface(mode) {
   return parts.length ? `[Context from my OCADE settings — use it when relevant, do not repeat it.]\n${parts.join('\n')}\n\n` : ''
 }
 const withFiles = m => (m.context ? m.text + '\n\n' + m.context : m.text)
+// After /compact, only the messages since the summary are sent; the summary stands in for the rest.
+const liveMessages = conv => conv.messages.slice(conv.compactAt || 0)
+
+// Context: a rough token count (4 characters a token) against the model's window. Only the last 30 turns are
+// ever sent, so long chats stay cheap; the meter says when a /compact would help.
+const CONTEXT = { 'gemini': 1_048_576, 'gpt-5': 400_000, 'gpt-4': 128_000, 'o3': 200_000, 'o4': 200_000, 'claude': 200_000, 'grok': 256_000,
+  'deepseek': 128_000, 'mistral': 128_000, 'llama': 128_000, 'qwen': 128_000 }
+function contextWindow() {
+  const id = String(state.site?.models?.choices?.find?.(c => c.id === prefs().model)?.model || state.site?.models?.default || 'gemini').toLowerCase()
+  return Object.entries(CONTEXT).find(([k]) => id.includes(k))?.[1] || 128_000
+}
+function contextUsed(conv) {
+  if (!conv) return 0
+  const chars = (conv.summary?.length || 0) + liveMessages(conv).slice(-30).reduce((n, x) => n + (x.text?.length || 0) + (x.context?.length || 0), 0)
+  return Math.min(100, Math.round((chars / 4 / contextWindow()) * 100))
+}
+function renderContext() {
+  const pct = contextUsed(state.conv)
+  const node = $('#context')
+  node.hidden = !state.conv || state.mode === 'control'
+  node.textContent = pct < 1 ? '' : pct + '%'
+  node.title = `Context used: about ${pct}% of the model's window. Type /compact to summarise.`
+  node.style.setProperty('--p', pct)
+  node.classList.toggle('hot', pct >= 70)
+}
+async function compact(conv = state.conv) {
+  if (!conv || conv.mode !== 'online') return say('Compact works in online chats with some history.')
+  const past = liveMessages(conv).filter(x => x.text)
+  if (past.length < 4) return say('This chat is short. Nothing to compact yet.')
+  say('Compacting…')
+  try {
+    const text = past.map(x => `${x.role === 'user' ? 'Me' : 'You'}: ${withFiles(x)}`).join('\n\n').slice(-120_000)
+    const { text: summary } = await api('chat', { messages: [{ role: 'user', text: 'Summarise this conversation for yourself in under 250 words: the goals, facts, decisions and open questions, so we can continue without the full history. Reply with the summary only.\n\n' + (conv.summary ? 'Earlier summary: ' + conv.summary + '\n\n' : '') + text }], model: prefs().model })
+    conv.summary = summary
+    conv.compactAt = conv.messages.length
+    state.store.touch(conv.id)
+    renderContext()
+    say('Chat compacted. Earlier messages stay visible; OCADE now works from a summary of them.')
+  } catch (e) {
+    say(ERRORS[e.message]?.() || 'The chat could not be compacted. Try again.')
+  }
+}
 
 async function send(text) {
   const mode = state.mode
@@ -693,8 +761,8 @@ async function reply(conv, cont) {
   renderHistory()
   scrollToEnd()
   const before = m.text
-  const history = conv.messages.filter(x => x !== m || cont).filter(x => x.state !== 'error' && (x.text || x.context))
-  const prefix = preface(conv.mode)
+  const history = liveMessages(conv).filter(x => x !== m || cont).filter(x => x.state !== 'error' && (x.text || x.context))
+  const prefix = preface(conv.mode) + (conv.summary ? `Summary of our earlier conversation:\n${conv.summary}\n\n` : '')
   const turns = history.map((x, i) => ({ role: x.role, text: (i === 0 ? prefix : '') + withFiles(x) }))
   // The newest message's PDFs and pictures travel with it; earlier ones were already read.
   const lastFiles = !cont && conv.mode === 'online' && [...history].reverse().find(x => x.role === 'user')
@@ -1075,6 +1143,7 @@ function autosize() {
   updateComposer()
 }
 function updateComposer() {
+  renderContext()
   const busy = state.busy.has(state.conv?.id)
   const send = $('#send')
   const mode = state.mode
@@ -1155,7 +1224,49 @@ $('#prompt').onkeydown = e => {
 $('#composer').onsubmit = e => {
   e.preventDefault()
   if (state.busy.has(state.conv?.id)) return stop()
-  send($('#prompt').value.trim())
+  const text = $('#prompt').value.trim()
+  const cmd = parseCommand(text)
+  if (cmd) return runCommand(cmd)
+  send(text)
+}
+slashMenu($('#prompt'), $('#composer'))
+const clearPrompt = () => {
+  $('#prompt').value = ''
+  autosize()
+  updateComposer()
+}
+const COMMAND_RUN = {
+  plan: arg => send(`Before doing anything, make a clear numbered plan for this, with the steps, what each needs and the risks. Then wait for my go-ahead.\n\n${arg}`),
+  goal: arg => (state.mode === 'control' ? sendTask(arg) : send(`My goal: ${arg}\nWork toward it step by step until it is done. Ask me only what you cannot find out yourself.`)),
+  control: arg => { go('#/control'); setTimeout(() => { $('#prompt').value = arg; autosize(); updateComposer(); $('#prompt').focus() }, 0) },
+  search: arg => { if (prefs().webSearch !== true) $('#web').click(); if (arg) send(arg) },
+  compact: () => { clearPrompt(); compact() },
+  tone: arg => {
+    const v = arg.toLowerCase()
+    if (v !== 'default' && !PERSONALITIES[v]) return say('Tones: friendly, professional, strict, romantic, debate, default.')
+    state.store.setSetting('personality', v)
+    clearPrompt()
+    say(`Tone: ${v}.`)
+  },
+  lang: arg => {
+    clearPrompt()
+    const want = arg.toLowerCase()
+    const hit = LANGUAGES.find(([code, name]) => code === want || name.toLowerCase().includes(want))
+    if (!arg || !hit) return go('#/settings/language')
+    setPref('uiLang', hit[0])
+    applyLanguage()
+    say(`Language: ${languageName(hit[0])}.`)
+  },
+  image: arg => { clearPrompt(); go('#/studio' + (arg ? '?q=' + encodeURIComponent(arg) : '')) },
+  code: arg => { clearPrompt(); go('#/code' + (arg ? '?q=' + encodeURIComponent(arg) : '')) },
+  temp: () => { clearPrompt(); $('#temporary').click() },
+  new: () => { clearPrompt(); newChat() },
+  help: () => { clearPrompt(); go('#/settings/shortcuts') }
+}
+function runCommand({ name, arg }) {
+  const [, hint] = SLASH.find(([n]) => n === name)
+  if (hint && !arg && ['plan', 'goal', 'tone'].includes(name)) return say(`Type /${name} followed by ${hint.split(' | ')[0]}.`)
+  return COMMAND_RUN[name](arg)
 }
 for (const b of $$('#mode-switch [data-mode]')) b.onclick = () => go('#/' + b.dataset.mode)
 
@@ -1686,6 +1797,7 @@ async function enter(s) {
   openShell()
   refreshOffline()
   await loadSite()
+  if (prefs().uiLang && prefs().uiLang !== 'en') applyLanguage()
   watchSite()
   refreshUsage()
   loadNotices()

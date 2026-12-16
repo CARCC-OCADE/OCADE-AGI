@@ -6,14 +6,14 @@ const SESSION_KEY = 'sb-sazhgaisyhkdbrooycdv-auth-token'
 const PAGE_ANSWER = 'Here is your page:\n\n```html\n<!doctype html><title>Hi</title><h1 id=hello>Hello from the canvas</h1>' +
   '<script>try { localStorage.setItem("x", "1"); document.body.dataset.storage = "open" } catch (e) { document.body.dataset.storage = "blocked" }</script>\n```'
 
-export async function mockBackend(page, { fresh = false, staff = false, flags = {}, notices = [], answer = 'Here is **bold**, a list:\n\n- one\n- two\n\n```js\nconsole.log(1)\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |' } = {}) {
+export async function mockBackend(page, { signedOut = false, fresh = false, staff = false, flags = {}, notices = [], answer = 'Here is **bold**, a list:\n\n- one\n- two\n\n```js\nconsole.log(1)\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |' } = {}) {
   const tasks = []
   const now = new Date().toISOString()
   const devices = [
     { id: 'pc-1', name: 'Studio PC', platform: 'windows', last_seen: now, created_at: now },
     { id: 'ph-1', name: 'Pixel', platform: 'android', last_seen: null, created_at: now }
   ]
-  const calls = { chat: [], terms: 0, tour: 0, enhance: [], share: [], admin: [], answers: [] }
+  const calls = { translate: [], password: [], chat: [], terms: 0, tour: 0, enhance: [], share: [], admin: [], answers: [] }
   const site = [
     { key: 'flags', value: { online_chat: true, offline_chat: true, control: true, swarm: true, web_search: true, voice: true, attachments: true, enhance: true, share: true, byok: true, connectors: true, canvas: true, signups: true, maintenance: false, ...flags } },
     { key: 'models', value: { default: 'gemini-3.5-flash-lite', choices: [{ id: 'ocade', label: 'OCADE', model: 'gemini-3.5-flash-lite' }, { id: 'ocade-pro', label: 'OCADE Pro', model: 'gemini-pro-latest' }] } },
@@ -23,7 +23,7 @@ export async function mockBackend(page, { fresh = false, staff = false, flags = 
   const usage = { plan: 'free', window_start: now, window_end: new Date(Date.now() + 3 * 3600e3).toISOString(), chat: { used: 7, limit: 28 }, task: { used: 1, limit: 10 } }
   const memory = []
   const connectors = []
-  await page.addInitScript(([key, user]) => {
+  if (!signedOut) await page.addInitScript(([key, user]) => {
     if (localStorage.getItem(key)) return
     const exp = Math.floor(Date.now() / 1000) + 3600 * 24
     localStorage.setItem(key, JSON.stringify({ access_token: 'test-token', refresh_token: 'r', token_type: 'bearer', expires_in: 86400, expires_at: exp, user }))
@@ -34,7 +34,21 @@ export async function mockBackend(page, { fresh = false, staff = false, flags = 
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body), headers: { 'access-control-allow-origin': '*' } })
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
     const p = url.pathname
+    if (p.endsWith('/auth/v1/token') && url.searchParams.get('grant_type') === 'password') {
+      const body = route.request().postDataJSON()
+      if (body.password !== 'correct horse battery') return json({ code: 'invalid_credentials', error: 'invalid_grant', error_description: 'Invalid login credentials' }, 400)
+      return json({ access_token: 'test-token', refresh_token: 'r', token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, user: USER })
+    }
+    if (p.endsWith('/auth/v1/user') && route.request().method() === 'PUT') {
+      calls.password.push(route.request().postDataJSON().password)
+      return json(USER)
+    }
     if (p.endsWith('/auth/v1/user')) return json(USER)
+    if (p.endsWith('/functions/v1/ocade-app/translate')) {
+      const body = route.request().postDataJSON()
+      calls.translate.push(body)
+      return json({ strings: body.strings.map(s => 'ت ' + s) })
+    }
     if (p.endsWith('/functions/v1/ocade-app/chat')) {
       const body = JSON.parse(route.request().postData())
       calls.chat.push(body)

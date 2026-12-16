@@ -739,3 +739,16 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 :root[data-glass] .side-foot { background: var(--side); }
 .beta { font: 600 .62rem/1 var(--font); letter-spacing: .04em; text-transform: uppercase; padding: 2px 5px; border-radius: 999px; color: var(--accent); background: var(--accent-soft); vertical-align: 1px; margin-left: 4px; }
 .owner-live { display: flex; gap: 10px; align-items: center; } .owner-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+/* Slash commands: a list above the message box. */
+.composer { position: relative; }
+.slash-menu { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); z-index: 50; list-style: none; margin: 0; padding: 4px; max-height: 300px; overflow-y: auto;
+  background: var(--raised); border: 1px solid var(--line-2); border-radius: var(--r-lg); box-shadow: var(--shadow); -webkit-backdrop-filter: var(--blur, none); backdrop-filter: var(--blur, none); }
+.slash-menu li { display: flex; gap: 8px; align-items: baseline; padding: 7px 10px; border-radius: var(--r-sm); cursor: var(--hand, pointer); }
+.slash-menu li[aria-selected=true], .slash-menu li:hover { background: var(--hover); }
+.slash-menu span { color: var(--silver); font-size: .8rem; }
+.slash-menu small { margin-left: auto; color: var(--muted); text-align: right; }
+@media (max-width: 560px) { .slash-menu span { display: none; } }
+/* Context ring: how full the model's window is. */
+.context-ring { --p: 0; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; font: 600 .56rem var(--font); color: var(--muted);
+  background: radial-gradient(closest-side, var(--surface) 74%, transparent 76%), conic-gradient(var(--ink-2) calc(var(--p) * 1%), var(--line) 0); flex: none; }
+.context-ring.hot { color: var(--warn); background: radial-gradient(closest-side, var(--surface) 74%, transparent 76%), conic-gradient(var(--warn) calc(var(--p) * 1%), var(--line) 0); }

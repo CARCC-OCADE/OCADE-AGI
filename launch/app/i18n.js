@@ -1,0 +1,127 @@
+// Interface language. The app is written in English; any other language is translated on demand and cached in
+// this browser: first by the browser's own on-device translator when it has one (nothing leaves the device),
+// else by OCADE's online model through the `translate` route. Text written by people (chats, file names, the
+// message box) is never translated: only elements of the interface are, and anything under [data-no-translate].
+// Right-to-left languages flip the whole layout through <html dir="rtl">.
+
+export const LANGUAGES = [
+  ['en', 'English'], ['hi', 'हिन्दी (Hindi)'], ['bn', 'বাংলা (Bengali)'], ['ta', 'தமிழ் (Tamil)'], ['te', 'తెలుగు (Telugu)'],
+  ['mr', 'मराठी (Marathi)'], ['gu', 'ગુજરાતી (Gujarati)'], ['kn', 'ಕನ್ನಡ (Kannada)'], ['ml', 'മലയാളം (Malayalam)'], ['pa', 'ਪੰਜਾਬੀ (Punjabi)'],
+  ['ur', 'اردو (Urdu)'], ['ar', 'العربية (Arabic)'], ['fa', 'فارسی (Persian)'], ['he', 'עברית (Hebrew)'],
+  ['es', 'Español'], ['fr', 'Français'], ['de', 'Deutsch'], ['pt', 'Português'], ['it', 'Italiano'], ['nl', 'Nederlands'],
+  ['ru', 'Русский'], ['uk', 'Українська'], ['pl', 'Polski'], ['tr', 'Türkçe'], ['id', 'Bahasa Indonesia'], ['ms', 'Bahasa Melayu'],
+  ['vi', 'Tiếng Việt'], ['th', 'ไทย (Thai)'], ['zh', '中文 (Chinese)'], ['ja', '日本語 (Japanese)'], ['ko', '한국어 (Korean)'],
+  ['sw', 'Kiswahili'], ['fil', 'Filipino']
+]
+const RTL = new Set(['ar', 'ur', 'fa', 'he'])
+export const isRtl = code => RTL.has(code)
+const english = code => LANGUAGES.find(([c]) => c === code)?.[1].replace(/^.*\((.*)\)$/, '$1') || code
+
+// Each node keeps its English text, so switching back (or to a third language) starts from the original.
+const original = new WeakMap()
+const ATTRS = ['placeholder', 'title', 'aria-label']
+let lang = 'en'
+let cache = {}
+let observer
+let pending = new Set()
+let timer
+
+const skip = node => node.parentElement?.closest('[data-no-translate], script, style, textarea, code, pre, kbd, .msg, .history, #view-title, .owner-user summary, .file-name')
+const worth = text => /\p{L}{2}/u.test(text) && text.trim().length < 300
+
+function collect(root) {
+  const items = []
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (skip(n)) continue
+    const base = original.get(n) ?? n.nodeValue
+    if (!worth(base)) continue
+    if (!original.has(n)) original.set(n, base)
+    items.push([n, null, base.trim()])
+  }
+  for (const el of root.querySelectorAll?.('[placeholder], [title], [aria-label]') || []) {
+    if (el.closest('[data-no-translate]')) continue
+    const saved = original.get(el) || {}
+    for (const a of ATTRS) {
+      const base = saved[a] ?? el.getAttribute(a)
+      if (!base || !worth(base)) continue
+      saved[a] = base
+      items.push([el, a, base])
+    }
+    original.set(el, saved)
+  }
+  return items
+}
+
+function apply([node, attr, base]) {
+  const text = lang === 'en' ? base : cache[base]
+  if (text == null) return false
+  if (attr) {
+    if (node.getAttribute(attr) !== text) node.setAttribute(attr, text)
+  } else {
+    const raw = original.get(node)
+    const out = raw.replace(base, text)
+    if (node.nodeValue !== out) node.nodeValue = out
+  }
+  return true
+}
+
+/** Translates a batch of strings; on-device first, then the online model. Resolves { [english]: translated }. */
+async function translateMany(strings, online) {
+  const out = {}
+  try {
+    if (globalThis.Translator && (await Translator.availability({ sourceLanguage: 'en', targetLanguage: lang })) === 'available') {
+      const t = await Translator.create({ sourceLanguage: 'en', targetLanguage: lang })
+      for (const s of strings) out[s] = await t.translate(s)
+      return out
+    }
+  } catch {}
+  if (!online) return out
+  for (let i = 0; i < strings.length; i += 120) {
+    const part = strings.slice(i, i + 120)
+    const got = await online({ lang: english(lang), strings: part }).catch(() => null)
+    got?.strings?.forEach((t, j) => (out[part[j]] = t))
+  }
+  return out
+}
+
+let onlineCall = null
+async function pass(root = document.body) {
+  const items = collect(root)
+  const missing = [...new Set(items.filter(it => lang !== 'en' && cache[it[2]] == null).map(it => it[2]))]
+  if (missing.length) {
+    Object.assign(cache, await translateMany(missing, onlineCall))
+    try { localStorage.setItem('ocade.i18n.' + lang, JSON.stringify(cache)) } catch {}
+  }
+  observer?.disconnect()
+  items.forEach(apply)
+  observe()
+}
+
+function observe() {
+  if (lang === 'en') return
+  observer ??= new MutationObserver(records => {
+    for (const r of records) for (const n of r.addedNodes) if (n.nodeType === 1 || n.nodeType === 3) pending.add(n.nodeType === 1 ? n : n.parentElement)
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      const roots = [...pending].filter(n => n?.isConnected)
+      pending = new Set()
+      for (const r of roots) pass(r)
+    }, 120)
+  })
+  observer.observe(document.body, { childList: true, subtree: true })
+}
+
+/** Switches the interface language. `call` translates strings online: ({ lang, strings }) => Promise<{ strings }>. */
+export async function setLanguage(code, call) {
+  onlineCall = call || onlineCall
+  lang = LANGUAGES.some(([c]) => c === code) ? code : 'en'
+  document.documentElement.lang = lang
+  document.documentElement.dir = isRtl(lang) ? 'rtl' : 'ltr'
+  observer?.disconnect()
+  try { cache = lang === 'en' ? {} : JSON.parse(localStorage.getItem('ocade.i18n.' + lang) || '{}') } catch { cache = {} }
+  await pass()
+}
+
+export const currentLanguage = () => lang
+export const languageName = english

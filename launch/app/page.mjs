@@ -14,13 +14,16 @@ export const appHtml = (key, v) => `<!doctype html>
   <div class="auth-card">
     <a class="logo" href="/"><span class="mark" aria-hidden="true">O</span>OCADE</a>
     <h1>Sign in to OCADE</h1>
-    <p class="muted">Use your Google account, or get a one-time code by email.</p>
+    <p class="muted">Use your Google account, a one-time code by email, or your password.</p>
     <p id="login-offline" class="banner" hidden>You're offline. Connect to sign in. Once offline chat is set up, it works without internet.</p>
     <button id="google" class="btn primary wide" type="button">Continue with Google</button>
     <div class="or"><span>or</span></div>
     <form id="email-form"><label for="email">Email address</label>
       <input id="email" type="email" required autocomplete="email" maxlength="254" placeholder="you@example.com">
-      <button id="send-code" class="btn wide">Email me a code</button></form>
+      <label for="password" class="pw" hidden>Password</label>
+      <input id="password" class="pw" type="password" autocomplete="current-password" minlength="8" maxlength="128" hidden>
+      <button id="send-code" class="btn wide">Email me a code</button>
+      <button id="use-password" class="link-btn" type="button">Use a password instead</button></form>
     <form id="code-form" hidden><label for="code">6-digit code</label>
       <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" required>
       <button class="btn primary wide">Verify and sign in</button></form>
@@ -103,6 +106,7 @@ export const appHtml = (key, v) => `<!doctype html>
             </div>
             <button id="model" class="model-pick" type="button" aria-haspopup="menu" title="Choose a model"><span id="model-name">OCADE</span></button>
             <button id="web" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Search the web" title="Search the web and cite sources" data-icon="search"><span>Search</span></button>
+            <span id="context" class="context-ring" role="img" aria-label="Context used" hidden></span>
             <button id="temporary" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Temporary chat" title="Temporary chat: not saved, no memory" data-icon="ghost"><span>Temporary</span></button>
             <button id="team" class="model-pick team-pick" type="button" aria-pressed="false" title="Swarm: a Supervisor, Advisor and Monitor lead up to ten agents, each with its own cursor" hidden>Swarm <span class="beta">Beta</span></button>
             <label class="sr" for="device">Device</label><select id="device" class="device-select" hidden></select>

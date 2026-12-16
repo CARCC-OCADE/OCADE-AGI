@@ -3,6 +3,7 @@
 import { icon } from './icons.js'
 import { files, prefs, setPref, PREF_DEFAULTS } from './store.js'
 import { BUILT_IN, addRecipe, fromLink, rate, ratings, removeRecipe, saved, score, shareLink } from './recipes.js'
+import { LANGUAGES, languageName } from './i18n.js'
 
 const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB')
 const date = t => new Date(t).toLocaleDateString([], { dateStyle: 'medium' })
@@ -583,11 +584,11 @@ function accessibility(root) {
     choose('x-font', 'Text size', '', p.fontSize, [['s', 'Small'], ['m', 'Default'], ['l', 'Large']], v => pref('fontSize', v))),
     h('p', { className: 'muted', textContent: 'Every action works from the keyboard. Press ? to see shortcuts.' }))
 }
-const LANGS = ['auto', 'English', 'Hindi', 'Bengali', 'Tamil', 'Telugu', 'Marathi', 'Urdu', 'Spanish', 'French', 'German', 'Portuguese', 'Arabic', 'Chinese', 'Japanese']
+const LANGS = ['auto', ...LANGUAGES.map(([code]) => languageName(code))]
 function language(root) {
   const s = account_().settings()
   root.append(rows(
-    h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: 'Interface language' }), h('small', { textContent: 'English. More languages are planned.' }))),
+    choose('l-ui', 'Interface language', 'The whole app, including right-to-left layouts. Translated on this device when your browser can; otherwise once online, then cached.', prefs().uiLang || 'en', LANGUAGES, v => { setPref('uiLang', v); c.applyLanguage() }),
     choose('l-reply', 'Reply language', 'Automatic replies in the language you write in.', s.replyLanguage, LANGS.map(l => [l, l === 'auto' ? 'Automatic' : l]), v => account_().setSetting('replyLanguage', v))))
 }
 function notifications(root) {
@@ -604,7 +605,7 @@ function notifications(root) {
 }
 const SHORTCUTS = [['Search chats and commands', ['Ctrl', 'K']], ['New chat', ['Ctrl', 'Shift', 'O']], ['Show or hide the sidebar', ['Ctrl', 'Shift', 'S']], ['Attach files', ['Ctrl', 'U']],
   ['Send message', ['Enter']], ['New line', ['Shift', 'Enter']], ['Edit your last message', ['↑']], ['Stop generating', ['Esc']], ['Focus the message box', ['Shift', 'Esc']],
-  ['Copy the last reply', ['Ctrl', 'Shift', ';']], ['Delete this chat', ['Ctrl', 'Shift', 'Backspace']], ['Show shortcuts', ['?']]]
+  ['Copy the last reply', ['Ctrl', 'Shift', ';']], ['Delete this chat', ['Ctrl', 'Shift', 'Backspace']], ['Show shortcuts', ['?']], ['Commands (/plan, /goal, /compact…)', ['/']], ['Mention an app or the whole PC', ['@']], ['Improve the prompt', ['Ctrl', 'E']]]
 function shortcuts(root) {
   root.append(h('div', { className: 'shortcuts' }, ...SHORTCUTS.flatMap(([label, keys]) => [h('span', { textContent: label }), h('span', {}, ...keys.map(k => h('kbd', { textContent: k })))])),
     h('p', { className: 'muted', textContent: 'On a Mac, use ⌘ instead of Ctrl.' }))
@@ -695,7 +696,14 @@ function security(root) {
   const signedIn = Boolean(c.state.session)
   root.append(rows(
     line('Signed in as', c.state.account.email + (signedIn ? '' : ' (offline: not verified until you reconnect)')),
-    line('Sign-in method', 'Google or a one-time email code. OCADE never stores a password.'),
+    line('Sign-in method', 'Google, a one-time email code, or a password if you set one.'),
+    line('Password', 'Sign in with your email and a password. At least 10 characters; a long phrase is best.', button('Set password', async () => {
+      const pw = await c.ask({ title: 'Set a password', input: 'New password', type: 'password', ok: 'Save password' })
+      if (!pw) return
+      if (pw.length < 10) return c.say('Use at least 10 characters.')
+      const { error } = await c.sb.auth.updateUser({ password: pw })
+      c.say(error ? (error.code === 'reauthentication_needed' ? 'For safety, sign in again with an email code, then set the password.' : 'The password was not saved: ' + error.message) : 'Password saved. You can now sign in with it.')
+    }, 'btn small', { disabled: !signedIn || !c.online() })),
     line('Sign out on every device', 'Ends all your OCADE sessions, including other browsers.', button('Sign out everywhere', async () => {
       if (!(await c.ask({ title: 'Sign out everywhere?', text: 'You will need to sign in again on each device.', ok: 'Sign out everywhere', danger: true }))) return
       await c.sb.auth.signOut({ scope: 'global' }).catch(() => {})
