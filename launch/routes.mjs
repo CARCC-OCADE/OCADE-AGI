@@ -3,7 +3,7 @@
 const SUPABASE = 'https://sazhgaisyhkdbrooycdv.supabase.co'
 const ISOLATED = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' }
 const APP_CSP =
-  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://sazhgaisyhkdbrooycdv.supabase.co wss://sazhgaisyhkdbrooycdv.supabase.co; manifest-src 'self'; frame-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://sazhgaisyhkdbrooycdv.supabase.co wss://sazhgaisyhkdbrooycdv.supabase.co; manifest-src 'self'; frame-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
 // The canvas frame (app/canvas.js): loaded sandboxed without allow-same-origin, it renders the page the app
 // posts to it. Its own policy allows inline code but no network, so a page cannot send anything anywhere.
 const CANVAS_HTML = `<!doctype html><meta charset="utf-8"><script>addEventListener('message', e => {

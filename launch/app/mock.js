@@ -59,6 +59,7 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
         { type: 'ellipse', name: 'Sun', x: 340, y: 200, w: 400, h: 400, fill: { from: '#f59e0b', to: '#ef4444', angle: 90 } },
         { type: 'text', name: 'Title', x: 540, y: 820, text: 'Golden Hour', size: 120, weight: 800, fill: '#ffffff', align: 'center' },
         { type: 'bogus', x: 1 }] }) + '\n```' })
+      if (ask.startsWith('You are a professional video editor')) return json({ text: '[{"start":0.2,"end":1.0,"caption":"Hook"},{"start":1.5,"end":2.4,"caption":"Punchline"},{"start":5,"end":99}]' })
       if (ask.startsWith('Write 12 flashcards')) return json({ text: 'Q: What do plants make in photosynthesis?\nA: Glucose and oxygen [S1]\n\nQ: Where does it happen?\nA: In chloroplasts [S1]' })
       if (ask.startsWith('Question:')) return json({ text: 'Chloroplasts hold chlorophyll [S1].' })
       if (ask.startsWith('You are the Planner')) return json({ text: '1. Add a counter to app.js\n2. Show it in index.html' })

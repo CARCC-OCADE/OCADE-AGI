@@ -17,6 +17,7 @@ import { codePage } from './madee.js'
 import { studioPage } from './studio.js'
 import { businessPage } from './business.js'
 import { studyPage } from './study.js'
+import { createPage } from './create.js'
 import { COMMANDS as SLASH, parse as parseCommand, slashMenu } from './slash.js'
 import { LIMITS, base64, inspect } from './intake.js'
 import { onboard, startTour } from './onboard.js'
@@ -274,7 +275,7 @@ $('#code-form').onsubmit = async e => {
 }
 
 // Full-page workspaces beside the chats, each its own module.
-const STUDIOS = { code: codePage, studio: studioPage, business: businessPage, study: studyPage }
+const STUDIOS = { code: codePage, studio: studioPage, business: businessPage, study: studyPage, create: createPage }
 
 // ---------- routing: #/online/<id>, #/offline, #/control/<id>, #/settings/<section>, #/files … ----------
 function parse() {
