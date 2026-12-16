@@ -151,7 +151,7 @@ async function go(page, name) {
   await page.locator(`[data-nav=${name}]`).click()
   await expect(page).toHaveURL(new RegExp(`#/${name}`))
 }
-const VIEWS = ['online', 'offline', 'control', 'library', 'live', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings']
+const VIEWS = ['online', 'offline', 'control', 'library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings']
 const CHAT_VIEWS = ['online', 'offline', 'control']
 
 test('app signed in: every page and its edge cases', async ({ page, context }, info) => {

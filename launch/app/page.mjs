@@ -41,7 +41,6 @@ export const appHtml = (key, v) => `<!doctype html>
       <button type="button" data-action="search" data-icon="search">Search<kbd>Ctrl K</kbd></button>
       <h2 class="side-group">Workspace</h2>
       <a href="#/library" data-nav="library" data-icon="library">Library</a>
-      <a href="#/live" data-nav="live" data-icon="play">Live</a>
       <a href="#/recipes" data-nav="recipes" data-icon="spark">Recipes</a>
       <a href="#/files" data-nav="files" data-icon="files">Files</a>
       <a href="#/projects" data-nav="projects" data-icon="folder">Projects</a>
@@ -104,6 +103,7 @@ export const appHtml = (key, v) => `<!doctype html>
             <label class="sr" for="device">Device</label><select id="device" class="device-select" hidden></select>
             <span id="status" class="status" role="status"></span>
             <button id="mic" class="icon-btn" type="button" aria-label="Voice input" title="Voice input" data-icon="mic"></button>
+            <button id="talk" class="icon-btn" type="button" aria-label="Voice conversation" aria-pressed="false" title="Talk with OCADE hands-free" data-icon="speaker"></button>
             <button id="send" class="send" type="submit" aria-label="Send message" title="Send (Enter)" data-icon="send"></button>
           </div>
         </form>
@@ -143,5 +143,6 @@ export const appHtml = (key, v) => `<!doctype html>
     <p id="pair-code" class="code"></p><div class="row end"><button type="button" class="btn" data-action="copy-pair">Copy</button></div></section>
   <div class="row between"><button type="button" class="link-btn" data-action="pair-code">Use a pairing code</button><button class="btn">Close</button></div>
 </form></dialog>
+<div id="agents" aria-live="polite"></div>
 <div id="notice" class="toast" role="status" aria-live="polite"></div>
 </body></html>`

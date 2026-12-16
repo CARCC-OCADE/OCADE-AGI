@@ -33,13 +33,12 @@ export function swarmLanes(t) {
   }))]
 }
 
-/** Where an agent's cursor goes for its n-th step: a spread-out, repeatable spot in the stage (percent). */
-export function spot(role, n) {
-  let h = 2166136261
-  for (const c of `${role}:${n}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
-  // One row per agent (six rows, reused every sixth agent), so labels rarely overlap; x leaves room for the label.
-  const row = ORDER.indexOf(role) % 6
-  return { x: 4 + ((h >>> 0) % 58), y: 6 + row * 14 + ((h >>> 8) % 4) }
+/** Where an agent's cursor goes (percent of the stage). A step on a cell ("Filling C4") lands on that cell of
+ * the stage's sheet grid; other steps keep the agent in its own lane, so cursors never wander at random. */
+export function spot(role, text = '') {
+  const cell = /\b([A-Z])([1-9]\d?)\b/.exec(text)
+  if (cell) return { x: 6 + (cell[1].charCodeAt(0) - 65) * 11 + 4, y: 8 + Math.min(Number(cell[2]) - 1, 9) * 8.6 + 3 }
+  return { x: 74, y: 8 + (ORDER.indexOf(role) % 7) * 12.5 }
 }
 
 // Stages and their cursors' last positions outlive re-renders, so each new step glides from where the
@@ -73,9 +72,20 @@ export function swarmStage(t) {
   let s = stages.get(t.id)
   if (!s) {
     const field = node('div', { className: 'stage-field' })
+    // A sheet grid (A to F, rows 1 to 10) where cell work lands, and a lane on the right for other work.
+    for (let c = 0; c < 6; c++) {
+      const head = node('span', { className: 'grid-col', textContent: String.fromCharCode(65 + c) })
+      head.style.left = 6 + c * 11 + '%'
+      field.append(head)
+    }
+    for (let r = 0; r < 10; r++) {
+      const head = node('span', { className: 'grid-row', textContent: String(r + 1) })
+      head.style.top = 8 + r * 8.6 + '%'
+      field.append(head)
+    }
     const stage = node('div', { className: 'swarm-stage', role: 'img', ariaLabel: 'Swarm agents at work' },
       node('div', { className: 'stage-bar' }, node('i'), node('i'), node('i')), field)
-    s = { stage, field, cursors: new Map(), seen: new Map() }
+    s = { stage, field, cursors: new Map(), seen: new Map(), at: new Map() }
     stages.set(t.id, s)
   }
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -87,9 +97,10 @@ export function swarmStage(t) {
       s.field.append(c)
     }
     if (s.seen.get(role) === step.count) continue
-    const from = s.seen.has(role) ? spot(role, s.seen.get(role)) : spot(role, step.count)
-    const to = spot(role, step.count)
+    const from = s.at.get(role) || spot(role, step.text)
+    const to = spot(role, step.text)
     s.seen.set(role, step.count)
+    s.at.set(role, to)
     c.style.left = to.x + '%'
     c.style.top = to.y + '%'
     c.classList.toggle('fail', !step.ok)
@@ -108,4 +119,20 @@ export function swarmStage(t) {
 /** Forget a finished task's stage. */
 export function dropStage(id) {
   stages.delete(id)
+}
+
+/** How far a task has come: agents at work, and parts done out of the Supervisor's split (total 0: not split). */
+export function progress(t) {
+  let total = 0
+  const done = new Set()
+  const roles = new Set()
+  for (const s of t?.log || []) {
+    const [role, ...rest] = String(s.note || '').split(' · ')
+    if (!rest.length || !SWARM[role]) continue
+    roles.add(role)
+    const split = /^Split into (\d+) parts/.exec(rest.join(' · '))
+    if (role === 'Supervisor' && split) total = Number(split[1])
+    if (role.startsWith('Worker') && rest.join(' · ') === 'Done') done.add(role)
+  }
+  return { agents: Math.max(roles.size, 1), done: done.size, total }
 }

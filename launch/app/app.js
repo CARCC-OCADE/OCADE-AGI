@@ -7,7 +7,7 @@ import { icon } from './icons.js'
 import { render as markdown } from './markdown.js'
 import { accountStore, autoTitle, files, prefs, setPref } from './store.js'
 import { renderPage, SECTIONS } from './pages.js'
-import { dropStage, swarmLanes, swarmStage } from './swarm.js'
+import { SWARM, dropStage, progress, swarmLanes, swarmStage, swarmSteps } from './swarm.js'
 import { openCanvas } from './canvas.js'
 import { addRecipe } from './recipes.js'
 
@@ -34,7 +34,7 @@ const device = detectDevice()
 const state = { session: null, account: null, store: null, route: { view: 'online' }, conv: null, devices: [], tasks: new Map(),
   busy: new Map(), attachments: [], installing: null, offlineReady: false, staff: false, usage: null }
 export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, download, setupOffline, removeOffline,
-  pair, loadDevices, signOut, applyPrefs, openConversation, newChat, useRecipe, cancelTask, saveRecipe, MODES, LIMIT, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
+  pair, loadDevices, signOut, applyPrefs, openConversation, newChat, useRecipe, cancelTask, MODES, LIMIT, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
   deviceOnline: d => Boolean(d.last_seen && Date.now() - new Date(d.last_seen) < 20000), online: () => navigator.onLine, offline, device }
 
 document.body.dataset.device = device
@@ -251,7 +251,7 @@ function route() {
   const r = (state.route = parse())
   const chat = r.view in MODES
   if (r.view === 'connect' && r.id) return approveConnect(r.id)
-  if (!chat && !['library', 'live', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project'].includes(r.view)) return go('#/online')
+  if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project'].includes(r.view)) return go('#/online')
   document.body.dataset.view = r.view
   const nav = r.view === 'project' ? 'projects' : r.view
   for (const a of $$('[data-nav]')) a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
@@ -710,6 +710,7 @@ async function reply(conv, cont) {
     updateComposer()
     renderHistory()
     scrollToEnd()
+    if (state.talk && m.text && m.state !== 'error') speakThenListen(m.text)
   }
 }
 function stop() {
@@ -776,7 +777,62 @@ function taskCard(conv, m) {
   if (result) box.append(el('div', { className: 'body' }, markdown(result, (code, b) => copy(code, b))))
   if (['failed', 'cancelled'].includes(status) && conv.messages.at(-1) === m)
     box.append(el('div', { className: 'task-controls' }, el('button', { type: 'button', className: 'link-btn', onclick: () => retryTask(conv, m), disabled: !navigator.onLine }, 'Try again')))
+  if (status === 'done' && t?.goal)
+    box.append(el('div', { className: 'task-controls' }, el('button', { type: 'button', className: 'link-btn', onclick: () => saveRecipe(t.goal) }, 'Save as recipe')))
   return box
+}
+/** The agents bar: while any task runs, a small panel on every page says how many agents are working and how
+ * far each task has come, so the person can do something else meanwhile. Minimised, it is one pill. */
+let barDrawn = ''
+function renderAgentsBar() {
+  const host = $('#agents')
+  const running = [...state.tasks.values()].filter(t => ['queued', 'running'].includes(t.status))
+  // Redrawn only when something it shows changed, so a button the person is about to press never moves.
+  const drawn = JSON.stringify([prefs().agentsBarMin, running.map(t => [t.id, t.status, t.log?.length])])
+  if (drawn === barDrawn) return
+  barDrawn = drawn
+  if (!state.account || !running.length) return host.replaceChildren()
+  const agents = running.reduce((n, t) => n + progress(t).agents, 0)
+  const title = `${agents} ${agents === 1 ? 'agent' : 'agents'} working`
+  if (prefs().agentsBarMin) {
+    const pill = el('button', { type: 'button', className: 'agents-pill', ariaExpanded: 'false', title: 'Show the agents bar',
+      onclick: () => { setPref('agentsBarMin', false); renderAgentsBar(); $('.agents-bar button')?.focus() } }, el('span', { className: 'agents-pulse', ariaHidden: 'true' }), title)
+    return host.replaceChildren(pill)
+  }
+  const open = t => {
+    const conv = state.store.list('control').find(c => c.messages.some(m => m.taskId === t.id))
+    go(conv ? `#/control/${conv.id}` : '#/control')
+  }
+  const task = t => {
+    const p = progress(t)
+    const meter = el('div', { className: 'agents-meter' + (p.total ? '' : ' busy'), role: 'progressbar', ariaLabel: 'Progress' }, el('i'))
+    if (p.total) {
+      meter.firstChild.style.width = Math.round((p.done / p.total) * 100) + '%'
+      for (const [k, v] of [['aria-valuemin', 0], ['aria-valuemax', p.total], ['aria-valuenow', p.done]]) meter.setAttribute(k, String(v))
+    }
+    const dots = el('div', { className: 'agents-dots', ariaHidden: 'true' }, ...swarmSteps(t).map(([role]) => {
+      const dot = el('span', { title: role })
+      dot.style.background = SWARM[role]
+      return dot
+    }))
+    const last = t.log?.at(-1)?.note || (t.status === 'queued' ? 'Waiting for the device' : 'Starting')
+    return el('div', { className: 'agents-task' },
+      el('p', {}, el('strong', { textContent: t.goal.slice(0, 80) })),
+      meter,
+      el('small', { textContent: p.total ? `${p.done} of ${p.total} parts done · ${last}` : last }),
+      dots,
+      el('div', { className: 'row' },
+        el('button', { type: 'button', className: 'btn small', textContent: 'Open task', onclick: () => open(t) }),
+        // Error prevention (law 35): stopping is confirmed; the agents halt where they are.
+        el('button', { type: 'button', className: 'btn small', textContent: 'Stop task', onclick: async () => {
+          if (await ask({ title: 'Stop this task?', text: 'Every agent on it stops where it is. Finished parts stay done.', ok: 'Stop task', danger: true })) cancelTask(t)
+        } })))
+  }
+  const bar = el('section', { className: 'agents-bar', ariaLabel: 'Agents at work' },
+    el('header', {}, el('span', { className: 'agents-pulse', ariaHidden: 'true' }), el('strong', { textContent: title }),
+      iconButton('down', 'Minimise the agents bar', () => { setPref('agentsBarMin', true); renderAgentsBar(); $('.agents-pill').focus() })),
+    ...running.slice(0, 3).map(task))
+  host.replaceChildren(bar)
 }
 /** The shimmering one-line status: the text sweeps like a watermark and fades when it changes. */
 export function liveLine(text) {
@@ -825,8 +881,8 @@ async function loadTasks() {
     changed = true
     if (old && ['queued', 'running'].includes(old.status) && !['queued', 'running'].includes(t.status)) taskFinished(t)
   }
+  renderAgentsBar()
   if (!changed) return
-  if (state.route?.view === 'live') route() // the Live tab redraws as agents report
   for (const conv of state.store.list('control'))
     for (const m of conv.messages) {
       const t = m.taskId && state.tasks.get(m.taskId)
@@ -994,6 +1050,7 @@ function updateComposer() {
     : netless ? 'Offline: connect to send'
       : mode === 'online' && used != null && used >= LIMIT * 0.8 ? `${Math.max(0, LIMIT - used)} messages left today` : ''
   $('#mic').hidden = !Recognition || mode === 'offline'
+  $('#talk').hidden = !Recognition || !('speechSynthesis' in globalThis) || mode !== 'online'
   $('#model').hidden = mode !== 'online'
   $('#team').hidden = mode !== 'control'
   const web = $('#web')
@@ -1132,6 +1189,55 @@ $('#mic').onclick = () => {
   rec.start()
 }
 
+// Voice conversation (as ChatGPT's voice mode and Grok's voice): OCADE listens, answers aloud, then listens
+// again, hands-free, until the person presses the button again or says nothing.
+function listenOnce() {
+  if (!state.talk) return
+  const rec = (listening = new Recognition())
+  rec.lang = navigator.language
+  let heard = ''
+  rec.onresult = e => { heard = [...e.results].map(r => r[0].transcript).join('').trim() }
+  rec.onerror = e => {
+    if (e.error === 'not-allowed') say('Allow microphone access to talk with OCADE.')
+    stopTalk()
+  }
+  rec.onend = () => {
+    listening = null
+    if (!state.talk) return
+    if (!heard) return stopTalk('Voice conversation ended.')
+    setTalkStatus('Thinking…')
+    send(heard)
+  }
+  setTalkStatus('Listening…')
+  rec.start()
+}
+function speakThenListen(text) {
+  const u = new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, ''))
+  u.lang = document.documentElement.lang
+  u.onend = u.onerror = () => listenOnce()
+  setTalkStatus('Speaking…')
+  speechSynthesis.speak(u)
+}
+function setTalkStatus(text) {
+  $('#talk').title = text
+  $('#status').textContent = text
+}
+function stopTalk(message) {
+  state.talk = false
+  listening?.abort()
+  speechSynthesis.cancel()
+  $('#talk').setAttribute('aria-pressed', 'false')
+  $('#status').textContent = ''
+  if (message) say(message)
+}
+$('#talk').onclick = () => {
+  if (state.talk) return stopTalk('Voice conversation ended.')
+  if (!navigator.onLine) return say('Voice conversation needs the internet in this browser.')
+  state.talk = true
+  $('#talk').setAttribute('aria-pressed', 'true')
+  listenOnce()
+}
+
 // Keep the newest message in view unless the reader scrolled up.
 const scroller = $('#scroller')
 // The top bar frosts once any view has scrolled, so content reads as passing under glass.
@@ -1225,7 +1331,7 @@ function openPalette() {
 }
 const COMMANDS = () => [
   ['New online chat', () => newChat('online'), 'chat'], ['New offline chat', () => newChat('offline'), 'offline'], ['New OCADE Control task', () => newChat('control'), 'control'],
-  ['Library', () => go('#/library'), 'library'], ['Live', () => go('#/live'), 'play'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/memory'), 'memory'],
+  ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/memory'), 'memory'],
   ['Connected devices', () => go('#/devices'), 'devices'], ['Pair a device', pair, 'devices'], ['Apps and websites', () => go('#/apps'), 'apps'],
   ['Toggle sidebar', () => toggleSidebar(), 'sidebar'],
   ...SECTIONS.map(s => ['Settings: ' + s.title, () => go('#/settings/' + s.id), 'settings'])

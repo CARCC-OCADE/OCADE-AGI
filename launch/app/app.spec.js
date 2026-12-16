@@ -140,7 +140,7 @@ test('a Swarm task shows one coloured lane per agent', async ({ page }) => {
   await expect(lanes.nth(3)).toHaveClass('fail')
 })
 
-test('each Swarm agent has its own coloured cursor that glides to its next step', async ({ page }) => {
+test('each Swarm agent has its own coloured cursor that glides to the cell it works on', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/control')
   await page.getByRole('button', { name: 'Swarm' }).click()
@@ -153,9 +153,10 @@ test('each Swarm agent has its own coloured cursor that glides to its next step'
   await expect(worker).toContainText('Worker 1 · Writing notes.txt')
   await expect(cursors.filter({ hasText: 'Worker 2' })).toHaveClass(/fail/)
   const before = await worker.evaluate(n => n.style.left + n.style.top)
-  backend.tasks[0].log.push({ action: 'browser', note: 'Worker 1 · Browsing in the background', ok: true })
-  await expect(worker).toContainText('Worker 1 · Browsing in the background')
+  backend.tasks[0].log.push({ action: 'office', note: 'Worker 1 · Filling B3 in staff', ok: true })
+  await expect(worker).toContainText('Worker 1 · Filling B3 in staff')
   expect(await worker.evaluate(n => n.style.left + n.style.top)).not.toBe(before)
+  expect(await worker.evaluate(n => [n.style.left, n.style.top])).toEqual(['21%', '28.2%']) // column B, row 3
   // The move is an eased glide, not a jump, and a ring ripples where the cursor lands.
   const running = await worker.evaluate(n => n.getAnimations().map(a => a.effect.getTiming().easing))
   expect(running).toContain('cubic-bezier(0.22, 1, 0.36, 1)')
@@ -227,31 +228,6 @@ test('web search answers cite their sources', async ({ page }) => {
   expect(backend.calls.chat.at(-1).search).toBe(true)
 })
 
-test('Live shows every agent at work, then what finished, with one-tap actions', async ({ page }) => {
-  const backend = await mockBackend(page)
-  await open(page, '#/control')
-  await page.getByRole('button', { name: 'Swarm' }).click()
-  await page.fill('#prompt', 'Edit the launch video')
-  await page.keyboard.press('Enter')
-  await expect(page.locator('#messages .task')).toBeVisible()
-  await page.evaluate(() => { location.hash = '#/live' })
-  await expect(page.locator('#view-title')).toHaveText('Live')
-  await expect(page.locator('.live-stat').first()).toContainText('1')
-  const card = page.locator('.live-task')
-  await expect(card).toContainText('Edit the launch video')
-  await expect(card.locator('.agent-cursor')).toHaveCount(4)
-  // Agents report; Live redraws on its own.
-  backend.tasks[0].log.push({ action: 'plan', note: 'Monitor · Checking', ok: true })
-  await expect(card.locator('.agent-cursor')).toHaveCount(5)
-  backend.tasks[0].status = 'done'
-  backend.tasks[0].result = 'Video edited.'
-  await expect(page.locator('.live-recent li')).toContainText('Video edited.')
-  await expect(page.locator('.live-idle')).toBeVisible()
-  await page.locator('.live-recent').getByRole('button', { name: 'Save as recipe' }).click()
-  await page.goto('/app#/recipes')
-  await expect(page.locator('.recipe').filter({ hasText: 'Edit the launch video' }).first()).toBeVisible()
-})
-
 test('after Connect a device hands off to the Companion, Escape closes it and links still work', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/devices')
@@ -276,6 +252,66 @@ test('on a phone, tapping the page you are on closes the menu', async ({ page },
   await page.getByRole('button', { name: 'Open sidebar' }).click()
   await page.locator('[data-nav=library]').click()
   await expect(page).toHaveURL(/#\/library/)
+})
+
+test('while agents work, a bar on every page shows how many and how far, and it minimises', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/control')
+  await page.getByRole('button', { name: 'Swarm' }).click()
+  await page.fill('#prompt', 'Fill the staff sheet: names, phones, salaries')
+  await page.keyboard.press('Enter')
+  const bar = page.getByRole('region', { name: 'Agents at work' })
+  await expect(bar).toContainText('4 agents working')
+  await expect(bar).toContainText('0 of 2 parts done')
+  backend.tasks[0].log.push({ action: 'plan', note: 'Worker 1 · Done', ok: true },
+    { action: 'office', note: 'Worker 3 · Filling C4 in staff', ok: true })
+  await expect(bar).toContainText('1 of 2 parts done')
+  await expect(bar.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
+  // The person keeps working elsewhere: the bar follows them.
+  await page.evaluate(() => { location.hash = '#/library' })
+  await expect(bar).toBeVisible()
+  await bar.getByRole('button', { name: 'Minimise the agents bar' }).click()
+  const pill = page.getByRole('button', { name: /agents working/ })
+  await expect(pill).toBeVisible()
+  await pill.click()
+  await expect(bar).toBeVisible()
+  await bar.getByRole('button', { name: 'Open task' }).click()
+  await expect(page).toHaveURL(/#\/control\//)
+  // The stage puts a cell step on that cell of its sheet: column C, row 4.
+  const cursor = page.locator('.swarm-stage .agent-cursor').filter({ hasText: 'Worker 3' })
+  await expect(cursor).toHaveCSS('left', /px$/)
+  const left = await cursor.evaluate(n => n.style.left)
+  expect(left).toBe('32%')
+  backend.tasks[0].status = 'done'
+  await expect(bar).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Save as recipe' })).toBeVisible()
+})
+
+test('voice conversation listens, answers aloud and listens again, hands-free', async ({ page }) => {
+  // The browser's speech services, stood in for: the first turn hears a question, the second hears nothing.
+  await page.addInitScript(() => {
+    let turn = 0
+    window.__spoken = []
+    window.SpeechRecognition = window.webkitSpeechRecognition = class {
+      start() {
+        const heard = turn++ === 0 ? 'Show me some formatting please' : ''
+        setTimeout(() => { if (heard) this.onresult({ results: [[{ transcript: heard }]] }); this.onend() }, 50)
+      }
+      abort() {}
+      stop() {}
+    }
+    window.speechSynthesis.speak = u => { window.__spoken.push(u.text); setTimeout(() => u.onend(), 20) }
+  })
+  const backend = await mockBackend(page)
+  await open(page, '#/online')
+  const talk = page.getByRole('button', { name: 'Voice conversation' })
+  await talk.click()
+  await expect(page.locator('#messages .msg.user')).toContainText('Show me some formatting please')
+  await expect(page.locator('#messages .msg.assistant .body table')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.__spoken.length)).toBe(1)
+  await expect(page.locator('#notice')).toContainText('Voice conversation ended.')
+  await expect(talk).toHaveAttribute('aria-pressed', 'false')
+  expect(backend.calls.chat).toHaveLength(1)
 })
 
 test('appearance settings apply at once and persist', async ({ page }) => {

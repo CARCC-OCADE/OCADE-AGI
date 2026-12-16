@@ -148,6 +148,11 @@ PHRASES = {
 
 def describe(name: str, args: dict) -> str:
     """The one-line, present-tense status the website shows while a step runs."""
+    if name == "office":  # "Filling C4 in staff.xlsx": the web view puts this agent's cursor on that cell
+        from .cursors import doing
+
+        text = doing(name, args)
+        return (text[:1].upper() + text[1:] + f" in {args.get('path', '')}")[:60]
     values = {k: ("+".join(map(str, v)) if isinstance(v, list) else str(v))[:60] for k, v in args.items()}
     try:
         return PHRASES[name].format_map(values)

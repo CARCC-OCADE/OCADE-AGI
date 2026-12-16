@@ -32,7 +32,7 @@ def test_parts_run_then_advisor_and_monitor(monkeypatch):
     assert reports[0]["entry"]["note"] == "Supervisor · Split into 2 parts"
     assert reports[1]["entry"]["note"] == "Advisor · No conflicts"
     notes = [r["entry"]["note"] for r in reports]
-    assert "Worker 1 · Done" in notes and "Advisor · Checked Worker 1 (1 of 2 done)" in notes
+    assert "Worker 1 · Done" in notes and any(n.startswith("Advisor · Checked Worker 1 (") for n in notes)
     assert "Advisor · Taking over Worker 2's part" in notes  # while it works, the others are not waited on
 
 
@@ -80,12 +80,12 @@ def test_unchanged_screenshot_is_reported_to_the_planner(monkeypatch):
 
 
 def test_parts_that_share_a_resource_never_overlap(monkeypatch):
-    """Ten workers run at once, but the two that both edit budget.xlsx take turns on it."""
+    """Ten workers run at once, but the two that both edit budget.docx take turns on it."""
     import time
 
     active, peak, overlap = set(), [0], []
     guard = threading.Lock()
-    parts = [{"goal": f"part {i}", "screen": False, "uses": ["Budget.xlsx"] if i < 2 else [f"file{i}"]} for i in range(10)]
+    parts = [{"goal": f"part {i}", "screen": False, "uses": ["Budget.docx"] if i < 2 else [f"file{i}"]} for i in range(10)]
 
     def fake_call(route, body, token=""):
         return {"parts": parts} if route == "plan" else {}
@@ -106,6 +106,13 @@ def test_parts_that_share_a_resource_never_overlap(monkeypatch):
     assert team.run_team("tok", {"id": "t", "goal": "g"})[0] == "done"
     assert overlap == []
     assert peak[0] >= 8  # the other workers ran in parallel
+
+
+def test_parts_filling_one_workbook_run_together():
+    """Names, phones and salaries for one sheet are three parts at once, not one after another."""
+    parts = [{"goal": g, "uses": ["Staff.xlsx", "LibreOffice", "notes.txt"]} for g in ("names", "phones", "salaries")]
+    assert team.shared(parts) == {"notes.txt": [1, 2, 3]}
+    assert team.shared([{"goal": g, "uses": ["Staff.xlsx"]} for g in ("names", "phones")]) == {}
 
 
 def test_advisor_review_names_shared_resources():

@@ -28,8 +28,15 @@ COLOURS = LEADS | {f"Worker {i + 1}": colour for i, colour in enumerate(WORKER_C
 MAX_PARTS = len(WORKER_COLOURS)
 
 
+# Workbooks are shared, not taken in turns: every office write locks the file for a few milliseconds and merges,
+# so parts filling different columns of one sheet run at the same time.
+SHARED = (".xlsx", ".xlsm", ".xls", ".ods")
+SHARED_APPS = {"excel", "microsoft excel", "libreoffice", "libreoffice calc", "calc"}
+
+
 def _key(name) -> str:
-    return str(name).strip().lower()
+    key = str(name).strip().lower()
+    return "" if key.endswith(SHARED) or key in SHARED_APPS else key
 
 
 class Locks:

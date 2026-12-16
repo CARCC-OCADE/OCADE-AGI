@@ -533,7 +533,7 @@ input:focus, textarea:focus, .composer:focus-within { box-shadow: 0 0 0 3px colo
   background: color-mix(in srgb, var(--ink) 3%, transparent); }
 .stage-bar { display: flex; gap: 5px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
 .stage-bar i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 18%, transparent); }
-.stage-field { position: relative; height: 176px;
+.stage-field { position: relative; height: 232px;
   background-image: linear-gradient(color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px),
     linear-gradient(90deg, color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px);
   background-size: 24px 24px; }
@@ -575,32 +575,47 @@ body.with-canvas .main { margin-right: min(46vw, 720px); }
 .sources a { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 .sources a:hover { color: var(--ink); }
 
-/* Live: every agent on every device at once. */
-.live-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 4px 0 16px; }
-.live-stat { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 2px; }
-.live-stat strong { font-size: 1.5rem; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.live-stat span { color: var(--muted); font-size: .82rem; }
-.live-devices { list-style: none; padding: 0; margin: 0 0 18px; display: flex; flex-wrap: wrap; gap: 8px; }
-.live-devices li { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: .85rem; color: var(--muted); }
-.live-devices strong { color: var(--ink); font-weight: 500; }
-.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--silver); }
-.live-devices li.on .live-dot { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent); }
-.live-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; margin-bottom: 18px; }
-.live-task { border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 6px; }
-.live-task header { display: grid; gap: 2px; }
-.live-task header small, .live-recent small { color: var(--muted); }
-.live-idle { border: 1px dashed var(--line-2); border-radius: 16px; padding: 22px; text-align: center; display: grid; gap: 10px; justify-items: center; margin-bottom: 18px; }
-.live-recent { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-.live-recent li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
-.live-recent .grow { display: grid; min-width: 0; }
-.live-recent strong, .live-recent small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.live-badge { font-size: .72rem; padding: 2px 8px; border-radius: 999px; background: var(--active); white-space: nowrap; }
-.live-recent li.done .live-badge { color: var(--ok); }
-.live-recent li.failed .live-badge { color: var(--bad); }
-@media (max-width: 640px) { .live-recent li { flex-wrap: wrap; } .live-recent .grow { flex-basis: 100%; } }
 
 /* Short screens (phones, small laptops): the menu and the chat list share one scroll, so the chats are
    never squeezed to nothing beneath a long menu. */
 .sidebar { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .history { min-height: min(260px, 40vh); }
 #open-companion[aria-disabled=true] { opacity: .5; pointer-events: none; }
+
+/* The stage's sheet: columns A to F and rows 1 to 10, matching where each agent's cell work lands. */
+.stage-field { background-image: linear-gradient(90deg, transparent 6%, color-mix(in srgb, var(--ink) 4%, transparent) 6%, color-mix(in srgb, var(--ink) 4%, transparent) 72%, transparent 72%); }
+.grid-col, .grid-row { position: absolute; font-size: .62rem; color: var(--silver); pointer-events: none; font-variant-numeric: tabular-nums; }
+.grid-col { top: 1.5%; width: 11%; text-align: center; }
+.grid-row { left: 1.5%; height: 8.6%; display: grid; align-items: center; }
+
+/* Agents bar: how many agents are working and how far they are, on every page, minimisable. */
+.agents-bar { position: fixed; z-index: 30; right: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); display: grid; gap: 10px;
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 10px 30px rgb(0 0 0 / .12); animation: bar-in .24s cubic-bezier(.22, 1, .36, 1); }
+@keyframes bar-in { from { transform: translateY(8px); opacity: 0; } }
+.agents-bar header { display: flex; align-items: center; gap: 8px; }
+.agents-bar header strong { font-weight: 600; font-size: .92rem; margin-right: auto; }
+.agents-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent); animation: pulse 1.6s infinite; }
+@keyframes pulse { 70% { box-shadow: 0 0 0 8px transparent; } }
+.agents-task { display: grid; gap: 6px; }
+.agents-task p { margin: 0; font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agents-task small { color: var(--muted); font-size: .78rem; }
+.agents-meter { height: 6px; border-radius: 999px; background: var(--active); overflow: hidden; }
+.agents-meter i { display: block; height: 100%; border-radius: inherit; background: var(--ink); transition: width .4s cubic-bezier(.22, 1, .36, 1); }
+.agents-meter.busy i { width: 35% !important; animation: busy 1.4s ease-in-out infinite; }
+@keyframes busy { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.agents-dots { display: flex; gap: 4px; }
+.agents-dots span { width: 8px; height: 8px; border-radius: 50%; }
+.agents-task .row { gap: 6px; }
+.agents-pill { position: fixed; z-index: 30; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 8px; min-height: 44px;
+  padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(14px); box-shadow: 0 6px 20px rgb(0 0 0 / .1); color: var(--ink); font: 500 .88rem var(--font); cursor: pointer; }
+body[data-view=online] .agents-bar, body[data-view=online] .agents-pill, body[data-view=control] .agents-bar, body[data-view=control] .agents-pill,
+body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bottom: 132px; }
+@media (prefers-reduced-motion: reduce) { .agents-bar, .agents-pulse, .agents-meter.busy i { animation: none; } }
+
+/* Fitts (law 7): touch targets are 44 px in the agents bar, canvas and composer toggles. */
+@media (pointer: coarse) {
+  .agents-bar .btn, .agents-bar .icon-btn, .canvas-tabs button, .canvas-bar .link-btn, .canvas-close, .temp-pick { min-height: 44px; min-width: 44px; }
+}
+.canvas-close, .agents-bar .icon-btn { min-width: 40px; min-height: 40px; }
