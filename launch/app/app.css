@@ -603,3 +603,4 @@ body.with-canvas .main { margin-right: min(46vw, 720px); }
    never squeezed to nothing beneath a long menu. */
 .sidebar { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .history { min-height: min(260px, 40vh); }
+#open-companion[aria-disabled=true] { opacity: .5; pointer-events: none; }

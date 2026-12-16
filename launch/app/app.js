@@ -850,24 +850,21 @@ async function pair() {
   const known = new Set(state.devices.map(x => x.id))
   const phase = name => { d.dataset.phase = name }
   phase('opening')
+  $('#open-companion').setAttribute('aria-disabled', 'true')
+  $('#open-companion').href = '#'
   d.showModal()
   const wait = connectWatcher(known, d)
   // Without a claim (server unreachable) the install and pairing-code paths still work.
   const claim = await api('link-offer', {}).then(r => r.claim, () => null)
-  if (claim) openCompanion('ocade://connect?c=' + encodeURIComponent(claim))
-  else phase('install')
-  // The browser gives no signal when no app handles ocade://; if no device appears shortly, offer the install.
-  setTimeout(() => d.open && d.dataset.phase === 'opening' && phase('install'), 3500)
+  // The hand-off is a link the person presses, never automatic: a scripted ocade:// navigation that no app
+  // answers leaves Chrome waiting on it, and every later link in the page then stops working.
+  const link = $('#open-companion')
+  if (claim) {
+    link.href = 'ocade://connect?c=' + encodeURIComponent(claim)
+    link.removeAttribute('aria-disabled')
+  } else phase('install')
   const dev = await wait
   if (dev) say(`${dev.name} is connected. It waits in the tray for your tasks.`)
-}
-/** Hands a link to the installed Companion. Setting location.href to ocade:// leaves Chrome with a pending
- * navigation when no app answers it, and every later in-app link then stops working; a throwaway hidden
- * frame asks the browser the same question without touching this page's own navigation. */
-function openCompanion(link) {
-  const frame = el('iframe', { src: link, hidden: true, title: 'Open OCADE Companion' })
-  document.body.append(frame)
-  setTimeout(() => frame.remove(), 3000)
 }
 function connectWatcher(known, d) {
   return new Promise(resolve => {
@@ -907,6 +904,11 @@ const DOWNLOADS = { windows: '/download/windows', mac: '/download/macos', androi
 function osKey() {
   const p = (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent).toLowerCase()
   return /android/.test(navigator.userAgent.toLowerCase()) ? 'android' : /mac/.test(p) ? 'mac' : /win/.test(p) ? 'windows' : 'linux'
+}
+$('[data-action=need-companion]').onclick = () => { $('#connect-dialog').dataset.phase = 'install' }
+$('#open-companion').onclick = e => {
+  if (e.currentTarget.getAttribute('aria-disabled') === 'true') return e.preventDefault()
+  $('#connect-dialog').dataset.phase = 'waiting'
 }
 $('[data-action=get-companion]').onclick = () => {
   const href = DOWNLOADS[osKey()]

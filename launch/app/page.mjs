@@ -133,7 +133,8 @@ export const appHtml = (key, v) => `<!doctype html>
 </form></dialog>
 <dialog id="connect-dialog" class="dialog connect" data-phase="opening"><form method="dialog">
   <div class="connect-orb" aria-hidden="true"><i></i><i></i><i></i></div>
-  <section data-when="opening"><h2>Connecting</h2><p class="muted">Opening OCADE Companion on this computer…</p></section>
+  <section data-when="opening"><h2>Connect this computer</h2><p class="muted">If OCADE Companion is on this computer, open it: it connects to your account by itself.</p>
+    <div class="row end"><button type="button" class="link-btn" data-action="need-companion">I don't have it yet</button><a id="open-companion" class="btn primary" href="#" aria-disabled="true">Open OCADE Companion</a></div></section>
   <section data-when="install"><h2>Add OCADE to this computer</h2>
     <p class="muted">Get the Companion once. It settles in the tray and connects to your account by itself. No code, nothing to type.</p>
     <div class="row end"><button type="button" class="btn primary" data-action="get-companion">Get OCADE Companion</button></div></section>

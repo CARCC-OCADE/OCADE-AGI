@@ -35,9 +35,6 @@ async function watch(page, label) {
     await cdp.send('Audits.enable')
     cdp.on('Audits.issueAdded', ({ issue }) => {
       if (JSON.stringify(issue.details).includes('chrome-error://')) return // the browser's own offline error page
-      // Connect a device hands off to the installed Companion through ocade://connect, by design; Chrome files
-      // that protocol hand-off as a bounce to a site named "connect".
-      if (issue.code === 'BounceTrackingIssue' && JSON.stringify(issue.details.bounceTrackingIssueDetails?.trackingSites) === '["connect"]') return
       if (issue.code === 'GenericIssue' && JSON.stringify(issue.details).includes('FormLabelForNameError')) return note(where(), 'form field without a label')
       note(where(), 'DevTools issue: ' + issue.code + ' ' + JSON.stringify(issue.details).slice(0, 300))
     })
@@ -225,8 +222,7 @@ test('app signed in: every page and its edge cases', async ({ page, context }, i
   await page.locator('#page').getByRole('button', { name: 'Connect a device' }).click()
   await page.locator('#connect-dialog').getByRole('button', { name: 'Use a pairing code' }).click()
   await expect(page.locator('#pair-code')).toHaveText(/^\s*\w{6,}\s*$/, { timeout: 15000 }).catch(() => note('pairing', 'no pairing code shown'))
-  // The ocade:// hand-off opens the browser's own "Open the app?" prompt, and the first Escape closes that.
-  for (let i = 0; i < 2 && (await page.locator('#connect-dialog').isVisible()); i++) await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
   if (await page.locator('#connect-dialog').isVisible()) note('pairing', 'pairing dialog does not close with Escape')
   // OCADE Control needs a device before it can send.
   await page.waitForTimeout(5000) // the device list refreshes every 4 s

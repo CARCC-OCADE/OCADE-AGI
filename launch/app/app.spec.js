@@ -257,7 +257,9 @@ test('after Connect a device hands off to the Companion, Escape closes it and li
   await open(page, '#/devices')
   await page.locator('#page').getByRole('button', { name: 'Connect a device' }).click()
   await expect(page.locator('#connect-dialog')).toBeVisible()
-  await page.waitForTimeout(800) // the ocade:// hand-off has happened
+  await expect(page.getByRole('link', { name: 'Open OCADE Companion' })).toHaveAttribute('href', /^ocade:/)
+  await page.locator('#connect-dialog').getByRole('button', { name: 'Use a pairing code' }).click()
+  await page.waitForTimeout(800)
   await page.keyboard.press('Escape')
   await expect(page.locator('#connect-dialog')).toBeHidden()
   await page.locator('[data-nav=control]').evaluate(a => a.click())
@@ -326,6 +328,8 @@ test('Connect a device needs no code: an installed Companion joins and the dialo
   await open(page, '#/devices')
   await page.locator('#page').getByRole('button', { name: 'Connect a device' }).click()
   await expect(page.locator('#connect-dialog')).toBeVisible()
+  // One press opens the installed Companion with a one-time claim; it joins and the dialog closes.
+  await expect(page.getByRole('link', { name: 'Open OCADE Companion' })).toHaveAttribute('href', 'ocade://connect?c=claim-abcdefghijklmnopqrstuvwxyz')
   await expect(page.locator('#connect-dialog')).toBeHidden({ timeout: 10000 })
   await expect(page.locator('#notice')).toContainText('New Laptop is connected')
   expect(backend.calls.offer).toBe(1)
