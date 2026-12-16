@@ -857,6 +857,7 @@ async function reply(conv, cont) {
     renderHistory()
     scrollToEnd()
     if (state.talk && m.text && m.state !== 'error') speakThenListen(m.text)
+    else if (prefs().autoRead && m.text && m.state !== 'error' && 'speechSynthesis' in globalThis) speechSynthesis.speak(ocadeVoice(new SpeechSynthesisUtterance(m.text.replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, ''))))
   }
 }
 function stop() {
@@ -1406,12 +1407,15 @@ $('#mic').onclick = () => {
 
 // Voice conversation (as ChatGPT's voice mode and Grok's voice): OCADE listens, answers aloud, then listens
 // again, hands-free, until the person presses the button again or says nothing.
-function listenOnce() {
-  if (!state.talk) return
+function listenOnce(overSpeech = false) {
+  if (!state.talk || listening) return
   const rec = (listening = new Recognition())
   rec.lang = navigator.language
   let heard = ''
-  rec.onresult = e => { heard = [...e.results].map(r => r[0].transcript).join('').trim() }
+  rec.onresult = e => {
+    heard = [...e.results].map(r => r[0].transcript).join('').trim()
+    if (heard && speechSynthesis.speaking) speechSynthesis.cancel()
+  }
   rec.onerror = e => {
     if (e.error === 'not-allowed') say('Allow microphone access to talk with OCADE.')
     stopTalk()
@@ -1419,13 +1423,14 @@ function listenOnce() {
   rec.onend = () => {
     listening = null
     if (!state.talk) return
+    if (!heard && overSpeech) return speechSynthesis.speaking ? listenOnce(true) : listenOnce()
     if (!heard) return stopTalk('Voice conversation ended.')
     setTalkStatus('Thinking…')
     // In OCADE Control a spoken sentence is a command for the computer: it becomes a task right away.
     if (state.mode === 'control') return send(heard).then(() => speakThenListen('On it. Tell me the next thing whenever you like.'))
     send(heard)
   }
-  setTalkStatus('Listening…')
+  if (!overSpeech) setTalkStatus('Listening…')
   rec.start()
 }
 /** OCADE speaks with a female voice when the browser has one for this language. */
@@ -1435,16 +1440,19 @@ function ocadeVoice(u) {
   const voices = speechSynthesis.getVoices().filter(v => v.lang?.toLowerCase().startsWith(lang))
   u.voice = voices.find(v => FEMALE.test(v.name) && v.localService === false) || voices.find(v => FEMALE.test(v.name)) || voices[0] || null
   u.pitch = 1.05
-  u.rate = 1.02
+  u.rate = Number(prefs().voiceRate) || 1.02
   return u
 }
 if ('speechSynthesis' in globalThis) speechSynthesis.getVoices() // starts loading the list early
+// Barge-in: OCADE listens while it speaks, so the person can interrupt as in a real conversation; the moment
+// words are heard, it stops talking and takes the new turn.
 function speakThenListen(text) {
   const u = ocadeVoice(new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, '')))
   u.lang = document.documentElement.lang
-  u.onend = u.onerror = () => listenOnce()
-  setTalkStatus('Speaking…')
+  u.onend = u.onerror = () => { if (!listening) listenOnce() }
+  setTalkStatus('Speaking… (talk to interrupt)')
   speechSynthesis.speak(u)
+  listenOnce(true)
 }
 function setTalkStatus(text) {
   $('#talk').title = text

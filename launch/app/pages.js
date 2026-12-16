@@ -581,7 +581,9 @@ function accessibility(root) {
     choose('x-motion', 'Reduce motion', 'System follows your device setting.', p.reduceMotion, [['system', 'System'], ['reduce', 'Reduce'], ['full', 'Allow animations']], v => pref('reduceMotion', v)),
     toggle('x-contrast', 'Higher contrast', 'Stronger borders and text.', p.contrast, v => pref('contrast', v)),
     toggle('x-underline', 'Underline links', '', p.underlineLinks, v => pref('underlineLinks', v)),
-    choose('x-font', 'Text size', '', p.fontSize, [['s', 'Small'], ['m', 'Default'], ['l', 'Large']], v => pref('fontSize', v))),
+    choose('x-font', 'Text size', '', p.fontSize, [['s', 'Small'], ['m', 'Default'], ['l', 'Large']], v => pref('fontSize', v)),
+    toggle('x-read', 'Read every answer aloud', 'For listening instead of reading. OCADE speaks each reply when it finishes.', Boolean(p.autoRead), v => setPref('autoRead', v)),
+    choose('x-rate', 'Speaking speed', '', String(p.voiceRate || '1.02'), [['0.8', 'Slow'], ['1.02', 'Normal'], ['1.25', 'Fast'], ['1.5', 'Very fast']], v => setPref('voiceRate', v))),
     h('p', { className: 'muted', textContent: 'Every action works from the keyboard. Press ? to see shortcuts.' }))
 }
 const LANGS = ['auto', ...LANGUAGES.map(([code]) => languageName(code))]

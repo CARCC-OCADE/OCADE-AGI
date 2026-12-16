@@ -939,3 +939,40 @@ test('Content: a video opens locally, the AI editor cuts it, clips split and sub
   await page.getByRole('button', { name: 'Export video' }).click()
   expect((await exported).suggestedFilename()).toBe('clip-edit.webm')
 })
+
+test('voice barge-in: talking over OCADE stops its voice and starts the next turn', async ({ page }) => {
+  await page.addInitScript(() => {
+    let turn = 0
+    window.__cancelled = 0
+    window.SpeechRecognition = window.webkitSpeechRecognition = class {
+      start() {
+        const heard = ['Show me some formatting please', 'Wait, what about tables', ''][turn++] ?? ''
+        setTimeout(() => { if (heard) this.onresult({ results: [[{ transcript: heard }]] }); this.onend() }, 80)
+      }
+      abort() {}
+      stop() {}
+    }
+    let speaking = false
+    Object.defineProperty(window.speechSynthesis, 'speaking', { get: () => speaking })
+    window.speechSynthesis.speak = () => { speaking = true } // a long answer that never finishes by itself
+    window.speechSynthesis.cancel = () => { speaking = false; window.__cancelled++ }
+  })
+  const backend = await mockBackend(page)
+  await open(page, '#/online')
+  await page.getByRole('button', { name: 'Voice conversation' }).click()
+  await expect.poll(() => backend.calls.chat.length).toBe(2)
+  expect(backend.calls.chat[1].messages.at(-1).text).toBe('Wait, what about tables')
+  expect(await page.evaluate(() => window.__cancelled)).toBeGreaterThan(0)
+})
+
+test('accessibility: every answer can be read aloud at a chosen speed', async ({ page }) => {
+  await page.addInitScript(() => { window.__said = []; window.speechSynthesis.speak = u => window.__said.push([u.text, u.rate]) })
+  await mockBackend(page)
+  await open(page, '#/settings/accessibility')
+  await page.getByLabel('Read every answer aloud').check()
+  await page.getByLabel('Speaking speed').selectOption('1.25')
+  await page.goto('/app#/online')
+  await sendChat(page, 'Hello')
+  await expect.poll(() => page.evaluate(() => window.__said.length)).toBe(1)
+  expect(await page.evaluate(() => window.__said[0][1])).toBe(1.25)
+})
