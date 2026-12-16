@@ -10,7 +10,7 @@ for (const path of ['/', '/admin', '/privacy', '/terms', '/contact', '/auth/call
     assert.match(r.headers.get('Content-Security-Policy'), /frame-ancestors 'none'/)
     const page = await r.text()
     if (path === '/') {
-      assert.match(page, /AGI, ASI and AGSI are not yet achieved/)
+      assert.match(page, /Research objectives, not achievements. No system has reached any of them/)
       assert.doesNotMatch(page, /<form|<input|portal\.js|data-invest|data-login/)
     }
     assert.doesNotMatch(page, /data-invest|data-form="invest"/i)
