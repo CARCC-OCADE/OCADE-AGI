@@ -176,7 +176,7 @@ export function start(sections) {
         items.forEach((item, i) => {
           turn.to(
             item,
-            { color: '#ff99b3', textShadow: '0 0 12px #f64a88', duration: 0.5, yoyo: true, repeat: 1 },
+            { color: '#9cfcd9', textShadow: '0 0 12px #4ef2b6', duration: 0.5, yoyo: true, repeat: 1 },
             i
           )
           if (item.offsetWidth < section.clientWidth * 0.5) {

@@ -177,7 +177,7 @@ export const html = `<!doctype html><html lang="en"><head>
 <meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}">
 <meta property="og:url" content="https://ocade.in/"><meta property="og:image" content="https://ocade.in/investor-assets/preview.jpg">
 <meta property="og:image:alt" content="A crimson world above a strong outstretched hand"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#04040e">
+<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#060807">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">

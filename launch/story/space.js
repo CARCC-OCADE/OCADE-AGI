@@ -182,7 +182,7 @@ function buildHero(texture, uniforms, mobile) {
    vec2 p=v*vec2(836.,470.5)-vec2(540.,308.5);
    float r=length(p);
    vec3 rgb=texture2D(plate,v).rgb;
-   vec3 sky=vec3(.045,.001,.024)*(.9+.1*sin(time));
+   vec3 sky=vec3(.006,.03,.024)*(.9+.1*sin(time));
    float fading=(1.-smoothstep(112.,155.,r))*smoothstep(.0,.17,phase);
    gl_FragColor=vec4(mix(rgb,sky,fading),1.);
    #include <colorspace_fragment>
@@ -202,8 +202,8 @@ function buildHero(texture, uniforms, mobile) {
    float cut=phase*1.06;
    if(edge<cut)discard;
    vec3 rgb=texture2D(plate,v).rgb;
-   rgb+=vec3(1.,.18,.23)*(1.-smoothstep(0.,.026,edge-cut));
-   rgb+=vec3(.044,.002,.009)*(.5+.5*sin(time*1.2))*noise(v*40.+time*.12);
+   rgb+=vec3(.36,.95,.76)*(1.-smoothstep(0.,.026,edge-cut));
+   rgb+=vec3(.004,.03,.022)*(.5+.5*sin(time*1.2))*noise(v*40.+time*.12);
    gl_FragColor=vec4(rgb,1.);
    #include <colorspace_fragment>
   }`
@@ -270,8 +270,8 @@ export async function render(art, room, pointer) {
    vec2 p=v*vec2(3.,4.)+vec2(time*.021,time*.009);
    float f=noise(p)+.48*noise(p*2.1)+.23*noise(p*4.4)+.1*noise(p*9.);
    float band=exp(-4.*abs(v.y-.42-v.x*.23+f*.18));
-   vec3 colour=mix(vec3(.07,.24,.72),vec3(.58,.035,.24),smoothstep(.12,.9,v.x+.14*sin(time*.1)));
-   gl_FragColor=vec4(vec3(.012,.014,.045)+colour*f*band*.38,1.);
+   vec3 colour=mix(vec3(.03,.42,.36),vec3(.33,.62,.18),smoothstep(.12,.9,v.x+.14*sin(time*.1)));
+   gl_FragColor=vec4(vec3(.01,.016,.014)+colour*f*band*.34,1.);
   }`
     })
   )
