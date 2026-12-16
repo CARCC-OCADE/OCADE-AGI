@@ -39,10 +39,12 @@ export const appHtml = key => `<!doctype html>
       <a href="#/offline" data-nav="offline" data-icon="offline">Offline chat<span id="offline-badge" class="pill">Not set up</span></a>
       <a href="#/control" data-nav="control" data-icon="control">OCADE Control</a>
       <button type="button" data-action="search" data-icon="search">Search<kbd>Ctrl K</kbd></button>
+      <h2 class="side-group">Workspace</h2>
       <a href="#/library" data-nav="library" data-icon="library">Library</a>
       <a href="#/files" data-nav="files" data-icon="files">Files</a>
       <a href="#/projects" data-nav="projects" data-icon="folder">Projects</a>
       <a href="#/memory" data-nav="memory" data-icon="memory">Memory</a>
+      <h2 class="side-group">Connections</h2>
       <a href="#/devices" data-nav="devices" data-icon="devices">Connected devices</a>
       <a href="#/apps" data-nav="apps" data-icon="plug">Apps and connectors</a>
     </nav>

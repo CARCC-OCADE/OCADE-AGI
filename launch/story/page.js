@@ -48,7 +48,20 @@ const footer = $('footer')
 let chapter = -1
 // Runs on every scroll frame: write only when the chapter changes so the
 // fixed overlays are not restyled and repainted each frame.
+const header = $('header')
+let queued = false
+// Scroll events can fire several times a frame; measure once per frame.
+function onScroll() {
+  if (queued) return
+  queued = true
+  requestAnimationFrame(() => {
+    queued = false
+    progress()
+  })
+}
 function progress() {
+  const frosted = scrollY > 8
+  if (header.classList.contains('scrolled') !== frosted) header.classList.toggle('scrolled', frosted)
   const end = footer.getBoundingClientRect().top <= innerHeight
   if (cue.hidden !== end) cue.hidden = end
   const at = sections.findLastIndex(s => s.getBoundingClientRect().top <= innerHeight * 0.5) + 1
@@ -70,7 +83,7 @@ const near = new IntersectionObserver(
 )
 near.observe(room)
 addEventListener('resize', progress)
-addEventListener('scroll', progress, { passive: true })
+addEventListener('scroll', onScroll, { passive: true })
 progress()
 const preference = matchMedia('(prefers-reduced-motion: reduce)')
 preference.onchange = () => location.reload()
@@ -125,10 +138,43 @@ if (!preference.matches && matchMedia('(pointer: fine)').matches) {
           art.style.setProperty('--mx', last.clientX - box.left + 'px')
           art.style.setProperty('--my', last.clientY - box.top + 'px')
         }
+        scatter(inside ? last : null)
       })
     },
     { passive: true }
   )
+  // Hero letters drift away from the pointer and spring back when it leaves: the headline is playable.
+  let pushed = []
+  const scatter = point => {
+    for (const letter of pushed) letter.style.translate = letter.style.rotate = ''
+    pushed = []
+    if (!point) return
+    for (const letter of document.querySelectorAll('h1 span[aria-hidden]')) {
+      const box = letter.getBoundingClientRect()
+      const dx = box.left + box.width / 2 - point.clientX
+      const dy = box.top + box.height / 2 - point.clientY
+      const near = 1 - Math.hypot(dx, dy) / 110
+      if (near <= 0) continue
+      const scale = (near * 22) / (Math.hypot(dx, dy) || 1)
+      letter.style.translate = `${dx * scale}px ${dy * scale}px`
+      letter.style.rotate = dx * near * 0.12 + 'deg'
+      pushed.push(letter)
+    }
+  }
+  // Glass cards tilt toward the pointer and carry a soft light under it.
+  for (const card of document.querySelectorAll('.glass, .worlds li')) {
+    card.classList.add('tilt')
+    card.addEventListener('pointermove', event => {
+      const box = card.getBoundingClientRect()
+      const x = (event.clientX - box.left) / box.width
+      const y = (event.clientY - box.top) / box.height
+      card.style.setProperty('--x', x * 100 + '%')
+      card.style.setProperty('--y', y * 100 + '%')
+      // Axis perpendicular to the pointer offset, so the card leans toward it.
+      card.style.rotate = `${0.5 - y} ${x - 0.5} 0 ${Math.hypot(x - 0.5, y - 0.5) * 12}deg`
+    })
+    card.addEventListener('pointerleave', () => (card.style.rotate = ''))
+  }
   for (const pill of document.querySelectorAll('.pill')) {
     pill.addEventListener('pointermove', event => {
       const box = pill.getBoundingClientRect()

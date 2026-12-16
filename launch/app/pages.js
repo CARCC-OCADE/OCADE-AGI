@@ -458,7 +458,7 @@ function general(root) {
       location.reload()
     })))
 }
-const ACCENTS = [['#2a4bd7', 'Thunder blue'], ['#2563eb', 'Blue'], ['#0a0a0a', 'Black'], ['#71717a', 'Silver'], ['#0d9488', 'Teal'], ['#7c3aed', 'Violet'], ['#dc2626', 'Red'], ['#ea580c', 'Orange'], ['#16a34a', 'Green']]
+const ACCENTS = [['#2c67c5', 'Blue'], ['#0d0d0d', 'Black'], ['#0d9488', 'Teal'], ['#7c3aed', 'Violet'], ['#dc2626', 'Red']]
 function appearance(root) {
   const p = prefs()
   const swatches = h('div', { className: 'swatches', role: 'radiogroup', ariaLabel: 'Accent colour' })

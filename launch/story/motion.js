@@ -1,6 +1,5 @@
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import Lenis from 'lenis'
 
 function split(heading, letters) {
   heading.setAttribute('aria-label', heading.innerText.replace(/\s+/g, ' ').trim())
@@ -24,11 +23,12 @@ function split(heading, letters) {
 
 export function start(sections) {
   gsap.registerPlugin(ScrollTrigger)
-  const lenis = new Lenis({ anchors: true, lerp: 0.11 })
-  lenis.on('scroll', ScrollTrigger.update)
-  // Lenis drives the scroll from gsap's clock; lag smoothing would rewrite that
-  // clock after a slow frame and make the page lurch.
-  gsap.ticker.lagSmoothing(0)
+  // Native scrolling: the browser's own momentum (as on macOS and iOS) is smoother and lighter than an
+  // eased scroll emulation, which lags behind the wheel and makes the page feel heavy.
+  const scroller = {
+    stop: () => (document.documentElement.style.overflow = 'hidden'),
+    start: () => (document.documentElement.style.overflow = '')
+  }
   const hero = sections[0],
     art = hero.querySelector('.art')
   const symbols = [...hero.querySelectorAll('i')]
@@ -80,18 +80,19 @@ export function start(sections) {
   }
   orbit(gsap.ticker.time)
   gsap.ticker.add(time => {
-    lenis.raf(time * 1000)
     if (heroVisible) orbit(time)
   })
   gsap.from(split(hero.querySelector('h1'), true), {
-    opacity: 0.78,
-    textShadow: '0 0 22px #ff6f99',
-    duration: 0.65,
-    stagger: 0.016,
-    ease: 'sine.out'
+    // Starts from what is already painted (motion.js loads after first paint), so the title never blinks out.
+    opacity: 0.55,
+    yPercent: 12,
+    duration: 0.9,
+    stagger: 0.012,
+    ease: 'expo.out'
   })
   gsap.from(art, { y: '43vh', duration: 1.85, ease: 'power3.out' })
-  const lengths = [0.85, 0.45, 0.65, 1.4, 1, 0.3, 0.35, 0.35, 0.6, 0.3, 0]
+  // Extra scroll each pinned chapter holds; kept short so the page never feels like it drags.
+  const lengths = [0.5, 0.25, 0.4, 0.8, 0.6, 0.2, 0.2, 0.2, 0.35, 0.2, 0]
   function size() {
     sections.forEach((s, i) => {
       const pin = s.firstElementChild.offsetHeight <= innerHeight + 2 && lengths[i] > 0
@@ -100,7 +101,6 @@ export function start(sections) {
       // the frame with zero available travel and create blank gaps.
       s.style.minHeight = pin ? s.firstElementChild.offsetHeight + lengths[i] * innerHeight + 'px' : ''
     })
-    lenis.resize()
   }
   size()
   ScrollTrigger.addEventListener('refreshInit', size)
@@ -110,11 +110,17 @@ export function start(sections) {
     const heading = q('h2')[0]
     if (heading)
       gsap.from(split(heading, false), {
-        color: '#a9b9e0',
-        stagger: 0.09,
-        duration: 0.6,
-        scrollTrigger: { trigger: heading, start: 'top 95%', once: true }
+        opacity: 0,
+        yPercent: 60,
+        stagger: 0.05,
+        duration: 0.9,
+        ease: 'expo.out',
+        scrollTrigger: { trigger: heading, start: 'top 92%', once: true }
       })
+    // Body text rises in line with the scroll, a beat after its heading.
+    q(':scope > * > p, .inner > p').forEach(p =>
+      gsap.from(p, { opacity: 0, y: 18, duration: 0.8, ease: 'expo.out', scrollTrigger: { trigger: p, start: 'top 94%', once: true } })
+    )
     const enter = (selector, vars) =>
       q(selector).forEach((item, i) => {
         gsap.from(item, {
@@ -240,5 +246,5 @@ export function start(sections) {
     else setTimeout(load, 300)
   }
   for (const type of ['pointermove', 'scroll', 'keydown', 'touchstart']) addEventListener(type, once, { passive: true, once: true })
-  return lenis
+  return scroller
 }

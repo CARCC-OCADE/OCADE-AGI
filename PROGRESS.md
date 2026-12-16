@@ -130,3 +130,9 @@ The previous 16.7% publication credit was premature because clean-checkout impor
 - Done: web app single live status line, model picker, Thunder blue glass skin with theme toggle, boot splash, chat and account memory, account deletion (`delete-account` removes auth user and cascaded rows), MCP connectors page; landing page fonts and handwritten motion; `/terms` and `/privacy` documents.
 - Evidence: Companion pytest 24 passed, ruff clean; `npm test` 17 passed; Playwright app and story specs (desktop and mobile Chromium) all passed locally; edge function `deno check` passes.
 - Not live: the edge function, migration and Worker are not deployed (deployment is not authorized). Cloud specs run against production and cannot exercise the new routes until deployment. The Android app was not compiled locally (no Android SDK).
+
+## 2026-12-16: design tokens, UX laws, landing motion
+
+- Done: `launch/DESIGN.md` lists the tokens (black/white surfaces, `#2c67c5` action blue) and the 36 UX laws as site rules. The web app uses them: flat surfaces, pill buttons, 40px rows (44px on touch), sidebar groups, visible settings switches.
+- Done: landing keeps its colour palette (owner request, 2026-12-16). Lenis removed: native scroll, header frosts when scrolled, pin lengths shortened (page 13800px to 11760px). Text reveals per word and paragraph; hero letters drift from the pointer and spring back; glass cards tilt toward the pointer.
+- Evidence: Playwright app and story specs 32 passed; `portal.test.mjs` 17 passed. Headless scroll (SwiftShader): median frame 50ms before, 16.7ms after. p95 stays near 66ms in software rendering; hiding the WebGL canvas drops it to 33ms, so the remaining cost is software WebGL, not page code.

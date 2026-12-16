@@ -1030,82 +1030,55 @@ h2.seen .stroke path {
     stroke-dashoffset: 0;
   }
 }
-/* Black and white. Blue marks only the buttons; artwork is shown in greyscale. */
-:root {
-  --ink: #fff;
-  --muted: #a3a3a3;
-  --pink: #fff;
-  --line: #ffffff2e;
-  --blue: #2a4bd7;
-}
-body,
-.sky {
-  background: #000;
-}
-.sky,
-canvas,
-img,
-video,
-.art {
-  filter: grayscale(1);
-}
-a:hover {
-  color: #fff;
-  text-decoration: underline;
-}
-:focus-visible {
-  outline-color: #fff;
-}
-p,
-.label {
-  color: #e5e5e5;
-}
-.name span,
-.label span {
-  color: #a3a3a3;
-}
-em {
-  color: #fff;
-  background: none;
-  -webkit-text-fill-color: currentColor;
-}
-.chapter:before,
-.intro .label:before {
-  background: #fff;
-  box-shadow: none;
-}
-.scribble svg,
-h2 .stroke {
-  stroke: #fff;
-}
-.art::after {
-  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.12), transparent 70%);
-}
-.pill {
-  background: transparent;
-  border-color: #ffffff59;
-  backdrop-filter: none;
-}
-.pill:hover {
-  background: #ffffff14;
-  color: #fff;
-}
-.pill.bright {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: #fff;
-}
-.pill.bright:hover {
-  background: #2340bb;
-  color: #fff;
-}
-.scribble {
-  color: #fff;
-}
-.cue {
-  background: #000000e6;
-  border-color: #ffffff40;
-}
+/* Glass header: frosts once content passes under it, like a macOS toolbar. */
 header {
-  background: linear-gradient(#000000ee, transparent);
+  transition: background 0.4s cubic-bezier(0.22, 1, 0.36, 1), backdrop-filter 0.4s;
+}
+header.scrolled {
+  background: #08061480;
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  border-bottom: 1px solid #ffffff14;
+}
+/* Playable text: hero letters drift from the pointer and spring back. */
+h1 span[aria-hidden],
+h2 span[aria-hidden] {
+  display: inline-block;
+}
+h1 span[aria-hidden] {
+  transition: translate 0.6s cubic-bezier(0.22, 1, 0.36, 1), rotate 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+p a,
+nav a {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  transition: background-size 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+p a:hover,
+nav a:hover {
+  background-size: 100% 1px;
+  text-decoration: none;
+}
+/* Glass cards tilt toward the pointer. The separate rotate property leaves GSAP's transform alone. */
+.cards,
+.tiles,
+.worlds {
+  perspective: 900px;
+}
+.tilt {
+  transition: rotate 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .tilt {
+    rotate: none !important;
+  }
+  h1 span[aria-hidden] {
+    translate: none !important;
+    rotate: none !important;
+  }
 }
