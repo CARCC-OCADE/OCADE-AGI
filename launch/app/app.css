@@ -517,3 +517,13 @@ input:focus, textarea:focus, .composer:focus-within { box-shadow: 0 0 0 3px colo
 .swarm strong { color: var(--ink); font-weight: 500; min-width: 84px; }
 .swarm span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .swarm-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+/* Recipes */
+.recipe .grow small { display: block; }
+.recipe .badge { display: inline-block !important; width: fit-content; margin: 2px 0 4px; padding: 0 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: .72rem; vertical-align: middle; }
+.stars { display: inline-flex; }
+.star { border: 0; background: none; color: var(--silver); font-size: 1rem; width: 28px; height: 32px; padding: 0; cursor: pointer; border-radius: var(--r-sm); }
+.star[aria-pressed=true], .stars:has(.star[aria-pressed=true]) .star:not([aria-pressed=true] ~ .star) { color: var(--ink); }
+.star:hover { background: var(--hover); }
+.recipe-form { display: grid; gap: 6px; max-width: 640px; }
+.recipe-form label { font-size: .85rem; color: var(--muted); margin-top: 6px; }
+@media (pointer: coarse) { .star { width: 36px; height: 44px; } }

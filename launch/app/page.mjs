@@ -41,6 +41,7 @@ export const appHtml = key => `<!doctype html>
       <button type="button" data-action="search" data-icon="search">Search<kbd>Ctrl K</kbd></button>
       <h2 class="side-group">Workspace</h2>
       <a href="#/library" data-nav="library" data-icon="library">Library</a>
+      <a href="#/recipes" data-nav="recipes" data-icon="spark">Recipes</a>
       <a href="#/files" data-nav="files" data-icon="files">Files</a>
       <a href="#/projects" data-nav="projects" data-icon="folder">Projects</a>
       <a href="#/memory" data-nav="memory" data-icon="memory">Memory</a>

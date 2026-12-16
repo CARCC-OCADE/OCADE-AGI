@@ -28,7 +28,7 @@ const device = detectDevice()
 const state = { session: null, account: null, store: null, route: { view: 'online' }, conv: null, devices: [], tasks: new Map(),
   busy: new Map(), attachments: [], installing: null, offlineReady: false, staff: false, usage: null }
 export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, download, setupOffline, removeOffline,
-  pair, loadDevices, signOut, applyPrefs, openConversation, newChat, MODES, LIMIT, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
+  pair, loadDevices, signOut, applyPrefs, openConversation, newChat, useRecipe, MODES, LIMIT, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
   deviceOnline: d => Boolean(d.last_seen && Date.now() - new Date(d.last_seen) < 20000), online: () => navigator.onLine, offline, device }
 
 document.body.dataset.device = device
@@ -245,7 +245,7 @@ function route() {
   const r = (state.route = parse())
   const chat = r.view in MODES
   if (r.view === 'connect' && r.id) return approveConnect(r.id)
-  if (!chat && !['library', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project'].includes(r.view)) return go('#/online')
+  if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project'].includes(r.view)) return go('#/online')
   document.body.dataset.view = r.view
   const nav = r.view === 'project' ? 'projects' : r.view
   for (const a of $$('[data-nav]')) a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
@@ -297,6 +297,12 @@ $('#profile').onclick = e =>
     state.session ? { text: 'Sign out', icon: 'logout', run: signOut } : { text: 'Sign in', icon: 'user', run: () => { state.account = null; showLogin() } }
   ])
 
+/** Opens a new OCADE Control task with the recipe typed in and Swarm on, ready to send. */
+function useRecipe(goal) {
+  state.store.setDraft('new-control', goal)
+  $('#team').setAttribute('aria-pressed', 'true')
+  go('#/control')
+}
 function newChat(mode = state.route.view in MODES ? state.route.view : state.store?.settings().defaultMode || 'online') {
   go('#/' + mode)
   $('#prompt').focus()
@@ -1173,7 +1179,7 @@ function openPalette() {
 }
 const COMMANDS = () => [
   ['New online chat', () => newChat('online'), 'chat'], ['New offline chat', () => newChat('offline'), 'offline'], ['New OCADE Control task', () => newChat('control'), 'control'],
-  ['Library', () => go('#/library'), 'library'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/memory'), 'memory'],
+  ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/memory'), 'memory'],
   ['Connected devices', () => go('#/devices'), 'devices'], ['Pair a device', pair, 'devices'], ['Apps and websites', () => go('#/apps'), 'apps'],
   ['Toggle sidebar', () => toggleSidebar(), 'sidebar'],
   ...SECTIONS.map(s => ['Settings: ' + s.title, () => go('#/settings/' + s.id), 'settings'])
