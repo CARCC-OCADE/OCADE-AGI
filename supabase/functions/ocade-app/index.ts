@@ -697,6 +697,14 @@ async function stepTask(device: Row, task: Row, body: Record<string, unknown>) {
   const refusal = await admit(device.user_id);
   if (refusal) return refusal;
   const phone = PHONES.has(String(device.platform).toLowerCase());
+  // New instructions the person gave while the task runs (ocade_app_steer) join this step, then are cleared.
+  if ((task.steer as string[] | null)?.length) {
+    const last = (body.contents as Row[]).at(-1);
+    const note = { text: "The person changed the instructions while you work. Follow these from now on, and re-plan:\n- " + (task.steer as string[]).join("\n- ") };
+    if (last?.role === "user") last.parts = [...(last.parts ?? []), note];
+    else (body.contents as Row[]).push({ role: "user", parts: [note] });
+    await db.from("ocade_app_tasks").update({ steer: [] }).eq("id", task.id);
+  }
   const result = await gemini({
     system_instruction: { parts: [{ text: phone ? PHONE_SYSTEM : SYSTEM }] }, contents: body.contents, tools: phone ? PHONE_TOOLS : TOOLS,
     tool_config: { function_calling_config: { mode: "ANY" } }, generationConfig: { maxOutputTokens: 8192 },
@@ -771,7 +779,7 @@ async function deviceRoute(request: Request, route: string, body: Record<string,
     return reply(200, { task_id: task.id });
   }
   const taskId = String(body.task_id ?? "");
-  const { data: task } = await db.from("ocade_app_tasks").select("id,goal,status,log")
+  const { data: task } = await db.from("ocade_app_tasks").select("id,goal,status,log,steer")
     .eq("id", taskId).eq("device_id", device.id).maybeSingle();
   if (!task) return reply(404, { error: "no_task" });
   if (route === "step") return await stepTask(device, task, body);

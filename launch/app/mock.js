@@ -79,6 +79,7 @@ export async function mockBackend(page, { fresh = false, staff = false, flags = 
     if (p.endsWith('/rpc/ocade_app_my_usage')) return json(usage)
     if (p.endsWith('/rpc/ocade_app_accept_terms')) { calls.terms++; return json(null) }
     if (p.endsWith('/rpc/ocade_app_tour_done')) { calls.tour++; return json(null) }
+    if (p.endsWith('/rpc/ocade_app_steer')) { calls.steer = JSON.parse(route.request().postData()); return json(true) }
     if (p.endsWith('/rpc/ocade_app_answer_form')) {
       const body = JSON.parse(route.request().postData())
       calls.answers.push(body)

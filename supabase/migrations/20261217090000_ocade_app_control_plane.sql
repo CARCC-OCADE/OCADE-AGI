@@ -283,3 +283,19 @@ end;
 $$;
 revoke all on function public.ocade_app_answer_form(uuid, jsonb) from public, anon;
 grant execute on function public.ocade_app_answer_form(uuid, jsonb) to authenticated;
+
+-- ---------- steering: the person changes a running task's instructions; the next step reads them ----------
+alter table public.ocade_app_tasks add column if not exists steer text[] not null default '{}';
+create or replace function public.ocade_app_steer(p_task uuid, p_text text)
+returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  if p_text is null or length(btrim(p_text)) = 0 or length(p_text) > 2000 then
+    raise exception 'bad_text' using errcode = '22023';
+  end if;
+  update public.ocade_app_tasks set steer = array_append(steer, btrim(p_text)), updated_at = now()
+   where id = p_task and user_id = auth.uid() and status in ('queued', 'running') and cardinality(steer) < 20;
+  return found;
+end;
+$$;
+revoke all on function public.ocade_app_steer(uuid, text) from public, anon;
+grant execute on function public.ocade_app_steer(uuid, text) to authenticated;

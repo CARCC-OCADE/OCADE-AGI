@@ -794,6 +794,7 @@ function taskCard(conv, m) {
     box.append(liveLine(line), ...swarmStage(t), ...swarmLanes(t),
       el('div', { className: 'task-controls' },
         t?.form && !t.answers ? el('button', { type: 'button', className: 'btn small primary', onclick: () => reopenFormPanel(ctx, t) }, 'Fill in details') : '',
+        t ? el('button', { type: 'button', className: 'link-btn', title: 'Change what OCADE is doing without stopping it', onclick: () => steerTask(t) }, 'Change instructions') : '',
         el('button', { type: 'button', className: 'link-btn', title: 'Stop OCADE and use the device yourself', onclick: () => cancelTask(t, true) }, 'Take over'),
         el('button', { type: 'button', className: 'link-btn', onclick: () => cancelTask(t) }, 'Stop')))
     return box
@@ -812,6 +813,13 @@ function taskCard(conv, m) {
   if (status === 'done' && t?.goal)
     box.append(el('div', { className: 'task-controls' }, el('button', { type: 'button', className: 'link-btn', onclick: () => saveRecipe(t.goal) }, 'Save as recipe')))
   return box
+}
+/** Steer a running task (as in OpenAI's Skydive): the agent reads the new instructions at its next step. */
+async function steerTask(t) {
+  const text = await ask({ title: 'Change instructions', text: 'OCADE keeps working and follows this from its next step.', input: 'What should change?', ok: 'Send' })
+  if (!text) return
+  const { data, error } = await sb.rpc('ocade_app_steer', { p_task: t.id, p_text: text })
+  say(error || !data ? 'The task has already finished.' : 'Sent. OCADE is adjusting.')
 }
 /** The agents bar: while any task runs, a small panel on every page says how many agents are working and how
  * far each task has come, so the person can do something else meanwhile. Minimised, it is one pill. */
