@@ -64,25 +64,25 @@ jobs:
           tar -cf - -C docs-packs . | split -b 25M -d - docs-export/part-
           du -sh docs-packs
           test ! -e docs-export/part-04
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: hashFiles('docs-export/part-00') != ''
         with:
           name: docs-kv-00
           path: docs-export/part-00
           compression-level: 0
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: hashFiles('docs-export/part-01') != ''
         with:
           name: docs-kv-01
           path: docs-export/part-01
           compression-level: 0
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: hashFiles('docs-export/part-02') != ''
         with:
           name: docs-kv-02
           path: docs-export/part-02
           compression-level: 0
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: hashFiles('docs-export/part-03') != ''
         with:
           name: docs-kv-03
