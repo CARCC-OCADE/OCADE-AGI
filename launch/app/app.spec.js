@@ -240,7 +240,7 @@ test('a connector is added from its preset and can be removed', async ({ page })
 
 test('top bar frosts once a view scrolls', async ({ page }) => {
   await mockBackend(page)
-  await open(page, '#/settings/appearance')
+  await open(page, '#/settings')
   const bar = page.locator('.topbar')
   await expect(bar).not.toHaveClass(/scrolled/)
   await page.locator('.page').evaluate(view => view.scrollBy(0, 200))
