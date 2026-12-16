@@ -1,7 +1,9 @@
 // Offline chat: the LFM2.5-VL model lives once per browser in OPFS (shared by every OCADE account
 // signed in here) and runs in this tab through wllama (llama.cpp in WebAssembly, WebGPU when faster).
 // Model files are versioned apart from the website, so site updates never download them again.
-import { Wllama } from '@wllama/wllama'
+// The engine is its own file (/app-engine.js, same version as this script), fetched only when offline chat
+// starts, so the app itself opens without its 100 KB.
+const engineModule = () => import(new URL('/app-engine.js' + new URL(import.meta.url).search, location.origin).href)
 
 const MODEL = 'lfm25-vl-450m-q5'
 // Ed25519 key that signed the offline manifest; the matching private key is not kept anywhere.
@@ -93,6 +95,7 @@ let wllama = null
 let loading = null
 
 async function load(files, gpu) {
+  const { Wllama } = await engineModule()
   const instance = new Wllama({ default: '/offline/engine/ocade.wasm' }, { suppressNativeLog: true })
   instance.setCompat({ wasm: '/offline/engine/ocade-compat.wasm' })
   const phone = matchMedia('(pointer: coarse)').matches
@@ -120,6 +123,7 @@ export function engine() {
     const started = performance.now()
     let choice = localStorage.getItem(ENGINE_KEY)
     if (!choice) {
+      const { Wllama } = await engineModule()
       const probe = new Wllama({ default: '/offline/engine/ocade.wasm' })
       choice = 'cpu'
       if (probe.isSupportWebGPU()) {

@@ -67,6 +67,24 @@ test('the web app serves its page and fails closed without a key', async () => {
   assert.equal((await get('/app', {})).status, 503)
 })
 
+test('landing page assets are linked by content hash and cached for a year', async () => {
+  const page = await (await get('/')).text()
+  const links = [...page.matchAll(/\/investor-assets\/[\w.-]+\?v=[a-f0-9]{12}/g)].map(m => m[0])
+  assert.ok(links.some(l => l.includes('page.css')) && links.some(l => l.includes('page.js')))
+  for (const link of new Set(links)) assert.match((await get(link)).headers.get('cache-control'), /immutable/)
+  assert.match((await get(links[0].split('?')[0])).headers.get('cache-control'), /must-revalidate/)
+})
+
+test('the web app script and styles are versioned and cached for a year', async () => {
+  const page = await (await get('/app')).text()
+  for (const asset of ['js', 'css']) {
+    const src = page.match(new RegExp(`/app\\.${asset}\\?v=[a-f0-9]{12}`))?.[0]
+    assert.ok(src, `/app.${asset} is versioned`)
+    assert.match((await get(src)).headers.get('cache-control'), /max-age=31536000, immutable/)
+    assert.match((await get(`/app.${asset}?v=old`)).headers.get('cache-control'), /max-age=300/)
+  }
+})
+
 test('desktop paths open the web app until a hosted gateway is available', async () => {
   for (const path of [
     '/home/desktop',

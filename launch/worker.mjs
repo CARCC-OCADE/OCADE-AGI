@@ -54,10 +54,11 @@ async function handle(request, env, ctx) {
       : path
     if (asset.startsWith('/investor-assets/')) {
       if (!Object.hasOwn(assets, asset)) return serve('Not found', 'text/plain', 404)
-      const [type, data] = assets[asset]
+      const [type, data, hash] = assets[asset]
       const bytes = request.method === 'HEAD' ? null : Uint8Array.from(atob(data), c => c.charCodeAt(0))
       return new Response(bytes, {
-        headers: { ...headers, 'Content-Type': type, 'Cache-Control': 'public, max-age=0, must-revalidate' }
+        headers: { ...headers, 'Content-Type': type,
+          'Cache-Control': url.searchParams.get('v') === hash ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate' }
       })
     }
     if (path === '/portal.css') return serve(css, 'text/css')

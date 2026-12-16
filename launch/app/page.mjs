@@ -1,12 +1,12 @@
 // The /app document. KEY is the Supabase publishable key, filled in by the Worker.
 // The theme script is external (CSP has no 'unsafe-inline'), so the first paint uses the system theme.
-export const appHtml = key => `<!doctype html>
+export const appHtml = (key, v) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>OCADE</title><meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="/app.css"><script type="module" src="/app.js"></script></head>
+<link rel="stylesheet" href="/app.css?v=${v}"><script type="module" src="/app.js?v=${v}"></script></head>
 <body data-key="${key}">
 <div id="boot" class="boot" aria-hidden="true"><span class="mark">O</span></div>
 <a class="skip" href="#prompt">Skip to message</a>

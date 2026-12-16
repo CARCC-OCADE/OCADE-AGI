@@ -223,21 +223,23 @@ async function docs(request, env, url) {
   }
   return new Response('Documentation page not found', { status: 404 })
 }
-function serveApp(request, env, path) {
+function serveApp(request, env, path, url) {
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 })
   const key = env.SUPABASE_PUBLISHABLE_KEY ?? ''
   if (path === '/app' && !/^sb_publishable_[\w-]+$/.test(key))
     return new Response('Site configuration required', { status: 503 })
   const [type, body] = {
-    '/app': ['text/html; charset=utf-8', () => appHtml(key)],
+    '/app': ['text/html; charset=utf-8', () => appHtml(key, appVersion)],
     '/app.js': ['text/javascript; charset=utf-8', () => appJs],
+    '/app-engine.js': ['text/javascript; charset=utf-8', () => engineJs],
     '/app.css': ['text/css; charset=utf-8', () => appCss],
     '/ocade-skin.css': ['text/css; charset=utf-8', () => skinCss]
   }[path]
   return new Response(request.method === 'HEAD' ? null : body(), {
     headers: {
       'Content-Type': type,
-      'Cache-Control': path === '/app' ? 'no-store' : 'public, max-age=300',
+      'Cache-Control': path === '/app' ? 'no-store'
+        : url?.searchParams.get('v') === appVersion ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'same-origin',
       ...ISOLATED,
@@ -268,7 +270,7 @@ async function routeSite(request, env, url, ctx) {
   if (path === '/auth' || path === '/auth/' || path === '/login')
     return Response.redirect(url.origin + '/app' + url.search, 302)
   if (path === '/app/' || path === '/app.html') return Response.redirect(url.origin + '/app' + url.search, 308)
-  if (['/app', '/app.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path)
+  if (['/app', '/app.js', '/app-engine.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
   if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
   if (path === '/manifest.webmanifest')
     return new Response(webManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=300' } })

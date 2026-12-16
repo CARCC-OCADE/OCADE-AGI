@@ -1,7 +1,8 @@
 import sharp from 'sharp'
 import { html } from './story/page.mjs'
 import { appHtml } from './app/page.mjs'
-import { build } from 'esbuild'
+import { build, transform } from 'esbuild'
+import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 const client = await build({
   entryPoints: ['client.js'],
@@ -20,6 +21,10 @@ const appBundle = await build({
   platform: 'browser',
   target: 'es2022'
 })
+const engineBundle = await build({ entryPoints: ['app/engine.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
+const appCssText = (await transform(readFileSync('app/app.css', 'utf8'), { loader: 'css', minify: true })).code
+// Versioned app URLs (/app.js?v=…) can be cached for a year: a new release changes the version.
+const appVersion = createHash('sha256').update(appBundle.outputFiles[0].text).update(appCssText).update(engineBundle.outputFiles[0].text).digest('hex').slice(0, 12)
 const dlWorker = await build({ entryPoints: ['app/dl-worker.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022' })
 const release = process.env.RELEASE_SHA || 'development'
 const swJs =
@@ -31,7 +36,8 @@ const css = readFileSync('style.css', 'utf8').replace('INTER_FONT', font)
 
 const assets = {}
 function add(name, mime, bytes) {
-  assets['/investor-assets/' + name] = [mime, Buffer.from(bytes).toString('base64')]
+  const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12)
+  assets['/investor-assets/' + name] = [mime, Buffer.from(bytes).toString('base64'), hash]
 }
 for (const name of ['page', 'motion', 'space', 'navigation']) {
   const result = await build({
@@ -103,7 +109,9 @@ writeFileSync(
     readFileSync('routes.mjs', 'utf8') +
     '\n' +
     'const story=' +
-    JSON.stringify(html) +
+    // Asset links in the landing page carry their content hash, so the browser keeps them for a year.
+    JSON.stringify(html.replace(/\/investor-assets\/([\w.-]+)/g, (link, name) =>
+      assets[link] && !name.endsWith('.txt') ? `${link}?v=${assets[link][2]}` : link)) +
     ', assets=' +
     JSON.stringify(assets) +
     ', css=' +
@@ -113,7 +121,11 @@ writeFileSync(
     ',appJs=' +
     JSON.stringify(appBundle.outputFiles[0].text) +
     ',appCss=' +
-    JSON.stringify(readFileSync('app/app.css', 'utf8')) +
+    JSON.stringify(appCssText) +
+    ',engineJs=' +
+    JSON.stringify(engineBundle.outputFiles[0].text) +
+    ',appVersion=' +
+    JSON.stringify(appVersion) +
     ',skinCss=' +
     JSON.stringify(readFileSync('app/skin.css', 'utf8')) +
     ',dlJs=' +
