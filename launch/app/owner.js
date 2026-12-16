@@ -51,12 +51,19 @@ export async function ownerPage(root, ctx, tab = 'overview') {
   const tabs = TABS.filter(t => allowed(t[2]))
   if (!tabs.some(t => t[0] === tab)) tab = tabs[0]?.[0]
   const body = el('div', { className: 'owner-body' })
+  const stamp = el('small', { className: 'muted', ariaLive: 'polite' })
   const nav = el('nav', { className: 'owner-tabs', ariaLabel: 'Dashboard sections' },
     ...tabs.map(([id, label]) => el('a', { href: '#/admin/' + id, textContent: label, ariaCurrent: id === tab ? 'page' : undefined })))
   root.append(el('div', { className: 'owner' },
     el('div', { className: 'owner-top' }, el('div', {}, el('h2', { textContent: 'OCADE control room' }),
-      el('p', { className: 'muted', textContent: `Signed in as ${ctx.state.account.email} · ${me.role.replace('_', ' ')}` + (me.strong ? '' : ' · two-step verification needed for changes') }))),
+      el('p', { className: 'muted', textContent: `Signed in as ${ctx.state.account.email} · ${me.role.replace('_', ' ')}` + (me.strong ? '' : ' · two-step verification needed for changes') })),
+      el('div', { className: 'owner-live' }, stamp, el('button', { type: 'button', className: 'btn small', textContent: 'Refresh', onclick: () => draw() }))),
     nav, body))
+  // The overview keeps itself current while it is on screen; other sections refresh on demand.
+  const timer = setInterval(() => {
+    if (!root.isConnected) return clearInterval(timer)
+    if (tab === 'overview' && !document.hidden) draw()
+  }, 60_000)
   if (!tab) return body.append(el('p', { className: 'muted', textContent: 'Your role has no dashboard sections yet.' }))
   const fail = e => say(e.message === 'second_factor_required' ? 'Turn on two-step verification and sign in again to make changes.'
     : e.message === 'forbidden' ? 'Your role does not allow this.' : 'That did not work: ' + e.message.replace(/_/g, ' '))
@@ -72,6 +79,7 @@ export async function ownerPage(root, ctx, tab = 'overview') {
     body.replaceChildren(el('p', { className: 'muted', textContent: 'Loading…' }))
     try {
       await VIEWS[tab]()
+      stamp.textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     } catch (e) {
       body.replaceChildren(el('p', { className: 'muted', textContent: 'Could not load this section: ' + e.message }))
     }
@@ -111,15 +119,34 @@ export async function ownerPage(root, ctx, tab = 'overview') {
       const users = await call('users')
       const q = input({ type: 'search', placeholder: 'Search email or ID', ariaLabel: 'Search users' })
       const plan = select([['', 'All plans'], ['free', 'Free'], ['pro', 'Pro'], ['banned', 'Banned'], ['staff', 'Staff']], '')
+      const sort = select([['new', 'Newest'], ['active', 'Last active'], ['usage', 'Most usage'], ['email', 'Email A to Z']], 'new')
+      sort.ariaLabel = 'Sort users'
       const list = el('div', { className: 'user-list' })
+      const order = {
+        new: (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+        active: (a, b) => Date.parse(b.last_sign_in_at || 0) - Date.parse(a.last_sign_in_at || 0),
+        usage: (a, b) => b.used_chat + b.used_task - a.used_chat - a.used_task,
+        email: (a, b) => (a.email || '').localeCompare(b.email || '')
+      }
+      let rows = users
       const show = () => {
         const term = q.value.trim().toLowerCase()
-        const rows = users.filter(u => (!term || (u.email || '').toLowerCase().includes(term) || u.id.includes(term))
-          && (!plan.value || (plan.value === 'banned' ? u.banned : plan.value === 'staff' ? u.role : u.plan === plan.value)))
+        rows = users.filter(u => (!term || (u.email || '').toLowerCase().includes(term) || u.id.includes(term))
+          && (!plan.value || (plan.value === 'banned' ? u.banned : plan.value === 'staff' ? u.role : u.plan === plan.value))).sort(order[sort.value])
         list.replaceChildren(el('p', { className: 'muted', textContent: `${rows.length} of ${users.length} people` }), ...rows.slice(0, 300).map(userRow))
       }
-      q.oninput = plan.onchange = show
-      body.replaceChildren(el('div', { className: 'owner-filters' }, q, plan), list)
+      const csv = () => {
+        const cols = ['email', 'id', 'plan', 'plan_until', 'role', 'banned', 'used_chat', 'used_task', 'extra_chat', 'extra_tasks', 'created_at', 'last_sign_in_at']
+        // A leading = + - @ would run as a formula in a spreadsheet: prefix those cells so they stay text.
+        const cell = v => { const t = String(v ?? '').replace(/^[=+\-@]/, "'$&"); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t }
+        const text = [cols.join(','), ...rows.map(u => cols.map(c => cell(u[c])).join(','))].join('\n')
+        const a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/csv' })), download: `ocade-users-${new Date().toISOString().slice(0, 10)}.csv` })
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+      }
+      q.oninput = plan.onchange = sort.onchange = show
+      body.replaceChildren(el('div', { className: 'owner-filters' }, q, plan, sort,
+        el('button', { type: 'button', className: 'btn small', textContent: 'Export CSV', onclick: csv })), list)
       show()
     },
 
