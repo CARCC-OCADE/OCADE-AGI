@@ -225,7 +225,8 @@ test('app signed in: every page and its edge cases', async ({ page, context }, i
   await page.locator('#page').getByRole('button', { name: 'Connect a device' }).click()
   await page.locator('#connect-dialog').getByRole('button', { name: 'Use a pairing code' }).click()
   await expect(page.locator('#pair-code')).toHaveText(/^\s*\w{6,}\s*$/, { timeout: 15000 }).catch(() => note('pairing', 'no pairing code shown'))
-  await page.keyboard.press('Escape')
+  // The ocade:// hand-off opens the browser's own "Open the app?" prompt, and the first Escape closes that.
+  for (let i = 0; i < 2 && (await page.locator('#connect-dialog').isVisible()); i++) await page.keyboard.press('Escape')
   if (await page.locator('#connect-dialog').isVisible()) note('pairing', 'pairing dialog does not close with Escape')
   // OCADE Control needs a device before it can send.
   await page.waitForTimeout(5000) // the device list refreshes every 4 s

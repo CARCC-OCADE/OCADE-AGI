@@ -21,6 +21,9 @@ export const el = (tag, props = {}, ...kids) => {
   const node = document.createElement(tag)
   for (const [k, v] of Object.entries(props)) if (v !== undefined) node[k] = v
   node.append(...kids.flat().filter(k => k !== '' && k != null && k !== false))
+  // Every field gets a name, so browsers can autofill and label it (Chrome flags fields with neither id nor name).
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName) && !node.id && !node.name)
+    node.name = (props.ariaLabel || props.placeholder || tag).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
   return node
 }
 export const iconButton = (name, label, onclick, extra = {}) =>

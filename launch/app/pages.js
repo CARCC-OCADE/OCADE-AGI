@@ -59,9 +59,9 @@ function library(root) {
 // ---------- Recipes: ready-made Swarm tasks, matched to what the person describes ----------
 function recipesPage(root, shared) {
   const account = c.state.account.id
-  const q = h('input', { type: 'search', placeholder: 'Describe a job to find the best recipe', ariaLabel: 'Find a recipe' })
+  const q = h('input', { type: 'search', name: 'recipe-search', placeholder: 'Describe a job to find the best recipe', ariaLabel: 'Find a recipe' })
   const categories = ['All', 'Mine', ...new Set(BUILT_IN.map(r => r.category))]
-  const pick = h('select', { ariaLabel: 'Category' }, ...categories.map(x => h('option', { value: x, textContent: x })))
+  const pick = h('select', { name: 'recipe-category', ariaLabel: 'Category' }, ...categories.map(x => h('option', { value: x, textContent: x })))
   const list = h('div')
   const stars = (r, given) => h('span', { className: 'stars', role: 'group', ariaLabel: `Rate ${r.title}` }, ...[1, 2, 3, 4, 5].map(n =>
     h('button', { type: 'button', className: 'star', textContent: n <= given ? '★' : '☆', ariaLabel: `${n} of 5`, ariaPressed: String(n === given),
@@ -84,8 +84,8 @@ function recipesPage(root, shared) {
       : empty('No recipe matches', 'Save this job as your own recipe below, or try other words.'))
   }
   q.oninput = pick.onchange = draw
-  const name = h('input', { id: 'recipe-name', placeholder: 'Weekly sales summary' })
-  const goal = h('textarea', { id: 'recipe-goal', rows: 3, placeholder: 'What OCADE should do, in full' })
+  const name = h('input', { id: 'recipe-name', name: 'recipe-name', placeholder: 'Weekly sales summary' })
+  const goal = h('textarea', { id: 'recipe-goal', name: 'recipe-goal', rows: 3, placeholder: 'What OCADE should do, in full' })
   const save = h('form', { className: 'recipe-form', onsubmit: e => {
     e.preventDefault()
     try {
