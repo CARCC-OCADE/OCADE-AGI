@@ -12,6 +12,7 @@ import { openCanvas } from './canvas.js'
 import { addRecipe } from './recipes.js'
 import { LANGUAGES, languageName, setLanguage } from './i18n.js'
 import { mentionMenu } from './mention.js'
+import { docx, printPdf, slug } from './docs.js'
 import { COMMANDS as SLASH, parse as parseCommand, slashMenu } from './slash.js'
 import { LIMITS, base64, inspect } from './intake.js'
 import { onboard, startTour } from './onboard.js'
@@ -573,11 +574,32 @@ function messageActions(conv, m, index) {
     m.role === 'assistant' && !m.taskId && { text: m.saved ? 'Remove from Library' : 'Save to Library', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved to Library' : 'Removed from Library'); rerender(conv, m) } },
     { text: 'Copy selected text', icon: 'copy', hint: 'Select part of the message first', run: () => { const t = String(getSelection()); t ? copy(t) : say('Select some text in the message first.') } },
     { text: 'Branch from here', icon: 'branch', run: () => { const b = state.store.branch(conv.id, m.id); say('Branch created'); go(`#/${b.mode}/${b.id}`) } },
+    conv.mode !== 'control' && flagOn('control') && { text: 'Do this on my computer', icon: 'control', hint: 'Turn this chat into an OCADE Control task', run: () => toControl(conv, m) },
+    m.role === 'assistant' && m.text && '-',
+    m.role === 'assistant' && m.text && { text: 'Download as Markdown', icon: 'download', run: () => download(slug(conv.title) + '.md', new Blob([m.text], { type: 'text/markdown' })) },
+    m.role === 'assistant' && m.text && { text: 'Download as Word', icon: 'download', run: () => download(slug(conv.title) + '.docx', docx(m.text, conv.title)) },
+    m.role === 'assistant' && m.text && { text: 'Save as PDF', icon: 'download', hint: 'Opens the print dialog: choose Save as PDF', run: () => printPdf(markdown(m.text), conv.title, document.documentElement.dir || 'ltr') },
     m.files?.length && { text: 'Download attachments', icon: 'download', run: () => m.files.forEach(f => files.get(f.id).then(r => r && download(r.name, r.blob))) },
     '-',
     { text: 'Delete message', icon: 'trash', danger: true, run: () => deleteMessage(conv, m) }
   ]), { ariaHasPopup: 'menu' })
   return bar
+}
+/** Branches a chat into OCADE Control: the task carries what was agreed in the chat, so the agent picks up
+ * from there. The person reads and can edit it before sending. */
+function toControl(conv, m) {
+  const upto = conv.messages.slice(0, conv.messages.indexOf(m) + 1).filter(x => x.text)
+  const lastAsk = [...upto].reverse().find(x => x.role === 'user')?.text || ''
+  const context = upto.slice(-6).map(x => `${x.role === 'user' ? 'Me' : 'OCADE'}: ${x.text}`).join('\n\n')
+  const goal = (`Do this on my computer: ${lastAsk}\n\nWhat we worked out in chat:\n` + context).slice(0, 3900)
+  go('#/control')
+  setTimeout(() => {
+    $('#prompt').value = goal
+    autosize()
+    updateComposer()
+    $('#prompt').focus()
+    say('Check the task, choose the device, then send.')
+  }, 0)
 }
 function rate(conv, m, value) {
   m.rating = m.rating === value ? 0 : value
