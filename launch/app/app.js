@@ -1467,9 +1467,9 @@ function renderMeter() {
   const pro = state.usage.plan === 'pro'
   box.title = 'Usage this window. Offline chat is unlimited.'
   box.replaceChildren(el('div', { className: 'meter-head' }, el('strong', { textContent: pro ? 'Pro plan' : 'Free plan' }), el('small', { textContent: 'Resets ' + resetAt() })),
-    ...[['chat', 'Online chat', flagOn('online_chat')], ['task', 'OCADE Control', flagOn('control')]].filter(r => r[2]).map(([kind, label]) => {
+    ...[['chat', 'Chat', flagOn('online_chat')], ['task', 'Control', flagOn('control')]].filter(r => r[2]).map(([kind, label]) => {
       const pct = usedPct(kind)
-      const bar = el('div', { className: 'meter-bar' + (pct >= 90 ? ' hot' : pct >= 70 ? ' warm' : ''), role: 'progressbar', ariaLabel: label + ' used', ariaValueMin: 0, ariaValueMax: 100, ariaValueNow: pct }, el('i'))
+      const bar = el('div', { className: 'meter-bar' + (pct >= 90 ? ' hot' : pct >= 70 ? ' warm' : ''), role: 'progressbar', ariaLabel: (kind === 'chat' ? 'Online chat' : 'OCADE Control') + ' used', ariaValueMin: 0, ariaValueMax: 100, ariaValueNow: pct }, el('i'))
       bar.firstChild.style.width = pct + '%'
       return el('div', { className: 'meter-row' }, el('span', { textContent: label }), el('small', { textContent: pct + '%' }), bar)
     }))

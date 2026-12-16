@@ -621,12 +621,13 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 .canvas-close, .agents-bar .icon-btn { min-width: 40px; min-height: 40px; }
 
 /* ---------- usage meter (sidebar) ---------- */
-.meter-card { display: grid; gap: 6px; padding: 10px 12px; margin: 2px 4px 6px; border-radius: var(--r-lg); background: var(--surface); color: var(--ink); text-decoration: none; transition: background var(--t); }
+.meter-card { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 8px 12px; margin: 2px 4px 4px; flex-shrink: 0; border-radius: var(--r-lg); background: var(--surface); color: var(--ink); text-decoration: none; transition: background var(--t); }
 .meter-card:hover { background: var(--hover); }
-.meter-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.meter-head { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .meter-head strong { font-size: .82rem; }
 .meter-head small, .meter-row small { color: var(--muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
-.meter-row { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; font-size: .78rem; }
+.meter-row { display: grid; grid-template-columns: 1fr auto; gap: 3px 6px; font-size: .74rem; min-width: 0; }
+.meter-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meter-bar { grid-column: 1 / -1; height: 5px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .meter-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ink); transition: width .5s var(--ease, ease); }
 .meter-bar.warm i { background: var(--warn); }
@@ -689,7 +690,7 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 .owner-top h2 { margin: 0; font-size: 1.4rem; letter-spacing: -.01em; }
 .owner-top p { margin: 4px 0 0; }
 .owner-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); padding-bottom: 6px; scrollbar-width: none; }
-.owner-tabs a { padding: 7px 12px; border-radius: 999px; color: var(--ink-2); white-space: nowrap; font-size: .9rem; }
+.owner-tabs a { text-decoration: none; padding: 7px 12px; border-radius: 999px; color: var(--ink-2); white-space: nowrap; font-size: .9rem; }
 .owner-tabs a:hover { background: var(--hover); }
 .owner-tabs a[aria-current=page] { background: var(--ink); color: var(--bg); }
 .owner-body { display: grid; gap: 14px; }
@@ -724,3 +725,6 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 @media (max-width: 640px) { .owner { padding: 12px; } .owner-row { flex-wrap: wrap; } .owner-row code { max-width: 100%; } }
 .chat-pick { max-height: 360px; overflow-y: auto; }
 .chat-pick label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+/* Profile and usage stay in view while the rest of the sidebar scrolls. */
+.side-foot { position: sticky; bottom: -10px; background: var(--side); padding-bottom: 10px; margin-bottom: -10px; z-index: 1; }
+.history { min-height: min(180px, 30vh); }
