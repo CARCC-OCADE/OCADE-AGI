@@ -48,6 +48,16 @@ export function start(sections) {
     },
     { passive: true }
   )
+  // A click leaves a ring where it landed, the way an agent's cursor marks each click it makes.
+  addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'mouse') return
+    const ring = document.createElement('span')
+    ring.className = 'tap'
+    ring.style.left = event.clientX + 'px'
+    ring.style.top = event.clientY + 'px'
+    document.body.append(ring)
+    ring.addEventListener('animationend', () => ring.remove(), { once: true })
+  }, { passive: true })
   // Layout values are cached from observers: reading them inside the ticker,
   // after Lenis and ScrollTrigger have written styles, forces a reflow per frame.
   let width = art.clientWidth,

@@ -74,7 +74,7 @@ button {
   color: inherit;
   font: inherit;
   text-decoration: none;
-  cursor: pointer;
+  cursor: var(--hand, pointer);
 }
 a:hover {
   color: var(--pink);
@@ -1090,3 +1090,14 @@ html {
   font-size: 0.82em;
   color: #d5feefcc;
 }
+
+/* Agent cursor: the same arrow the browser agents draw, so the site and the agent read as one. */
+@media (pointer: fine) {
+  html { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2.5l15 8.2-6.4 1.7 3.9 7.1-2.8 1.5-3.9-7.1L5.2 18z' fill='%230b0c0d' stroke='%23fff' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, auto; --hand: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2.5l15 8.2-6.4 1.7 3.9 7.1-2.8 1.5-3.9-7.1L5.2 18z' fill='%230b0c0d' stroke='%23fff' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, pointer; }
+  a, button, [role=button], label, select, summary, input[type=checkbox], input[type=radio] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2.5l15 8.2-6.4 1.7 3.9 7.1-2.8 1.5-3.9-7.1L5.2 18z' fill='%230b0c0d' stroke='%23fff' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, pointer; }
+}
+.tap { position: fixed; z-index: 99; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 1.5px solid rgba(160, 255, 220, .85); pointer-events: none; animation: tap .55s cubic-bezier(.2, .7, .2, 1) forwards; }
+@keyframes tap { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+.intro h1 em { background-size: 220% 100%; animation: sheen 7s ease-in-out infinite; }
+@keyframes sheen { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .intro h1 em { animation: none; } }
