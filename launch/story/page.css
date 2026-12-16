@@ -1030,3 +1030,82 @@ h2.seen .stroke path {
     stroke-dashoffset: 0;
   }
 }
+/* Black and white. Blue marks only the buttons; artwork is shown in greyscale. */
+:root {
+  --ink: #fff;
+  --muted: #a3a3a3;
+  --pink: #fff;
+  --line: #ffffff2e;
+  --blue: #2a4bd7;
+}
+body,
+.sky {
+  background: #000;
+}
+.sky,
+canvas,
+img,
+video,
+.art {
+  filter: grayscale(1);
+}
+a:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+:focus-visible {
+  outline-color: #fff;
+}
+p,
+.label {
+  color: #e5e5e5;
+}
+.name span,
+.label span {
+  color: #a3a3a3;
+}
+em {
+  color: #fff;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+.chapter:before,
+.intro .label:before {
+  background: #fff;
+  box-shadow: none;
+}
+.scribble svg,
+h2 .stroke {
+  stroke: #fff;
+}
+.art::after {
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.12), transparent 70%);
+}
+.pill {
+  background: transparent;
+  border-color: #ffffff59;
+  backdrop-filter: none;
+}
+.pill:hover {
+  background: #ffffff14;
+  color: #fff;
+}
+.pill.bright {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+.pill.bright:hover {
+  background: #2340bb;
+  color: #fff;
+}
+.scribble {
+  color: #fff;
+}
+.cue {
+  background: #000000e6;
+  border-color: #ffffff40;
+}
+header {
+  background: linear-gradient(#000000ee, transparent);
+}
