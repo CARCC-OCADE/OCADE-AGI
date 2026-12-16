@@ -15,14 +15,19 @@ ocade-companion
    UI Automation on Windows; the website shows one live line of what OCADE is doing.
 
 
-How it acts, fastest first: file and app tools (spreadsheets, text, `video_edit` through FFmpeg), then
-`invoke` (press, fill or toggle a control by its name through UI Automation, no mouse), then keyboard
-shortcuts, clicks by index, and screenshots only when nothing else can see the app.
+How it acts, fastest first, in the background: file and app tools (spreadsheets, text, `video_edit`
+through FFmpeg, `office` for Excel and Word in a hidden instance, `browser` for web pages in a hidden
+Chrome, Edge or Chromium tab), then `invoke` (press, fill or toggle a control by its name through UI
+Automation, falling back to window messages, no mouse), then keyboard shortcuts, clicks by index, and
+screenshots only when nothing else can see the app.
 
 **Swarm** (the Swarm button in OCADE Control): a Supervisor splits the goal into up to ten parts, an
 Advisor orders parts that share a file, app or window so they never touch it at once, workers run in
-parallel, and a Monitor checks the result. Screen parts take turns on the one mouse and keyboard; each
-agent has its own coloured cursor beside the bubble.
+parallel, and a Monitor checks the result. Swarm agents never use your mouse or keyboard (set
+`"swarm_real_mouse": true` in the Companion's `settings.json` to allow it as a last resort). Each agent
+has its own coloured cursor: a click-through arrow that glides to the control the agent works on and
+ripples as it acts, while your own pointer stays where you left it. Agents inside hidden apps wait in a
+strip beside the bubble.
 
 Tray menu: Pause, Ask before each task, Start with this computer, Quit after each task, Unpair this computer, Quit.
 

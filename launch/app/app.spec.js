@@ -140,6 +140,42 @@ test('a Swarm task shows one coloured lane per agent', async ({ page }) => {
   await expect(lanes.nth(3)).toHaveClass('fail')
 })
 
+test('each Swarm agent has its own coloured cursor that glides to its next step', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/control')
+  await page.getByRole('button', { name: 'Swarm' }).click()
+  await page.fill('#prompt', 'Edit the launch video')
+  await page.keyboard.press('Enter')
+  const cursors = page.locator('#messages .task .swarm-stage .agent-cursor')
+  await expect(cursors).toHaveCount(4)
+  const worker = cursors.filter({ hasText: 'Worker 1' })
+  await expect(worker.locator('path')).toHaveAttribute('fill', '#10b981')
+  await expect(worker).toContainText('Worker 1 · Writing notes.txt')
+  await expect(cursors.filter({ hasText: 'Worker 2' })).toHaveClass(/fail/)
+  const before = await worker.evaluate(n => n.style.left + n.style.top)
+  backend.tasks[0].log.push({ action: 'browser', note: 'Worker 1 · Browsing in the background', ok: true })
+  await expect(worker).toContainText('Worker 1 · Browsing in the background')
+  expect(await worker.evaluate(n => n.style.left + n.style.top)).not.toBe(before)
+  // The move is an eased glide, not a jump, and a ring ripples where the cursor lands.
+  const running = await worker.evaluate(n => n.getAnimations().map(a => a.effect.getTiming().easing))
+  expect(running).toContain('cubic-bezier(0.22, 1, 0.36, 1)')
+  expect(await worker.locator('.agent-ring').evaluate(n => n.getAnimations().length)).toBe(1)
+})
+
+test('Swarm cursors stand still for people who reduce motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const backend = await mockBackend(page)
+  await open(page, '#/control')
+  await page.getByRole('button', { name: 'Swarm' }).click()
+  await page.fill('#prompt', 'Edit the launch video')
+  await page.keyboard.press('Enter')
+  const worker = page.locator('#messages .task .agent-cursor').filter({ hasText: 'Worker 1' })
+  await expect(worker).toContainText('Writing notes.txt')
+  backend.tasks[0].log.push({ action: 'office', note: 'Worker 1 · Working in excel in the background', ok: true })
+  await expect(worker).toContainText('Working in excel')
+  expect(await worker.evaluate(n => n.getAnimations().length)).toBe(0)
+})
+
 test('appearance settings apply at once and persist', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/settings/appearance')

@@ -527,3 +527,21 @@ input:focus, textarea:focus, .composer:focus-within { box-shadow: 0 0 0 3px colo
 .recipe-form { display: grid; gap: 6px; max-width: 640px; }
 .recipe-form label { font-size: .85rem; color: var(--muted); margin-top: 6px; }
 @media (pointer: coarse) { .star { width: 36px; height: 44px; } }
+
+/* Swarm stage: each agent's coloured cursor glides to where it works and ripples as it acts. */
+.swarm-stage { position: relative; margin: 8px 0 6px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.stage-bar { display: flex; gap: 5px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+.stage-bar i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 18%, transparent); }
+.stage-field { position: relative; height: 176px;
+  background-image: linear-gradient(color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px; }
+.agent-cursor { position: absolute; width: 0; height: 0; will-change: left, top; }
+.agent-cursor svg { position: absolute; left: -1px; top: -1px; width: 15px; height: 22px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .3)); }
+.agent-ring { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid var(--agent); opacity: 0; pointer-events: none; }
+.agent-tag { position: absolute; left: 14px; top: 18px; padding: 1px 7px; border-radius: 999px; color: #fff;
+  font-size: .7rem; font-weight: 600; white-space: nowrap; max-width: 210px; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .2); }
+.agent-cursor.fail .agent-tag { outline: 2px solid var(--bad); }
