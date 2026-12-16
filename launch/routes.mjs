@@ -239,6 +239,7 @@ function serveApp(request, env, path, url) {
     '/app': ['text/html; charset=utf-8', () => appHtml(key, appVersion)],
     '/app.js': ['text/javascript; charset=utf-8', () => appJs],
     '/app-engine.js': ['text/javascript; charset=utf-8', () => engineJs],
+    '/app-pdf.js': ['text/javascript; charset=utf-8', () => pdfJs],
     '/app.css': ['text/css; charset=utf-8', () => appCss],
     '/ocade-skin.css': ['text/css; charset=utf-8', () => skinCss]
   }[path]
@@ -306,7 +307,7 @@ async function routeSite(request, env, url, ctx) {
   if (path === '/canvas')
     return new Response(request.method === 'HEAD' ? null : CANVAS_HTML, { headers: { 'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED } })
-  if (['/app', '/app.js', '/app-engine.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
+  if (['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
   if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
   if (path === '/manifest.webmanifest')
     return new Response(webManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=300' } })

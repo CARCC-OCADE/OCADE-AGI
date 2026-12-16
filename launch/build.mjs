@@ -22,9 +22,11 @@ const appBundle = await build({
   target: 'es2022'
 })
 const engineBundle = await build({ entryPoints: ['app/engine.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
+// PDF tools (pdf-lib) load only when the Business studio opens.
+const pdfBundle = await build({ entryPoints: ['app/pdf-tools.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
 const appCssText = (await transform(readFileSync('app/app.css', 'utf8'), { loader: 'css', minify: true })).code
 // Versioned app URLs (/app.js?v=…) can be cached for a year: a new release changes the version.
-const appVersion = createHash('sha256').update(appBundle.outputFiles[0].text).update(appCssText).update(engineBundle.outputFiles[0].text).digest('hex').slice(0, 12)
+const appVersion = createHash('sha256').update(appBundle.outputFiles[0].text).update(appCssText).update(engineBundle.outputFiles[0].text).update(pdfBundle.outputFiles[0].text).digest('hex').slice(0, 12)
 const dlWorker = await build({ entryPoints: ['app/dl-worker.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022' })
 const release = process.env.RELEASE_SHA || 'development'
 const swJs =
@@ -124,6 +126,8 @@ writeFileSync(
     JSON.stringify(appCssText) +
     ',engineJs=' +
     JSON.stringify(engineBundle.outputFiles[0].text) +
+    ',pdfJs=' +
+    JSON.stringify(pdfBundle.outputFiles[0].text) +
     ',appVersion=' +
     JSON.stringify(appVersion) +
     ',skinCss=' +
