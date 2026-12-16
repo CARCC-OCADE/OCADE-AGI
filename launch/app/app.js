@@ -1569,6 +1569,12 @@ const COMMANDS = () => [
   ['New online chat', () => newChat('online'), 'chat'], ['New offline chat', () => newChat('offline'), 'offline'], ['New OCADE Control task', () => newChat('control'), 'control'],
   ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/settings/memory'), 'memory'],
   ['Connected devices', () => go('#/devices'), 'devices'], ['Pair a device', pair, 'devices'], ['Apps and websites', () => go('#/apps'), 'apps'],
+  ['MADEE: code an app', () => go('#/code'), 'code'], ['Image Studio: design an image', () => go('#/studio'), 'image'],
+  ['Business: audit a spreadsheet', () => go('#/business'), 'chart'], ['Business: merge, split or sign PDFs', () => go('#/business'), 'file'],
+  ['Study: notebook, flashcards and quizzes', () => go('#/study'), 'library'], ['Content: edit a video', () => go('#/create'), 'play'],
+  ['Compact this chat', () => compact(), 'refresh'], ['Change tone of voice', () => go('#/settings/personalization'), 'speaker'],
+  ['Change language', () => go('#/settings/language'), 'settings'], ['Glass theme', () => go('#/settings/appearance'), 'settings'],
+  ['Read every answer aloud', () => go('#/settings/accessibility'), 'speaker'], ['Your API keys', () => go('#/settings/keys'), 'key'],
   ['Toggle sidebar', () => toggleSidebar(), 'sidebar'],
   ...SECTIONS.map(s => ['Settings: ' + s.title, () => go('#/settings/' + s.id), 'settings'])
 ]

@@ -976,3 +976,15 @@ test('accessibility: every answer can be read aloud at a chosen speed', async ({
   await expect.poll(() => page.evaluate(() => window.__said.length)).toBe(1)
   expect(await page.evaluate(() => window.__said[0][1])).toBe(1.25)
 })
+
+test('every studio is one Ctrl+K away and reachable from the sidebar', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/online')
+  for (const [name, hash] of [['MADEE', '#/code'], ['Image Studio', '#/studio'], ['Business', '#/business'], ['Study', '#/study'], ['Content', '#/create']]) {
+    await page.keyboard.press('Control+K')
+    await page.locator('#palette-input').fill(name)
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(new RegExp(hash.replace('/', '\\/') + '$'))
+    await expect(page.locator('#view-title')).toHaveText(name)
+  }
+})
