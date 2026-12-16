@@ -728,3 +728,9 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 /* Profile and usage stay in view while the rest of the sidebar scrolls. */
 .side-foot { position: sticky; bottom: -10px; background: var(--side); padding-bottom: 10px; margin-bottom: -10px; z-index: 1; }
 .history { min-height: min(180px, 30vh); }
+/* Phones: the composer's controls wrap instead of widening the page (Android Chrome zooms out otherwise). */
+.composer, .dock { min-width: 0; }
+@media (max-width: 560px) {
+  .composer-bar { flex-wrap: wrap; row-gap: 4px; }
+  .composer-bar .status { order: 9; flex-basis: 100%; }
+}
