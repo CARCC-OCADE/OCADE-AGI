@@ -44,7 +44,6 @@ export const appHtml = (key, v) => `<!doctype html>
       <a href="#/recipes" data-nav="recipes" data-icon="spark">Recipes</a>
       <a href="#/files" data-nav="files" data-icon="files">Files</a>
       <a href="#/projects" data-nav="projects" data-icon="folder">Projects</a>
-      <a href="#/memory" data-nav="memory" data-icon="memory">Memory</a>
       <h2 class="side-group">Connections</h2>
       <a href="#/devices" data-nav="devices" data-icon="devices">Connected devices</a>
       <a href="#/apps" data-nav="apps" data-icon="plug">Apps and connectors</a>
@@ -102,7 +101,7 @@ export const appHtml = (key, v) => `<!doctype html>
             <button id="model" class="model-pick" type="button" aria-haspopup="menu" title="Choose a model"><span id="model-name">OCADE</span></button>
             <button id="web" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Search the web" title="Search the web and cite sources" data-icon="search"><span>Search</span></button>
             <button id="temporary" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Temporary chat" title="Temporary chat: not saved, no memory" data-icon="ghost"><span>Temporary</span></button>
-            <button id="team" class="model-pick team-pick" type="button" aria-pressed="false" title="Swarm: a Supervisor, Advisor and Monitor lead up to ten agents, each with its own cursor" hidden>Swarm</button>
+            <button id="team" class="model-pick team-pick" type="button" aria-pressed="false" title="Swarm: a Supervisor, Advisor and Monitor lead up to ten agents, each with its own cursor" hidden>Swarm <span class="beta">Beta</span></button>
             <label class="sr" for="device">Device</label><select id="device" class="device-select" hidden></select>
             <span id="status" class="status" role="status"></span>
             <button id="enhance" class="icon-btn" type="button" aria-label="Enhance prompt" title="Enhance prompt: rewrite it clearly (Ctrl+E)" data-icon="wand" hidden></button>

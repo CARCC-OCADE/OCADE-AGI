@@ -7,7 +7,7 @@ import { icon } from './icons.js'
 import { render as markdown } from './markdown.js'
 import { accountStore, autoTitle, files, prefs, setPref } from './store.js'
 import { renderPage, SECTIONS } from './pages.js'
-import { SWARM, dropStage, progress, swarmLanes, swarmStage, swarmSteps } from './swarm.js'
+import { SWARM, progress, swarmLanes, swarmSteps } from './swarm.js'
 import { openCanvas } from './canvas.js'
 import { addRecipe } from './recipes.js'
 import { LIMITS, base64, inspect } from './intake.js'
@@ -443,7 +443,7 @@ function openConversation(conv) {
   $('#device').hidden = mode !== 'control'
   $('#prompt').placeholder = mode === 'control' ? 'Describe a task for your device' : mode === 'offline' ? 'Message OCADE offline' : 'Message OCADE'
   $('#composer-note').textContent = mode === 'offline' ? 'Runs on this device. Nothing you type here is uploaded.'
-    : mode === 'control' ? 'OCADE never buys anything and stops when you press Stop or take over.' : 'OCADE can make mistakes. Check important information.'
+    : mode === 'control' ? 'OCADE never buys anything and stops when you press Stop.' : 'OCADE can make mistakes. Check important information.'
   const actions = $('#top-actions')
   actions.replaceChildren()
   if (conv) {
@@ -793,15 +793,13 @@ function taskCard(conv, m) {
     const offline = status === 'queued' && dev && !ctx.deviceOnline(dev)
     const line = offline ? `Waiting for ${dev.name} to come online`
       : status === 'queued' ? `Reaching ${dev?.name || 'your device'}` : t?.log?.at(-1)?.note || t?.log?.at(-1)?.action || 'Starting'
-    box.append(liveLine(line), ...swarmStage(t), ...swarmLanes(t),
+    box.append(liveLine(line), ...swarmLanes(t),
       el('div', { className: 'task-controls' },
         t?.form && !t.answers ? el('button', { type: 'button', className: 'btn small primary', onclick: () => reopenFormPanel(ctx, t) }, 'Fill in details') : '',
         t ? el('button', { type: 'button', className: 'link-btn', title: 'Change what OCADE is doing without stopping it', onclick: () => steerTask(t) }, 'Change instructions') : '',
-        el('button', { type: 'button', className: 'link-btn', title: 'Stop OCADE and use the device yourself', onclick: () => cancelTask(t, true) }, 'Take over'),
         el('button', { type: 'button', className: 'link-btn', onclick: () => cancelTask(t) }, 'Stop')))
     return box
   }
-  if (t) dropStage(t.id)
   const result = t?.result || m.text
   if (t?.log?.length) {
     const took = Math.max(1, Math.round((new Date(t.updated_at || t.created_at) - new Date(t.created_at)) / 1000))
@@ -883,11 +881,11 @@ function renderAgentsBar() {
 export function liveLine(text) {
   return el('p', { className: 'live-line', role: 'status', ariaLive: 'polite' }, el('span', { textContent: text }))
 }
-async function cancelTask(t, takeOver) {
+async function cancelTask(t) {
   if (!t) return
   const { error } = await sb.rpc('ocade_app_cancel_task', { p_task: t.id })
   if (error) return say('Could not stop the task. Check your connection.')
-  say(takeOver ? 'OCADE stopped. The device is yours.' : 'Task stopped.')
+  say('Task stopped.')
   loadTasks()
 }
 function retryTask(conv, m) {
@@ -1383,7 +1381,7 @@ function openPalette() {
 }
 const COMMANDS = () => [
   ['New online chat', () => newChat('online'), 'chat'], ['New offline chat', () => newChat('offline'), 'offline'], ['New OCADE Control task', () => newChat('control'), 'control'],
-  ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/memory'), 'memory'],
+  ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/settings/memory'), 'memory'],
   ['Connected devices', () => go('#/devices'), 'devices'], ['Pair a device', pair, 'devices'], ['Apps and websites', () => go('#/apps'), 'apps'],
   ['Toggle sidebar', () => toggleSidebar(), 'sidebar'],
   ...SECTIONS.map(s => ['Settings: ' + s.title, () => go('#/settings/' + s.id), 'settings'])

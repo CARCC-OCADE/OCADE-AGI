@@ -528,24 +528,6 @@ input:focus, textarea:focus, .composer:focus-within { box-shadow: 0 0 0 3px colo
 .recipe-form label { font-size: .85rem; color: var(--muted); margin-top: 6px; }
 @media (pointer: coarse) { .star { width: 36px; height: 44px; } }
 
-/* Swarm stage: each agent's coloured cursor glides to where it works and ripples as it acts. */
-.swarm-stage { position: relative; margin: 8px 0 6px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
-  background: color-mix(in srgb, var(--ink) 3%, transparent); }
-.stage-bar { display: flex; gap: 5px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
-.stage-bar i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 18%, transparent); }
-.stage-field { position: relative; height: 232px;
-  background-image: linear-gradient(color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px);
-  background-size: 24px 24px; }
-.agent-cursor { position: absolute; width: 0; height: 0; will-change: left, top; }
-.agent-cursor svg { position: absolute; left: -1px; top: -1px; width: 15px; height: 22px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .3)); }
-.agent-ring { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%;
-  border: 2px solid var(--agent); opacity: 0; pointer-events: none; }
-.agent-tag { position: absolute; left: 14px; top: 18px; padding: 1px 7px; border-radius: 999px; color: #fff;
-  font-size: .7rem; font-weight: 600; white-space: nowrap; max-width: 210px; overflow: hidden; text-overflow: ellipsis;
-  box-shadow: 0 1px 3px rgb(0 0 0 / .2); }
-.agent-cursor.fail .agent-tag { outline: 2px solid var(--bad); }
-
 /* Temporary chat: a quiet pill in the composer; pressed shows the ink colour, never the blue. */
 .temp-pick span { margin-left: 4px; }
 .temp-pick[aria-pressed=true] { background: var(--active); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
@@ -582,11 +564,6 @@ body.with-canvas .main { margin-right: min(46vw, 720px); }
 .history { min-height: min(260px, 40vh); }
 #open-companion[aria-disabled=true] { opacity: .5; pointer-events: none; }
 
-/* The stage's sheet: columns A to F and rows 1 to 10, matching where each agent's cell work lands. */
-.stage-field { background-image: linear-gradient(90deg, transparent 6%, color-mix(in srgb, var(--ink) 4%, transparent) 6%, color-mix(in srgb, var(--ink) 4%, transparent) 72%, transparent 72%); }
-.grid-col, .grid-row { position: absolute; font-size: .62rem; color: var(--silver); pointer-events: none; font-variant-numeric: tabular-nums; }
-.grid-col { top: 1.5%; width: 11%; text-align: center; }
-.grid-row { left: 1.5%; height: 8.6%; display: grid; align-items: center; }
 
 /* Agents bar: how many agents are working and how far they are, on every page, minimisable. */
 .agents-bar { position: fixed; z-index: 30; right: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); display: grid; gap: 10px;
@@ -760,3 +737,4 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 :root[data-glass] body { background-attachment: fixed; }
 :root[data-glass] :is(.sidebar, .side-foot, .composer, .menu, dialog, .card, .side-new) { -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 :root[data-glass] .side-foot { background: var(--side); }
+.beta { font: 600 .62rem/1 var(--font); letter-spacing: .04em; text-transform: uppercase; padding: 2px 5px; border-radius: 999px; color: var(--accent); background: var(--accent-soft); vertical-align: 1px; margin-left: 4px; }

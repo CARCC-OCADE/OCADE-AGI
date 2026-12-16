@@ -140,41 +140,16 @@ test('a Swarm task shows one coloured lane per agent', async ({ page }) => {
   await expect(lanes.nth(3)).toHaveClass('fail')
 })
 
-test('each Swarm agent has its own coloured cursor that glides to the cell it works on', async ({ page }) => {
-  const backend = await mockBackend(page)
+test('a Swarm task shows plain agent lanes, no stage box and no Take over', async ({ page }) => {
+  await mockBackend(page)
   await open(page, '#/control')
   await page.getByRole('button', { name: 'Swarm' }).click()
   await page.fill('#prompt', 'Edit the launch video')
   await page.keyboard.press('Enter')
-  const cursors = page.locator('#messages .task .swarm-stage .agent-cursor')
-  await expect(cursors).toHaveCount(4)
-  const worker = cursors.filter({ hasText: 'Worker 1' })
-  await expect(worker.locator('path')).toHaveAttribute('fill', '#10b981')
-  await expect(worker).toContainText('Worker 1 · Writing notes.txt')
-  await expect(cursors.filter({ hasText: 'Worker 2' })).toHaveClass(/fail/)
-  const before = await worker.evaluate(n => n.style.left + n.style.top)
-  backend.tasks[0].log.push({ action: 'office', note: 'Worker 1 · Filling B3 in staff', ok: true })
-  await expect(worker).toContainText('Worker 1 · Filling B3 in staff')
-  expect(await worker.evaluate(n => n.style.left + n.style.top)).not.toBe(before)
-  expect(await worker.evaluate(n => [n.style.left, n.style.top])).toEqual(['21%', '28.2%']) // column B, row 3
-  // The move is an eased glide, not a jump, and a ring ripples where the cursor lands.
-  const running = await worker.evaluate(n => n.getAnimations().map(a => a.effect.getTiming().easing))
-  expect(running).toContain('cubic-bezier(0.22, 1, 0.36, 1)')
-  expect(await worker.locator('.agent-ring').evaluate(n => n.getAnimations().length)).toBe(1)
-})
-
-test('Swarm cursors stand still for people who reduce motion', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  const backend = await mockBackend(page)
-  await open(page, '#/control')
-  await page.getByRole('button', { name: 'Swarm' }).click()
-  await page.fill('#prompt', 'Edit the launch video')
-  await page.keyboard.press('Enter')
-  const worker = page.locator('#messages .task .agent-cursor').filter({ hasText: 'Worker 1' })
-  await expect(worker).toContainText('Writing notes.txt')
-  backend.tasks[0].log.push({ action: 'office', note: 'Worker 1 · Working in excel in the background', ok: true })
-  await expect(worker).toContainText('Working in excel')
-  expect(await worker.evaluate(n => n.getAnimations().length)).toBe(0)
+  await expect(page.locator('#messages .task .swarm li')).toHaveCount(4)
+  await expect(page.locator('.swarm-stage')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Take over' })).toHaveCount(0)
+  await expect(page.locator('#messages .task').getByRole('button', { name: 'Stop' })).toBeVisible()
 })
 
 test('a temporary chat is not saved and leaves memory alone', async ({ page }) => {
@@ -279,11 +254,6 @@ test('while agents work, a bar on every page shows how many and how far, and it 
   await expect(bar).toBeVisible()
   await bar.getByRole('button', { name: 'Open task' }).click()
   await expect(page).toHaveURL(/#\/control\//)
-  // The stage puts a cell step on that cell of its sheet: column C, row 4.
-  const cursor = page.locator('.swarm-stage .agent-cursor').filter({ hasText: 'Worker 3' })
-  await expect(cursor).toHaveCSS('left', /px$/)
-  const left = await cursor.evaluate(n => n.style.left)
-  expect(left).toBe('32%')
   backend.tasks[0].status = 'done'
   await expect(bar).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Save as recipe' })).toBeVisible()
