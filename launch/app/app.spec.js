@@ -260,16 +260,18 @@ test('while agents work, a bar on every page shows how many and how far, and it 
   await page.getByRole('button', { name: 'Swarm' }).click()
   await page.fill('#prompt', 'Fill the staff sheet: names, phones, salaries')
   await page.keyboard.press('Enter')
+  // On the chat that shows the task in full, the bar is only a pill, so it covers nothing.
+  await expect(page.getByRole('button', { name: '4 agents working' })).toBeVisible()
   const bar = page.getByRole('region', { name: 'Agents at work' })
+  await expect(bar).toHaveCount(0)
+  // The person goes on with something else: the bar follows them, with progress.
+  await page.evaluate(() => { location.hash = '#/library' })
   await expect(bar).toContainText('4 agents working')
   await expect(bar).toContainText('0 of 2 parts done')
   backend.tasks[0].log.push({ action: 'plan', note: 'Worker 1 · Done', ok: true },
     { action: 'office', note: 'Worker 3 · Filling C4 in staff', ok: true })
   await expect(bar).toContainText('1 of 2 parts done')
   await expect(bar.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
-  // The person keeps working elsewhere: the bar follows them.
-  await page.evaluate(() => { location.hash = '#/library' })
-  await expect(bar).toBeVisible()
   await bar.getByRole('button', { name: 'Minimise the agents bar' }).click()
   const pill = page.getByRole('button', { name: /agents working/ })
   await expect(pill).toBeVisible()

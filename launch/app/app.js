@@ -272,6 +272,7 @@ function route() {
     renderPage($('#page'), r, ctx)
   }
   renderHistory()
+  renderAgentsBar()
 }
 
 // ---------- sidebar ----------
@@ -788,15 +789,18 @@ function renderAgentsBar() {
   const host = $('#agents')
   const running = [...state.tasks.values()].filter(t => ['queued', 'running'].includes(t.status))
   // Redrawn only when something it shows changed, so a button the person is about to press never moves.
-  const drawn = JSON.stringify([prefs().agentsBarMin, running.map(t => [t.id, t.status, t.log?.length])])
+  // On the Control chat that already shows a running task in full, the bar stays a pill so nothing is covered.
+  const shown = state.route?.view === 'control' && state.conv?.messages.some(m => running.some(t => t.id === m.taskId))
+  const small = prefs().agentsBarMin || shown
+  const drawn = JSON.stringify([small, running.map(t => [t.id, t.status, t.log?.length])])
   if (drawn === barDrawn) return
   barDrawn = drawn
   if (!state.account || !running.length) return host.replaceChildren()
   const agents = running.reduce((n, t) => n + progress(t).agents, 0)
   const title = `${agents} ${agents === 1 ? 'agent' : 'agents'} working`
-  if (prefs().agentsBarMin) {
+  if (small) {
     const pill = el('button', { type: 'button', className: 'agents-pill', ariaExpanded: 'false', title: 'Show the agents bar',
-      onclick: () => { setPref('agentsBarMin', false); renderAgentsBar(); $('.agents-bar button')?.focus() } }, el('span', { className: 'agents-pulse', ariaHidden: 'true' }), title)
+      onclick: () => { if (shown) return $('#messages .task')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); setPref('agentsBarMin', false); renderAgentsBar(); $('.agents-bar button')?.focus() } }, el('span', { className: 'agents-pulse', ariaHidden: 'true' }), title)
     return host.replaceChildren(pill)
   }
   const open = t => {
@@ -830,7 +834,7 @@ function renderAgentsBar() {
   }
   const bar = el('section', { className: 'agents-bar', ariaLabel: 'Agents at work' },
     el('header', {}, el('span', { className: 'agents-pulse', ariaHidden: 'true' }), el('strong', { textContent: title }),
-      iconButton('down', 'Minimise the agents bar', () => { setPref('agentsBarMin', true); renderAgentsBar(); $('.agents-pill').focus() })),
+      iconButton('expand', 'Minimise the agents bar', () => { setPref('agentsBarMin', true); renderAgentsBar(); $('.agents-pill').focus() })),
     ...running.slice(0, 3).map(task))
   host.replaceChildren(bar)
 }
