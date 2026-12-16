@@ -225,3 +225,5 @@ Needs approval to go live: migration `20261218090000_ocade_app_task_modes.sql` a
 (translate route, permission and scope rules, multiple keys, PDF disarm, CAD and PC-fix guidance). The web app works
 before they deploy (it falls back where a column or route is missing): translation stays English, @ lists no apps,
 and a task sent with Ask first or an @ scope is refused until the migration adds those columns.
+Deployed 2026-12-16: main d24c988f; Worker release d24c988f live (landing, app, /app-pdf.js 200); production live suite
+8 of 8. Local: web 107 passed, 1 skipped; Android emulation 102 passed; portal 19; companion 84; Deno 7.
