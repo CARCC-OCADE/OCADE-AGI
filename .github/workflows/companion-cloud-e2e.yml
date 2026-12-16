@@ -90,6 +90,23 @@ jobs:
           assert seen == sorted(seen), "the glide moves steadily toward the target"
           print("4 coloured cursors drawn; Worker 1 glided smoothly")
           EOF
+      - name: Swarm car advert in Blender and Shotcut (Linux)
+        if: ${{ !inputs.goals && runner.os == 'Linux' }}
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends blender melt ffmpeg >/dev/null
+          blender --version | head -1; melt -version 2>&1 | head -1
+          # Only the goal is given: the Swarm's agents write every script and project themselves.
+          cat > goal.txt <<'EOF'
+          Make a smooth, aesthetic car advertisement video called OCADE-Car-Ad.mp4 in the workspace. Build a sleek
+          concept car model in Blender from your own Python script (glossy paint, glass, wheels, a dark studio
+          with soft reflections) and render several short cinematic shots with slow, eased camera moves. Then
+          edit the shots in Shotcut by writing an MLT project with crossfades, fade in from black and fade out to
+          black, and render it to OCADE-Car-Ad.mp4. Check the video exists and finish.
+          EOF
+          python -m ocade_companion --workspace "$OCADE_WORKSPACE_DIR" ci --swarm goal.txt | tee task-car.json
+          ffprobe -v error -show_entries format=duration:stream=width,height -of default=nw=1 "$OCADE_WORKSPACE_DIR/OCADE-Car-Ad.mp4"
       - name: Ad-hoc goals
         if: inputs.goals
         shell: bash

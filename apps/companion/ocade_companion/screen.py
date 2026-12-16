@@ -12,6 +12,8 @@ import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+from .popups import Popup, choose, note
+
 SYSTEM = platform.system()
 MAX_ITEMS = 160
 MAX_DEPTH = 14
@@ -188,3 +190,47 @@ def invoke(name: str, action: str = "click", value: str = "", kind: str = "", wi
         if control is None:
             raise LookupError(f"no control named like {name!r}; call read_screen to see the names")
         return _act(control, action, value)
+
+
+def _dialogs(window) -> list:
+    """The foreground window if it is a dialog, and any dialog windows directly inside it."""
+    found = []
+    for control in [window, *[c for c in window.GetChildren() if c.ControlTypeName == "WindowControl"]]:
+        pattern = control.GetWindowPattern() if control.ControlTypeName == "WindowControl" else None
+        if control.ClassName == "#32770" or (pattern is not None and pattern.IsModal):
+            found.append(control)
+    return found
+
+
+def _popup_of(control) -> tuple[Popup, dict]:
+    texts, buttons = [], {}
+    for child, _depth in _walk(control):
+        name = (child.Name or "").strip()
+        if not name:
+            continue
+        if child.ControlTypeName == "ButtonControl":
+            buttons.setdefault(name, child)
+        elif child.ControlTypeName == "TextControl" and len(texts) < 6:
+            texts.append(name)
+    return Popup((control.Name or "").strip(), " ".join(texts)[:400], tuple(buttons)), buttons
+
+
+def clear_popups(limit: int = 3) -> str:
+    """Looks for dialogs in front after an action. Nuisances (update offers, tips, sign-in nags) are cleared by
+    their most declining button, through UI Automation, without the mouse; any other dialog is described so the
+    planner decides. Returns the notes to add to the action's result ("" when nothing popped up)."""
+    if not available():
+        return ""
+    notes = []
+    with _uia() as auto:
+        for _ in range(limit):
+            dialogs = _dialogs(auto.GetForegroundControl())
+            if not dialogs:
+                break
+            found, buttons = _popup_of(dialogs[0])
+            pressed = choose(found)
+            notes.append(note(found, pressed))
+            if pressed is None:
+                break
+            _act(buttons[pressed], "click", "")
+    return "".join(notes)

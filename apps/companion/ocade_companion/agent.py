@@ -142,6 +142,7 @@ PHRASES = {
     "list_files": "Checking the workspace", "wait": "Waiting", "tap": "Tapping", "swipe": "Swiping {direction}",
     "press": "Pressing {key}", "open_app": "Opening {name}", "invoke": "Using {name}", "video_edit": "Editing video {output}",
     "browser": "Browsing in the background", "office": "Working in {app} in the background",
+    "render": "Rendering in {app}",
 }
 
 

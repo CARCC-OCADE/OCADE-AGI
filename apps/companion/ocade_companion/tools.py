@@ -266,6 +266,12 @@ def office(**args) -> str:
     return run_office(**args)
 
 
+def render(**args) -> str:
+    from .render import render as run_render
+
+    return run_render(**args)
+
+
 def browser(**args) -> str:
     from .browser import browser as run_browser
 
@@ -273,7 +279,7 @@ def browser(**args) -> str:
 
 
 ACTIONS = {
-    "invoke": invoke, "video_edit": video_edit, "office": office, "browser": browser,
+    "invoke": invoke, "video_edit": video_edit, "office": office, "browser": browser, "render": render,
     "create_spreadsheet": create_spreadsheet, "write_file": write_file, "read_file": read_file,
     "list_files": list_files, "open_path": open_path, "launch_app": launch_app, "type_text": type_text,
     "press_keys": press_keys, "wait": wait, "screenshot": screenshot, "open_folder": open_folder,
@@ -365,6 +371,16 @@ def _show_cursor(name: str, on_screen: bool) -> None:
             pass
 
 
+def _popups(name: str) -> str:
+    """After anything that can open or change a window, clear nuisance pop-ups and describe the rest."""
+    if name not in SCREEN and name != "invoke":
+        return ""
+    try:
+        return screen.clear_popups()
+    except Exception as error:  # health: allow BLE001 -- the action itself succeeded; say why the check could not run
+        return f" [pop-up check failed: {type(error).__name__}]"
+
+
 def run(name: str, args: dict) -> tuple[bool, str]:
     action = ACTIONS.get(name)
     if action is None:
@@ -376,10 +392,10 @@ def run(name: str, args: dict) -> tuple[bool, str]:
         if name in SCREEN:
             with INPUT:
                 _wait_for_person()
-                result = action(**args)
+                result = action(**args) + _popups(name)
                 _show_cursor(name, True)
                 return True, result
-        result = action(**args)
+        result = action(**args) + _popups(name)
         _show_cursor(name, False)
         return True, result
     except Exception as error:  # health: allow BLE001 -- the failure is reported to the model, which can recover

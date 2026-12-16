@@ -148,16 +148,34 @@ class Tab:
 
         self.socket = websocket.create_connection(socket_url, timeout=30, suppress_origin=True)
         self.next = 0
+        self.notes: list[str] = []
+        self.confirm = False  # how the next confirm() or prompt() dialog is answered
 
-    def send(self, method: str, **params) -> dict:
+    def _post(self, method: str, **params) -> int:
         self.next += 1
         self.socket.send(json.dumps({"id": self.next, "method": method, "params": params}))
+        return self.next
+
+    def send(self, method: str, **params) -> dict:
+        want = self._post(method, **params)
         while True:
             message = json.loads(self.socket.recv())
-            if message.get("id") == self.next:
+            if message.get("method") == "Page.javascriptDialogOpening":
+                self._answer(message["params"])
+            if message.get("id") == want:
                 if "error" in message:
                     raise RuntimeError(message["error"].get("message", "DevTools error"))
                 return message.get("result", {})
+
+    def _answer(self, dialog: dict) -> None:
+        """A page's alert, confirm or prompt blocks it until answered. Alerts and leave-page checks are
+        accepted; confirm and prompt get Cancel unless the agent asked for OK (confirm true), and either way
+        the planner is told what was asked."""
+        kind, text = dialog.get("type", ""), dialog.get("message", "")[:200]
+        accept = kind in ("alert", "beforeunload") or self.confirm
+        self._post("Page.handleJavaScriptDialog", accept=accept)
+        self.notes.append(f" [the page showed a {kind} {text!r}; OCADE answered {'OK' if accept else 'Cancel'}"
+                          + ("" if accept else "; to answer OK, repeat the action with confirm true") + "]")
 
     def run(self, expression: str):
         result = self.send("Runtime.evaluate", expression=expression, returnByValue=True, awaitPromise=True)
@@ -196,6 +214,42 @@ def _element(tab: Tab, target: str, then: str):
     if found is None:
         raise LookupError(f"nothing on the page matches {target!r}; use look to see what is there")
     return found
+
+
+_NAGS = """
+(() => {
+  const seen = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const boxes = [...document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true],dialog[open],div,section,aside')]
+    .filter((el) => seen(el) && (el.matches('[role=dialog],[role=alertdialog],[aria-modal=true],dialog[open]')
+      || (['fixed', 'sticky'].includes(getComputedStyle(el).position) && el.innerText.trim().length > 20)));
+  window.__ocadeNags = boxes.slice(0, 5);
+  return window.__ocadeNags.map((el) => ({ text: el.innerText.trim().slice(0, 300),
+    dialog: el.matches('[role=dialog],[role=alertdialog],[aria-modal=true],dialog[open]'),
+    title: (el.getAttribute('aria-label') || el.querySelector('h1,h2,h3')?.innerText || '').trim().slice(0, 80),
+    buttons: [...el.querySelectorAll('button,[role=button],a')].filter(seen)
+      .map((b) => (b.innerText || b.getAttribute('aria-label') || b.title || '').trim()).filter(Boolean).slice(0, 12) }));
+})()
+"""
+
+
+def _clear_nags(tab: Tab) -> str:
+    """Cookie banners, sign-up walls and newsletter boxes over the page: cleared by their most declining
+    button when they are nuisances (see popups.choose); any other dialog is described for the planner."""
+    from .popups import Popup, choose, note
+
+    notes = []
+    for i, box in enumerate(tab.run(_NAGS) or []):
+        found = Popup(box.get("title") or box.get("text", "")[:60], box.get("text", ""), tuple(box.get("buttons") or ()))
+        pressed = choose(found)
+        if pressed is None and not box.get("dialog"):
+            continue  # a sticky header or footer, not a pop-up
+        notes.append(note(found, pressed))
+        if pressed:
+            tab.run(f"(() => {{ const b = [...window.__ocadeNags[{i}].querySelectorAll('button,[role=button],a')]"
+                    f".find((x) => (x.innerText || x.getAttribute('aria-label') || x.title || '').trim() === {json.dumps(pressed)});"
+                    " if (b) b.click(); })()")
+    return "".join(notes)
 
 
 def _open(tab: Tab, url: str, **_) -> str:
@@ -247,13 +301,19 @@ def _back(tab: Tab, **_) -> str:
 DO = {"open": _open, "look": _look, "click": _click, "fill": _fill, "read": _read, "back": _back}
 
 
-def browser(action: str, url: str = "", target: str = "", text: str = "", submit: bool = False) -> str:
+def browser(action: str, url: str = "", target: str = "", text: str = "", submit: bool = False,
+            confirm: bool = False) -> str:
     """open a URL, look at the page's controls, click or fill one by selector or visible words, read text,
-    or go back, all in a hidden browser tab of this agent's own."""
+    or go back, all in a hidden browser tab of this agent's own. Pop-ups are handled as they appear."""
     if action not in DO:
         raise ValueError(f"action must be one of {', '.join(ACTIONS)}")
     if action == "open" and not url:
         raise ValueError("open needs a url")
     from .tools import agent_role
 
-    return DO[action](_tab(agent_role() or "OCADE"), url=url, target=target, text=text, submit=submit)
+    tab = _tab(agent_role() or "OCADE")
+    tab.confirm, tab.notes = confirm, []
+    result = DO[action](tab, url=url, target=target, text=text, submit=submit)
+    if action in ("open", "click", "fill", "back"):
+        result += _clear_nags(tab)
+    return result + "".join(tab.notes)

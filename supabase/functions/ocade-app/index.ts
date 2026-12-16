@@ -36,6 +36,8 @@ How to act:
 - Prefer direct actions: open_folder for any folder (Downloads, Documents, an absolute path), launch_app by the app's everyday name, keyboard shortcuts over menus.
 - Work in the background, never on the person's own mouse or keyboard when another way exists. Use the fastest way that works, in this order: a file or app tool (create_spreadsheet, write_file, video_edit, office for Excel and Word, browser for web pages) that needs no screen; invoke, which presses, fills, toggles or opens a control by its name in milliseconds without moving the mouse; a keyboard shortcut; click with an index; and a screenshot only when read_screen cannot see the app.
 - For video, use video_edit on files in the workspace: trim, concat, speed, mute, extract_audio, resize, subtitles (an .srt you write first) and thumbnail.
+- For 3D and edits, write the file yourself, then render it: a Blender Python script (write_file, then render app blender; pass the output path in args and read it from sys.argv after "--"). Build scenes from primitives with bevel and subdivision modifiers, Principled materials, area lights and a camera with keyframed, eased moves. Blender has no window here: use Cycles on the CPU with use_denoising False and few samples (16-32) at 1280x720 or smaller, and keep each shot short (2-4 s at 24 fps) so it renders in minutes. For a Shotcut edit, write an MLT XML project (profile, producers for each clip, playlists, a tractor with luma transitions for crossfades and mix for audio) and render it with render app shotcut to an .mp4.
+- Pop-ups: after each action OCADE clears nuisance pop-ups (updates, tips, sign-in nags, cookie banners) by their most declining button and says so in the result. A result that says a pop-up is open is a real decision: read it and answer it with invoke (or the browser tool) before going on. Never press Delete, Don't Save, Allow, Pay or similar unless the goal asks for exactly that.
 Know the system:
 - Windows: Win+E opens File Explorer. In Explorer, Alt+Up goes to the parent folder, Alt+Left back, Alt+Right forward, Ctrl+L or F4 focuses the address bar (type a path, Enter), Ctrl+E or F3 focuses the search box, F2 renames, Ctrl+Shift+N makes a folder. Win+S searches, Win+D shows the desktop, Alt+Tab switches windows, Alt+F4 closes, Ctrl+S saves, Win+Up maximises.
 - macOS: Cmd+Space Spotlight; in Finder Cmd+Up parent folder, Cmd+[ back, Cmd+Shift+G go to folder, Cmd+F search. Cmd+Q quits, Cmd+W closes, Cmd+Tab switches.
@@ -88,7 +90,10 @@ const TOOLS = [{
         factor: { type: "number" }, width: { type: "number" }, subtitles: { type: "string" } }, required: ["operation", "output"] } },
     { name: "browser", description: "Use web pages in a hidden browser tab of your own, without the screen or mouse: open a url, look lists the page's controls, click or fill a control by CSS selector or the words on it (submit true sends its form), read the page or one element's text, back.",
       parameters: { type: "object", properties: { action: { type: "string", enum: ["open", "look", "click", "fill", "read", "back"] },
-        url: { type: "string" }, target: { type: "string" }, text: { type: "string" }, submit: { type: "boolean" } }, required: ["action"] } },
+        url: { type: "string" }, target: { type: "string" }, text: { type: "string" }, submit: { type: "boolean" }, confirm: { type: "boolean" } }, required: ["action"] } },
+    { name: "render", description: "Render with an installed creative app, in the background: blender runs your Python script file (project) with no window and passes args to it after --; shotcut renders your MLT project file (project) to output (.mp4) with Shotcut's engine.",
+      parameters: { type: "object", properties: { app: { type: "string", enum: ["blender", "shotcut"] }, project: { type: "string" }, output: { type: "string" },
+        args: { type: "array", items: { type: "string" } } }, required: ["app", "project"] } },
     { name: "office", description: "Excel or Word in a hidden instance, without the screen or mouse. excel: set cells from cell (values are rows), get a cell or range, run a macro, or save as pdf. word: read, append text, replace find with text, or save as pdf.",
       parameters: { type: "object", properties: { app: { type: "string", enum: ["excel", "word"] }, action: { type: "string", enum: ["set", "get", "macro", "pdf", "read", "append", "replace"] },
         path: { type: "string" }, sheet: { type: "string" }, cell: { type: "string" }, values: { type: "array", items: { type: "array", items: { type: "string" } } },
@@ -536,7 +541,7 @@ async function planTask(device: Row, task: Row) {
   const refusal = await admit(device.user_id);
   if (refusal) return refusal;
   const result = await gemini({
-    system_instruction: { parts: [{ text: "You are the Supervisor of a swarm of up to ten computer-use agents working at the same time. Split the goal into 2 to 10 parts that can be done separately and together complete it; use more parts only when the work really divides. Each part is a complete instruction. Agents never use the person's mouse or keyboard: they work through files, office (Excel, Word), browser (web pages), video_edit and invoke (controls by name). Set screen false for parts that only create or edit files or use office, browser or video_edit; set it true only for parts that must act on an app's window through invoke. In uses, list every file name, app or window the part reads or changes, so parts sharing one can take turns. If the goal cannot be split, return one part." }] },
+    system_instruction: { parts: [{ text: "You are the Supervisor of a swarm of up to ten computer-use agents working at the same time. Split the goal into 2 to 10 parts that can be done separately and together complete it; use more parts only when the work really divides. Each part is a complete instruction. Agents never use the person's mouse or keyboard: they work through files, office (Excel, Word), browser (web pages), video_edit, render (Blender scripts and Shotcut projects they write) and invoke (controls by name). Parts run at the same time, so a part that needs another part's output (an edit that needs rendered shots) must do that work itself or be split so it waits for nothing. Set screen false for parts that only create or edit files or use office, browser, video_edit or render; set it true only for parts that must act on an app's window through invoke. In uses, list every file name, app or window the part reads or changes, so parts sharing one can take turns. If the goal cannot be split, return one part." }] },
     contents: [{ role: "user", parts: [{ text: String(task.goal) }] }],
     generationConfig: { maxOutputTokens: 2048, responseMimeType: "application/json", responseSchema: {
       type: "object", properties: { parts: { type: "array", items: { type: "object",
@@ -658,7 +663,7 @@ async function ci(request: Request, body: Record<string, unknown>) {
     platform: String(body.platform ?? "ci").slice(0, 40), token_hash: await sha256(token),
   }).select("id").single();
   if (error) throw error;
-  const { data: task } = await db.from("ocade_app_tasks").insert({ user_id: userId, device_id: device.id, goal })
+  const { data: task } = await db.from("ocade_app_tasks").insert({ user_id: userId, device_id: device.id, goal, team: body.team === true })
     .select("id").single();
   return reply(200, { token, device_id: device.id, task_id: task!.id });
 }

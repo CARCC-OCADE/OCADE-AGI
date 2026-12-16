@@ -29,6 +29,16 @@ has its own coloured cursor: a click-through arrow that glides to the control th
 ripples as it acts, while your own pointer stays where you left it. Agents inside hidden apps wait in a
 strip beside the bubble.
 
+Creative apps in the background: `render` runs a Blender Python script the agent wrote (no window) and
+renders a Shotcut / MLT project the agent wrote with Shotcut's engine (`melt`). Nothing is pre-written: the
+agent authors every script and project from the goal.
+
+Pop-ups never block a task. After every action that can open a window, OCADE looks for dialogs in front
+(UI Automation on Windows; alert, confirm and cookie or sign-up overlays in the background browser). A
+nuisance (update offer, tips, sign-in nag, cookie banner, survey) is cleared by its most declining button
+(Reject all, Not now, Later, Skip, Close). A real decision (save or discard, delete, allow admin rights,
+pay) is never pressed: it is described in the action's result so the planner answers it deliberately.
+
 Tray menu: Pause, Ask before each task, Start with this computer, Quit after each task, Unpair this computer, Quit.
 
 Phones: `ocade-companion --android [SERIAL]` drives an Android phone over adb (USB debugging, nothing

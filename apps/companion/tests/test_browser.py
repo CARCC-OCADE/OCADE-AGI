@@ -16,9 +16,16 @@ PAGE = b"""<!doctype html><title>Shop</title>
 <p id=out>Nothing yet</p><a href="/two">Next page</a>"""
 
 
+NAGGY = b"""<!doctype html><title>News</title><h1>Headline</h1>
+<div role=dialog aria-label="We value your privacy"><p>We use cookies to improve the site.</p>
+<button onclick="this.parentNode.remove(); document.title='rejected'">Reject all</button><button>Accept all</button></div>
+<button onclick="document.getElementById('r').innerText = confirm('Delete this draft?') ? 'deleted' : 'kept'">Delete draft</button>
+<button onclick="alert('Saved!'); document.getElementById('r').innerText='alerted'">Save</button><p id=r>-</p>"""
+
+
 class _Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        body = PAGE if self.path == "/" else b"<title>Two</title><h1>Second page</h1>"
+        body = {"/": PAGE, "/naggy": NAGGY}.get(self.path, b"<title>Two</title><h1>Second page</h1>")
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
@@ -90,3 +97,18 @@ def test_browser_explains_mistakes(site):
     ok, out = tools.run("browser", {"action": "fly"})
     assert not ok and "action must be one of" in out
     assert not tools.run("browser", {"action": "open"})[0]
+
+
+def test_page_pop_ups_never_block_the_agent(site):
+    ok, out = tools.run("browser", {"action": "open", "url": site + "/naggy"})
+    assert ok and "cleared pop-up 'We value your privacy'" in out and "'Reject all'" in out
+    assert tools.run("browser", {"action": "read", "target": "title"})[1] in ("rejected", "")
+    ok, out = tools.run("browser", {"action": "click", "target": "Delete draft"})
+    assert ok and "confirm 'Delete this draft?'; OCADE answered Cancel" in out
+    assert tools.run("browser", {"action": "read", "target": "#r"}) == (True, "kept")
+    ok, out = tools.run("browser", {"action": "click", "target": "Delete draft", "confirm": True})
+    assert ok and "answered OK" in out
+    assert tools.run("browser", {"action": "read", "target": "#r"}) == (True, "deleted")
+    ok, out = tools.run("browser", {"action": "click", "target": "Save"})
+    assert ok and "alert 'Saved!'" in out
+    assert tools.run("browser", {"action": "read", "target": "#r"}) == (True, "alerted")

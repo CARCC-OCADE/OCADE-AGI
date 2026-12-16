@@ -1,4 +1,4 @@
-"""ocade-companion [--workspace DIR] [--iphone [WDA_URL] | --android [SERIAL]] [tray | connect [LINK] | pair CODE | once | serve | ci GOAL_FILE]
+"""ocade-companion [--workspace DIR] [--iphone [WDA_URL] | --android [SERIAL]] [tray | connect [LINK] | pair CODE | once | serve | ci [--swarm] GOAL_FILE]
 
 connect with no LINK opens ocade.in to connect this computer; with an ocade://connect link (what the
 browser passes) it connects at once. Then the tray starts, unless it is already running.
@@ -144,11 +144,12 @@ def main() -> int:
         return once(device.token, runner)
     if args[0] == "serve":
         return serve(device.token, runner)
-    if args[0] == "ci" and len(args) == 2:
-        with open(args[1], encoding="utf-8") as handle:
+    if args[0] == "ci" and len(args) in (2, 3) and args[-2:-1] in (["ci"], ["--swarm"]):
+        with open(args[-1], encoding="utf-8") as handle:
             goal = handle.read().strip()
         kind = device.kind or platform.system()
-        reply = call("ci", {"goal": goal, "name": "GitHub runner", "platform": kind}, github_oidc())
+        reply = call("ci", {"goal": goal, "name": "GitHub runner", "platform": kind, "team": "--swarm" in args},
+                     github_oidc())
         return once(reply["token"], runner)
     print(__doc__)
     return 2
