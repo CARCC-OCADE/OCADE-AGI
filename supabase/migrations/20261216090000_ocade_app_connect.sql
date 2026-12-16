@@ -29,6 +29,8 @@ create table if not exists public.ocade_app_memory (
 );
 create index if not exists ocade_app_memory_user on public.ocade_app_memory (user_id, created_at);
 alter table public.ocade_app_memory enable row level security;
+revoke all on public.ocade_app_memory from public, anon;
+grant select, insert, update (text), delete on public.ocade_app_memory to authenticated;
 drop policy if exists "own memory read" on public.ocade_app_memory;
 create policy "own memory read" on public.ocade_app_memory for select using (user_id = auth.uid());
 drop policy if exists "own memory add" on public.ocade_app_memory;
