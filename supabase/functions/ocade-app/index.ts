@@ -263,30 +263,36 @@ async function flag(name: string): Promise<boolean> {
 // ---------- provider keys ----------
 let siteCache: { at: number; keys: Key[] } | null = null;
 async function siteKeys(): Promise<Key[]> {
-  if (siteCache && Date.now() - siteCache.at < 60_000) return siteCache.keys;
-  const { data } = await db.from("ocade_app_keys").select("id,provider,base_url,model,secret").is("owner", null).eq("enabled", true).order("created_at");
+  if (siteCache && Date.now() - siteCache.at < 60_000) return siteCache.keys.filter(usable);
+  const { data } = await db.from("ocade_app_keys").select("id,provider,base_url,model,secret,expires_at").is("owner", null).eq("enabled", true).order("created_at");
   const keys: Key[] = [];
   for (const k of data ?? []) {
     const secret = await unseal(k.secret);
-    if (secret) keys.push({ provider: k.provider, secret, base: k.base_url || BASES[k.provider as Provider], model: k.model ?? undefined, source: "site", id: k.id });
+    if (secret) keys.push({ provider: k.provider, secret, base: k.base_url || BASES[k.provider as Provider], model: k.model ?? undefined, source: "site", id: k.id, expires: k.expires_at ? Date.parse(k.expires_at) : undefined });
   }
   siteCache = { at: Date.now(), keys: [...keys, ...envKeys()] };
-  return siteCache.keys;
+  return siteCache.keys.filter(usable);
 }
-/** The person's own key, when they saved one and BYOK is on. */
-async function userKey(userId: string): Promise<Key | null> {
+/** A key past its expiry date is skipped; one cooling down after a rate limit is skipped while others remain. */
+const usable = (k: Key) => !k.expires || k.expires > Date.now();
+/** The person's own keys, when they saved some and BYOK is on. Several rotate like the site's keys. */
+async function userKey(userId: string): Promise<Key[] | null> {
   if (!(await flag("byok"))) return null;
-  const { data } = await db.from("ocade_app_keys").select("provider,base_url,model,secret,enabled").eq("owner", userId).maybeSingle();
-  if (!data?.enabled) return null;
-  const secret = await unseal(data.secret);
-  return secret ? { provider: data.provider, secret, base: data.base_url || BASES[data.provider as Provider], model: data.model ?? undefined, source: "user" } : null;
+  const { data } = await db.from("ocade_app_keys").select("id,provider,base_url,model,secret,enabled,expires_at").eq("owner", userId).eq("enabled", true).order("created_at").limit(10);
+  const keys: Key[] = [];
+  for (const k of data ?? []) {
+    if (k.expires_at && Date.parse(k.expires_at) < Date.now()) continue;
+    const secret = await unseal(k.secret);
+    if (secret) keys.push({ provider: k.provider, secret, base: k.base_url || BASES[k.provider as Provider], model: k.model ?? undefined, source: "user", id: k.id });
+  }
+  return keys.length ? keys : null;
 }
 
 /** Retries a whole pass over keys and models, because provider overload (429/503) is usually seconds long. */
-async function gemini(body: Record<string, unknown>, first?: string, own?: Key | null): Promise<Record<string, unknown>> {
+async function gemini(body: Record<string, unknown>, first?: string, own?: Key[] | null): Promise<Record<string, unknown>> {
   let last = "";
   const wanted = first || (await siteSettings()).models.default || CHAIN[0];
-  const keys = own ? [own] : await siteKeys();
+  const keys = own?.length ? own : await siteKeys();
   for (const wait of own ? [0] : [0, 3000, 8000]) {
     await new Promise((resolve) => setTimeout(resolve, wait));
     const result = await pass(keys, body, wanted, CHAIN);
@@ -465,11 +471,21 @@ async function byok(request: Request, origin: string, route: string, body: Recor
   const userId = await userFrom(request);
   if (!userId) return reply(401, { error: "sign_in_required" }, origin);
   if (route === "byok-status") {
-    const { data } = await db.from("ocade_app_keys").select("provider,base_url,model,last_four,enabled,status,checked_at").eq("owner", userId).maybeSingle();
-    return reply(200, { key: data ?? null, enabled: await flag("byok") }, origin);
+    const { data } = await db.from("ocade_app_keys").select("id,provider,base_url,model,label,last_four,enabled,status,checked_at,expires_at,cooldown_until")
+      .eq("owner", userId).order("created_at");
+    return reply(200, { keys: data ?? [], key: data?.[0] ?? null, enabled: await flag("byok") }, origin);
   }
   if (route === "byok-remove") {
-    await db.from("ocade_app_keys").delete().eq("owner", userId);
+    const q = db.from("ocade_app_keys").delete().eq("owner", userId);
+    await (body.id ? q.eq("id", String(body.id)) : q);
+    return reply(200, { ok: true }, origin);
+  }
+  if (route === "byok-update") {
+    const update: Row = {};
+    if (typeof body.enabled === "boolean") update.enabled = body.enabled;
+    if ("expires_at" in body) update.expires_at = body.expires_at ? new Date(String(body.expires_at)).toISOString() : null;
+    if (typeof body.label === "string") update.label = body.label.slice(0, 60) || null;
+    await db.from("ocade_app_keys").update(update).eq("owner", userId).eq("id", String(body.id ?? ""));
     return reply(200, { ok: true }, origin);
   }
   if (!(await flag("byok"))) return reply(503, { error: "feature_off" }, origin);
@@ -483,10 +499,13 @@ async function byok(request: Request, origin: string, route: string, body: Recor
   const check = await test(provider, secret, base);
   if (route === "byok-test" || !check.ok) return reply(200, { provider, ...check }, origin);
   const model = String(body.model ?? "").slice(0, 120) || check.models[0] || null;
-  await db.from("ocade_app_keys").delete().eq("owner", userId);
+  const expires = body.expires_at ? new Date(String(body.expires_at)) : null;
+  // The same key saved again replaces itself; a new key is added beside the others (up to ten).
+  await db.from("ocade_app_keys").delete().eq("owner", userId).eq("provider", provider).eq("last_four", secret.slice(-4));
   const { error } = await db.from("ocade_app_keys").insert({ owner: userId, provider, base_url: base ?? null, model, secret: await seal(secret),
+    label: String(body.label ?? "").slice(0, 60) || null, expires_at: expires && !isNaN(+expires) ? expires.toISOString() : null,
     last_four: secret.slice(-4), status: check.message, checked_at: new Date().toISOString() });
-  if (error) throw error;
+  if (error) return reply(error.message.includes("too_many_keys") ? 409 : 500, { error: error.message.includes("too_many_keys") ? "too_many_keys" : "save_failed" }, origin);
   return reply(200, { provider, ...check, saved: true, model }, origin);
 }
 

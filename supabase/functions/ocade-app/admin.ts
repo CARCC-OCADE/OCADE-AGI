@@ -59,6 +59,12 @@ async function settings(db: SupabaseClient, key: string) {
   return ((await db.from("ocade_app_settings").select("value").eq("key", key).maybeSingle()).data?.value ?? {}) as Row;
 }
 
+/** A date from the dashboard as an ISO timestamp, or null for none or nonsense. */
+const when = (v: unknown) => {
+  const d = v ? new Date(String(v)) : null;
+  return d && !isNaN(+d) ? d.toISOString() : null;
+};
+
 type Action = { need: (me: Me) => boolean; run: (db: SupabaseClient, me: Me, body: Row) => Promise<unknown> };
 
 const ACTIONS: Record<string, Action> = {
@@ -231,7 +237,7 @@ const ACTIONS: Record<string, Action> = {
   keys: {
     need: owner,
     run: async (db) => {
-      const { data } = await db.from("ocade_app_keys").select("id,provider,base_url,model,label,last_four,enabled,status,checked_at,created_at")
+      const { data } = await db.from("ocade_app_keys").select("id,provider,base_url,model,label,last_four,enabled,status,checked_at,created_at,expires_at")
         .is("owner", null).order("created_at");
       const env = Object.keys(Deno.env.toObject()).filter((n) => /_(API_)?KEY(_[A-Z0-9]+)?$/.test(n) && !/SUPABASE|SERVICE|ANON|RESEND|OCADE_KEY/.test(n));
       return { keys: data ?? [], env };
@@ -260,6 +266,7 @@ const ACTIONS: Record<string, Action> = {
       const { data, error } = await db.from("ocade_app_keys").insert({
         owner: null, provider, base_url: base, model: String(body.model ?? "").slice(0, 120) || null, label: String(body.label ?? "").slice(0, 60) || null,
         secret: await seal(secret), last_four: secret.slice(-4), status: check.message, checked_at: new Date().toISOString(),
+        expires_at: when(body.expires_at),
       }).select("id").single();
       if (error) throw error;
       return { ok: true, id: data.id, models: check.models, audit: { action: "key_add", detail: { provider, last_four: secret.slice(-4) } } };
@@ -272,6 +279,7 @@ const ACTIONS: Record<string, Action> = {
       const patch: Row = {};
       if (typeof body.enabled === "boolean") patch.enabled = body.enabled;
       if (body.model !== undefined) patch.model = String(body.model).slice(0, 120) || null;
+      if (body.expires_at !== undefined) patch.expires_at = when(body.expires_at);
       if (body.remove === true) await db.from("ocade_app_keys").delete().eq("id", body.id).is("owner", null);
       else await db.from("ocade_app_keys").update(patch).eq("id", body.id).is("owner", null);
       return { ok: true, audit: { action: body.remove ? "key_remove" : "key_update", detail: { id: body.id, ...patch } } };

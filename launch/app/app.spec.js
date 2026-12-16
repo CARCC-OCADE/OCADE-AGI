@@ -579,8 +579,11 @@ test('share link, own API key and the form-fill panel', async ({ page }) => {
   await page.getByRole('button', { name: 'Test connection' }).click()
   await expect(page.getByText('Connected. 2 models available.')).toBeVisible()
   await expect(page.locator('#byok-model option')).toHaveCount(2)
+  await page.getByLabel('Label').fill('Work')
+  await page.getByLabel('Expires on (optional)').fill('2099-01-31')
   await page.getByRole('button', { name: 'Save key' }).click()
-  await expect(page.getByText('openai key ····abcd')).toBeVisible()
+  await expect(page.getByText('Work · openai ····abcd')).toBeVisible()
+  await expect(page.getByText(/expires /)).toBeVisible()
   // A Control task that meets a form asks for the details in the glass side panel.
   await page.goto('/app#/control')
   await page.fill('#prompt', 'Fill the visa form on the embassy site')

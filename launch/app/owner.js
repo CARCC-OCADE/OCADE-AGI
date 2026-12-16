@@ -194,7 +194,8 @@ export async function ownerPage(root, ctx, tab = 'overview') {
       const base = input({ placeholder: 'https://… (custom only)', ariaLabel: 'Base URL' })
       const model = el('select', { ariaLabel: 'Model for this key' }, el('option', { value: '', textContent: 'Test the key to list models' }))
       const result = el('p', { className: 'muted', role: 'status' })
-      const payload = () => ({ provider: provider.value === 'auto' ? undefined : provider.value, key: secret.value, base_url: base.value || undefined, model: model.value || undefined })
+      const expires = el('input', { type: 'date', ariaLabel: 'Key expires on (optional)', title: 'Expires on (optional)' })
+      const payload = () => ({ provider: provider.value === 'auto' ? undefined : provider.value, key: secret.value, base_url: base.value || undefined, model: model.value || undefined, expires_at: expires.value || undefined })
       body.replaceChildren(
         card('Models people can pick', field('Default model (used by “OCADE” and every task)', def), choices,
           el('div', { className: 'row' }, el('button', { type: 'button', className: 'btn small', textContent: 'Add choice', onclick: () => choiceRow() }),
@@ -202,7 +203,7 @@ export async function ownerPage(root, ctx, tab = 'overview') {
               default: def.value, choices: [...choices.children].map(r => { const [i, l, m] = r.querySelectorAll('input'); return { id: i.value, label: l.value, model: m.value } })
             }, () => {}) }))),
         card('Add a provider key', el('p', { className: 'muted', textContent: 'Keys are tested, encrypted and rotated automatically; a refused or exhausted key hands over to the next. Any GEMINI_/OPENAI_/ANTHROPIC_/XAI_/GROQ_/OPENROUTER_ key secret in Supabase is picked up too.' }),
-          el('div', { className: 'owner-filters' }, provider, secret, base, model),
+          el('div', { className: 'owner-filters' }, provider, secret, base, model, expires),
           el('div', { className: 'row' }, el('button', { type: 'button', className: 'btn small', textContent: 'Test connection', onclick: async () => {
             result.textContent = 'Testing…'
             try {
@@ -212,7 +213,8 @@ export async function ownerPage(root, ctx, tab = 'overview') {
             } catch (e) { result.textContent = 'Test failed: ' + e.message }
           } }), el('button', { type: 'button', className: 'btn small primary', textContent: 'Save key', onclick: () => act('key-add', payload()) })), result),
         card('Site keys', ...(keys.length ? keys.map(k => el('div', { className: 'owner-row' },
-          el('div', { className: 'grow' }, el('strong', { textContent: `${k.label || k.provider} ····${k.last_four}` }), el('small', { className: 'muted', textContent: `${k.provider} · ${k.model || 'default model'} · ${k.status || ''} · checked ${date(k.checked_at)}` })),
+          el('div', { className: 'grow' }, el('strong', { textContent: `${k.label || k.provider} ····${k.last_four}` }), el('small', { className: 'muted', textContent: `${k.provider} · ${k.model || 'default model'} · ${k.status || ''} · checked ${date(k.checked_at)}` + (k.expires_at ? (Date.parse(k.expires_at) < Date.now() ? ' · expired' : ' · expires ' + date(k.expires_at)) : '') })),
+          el('input', { type: 'date', value: k.expires_at ? k.expires_at.slice(0, 10) : '', ariaLabel: 'Expires on', onchange: e => act('key-update', { id: k.id, expires_at: e.target.value || null }, () => {}) }),
           el('input', { type: 'checkbox', className: 'switch', checked: k.enabled, ariaLabel: 'Use this key', onchange: e => act('key-update', { id: k.id, enabled: e.target.checked }, () => {}) }),
           el('button', { type: 'button', className: 'btn small danger', textContent: 'Remove', onclick: async () => (await ask({ title: 'Remove this key?', ok: 'Remove', danger: true })) && act('key-update', { id: k.id, remove: true }) })))
           : [el('p', { className: 'muted', textContent: 'No keys added here yet.' })]),

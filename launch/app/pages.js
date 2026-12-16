@@ -775,7 +775,9 @@ async function keysPanel(root) {
     const model = h('select', { id: 'byok-model' }, h('option', { value: '', textContent: 'Test the key to choose a model' }))
     const result = h('p', { className: 'muted', role: 'status' })
     provider.onchange = () => { base.hidden = provider.value !== 'custom' }
-    const body = () => ({ provider: provider.value === 'auto' ? undefined : provider.value, key: key.value.trim(), base_url: base.value.trim() || undefined, model: model.value || undefined })
+    const body = () => ({ provider: provider.value === 'auto' ? undefined : provider.value, key: key.value.trim(), base_url: base.value.trim() || undefined, model: model.value || undefined, label: $label()?.value || undefined, expires_at: $expires()?.value || undefined })
+    const $label = () => root.querySelector('#byok-label')
+    const $expires = () => root.querySelector('#byok-expires')
     const run = async (route, label) => {
       if (!key.value.trim()) return (result.textContent = 'Paste a key first.')
       result.textContent = label
@@ -785,14 +787,23 @@ async function keysPanel(root) {
         if (out.models?.length && route === 'byok-test') model.replaceChildren(...out.models.map(m => h('option', { value: m, textContent: m })))
         if (out.saved) { key.value = ''; draw() }
       } catch (e) {
-        result.textContent = e.message === 'choose_provider' ? 'Choose the provider: this key does not say which it is.' : e.message === 'feature_off' ? 'Own keys are turned off right now.' : 'That did not work: ' + e.message
+        result.textContent = e.message === 'choose_provider' ? 'Choose the provider: this key does not say which it is.' : e.message === 'feature_off' ? 'Own keys are turned off right now.' : e.message === 'too_many_keys' ? 'You can keep up to ten keys. Remove one first.' : 'That did not work: ' + e.message
       }
     }
+    const label = h('input', { id: 'byok-label', placeholder: 'Label (optional), e.g. Work account', maxLength: 60 })
+    const expires = h('input', { id: 'byok-expires', type: 'date' })
+    const list = (state.keys || []).map(k => line(`${k.label ? k.label + ' · ' : ''}${k.provider} ····${k.last_four}`,
+      `${k.model || 'default model'} · ${k.status || ''}` + (k.expires_at ? (Date.parse(k.expires_at) < Date.now() ? ' · expired, skipped' : ' · expires ' + new Date(k.expires_at).toLocaleDateString()) : ''),
+      h('span', { className: 'row' },
+        h('input', { type: 'checkbox', className: 'switch', checked: k.enabled, ariaLabel: 'Use this key', onchange: async e => { await c.api('byok-update', { id: k.id, enabled: e.target.checked }); draw() } }),
+        button('Remove', async () => { await c.api('byok-remove', { id: k.id }); c.say('Key removed.'); draw() }, 'btn small danger'))))
     status.replaceChildren(
-      state.key ? line(`${state.key.provider} key ····${state.key.last_four}`, `${state.key.model || 'default model'} · ${state.key.status || ''}`, button('Remove', async () => { await c.api('byok-remove', {}); c.say('Your key was removed.'); draw() }, 'btn small danger'))
-        : line('Your key', state.enabled ? 'None. OCADE uses its own models.' : 'Own keys are turned off on OCADE right now.'),
+      ...(list.length ? list : [line('Your keys', state.enabled ? 'None. OCADE uses its own models.' : 'Own keys are turned off on OCADE right now.')]),
+      list.length > 1 ? h('p', { className: 'muted', textContent: 'Several keys take turns; one that hits its limit rests and the next one answers.' }) : '',
       state.enabled ? h('div', { className: 'stack byok' }, h('label', { htmlFor: 'byok-provider', textContent: 'Provider' }), provider, h('label', { htmlFor: 'byok-key', textContent: 'API key' }), key, base,
         h('label', { htmlFor: 'byok-model', textContent: 'Model' }), model,
+        h('label', { htmlFor: 'byok-label', textContent: 'Label' }), label,
+        h('label', { htmlFor: 'byok-expires', textContent: 'Expires on (optional)' }), expires,
         h('div', { className: 'row' }, button('Test connection', () => run('byok-test', 'Testing…')), button('Save key', () => run('byok-save', 'Testing and saving…'), 'btn small primary')), result) : '')
   }
   draw()

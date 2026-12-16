@@ -9,7 +9,7 @@
 type Row = Record<string, any>;
 
 export type Provider = "gemini" | "openai" | "anthropic" | "xai" | "openrouter" | "groq" | "deepseek" | "mistral" | "custom";
-export type Key = { provider: Provider; secret: string; base: string; model?: string; source: "user" | "site" | "env"; id?: string };
+export type Key = { provider: Provider; secret: string; base: string; model?: string; source: "user" | "site" | "env"; id?: string; expires?: number };
 
 export const BASES: Record<Provider, string> = {
   gemini: "https://generativelanguage.googleapis.com/v1beta",
@@ -223,11 +223,25 @@ let turn = 0;
  * Tries keys in rotation and, per key, its models: 401/403/429/5xx move to the next key, 404 to the next model.
  * A malformed request (other 4xx) stops at once, since no other key will accept it.
  */
+// Keys that just hit a rate limit rest before they are tried again: a minute at first, an hour when they keep
+// failing (a daily quota such as Gemini's requests-per-day is spent). Kept per server instance.
+const resting = new Map<string, { until: number; strikes: number }>();
+const keyId = (k: Key) => k.id ?? k.provider + k.secret.slice(-8);
+export function rest(key: Key, now = Date.now()) {
+  const prev = resting.get(keyId(key));
+  const strikes = prev && now - prev.until < 600_000 ? prev.strikes + 1 : 1;
+  resting.set(keyId(key), { until: now + (strikes >= 3 ? 3_600_000 : 60_000), strikes });
+}
+export const restingNow = (key: Key, now = Date.now()) => (resting.get(keyId(key))?.until ?? 0) > now;
+
 export async function pass(keys: Key[], request: Row, wanted: string, chain: string[]): Promise<Row | string> {
   let last = "no provider key configured";
   if (!keys.length) return last;
   const start = turn++ % keys.length;
-  const order = [...keys.slice(start), ...keys.slice(0, start)];
+  const ready = keys.filter((k) => !restingNow(k));
+  // When every key is resting, try them all anyway rather than fail outright.
+  const pool = ready.length ? ready : keys;
+  const order = [...pool.slice(start % pool.length), ...pool.slice(0, start % pool.length)];
   // The person's own key is always tried first and alone: their requests never spend site keys.
   for (const key of order) {
     for (const model of modelsFor(key, wanted, chain)) {
@@ -248,6 +262,7 @@ export async function pass(keys: Key[], request: Row, wanted: string, chain: str
       last = `provider ${result}`;
       console.log("ocade-app.provider", key.provider, model, key.source, result);
       if (result === 404) continue;
+      if (result === 429) rest(key);
       if (![401, 403, 429].includes(result) && result < 500) throw new Error(last);
       break;
     }

@@ -78,3 +78,16 @@ Deno.test("attachments are checked by their bytes", () => {
   assertEquals(atob(out.parts[1].inline_data!.data), "%PDF-1.4 /XpenAction << /S /XavaScript /XS (app.alert(1)) /X#61vaScript >>");
   assertEquals(parts([{ name: "x", data: "not base64!" }]), "bad_file");
 });
+
+Deno.test("a key that hits a rate limit rests, longer when it keeps failing", async () => {
+  const { rest, restingNow } = await import("./providers.ts");
+  const key = { provider: "gemini" as const, secret: "AIzaTESTKEY12345678", base: "x", source: "site" as const, id: "k1" };
+  const t = 1_000_000;
+  assertEquals(restingNow(key, t), false);
+  rest(key, t);
+  assertEquals(restingNow(key, t + 30_000), true);
+  assertEquals(restingNow(key, t + 61_000), false);
+  rest(key, t + 61_000);
+  rest(key, t + 122_000);
+  assertEquals(restingNow(key, t + 122_000 + 30 * 60_000), true); // third strike: an hour
+});

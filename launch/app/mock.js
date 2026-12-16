@@ -110,10 +110,11 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
       calls.share.push(JSON.parse(route.request().postData()))
       return json({ id: 'abcdefghijklmnopqrstuv' })
     }
-    if (p.endsWith('/functions/v1/ocade-app/byok-status')) return json({ key: calls.byok || null, enabled: true })
+    if (p.endsWith('/functions/v1/ocade-app/byok-status')) return json({ keys: calls.byok ? [calls.byok] : [], key: calls.byok || null, enabled: true })
     if (p.endsWith('/functions/v1/ocade-app/byok-test')) return json({ provider: 'openai', ok: true, status: 200, models: ['gpt-test-1', 'gpt-test-2'], message: 'Connected. 2 models available.' })
     if (p.endsWith('/functions/v1/ocade-app/byok-save')) {
-      calls.byok = { provider: 'openai', last_four: 'abcd', model: 'gpt-test-1', status: 'Connected.' }
+      const sent = JSON.parse(route.request().postData())
+      calls.byok = { id: 'key-1', enabled: true, provider: 'openai', last_four: 'abcd', model: 'gpt-test-1', status: 'Connected.', label: sent.label || null, expires_at: sent.expires_at ? sent.expires_at + 'T00:00:00Z' : null }
       return json({ provider: 'openai', ok: true, saved: true, models: [], message: 'Connected.' })
     }
     if (p.endsWith('/functions/v1/ocade-app/admin')) {
