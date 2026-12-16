@@ -179,3 +179,25 @@ The previous 16.7% publication credit was premature because clean-checkout impor
 - Evidence: real run on LibreOffice in this container, recorded: eight agents, 40 of 40 API calls succeeded (names, phones and salaries for 8 people in parallel, header styling, banding, number format, Advisor and Monitor checks); cursors on the real cells, hidden while a meeting window covered the sheet. Companion pytest 75 passed; Playwright and portal suites green.
 - Remaining gaps against ChatGPT, Claude and Grok: image generation, scheduled tasks, shareable chat links, deep-research reports, code execution in chat. Ahead of them: parallel Swarm agents with their own cursors inside real apps, background API control with pop-up handling, live workbooks, proof receipts, muscle memory, offline chat.
 - Done: planner deployed (ocade-app version 20) with the new office actions and split-by-column guidance.
+
+## Control plane, owner dashboard, any-model providers, safe attachments (2026-12-16)
+
+Done on `claude/lucid-allen-mj70f0` (local tests green; production needs the migration, then the edge function, then the Worker):
+- Migration `20261217090000_ocade_app_control_plane.sql`: plans, 6 h 28 min usage windows (free 28 chats / 10 tasks,
+  Pro 100 / 100, owner-editable), settings (flags, models, limits, terms) live over Realtime, notices, shares, payments
+  ledger, encrypted provider keys, append-only audit, task meter trigger, form answers, steering. Tested on Postgres 16.
+- ocade-app: provider layer (Gemini, OpenAI-compatible, Anthropic) with rotation over BYOK, dashboard and env keys;
+  PDF/image attachments checked by bytes; enhance, share/shared, byok-*, admin, ask/answers routes; rewritten
+  autonomous control prompt with plan, run_command, mcp, ask_person tools. Deno tests: 6 passed.
+- Companion: 4 parallel task slots, run_command, local stdio MCP, plan/ask_person, status window, Windows profile-lock fix.
+  pytest: 82 passed; ruff clean.
+- Web: usage %, magic pen, intake.js, terms + tour, #/admin dashboard, flags/models live, release auto-update, bell,
+  share links (/s/:id), BYOK page, form panel, steering, bulk chat manager, female voice, MCP catalogue, aurora landing.
+  Playwright app+story: 73 passed, 1 skipped; portal 19 passed.
+
+Blocked / not verified:
+- Production: migration, edge function deploy and Worker deploy await approval.
+- Cloud Companion E2E: 429 daily_limit (CI task quota spent); Windows ARM browser flake fixed, re-run pending.
+- Android emulator: no /dev/kvm in this container; tested with Playwright Pixel 7 and Galaxy S9+ device emulation instead.
+- No payment provider: payments are recorded manually; real card refunds need Stripe keys.
+- A leaked third-party system prompt was not copied; OCADE's prompts are original.
