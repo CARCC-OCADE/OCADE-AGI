@@ -195,8 +195,11 @@ Done on `claude/lucid-allen-mj70f0` (local tests green; production needs the mig
   share links (/s/:id), BYOK page, form panel, steering, bulk chat manager, female voice, MCP catalogue, aurora landing.
   Playwright app+story: 73 passed, 1 skipped; portal 19 passed.
 
+Deployed (owner approved): migration `ocade_app_control_plane` applied; ocade-app version 21 (smoke: unknown 404,
+enhance/byok 401 signed out, admin 404 for non-staff, poll 401); Worker at 9dadacf1 (release.txt matches). Production
+Playwright live suite: 8 passed. Anonymous REST: settings readable; keys, audit, payments, accounts and meter RPC refused.
+
 Blocked / not verified:
-- Production: migration, edge function deploy and Worker deploy await approval.
 - Cloud Companion E2E: 429 daily_limit (CI task quota spent); Windows ARM browser flake fixed, re-run pending.
 - Android emulator: no /dev/kvm in this container; tested with Playwright Pixel 7 and Galaxy S9+ device emulation instead.
 - No payment provider: payments are recorded manually; real card refunds need Stripe keys.
