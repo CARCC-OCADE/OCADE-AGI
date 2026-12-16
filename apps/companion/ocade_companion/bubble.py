@@ -72,7 +72,7 @@ class Cursors:
             window = tk.Toplevel(self.root)
             window.overrideredirect(True)
             window.attributes("-topmost", True)
-            canvas = tk.Canvas(window, width=PAD + 190, height=PAD * 2, highlightthickness=0, bd=0)
+            canvas = tk.Canvas(window, width=PAD + 190, height=PAD + 44, highlightthickness=0, bd=0)
             canvas.pack()
             system = window.tk.call("tk", "windowingsystem")
             if system == "win32":
@@ -85,9 +85,8 @@ class Cursors:
                 window.attributes("-transparent", True)
                 window.configure(bg="systemTransparent")
                 canvas.configure(bg="systemTransparent")
-            else:
-                canvas.configure(bg=PANEL)
             self.windows[role] = (window, canvas)
+            canvas.flat = system not in ("win32", "aqua")  # X11 has no see-through windows: draw a compact chip
         return self.windows[role]
 
     def frame(self) -> None:
@@ -95,15 +94,24 @@ class Cursors:
         for role, glide in self.glides.items():
             window, canvas = self._window(role)
             x, y = glide.position(now)
-            window.geometry(f"+{int(x) - PAD}+{int(y) - PAD}")
             canvas.delete("all")
+            text = motion.label(role, glide.action)
+            if canvas.flat:  # the tag itself is the cursor: an arrow and the label on the agent's colour
+                window.geometry(f"+{int(x) - 2}+{int(y) - 2}")
+                canvas.configure(bg=glide.colour, width=26 + int(6.2 * len(text)), height=22)
+                canvas.create_polygon(motion.arrow(4, 3, 0.8), fill="white", outline="#111827", width=1)
+                canvas.create_text(20, 11, text=text, anchor="w", fill=motion.ink(glide.colour), font=("Segoe UI", 8, "bold"))
+                continue
+            window.geometry(f"+{int(x) - PAD}+{int(y) - PAD}")
             ring = glide.ripple(now)
             if ring:
                 radius, strength = ring
                 canvas.create_oval(PAD - radius, PAD - radius, PAD + radius, PAD + radius, outline=glide.colour,
                                    width=max(1, round(3 * strength)))
             canvas.create_polygon(motion.arrow(PAD, PAD), fill=glide.colour, outline="white", width=1.5)
-            text = motion.label(role, glide.action)
+            width = PAD + 30 + int(6.2 * len(text))  # the window fits its label, so nothing is cut off
+            if int(canvas.cget("width")) != width:
+                canvas.configure(width=width)
             canvas.create_rectangle(PAD + 14, PAD + 20, PAD + 22 + 6.2 * len(text), PAD + 38, fill=glide.colour,
                                     outline="")
             canvas.create_text(PAD + 18, PAD + 29, text=text, anchor="w", fill=motion.ink(glide.colour), font=("Segoe UI", 8, "bold"))
