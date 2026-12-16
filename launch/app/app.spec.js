@@ -252,6 +252,18 @@ test('Live shows every agent at work, then what finished, with one-tap actions',
   await expect(page.locator('.recipe').filter({ hasText: 'Edit the launch video' }).first()).toBeVisible()
 })
 
+test('after Connect a device hands off to the Companion, Escape closes it and links still work', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/devices')
+  await page.locator('#page').getByRole('button', { name: 'Connect a device' }).click()
+  await expect(page.locator('#connect-dialog')).toBeVisible()
+  await page.waitForTimeout(800) // the ocade:// hand-off has happened
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#connect-dialog')).toBeHidden()
+  await page.locator('[data-nav=control]').evaluate(a => a.click())
+  await expect(page).toHaveURL(/#\/control/, { timeout: 3000 })
+})
+
 test('appearance settings apply at once and persist', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/settings/appearance')

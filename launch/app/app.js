@@ -850,12 +850,20 @@ async function pair() {
   const wait = connectWatcher(known, d)
   // Without a claim (server unreachable) the install and pairing-code paths still work.
   const claim = await api('link-offer', {}).then(r => r.claim, () => null)
-  if (claim) location.href = 'ocade://connect?c=' + encodeURIComponent(claim)
+  if (claim) openCompanion('ocade://connect?c=' + encodeURIComponent(claim))
   else phase('install')
   // The browser gives no signal when no app handles ocade://; if no device appears shortly, offer the install.
   setTimeout(() => d.open && d.dataset.phase === 'opening' && phase('install'), 3500)
   const dev = await wait
   if (dev) say(`${dev.name} is connected. It waits in the tray for your tasks.`)
+}
+/** Hands a link to the installed Companion. Setting location.href to ocade:// leaves Chrome with a pending
+ * navigation when no app answers it, and every later in-app link then stops working; a throwaway hidden
+ * frame asks the browser the same question without touching this page's own navigation. */
+function openCompanion(link) {
+  const frame = el('iframe', { src: link, hidden: true, title: 'Open OCADE Companion' })
+  document.body.append(frame)
+  setTimeout(() => frame.remove(), 3000)
 }
 function connectWatcher(known, d) {
   return new Promise(resolve => {
