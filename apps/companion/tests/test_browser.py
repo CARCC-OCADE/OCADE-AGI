@@ -53,6 +53,7 @@ def site(monkeypatch):
 
 def test_browse_fill_click_and_read_without_a_window(site):
     assert tools.run("browser", {"action": "open", "url": site + "/"}) == (True, f"opened 'Shop' at {site}/")
+    assert browser._state["process"].poll() is None
     ok, look = tools.run("browser", {"action": "look"})
     assert ok and 'button[submit] "Go"' in look and 'a "Next page"' in look
     assert tools.run("browser", {"action": "fill", "target": "Search", "text": "coffee"})[0]
@@ -69,7 +70,8 @@ def test_each_swarm_agent_browses_in_its_own_tab(site):
     for role, path in (("Worker 1", "/"), ("Worker 2", "/two")):
         tools.set_agent(role, team.COLOURS[role], background=True)
         try:
-            assert tools.run("browser", {"action": "open", "url": site + path})[0]
+            ok, out = tools.run("browser", {"action": "open", "url": site + path})
+            assert ok, out
         finally:
             tools.set_agent("", "")
     assert set(browser._state["tabs"]) == {"Worker 1", "Worker 2"}
@@ -81,7 +83,8 @@ def test_each_swarm_agent_browses_in_its_own_tab(site):
 
 
 def test_browser_explains_mistakes(site):
-    assert tools.run("browser", {"action": "open", "url": site + "/"})[0]
+    ok, out = tools.run("browser", {"action": "open", "url": site + "/"})
+    assert ok, out
     ok, out = tools.run("browser", {"action": "click", "target": "Checkout"})
     assert not ok and "nothing on the page matches" in out
     ok, out = tools.run("browser", {"action": "fly"})

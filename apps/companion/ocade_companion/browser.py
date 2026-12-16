@@ -99,18 +99,32 @@ def _start() -> int:
     _state["process"] = subprocess.Popen(args + ["about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     deadline = time.monotonic() + START_LIMIT
     while time.monotonic() < deadline:
-        if marker.is_file():
-            lines = marker.read_text().split()
-            if lines:
-                _state["port"], _state["tabs"] = int(lines[0]), {}
-                return _state["port"]
+        lines = marker.read_text().split() if marker.is_file() else []
+        if lines and lines[0].isdigit() and _answers(int(lines[0])):
+            _state["port"], _state["tabs"] = int(lines[0]), {}
+            return _state["port"]
         time.sleep(0.05)
     stop()
     raise TimeoutError("the background browser did not start")
 
 
+def _answers(port: int) -> bool:
+    """True once DevTools serves requests; the port file can appear a moment before it listens."""
+    try:
+        return bool(_http(port, "/json/version"))
+    except (OSError, ValueError):
+        return False
+
+
 def stop() -> None:
+    """Closes the background browser, letting it shut down cleanly so its profile is free for the next start."""
     process = _state["process"]
+    if process is not None and process.poll() is None:
+        try:
+            Tab(_http(_state["port"], "/json/version")["webSocketDebuggerUrl"]).send("Browser.close")
+            process.wait(5)
+        except Exception:  # health: allow BLE001 -- any failure falls through to terminate below
+            pass
     if process is not None and process.poll() is None:
         process.terminate()
         try:
