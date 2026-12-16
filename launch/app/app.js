@@ -9,6 +9,7 @@ import { accountStore, autoTitle, files, prefs, setPref } from './store.js'
 import { renderPage, SECTIONS } from './pages.js'
 import { dropStage, swarmLanes, swarmStage } from './swarm.js'
 import { openCanvas } from './canvas.js'
+import { addRecipe } from './recipes.js'
 
 const BASE = 'https://sazhgaisyhkdbrooycdv.supabase.co'
 const KEY = document.body.dataset.key
@@ -30,7 +31,7 @@ const device = detectDevice()
 const state = { session: null, account: null, store: null, route: { view: 'online' }, conv: null, devices: [], tasks: new Map(),
   busy: new Map(), attachments: [], installing: null, offlineReady: false, staff: false, usage: null }
 export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, download, setupOffline, removeOffline,
-  pair, loadDevices, signOut, applyPrefs, openConversation, newChat, useRecipe, MODES, LIMIT, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
+  pair, loadDevices, signOut, applyPrefs, openConversation, newChat, useRecipe, cancelTask, saveRecipe, MODES, LIMIT, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
   deviceOnline: d => Boolean(d.last_seen && Date.now() - new Date(d.last_seen) < 20000), online: () => navigator.onLine, offline, device }
 
 document.body.dataset.device = device
@@ -247,7 +248,7 @@ function route() {
   const r = (state.route = parse())
   const chat = r.view in MODES
   if (r.view === 'connect' && r.id) return approveConnect(r.id)
-  if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project'].includes(r.view)) return go('#/online')
+  if (!chat && !['library', 'live', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project'].includes(r.view)) return go('#/online')
   document.body.dataset.view = r.view
   const nav = r.view === 'project' ? 'projects' : r.view
   for (const a of $$('[data-nav]')) a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
@@ -299,6 +300,10 @@ $('#profile').onclick = e =>
     state.session ? { text: 'Sign out', icon: 'logout', run: signOut } : { text: 'Sign in', icon: 'user', run: () => { state.account = null; showLogin() } }
   ])
 
+function saveRecipe(goal) {
+  addRecipe(state.account.id, { title: autoTitle(goal), goal })
+  say('Saved to your recipes.', { label: 'Open', run: () => go('#/recipes') })
+}
 /** Opens a new OCADE Control task with the recipe typed in and Swarm on, ready to send. */
 function useRecipe(goal) {
   state.store.setDraft('new-control', goal)
@@ -814,6 +819,7 @@ async function loadTasks() {
     if (old && ['queued', 'running'].includes(old.status) && !['queued', 'running'].includes(t.status)) taskFinished(t)
   }
   if (!changed) return
+  if (state.route?.view === 'live') route() // the Live tab redraws as agents report
   for (const conv of state.store.list('control'))
     for (const m of conv.messages) {
       const t = m.taskId && state.tasks.get(m.taskId)
@@ -1191,7 +1197,7 @@ function openPalette() {
 }
 const COMMANDS = () => [
   ['New online chat', () => newChat('online'), 'chat'], ['New offline chat', () => newChat('offline'), 'offline'], ['New OCADE Control task', () => newChat('control'), 'control'],
-  ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/memory'), 'memory'],
+  ['Library', () => go('#/library'), 'library'], ['Live', () => go('#/live'), 'play'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/memory'), 'memory'],
   ['Connected devices', () => go('#/devices'), 'devices'], ['Pair a device', pair, 'devices'], ['Apps and websites', () => go('#/apps'), 'apps'],
   ['Toggle sidebar', () => toggleSidebar(), 'sidebar'],
   ...SECTIONS.map(s => ['Settings: ' + s.title, () => go('#/settings/' + s.id), 'settings'])
@@ -1348,7 +1354,9 @@ async function enter(s) {
   clearTimeout(timer)
   poll()
   // Offer offline chat once per sign-in; declining is fine, it stays available in Offline chat and Settings.
-  if (navigator.onLine && !sessionStorage.getItem('ocade.setupAsked') && !(await offline.isReady()) && !(await offline.unsupportedReason())) {
+  if (navigator.onLine && !sessionStorage.getItem('ocade.setupAsked') && !(await offline.isReady()) && !(await offline.unsupportedReason())
+    && !document.querySelector('dialog[open]') && location.hash.startsWith('#/online')) {
+    // Asked only on a calm chat screen: never stacked over another dialog or a page the person opened.
     sessionStorage.setItem('ocade.setupAsked', '1')
     $('#setup-dialog').showModal()
   }

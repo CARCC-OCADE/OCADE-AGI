@@ -227,6 +227,31 @@ test('web search answers cite their sources', async ({ page }) => {
   expect(backend.calls.chat.at(-1).search).toBe(true)
 })
 
+test('Live shows every agent at work, then what finished, with one-tap actions', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/control')
+  await page.getByRole('button', { name: 'Swarm' }).click()
+  await page.fill('#prompt', 'Edit the launch video')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#messages .task')).toBeVisible()
+  await page.evaluate(() => { location.hash = '#/live' })
+  await expect(page.locator('#view-title')).toHaveText('Live')
+  await expect(page.locator('.live-stat').first()).toContainText('1')
+  const card = page.locator('.live-task')
+  await expect(card).toContainText('Edit the launch video')
+  await expect(card.locator('.agent-cursor')).toHaveCount(4)
+  // Agents report; Live redraws on its own.
+  backend.tasks[0].log.push({ action: 'plan', note: 'Monitor · Checking', ok: true })
+  await expect(card.locator('.agent-cursor')).toHaveCount(5)
+  backend.tasks[0].status = 'done'
+  backend.tasks[0].result = 'Video edited.'
+  await expect(page.locator('.live-recent li')).toContainText('Video edited.')
+  await expect(page.locator('.live-idle')).toBeVisible()
+  await page.locator('.live-recent').getByRole('button', { name: 'Save as recipe' }).click()
+  await page.goto('/app#/recipes')
+  await expect(page.locator('.recipe').filter({ hasText: 'Edit the launch video' }).first()).toBeVisible()
+})
+
 test('appearance settings apply at once and persist', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/settings/appearance')

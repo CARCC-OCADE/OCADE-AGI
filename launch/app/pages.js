@@ -2,6 +2,7 @@
 // Each renders into #page from the shared app context (`ctx`), so state and actions have one owner: app.js.
 import { icon } from './icons.js'
 import { files, prefs, setPref, PREF_DEFAULTS } from './store.js'
+import { livePage } from './live.js'
 import { BUILT_IN, addRecipe, fromLink, rate, ratings, removeRecipe, saved, score, shareLink } from './recipes.js'
 
 const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB')
@@ -33,7 +34,7 @@ export function renderPage(container, route, ctx) {
 }
 
 const PAGES = {
-  library, recipes: recipesPage, files: filesPage, projects, project, memory: el => memoryPanel(el, true), devices: el => devicesPanel(el, true), apps: appsPanel, settings
+  library, live: el => livePage(el, c), recipes: recipesPage, files: filesPage, projects, project, memory: el => memoryPanel(el, true), devices: el => devicesPanel(el, true), apps: appsPanel, settings
 }
 
 // ---------- Library: answers saved from any chat ----------

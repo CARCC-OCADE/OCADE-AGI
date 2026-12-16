@@ -151,7 +151,7 @@ async function go(page, name) {
   await page.locator(`[data-nav=${name}]`).click()
   await expect(page).toHaveURL(new RegExp(`#/${name}`))
 }
-const VIEWS = ['online', 'offline', 'control', 'library', 'files', 'projects', 'memory', 'devices', 'apps', 'settings']
+const VIEWS = ['online', 'offline', 'control', 'library', 'live', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings']
 const CHAT_VIEWS = ['online', 'offline', 'control']
 
 test('app signed in: every page and its edge cases', async ({ page, context }, info) => {
@@ -159,14 +159,15 @@ test('app signed in: every page and its edge cases', async ({ page, context }, i
   page.on('dialog', d => d.dismiss())
   await signIn(page, ACCOUNT)
   await expect(page.locator('#app')).toBeVisible({ timeout: 60000 })
-  if (await page.locator('#setup-dialog').isVisible({ timeout: 10000 }).catch(() => false))
+  if (await page.locator('#setup-dialog').waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false))
     await page.locator('#setup-dialog').getByRole('button', { name: 'Not now' }).click()
 
   const visitAll = async label => {
     for (const view of VIEWS) {
       await go(page, view)
       const panel = CHAT_VIEWS.includes(view) ? '#chat-view' : '#page'
-      if (!(await page.locator(panel).isVisible())) note(label + ' ' + view, 'page not shown')
+      // The view switches on hashchange, a moment after the URL: wait for it rather than race it.
+      await expect(page.locator(panel)).toBeVisible({ timeout: 5000 }).catch(() => note(label + ' ' + view, 'page not shown'))
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       if (overflow > 2) note(label + ' ' + view, `${overflow}px wider than the screen`)
     }
