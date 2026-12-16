@@ -37,3 +37,15 @@ def test_mcp_lists_and_calls_a_local_server(tmp_path):
     assert command.mcp(cmd, "add", {"a": 2, "b": 3}) == "5"
     ok, out = tools.run("mcp", {"server": cmd, "tool": "add", "arguments": {"a": 1, "b": 1}})
     assert ok and out.startswith("2")
+
+
+def test_open_windows_lists_titles_from_wmctrl(monkeypatch):
+    from ocade_companion import screen
+
+    monkeypatch.setattr(screen, "SYSTEM", "Linux")
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/wmctrl")
+
+    class Done:
+        stdout = "0x1  0 host Mozilla Firefox\n0x2  0 host Blender\n0x3  0 host Blender\n0x4  0 host Desktop\n"
+
+    assert screen.open_windows(run=lambda *a, **k: Done()) == ["Mozilla Firefox", "Blender"]

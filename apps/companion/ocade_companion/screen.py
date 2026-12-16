@@ -244,3 +244,24 @@ def clear_popups(limit: int = 3) -> str:
                 break
             _act(buttons[pressed], "click", "")
     return "".join(notes)
+
+
+def open_windows(run=None) -> list[str]:
+    """Titles of the visible top-level windows, for the web app's @ menu. Empty where they cannot be listed."""
+    titles: list[str] = []
+    try:
+        if SYSTEM == "Windows" and importlib.util.find_spec("uiautomation"):
+            import uiautomation as auto
+
+            titles = [w.Name for w in auto.GetRootControl().GetChildren() if w.Name and not w.IsOffscreen]
+        elif SYSTEM == "Linux":
+            import shutil
+            import subprocess
+
+            if shutil.which("wmctrl"):
+                out = (run or subprocess.run)(["wmctrl", "-l"], capture_output=True, text=True, timeout=5).stdout
+                titles = [line.split(None, 3)[3] for line in out.splitlines() if len(line.split(None, 3)) == 4]
+    except Exception:
+        return []
+    skip = {"Program Manager", "Taskbar", "OCADE Companion", "Desktop"}
+    return list(dict.fromkeys(t.strip()[:80] for t in titles if t.strip() and t.strip() not in skip))[:40]

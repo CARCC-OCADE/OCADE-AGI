@@ -711,6 +711,18 @@ async function pair(body: Record<string, unknown>) {
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
 
+/** The person's choices for this task: how freely to act, and which apps it may use. */
+export function taskRules(task: Row): string {
+  const permission = {
+    ask: "\n\nPermission: ask first. Before every step that changes anything (typing, clicking a button, saving, running a command), call ask_person with what you are about to do and wait for yes.",
+    full: "\n\nPermission: full access. Act without asking inside the allowed apps. Still ask with ask_person before paying, entering passwords or deleting files the person did not mention.",
+  }[String(task.permission)] ?? "\n\nPermission: automatic. Act on your own; ask with ask_person only before irreversible steps: sending messages, paying, deleting, installing, or changing system settings.";
+  const scope = Array.isArray(task.scope) && task.scope.length
+    ? `\nAllowed apps: ${(task.scope as string[]).map((a) => String(a).slice(0, 80)).join(", ")}. Work only in these. If the task truly needs another app, call ask_person to ask for it by name and wait for approval.`
+    : "\nAllowed apps: the whole computer.";
+  return permission + scope;
+}
+
 async function stepTask(device: Row, task: Row, body: Record<string, unknown>) {
   if (task.status !== "running") return reply(409, { error: "task_" + task.status });
   if (!validContents(body.contents)) return reply(400, { error: "bad_request" });
@@ -727,7 +739,7 @@ async function stepTask(device: Row, task: Row, body: Record<string, unknown>) {
     await db.from("ocade_app_tasks").update({ steer: [] }).eq("id", task.id);
   }
   const result = await gemini({
-    system_instruction: { parts: [{ text: phone ? PHONE_SYSTEM : SYSTEM }] }, contents: body.contents, tools: phone ? PHONE_TOOLS : TOOLS,
+    system_instruction: { parts: [{ text: (phone ? PHONE_SYSTEM : SYSTEM) + taskRules(task) }] }, contents: body.contents, tools: phone ? PHONE_TOOLS : TOOLS,
     tool_config: { function_calling_config: { mode: "ANY" } }, generationConfig: { maxOutputTokens: 8192 },
   }, undefined, await userKey(device.user_id));
   // deno-lint-ignore no-explicit-any
@@ -783,7 +795,12 @@ async function deviceRoute(request: Request, route: string, body: Record<string,
   const device = await deviceFrom(request);
   if (!device) return reply(401, { error: "device_revoked" });
   if (route === "poll") {
-    const { data: task } = await db.from("ocade_app_tasks").select("id,goal,team").eq("device_id", device.id)
+    // The Companion lists its open apps and windows, so the person can pick them with @ in the web app.
+    if (Array.isArray(body.apps)) {
+      const apps = [...new Set(body.apps.slice(0, 40).map((a) => String(a ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80)).filter(Boolean))];
+      await db.from("ocade_app_devices").update({ apps }).eq("id", device.id);
+    }
+    const { data: task } = await db.from("ocade_app_tasks").select("id,goal,team,permission,scope").eq("device_id", device.id)
       .eq("status", "queued").order("created_at").limit(1).maybeSingle();
     if (!task) return reply(200, { task: null });
     await db.from("ocade_app_tasks").update({ status: "running", updated_at: new Date().toISOString() })
@@ -800,7 +817,7 @@ async function deviceRoute(request: Request, route: string, body: Record<string,
     return reply(200, { task_id: task.id });
   }
   const taskId = String(body.task_id ?? "");
-  const { data: task } = await db.from("ocade_app_tasks").select("id,goal,status,log,steer")
+  const { data: task } = await db.from("ocade_app_tasks").select("id,goal,status,log,steer,permission,scope")
     .eq("id", taskId).eq("device_id", device.id).maybeSingle();
   if (!task) return reply(404, { error: "no_task" });
   if (route === "step") return await stepTask(device, task, body);

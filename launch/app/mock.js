@@ -10,7 +10,7 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
   const tasks = []
   const now = new Date().toISOString()
   const devices = [
-    { id: 'pc-1', name: 'Studio PC', platform: 'windows', last_seen: now, created_at: now },
+    { id: 'pc-1', name: 'Studio PC', platform: 'windows', last_seen: now, created_at: now, apps: ['Microsoft Excel - budget.xlsx', 'Google Chrome - Gmail', 'Blender'] },
     { id: 'ph-1', name: 'Pixel', platform: 'android', last_seen: null, created_at: now }
   ]
   const calls = { translate: [], password: [], chat: [], terms: 0, tour: 0, enhance: [], share: [], admin: [], answers: [] }
@@ -141,7 +141,7 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
     if (p.endsWith('/rest/v1/ocade_app_tasks')) {
       if (route.request().method() === 'POST') {
         const body = JSON.parse(route.request().postData())
-        const t = { id: 'task-' + (tasks.length + 1), goal: body.goal, device_id: body.device_id, status: 'running', created_at: now,
+        const t = { id: 'task-' + (tasks.length + 1), goal: body.goal, permission: body.permission, scope: body.scope ?? null, team: body.team ?? false, device_id: body.device_id, status: 'running', created_at: now,
           form: /form/i.test(body.goal) ? { title: 'Visa application', fields: [{ name: 'full_name', label: 'Full name', type: 'text', required: true },
             { name: 'country', label: 'Country', type: 'select', options: ['India', 'Japan'] }, { name: 'dob', label: 'Date of birth', type: 'date' }] } : null, answers: null,
           log: body.team

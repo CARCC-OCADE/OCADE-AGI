@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import webbrowser
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from . import system
 
 from .agent import run_task
 from .client import ApiError, Device, call, config_dir
+from .screen import open_windows
 
 POLL_SECONDS = 1.5
 PARALLEL = 4  # tasks this computer works on at the same time
@@ -136,6 +138,14 @@ class Tray:
             self.icon.title = f"OCADE Companion - {text}"
             self.icon.update_menu()
 
+    def poll_body(self) -> dict:
+        """The open windows ride along every 30 seconds, for the web app's @ menu."""
+        now = time.monotonic()
+        if now - getattr(self, "_apps_at", -1e9) < 30:
+            return {}
+        self._apps_at = now
+        return {"apps": open_windows()}
+
     def loop(self):
         while not self.stop.wait(POLL_SECONDS):
             self.obey_window()
@@ -143,7 +153,7 @@ class Tray:
                 continue
             self.slots.wait()  # only take a task when a slot is free, so queued tasks stay cancellable
             try:
-                task = call("poll", {}, self.device.token).get("task")
+                task = call("poll", self.poll_body(), self.device.token).get("task")
             except ApiError as error:
                 if error.status == 401:
                     self.device.forget()

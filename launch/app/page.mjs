@@ -96,6 +96,7 @@ export const appHtml = (key, v) => `<!doctype html>
         <form id="composer" class="composer">
           <div id="attachments" class="attachments" aria-label="Attachments"></div>
           <label class="sr" for="prompt">Message</label>
+          <div id="scope-chips" class="scope-chips" aria-label="Apps OCADE may use" hidden></div>
           <textarea id="prompt" rows="1" maxlength="20000" placeholder="Message OCADE"></textarea>
           <div class="composer-bar">
             <label class="icon-btn" id="attach" title="Attach files (Ctrl+U)" data-icon="attach"><span class="sr">Attach files</span>
@@ -108,7 +109,8 @@ export const appHtml = (key, v) => `<!doctype html>
             <button id="web" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Search the web" title="Search the web and cite sources" data-icon="search"><span>Search</span></button>
             <span id="context" class="context-ring" role="img" aria-label="Context used" hidden></span>
             <button id="temporary" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Temporary chat" title="Temporary chat: not saved, no memory" data-icon="ghost"><span>Temporary</span></button>
-            <button id="team" class="model-pick team-pick" type="button" aria-pressed="false" title="Swarm: a Supervisor, Advisor and Monitor lead up to ten agents, each with its own cursor" hidden>Swarm <span class="beta">Beta</span></button>
+            <button id="team" class="model-pick team-pick" type="button" aria-pressed="false" title="Swarm: a Supervisor, Advisor and Monitor lead up to ten agents on one goal. Uses 4 tasks of your window." hidden>Swarm <span class="beta">Beta</span></button>
+            <button id="perm" class="model-pick temp-pick" type="button" aria-haspopup="menu" title="How freely OCADE acts" data-icon="shield" hidden><span id="perm-name">Auto</span></button>
             <label class="sr" for="device">Device</label><select id="device" class="device-select" hidden></select>
             <span id="status" class="status" role="status"></span>
             <button id="enhance" class="icon-btn" type="button" aria-label="Enhance prompt" title="Enhance prompt: rewrite it clearly (Ctrl+E)" data-icon="wand" hidden></button>

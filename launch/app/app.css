@@ -752,3 +752,7 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 .context-ring { --p: 0; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; font: 600 .56rem var(--font); color: var(--muted);
   background: radial-gradient(closest-side, var(--surface) 74%, transparent 76%), conic-gradient(var(--ink-2) calc(var(--p) * 1%), var(--line) 0); flex: none; }
 .context-ring.hot { color: var(--warn); background: radial-gradient(closest-side, var(--surface) 74%, transparent 76%), conic-gradient(var(--warn) calc(var(--p) * 1%), var(--line) 0); }
+/* @ scope: the apps a Control task may use, as removable chips above the message. */
+.scope-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 6px; }
+.scope-chip { appearance: none; border: 1px solid var(--line-2); background: var(--accent-soft); color: var(--ink); border-radius: 999px; padding: 2px 10px; font: 500 .8rem var(--font); cursor: var(--hand, pointer); }
+.scope-chip:hover { text-decoration: line-through; }

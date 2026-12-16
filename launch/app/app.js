@@ -11,6 +11,7 @@ import { SWARM, progress, swarmLanes, swarmSteps } from './swarm.js'
 import { openCanvas } from './canvas.js'
 import { addRecipe } from './recipes.js'
 import { LANGUAGES, languageName, setLanguage } from './i18n.js'
+import { mentionMenu } from './mention.js'
 import { COMMANDS as SLASH, parse as parseCommand, slashMenu } from './slash.js'
 import { LIMITS, base64, inspect } from './intake.js'
 import { onboard, startTour } from './onboard.js'
@@ -466,7 +467,9 @@ function openConversation(conv) {
   $('#view-title').textContent = conv ? conv.title : MODES[mode]
   for (const b of $$('#mode-switch [data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === mode))
   $('#mode-switch').hidden = mode === 'control' || Boolean(conv?.messages.length)
-  $('#device').hidden = mode !== 'control'
+  $('#device').hidden = $('#perm').hidden = mode !== 'control'
+  $('#prompt').dataset.mentions = mode === 'control' ? 'on' : 'off'
+  if (mode !== 'control') mentions.reset()
   $('#prompt').placeholder = mode === 'control' ? 'Describe a task for your device' : mode === 'offline' ? 'Message OCADE offline' : 'Message OCADE'
   $('#composer-note').textContent = mode === 'offline' ? 'Runs on this device. Nothing you type here is uploaded.'
     : mode === 'control' ? 'OCADE never buys anything and stops when you press Stop.' : 'OCADE can make mistakes. Check important information.'
@@ -842,10 +845,12 @@ async function sendTask(goal) {
     history.replaceState(null, '', `#/control/${conv.id}`)
   }
   const team = $('#team').getAttribute('aria-pressed') === 'true' && !ctx.deviceIsPhone(target)
-  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, ...(team ? { team } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id').single()
+  const scope = mentions.scope()
+  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, permission: prefs().permission || 'auto', ...(scope ? { scope } : {}), ...(team ? { team } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id').single()
   if (error) return say(/task_limit/.test(error.message) ? `You've used 100% of OCADE Control for this window. It resets at ${resetAt()}.`
     : /control_disabled/.test(error.message) ? 'OCADE Control is turned off right now.' : 'The task could not be sent. Check your connection and try again.')
   refreshUsage()
+  mentions.reset()
   state.tasks.set(data.id, data)
   conv.messages.push({ id: crypto.randomUUID(), role: 'user', text: goal, at: Date.now() }, { id: crypto.randomUUID(), role: 'assistant', text: '', taskId: data.id, deviceId, at: Date.now() })
   if (conv.titleAuto) conv.title = autoTitle(goal)
@@ -982,7 +987,7 @@ function renderDeviceSelect() {
 $('#device').onchange = () => localStorage.setItem('ocade.lastDevice', $('#device').value)
 
 async function loadDevices() {
-  const { data, error } = await sb.from('ocade_app_devices').select('id,name,platform,last_seen,created_at').is('revoked_at', null).order('created_at')
+  const { data, error } = await sb.from('ocade_app_devices').select('id,name,platform,last_seen,created_at,apps').is('revoked_at', null).order('created_at')
   if (error) return
   state.devices = data || []
   if (state.route.view === 'control') {
@@ -1120,6 +1125,14 @@ function showModel() {
 $('#model').onclick = e => openMenu(e.currentTarget, choices().map(m =>
   ({ text: m.label, icon: (prefs().model || choices()[0].id) === m.id ? 'check' : 'spark', run: () => { setPref('model', m.id); showModel(); $('#prompt').focus() } })))
 showModel()
+
+// How freely OCADE acts on the device, as in other agents' permission modes. Saved per browser.
+const PERMISSIONS = { ask: ['Ask first', 'Confirms every step that changes something'], auto: ['Auto', 'Asks only before irreversible steps'], full: ['Full access', 'Acts without asking inside the allowed apps'] }
+const showPermission = () => ($('#perm-name').textContent = PERMISSIONS[prefs().permission || 'auto'][0])
+$('#perm').onclick = e => openMenu(e.currentTarget, Object.entries(PERMISSIONS).map(([id, [text, hint]]) =>
+  ({ text, sub: hint, icon: (prefs().permission || 'auto') === id ? 'check' : 'shield', run: () => { setPref('permission', id); showPermission(); $('#prompt').focus() } })))
+showPermission()
+const mentions = mentionMenu($('#prompt'), $('#composer'), $('#scope-chips'), () => state.devices.find(d => d.id === $('#device').value)?.apps || [], () => {})
 
 // ---------- composer ----------
 const draftKey = () => state.conv?.id || 'new-' + state.mode
