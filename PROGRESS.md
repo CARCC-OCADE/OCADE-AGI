@@ -204,3 +204,24 @@ Blocked / not verified:
 - Android emulator: no /dev/kvm in this container; tested with Playwright Pixel 7 and Galaxy S9+ device emulation instead.
 - No payment provider: payments are recorded manually; real card refunds need Stripe keys.
 - A leaked third-party system prompt was not copied; OCADE's prompts are original.
+
+## Studios, languages, permission modes, disarmed uploads (2026-12-16, evening)
+
+Built and tested locally (Playwright desktop and phone, mock backend; companion pytest; Deno tests):
+- Landing: animated "We are creating an inventor" headline, click rings; agent-style arrow cursor on the site and app.
+- Glass themes (frost, sky blue, aurora, dusk); Control view without the stage box or Take over; Memory under Settings.
+- Sidebar Owner dashboard and Staff links for staff only; dashboard sort, CSV export (formula-safe), live overview.
+- Attachments disarmed instead of refused: PDF scripts and auto-actions neutralised in browser and server, macros dropped,
+  programs kept unopened.
+- Slash commands, context ring and /compact, long paste as a file, tone of voice, password sign-in.
+- 33 interface languages with RTL (on-device Translator API, else new `translate` route, cached).
+- Control: permission modes, @ app scope from the Companion's open windows, Swarm spends 4 units; shared team goal.
+- Keys: several own keys with labels and expiry; site key expiry; 429 cool-down rotation.
+- Answers as Markdown, Word, PDF; "Do this on my computer"; floating, pop-out form window with voice answers.
+- Studios (Beta): MADEE coding workspace, Image Studio, Business (audit desk, pdf-lib tools), Study notebook,
+  Content video editor. Voice barge-in, read every answer aloud.
+
+Needs approval to go live: migration `20261218090000_ocade_app_task_modes.sql` and the `ocade-app` Edge Function
+(translate route, permission and scope rules, multiple keys, PDF disarm, CAD and PC-fix guidance). The web app works
+before they deploy (it falls back where a column or route is missing): translation stays English, @ lists no apps,
+and a task sent with Ask first or an @ scope is refused until the migration adds those columns.

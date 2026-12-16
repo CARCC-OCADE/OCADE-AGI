@@ -20,10 +20,5 @@ export function detectDevice(env = globalThis) {
   return 'pc'
 }
 
-export function setViewOverride(value) {
-  if (value === 'phone' || value === 'pc') localStorage.setItem(VIEW_KEY, value)
-  else localStorage.removeItem(VIEW_KEY)
-}
-
 export const MOBILE_PLATFORMS = new Set(['android', 'ios'])
 

@@ -882,7 +882,7 @@ async function sendTask(goal) {
   }
   const team = $('#team').getAttribute('aria-pressed') === 'true' && !ctx.deviceIsPhone(target)
   const scope = mentions.scope()
-  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, permission: prefs().permission || 'auto', ...(scope ? { scope } : {}), ...(team ? { team } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id').single()
+  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, ...(prefs().permission && prefs().permission !== 'auto' ? { permission: prefs().permission } : {}), ...(scope ? { scope } : {}), ...(team ? { team } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id').single()
   if (error) return say(/task_limit/.test(error.message) ? `You've used 100% of OCADE Control for this window. It resets at ${resetAt()}.`
     : /control_disabled/.test(error.message) ? 'OCADE Control is turned off right now.' : 'The task could not be sent. Check your connection and try again.')
   refreshUsage()
@@ -1023,7 +1023,10 @@ function renderDeviceSelect() {
 $('#device').onchange = () => localStorage.setItem('ocade.lastDevice', $('#device').value)
 
 async function loadDevices() {
-  const { data, error } = await sb.from('ocade_app_devices').select('id,name,platform,last_seen,created_at,apps').is('revoked_at', null).order('created_at')
+  const columns = 'id,name,platform,last_seen,created_at'
+  // apps arrives with the task-modes migration; until then the list loads without it.
+  let { data, error } = await sb.from('ocade_app_devices').select(columns + ',apps').is('revoked_at', null).order('created_at')
+  if (error) ({ data, error } = await sb.from('ocade_app_devices').select(columns).is('revoked_at', null).order('created_at'))
   if (error) return
   state.devices = data || []
   if (state.route.view === 'control') {

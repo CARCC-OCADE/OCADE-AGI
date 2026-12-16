@@ -123,5 +123,4 @@ export async function setLanguage(code, call) {
   await pass()
 }
 
-export const currentLanguage = () => lang
 export const languageName = english

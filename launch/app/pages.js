@@ -794,7 +794,7 @@ async function keysPanel(root) {
     }
     const label = h('input', { id: 'byok-label', placeholder: 'Label (optional), e.g. Work account', maxLength: 60 })
     const expires = h('input', { id: 'byok-expires', type: 'date' })
-    const list = (state.keys || []).map(k => line(`${k.label ? k.label + ' · ' : ''}${k.provider} ····${k.last_four}`,
+    const list = (state.keys || (state.key ? [state.key] : [])).map(k => line(`${k.label ? k.label + ' · ' : ''}${k.provider} ····${k.last_four}`,
       `${k.model || 'default model'} · ${k.status || ''}` + (k.expires_at ? (Date.parse(k.expires_at) < Date.now() ? ' · expired, skipped' : ' · expires ' + new Date(k.expires_at).toLocaleDateString()) : ''),
       h('span', { className: 'row' },
         h('input', { type: 'checkbox', className: 'switch', checked: k.enabled, ariaLabel: 'Use this key', onchange: async e => { await c.api('byok-update', { id: k.id, enabled: e.target.checked }); draw() } }),
