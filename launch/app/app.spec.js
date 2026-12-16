@@ -635,3 +635,22 @@ test('glass gradient themes switch live and persist', async ({ page }) => {
   await page.getByLabel('Glass').selectOption('off')
   await expect(page.locator('html')).not.toHaveAttribute('data-glass', /./)
 })
+
+test('a long paste becomes a text file attachment; a short one stays in the box', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/online')
+  const paste = text => page.locator('#prompt').evaluate((n, text) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', text)
+    n.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, text)
+  await paste('short note')
+  await expect(page.locator('#attachments .attachment')).toHaveCount(0)
+  await paste('line of a long log\n'.repeat(400))
+  await expect(page.locator('#attachments .attachment')).toHaveCount(1)
+  await expect(page.locator('#attachments')).toContainText('Pasted text.txt')
+  await page.fill('#prompt', 'What failed?')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => backend.calls.chat.length).toBe(1)
+  expect(backend.calls.chat[0].messages.at(-1).text).toContain('[Attached file: Pasted text.txt]')
+})

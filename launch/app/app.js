@@ -1185,11 +1185,19 @@ $('#file').onchange = () => {
   attach([...$('#file').files])
   $('#file').value = ''
 }
+const LONG_PASTE = 4000
 $('#prompt').onpaste = e => {
   const pasted = [...(e.clipboardData?.files || [])]
   if (pasted.length) {
     e.preventDefault()
-    attach(pasted)
+    return attach(pasted)
+  }
+  // A long paste becomes a text file beside the message, as in other chat apps, so the box stays usable.
+  const text = e.clipboardData?.getData('text/plain') || ''
+  if (text.length >= LONG_PASTE && state.mode !== 'control') {
+    e.preventDefault()
+    const n = state.attachments.filter(a => a.file.name.startsWith('Pasted text')).length
+    attach([new File([text], `Pasted text${n ? ' ' + (n + 1) : ''}.txt`, { type: 'text/plain' })])
   }
 }
 let dragDepth = 0
