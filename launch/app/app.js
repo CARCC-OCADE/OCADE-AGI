@@ -903,7 +903,18 @@ $('[data-action=pair-code]').onclick = async () => {
   if (error) return say('Could not create a pairing code. Try again.')
   $('#pair-code').textContent = data
   $('#connect-dialog').dataset.phase = 'code'
+  // The button that was pressed hides in this phase: keep focus inside the dialog.
+  $('[data-action=copy-pair]').focus()
 }
+// After the ocade:// hand-off Chrome can drop the dialog's built-in Escape (its close request needs a fresh user
+// activation), so Escape always closes an open dialog here, the way people expect.
+addEventListener('keydown', e => {
+  const open = e.key === 'Escape' && [...document.querySelectorAll('dialog[open]')].at(-1)
+  if (open && !e.defaultPrevented) {
+    e.preventDefault()
+    open.close()
+  }
+})
 $('[data-action=copy-pair]').onclick = e => copy($('#pair-code').textContent, e.currentTarget)
 
 // ---------- model picker (online chat) ----------

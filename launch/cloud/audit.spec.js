@@ -35,6 +35,9 @@ async function watch(page, label) {
     await cdp.send('Audits.enable')
     cdp.on('Audits.issueAdded', ({ issue }) => {
       if (JSON.stringify(issue.details).includes('chrome-error://')) return // the browser's own offline error page
+      // Connect a device hands off to the installed Companion through ocade://connect, by design; Chrome files
+      // that protocol hand-off as a bounce to a site named "connect".
+      if (issue.code === 'BounceTrackingIssue' && JSON.stringify(issue.details.bounceTrackingIssueDetails?.trackingSites) === '["connect"]') return
       if (issue.code === 'GenericIssue' && JSON.stringify(issue.details).includes('FormLabelForNameError')) return note(where(), 'form field without a label')
       note(where(), 'DevTools issue: ' + issue.code + ' ' + JSON.stringify(issue.details).slice(0, 300))
     })
