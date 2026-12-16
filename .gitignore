@@ -366,3 +366,6 @@ apps/desktop/.dist-build*
 
 # Atomic frontend build staging trees are generated, not distributable source.
 **/.web_dist-build-*/
+
+# Screenshots the launch Playwright specs write when run from the repository root
+/evidence/
