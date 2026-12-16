@@ -545,3 +545,27 @@ input:focus, textarea:focus, .composer:focus-within { box-shadow: 0 0 0 3px colo
   font-size: .7rem; font-weight: 600; white-space: nowrap; max-width: 210px; overflow: hidden; text-overflow: ellipsis;
   box-shadow: 0 1px 3px rgb(0 0 0 / .2); }
 .agent-cursor.fail .agent-tag { outline: 2px solid var(--bad); }
+
+/* Temporary chat: a quiet pill in the composer; pressed shows the ink colour, never the blue. */
+.temp-pick span { margin-left: 4px; }
+.temp-pick[aria-pressed=true] { background: var(--active); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
+.temp-pick::after { display: none; }
+.temp-note { max-width: 46ch; margin: 4px auto 14px; text-align: center; }
+@media (max-width: 520px) { .temp-pick span { display: none; } }
+
+/* Canvas: an HTML or SVG answer as a live, editable page beside the chat. */
+.canvas { position: fixed; z-index: 40; top: 0; right: 0; bottom: 0; width: min(46vw, 720px); display: flex; flex-direction: column;
+  background: var(--bg); border-left: 1px solid var(--line); box-shadow: -12px 0 40px rgb(0 0 0 / .08); animation: canvas-in .28s cubic-bezier(.22, 1, .36, 1); }
+@keyframes canvas-in { from { transform: translateX(24px); opacity: 0; } }
+.canvas-bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.canvas-bar strong { font-weight: 600; }
+.canvas-tabs { display: flex; gap: 2px; margin-right: auto; padding: 2px; border-radius: 999px; background: var(--active); }
+.canvas-tabs button { border: 0; background: none; color: var(--muted); padding: 4px 12px; border-radius: 999px; font: inherit; font-size: .85rem; cursor: pointer; }
+.canvas-tabs button[aria-selected=true] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+.canvas-close { font-size: 1.3rem; line-height: 1; }
+.canvas-frame { flex: 1; border: 0; width: 100%; background: #fff; }
+.canvas-code { flex: 1; border: 0; resize: none; padding: 14px; font: .85rem/1.55 var(--mono, ui-monospace, monospace); background: var(--bg); color: var(--ink); }
+.canvas-code:focus { outline: none; }
+body.with-canvas .main { margin-right: min(46vw, 720px); }
+@media (max-width: 900px) { .canvas { width: 100%; } body.with-canvas .main { margin-right: 0; } }
+@media (prefers-reduced-motion: reduce) { .canvas { animation: none; } }

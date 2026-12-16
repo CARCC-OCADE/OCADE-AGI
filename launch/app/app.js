@@ -8,6 +8,7 @@ import { render as markdown } from './markdown.js'
 import { accountStore, autoTitle, files, prefs, setPref } from './store.js'
 import { renderPage, SECTIONS } from './pages.js'
 import { dropStage, swarmLanes, swarmStage } from './swarm.js'
+import { openCanvas } from './canvas.js'
 
 const BASE = 'https://sazhgaisyhkdbrooycdv.supabase.co'
 const KEY = document.body.dataset.key
@@ -428,7 +429,9 @@ function openConversation(conv) {
 function renderEmpty() {
   const mode = state.mode
   const show = !state.conv?.messages.length && !(mode === 'offline' && !state.offlineReady)
-  $('#empty').replaceChildren(...(show ? [el('h2', { textContent: GREETING[mode] }),
+  const temporary = mode !== 'control' && (state.temporary || state.conv?.temporary)
+  $('#empty').replaceChildren(...(show ? [el('h2', { textContent: temporary ? 'Temporary chat' : GREETING[mode] }),
+    temporary ? el('p', { className: 'muted temp-note', textContent: 'This chat is not saved to your history and does not use or update memory. It is gone when you leave it.' }) : '',
     mode === 'control' && !state.devices.length ? el('p', { className: 'muted' }, 'Pair a computer or phone first. ', el('a', { href: '#/devices', textContent: 'Connect a device' })) : '',
     el('div', { className: 'suggest' }, ...SUGGEST[mode].map(text => el('button', { type: 'button', textContent: text, onclick: () => { $('#prompt').value = text; autosize(); $('#prompt').focus() } })))] : []))
 }
@@ -455,7 +458,7 @@ function messageNode(conv, m, index) {
   const busy = state.busy.get(conv.id)?.messageId === m.id
   if (m.taskId) body.append(taskCard(conv, m))
   else if (m.role === 'assistant' && !m.text && busy) body.append(liveLine(m.activity || (conv.mode === 'offline' ? 'Thinking on this device' : 'Thinking')))
-  else if (m.role === 'assistant') body.append(markdown(m.text || '', (code, button) => copy(code, button)))
+  else if (m.role === 'assistant') body.append(markdown(m.text || '', (code, button) => copy(code, button), openCanvas))
   else body.textContent = m.text
   if (m.state === 'error') body.append(el('p', { textContent: m.error || 'OCADE could not answer.' }))
   if (m.state === 'stopped') body.append(el('p', { className: 'muted', textContent: 'Stopped.' }))
@@ -579,7 +582,7 @@ function continueReply(conv, m) {
 /** The account's memory, custom instructions and reply language, as a preface for the model. */
 function preface(mode) {
   const s = state.store.settings()
-  const mem = state.store.memory()
+  const mem = state.conv?.temporary ? { enabled: false } : state.store.memory()
   const parts = []
   if (s.instructionsOn) {
     if (s.name) parts.push(`Call me ${s.name}.`)
@@ -608,7 +611,7 @@ async function send(text) {
   if (mode === 'control') return sendTask(text)
   let conv = state.conv
   if (!conv) {
-    conv = state.store.create(mode)
+    conv = state.store.create(mode, state.temporary ? { temporary: true } : {})
     state.conv = conv
     history.replaceState(null, '', `#/${mode}/${conv.id}`)
   }
@@ -651,7 +654,7 @@ async function reply(conv, cont) {
   if (cont) turns.push({ role: 'user', text: 'Continue exactly where your last answer stopped. Do not repeat anything.' })
   try {
     if (conv.mode === 'online') {
-      const { text, activity } = await api('chat', { messages: turns.slice(-30), model: prefs().model, memory: state.store.memory().enabled && state.store.memory().account !== false }, controller.signal)
+      const { text, activity } = await api('chat', { messages: turns.slice(-30), model: prefs().model, memory: !conv.temporary && state.store.memory().enabled && state.store.memory().account !== false }, controller.signal)
       if (activity?.length) m.activity = activity.join(' · ')
       m.text = cont ? before + text : text || '(No answer)'
       refreshUsage()
@@ -954,6 +957,18 @@ function updateComposer() {
   $('#mic').hidden = !Recognition || mode === 'offline'
   $('#model').hidden = mode !== 'online'
   $('#team').hidden = mode !== 'control'
+  const temp = $('#temporary')
+  temp.hidden = mode === 'control'
+  temp.setAttribute('aria-pressed', String(Boolean(state.temporary || state.conv?.temporary)))
+}
+// Temporary chat (as Claude's incognito, ChatGPT's temporary and Grok's private chats): the next chat is not
+// saved and leaves memory alone. Turning it on or off starts a fresh chat in the same mode.
+$('#temporary').onclick = () => {
+  state.temporary = !(state.temporary || state.conv?.temporary)
+  say(state.temporary ? 'Temporary chat on: this chat will not be saved.' : 'Temporary chat off.')
+  go('#/' + state.mode)
+  renderEmpty()
+  $('#prompt').focus()
 }
 $('#team').onclick = e => e.currentTarget.setAttribute('aria-pressed', String(e.currentTarget.getAttribute('aria-pressed') !== 'true'))
 let draftTimer

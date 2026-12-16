@@ -38,8 +38,12 @@ export function inline(text, parent) {
 
 const cells = row => row.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())
 
-/** Renders markdown into a fragment. `onCopy(text)` backs each code block's copy button. */
-export function render(src, onCopy) {
+// Code that can be seen, not just read: these blocks get an "Open in canvas" button.
+const VISUAL = new Set(['html', 'svg', 'xml'])
+
+/** Renders markdown into a fragment. `onCopy(text)` backs each code block's copy button; `onOpen(code, lang)`,
+ * when given, opens HTML and SVG blocks in the canvas beside the chat. */
+export function render(src, onCopy, onOpen) {
   const out = document.createDocumentFragment()
   const lines = String(src).replace(/\r\n?/g, '\n').split('\n')
   let i = 0
@@ -63,6 +67,13 @@ export function render(src, onCopy) {
       const copy = h('button', 'link-btn', 'Copy code')
       copy.type = 'button'
       copy.onclick = () => onCopy?.(code, copy)
+      const lang = (fence[1] || '').toLowerCase()
+      if (onOpen && (VISUAL.has(lang) || (!lang && /^\s*<(!doctype|html|svg)\b/i.test(code)))) {
+        const view = h('button', 'link-btn', 'Open in canvas')
+        view.type = 'button'
+        view.onclick = () => onOpen(code, lang || 'html')
+        bar.append(view)
+      }
       bar.append(copy)
       const pre = h('pre')
       pre.append(h('code', '', code))

@@ -3,6 +3,9 @@
 export const USER = { id: '00000000-0000-4000-8000-000000000001', email: 'tester@example.com', aud: 'authenticated', role: 'authenticated' }
 const SESSION_KEY = 'sb-sazhgaisyhkdbrooycdv-auth-token'
 
+const PAGE_ANSWER = 'Here is your page:\n\n```html\n<!doctype html><title>Hi</title><h1 id=hello>Hello from the canvas</h1>' +
+  '<script>try { localStorage.setItem("x", "1"); document.body.dataset.storage = "open" } catch (e) { document.body.dataset.storage = "blocked" }</script>\n```'
+
 export async function mockBackend(page, { answer = 'Here is **bold**, a list:\n\n- one\n- two\n\n```js\nconsole.log(1)\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |' } = {}) {
   const tasks = []
   const now = new Date().toISOString()
@@ -26,9 +29,10 @@ export async function mockBackend(page, { answer = 'Here is **bold**, a list:\n\
     const p = url.pathname
     if (p.endsWith('/auth/v1/user')) return json(USER)
     if (p.endsWith('/functions/v1/ocade-app/chat')) {
-      calls.chat.push(JSON.parse(route.request().postData()))
+      const body = JSON.parse(route.request().postData())
+      calls.chat.push(body)
       await new Promise(r => setTimeout(r, 300))
-      return json({ text: answer })
+      return json({ text: /make a page/i.test(body.messages.at(-1)?.text) ? PAGE_ANSWER : answer })
     }
     if (p.endsWith('/functions/v1/ocade-app/link-offer')) {
       calls.offer = (calls.offer || 0) + 1

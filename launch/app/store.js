@@ -38,7 +38,8 @@ export const setPref = (key, value) => write('ocade.prefs', { ...prefs(), [key]:
 export function accountStore(accountId) {
   const k = name => `ocade.v2.${accountId}.${name}`
   let convos = read(k('convos'), [])
-  const save = () => write(k('convos'), convos)
+  // Temporary chats live only in this tab: never written, never listed.
+  const save = () => write(k('convos'), convos.filter(c => !c.temporary))
   // Remove what has sat in Recently deleted longer than the trash keeps it.
   const cutoff = Date.now() - TRASH_DAYS * 864e5
   if (convos.some(c => c.deletedAt && c.deletedAt < cutoff)) {
@@ -62,7 +63,7 @@ export function accountStore(accountId) {
     get: id => convos.find(c => c.id === id),
     list(mode, { archived = false, deleted = false } = {}) {
       return convos
-        .filter(c => (!mode || c.mode === mode) && Boolean(c.deletedAt) === deleted && (deleted || Boolean(c.archived) === archived))
+        .filter(c => !c.temporary && (!mode || c.mode === mode) && Boolean(c.deletedAt) === deleted && (deleted || Boolean(c.archived) === archived))
         .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated - a.updated)
     },
     create(mode, extra = {}) {
