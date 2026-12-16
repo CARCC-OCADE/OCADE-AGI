@@ -27,7 +27,7 @@ let pending = new Set()
 let timer
 
 const skip = node => node.parentElement?.closest('[data-no-translate], script, style, textarea, code, pre, kbd, .msg, .history, #view-title, .owner-user summary, .file-name')
-const worth = text => /\p{L}{2}/u.test(text) && text.trim().length < 300
+const worth = text => /\p{L}{2}/u.test(text) && text.trim().length < 300 && !/\S@\S|https?:\/\//.test(text)
 
 function collect(root) {
   const items = []
