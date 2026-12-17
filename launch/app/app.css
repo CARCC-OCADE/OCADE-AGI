@@ -1141,6 +1141,7 @@ button.mstat:hover { background: #ffffff22; }
 .sh-cell.wrap { white-space: pre-wrap; word-break: break-word; } .sh-cell.over { overflow: visible; z-index: 1; }
 .sh-cell.bordered { box-shadow: inset 0 0 0 1px #111; } .sh-cell.err { color: #b91c1c; }
 .sh-cell.noted::after { content: ''; position: absolute; top: 0; right: 0; border: 4px solid transparent; border-top-color: #dc2626; border-right-color: #dc2626; }
+.sh-spark { position: absolute; pointer-events: none; z-index: 1; } .sh-spark svg { display: block; }
 .sh-drop { position: absolute; right: 1px; bottom: 1px; width: 16px; height: 16px; font-size: 10px; border: 1px solid #9ca3af; background: #fff; padding: 0; line-height: 1; cursor: var(--hand, pointer); }
 .sh-sel { position: absolute; background: rgb(37 99 235 / .1); border: 1px solid #2563eb; pointer-events: none; z-index: 2; box-sizing: border-box; } .sh-sel.one { background: none; border: 0; }
 .sh-active { position: absolute; border: 2px solid #1d4ed8; pointer-events: none; z-index: 3; box-sizing: border-box; }
@@ -1171,19 +1172,28 @@ button.mstat:hover { background: #ffffff22; }
 .doc-outline-item:hover { background: var(--hover); } .doc-outline-item.l2 { padding-inline-start: 16px; } .doc-outline-item.l3 { padding-inline-start: 26px; } .doc-outline-item.l4 { padding-inline-start: 36px; }
 .doc-scroll { overflow: auto; background: color-mix(in srgb, var(--surface) 70%, #9ca3af 10%); border-radius: 8px; position: relative; }
 .doc-canvas { padding: 20px 10px 60px; position: relative; }
-.doc-page { width: 794px; max-width: 100%; margin: 0 auto; background: #fff; color: #111; box-shadow: 0 1px 6px rgb(0 0 0 / .18); padding: 72px 88px; box-sizing: border-box; min-height: 1123px; font: 11pt/1.5 Calibri, Carlito, system-ui, sans-serif; display: grid; grid-template-rows: auto 1fr auto; }
+.doc-pages { position: relative; margin: 0 auto; color: #111; font: 11pt/1.5 Calibri, Carlito, system-ui, sans-serif; }
+.doc-sheets { position: absolute; inset: 0; pointer-events: none; }
+.doc-sheet { position: absolute; left: 0; width: 100%; background: #fff; box-shadow: 0 1px 6px rgb(0 0 0 / .18); overflow: hidden; }
+.doc-hf { position: absolute; color: #555; font-size: 9pt; overflow: hidden; }
+.doc-watermark { position: absolute; inset: 0; display: grid; place-items: center; font: 700 72pt Calibri, sans-serif; color: rgb(0 0 0 / .08); transform: rotate(-45deg); white-space: nowrap; }
+.doc-pages .doc-header, .doc-pages .doc-footer { position: absolute; z-index: 2; overflow: hidden; }
+.doc-body .columns-2 { columns: 2; column-gap: 24px; } .doc-body .columns-3 { columns: 3; column-gap: 20px; }
+.doc-body .field, .doc-header .field, .doc-footer .field, .doc-hf .field { background: #eef2ff; border-radius: 3px; padding: 0 2px; }
+.doc-body .merge { background: #fff7d6; border: 1px dashed #d4a017; border-radius: 3px; padding: 0 2px; }
+.doc-body .cite { color: #1d4ed8; }
 .doc-header, .doc-footer { min-height: 24px; color: #555; font-size: 9pt; outline: none; border: 1px dashed transparent; }
 .doc-header:hover, .doc-footer:hover, .doc-header:focus, .doc-footer:focus { border-color: #cbd5e1; }
 .doc-header:empty::before, .doc-footer:empty::before { content: attr(data-placeholder); color: #bbb; }
-.doc-header { margin-bottom: 18px; } .doc-footer { margin-top: 18px; }
-.doc-body { outline: none; min-height: 600px; overflow-wrap: anywhere; }
+
+.doc-body { position: relative; z-index: 1; outline: none; overflow-wrap: anywhere; box-sizing: content-box; }
 .doc-body h1 { font-size: 20pt; color: #1f3864; margin: .6em 0 .3em; } .doc-body h2 { font-size: 16pt; color: #1f3864; margin: .6em 0 .3em; } .doc-body h3 { font-size: 13pt; color: #1f3864; } .doc-body h4 { font-size: 12pt; }
 .doc-body p { margin: 0 0 .6em; } .doc-body blockquote { margin: 0 0 .6em 1.5em; color: #555; font-style: italic; border-inline-start: 3px solid #cbd5e1; padding-inline-start: 10px; }
 .doc-body pre { background: #f3f4f6; padding: 8px; border-radius: 4px; white-space: pre-wrap; font: 10pt Consolas, monospace; }
 .doc-body table { border-collapse: collapse; margin: .4em 0; } .doc-body td, .doc-body th { border: 1px solid #999; padding: 4px 8px; min-width: 40px; } .doc-body th { background: #f1f5f9; }
 .doc-body img { max-width: 100%; height: auto; } .doc-body img:hover { outline: 2px solid #93c5fd; }
 .doc-body a { color: #0563c1; }
-.doc-body .page-break { border-top: 2px dashed #94a3b8; margin: 18px -88px; height: 0; position: relative; } .doc-body .page-break::after { content: 'Page break'; position: absolute; top: -9px; left: 50%; translate: -50%; background: #fff; color: #64748b; font-size: 9pt; padding: 0 6px; }
+.doc-body .page-break { height: 0; margin: 0; border-top: 1px dotted #cbd5e1; }
 .doc-body ul.checklist { list-style: none; padding-inline-start: 4px; } .doc-body ul.checklist > li { padding-inline-start: 24px; position: relative; }
 .doc-body ul.checklist > li::before { content: '☐'; position: absolute; left: 0; cursor: var(--hand, pointer); } .doc-body ul.checklist > li[data-checked=true]::before { content: '☑'; } .doc-body ul.checklist > li[data-checked=true] { color: #6b7280; text-decoration: line-through; }
 .doc-body ins[data-change] { color: #047857; text-decoration: underline; background: #ecfdf5; } .doc-body del[data-change] { color: #b91c1c; text-decoration: line-through; background: #fef2f2; }
@@ -1232,6 +1242,13 @@ button.mstat:hover { background: #ffffff22; }
 @keyframes sl-fade { from { opacity: 0 } } @keyframes sl-push { from { transform: translateY(100%) } } @keyframes sl-push-back { from { transform: translateY(-100%) } } @keyframes sl-wipe { from { clip-path: inset(0 100% 0 0) } } @keyframes sl-zoom { from { transform: scale(.6); opacity: 0 } } @keyframes sl-cover { from { transform: translateX(100%) } }
 @media (prefers-reduced-motion: reduce) { .sl-frame { animation: none !important; } }
 .sl-black { width: 100vw; height: 100vh; background: #000; }
+.sl-anim-hidden { visibility: hidden; }
+.anim-fade { animation: sl-fade .5s ease both; } .anim-fly { animation: sl-fly .5s ease both; } .anim-zoom { animation: sl-zoom .5s ease both; } .anim-wipe { animation: sl-wipe .6s ease both; }
+@keyframes sl-fly { from { transform: translateY(60%); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .anim-fade, .anim-fly, .anim-zoom, .anim-wipe { animation: none; } }
+.sl-anim-badge { position: absolute; top: -10px; left: -10px; min-width: 18px; height: 18px; border-radius: 4px; background: #c43e1c; color: #fff; font: 700 11px/18px system-ui; text-align: center; z-index: 4; }
+.sl-master-obj { pointer-events: none; }
+.sl-rehearse { position: fixed; top: 12px; left: 12px; background: rgb(0 0 0 / .7); color: #fff; padding: 6px 10px; border-radius: 6px; font: 600 14px system-ui; z-index: 2; }
 .sl-presenter { height: 100vh; overflow: auto; padding: 14px; display: grid; gap: 8px; align-content: start; font-size: .95rem; border-inline-start: 1px solid #333; }
 .sl-presenter .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .sl-presenter h4 { margin: 6px 0 0; color: #aaa; font-size: .8rem; text-transform: uppercase; }
 .sl-timer { font: 1.4rem var(--mono); margin-inline-start: auto; } .sl-next { width: 280px; height: 158px; position: relative; overflow: hidden; border: 1px solid #444; }
@@ -1240,7 +1257,7 @@ button.mstat:hover { background: #ffffff22; }
   .office { height: auto; }
   .sh-grid { height: 60vh; } .sh-main { grid-template-columns: 1fr; } .sh-side { width: auto; }
   .doc-main { grid-template-columns: 1fr; } .doc-outline { display: none; } .doc-side { max-height: 30vh; }
-  .doc-page { padding: 28px 20px; min-height: 70vh; } .doc-body .page-break { margin: 18px -20px; } .doc-scroll { max-height: none; }
+  .doc-scroll { max-height: none; }
   .sl-main { grid-template-columns: 1fr; } .sl-thumbs { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; max-height: 120px; } .sl-stage-wrap { min-height: 220px; height: 34vh; }
   .office-field { grid-template-columns: 1fr; }
   .sl-show.presenter { grid-template-columns: 1fr; grid-template-rows: auto 1fr; overflow: auto; align-content: start; } .sl-presenter { height: auto; border: 0; } .sl-show.presenter .sl-screen { height: auto; }

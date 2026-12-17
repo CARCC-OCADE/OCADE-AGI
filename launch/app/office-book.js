@@ -353,27 +353,86 @@ export function replaceAll(sheet, query, replacement, { matchCase = false } = {}
  * A summary sheet like a basic pivot table: one row per distinct value of `by`, with SUMIF/COUNTIF/AVERAGEIF
  * formulas over `value`, so it stays live when the data changes.
  */
-export function pivot(book, sheet, g, by, value, agg = 'sum', calc) {
+export const AGGS = { sum: ['Sum', 'SUMIFS'], count: ['Count', 'COUNTIFS'], average: ['Average', 'AVERAGEIFS'], max: ['Max', 'MAXIFS'], min: ['Min', 'MINIFS'] }
+export function pivot(book, sheet, g, by, value, agg = 'sum', calc, colsBy = null) {
   const quote = n => (/^[A-Za-z_][\w.]*$/.test(n) ? n : `'${n.replace(/'/g, "''")}'`)
-  const labels = []
-  for (let r = g.r1 + 1; r <= g.r2; r++) { const v = calc.value(sheet.name, r, by); if (!isBlank(v) && !labels.some(l => l === v)) labels.push(v) }
-  const name = uniqueName(book, 'Summary')
-  const out = newSheet(name)
+  const distinct = c => { const out = []; for (let r = g.r1 + 1; r <= g.r2; r++) { const v = calc.value(sheet.name, r, c); if (!isBlank(v) && !out.some(l => l === v)) out.push(v) } return out.sort((x, y) => (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true }))) }
+  const rows = distinct(by)
+  const cols = colsBy == null ? [] : distinct(colsBy)
+  const out = newSheet(uniqueName(book, 'Summary'))
   const col = c => `${quote(sheet.name)}!$${colName(c)}$${g.r1 + 2}:$${colName(c)}$${g.r2 + 1}`
   const head = calc.value(sheet.name, g.r1, by)
   const vhead = calc.value(sheet.name, g.r1, value)
-  out.cells[key(0, 0)] = { v: String(head ?? 'Group'), s: { b: true, fill: '#e8eefc' } }
-  out.cells[key(0, 1)] = { v: `${{ sum: 'Sum', count: 'Count', average: 'Average' }[agg]} of ${vhead ?? 'value'}`, s: { b: true, fill: '#e8eefc' } }
-  labels.forEach((l, i) => {
-    out.cells[key(i + 1, 0)] = { v: typeof l === 'number' ? String(l) : "'" + l }
-    const crit = `A${i + 2}`
-    out.cells[key(i + 1, 1)] = { v: agg === 'count' ? `=COUNTIF(${col(by)},${crit})` : agg === 'average' ? `=AVERAGEIF(${col(by)},${crit},${col(value)})` : `=SUMIF(${col(by)},${crit},${col(value)})` }
+  const [aggName, FN] = AGGS[agg] || AGGS.sum
+  const call = crits => (agg === 'count' ? `=COUNTIFS(${crits.join(',')})` : `=${FN}(${col(value)},${crits.join(',')})`)
+  const H = { b: true, fill: '#e8eefc' }
+  const text = v => (typeof v === 'number' ? String(v) : "'" + v)
+  out.cells[key(0, 0)] = { v: String(head ?? 'Group'), s: H }
+  const width = cols.length ? cols.length + 1 : 1
+  if (cols.length) { cols.forEach((c, j) => (out.cells[key(0, j + 1)] = { v: text(c), s: H })); out.cells[key(0, width)] = { v: 'Grand total', s: H } } else out.cells[key(0, 1)] = { v: `${aggName} of ${vhead ?? 'value'}`, s: H }
+  rows.forEach((l, i) => {
+    const r = i + 1
+    out.cells[key(r, 0)] = { v: text(l) }
+    const rc = `${col(by)},$A${r + 1}`
+    if (cols.length) {
+      cols.forEach((_, j) => (out.cells[key(r, j + 1)] = { v: call([rc, `${col(colsBy)},${colName(j + 1)}$1`]) }))
+      out.cells[key(r, width)] = { v: call([rc]), s: { b: true } }
+    } else out.cells[key(r, 1)] = { v: call([rc]) }
   })
-  out.cells[key(labels.length + 1, 0)] = { v: 'Grand total', s: { b: true } }
-  out.cells[key(labels.length + 1, 1)] = { v: agg === 'average' ? `=AVERAGE(${col(value)})` : agg === 'count' ? `=SUM(B2:B${labels.length + 1})` : `=SUM(B2:B${labels.length + 1})`, s: { b: true } }
-  out.cols = { 0: 160, 1: 140 }
+  const last = rows.length + 1
+  out.cells[key(last, 0)] = { v: 'Grand total', s: { b: true } }
+  const all = agg === 'count' ? `=COUNTA(${col(by)})` : `=${{ sum: 'SUM', average: 'AVERAGE', max: 'MAX', min: 'MIN' }[agg] || 'SUM'}(${col(value)})`
+  if (cols.length) cols.forEach((_, j) => (out.cells[key(last, j + 1)] = { v: call([`${col(colsBy)},${colName(j + 1)}$1`]), s: { b: true } }))
+  out.cells[key(last, width)] = { v: all, s: { b: true } }
+  out.cols = { 0: 160 }
+  for (let j = 1; j <= width; j++) out.cols[j] = 120
+  out.freeze = { r: 1, c: 1 }
   book.sheets.push(out)
   return out
+}
+
+/** Goal seek: the value of `input` that makes `target` equal `goal` (secant, then bisection if it diverges). */
+export function goalSeek(book, sheet, target, input, goal, calc) {
+  const t = target
+  const k = key(input.r, input.c)
+  const original = sheet.cells[k] ? { ...sheet.cells[k] } : null
+  const f = x => { sheet.cells[k] = { ...(original || {}), v: String(x) }; calc.invalidate(); const y = calc.value(sheet.name, t.r, t.c); return typeof y === 'number' ? y - goal : NaN }
+  let x0 = Number(literal(original?.v)) || 0
+  let x1 = x0 ? x0 * 1.1 : 1
+  let f0 = f(x0)
+  let f1 = f(x1)
+  let found = null
+  for (let i = 0; i < 100 && Number.isFinite(f0) && Number.isFinite(f1); i++) {
+    if (Math.abs(f1) < 1e-9) { found = x1; break }
+    if (f1 === f0) break
+    const x2 = x1 - (f1 * (x1 - x0)) / (f1 - f0)
+    x0 = x1; f0 = f1; x1 = x2; f1 = f(x2)
+  }
+  if (found == null && Number.isFinite(f1) && Math.abs(f1) < 1e-6) found = x1
+  if (original) sheet.cells[k] = original; else delete sheet.cells[k]
+  calc.invalidate()
+  return found == null ? null : +found.toPrecision(12)
+}
+
+/**
+ * What-if data table. One variable: the first column of `g` (below the top row) holds inputs, the top row (right
+ * of the corner) holds formulas; results fill the body. Two variables: the corner holds one formula, the top row
+ * feeds `rowInput` and the first column feeds `colInput`. Results are written as values.
+ */
+export function dataTable(sheet, g, rowInput, colInput, calc) {
+  const set = (p, v) => { sheet.cells[key(p.r, p.c)] = { ...(sheet.cells[key(p.r, p.c)] || {}), v: String(v) } }
+  const saved = [rowInput, colInput].filter(Boolean).map(p => [p, sheet.cells[key(p.r, p.c)] ? { ...sheet.cells[key(p.r, p.c)] } : null])
+  const results = []
+  for (let r = g.r1 + 1; r <= g.r2; r++) for (let c = g.c1 + 1; c <= g.c2; c++) {
+    if (rowInput && colInput) { set(rowInput, calc.value(sheet.name, g.r1, c)); set(colInput, calc.value(sheet.name, r, g.c1)) } else { const p = colInput || rowInput; set(p, colInput ? calc.value(sheet.name, r, g.c1) : calc.value(sheet.name, g.r1, c)) }
+    calc.invalidate()
+    const formulaAt = rowInput && colInput ? { r: g.r1, c: g.c1 } : colInput ? { r: g.r1, c } : { r, c: g.c1 }
+    results.push([r, c, calc.value(sheet.name, formulaAt.r, formulaAt.c)])
+  }
+  for (const [p, cell] of saved) { if (cell) sheet.cells[key(p.r, p.c)] = cell; else delete sheet.cells[key(p.r, p.c)] }
+  calc.invalidate()
+  for (const [r, c, v] of results) sheet.cells[key(r, c)] = { ...(sheet.cells[key(r, c)] || {}), v: isErr(v) ? v.error : String(v ?? '') }
+  return results.length
 }
 export const uniqueName = (book, base) => { let n = 1; let name = base; while (book.sheets.some(s => s.name === name)) name = base + ' ' + ++n; return name }
 

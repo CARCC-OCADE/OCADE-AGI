@@ -96,7 +96,11 @@ export function sheetEditor(root, ctx, file, persist) {
   const snapshot = () => JSON.stringify({ sheets: book.sheets, names: book.names, active: book.sheets.indexOf(sheet) })
   const restore = s => { const o = JSON.parse(s); book.sheets = o.sheets; book.names = o.names; sheet = book.sheets[Math.min(o.active, book.sheets.length - 1)]; refresh() }
   /** Every edit goes through here: one undo step, recalculation, save, redraw. */
+  // A protected sheet refuses edits (Review → Protect sheet), as Excel does; only unprotecting passes.
+  const ALLOWED_LOCKED = new Set(['Protect', 'Unprotect'])
   const change = (fn, label) => {
+    if (sheet.protected && !ALLOWED_LOCKED.has(label)) { say('This sheet is protected. Review → Unprotect sheet to change it.'); return undefined }
+    if (book.locked && /sheet$/i.test(label || '') && !/^(Protect|Unprotect)$/.test(label)) { say('The workbook structure is protected. Review → Unlock workbook structure first.'); return undefined }
     const before = snapshot()
     const out = fn()
     undo.push({ s: before, label })
@@ -210,6 +214,13 @@ export function sheetEditor(root, ctx, file, persist) {
             const m = merges.find(mm => mm.r1 === r && mm.c1 === c)
             drawCell(r, c, m ? colX(m.c2 + 1) - colX(c) : colW(c), m ? rowY(m.r2 + 1) - rowY(r) : h)
           }
+        }
+        for (const sp of sheet.sparks || []) {
+          const p = parseAddr(sp.cell)
+          if (!p || p.r < R[0] || p.r > R[1] || p.c < C[0] || p.c > C[1] || !rowH(p.r)) continue
+          const n = el('div', { className: 'sh-spark', title: `Sparkline of ${sp.range}`, style: `left:${colX(p.c) - ox}px;top:${rowY(p.r) - oy}px;width:${colW(p.c)}px;height:${rowH(p.r)}px` })
+          n.innerHTML = sparkSvg(sp, Math.round(colW(p.c)), Math.round(rowH(p.r)))
+          kids.push(n)
         }
         // Merged cells whose top-left corner is scrolled away are still drawn.
         for (const m of merges) if ((m.r1 < R[0] || m.c1 < C[0]) && m.r2 >= R[0] && m.c2 >= C[0] && m.r1 <= R[1] && m.c1 <= C[1]) drawCell(m.r1, m.c1, colX(m.c2 + 1) - colX(m.c1), rowY(m.r2 + 1) - rowY(m.r1))
@@ -435,6 +446,7 @@ export function sheetEditor(root, ctx, file, persist) {
   }
   function startEdit(initial, fromBar = false) {
     if (editing) return
+    if (sheet.protected) { say('This sheet is protected. Review → Unprotect sheet to change it.'); return }
     reveal(sel.r, sel.c)
     editing = { original: raw(sel.r, sel.c), input: fromBar ? fx : editor }
     editor.value = initial ?? raw(sel.r, sel.c)
@@ -880,11 +892,65 @@ export function sheetEditor(root, ctx, file, persist) {
     for (let c = g.c1; c <= g.c2; c++) heads.push([c, B.display(value(g.r1, c)) || colName(c)])
     const by = el('select', { ariaLabel: 'Group by' }, ...heads.map(([c, n]) => el('option', { value: c, textContent: n })))
     const val = el('select', { ariaLabel: 'Values' }, ...heads.map(([c, n], i) => el('option', { value: c, textContent: n, selected: i === heads.length - 1 })))
-    const agg = el('select', { ariaLabel: 'Summarise by' }, ...[['sum', 'Sum'], ['count', 'Count'], ['average', 'Average']].map(([v, t]) => el('option', { value: v, textContent: t })))
-    dialog(`Summary table from ${B.rangeOf(g)}`, [field('Rows: group by', by), field('Values', val), field('Summarise by', agg), el('p', { className: 'muted', textContent: 'A new sheet with live SUMIF/COUNTIF formulas, so it updates with the data.' })], 'Create', () => {
-      const out = change(() => B.pivot(book, sheet, g, +by.value, +val.value, agg.value, calc), 'Summary')
+    const colsBy = el('select', { ariaLabel: 'Columns' }, el('option', { value: '', textContent: '(none)' }), ...heads.map(([c, n]) => el('option', { value: c, textContent: n })))
+    const agg = el('select', { ariaLabel: 'Summarise by' }, ...Object.entries(B.AGGS).map(([v, [t]]) => el('option', { value: v, textContent: t })))
+    dialog(`PivotTable from ${B.rangeOf(g)}`, [field('Rows: group by', by), field('Columns (optional)', colsBy), field('Values', val), field('Summarise by', agg), el('p', { className: 'muted', textContent: 'A new sheet with live SUMIFS/COUNTIFS formulas, with row and column grand totals, so it updates with the data.' })], 'Create', () => {
+      const out = change(() => B.pivot(book, sheet, g, +by.value, +val.value, agg.value, calc, colsBy.value === '' ? null : +colsBy.value), 'Summary')
       switchSheet(out)
     })
+  }
+  function goalSeekDialog() {
+    const set = el('input', { ariaLabel: 'Set cell', value: addr(sel.r, sel.c) })
+    const to = el('input', { ariaLabel: 'To value', type: 'number' })
+    const by = el('input', { ariaLabel: 'By changing cell' })
+    dialog('Goal seek', [field('Set cell', set), field('To value', to), field('By changing cell', by)], 'Find', () => {
+      const t = parseAddr(set.value)
+      const i = parseAddr(by.value)
+      if (!t || !i || to.value === '') { say('Fill in the three fields with cells like B5.'); return false }
+      const x = B.goalSeek(book, sheet, t, i, Number(to.value), calc)
+      if (x == null) { say('Goal seek could not find a value. Check that the set cell depends on the changing cell.'); return }
+      change(() => setRaw(i.r, i.c, String(x)), 'Goal seek')
+      say(`${by.value.toUpperCase()} = ${x} makes ${set.value.toUpperCase()} = ${to.value}.`)
+    })
+  }
+  function dataTableDialog() {
+    const g = clampToUsed(range())
+    const rowIn = el('input', { ariaLabel: 'Row input cell', placeholder: 'e.g. B1 (optional)' })
+    const colIn = el('input', { ariaLabel: 'Column input cell', placeholder: 'e.g. B2' })
+    dialog(`Data table for ${B.rangeOf(g)}`, [el('p', { className: 'muted', textContent: 'One variable: inputs down the first column, formulas across the top row. Two variables: a formula in the top-left corner, inputs across the top and down the side.' }), field('Row input cell', rowIn), field('Column input cell', colIn)], 'Fill table', () => {
+      const r = rowIn.value ? parseAddr(rowIn.value) : null
+      const c = colIn.value ? parseAddr(colIn.value) : null
+      if (!r && !c) { say('Give a row input cell, a column input cell, or both.'); return false }
+      const n = change(() => B.dataTable(sheet, g, r, c, calc), 'Data table')
+      say(`Filled ${n} result(s).`)
+    })
+  }
+  function sparklineDialog(type) {
+    const g = clampToUsed(range())
+    const where = el('input', { ariaLabel: 'Location cell', value: addr(g.r1, g.c2 + 1) })
+    dialog(`${{ line: 'Line', column: 'Column', winLoss: 'Win/loss' }[type]} sparkline for ${B.rangeOf(g)}`, [field('Location', where), el('p', { className: 'muted', textContent: 'For several rows, the sparklines go down the column from the location.' })], 'Insert', () => {
+      const at = parseAddr(where.value)
+      if (!at) { say('Location must be a cell like G2.'); return false }
+      change(() => {
+        sheet.sparks ||= []
+        const rows = g.r2 - g.r1 + 1 > 1 && g.c2 > g.c1 ? Array.from({ length: g.r2 - g.r1 + 1 }, (_, i) => ({ r1: g.r1 + i, r2: g.r1 + i, c1: g.c1, c2: g.c2 })) : [g]
+        rows.forEach((rg, i) => { const cell = addr(at.r + i, at.c); sheet.sparks = sheet.sparks.filter(sp => sp.cell !== cell); sheet.sparks.push({ cell, range: B.rangeOf(rg), type }) })
+      }, 'Sparkline')
+    })
+  }
+  const sparkSvg = (sp, w, h) => {
+    const g = parseRange(sp.range)
+    const vals = []
+    for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) { const v = value(r, c); vals.push(typeof v === 'number' ? v : null) }
+    const nums = vals.filter(v => v != null)
+    if (!nums.length) return ''
+    const lo = Math.min(0, ...nums)
+    const hi = Math.max(...nums, lo + 1e-9)
+    const y = v => h - 3 - ((v - lo) / (hi - lo)) * (h - 6)
+    const step = (w - 6) / Math.max(1, vals.length - (sp.type === 'line' ? 1 : 0))
+    if (sp.type === 'line') return `<svg width="${w}" height="${h}" aria-hidden="true"><polyline fill="none" stroke="#376092" stroke-width="1.5" points="${vals.map((v, i) => (v == null ? '' : `${3 + i * step},${y(v)}`)).filter(Boolean).join(' ')}"/></svg>`
+    const zero = sp.type === 'winLoss' ? h / 2 : y(0)
+    return `<svg width="${w}" height="${h}" aria-hidden="true">${vals.map((v, i) => (v == null ? '' : sp.type === 'winLoss' ? `<rect x="${3 + i * step}" y="${v >= 0 ? 3 : h / 2}" width="${step * 0.7}" height="${h / 2 - 3}" fill="${v >= 0 ? '#376092' : '#d00000'}"/>` : `<rect x="${3 + i * step}" y="${Math.min(zero, y(v))}" width="${step * 0.7}" height="${Math.abs(y(v) - zero)}" fill="${v < 0 ? '#d00000' : '#376092'}"/>`)).join('')}</svg>`
   }
   function chartAdd(type) {
     const g0 = range()
@@ -1020,6 +1086,7 @@ export function sheetEditor(root, ctx, file, persist) {
     Insert: () => [
       group('Charts', ...Object.entries(CHARTS).map(([k, v]) => btn(v, () => chartAdd(k), { title: `Insert ${v.toLowerCase()} chart` }))),
       group('Tables', btn('Summary table', pivotDialog, { title: 'Summary (pivot) table' }), btn('Format as table', () => { const g = range().r1 === range().r2 ? B.region(sheet, sel.r, sel.c) : clampToUsed(range()); change(() => { selCells((r, c, k) => { const cur = sheet.cells[k] || { v: '' }; sheet.cells[k] = { ...cur, s: { ...cur.s, border: true, ...(r === g.r1 ? { b: true, fill: '#1f4e79', color: '#ffffff' } : (r - g.r1) % 2 ? {} : { fill: '#eaf1fb' }) } } }, g); sheet.filter = { r: g.r1, c1: g.c1, c2: g.c2, hide: {} } }, 'Format as table') }, { title: 'Format as table with banded rows and filter' })),
+      group('Sparklines', btn('Line', () => sparklineDialog('line'), { title: 'Line sparkline' }), btn('Column', () => sparklineDialog('column'), { title: 'Column sparkline' }), btn('Win/loss', () => sparklineDialog('winLoss'), { title: 'Win/loss sparkline' }), btn('Clear sparklines', () => change(() => { const g = clampToUsed(range()); sheet.sparks = (sheet.sparks || []).filter(sp => { const p = parseAddr(sp.cell); return !(p.r >= g.r1 && p.r <= g.r2 && p.c >= g.c1 && p.c <= g.c2) }) }, 'Sparkline'), { title: 'Clear sparklines in the selection' })),
       group('Cells', btn('Note', noteDialog, { title: 'Insert note' }), btn('Date', () => insertNow(false), { title: 'Today\'s date (Ctrl+;)' }), btn('Time', () => insertNow(true), { title: 'Current time (Ctrl+Shift+;)' }), btn('Checkbox list', () => { change(() => { const r0 = B.rangeOf(clampToUsed(range())); sheet.valid.push({ range: r0, list: ['☐', '☑'] }); selCells((r, c) => { if (raw(r, c) === '') setRaw(r, c, '☐') }) }, 'Checkboxes') }, { title: 'Tick boxes from a list' }),
         btn('Link', async () => { const u = await ask({ title: 'Link', input: 'Web address', value: 'https://', ok: 'Insert' }); if (u && /^https?:\/\//.test(u)) change(() => setRaw(sel.r, sel.c, `=HYPERLINK("${u.replace(/"/g, '')}")`), 'Link') }, { title: 'Insert link' }))
     ],
@@ -1034,12 +1101,18 @@ export function sheetEditor(root, ctx, file, persist) {
       group('Get data', btn('Import file', () => importer.click(), { title: 'Import .xlsx, .csv or .tsv into new sheets' }), importer),
       group('Sort & filter', btn('Sort A to Z', () => sortBy(true), { icon: 'A↓Z' }), btn('Sort Z to A', () => sortBy(false), { icon: 'Z↓A' }), btn('Filter', toggleFilter), btn('Clear filter', () => change(() => { if (sheet.filter) sheet.filter.hide = {} }, 'Clear filter'))),
       group('Data tools', btn('Text to columns', textToColumns), btn('Remove duplicates', () => { const g = range().r1 === range().r2 ? B.region(sheet, sel.r, sel.c) : clampToUsed(range()); const n = change(() => B.removeDuplicates(sheet, g), 'Remove duplicates'); say(`${n} duplicate row(s) removed.`) }), btn('Data validation', validDialog), btn('Summary table', pivotDialog)),
+      group('What-if analysis', btn('Goal seek', goalSeekDialog, { title: 'Goal seek' }), btn('Data table', dataTableDialog, { title: 'What-if data table' })),
       group('Export', btn('Download .xlsx', exportXlsx, { title: 'Download as Excel workbook' }), btn('Download .csv', exportCsv, { title: 'Download this sheet as CSV' }), btn('Print / PDF', () => printSheet(), { title: 'Print or save as PDF' }))
     ],
     View: () => [
       group('Freeze panes', btn('Freeze panes', () => change(() => (sheet.freeze = { r: sel.r, c: sel.c }), 'Freeze'), { title: 'Freeze rows above and columns left of the active cell' }), btn('Freeze top row', () => change(() => (sheet.freeze = { r: 1, c: 0 }), 'Freeze')), btn('Freeze first column', () => change(() => (sheet.freeze = { r: 0, c: 1 }), 'Freeze')), btn('Unfreeze', () => change(() => (sheet.freeze = { r: 0, c: 0 }), 'Unfreeze'))),
       group('Show', btn('Gridlines', () => change(() => (sheet.gridlines = sheet.gridlines === false), 'Gridlines')), btn('Formulas', () => { showFormulas = !showFormulas; draw() })),
       group('Zoom', btn('Zoom out', () => zoom(z - 0.1), { icon: '−' }), btn('100%', () => zoom(1)), btn('Zoom in', () => zoom(z + 0.1), { icon: '+' }), btn('Zoom to selection', () => { const g = clampToUsed(range()); const w = colX(g.c2 + 1) - colX(g.c1); zoom(Math.min(4, Math.max(0.25, (z * (scroll.clientWidth - HW)) / Math.max(1, w)))) }))
+    ],
+    Review: () => [
+      group('Protect', btn(sheet.protected ? 'Unprotect sheet' : 'Protect sheet', () => { change(() => (sheet.protected = !sheet.protected), sheet.protected ? 'Unprotect' : 'Protect'); drawRibbon() }, { title: sheet.protected ? 'Unprotect sheet' : 'Protect sheet' }), btn(book.locked ? 'Unlock workbook structure' : 'Protect workbook structure', () => { book.locked = !book.locked; save(); drawRibbon() })),
+      group('Notes', btn('New note', noteDialog), btn('Delete notes', () => clearRange('notes')), btn('Next note', () => { const ks = Object.keys(sheet.cells).filter(k => sheet.cells[k].n).map(B.unkey).sort((a, b) => a.r - b.r || a.c - b.c); const n = ks.find(p => p.r > sel.r || (p.r === sel.r && p.c > sel.c)) || ks[0]; if (!n) return say('No notes on this sheet.'); sel = { r: n.r, c: n.c, r2: n.r, c2: n.c }; reveal(n.r, n.c); draw(); say(cell(n.r, n.c).n) })),
+      group('Check', btn('Check errors', () => RIBBON.Formulas()[2]?.querySelector('[aria-label="Find formula errors"]')?.click()), btn('Accessibility', () => { const issues = []; if (!sheet.cells[B.key(0, 0)]) issues.push('A1 is empty: put a title or header there.'); if (sheet.merges.length) issues.push(`${sheet.merges.length} merged cell range(s): screen readers handle these poorly.`); if (sheet.charts.some(c => !c.title)) issues.push('A chart has no title.'); say(issues.length ? issues.join(' ') : 'No accessibility issues found.') }))
     ],
     AI: () => [
       group('Ask OCADE', btn('Write a formula', aiFormula, { wide: true }), btn('Explain formula', aiExplain, { wide: true }), btn('Analyse sheet', aiAnalyse, { wide: true }), btn('Ask about this sheet', aiAskSheet, { wide: true }))

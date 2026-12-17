@@ -50,12 +50,27 @@ export const LAYOUTS = { title: 'Title slide', content: 'Title and content', two
 export const newDeck = (name = 'Presentation', theme = 'light') => ({ kind: 'deck', name, theme, slides: [layoutSlide('title', THEMES[theme], { title: name, subtitle: '' })] })
 
 /** One slide as DOM at a scale (thumbnails, editor, show, print). */
-export function renderSlide(slide, deck, scale = 1, { edit = false } = {}) {
-  const t = THEMES[deck.theme] || THEMES.light
+export const themeOf = deck => (deck.theme === 'custom' && deck.customTheme ? deck.customTheme : THEMES[deck.theme] || THEMES.light)
+export const EFFECTS = { appear: 'Appear', fade: 'Fade', fly: 'Fly in', wipe: 'Wipe', zoom: 'Zoom' }
+/** One slide as DOM. The master's objects sit behind every slide. `step` (slide show) shows only the first
+ * `step` click animations, and plays the entrance of the last one shown. */
+export function renderSlide(slide, deck, scale = 1, { edit = false, step = null } = {}) {
+  const t = themeOf(deck)
   const box = document.createElement('div')
   box.className = 'sl-slide'
-  Object.assign(box.style, { width: SLIDE_W + 'px', height: SLIDE_H + 'px', background: slide.bg || t.bg, transform: scale !== 1 ? `scale(${scale})` : '', transformOrigin: '0 0', fontFamily: t.font })
-  for (const o of slide.objects) box.append(renderObject(o, edit))
+  Object.assign(box.style, { width: SLIDE_W + 'px', height: SLIDE_H + 'px', background: slide.bg || deck.bg || t.bg, transform: scale !== 1 ? `scale(${scale})` : '', transformOrigin: '0 0', fontFamily: t.font })
+  if (slide !== deck.master) for (const o of deck.master?.objects || []) { const n = renderObject(o, false); n.classList.add('sl-master-obj'); delete n.dataset.id; box.append(n) }
+  const order = slide.objects.filter(o => o.anim).sort((a, b) => a.anim.order - b.anim.order)
+  for (const o of slide.objects) {
+    const n = renderObject(o, edit)
+    if (o.anim) {
+      const k = order.indexOf(o)
+      if (step != null && k >= step) n.classList.add('sl-anim-hidden')
+      else if (step != null && k === step - 1) n.classList.add('anim-' + o.anim.effect)
+      if (edit) n.append(Object.assign(document.createElement('span'), { className: 'sl-anim-badge', textContent: String(k + 1), title: EFFECTS[o.anim.effect] }))
+    }
+    box.append(n)
+  }
   return box
 }
 function renderObject(o, edit) {
@@ -101,15 +116,17 @@ export function slidesEditor(root, ctx, file, persist) {
   const { el, say, ask, openMenu } = ctx
   const deck = file.data
   deck.theme ||= 'light'
-  if (!deck.slides.length) deck.slides.push(layoutSlide('title', THEMES[deck.theme]))
+  if (!deck.slides.length) deck.slides.push(layoutSlide('title', themeOf(deck)))
+  deck.master ||= { objects: [] }
+  let masterMode = false
   let current = 0
   let selected = new Set()
   let editingText = null
   let clipboard = null
   const undo = []
   const redo = []
-  const theme = () => THEMES[deck.theme] || THEMES.light
-  const slide = () => deck.slides[current]
+  const theme = () => themeOf(deck)
+  const slide = () => (masterMode ? deck.master : deck.slides[current])
   const objs = () => slide().objects.filter(o => selected.has(o.id))
 
   let timer
@@ -134,7 +151,7 @@ export function slidesEditor(root, ctx, file, persist) {
     drawThumbs()
     drawStage()
     if (document.activeElement !== notes) notes.value = slide().notes || ''
-    status.textContent = `Slide ${current + 1} of ${deck.slides.length}   Theme: ${theme().name}${selected.size ? `   ${selected.size} selected` : ''}`
+    status.textContent = `${masterMode ? 'Editing the slide master (shown behind every slide)   ' : ''}Slide ${current + 1} of ${deck.slides.length}   Theme: ${theme().name}${selected.size ? `   ${selected.size} selected` : ''}`
   }
   function drawThumbs() {
     thumbs.replaceChildren(...deck.slides.map((s, i) => {
@@ -353,6 +370,18 @@ export function slidesEditor(root, ctx, file, persist) {
   const addText = () => change(() => { const t = theme(); const o = { id: uid(), type: 'text', x: 280, y: 220, w: 400, h: 80, html: '<p>New text</p>', size: 28, color: t.text, font: t.font }; slide().objects.push(o); selected = new Set([o.id]) }, 'Text box')
   const addShape = shape => change(() => { const o = { id: uid(), type: 'shape', shape, x: 380, y: 170, w: shape === 'line' ? 240 : 200, h: shape === 'line' ? 20 : 200, fill: shape === 'line' ? null : theme().accent, stroke: shape === 'line' ? theme().text : null, html: '', size: 22, color: '#ffffff', align: 'center', valign: 'middle' }; slide().objects.push(o); selected = new Set([o.id]) }, 'Shape')
   const setProp = (patch, label = 'Format') => { if (editingText && ('color' in patch || 'bold' in patch || 'italic' in patch)) { if (patch.color) execText('foreColor', patch.color); if ('bold' in patch) execText('bold'); if ('italic' in patch) execText('italic'); return } if (!selected.size) return say('Select something on the slide first.'); change(() => { for (const o of objs()) Object.assign(o, typeof patch === 'function' ? patch(o) : patch) }, label) }
+  const renumber = () => slide().objects.filter(o => o.anim).sort((a, b) => a.anim.order - b.anim.order).forEach((o, i) => (o.anim.order = i))
+  const moveAnim = d => {
+    const o = objs().find(x => x.anim)
+    if (!o) return say('Select an animated object.')
+    change(() => {
+      renumber()
+      const list = slide().objects.filter(x => x.anim).sort((a, b) => a.anim.order - b.anim.order)
+      const i = list.indexOf(o)
+      const j = Math.max(0, Math.min(list.length - 1, i + d))
+      ;[list[i].anim.order, list[j].anim.order] = [list[j].anim.order, list[i].anim.order]
+    }, 'Animation order')
+  }
   const arrange = how => change(() => {
     const list = slide().objects
     for (const o of objs()) {
@@ -401,11 +430,17 @@ export function slidesEditor(root, ctx, file, persist) {
   }
 
   // ---------- slide show ----------
-  function present(from = 0, presenter = false) {
+  function present(from = 0, presenter = false, { rehearse = false } = {}) {
     commitText()
+    if (masterMode) { masterMode = false; draw() }
     const order = deck.slides.map((s, i) => i).filter(i => !deck.slides[i].hidden)
     let at = Math.max(0, order.indexOf(from) >= 0 ? order.indexOf(from) : 0)
     const started = Date.now()
+    let step = 0
+    let slideStart = Date.now()
+    let auto = 0
+    const steps = s => s.objects.filter(o => o.anim).length
+    const recorded = rehearse ? {} : null
     const show = el('div', { className: 'sl-show' + (presenter ? ' presenter' : ''), tabIndex: 0, role: 'dialog', ariaLabel: 'Slide show' })
     const screen = el('div', { className: 'sl-screen' })
     const side = el('div', { className: 'sl-presenter' })
@@ -423,8 +458,12 @@ export function slidesEditor(root, ctx, file, persist) {
       const k = fit(null, w, h)
       wrap.style.width = SLIDE_W * k + 'px'
       wrap.style.height = SLIDE_H * k + 'px'
-      wrap.append(renderSlide(s, deck, k))
+      wrap.append(renderSlide(s, deck, k, { step }))
+      if (dir === 0) wrap.className = 'sl-frame'
       screen.replaceChildren(black ? el('div', { className: 'sl-black' }) : wrap)
+      if (rehearse) screen.append(el('div', { className: 'sl-rehearse', textContent: `Rehearsing: slide ${at + 1} · ${((Date.now() - slideStart) / 1000).toFixed(1)} s` }))
+      clearTimeout(auto)
+      if (deck.useTimings && !rehearse && s.advance != null) auto = setTimeout(() => show.isConnected && go(1), s.advance * 1000)
       if (presenter) {
         const next = order[at + 1] != null ? deck.slides[order[at + 1]] : null
         side.replaceChildren(el('div', { className: 'row' }, el('strong', { textContent: `Slide ${at + 1} of ${order.length}` }), timerEl),
@@ -434,7 +473,21 @@ export function slidesEditor(root, ctx, file, persist) {
       }
     }
     const tick = setInterval(() => { const sec = Math.floor((Date.now() - started) / 1000); timerEl.textContent = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}` }, 500)
-    const go = d => { const n = at + d; if (n < 0) return; if (n >= order.length) return end(); at = n; black = false; render(d) }
+    const go = d => {
+      const s = deck.slides[order[at]]
+      // Click animations play one by one before the slide changes.
+      if (d > 0 && step < steps(s)) { step++; return render(0) }
+      if (d < 0 && step > 0) { step--; return render(0) }
+      if (recorded && d > 0) recorded[order[at]] = (recorded[order[at]] || 0) + (Date.now() - slideStart) / 1000
+      const n = at + d
+      if (n < 0) return
+      if (n >= order.length) return end()
+      at = n
+      step = d < 0 ? steps(deck.slides[order[at]]) : 0
+      slideStart = Date.now()
+      black = false
+      render(d)
+    }
     let typed = ''
     const keys = e => {
       if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'n', 'Enter'].includes(e.key) && !(e.key === 'Enter' && typed)) { e.preventDefault(); go(1) } else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p'].includes(e.key)) { e.preventDefault(); go(-1) } else if (e.key === 'Escape') end()
@@ -443,7 +496,14 @@ export function slidesEditor(root, ctx, file, persist) {
     }
     show.addEventListener('keydown', keys)
     show.addEventListener('click', e => { if (!e.target.closest('button') && !presenter) go(1) })
-    function end() { clearInterval(tick); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); show.remove(); stage.focus() }
+    function end() {
+      clearTimeout(auto)
+      if (recorded && Object.keys(recorded).length) {
+        change(() => { for (const [i, sec] of Object.entries(recorded)) deck.slides[i].advance = Math.round(sec * 10) / 10; deck.useTimings = true }, 'Rehearse timings')
+        drawRibbon()
+        say(`Timings saved: ${Object.values(recorded).reduce((a, b) => a + b, 0).toFixed(1)} s in total. Slide Show → Use timings turns them off.`)
+      }
+      clearInterval(tick); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); show.remove(); stage.focus() }
     show.requestFullscreen?.().catch(() => {})
     addEventListener('resize', () => show.isConnected && render(), { once: false })
     render()
@@ -532,7 +592,9 @@ export function slidesEditor(root, ctx, file, persist) {
       group('Content', btn('Text box', addText), btn('Picture', () => imagePicker.click()), imagePicker, sel('Shape', SHAPES, v => addShape(v)), btn('Table', tableDialog), btn('Chart', chartDialog), btn('Slide number', () => change(() => { slide().objects.push({ id: uid(), type: 'text', x: 860, y: 500, w: 80, h: 30, html: `<p>${current + 1}</p>`, size: 14, color: theme().text, align: 'right' }) }, 'Slide number')), btn('Date', () => change(() => slide().objects.push({ id: uid(), type: 'text', x: 20, y: 500, w: 260, h: 30, html: `<p>${new Date().toLocaleDateString()}</p>`, size: 14, color: theme().text }), 'Date')))
     ],
     Design: () => [
-      group('Themes', ...Object.entries(THEMES).map(([k, t]) => el('button', { type: 'button', className: 'rb theme-swatch' + (k === deck.theme ? ' on' : ''), title: t.name, ariaLabel: 'Theme ' + t.name, style: `background:${t.bg};color:${t.title};border-color:${t.accent}`, textContent: 'Aa', onclick: () => applyTheme(k) }))),
+      group('Themes', ...(deck.customTheme ? [el('button', { type: 'button', className: 'rb theme-swatch' + (deck.theme === 'custom' ? ' on' : ''), title: 'Imported theme', ariaLabel: 'Theme Imported', style: `background:${deck.customTheme.bg};color:${deck.customTheme.title};border-color:${deck.customTheme.accent}`, textContent: 'Aa', onclick: () => applyTheme('custom') })] : []), ...Object.entries(THEMES).map(([k, t]) => el('button', { type: 'button', className: 'rb theme-swatch' + (k === deck.theme ? ' on' : ''), title: t.name, ariaLabel: 'Theme ' + t.name, style: `background:${t.bg};color:${t.title};border-color:${t.accent}`, textContent: 'Aa', onclick: () => applyTheme(k) }))),
+      group('Slide master', btn(masterMode ? 'Close master view' : 'Edit slide master', () => { commitText(); masterMode = !masterMode; selected.clear(); draw(); drawRibbon() }, { title: masterMode ? 'Close master view' : 'Edit slide master: what you add here shows behind every slide' }),
+        btn('Footer on every slide', () => { const t = theme(); change(() => deck.master.objects.push({ id: uid(), type: 'text', x: 20, y: 500, w: 600, h: 30, html: `<p>${(file.name || '').replace(/[<>&]/g, '')}</p>`, size: 14, color: t.text, font: t.font }), 'Master footer') }, { title: 'Add a footer to the master' })),
       group('Background', color('Slide background', v => change(() => (slide().bg = v), 'Background'), '#ffffff'), btn('Apply to all', () => change(() => { for (const s of deck.slides) s.bg = slide().bg }, 'Background')), btn('Reset background', () => change(() => (slide().bg = null), 'Background')))
     ],
     Transitions: () => [
@@ -544,9 +606,15 @@ export function slidesEditor(root, ctx, file, persist) {
       group('Distribute', btn('Horizontally', () => distribute('h')), btn('Vertically', () => distribute('v'))),
       group('Object', btn('Duplicate', duplicate, { title: 'Duplicate (Ctrl+D)' }), btn('Rotate 90°', () => setProp(o => ({ rot: ((o.rot || 0) + 90) % 360 }), 'Rotate')), btn('Flip size', () => setProp(o => ({ w: o.h, h: o.w }), 'Swap size')), btn('Delete', () => change(() => { slide().objects = slide().objects.filter(o => !selected.has(o.id)); selected.clear() }, 'Delete')))
     ],
+    Animations: () => [
+      group('Entrance effect (on click)', ...Object.entries(EFFECTS).map(([k, v]) => el('button', { type: 'button', className: 'rb' + (objs()[0]?.anim?.effect === k ? ' on' : ''), textContent: v, title: v, onclick: () => { if (!selected.size) return say('Select something on the slide first.'); change(() => { let next = Math.max(-1, ...slide().objects.filter(o => o.anim).map(o => o.anim.order)) + 1; for (const o of objs()) o.anim = { effect: k, order: o.anim?.order ?? next++ } }, 'Animation'); drawRibbon() } })),
+        btn('No animation', () => change(() => { for (const o of objs()) delete o.anim; renumber() }, 'Animation'), { title: 'Remove animation' })),
+      group('Order', btn('Move earlier', () => moveAnim(-1)), btn('Move later', () => moveAnim(1)), btn('Preview', () => present(current), { title: 'Play this slide' }))
+    ],
     'Slide Show': () => [
       group('Start', btn('From beginning', () => present(0), { title: 'From beginning (F5)' }), btn('From current slide', () => present(current), { title: 'From current slide (Shift+F5)' }), btn('Presenter view', () => present(current, true))),
-      group('Set up', btn('Hide slide', () => change(() => (slide().hidden = !slide().hidden), 'Hide slide')))
+      group('Set up', btn('Hide slide', () => change(() => (slide().hidden = !slide().hidden), 'Hide slide')), btn('Rehearse timings', () => present(0, false, { rehearse: true }), { title: 'Rehearse timings: the time on each slide is recorded' }),
+        btn(deck.useTimings ? 'Use timings: on' : 'Use timings: off', () => { change(() => (deck.useTimings = !deck.useTimings), 'Timings'); drawRibbon() }, { title: 'Advance slides automatically with the rehearsed timings' }), btn('Clear timings', () => change(() => { for (const s2 of deck.slides) delete s2.advance; deck.useTimings = false }, 'Timings')))
     ],
     AI: () => [
       group('Create', btn('Create deck from a topic', aiDeck, { title: 'Generate a whole presentation' })),
