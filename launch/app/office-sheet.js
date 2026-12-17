@@ -121,6 +121,7 @@ export function sheetEditor(root, ctx, file, persist) {
 
   // ---------- drawing ----------
   let frame = 0
+  let lastName = ''
   const draw = () => { if (!frame) frame = requestAnimationFrame(paint) }
   const used = () => calc.bounds(sheet.name)
   function paint() {
@@ -260,7 +261,9 @@ export function sheetEditor(root, ctx, file, persist) {
           onpointerdown: e => { e.stopPropagation(); e.preventDefault(); filterMenu(e.currentTarget, c) } }))
       }
     }
-    nameBox.value = g.r1 === g.r2 && g.c1 === g.c2 ? addr(sel.r, sel.c) : B.rangeOf(clampSel(g))
+    // The name box only changes when the selection does, so what someone is typing there is never overwritten.
+    const name = g.r1 === g.r2 && g.c1 === g.c2 ? addr(sel.r, sel.c) : B.rangeOf(clampSel(g))
+    if (name !== lastName && document.activeElement !== nameBox) { nameBox.value = name; lastName = name }
     if (!editing && document.activeElement !== fx) fx.value = raw(sel.r, sel.c)
     drawStats(g)
     if (editing) placeEditor()
@@ -1050,7 +1053,7 @@ export function sheetEditor(root, ctx, file, persist) {
     const u = used()
     const rows = []
     for (let r = 0; r < u.rows; r++) { if (hiddenRows.has(r)) continue; const tds = []; for (let c = 0; c < u.cols; c++) { const s = cell(r, c)?.s || {}; const t = B.display(value(r, c), s); tds.push(`<td style="${s.b ? 'font-weight:700;' : ''}${s.fill ? 'background:' + s.fill + ';' : ''}${s.color ? 'color:' + s.color + ';' : ''}text-align:${s.align || (typeof value(r, c) === 'number' ? 'right' : 'left')}">${t.replace(/[<>&]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[ch])}</td>`) } rows.push('<tr>' + tds.join('') + '</tr>') }
-    import('./docs.js').then(d => d.printPdf(`<h2>${(file.name || '').replace(/[<>&]/g, '')} – ${sheet.name.replace(/[<>&]/g, '')}</h2><table>${rows.join('')}</table>`, file.name))
+    import('./office-doc.js').then(d => d.printHtml(`<h2>${(file.name || '').replace(/[<>&]/g, '')} – ${sheet.name.replace(/[<>&]/g, '')}</h2><table>${rows.join('')}</table>`, file.name))
   }
 
   root.append(el('div', { className: 'sh' }, ribbon,

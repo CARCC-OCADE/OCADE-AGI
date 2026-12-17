@@ -1001,6 +1001,7 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
   .doc-page { padding: 28px 20px; min-height: 70vh; } .doc-body .page-break { margin: 18px -20px; } .doc-scroll { max-height: none; }
   .sl-main { grid-template-columns: 1fr; } .sl-thumbs { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; max-height: 120px; } .sl-stage-wrap { min-height: 220px; height: 34vh; }
   .office-field { grid-template-columns: 1fr; }
+  .sl-show.presenter { grid-template-columns: 1fr; grid-template-rows: auto 1fr; overflow: auto; align-content: start; } .sl-presenter { height: auto; border: 0; } .sl-show.presenter .sl-screen { height: auto; }
 }
 
 /* ---------- Study ---------- */

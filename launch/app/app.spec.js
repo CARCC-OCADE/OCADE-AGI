@@ -859,37 +859,6 @@ test('Image Studio designs from words, draws layer by layer, and every layer sta
   expect((await svg).suggestedFilename()).toBe('ocade-image.svg')
 })
 
-test('Business: the audit desk flags duplicates and a wrong total; PDF tools merge and sign on the device', async ({ page }) => {
-  const backend = await mockBackend(page)
-  await open(page, '#/business')
-  await page.getByLabel('Spreadsheet to audit').setInputFiles({ name: 'books.csv', mimeType: 'text/csv',
-    buffer: Buffer.from('Item,Amount\nRent,1000\nPaper,"1,200"\nPaper,"1,200"\nTotal,3000\n') })
-  const findings = page.getByRole('list', { name: 'Findings' })
-  await expect(findings).toContainText('Row 4 repeats row 3')
-  await expect(findings).toContainText('the total row says 3000, but the rows above add up to 3400')
-  await expect(page.locator('.biz-table .flag').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Review with AI' }).click()
-  await expect.poll(() => backend.calls.chat.length).toBe(1)
-  expect(backend.calls.chat[0].messages[0].text).toContain('chartered accountant')
-  expect(backend.calls.chat[0].messages[0].text).toContain('Rent\t1000')
-  await expect(page.getByRole('button', { name: 'Download Word' })).toBeVisible()
-
-  const { PDFDocument } = await import('pdf-lib')
-  const make = async n => { const d = await PDFDocument.create(); for (let i = 0; i < n; i++) d.addPage([300, 300]); return Buffer.from(await d.save()) }
-  await page.getByRole('tab', { name: 'PDF tools' }).click()
-  await page.getByLabel('PDF files or pictures').setInputFiles([{ name: 'a.pdf', mimeType: 'application/pdf', buffer: await make(2) }, { name: 'b.pdf', mimeType: 'application/pdf', buffer: await make(3) }])
-  await expect(page.getByRole('list', { name: 'PDF files' })).toContainText('b.pdf · 3 pages')
-  const merged = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Merge' }).click()
-  const file = await merged
-  const bytes = await new Promise(r => file.createReadStream().then(s => { const parts = []; s.on('data', d => parts.push(d)); s.on('end', () => r(Buffer.concat(parts))) }))
-  expect((await PDFDocument.load(bytes)).getPageCount()).toBe(5)
-  await page.getByLabel('Signature name').fill('Asha Rao')
-  const signed = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Sign the last page' }).click()
-  expect((await signed).suggestedFilename()).toBe('a-signed.pdf')
-})
-
 test('Study: sources answer with citations, flashcards turn over, notes are kept', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/study')

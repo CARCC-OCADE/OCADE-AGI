@@ -3,6 +3,7 @@
 import { zip } from './docs.js'
 import { key, unkey, newSheet, literal } from './office-book.js'
 import { addr, parseAddr, parseRange, colName, isErr } from './office-formula.js'
+import { cssOf } from './office-doc.js'
 
 export const esc = s => String(s ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -249,7 +250,7 @@ export async function writeDocx({ html, header = '', footer = '', title = 'Docum
       if (n.nodeType === 3) { if (n.nodeValue) out += run(n.nodeValue.replace(/\s+/g, ' '), st); continue }
       if (n.nodeType !== 1) continue
       const tag = n.tagName.toLowerCase()
-      const css = n.style || {}
+      const css = cssOf(n)
       const s = { ...st }
       if (tag === 'b' || tag === 'strong' || /bold|[6-9]00/.test(css.fontWeight)) s.b = true
       if (tag === 'i' || tag === 'em' || css.fontStyle === 'italic') s.i = true
@@ -297,7 +298,7 @@ export async function writeDocx({ html, header = '', footer = '', title = 'Docum
     return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${px2emu(w)}" cy="${px2emu(h)}"/><wp:docPr id="${id}" name="Picture ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="${media.at(-1).name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdM${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${px2emu(w)}" cy="${px2emu(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`
   }
   const paraProps = (node, extra = '') => {
-    const css = node.style || {}
+    const css = node.getAttribute ? cssOf(node) : {}
     let p = extra
     const align = { center: 'center', right: 'right', justify: 'both', left: 'left', end: 'right', start: 'left' }[css.textAlign || node.getAttribute?.('align')]
     if (align) p += `<w:jc w:val="${align}"/>`
@@ -336,7 +337,7 @@ export async function writeDocx({ html, header = '', footer = '', title = 'Docum
           out += '<w:tr>'
           for (const cell of r.children) {
             const span = +cell.getAttribute('colspan') || 1
-            const bg = hex(cell.style?.backgroundColor)
+            const bg = hex(cssOf(cell).backgroundColor)
             const inner = await blocks(cell)
             out += `<w:tc><w:tcPr><w:tcW w:w="${width * span}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ''}${bg ? `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>` : ''}</w:tcPr>${inner || `<w:p>${cell.tagName === 'TH' ? await inline(cell, { b: true }) : await inline(cell, {})}</w:p>`}</w:tc>`
           }
@@ -429,6 +430,7 @@ export async function readDocx(buffer) {
     if (/Quote/i.test(style)) return `<blockquote${align}>${body}</blockquote>`
     const num = pr?.getElementsByTagName('w:numId')[0]?.getAttribute('w:val')
     if (num && num !== '0') return { list: numbered.get(num) || 'ul', html: `<li>${body}</li>` }
+    if (/^List ?(Bullet|Number)/i.test(style)) return { list: /Number/i.test(style) ? 'ol' : 'ul', html: `<li>${body}</li>` }
     return `<p${align}>${body}</p>`
   }
   const block = node => {
@@ -472,10 +474,11 @@ function textBody(o) {
       if (n.nodeType !== 1) continue
       const tag = n.tagName.toLowerCase()
       const s = { ...st }
-      if (/^(b|strong)$/.test(tag) || /bold|[6-9]00/.test(n.style.fontWeight)) s.b = true
+      const css = cssOf(n)
+      if (/^(b|strong)$/.test(tag) || /bold|[6-9]00/.test(css.fontWeight || '')) s.b = true
       if (/^(i|em)$/.test(tag)) s.i = true
       if (tag === 'u') s.u = true
-      if (n.style.color) s.color = hex(n.style.color)
+      if (css.color) s.color = hex(css.color)
       if (tag === 'br') { paras.push(para = { runs: [], bullet: para.bullet }); continue }
       if (/^(p|div|li|h\d)$/.test(tag)) { if (para.runs.length) paras.push(para = { runs: [], bullet: tag === 'li' }); else para.bullet = tag === 'li'; walk(n, s, para); paras.push(para = { runs: [], bullet: false }); continue }
       walk(n, s, para)

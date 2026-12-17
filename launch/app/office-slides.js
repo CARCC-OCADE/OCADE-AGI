@@ -2,9 +2,8 @@
 // a 16:9 canvas; layouts and themes; drag, resize and rotate with snapping guides; arrange and align; speaker notes;
 // transitions; a full-screen slide show with presenter view; .pptx in and out, and PDF. AI drafts whole decks.
 import { writePptx, readPptx, SLIDE_W, SLIDE_H } from './office-ooxml.js'
-import { sanitize } from './office-doc.js'
+import { sanitize, setHtml, cssOf, printHtml } from './office-doc.js'
 import { chartSvg, svgToPng, CHARTS } from './office-chart.js'
-import { printPdf } from './docs.js'
 
 export const THEMES = {
   light: { name: 'Light', bg: '#ffffff', title: '#111827', text: '#374151', accent: '#2563eb', font: 'Calibri' },
@@ -89,7 +88,7 @@ function renderObject(o, edit) {
   if (o.type === 'text' || o.html) {
     const t = document.createElement('div')
     t.className = 'sl-text'
-    t.innerHTML = sanitize(o.html || '')
+    setHtml(t, o.html || '')
     Object.assign(t.style, { fontSize: (o.size || 24) + 'px', color: o.color || '', fontFamily: o.font || '', fontWeight: o.bold ? '700' : '', fontStyle: o.italic ? 'italic' : '', textAlign: o.align || 'left',
       justifyContent: { middle: 'center', bottom: 'flex-end' }[o.valign] || 'flex-start', background: o.type === 'text' && o.fill ? o.fill : '' })
     if (edit) t.dataset.editable = '1'
@@ -197,6 +196,9 @@ export function slidesEditor(root, ctx, file, persist) {
     stage.focus({ preventScroll: true })
     if (!node) { selected.clear(); drawStage(); return marquee(e) }
     const id = node.dataset.id
+    // A second press on the same object within 450 ms starts typing in it (dblclick is unreliable under capture).
+    if (lastPress.id === id && Date.now() - lastPress.at < 450 && !e.shiftKey) { e.preventDefault(); lastPress = {}; editText(id); return }
+    lastPress = { id, at: Date.now() }
     if (e.shiftKey) { selected.has(id) ? selected.delete(id) : selected.add(id) } else if (!selected.has(id)) selected = new Set([id])
     const start = toSlide(e)
     const moving = objs().map(o => ({ o, x0: o.x, y0: o.y }))
@@ -270,20 +272,30 @@ export function slidesEditor(root, ctx, file, persist) {
     stage.addEventListener('pointerup', up)
   }
   // Double-click a text box or shape to type in it.
+  let lastPress = {}
   stage.addEventListener('dblclick', e => {
-    const node = e.target.closest('.sl-obj')
+    const node = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest?.('.sl-stage .sl-obj')).find(Boolean)
+    if (node && editingText?.id !== node.dataset.id) editText(node.dataset.id)
+  })
+  function editText(id) {
+    const node = stage.querySelector(`.sl-obj[data-id="${id}"]`)
     if (!node) return
-    const o = slide().objects.find(x => x.id === node.dataset.id)
+    const o = slide().objects.find(x => x.id === id)
     if (!o || o.type === 'image') return
-    let t = node.querySelector('.sl-text')
-    if (!t) { o.html = '<p></p>'; drawStage(); t = stage.querySelector(`[data-id="${o.id}"] .sl-text`) }
+    selected = new Set([id])
+    if (!node.querySelector('.sl-text')) o.html = '<p></p>'
+    drawStage()
+    const t = stage.querySelector(`[data-id="${o.id}"] .sl-text`)
     editingText = o
     editingText.before = snap()
     t.contentEditable = 'true'
-    t.focus()
-    const r = document.createRange(); r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r)
+    const focusText = () => { t.focus(); const r = document.createRange(); r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r) }
+    focusText()
+    setTimeout(() => { if (document.activeElement !== t && t.isConnected) focusText() })
     t.addEventListener('input', () => { o.html = sanitize(t.innerHTML) })
-  })
+    // Leaving the text box (clicking the notes, the ribbon's fields, anywhere else) finishes the edit.
+    t.addEventListener('blur', () => setTimeout(() => { if (editingText === o && !t.contains(document.activeElement) && !ribbon.contains(document.activeElement)) { commitText(); drawStage() } }, 0))
+  }
   function commitText() {
     if (!editingText) return
     const o = editingText
@@ -294,7 +306,7 @@ export function slidesEditor(root, ctx, file, persist) {
     save()
     drawThumbs()
   }
-  const execText = (cmd, v) => { if (editingText) { document.execCommand('styleWithCSS', false, true); document.execCommand(cmd, false, v); const node = stage.querySelector(`[data-id="${editingText.id}"] .sl-text`); editingText.html = sanitize(node.innerHTML); save() } }
+  const execText = (cmd, v) => { if (editingText) { document.execCommand('styleWithCSS', false, false); document.execCommand(cmd, false, v); const node = stage.querySelector(`[data-id="${editingText.id}"] .sl-text`); editingText.html = sanitize(node.innerHTML); save() } }
 
   // ---------- keyboard ----------
   stage.addEventListener('keydown', e => {
@@ -307,7 +319,7 @@ export function slidesEditor(root, ctx, file, persist) {
     if (arrows[k] && !selected.size && (k === 'ArrowRight' || k === 'ArrowDown') && current < deck.slides.length - 1) { current++; return draw() }
     if (arrows[k] && !selected.size && (k === 'ArrowLeft' || k === 'ArrowUp') && current > 0) { current--; return draw() }
     if ((k === 'Delete' || k === 'Backspace') && selected.size) { e.preventDefault(); return change(() => { slide().objects = slide().objects.filter(o => !selected.has(o.id)); selected.clear() }, 'Delete') }
-    if (k === 'Enter' && selected.size === 1) { e.preventDefault(); return stage.querySelector(`[data-id="${[...selected][0]}"]`)?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) }
+    if (k === 'Enter' && selected.size === 1) { e.preventDefault(); return editText([...selected][0]) }
     if (k === 'Escape') { selected.clear(); return drawStage() }
     if (!mod) return
     const map = {
@@ -405,8 +417,9 @@ export function slidesEditor(root, ctx, file, persist) {
     const render = (dir = 1) => {
       const s = deck.slides[order[at]]
       const wrap = el('div', { className: 'sl-frame t-' + (s.transition || 'none') + (dir < 0 ? ' back' : '') })
-      const w = presenter ? innerWidth * 0.62 : innerWidth
-      const h = presenter ? innerHeight * 0.7 : innerHeight
+      const narrow = innerWidth <= 900
+      const w = presenter && !narrow ? innerWidth * 0.62 : innerWidth
+      const h = presenter ? innerHeight * (narrow ? 0.4 : 0.7) : innerHeight
       const k = fit(null, w, h)
       wrap.style.width = SLIDE_W * k + 'px'
       wrap.style.height = SLIDE_H * k + 'px'
@@ -480,7 +493,7 @@ export function slidesEditor(root, ctx, file, persist) {
   const download = (blob, name) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
   const exportPdf = () => {
     const html = deck.slides.filter(s => !s.hidden).map(s => { const n = renderSlide(s, deck, 1); n.style.position = 'relative'; n.style.overflow = 'hidden'; n.style.breakAfter = 'page'; n.style.zoom = '0.72'; return n.outerHTML }).join('')
-    printPdf(`<style>@page{size:landscape;margin:8mm}.sl-obj{position:absolute}.sl-obj svg{width:100%;height:100%;display:block}.sl-obj img{width:100%;height:100%;object-fit:contain}.sl-text{position:absolute;inset:0;display:flex;flex-direction:column;padding:6px 10px;line-height:1.25}.sl-text p,.sl-text ul{margin:0 0 .3em}</style>${html}`, file.name)
+    printHtml(html, file.name, '@page{size:landscape;margin:8mm}.sl-obj{position:absolute}.sl-obj svg{width:100%;height:100%;display:block}.sl-obj img{width:100%;height:100%;object-fit:contain}.sl-text{position:absolute;inset:0;display:flex;flex-direction:column;padding:6px 10px;line-height:1.25}.sl-text p,.sl-text ul{margin:0 0 .3em}')
   }
   const importer = el('input', { type: 'file', hidden: true, multiple: true, accept: '.pptx,image/png,image/jpeg,image/gif,image/webp', ariaLabel: 'Open presentation or pictures', onchange: async () => {
     const files = [...importer.files]
