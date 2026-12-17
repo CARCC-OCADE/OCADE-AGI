@@ -281,3 +281,13 @@ Not built in MADEE (browser limits): step debugger with breakpoints, LSP referen
 - Tests (Chromium desktop + mobile): studio, business, madee 107 passed, 2 skipped; the 1 failure, a Sheets copy-paste test, passed on rerun 4 of 4. Language and sweep checks passed (6).
 - main at a7afcb6d; Worker release a7afcb6d live.
 - Cloud blockers unchanged and parked by the owner: AI provider key, iPhone simulator job, Windows ARM cursor glide.
+
+## 2026-12-17 (later): parity round, built inline
+- Image Studio: filter gallery (Blur, Sharpen, Distort, Noise, Pixelate, Render, Stylize, Other), 9 more adjustments, 11 pixel-maths blend modes, Sponge, Color Replacement, Background and Magic Eraser, Red Eye, Ruler, Pen with Paths menu, Perspective/Distort/Warp, layered PSD export and open, clipping masks, Grow/Similar/Border/Smooth, saved selections, Actions record and play, Trim, arbitrary rotation, Auto Contrast, Grayscale and Indexed modes, inner shadow/inner glow/bevel/colour and gradient overlay/fill opacity styles, Generative Fill and Generative Expand.
+- Sheets: about 150 more functions incl. LAMBDA/MAP/REDUCE/SCAN/BYROW/BYCOL/MAKEARRAY, dynamic array stacking, regex, statistics, engineering and finance; auditing, Evaluate formula, Watch window, names from selection, Flash Fill, outline groups, Subtotal, Consolidate, Scenario manager, Solver, Forecast sheet, comment threads, hidden sheets, Page Layout tab.
+- Docs: shapes, charts, text boxes, WordArt, drop caps, equations, section breaks, line numbers, hyphenation, picture wrapping, captions, table of figures, cross-references, index, compare documents, readability, restricted editing.
+- Slides: WordArt, equations, icons, diagrams, slide comments, slide sorter, outline view, sections, custom shows, looping.
+- MADEE: go to definition and references, local history, compare, tasks, test runner, @codebase and @git, /help /compact /cost /model /memory /resume /undo /todos /agents /permissions, custom commands.
+- Hindi: 1121 strings. Local suite (Chromium desktop and mobile): 225 passed, 3 skipped; the 2 failures were timing flakes (one test fixed, the other passed on rerun).
+- Cloud run 50148203164 at 928fa6ba: 2 of 7 web jobs passed. The rest failed on the AI provider being unavailable (chat reply and Companion planning) and the new stress test (Studio not visible within 5 s on a cold sign-in, fixed in c208a7c9).
+- Not built: MCP server connections from the browser (the app's network policy blocks arbitrary hosts), agent hooks, minimap/breadcrumbs; Studio smart objects, puppet warp, 16-bit; Sheets pivot charts and slicers.
