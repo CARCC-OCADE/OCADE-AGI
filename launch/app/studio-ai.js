@@ -19,6 +19,8 @@ const STEP_DOCS = `Steps (coordinates in pixels from the top-left; colours "#rrg
 {"tool":"adjust","name":"${Object.keys(ADJUST).join('|')}","params":{…}}
 {"tool":"filter","name":"${Object.keys(FILTER).join('|')}","params":{…}}
 {"tool":"style","shadow":{"on":true,"color":"#000000","blur":20,"x":8,"y":8,"opacity":0.5},"glow":{"on":true,"color":"#ffffff","blur":30},"stroke":{"on":true,"color":"#000000","width":4}}
+{"tool":"adjustmentLayer","name":"hueSaturation","params":{…}}  - a non-destructive adjustment above the current layer
+{"tool":"group","name":"Background elements"}  - puts the current layer into a new group
 {"tool":"blend","mode":"${BLENDS.map(b => b[0]).join('|')}","opacity":1}
 {"tool":"photo","prompt":"a photographic description"}  - a photo-realistic picture as its own layer, when realism matters
 FILL is a colour or {"from":"#rrggbb","to":"#rrggbb","angle":0-360} or {"from":…,"to":…,"type":"radial"}.
@@ -108,6 +110,16 @@ export async function step(S, st, api) {
       st.shape === 'ellipse' ? p.ellipse(+st.x + st.w / 2, +st.y + st.h / 2, Math.abs(st.w / 2), Math.abs(st.h / 2), 0, 0, Math.PI * 2) : p.rect(+st.x, +st.y, +st.w, +st.h)
       selectShape(S.doc, p, st.mode || 'new')
       return 'Select'
+    }
+    case 'adjustmentLayer':
+      if (!ADJUST[st.name]) return ''
+      ops.addLayer(S, { kind: 'adjust', name: String(st.label || st.name), adjust: { name: st.name, params: st.params || {} }, group: l?.group ?? null })
+      return 'Adjustment layer ' + st.name
+    case 'group': {
+      if (!l) return ''
+      const header = ops.addLayer(S, { kind: 'group', name: String(st.name || 'Group').slice(0, 60), group: l.group ?? null })
+      l.group = header.id
+      return 'Group ' + header.name
     }
     case 'deselect': S.doc.selection = null; return 'Deselect'
     case 'adjust': return ADJUST[st.name] && ops.apply(S, 'adjust', st.name, st.params || {}) ? 'Adjust ' + st.name : ''

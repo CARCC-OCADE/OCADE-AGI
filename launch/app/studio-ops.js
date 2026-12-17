@@ -1,6 +1,6 @@
 // Image Studio operations: what the menus, the tools and the AI all do to the document. None of them commits to
 // the history; the caller does, once per user-visible step. `S` is the studio state (studio.js): { doc, fg, bg }.
-import { ADJUST, FILTER, within, rgb, inpaint, similar, MASK } from './studio-pixels.js'
+import { ADJUST, FILTER, within, rgb, inpaint, similar, MASK, onlyChannel } from './studio-pixels.js'
 import { layer, edit, pixels, putPixels, drawText, asImage } from './studio-doc.js'
 
 export const active = S => S.doc.layers[S.doc.active]
@@ -9,6 +9,10 @@ export const active = S => S.doc.layers[S.doc.active]
 export function paintable(S) {
   const l = active(S)
   if (!l) return null
+  if (l.kind && !(S.maskEdit && l.mask)) {
+    S.status?.(l.kind === 'group' ? `${l.name} is a group. Pick a layer inside it to paint, or paint on its mask.` : `${l.name} is an adjustment layer. Double-click it to change the adjustment, or paint on its mask.`)
+    return null
+  }
   if (l.locked) { S.status?.(`${l.name} is locked. Unlock it in the Layers panel.`); return null }
   if (!l.visible) { S.status?.(`${l.name} is hidden. Show it to paint on it.`); return null }
   if (l.text) l.text = null // rasterized: its pixels stay as they are
@@ -25,6 +29,7 @@ export function addLayer(S, props = {}, at = S.doc.active + 1) {
 /** A fill: '#rrggbb', or a gradient { from, to, angle } / { from, to, type: 'radial' } in a box. */
 export function paint(g, fill, box) {
   if (!fill || typeof fill === 'string') return fill || '#000000'
+  if (fill.pattern) return g.createPattern(fill.pattern, 'repeat')
   let grad
   if (fill.type === 'radial') {
     const cx = box.x + box.w / 2
@@ -239,7 +244,39 @@ export function retouch(S, { mode, size = 40, strength = 0.5, source = null }, s
     area.data.set(out.data)
     g.putImageData(area, x0, y0)
   }
-  const dab = mode === 'heal' ? heal : ([cx, cy]) => {
+  // Liquify: each pixel under the tip takes its colour from somewhere else under the tip (bilinear).
+  const liquify = ([cx, cy], prev) => {
+    const pad = Math.ceil(r)
+    const x0 = Math.max(0, Math.floor(cx - pad))
+    const y0 = Math.max(0, Math.floor(cy - pad))
+    const w = Math.min(W, Math.ceil(cx + pad)) - x0
+    const h = Math.min(H, Math.ceil(cy + pad)) - y0
+    if (w <= 1 || h <= 1) return
+    const area = g.getImageData(x0, y0, w, h)
+    const src = new Uint8ClampedArray(area.data)
+    const d = area.data
+    const mx = prev ? cx - prev[0] : 0
+    const my = prev ? cy - prev[1] : 0
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const px = x0 + x
+      const py = y0 + y
+      const dist = Math.hypot(px - cx, py - cy) / r
+      if (dist >= 1) continue
+      let k = strength * (1 - dist * dist) ** 2
+      if (sel) k *= sel[py * W + px] / 255
+      if (k <= 0) continue
+      let sx, sy
+      if (mode === 'push') { sx = px - mx * k * 1.5; sy = py - my * k * 1.5 }
+      else { const f = mode === 'bloat' ? 1 - 0.35 * k : 1 + 0.35 * k; sx = cx + (px - cx) * f; sy = cy + (py - cy) * f }
+      sx = Math.min(w - 1.001, Math.max(0, sx - x0)); sy = Math.min(h - 1.001, Math.max(0, sy - y0))
+      const ix = Math.floor(sx), iy = Math.floor(sy), fx = sx - ix, fy = sy - iy
+      const o = (y * w + x) * 4
+      const a = (iy * w + ix) * 4, b = a + 4, c2 = a + w * 4, e = c2 + 4
+      for (let c = 0; c < 4; c++) d[o + c] = (src[a + c] * (1 - fx) + src[b + c] * fx) * (1 - fy) + (src[c2 + c] * (1 - fx) + src[e + c] * fx) * fy
+    }
+    g.putImageData(area, x0, y0)
+  }
+  const dab = mode === 'heal' ? heal : ['push', 'bloat', 'pucker'].includes(mode) ? liquify : ([cx, cy]) => {
     const x0 = Math.max(0, Math.floor(cx - r))
     const y0 = Math.max(0, Math.floor(cy - r))
     const x1 = Math.min(W, Math.ceil(cx + r))
@@ -279,10 +316,10 @@ export function retouch(S, { mode, size = 40, strength = 0.5, source = null }, s
     g.putImageData(area, x0, y0)
   }
   let last = start
-  dab(start)
+  if (mode !== 'push') dab(start)
   return {
     layer: l,
-    to(p) { along(last, p, Math.max(1, r / 3)).forEach(dab); last = p; l.v++ },
+    to(p) { let prev = last; along(last, p, Math.max(1, r / (mode === 'push' ? 6 : 3))).forEach(q => { dab(q, prev); prev = q }); last = p; l.v++ },
     end() { l.v++ }
   }
 }
@@ -292,7 +329,10 @@ export function retouch(S, { mode, size = 40, strength = 0.5, source = null }, s
 export function preview(S, kind, name, params, base) {
   const fn = (kind === 'filter' ? FILTER : ADJUST)[name]
   if (!fn) throw new Error('Unknown ' + kind + ': ' + name)
-  return within(base, fn(base, params), S.doc.selection?.mask)
+  const out = within(base, fn(base, params), S.doc.selection?.mask)
+  // With one colour channel chosen in the Channels panel, only that channel changes.
+  const c = { r: 0, g: 1, b: 2 }[S.channel]
+  return c == null ? out : onlyChannel(base, out, c)
 }
 export function apply(S, kind, name, params = {}) {
   const l = paintable(S)

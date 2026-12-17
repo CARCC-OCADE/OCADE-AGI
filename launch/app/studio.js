@@ -5,9 +5,9 @@
 // watches (studio-ai.js), and every result stays ordinary, editable layers. Simple mode keeps it to a prompt and
 // big one-click fixes for people who never opened an image editor. Nothing leaves the device except prompts (and,
 // for "Edit picture", a small copy of the picture); exports carry no watermark.
-import { ADJUST, MASK, hex } from './studio-pixels.js'
+import { ADJUST, MASK, hex, histogram } from './studio-pixels.js'
 import { BLENDS, canvas, cloneCanvas, newDoc, composite, flat, mergeDown, flatten, edit, transformAll, combine, selectionFromMask,
-  History, serialize, deserialize, loadImage, asImage, drawText } from './studio-doc.js'
+  History, serialize, deserialize, loadImage, asImage, drawText, mergeGroup, members, inside, nextId } from './studio-doc.js'
 import { TOOLS, tool as toolById, toolForKey } from './studio-tools.js'
 import * as ops from './studio-ops.js'
 import { CREATE_BRIEF, EDIT_BRIEF, script, legacy, run } from './studio-ai.js'
@@ -17,6 +17,22 @@ const MODE_KEY = 'ocade.studio.mode'
 const OLD_KEY = 'ocade.studio' // the previous studio's vector design, carried over once
 const SWATCHES = ['#000000', '#ffffff', '#7f7f7f', '#c3c3c3', '#ef4444', '#f97316', '#f59e0b', '#facc15', '#84cc16', '#22c55e', '#14b8a6', '#06b6d4',
   '#0ea5e9', '#3b82f6', '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899', '#f43f5e', '#78350f', '#1e3a8a', '#064e3b', '#fde68a']
+// Brush presets: Photoshop's starter set; people can save their own (kept in this browser).
+const BRUSHES = [['Hard round', { size: 20, hardness: 100, opacity: 100 }], ['Soft round', { size: 60, hardness: 0, opacity: 100 }],
+  ['Airbrush', { size: 120, hardness: 0, opacity: 15 }], ['Ink pen', { size: 4, hardness: 100, opacity: 100 }], ['Marker', { size: 30, hardness: 90, opacity: 60 }],
+  ['Pastel', { size: 40, hardness: 40, opacity: 45 }]]
+const BRUSH_KEY = 'ocade.studio.brushes'
+const PATTERN_KEY = 'ocade.studio.patterns'
+/** Built-in fill patterns, drawn as tiles. */
+const PATTERNS = {
+  Checker: g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#000000'; g.fillRect(0, 0, 8, 8); g.fillRect(8, 8, 8, 8) },
+  Stripes: g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#111111'; g.fillRect(0, 0, 16, 6) },
+  Dots: g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#111111'; g.beginPath(); g.arc(8, 8, 4, 0, Math.PI * 2); g.fill() },
+  Grid: g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#888888'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 0, 1, 16) },
+  Diagonal: g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 16, 16); g.strokeStyle = '#111111'; g.lineWidth = 3; g.beginPath(); g.moveTo(-4, 20); g.lineTo(20, -4); g.stroke() }
+}
+const tile = draw => { const c = canvas(16, 16); draw(c.getContext('2d')); return c }
+const SNAPS = new Set(['move', 'transform', 'marquee', 'ellipseMarquee', 'polyLasso', 'crop', 'gradient', 'rectShape', 'ellipseShape', 'lineShape', 'starShape', 'text'])
 export const PRESETS = { 'Square 1080': [1080, 1080], 'Portrait 1080×1350': [1080, 1350], 'Story 1080×1920': [1080, 1920], 'HD 1920×1080': [1920, 1080],
   'A4 300 dpi': [2480, 3508], 'Small 800×600': [800, 600] }
 
@@ -72,8 +88,13 @@ export async function studioPage(root, ctx, query = '') {
   const { el, say, api, openMenu } = ctx
   const S = {
     doc: newDoc(1080, 1080), history: new History({ steps: 80, bytes: 400e6 }), fg: '#000000', bg: '#ffffff', tool: 'brush',
-    zoom: 1, maskEdit: false, grid: false, options: {}, api, lastFilter: null, clip: null, agent: null, pointer: null
+    zoom: 1, maskEdit: false, grid: false, options: {}, api, lastFilter: null, clip: null, agent: null, pointer: null,
+    snap: true, showGuides: true, rulers: false, channel: 'rgb', quick: null, ghost: null
   }
+  const saved = key => { try { return JSON.parse(localStorage.getItem(key) || '{}') || {} } catch { return {} } }
+  const userPatterns = {}
+  for (const [n, url] of Object.entries(saved(PATTERN_KEY))) loadImage(url).then(img => { const c = canvas(img.width, img.height); c.getContext('2d').drawImage(img, 0, 0); userPatterns[n] = c }).catch(() => {})
+  const patterns = () => ({ ...Object.fromEntries(Object.entries(PATTERNS).map(([n, d]) => [n, tile(d)])), ...userPatterns })
   S.opts = id => (S.options[id] ??= Object.fromEntries((toolById(id)?.options || []).map(o => [o.key, o.value])))
 
   // ---------- elements ----------
@@ -93,6 +114,7 @@ export async function studioPage(root, ctx, query = '') {
   const layersList = el('ol', { className: 'studio-layers', ariaLabel: 'Layers' })
   const layerProps = el('div', { className: 'studio-layer-props' })
   const historyList = el('ol', { className: 'studio-history', ariaLabel: 'History' })
+  const channelList = el('ol', { className: 'studio-history', ariaLabel: 'Channels' })
   const colours = el('div', { className: 'studio-colours' })
   const prompt = el('textarea', { rows: 2, placeholder: 'Describe a picture to create, or a change to make: “a red sports car at sunset, glossy, low angle”', ariaLabel: 'Describe the image' })
   const dialog = el('dialog', { className: 'studio-dialog' })
@@ -135,6 +157,13 @@ export async function studioPage(root, ctx, query = '') {
     if (view.width !== w || view.height !== h) { view.width = over.width = w; view.height = over.height = h; size() }
     g.clearRect(0, 0, w, h)
     composite(S.doc, g)
+    const ch = { r: 0, g: 1, b: 2 }[S.channel]
+    if (ch != null) {
+      // One channel on its own shows as grey, like Photoshop's Channels panel.
+      const img = g.getImageData(0, 0, w, h)
+      for (let i = 0; i < img.data.length; i += 4) img.data[i] = img.data[i + 1] = img.data[i + 2] = img.data[i + ch]
+      g.putImageData(img, 0, 0)
+    }
     og.clearRect(0, 0, w, h)
     if (S.grid) {
       og.save(); og.strokeStyle = 'rgba(0,120,255,.35)'; og.lineWidth = 1 / S.zoom
@@ -144,7 +173,18 @@ export async function studioPage(root, ctx, query = '') {
       for (let y = step; y < h; y += step) { og.moveTo(0, y); og.lineTo(w, y) }
       og.stroke(); og.restore()
     }
-    if (S.doc.selection) og.drawImage(ants(S.doc.selection), 0, 0)
+    if (S.quick) {
+      // Quick Mask: everything not selected is tinted red.
+      const tint = quickTint()
+      og.drawImage(tint, 0, 0)
+    } else if (S.doc.selection) og.drawImage(ants(S.doc.selection), 0, 0)
+    const guides = [...(S.showGuides ? S.doc.guides || [] : []), ...(S.ghost ? [S.ghost] : [])]
+    if (guides.length) {
+      og.save(); og.strokeStyle = '#00b7ff'; og.lineWidth = 1 / S.zoom; og.beginPath()
+      for (const gd of guides) gd.axis === 'x' ? (og.moveTo(gd.at, 0), og.lineTo(gd.at, h)) : (og.moveTo(0, gd.at), og.lineTo(w, gd.at))
+      og.stroke(); og.restore()
+    }
+    drawRulers()
     const t = current()
     t.overlay?.(S, og)
     if (S.pointer && t.hover && !S.agent) t.hover(S, og, S.pointer)
@@ -159,6 +199,75 @@ export async function studioPage(root, ctx, query = '') {
     }
     info.textContent = `${w} × ${h} px · ${Math.round(S.zoom * 100)}%` + (S.pointer ? ` · ${Math.round(S.pointer[0])}, ${Math.round(S.pointer[1])}` : '')
   }
+  let tintCache = null
+  const quickTint = () => {
+    if (tintCache?.v === S.quick.v && tintCache.mask === S.quick.mask) return tintCache.c
+    const c = canvas(S.doc.width, S.doc.height)
+    const cg = c.getContext('2d')
+    cg.fillStyle = 'rgba(255,0,0,.5)'
+    cg.fillRect(0, 0, c.width, c.height)
+    cg.globalCompositeOperation = 'destination-out'
+    cg.drawImage(S.quick.mask, 0, 0)
+    tintCache = { v: S.quick.v, mask: S.quick.mask, c }
+    return c
+  }
+  // Rulers along the top and left of the picture, in image pixels; drag from one to make a guide.
+  const hRuler = canvas(1, 22)
+  const vRuler = canvas(22, 1)
+  hRuler.className = 'studio-ruler h'
+  vRuler.className = 'studio-ruler v'
+  hRuler.setAttribute('aria-label', 'Horizontal ruler: drag down to add a guide')
+  vRuler.setAttribute('aria-label', 'Vertical ruler: drag right to add a guide')
+  function drawRulers() {
+    if (!S.rulers) return
+    const sr = stage.getBoundingClientRect()
+    const pr = sheet.getBoundingClientRect()
+    const dpr = 1
+    for (const [c, horizontal] of [[hRuler, true], [vRuler, false]]) {
+      const len = Math.round(horizontal ? sr.width : sr.height)
+      if (horizontal ? c.width !== len : c.height !== len) horizontal ? (c.width = len) : (c.height = len)
+      const rg = c.getContext('2d')
+      rg.setTransform(dpr, 0, 0, dpr, 0, 0)
+      rg.fillStyle = getComputedStyle(stage).backgroundColor || '#eee'
+      rg.fillRect(0, 0, c.width, c.height)
+      rg.fillStyle = rg.strokeStyle = '#666'
+      rg.font = '9px system-ui'
+      const origin = horizontal ? pr.left - sr.left : pr.top - sr.top
+      const step = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500].find(s => s * S.zoom >= 50) || 5000
+      const first = Math.floor(-origin / S.zoom / step) * step
+      rg.beginPath()
+      for (let v = first; origin + v * S.zoom < len; v += step / 5) {
+        const pos = Math.round(origin + v * S.zoom) + 0.5
+        const major = Math.abs(v % step) < 1e-6
+        horizontal ? (rg.moveTo(pos, 22), rg.lineTo(pos, major ? 8 : 16)) : (rg.moveTo(22, pos), rg.lineTo(major ? 8 : 16, pos))
+        if (major) horizontal ? rg.fillText(String(v), pos + 2, 9) : (rg.save(), rg.translate(9, pos + 2), rg.rotate(Math.PI / 2), rg.fillText(String(v), 0, 0), rg.restore())
+      }
+      rg.stroke()
+    }
+  }
+  const guideDrag = axis => e => {
+    e.preventDefault()
+    const move = m => {
+      const r = over.getBoundingClientRect()
+      S.ghost = { axis, at: axis === 'x' ? ((m.clientX - r.left) / r.width) * S.doc.width : ((m.clientY - r.top) / r.height) * S.doc.height }
+      S.render()
+    }
+    const up = m => {
+      removeEventListener('pointermove', move)
+      removeEventListener('pointerup', up)
+      move(m)
+      const g = S.ghost
+      S.ghost = null
+      if (g && g.at > 0 && g.at < (axis === 'x' ? S.doc.width : S.doc.height)) { S.doc.guides = [...(S.doc.guides || []), { axis, at: Math.round(g.at) }]; S.showGuides = true; S.commit('New Guide') }
+    }
+    addEventListener('pointermove', move)
+    addEventListener('pointerup', up)
+  }
+  hRuler.onpointerdown = guideDrag('y')
+  vRuler.onpointerdown = guideDrag('x')
+  stage.addEventListener('scroll', () => S.render(), { passive: true })
+  const viewWrap = el('div', { className: 'studio-view' }, el('span', { className: 'studio-ruler-corner' }), hRuler, vRuler, stage)
+  viewWrap.dataset.rulers = 'false'
   const size = () => {
     sheet.style.width = S.doc.width * S.zoom + 'px'
     sheet.style.height = S.doc.height * S.zoom + 'px'
@@ -185,7 +294,7 @@ export async function studioPage(root, ctx, query = '') {
   }
   S.pan = (dx, dy) => { stage.scrollLeft += dx; stage.scrollTop += dy }
   S.cursor = p => { S.agent = p; S.render() }
-  S.refresh = () => { drawLayers(); drawHistory(); drawColours(); S.render() }
+  S.refresh = () => { drawLayers(); drawHistory(); drawColours(); drawChannels(); S.render() }
   let saveTimer
   S.commit = label => {
     S.history.push(label, S.doc)
@@ -197,27 +306,72 @@ export async function studioPage(root, ctx, query = '') {
 
   // ---------- pointer ----------
   const current = () => (S.spaceHand ? toolById('hand') : toolById(S.tool))
+  /** Snaps to guides, the edges and the centre of the image, within 8 screen pixels. */
+  const snap = (v, axis) => {
+    const size = axis === 'x' ? S.doc.width : S.doc.height
+    const near = [0, size / 2, size, ...(S.doc.guides || []).filter(g => g.axis === axis).map(g => g.at)].find(t => Math.abs(t - v) < 8 / S.zoom)
+    return near ?? v
+  }
   const at = e => {
     const r = over.getBoundingClientRect()
-    return [((e.clientX - r.left) / r.width) * S.doc.width, ((e.clientY - r.top) / r.height) * S.doc.height]
+    const p = [((e.clientX - r.left) / r.width) * S.doc.width, ((e.clientY - r.top) / r.height) * S.doc.height]
+    return S.snap && SNAPS.has(current().id) ? [snap(p[0], 'x'), snap(p[1], 'y')] : p
   }
+  // Touch: one finger uses the tool once it moves (or taps); two fingers pinch to zoom and pan instead.
+  const touches = new Map()
+  let gesture = null
+  let pending = null
   let down = false
-  over.onpointerdown = e => {
-    if (e.button === 2) return
-    stage.focus({ preventScroll: true })
-    over.setPointerCapture(e.pointerId)
+  const begin = e => {
     down = true
     S.pointer = at(e)
     current().down?.(S, S.pointer, e)
   }
+  over.onpointerdown = e => {
+    if (e.button === 2) return
+    stage.focus({ preventScroll: true })
+    over.setPointerCapture(e.pointerId)
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, [e.clientX, e.clientY])
+      if (touches.size === 2 && !down) {
+        pending = null
+        const [a, b] = [...touches.values()]
+        gesture = { dist: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }
+        return
+      }
+      if (touches.size === 1) pending = e
+      return
+    }
+    begin(e)
+  }
   over.onpointermove = e => {
+    if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+      touches.set(e.pointerId, [e.clientX, e.clientY])
+      if (gesture && touches.size >= 2) {
+        const [a, b] = [...touches.values()]
+        const dist = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1
+        const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+        S.zoomBy(dist / gesture.dist, { clientX: mid[0], clientY: mid[1] })
+        S.pan(gesture.mid[0] - mid[0], gesture.mid[1] - mid[1])
+        gesture = { dist, mid }
+        return
+      }
+      if (pending && Math.hypot(e.clientX - pending.clientX, e.clientY - pending.clientY) > 6) { begin(pending); pending = null }
+    }
     S.pointer = at(e)
     if (down) current().move?.(S, S.pointer, e)
     else if (current().hover || current().id === 'polyLasso') current().move?.(S, S.pointer, e)
     S.render()
   }
-  over.onpointerup = e => { if (!down) return; down = false; current().up?.(S, at(e), e) }
-  over.onpointercancel = () => { down = false }
+  over.onpointerup = e => {
+    touches.delete(e.pointerId)
+    if (gesture) { if (!touches.size) gesture = null; return }
+    if (pending) { begin(pending); pending = null }
+    if (!down) return
+    down = false
+    current().up?.(S, at(e), e)
+  }
+  over.onpointercancel = e => { touches.delete(e.pointerId); gesture = null; pending = null; down = false }
   over.onpointerleave = () => { S.pointer = null; S.render() }
   over.ondblclick = () => current().dbl?.(S)
   stage.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); S.zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e) } }, { passive: false })
@@ -266,6 +420,7 @@ export async function studioPage(root, ctx, query = '') {
       el('input', { type: 'color', value: S.bg, ariaLabel: 'Background colour', title: 'Background colour', oninput: e => S.setColors(S.fg, e.target.value) })),
     el('button', { type: 'button', className: 'studio-tool small', textContent: '⇄', ariaLabel: 'Swap colours', title: 'Swap colours (X)', onclick: () => S.setColors(S.bg, S.fg) }),
     el('button', { type: 'button', className: 'studio-tool small', textContent: '◩', ariaLabel: 'Default colours', title: 'Default colours (D)', onclick: () => S.setColors('#000000', '#ffffff') }),
+    el('button', { type: 'button', className: 'studio-tool small', textContent: '⬓', ariaLabel: 'Quick Mask', title: 'Quick Mask (Q)', ariaPressed: String(!!S.quick), onclick: () => toggleQuick() }),
     el('button', { type: 'button', className: 'studio-tool small', textContent: '◫', ariaLabel: 'Paint on layer mask', title: 'Paint on the layer mask (\\)', ariaPressed: String(S.maskEdit),
       onclick: () => { S.maskEdit = !S.maskEdit; if (S.maskEdit && !ops.active(S)?.mask) say2('This layer has no mask: Layer → Add Mask first.'); drawTools() } }))
   }
@@ -293,10 +448,24 @@ export async function studioPage(root, ctx, query = '') {
       slider.oninput = () => { num.value = slider.value; set(+slider.value) }
       num.onchange = () => { slider.value = num.value; set(+num.value) }
       return el('label', { className: 'studio-opt' }, spec.label + ' ', slider, num)
-    }), t.id === 'crop' ? el('button', { type: 'button', className: 'btn small', textContent: 'Apply crop', onclick: () => t.apply(S) }) : '',
+    }), o.hardness != null && o.size != null ? brushPresets(o) : '',
+    t.id === 'transform' ? [el('button', { type: 'button', className: 'btn small', textContent: 'Apply', onclick: () => t.apply(S) }), el('button', { type: 'button', className: 'btn small', textContent: 'Cancel', onclick: () => t.cancel(S) })] : '',
+    t.id === 'crop' ? el('button', { type: 'button', className: 'btn small', textContent: 'Apply crop', onclick: () => t.apply(S) }) : '',
     t.id === 'polyLasso' ? el('button', { type: 'button', className: 'btn small', textContent: 'Close selection', onclick: () => t.finish(S) }) : '')
   }
+  function brushPresets(o) {
+    const all = [...BRUSHES, ...Object.entries(saved(BRUSH_KEY))]
+    return el('span', { className: 'studio-opt' }, el('select', { ariaLabel: 'Brush preset', onchange: e => {
+      const hit = all.find(([n]) => n === e.target.value)
+      if (hit) { Object.assign(o, hit[1]); drawOptions() }
+    } }, el('option', { value: '', textContent: 'Presets…' }), ...all.map(([n]) => el('option', { value: n, textContent: n }))),
+    el('button', { type: 'button', className: 'btn small', textContent: 'Save preset', onclick: async () => {
+      const name = await ctx.ask({ title: 'Save brush preset', input: 'Name', value: `Brush ${o.size}px`, ok: 'Save' })
+      if (name) { localStorage.setItem(BRUSH_KEY, JSON.stringify({ ...saved(BRUSH_KEY), [name.slice(0, 40)]: { size: o.size, hardness: o.hardness, opacity: o.opacity } })); drawOptions() }
+    } }))
+  }
   const thumb = l => {
+    if (l.kind) return el('span', { className: 'studio-kind', textContent: l.kind === 'group' ? '🗀' : '◐', ariaHidden: 'true' })
     const c = canvas(40, 40)
     const k = Math.min(40 / S.doc.width, 40 / S.doc.height)
     c.getContext('2d').drawImage(l.canvas, 0, 0, S.doc.width * k, S.doc.height * k)
@@ -304,12 +473,13 @@ export async function studioPage(root, ctx, query = '') {
   }
   function drawLayers() {
     const doc = S.doc
-    layersList.replaceChildren(...doc.layers.map((l, i) => el('li', { className: i === doc.active ? 'active' : '' },
+    const depth = l => { let n = 0; for (let g = l.group; g != null && n < 8; g = doc.layers.find(x => x.id === g)?.group) n++; return n }
+    layersList.replaceChildren(...doc.layers.map((l, i) => el('li', { className: i === doc.active ? 'active' : '', style: `padding-inline-start:${depth(l) * 14}px` },
       el('button', { type: 'button', className: 'studio-eye', textContent: l.visible ? '👁' : '·', ariaLabel: `${l.visible ? 'Hide' : 'Show'} ${l.name}`, ariaPressed: String(l.visible),
         onclick: () => { l.visible = !l.visible; S.commit(l.visible ? 'Show Layer' : 'Hide Layer') } }),
       thumb(l),
       el('button', { type: 'button', className: 'studio-layer-name', textContent: (l.text ? 'T ' : '') + l.name + (l.mask ? ' ◫' : '') + (Object.values(l.style || {}).some(s => s?.on) ? ' fx' : ''),
-        ariaCurrent: i === doc.active ? 'true' : undefined, onclick: () => { doc.active = i; S.refresh() }, ondblclick: () => rename(i) }),
+        ariaCurrent: i === doc.active ? 'true' : undefined, onclick: () => { doc.active = i; S.refresh() }, ondblclick: () => (l.kind === 'adjust' ? layerCmd.editAdjust(l) : rename(i)) }),
       el('button', { type: 'button', className: 'studio-eye', textContent: l.locked ? '🔒' : '🔓', ariaLabel: `${l.locked ? 'Unlock' : 'Lock'} ${l.name}`,
         onclick: () => { l.locked = !l.locked; S.commit(l.locked ? 'Lock Layer' : 'Unlock Layer') } }))).reverse())
     const l = ops.active(S)
@@ -350,6 +520,17 @@ export async function studioPage(root, ctx, query = '') {
     const rows = fields.map(f => {
       if (f.type === 'curve') return curveField(values, f, changed)
       if (f.type === 'note') return el('p', { className: 'studio-note', textContent: f.label })
+      if (f.type === 'histogram') {
+        const c = canvas(256, 80)
+        c.className = 'studio-histogram'
+        c.setAttribute('role', 'img')
+        c.setAttribute('aria-label', 'Histogram of brightness')
+        const hg = c.getContext('2d')
+        const top = [...f.bins].sort((a, b) => a - b)[250] || 1 // ignore the few tallest spikes, like Photoshop
+        hg.fillStyle = '#333'
+        f.bins.forEach((n, x) => { const hgt = Math.min(80, (n / top) * 76); hg.fillRect(x, 80 - hgt, 1, hgt) })
+        return el('div', { className: 'studio-field' }, c)
+      }
       if (f.type === 'check') return el('label', { className: 'studio-field' }, el('span', { textContent: f.label }), el('input', { type: 'checkbox', checked: !!f.value, onchange: e => { values[f.key] = e.target.checked; changed() } }))
       if (f.type === 'select') return el('label', { className: 'studio-field' }, el('span', { textContent: f.label }), el('select', { onchange: e => { values[f.key] = e.target.value; changed() } },
         ...f.options.map(([v, t]) => el('option', { value: v, textContent: t, selected: String(f.value) === String(v) }))))
@@ -415,9 +596,10 @@ export async function studioPage(root, ctx, query = '') {
       l.v++
       S.render()
     }
+    const bins = name === 'levels' ? [{ key: '_', type: 'histogram', bins: histogram(base, S.doc.selection?.mask) }] : []
     const list = fields === 'curve' ? [{ key: 'points', type: 'curve' }]
       : fields === 'photo' ? [{ key: 'color', label: 'Filter colour', type: 'color', value: '#ec8a00' }, { key: 'density', label: 'Density', type: 'range', min: 1, max: 100, value: 25 }]
-        : fields === 'map' ? null : fieldsOf(fields)
+        : fields === 'map' ? null : [...bins, ...fieldsOf(fields)]
     if (!list) { ops.apply(S, kind, name, { from: S.fg, to: S.bg }); S.commit(title); return }
     const done = await form(title.replace('…', ''), list, { live: show })
     if (!done) { l.canvas = original; l.v++; S.render(); return }
@@ -566,9 +748,22 @@ export async function studioPage(root, ctx, query = '') {
       if (ops.contentFill(S)) { S.doc.selection = null; S.commit('Content-Aware Fill') }
     },
     fill: async () => {
-      const v = await form('Fill', [{ key: 'use', label: 'Contents', type: 'select', options: [['fg', 'Foreground colour'], ['bg', 'Background colour'], ['c', 'Colour…']], value: 'fg' },
-        { key: 'color', label: 'Colour', type: 'color', value: S.fg }])
-      if (v && ops.fill(S, v.use === 'fg' ? S.fg : v.use === 'bg' ? S.bg : v.color)) S.commit('Fill')
+      const pats = patterns()
+      const v = await form('Fill', [{ key: 'use', label: 'Contents', type: 'select', options: [['fg', 'Foreground colour'], ['bg', 'Background colour'], ['c', 'Colour…'], ['p', 'Pattern']], value: 'fg' },
+        { key: 'color', label: 'Colour', type: 'color', value: S.fg }, { key: 'pattern', label: 'Pattern', type: 'select', options: Object.keys(pats).map(k => [k, k]), value: Object.keys(pats)[0] }])
+      if (v && ops.fill(S, v.use === 'fg' ? S.fg : v.use === 'bg' ? S.bg : v.use === 'p' ? { pattern: pats[v.pattern] } : v.color)) S.commit(v.use === 'p' ? 'Fill Pattern' : 'Fill')
+    },
+    definePattern: async () => {
+      if (!S.doc.selection) return say2('Select the area to use as a pattern first.')
+      const b = S.doc.selection.bounds
+      if (b.w > 512 || b.h > 512) return say2('A pattern can be up to 512 × 512 pixels.')
+      const name = await ctx.ask({ title: 'Define pattern', input: 'Name', value: 'Pattern ' + (Object.keys(saved(PATTERN_KEY)).length + 1), ok: 'Save' })
+      if (!name) return
+      const c = canvas(b.w, b.h)
+      c.getContext('2d').drawImage(flat(S.doc), -b.x, -b.y)
+      try { localStorage.setItem(PATTERN_KEY, JSON.stringify({ ...saved(PATTERN_KEY), [name.slice(0, 40)]: c.toDataURL() })) } catch { return say2('This browser is out of space for patterns.') }
+      userPatterns[name.slice(0, 40)] = c
+      say2(`Saved the pattern “${name}”. Use it from Edit → Fill.`)
     },
     stroke: async () => {
       if (!S.doc.selection) return say2('Make a selection to stroke first.')
@@ -584,13 +779,73 @@ export async function studioPage(root, ctx, query = '') {
       S.doc.selection = keep
       S.commit('Stroke')
     },
+    freeTransform: () => { pick('transform'); toolById('transform').begin(S) },
     transform: async () => {
       const v = await form('Transform layer', [{ key: 'scale', label: 'Scale %', type: 'range', min: 1, max: 400, value: 100 }, { key: 'angle', label: 'Rotate °', type: 'range', min: -180, max: 180, value: 0 }])
       if (v) transformLayer(v, 'Free Transform')
     }
   }
   const layerCmd = {
-    new: () => { ops.addLayer(S); S.commit('New Layer') },
+    // A new layer joins the selected layer's group; with a group selected it goes above the group, as in Photoshop.
+    new: () => { ops.addLayer(S, { group: ops.active(S)?.group ?? null }); S.commit('New Layer') },
+    group: () => {
+      const l = ops.active(S)
+      const header = { ...ops.addLayer(S, { kind: 'group', name: 'Group ' + (S.doc.layers.filter(x => x.kind === 'group').length + 1), group: l.group }) }
+      S.doc.layers[S.doc.active] = header
+      l.group = header.id
+      S.commit('Group Layers')
+    },
+    ungroup: () => {
+      const l = ops.active(S)
+      const header = l.kind === 'group' ? l : S.doc.layers.find(x => x.id === l.group)
+      if (!header) return say2('This layer is not in a group.')
+      for (const m of members(S.doc, header.id)) m.group = header.group
+      S.doc.layers.splice(S.doc.layers.indexOf(header), 1)
+      S.doc.active = Math.min(S.doc.active, S.doc.layers.length - 1)
+      S.commit('Ungroup Layers')
+    },
+    intoGroup: async () => {
+      const l = ops.active(S)
+      const groups = S.doc.layers.filter(x => x.kind === 'group' && x !== l && !inside(S.doc, x, l.id))
+      if (!groups.length) return say2('There is no group yet: Layer → Group Layer makes one.')
+      const v = await form('Move into group', [{ key: 'g', label: 'Group', type: 'select', options: [['', 'None (top level)'], ...groups.map(x => [String(x.id), x.name])], value: String(groups[0].id) }])
+      if (!v) return
+      l.group = v.g ? +v.g : null
+      S.commit('Move Into Group')
+    },
+    mergeGroup: () => {
+      const l = ops.active(S)
+      const header = l.kind === 'group' ? l : S.doc.layers.find(x => x.id === l.group)
+      if (!header) return say2('Select a group to merge.')
+      mergeGroup(S.doc, header)
+      S.commit('Merge Group')
+    },
+    adjustLayer: async () => {
+      const options = ADJUSTMENTS.filter(([, , , f]) => Array.isArray(f) || f === 'curve' || f === null)
+      const v = await form('New adjustment layer', [{ key: 'name', label: 'Adjustment', type: 'select', options: options.map(([n, t]) => [n, t.replace('…', '')]), value: 'hueSaturation' }], { ok: 'Next' })
+      if (!v) return
+      const [name, title] = ADJUSTMENTS.find(a => a[0] === v.name)
+      const l = ops.active(S)
+      const m = canvas(S.doc.width, S.doc.height)
+      const mg = m.getContext('2d'); mg.fillStyle = '#fff'; mg.fillRect(0, 0, m.width, m.height)
+      const adj = ops.addLayer(S, { kind: 'adjust', name: title.replace('…', ''), adjust: { name, params: {} }, mask: m, group: l?.group ?? null })
+      if (!(await layerCmd.editAdjust(adj, true))) { S.doc.layers.splice(S.doc.layers.indexOf(adj), 1); S.doc.active = Math.max(0, S.doc.active - 1); S.render(); return }
+    },
+    /** Changes an adjustment layer's settings with live preview; nothing below it is touched. */
+    editAdjust: async (l, fresh = false) => {
+      const def = ADJUSTMENTS.find(a => a[0] === l.adjust.name)
+      const fields = def[3]
+      const before = l.adjust
+      if (!fields) { S.commit('New ' + l.name); return true }
+      const list = fields === 'curve' ? [{ key: 'points', type: 'curve' }]
+        : fields === 'photo' ? [{ key: 'color', label: 'Filter colour', type: 'color', value: before.params.color || '#ec8a00' }, { key: 'density', label: 'Density', type: 'range', min: 1, max: 100, value: before.params.density ?? 25 }]
+          : fieldsOf(fields).map(f => ({ ...f, value: before.params[f.key] ?? f.value }))
+      const done = await form(l.name, list, { live: values => { l.adjust = { name: before.name, params: values }; S.render() } })
+      if (!done) { l.adjust = before; S.render(); return false }
+      l.adjust = { name: before.name, params: done }
+      S.commit(fresh ? 'New ' + l.name : 'Edit ' + l.name)
+      return true
+    },
     viaCopy: (cut = false) => {
       const c = ops.copySelection(S)
       if (cut && !ops.clear(S)) return
@@ -601,13 +856,18 @@ export async function studioPage(root, ctx, query = '') {
     },
     duplicate: () => {
       const l = ops.active(S)
-      S.doc.layers.splice(S.doc.active + 1, 0, { ...l, id: Math.random(), name: l.name + ' copy', canvas: cloneCanvas(l.canvas), mask: l.mask && cloneCanvas(l.mask), style: structuredClone(l.style || {}), text: l.text && { ...l.text } })
+      if (l.kind === 'group') return say2('Duplicate the layers inside the group, or merge the group first.')
+      S.doc.layers.splice(S.doc.active + 1, 0, { ...l, id: nextId(), name: l.name + ' copy', canvas: cloneCanvas(l.canvas), mask: l.mask && cloneCanvas(l.mask), style: structuredClone(l.style || {}), text: l.text && { ...l.text } })
       S.doc.active++
       S.commit('Duplicate Layer')
     },
     remove: () => {
-      if (S.doc.layers.length < 2) return say2('An image needs at least one layer.')
-      S.doc.layers.splice(S.doc.active, 1)
+      const l = ops.active(S)
+      // Deleting a group deletes what is in it, as in Photoshop.
+      const gone = l.kind === 'group' ? S.doc.layers.filter(x => x === l || inside(S.doc, x, l.id)) : [l]
+      if (S.doc.layers.length - gone.length < 1) return say2('An image needs at least one layer.')
+      S.doc.layers = S.doc.layers.filter(x => !gone.includes(x))
+      S.doc.active = Math.min(S.doc.active, S.doc.layers.length)
       S.doc.active = Math.max(0, S.doc.active - 1)
       S.commit('Delete Layer')
     },
@@ -664,6 +924,52 @@ export async function studioPage(root, ctx, query = '') {
   }
   const saveProject = () => { ctx.download('ocade-image.ocadeimg', new Blob([JSON.stringify(serialize(S.doc))], { type: 'application/json' })); say2('Saved the project with all its layers.') }
   const shortcuts = () => form('Keyboard shortcuts', [{ key: 'x', label: TOOLS.map(t => `${t.key.toUpperCase()} ${t.name}`).join(' · ') + ' · Shift+key: next tool in the group · Space: hand · X swap colours · D default colours · [ ] brush size · Ctrl+Z undo · Shift+Ctrl+Z redo · Ctrl+A/D select all/none · Shift+Ctrl+I inverse · Ctrl+J layer via copy · Ctrl+E merge down · Ctrl+L/M/U/B levels, curves, hue/saturation, colour balance · Ctrl+I invert · Ctrl+F last filter · Ctrl+0 fit · Ctrl+1 100% · Ctrl+= / Ctrl+- zoom · Delete clear · Alt+Backspace fill', type: 'note' }], { ok: 'Close' })
+  function toggleRulers() {
+    S.rulers = !S.rulers
+    viewWrap.dataset.rulers = String(S.rulers)
+    S.render()
+  }
+  async function newGuide() {
+    const v = await form('New guide', [{ key: 'axis', label: 'Orientation', type: 'select', options: [['x', 'Vertical'], ['y', 'Horizontal']], value: 'x' },
+      { key: 'at', label: 'Position (px)', type: 'number', min: 0, max: 8000, value: Math.round(S.doc.width / 2) }])
+    if (!v) return
+    S.doc.guides = [...(S.doc.guides || []), { axis: v.axis, at: +v.at }]
+    S.showGuides = true
+    S.commit('New Guide')
+  }
+  /** Quick Mask (Q): the selection becomes a red overlay you paint on; Q again turns it back into a selection. */
+  function toggleQuick() {
+    const { width: w, height: h } = S.doc
+    if (!S.quick) {
+      const m = canvas(w, h)
+      const mg = m.getContext('2d')
+      if (S.doc.selection) {
+        const img = mg.createImageData(w, h)
+        S.doc.selection.mask.forEach((v, p) => { img.data[p * 4 + 3] = v })
+        mg.putImageData(img, 0, 0)
+      }
+      S.quick = { name: 'Quick Mask', canvas: m, mask: m, v: 0, visible: true, opacity: 1 }
+      say2('Quick Mask: paint with black to deselect, white or the eraser to select. Press Q to finish.')
+    } else {
+      const a = S.quick.mask.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data
+      S.quick = null
+      combine(S.doc, Uint8Array.from({ length: w * h }, (_, p) => a[p * 4 + 3]))
+      S.commit('Quick Mask')
+    }
+    drawTools()
+    S.render()
+  }
+  function drawChannels() {
+    const pick2 = c => { S.channel = c; drawChannels(); S.render() }
+    channelList.replaceChildren(...[['rgb', 'RGB'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue']].map(([c, name]) => el('li', {},
+      el('button', { type: 'button', className: 'studio-layer-name', textContent: name, ariaPressed: String(S.channel === c), onclick: () => pick2(c) }),
+      c === 'rgb' ? '' : el('button', { type: 'button', className: 'btn small', textContent: 'Select', title: `Load the ${name.toLowerCase()} channel as a selection`, ariaLabel: `Load ${name} as selection`, onclick: () => {
+        const d = asImage(flat(S.doc)).data
+        const i = { r: 0, g: 1, b: 2 }[c]
+        combine(S.doc, Uint8Array.from({ length: S.doc.width * S.doc.height }, (_, p) => d[p * 4 + i]))
+        S.commit(`Load ${name} Channel`)
+      } }))))
+  }
   const MENUS = {
     File: () => [
       { text: 'New…', sub: 'Alt+Ctrl+N', run: newImage }, { text: 'Open image…', sub: 'Ctrl+O', run: async () => { const [f] = await choose('image/*,.ocadeimg,.json'); if (f) openFile(f) } },
@@ -675,7 +981,8 @@ export async function studioPage(root, ctx, query = '') {
       { text: 'Redo', sub: 'Shift+Ctrl+Z', disabled: !S.history.canRedo(), run: edits.redo }, '-',
       { text: 'Cut', sub: 'Ctrl+X', run: () => edits.copy(true) }, { text: 'Copy', sub: 'Ctrl+C', run: () => edits.copy() }, { text: 'Paste', sub: 'Ctrl+V', run: edits.paste },
       { text: 'Clear', sub: 'Delete', run: edits.clear }, { text: 'Content-Aware Fill', sub: 'Shift+Backspace', disabled: !S.doc.selection, run: edits.contentFill }, '-', { text: 'Fill…', sub: 'Shift+F5', run: edits.fill }, { text: 'Stroke…', run: edits.stroke }, '-',
-      { text: 'Free Transform…', sub: 'Alt+Ctrl+T', run: edits.transform }, { text: 'Rotate layer 90° clockwise', run: () => transformLayer({ angle: 90 }, 'Rotate 90°') },
+      { text: 'Free Transform (handles)', sub: 'Alt+Ctrl+T', run: edits.freeTransform }, { text: 'Transform numerically…', run: edits.transform },
+      { text: 'Define Pattern…', disabled: !S.doc.selection, run: edits.definePattern }, { text: 'Rotate layer 90° clockwise', run: () => transformLayer({ angle: 90 }, 'Rotate 90°') },
       { text: 'Rotate layer 180°', run: () => transformLayer({ angle: 180 }, 'Rotate 180°') },
       { text: 'Flip layer horizontal', run: () => transformLayer({ flipX: true }, 'Flip Horizontal') }, { text: 'Flip layer vertical', run: () => transformLayer({ flipY: true }, 'Flip Vertical') }],
     Image: () => [{ text: 'Image Size…', sub: 'Alt+Ctrl+I', run: imageSize }, { text: 'Canvas Size…', sub: 'Alt+Ctrl+C', run: canvasSize },
@@ -683,7 +990,9 @@ export async function studioPage(root, ctx, query = '') {
       { text: 'Flip canvas horizontal', run: () => flipCanvas(true) }, { text: 'Flip canvas vertical', run: () => flipCanvas(false) },
       { text: 'Crop to selection', disabled: !S.doc.selection, run: () => { const b = S.doc.selection.bounds; transformAll(S.doc, b.w, b.h, (src, c, cg) => cg.drawImage(src, -b.x, -b.y)); S.fit(); S.commit('Crop') } }],
     Adjust: () => ADJUSTMENTS.map(([name, title, sub, fields]) => ({ text: title, sub, run: () => adjust('adjust', name, title, fields) })),
-    Layer: () => [{ text: 'New layer', sub: 'Shift+Ctrl+N', run: layerCmd.new }, { text: 'Layer via Copy', sub: 'Ctrl+J', run: () => layerCmd.viaCopy() },
+    Layer: () => [{ text: 'New layer', sub: 'Shift+Ctrl+N', run: layerCmd.new }, { text: 'New adjustment layer…', run: layerCmd.adjustLayer },
+      { text: 'Group layer', sub: 'Ctrl+G', run: layerCmd.group }, { text: 'Ungroup', sub: 'Shift+Ctrl+G', run: layerCmd.ungroup },
+      { text: 'Move into group…', run: layerCmd.intoGroup }, { text: 'Merge group', run: layerCmd.mergeGroup }, { text: 'Layer via Copy', sub: 'Ctrl+J', run: () => layerCmd.viaCopy() },
       { text: 'Layer via Cut', sub: 'Shift+Ctrl+J', run: () => layerCmd.viaCopy(true) }, { text: 'Duplicate layer', run: layerCmd.duplicate }, { text: 'Delete layer', run: layerCmd.remove },
       { text: 'Rename layer…', run: () => rename(S.doc.active) }, '-', { text: 'Layer style…', run: layerCmd.style },
       { text: 'Add mask: reveal all', run: () => layerCmd.mask('reveal') }, { text: 'Add mask: hide all', run: () => layerCmd.mask('hide') },
@@ -701,8 +1010,13 @@ export async function studioPage(root, ctx, query = '') {
       ...FILTERS.map(([name, title, fields]) => ({ text: title, run: () => adjust('filter', name, title, fields) }))],
     View: () => [{ text: 'Zoom in', sub: 'Ctrl+=', run: () => S.zoomBy(1.25) }, { text: 'Zoom out', sub: 'Ctrl+-', run: () => S.zoomBy(0.8) },
       { text: 'Fit on screen', sub: 'Ctrl+0', run: S.fit }, { text: 'Actual pixels (100%)', sub: 'Ctrl+1', run: () => { S.zoom = 1; size(); S.render() } },
-      { text: (S.grid ? '✓ ' : '') + 'Grid', sub: "Ctrl+'", run: () => { S.grid = !S.grid; S.render() } }],
-    Window: () => ['Layers', 'History', 'Colours'].map(name => ({ text: (panels[name].hidden ? '' : '✓ ') + name, run: () => { panels[name].hidden = !panels[name].hidden } })),
+      { text: (S.grid ? '✓ ' : '') + 'Grid', sub: "Ctrl+'", run: () => { S.grid = !S.grid; S.render() } },
+      { text: (S.rulers ? '✓ ' : '') + 'Rulers', sub: 'Ctrl+R', run: toggleRulers },
+      { text: (S.showGuides ? '✓ ' : '') + 'Guides', sub: 'Ctrl+;', run: () => { S.showGuides = !S.showGuides; S.render() } },
+      { text: (S.snap ? '✓ ' : '') + 'Snap', sub: 'Shift+Ctrl+;', run: () => { S.snap = !S.snap } },
+      { text: 'New guide…', run: newGuide }, { text: 'Clear guides', disabled: !S.doc.guides?.length, run: () => { S.doc.guides = []; S.commit('Clear Guides') } },
+      { text: (S.quick ? '✓ ' : '') + 'Quick Mask', sub: 'Q', run: toggleQuick }],
+    Window: () => ['Layers', 'Channels', 'History', 'Colours'].map(name => ({ text: (panels[name].hidden ? '' : '✓ ') + name, run: () => { panels[name].hidden = !panels[name].hidden } })),
     Help: () => [{ text: 'Keyboard shortcuts', sub: 'Ctrl+/', run: shortcuts },
       { text: 'How the AI draws', run: () => say2('The AI answers with steps that use these same tools; you watch it draw, then every layer stays editable. “Edit picture” changes what is there.') }]
   }
@@ -717,7 +1031,9 @@ export async function studioPage(root, ctx, query = '') {
     'ctrl+l': () => adjust('adjust', ...ADJUSTMENTS[1].filter((_, i) => i !== 2)), 'ctrl+m': () => adjust('adjust', 'curves', 'Curves…', 'curve'),
     'ctrl+u': () => adjust('adjust', ...ADJUSTMENTS[5].filter((_, i) => i !== 2)), 'ctrl+b': () => adjust('adjust', ...ADJUSTMENTS[6].filter((_, i) => i !== 2)),
     'ctrl+f': () => S.lastFilter && adjust('filter', ...S.lastFilter), 'ctrl+0': S.fit, 'ctrl+1': () => { S.zoom = 1; size(); S.render() },
-    'ctrl+=': () => S.zoomBy(1.25), 'ctrl++': () => S.zoomBy(1.25), 'ctrl+-': () => S.zoomBy(0.8), "ctrl+'": () => { S.grid = !S.grid; S.render() }, 'ctrl+alt+t': edits.transform,
+    'ctrl+=': () => S.zoomBy(1.25), 'ctrl++': () => S.zoomBy(1.25), 'ctrl+-': () => S.zoomBy(0.8), "ctrl+'": () => { S.grid = !S.grid; S.render() }, 'ctrl+alt+t': edits.freeTransform, 'ctrl+t': edits.freeTransform,
+    'ctrl+g': layerCmd.group, 'ctrl+shift+g': layerCmd.ungroup, 'ctrl+r': () => toggleRulers(), 'ctrl+;': () => { S.showGuides = !S.showGuides; S.render() },
+    'ctrl+shift+;': () => { S.snap = !S.snap; say2(S.snap ? 'Snapping on.' : 'Snapping off.') }, q: () => toggleQuick(),
     'ctrl+alt+i': imageSize, 'ctrl+alt+c': canvasSize, 'ctrl+/': shortcuts, 'ctrl+c': () => edits.copy(), 'ctrl+x': () => edits.copy(true),
     delete: edits.clear, backspace: edits.clear, 'alt+backspace': () => ops.fill(S, S.fg) && S.commit('Fill'), 'ctrl+backspace': () => ops.fill(S, S.bg) && S.commit('Fill'),
     'shift+f5': edits.fill, 'shift+backspace': edits.contentFill, 'ctrl+shift+alt+e': layerCmd.stamp, 'shift+f6': () => select.modify('Feather'),
@@ -731,7 +1047,8 @@ export async function studioPage(root, ctx, query = '') {
     drawOptions(); S.render()
   }
   const onKey = e => {
-    if (!root.isConnected) return removeEventListener('keydown', onKey, true)
+    // #page outlives the studio, so the studio's own element tells whether it is still open.
+    if (!shell.isConnected) return removeEventListener('keydown', onKey, true)
     if (mode !== 'pro' || dialog.open || e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('#menu:not([hidden])')) return
     if (!root.contains(document.activeElement) && document.activeElement !== document.body) return
     if (current().onKey?.(S, e)) return e.preventDefault()
@@ -746,12 +1063,15 @@ export async function studioPage(root, ctx, query = '') {
     }
   }
   addEventListener('keydown', onKey, true)
-  addEventListener('keyup', e => { if (e.key === ' ' && S.spaceHand) { S.spaceHand = false; over.style.cursor = toolById(S.tool).cursor } })
-  root.addEventListener('paste', e => {
+  const onKeyUp = e => { if (!shell.isConnected) return removeEventListener('keyup', onKeyUp); if (e.key === ' ' && S.spaceHand) { S.spaceHand = false; over.style.cursor = toolById(S.tool).cursor } }
+  addEventListener('keyup', onKeyUp)
+  const onPaste = e => {
+    if (!shell.isConnected) return removeEventListener('paste', onPaste)
     if (e.target.closest('textarea, input')) return
     const file = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'))
     if (file) { e.preventDefault(); openFile(file, true) }
-  })
+  }
+  addEventListener('paste', onPaste)
   stage.ondragover = e => { e.preventDefault(); stage.classList.add('drop') }
   stage.ondragleave = () => stage.classList.remove('drop')
   stage.ondrop = async e => {
@@ -850,12 +1170,13 @@ export async function studioPage(root, ctx, query = '') {
   const panels = {
     Colours: el('section', { className: 'studio-panel' }, el('h3', { textContent: 'Colours' }), colours),
     Layers: el('section', { className: 'studio-panel' }, el('h3', { textContent: 'Layers' }), layerProps, layersList),
+    Channels: el('section', { className: 'studio-panel' }, el('h3', { textContent: 'Channels' }), channelList),
     History: el('section', { className: 'studio-panel' }, el('h3', { textContent: 'History' }), historyList)
   }
   const shell = el('div', { className: 'studio' },
     el('div', { className: 'studio-top' }, modeSwitch, menubar, info),
     optionsBar,
-    el('div', { className: 'studio-body' }, toolbar, stage, el('aside', { className: 'studio-side' }, panels.Colours, panels.Layers, panels.History)),
+    el('div', { className: 'studio-body' }, toolbar, viewWrap, el('aside', { className: 'studio-side' }, panels.Colours, panels.Layers, panels.Channels, panels.History)),
     quick,
     el('div', { className: 'studio-ask' }, prompt, el('div', { className: 'row' },
       el('button', { type: 'button', className: 'btn primary', textContent: 'Create', title: 'Make a new picture from the description, step by step with the tools', onclick: () => ai('create') }),
