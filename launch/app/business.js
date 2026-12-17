@@ -1,31 +1,20 @@
-// Business (Beta): an audit desk and PDF tools. Spreadsheets (CSV or Excel) are checked here for duplicates,
+// Business (Beta): OCADE Office (Sheets, Docs and Slides: office-*.js), an audit desk and PDF tools. Spreadsheets (CSV or Excel) are checked here for duplicates,
 // blanks, outliers and broken totals before an AI accountant reviews them; PDFs are merged, split, rotated and
 // signed in the browser (pdf-lib, loaded on demand). Files stay on the device; only what you send to the AI
 // accountant leaves it, and only as text.
 import { inspect, base64 } from './intake.js'
 import { docx, zip } from './docs.js'
+import { homeView, store, KINDS } from './office-home.js'
+import { sheetEditor } from './office-sheet.js'
+import { docEditor } from './office-doc.js'
+import { slidesEditor } from './office-slides.js'
 
-/** CSV or TSV text to rows of cells (RFC 4180 quotes). */
-export function parseTable(text) {
-  const sep = (text.split('\n')[0].match(/\t/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? '\t' : ','
-  const rows = []
-  let row = []
-  let cell = ''
-  let quoted = false
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++ } else if (c === '"') quoted = false
-      else cell += c
-    } else if (c === '"' && !cell) quoted = true
-    else if (c === sep) { row.push(cell); cell = '' } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++
-      row.push(cell); rows.push(row); row = []; cell = ''
-    } else cell += c
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row) }
-  return rows.filter(r => r.some(x => x.trim()))
-}
+const EDITORS = { sheet: sheetEditor, doc: docEditor, deck: slidesEditor }
+let active = null // the open editor, flushed before the page changes
+addEventListener('pagehide', () => active?.destroy())
+
+export { parseTable } from './office-book.js'
+import { parseTable } from './office-book.js'
 
 const number = v => {
   const t = String(v).replace(/[₹$€£,\s]/g, '').replace(/^\((.*)\)$/, '-$1')
@@ -80,8 +69,16 @@ const save = (el, name, blob) => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 
-export async function businessPage(root, ctx) {
+export async function businessPage(root, ctx, query = '') {
   const { el, say, api, markdown } = ctx
+  active?.destroy()
+  active = null
+  const openId = new URLSearchParams(query).get('open')
+  if (openId) {
+    const f = await store.get(openId)
+    if (f) return openEditor(root, ctx, f)
+    say('That file is not on this device any more.')
+  }
   const pdf = () => import(new URL('/app-pdf.js' + new URL(import.meta.url).search, location.origin).href)
 
   // ---------- audit desk ----------
@@ -197,11 +194,30 @@ export async function businessPage(root, ctx) {
         const png = drawn ? new Uint8Array(await (await new Promise(r => pad.toBlob(r))).arrayBuffer()) : null
         save(el, d.name.replace(/\.pdf$/i, '') + '-signed.pdf', blob(await t.sign(d.bytes, { png, name: signName.value.trim() })))
       }) })))
-  const tab = (label, pane, other) => el('button', { type: 'button', role: 'tab', textContent: label, onclick: e => {
-    pane.hidden = false; other().hidden = true
+  const homePane = el('section', { className: 'biz-pane office-pane' })
+  homePane.append(await homeView(ctx, f => ctx.go('#/business?open=' + f.id)))
+  const panes = { office: homePane, audit: auditPane, pdf: pdfPane }
+  const tab = (key, label) => el('button', { type: 'button', role: 'tab', textContent: label, ariaSelected: String(key === 'office'), onclick: e => {
+    for (const [k, p] of Object.entries(panes)) p.hidden = k !== key
     for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-selected', String(b === e.currentTarget))
   } })
-  const tabs = { audit: tab('Audit data', auditPane, () => pdfPane), pdf: tab('PDF tools', pdfPane, () => auditPane) }
-  tabs.audit.setAttribute('aria-selected', 'true')
-  root.append(el('div', { className: 'biz' }, el('div', { className: 'tabs', role: 'tablist' }, tabs.audit, tabs.pdf), auditPane, pdfPane))
+  const tabs = { office: tab('office', 'Office'), audit: tab('audit', 'Audit data'), pdf: tab('pdf', 'PDF tools') }
+  auditPane.hidden = true
+  root.append(el('div', { className: 'biz' }, el('div', { className: 'tabs', role: 'tablist' }, ...Object.values(tabs)), homePane, auditPane, pdfPane))
+}
+
+/** One Office file open in its editor, with a bar to go back, rename it and see that it is saved. */
+function openEditor(root, ctx, file) {
+  const { el } = ctx
+  const saved = el('span', { className: 'muted office-saved', ariaLive: 'polite', textContent: 'Saved on this device' })
+  const persist = async f => {
+    saved.textContent = 'Saving…'
+    try { await store.put(f); saved.textContent = 'Saved on this device' } catch (e) { saved.textContent = 'Not saved: ' + e.message }
+  }
+  const name = el('input', { className: 'office-name', value: file.name, ariaLabel: 'File name', onchange: () => { file.name = name.value.trim().slice(0, 120) || file.name; persist(file) } })
+  const host = el('div', { className: 'office-host' })
+  root.append(el('div', { className: 'office' },
+    el('div', { className: 'office-bar' }, el('button', { type: 'button', className: 'btn small', textContent: '← Office', onclick: () => ctx.go('#/business') }), el('span', { className: 'office-kind k-' + file.kind, textContent: KINDS[file.kind] }), name, saved),
+    host))
+  active = EDITORS[file.kind](host, ctx, file, persist)
 }

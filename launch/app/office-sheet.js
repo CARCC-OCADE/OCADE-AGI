@@ -6,7 +6,6 @@ import * as B from './office-book.js'
 import { FUNCTIONS, parseAddr, parseRange, colName, colIndex, addr, isErr, fromDate } from './office-formula.js'
 import { writeXlsx, readXlsx } from './office-ooxml.js'
 import { chartSvg, svgToPng, CHARTS } from './office-chart.js'
-import { parseTable } from './business.js'
 
 const DW = 100
 const DH = 24
@@ -651,7 +650,7 @@ export function sheetEditor(root, ctx, file, persist) {
       sel = { r: at.r, c: at.c, r2: at.r + src.g.r2 - src.g.r1, c2: at.c + src.g.c2 - src.g.c1 }
       return draw()
     }
-    const rows = parseTable(text.replace(/\r\n/g, '\n').replace(/\n$/, '') + '\n') // keeps quoted tabs and newlines
+    const rows = B.parseTable(text.replace(/\r\n/g, '\n').replace(/\n$/, '') + '\n') // keeps quoted tabs and newlines
     if (!rows.length) return
     change(() => rows.forEach((row, i) => row.forEach((v, j) => setRaw(at.r + i, at.c + j, v))), 'Paste')
     sel = { r: at.r, c: at.c, r2: at.r + rows.length - 1, c2: at.c + Math.max(...rows.map(r => r.length)) - 1 }
@@ -957,7 +956,7 @@ export function sheetEditor(root, ctx, file, persist) {
     if (!f) return
     try {
       if (/\.xlsx$/i.test(f.name)) { const other = await readXlsx(await f.arrayBuffer(), f.name); change(() => { for (const s of other.sheets) { s.name = B.uniqueName(book, s.name); book.sheets.push(s) } }, 'Import'); switchSheet(book.sheets.at(-1)) } else {
-        const rows = parseTable(await f.text())
+        const rows = B.parseTable(await f.text())
         const s = B.newSheet(B.uniqueName(book, f.name.replace(/\.\w+$/, '').slice(0, 28) || 'Data'))
         rows.forEach((row, r) => row.forEach((v, c) => { if (v !== '') s.cells[B.key(r, c)] = { v } }))
         change(() => book.sheets.push(s), 'Import')

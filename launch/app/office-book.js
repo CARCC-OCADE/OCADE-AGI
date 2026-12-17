@@ -445,4 +445,26 @@ export function chartData(calc, sheet, g) {
   return { labels, series }
 }
 
+/** CSV or TSV text to rows of cells (RFC 4180 quotes). */
+export function parseTable(text) {
+  const sep = (text.split('\n')[0].match(/\t/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? '\t' : ','
+  const rows = []
+  let row = []
+  let cell = ''
+  let quoted = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++ } else if (c === '"') quoted = false
+      else cell += c
+    } else if (c === '"' && !cell) quoted = true
+    else if (c === sep) { row.push(cell); cell = '' } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++
+      row.push(cell); rows.push(row); row = []; cell = ''
+    } else cell += c
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row) }
+  return rows.filter(r => r.some(x => x.trim()))
+}
+
 export { ERR, Err, isErr, toSerial, addr, parseRange, colName, shift }
