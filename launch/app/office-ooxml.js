@@ -413,7 +413,7 @@ const HIGHLIGHT = { FFFF00: 'yellow', '00FF00': 'green', '00FFFF': 'cyan', FF00F
  * An HTML document (the editor's content) as a .docx Blob: headings, paragraphs, lists, tables, images, links,
  * page breaks, alignment, line spacing, run formatting, comments, and tracked changes as Word revisions.
  */
-export async function writeDocx({ html, header = '', footer = '', title = 'Document', author = 'OCADE', comments = [] }) {
+export async function writeDocx({ html, header = '', footer = '', title = 'Document', author = 'OCADE', comments = [], page: pageSetup = null, watermark = '' }) {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html')
   const media = []
   const links = []
@@ -462,6 +462,10 @@ export async function writeDocx({ html, header = '', footer = '', title = 'Docum
       if (css.fontFamily) s.font = css.fontFamily.split(',')[0].replace(/["']/g, '').trim()
       if (css.fontSize) s.size = sizeOf(css.fontSize) || s.size
       if (tag === 'br') { out += '<w:r><w:br/></w:r>'; continue }
+      if (n.classList?.contains('field') && n.dataset.field) {
+        const instr = { page: 'PAGE', pages: 'NUMPAGES', date: 'DATE \\@ "d MMMM yyyy"', title: 'TITLE' }[n.dataset.field]
+        if (instr) { out += `<w:fldSimple w:instr=" ${instr} ">${run(n.textContent || '1', s)}</w:fldSimple>`; continue }
+      }
       if (tag === 'img') { out += await image(n); continue }
       if (tag === 'a' && /^(https?:|mailto:)/i.test(n.getAttribute('href') || '')) {
         links.push(n.getAttribute('href'))
@@ -541,13 +545,27 @@ export async function writeDocx({ html, header = '', footer = '', title = 'Docum
         }
         out += '</w:tbl><w:p/>'
       } else if (tag === 'img') out += `<w:p>${await image(n)}</w:p>`
+      else if (n.classList?.contains('columns-2') || n.classList?.contains('columns-3')) {
+        // A run of columns is its own section: close the one before (1 column), then this one (n columns).
+        out += `<w:p><w:pPr><w:sectPr>${sect(1)}</w:sectPr></w:pPr></w:p>` + (await blocks(n)) + `<w:p><w:pPr><w:sectPr>${sect(n.classList.contains('columns-3') ? 3 : 2)}</w:sectPr></w:pPr></w:p>`
+      }
       else if (tag === 'figure' || tag === 'section' || tag === 'article' || tag === 'div' || tag === 'span' || tag === 'main') out += /^(span)$/.test(tag) ? `<w:p>${await inline(n, {})}</w:p>` : await blocks(n, list, level)
       else out += `<w:p>${await inline(n, {})}</w:p>`
     }
     return out
   }
+  const tw = v => Math.round(v * 56.6929) // millimetres to twentieths of a point
+  const setup = { size: 'A4', orient: 'portrait', margins: { t: 25.4, r: 25.4, b: 25.4, l: 25.4 }, ...(pageSetup || {}) }
+  const PAPER_MM = { A4: [210, 297], Letter: [215.9, 279.4], Legal: [215.9, 355.6], A5: [148, 210], A3: [297, 420] }
+  let [pw, ph] = PAPER_MM[setup.size] || PAPER_MM.A4
+  if (setup.orient === 'landscape') [pw, ph] = [ph, pw]
+  function sect(cols, last = false) {
+    return `${last ? '<w:headerReference w:type="default" r:id="rId3"/><w:footerReference w:type="default" r:id="rId4"/>' : '<w:type w:val="continuous"/>'}<w:pgSz w:w="${tw(pw)}" w:h="${tw(ph)}"${setup.orient === 'landscape' ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${tw(setup.margins.t)}" w:right="${tw(setup.margins.r)}" w:bottom="${tw(setup.margins.b)}" w:left="${tw(setup.margins.l)}" w:header="720" w:footer="720" w:gutter="0"/>${cols > 1 ? `<w:cols w:num="${cols}" w:space="425"/>` : ''}`
+  }
   const body = await blocks(doc.body)
-  const hf = async (kind, src) => XML + `<w:${kind} xmlns:w="${W}" xmlns:r="${REL}">${(await blocks(new DOMParser().parseFromString(`<body>${src || '<p></p>'}</body>`, 'text/html').body)) || '<w:p/>'}</w:${kind}>`
+  // A watermark is a VML text shape in the header, as Word makes it (only when asked for: off by default).
+  const mark = watermark ? `<w:p><w:r><w:pict><v:shapetype id="_x0000_t136" coordsize="21600,21600" o:spt="136" adj="10800" path="m@7,l@8,m@5,21600l@6,21600e"><v:path textpathok="t" o:connecttype="custom"/><v:textpath on="t" fitshape="t"/></v:shapetype><v:shape id="PowerPlusWaterMarkObject1" o:spid="_x0000_s2049" type="#_x0000_t136" style="position:absolute;margin-left:0;margin-top:0;width:415pt;height:207pt;rotation:315;z-index:-251654144;mso-position-horizontal:center;mso-position-horizontal-relative:margin;mso-position-vertical:center;mso-position-vertical-relative:margin" fillcolor="silver" stroked="f"><v:fill opacity=".5"/><v:textpath style="font-family:&quot;Calibri&quot;;font-size:1pt" string="${esc(watermark)}"/></v:shape></w:pict></w:r></w:p>` : ''
+  const hf = async (kind, src) => XML + `<w:${kind} xmlns:w="${W}" xmlns:r="${REL}" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">${kind === 'hdr' ? mark : ''}${(await blocks(new DOMParser().parseFromString(`<body>${src || '<p></p>'}</body>`, 'text/html').body)) || '<w:p/>'}</w:${kind}>`
   const headings = [1, 2, 3, 4, 5, 6].map(n => `<w:style w:type="paragraph" w:styleId="Heading${n}"><w:name w:val="heading ${n}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="9"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="${n < 3 ? 360 : 240}" w:after="80"/><w:outlineLvl w:val="${n - 1}"/></w:pPr><w:rPr><w:b/><w:color w:val="1F3864"/><w:sz w:val="${[40, 32, 28, 26, 24, 22][n - 1]}"/></w:rPr></w:style>`).join('')
   const styles = XML + `<w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${headings}<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="720"/></w:pPr><w:rPr><w:i/><w:color w:val="555555"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0"/></w:pPr><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:sz w:val="20"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="40"/><w:ind w:left="720"/></w:pPr></w:style><w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style><w:style w:type="character" w:styleId="CommentReference"><w:name w:val="annotation reference"/><w:rPr><w:sz w:val="16"/></w:rPr></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:tblPr><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`
   const level = (n, fmt, text) => `<w:lvl w:ilvl="${n}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${text}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (n + 1)}" w:hanging="360"/></w:pPr></w:lvl>`
@@ -565,7 +583,7 @@ export async function writeDocx({ html, header = '', footer = '', title = 'Docum
     'word/settings.xml': XML + `<w:settings xmlns:w="${W}"><w:defaultTabStop w:val="720"/>${html.includes('data-change') ? '<w:trackRevisions/>' : ''}</w:settings>`,
     'word/header1.xml': await hf('hdr', header),
     'word/footer1.xml': await hf('ftr', footer),
-    'word/document.xml': XML + `<w:document xmlns:w="${W}" xmlns:r="${REL}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body || '<w:p/>'}<w:sectPr><w:headerReference w:type="default" r:id="rId3"/><w:footerReference w:type="default" r:id="rId4"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`
+    'word/document.xml': XML + `<w:document xmlns:w="${W}" xmlns:r="${REL}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body || '<w:p/>'}<w:sectPr>${sect(1, true)}</w:sectPr></w:body></w:document>`
   }
   if (commentsXml) files['word/comments.xml'] = commentsXml
   for (const m of media) files['word/media/' + m.name] = m.bytes

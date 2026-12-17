@@ -4,11 +4,13 @@
 // revisions and comments), PDF without watermark, Markdown, HTML and text; imports .docx, .md, .txt and .html.
 // Everything that reaches the page passes the sanitiser: no scripts, no event handlers, no remote content.
 import { writeDocx, readDocx } from './office-ooxml.js'
+import { store } from './office-home.js'
+import { Calc, display } from './office-book.js'
 
 const SAFE_TAGS = new Set(['P', 'DIV', 'SPAN', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'SUP', 'SUB', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'CODE', 'A', 'IMG', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'HR', 'MARK', 'INS', 'DEL', 'FIGURE', 'FIGCAPTION', 'SECTION', 'NAV', 'FONT', 'SMALL', 'CAPTION'])
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'TEMPLATE', 'SVG', 'MATH', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'NOSCRIPT', 'BASE', 'FRAME', 'FRAMESET', 'AUDIO', 'VIDEO', 'SOURCE', 'TITLE', 'HEAD'])
 const SAFE_CSS = ['color', 'background-color', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-decoration', 'text-align', 'line-height', 'margin-left', 'padding-left', 'width', 'height', 'vertical-align', 'text-indent']
-const CLASSES = new Set(['page-break', 'cmt', 'checklist', 'footnote-ref', 'footnotes', 'toc', 'resolved'])
+const CLASSES = new Set(['page-break', 'cmt', 'checklist', 'footnote-ref', 'footnotes', 'toc', 'resolved', 'field', 'merge', 'cite', 'bibliography', 'columns-2', 'columns-3'])
 
 /** "color: red; font-size:12pt" -> { color: 'red', 'font-size': '12pt' } (read from the attribute text, so it works
  * in inert documents and under the page's content security policy). */
@@ -66,8 +68,9 @@ export function sanitize(html) {
             name === 'src' ? /^(data:image\/(png|jpe?g|gif|webp);base64,|https:)/i.test(v.trim()) :
               name === 'style' || name === 'data-style' ? true :
                 name === 'class' ? true :
-                  ['alt', 'colspan', 'rowspan', 'width', 'height', 'title', 'id', 'color', 'face', 'start', 'data-comment', 'data-change', 'data-author', 'data-time', 'data-checked', 'data-note'].includes(name) ||
+                  ['alt', 'colspan', 'rowspan', 'width', 'height', 'title', 'id', 'color', 'face', 'start', 'data-comment', 'data-change', 'data-author', 'data-time', 'data-checked', 'data-note', 'data-field', 'data-source'].includes(name) ||
                   (name === 'contenteditable' && n.classList.contains('page-break'))
+        if (name === 'contenteditable' && (n.classList.contains('field') || n.classList.contains('merge') || n.classList.contains('cite'))) continue
         if (!keep) { n.removeAttribute(a.name); continue }
         if (name === 'style' || name === 'data-style') {
           n.removeAttribute(a.name)
@@ -124,6 +127,9 @@ export function toMarkdown(html) {
 
 const FONTS = ['Calibri', 'Arial', 'Georgia', 'Times New Roman', 'Garamond', 'Verdana', 'Courier New', 'Trebuchet MS', 'Segoe UI', 'Noto Sans', 'Noto Serif', 'Noto Sans Devanagari']
 const SIZES = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72]
+export const FIELD = f => `<span class="field" data-field="${f}" contenteditable="false">#</span>`
+export const PAPER = { A4: [210, 297], Letter: [215.9, 279.4], Legal: [215.9, 355.6], A5: [148, 210], A3: [297, 420] }
+export const MARGINS = { normal: [25.4, 25.4, 25.4, 25.4], narrow: [12.7, 12.7, 12.7, 12.7], moderate: [25.4, 19.05, 25.4, 19.05], wide: [25.4, 50.8, 25.4, 50.8] }
 const STYLES = [['p', 'Normal'], ['h1', 'Heading 1'], ['h2', 'Heading 2'], ['h3', 'Heading 3'], ['h4', 'Heading 4'], ['blockquote', 'Quote'], ['pre', 'Code']]
 
 export function docEditor(root, ctx, file, persist) {
@@ -139,8 +145,70 @@ export function docEditor(root, ctx, file, persist) {
   setHtml(page, data.html || '<p><br></p>')
   setHtml(header, data.header || '')
   setHtml(footer, data.footer || '')
-  const sheet = el('div', { className: 'doc-page' }, header, page, footer)
+  // ---------- page layout: real pages with size, orientation, margins, headers/footers and page numbers ----------
+  data.page = { size: 'A4', orient: 'portrait', margins: { t: 25.4, r: 25.4, b: 25.4, l: 25.4 }, ...data.page }
+  data.sources ||= []
+  const mm = v => (v * 96) / 25.4
+  const GAP = 24
+  const HF = mm(12.7) // header and footer distance from the paper edge
+  const geo = () => { let [w, h] = PAPER[data.page.size] || PAPER.A4; if (data.page.orient === 'landscape') [w, h] = [h, w]; const m = data.page.margins; return { W: mm(w), H: mm(h), t: mm(m.t), r: mm(m.r), b: mm(m.b), l: mm(m.l) } }
+  const layer = el('div', { className: 'doc-sheets', ariaHidden: 'true' })
+  const sheet = el('div', { className: 'doc-pages' }, layer, header, page, footer)
   const canvas = el('div', { className: 'doc-canvas' }, sheet)
+  let pageCount = 1
+  const fieldText = (f, n) => ({ page: String(n), pages: String(pageCount), date: new Date().toLocaleDateString(), title: file.name || '' })[f] ?? ''
+  const fillFields = (root, n) => { for (const f of root.querySelectorAll('.field[data-field]')) f.textContent = fieldText(f.dataset.field, n) }
+  /** Moves each block that would cross a page edge (or follows a page break) to the top of the next page. */
+  function paginate() {
+    const g = geo()
+    const content = g.H - g.t - g.b
+    const top0 = i => i * (g.H + GAP) + g.t
+    sheet.style.width = g.W + 'px'
+    Object.assign(page.style, { marginLeft: g.l + 'px', width: g.W - g.l - g.r + 'px', paddingTop: g.t + 'px', paddingBottom: g.b + 'px' })
+    const blocks = [...page.children]
+    for (const b of blocks) if (b.dataset.pg) { b.style.removeProperty('margin-top'); delete b.dataset.pg }
+    let p = 0
+    let force = false
+    const place = (b, target) => {
+      b.dataset.pg = '1'
+      const cur = parseFloat(getComputedStyle(b).marginTop) || 0
+      b.style.marginTop = cur + target - b.offsetTop + 'px'
+      const diff = target - b.offsetTop // margins collapse with the block above: correct once
+      if (Math.abs(diff) > 0.5) b.style.marginTop = parseFloat(b.style.marginTop) + diff + 'px'
+    }
+    for (const b of blocks) {
+      if (b.classList.contains('page-break')) { force = true; continue }
+      const top = b.offsetTop
+      while (top >= top0(p) + content) p++
+      if (force) { p++; place(b, top0(p)) } else if (top < top0(p) - 0.5) place(b, top0(p))
+      else if (top + b.offsetHeight > top0(p) + content + 0.5 && top > top0(p) + 2 && b.offsetHeight <= content) { p++; place(b, top0(p)) }
+      force = false
+      while (b.offsetTop + b.offsetHeight > top0(p) + content + 1) p++
+    }
+    pageCount = p + 1 + (force ? 1 : 0)
+    sheet.style.height = pageCount * (g.H + GAP) - GAP + 'px'
+    Object.assign(header.style, { left: g.l + 'px', top: HF + 'px', width: g.W - g.l - g.r + 'px', maxHeight: Math.max(20, g.t - HF - 4) + 'px' })
+    Object.assign(footer.style, { left: g.l + 'px', top: g.H - g.b + 6 + 'px', width: g.W - g.l - g.r + 'px' })
+    fillFields(header, 1)
+    fillFields(footer, 1)
+    layer.replaceChildren(...Array.from({ length: pageCount }, (_, i) => {
+      const n = el('div', { className: 'doc-sheet', style: `top:${i * (g.H + GAP)}px;height:${g.H}px` })
+      if (data.watermark) n.append(el('div', { className: 'doc-watermark', textContent: data.watermark }))
+      if (i) {
+        const h = el('div', { className: 'doc-hf', style: `left:${g.l}px;top:${HF}px;width:${g.W - g.l - g.r}px` })
+        h.innerHTML = header.innerHTML
+        const f = el('div', { className: 'doc-hf', style: `left:${g.l}px;top:${g.H - g.b + 6}px;width:${g.W - g.l - g.r}px` })
+        f.innerHTML = footer.innerHTML
+        fillFields(h, i + 1); fillFields(f, i + 1)
+        n.append(h, f)
+      }
+      return n
+    }))
+    drawStatus()
+  }
+  let paging = 0
+  const paginateSoon = () => { cancelAnimationFrame(paging); paging = requestAnimationFrame(paginate) }
+  new ResizeObserver(paginateSoon).observe(page)
   const outline = el('nav', { className: 'doc-outline', ariaLabel: 'Outline' })
   const sidePanel = el('aside', { className: 'doc-side', ariaLabel: 'Comments and changes' })
   const status = el('div', { className: 'doc-status', ariaLive: 'polite' })
@@ -163,7 +231,7 @@ export function docEditor(root, ctx, file, persist) {
     }, 500)
     drawOutline(); drawStatus(); drawSide()
   }
-  for (const n of [page, header, footer]) n.addEventListener('input', save)
+  for (const n of [page, header, footer]) n.addEventListener('input', () => { save(); paginateSoon() })
 
   // ---------- commands ----------
   // Tags (<b>, <font>) rather than style attributes: the page's CSP refuses style attributes made by editing.
@@ -426,8 +494,7 @@ export function docEditor(root, ctx, file, persist) {
   function drawStatus() {
     const text = page.innerText || ''
     const words = (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length
-    const pages = Math.max(1, Math.ceil(page.scrollHeight / 970) + page.querySelectorAll('.page-break').length)
-    status.textContent = `Page count: ${pages}   ${words} words   ${text.replace(/\s/g, '').length} characters   ${Math.max(1, Math.round(words / 230))} min read${suggesting ? '   Suggesting' : ''}`
+    status.textContent = `Page ${Math.min(pageCount, 1 + Math.floor(Math.max(0, (canvas.parentElement?.scrollTop || 0) / zoom) / (geo().H + GAP)))} of ${pageCount}   ${words} words   ${text.replace(/\s/g, '').length} characters   ${Math.max(1, Math.round(words / 230))} min read${suggesting ? '   Suggesting' : ''}`
   }
 
   // ---------- AI ----------
@@ -467,9 +534,9 @@ export function docEditor(root, ctx, file, persist) {
 
   // ---------- import / export ----------
   const download = (blob, name) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
-  const exportDocx = async () => download(await writeDocx({ html: sanitize(page.innerHTML), header: sanitize(header.innerHTML), footer: sanitize(footer.innerHTML), title: file.name, author, comments: data.comments }), (file.name || 'Document') + '.docx')
+  const exportDocx = async () => download(await writeDocx({ html: sanitize(page.innerHTML), header: sanitize(header.innerHTML), footer: sanitize(footer.innerHTML), title: file.name, author, comments: data.comments, page: data.page, watermark: data.watermark }), (file.name || 'Document') + '.docx')
   const exportPdf = () => printHtml(`${header.innerText.trim() ? `<div class="hf">${sanitize(header.innerHTML)}</div>` : ''}${sanitize(page.innerHTML)}${footer.innerText.trim() ? `<div class="hf">${sanitize(footer.innerHTML)}</div>` : ''}`, file.name,
-    '.hf{color:#666;font-size:9pt}.page-break{break-after:page}ul.checklist{list-style:none}del[data-change]{color:#b91c1c}ins[data-change]{color:#047857}')
+    `.hf{color:#666;font-size:9pt}.page-break{break-after:page}ul.checklist{list-style:none}del[data-change]{color:#b91c1c}ins[data-change]{color:#047857}.columns-2{columns:2;column-gap:24px}.columns-3{columns:3;column-gap:20px}@page{size:${(() => { let [w, h] = PAPER[data.page.size] || PAPER.A4; if (data.page.orient === 'landscape') [w, h] = [h, w]; return `${w}mm ${h}mm` })()};margin:${data.page.margins.t}mm ${data.page.margins.r}mm ${data.page.margins.b}mm ${data.page.margins.l}mm}`)
   const importer = el('input', { type: 'file', hidden: true, accept: '.docx,.md,.markdown,.txt,.html,.htm', ariaLabel: 'Open a document', onchange: async () => {
     const f = importer.files[0]
     importer.value = ''
@@ -526,6 +593,83 @@ export function docEditor(root, ctx, file, persist) {
   const group = (name, ...items) => el('div', { className: 'rb-group', role: 'group', ariaLabel: name }, el('div', { className: 'rb-items' }, ...items), el('div', { className: 'rb-name', textContent: name }))
   const select = (label, options, onchange) => el('select', { className: 'rb-select', ariaLabel: label, title: label, onchange: e => { onchange(e.target.value); e.target.selectedIndex = 0 } }, el('option', { value: '', textContent: label }), ...options.map(([v, t]) => el('option', { value: v, textContent: t })))
   const color = (label, cmd, initial) => { const i = el('input', { type: 'color', value: initial, ariaLabel: label }); i.onmousedown = remember; i.oninput = () => exec(cmd, i.value); return el('label', { className: 'rb color', title: label }, el('span', { textContent: cmd === 'foreColor' ? 'A' : '🖍', style: `border-bottom:3px solid ${initial}` }), i) }
+  // ---------- columns ----------
+  const columns = n => {
+    const blocks = blocksInSelection()
+    const wrap = blocks[0]?.closest?.('.columns-2, .columns-3')
+    if (wrap) { if (n === 1) wrap.replaceWith(...wrap.childNodes); else wrap.className = 'columns-' + n }
+    else if (n > 1) {
+      const targets = blocks.length > 1 || (blocks.length && getSelection().toString()) ? blocks : [...page.children]
+      if (!targets.length) return
+      const box = el('div', { className: 'columns-' + n })
+      targets[0].before(box)
+      box.append(...targets)
+    }
+    save(); paginate()
+  }
+  // ---------- citations ----------
+  const STYLE = {
+    apa: { cite: s2 => `(${surname(s2)}, ${s2.year || 'n.d.'})`, entry: s2 => `${s2.author || 'Unknown'}. (${s2.year || 'n.d.'}). <em>${s2.title}</em>.${s2.publisher ? ' ' + s2.publisher + '.' : ''}${s2.url ? ' ' + s2.url : ''}` },
+    mla: { cite: s2 => `(${surname(s2)})`, entry: s2 => `${s2.author || 'Unknown'}. <em>${s2.title}</em>.${s2.publisher ? ' ' + s2.publisher + ',' : ''} ${s2.year || 'n.d.'}.${s2.url ? ' ' + s2.url + '.' : ''}` },
+    chicago: { cite: s2 => `(${surname(s2)} ${s2.year || 'n.d.'})`, entry: s2 => `${s2.author || 'Unknown'}. ${s2.year || 'n.d.'}. <em>${s2.title}</em>.${s2.publisher ? ' ' + s2.publisher + '.' : ''}${s2.url ? ' ' + s2.url + '.' : ''}` }
+  }
+  const surname = s2 => String(s2.author || 'Unknown').split(/[,;]| and /)[0].trim().split(/\s+/).at(String(s2.author || '').includes(',') ? 0 : -1)
+  const styleOf = () => STYLE[data.citeStyle] || STYLE.apa
+  const escT = t => String(t ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c])
+  const sourceDialog = async (thenCite = false) => {
+    const fields = ['author', 'title', 'year', 'publisher', 'url']
+    const inputs = Object.fromEntries(fields.map(f => [f, el('input', { ariaLabel: 'Source ' + f, placeholder: { author: 'Surname, First (or Org)', title: 'Title', year: '2026', publisher: 'Publisher or website', url: 'https://' }[f] })]))
+    const d = el('dialog', { className: 'office-dialog' }, el('h3', { textContent: 'Add source' }), ...fields.map(f => el('label', { className: 'office-field' }, el('span', { textContent: f[0].toUpperCase() + f.slice(1) }), inputs[f])),
+      el('div', { className: 'row end' }, el('button', { type: 'button', className: 'btn', textContent: 'Cancel', onclick: () => d.close() }), el('button', { type: 'button', className: 'btn primary', textContent: 'Save source', onclick: () => {
+        if (!inputs.title.value.trim()) return say('A source needs a title.')
+        const src = { id: crypto.randomUUID().slice(0, 8), ...Object.fromEntries(fields.map(f => [f, inputs[f].value.trim().slice(0, 300)])) }
+        data.sources.push(src); save(); d.close(); if (thenCite === true) insertCitation(src)
+      } })))
+    d.onclose = () => d.remove()
+    document.body.append(d); d.showModal()
+  }
+  const insertCitation = src => { focusBack(); document.execCommand('insertHTML', false, live(`<span class="cite" data-source="${src.id}" contenteditable="false">${escT(styleOf().cite(src))}</span>`)); save() }
+  function bibliography() {
+    const used = new Set([...page.querySelectorAll('.cite[data-source]')].map(c => c.dataset.source))
+    const list = data.sources.filter(src => used.has(src.id) || !used.size).sort((a, b) => surname(a).localeCompare(surname(b)))
+    const html = `<section class="bibliography"><h2>${data.citeStyle === 'mla' ? 'Works Cited' : 'References'}</h2>${list.map(src => `<p style="margin-left:36px;text-indent:-36px">${styleOf().entry(Object.fromEntries(Object.entries(src).map(([k, v]) => [k, escT(v)])))}</p>`).join('')}</section>`
+    const old = page.querySelector('section.bibliography')
+    if (old) old.outerHTML = live(html); else page.insertAdjacentHTML('beforeend', live(html))
+    hydrate(page); save(); paginate()
+  }
+  function refreshCitations() { for (const c of page.querySelectorAll('.cite[data-source]')) { const src = data.sources.find(x => x.id === c.dataset.source); if (src) c.textContent = styleOf().cite(src) } if (page.querySelector('section.bibliography')) bibliography(); save() }
+  const manageSources = () => openMenu(ribbon, data.sources.length ? data.sources.map(src => ({ text: `Delete: ${src.author || ''} ${src.title}`.slice(0, 70), danger: true, run: () => { data.sources = data.sources.filter(x => x !== src); save() } })) : [{ label: 'No sources yet' }])
+  // ---------- mail merge ----------
+  const merge = { book: null, name: '', fields: [], rows: [], at: 0, preview: false }
+  async function chooseRecipients() {
+    const books = (await store.all()).filter(f => f.kind === 'sheet')
+    if (!books.length) return say('Make a workbook in Sheets with a header row (Name, Email…) first.')
+    openMenu(ribbon, books.map(f => ({ text: f.name, run: () => {
+      const calc = new Calc(f.data)
+      const sh = f.data.sheets[f.data.active || 0]
+      const b = calc.bounds(sh.name)
+      merge.book = f.data; merge.name = f.name
+      merge.fields = Array.from({ length: b.cols }, (_, c) => display(calc.value(sh.name, 0, c))).filter(Boolean)
+      merge.rows = Array.from({ length: Math.max(0, b.rows - 1) }, (_, r) => Object.fromEntries(merge.fields.map((h, c) => [h, display(calc.value(sh.name, r + 1, c), sh.cells[`${r + 1},${c}`]?.s)])))
+      merge.at = 0
+      say(`${merge.rows.length} recipient(s) from ${f.name}.`)
+      drawRibbon()
+    } })))
+  }
+  function showMerge() {
+    for (const m of page.querySelectorAll('.merge[data-field]')) m.textContent = merge.preview && merge.rows[merge.at] ? merge.rows[merge.at][m.dataset.field] ?? '' : `«${m.dataset.field}»`
+    if (merge.preview) say(`Record ${merge.at + 1} of ${merge.rows.length}`)
+  }
+  async function finishMerge() {
+    if (!merge.rows.length) return say('Select recipients first.')
+    const tpl = sanitize(page.innerHTML)
+    const docs = merge.rows.map(row => { const box = new DOMParser().parseFromString(`<body>${tpl}</body>`, 'text/html').body; for (const m of box.querySelectorAll('.merge[data-field]')) m.replaceWith(row[m.dataset.field] ?? ''); return box.innerHTML })
+    const out = { id: crypto.randomUUID(), kind: 'doc', name: `${file.name} – merged`, data: { html: docs.join('<div class="page-break" contenteditable="false"></div>'), header: data.header, footer: data.footer, comments: [], page: data.page, watermark: data.watermark, sources: data.sources }, created: Date.now() }
+    await store.put(out)
+    say(`Merged ${merge.rows.length} letter(s) into “${out.name}”.`)
+    ctx.go('#/business?open=' + out.id)
+  }
+
   const RIBBON = {
     File: () => [
       group('Open', btn('Open file', () => importer.click(), { title: 'Open .docx, .md, .txt or .html' }), importer),
@@ -553,9 +697,38 @@ export function docEditor(root, ctx, file, persist) {
       group('Text', btn('Footnote', footnote), btn('Date', () => insertHtml(new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }))), btn('Symbol', () => openMenu(ribbon, ['©', '®', '™', '€', '£', '₹', '¥', '°', '±', '×', '÷', '≈', '≠', '≤', '≥', '→', '←', '✓', '★', '•', '§', '¶', '—', '–', '…'].map(c => ({ text: c, run: () => insertHtml(c) })))), btn('Quote', () => exec('formatBlock', 'blockquote')), btn('Code block', () => exec('formatBlock', 'pre')))
     ],
     Layout: () => [
-      group('Page', btn('Narrow margins', () => { sheet.style.padding = '48px'; }), btn('Normal margins', () => { sheet.style.padding = '' }), btn('Wide margins', () => { sheet.style.padding = '96px 144px' })),
-      group('Header & footer', btn('Edit header', () => header.focus()), btn('Edit footer', () => footer.focus()), btn('Page numbers', () => { setHtml(footer, '<p style="text-align:center">Page numbers are added when printed</p>'); save() })),
-      group('Paragraph', select('Line spacing', [['1', '1.0'], ['1.15', '1.15'], ['1.5', '1.5'], ['2', '2.0']], v => v && lineSpacing(v)), btn('Space after', () => { for (const b of blocksInSelection()) b.style.marginLeft = b.style.marginLeft ? '' : '0'; save() }, { title: 'Toggle extra spacing' }))
+      group('Page setup', select('Size', Object.keys(PAPER).map(k => [k, k + (data.page.size === k ? ' ✓' : '')]), v => { data.page.size = v; save(); paginate(); drawRibbon() }),
+        select('Orientation', [['portrait', 'Portrait'], ['landscape', 'Landscape']], v => { data.page.orient = v; save(); paginate() }),
+        select('Margins', Object.keys(MARGINS).map(k => [k, k[0].toUpperCase() + k.slice(1)]).concat([['custom', 'Custom…']]), async v => {
+          let m = MARGINS[v]
+          if (v === 'custom') { const t = await ask({ title: 'Margins (mm): top, right, bottom, left', input: 'Margins', value: Object.values(data.page.margins).join(', '), ok: 'Apply' }); m = t?.split(',').map(Number); if (!m || m.length !== 4 || m.some(x => !(x >= 0 && x < 100))) return }
+          data.page.margins = { t: m[0], r: m[1], b: m[2], l: m[3] }; save(); paginate()
+        }),
+        select('Columns', [['1', 'One'], ['2', 'Two'], ['3', 'Three']], v => columns(+v)),
+        btn('Page break', pageBreak, { title: 'Page break (Ctrl+Enter)' })),
+      group('Header & footer', btn('Edit header', () => header.focus()), btn('Edit footer', () => footer.focus()),
+        btn('Page numbers', () => { setHtml(footer, `<p style="text-align:center">Page ${FIELD('page')} of ${FIELD('pages')}</p>`); save(); paginate() }, { title: 'Page X of Y in the footer' }),
+        btn('Insert field', () => openMenu(ribbon, [['page', 'Page number'], ['pages', 'Number of pages'], ['date', 'Date'], ['title', 'Document title']].map(([f, t]) => ({ text: t, run: () => { focusBack(); document.execCommand('insertHTML', false, live(FIELD(f))); save(); paginate() } })))),
+        btn('Remove header and footer', () => { header.innerHTML = ''; footer.innerHTML = ''; save(); paginate() })),
+      group('Background', btn(data.watermark ? 'Remove watermark' : 'Watermark…', async () => {
+        if (data.watermark) data.watermark = ''
+        else { const t = await ask({ title: 'Watermark', text: 'Off by default. Shown diagonally behind every page and saved in Word files.', input: 'Text', value: 'DRAFT', ok: 'Add watermark' }); if (!t) return; data.watermark = t.slice(0, 40) }
+        save(); paginate(); drawRibbon()
+      }, { title: 'Watermark (off by default)' })),
+      group('Paragraph', select('Line spacing', [['1', '1.0'], ['1.15', '1.15'], ['1.5', '1.5'], ['2', '2.0']], v => v && lineSpacing(v)))
+    ],
+    References: () => [
+      group('Table of contents', btn('Table of contents', toc, { title: 'Insert or update the table of contents' })),
+      group('Footnotes', btn('Footnote', footnote)),
+      group('Citations & bibliography', select('Style', [['apa', 'APA'], ['mla', 'MLA'], ['chicago', 'Chicago']], v => { data.citeStyle = v; refreshCitations(); say('Citation style: ' + v.toUpperCase()) }),
+        btn('Add source', sourceDialog), btn('Insert citation', () => { if (!data.sources.length) return sourceDialog(true); openMenu(ribbon, data.sources.map(src => ({ text: `${src.author || 'Unknown'} (${src.year || 'n.d.'}): ${src.title}`.slice(0, 80), run: () => insertCitation(src) }))) }),
+        btn('Bibliography', bibliography, { title: 'Insert or update the bibliography' }), btn('Manage sources', manageSources))
+    ],
+    Mailings: () => [
+      group('Start mail merge', btn(merge.book ? `Recipients: ${merge.name}` : 'Select recipients', chooseRecipients, { title: 'Use a Sheets workbook as the recipient list' })),
+      group('Write & insert fields', btn('Insert merge field', () => { if (!merge.fields.length) return say('Select recipients first.'); openMenu(ribbon, merge.fields.map(f => ({ text: f, run: () => { focusBack(); document.execCommand('insertHTML', false, live(`<span class="merge" data-field="${f.replace(/"/g, '')}" contenteditable="false">«${f.replace(/[<>&]/g, '')}»</span>`)); save() } }))) })),
+      group('Preview results', btn(merge.preview ? 'Stop preview' : 'Preview results', () => { merge.preview = !merge.preview; showMerge(); drawRibbon() }), btn('◀', () => { merge.at = Math.max(0, merge.at - 1); showMerge() }, { title: 'Previous record' }), btn('▶', () => { merge.at = Math.min(merge.rows.length - 1, merge.at + 1); showMerge() }, { title: 'Next record' })),
+      group('Finish', btn('Finish & merge', finishMerge, { title: 'Make one document with a page per recipient' }))
     ],
     Review: () => [
       group('Proofing', btn('Spelling', () => { page.spellcheck = !page.spellcheck; say(page.spellcheck ? 'Spell check is on.' : 'Spell check is off.') }), btn('Word count', () => say(status.textContent.split('   ').slice(1, 3).join(', ')))),
@@ -584,6 +757,7 @@ export function docEditor(root, ctx, file, persist) {
   root.append(el('div', { className: 'doc' }, ribbon, el('div', { className: 'doc-main' }, outline, el('div', { className: 'doc-scroll' }, canvas, imageBar), sidePanel), status))
   canvas.append(imageBar)
   drawRibbon(); drawOutline(); drawStatus(); drawSide()
+  requestAnimationFrame(() => { paginate(); const fit = (canvas.parentElement?.clientWidth - 24) / geo().W; if (fit < 1) setZoom(fit) })
   if (!data.comments.length) sidePanel.hidden = true
   page.focus()
   return { destroy: () => { clearTimeout(timer); document.removeEventListener('selectionchange', remember); data.html = sanitize(page.innerHTML); data.header = sanitize(header.innerHTML); data.footer = sanitize(footer.innerHTML); persist(file) } }
