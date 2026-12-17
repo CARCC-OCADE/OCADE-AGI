@@ -254,3 +254,12 @@ review and terminal tabs, Claude Code plan/todo/slash/rules) drove the MADEE fea
 - Hindi ships with the app (lang/hi.js); on-device translator downloads in the background instead of blocking.
 - Seven more glass themes. Console-error sweep test over every page.
 Not built in MADEE (browser limits): step debugger with breakpoints, LSP references, extension marketplace.
+- MADEE redesigned in the Cursor/Windsurf style (title bar with command center, icon activity bar, welcome page,
+  composer with mode/model pills, review bar, inline Ctrl+K bar, full screen by default on desktop).
+- Image Studio P9: groups, adjustment layers, transform handles, liquify, rulers/guides, channels, quick mask,
+  brush presets, patterns, Levels histogram, pinch zoom.
+- Office B5: charts/conditional formats/filters/notes/sparklines/protection in .xlsx, PivotTable, goal seek, data
+  tables; Docs real pages, page numbers, columns, watermark, mail merge, citations; Slides animations, master,
+  rehearsed timings, .pptx theme and placeholders.
+- Hindi covers MADEE, Image Studio and Office; "Label (shortcut)" reuses the label's translation.
+- Worker deployed at 91c8773c (release.txt matches). Cloud E2E run 50060890754 started at that SHA.
