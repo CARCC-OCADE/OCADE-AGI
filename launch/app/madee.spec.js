@@ -73,6 +73,10 @@ test('MADEE is an IDE: menus, explorer, real editor with tabs and split, preview
   await expect(page.locator('.mpanel')).toBeHidden()
   await page.keyboard.press('Control+j')
   await expect(page.locator('.mpanel')).toBeVisible()
+  await page.getByRole('button', { name: 'Full screen' }).click()
+  await expect(page.locator('.madee')).toHaveClass(/full/)
+  await page.getByRole('button', { name: 'Exit full screen' }).click()
+  await expect(page.locator('.madee')).not.toHaveClass(/full/)
 })
 
 test('MADEE command palette, quick open, find in files with replace, and problems', async ({ page }) => {

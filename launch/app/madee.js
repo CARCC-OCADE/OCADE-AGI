@@ -780,7 +780,7 @@ export async function codePage(root, ctx, query = '') {
       mentionMenu.hidden = false
     }
     const size = el('span', { className: 'mctx', title: 'Approximate size of the project context each agent reads' })
-    const drawSize = () => { size.textContent = `≈${Math.round(context().length / 4 / 1000)}k tokens` }
+    const drawSize = () => { size.textContent = `≈${(context().length / 4000).toFixed(1)}k tokens` }
     const sizeTimer = setInterval(() => (root.isConnected ? drawSize() : clearInterval(sizeTimer)), 3000)
     drawSize()
     chat.append(el('div', { className: 'mchat-head' }, threadPick, size, el('button', { type: 'button', className: 'icon-x', ariaLabel: 'Close AI panel', textContent: '×', onclick: () => { view.chatOpen = false; drawGroups() } })),
@@ -866,7 +866,7 @@ export async function codePage(root, ctx, query = '') {
     'Ctrl+S': ['Save', () => { save(); say('Saved on this device.') }], 'Ctrl+B': ['Toggle side bar', () => toggle('sideOpen')], 'Ctrl+J': ['Toggle panel', () => toggle('panelOpen')], 'Ctrl+`': ['Terminal', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel() }],
     'Ctrl+Shift+F': ['Find in files', () => showSide('search')], 'Ctrl+Shift+E': ['Explorer', () => showSide('explorer')], 'Ctrl+Shift+G': ['Source control', () => showSide('scm')], 'Ctrl+,': ['Settings', () => showSide('settings')],
     'Ctrl+\\': ['Split editor', () => { view.split = true; if (view.active[focused]) openFile(view.active[focused], 1) }], 'Ctrl+W': ['Close tab', () => view.active[focused] && closeTab(view.active[focused], focused)], 'F5': ['Run preview', () => { view.split = true; view.second = 'preview'; drawGroups(); preview() }],
-    'Alt+Shift+F': ['Format document', cmd('format')], 'Ctrl+Shift+O': ['Go to symbol', () => outline()], 'Ctrl+Alt+Z': ['Zen mode', () => zen()], 'Alt+Z': ['Word wrap', () => MENUS.View.find(m => m[0] === 'Word wrap')[2]()], 'Ctrl+Alt+N': ['New file', () => newFile()]
+    'Alt+Shift+F': ['Format document', cmd('format')], 'Ctrl+Shift+O': ['Go to symbol', () => outline()], 'Ctrl+Alt+Z': ['Zen mode', () => zen()], 'Ctrl+Alt+F': ['Full screen', () => fullScreen()], 'Alt+Z': ['Word wrap', () => MENUS.View.find(m => m[0] === 'Word wrap')[2]()], 'Ctrl+Alt+N': ['New file', () => newFile()]
   }
   const keyName = e => [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join('+')
   const onKey = e => {
@@ -880,7 +880,9 @@ export async function codePage(root, ctx, query = '') {
   document.addEventListener('keydown', onKey, true)
   const drawMenus = () => menubar.replaceChildren(...Object.entries(MENUS).map(([name, items]) => el('button', { type: 'button', className: 'mmenu', textContent: name, ariaHaspopup: 'menu', onclick: e => openMenu(e.currentTarget, items.map(i => i === '-' ? '-' : { text: i[0] + (i[1] ? '   ' + i[1] : ''), hint: i[1], run: i[2] })) })),
     el('span', { className: 'grow' }), projectPick,
+    el('button', { type: 'button', className: 'btn small', textContent: opts.full ? 'Exit full screen' : 'Full screen', title: 'Use the whole window (Ctrl+Alt+F)', onclick: () => fullScreen() }),
     el('div', { className: 'mmode', role: 'group', ariaLabel: 'Mode' }, ...[['simple', 'Simple'], ['pro', 'Pro']].map(([v, t]) => el('button', { type: 'button', className: 'btn small', textContent: t, ariaPressed: String(opts.mode === v), onclick: () => setMode(v) }))))
+  const fullScreen = () => { opts.full = !opts.full; saveSettings(opts); shell.classList.toggle('full', opts.full); drawMenus() }
   const setMode = m => { opts.mode = m; saveSettings(opts); drawMenus(); drawGroups(); if (m === 'simple') { view.split = true; view.second = 'preview'; preview() } }
   const pickList = (title, items) => {
     const input = el('input', { type: 'search', placeholder: title, ariaLabel: title })
@@ -941,6 +943,7 @@ export async function codePage(root, ctx, query = '') {
   status.branch.onclick = () => showSide('scm')
   status.problems.onclick = () => { view.panelOpen = true; view.panelTab = 'problems'; drawGroups(); drawPanel() }
   term.add({ label: 'MADEE shell' })
+  shell.classList.toggle('full', Boolean(opts.full))
   drawMenus(); drawProjects(); drawActivity(); drawSide(); drawPanel(); drawGroups()
   const first = Object.keys(project.files).find(f => f === 'index.html') || Object.keys(project.files)[0]
   if (first) openFile(first, 0)

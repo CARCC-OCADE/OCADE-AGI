@@ -24,7 +24,7 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
   const memory = []
   const connectors = []
   if (!signedOut) await page.addInitScript(([key, user]) => {
-    if (localStorage.getItem(key)) return
+    if (window !== window.top || localStorage.getItem(key)) return
     const exp = Math.floor(Date.now() / 1000) + 3600 * 24
     localStorage.setItem(key, JSON.stringify({ access_token: 'test-token', refresh_token: 'r', token_type: 'bearer', expires_in: 86400, expires_at: exp, user }))
     sessionStorage.setItem('ocade.setupAsked', '1')
