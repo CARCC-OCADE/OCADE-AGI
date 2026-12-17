@@ -231,3 +231,6 @@ Deployed 2026-12-17: migration `ocade_app_task_modes` applied (tasks.permission 
 cool-down, swarm_cost 4, 3-unit meter not callable by browsers); Edge Function `ocade-app` v22 (translate route,
 permission and scope rules, several own keys, PDF disarm, CAD and PC-fix guidance, swarm_disabled answers 429).
 Smoke: new routes 401 signed out, unknown 404.
+Deployed 2026-12-17: Edge Function `ocade-app` v23, refused (401/403) provider keys rest an hour. Cloud E2E blocker:
+one Gemini env key refused by Google (403) since 2026-12-16 21:00 UTC and the other at quota (429); needs a new key.
+Windows-on-ARM cursor glide check fails (cursor stays at x 0), as on earlier runs; cause not found.
