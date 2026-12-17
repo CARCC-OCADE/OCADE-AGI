@@ -19,7 +19,7 @@ const saveSettings = s => localStorage.setItem(SETTINGS_KEY, JSON.stringify(s))
 // The agents. Each is a role with its own instructions; Team runs them one after another on the same goal.
 export const AGENTS = {
   planner: 'You are the Planner. Read the project and the request, then reply with a short numbered plan: the files to create or change and what each change does. Do not write code.',
-  coder: 'You are the Coder. Make the change. For every file you create or change, reply with the COMPLETE new file in a fenced block whose info string is file:PATH, e.g. ```file:src/app.js. To delete a file, reply with an empty block ```delete:PATH```. Explain in one or two sentences what you changed. Never omit parts of a file with comments like "rest unchanged". The preview has no network: for 3D use `import * as THREE from \'three\'` and addons such as `three/addons/controls/OrbitControls.js`; they are provided offline. Use type="module" scripts for imports. To remember a lasting fact about this project, add a ```memory block with one short line.',
+  coder: 'You are the Coder. Make the change. For every file you create or change, reply with the COMPLETE new file in a fenced block whose info string is file:PATH, e.g. ```file:src/app.js. To delete a file, reply with an empty block ```delete:PATH```. Explain in one or two sentences what you changed. Never omit parts of a file with comments like "rest unchanged". The preview has no network: for 3D use `import * as THREE from \'three\'` and addons such as `three/addons/controls/OrbitControls.js`; they are provided offline. Use type="module" scripts for imports. To remember a lasting fact about this project, add a ```memory block with one short line. To run commands in the project terminal (ls, cat, grep, git, run FILE.js, npm run NAME), put one per line in a ```shell block; the person approves them.',
   reviewer: 'You are the Reviewer. Check the project for bugs, missing pieces, broken links between files, accessibility and security problems. If something must change, reply with the complete fixed files in ```file:PATH blocks; otherwise reply "Looks good" and one line of why.',
   ask: 'Answer the question about this project. Do not write file blocks.',
   inline: 'You rewrite the selected code as asked. Reply with ONLY the replacement code in one fenced block ```replace ... ```, nothing else.'
@@ -29,6 +29,7 @@ const SLASH = {
   '/explain': 'Explain how this project works, file by file, in plain words.',
   '/test': 'Add a small test page tests.html that checks the main behaviour and shows pass/fail.',
   '/review': 'Review the project for bugs, accessibility and security, and fix what matters.',
+  '/init': 'Write AGENTS.md for this project: what it is, how the files fit together, conventions, and how to run it.',
   '/plan': null, '/clear': null, '/commit': null
 }
 
@@ -229,6 +230,11 @@ export async function codePage(root, ctx, query = '') {
     panel.replaceChildren(el('div', { className: 'mpanel-tabs', role: 'tablist' },
       ...Object.entries(panelTabs).map(([k, [label]]) => el('button', { type: 'button', role: 'tab', ariaSelected: String(view.panelTab === k), textContent: label + (k === 'problems' ? ` (${problems.length})` : ''), onclick: () => { view.panelTab = k; drawPanel() } })),
       el('span', { className: 'grow' }),
+      view.panelTab === 'output' ? el('button', { type: 'button', className: 'btn small', textContent: 'Send errors to agent', onclick: () => {
+        const errs = [...output.node.querySelectorAll('.term-err')].map(n => n.textContent.trim()).slice(-20)
+        if (!errs.length) return say('No errors in the console.')
+        agent.attach('Console errors:\n' + errs.join('\n'), '@console errors'); agent.prompt.value ||= 'Fix these console errors.'; view.chatOpen = true; drawGroups(); agent.prompt.focus()
+      } }) : '',
       el('button', { type: 'button', className: 'icon-x', ariaLabel: 'Close panel', textContent: '×', onclick: () => { view.panelOpen = false; drawGroups() } })),
     panelTabs[view.panelTab][1])
     if (view.panelTab === 'terminal') term.focus()
@@ -437,8 +443,8 @@ export async function codePage(root, ctx, query = '') {
   // ---------- side bar ----------
   const collapsed = new Set()
   const ACT = { explorer: ['Explorer', 'Ctrl+Shift+E'], search: ['Search', 'Ctrl+Shift+F'], scm: ['Source control', 'Ctrl+Shift+G'], agents: ['Agents', ''], settings: ['Settings', 'Ctrl+,'] }
-  const drawActivity = () => activity.replaceChildren(...Object.entries(ACT).map(([k, [label, key]]) => el('button', { type: 'button', className: 'mact-btn', ariaPressed: String(view.sideView === k && view.sideOpen), title: label + (key ? ` (${key})` : ''), ariaLabel: label, textContent: { explorer: '▤', search: '⌕', scm: '⎇', agents: '✦', settings: '⚙' }[k], onclick: () => showSide(k) })))
-  const showSide = k => { if (view.sideView === k && view.sideOpen) view.sideOpen = false; else { view.sideView = k; view.sideOpen = true } drawActivity(); drawSide(); drawGroups() }
+  const drawActivity = () => activity.replaceChildren(...Object.entries(ACT).map(([k, [label, key]]) => el('button', { type: 'button', className: 'mact-btn', ariaPressed: String(view.sideView === k && view.sideOpen), title: label + (key ? ` (${key})` : ''), ariaLabel: label, textContent: { explorer: '▤', search: '⌕', scm: '⎇', agents: '✦', settings: '⚙' }[k], onclick: () => showSide(k, true) })))
+  const showSide = (k, toggle = false) => { if (toggle && view.sideView === k && view.sideOpen) view.sideOpen = false; else { view.sideView = k; view.sideOpen = true } drawActivity(); drawSide(); drawGroups() }
   let searchState = { q: '', replace: '', regex: false, caseSensitive: false, wholeWord: false }
   const runSearch = q => { searchState.q = q; view.sideView = 'search'; view.sideOpen = true; drawActivity(); drawSide(); drawGroups() }
   const drawSide = () => {
@@ -617,7 +623,19 @@ export async function codePage(root, ctx, query = '') {
   const checkpoints = []
   const checkpoint = label => { checkpoints.push({ label, files: structuredClone(project.files), at: Date.now() }); if (checkpoints.length > 50) checkpoints.shift(); return checkpoints.length - 1 }
   const pending = [] // [{ path, before, after, remove, run }]
-  const accept = items => { if (!items.length) return; for (const c of items) { c.remove ? core.removePath(project.files, c.path) : (project.files[c.path] = c.after); pending.splice(pending.indexOf(c), 1) } changed(); agent.drawPending(); if (!view.active[0] && items[0] && !items[0].remove) openFile(items[0].path, 0) }
+  const accept = items => {
+    if (!items.length) return
+    for (const c of items) { c.remove ? core.removePath(project.files, c.path) : (project.files[c.path] = c.after); pending.splice(pending.indexOf(c), 1) }
+    changed(); agent.drawPending()
+    if (!view.active[0] && items[0] && !items[0].remove) openFile(items[0].path, 0)
+    // Like Cursor's lint loop: problems introduced by the change are offered straight back to the agent.
+    const mine = problems.filter(p => items.some(c => c.path === p.path))
+    if (mine.length) agent.note(`${mine.length} problem(s) in the accepted files.`, { fix: true })
+  }
+  const runShell = async lines => {
+    view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel()
+    for (const line of lines) await term.run(line)
+  }
   const reject = items => { for (const c of items) pending.splice(pending.indexOf(c), 1); agent.drawPending() }
   const propose = (changes, run) => {
     const items = changes.map(c => ({ path: c.path, before: project.files[c.path] ?? '', after: c.remove ? '' : c.content, remove: Boolean(c.remove), run }))
@@ -630,7 +648,7 @@ export async function codePage(root, ctx, query = '') {
 
   // ---------- AI ----------
   const aiError = e => e.name === 'AbortError' ? 'Stopped.' : e.status === 429 ? 'The usage limit for this window is reached. Add your own key in Settings → API keys to keep going.' : e.status === 503 || /unavailable/.test(e.message) ? 'The AI provider is not answering right now. Try again, or add your own key in Settings → API keys.' : 'The agent could not answer: ' + e.message
-  const ai = async (text, signal) => (await api('chat', { messages: [{ role: 'user', text }], model: agent.model() || ctx.prefs().model }, signal)).text || ''
+  const ai = async (text, signal, search = false) => (await api('chat', { messages: [{ role: 'user', text }], model: agent.model() || ctx.prefs().model, ...(search ? { search: true } : {}) }, signal)).text || ''
   const rulesText = () => [project.rules || core.RULES, ...core.RULE_FILES.filter(f => project.files[f]).map(f => `From ${f}:\n${project.files[f].slice(0, 6000)}`)].join('\n\n')
   const context = extra => `Project "${project.name}" (branch ${project.branch}).\nRules:\n${rulesText()}\n${project.memories?.length ? 'Memories:\n- ' + project.memories.join('\n- ') + '\n' : ''}Files:\n` +
     Object.entries(project.files).filter(([p]) => !p.endsWith('.gitkeep')).map(([p, c]) => `--- ${p}\n${c.length > 40_000 ? c.slice(0, 40_000) + '\n[truncated]' : c}`).join('\n').slice(0, 180_000) +
@@ -657,8 +675,11 @@ export async function codePage(root, ctx, query = '') {
     const drawMessage = m => {
       const node = m.role === 'me' ? el('div', { className: 'me' }, el('p', { textContent: m.text }), m.checkpoint != null ? el('button', { type: 'button', className: 'link-btn', textContent: 'Restore checkpoint', title: 'Put the files back as they were before this request', onclick: async () => { if (m.files && await ask({ title: 'Restore checkpoint?', text: 'The files go back to how they were before this request. You can undo with the terminal command undo.', ok: 'Restore' })) { checkpoint('Before restore'); project.files = structuredClone(m.files); changed() } } }) : '')
         : m.role === 'fail' ? el('p', { className: 'fail', textContent: m.text })
-          : m.role === 'plan' ? el('details', {}, el('summary', { textContent: 'Plan' }), el('div', {}, ctx.markdown(m.text)))
-            : el('div', { className: 'agent' }, ctx.markdown(m.text))
+          : m.role === 'plan' ? el('details', { open: true }, el('summary', { textContent: 'Plan' }), el('div', {}, ctx.markdown(m.text)),
+            el('button', { type: 'button', className: 'btn small primary', textContent: 'Build this plan', onclick: () => { attach('Plan to follow:\n' + m.text, 'Plan'); mode.value = 'coder'; prompt.value = 'Build the plan.'; send() } }))
+            : m.role === 'note' ? el('p', { className: 'muted' }, m.text, ...(m.fix ? [' ', el('button', { type: 'button', className: 'btn small', textContent: 'Fix them', onclick: () => { prompt.value = '/fix'; send() } })] : []))
+              : el('div', { className: 'agent' }, ctx.markdown(m.text), ...(m.shell?.length ? [el('div', { className: 'row' }, el('code', { textContent: m.shell.join(' · ') }),
+                el('button', { type: 'button', className: 'btn small', textContent: 'Run commands', onclick: e => { e.currentTarget.disabled = true; runShell(m.shell) } }))] : []))
       log.append(node)
       log.scrollTop = log.scrollHeight
     }
@@ -681,7 +702,7 @@ export async function codePage(root, ctx, query = '') {
     const ask1 = async (r, role, request, plan = '') => {
       r.title = `${role === 'coder' ? 'Agent' : role[0].toUpperCase() + role.slice(1)}: ${request.slice(0, 40)}`
       drawRuns()
-      return ai(`${AGENTS[role]}\n\n${context(r.extra)}\n\n${plan ? 'Plan to follow:\n' + plan + '\n\n' : ''}Request: ${request}`, r.abort.signal)
+      return ai(`${AGENTS[role]}\n\n${context(r.extra)}\n\n${plan ? 'Plan to follow:\n' + plan + '\n\n' : ''}Request: ${request}`, r.abort.signal, r.search)
     }
     const remember = answer => { for (const m of answer.matchAll(/```memory\n([\s\S]*?)```/g)) { (project.memories ||= []).push(m[1].trim().slice(0, 300)); save() } }
     const send = async () => {
@@ -697,7 +718,7 @@ export async function codePage(root, ctx, query = '') {
       const files = structuredClone(project.files)
       checkpoint(request.slice(0, 60))
       say1('me', request, { checkpoint: checkpoints.length - 1, files })
-      const r = { title: request.slice(0, 40), status: 'working', abort: new AbortController(), extra: attachments.map(a => a.text).join('\n\n') }
+      const r = { title: request.slice(0, 40), status: 'working', abort: new AbortController(), extra: attachments.map(a => a.text).join('\n\n'), search: attachments.some(a => a.label === '@web') }
       attachments = []; drawChips()
       runs.push(r); drawRuns()
       const job = (async () => {
@@ -708,9 +729,11 @@ export async function codePage(root, ctx, query = '') {
             const answer = await ask1(r, 'coder', request, plan)
             remember(answer)
             let changes = core.edits(answer)
+            const shell = [...answer.matchAll(/```(?:shell|bash|sh)\n([\s\S]*?)```/g)].flatMap(m => m[1].split('\n').map(l => l.trim()).filter(Boolean)).slice(0, 20)
             const prose = answer.replace(/```[\s\S]*?```/g, '').trim().slice(0, 1200)
-            say1('agent', (prose || 'Done.') + (changes.length ? `\n\n**Proposed:** ${changes.map(c => c.path).join(', ')}` : ''))
+            say1('agent', (prose || 'Done.') + (changes.length ? `\n\n**Proposed:** ${changes.map(c => c.path).join(', ')}` : ''), shell.length ? { shell } : {})
             if (changes.length) propose(changes, r)
+            if (shell.length && opts.autoAccept) runShell(shell)
             if (role === 'team' && changes.length) {
               const review = await ask1(r, 'reviewer', request + '\n\n(The proposed changes are shown as the current files.)')
               changes = core.edits(review)
@@ -747,6 +770,7 @@ export async function codePage(root, ctx, query = '') {
       const opts1 = m[2] === '/' ? Object.keys(SLASH).filter(s => s.startsWith('/' + q)).map(s => [s, () => { prompt.value = prompt.value.slice(0, prompt.selectionStart - m[3].length - 1) + s + ' '; mentionMenu.hidden = true; prompt.focus() }])
         : [...Object.keys(project.files).filter(p => p.toLowerCase().includes(q) && !p.endsWith('.gitkeep')).slice(0, 8).map(p => [p, () => mention(p)]),
           ...[['selection', () => { const s = ed().selection(); if (s.text) attach(`Selected in ${ed().path} (line ${s.line}):\n${s.text}`, '@selection') }], ['problems', () => attach('Problems:\n' + problems.map(p => `${p.path}:${p.line} ${p.message}`).join('\n'), '@problems')],
+            ['web', () => attach('Search the web when it helps, and cite sources.', '@web')],
             ['terminal', () => attach('Terminal output:\n' + term.sessions.map(s => s.out.textContent.slice(-3000)).join('\n'), '@terminal')], ['console', () => attach('Console:\n' + output.node.textContent.slice(-3000), '@console')]].filter(([k]) => k.startsWith(q))]
       if (!opts1.length) { mentionMenu.hidden = true; return }
       mentionMenu.replaceChildren(...opts1.map(([label, pick], i) => el('li', { role: 'option', ariaSelected: String(i === 0), textContent: (m[2] === '@' ? '@' : '') + label, onmousedown: e => e.preventDefault(), onclick: () => {
@@ -755,14 +779,19 @@ export async function codePage(root, ctx, query = '') {
       } })))
       mentionMenu.hidden = false
     }
-    chat.append(el('div', { className: 'mchat-head' }, threadPick, el('button', { type: 'button', className: 'icon-x', ariaLabel: 'Close AI panel', textContent: '×', onclick: () => { view.chatOpen = false; drawGroups() } })),
+    const size = el('span', { className: 'mctx', title: 'Approximate size of the project context each agent reads' })
+    const drawSize = () => { size.textContent = `≈${Math.round(context().length / 4 / 1000)}k tokens` }
+    const sizeTimer = setInterval(() => (root.isConnected ? drawSize() : clearInterval(sizeTimer)), 3000)
+    drawSize()
+    chat.append(el('div', { className: 'mchat-head' }, threadPick, size, el('button', { type: 'button', className: 'icon-x', ariaLabel: 'Close AI panel', textContent: '×', onclick: () => { view.chatOpen = false; drawGroups() } })),
       log, runsList, pendingBox,
       el('div', { className: 'madee-ask' }, chips, mentionMenu, prompt,
         el('div', { className: 'row' }, mode, modelPick, el('label', { className: 'mbg', title: 'Keep working while the agent runs; several can run at once' }, background, ' Background'), el('span', { className: 'grow' }),
           el('button', { type: 'button', className: 'btn small', textContent: '@', title: 'Add context', ariaLabel: 'Add context', onclick: () => { prompt.value += (prompt.value && !/\s$/.test(prompt.value) ? ' ' : '') + '@'; prompt.focus(); prompt.oninput() } }),
           el('button', { type: 'button', className: 'btn primary', textContent: 'Send', onclick: send }))))
     drawLog(); drawPending()
-    return { prompt, attach, mention, drawPending, send, model: () => modelPick.value, setMode: v => { mode.value = v }, runs }
+    const note = (text, extra) => say1('note', text, extra)
+    return { prompt, attach, mention, drawPending, send, note, model: () => modelPick.value, setMode: v => { mode.value = v }, runs }
   }
 
   // Inline edit (Ctrl+K): rewrite the selection in place, shown as a diff first.
@@ -821,8 +850,8 @@ export async function codePage(root, ctx, query = '') {
     View: [['Command palette…', 'Ctrl+Shift+P', () => palette()], '-', ['Explorer', 'Ctrl+Shift+E', () => showSide('explorer')], ['Search', 'Ctrl+Shift+F', () => showSide('search')], ['Source control', 'Ctrl+Shift+G', () => showSide('scm')], ['Agents', '', () => showSide('agents')], '-',
       ['Toggle side bar', 'Ctrl+B', () => toggle('sideOpen')], ['Toggle panel', 'Ctrl+J', () => toggle('panelOpen')], ['Toggle AI panel', 'Ctrl+Alt+B', () => toggle('chatOpen')], ['Split editor', 'Ctrl+\\', () => { view.split = true; if (view.active[focused]) openFile(view.active[focused], 1) }], ['Toggle preview', '', () => { view.split = !view.split || view.second !== 'preview'; view.second = 'preview'; drawGroups(); preview() }], '-',
       ['Word wrap', 'Alt+Z', () => { opts.wrap = !opts.wrap; saveSettings(opts); editors.forEach(e => e.settings(opts)) }], ['Zoom in', 'Ctrl+=', () => { opts.fontSize = Math.min(28, opts.fontSize + 1); saveSettings(opts); editors.forEach(e => e.settings(opts)) }], ['Zoom out', 'Ctrl+-', () => { opts.fontSize = Math.max(10, opts.fontSize - 1); saveSettings(opts); editors.forEach(e => e.settings(opts)) }],
-      ['Fold all', '', cmd('foldAll')], ['Unfold all', '', cmd('unfoldAll')], '-', ['Simple mode', '', () => setMode('simple')], ['Pro mode', '', () => setMode('pro')]],
-    Go: [['Go to file…', 'Ctrl+P', () => quickOpen()], ['Go to line…', 'Ctrl+G', cmd('gotoLine')], ['Go to bracket', 'Ctrl+Shift+\\', cmd('matchingBracket')], ['Next problem', 'F8', () => { const p = problems[0]; if (p) openFile(p.path, 0, p.line) }]],
+      ['Fold all', '', cmd('foldAll')], ['Unfold all', '', cmd('unfoldAll')], '-', ['Zen mode', 'Ctrl+Alt+Z', () => zen()], ['Simple mode', '', () => setMode('simple')], ['Pro mode', '', () => setMode('pro')]],
+    Go: [['Go to file…', 'Ctrl+P', () => quickOpen()], ['Go to symbol in file…', 'Ctrl+Shift+O', () => outline()], ['Go to line…', 'Ctrl+G', cmd('gotoLine')], ['Go to bracket', 'Ctrl+Shift+\\', cmd('matchingBracket')], ['Next problem', 'F8', () => { const p = problems[0]; if (p) openFile(p.path, 0, p.line) }]],
     Run: [['Run preview', 'F5', () => { view.split = true; view.second = 'preview'; drawGroups(); preview() }], ['Run active file', 'Ctrl+F5', () => view.active[focused] && runFile(view.active[focused], t => term.write(t, 'err'))], ['Open preview in new tab', '', popOut], ['Inspect element', '', () => previewBar.children[2].click()]],
     Terminal: [['New terminal', 'Ctrl+Shift+`', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel(); term.add({ label: 'MADEE shell' }) }],
       ...profiles().filter(p => p.device).map(p => [`${p.label} on ${p.device.name}`, '', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel(); term.add(p) }]),
@@ -837,7 +866,7 @@ export async function codePage(root, ctx, query = '') {
     'Ctrl+S': ['Save', () => { save(); say('Saved on this device.') }], 'Ctrl+B': ['Toggle side bar', () => toggle('sideOpen')], 'Ctrl+J': ['Toggle panel', () => toggle('panelOpen')], 'Ctrl+`': ['Terminal', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel() }],
     'Ctrl+Shift+F': ['Find in files', () => showSide('search')], 'Ctrl+Shift+E': ['Explorer', () => showSide('explorer')], 'Ctrl+Shift+G': ['Source control', () => showSide('scm')], 'Ctrl+,': ['Settings', () => showSide('settings')],
     'Ctrl+\\': ['Split editor', () => { view.split = true; if (view.active[focused]) openFile(view.active[focused], 1) }], 'Ctrl+W': ['Close tab', () => view.active[focused] && closeTab(view.active[focused], focused)], 'F5': ['Run preview', () => { view.split = true; view.second = 'preview'; drawGroups(); preview() }],
-    'Alt+Shift+F': ['Format document', cmd('format')], 'Alt+Z': ['Word wrap', () => MENUS.View.find(m => m[0] === 'Word wrap')[2]()], 'Ctrl+Alt+N': ['New file', () => newFile()]
+    'Alt+Shift+F': ['Format document', cmd('format')], 'Ctrl+Shift+O': ['Go to symbol', () => outline()], 'Ctrl+Alt+Z': ['Zen mode', () => zen()], 'Alt+Z': ['Word wrap', () => MENUS.View.find(m => m[0] === 'Word wrap')[2]()], 'Ctrl+Alt+N': ['New file', () => newFile()]
   }
   const keyName = e => [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join('+')
   const onKey = e => {
@@ -874,6 +903,19 @@ export async function codePage(root, ctx, query = '') {
     d.onclose = () => d.remove()
     document.body.append(d); d.showModal(); draw(); input.focus()
   }
+  // Symbols by pattern per language (functions, classes, CSS selectors, element ids, Markdown headings).
+  const outline = () => {
+    const path = view.active[focused]
+    if (!path) return say('Open a file first.')
+    const res = { js: /^\s*(?:export\s+)?(?:async\s+)?(?:function\*?\s+([\w$]+)|class\s+([\w$]+)|(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>)/,
+      css: /^\s*([^{}@\n][^{}\n]*?)\s*\{/, html: /\bid=["']([^"']+)["']/, md: /^#{1,6}\s+(.+)/, py: /^\s*(?:def|class)\s+(\w+)/ }
+    const ext = path.split('.').pop()
+    const re = res[{ mjs: 'js', ts: 'js', jsx: 'js', tsx: 'js', htm: 'html', markdown: 'md' }[ext] || ext]
+    if (!re) return say('No symbols for this file type.')
+    const items = project.files[path].split('\n').flatMap((line, i) => { const m = re.exec(line); const name = m && m.slice(1).find(Boolean); return name ? [{ label: name.trim().slice(0, 80), hint: 'line ' + (i + 1), run: () => editors[focused].goto(i + 1) }] : [] })
+    pickList('Go to symbol', items)
+  }
+  const zen = () => { const on = view.sideOpen || view.panelOpen || view.chatOpen; view.sideOpen = view.panelOpen = view.chatOpen = !on; drawGroups(); if (!on) drawPanel() }
   const quickOpen = () => pickList('Go to file', Object.keys(project.files).filter(p => !p.endsWith('.gitkeep')).map(p => ({ label: p, run: () => openFile(p) })))
   const palette = () => pickList('Type a command', Object.entries(MENUS).flatMap(([m, items]) => items.filter(i => i !== '-').map(i => ({ label: `${m}: ${i[0]}`, hint: i[1], run: i[2] }))))
 

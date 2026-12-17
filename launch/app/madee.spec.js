@@ -310,3 +310,47 @@ test('MADEE settings, format document, REPL, device sizes, background agents run
   await page.locator('.mfield', { hasText: 'Font size' }).locator('input').press('Enter')
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ocade.madee.settings')).fontSize)).toBe(18)
 })
+
+test('MADEE gap features: plan then build, agent shell commands, lint loop, @web, symbols, send console errors', async ({ page }) => {
+  const backend = await mockBackend(page)
+  const bodies = []
+  await page.route('**/functions/v1/ocade-app/chat', route => {
+    const body = JSON.parse(route.request().postData())
+    bodies.push(body)
+    const text = body.messages[0].text
+    if (text.startsWith('You are the Planner')) return route.fulfill({ json: { text: '1. Create util.js with add()' } })
+    if (text.startsWith('You are the Coder')) return route.fulfill({ json: { text: 'Done.\n\n```file:util.js\nexport function add(a, b) { return a + b\n```\n\n```shell\nls\ncat util.js\n```' } })
+    return route.fulfill({ json: { text: 'ok' } })
+  })
+  void backend
+  await page.goto('/app#/code')
+  await expect(page.locator('.madee .cm-editor').first()).toBeVisible()
+  await expect(page.locator('.mctx')).toContainText('k tokens')
+  const ask = page.getByLabel('Ask the coding agent')
+  await page.getByLabel('Agent mode').selectOption('planner')
+  await ask.fill('Add a util @w')
+  await page.getByRole('option', { name: '@web' }).click()
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('.madee-log details')).toContainText('Create util.js')
+  expect(bodies[0].search).toBe(true)
+  await page.getByRole('button', { name: 'Build this plan' }).click()
+  await expect(page.locator('.mpending')).toContainText('New util.js')
+  expect(bodies[1].messages[0].text).toContain('Plan to follow:')
+  await page.getByRole('button', { name: 'Accept util.js' }).click()
+  // The accepted file has a syntax error: the agent offers to fix it.
+  await expect(page.getByRole('button', { name: 'Fix them' })).toBeVisible()
+  await page.getByRole('button', { name: 'Run commands' }).click()
+  await expect(page.locator('.madee-term').first()).toContainText('export function add')
+  // Go to symbol.
+  await page.keyboard.press('Control+Shift+E')
+  await page.getByRole('navigation', { name: 'Files' }).getByRole('button', { name: 'util.js' }).click()
+  await page.keyboard.press('Control+Shift+O')
+  await expect(page.getByRole('option', { name: /add/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  // Console errors go to the agent in one click.
+  await page.getByLabel('Terminal command').fill('js nope(')
+  await page.getByLabel('Terminal command').press('Enter')
+  await expect(page.locator('.mconsole .term-err')).toBeVisible()
+  await page.getByRole('button', { name: 'Send errors to agent' }).click()
+  await expect(page.locator('.mchips')).toContainText('@console errors')
+})

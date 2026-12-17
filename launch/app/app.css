@@ -814,7 +814,7 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 .mpicked { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px; font-size: .8rem; border-top: 1px solid var(--line); }
 .mpicked code { flex: 1 1 100%; overflow-wrap: anywhere; }
 .mchat { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto; min-height: 0; padding: 8px; gap: 6px; background: var(--surface); }
-.mchat-head { display: flex; gap: 6px; align-items: center; } .mchat-head select { flex: 1; }
+.mchat-head { display: flex; gap: 6px; align-items: center; } .mchat-head select { flex: 1; } .mctx { font: .72rem var(--mono); color: var(--muted); white-space: nowrap; }
 .icon-x { appearance: none; border: 0; background: none; font-size: 1.1rem; color: var(--muted); cursor: var(--hand, pointer); padding: 0 6px; }
 .madee-log { overflow-y: auto; font-size: .88rem; min-height: 60px; }
 .madee-log .me { background: var(--active); border-radius: 10px; padding: 6px 10px; margin: 10px 0 4px; } .madee-log .me p { margin: 0; font-weight: 600; }
