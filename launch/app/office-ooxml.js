@@ -1,0 +1,605 @@
+// Office Open XML on the device: .xlsx, .docx and .pptx written from OCADE's own models and read back, with no
+// library. Files are ZIPs (docs.js zip()); reading inflates with the browser's DecompressionStream.
+import { zip } from './docs.js'
+import { key, unkey, newSheet, literal } from './office-book.js'
+import { addr, parseAddr, parseRange, colName, isErr } from './office-formula.js'
+
+export const esc = s => String(s ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+const PKG = 'http://schemas.openxmlformats.org/package/2006/relationships'
+const rels = list => XML + `<Relationships xmlns="${PKG}">` + list.map(([id, type, target, mode]) => `<Relationship Id="${id}" Type="${type.startsWith('http') ? type : REL + '/' + type}" Target="${esc(target)}"${mode ? ` TargetMode="${mode}"` : ''}/>`).join('') + '</Relationships>'
+
+/** Reads every entry of a ZIP: Map(name -> Uint8Array). Caps what unpacks. */
+export async function unzip(buffer, want = () => true) {
+  const view = new DataView(buffer)
+  let end = -1
+  for (let i = buffer.byteLength - 22; i >= Math.max(0, buffer.byteLength - 65_557); i--) if (view.getUint32(i, true) === 0x06054b50) { end = i; break }
+  if (end < 0) throw new Error('not a zip file')
+  const count = view.getUint16(end + 10, true)
+  let at = view.getUint32(end + 16, true)
+  const out = new Map()
+  let total = 0
+  for (let n = 0; n < count && at + 46 <= buffer.byteLength; n++) {
+    if (view.getUint32(at, true) !== 0x02014b50) break
+    const method = view.getUint16(at + 10, true)
+    const packed = view.getUint32(at + 20, true)
+    const size = view.getUint32(at + 24, true)
+    const nameLen = view.getUint16(at + 28, true)
+    const extra = view.getUint16(at + 30, true)
+    const note = view.getUint16(at + 32, true)
+    const local = view.getUint32(at + 42, true)
+    const name = new TextDecoder().decode(new Uint8Array(buffer, at + 46, nameLen))
+    at += 46 + nameLen + extra + note
+    if (!want(name) || name.endsWith('/')) continue
+    total += size
+    if (total > 120 * 2 ** 20) throw new Error('too large when unpacked')
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
+    const data = new Uint8Array(buffer, start, packed)
+    if (method === 0) out.set(name, data.slice())
+    else if (method === 8) out.set(name, new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()))
+  }
+  return out
+}
+const text = bytes => new TextDecoder().decode(bytes)
+const xmlDoc = s => new DOMParser().parseFromString(s, 'application/xml')
+const byTag = (node, tag) => [...node.getElementsByTagName(tag)]
+const attr = (node, name) => node.getAttribute(name) ?? node.getAttributeNS?.(REL, name.split(':').pop())
+
+// ================= XLSX =================
+const NUMFMT = { number: [4, null], currency: [164, '"$"#,##0.00'], accounting: [44, null], percent: [10, null], date: [14, null], longdate: [165, 'd mmmm yyyy'], time: [20, null], datetime: [22, null], scientific: [11, null], fraction: [12, null], text: [49, null] }
+const argb = c => { const m = /^#?([0-9a-f]{6})$/i.exec(c || ''); return m ? 'FF' + m[1].toUpperCase() : null }
+
+/** A workbook (office-book.js) as an .xlsx Blob: values, formulas with cached results, styles, widths, merges, freeze panes. */
+export function writeXlsx(book, calc) {
+  const fonts = ['<font><sz val="11"/><name val="Calibri"/></font>']
+  const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>']
+  const borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>']
+  const numFmts = new Map()
+  const xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>']
+  const xfIndex = new Map([['{}', 0]])
+  const styleId = s => {
+    if (!s) return 0
+    const sig = JSON.stringify(s)
+    if (xfIndex.has(sig)) return xfIndex.get(sig)
+    const font = `<font>${s.b ? '<b/>' : ''}${s.i ? '<i/>' : ''}${s.st ? '<strike/>' : ''}${s.u ? '<u/>' : ''}<sz val="${s.size || 11}"/>${argb(s.color) ? `<color rgb="${argb(s.color)}"/>` : ''}<name val="${esc(s.font || 'Calibri')}"/></font>`
+    let fontId = fonts.indexOf(font)
+    if (fontId < 0) { fonts.push(font); fontId = fonts.length - 1 }
+    let fillId = 0
+    if (argb(s.fill)) { const f = `<fill><patternFill patternType="solid"><fgColor rgb="${argb(s.fill)}"/><bgColor indexed="64"/></patternFill></fill>`; fillId = fills.indexOf(f); if (fillId < 0) { fills.push(f); fillId = fills.length - 1 } }
+    let borderId = 0
+    if (s.border) { const side = t => `<${t} style="thin"><color rgb="FF000000"/></${t}>`; const b = `<border>${side('left')}${side('right')}${side('top')}${side('bottom')}<diagonal/></border>`; borderId = borders.indexOf(b); if (borderId < 0) { borders.push(b); borderId = borders.length - 1 } }
+    let [fmtId, code] = NUMFMT[s.fmt] || [0, null]
+    if (s.fmt === 'currency') code = `"${s.cur || '$'}"#,##0${s.dec === 0 ? '' : '.' + '0'.repeat(s.dec ?? 2)}`
+    if (s.fmt === 'number' && s.dec != null && s.dec !== 2) { code = '#,##0' + (s.dec ? '.' + '0'.repeat(s.dec) : ''); fmtId = 0 }
+    if (code) { if (!numFmts.has(code)) numFmts.set(code, 164 + numFmts.size + 2); fmtId = numFmts.get(code) }
+    const align = s.align || s.valign || s.wrap ? `<alignment${s.align ? ` horizontal="${s.align}"` : ''}${s.valign ? ` vertical="${s.valign === 'middle' ? 'center' : s.valign}"` : ''}${s.wrap ? ' wrapText="1"' : ''}/>` : ''
+    xfs.push(`<xf numFmtId="${fmtId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0"${fmtId ? ' applyNumberFormat="1"' : ''}${fontId ? ' applyFont="1"' : ''}${fillId ? ' applyFill="1"' : ''}${borderId ? ' applyBorder="1"' : ''}${align ? ' applyAlignment="1">' + align + '</xf>' : '/>'}`)
+    xfIndex.set(sig, xfs.length - 1)
+    return xfs.length - 1
+  }
+  const strings = []
+  const stringIndex = new Map()
+  const sst = s => { if (!stringIndex.has(s)) { stringIndex.set(s, strings.length); strings.push(s) } return stringIndex.get(s) }
+  const sheetXml = book.sheets.map(sheet => {
+    const rows = new Map()
+    for (const k in sheet.cells) { const { r, c } = unkey(k); if (!rows.has(r)) rows.set(r, []); rows.get(r).push(c) }
+    const body = [...rows.keys()].sort((a, b) => a - b).map(r => {
+      const cs = rows.get(r).sort((a, b) => a - b).map(c => {
+        const cell = sheet.cells[key(r, c)]
+        const ref = addr(r, c)
+        const s = styleId(cell.s)
+        const sAttr = s ? ` s="${s}"` : ''
+        const raw = cell.v
+        if (typeof raw === 'string' && raw[0] === '=' && raw.length > 1) {
+          const v = calc.value(sheet.name, r, c)
+          const f = `<f>${esc(raw.slice(1))}</f>`
+          if (typeof v === 'number') return `<c r="${ref}"${sAttr}>${f}<v>${v}</v></c>`
+          if (typeof v === 'boolean') return `<c r="${ref}"${sAttr} t="b">${f}<v>${+v}</v></c>`
+          if (isErr(v)) return `<c r="${ref}"${sAttr} t="e">${f}<v>${esc(v.error === '#CIRCULAR!' ? '#VALUE!' : v.error)}</v></c>`
+          return `<c r="${ref}"${sAttr} t="str">${f}<v>${esc(v ?? '')}</v></c>`
+        }
+        const v = cell.s?.fmt === 'text' ? raw : literal(raw)
+        if (v == null || v === '') return s ? `<c r="${ref}"${sAttr}/>` : ''
+        if (typeof v === 'number') return `<c r="${ref}"${sAttr}><v>${v}</v></c>`
+        if (typeof v === 'boolean') return `<c r="${ref}"${sAttr} t="b"><v>${+v}</v></c>`
+        return `<c r="${ref}"${sAttr} t="s"><v>${sst(String(v))}</v></c>`
+      }).join('')
+      const h = sheet.rows[r]
+      return `<row r="${r + 1}"${h ? ` ht="${(h * 0.75).toFixed(2)}" customHeight="1"` : ''}>${cs}</row>`
+    }).join('')
+    const cols = Object.keys(sheet.cols).map(Number).sort((a, b) => a - b).map(c => `<col min="${c + 1}" max="${c + 1}" width="${(sheet.cols[c] / 7).toFixed(2)}" customWidth="1"/>`).join('')
+    const f = sheet.freeze || {}
+    const pane = f.r || f.c ? `<pane${f.c ? ` xSplit="${f.c}"` : ''}${f.r ? ` ySplit="${f.r}"` : ''} topLeftCell="${addr(f.r || 0, f.c || 0)}" activePane="${f.r && f.c ? 'bottomRight' : f.r ? 'bottomLeft' : 'topRight'}" state="frozen"/>` : ''
+    const merges = sheet.merges.length ? `<mergeCells count="${sheet.merges.length}">${sheet.merges.map(m => `<mergeCell ref="${addr(m.r1, m.c1)}:${addr(m.r2, m.c2)}"/>`).join('')}</mergeCells>` : ''
+    const validations = sheet.valid.length ? `<dataValidations count="${sheet.valid.length}">${sheet.valid.map(v => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${esc(v.range)}"><formula1>"${esc(v.list.join(','))}"</formula1></dataValidation>`).join('')}</dataValidations>` : ''
+    return XML + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"><sheetViews><sheetView workbookViewId="0"${sheet.gridlines === false ? ' showGridLines="0"' : ''}>${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols ? `<cols>${cols}</cols>` : ''}<sheetData>${body}</sheetData>${merges}${validations}</worksheet>`
+  })
+  const fmts = numFmts.size ? `<numFmts count="${numFmts.size}">${[...numFmts].map(([code, id]) => `<numFmt numFmtId="${id}" formatCode="${esc(code)}"/>`).join('')}</numFmts>` : ''
+  const styles = XML + `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${fmts}<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
+  const files = {
+    '[Content_Types].xml': XML + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>' +
+      book.sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>',
+    '_rels/.rels': rels([['rId1', 'officeDocument', 'xl/workbook.xml'], ['rId2', PKG + '/metadata/core-properties', 'docProps/core.xml']]),
+    'docProps/core.xml': XML + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${esc(book.name)}</dc:title><dc:creator>OCADE</dc:creator></cp:coreProperties>`,
+    'xl/workbook.xml': XML + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"><bookViews><workbookView activeTab="${Math.min(book.active || 0, book.sheets.length - 1)}"/></bookViews><sheets>${book.sheets.map((s, i) => `<sheet name="${esc(s.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`,
+    'xl/_rels/workbook.xml.rels': rels([...book.sheets.map((_, i) => [`rId${i + 1}`, 'worksheet', `worksheets/sheet${i + 1}.xml`]), [`rId${book.sheets.length + 1}`, 'styles', 'styles.xml'], [`rId${book.sheets.length + 2}`, 'sharedStrings', 'sharedStrings.xml']]),
+    'xl/styles.xml': styles
+  }
+  sheetXml.forEach((x, i) => (files[`xl/worksheets/sheet${i + 1}.xml`] = x))
+  files['xl/sharedStrings.xml'] = XML + `<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${strings.length}" uniqueCount="${strings.length}">${strings.map(s => `<si><t xml:space="preserve">${esc(s)}</t></si>`).join('')}</sst>`
+  return new Blob([zip(files)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+}
+
+/** An .xlsx file to a workbook: values, formulas, number formats, bold/italic/colours, widths, merges, freeze panes. */
+export async function readXlsx(buffer, name = 'Book') {
+  const files = await unzip(buffer, n => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|styles\.xml|worksheets\/sheet\d+\.xml)$/.test(n))
+  if (!files.has('xl/workbook.xml')) throw new Error('not an Excel workbook')
+  const wb = xmlDoc(text(files.get('xl/workbook.xml')))
+  const relDoc = files.has('xl/_rels/workbook.xml.rels') ? xmlDoc(text(files.get('xl/_rels/workbook.xml.rels'))) : null
+  const targets = new Map(relDoc ? byTag(relDoc, 'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target').replace(/^\/?xl\//, '')]) : [])
+  const shared = files.has('xl/sharedStrings.xml') ? byTag(xmlDoc(text(files.get('xl/sharedStrings.xml'))), 'si').map(si => byTag(si, 't').map(t => t.textContent).join('')) : []
+  let xfs = []
+  if (files.has('xl/styles.xml')) {
+    const st = xmlDoc(text(files.get('xl/styles.xml')))
+    const fonts = byTag(st.getElementsByTagName('fonts')[0] || st, 'font').map(f => ({ b: f.getElementsByTagName('b').length > 0, i: f.getElementsByTagName('i').length > 0, color: f.getElementsByTagName('color')[0]?.getAttribute('rgb') }))
+    const fills = byTag(st.getElementsByTagName('fills')[0] || st, 'fill').map(f => f.getElementsByTagName('fgColor')[0]?.getAttribute('rgb'))
+    const codes = new Map(byTag(st, 'numFmt').map(n => [+n.getAttribute('numFmtId'), n.getAttribute('formatCode')]))
+    const cellXfs = st.getElementsByTagName('cellXfs')[0]
+    xfs = cellXfs ? byTag(cellXfs, 'xf').map(x => {
+      const s = {}
+      const font = fonts[+x.getAttribute('fontId')] || {}
+      if (font.b) s.b = true
+      if (font.i) s.i = true
+      if (font.color && font.color.length === 8 && font.color !== 'FF000000') s.color = '#' + font.color.slice(2).toLowerCase()
+      const fill = fills[+x.getAttribute('fillId')]
+      if (fill && fill.length === 8) s.fill = '#' + fill.slice(2).toLowerCase()
+      const id = +x.getAttribute('numFmtId')
+      const code = codes.get(id) || ''
+      if ((id >= 14 && id <= 17) || /^[dmy\-/. ]+$/i.test(code)) s.fmt = 'date'
+      else if (id === 22) s.fmt = 'datetime'
+      else if (id >= 18 && id <= 21) s.fmt = 'time'
+      else if (id === 9 || id === 10 || /%/.test(code)) s.fmt = 'percent'
+      else if (/[$₹€£]/.test(code) || id === 7 || id === 8 || id === 44) { s.fmt = 'currency'; s.cur = (/[$₹€£]/.exec(code) || ['$'])[0] }
+      else if (id === 3 || id === 4 || /#,##0/.test(code)) s.fmt = 'number'
+      else if (id === 49) s.fmt = 'text'
+      const al = x.getElementsByTagName('alignment')[0]
+      if (al?.getAttribute('horizontal')) s.align = al.getAttribute('horizontal')
+      if (al?.getAttribute('wrapText') === '1') s.wrap = true
+      return Object.keys(s).length ? s : null
+    }) : []
+  }
+  const book = { kind: 'sheet', name, sheets: [], active: 0 }
+  for (const sh of byTag(wb, 'sheet')) {
+    const rid = sh.getAttribute('r:id') || [...sh.attributes].find(a => a.localName === 'id')?.value
+    const path = 'xl/' + (targets.get(rid) || `worksheets/sheet${book.sheets.length + 1}.xml`)
+    const sheet = newSheet(sh.getAttribute('name') || 'Sheet' + (book.sheets.length + 1))
+    book.sheets.push(sheet)
+    if (!files.has(path)) continue
+    const doc = xmlDoc(text(files.get(path)))
+    for (const c of byTag(doc, 'c')) {
+      const p = parseAddr(c.getAttribute('r') || '')
+      if (!p) continue
+      const t = c.getAttribute('t')
+      const f = c.getElementsByTagName('f')[0]
+      const v = c.getElementsByTagName('v')[0]?.textContent ?? null
+      const s = xfs[+c.getAttribute('s')] || null
+      let raw
+      if (f && f.textContent) raw = '=' + f.textContent
+      else if (t === 's') raw = shared[+v] ?? ''
+      else if (t === 'inlineStr') raw = byTag(c, 't').map(x => x.textContent).join('')
+      else if (t === 'b') raw = v === '1' ? 'TRUE' : 'FALSE'
+      else if (t === 'str' || t === 'e') raw = v ?? ''
+      else raw = v ?? ''
+      if (typeof raw === 'string' && t === 's' && literal(raw) !== raw && !raw.startsWith('=')) raw = "'" + raw // text that looks like a number stays text
+      if (raw === '' && !s) continue
+      sheet.cells[key(p.r, p.c)] = s ? { v: raw, s: { ...s } } : { v: raw }
+    }
+    for (const col of byTag(doc, 'col')) { const w = +col.getAttribute('width'); if (w && col.getAttribute('customWidth') === '1') for (let c = +col.getAttribute('min') - 1; c < Math.min(+col.getAttribute('max'), 200); c++) sheet.cols[c] = Math.round(w * 7) }
+    for (const row of byTag(doc, 'row')) { const h = +row.getAttribute('ht'); if (h && row.getAttribute('customHeight') === '1') sheet.rows[+row.getAttribute('r') - 1] = Math.round(h / 0.75) }
+    for (const m of byTag(doc, 'mergeCell')) { const g = parseRange(m.getAttribute('ref')); if (g) sheet.merges.push(g) }
+    const pane = doc.getElementsByTagName('pane')[0]
+    if (pane?.getAttribute('state') === 'frozen') sheet.freeze = { r: +(pane.getAttribute('ySplit') || 0), c: +(pane.getAttribute('xSplit') || 0) }
+    for (const dv of byTag(doc, 'dataValidation')) { const f1 = dv.getElementsByTagName('formula1')[0]?.textContent || ''; if (dv.getAttribute('type') === 'list' && /^".*"$/.test(f1)) sheet.valid.push({ range: dv.getAttribute('sqref').split(' ')[0], list: f1.slice(1, -1).split(',') }) }
+  }
+  if (!book.sheets.length) book.sheets.push(newSheet('Sheet1'))
+  return book
+}
+
+// ================= DOCX =================
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+const px2emu = px => Math.round(px * 9525)
+const hex = c => { if (!c) return null; const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim()); if (m) return (m[1].length === 3 ? [...m[1]].map(x => x + x).join('') : m[1]).toUpperCase(); const rgb = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c); return rgb ? rgb.slice(1, 4).map(n => (+n).toString(16).padStart(2, '0')).join('').toUpperCase() : null }
+const HIGHLIGHT = { FFFF00: 'yellow', '00FF00': 'green', '00FFFF': 'cyan', FF00FF: 'magenta', FF0000: 'red', '0000FF': 'blue', D3D3D3: 'lightGray', A9A9A9: 'darkGray' }
+
+/**
+ * An HTML document (the editor's content) as a .docx Blob: headings, paragraphs, lists, tables, images, links,
+ * page breaks, alignment, line spacing, run formatting, comments, and tracked changes as Word revisions.
+ */
+export async function writeDocx({ html, header = '', footer = '', title = 'Document', author = 'OCADE', comments = [] }) {
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html')
+  const media = []
+  const links = []
+  let revision = 1
+  const nums = { ul: 1, ol: 2 }
+  const runProps = st => {
+    let p = ''
+    if (st.font) p += `<w:rFonts w:ascii="${esc(st.font)}" w:hAnsi="${esc(st.font)}" w:cs="${esc(st.font)}"/>`
+    if (st.b) p += '<w:b/>'
+    if (st.i) p += '<w:i/>'
+    if (st.st) p += '<w:strike/>'
+    if (st.color) p += `<w:color w:val="${st.color}"/>`
+    if (st.size) p += `<w:sz w:val="${Math.round(st.size * 2)}"/>`
+    if (st.hl) p += HIGHLIGHT[st.hl] ? `<w:highlight w:val="${HIGHLIGHT[st.hl]}"/>` : `<w:shd w:val="clear" w:color="auto" w:fill="${st.hl}"/>`
+    if (st.u) p += '<w:u w:val="single"/>'
+    if (st.sup) p += '<w:vertAlign w:val="superscript"/>'
+    if (st.sub) p += '<w:vertAlign w:val="subscript"/>'
+    if (st.link) p += '<w:rStyle w:val="Hyperlink"/>'
+    return p ? `<w:rPr>${p}</w:rPr>` : ''
+  }
+  const run = (t, st) => {
+    const parts = t.split('\t')
+    const body = parts.map((x, i) => (i ? '<w:tab/>' : '') + (x ? `<${st.del ? 'w:delText' : 'w:t'} xml:space="preserve">${esc(x)}</${st.del ? 'w:delText' : 'w:t'}>` : '')).join('')
+    return `<w:r>${runProps(st)}${body}</w:r>`
+  }
+  const sizeOf = v => { const m = /([\d.]+)(pt|px)/.exec(v || ''); return m ? (m[2] === 'px' ? +m[1] * 0.75 : +m[1]) : null }
+  async function inline(node, st) {
+    let out = ''
+    for (const n of node.childNodes) {
+      if (n.nodeType === 3) { if (n.nodeValue) out += run(n.nodeValue.replace(/\s+/g, ' '), st); continue }
+      if (n.nodeType !== 1) continue
+      const tag = n.tagName.toLowerCase()
+      const css = n.style || {}
+      const s = { ...st }
+      if (tag === 'b' || tag === 'strong' || /bold|[6-9]00/.test(css.fontWeight)) s.b = true
+      if (tag === 'i' || tag === 'em' || css.fontStyle === 'italic') s.i = true
+      if (tag === 'u' || /underline/.test(css.textDecoration)) s.u = true
+      if (tag === 's' || tag === 'strike' || /line-through/.test(css.textDecoration)) s.st = true
+      if (tag === 'sup') s.sup = true
+      if (tag === 'sub') s.sub = true
+      if (tag === 'code') s.font = 'Consolas'
+      if (tag === 'font') { if (n.getAttribute('color')) s.color = hex(n.getAttribute('color')); if (n.getAttribute('face')) s.font = n.getAttribute('face') }
+      if (css.color) s.color = hex(css.color) || s.color
+      if (css.backgroundColor) s.hl = hex(css.backgroundColor) || s.hl
+      if (tag === 'mark') s.hl = 'FFFF00'
+      if (css.fontFamily) s.font = css.fontFamily.split(',')[0].replace(/["']/g, '').trim()
+      if (css.fontSize) s.size = sizeOf(css.fontSize) || s.size
+      if (tag === 'br') { out += '<w:r><w:br/></w:r>'; continue }
+      if (tag === 'img') { out += await image(n); continue }
+      if (tag === 'a' && /^(https?:|mailto:)/i.test(n.getAttribute('href') || '')) {
+        links.push(n.getAttribute('href'))
+        out += `<w:hyperlink r:id="rIdL${links.length}">${await inline(n, { ...s, link: true, color: '0563C1', u: true })}</w:hyperlink>`
+        continue
+      }
+      if (tag === 'ins' && n.dataset.change) { out += `<w:ins w:id="${revision++}" w:author="${esc(n.dataset.author || author)}" w:date="${new Date(+n.dataset.time || Date.now()).toISOString().slice(0, 19)}Z">${await inline(n, s)}</w:ins>`; continue }
+      if (tag === 'del' && n.dataset.change) { out += `<w:del w:id="${revision++}" w:author="${esc(n.dataset.author || author)}" w:date="${new Date(+n.dataset.time || Date.now()).toISOString().slice(0, 19)}Z">${await inline(n, { ...s, del: true })}</w:del>`; continue }
+      if (n.classList?.contains('cmt') && n.dataset.comment) {
+        const id = comments.findIndex(c => c.id === n.dataset.comment)
+        if (id >= 0) { out += `<w:commentRangeStart w:id="${id}"/>${await inline(n, s)}<w:commentRangeEnd w:id="${id}"/><w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:commentReference w:id="${id}"/></w:r>`; continue }
+      }
+      out += await inline(n, s)
+    }
+    return out
+  }
+  async function image(img) {
+    const src = img.getAttribute('src') || ''
+    const m = /^data:image\/(png|jpeg|jpg|gif);base64,(.+)$/.exec(src)
+    if (!m) return ''
+    const bytes = Uint8Array.from(atob(m[2]), ch => ch.charCodeAt(0))
+    const ext = m[1] === 'jpg' ? 'jpeg' : m[1]
+    media.push({ name: `image${media.length + 1}.${ext}`, bytes, ext })
+    let w = +img.getAttribute('width') || img.naturalWidth || 0
+    let h = +img.getAttribute('height') || img.naturalHeight || 0
+    if (!w || !h) { const bmp = await createImageBitmap(new Blob([bytes])).catch(() => null); w ||= bmp?.width || 300; h ||= bmp?.height || 200 }
+    const max = 600
+    if (w > max) { h = Math.round((h * max) / w); w = max }
+    const id = media.length
+    return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${px2emu(w)}" cy="${px2emu(h)}"/><wp:docPr id="${id}" name="Picture ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="${media.at(-1).name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdM${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${px2emu(w)}" cy="${px2emu(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`
+  }
+  const paraProps = (node, extra = '') => {
+    const css = node.style || {}
+    let p = extra
+    const align = { center: 'center', right: 'right', justify: 'both', left: 'left', end: 'right', start: 'left' }[css.textAlign || node.getAttribute?.('align')]
+    if (align) p += `<w:jc w:val="${align}"/>`
+    const lh = parseFloat(css.lineHeight)
+    if (lh) p += `<w:spacing w:line="${Math.round(lh * 240)}" w:lineRule="auto"/>`
+    const ml = parseFloat(css.marginLeft || css.paddingLeft)
+    if (ml) p += `<w:ind w:left="${Math.round(ml * 15)}"/>`
+    return p ? `<w:pPr>${p}</w:pPr>` : ''
+  }
+  async function blocks(node, list = null, level = 0) {
+    let out = ''
+    for (const n of node.childNodes) {
+      if (n.nodeType === 3) { if (n.nodeValue.trim()) out += `<w:p>${run(n.nodeValue, {})}</w:p>`; continue }
+      if (n.nodeType !== 1) continue
+      const tag = n.tagName.toLowerCase()
+      if (/^h[1-6]$/.test(tag)) out += `<w:p>${paraProps(n, `<w:pStyle w:val="Heading${tag[1]}"/>`)}${await inline(n, {})}</w:p>`
+      else if (tag === 'p' || tag === 'div' && !n.classList.contains('page-break') && ![...n.children].some(c => /^(p|div|h\d|ul|ol|table|blockquote|pre)$/i.test(c.tagName))) out += `<w:p>${paraProps(n)}${await inline(n, {})}</w:p>`
+      else if (tag === 'blockquote') out += `<w:p>${paraProps(n, '<w:pStyle w:val="Quote"/>')}${await inline(n, { i: true })}</w:p>`
+      else if (tag === 'pre') for (const line of n.textContent.split('\n')) out += `<w:p><w:pPr><w:pStyle w:val="Code"/></w:pPr>${run(line, { font: 'Consolas' })}</w:p>`
+      else if (tag === 'hr') out += '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="auto"/></w:pBdr></w:pPr></w:p>'
+      else if (n.classList?.contains('page-break')) out += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
+      else if (tag === 'ul' || tag === 'ol') out += await blocks(n, tag, list ? level + 1 : 0)
+      else if (tag === 'li') {
+        const nested = [...n.children].filter(c => /^(ul|ol)$/i.test(c.tagName))
+        const clone = n.cloneNode(true)
+        for (const c of [...clone.children]) if (/^(ul|ol)$/i.test(c.tagName)) c.remove()
+        const checked = n.dataset.checked
+        out += `<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="${Math.min(level, 8)}"/><w:numId w:val="${nums[list || 'ul']}"/></w:numPr></w:pPr>${checked != null ? run(checked === 'true' ? '☑ ' : '☐ ', {}) : ''}${await inline(clone, {})}</w:p>`
+        for (const c of nested) out += await blocks(c, c.tagName.toLowerCase(), level + 1)
+      } else if (tag === 'table') {
+        const rows = [...n.querySelectorAll(':scope > tr, :scope > tbody > tr, :scope > thead > tr')]
+        const cols = Math.max(1, ...rows.map(r => r.children.length))
+        const width = Math.round(9000 / cols)
+        out += `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="0" w:type="auto"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(b => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="999999"/>`).join('')}</w:tblBorders></w:tblPr><w:tblGrid>${'<w:gridCol w:w="' + width + '"/>'.repeat(cols)}</w:tblGrid>`
+        for (const r of rows) {
+          out += '<w:tr>'
+          for (const cell of r.children) {
+            const span = +cell.getAttribute('colspan') || 1
+            const bg = hex(cell.style?.backgroundColor)
+            const inner = await blocks(cell)
+            out += `<w:tc><w:tcPr><w:tcW w:w="${width * span}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ''}${bg ? `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>` : ''}</w:tcPr>${inner || `<w:p>${cell.tagName === 'TH' ? await inline(cell, { b: true }) : await inline(cell, {})}</w:p>`}</w:tc>`
+          }
+          out += '</w:tr>'
+        }
+        out += '</w:tbl><w:p/>'
+      } else if (tag === 'img') out += `<w:p>${await image(n)}</w:p>`
+      else if (tag === 'figure' || tag === 'section' || tag === 'article' || tag === 'div' || tag === 'span' || tag === 'main') out += /^(span)$/.test(tag) ? `<w:p>${await inline(n, {})}</w:p>` : await blocks(n, list, level)
+      else out += `<w:p>${await inline(n, {})}</w:p>`
+    }
+    return out
+  }
+  const body = await blocks(doc.body)
+  const hf = async (kind, src) => XML + `<w:${kind} xmlns:w="${W}" xmlns:r="${REL}">${(await blocks(new DOMParser().parseFromString(`<body>${src || '<p></p>'}</body>`, 'text/html').body)) || '<w:p/>'}</w:${kind}>`
+  const headings = [1, 2, 3, 4, 5, 6].map(n => `<w:style w:type="paragraph" w:styleId="Heading${n}"><w:name w:val="heading ${n}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="9"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="${n < 3 ? 360 : 240}" w:after="80"/><w:outlineLvl w:val="${n - 1}"/></w:pPr><w:rPr><w:b/><w:color w:val="1F3864"/><w:sz w:val="${[40, 32, 28, 26, 24, 22][n - 1]}"/></w:rPr></w:style>`).join('')
+  const styles = XML + `<w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${headings}<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="720"/></w:pPr><w:rPr><w:i/><w:color w:val="555555"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0"/></w:pPr><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:sz w:val="20"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="40"/><w:ind w:left="720"/></w:pPr></w:style><w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style><w:style w:type="character" w:styleId="CommentReference"><w:name w:val="annotation reference"/><w:rPr><w:sz w:val="16"/></w:rPr></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:tblPr><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`
+  const level = (n, fmt, text) => `<w:lvl w:ilvl="${n}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${text}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (n + 1)}" w:hanging="360"/></w:pPr></w:lvl>`
+  const numbering = XML + `<w:numbering xmlns:w="${W}"><w:abstractNum w:abstractNumId="0">${[...Array(9)].map((_, n) => level(n, 'bullet', ['•', '◦', '▪'][n % 3])).join('')}</w:abstractNum><w:abstractNum w:abstractNumId="1">${[...Array(9)].map((_, n) => level(n, ['decimal', 'lowerLetter', 'lowerRoman'][n % 3], `%${n + 1}.`)).join('')}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`
+  const commentsXml = comments.length ? XML + `<w:comments xmlns:w="${W}">${comments.map((c, i) => `<w:comment w:id="${i}" w:author="${esc(c.author || author)}" w:date="${new Date(c.time || Date.now()).toISOString().slice(0, 19)}Z" w:initials="${esc((c.author || author).slice(0, 2))}"><w:p><w:r><w:t xml:space="preserve">${esc(c.text)}</w:t></w:r></w:p></w:comment>`).join('')}</w:comments>` : null
+  const docRels = [['rId1', 'styles', 'styles.xml'], ['rId2', 'numbering', 'numbering.xml'], ['rId3', 'header', 'header1.xml'], ['rId4', 'footer', 'footer1.xml'], ['rId5', 'settings', 'settings.xml'],
+    ...media.map((m, i) => [`rIdM${i + 1}`, 'image', 'media/' + m.name]), ...links.map((l, i) => [`rIdL${i + 1}`, 'hyperlink', l, 'External']), ...(commentsXml ? [['rId6', 'comments', 'comments.xml']] : [])]
+  const files = {
+    '[Content_Types].xml': XML + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>${commentsXml ? '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>' : ''}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+    '_rels/.rels': rels([['rId1', 'officeDocument', 'word/document.xml'], ['rId2', PKG + '/metadata/core-properties', 'docProps/core.xml']]),
+    'docProps/core.xml': XML + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${esc(title)}</dc:title><dc:creator>${esc(author)}</dc:creator></cp:coreProperties>`,
+    'word/_rels/document.xml.rels': rels(docRels),
+    'word/styles.xml': styles,
+    'word/numbering.xml': numbering,
+    'word/settings.xml': XML + `<w:settings xmlns:w="${W}"><w:defaultTabStop w:val="720"/>${html.includes('data-change') ? '<w:trackRevisions/>' : ''}</w:settings>`,
+    'word/header1.xml': await hf('hdr', header),
+    'word/footer1.xml': await hf('ftr', footer),
+    'word/document.xml': XML + `<w:document xmlns:w="${W}" xmlns:r="${REL}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body || '<w:p/>'}<w:sectPr><w:headerReference w:type="default" r:id="rId3"/><w:footerReference w:type="default" r:id="rId4"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`
+  }
+  if (commentsXml) files['word/comments.xml'] = commentsXml
+  for (const m of media) files['word/media/' + m.name] = m.bytes
+  return new Blob([zip(files)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+}
+
+/** A .docx file to HTML for the editor (headings, paragraphs, runs, lists, tables, images, links, tracked changes). */
+export async function readDocx(buffer) {
+  const files = await unzip(buffer, n => /^word\/(document\.xml|_rels\/document\.xml\.rels|header\d*\.xml|footer\d*\.xml|media\/.+|numbering\.xml)$/.test(n))
+  if (!files.has('word/document.xml')) throw new Error('not a Word document')
+  const relDoc = files.has('word/_rels/document.xml.rels') ? xmlDoc(text(files.get('word/_rels/document.xml.rels'))) : null
+  const targets = new Map(relDoc ? byTag(relDoc, 'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target')]) : [])
+  const numbered = new Map()
+  if (files.has('word/numbering.xml')) {
+    const nd = xmlDoc(text(files.get('word/numbering.xml')))
+    const abs = new Map(byTag(nd, 'w:abstractNum').map(a => [a.getAttribute('w:abstractNumId'), byTag(a, 'w:numFmt')[0]?.getAttribute('w:val')]))
+    for (const n of byTag(nd, 'w:num')) numbered.set(n.getAttribute('w:numId'), abs.get(byTag(n, 'w:abstractNumId')[0]?.getAttribute('w:val')) === 'bullet' ? 'ul' : 'ol')
+  }
+  const mime = n => (/\.png$/i.test(n) ? 'image/png' : /\.gif$/i.test(n) ? 'image/gif' : 'image/jpeg')
+  const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s) }
+  const h = s => s.replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c])
+  const runs = p => [...p.childNodes].map(node => {
+    const name = node.nodeName
+    if (name === 'w:r') {
+      const pr = byTag(node, 'w:rPr')[0]
+      const has = t => pr && pr.getElementsByTagName(t).length > 0
+      let out = [...node.childNodes].map(c => c.nodeName === 'w:t' || c.nodeName === 'w:delText' ? h(c.textContent) : c.nodeName === 'w:tab' ? '\t' : c.nodeName === 'w:br' ? (c.getAttribute('w:type') === 'page' ? '' : '<br>') : c.nodeName === 'w:drawing' ? (() => {
+        const id = byTag(c, 'a:blip')[0]?.getAttribute('r:embed')
+        const target = targets.get(id)
+        const bytes = target && files.get('word/' + target.replace(/^\//, ''))
+        return bytes ? `<img src="data:${mime(target)};base64,${b64(bytes)}" alt="">` : ''
+      })() : '').join('')
+      const color = pr?.getElementsByTagName('w:color')[0]?.getAttribute('w:val')
+      const sz = pr?.getElementsByTagName('w:sz')[0]?.getAttribute('w:val')
+      const style = [color && color !== 'auto' ? `color:#${color}` : '', sz ? `font-size:${+sz / 2}pt` : ''].filter(Boolean).join(';')
+      if (has('w:b')) out = `<strong>${out}</strong>`
+      if (has('w:i')) out = `<em>${out}</em>`
+      if (has('w:u')) out = `<u>${out}</u>`
+      if (has('w:strike')) out = `<s>${out}</s>`
+      if (has('w:highlight')) out = `<mark>${out}</mark>`
+      return style ? `<span style="${style}">${out}</span>` : out
+    }
+    if (name === 'w:hyperlink') { const href = targets.get(node.getAttribute('r:id')) || '#'; return `<a href="${h(/^(https?:|mailto:|#)/i.test(href) ? href : '#')}">${runs(node)}</a>` }
+    if (name === 'w:ins') return `<ins data-change="ins" data-author="${h(node.getAttribute('w:author') || '')}">${runs(node)}</ins>`
+    if (name === 'w:del') return `<del data-change="del" data-author="${h(node.getAttribute('w:author') || '')}">${runs(node)}</del>`
+    if (name === 'w:smartTag' || name === 'w:sdt' || name === 'w:sdtContent' || name === 'w:fldSimple') return runs(node)
+    return ''
+  }).join('')
+  const para = p => {
+    const pr = byTag(p, 'w:pPr')[0]
+    const style = pr?.getElementsByTagName('w:pStyle')[0]?.getAttribute('w:val') || ''
+    const jc = pr?.getElementsByTagName('w:jc')[0]?.getAttribute('w:val')
+    const align = jc ? ` style="text-align:${{ both: 'justify', center: 'center', right: 'right', end: 'right' }[jc] || 'left'}"` : ''
+    const body = runs(p) || '<br>'
+    if (byTag(p, 'w:br').some(b => b.getAttribute('w:type') === 'page')) return '<div class="page-break" contenteditable="false"></div>' + (runs(p) ? `<p>${runs(p)}</p>` : '')
+    const hm = /^Heading(\d)$/i.exec(style) || /^Title$/i.exec(style) && [0, 1]
+    if (hm) return `<h${Math.min(6, +hm[1])}${align}>${body}</h${Math.min(6, +hm[1])}>`
+    if (/Quote/i.test(style)) return `<blockquote${align}>${body}</blockquote>`
+    const num = pr?.getElementsByTagName('w:numId')[0]?.getAttribute('w:val')
+    if (num && num !== '0') return { list: numbered.get(num) || 'ul', html: `<li>${body}</li>` }
+    return `<p${align}>${body}</p>`
+  }
+  const block = node => {
+    const out = []
+    let list = null
+    for (const n of node.childNodes) {
+      if (n.nodeName === 'w:p') {
+        const p = para(n)
+        if (typeof p === 'object') { if (list?.tag !== p.list) { list = { tag: p.list, items: [] }; out.push(list) } list.items.push(p.html); continue }
+        list = null
+        out.push(p)
+      } else if (n.nodeName === 'w:tbl') {
+        list = null
+        out.push('<table>' + byTag(n, 'w:tr').filter(r => r.parentNode === n).map(r => '<tr>' + [...r.childNodes].filter(c => c.nodeName === 'w:tc').map(c => { const span = c.getElementsByTagName('w:gridSpan')[0]?.getAttribute('w:val'); return `<td${span ? ` colspan="${span}"` : ''}>${block(c)}</td>` }).join('') + '</tr>').join('') + '</table>')
+      } else if (n.nodeName === 'w:sdt' || n.nodeName === 'w:sdtContent') out.push(block(n))
+    }
+    return out.map(x => (typeof x === 'string' ? x : `<${x.tag}>${x.items.join('')}</${x.tag}>`)).join('')
+  }
+  const docXml = xmlDoc(text(files.get('word/document.xml')))
+  const body = docXml.getElementsByTagName('w:body')[0]
+  const part = n => { const f = [...files.keys()].find(k => new RegExp(`^word/${n}\\d*\\.xml$`).test(k)); return f ? block(xmlDoc(text(files.get(f))).documentElement) : '' }
+  return { html: body ? block(body) : '', header: part('header'), footer: part('footer') }
+}
+
+// ================= PPTX =================
+const P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
+const A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
+const SLIDE_W = 960
+const SLIDE_H = 540
+const EMU = 12192000 / SLIDE_W // 16:9 at 13.333in wide
+const GEOM = { rect: 'rect', round: 'roundRect', ellipse: 'ellipse', triangle: 'triangle', diamond: 'diamond', arrow: 'rightArrow', star: 'star5', line: 'line', hexagon: 'hexagon', chevron: 'chevron', cloud: 'cloud', heart: 'heart' }
+const fill = c => (hex(c) ? `<a:solidFill><a:srgbClr val="${hex(c)}"/></a:solidFill>` : '<a:noFill/>')
+
+/** Rich text from a text box (its HTML) as DrawingML paragraphs. */
+function textBody(o) {
+  const doc = new DOMParser().parseFromString(`<body>${o.html || ''}</body>`, 'text/html')
+  const paras = []
+  const walk = (node, st, para) => {
+    for (const n of node.childNodes) {
+      if (n.nodeType === 3) { if (n.nodeValue) para.runs.push({ t: n.nodeValue, ...st }); continue }
+      if (n.nodeType !== 1) continue
+      const tag = n.tagName.toLowerCase()
+      const s = { ...st }
+      if (/^(b|strong)$/.test(tag) || /bold|[6-9]00/.test(n.style.fontWeight)) s.b = true
+      if (/^(i|em)$/.test(tag)) s.i = true
+      if (tag === 'u') s.u = true
+      if (n.style.color) s.color = hex(n.style.color)
+      if (tag === 'br') { paras.push(para = { runs: [], bullet: para.bullet }); continue }
+      if (/^(p|div|li|h\d)$/.test(tag)) { if (para.runs.length) paras.push(para = { runs: [], bullet: tag === 'li' }); else para.bullet = tag === 'li'; walk(n, s, para); paras.push(para = { runs: [], bullet: false }); continue }
+      walk(n, s, para)
+    }
+  }
+  let first = { runs: [], bullet: false }
+  paras.push(first)
+  walk(doc.body, {}, first)
+  const list = paras.filter((p, i) => p.runs.length || i === 0)
+  const size = Math.round((o.size || 24) * 100 * 0.75)
+  const algn = { center: 'ctr', right: 'r', justify: 'just' }[o.align] || 'l'
+  return `<p:txBody><a:bodyPr wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="${o.valign === 'middle' ? 'ctr' : o.valign === 'bottom' ? 'b' : 't'}"><a:normAutofit/></a:bodyPr><a:lstStyle/>${list.map(p => `<a:p><a:pPr algn="${algn}"${p.bullet ? ' marL="342900" indent="-342900"' : ''}>${p.bullet ? '<a:buFont typeface="Arial"/><a:buChar char="•"/>' : '<a:buNone/>'}</a:pPr>${p.runs.map(r => `<a:r><a:rPr lang="en-US" sz="${size}"${r.b || o.bold ? ' b="1"' : ''}${r.i || o.italic ? ' i="1"' : ''}${r.u ? ' u="sng"' : ''} dirty="0">${fill(r.color || o.color || '#111111')}<a:latin typeface="${esc(o.font || 'Calibri')}"/></a:rPr><a:t>${esc(r.t)}</a:t></a:r>`).join('')}<a:endParaRPr lang="en-US" sz="${size}"/></a:p>`).join('')}</p:txBody>`
+}
+
+/** A deck (office-slides.js) as a .pptx Blob: text boxes, shapes, images, backgrounds, transitions, notes as text. */
+export function writePptx(deck) {
+  const media = []
+  const slideXml = deck.slides.map((slide, si) => {
+    let id = 2
+    const xfrm = o => `<a:xfrm${o.rot ? ` rot="${Math.round(o.rot * 60000)}"` : ''}><a:off x="${Math.round(o.x * EMU)}" y="${Math.round(o.y * EMU)}"/><a:ext cx="${Math.max(1, Math.round(o.w * EMU))}" cy="${Math.max(1, Math.round(o.h * EMU))}"/></a:xfrm>`
+    const shapes = slide.objects.map(o => {
+      const n = id++
+      if (o.type === 'image') {
+        const m = /^data:image\/(png|jpeg|jpg|gif);base64,(.+)$/.exec(o.src || '')
+        if (!m) return ''
+        media.push({ slide: si, name: `image${media.length + 1}.${m[1] === 'jpg' ? 'jpeg' : m[1]}`, bytes: Uint8Array.from(atob(m[2]), ch => ch.charCodeAt(0)) })
+        const rid = 'rId' + (10 + media.filter(x => x.slide === si).length)
+        return `<p:pic><p:nvPicPr><p:cNvPr id="${n}" name="Picture ${n}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(o)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`
+      }
+      const geom = o.type === 'text' ? 'rect' : GEOM[o.shape] || 'rect'
+      const line = o.stroke ? `<a:ln w="${Math.round((o.strokeWidth || 2) * 12700)}">${fill(o.stroke)}</a:ln>` : '<a:ln><a:noFill/></a:ln>'
+      return `<p:sp><p:nvSpPr><p:cNvPr id="${n}" name="${o.type === 'text' ? 'TextBox' : 'Shape'} ${n}"/><p:cNvSpPr${o.type === 'text' ? ' txBox="1"' : ''}/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(o)}<a:prstGeom prst="${geom}"><a:avLst/></a:prstGeom>${o.type === 'text' && !o.fill ? '<a:noFill/>' : fill(o.fill)}${geom === 'line' ? `<a:ln w="${Math.round((o.strokeWidth || 3) * 12700)}">${fill(o.stroke || o.fill || '#333333')}</a:ln>` : line}</p:spPr>${textBody(o.type === 'text' ? o : { ...o, html: o.html || '' })}</p:sp>`
+    }).join('')
+    const bg = slide.bg || deck.theme?.bg
+    const trans = { fade: '<p:fade/>', push: '<p:push dir="u"/>', wipe: '<p:wipe dir="r"/>', zoom: '<p:zoom/>', cover: '<p:cover dir="l"/>' }[slide.transition]
+    return XML + `<p:sld xmlns:a="${A}" xmlns:r="${REL}" xmlns:p="${P}"><p:cSld>${hex(bg) ? `<p:bg><p:bgPr>${fill(bg)}<a:effectLst/></p:bgPr></p:bg>` : ''}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trans ? `<p:transition spd="med">${trans}</p:transition>` : ''}</p:sld>`
+  })
+  const notesXml = deck.slides.map((s, i) => s.notes ? XML + `<p:notes xmlns:a="${A}" xmlns:r="${REL}" xmlns:p="${P}"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="Slide Image ${i + 1}"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes ${i + 1}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${s.notes.split('\n').map(l => `<a:p><a:r><a:rPr lang="en-US"/><a:t>${esc(l)}</a:t></a:r></a:p>`).join('')}</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>` : null)
+  const hasNotes = notesXml.some(Boolean)
+  const theme = XML + `<a:theme xmlns:a="${A}" name="OCADE"><a:themeElements><a:clrScheme name="OCADE"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F2937"/></a:dk2><a:lt2><a:srgbClr val="F3F4F6"/></a:lt2><a:accent1><a:srgbClr val="2563EB"/></a:accent1><a:accent2><a:srgbClr val="F59E0B"/></a:accent2><a:accent3><a:srgbClr val="10B981"/></a:accent3><a:accent4><a:srgbClr val="EF4444"/></a:accent4><a:accent5><a:srgbClr val="8B5CF6"/></a:accent5><a:accent6><a:srgbClr val="14B8A6"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme><a:fontScheme name="OCADE"><a:majorFont><a:latin typeface="Calibri Light"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="OCADE"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`
+  const tree = '<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree>'
+  const master = XML + `<p:sldMaster xmlns:a="${A}" xmlns:r="${REL}" xmlns:p="${P}"><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg>${tree}</p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz="4400"/></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:defRPr sz="2400"/></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>`
+  const layout = XML + `<p:sldLayout xmlns:a="${A}" xmlns:r="${REL}" xmlns:p="${P}" type="blank" preserve="1"><p:cSld name="Blank">${tree}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`
+  const notesMaster = XML + `<p:notesMaster xmlns:a="${A}" xmlns:r="${REL}" xmlns:p="${P}"><p:cSld>${tree}</p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/></p:notesMaster>`
+  const n = deck.slides.length
+  const files = {
+    '[Content_Types].xml': XML + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${hasNotes ? '<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"/><Override PartName="/ppt/theme/theme2.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>' : ''}${deck.slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')}${notesXml.map((x, i) => (x ? `<Override PartName="/ppt/notesSlides/notesSlide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>` : '')).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
+    '_rels/.rels': rels([['rId1', 'officeDocument', 'ppt/presentation.xml'], ['rId2', PKG + '/metadata/core-properties', 'docProps/core.xml']]),
+    'docProps/core.xml': XML + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${esc(deck.name)}</dc:title><dc:creator>OCADE</dc:creator></cp:coreProperties>`,
+    'ppt/presentation.xml': XML + `<p:presentation xmlns:a="${A}" xmlns:r="${REL}" xmlns:p="${P}" saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>${hasNotes ? `<p:notesMasterIdLst><p:notesMasterId r:id="rId${n + 3}"/></p:notesMasterIdLst>` : ''}<p:sldIdLst>${deck.slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 2}"/>`).join('')}</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': rels([['rId1', 'slideMaster', 'slideMasters/slideMaster1.xml'], ...deck.slides.map((_, i) => [`rId${i + 2}`, 'slide', `slides/slide${i + 1}.xml`]), [`rId${n + 2}`, 'theme', 'theme/theme1.xml'], ...(hasNotes ? [[`rId${n + 3}`, 'notesMaster', 'notesMasters/notesMaster1.xml']] : [])]),
+    'ppt/slideMasters/slideMaster1.xml': master,
+    'ppt/slideMasters/_rels/slideMaster1.xml.rels': rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ['rId2', 'theme', '../theme/theme1.xml']]),
+    'ppt/slideLayouts/slideLayout1.xml': layout,
+    'ppt/slideLayouts/_rels/slideLayout1.xml.rels': rels([['rId1', 'slideMaster', '../slideMasters/slideMaster1.xml']]),
+    'ppt/theme/theme1.xml': theme
+  }
+  if (hasNotes) {
+    files['ppt/notesMasters/notesMaster1.xml'] = notesMaster
+    files['ppt/notesMasters/_rels/notesMaster1.xml.rels'] = rels([['rId1', 'theme', '../theme/theme2.xml']])
+    files['ppt/theme/theme2.xml'] = theme
+  }
+  slideXml.forEach((x, i) => {
+    files[`ppt/slides/slide${i + 1}.xml`] = x
+    const mine = media.filter(m => m.slide === i)
+    files[`ppt/slides/_rels/slide${i + 1}.xml.rels`] = rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ...(notesXml[i] ? [['rId2', 'notesSlide', `../notesSlides/notesSlide${i + 1}.xml`]] : []), ...mine.map((m, j) => [`rId${10 + j + 1}`, 'image', '../media/' + m.name])])
+    if (notesXml[i]) {
+      files[`ppt/notesSlides/notesSlide${i + 1}.xml`] = notesXml[i]
+      files[`ppt/notesSlides/_rels/notesSlide${i + 1}.xml.rels`] = rels([['rId1', 'notesMaster', '../notesMasters/notesMaster1.xml'], ['rId2', 'slide', `../slides/slide${i + 1}.xml`]])
+    }
+  })
+  for (const m of media) files['ppt/media/' + m.name] = m.bytes
+  return new Blob([zip(files)], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' })
+}
+
+/** A .pptx file to a deck: each slide's text boxes, shapes and pictures (positions kept), and its notes. */
+export async function readPptx(buffer, name = 'Presentation') {
+  const files = await unzip(buffer, n => /^ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|slides\/slide\d+\.xml|slides\/_rels\/slide\d+\.xml\.rels|notesSlides\/notesSlide\d+\.xml|media\/.+)$/.test(n))
+  if (!files.has('ppt/presentation.xml')) throw new Error('not a PowerPoint file')
+  const pres = xmlDoc(text(files.get('ppt/presentation.xml')))
+  const sz = byTag(pres, 'p:sldSz')[0]
+  const scale = SLIDE_W / (+sz?.getAttribute('cx') || 12192000)
+  const relDoc = xmlDoc(text(files.get('ppt/_rels/presentation.xml.rels')))
+  const targets = new Map(byTag(relDoc, 'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target')]))
+  const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s) }
+  const slides = []
+  for (const id of byTag(pres, 'p:sldId')) {
+    const path = 'ppt/' + targets.get(id.getAttribute('r:id'))
+    if (!files.has(path)) continue
+    const sx = xmlDoc(text(files.get(path)))
+    const relPath = path.replace(/slides\/(slide\d+\.xml)$/, 'slides/_rels/$1.rels')
+    const srels = files.has(relPath) ? new Map(byTag(xmlDoc(text(files.get(relPath))), 'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target')])) : new Map()
+    const objects = []
+    const pos = node => {
+      const off = byTag(node, 'a:off')[0]
+      const ext = byTag(node, 'a:ext')[0]
+      const rot = byTag(node, 'a:xfrm')[0]?.getAttribute('rot')
+      return { x: +(off?.getAttribute('x') || 0), y: +(off?.getAttribute('y') || 0), w: +(ext?.getAttribute('cx') || 0), h: +(ext?.getAttribute('cy') || 0), rot: rot ? +rot / 60000 : 0 }
+    }
+    const place = p => ({ x: Math.round(p.x * scale), y: Math.round(p.y * scale), w: Math.round(p.w * scale), h: Math.round(p.h * scale), rot: p.rot })
+    for (const sp of byTag(sx, 'p:sp')) {
+      const p = place(pos(sp))
+      const html = byTag(sp, 'a:p').map(par => `<p>${byTag(par, 'a:t').map(t => t.textContent.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c])).join('')}</p>`).join('')
+      const geom = byTag(sp, 'a:prstGeom')[0]?.getAttribute('prst') || 'rect'
+      const solid = byTag(byTag(sp, 'p:spPr')[0] || sp, 'a:srgbClr')[0]?.getAttribute('val')
+      const szAttr = byTag(sp, 'a:rPr')[0]?.getAttribute('sz')
+      const isText = byTag(sp, 'p:cNvSpPr')[0]?.getAttribute('txBox') === '1' || byTag(sp, 'p:ph').length > 0 || !solid
+      if (!p.w && !p.h) { p.x = 60; p.y = 60 + objects.length * 80; p.w = 840; p.h = 80 }
+      objects.push(isText ? { id: crypto.randomUUID(), type: 'text', ...p, html: html || '<p></p>', size: szAttr ? +szAttr / 100 / 0.75 : 24 } : { id: crypto.randomUUID(), type: 'shape', shape: Object.entries(GEOM).find(([, v]) => v === geom)?.[0] || 'rect', ...p, fill: '#' + solid, html })
+    }
+    for (const pic of byTag(sx, 'p:pic')) {
+      const rid = byTag(pic, 'a:blip')[0]?.getAttribute('r:embed')
+      const target = srels.get(rid)
+      const file = target && 'ppt/' + target.replace(/^\.\.\//, '')
+      const bytes = file && files.get(file)
+      if (bytes) objects.push({ id: crypto.randomUUID(), type: 'image', ...place(pos(pic)), src: `data:image/${/\.png$/i.test(file) ? 'png' : 'jpeg'};base64,${b64(bytes)}` })
+    }
+    const bg = byTag(byTag(sx, 'p:bg')[0] || sx.createElement('x'), 'a:srgbClr')[0]?.getAttribute('val')
+    const notesTarget = [...srels.values()].find(t => /notesSlide/.test(t))
+    const notesFile = notesTarget && 'ppt/' + notesTarget.replace(/^\.\.\//, '')
+    const notes = notesFile && files.has(notesFile) ? byTag(xmlDoc(text(files.get(notesFile))), 'p:sp').filter(s => byTag(s, 'p:ph')[0]?.getAttribute('type') === 'body').map(s => byTag(s, 'a:p').map(p => byTag(p, 'a:t').map(t => t.textContent).join('')).join('\n')).join('\n') : ''
+    slides.push({ id: crypto.randomUUID(), objects, bg: bg ? '#' + bg : null, notes, transition: 'none' })
+  }
+  return { kind: 'deck', name, slides, theme: null }
+}
+
+export { SLIDE_W, SLIDE_H }
