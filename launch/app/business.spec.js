@@ -870,15 +870,16 @@ print(len(p.slides), all(f'presetClass="{k}"' in x for k in ('entr', 'emph', 'ex
 test('Sheets: new functions, lambdas, auditing, Flash Fill, outline, subtotals, scenarios, solver, forecast, comments, hidden sheets and Page Layout', async ({ page }) => {
   const errs = errors(page)
   const goSure = a => expect(() => go(page, a)).toPass({ timeout: 15000 })
+  const typeSure = async (a, text) => { await goSure(a); await page.keyboard.type(text); await page.keyboard.press('Enter') }
   await mockBackend(page)
   await newSheet(page)
   const cases = [['=ROMAN(1994)', 'MCMXCIV'], ['=MMULT({1,2;3,4},{1;1})', '3'], ['=REDUCE(0,SEQUENCE(4),LAMBDA(a,b,a+b))', '10'], ['=TEXTSPLIT("a,b",",")', 'a'],
     ['=NORM.S.DIST(0,TRUE)', '0.5'], ['=CONVERT(1,"km","m")', '1000'], ['=DEC2HEX(255)', 'FF'], ['=XIRR({-1000,1100},{45000,45365})', '0.1'], ['=REGEXEXTRACT("ab12","[0-9]+")', '12']]
-  for (const [i, [f]] of cases.entries()) await typeIn(page, 'H' + (i * 3 + 1), f)
+  for (const [i, [f]] of cases.entries()) await typeSure('H' + (i * 3 + 1), f)
   for (const [i, [, want]] of cases.entries()) expect(await shown(page, 'H' + (i * 3 + 1))).toBe(want)
 
   // Auditing: precedents and dependents are traced, Evaluate formula shows the steps.
-  await typeIn(page, 'A1', '2'); await typeIn(page, 'A2', '3'); await typeIn(page, 'A3', '=A1*A2')
+  await typeSure('A1', '2'); await typeSure('A2', '3'); await typeSure('A3', '=A1*A2')
   await goSure('A3')
   await tab(page, 'Formulas')
   await rb(page, 'Trace precedents').click()
@@ -895,15 +896,15 @@ test('Sheets: new functions, lambdas, auditing, Flash Fill, outline, subtotals, 
   await expect(page.locator('dialog[open]')).toHaveCount(0)
 
   // Flash Fill learns "first word" from one example.
-  await typeIn(page, 'C1', 'Ada Lovelace'); await typeIn(page, 'C2', 'Alan Turing'); await typeIn(page, 'C3', 'Grace Hopper')
-  await typeIn(page, 'D1', 'Ada')
+  await typeSure('C1', 'Ada Lovelace'); await typeSure('C2', 'Alan Turing'); await typeSure('C3', 'Grace Hopper')
+  await typeSure('D1', 'Ada')
   await goSure('D1')
   await tab(page, 'Data')
   await rb(page, 'Flash Fill').click()
   expect(await shown(page, 'D3')).toBe('Grace')
 
   // Outline: group and collapse rows 5-6.
-  await typeIn(page, 'A5', 'x'); await typeIn(page, 'A6', 'y')
+  await typeSure('A5', 'x'); await typeSure('A6', 'y')
   await page.getByLabel('Name box').fill('A5:A6'); await page.getByLabel('Name box').press('Enter')
   await rb(page, 'Group rows').click()
   await rb(page, 'Collapse').click()
@@ -928,7 +929,7 @@ test('Sheets: new functions, lambdas, auditing, Flash Fill, outline, subtotals, 
   await expect(d.getByText('Scenario 1: A2=3')).toBeVisible()
   await d.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.locator('dialog[open]')).toHaveCount(0)
-  await typeIn(page, 'A2', '9')
+  await typeSure('A2', '9')
   await rb(page, 'Scenario manager').click()
   await d.getByRole('button', { name: 'Show' }).click()
   await d.getByRole('button', { name: 'Cancel' }).click()
@@ -936,7 +937,7 @@ test('Sheets: new functions, lambdas, auditing, Flash Fill, outline, subtotals, 
   expect(await shown(page, 'A2')).toBe('3')
 
   // Forecast sheet from a two-column series.
-  await typeIn(page, 'J1', '1'); await typeIn(page, 'K1', '10'); await typeIn(page, 'J2', '2'); await typeIn(page, 'K2', '20'); await typeIn(page, 'J3', '3'); await typeIn(page, 'K3', '30')
+  await typeSure('J1', '1'); await typeSure('K1', '10'); await typeSure('J2', '2'); await typeSure('K2', '20'); await typeSure('J3', '3'); await typeSure('K3', '30')
   await page.getByLabel('Name box').fill('J1:K3'); await page.getByLabel('Name box').press('Enter')
   await rb(page, 'Forecast sheet').click()
   await page.locator('dialog').getByRole('button', { name: 'Create' }).click()
