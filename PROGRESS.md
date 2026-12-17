@@ -234,3 +234,23 @@ Smoke: new routes 401 signed out, unknown 404.
 Deployed 2026-12-17: Edge Function `ocade-app` v23, refused (401/403) provider keys rest an hour. Cloud E2E blocker:
 one Gemini env key refused by Google (403) since 2026-12-16 21:00 UTC and the other at quota (429); needs a new key.
 Windows-on-ARM cursor glide check fails (cursor stays at x 0), as on earlier runs; cause not found.
+
+## 2026-12-17 — MADEE IDE, Photoshop-style Image Studio, Office suite, Hindi
+
+Research (Cursor 3 agents window and design mode, Windsurf Cascade previews/memories/workflows, Codex app worktrees,
+review and terminal tabs, Claude Code plan/todo/slash/rules) drove the MADEE feature list.
+- MADEE: CodeMirror 6 (lazy /app-code.js), menus, palette, quick open, symbols, tabs and split, explorer with folders
+  and drag and drop, find/replace in files, Problems from the parser, AI panel (Agent/Team/Plan/Ask, model pick,
+  @file/@selection/@problems/@terminal/@web, images, slash commands incl. /init, background agents, diff review,
+  checkpoints, plan-then-build, agent shell blocks, lint loop), inline edit Ctrl+K, F2 rename, F9 logpoints, source
+  control with branches and GitHub import/push/PR, terminal tabs (sandbox shell, PowerShell/CMD/bash on a paired
+  computer through the Companion: task scope `terminal:SHELL`, run without a model), preview with device sizes,
+  pop-out, console, inspector with DOM path, three.js served offline via import map, templates, Simple mode,
+  full screen. 26 Playwright tests.
+- CSP: CodeMirror's injected styles were blocked; app style-src now allows inline styles (no script; images and fonts
+  stay same-origin). Canvas frame script-src allows blob: (import-mapped libraries).
+- Image Studio rebuilt as a raster editor (layers, 16 blend modes, masks, 26 tools, adjustments, filters, history,
+  AI tool scripts, photo layers via a new edge `image` route — not deployed, needs approval).
+- Hindi ships with the app (lang/hi.js); on-device translator downloads in the background instead of blocking.
+- Seven more glass themes. Console-error sweep test over every page.
+Not built in MADEE (browser limits): step debugger with breakpoints, LSP references, extension marketplace.
