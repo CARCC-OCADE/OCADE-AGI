@@ -1,6 +1,6 @@
 // deno test --no-config --allow-env providers.test.ts
 import { assertEquals } from "jsr:@std/assert@1";
-import { call, detect, pass, seal, unseal, type Key } from "./providers.ts";
+import { aspect, call, detect, image, pass, seal, unseal, type Key } from "./providers.ts";
 import { parts } from "./files.ts";
 
 const request = {
@@ -98,4 +98,25 @@ Deno.test("a refused key rests an hour at once", async () => {
   rest(key, 5_000_000, true);
   assertEquals(restingNow(key, 5_000_000 + 50 * 60_000), true);
   assertEquals(restingNow(key, 5_000_000 + 61 * 60_000), false);
+});
+
+Deno.test("pictures: the nearest aspect ratio, Gemini's inline image, a 404 model falls through to the next", async () => {
+  assertEquals([aspect(1080, 1080), aspect(1920, 1080), aspect(1080, 1920), aspect(1080, 1350), aspect(2480, 3508)], ["1:1", "16:9", "9:16", "4:5", "2:3"]);
+  const seen: string[] = [];
+  globalThis.fetch = ((url: string, init: RequestInit) => {
+    seen.push(String(url));
+    const body = JSON.parse(String(init.body));
+    if (String(url).includes("gemini-2.5-flash-image")) return Promise.resolve(new Response("{}", { status: 404 }));
+    assertEquals(body.generationConfig, { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "16:9" } });
+    return Promise.resolve(new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "here" }, { inlineData: { mimeType: "image/png", data: "AAA" } }] } }] })));
+  }) as typeof fetch;
+  const gem: Key = { provider: "gemini", secret: "AIza-pic", base: "https://g", source: "site" };
+  assertEquals(await image([gem], "a car", "16:9"), { mime: "image/png", data: "AAA" });
+  assertEquals(seen.length, 2);
+  // OpenAI keys use the images endpoint; keys of other providers are skipped.
+  fake((url) => (url.endsWith("/images/generations") ? { data: [{ b64_json: "BBB" }] } : {}));
+  const oa: Key = { provider: "openai", secret: "sk-pic", base: "https://o", source: "site" };
+  const an: Key = { provider: "anthropic", secret: "sk-ant-pic", base: "https://a", source: "site" };
+  assertEquals(await image([an, oa], "a car", "1:1"), { mime: "image/png", data: "BBB" });
+  assertEquals(await image([an], "a car", "1:1"), "no key that can make pictures");
 });
