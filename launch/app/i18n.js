@@ -55,8 +55,15 @@ function collect(root) {
   return items
 }
 
+// "Brush (B)" and "Bold (Ctrl+B)" reuse the translation of "Brush" and "Bold": shortcuts stay as they are.
+function known(text) {
+  if (cache[text] != null) return cache[text]
+  const m = /^(.*\S) (\([^()]*\))$/.exec(text)
+  return m && cache[m[1]] != null ? `${cache[m[1]]} ${m[2]}` : null
+}
+
 function apply([node, attr, base]) {
-  const text = lang === 'en' ? base : cache[base]
+  const text = lang === 'en' ? base : known(base)
   if (text == null) return false
   if (attr) {
     if (node.getAttribute(attr) !== text) node.setAttribute(attr, text)
@@ -94,7 +101,7 @@ async function translateMany(strings, online) {
 let onlineCall = null
 async function pass(root = document.body) {
   const items = collect(root)
-  const missing = [...new Set(items.filter(it => lang !== 'en' && cache[it[2]] == null).map(it => it[2]))]
+  const missing = [...new Set(items.filter(it => lang !== 'en' && known(it[2]) == null).map(it => it[2]))]
   if (missing.length) {
     Object.assign(cache, await translateMany(missing, onlineCall))
     try { localStorage.setItem('ocade.i18n.' + lang, JSON.stringify(cache)) } catch {}
