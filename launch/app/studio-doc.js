@@ -128,12 +128,35 @@ function tinted(src, color) {
   g.fillRect(0, 0, c.width, c.height)
   return c
 }
+/** Bevel and emboss: the layer's softened alpha is a height map lit from one angle; highlights screen, shadows multiply. */
+function bevel(g, base, { size = 6, depth = 100, angle = 120 } = {}) {
+  const { width: w, height: h } = base
+  const a = base.getContext('2d').getImageData(0, 0, w, h).data
+  const soft = canvas(w, h), sg = soft.getContext('2d')
+  sg.filter = `blur(${Math.max(1, size / 2)}px)`
+  sg.drawImage(base, 0, 0)
+  const hgt = sg.getImageData(0, 0, w, h).data
+  const lx = Math.cos((angle * Math.PI) / 180), ly = -Math.sin((angle * Math.PI) / 180), k = depth / 100
+  const out = new ImageData(w, h), d = out.data
+  const H = (x, y) => hgt[(Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4 + 3] / 255
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4
+    if (!a[i + 3]) continue
+    const shade = ((H(x - 1, y) - H(x + 1, y)) * lx + (H(x, y - 1) - H(x, y + 1)) * ly) * size * k
+    const v = Math.max(-1, Math.min(1, shade))
+    d[i] = d[i + 1] = d[i + 2] = v > 0 ? 255 : 0
+    d[i + 3] = Math.abs(v) * 200 * (a[i + 3] / 255)
+  }
+  const t = canvas(w, h)
+  t.getContext('2d').putImageData(out, 0, 0)
+  g.drawImage(t, 0, 0)
+}
 const rgba = (hexColor, a) => { const n = parseInt(String(hexColor || '#000000').slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})` }
 
 /** The layer as it appears: its pixels, cut by its mask, with its styles (shadow, glow, stroke) around it. */
 export function visual(l) {
   const style = l.style || {}
-  const styled = style.shadow?.on || style.glow?.on || style.stroke?.on
+  const styled = style.shadow?.on || style.glow?.on || style.stroke?.on || style.inner?.on || style.innerGlow?.on || style.overlay?.on || style.gradient?.on || style.bevel?.on || (style.fill ?? 1) < 1
   if (!l.mask && !styled) return l.canvas
   const key = `${l.v}|${JSON.stringify(style)}`
   const hit = visuals.get(l)
@@ -166,7 +189,29 @@ export function visual(l) {
       const r = Math.max(1, Math.min(60, style.stroke.width ?? 4))
       for (let a = 0; a < 24; a++) for (let s = 1; s <= r; s += Math.max(1, r / 4)) g.drawImage(t, Math.cos((a / 24) * Math.PI * 2) * s, Math.sin((a / 24) * Math.PI * 2) * s)
     }
-    g.drawImage(base, 0, 0)
+    g.save(); g.globalAlpha = style.fill ?? 1; g.drawImage(base, 0, 0); g.restore()
+    const inside = (paint, alpha = 1) => { // paint(tg) draws effect pixels; they are kept only inside the layer's pixels
+      const t = canvas(base.width, base.height), tg = t.getContext('2d')
+      tg.save(); paint(tg); tg.restore() // the shadow settings must not apply to the clip below
+      tg.globalCompositeOperation = 'destination-in'
+      tg.drawImage(base, 0, 0)
+      g.save(); g.globalAlpha = alpha; g.drawImage(t, 0, 0); g.restore()
+    }
+    const hole = () => { const h = canvas(base.width, base.height), hg = h.getContext('2d'); hg.fillRect(0, 0, h.width, h.height); hg.globalCompositeOperation = 'destination-out'; hg.drawImage(base, 0, 0); return h }
+    const innerShade = (s, ox, oy) => inside(tg => {
+      tg.shadowColor = rgba(s.color, s.opacity ?? 0.7); tg.shadowBlur = s.blur ?? 10; tg.shadowOffsetX = far + ox; tg.shadowOffsetY = oy
+      tg.drawImage(hole(), -far, 0)
+    })
+    if (style.inner?.on) innerShade(style.inner, style.inner.x ?? 5, style.inner.y ?? 5)
+    if (style.innerGlow?.on) innerShade({ ...style.innerGlow, opacity: 0.9 }, 0, 0)
+    if (style.overlay?.on) inside(tg => { tg.fillStyle = style.overlay.color || '#ff0000'; tg.fillRect(0, 0, base.width, base.height) }, style.overlay.opacity ?? 1)
+    if (style.gradient?.on) inside(tg => {
+      const a = ((style.gradient.angle ?? 90) * Math.PI) / 180, cx = base.width / 2, cy = base.height / 2, r = Math.hypot(cx, cy)
+      const gr = tg.createLinearGradient(cx - Math.cos(a) * r, cy + Math.sin(a) * r, cx + Math.cos(a) * r, cy - Math.sin(a) * r)
+      gr.addColorStop(0, style.gradient.from || '#000000'); gr.addColorStop(1, style.gradient.to || '#ffffff')
+      tg.fillStyle = gr; tg.fillRect(0, 0, base.width, base.height)
+    }, style.gradient.opacity ?? 1)
+    if (style.bevel?.on) bevel(g, base, style.bevel)
   }
   visuals.set(l, { key, canvas: l.canvas, mask: l.mask, out })
   return out

@@ -962,3 +962,35 @@ test('layered PSD export and open, clipping masks, selection commands, actions, 
   await menu(page, 'Image', 'Indexed Color (web palette, dithered)')
   await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Indexed Color')
 })
+
+test('layer styles: colour and gradient overlay, inner shadow, inner glow, bevel and fill opacity', async ({ page }) => {
+  await openStudio(page, 'pro', [40, 30])
+  await studio(page, S => {
+    const c = document.createElement('canvas'); c.width = S.doc.width; c.height = S.doc.height
+    const g = c.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(10, 5, 20, 20)
+    S.doc.layers.push({ ...S.doc.layers[0], id: 9, name: 'Box', canvas: c, v: 1, style: {}, group: null, mask: null })
+    S.doc.active = 1; S.commit('Box')
+  })
+  const set = style => studio(page, (S, st) => { S.doc.layers[1].style = st; S.doc.layers[1].v++; S.render() }, style)
+  await set({ overlay: { on: true, color: '#00ff00' } })
+  expect(await pixel(page, 20, 15)).toEqual([0, 255, 0, 255])
+  await set({ gradient: { on: true, from: '#000000', to: '#ffffff', angle: 0 } })
+  const left = (await pixel(page, 11, 15))[0], right = (await pixel(page, 28, 15))[0]
+  expect(right).toBeGreaterThan(left + 60)
+  await set({ fill: 0 })
+  expect(await pixel(page, 20, 15)).toEqual([255, 255, 255, 255])
+  await set({ inner: { on: true, color: '#000000', blur: 4, x: 3, y: 3 } })
+  expect((await pixel(page, 11, 6))[0]).toBeLessThan(0x80)
+  await set({ bevel: { on: true, size: 6, depth: 300, angle: 120 } })
+  const lit = await pixel(page, 11, 6), dark = await pixel(page, 28, 23)
+  expect(lit[0]).toBeGreaterThan(dark[0])
+  await set({ innerGlow: { on: true, color: '#ffff00', blur: 10 } })
+  const glow = await pixel(page, 10, 15)
+  expect(glow[2]).toBeLessThan(glow[0])
+  // The dialog has every style.
+  await menu(page, 'Layer', 'Layer style…')
+  for (const name of ['Inner shadow', 'Inner glow', 'Bevel & Emboss', 'Color overlay', 'Gradient overlay']) await expect(page.getByRole('dialog').getByText(name, { exact: true })).toBeVisible()
+  await page.getByRole('dialog').getByLabel('Color overlay').check()
+  await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click()
+  await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Layer Style')
+})

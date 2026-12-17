@@ -1007,9 +1007,21 @@ export async function studioPage(root, ctx, query = '') {
         { key: 'strokeOn', label: 'Stroke', type: 'check', value: !!s.stroke?.on }, { key: 'strokeColor', label: 'Stroke colour', type: 'color', value: s.stroke?.color || '#000000' },
         { key: 'strokeWidth', label: 'Stroke width', type: 'range', min: 1, max: 40, value: s.stroke?.width ?? 4 },
         { key: 'glowOn', label: 'Outer glow', type: 'check', value: !!s.glow?.on }, { key: 'glowColor', label: 'Glow colour', type: 'color', value: s.glow?.color || '#ffd54f' },
-        { key: 'glowBlur', label: 'Glow size', type: 'range', min: 1, max: 120, value: s.glow?.blur ?? 24 }],
+        { key: 'glowBlur', label: 'Glow size', type: 'range', min: 1, max: 120, value: s.glow?.blur ?? 24 },
+        { key: 'innerOn', label: 'Inner shadow', type: 'check', value: !!s.inner?.on }, { key: 'innerColor', label: 'Inner shadow colour', type: 'color', value: s.inner?.color || '#000000' },
+        { key: 'innerBlur', label: 'Inner shadow size', type: 'range', min: 0, max: 60, value: s.inner?.blur ?? 10 },
+        { key: 'iglowOn', label: 'Inner glow', type: 'check', value: !!s.innerGlow?.on }, { key: 'iglowColor', label: 'Inner glow colour', type: 'color', value: s.innerGlow?.color || '#fff59d' },
+        { key: 'bevelOn', label: 'Bevel & Emboss', type: 'check', value: !!s.bevel?.on }, { key: 'bevelSize', label: 'Bevel size', type: 'range', min: 1, max: 40, value: s.bevel?.size ?? 6 },
+        { key: 'bevelDepth', label: 'Bevel depth %', type: 'range', min: 1, max: 1000, value: s.bevel?.depth ?? 100 }, { key: 'bevelAngle', label: 'Light angle', type: 'range', min: 0, max: 360, value: s.bevel?.angle ?? 120 },
+        { key: 'overlayOn', label: 'Color overlay', type: 'check', value: !!s.overlay?.on }, { key: 'overlayColor', label: 'Overlay colour', type: 'color', value: s.overlay?.color || '#ff3b30' },
+        { key: 'gradOn', label: 'Gradient overlay', type: 'check', value: !!s.gradient?.on }, { key: 'gradFrom', label: 'Gradient from', type: 'color', value: s.gradient?.from || '#000000' },
+        { key: 'gradTo', label: 'Gradient to', type: 'color', value: s.gradient?.to || '#ffffff' }, { key: 'gradAngle', label: 'Gradient angle', type: 'range', min: 0, max: 360, value: s.gradient?.angle ?? 90 },
+        { key: 'fill', label: 'Fill opacity % (pixels only, not effects)', type: 'range', min: 0, max: 100, value: Math.round((s.fill ?? 1) * 100) }],
       { live: v => { l.style = { shadow: { on: v.shadowOn, color: v.shadowColor, blur: v.shadowBlur, x: v.shadowX, y: v.shadowY, opacity: v.shadowOpacity / 100 },
-        stroke: { on: v.strokeOn, color: v.strokeColor, width: v.strokeWidth }, glow: { on: v.glowOn, color: v.glowColor, blur: v.glowBlur } }; l.v++; S.render() } })
+        stroke: { on: v.strokeOn, color: v.strokeColor, width: v.strokeWidth }, glow: { on: v.glowOn, color: v.glowColor, blur: v.glowBlur },
+        inner: { on: v.innerOn, color: v.innerColor, blur: v.innerBlur }, innerGlow: { on: v.iglowOn, color: v.iglowColor, blur: 14 },
+        bevel: { on: v.bevelOn, size: +v.bevelSize, depth: +v.bevelDepth, angle: +v.bevelAngle }, overlay: { on: v.overlayOn, color: v.overlayColor },
+        gradient: { on: v.gradOn, from: v.gradFrom, to: v.gradTo, angle: +v.gradAngle }, fill: v.fill / 100 }; l.v++; S.render() } })
       if (!v) { l.style = before; l.v++; S.render(); return }
       S.commit('Layer Style')
     }
