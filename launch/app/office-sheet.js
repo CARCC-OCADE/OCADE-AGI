@@ -6,6 +6,7 @@ import * as B from './office-book.js'
 import { FUNCTIONS, parseAddr, parseRange, colName, colIndex, addr, isErr, fromDate } from './office-formula.js'
 import { writeXlsx, readXlsx } from './office-ooxml.js'
 import { chartSvg, svgToPng, CHARTS } from './office-chart.js'
+import { moreSheet } from './office-sheet-more.js'
 
 const DW = 100
 const DH = 24
@@ -234,6 +235,7 @@ export function sheetEditor(root, ctx, file, persist) {
           return { x2, y2 }
         }
         if (clip && clip.sheet === sheet.name) box(clip.g, 'sh-clip')
+        for (const [tr, tc] of trace.cells) if (tr >= R[0] - 1 && tr <= R[1] + 1) box({ r1: tr, c1: tc, r2: tr, c2: tc }, 'sh-trace ' + trace.kind)
         const end = box(g, 'sh-sel' + (g.r1 === g.r2 && g.c1 === g.c2 ? ' one' : ''))
         const m = merges.find(mm => mm.r1 === sel.r && mm.c1 === sel.c)
         box(m || { r1: sel.r, c1: sel.c, r2: sel.r, c2: sel.c }, 'sh-active')
@@ -1039,7 +1041,7 @@ export function sheetEditor(root, ctx, file, persist) {
   function drawTabs() {
     tabs.replaceChildren(
       el('button', { type: 'button', className: 'sh-tab-add', ariaLabel: 'Add sheet', title: 'New sheet (Shift+F11)', textContent: '+', onclick: () => { const s = change(() => { const n = B.newSheet(B.uniqueName(book, 'Sheet' + (book.sheets.length + 1))); book.sheets.push(n); return n }, 'Add sheet'); switchSheet(s) } }),
-      ...book.sheets.map(s => {
+      ...book.sheets.filter(s => !s.hidden).map(s => {
         const b = el('button', { type: 'button', role: 'tab', className: 'sh-tab', ariaSelected: String(s === sheet), textContent: s.name, onclick: () => switchSheet(s),
           ondblclick: () => renameSheet(s), oncontextmenu: e => { e.preventDefault(); openMenu(e.currentTarget, [
             { text: 'Rename…', run: () => renameSheet(s) },
@@ -1066,6 +1068,11 @@ export function sheetEditor(root, ctx, file, persist) {
   const fontPick = el('select', { ariaLabel: 'Font', className: 'rb-select', onchange: e => style({ font: e.target.value }, 'Font') }, ...FONTS.map(f => el('option', { value: f, textContent: f })))
   const sizePick = el('select', { ariaLabel: 'Font size', className: 'rb-select small', onchange: e => style({ size: +e.target.value }, 'Size') }, ...SIZES.map(s => el('option', { value: s, textContent: s, selected: s === 11 })))
   const fmtPick = el('select', { ariaLabel: 'Number format', className: 'rb-select', onchange: e => style({ fmt: e.target.value === 'general' ? undefined : e.target.value }, 'Number format') }, ...Object.entries(B.FORMATS).map(([k, v]) => el('option', { value: k, textContent: v })))
+  let trace = { cells: [], kind: null }
+  const more = () => moreSheet({ el, btn, group, B, book, sheet: () => sheet, raw, value, valueIn: (sn, r, c) => calc.value(sn, r, c), setRaw, change, say, ask, dialog, field, openMenu, ribbon,
+    sel: () => sel, range, clampToUsed, used, recalc: () => calc.invalidate(), switchTo: s => { switchSheet(s); drawRibbon() }, select: (r, c) => { sel = { r, c, r2: r, c2: c }; reveal(r, c); draw() },
+    setTrace: (cells, kind) => { trace = { cells, kind }; draw() }, drawRibbon: () => drawRibbon(), me: () => ctx.state?.user?.email?.split('@')[0] || 'You',
+    ctx: () => ({ sheet: sheet.name, here: { r: sel.r, c: sel.c }, sheets: calc.names(), names: calc.defined(), get: (sn, r, c) => calc.get(sn, r, c), range: (sn, g) => calc.range(sn, g), bounds: sn => calc.bounds(sn) }) })
   const RIBBON = {
     Home: () => [
       group('Clipboard', btn('Undo', doUndo, { icon: '↶', title: 'Undo (Ctrl+Z)' }), btn('Redo', doRedo, { icon: '↷', title: 'Redo (Ctrl+Y)' }), btn('Cut', () => copy(null, true), { icon: '✂', title: 'Cut (Ctrl+X)' }), btn('Copy', () => copy(null), { icon: '⧉', title: 'Copy (Ctrl+C)' }),
@@ -1090,29 +1097,34 @@ export function sheetEditor(root, ctx, file, persist) {
       group('Cells', btn('Note', noteDialog, { title: 'Insert note' }), btn('Date', () => insertNow(false), { title: 'Today\'s date (Ctrl+;)' }), btn('Time', () => insertNow(true), { title: 'Current time (Ctrl+Shift+;)' }), btn('Checkbox list', () => { change(() => { const r0 = B.rangeOf(clampToUsed(range())); sheet.valid.push({ range: r0, list: ['☐', '☑'] }); selCells((r, c) => { if (raw(r, c) === '') setRaw(r, c, '☐') }) }, 'Checkboxes') }, { title: 'Tick boxes from a list' }),
         btn('Link', async () => { const u = await ask({ title: 'Link', input: 'Web address', value: 'https://', ok: 'Insert' }); if (u && /^https?:\/\//.test(u)) change(() => setRaw(sel.r, sel.c, `=HYPERLINK("${u.replace(/"/g, '')}")`), 'Link') }, { title: 'Insert link' }))
     ],
+    'Page Layout': () => more()['Page Layout'],
     Formulas: () => [
       group('Function library', btn('Insert function', functionDialog, { icon: 'fx', title: 'Insert function (Shift+F3)' }), ...['SUM', 'AVERAGE', 'COUNT', 'MAX', 'MIN'].map(f => btn(f, () => autoSum(f), { title: `${f} of the cells above` })),
         btn('IF', () => startEdit('=IF('), { title: 'IF' }), btn('XLOOKUP', () => startEdit('=XLOOKUP('), { title: 'XLOOKUP' }), btn('VLOOKUP', () => startEdit('=VLOOKUP('), { title: 'VLOOKUP' }), btn('Date', () => startEdit('=DATE('), { title: 'DATE' }), btn('Financial', () => openMenu(ribbon, ['PMT', 'FV', 'PV', 'NPV', 'IRR', 'RATE', 'NPER', 'SLN'].map(f => ({ text: f, run: () => startEdit(`=${f}(`) }))), { title: 'Financial functions' })),
       group('Names', btn('Name manager', nameDialog, { title: 'Define and manage names' })),
       group('Calculation', btn('Show formulas', () => { showFormulas = !showFormulas; draw() }, { title: 'Show formulas (Ctrl+`)' }), btn('Calculate now', () => { calc.invalidate(); draw() }, { title: 'Recalculate (F9)' }),
-        btn('Check errors', () => { const errs = []; for (const k in sheet.cells) { const { r, c } = B.unkey(k); if (isErr(value(r, c))) errs.push(addr(r, c) + ' ' + value(r, c).error) } say(errs.length ? `${errs.length} error(s): ${errs.slice(0, 8).join(', ')}` : 'No formula errors on this sheet.'); if (errs.length) { const p = parseAddr(errs[0].split(' ')[0]); sel = { r: p.r, c: p.c, r2: p.r, c2: p.c }; reveal(p.r, p.c); draw() } }, { title: 'Find formula errors' }))
+        btn('Check errors', () => { const errs = []; for (const k in sheet.cells) { const { r, c } = B.unkey(k); if (isErr(value(r, c))) errs.push(addr(r, c) + ' ' + value(r, c).error) } say(errs.length ? `${errs.length} error(s): ${errs.slice(0, 8).join(', ')}` : 'No formula errors on this sheet.'); if (errs.length) { const p = parseAddr(errs[0].split(' ')[0]); sel = { r: p.r, c: p.c, r2: p.r, c2: p.c }; reveal(p.r, p.c); draw() } }, { title: 'Find formula errors' })),
+      ...more().Formulas
     ],
     Data: () => [
       group('Get data', btn('Import file', () => importer.click(), { title: 'Import .xlsx, .csv or .tsv into new sheets' }), importer),
       group('Sort & filter', btn('Sort A to Z', () => sortBy(true), { icon: 'A↓Z' }), btn('Sort Z to A', () => sortBy(false), { icon: 'Z↓A' }), btn('Filter', toggleFilter), btn('Clear filter', () => change(() => { if (sheet.filter) sheet.filter.hide = {} }, 'Clear filter'))),
       group('Data tools', btn('Text to columns', textToColumns), btn('Remove duplicates', () => { const g = range().r1 === range().r2 ? B.region(sheet, sel.r, sel.c) : clampToUsed(range()); const n = change(() => B.removeDuplicates(sheet, g), 'Remove duplicates'); say(`${n} duplicate row(s) removed.`) }), btn('Data validation', validDialog), btn('Summary table', pivotDialog)),
       group('What-if analysis', btn('Goal seek', goalSeekDialog, { title: 'Goal seek' }), btn('Data table', dataTableDialog, { title: 'What-if data table' })),
-      group('Export', btn('Download .xlsx', exportXlsx, { title: 'Download as Excel workbook' }), btn('Download .csv', exportCsv, { title: 'Download this sheet as CSV' }), btn('Print / PDF', () => printSheet(), { title: 'Print or save as PDF' }))
+      group('Export', btn('Download .xlsx', exportXlsx, { title: 'Download as Excel workbook' }), btn('Download .csv', exportCsv, { title: 'Download this sheet as CSV' }), btn('Print / PDF', () => printSheet(), { title: 'Print or save as PDF' })),
+      ...more().Data
     ],
     View: () => [
       group('Freeze panes', btn('Freeze panes', () => change(() => (sheet.freeze = { r: sel.r, c: sel.c }), 'Freeze'), { title: 'Freeze rows above and columns left of the active cell' }), btn('Freeze top row', () => change(() => (sheet.freeze = { r: 1, c: 0 }), 'Freeze')), btn('Freeze first column', () => change(() => (sheet.freeze = { r: 0, c: 1 }), 'Freeze')), btn('Unfreeze', () => change(() => (sheet.freeze = { r: 0, c: 0 }), 'Unfreeze'))),
       group('Show', btn('Gridlines', () => change(() => (sheet.gridlines = sheet.gridlines === false), 'Gridlines')), btn('Formulas', () => { showFormulas = !showFormulas; draw() })),
-      group('Zoom', btn('Zoom out', () => zoom(z - 0.1), { icon: '−' }), btn('100%', () => zoom(1)), btn('Zoom in', () => zoom(z + 0.1), { icon: '+' }), btn('Zoom to selection', () => { const g = clampToUsed(range()); const w = colX(g.c2 + 1) - colX(g.c1); zoom(Math.min(4, Math.max(0.25, (z * (scroll.clientWidth - HW)) / Math.max(1, w)))) }))
+      group('Zoom', btn('Zoom out', () => zoom(z - 0.1), { icon: '−' }), btn('100%', () => zoom(1)), btn('Zoom in', () => zoom(z + 0.1), { icon: '+' }), btn('Zoom to selection', () => { const g = clampToUsed(range()); const w = colX(g.c2 + 1) - colX(g.c1); zoom(Math.min(4, Math.max(0.25, (z * (scroll.clientWidth - HW)) / Math.max(1, w)))) })),
+      ...more().View
     ],
     Review: () => [
       group('Protect', btn(sheet.protected ? 'Unprotect sheet' : 'Protect sheet', () => { change(() => (sheet.protected = !sheet.protected), sheet.protected ? 'Unprotect' : 'Protect'); drawRibbon() }, { title: sheet.protected ? 'Unprotect sheet' : 'Protect sheet' }), btn(book.locked ? 'Unlock workbook structure' : 'Protect workbook structure', () => { book.locked = !book.locked; save(); drawRibbon() })),
       group('Notes', btn('New note', noteDialog), btn('Delete notes', () => clearRange('notes')), btn('Next note', () => { const ks = Object.keys(sheet.cells).filter(k => sheet.cells[k].n).map(B.unkey).sort((a, b) => a.r - b.r || a.c - b.c); const n = ks.find(p => p.r > sel.r || (p.r === sel.r && p.c > sel.c)) || ks[0]; if (!n) return say('No notes on this sheet.'); sel = { r: n.r, c: n.c, r2: n.r, c2: n.c }; reveal(n.r, n.c); draw(); say(cell(n.r, n.c).n) })),
-      group('Check', btn('Check errors', () => RIBBON.Formulas()[2]?.querySelector('[aria-label="Find formula errors"]')?.click()), btn('Accessibility', () => { const issues = []; if (!sheet.cells[B.key(0, 0)]) issues.push('A1 is empty: put a title or header there.'); if (sheet.merges.length) issues.push(`${sheet.merges.length} merged cell range(s): screen readers handle these poorly.`); if (sheet.charts.some(c => !c.title)) issues.push('A chart has no title.'); say(issues.length ? issues.join(' ') : 'No accessibility issues found.') }))
+      group('Check', btn('Check errors', () => RIBBON.Formulas()[2]?.querySelector('[aria-label="Find formula errors"]')?.click()), btn('Accessibility', () => { const issues = []; if (!sheet.cells[B.key(0, 0)]) issues.push('A1 is empty: put a title or header there.'); if (sheet.merges.length) issues.push(`${sheet.merges.length} merged cell range(s): screen readers handle these poorly.`); if (sheet.charts.some(c => !c.title)) issues.push('A chart has no title.'); say(issues.length ? issues.join(' ') : 'No accessibility issues found.') })),
+      ...more().Review
     ],
     AI: () => [
       group('Ask OCADE', btn('Write a formula', aiFormula, { wide: true }), btn('Explain formula', aiExplain, { wide: true }), btn('Analyse sheet', aiAnalyse, { wide: true }), btn('Ask about this sheet', aiAskSheet, { wide: true }))

@@ -506,6 +506,165 @@ export const FN = {
 FN.STDEV = FN['STDEV.S']; FN.STDEVP = FN['STDEV.P']; FN.VAR = FN['VAR.S']; FN.VARP = FN['VAR.P']; FN['MODE.SNGL'] = FN.MODE; FN.AVG = FN.AVERAGE
 FN['PERCENTILE.INC'] = FN.PERCENTILE; FN['QUARTILE.INC'] = FN.QUARTILE; FN['RANK.EQ'] = FN.RANK
 
+// ---------- statistics, engineering, finance, dynamic arrays, text and lambdas ----------
+const xs = (a, r) => nums(a, r)
+const sorted = a => [...a].sort((p, q) => p - q)
+const pctl = (v, k) => { const n = v.length; const h = (n - 1) * k; const lo = Math.floor(h); return v[lo] + (h - lo) * ((v[lo + 1] ?? v[lo]) - v[lo]) }
+const pctlExc = (v, k) => { const n = v.length; const h = (n + 1) * k - 1; if (h < 0 || h > n - 1) throw ERR['#NUM!']; const lo = Math.floor(h); return v[lo] + (h - lo) * ((v[lo + 1] ?? v[lo]) - v[lo]) }
+const pairs = (a, b) => { const x = grid(a).flat(), y = grid(b).flat(); if (x.length !== y.length) throw ERR['#N/A']; const p = x.map((v, i) => [v, y[i]]).filter(([u, w]) => typeof u === 'number' && typeof w === 'number'); return [p.map(q => q[0]), p.map(q => q[1])] }
+const fit = (ys, xsv) => { const [y, x] = pairs(ys, xsv); const n = x.length; const mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n; let sxy = 0, sxx = 0, syy = 0; for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2 } if (!sxx) throw ERR['#DIV/0!']; const slope = sxy / sxx; return { slope, icpt: my - slope * mx, sxy, sxx, syy, n } }
+const erf = x => {
+  // Taylor series near zero (exact to ~1e-15), continued fraction for erfc in the tails.
+  if (Math.abs(x) < 3) { let sum = 0, term = x, n = 0; while (Math.abs(term) > 1e-17 * Math.abs(sum) || n < 3) { sum += term / (2 * n + 1); n++; term *= -x * x / n; if (n > 200) break } return 2 / Math.sqrt(Math.PI) * sum }
+  const z = Math.abs(x); let f = 0; for (let k = 60; k >= 1; k--) f = k / 2 / (z + f)
+  const erfc = Math.exp(-z * z) / Math.sqrt(Math.PI) / (z + f)
+  return x > 0 ? 1 - erfc : erfc - 1
+}
+const normCdf = z => 0.5 * (1 + erf(z / Math.SQRT2))
+const normInv = p => { if (p <= 0 || p >= 1) throw ERR['#NUM!']; let lo = -40, hi = 40; for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (normCdf(m) < p) lo = m; else hi = m } return (lo + hi) / 2 }
+const lgamma = z => { const g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7]; if (z < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * z))) - lgamma(1 - z); z -= 1; let x = c[0]; for (let i = 1; i < g + 2; i++) x += c[i] / (z + i); const t = z + g + 0.5; return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x) }
+const combin = (n, k) => Math.round(Math.exp(lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1)))
+const toBase = (n, base, places) => { const v = Math.trunc(num(n)); const s = (v < 0 ? (base ** 10 + v) : v).toString(base).toUpperCase(); return places != null ? s.padStart(num(places), '0') : s }
+const fromBase = (t, base) => { const s = str(t).trim(); const v = parseInt(s, base); if (Number.isNaN(v)) throw ERR['#NUM!']; return s.length === 10 && v >= base ** 10 / 2 ? v - base ** 10 : v }
+const matrix = a => grid(a).map(r => r.map(num))
+const det = m => { const n = m.length; if (m.some(r => r.length !== n)) throw ERR['#VALUE!']; const a = m.map(r => [...r]); let d = 1; for (let i = 0; i < n; i++) { let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(a[r][i]) > Math.abs(a[p][i])) p = r; if (!a[p][i]) return 0; if (p !== i) { [a[p], a[i]] = [a[i], a[p]]; d = -d } d *= a[i][i]; for (let r = i + 1; r < n; r++) { const f = a[r][i] / a[i][i]; for (let c = i; c < n; c++) a[r][c] -= f * a[i][c] } } return d }
+const inverse = m => { const n = m.length; if (m.some(r => r.length !== n)) throw ERR['#VALUE!']; const a = m.map((r, i) => [...r, ...Array.from({ length: n }, (_, j) => +(i === j))]); for (let i = 0; i < n; i++) { let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(a[r][i]) > Math.abs(a[p][i])) p = r; if (Math.abs(a[p][i]) < 1e-12) throw ERR['#NUM!']; [a[p], a[i]] = [a[i], a[p]]; const d = a[i][i]; for (let c = 0; c < 2 * n; c++) a[i][c] /= d; for (let r = 0; r < n; r++) if (r !== i) { const f = a[r][i]; for (let c = 0; c < 2 * n; c++) a[r][c] -= f * a[i][c] } } return a.map(r => r.slice(n)) }
+const call = (f, vals) => { if (!f || typeof f.lambda !== 'function') throw ERR['#VALUE!']; return f.lambda(vals) }
+const cellOf = v => (Array.isArray(v) ? v[0]?.[0] ?? null : v)
+const pad2 = (rows, fill) => { const w = Math.max(...rows.map(r => r.length)); return rows.map(r => [...r, ...Array(w - r.length).fill(fill)]) }
+const xnpv = (rate, v, d) => v.reduce((a, c, i) => a + c / (1 + rate) ** ((d[i] - d[0]) / 365), 0)
+const ROMAN = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]
+const workdayIntl = (start, days, weekend = 1, holidays = []) => {
+  const off = typeof weekend === 'string' ? [...weekend].map(c => c === '1') : { 1: [0, 0, 0, 0, 0, 1, 1], 2: [1, 0, 0, 0, 0, 0, 1], 11: [0, 0, 0, 0, 0, 0, 1], 12: [1, 0, 0, 0, 0, 0, 0], 7: [0, 0, 0, 0, 1, 1, 0] }[weekend] || [0, 0, 0, 0, 0, 1, 1]
+  const free = d => off[(toDate(d).getUTCDay() + 6) % 7] || holidays.includes(d)
+  let d = Math.floor(start), n = Math.abs(days), step = Math.sign(days) || 1
+  while (n > 0) { d += step; if (!free(d)) n-- }
+  return { d, free }
+}
+Object.assign(FN, {
+  // Statistics
+  AVEDEV: (a, c, r) => { const x = xs(a, r); const m = x.reduce((p, q) => p + q, 0) / x.length; return x.reduce((p, q) => p + Math.abs(q - m), 0) / x.length },
+  DEVSQ: (a, c, r) => stat(xs(a, r)).ss,
+  GEOMEAN: (a, c, r) => { const x = xs(a, r); if (x.some(v => v <= 0)) throw ERR['#NUM!']; return Math.exp(x.reduce((p, q) => p + Math.log(q), 0) / x.length) },
+  HARMEAN: (a, c, r) => { const x = xs(a, r); if (x.some(v => v <= 0)) throw ERR['#NUM!']; return x.length / x.reduce((p, q) => p + 1 / q, 0) },
+  SKEW: (a, c, r) => { const x = xs(a, r), { n, mean, ss } = stat(x), sd = Math.sqrt(ss / (n - 1)); if (n < 3 || !sd) throw ERR['#DIV/0!']; return n / ((n - 1) * (n - 2)) * x.reduce((p, q) => p + ((q - mean) / sd) ** 3, 0) },
+  KURT: (a, c, r) => { const x = xs(a, r), { n, mean, ss } = stat(x), sd = Math.sqrt(ss / (n - 1)); if (n < 4 || !sd) throw ERR['#DIV/0!']; return n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * x.reduce((p, q) => p + ((q - mean) / sd) ** 4, 0) - 3 * (n - 1) ** 2 / ((n - 2) * (n - 3)) },
+  STANDARDIZE: ([x, m, sd]) => { if (num(sd) <= 0) throw ERR['#NUM!']; return (num(x) - num(m)) / num(sd) },
+  'PERCENTILE.EXC': ([a, k]) => pctlExc(sorted(numsOnly(grid(a).flat())), num(k)),
+  'QUARTILE.EXC': ([a, q]) => pctlExc(sorted(numsOnly(grid(a).flat())), num(q) / 4),
+  PERCENTRANK: ([a, x, sig = 3]) => { const v = sorted(numsOnly(grid(a).flat())); const t = num(x); const i = v.findIndex(u => u >= t); if (i < 0 || t < v[0]) throw ERR['#N/A']; const exact = v[i] === t ? i : i - 1 + (t - v[i - 1]) / (v[i] - v[i - 1]); return Math.floor(exact / (v.length - 1) * 10 ** num(sig)) / 10 ** num(sig) },
+  'RANK.AVG': ([x, a, order = 0]) => { const v = numsOnly(grid(a).flat()), t = num(x); const better = v.filter(u => (num(order) ? u < t : u > t)).length, same = v.filter(u => u === t).length; if (!same) throw ERR['#N/A']; return better + (same + 1) / 2 },
+  SLOPE: ([y, x]) => fit(y, x).slope,
+  INTERCEPT: ([y, x]) => fit(y, x).icpt,
+  RSQ: ([y, x]) => { const f = fit(y, x); return f.sxy ** 2 / (f.sxx * f.syy) },
+  PEARSON: ([y, x]) => { const f = fit(y, x); return f.sxy / Math.sqrt(f.sxx * f.syy) },
+  STEYX: ([y, x]) => { const f = fit(y, x); return Math.sqrt((f.syy - f.sxy ** 2 / f.sxx) / (f.n - 2)) },
+  'COVARIANCE.P': ([y, x]) => { const f = fit(y, x); return f.sxy / f.n },
+  'COVARIANCE.S': ([y, x]) => { const f = fit(y, x); return f.sxy / (f.n - 1) },
+  FORECAST: ([t, y, x]) => { const f = fit(y, x); return f.icpt + f.slope * num(t) },
+  TREND: ([y, x, nx]) => { const f = fit(y, x); return grid(nx ?? x).map(r => r.map(v => f.icpt + f.slope * num(v))) },
+  GROWTH: ([y, x, nx]) => { const ly = grid(y).map(r => r.map(v => Math.log(num(v)))); const f = fit(ly, x); return grid(nx ?? x).map(r => r.map(v => Math.exp(f.icpt + f.slope * num(v)))) },
+  LINEST: ([y, x]) => { const f = fit(y, x); return [[f.slope, f.icpt]] },
+  FREQUENCY: ([data, bins]) => { const d = numsOnly(grid(data).flat()), b = sorted(numsOnly(grid(bins).flat())); const out = b.map(() => 0).concat(0); for (const v of d) { const i = b.findIndex(u => v <= u); out[i < 0 ? b.length : i]++ } return out.map(v => [v]) },
+  'MODE.MULT': ([a]) => { const counts = new Map(); for (const v of numsOnly(grid(a).flat())) counts.set(v, (counts.get(v) || 0) + 1); const top = Math.max(...counts.values()); if (top < 2) throw ERR['#N/A']; return [...counts].filter(([, n]) => n === top).map(([v]) => [v]) },
+  'NORM.DIST': ([x, m, sd, cum]) => { const z = (num(x) - num(m)) / num(sd); return bool(cum) ? normCdf(z) : Math.exp(-z * z / 2) / (num(sd) * Math.sqrt(2 * Math.PI)) },
+  'NORM.S.DIST': ([z, cum = true]) => (bool(cum) ? normCdf(num(z)) : Math.exp(-(num(z) ** 2) / 2) / Math.sqrt(2 * Math.PI)),
+  'NORM.INV': ([p, m, sd]) => num(m) + num(sd) * normInv(num(p)),
+  'NORM.S.INV': ([p]) => normInv(num(p)),
+  'BINOM.DIST': ([k, n, p, cum]) => { const K = Math.floor(num(k)), N = num(n), P = num(p); const pmf = i => combin(N, i) * P ** i * (1 - P) ** (N - i); if (!bool(cum)) return pmf(K); let s = 0; for (let i = 0; i <= K; i++) s += pmf(i); return s },
+  'POISSON.DIST': ([k, l, cum]) => { const K = Math.floor(num(k)), L = num(l); const pmf = i => Math.exp(-L + i * Math.log(L) - lgamma(i + 1)); if (!bool(cum)) return pmf(K); let s = 0; for (let i = 0; i <= K; i++) s += pmf(i); return s },
+  'EXPON.DIST': ([x, l, cum]) => (bool(cum) ? 1 - Math.exp(-num(l) * num(x)) : num(l) * Math.exp(-num(l) * num(x))),
+  GAMMALN: ([x]) => lgamma(num(x)),
+  GAMMA: ([x]) => Math.exp(lgamma(num(x))) * (num(x) < 0 && Math.floor(-num(x)) % 2 === 0 ? -1 : 1),
+  // Maths and engineering
+  SINH: ([x]) => Math.sinh(num(x)), COSH: ([x]) => Math.cosh(num(x)), TANH: ([x]) => Math.tanh(num(x)),
+  ASINH: ([x]) => Math.asinh(num(x)), ACOSH: ([x]) => Math.acosh(num(x)), ATANH: ([x]) => Math.atanh(num(x)),
+  SEC: ([x]) => 1 / Math.cos(num(x)), CSC: ([x]) => 1 / Math.sin(num(x)), COT: ([x]) => 1 / Math.tan(num(x)), ACOT: ([x]) => Math.PI / 2 - Math.atan(num(x)),
+  SQRTPI: ([x]) => Math.sqrt(num(x) * Math.PI),
+  FACTDOUBLE: ([x]) => { let r = 1; for (let i = Math.floor(num(x)); i > 1; i -= 2) r *= i; return r },
+  MULTINOMIAL: (a, c, r) => { const x = xs(a, r); const t = x.reduce((p, q) => p + q, 0); return Math.round(Math.exp(lgamma(t + 1) - x.reduce((p, q) => p + lgamma(q + 1), 0))) },
+  PERMUT: ([n, k]) => Math.round(Math.exp(lgamma(num(n) + 1) - lgamma(num(n) - num(k) + 1))),
+  COMBINA: ([n, k]) => combin(num(n) + num(k) - 1, num(k)),
+  SUMX2MY2: ([a, b]) => { const [x, y] = pairs(a, b); return x.reduce((p, v, i) => p + v * v - y[i] * y[i], 0) },
+  SUMX2PY2: ([a, b]) => { const [x, y] = pairs(a, b); return x.reduce((p, v, i) => p + v * v + y[i] * y[i], 0) },
+  SUMXMY2: ([a, b]) => { const [x, y] = pairs(a, b); return x.reduce((p, v, i) => p + (v - y[i]) ** 2, 0) },
+  MMULT: ([a, b]) => { const A = matrix(a), B = matrix(b); if (A[0].length !== B.length) throw ERR['#VALUE!']; return A.map(r => B[0].map((_, j) => r.reduce((s, v, k) => s + v * B[k][j], 0))) },
+  MDETERM: ([a]) => det(matrix(a)),
+  MINVERSE: ([a]) => inverse(matrix(a)),
+  MUNIT: ([n]) => Array.from({ length: num(n) }, (_, i) => Array.from({ length: num(n) }, (_, j) => +(i === j))),
+  RANDARRAY: ([rows = 1, cols = 1, lo = 0, hi = 1, whole = false]) => Array.from({ length: num(rows) }, () => Array.from({ length: num(cols) }, () => { const v = num(lo) + Math.random() * (num(hi) - num(lo)); return bool(whole) ? Math.floor(num(lo) + Math.random() * (num(hi) - num(lo) + 1)) : v })),
+  ROMAN: ([x]) => { let n = Math.floor(num(x)); if (n < 0 || n > 3999) throw ERR['#VALUE!']; let s = ''; for (const [v, t] of ROMAN) while (n >= v) { s += t; n -= v } return s },
+  ARABIC: ([t]) => { const m = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 }; const s = str(t).toUpperCase(); let n = 0; for (let i = 0; i < s.length; i++) { const v = m[s[i]]; if (!v) throw ERR['#VALUE!']; n += v < (m[s[i + 1]] || 0) ? -v : v } return n },
+  BASE: ([n, b, len]) => toBase(n, num(b), len),
+  DECIMAL: ([t, b]) => fromBase(t, num(b)),
+  DEC2BIN: ([n, p]) => toBase(n, 2, p), BIN2DEC: ([t]) => fromBase(t, 2), DEC2HEX: ([n, p]) => toBase(n, 16, p), HEX2DEC: ([t]) => fromBase(t, 16),
+  DEC2OCT: ([n, p]) => toBase(n, 8, p), OCT2DEC: ([t]) => fromBase(t, 8), BIN2HEX: ([t, p]) => toBase(fromBase(t, 2), 16, p), HEX2BIN: ([t, p]) => toBase(fromBase(t, 16), 2, p),
+  BITAND: ([a, b]) => num(a) & num(b), BITOR: ([a, b]) => num(a) | num(b), BITXOR: ([a, b]) => num(a) ^ num(b), BITLSHIFT: ([a, b]) => num(a) * 2 ** num(b), BITRSHIFT: ([a, b]) => Math.floor(num(a) / 2 ** num(b)),
+  DELTA: ([a, b = 0]) => +(num(a) === num(b)), GESTEP: ([a, b = 0]) => +(num(a) >= num(b)),
+  CONVERT: ([v, from, to]) => {
+    const U = { m: 1, km: 1000, cm: 0.01, mm: 0.001, mi: 1609.344, yd: 0.9144, ft: 0.3048, in: 0.0254, g: 1, kg: 1000, lbm: 453.59237, ozm: 28.349523125, l: 1, ml: 0.001, gal: 3.785411784, s: 1, mn: 60, hr: 3600, day: 86400 }
+    const K = { m: 'len', km: 'len', cm: 'len', mm: 'len', mi: 'len', yd: 'len', ft: 'len', in: 'len', g: 'mass', kg: 'mass', lbm: 'mass', ozm: 'mass', l: 'vol', ml: 'vol', gal: 'vol', s: 't', mn: 't', hr: 't', day: 't' }
+    const f = str(from), t = str(to), x = num(v)
+    const temp = { C: [1, 0], F: [5 / 9, -32 * 5 / 9], K: [1, -273.15] }
+    if (temp[f] && temp[t]) { const c = x * temp[f][0] + temp[f][1]; return (c - temp[t][1]) / temp[t][0] }
+    if (!U[f] || !U[t] || K[f] !== K[t]) throw ERR['#N/A']
+    return x * U[f] / U[t]
+  },
+  SUBTOTAL: (a, c, r) => { const code = num(a[0]) % 100; const f = { 1: 'AVERAGE', 2: 'COUNT', 3: 'COUNTA', 4: 'MAX', 5: 'MIN', 6: 'PRODUCT', 7: 'STDEV.S', 8: 'STDEV.P', 9: 'SUM', 10: 'VAR.S', 11: 'VAR.P' }[code]; if (!f) throw ERR['#VALUE!']; return FN[f](a.slice(1), c, r.slice(1)) },
+  AGGREGATE: (a, c, r) => { const code = num(a[0]); const f = { 1: 'AVERAGE', 2: 'COUNT', 3: 'COUNTA', 4: 'MAX', 5: 'MIN', 6: 'PRODUCT', 7: 'STDEV.S', 8: 'STDEV.P', 9: 'SUM', 10: 'VAR.S', 11: 'VAR.P', 12: 'MEDIAN', 13: 'MODE', 14: 'LARGE', 15: 'SMALL' }[code]; if (!f) throw ERR['#VALUE!']; const vals = grid(a[2]).map(row => row.filter(v => !isErr(v))); return code >= 14 ? FN[f]([vals, a[3]], c, r.slice(2)) : FN[f]([vals], c, [r[2]]) },
+  // Dates
+  DAYS360: ([s, e, eu = false]) => { const a = toDate(num(s)), b = toDate(num(e)); let d1 = a.getUTCDate(), d2 = b.getUTCDate(); if (bool(eu)) { d1 = Math.min(d1, 30); d2 = Math.min(d2, 30) } else { if (d1 === 31) d1 = 30; if (d2 === 31 && d1 >= 30) d2 = 30 } return (b.getUTCFullYear() - a.getUTCFullYear()) * 360 + (b.getUTCMonth() - a.getUTCMonth()) * 30 + d2 - d1 },
+  ISOWEEKNUM: ([d]) => { const t = toDate(num(d)); const day = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - day + 3); const first = new Date(Date.UTC(t.getUTCFullYear(), 0, 4)); return 1 + Math.round(((t - first) / 86400000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7) },
+  TIMEVALUE: ([t]) => { const m = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?/i.exec(str(t)); if (!m) throw ERR['#VALUE!']; let h = +m[1] % (m[4] ? 12 : 24); if (/pm/i.test(m[4] || '')) h += 12; return (h * 3600 + +m[2] * 60 + +(m[3] || 0)) / 86400 },
+  'WORKDAY.INTL': ([s, d, w = 1, h]) => workdayIntl(num(s), num(d), typeof w === 'string' ? w : num(w), h ? numsOnly(grid(h).flat()) : []).d,
+  'NETWORKDAYS.INTL': ([s, e, w = 1, h]) => { const a = Math.floor(num(s)), b = Math.floor(num(e)); const { free } = workdayIntl(a, 0, typeof w === 'string' ? w : num(w), h ? numsOnly(grid(h).flat()) : []); let n = 0; for (let d = Math.min(a, b); d <= Math.max(a, b); d++) if (!free(d)) n++; return a <= b ? n : -n },
+  // Finance
+  XNPV: ([rate, v, d]) => xnpv(num(rate), numsOnly(grid(v).flat()), numsOnly(grid(d).flat())),
+  XIRR: ([v, d, guess = 0.1]) => { const vals = numsOnly(grid(v).flat()), ds = numsOnly(grid(d).flat()); let r = num(guess); for (let k = 0; k < 100; k++) { const f = xnpv(r, vals, ds), h = 1e-6, df = (xnpv(r + h, vals, ds) - f) / h; if (Math.abs(f) < 1e-7) return r; r -= f / df } throw ERR['#NUM!'] },
+  EFFECT: ([r, n]) => (1 + num(r) / num(n)) ** num(n) - 1,
+  NOMINAL: ([r, n]) => num(n) * ((1 + num(r)) ** (1 / num(n)) - 1),
+  SYD: ([c, s, l, p]) => (num(c) - num(s)) * (num(l) - num(p) + 1) * 2 / (num(l) * (num(l) + 1)),
+  DB: ([c, s, l, p, m = 12]) => { const rate = Math.round((1 - (num(s) / num(c)) ** (1 / num(l))) * 1000) / 1000; let total = 0, dep = 0; for (let i = 1; i <= num(p); i++) { dep = i === 1 ? num(c) * rate * num(m) / 12 : (num(c) - total) * rate; total += dep } return dep },
+  CUMIPMT: ([r, n, pv, s, e, t]) => { let sum = 0; for (let p = num(s); p <= num(e); p++) sum += FN.IPMT([r, p, n, pv, 0, t]); return sum },
+  CUMPRINC: ([r, n, pv, s, e, t]) => { let sum = 0; for (let p = num(s); p <= num(e); p++) sum += FN.PPMT([r, p, n, pv, 0, t]); return sum },
+  PDURATION: ([r, pv, fv]) => (Math.log(num(fv)) - Math.log(num(pv))) / Math.log(1 + num(r)),
+  RRI: ([n, pv, fv]) => (num(fv) / num(pv)) ** (1 / num(n)) - 1,
+  // Text
+  TEXTSPLIT: ([t, col, row, ignore = false]) => { const rows = row != null && str(row) ? str(t).split(str(row)) : [str(t)]; return pad2(rows.map(r => (col != null && str(col) ? r.split(str(col)) : [r]).filter(x => !bool(ignore) || x !== '')), ERR['#N/A']) },
+  REGEXTEST: ([t, p, cs = 0]) => new RegExp(str(p), num(cs) ? 'i' : '').test(str(t)),
+  REGEXEXTRACT: ([t, p, mode = 0, cs = 0]) => { const re = new RegExp(str(p), (num(cs) ? 'i' : '') + (num(mode) === 1 ? 'g' : '')); if (num(mode) === 1) { const all = str(t).match(re); if (!all) throw ERR['#N/A']; return all.map(x => [x]) } const m = re.exec(str(t)); if (!m) throw ERR['#N/A']; return num(mode) === 2 ? [m.slice(1)] : m[0] },
+  REGEXREPLACE: ([t, p, rep, occ = 0, cs = 0]) => { let i = 0; return str(t).replace(new RegExp(str(p), 'g' + (num(cs) ? 'i' : '')), m => (++i === num(occ) || !num(occ) ? str(rep) : m)) },
+  UNICODE: ([t]) => str(t).codePointAt(0) ?? (() => { throw ERR['#VALUE!'] })(),
+  VALUETOTEXT: ([v]) => str(v),
+  ARRAYTOTEXT: ([a, f = 0]) => (num(f) ? '{' + grid(a).map(r => r.map(v => (typeof v === 'string' ? `"${v}"` : str(v))).join(',')).join(';') + '}' : grid(a).flat().map(str).join(', ')),
+  ENCODEURL: ([t]) => encodeURIComponent(str(t)),
+  LEFTB: ([t, n = 1]) => str(t).slice(0, num(n)), RIGHTB: ([t, n = 1]) => str(t).slice(-num(n) || undefined), LENB: ([t]) => new TextEncoder().encode(str(t)).length,
+  // Dynamic arrays
+  SORTBY: (a) => { const rows = grid(a[0]); const keys = []; for (let i = 1; i < a.length; i += 2) keys.push([grid(a[i]).flat(), a[i + 1] != null ? num(a[i + 1]) : 1]); return rows.map((r, i) => [r, i]).sort(([, i], [, j]) => { for (const [k, o] of keys) { const d = compare(k[i], k[j]); if (d) return d * o } return i - j }).map(([r]) => r) },
+  VSTACK: a => pad2(a.flatMap(x => grid(x)), ERR['#N/A']),
+  HSTACK: a => { const parts = a.map(grid); const h = Math.max(...parts.map(p => p.length)); return Array.from({ length: h }, (_, i) => parts.flatMap(p => p[i] ?? Array(p[0].length).fill(ERR['#N/A']))) },
+  TAKE: ([a, r, c]) => { let g = grid(a); if (r != null) g = num(r) >= 0 ? g.slice(0, num(r)) : g.slice(num(r)); if (c != null) g = g.map(x => (num(c) >= 0 ? x.slice(0, num(c)) : x.slice(num(c)))); return g },
+  DROP: ([a, r, c]) => { let g = grid(a); if (r != null) g = num(r) >= 0 ? g.slice(num(r)) : g.slice(0, num(r)); if (c != null) g = g.map(x => (num(c) >= 0 ? x.slice(num(c)) : x.slice(0, num(c)))); if (!g.length || !g[0].length) throw ERR['#CALC!'] ?? ERR['#VALUE!']; return g },
+  CHOOSECOLS: ([a, ...cols]) => { const g = grid(a); return g.map(r => cols.map(c => { const i = num(c); const v = r[i > 0 ? i - 1 : r.length + i]; if (v === undefined) throw ERR['#VALUE!']; return v })) },
+  CHOOSEROWS: ([a, ...rows]) => { const g = grid(a); return rows.map(c => { const i = num(c); const v = g[i > 0 ? i - 1 : g.length + i]; if (!v) throw ERR['#VALUE!']; return v }) },
+  TOCOL: ([a, ignore = 0, byCol = false]) => { let g = grid(a); if (bool(byCol)) g = g[0].map((_, j) => g.map(r => r[j])); return g.flat().filter(v => !(num(ignore) & 1 && isBlank(v)) && !(num(ignore) & 2 && isErr(v))).map(v => [v]) },
+  TOROW: ([a, ignore = 0, byCol = false]) => [FN.TOCOL([a, ignore, byCol]).map(r => r[0])],
+  WRAPROWS: ([a, n, padv]) => { const v = grid(a).flat(), w = num(n), out = []; for (let i = 0; i < v.length; i += w) out.push(v.slice(i, i + w)); return pad2(out, padv ?? ERR['#N/A']) },
+  WRAPCOLS: ([a, n, padv]) => { const rows = FN.WRAPROWS([a, n, padv]); return rows[0].map((_, j) => rows.map(r => r[j])) },
+  EXPAND: ([a, r, c, padv]) => { const g = grid(a); const R = r != null ? num(r) : g.length, C = c != null ? num(c) : g[0].length; return Array.from({ length: R }, (_, i) => Array.from({ length: C }, (_, j) => g[i]?.[j] ?? padv ?? ERR['#N/A'])) },
+  // Information
+  ISREF: (a, c, raw) => raw[0]?.t === 'ref',
+  'ERROR.TYPE': ([e]) => { if (!isErr(e)) throw ERR['#N/A']; return ['#NULL!', '#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#NUM!', '#N/A'].indexOf(e.error) + 1 || 8 },
+  ISFORMULA: (a, c, raw) => { const n = raw[0]; return !!(n?.t === 'ref' && c.formula?.(n.sheet ?? c.sheet, n.a.r, n.a.c)) },
+  FORMULATEXT: (a, c, raw) => { const n = raw[0]; const f = n?.t === 'ref' && c.formula?.(n.sheet ?? c.sheet, n.a.r, n.a.c); if (!f) throw ERR['#N/A']; return f },
+  SHEET: (a, c) => (c.sheetIndex ? c.sheetIndex(c.sheet) : 1),
+  SHEETS: (a, c) => (c.sheets ? c.sheets.size : 1)
+})
+FN['FORECAST.LINEAR'] = FN.FORECAST; FN.STDEVA = FN['STDEV.S']; FN['PERCENTRANK.INC'] = FN.PERCENTRANK
+FN.CONFIDENCE = FN['CONFIDENCE.NORM'] = ([alpha, sd, n]) => normInv(1 - num(alpha) / 2) * num(sd) / Math.sqrt(num(n))
+FN.NORMDIST = FN['NORM.DIST']; FN.NORMINV = FN['NORM.INV']; FN.NORMSDIST = ([z]) => normCdf(num(z)); FN.NORMSINV = FN['NORM.S.INV']
+FN.BINOMDIST = FN['BINOM.DIST']; FN.POISSON = FN['POISSON.DIST']; FN.EXPONDIST = FN['EXPON.DIST']; FN.COVAR = FN['COVARIANCE.P']
+
 // Functions that must not evaluate every argument first.
 const LAZY = {
   IF: (args, run) => { const t = bool(run(args[0])); return t ? (args[1] ? run(args[1]) : true) : args[2] ? run(args[2]) : false },
@@ -513,6 +672,18 @@ const LAZY = {
   IFERROR: (args, run) => { try { const v = run(args[0]); if (isErr(v)) throw v; return v } catch (e) { if (isErr(e)) return run(args[1]); throw e } },
   IFNA: (args, run) => { try { const v = run(args[0]); if (isErr(v) && v.error === '#N/A') throw v; return v } catch (e) { if (isErr(e) && e.error === '#N/A') return run(args[1]); throw e } },
   SWITCH: (args, run) => { const v = run(args[0]); for (let i = 1; i + 1 < args.length; i += 2) if (run(args[i]) === v) return run(args[i + 1]); if (args.length % 2 === 0) return run(args.at(-1)); throw ERR['#N/A'] },
+  LAMBDA: (args, run, ctx) => {
+    const params = args.slice(0, -1).map(a => { if (a.t !== 'name') throw ERR['#VALUE!']; return a.v.toUpperCase() })
+    const body = args.at(-1)
+    return { lambda: vals => { const scope = { ...(ctx.names || {}) }; params.forEach((p, i) => { scope[p] = vals[i] }); return evaluate(body, { ...ctx, names: scope }) }, toString: () => '#LAMBDA' }
+  },
+  MAP: (args, run) => { const f = run(args.at(-1)); const arrays = args.slice(0, -1).map(a => grid(run(a))); return arrays[0].map((row, i) => row.map((_, j) => cellOf(call(f, arrays.map(g => g[i]?.[j]))))) },
+  REDUCE: (args, run) => { let acc = run(args[0]); const f = run(args[2]); for (const v of grid(run(args[1])).flat()) acc = call(f, [acc, v]); return acc },
+  SCAN: (args, run) => { let acc = run(args[0]); const f = run(args[2]); return grid(run(args[1])).map(row => row.map(v => (acc = cellOf(call(f, [acc, v]))))) },
+  BYROW: (args, run) => { const f = run(args[1]); return grid(run(args[0])).map(row => [cellOf(call(f, [[row]]))]) },
+  BYCOL: (args, run) => { const f = run(args[1]); const g = grid(run(args[0])); return [g[0].map((_, j) => cellOf(call(f, [g.map(r => [r[j]])])))] },
+  MAKEARRAY: (args, run) => { const f = run(args[2]); return Array.from({ length: num(run(args[0])) }, (_, i) => Array.from({ length: num(run(args[1])) }, (_, j) => cellOf(call(f, [i + 1, j + 1])))) },
+  ISOMITTED: (args, run) => { try { return run(args[0]) === undefined } catch { return true } },
   LET: (args, run, ctx) => { const scope = { ...(ctx.names || {}) }; for (let i = 0; i + 1 < args.length - 1; i += 2) scope[args[i].v.toUpperCase()] = evaluate(args[i + 1], { ...ctx, names: scope }); return evaluate(args.at(-1), { ...ctx, names: scope }) }
 }
 export const FUNCTIONS = [...Object.keys(FN), ...Object.keys(LAZY)].sort()
@@ -578,6 +749,7 @@ export function evaluate(node, ctx) {
       case 'fn': {
         if (LAZY[node.name]) return LAZY[node.name](node.args, run, ctx)
         const f = FN[node.name]
+        if (!f && ctx.names?.[node.name]?.lambda) return call(ctx.names[node.name], node.args.map(run))
         if (!f) return ERR['#NAME?']
         const args = node.args.map(a => {
           // Errors in arguments pass through to functions that test for them (ISERROR); others rethrow on use.

@@ -866,3 +866,105 @@ print(len(p.slides), all(f'presetClass="{k}"' in x for k in ('entr', 'emph', 'ex
   expect(out).toBe('1 True True True False True')
   expect(errs).toEqual([])
 })
+
+test('Sheets: new functions, lambdas, auditing, Flash Fill, outline, subtotals, scenarios, solver, forecast, comments, hidden sheets and Page Layout', async ({ page }) => {
+  const errs = errors(page)
+  await mockBackend(page)
+  await newSheet(page)
+  const cases = [['=ROMAN(1994)', 'MCMXCIV'], ['=MMULT({1,2;3,4},{1;1})', '3'], ['=REDUCE(0,SEQUENCE(4),LAMBDA(a,b,a+b))', '10'], ['=TEXTSPLIT("a,b",",")', 'a'],
+    ['=NORM.S.DIST(0,TRUE)', '0.5'], ['=CONVERT(1,"km","m")', '1000'], ['=DEC2HEX(255)', 'FF'], ['=XIRR({-1000,1100},{45000,45365})', '0.1'], ['=REGEXEXTRACT("ab12","[0-9]+")', '12']]
+  for (const [i, [f]] of cases.entries()) await typeIn(page, 'H' + (i * 3 + 1), f)
+  for (const [i, [, want]] of cases.entries()) expect(await shown(page, 'H' + (i * 3 + 1))).toBe(want)
+
+  // Auditing: precedents and dependents are traced, Evaluate formula shows the steps.
+  await typeIn(page, 'A1', '2'); await typeIn(page, 'A2', '3'); await typeIn(page, 'A3', '=A1*A2')
+  await go(page, 'A3')
+  await tab(page, 'Formulas')
+  await rb(page, 'Trace precedents').click()
+  await expect(page.locator('.sh-trace')).toHaveCount(2)
+  await rb(page, 'Remove arrows').click()
+  await expect(page.locator('.sh-trace')).toHaveCount(0)
+  await go(page, 'A1')
+  await rb(page, 'Trace dependents').click()
+  await expect(page.locator('.sh-trace.out')).toHaveCount(1)
+  await go(page, 'A3')
+  await rb(page, 'Evaluate formula').click()
+  await expect(page.locator('dialog').getByText('=2*3')).toBeVisible()
+  await page.locator('dialog').getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('dialog')).toHaveCount(0)
+
+  // Flash Fill learns "first word" from one example.
+  await typeIn(page, 'C1', 'Ada Lovelace'); await typeIn(page, 'C2', 'Alan Turing'); await typeIn(page, 'C3', 'Grace Hopper')
+  await typeIn(page, 'D1', 'Ada')
+  await go(page, 'D1')
+  await tab(page, 'Data')
+  await rb(page, 'Flash Fill').click()
+  expect(await shown(page, 'D3')).toBe('Grace')
+
+  // Outline: group and collapse rows 5-6.
+  await typeIn(page, 'A5', 'x'); await typeIn(page, 'A6', 'y')
+  await page.getByLabel('Name box').fill('A5:A6'); await page.getByLabel('Name box').press('Enter')
+  await rb(page, 'Group rows').click()
+  await rb(page, 'Collapse').click()
+  await rb(page, 'Expand').click()
+  await rb(page, 'Ungroup').click()
+
+  // Solver: make A3 (=A1*A2) equal 12 by changing A1.
+  await go(page, 'A3')
+  await rb(page, 'Solver').click()
+  const d = page.locator('dialog')
+  await d.getByLabel('Goal').selectOption('value')
+  await d.getByLabel('Target value').fill('12')
+  await d.getByLabel('Variable cells').fill('A1')
+  await d.getByRole('button', { name: 'Solve' }).click()
+  await expect(page.locator('dialog')).toHaveCount(0)
+  expect(Number(await shown(page, 'A3'))).toBeCloseTo(12, 3)
+
+  // Scenario manager stores and shows values.
+  await go(page, 'A2')
+  await rb(page, 'Scenario manager').click()
+  await d.getByRole('button', { name: 'Add scenario' }).click()
+  await expect(d.getByText('Scenario 1: A2=3')).toBeVisible()
+  await d.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.locator('dialog')).toHaveCount(0)
+  await typeIn(page, 'A2', '9')
+  await rb(page, 'Scenario manager').click()
+  await d.getByRole('button', { name: 'Show' }).click()
+  await d.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.locator('dialog')).toHaveCount(0)
+  expect(await shown(page, 'A2')).toBe('3')
+
+  // Forecast sheet from a two-column series.
+  await typeIn(page, 'J1', '1'); await typeIn(page, 'K1', '10'); await typeIn(page, 'J2', '2'); await typeIn(page, 'K2', '20'); await typeIn(page, 'J3', '3'); await typeIn(page, 'K3', '30')
+  await page.getByLabel('Name box').fill('J1:K3'); await page.getByLabel('Name box').press('Enter')
+  await rb(page, 'Forecast sheet').click()
+  await page.locator('dialog').getByRole('button', { name: 'Create' }).click()
+  await expect(page.locator('.sh-tabs').getByRole('tab', { name: 'Forecast' })).toBeVisible()
+  expect(await shown(page, 'C5')).toBe('40')
+
+  // Comments thread on a cell.
+  await tab(page, 'Review')
+  await rb(page, 'New comment').click()
+  await d.getByLabel('Comment').fill('Check this number')
+  await d.getByRole('button', { name: 'Post' }).click()
+  await expect(d.getByText('Check this number')).toBeVisible()
+  await d.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.locator('dialog')).toHaveCount(0)
+
+  // Hide the Forecast sheet, unhide it.
+  await tab(page, 'View')
+  await rb(page, 'Hide sheet').click()
+  await expect(page.locator('.sh-tabs').getByRole('tab', { name: 'Forecast' })).toHaveCount(0)
+  await rb(page, 'Unhide sheet…').click()
+  await page.locator('#menu').getByRole('menuitem', { name: 'Unhide Forecast' }).click()
+  await expect(page.locator('.sh-tabs').getByRole('tab', { name: 'Forecast' })).toBeVisible()
+
+  // Page Layout: orientation and print area are stored.
+  await tab(page, 'Page Layout')
+  await rb(page, 'Orientation').click()
+  await page.locator('#menu').getByRole('menuitem', { name: 'Landscape' }).click()
+  await rb(page, 'Set print area').click()
+  await rb(page, 'Fit to page width').click()
+  await expect(rb(page, '✓ Fit to page width')).toBeVisible()
+  expect(errs).toEqual([])
+})
