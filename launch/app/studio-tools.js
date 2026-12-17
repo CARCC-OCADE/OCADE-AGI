@@ -4,6 +4,7 @@
 import { similar, MASK } from './studio-pixels.js'
 import { selectShape, combine, flat, ctx2d, asImage, bake, edit, transformAll } from './studio-doc.js'
 import * as ops from './studio-ops.js'
+import { pathShape } from './studio-warp.js'
 
 const range = (key, label, min, max, value, step = 1) => ({ key, label, type: 'range', min, max, value, step })
 const choice = (key, label, options, value) => ({ key, label, type: 'select', options, value })
@@ -463,6 +464,29 @@ export const TOOLS = [
       if (!m) return
       g.save(); g.lineWidth = 1.5 / S.zoom; g.strokeStyle = '#0a84ff'
       g.beginPath(); g.moveTo(...m.a); g.lineTo(...m.b); g.stroke(); g.restore()
+    } },
+  { id: 'pen', name: 'Pen', key: 'p', group: 'p', icon: '✒', cursor: 'crosshair', options: [],
+    // Click adds a corner point, drag pulls out a curve handle, clicking the first point closes the path.
+    down(S, p) {
+      if (!S.pen || S.pen.closed) S.pen = { points: [], closed: false }
+      const pts = S.pen.points
+      if (pts.length > 2 && Math.hypot(p[0] - pts[0].x, p[1] - pts[0].y) < 8 / S.zoom) { S.pen.closed = true; S.status('Path closed. Use the Paths menu to select, fill or stroke it.'); S.render(); return }
+      this.pt = { x: p[0], y: p[1], h: null }
+      pts.push(this.pt)
+      S.render()
+    },
+    move(S, p) { if (this.pt && Math.hypot(p[0] - this.pt.x, p[1] - this.pt.y) > 2) { this.pt.h = [p[0], p[1]]; S.render() } },
+    up(S) { this.pt = null; S.status(`${S.pen?.points.length || 0} points. Click the first point to close.`) },
+    overlay(S, g) {
+      if (!S.pen?.points.length) return
+      g.save(); g.lineWidth = 1.5 / S.zoom; g.strokeStyle = '#0a84ff'; g.fillStyle = '#fff'
+      g.stroke(pathShape(S.pen.points, S.pen.closed))
+      const r = 3.5 / S.zoom
+      for (const q of S.pen.points) {
+        if (q.h) { g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(...q.h); g.stroke(); g.beginPath(); g.arc(q.h[0], q.h[1], r * 0.8, 0, 7); g.fill(); g.stroke() }
+        g.fillRect(q.x - r, q.y - r, r * 2, r * 2); g.strokeRect(q.x - r, q.y - r, r * 2, r * 2)
+      }
+      g.restore()
     } },
   { id: 'text', name: 'Type', key: 't', group: 't', icon: 'T', cursor: 'text',
     options: [choice('font', 'Font', [['system-ui', 'System'], ['Georgia', 'Georgia'], ['Times New Roman', 'Times'], ['Arial', 'Arial'], ['Impact', 'Impact'], ['Courier New', 'Courier'], ['cursive', 'Script']], 'system-ui'),

@@ -8,8 +8,9 @@
 import { ADJUST, MASK, hex, histogram, onlyChannel, similar } from './studio-pixels.js'
 import { MENU_FILTERS, MENU_ADJUST } from './studio-filters.js'
 import { writePsd, readPsd } from './studio-psd.js'
+import { perspective, warp, WARPS, pathShape } from './studio-warp.js'
 import { BLENDS, canvas, cloneCanvas, newDoc, composite, flat, mergeDown, flatten, edit, transformAll, combine, selectionFromMask,
-  History, serialize, deserialize, loadImage, asImage, putPixels, drawText, mergeGroup, members, inside, nextId, layer } from './studio-doc.js'
+  History, serialize, deserialize, loadImage, asImage, putPixels, drawText, mergeGroup, members, inside, nextId, layer, selectShape } from './studio-doc.js'
 import { TOOLS, tool as toolById, toolForKey } from './studio-tools.js'
 import * as ops from './studio-ops.js'
 import { CREATE_BRIEF, EDIT_BRIEF, script, legacy, run } from './studio-ai.js'
@@ -1169,6 +1170,40 @@ export async function studioPage(root, ctx, query = '') {
       combine(S.doc, new Uint8Array(S.doc.saved[+v.i].mask)); S.commit('Load Selection')
     },
     clip: on => { const l = ops.active(S); if (!l) return; if (on && S.doc.active === 0) return say2('A clipping mask needs a layer below it.'); l.clip = on; S.commit(on ? 'Create Clipping Mask' : 'Release Clipping Mask') },
+    perspective: async kind => {
+      const l = ops.paintable(S)
+      if (!l) return
+      const { width: w, height: h } = S.doc
+      const v = await form(kind, kind === 'Perspective'
+        ? [{ key: 'top', label: 'Top edge width %', type: 'range', min: 5, max: 200, value: 70 }, { key: 'bottom', label: 'Bottom edge width %', type: 'range', min: 5, max: 200, value: 100 }]
+        : ['Top-left', 'Top-right', 'Bottom-right', 'Bottom-left'].flatMap((n, i) => [{ key: 'x' + i, label: n + ' X', type: 'number', min: -w, max: 2 * w, value: [0, w, w, 0][i] },
+          { key: 'y' + i, label: n + ' Y', type: 'number', min: -h, max: 2 * h, value: [0, 0, h, h][i] }]))
+      if (!v) return
+      const quad = kind === 'Perspective'
+        ? [[w * (1 - v.top / 100) / 2, 0], [w * (1 + v.top / 100) / 2, 0], [w * (1 + v.bottom / 100) / 2, h], [w * (1 - v.bottom / 100) / 2, h]]
+        : [0, 1, 2, 3].map(i => [+v['x' + i], +v['y' + i]])
+      putPixels(l, perspective(asImage(l.canvas), quad)); S.commit(kind)
+    },
+    warp: async () => {
+      const l = ops.paintable(S)
+      if (!l) return
+      const v = await form('Warp', [{ key: 'style', label: 'Style', type: 'select', options: Object.keys(WARPS).map(k => [k, k[0].toUpperCase() + k.slice(1)]), value: 'arc' },
+        { key: 'bend', label: 'Bend %', type: 'range', min: -100, max: 100, value: 50 }])
+      if (!v) return
+      putPixels(l, warp(asImage(l.canvas), v.style, +v.bend)); S.commit('Warp')
+    },
+    pathSelect: () => { if (!S.pen?.points.length) return say2('Draw a path with the Pen tool (P) first.'); selectShape(S.doc, pathShape(S.pen.points, true), 'new'); S.commit('Make Selection') },
+    pathFill: () => {
+      const l = ops.paintable(S)
+      if (!l || !S.pen?.points.length) return say2('Draw a path with the Pen tool (P) first.')
+      const g = edit(l); g.fillStyle = S.fg; g.fill(pathShape(S.pen.points, true)); l.v++; S.commit('Fill Path')
+    },
+    pathStroke: () => {
+      const l = ops.paintable(S)
+      if (!l || !S.pen?.points.length) return say2('Draw a path with the Pen tool (P) first.')
+      const g = edit(l); g.strokeStyle = S.fg; g.lineWidth = Math.max(1, (S.opts('brush').size || 10) / 4); g.lineCap = g.lineJoin = 'round'
+      g.stroke(pathShape(S.pen.points, S.pen.closed)); l.v++; S.commit('Stroke Path')
+    },
     record: () => { S.recording = []; say2('Recording: run adjustments and filters, then stop.') },
     stop: () => {
       if (!S.recording) return
@@ -1192,7 +1227,7 @@ export async function studioPage(root, ctx, query = '') {
       { text: 'Redo', sub: 'Shift+Ctrl+Z', disabled: !S.history.canRedo(), run: edits.redo }, '-',
       { text: 'Cut', sub: 'Ctrl+X', run: () => edits.copy(true) }, { text: 'Copy', sub: 'Ctrl+C', run: () => edits.copy() }, { text: 'Paste', sub: 'Ctrl+V', run: edits.paste },
       { text: 'Clear', sub: 'Delete', run: edits.clear }, { text: 'Content-Aware Fill', sub: 'Shift+Backspace', disabled: !S.doc.selection, run: edits.contentFill }, '-', { text: 'Fill…', sub: 'Shift+F5', run: edits.fill }, { text: 'Stroke…', run: edits.stroke }, '-',
-      { text: 'Free Transform (handles)', sub: 'Alt+Ctrl+T', run: edits.freeTransform }, { text: 'Transform numerically…', run: edits.transform },
+      { text: 'Free Transform (handles)', sub: 'Alt+Ctrl+T', run: edits.freeTransform }, { text: 'Perspective…', run: () => more.perspective('Perspective') }, { text: 'Distort (four corners)…', run: () => more.perspective('Distort') }, { text: 'Warp…', run: more.warp }, { text: 'Transform numerically…', run: edits.transform },
       { text: 'Define Pattern…', disabled: !S.doc.selection, run: edits.definePattern }, { text: 'Rotate layer 90° clockwise', run: () => transformLayer({ angle: 90 }, 'Rotate 90°') },
       { text: 'Rotate layer 180°', run: () => transformLayer({ angle: 180 }, 'Rotate 180°') },
       { text: 'Flip layer horizontal', run: () => transformLayer({ flipX: true }, 'Flip Horizontal') }, { text: 'Flip layer vertical', run: () => transformLayer({ flipY: true }, 'Flip Vertical') }],
@@ -1234,6 +1269,8 @@ export async function studioPage(root, ctx, query = '') {
       { text: 'New guide…', run: newGuide }, { text: 'Clear guides', disabled: !S.doc.guides?.length, run: () => { S.doc.guides = []; S.commit('Clear Guides') } },
       { text: (S.quick ? '✓ ' : '') + 'Quick Mask', sub: 'Q', run: toggleQuick }],
     Window: () => ['Layers', 'Channels', 'History', 'Colours'].map(name => ({ text: (panels[name].hidden ? '' : '✓ ') + name, run: () => { panels[name].hidden = !panels[name].hidden } })),
+    Paths: () => [{ text: 'Make Selection from path', run: more.pathSelect }, { text: 'Fill Path (foreground)', run: more.pathFill }, { text: 'Stroke Path (foreground)', run: more.pathStroke },
+      { text: 'Delete path', disabled: !S.pen, run: () => { S.pen = null; S.render() } }],
     Actions: () => [{ text: S.recording ? 'Stop recording' : 'Start recording', run: S.recording ? more.stop : more.record },
       ...(S.actions || []).map(a => ({ text: `Play ${a.name} (${a.steps.length} steps)`, run: () => more.play(a) })),
       { text: 'Clear actions', disabled: !S.actions?.length, run: () => { S.actions = [] } }],
