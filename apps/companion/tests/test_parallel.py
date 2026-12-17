@@ -46,3 +46,17 @@ def test_ask_person_waits_for_answers(monkeypatch):
     out = agent.ask_person("t", "task", {"title": "Visa form", "fields": [{"name": "name", "label": "Name", "type": "text"}]},
                            log=lambda *_: None, wait=lambda s: None)
     assert out == {"ok": True, "answers": {"name": "Asha"}} and sent[:2] == ["ask", "report"]
+
+
+def test_long_tasks_send_the_goal_and_the_newest_turns_only():
+    from ocade_companion.agent import recent
+
+    contents = [{"role": "user", "parts": [{"text": "Goal: g"}]}]
+    for i in range(100):
+        contents.append({"role": "model", "parts": [{"functionCall": {"name": "click", "args": {"i": i}}}]})
+        contents.append({"role": "user", "parts": [{"functionResponse": {"name": "click", "response": {"i": i}}}]})
+    sent = recent(contents)
+    assert len(sent) <= 61 and sent[0]["parts"][0]["text"] == "Goal: g"
+    assert sent[1]["role"] == "model" and sent[-1]["parts"][0]["functionResponse"]["response"] == {"i": 99}
+    assert "earlier steps are done" in sent[0]["parts"][-1]["text"]
+    assert recent(contents[:11]) == contents[:11]  # short tasks are sent whole

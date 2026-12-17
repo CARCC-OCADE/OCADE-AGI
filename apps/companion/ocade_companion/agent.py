@@ -64,7 +64,7 @@ def work(token: str, task_id: str, goal: str, run=None, log=print, role: str = "
     seen = ""
     for step in range(MAX_STEPS):
         try:
-            content = _plan(token, task_id, contents)
+            content = _plan(token, task_id, recent(contents))
         except ApiError as error:
             if error.code.startswith("task_"):  # cancelled from the website
                 return "cancelled", "cancelled from ocade.in"
@@ -190,6 +190,23 @@ def describe(name: str, args: dict) -> str:
         return PHRASES[name].format_map(values)
     except (KeyError, IndexError):
         return PHRASES.get(name, "Working").split(" {")[0]
+
+
+KEEP_TURNS = 60
+
+
+def recent(contents: list, keep: int = KEEP_TURNS) -> list:
+    """The goal plus the newest turns, so a long task stays inside the server's request cap. The kept tail starts
+    on a model turn, so every functionCall still meets its functionResponse."""
+    if len(contents) <= keep + 1:
+        return contents
+    tail = contents[-keep:]
+    while tail and tail[0].get("role") != "model":
+        tail = tail[1:]
+    skipped = len(contents) - 1 - len(tail)
+    goal = {"role": "user", "parts": [*contents[0]["parts"], {"text": f"({skipped // 2} earlier steps are done and not shown; "
+                                                                       "carry on from the latest result.)"}]}
+    return [goal, *tail]
 
 
 def _drop_images(contents: list) -> None:
