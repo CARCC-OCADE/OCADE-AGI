@@ -331,7 +331,7 @@ export function preview(S, kind, name, params, base) {
   if (!fn) throw new Error('Unknown ' + kind + ': ' + name)
   const out = within(base, fn(base, params), S.doc.selection?.mask)
   // With one colour channel chosen in the Channels panel, only that channel changes.
-  const c = { r: 0, g: 1, b: 2 }[S.channel]
+  const c = { r: 0, g: 1, b: 2, a: 3 }[S.channel]
   return c == null ? out : onlyChannel(base, out, c)
 }
 export function apply(S, kind, name, params = {}) {
