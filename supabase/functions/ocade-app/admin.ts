@@ -383,7 +383,7 @@ export async function admin(request: Request, db: SupabaseClient, body: Row, rep
     }
     return reply(200, result);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "failed";
+    const message = error instanceof Error ? error.message : "";
     console.log("ocade-app.admin", body.action, message.slice(0, 120));
     return reply(400, { error: /^[a-z_]+$/.test(message) ? message : "failed" });
   }

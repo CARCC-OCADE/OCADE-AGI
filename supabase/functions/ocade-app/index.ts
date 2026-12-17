@@ -967,7 +967,7 @@ Deno.serve(async (request) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     // The task meter and the Control switch live in the database trigger on ocade_app_tasks.
-    if (/task_limit|control_disabled/.test(message)) return reply(429, { error: message.match(/task_limit|control_disabled/)![0] }, origin);
+    if (/task_limit|control_disabled|swarm_disabled/.test(message)) return reply(429, { error: message.match(/task_limit|control_disabled|swarm_disabled/)![0] }, origin);
     console.log("ocade-app.error", route, error instanceof Error ? error.message.slice(0, 120) : "unknown");
     return reply(502, { error: "unavailable" }, origin);
   }
