@@ -416,6 +416,24 @@ export function inpaint(src, mask) {
   return out
 }
 
+/** Brightness histogram (256 bins) of the pixels inside the mask (or all), for the Levels dialog. */
+export function histogram(src, mask) {
+  const bins = new Uint32Array(256)
+  const d = src.data
+  for (let p = 0; p < src.width * src.height; p++) {
+    const i = p * 4
+    if (!d[i + 3] || (mask && mask[p] < 128)) continue
+    bins[Math.round(luma(d[i], d[i + 1], d[i + 2]))]++
+  }
+  return bins
+}
+/** Keeps `result` only in one channel (0 red, 1 green, 2 blue); the others come from `base`. */
+export function onlyChannel(base, result, c) {
+  const out = copy(base)
+  for (let i = c; i < out.data.length; i += 4) out.data[i] = result.data[i]
+  return out
+}
+
 /** Mixes `result` into `base` by a 0..255 mask (the selection): outside the selection nothing changes. */
 export function within(base, result, mask) {
   if (!mask) return result

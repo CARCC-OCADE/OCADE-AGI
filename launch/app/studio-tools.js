@@ -34,12 +34,15 @@ function painter(mode) {
   return {
     down(S, p, e) {
       const o = S.opts(this.id)
-      this.s = ops.stroke(S, { mode, size: o.size, hardness: o.hardness / 100, opacity: o.opacity / 100, color: e.altKey && mode === 'brush' ? S.bg : S.fg, onMask: S.maskEdit }, p)
+      const color = e.altKey && mode === 'brush' ? S.bg : S.fg
+      // In Quick Mask, painting edits the selection: dark paint deselects, light paint (or the eraser) selects.
+      this.s = S.quick ? ops.stroke(S, { mode, size: o.size, hardness: (o.hardness ?? 100) / 100, opacity: o.opacity / 100, color, onMask: true }, p, S.quick)
+        : ops.stroke(S, { mode, size: o.size, hardness: (o.hardness ?? 100) / 100, opacity: o.opacity / 100, color, onMask: S.maskEdit }, p)
       if (this.s) S.render()
     },
     // A pen's pressure makes the stroke thinner or thicker, as with a drawing tablet.
     move(S, p, e) { if (this.s) { this.s.to(p, e.pointerType === 'pen' && e.pressure > 0 ? Math.min(1.5, e.pressure * 1.5) : 1); S.render() } },
-    up(S) { if (this.s) { this.s.end(); this.s = null; S.commit(this.name) } },
+    up(S) { if (this.s) { this.s.end(); this.s = null; S.quick ? S.render() : S.commit(this.name) } },
     hover(S, g, p) {
       const o = S.opts(this.id)
       g.save(); g.lineWidth = 1 / S.zoom; g.strokeStyle = 'rgba(0,0,0,.7)'
@@ -54,7 +57,7 @@ function retoucher(mode, options) {
       const o = S.opts(this.id)
       if (mode === 'clone' && e.altKey) { o.source = p; S.status(`Clone source set at ${Math.round(p[0])}, ${Math.round(p[1])}. Now paint where it should go.`); return }
       if (mode === 'clone' && !o.source) { S.status('Alt-click (or long-press with Alt) to set where to clone from first.'); return }
-      this.s = ops.retouch(S, { mode, size: o.size, strength: (o.strength ?? 50) / 100, source: o.source }, p)
+      this.s = ops.retouch(S, { mode: o.mode || mode, size: o.size, strength: (o.strength ?? 50) / 100, source: o.source }, p)
       if (this.s) S.render()
     },
     move(S, p) { if (this.s) { this.s.to(p); S.render() } },
@@ -113,6 +116,123 @@ const shapeTool = type => ({
   }
 })
 
+// Free Transform: handles to scale (corners keep proportions unless Shift), stretch (edges), skew (Ctrl+edge),
+// rotate (outside the box; Shift snaps to 15°) and move (inside). Enter applies, Escape cancels.
+const HANDLES = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]]
+function matrix(t) {
+  const { x, y, w, h } = t.box
+  const cx = x + w / 2
+  const cy = y + h / 2
+  return new DOMMatrix().translate(cx + t.tx, cy + t.ty).rotate(t.rot).skewX((Math.atan(t.kx) * 180) / Math.PI).scale(t.sx, t.sy).translate(-cx, -cy)
+}
+const handlePoint = (t, [hx, hy]) => matrix(t).transformPoint({ x: t.box.x + t.box.w / 2 + (hx * t.box.w) / 2, y: t.box.y + t.box.h / 2 + (hy * t.box.h) / 2 })
+/** The pointer in the box's own frame: centred, unrotated, before skew and scale. */
+function local(t, [px, py]) {
+  const cx = t.box.x + t.box.w / 2 + t.tx
+  const cy = t.box.y + t.box.h / 2 + t.ty
+  const a = (-t.rot * Math.PI) / 180
+  const qx = (px - cx) * Math.cos(a) - (py - cy) * Math.sin(a)
+  const qy = (px - cx) * Math.sin(a) + (py - cy) * Math.cos(a)
+  return [qx - t.kx * qy, qy, qx]
+}
+const transformTool = {
+  begin(S) {
+    const l = ops.paintable(S)
+    if (!l) return null
+    const c = l.canvas
+    const a = ctx2d(c).getImageData(0, 0, c.width, c.height).data
+    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (a[(y * c.width + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+    if (x1 < 0) { S.status('This layer is empty: nothing to transform.'); return null }
+    const preview = document.createElement('canvas')
+    preview.width = c.width
+    preview.height = c.height
+    this.t = { l, orig: c, preview, box: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, tx: 0, ty: 0, sx: 1, sy: 1, rot: 0, kx: 0 }
+    S.status('Drag the handles: corners scale, edges stretch, Ctrl+edge skews, outside rotates, inside moves. Enter applies, Escape cancels.')
+    return this.t
+  },
+  draw(S) {
+    const t = this.t
+    const g = t.preview.getContext('2d')
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.clearRect(0, 0, t.preview.width, t.preview.height)
+    g.setTransform(matrix(t))
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(t.orig, 0, 0)
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    t.l.canvas = t.preview
+    t.l.v++
+    S.render()
+  },
+  down(S, p, e) {
+    const t = this.t || this.begin(S)
+    if (!t) return
+    const near = HANDLES.find(h => { const q = handlePoint(t, h); return Math.hypot(q.x - p[0], q.y - p[1]) < 10 / S.zoom })
+    const [lx, ly] = local(t, p)
+    const inBox = Math.abs(lx) <= (Math.abs(t.sx) * t.box.w) / 2 && Math.abs(ly) <= (Math.abs(t.sy) * t.box.h) / 2
+    this.drag = { p, start: { ...t }, handle: near, mode: near ? (near[0] && near[1] ? 'scale' : e.ctrlKey || e.metaKey ? 'skew' : 'stretch') : inBox ? 'move' : 'rotate',
+      angle: Math.atan2(p[1] - (t.box.y + t.box.h / 2 + t.ty), p[0] - (t.box.x + t.box.w / 2 + t.tx)) }
+  },
+  move(S, p, e) {
+    const d = this.drag
+    const t = this.t
+    if (!d || !t) return
+    const s0 = d.start
+    if (d.mode === 'move') { t.tx = s0.tx + p[0] - d.p[0]; t.ty = s0.ty + p[1] - d.p[1] }
+    else if (d.mode === 'rotate') {
+      const a = Math.atan2(p[1] - (t.box.y + t.box.h / 2 + t.ty), p[0] - (t.box.x + t.box.w / 2 + t.tx))
+      t.rot = s0.rot + ((a - d.angle) * 180) / Math.PI
+      if (e.shiftKey) t.rot = Math.round(t.rot / 15) * 15
+    } else {
+      const [hx, hy] = d.handle
+      const [lx, ly, rawX] = local(t, p)
+      if (d.mode === 'skew') {
+        if (hy) t.kx = rawX / ((hy * t.box.h * t.sy) / 2 || 1)
+      } else {
+        const nx = hx ? lx / ((hx * t.box.w) / 2) : t.sx
+        const ny = hy ? ly / ((hy * t.box.h) / 2) : t.sy
+        if (d.mode === 'scale' && !e.shiftKey) { const k = (Math.abs(nx / s0.sx) + Math.abs(ny / s0.sy)) / 2; t.sx = s0.sx * k * Math.sign(nx * s0.sx || 1); t.sy = s0.sy * k * Math.sign(ny * s0.sy || 1) }
+        else { t.sx = nx || 0.01; t.sy = ny || 0.01 }
+      }
+    }
+    this.draw(S)
+  },
+  up() { this.drag = null },
+  apply(S) {
+    if (!this.t) return
+    this.t = null
+    S.commit('Free Transform')
+  },
+  cancel(S) {
+    if (!this.t) return
+    this.t.l.canvas = this.t.orig
+    this.t.l.v++
+    this.t = null
+    S.render()
+  },
+  onKey(S, e) {
+    if (e.key === 'Enter' && this.t) { this.apply(S); return true }
+    if (e.key === 'Escape' && this.t) { this.cancel(S); return true }
+  },
+  dbl(S) { this.apply(S) },
+  overlay(S, g) {
+    const t = this.t
+    if (!t) return
+    const pts = HANDLES.map(h => handlePoint(t, h))
+    g.save()
+    g.lineWidth = 1 / S.zoom
+    g.strokeStyle = '#2c67c5'
+    g.beginPath()
+    ;[0, 2, 4, 6].forEach((i, j) => (j ? g.lineTo(pts[i].x, pts[i].y) : g.moveTo(pts[i].x, pts[i].y)))
+    g.closePath()
+    g.stroke()
+    const s = 7 / S.zoom
+    g.fillStyle = '#fff'
+    for (const q of pts) { g.fillRect(q.x - s / 2, q.y - s / 2, s, s); g.strokeRect(q.x - s / 2, q.y - s / 2, s, s) }
+    g.restore()
+  }
+}
+
 export const TOOLS = [
   { id: 'move', name: 'Move', key: 'v', group: 'v', icon: '✥', cursor: 'move',
     options: [check('auto', 'Auto-select layer', false)],
@@ -164,6 +284,7 @@ export const TOOLS = [
       S.commit('Move')
     },
     overlay(S, g) { if (this.float && this.off) g.drawImage(this.float, ...this.off) } },
+  { id: 'transform', name: 'Free Transform', key: 'v', group: 'v', icon: '⤢', cursor: 'default', ...transformTool },
   { id: 'marquee', name: 'Rectangular Marquee', key: 'm', group: 'm', icon: '⬚', cursor: 'crosshair', ...marquee(false) },
   { id: 'ellipseMarquee', name: 'Elliptical Marquee', key: 'm', group: 'm', icon: '◌', cursor: 'crosshair', ...marquee(true) },
   { id: 'lasso', name: 'Lasso', key: 'l', group: 'l', icon: '➰', cursor: 'crosshair', options: [SELECT_MODE],
@@ -292,6 +413,8 @@ export const TOOLS = [
   { id: 'blur', name: 'Blur', key: 'r', group: 'r', icon: '💧', cursor: 'none', ...retoucher('blur', [range('size', 'Size', 2, 400, 40), range('strength', 'Strength', 1, 100, 50)]) },
   { id: 'sharpen', name: 'Sharpen', key: 'r', group: 'r', icon: '△', cursor: 'none', ...retoucher('sharpen', [range('size', 'Size', 2, 400, 40), range('strength', 'Strength', 1, 100, 50)]) },
   { id: 'smudge', name: 'Smudge', key: 'r', group: 'r', icon: '☝', cursor: 'none', ...retoucher('smudge', [range('size', 'Size', 2, 400, 40), range('strength', 'Strength', 1, 100, 50)]) },
+  { id: 'liquify', name: 'Liquify', key: 'w', group: 'w', icon: '〰', cursor: 'none',
+    ...retoucher('push', [choice('mode', 'Mode', [['push', 'Forward Warp'], ['bloat', 'Bloat'], ['pucker', 'Pucker']], 'push'), range('size', 'Size', 4, 600, 80), range('strength', 'Pressure', 1, 100, 60)]) },
   { id: 'dodge', name: 'Dodge', key: 'o', group: 'o', icon: '◐', cursor: 'none', ...retoucher('dodge', [range('size', 'Size', 2, 400, 60), range('strength', 'Exposure', 1, 100, 50)]) },
   { id: 'burn', name: 'Burn', key: 'o', group: 'o', icon: '◑', cursor: 'none', ...retoucher('burn', [range('size', 'Size', 2, 400, 60), range('strength', 'Exposure', 1, 100, 50)]) },
   { id: 'text', name: 'Type', key: 't', group: 't', icon: 'T', cursor: 'text',

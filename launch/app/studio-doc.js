@@ -3,7 +3,7 @@
 //
 // Layers are copy-on-write: an edit first gives the layer a fresh copy of its canvas (`edit`), so a history entry
 // only has to keep references to the canvases it saw. Undo is then cheap and the history is bounded by memory.
-import { image } from './studio-pixels.js'
+import { image, ADJUST } from './studio-pixels.js'
 
 export const BLENDS = [['source-over', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['darken', 'Darken'],
   ['lighten', 'Lighten'], ['color-dodge', 'Color Dodge'], ['color-burn', 'Color Burn'], ['hard-light', 'Hard Light'], ['soft-light', 'Soft Light'],
@@ -22,10 +22,22 @@ export function cloneCanvas(src) {
   return c
 }
 
+// Layer kinds: pixels (kind undefined), 'group' (a folder: its members carry `group: <its id>` and are composited
+// together, then drawn with the group's opacity and blend mode where the group sits) and 'adjust' (an adjustment
+// layer: it changes what is below it without touching those pixels, and can be edited or removed any time).
 let ids = 0
 export function layer(w, h, props = {}) {
-  return { id: ++ids, name: 'Layer', canvas: canvas(w, h), opacity: 1, blend: 'source-over', visible: true, locked: false,
-    mask: null, style: {}, text: null, dx: 0, dy: 0, v: 0, ...props }
+  const l = { id: ++ids, name: 'Layer', canvas: canvas(w, h), opacity: 1, blend: 'source-over', visible: true, locked: false,
+    mask: null, style: {}, text: null, dx: 0, dy: 0, v: 0, group: null, ...props }
+  ids = Math.max(ids, +l.id || 0)
+  return l
+}
+export const nextId = () => ++ids
+/** The layers in a group, in stack order (and those in groups inside it). */
+export const members = (doc, id) => doc.layers.filter(l => l.group === id)
+export function inside(doc, l, id) {
+  for (let g = l.group; g != null; g = doc.layers.find(x => x.id === g)?.group) if (g === id) return true
+  return false
 }
 
 export function newDoc(width, height, background = '#ffffff') {
@@ -35,7 +47,7 @@ export function newDoc(width, height, background = '#ffffff') {
     g.fillStyle = background
     g.fillRect(0, 0, width, height)
   }
-  return { width, height, layers: [bg], active: 0, selection: null }
+  return { width, height, layers: [bg], active: 0, selection: null, guides: [] }
 }
 
 /** Gives the layer its own copy of its pixels (copy-on-write) and returns a context to draw on. */
@@ -116,17 +128,57 @@ export function visual(l) {
   return out
 }
 
-/** Draws layers [from, to) onto g. */
-export function composite(doc, g, from = 0, to = doc.layers.length) {
+const buffers = new WeakMap()
+const adjusted = new WeakMap()
+const cids = new WeakMap()
+let cid = 0
+const idOf = c => (c ? cids.get(c) ?? (cids.set(c, ++cid), cid) : 0)
+/** What an adjustment layer sees below it: when this key is unchanged its cached result is reused. */
+const below = (doc, i) => doc.layers.slice(0, i).map(x => `${x.id}.${x.v}.${x.visible}.${x.opacity}.${x.blend}.${x.group}.${idOf(x.canvas)}.${idOf(x.mask)}.${x.dx}.${x.dy}.${JSON.stringify(x.adjust || 0)}.${JSON.stringify(x.style || 0)}`).join('|')
+
+/** Draws the layers of `parent` (null: the top level) onto g, in stack order; groups and adjustments included. */
+export function composite(doc, g, from = 0, to = doc.layers.length, parent = null) {
   for (let i = from; i < to; i++) {
     const l = doc.layers[i]
-    if (!l.visible || !l.opacity) continue
+    if ((l.group ?? null) !== parent || !l.visible || !l.opacity) continue
+    if (l.kind === 'adjust') { adjustLayer(doc, g, l, i); continue }
+    let pic = visual(l)
+    if (l.kind === 'group') {
+      pic = buffers.get(l) || canvas(1, 1)
+      if (pic.width !== g.canvas.width || pic.height !== g.canvas.height) { pic.width = g.canvas.width; pic.height = g.canvas.height }
+      buffers.set(l, pic)
+      const bg = pic.getContext('2d', { willReadFrequently: true })
+      bg.clearRect(0, 0, pic.width, pic.height)
+      composite(doc, bg, 0, doc.layers.length, l.id)
+      if (l.mask) { bg.save(); bg.globalCompositeOperation = 'destination-in'; bg.drawImage(l.mask, 0, 0); bg.restore() }
+    }
     g.save()
     g.globalAlpha = l.opacity
     g.globalCompositeOperation = l.blend || 'source-over'
-    g.drawImage(visual(l), l.dx || 0, l.dy || 0)
+    g.drawImage(pic, l.dx || 0, l.dy || 0)
     g.restore()
   }
+}
+function adjustLayer(doc, g, l, i) {
+  const fn = ADJUST[l.adjust?.name]
+  if (!fn) return
+  const { width: w, height: h } = g.canvas
+  const key = `${w}x${h}|${below(doc, i)}|${JSON.stringify(l.adjust)}|${idOf(l.mask)}|${l.v}`
+  let hit = adjusted.get(l)
+  if (!hit || hit.key !== key) {
+    const src = g.getImageData(0, 0, w, h)
+    const out = fn(image(w, h, src.data), l.adjust.params || {})
+    const c = hit?.out?.width === w && hit.out.height === h ? hit.out : canvas(w, h)
+    const cg = c.getContext('2d')
+    cg.putImageData(new ImageData(out.data, w, h), 0, 0)
+    if (l.mask) { cg.save(); cg.globalCompositeOperation = 'destination-in'; cg.drawImage(l.mask, 0, 0); cg.restore() }
+    hit = { key, out: c }
+    adjusted.set(l, hit)
+  }
+  g.save()
+  g.globalAlpha = l.opacity
+  g.drawImage(hit.out, 0, 0)
+  g.restore()
 }
 export function flat(doc, background) {
   const c = canvas(doc.width, doc.height)
@@ -141,6 +193,7 @@ export function mergeDown(doc, i) {
   if (i <= 0) return false
   const top = doc.layers[i]
   const below = doc.layers[i - 1]
+  if (top.kind || below.kind || top.group !== below.group) return false
   const merged = canvas(doc.width, doc.height)
   const g = merged.getContext('2d')
   composite({ layers: [{ ...below, blend: 'source-over' }] }, g)
@@ -152,9 +205,20 @@ export function mergeDown(doc, i) {
 export function flatten(doc, onlyVisible = false) {
   const keep = onlyVisible ? doc.layers.filter(l => !l.visible) : []
   const merged = layer(doc.width, doc.height, { name: onlyVisible ? 'Merged' : 'Background', canvas: flat(doc) })
-  doc.layers = [...keep, merged]
+  doc.layers = [...keep.filter(l => !l.kind).map(l => ({ ...l, group: null })), merged]
   doc.active = doc.layers.length - 1
 }
+/** A group becomes one pixel layer where the group was. */
+export function mergeGroup(doc, header) {
+  const pic = canvas(doc.width, doc.height)
+  composite(doc, pic.getContext('2d'), 0, doc.layers.length, header.id)
+  const merged = layer(doc.width, doc.height, { name: header.name, canvas: pic, opacity: header.opacity, blend: header.blend, group: header.group, mask: header.mask })
+  const at = doc.layers.indexOf(header)
+  doc.layers = doc.layers.map(l => (l === header ? merged : l)).filter(l => !inside(doc, l, header.id))
+  doc.active = Math.max(0, doc.layers.indexOf(merged))
+  return at >= 0
+}
+
 /** Moves a layer's pixels by (dx, dy) for good. */
 export function bake(l) {
   if (!l.dx && !l.dy) return
@@ -233,13 +297,14 @@ export function combine(doc, next, mode = 'new') {
 export const asImage = c => { const d = ctx2d(c).getImageData(0, 0, c.width, c.height); return image(d.width, d.height, d.data) }
 
 // ---------- history ----------
-const snapshot = doc => ({ width: doc.width, height: doc.height, active: doc.active, selection: doc.selection,
+const snapshot = doc => ({ width: doc.width, height: doc.height, active: doc.active, selection: doc.selection, guides: [...(doc.guides || [])],
   layers: doc.layers.map(l => ({ ...l, style: structuredClone(l.style || {}), text: l.text && { ...l.text } })) })
 export function restore(doc, s) {
   doc.width = s.width
   doc.height = s.height
   doc.active = s.active
   doc.selection = s.selection
+  doc.guides = [...(s.guides || [])]
   doc.layers = s.layers.map(l => ({ ...l, style: structuredClone(l.style || {}), text: l.text && { ...l.text } }))
 }
 /** Undo and redo, bounded by count and by the memory the kept canvases take. */
@@ -276,8 +341,8 @@ export class History {
 // ---------- project file ----------
 const PROJECT = 'ocade-image'
 export function serialize(doc) {
-  return { format: PROJECT, version: 1, width: doc.width, height: doc.height, active: doc.active,
-    layers: doc.layers.map(l => ({ name: l.name, opacity: l.opacity, blend: l.blend, visible: l.visible, locked: l.locked, style: l.style, text: l.text,
+  return { format: PROJECT, version: 2, width: doc.width, height: doc.height, active: doc.active, guides: doc.guides || [],
+    layers: doc.layers.map(l => ({ id: l.id, kind: l.kind, group: l.group, adjust: l.adjust, name: l.name, opacity: l.opacity, blend: l.blend, visible: l.visible, locked: l.locked, style: l.style, text: l.text,
       png: l.canvas.toDataURL('image/png'), mask: l.mask ? l.mask.toDataURL('image/png') : null })) }
 }
 export function loadImage(src) {
@@ -299,11 +364,15 @@ export async function deserialize(data) {
   }
   const layers = []
   for (const l of data.layers.slice(0, 200)) {
-    layers.push(layer(width, height, { name: String(l.name || 'Layer').slice(0, 80), opacity: Math.max(0, Math.min(1, +l.opacity || 0)),
+    layers.push(layer(width, height, { id: Number.isSafeInteger(l.id) ? l.id : undefined, kind: ['group', 'adjust'].includes(l.kind) ? l.kind : undefined,
+      group: Number.isSafeInteger(l.group) ? l.group : null, adjust: l.adjust && ADJUST[l.adjust.name] ? { name: l.adjust.name, params: l.adjust.params || {} } : undefined,
+      name: String(l.name || 'Layer').slice(0, 80), opacity: Math.max(0, Math.min(1, +l.opacity || 0)),
       blend: BLENDS.some(([b]) => b === l.blend) ? l.blend : 'source-over', visible: l.visible !== false, locked: !!l.locked,
       style: l.style && typeof l.style === 'object' ? l.style : {}, text: l.text && typeof l.text === 'object' ? l.text : null,
       canvas: await toCanvas(l.png), mask: l.mask ? await toCanvas(l.mask) : null }))
   }
   if (!layers.length) layers.push(layer(width, height, { name: 'Background' }))
-  return { width, height, layers, active: Math.min(layers.length - 1, Math.max(0, data.active | 0)), selection: null }
+  for (const l of layers) if (l.id === undefined) l.id = ++ids
+  const guides = Array.isArray(data.guides) ? data.guides.filter(g => ['x', 'y'].includes(g?.axis) && isFinite(g.at)).slice(0, 100).map(g => ({ axis: g.axis, at: +g.at })) : []
+  return { width, height, layers, active: Math.min(layers.length - 1, Math.max(0, data.active | 0)), selection: null, guides }
 }
