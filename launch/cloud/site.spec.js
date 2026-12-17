@@ -65,6 +65,8 @@ async function sendTask(page, deviceName, goal) {
 }
 
 async function removeAll(page, scope) {
+  // Wait for the list itself: before the devices load, both buttons are absent and the loop would end early.
+  await expect(scope).toContainText(/Remove|No computer connected|No phone connected/, { timeout: 30000 })
   // Earlier runs leave many disconnected runners: clear them in one go first.
   const bulk = page.getByRole('button', { name: /^Remove \d+ disconnected$/ })
   if (await bulk.count()) {
