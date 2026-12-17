@@ -271,3 +271,4 @@ Not built in MADEE (browser limits): step debugger with breakpoints, LSP referen
 - Cloud fixes: device list cleanup waits for the list (stale runners had piled up to 223), bulk "Remove N
   disconnected" in chunks of 40, offline strip above the chat scroller on WebKit phones, resume check tolerates a
   download that finished in the background.
+- Deployed 2026-12-17: Edge Function `ocade-app` v24 (Image Studio `image` route); deployed files match the repo; smoke: image/chat/translate 401 signed out, unknown 404.
