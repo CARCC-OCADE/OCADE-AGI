@@ -1,6 +1,6 @@
 // Image Studio operations: what the menus, the tools and the AI all do to the document. None of them commits to
 // the history; the caller does, once per user-visible step. `S` is the studio state (studio.js): { doc, fg, bg }.
-import { ADJUST, FILTER, within, rgb, inpaint, similar, MASK, onlyChannel } from './studio-pixels.js'
+import { ADJUST, FILTER, within, rgb, inpaint, similar, MASK, onlyChannel, rgbToHsl, hslToRgb } from './studio-pixels.js'
 import { layer, edit, pixels, putPixels, drawText, asImage } from './studio-doc.js'
 
 export const active = S => S.doc.layers[S.doc.active]
@@ -215,7 +215,7 @@ export function stroke(S, { mode = 'brush', size = 20, hardness = 0.8, color = S
  * Tools that change the pixels under the brush instead of painting: clone, blur, sharpen, smudge, dodge, burn.
  * Each dab reads the area under the tip, changes it and writes it back, weighted by a soft round falloff.
  */
-export function retouch(S, { mode, size = 40, strength = 0.5, source = null }, start, l = paintable(S)) {
+export function retouch(S, { mode, size = 40, strength = 0.5, source = null, tolerance = 40 }, start, l = paintable(S)) {
   if (!l) return null
   const before = l.canvas
   const g = edit(l)
@@ -225,6 +225,8 @@ export function retouch(S, { mode, size = 40, strength = 0.5, source = null }, s
   const r = Math.max(1, size / 2)
   const offset = source ? [source[0] - start[0], source[1] - start[1]] : [0, 0]
   let carried = null
+  const fgHsl = rgbToHsl(...rgb(S.fg || '#000000'))
+  const picked = before.getContext('2d', { willReadFrequently: true }).getImageData(Math.max(0, Math.min(W - 1, Math.round(start[0]))), Math.max(0, Math.min(H - 1, Math.round(start[1]))), 1, 1).data
   const heal = ([cx, cy]) => {
     // The spot under the tip is rebuilt from the ring of pixels around it.
     const x0 = Math.max(0, Math.floor(cx - r * 2))
@@ -305,7 +307,17 @@ export function retouch(S, { mode, size = 40, strength = 0.5, source = null }, s
         if (sel) k *= sel[(y0 + y) * W + x0 + x] / 255
         if (k <= 0) continue
         const i = (y * w + x) * 4
-        if (mode === 'dodge' || mode === 'burn') {
+        if (mode === 'sponge' || mode === 'desponge') {
+          const l2 = (d[i] + d[i + 1] + d[i + 2]) / 3, f = mode === 'sponge' ? 1 + k : 1 - k
+          for (let c = 0; c < 3; c++) d[i + c] = l2 + (d[i + c] - l2) * f
+        } else if (mode === 'colorReplace') {
+          // Keeps each pixel's lightness, takes the foreground colour's hue and saturation.
+          const [, , lt] = rgbToHsl(d[i], d[i + 1], d[i + 2]), nc = hslToRgb(fgHsl[0], fgHsl[1], lt)
+          for (let c = 0; c < 3; c++) d[i + c] = d[i + c] + (nc[c] - d[i + c]) * k
+        } else if (mode === 'bgErase') {
+          const diff = Math.max(Math.abs(d[i] - picked[0]), Math.abs(d[i + 1] - picked[1]), Math.abs(d[i + 2] - picked[2]))
+          if (diff <= tolerance) d[i + 3] = d[i + 3] * (1 - Math.min(1, k * 2))
+        } else if (mode === 'dodge' || mode === 'burn') {
           for (let c = 0; c < 3; c++) d[i + c] = mode === 'dodge' ? d[i + c] + (255 - d[i + c]) * k * 0.5 : d[i + c] * (1 - k * 0.5)
         } else if (src) {
           for (let c = 0; c < 4; c++) d[i + c] = d[i + c] + (src[i + c] - d[i + c]) * k

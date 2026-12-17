@@ -472,7 +472,7 @@ test('Simple mode: a prompt and one-click fixes for the whole picture; Pro shows
   expect((await png).suggestedFilename()).toBe('ocade-image.png')
   await page.getByRole('radio', { name: 'Pro' }).click()
   await expect(page.getByRole('menubar', { name: 'Image Studio menu' })).toBeVisible()
-  await expect(page.getByRole('toolbar', { name: 'Tools' }).getByRole('button')).toHaveCount(33) // 28 tools + swap, default colours, quick mask, mask painting
+  await expect(page.getByRole('toolbar', { name: 'Tools' }).getByRole('button')).toHaveCount(39) // 34 tools + swap, default colours, quick mask, mask painting
   expect(await page.evaluate(() => localStorage.getItem('ocade.studio.mode'))).toBe('pro')
 })
 
@@ -813,4 +813,74 @@ test('guides: the Move tool drags one guide, double-click sets its position, dra
   await page.keyboard.up('Control')
   await expect.poll(() => studio(page, S => S.doc.guides)).toEqual([{ axis: 'y', at: 150 }])
   await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Delete Guide')
+})
+
+test('filter gallery, extra adjustments, extended blend modes and the sponge, colour replacement, erasers, red eye and ruler tools', async ({ page }) => {
+  await openStudio(page, 'pro', [60, 40])
+  const dlg = page.getByRole('dialog')
+  // Every new filter and adjustment is in the menus and runs.
+  for (const item of ['Box Blur…', 'Radial Blur…', 'Surface Blur…', 'Smart Sharpen…', 'Pinch…', 'Spherize…', 'Ripple…', 'Wave…', 'ZigZag…', 'Polar Coordinates…',
+    'Shear…', 'Offset…', 'Dust & Scratches…', 'Color Halftone…', 'Crystallize…', 'Pointillize…', 'Fibers…', 'Lens Flare…', 'Lighting Effects…', 'Extrude…',
+    'Oil Paint…', 'Tiles…', 'Trace Contour…', 'Wind…', 'Poster Edges…', 'Maximum…', 'Minimum…', 'Custom…']) {
+    await menu(page, 'Filter', item)
+    await dlg.getByRole('button', { name: 'OK' }).click()
+  }
+  for (const item of ['Average', 'Despeckle', 'Facet', 'Fragment', 'Mezzotint', 'Diffuse', 'Solarize']) await menu(page, 'Filter', item)
+  for (const item of ['Channel Mixer…', 'Selective Color…', 'Replace Color…', 'Color Lookup…', 'HDR Toning…', 'Match Color (to a warm tone)…']) {
+    await menu(page, 'Adjust', item)
+    await dlg.getByRole('button', { name: 'OK' }).click()
+  }
+  for (const item of ['Desaturate', 'Equalize']) await menu(page, 'Adjust', item)
+  await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Equalize')
+
+  // Clouds fills the layer with a smooth noise between foreground and background.
+  await menu(page, 'Filter', 'Clouds')
+  await dlg.getByRole('button', { name: 'OK' }).click()
+  const greys = new Set()
+  for (const x of [5, 20, 40, 55]) greys.add((await pixel(page, x, 20))[0])
+  expect(greys.size).toBeGreaterThan(1)
+
+  // Linear Dodge (Add) and Subtract: pixel maths on a mid-grey base under a mid-grey layer.
+  const blended = {}
+  for (const mode of ['linear-dodge', 'subtract', 'hard-mix', 'darker-color']) {
+    await studio(page, (S, mode) => {
+      const fill = hex => { const c = document.createElement('canvas'); c.width = S.doc.width; c.height = S.doc.height; const g = c.getContext('2d'); g.fillStyle = hex; g.fillRect(0, 0, c.width, c.height); return c }
+      S.doc.layers = [{ ...S.doc.layers[0], id: 1, canvas: fill('#606060'), v: 1, blend: 'source-over', opacity: 1, group: null, mask: null },
+        { ...S.doc.layers[0], id: 2, canvas: fill('#404040'), v: 1, blend: mode, opacity: 1, name: 'Top', group: null, mask: null }]
+      S.doc.active = 1
+      S.commit('Blend ' + mode)
+    }, mode)
+    blended[mode] = (await pixel(page, 1, 1))[0]
+  }
+  expect(blended).toEqual({ 'linear-dodge': 0xa0, subtract: 0x20, 'hard-mix': 0, 'darker-color': 0x40 })
+  await page.getByRole('combobox', { name: 'Blend mode' }).selectOption({ label: 'Vivid Light' })
+
+  // Sponge desaturates, Colour Replacement takes the foreground hue, Background Eraser clears similar colour,
+  // Magic Eraser clears a region, Red Eye darkens red, and the Ruler measures.
+  await studio(page, S => {
+    const c = document.createElement('canvas'); c.width = S.doc.width; c.height = S.doc.height
+    const g = c.getContext('2d'); g.fillStyle = '#e02020'; g.fillRect(0, 0, c.width, c.height)
+    S.doc.layers = [{ ...S.doc.layers[0], id: 1, canvas: c, v: 5, blend: 'source-over', opacity: 1 }]; S.doc.active = 0; S.commit('Red')
+  })
+  await tool(page, 'Sponge')
+  await drag(page, [10, 10], [14, 12])
+  const sponged = await pixel(page, 12, 11)
+  expect(sponged[0] - sponged[1]).toBeLessThan(0xe0 - 0x20)
+  await setFg(page, '#2060e0')
+  await tool(page, 'Color Replacement')
+  await drag(page, [30, 10], [34, 12])
+  const replaced = await pixel(page, 32, 11)
+  expect(replaced[2]).toBeGreaterThan(replaced[0])
+  await tool(page, 'Red Eye')
+  await drag(page, [48, 30], [48, 30], { steps: 1 })
+  expect((await pixel(page, 48, 30))[0]).toBeLessThan(0xe0)
+  await tool(page, 'Background Eraser')
+  await drag(page, [10, 30], [14, 32])
+  expect((await pixel(page, 12, 31))[3]).toBeLessThan(255)
+  await tool(page, 'Magic Eraser')
+  await drag(page, [55, 5], [55, 5], { steps: 1 })
+  expect((await pixel(page, 58, 2))[3]).toBe(0)
+  await tool(page, 'Ruler')
+  await drag(page, [0, 0], [30, 40])
+  await expect(page.locator('.studio-status, [role=status]').filter({ hasText: 'L 50.0 px' }).first()).toBeVisible()
 })

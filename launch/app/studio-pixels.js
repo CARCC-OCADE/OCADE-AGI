@@ -1,6 +1,7 @@
 // Image Studio pixel operations. Every function here is pure: it reads an ImageData-like object
 // ({ width, height, data: Uint8ClampedArray }) and returns a new one, so adjustments preview without touching the
 // layer, and the same code runs for the menus, the AI tool script and the tests. Alpha is kept as it is.
+import { EXTRA_FILTER, EXTRA_ADJUST } from './studio-filters.js'
 
 const clamp = v => (v < 0 ? 0 : v > 255 ? 255 : v)
 export const image = (width, height, data = new Uint8ClampedArray(width * height * 4)) => ({ width, height, data })
@@ -494,3 +495,5 @@ export const MASK = {
   },
   invert: mask => mask.map(v => 255 - v)
 }
+Object.assign(FILTER, EXTRA_FILTER)
+Object.assign(ADJUST, EXTRA_ADJUST)

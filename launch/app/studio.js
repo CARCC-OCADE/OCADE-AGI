@@ -6,6 +6,7 @@
 // big one-click fixes for people who never opened an image editor. Nothing leaves the device except prompts (and,
 // for "Edit picture", a small copy of the picture); exports carry no watermark.
 import { ADJUST, MASK, hex, histogram, onlyChannel } from './studio-pixels.js'
+import { MENU_FILTERS, MENU_ADJUST } from './studio-filters.js'
 import { BLENDS, canvas, cloneCanvas, newDoc, composite, flat, mergeDown, flatten, edit, transformAll, combine, selectionFromMask,
   History, serialize, deserialize, loadImage, asImage, putPixels, drawText, mergeGroup, members, inside, nextId } from './studio-doc.js'
 import { TOOLS, tool as toolById, toolForKey } from './studio-tools.js'
@@ -56,7 +57,8 @@ const ADJUSTMENTS = [
   ['shadowsHighlights', 'Shadows/Highlights…', '', [['shadows', 'Shadows', 0, 100, 35], ['highlights', 'Highlights', 0, 100, 0]]],
   ['photoFilter', 'Photo Filter…', '', 'photo'],
   ['gradientMap', 'Gradient Map (foreground → background)', '', 'map'],
-  ['autoTone', 'Auto Tone', 'Shift+Ctrl+L', null]
+  ['autoTone', 'Auto Tone', 'Shift+Ctrl+L', null],
+  ...MENU_ADJUST
 ]
 const FILTERS = [
   ['gaussianBlur', 'Gaussian Blur…', [['radius', 'Radius', 0, 100, 4]]],
@@ -1110,7 +1112,8 @@ export async function studioPage(root, ctx, query = '') {
       { text: 'Subject', run: select.subject }, { text: 'Background', run: select.background }, { text: 'Color Range (foreground colour)…', run: select.range }, '-',
       { text: 'Expand…', run: () => select.modify('Expand') }, { text: 'Contract…', run: () => select.modify('Contract') }, { text: 'Feather…', sub: 'Shift+F6', run: () => select.modify('Feather') }],
     Filter: () => [{ text: 'Last filter' + (S.lastFilter ? ': ' + S.lastFilter[1].replace('…', '') : ''), sub: 'Ctrl+F', disabled: !S.lastFilter, run: () => adjust('filter', ...S.lastFilter) }, '-',
-      ...FILTERS.map(([name, title, fields]) => ({ text: title, run: () => adjust('filter', name, title, fields) }))],
+      ...FILTERS.map(([name, title, fields]) => ({ text: title, run: () => adjust('filter', name, title, fields) })),
+      ...MENU_FILTERS.flatMap(([group, list]) => [{ label: group }, ...list.map(([name, title, fields]) => ({ text: title, run: () => adjust('filter', name, title, fields) }))])],
     View: () => [{ text: 'Zoom in', sub: 'Ctrl+=', run: () => S.zoomBy(1.25) }, { text: 'Zoom out', sub: 'Ctrl+-', run: () => S.zoomBy(0.8) },
       { text: 'Fit on screen', sub: 'Ctrl+0', run: S.fit }, { text: 'Actual pixels (100%)', sub: 'Ctrl+1', run: () => { S.zoom = 1; size(); S.render() } },
       { text: (S.grid ? '✓ ' : '') + 'Grid', sub: "Ctrl+'", run: () => { S.grid = !S.grid; S.render() } },

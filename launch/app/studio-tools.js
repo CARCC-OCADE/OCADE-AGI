@@ -57,7 +57,7 @@ function retoucher(mode, options) {
       const o = S.opts(this.id)
       if (mode === 'clone' && e.altKey) { o.source = p; S.status(`Clone source set at ${Math.round(p[0])}, ${Math.round(p[1])}. Now paint where it should go.`); return }
       if (mode === 'clone' && !o.source) { S.status('Alt-click (or long-press with Alt) to set where to clone from first.'); return }
-      this.s = ops.retouch(S, { mode: o.mode || mode, size: o.size, strength: (o.strength ?? 50) / 100, source: o.source }, p)
+      this.s = ops.retouch(S, { mode: o.mode || mode, size: o.size, strength: (o.strength ?? 50) / 100, source: o.source, tolerance: o.tolerance }, p)
       if (this.s) S.render()
     },
     move(S, p) { if (this.s) { this.s.to(p); S.render() } },
@@ -417,6 +417,53 @@ export const TOOLS = [
     ...retoucher('push', [choice('mode', 'Mode', [['push', 'Forward Warp'], ['bloat', 'Bloat'], ['pucker', 'Pucker']], 'push'), range('size', 'Size', 4, 600, 80), range('strength', 'Pressure', 1, 100, 60)]) },
   { id: 'dodge', name: 'Dodge', key: 'o', group: 'o', icon: '◐', cursor: 'none', ...retoucher('dodge', [range('size', 'Size', 2, 400, 60), range('strength', 'Exposure', 1, 100, 50)]) },
   { id: 'burn', name: 'Burn', key: 'o', group: 'o', icon: '◑', cursor: 'none', ...retoucher('burn', [range('size', 'Size', 2, 400, 60), range('strength', 'Exposure', 1, 100, 50)]) },
+  { id: 'sponge', name: 'Sponge', key: 'o', group: 'o', icon: '◍', cursor: 'none', ...retoucher('sponge', [choice('mode', 'Mode', [['sponge', 'Saturate'], ['desponge', 'Desaturate']], 'desponge'), range('size', 'Size', 2, 400, 60), range('strength', 'Flow', 1, 100, 50)]) },
+  { id: 'colorReplace', name: 'Color Replacement', key: 'b', group: 'b', icon: '🖌', cursor: 'none', ...retoucher('colorReplace', [range('size', 'Size', 2, 400, 40), range('strength', 'Strength', 1, 100, 80)]) },
+  { id: 'bgEraser', name: 'Background Eraser', key: 'e', group: 'e', icon: '⌧', cursor: 'none', ...retoucher('bgErase', [range('size', 'Size', 2, 400, 60), range('tolerance', 'Tolerance', 0, 255, 40), range('strength', 'Strength', 1, 100, 100)]) },
+  { id: 'magicEraser', name: 'Magic Eraser', key: 'e', group: 'e', icon: '✧', cursor: 'crosshair',
+    options: [range('tolerance', 'Tolerance', 0, 255, 32), check('contiguous', 'Contiguous', true)],
+    down(S, p) {
+      const l = ops.paintable(S)
+      if (!l) return
+      const o = S.opts('magicEraser'), mask = similar(asImage(l.canvas), p[0], p[1], o.tolerance, o.contiguous), g = edit(l)
+      const img = g.getImageData(0, 0, S.doc.width, S.doc.height)
+      for (let i = 0; i < mask.length; i++) if (mask[i]) img.data[i * 4 + 3] = img.data[i * 4 + 3] * (1 - mask[i] / 255)
+      g.putImageData(img, 0, 0)
+      l.v++
+      S.commit('Magic Eraser')
+    } },
+  { id: 'redEye', name: 'Red Eye', key: 'j', group: 'j', icon: '◉', cursor: 'crosshair',
+    options: [range('size', 'Pupil size', 4, 200, 30), range('strength', 'Darken amount', 1, 100, 50)],
+    down(S, p) {
+      const l = ops.paintable(S)
+      if (!l) return
+      const o = S.opts('redEye'), r = o.size / 2, x0 = Math.max(0, Math.floor(p[0] - r)), y0 = Math.max(0, Math.floor(p[1] - r))
+      const w = Math.min(S.doc.width, Math.ceil(p[0] + r)) - x0, h = Math.min(S.doc.height, Math.ceil(p[1] + r)) - y0
+      if (w <= 0 || h <= 0) return
+      const g = edit(l), area = g.getImageData(x0, y0, w, h), d = area.data, dark = 1 - o.strength / 200
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (Math.hypot(x0 + x - p[0], y0 + y - p[1]) > r) continue
+        const i = (y * w + x) * 4, other = (d[i + 1] + d[i + 2]) / 2
+        if (d[i] > other * 1.4 && d[i] > 60) { d[i] = other * dark; d[i + 1] *= dark; d[i + 2] *= dark }
+      }
+      g.putImageData(area, x0, y0)
+      l.v++
+      S.commit('Red Eye')
+    } },
+  { id: 'ruler', name: 'Ruler', key: 'i', group: 'i', icon: '📏', cursor: 'crosshair', options: [],
+    down(S, p) { this.a = p; this.b = p },
+    move(S, p) { if (this.a) { this.b = p; S.render(); S.status(this.read()) } },
+    up(S) { if (this.a) { S.measure = { a: this.a, b: this.b }; S.status(this.read()); this.a = null } },
+    read() {
+      const [x1, y1] = this.a, [x2, y2] = this.b
+      return `X ${Math.round(x1)}  Y ${Math.round(y1)}  W ${Math.round(x2 - x1)}  H ${Math.round(y2 - y1)}  A ${(Math.atan2(y1 - y2, x2 - x1) * 180 / Math.PI).toFixed(1)}°  L ${Math.hypot(x2 - x1, y2 - y1).toFixed(1)} px`
+    },
+    overlay(S, g) {
+      const m = this.a ? { a: this.a, b: this.b } : S.measure
+      if (!m) return
+      g.save(); g.lineWidth = 1.5 / S.zoom; g.strokeStyle = '#0a84ff'
+      g.beginPath(); g.moveTo(...m.a); g.lineTo(...m.b); g.stroke(); g.restore()
+    } },
   { id: 'text', name: 'Type', key: 't', group: 't', icon: 'T', cursor: 'text',
     options: [choice('font', 'Font', [['system-ui', 'System'], ['Georgia', 'Georgia'], ['Times New Roman', 'Times'], ['Arial', 'Arial'], ['Impact', 'Impact'], ['Courier New', 'Courier'], ['cursive', 'Script']], 'system-ui'),
       range('size', 'Size', 6, 600, 72), choice('weight', 'Weight', [['400', 'Regular'], ['700', 'Bold'], ['900', 'Black']], '700'),

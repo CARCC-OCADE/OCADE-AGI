@@ -7,7 +7,51 @@ import { image, ADJUST } from './studio-pixels.js'
 
 export const BLENDS = [['source-over', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['darken', 'Darken'],
   ['lighten', 'Lighten'], ['color-dodge', 'Color Dodge'], ['color-burn', 'Color Burn'], ['hard-light', 'Hard Light'], ['soft-light', 'Soft Light'],
-  ['difference', 'Difference'], ['exclusion', 'Exclusion'], ['hue', 'Hue'], ['saturation', 'Saturation'], ['color', 'Color'], ['luminosity', 'Luminosity']]
+  ['difference', 'Difference'], ['exclusion', 'Exclusion'], ['hue', 'Hue'], ['saturation', 'Saturation'], ['color', 'Color'], ['luminosity', 'Luminosity'],
+  ['dissolve', 'Dissolve'], ['linear-burn', 'Linear Burn'], ['darker-color', 'Darker Color'], ['linear-dodge', 'Linear Dodge (Add)'], ['lighter-color', 'Lighter Color'],
+  ['vivid-light', 'Vivid Light'], ['linear-light', 'Linear Light'], ['pin-light', 'Pin Light'], ['hard-mix', 'Hard Mix'], ['subtract', 'Subtract'], ['divide', 'Divide']]
+
+// Blend modes the 2D canvas lacks, per channel on 0..1 values (b = below, s = this layer). Dissolve and the
+// two "color" modes work on whole pixels, so they are handled in pixelBlend.
+const lum = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b
+const burn = (b, s) => (s <= 0 ? 0 : 1 - Math.min(1, (1 - b) / s))
+const dodge = (b, s) => (s >= 1 ? 1 : Math.min(1, b / (1 - s)))
+export const PIXEL_BLENDS = {
+  'linear-burn': (b, s) => Math.max(0, b + s - 1),
+  'linear-dodge': (b, s) => Math.min(1, b + s),
+  'vivid-light': (b, s) => (s <= 0.5 ? burn(b, 2 * s) : dodge(b, 2 * s - 1)),
+  'linear-light': (b, s) => Math.min(1, Math.max(0, b + 2 * s - 1)),
+  'pin-light': (b, s) => (s <= 0.5 ? Math.min(b, 2 * s) : Math.max(b, 2 * s - 1)),
+  'hard-mix': (b, s) => (b + s >= 1 ? 1 : 0),
+  subtract: (b, s) => Math.max(0, b - s),
+  divide: (b, s) => (s <= 0 ? 1 : Math.min(1, b / s)),
+  'darker-color': null, 'lighter-color': null, dissolve: null
+}
+/** Draws pic onto g with a blend the canvas cannot do, as straight-alpha pixel math. */
+function pixelBlend(g, pic, mode, opacity, dx, dy) {
+  const { width: w, height: h } = g.canvas
+  const top = canvas(w, h)
+  top.getContext('2d').drawImage(pic, dx, dy)
+  const s = top.getContext('2d').getImageData(0, 0, w, h).data
+  const base = g.getImageData(0, 0, w, h), b = base.data, fn = PIXEL_BLENDS[mode]
+  let seed = 12345
+  for (let i = 0; i < b.length; i += 4) {
+    let a = (s[i + 3] / 255) * opacity
+    if (!a) continue
+    if (mode === 'dissolve') { seed = (seed * 1664525 + 1013904223) >>> 0; if (seed / 4294967296 >= a) continue; a = 1 }
+    let mix
+    if (mode === 'darker-color' || mode === 'lighter-color') {
+      const sl = lum(s[i], s[i + 1], s[i + 2]), bl = lum(b[i], b[i + 1], b[i + 2])
+      mix = (mode === 'darker-color' ? sl < bl : sl > bl) ? [s[i], s[i + 1], s[i + 2]] : [b[i], b[i + 1], b[i + 2]]
+    } else if (fn) mix = [0, 1, 2].map(c => fn(b[i + c] / 255, s[i + c] / 255) * 255)
+    else mix = [s[i], s[i + 1], s[i + 2]]
+    const ba = b[i + 3] / 255
+    // Where nothing is below, the layer shows as it is (as in a desktop editor).
+    for (let c = 0; c < 3; c++) { const m = mix[c] * ba + s[i + c] * (1 - ba); b[i + c] = b[i + c] * (1 - a) + m * a }
+    b[i + 3] = Math.min(255, (ba + a * (1 - ba)) * 255)
+  }
+  g.putImageData(base, 0, 0)
+}
 
 export function canvas(w, h) {
   const c = document.createElement('canvas')
@@ -152,6 +196,7 @@ export function composite(doc, g, from = 0, to = doc.layers.length, parent = nul
       composite(doc, bg, 0, doc.layers.length, l.id)
       if (l.mask) { bg.save(); bg.globalCompositeOperation = 'destination-in'; bg.drawImage(l.mask, 0, 0); bg.restore() }
     }
+    if (l.blend in PIXEL_BLENDS) { pixelBlend(g, pic, l.blend, l.opacity, l.dx || 0, l.dy || 0); continue }
     g.save()
     g.globalAlpha = l.opacity
     g.globalCompositeOperation = l.blend || 'source-over'
