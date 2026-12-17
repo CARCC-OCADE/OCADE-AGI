@@ -358,3 +358,31 @@ test('MADEE gap features: plan then build, agent shell commands, lint loop, @web
   await page.getByRole('button', { name: 'Send errors to agent' }).click()
   await expect(page.locator('.mchips')).toContainText('@console errors')
 })
+
+test('MADEE images in agent chat, rename symbol across files (F2), logpoints (F9)', async ({ page }) => {
+  const { calls } = await setup(page)
+  void calls
+  const bodies = []
+  page.on('request', r => { if (r.url().endsWith('/ocade-app/chat')) bodies.push(JSON.parse(r.postData())) })
+  await page.locator('.madee-ask input[type=file]').setInputFiles({ name: 'mock.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64') })
+  await expect(page.locator('.mchips')).toContainText('mock.png')
+  await page.getByLabel('Agent mode').selectOption('ask')
+  await page.getByLabel('Ask the coding agent').fill('Match this design')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect.poll(() => bodies.at(-1)?.messages[0].files?.[0]?.type).toBe('image/png')
+  // F2 renames whole words in every file.
+  await term(page, 'echo "const total = 1; console.log(total, subtotal)" > a.js && echo "total += 2" > b.js && open a.js')
+  await page.locator('.mgroup').first().locator('.cm-content').click()
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.press('Control+ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('F2')
+  await page.locator('#ask-dialog input').fill('sum')
+  await page.locator('#ask-ok').click()
+  await term(page, 'cat a.js && cat b.js')
+  await expect(page.locator('.madee-term').first()).toContainText('const sum = 1; console.log(sum, subtotal)')
+  await expect(page.locator('.madee-term').first()).toContainText('sum += 2')
+  await page.locator('.mgroup').first().locator('.cm-content').click()
+  await page.keyboard.press('F9')
+  await expect(page.locator('.mgroup').first().locator('.cm-content')).toContainText(/console.log\('a.js:\d', 'reached'\)/)
+})

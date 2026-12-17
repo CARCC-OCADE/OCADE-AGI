@@ -648,7 +648,7 @@ export async function codePage(root, ctx, query = '') {
 
   // ---------- AI ----------
   const aiError = e => e.name === 'AbortError' ? 'Stopped.' : e.status === 429 ? 'The usage limit for this window is reached. Add your own key in Settings → API keys to keep going.' : e.status === 503 || /unavailable/.test(e.message) ? 'The AI provider is not answering right now. Try again, or add your own key in Settings → API keys.' : 'The agent could not answer: ' + e.message
-  const ai = async (text, signal, search = false) => (await api('chat', { messages: [{ role: 'user', text }], model: agent.model() || ctx.prefs().model, ...(search ? { search: true } : {}) }, signal)).text || ''
+  const ai = async (text, signal, search = false, files = []) => (await api('chat', { messages: [{ role: 'user', text, ...(files.length ? { files } : {}) }], model: agent.model() || ctx.prefs().model, ...(search ? { search: true } : {}) }, signal)).text || ''
   const rulesText = () => [project.rules || core.RULES, ...core.RULE_FILES.filter(f => project.files[f]).map(f => `From ${f}:\n${project.files[f].slice(0, 6000)}`)].join('\n\n')
   const context = extra => `Project "${project.name}" (branch ${project.branch}).\nRules:\n${rulesText()}\n${project.memories?.length ? 'Memories:\n- ' + project.memories.join('\n- ') + '\n' : ''}Files:\n` +
     Object.entries(project.files).filter(([p]) => !p.endsWith('.gitkeep')).map(([p, c]) => `--- ${p}\n${c.length > 40_000 ? c.slice(0, 40_000) + '\n[truncated]' : c}`).join('\n').slice(0, 180_000) +
@@ -685,7 +685,15 @@ export async function codePage(root, ctx, query = '') {
     }
     const drawLog = () => { drawThreads(); log.replaceChildren(); for (const m of thread().messages) drawMessage(m) }
     const drawChips = () => chips.replaceChildren(...attachments.map((a, i) => el('span', { className: 'chip' }, a.label, el('button', { type: 'button', ariaLabel: 'Remove ' + a.label, textContent: '×', onclick: () => { attachments.splice(i, 1); drawChips() } }))))
-    const attach = (text, label) => { attachments.push({ text, label }); drawChips() }
+    const attach = (text, label, file) => { attachments.push({ text, label, file }); drawChips() }
+    // Screenshots and mock-ups go to the model as images, like dropping a design into Cursor.
+    const attachImage = async f => {
+      if (!/^image\//.test(f.type) || f.size > 8_000_000) return say('Attach a picture under 8 MB.')
+      const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(f) })
+      attach('', '🖼 ' + (f.name || 'pasted image'), { name: f.name || 'image.png', type: f.type, data })
+    }
+    const imagePick = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: () => { for (const f of imagePick.files) attachImage(f); imagePick.value = '' } })
+    prompt.addEventListener('paste', e => { for (const item of e.clipboardData?.files || []) if (item.type.startsWith('image/')) { e.preventDefault(); attachImage(item) } })
     const mention = path => attach(`File ${path}:\n${project.files[path]}`, '@' + path)
     const drawRuns = () => runsList.replaceChildren(...runs.slice(-12).reverse().map(r => el('li', { className: r.status === 'done' ? 'done' : r.status }, `${r.title} · ${r.status}`, r.status === 'working' ? el('button', { type: 'button', className: 'link-btn', textContent: ' Stop', onclick: () => r.abort.abort() }) : '')))
     const drawPending = () => {
@@ -702,7 +710,7 @@ export async function codePage(root, ctx, query = '') {
     const ask1 = async (r, role, request, plan = '') => {
       r.title = `${role === 'coder' ? 'Agent' : role[0].toUpperCase() + role.slice(1)}: ${request.slice(0, 40)}`
       drawRuns()
-      return ai(`${AGENTS[role]}\n\n${context(r.extra)}\n\n${plan ? 'Plan to follow:\n' + plan + '\n\n' : ''}Request: ${request}`, r.abort.signal, r.search)
+      return ai(`${AGENTS[role]}\n\n${context(r.extra)}\n\n${plan ? 'Plan to follow:\n' + plan + '\n\n' : ''}Request: ${request}`, r.abort.signal, r.search, r.files)
     }
     const remember = answer => { for (const m of answer.matchAll(/```memory\n([\s\S]*?)```/g)) { (project.memories ||= []).push(m[1].trim().slice(0, 300)); save() } }
     const send = async () => {
@@ -718,7 +726,7 @@ export async function codePage(root, ctx, query = '') {
       const files = structuredClone(project.files)
       checkpoint(request.slice(0, 60))
       say1('me', request, { checkpoint: checkpoints.length - 1, files })
-      const r = { title: request.slice(0, 40), status: 'working', abort: new AbortController(), extra: attachments.map(a => a.text).join('\n\n'), search: attachments.some(a => a.label === '@web') }
+      const r = { title: request.slice(0, 40), status: 'working', abort: new AbortController(), extra: attachments.map(a => a.text).filter(Boolean).join('\n\n'), search: attachments.some(a => a.label === '@web'), files: attachments.map(a => a.file).filter(Boolean) }
       attachments = []; drawChips()
       runs.push(r); drawRuns()
       const job = (async () => {
@@ -787,6 +795,7 @@ export async function codePage(root, ctx, query = '') {
       log, runsList, pendingBox,
       el('div', { className: 'madee-ask' }, chips, mentionMenu, prompt,
         el('div', { className: 'row' }, mode, modelPick, el('label', { className: 'mbg', title: 'Keep working while the agent runs; several can run at once' }, background, ' Background'), el('span', { className: 'grow' }),
+          imagePick, el('button', { type: 'button', className: 'btn small', textContent: '🖼', title: 'Attach a screenshot or design (or paste one)', ariaLabel: 'Attach image', onclick: () => imagePick.click() }),
           el('button', { type: 'button', className: 'btn small', textContent: '@', title: 'Add context', ariaLabel: 'Add context', onclick: () => { prompt.value += (prompt.value && !/\s$/.test(prompt.value) ? ' ' : '') + '@'; prompt.focus(); prompt.oninput() } }),
           el('button', { type: 'button', className: 'btn primary', textContent: 'Send', onclick: send }))))
     drawLog(); drawPending()
@@ -842,7 +851,7 @@ export async function codePage(root, ctx, query = '') {
       ['Rename project…', '', async () => { const n = await ask({ title: 'Rename project', input: 'Name', value: project.name, ok: 'Rename' }); if (n) { project.name = n; save(); all = await core.projects.all(); drawProjects() } }],
       ['Delete project…', '', async () => { if (!(await ask({ title: `Delete ${project.name}?`, text: 'Its files are removed from this device.', ok: 'Delete', danger: true }))) return; await core.projects.remove(project.id); root.replaceChildren(); codePage(root, ctx) }],
       ['Close tab', 'Ctrl+W', () => view.active[focused] && closeTab(view.active[focused], focused)], ['Settings', 'Ctrl+,', () => showSide('settings')]],
-    Edit: [['Undo', 'Ctrl+Z', cmd('undo')], ['Redo', 'Ctrl+Shift+Z', cmd('redo')], '-', ['Cut', 'Ctrl+X', () => document.execCommand('cut')], ['Copy', 'Ctrl+C', () => document.execCommand('copy')], ['Paste', 'Ctrl+V', async () => ed().insert(await navigator.clipboard.readText().catch(() => ''))], '-',
+    Edit: [['Rename symbol', 'F2', () => renameSymbol()], ['Undo', 'Ctrl+Z', cmd('undo')], ['Redo', 'Ctrl+Shift+Z', cmd('redo')], '-', ['Cut', 'Ctrl+X', () => document.execCommand('cut')], ['Copy', 'Ctrl+C', () => document.execCommand('copy')], ['Paste', 'Ctrl+V', async () => ed().insert(await navigator.clipboard.readText().catch(() => ''))], '-',
       ['Find', 'Ctrl+F', cmd('find')], ['Replace', 'Ctrl+H', cmd('replace')], ['Find in files', 'Ctrl+Shift+F', () => showSide('search')], '-', ['Toggle line comment', 'Ctrl+/', cmd('toggleComment')], ['Format document', 'Shift+Alt+F', cmd('format')],
       ['Inline AI edit', 'Ctrl+K', inlineEdit], ['Undo last agent change', '', () => SHELL.undo([], say)]],
     Selection: [['Select all', 'Ctrl+A', cmd('selectAll')], ['Expand to line', 'Ctrl+L', cmd('selectLine')], ['Add next occurrence', 'Ctrl+D', cmd('selectNextOccurrence')], ['Select all occurrences', 'Ctrl+Shift+L', cmd('selectAllMatches')],
@@ -852,7 +861,7 @@ export async function codePage(root, ctx, query = '') {
       ['Word wrap', 'Alt+Z', () => { opts.wrap = !opts.wrap; saveSettings(opts); editors.forEach(e => e.settings(opts)) }], ['Zoom in', 'Ctrl+=', () => { opts.fontSize = Math.min(28, opts.fontSize + 1); saveSettings(opts); editors.forEach(e => e.settings(opts)) }], ['Zoom out', 'Ctrl+-', () => { opts.fontSize = Math.max(10, opts.fontSize - 1); saveSettings(opts); editors.forEach(e => e.settings(opts)) }],
       ['Fold all', '', cmd('foldAll')], ['Unfold all', '', cmd('unfoldAll')], '-', ['Zen mode', 'Ctrl+Alt+Z', () => zen()], ['Simple mode', '', () => setMode('simple')], ['Pro mode', '', () => setMode('pro')]],
     Go: [['Go to file…', 'Ctrl+P', () => quickOpen()], ['Go to symbol in file…', 'Ctrl+Shift+O', () => outline()], ['Go to line…', 'Ctrl+G', cmd('gotoLine')], ['Go to bracket', 'Ctrl+Shift+\\', cmd('matchingBracket')], ['Next problem', 'F8', () => { const p = problems[0]; if (p) openFile(p.path, 0, p.line) }]],
-    Run: [['Run preview', 'F5', () => { view.split = true; view.second = 'preview'; drawGroups(); preview() }], ['Run active file', 'Ctrl+F5', () => view.active[focused] && runFile(view.active[focused], t => term.write(t, 'err'))], ['Open preview in new tab', '', popOut], ['Inspect element', '', () => previewBar.children[2].click()]],
+    Run: [['Add logpoint', 'F9', () => logpoint()], ['Run preview', 'F5', () => { view.split = true; view.second = 'preview'; drawGroups(); preview() }], ['Run active file', 'Ctrl+F5', () => view.active[focused] && runFile(view.active[focused], t => term.write(t, 'err'))], ['Open preview in new tab', '', popOut], ['Inspect element', '', () => previewBar.children[2].click()]],
     Terminal: [['New terminal', 'Ctrl+Shift+`', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel(); term.add({ label: 'MADEE shell' }) }],
       ...profiles().filter(p => p.device).map(p => [`${p.label} on ${p.device.name}`, '', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel(); term.add(p) }]),
       ['Connect my computer…', '', () => ctx.go('#/devices')], ['Run task: npm start', '', () => term.run('npm start')], ['Clear terminal', '', () => term.run('clear')]],
@@ -866,7 +875,7 @@ export async function codePage(root, ctx, query = '') {
     'Ctrl+S': ['Save', () => { save(); say('Saved on this device.') }], 'Ctrl+B': ['Toggle side bar', () => toggle('sideOpen')], 'Ctrl+J': ['Toggle panel', () => toggle('panelOpen')], 'Ctrl+`': ['Terminal', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel() }],
     'Ctrl+Shift+F': ['Find in files', () => showSide('search')], 'Ctrl+Shift+E': ['Explorer', () => showSide('explorer')], 'Ctrl+Shift+G': ['Source control', () => showSide('scm')], 'Ctrl+,': ['Settings', () => showSide('settings')],
     'Ctrl+\\': ['Split editor', () => { view.split = true; if (view.active[focused]) openFile(view.active[focused], 1) }], 'Ctrl+W': ['Close tab', () => view.active[focused] && closeTab(view.active[focused], focused)], 'F5': ['Run preview', () => { view.split = true; view.second = 'preview'; drawGroups(); preview() }],
-    'Alt+Shift+F': ['Format document', cmd('format')], 'Ctrl+Shift+O': ['Go to symbol', () => outline()], 'Ctrl+Alt+Z': ['Zen mode', () => zen()], 'Ctrl+Alt+F': ['Full screen', () => fullScreen()], 'Alt+Z': ['Word wrap', () => MENUS.View.find(m => m[0] === 'Word wrap')[2]()], 'Ctrl+Alt+N': ['New file', () => newFile()]
+    'Alt+Shift+F': ['Format document', cmd('format')], 'Ctrl+Shift+O': ['Go to symbol', () => outline()], 'Ctrl+Alt+Z': ['Zen mode', () => zen()], 'Ctrl+Alt+F': ['Full screen', () => fullScreen()], F2: ['Rename symbol', () => renameSymbol()], F9: ['Add logpoint', () => logpoint()], 'Alt+Z': ['Word wrap', () => MENUS.View.find(m => m[0] === 'Word wrap')[2]()], 'Ctrl+Alt+N': ['New file', () => newFile()]
   }
   const keyName = e => [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join('+')
   const onKey = e => {
@@ -916,6 +925,28 @@ export async function codePage(root, ctx, query = '') {
     if (!re) return say('No symbols for this file type.')
     const items = project.files[path].split('\n').flatMap((line, i) => { const m = re.exec(line); const name = m && m.slice(1).find(Boolean); return name ? [{ label: name.trim().slice(0, 80), hint: 'line ' + (i + 1), run: () => editors[focused].goto(i + 1) }] : [] })
     pickList('Go to symbol', items)
+  }
+  // Rename symbol (F2): every whole-word use across the project, undoable through a checkpoint.
+  const renameSymbol = async () => {
+    const e = ed()
+    if (!e.path) return say('Open a file first.')
+    let word = e.selection().text.trim()
+    if (!word) { const text = project.files[e.path]; const at = e.view.state.selection.main.head; const l = /[\w$]*$/.exec(text.slice(0, at))[0]; const r = /^[\w$]*/.exec(text.slice(at))[0]; word = l + r }
+    if (!/^[\w$]+$/.test(word)) return say('Put the cursor on a name first.')
+    const to = await ask({ title: `Rename ${word}`, input: 'New name', value: word, ok: 'Rename' })
+    if (!to || to === word || !/^[\w$]+$/.test(to)) return
+    const next = core.replaceEverywhere(project.files, word, to, { wholeWord: true, caseSensitive: true })
+    checkpoint('Rename ' + word); Object.assign(project.files, next); changed()
+    say(`Renamed ${word} to ${to} in ${Object.keys(next).length} file(s).`)
+  }
+  // A logpoint: a console.log after the cursor's line that names the place and shows the selected expression.
+  const logpoint = () => {
+    const e = ed()
+    if (!e.path || !/\.(m?js|ts|jsx|tsx|html)$/.test(e.path)) return say('Logpoints work in script files.')
+    const sel = e.selection()
+    const line = e.view.state.doc.lineAt(e.view.state.selection.main.head)
+    const expr = sel.text.trim() && !sel.text.includes('\n') ? sel.text.trim() : "'reached'"
+    e.replace(line.to, line.to, `\nconsole.log('${e.path}:${line.number}', ${expr})`)
   }
   const zen = () => { const on = view.sideOpen || view.panelOpen || view.chatOpen; view.sideOpen = view.panelOpen = view.chatOpen = !on; drawGroups(); if (!on) drawPanel() }
   const quickOpen = () => pickList('Go to file', Object.keys(project.files).filter(p => !p.endsWith('.gitkeep')).map(p => ({ label: p, run: () => openFile(p) })))
