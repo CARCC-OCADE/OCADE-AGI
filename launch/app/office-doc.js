@@ -6,11 +6,12 @@
 import { writeDocx, readDocx } from './office-ooxml.js'
 import { store } from './office-home.js'
 import { Calc, display } from './office-book.js'
+import { moreDoc } from './office-doc-more.js'
 
 const SAFE_TAGS = new Set(['P', 'DIV', 'SPAN', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'SUP', 'SUB', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'CODE', 'A', 'IMG', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'HR', 'MARK', 'INS', 'DEL', 'FIGURE', 'FIGCAPTION', 'SECTION', 'NAV', 'FONT', 'SMALL', 'CAPTION'])
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'TEMPLATE', 'SVG', 'MATH', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'NOSCRIPT', 'BASE', 'FRAME', 'FRAMESET', 'AUDIO', 'VIDEO', 'SOURCE', 'TITLE', 'HEAD'])
-const SAFE_CSS = ['color', 'background-color', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-decoration', 'text-align', 'line-height', 'margin-left', 'padding-left', 'width', 'height', 'vertical-align', 'text-indent']
-const CLASSES = new Set(['page-break', 'cmt', 'checklist', 'footnote-ref', 'footnotes', 'toc', 'resolved', 'field', 'merge', 'cite', 'bibliography', 'columns-2', 'columns-3'])
+const SAFE_CSS = ['text-shadow', 'letter-spacing', 'color', 'background-color', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-decoration', 'text-align', 'line-height', 'margin-left', 'padding-left', 'width', 'height', 'vertical-align', 'text-indent']
+const CLASSES = new Set(['page-break', 'cmt', 'checklist', 'footnote-ref', 'footnotes', 'toc', 'resolved', 'field', 'merge', 'cite', 'bibliography', 'columns-2', 'columns-3', 'dropcap', 'textbox', 'wordart', 'equation', 'caption', 'tof', 'xref', 'index-entry', 'doc-index', 'section-start', 'float-left', 'float-right'])
 
 /** "color: red; font-size:12pt" -> { color: 'red', 'font-size': '12pt' } (read from the attribute text, so it works
  * in inert documents and under the page's content security policy). */
@@ -663,7 +664,7 @@ export function docEditor(root, ctx, file, persist) {
   })
 
   // ---------- ribbon ----------
-  const btn = (label, run, opts = {}) => el('button', { type: 'button', className: 'rb' + (opts.on ? ' on' : ''), title: opts.title || label, ariaLabel: opts.title || label, ariaPressed: opts.on != null ? String(Boolean(opts.on)) : undefined, textContent: opts.icon || label, onmousedown: e => e.preventDefault(), onclick: run })
+  const btn = (label, run, opts = {}) => el('button', { type: 'button', className: 'rb' + (opts.on ? ' on' : ''), title: opts.title || label, ariaLabel: opts.aria || opts.title || label, ariaPressed: opts.on != null ? String(Boolean(opts.on)) : undefined, textContent: opts.icon || label, onmousedown: e => e.preventDefault(), onclick: run })
   const group = (name, ...items) => el('div', { className: 'rb-group', role: 'group', ariaLabel: name }, el('div', { className: 'rb-items' }, ...items), el('div', { className: 'rb-name', textContent: name }))
   const select = (label, options, onchange) => el('select', { className: 'rb-select', ariaLabel: label, title: label, onchange: e => { onchange(e.target.value); e.target.selectedIndex = 0 } }, el('option', { value: '', textContent: label }), ...options.map(([v, t]) => el('option', { value: v, textContent: t })))
   const color = (label, cmd, initial) => { const i = el('input', { type: 'color', value: initial, ariaLabel: label }); i.onmousedown = remember; i.oninput = () => exec(cmd, i.value); return el('label', { className: 'rb color', title: label }, el('span', { textContent: cmd === 'foreColor' ? 'A' : '🖍', style: `border-bottom:3px solid ${initial}` }), i) }
@@ -744,6 +745,10 @@ export function docEditor(root, ctx, file, persist) {
     ctx.go('#/business?open=' + out.id)
   }
 
+  const applyPage = () => { page.classList.toggle('line-numbers', !!data.page.lineNumbers); page.classList.toggle('hyphenate', !!data.page.hyphenate); page.contentEditable = String(!data.protected) }
+  applyPage()
+  const more = () => moreDoc({ el, btn, group, insertHtml, page, data, save, say, ask, openMenu, ribbon, applyPage, drawRibbon: () => drawRibbon(), selectedImage: () => selectedImg,
+    pageOf: e => { const g = geo(); return Math.floor((e.getBoundingClientRect().top - sheet.getBoundingClientRect().top) / zoom / (g.H + GAP)) + 1 } })
   const RIBBON = {
     File: () => [
       group('Open', btn('Open file', () => importer.click(), { title: 'Open .docx, .md, .txt or .html' }), importer),
@@ -768,7 +773,8 @@ export function docEditor(root, ctx, file, persist) {
       group('Pages', btn('Page break', pageBreak, { title: 'Page break (Ctrl+Enter)' }), btn('Table of contents', toc), btn('Horizontal line', () => exec('insertHorizontalRule'))),
       group('Tables', btn('Table', table), btn('Row above', () => tableOp('rowAbove')), btn('Row below', () => tableOp('rowBelow')), btn('Column left', () => tableOp('colLeft')), btn('Column right', () => tableOp('colRight')), btn('Delete row', () => tableOp('delRow')), btn('Delete column', () => tableOp('delCol')), btn('Shade cell', () => tableOp('shade')), btn('Delete table', () => tableOp('delTable'))),
       group('Media', btn('Picture', () => { remember(); picker.click() }), picker, btn('Link', link, { title: 'Link (Ctrl+K)' })),
-      group('Text', btn('Footnote', footnote), btn('Date', () => insertHtml(new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }))), btn('Symbol', () => openMenu(ribbon, ['©', '®', '™', '€', '£', '₹', '¥', '°', '±', '×', '÷', '≈', '≠', '≤', '≥', '→', '←', '✓', '★', '•', '§', '¶', '—', '–', '…'].map(c => ({ text: c, run: () => insertHtml(c) })))), btn('Quote', () => exec('formatBlock', 'blockquote')), btn('Code block', () => exec('formatBlock', 'pre')))
+      group('Text', btn('Footnote', footnote), btn('Date', () => insertHtml(new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }))), btn('Symbol', () => openMenu(ribbon, ['©', '®', '™', '€', '£', '₹', '¥', '°', '±', '×', '÷', '≈', '≠', '≤', '≥', '→', '←', '✓', '★', '•', '§', '¶', '—', '–', '…'].map(c => ({ text: c, run: () => insertHtml(c) })))), btn('Quote', () => exec('formatBlock', 'blockquote')), btn('Code block', () => exec('formatBlock', 'pre'))),
+      ...more().Insert
     ],
     Layout: () => [
       group('Page setup', select('Size', Object.keys(PAPER).map(k => [k, k + (data.page.size === k ? ' ✓' : '')]), v => { data.page.size = v; save(); paginate(); drawRibbon() }),
@@ -789,14 +795,16 @@ export function docEditor(root, ctx, file, persist) {
         else { const t = await ask({ title: 'Watermark', text: 'Off by default. Shown diagonally behind every page and saved in Word files.', input: 'Text', value: 'DRAFT', ok: 'Add watermark' }); if (!t) return; data.watermark = t.slice(0, 40) }
         save(); paginate(); drawRibbon()
       }, { title: 'Watermark (off by default)' })),
-      group('Paragraph', select('Line spacing', [['1', '1.0'], ['1.15', '1.15'], ['1.5', '1.5'], ['2', '2.0']], v => v && lineSpacing(v)))
+      group('Paragraph', select('Line spacing', [['1', '1.0'], ['1.15', '1.15'], ['1.5', '1.5'], ['2', '2.0']], v => v && lineSpacing(v))),
+      ...more().Layout
     ],
     References: () => [
       group('Table of contents', btn('Table of contents', toc, { title: 'Insert or update the table of contents' })),
       group('Footnotes', btn('Footnote', footnote)),
       group('Citations & bibliography', select('Style', [['apa', 'APA'], ['mla', 'MLA'], ['chicago', 'Chicago']], v => { data.citeStyle = v; refreshCitations(); say('Citation style: ' + v.toUpperCase()) }),
         btn('Add source', sourceDialog), btn('Insert citation', () => { if (!data.sources.length) return sourceDialog(true); openMenu(ribbon, data.sources.map(src => ({ text: `${src.author || 'Unknown'} (${src.year || 'n.d.'}): ${src.title}`.slice(0, 80), run: () => insertCitation(src) }))) }),
-        btn('Bibliography', bibliography, { title: 'Insert or update the bibliography' }), btn('Manage sources', manageSources))
+        btn('Bibliography', bibliography, { title: 'Insert or update the bibliography' }), btn('Manage sources', manageSources)),
+      ...more().References
     ],
     Mailings: () => [
       group('Start mail merge', btn(merge.book ? `Recipients: ${merge.name}` : 'Select recipients', chooseRecipients, { title: 'Use a Sheets workbook as the recipient list' })),
@@ -808,7 +816,8 @@ export function docEditor(root, ctx, file, persist) {
       group('Proofing', btn('Spelling', () => { page.spellcheck = !page.spellcheck; say(page.spellcheck ? 'Spell check is on.' : 'Spell check is off.') }), btn('Word count', () => say(status.textContent.split('   ').slice(1, 3).join(', ')))),
       group('Comments', btn('New comment', addComment, { title: 'New comment (Ctrl+Alt+M)' }), btn('Show comments', () => { sidePanel.hidden = !sidePanel.hidden })),
       group('Tracking', btn('Track changes', () => { suggesting = !suggesting; data.track = suggesting; save(); drawRibbon() }, { on: suggesting, title: 'Suggesting mode: edits are tracked (Ctrl+Shift+E)' }), btn('Accept all', () => resolve(changes(), true)), btn('Reject all', () => resolve(changes(), false)),
-        btn('Next change', () => { const c = changes()[0]; if (c) { c.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.selectNode(c); const s = getSelection(); s.removeAllRanges(); s.addRange(r) } else say('No tracked changes.') }))
+        btn('Next change', () => { const c = changes()[0]; if (c) { c.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.selectNode(c); const s = getSelection(); s.removeAllRanges(); s.addRange(r) } else say('No tracked changes.') })),
+      ...more().Review
     ],
     View: () => [
       group('Show', btn('Outline', () => { outline.hidden = !outline.hidden }), btn('Comments pane', () => { sidePanel.hidden = !sidePanel.hidden }), btn('Focus', () => { outline.hidden = true; sidePanel.hidden = true; ribbon.classList.toggle('collapsed') })),

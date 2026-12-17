@@ -1221,6 +1221,20 @@ button.mstat:hover { background: #ffffff22; }
 .doc-sheet { position: absolute; left: 0; width: 100%; background: #fff; box-shadow: 0 1px 6px rgb(0 0 0 / .18); overflow: hidden; }
 .doc-hf { position: absolute; color: #555; font-size: 9pt; overflow: hidden; }
 .doc-watermark { position: absolute; inset: 0; display: grid; place-items: center; font: 700 72pt Calibri, sans-serif; color: rgb(0 0 0 / .08); transform: rotate(-45deg); white-space: nowrap; }
+.doc-body .dropcap { float: left; font-size: 3.4em; line-height: .85; padding: 4px 8px 0 0; font-weight: 700; color: #1e3a8a; }
+.doc-body .textbox { border: 1px solid #94a3b8; padding: 10px 12px; margin: 8px 0; border-radius: 4px; max-width: 60%; background: #f8fafc; }
+.doc-body .equation { font-family: 'Cambria Math', 'Times New Roman', serif; font-style: italic; padding: 0 4px; background: #f1f5f9; border-radius: 3px; }
+.doc-body .caption { font-size: .85em; font-style: italic; color: #475569; }
+.doc-body .index-entry { border-bottom: 1px dotted #64748b; }
+.doc-body .float-left { float: left; margin: 0 12px 8px 0; }
+.doc-body .float-right { float: right; margin: 0 0 8px 12px; }
+.doc-body.hyphenate { hyphens: auto; -webkit-hyphens: auto; text-align: justify; }
+.doc-body.line-numbers { counter-reset: ln; }
+.doc-body.line-numbers > :is(p, h1, h2, h3, h4, li, blockquote) { counter-increment: ln; position: relative; }
+.doc-body.line-numbers > :is(p, h1, h2, h3, h4, li, blockquote)::before { content: counter(ln); position: absolute; left: -36px; width: 28px; text-align: right; font-size: 10px; color: #94a3b8; font-style: normal; font-weight: 400; }
+.doc-compare { max-height: 60vh; overflow: auto; line-height: 1.6; }
+.doc-compare ins { background: #dcfce7; text-decoration: none; }
+.doc-compare del { background: #fee2e2; }
 .doc-pages .doc-header, .doc-pages .doc-footer { position: absolute; z-index: 2; overflow: hidden; }
 .doc-body .columns-2 { columns: 2; column-gap: 24px; } .doc-body .columns-3 { columns: 3; column-gap: 20px; }
 .doc-body .field, .doc-header .field, .doc-footer .field, .doc-hf .field { background: #eef2ff; border-radius: 3px; padding: 0 2px; }
