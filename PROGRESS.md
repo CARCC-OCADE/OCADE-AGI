@@ -272,3 +272,12 @@ Not built in MADEE (browser limits): step debugger with breakpoints, LSP referen
   disconnected" in chunks of 40, offline strip above the chat scroller on WebKit phones, resume check tolerates a
   download that finished in the background.
 - Deployed 2026-12-17: Edge Function `ocade-app` v24 (Image Studio `image` route); deployed files match the repo; smoke: image/chat/translate 401 signed out, unknown 404.
+
+## 2026-12-17: remaining gaps closed
+- MADEE: step debugger (record-and-replay with breakpoints, step over/into/out/back, variables, watch, call stack, timeline); extension marketplace with 17 working built-in extensions.
+- Image Studio: Channels panel with single-channel painting and adjustments; guides drag, delete and set position one at a time, with undo.
+- Office: sparklines, conditional formats, validation, charts and filters follow row/column inserts and deletes; Docs splits long paragraphs, tall tables (header repeated) and tall pictures across pages; .pptx gradient and picture fills plus entrance, emphasis, exit and motion-path animations import, play and export.
+- Hindi dictionary: 167 new strings (903 total).
+- Tests (Chromium desktop + mobile): studio, business, madee 107 passed, 2 skipped; the 1 failure, a Sheets copy-paste test, passed on rerun 4 of 4. Language and sweep checks passed (6).
+- main at a7afcb6d; Worker release a7afcb6d live.
+- Cloud blockers unchanged and parked by the owner: AI provider key, iPhone simulator job, Windows ARM cursor glide.
