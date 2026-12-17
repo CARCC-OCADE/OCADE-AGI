@@ -162,7 +162,7 @@ input.switch { position: relative; width: 36px; height: 20px; flex: none; appear
 .collapsed .open-side { display: inline-grid; }
 .view-title { font-size: .98rem; font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
 .top-actions { display: flex; gap: 2px; align-items: center; }
-.strip { margin: 0 auto 4px; max-width: var(--measure); width: calc(100% - 32px); font-size: .86rem; color: var(--ink-2); background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; }
+.strip { position: relative; z-index: 2; margin: 0 auto 4px; max-width: var(--measure); width: calc(100% - 32px); font-size: .86rem; color: var(--ink-2); background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; }
 
 /* Chat */
 .chat-view { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }

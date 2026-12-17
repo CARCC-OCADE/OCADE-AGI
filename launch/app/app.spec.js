@@ -742,6 +742,17 @@ test('signing in with a password', async ({ page }) => {
   await expect(page.locator('#app')).toBeVisible()
 })
 
+test('disconnected devices can be cleared in one click', async ({ page }) => {
+  const backend = await mockBackend(page)
+  backend.devices.push({ id: 'old-1', name: 'Old laptop', platform: 'Linux', last_seen: '2026-01-01T00:00:00Z', created_at: '2026-01-01T00:00:00Z' })
+  const deletes = []
+  page.on('request', r => { if (r.method() === 'DELETE' && r.url().includes('ocade_app_devices')) deletes.push(decodeURIComponent(r.url())) })
+  await open(page, '#/devices')
+  await page.getByRole('button', { name: 'Remove 2 disconnected' }).click()
+  await page.locator('#ask-dialog').getByRole('button', { name: 'Remove' }).click()
+  await expect.poll(() => deletes.join()).toContain('id=in.(ph-1,old-1)')
+})
+
 test('Hindi works fully without the network or an AI provider: the text ships with the app', async ({ page }) => {
   await mockBackend(page)
   await page.route('**/functions/v1/ocade-app/translate', route => route.fulfill({ status: 503, json: { error: 'unavailable' } }))

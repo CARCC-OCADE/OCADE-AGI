@@ -342,9 +342,19 @@ function devicesPanel(root, page) {
       }, 'btn small danger'))
     const pcs = devices.filter(d => !c.deviceIsPhone(d))
     const phones = devices.filter(d => c.deviceIsPhone(d))
+    // Many old, disconnected entries pile up after reinstalls; one click clears them all.
+    const offline = devices.filter(d => !c.deviceOnline(d))
+    const clearOffline = offline.length > 1 ? button(`Remove ${offline.length} disconnected`, async () => {
+      if (!(await c.ask({ title: `Remove ${offline.length} disconnected devices?`, text: 'Connected devices stay. Select Connect a device to add any of them again.', ok: 'Remove', danger: true }))) return
+      const { error } = await c.sb.from('ocade_app_devices').delete().in('id', offline.map(d => d.id))
+      if (error) return c.say('Could not remove the devices. Check your connection.')
+      await c.loadDevices()
+      draw()
+    }, 'btn small danger') : ''
     root.replaceChildren(
       page ? head('Computers and phones that OCADE Control can use.', button('Connect a device', c.pair, 'btn small primary', { disabled: !c.online() })) : h('div', {}, button('Connect a device', c.pair, 'btn small primary', { disabled: !c.online() })),
       !c.online() ? h('p', { className: 'banner', textContent: 'You are offline. Device status updates when you reconnect.' }) : '',
+      clearOffline,
       tagged('pc', section('Computers', pcs.length ? rows(...pcs.map(item)) : empty('No computer connected', 'Select Connect a device. One click, no code.'))),
       tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone connected', 'Install the Android app, or set up an iPhone through a Mac.'))),
       section('How connecting works', h('ol', { className: 'steps' },

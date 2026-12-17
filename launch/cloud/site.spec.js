@@ -65,6 +65,13 @@ async function sendTask(page, deviceName, goal) {
 }
 
 async function removeAll(page, scope) {
+  // Earlier runs leave many disconnected runners: clear them in one go first.
+  const bulk = page.getByRole('button', { name: /^Remove \d+ disconnected$/ })
+  if (await bulk.count()) {
+    await bulk.click()
+    await page.locator('#ask-dialog').getByRole('button', { name: 'Remove' }).click()
+    await expect(bulk).toHaveCount(0, { timeout: 30000 })
+  }
   const remove = scope.getByRole('button', { name: 'Remove' })
   while (await remove.count()) {
     const before = await remove.count()
@@ -99,7 +106,7 @@ test('signed in: chat, pair this computer, OCADE Control, phone layout and setup
   await go(page, 'devices')
   const pcs = page.locator('[data-devices=pc]')
   await removeAll(page, pcs)
-  await expect(pcs).toContainText('No computer connected')
+  await expect(pcs).toContainText('No computer connected', { timeout: 30000 })
   await page.getByRole('button', { name: 'Connect a device' }).click()
   await page.locator('#connect-dialog').getByRole('button', { name: 'Use a pairing code' }).click()
   await expect(page.locator('#pair-code')).toHaveText(/^\w{6,}$/, { timeout: 15000 })
