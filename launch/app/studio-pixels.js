@@ -118,6 +118,32 @@ export const ADJUST = {
     const n = Math.max(2, Math.min(255, Math.round(levels)))
     return lut(src, table(v => Math.round((Math.round((v / 255) * (n - 1)) / (n - 1)) * 255)))
   },
+  /** shadows 0..100 lifts the dark tones, highlights 0..100 recovers the bright ones */
+  shadowsHighlights: (src, { shadows = 35, highlights = 0 } = {}) => perPixel(src, (d, i) => {
+    const l = luma(d[i], d[i + 1], d[i + 2]) / 255
+    const lift = (shadows / 100) * (1 - l) ** 2 * 160 - (highlights / 100) * l ** 2 * 160
+    for (let c = 0; c < 3; c++) d[i + c] = clamp(d[i + c] + lift)
+  }),
+  /** Maps dark to `from` and light to `to` (hex colours) */
+  gradientMap: (src, { from = '#000000', to = '#ffffff' } = {}) => {
+    const a = rgb(from)
+    const b = rgb(to)
+    return perPixel(src, (d, i) => {
+      const t = luma(d[i], d[i + 1], d[i + 2]) / 255
+      for (let c = 0; c < 3; c++) d[i + c] = a[c] + (b[c] - a[c]) * t
+    })
+  },
+  /** A coloured lens filter: color hex, density 0..100, keeping brightness */
+  photoFilter: (src, { color = '#ec8a00', density = 25 } = {}) => {
+    const f = rgb(color)
+    const k = density / 100
+    return perPixel(src, (d, i) => {
+      const l = luma(d[i], d[i + 1], d[i + 2])
+      const tinted = [0, 1, 2].map(c => d[i + c] * (1 - k) + ((d[i + c] * f[c]) / 255) * k)
+      const nl = luma(...tinted) || 1
+      for (let c = 0; c < 3; c++) d[i + c] = clamp((tinted[c] * l) / nl)
+    })
+  },
   /** Stretches each channel so its darkest 0.5% becomes black and its brightest white (Auto Tone). */
   autoTone: src => {
     const tables = [0, 1, 2].map(c => {
@@ -295,6 +321,51 @@ export const FILTER = {
       for (let c = 0; c < 3; c++) d[i + c] = clamp(255 - Math.hypot(Math.max(gx.data[i + c], nx.data[i + c]), Math.max(gy.data[i + c], ny.data[i + c])))
     })
   },
+  /** Keeps only detail finer than the radius, on mid grey (for sharpening with Overlay) */
+  highPass: (src, { radius = 4 } = {}) => {
+    const blur = gaussian(src, radius)
+    return perPixel(src, (d, i) => { for (let c = 0; c < 3; c++) d[i + c] = clamp(d[i + c] - blur.data[i + c] + 128) })
+  },
+  /** Reduce noise: the median of each pixel's neighbourhood (radius 1..3) */
+  median: (src, { radius = 1 } = {}) => {
+    const { width: w, height: h, data: s } = src
+    const r = Math.max(1, Math.min(3, Math.round(radius)))
+    const out = copy(src)
+    const d = out.data
+    const win = []
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4
+      for (let c = 0; c < 3; c++) {
+        win.length = 0
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) win.push(s[(Math.min(h - 1, Math.max(0, y + dy)) * w + Math.min(w - 1, Math.max(0, x + dx))) * 4 + c])
+        win.sort((a, b) => a - b)
+        d[o + c] = win[win.length >> 1]
+      }
+    }
+    return out
+  },
+  /** Twirl: rotates the middle of the picture by `angle` degrees, less towards the edge */
+  twirl: (src, { angle = 90 } = {}) => {
+    const { width: w, height: h, data: s } = src
+    const out = copy(src)
+    const d = out.data
+    const cx = w / 2
+    const cy = h / 2
+    const R = Math.min(cx, cy)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = x - cx
+      const dy = y - cy
+      const r = Math.hypot(dx, dy)
+      if (r >= R) continue
+      const a = Math.atan2(dy, dx) - ((angle * Math.PI) / 180) * (1 - r / R)
+      const sx = Math.min(w - 1, Math.max(0, Math.round(cx + r * Math.cos(a))))
+      const sy = Math.min(h - 1, Math.max(0, Math.round(cy + r * Math.sin(a))))
+      const o = (y * w + x) * 4
+      const so = (sy * w + sx) * 4
+      for (let c = 0; c < 4; c++) d[o + c] = s[so + c]
+    }
+    return out
+  },
   /** amount 0..100 darkens the corners; size 0..100 is how far in the darkening reaches */
   vignette: (src, { amount = 50, size = 50 } = {}) => {
     const { width: w, height: h } = src
@@ -309,6 +380,40 @@ export const FILTER = {
       d[i] *= f; d[i + 1] *= f; d[i + 2] *= f
     })
   }
+}
+
+/**
+ * Fills the masked pixels (0..255) from their surroundings, like Content-Aware Fill and the Spot Healing Brush:
+ * normalized convolution at growing radii, so each hole pixel takes the nearest known colours, smoothly blended.
+ */
+export function inpaint(src, mask) {
+  const { width: w, height: h } = src
+  const n = w * h
+  const out = copy(src)
+  const known = image(w, h)
+  for (let p = 0; p < n; p++) {
+    const k = 1 - mask[p] / 255
+    const i = p * 4
+    for (let c = 0; c < 3; c++) known.data[i + c] = src.data[i + c] * k
+    known.data[i + 3] = 255 * k
+  }
+  const filled = new Uint8Array(n)
+  for (let r = 2; r <= Math.max(w, h); r *= 2) {
+    const b = gaussian(known, r)
+    let left = 0
+    for (let p = 0; p < n; p++) {
+      if (!mask[p] || filled[p]) continue
+      const i = p * 4
+      const a = b.data[i + 3]
+      if (a < 8) { left++; continue }
+      const m = mask[p] / 255
+      for (let c = 0; c < 3; c++) out.data[i + c] = src.data[i + c] * (1 - m) + Math.min(255, (b.data[i + c] * 255) / a) * m
+      out.data[i + 3] = Math.max(src.data[i + 3], 255 * m)
+      filled[p] = 1
+    }
+    if (!left) break
+  }
+  return out
 }
 
 /** Mixes `result` into `base` by a 0..255 mask (the selection): outside the selection nothing changes. */

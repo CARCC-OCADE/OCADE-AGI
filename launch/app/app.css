@@ -794,6 +794,8 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 }
 
 /* ---------- Image Studio ---------- */
+/* Long menus (the studios' menu bars) scroll instead of running off a phone screen. */
+.menu { max-height: calc(100dvh - 16px); overflow-y: auto; }
 .studio { display: grid; gap: 8px; padding: 0 4px 8px; min-width: 0; }
 .studio-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .studio-mode { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }

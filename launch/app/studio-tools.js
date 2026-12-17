@@ -37,7 +37,8 @@ function painter(mode) {
       this.s = ops.stroke(S, { mode, size: o.size, hardness: o.hardness / 100, opacity: o.opacity / 100, color: e.altKey && mode === 'brush' ? S.bg : S.fg, onMask: S.maskEdit }, p)
       if (this.s) S.render()
     },
-    move(S, p) { if (this.s) { this.s.to(p); S.render() } },
+    // A pen's pressure makes the stroke thinner or thicker, as with a drawing tablet.
+    move(S, p, e) { if (this.s) { this.s.to(p, e.pointerType === 'pen' && e.pressure > 0 ? Math.min(1.5, e.pressure * 1.5) : 1); S.render() } },
     up(S) { if (this.s) { this.s.end(); this.s = null; S.commit(this.name) } },
     hover(S, g, p) {
       const o = S.opts(this.id)
@@ -251,6 +252,7 @@ export const TOOLS = [
       const color = '#' + [c[0], c[1], c[2]].map(v => v.toString(16).padStart(2, '0')).join('')
       e.altKey ? S.setColors(S.fg, color) : S.setColors(color, S.bg)
     } },
+  { id: 'heal', name: 'Spot Healing Brush', key: 'j', group: 'j', icon: '✚', cursor: 'none', ...retoucher('heal', [range('size', 'Size', 4, 300, 30), range('strength', 'Strength', 1, 100, 100)]) },
   { id: 'clone', name: 'Clone Stamp', key: 's', group: 's', icon: '⎘', cursor: 'crosshair', ...retoucher('clone', [range('size', 'Size', 2, 500, 40), range('strength', 'Opacity', 1, 100, 100)]) },
   { id: 'brush', name: 'Brush', key: 'b', group: 'b', icon: '🖌', cursor: 'none', options: BRUSH, ...painter('brush') },
   { id: 'pencil', name: 'Pencil', key: 'b', group: 'b', icon: '✎', cursor: 'none', options: [range('size', 'Size', 1, 200, 2), range('opacity', 'Opacity', 1, 100, 100)], ...painter('pencil') },

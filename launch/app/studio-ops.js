@@ -1,6 +1,6 @@
 // Image Studio operations: what the menus, the tools and the AI all do to the document. None of them commits to
 // the history; the caller does, once per user-visible step. `S` is the studio state (studio.js): { doc, fg, bg }.
-import { ADJUST, FILTER, within, rgb } from './studio-pixels.js'
+import { ADJUST, FILTER, within, rgb, inpaint, similar, MASK } from './studio-pixels.js'
 import { layer, edit, pixels, putPixels, drawText, asImage } from './studio-doc.js'
 
 export const active = S => S.doc.layers[S.doc.active]
@@ -187,21 +187,21 @@ export function stroke(S, { mode = 'brush', size = 20, hardness = 0.8, color = S
     col = '#ffffff'
   } else if (mode === 'eraser') g.globalCompositeOperation = 'destination-out'
   const pencil = mode === 'pencil'
-  const t = pencil ? null : tip(size, hardness, col)
-  const dab = ([x, y]) => {
+  // `k` scales the tip, e.g. by pen pressure.
+  const dab = ([x, y], k = 1) => {
+    const s = Math.max(1, Math.round(size * k))
     if (pencil) {
       g.fillStyle = col
-      const s = Math.max(1, Math.round(size))
       if (s <= 2) g.fillRect(Math.floor(x), Math.floor(y), s, s)
       else { g.beginPath(); g.arc(Math.round(x), Math.round(y), s / 2, 0, Math.PI * 2); g.fill() }
-    } else g.drawImage(t, x - t.width / 2, y - t.height / 2)
+    } else { const t = tip(s, hardness, col); g.drawImage(t, x - t.width / 2, y - t.height / 2) }
   }
   let last = start
   dab(start)
   const spacing = Math.max(1, size * (pencil ? 0.3 : 0.15))
   return {
     layer: l,
-    to(p) { along(last, p, spacing).forEach(dab); last = p; l.v++ },
+    to(p, k = 1) { along(last, p, spacing * Math.max(0.2, k)).forEach(q => dab(q, k)); last = p; l.v++ },
     end() { g.restore(); l.v++ }
   }
 }
@@ -220,7 +220,26 @@ export function retouch(S, { mode, size = 40, strength = 0.5, source = null }, s
   const r = Math.max(1, size / 2)
   const offset = source ? [source[0] - start[0], source[1] - start[1]] : [0, 0]
   let carried = null
-  const dab = ([cx, cy]) => {
+  const heal = ([cx, cy]) => {
+    // The spot under the tip is rebuilt from the ring of pixels around it.
+    const x0 = Math.max(0, Math.floor(cx - r * 2))
+    const y0 = Math.max(0, Math.floor(cy - r * 2))
+    const w = Math.min(W, Math.ceil(cx + r * 2)) - x0
+    const h = Math.min(H, Math.ceil(cy + r * 2)) - y0
+    if (w <= 0 || h <= 0) return
+    const area = g.getImageData(x0, y0, w, h)
+    const hole = new Uint8Array(w * h)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dist = Math.hypot(x0 + x - cx, y0 + y - cy) / r
+      let k = dist < 0.8 ? 1 : dist < 1 ? (1 - dist) / 0.2 : 0
+      if (sel) k *= sel[(y0 + y) * W + x0 + x] / 255
+      hole[y * w + x] = Math.round(255 * k * strength)
+    }
+    const out = inpaint({ width: w, height: h, data: area.data }, hole)
+    area.data.set(out.data)
+    g.putImageData(area, x0, y0)
+  }
+  const dab = mode === 'heal' ? heal : ([cx, cy]) => {
     const x0 = Math.max(0, Math.floor(cx - r))
     const y0 = Math.max(0, Math.floor(cy - r))
     const x1 = Math.min(W, Math.ceil(cx + r))
@@ -280,6 +299,38 @@ export function apply(S, kind, name, params = {}) {
   if (!l) return false
   putPixels(l, preview(S, kind, name, params, asImage(l.canvas)))
   return true
+}
+
+/** Content-Aware Fill: the selection is rebuilt from what surrounds it (removes objects). */
+export function contentFill(S, l = paintable(S)) {
+  if (!l || !S.doc.selection) return false
+  putPixels(l, inpaint(asImage(l.canvas), S.doc.selection.mask))
+  return true
+}
+/**
+ * The background as a mask: everything like the picture's edges and connected to them (plain or studio
+ * backgrounds). Select Subject is its inverse.
+ */
+export function backgroundMask(src, tolerance = 40) {
+  const { width: w, height: h } = src
+  const mask = new Uint8Array(w * h)
+  const seeds = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1], [w >> 1, 0], [w >> 1, h - 1], [0, h >> 1], [w - 1, h >> 1]]
+  for (const [x, y] of seeds) {
+    if (mask[y * w + x]) continue
+    const m = similar(src, x, y, tolerance, true)
+    for (let p = 0; p < m.length; p++) if (m[p]) mask[p] = 255
+  }
+  return MASK.feather(mask, w, h, 1)
+}
+/** Pixels within `tolerance` of a colour anywhere in the picture (Select → Color Range). */
+export function colourRange(src, colour, tolerance = 40) {
+  const [r, g, b] = rgb(colour)
+  const mask = new Uint8Array(src.width * src.height)
+  for (let p = 0; p < mask.length; p++) {
+    const i = p * 4
+    if (Math.max(Math.abs(src.data[i] - r), Math.abs(src.data[i + 1] - g), Math.abs(src.data[i + 2] - b)) <= tolerance) mask[p] = 255
+  }
+  return mask
 }
 
 /** Puts a picture on a new layer, scaled to fit inside the image and centred. */

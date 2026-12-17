@@ -33,6 +33,9 @@ const ADJUSTMENTS = [
   ['invert', 'Invert', 'Ctrl+I', null],
   ['posterize', 'Posterize…', '', [['levels', 'Levels', 2, 64, 4]]],
   ['threshold', 'Threshold…', '', [['level', 'Level', 1, 255, 128]]],
+  ['shadowsHighlights', 'Shadows/Highlights…', '', [['shadows', 'Shadows', 0, 100, 35], ['highlights', 'Highlights', 0, 100, 0]]],
+  ['photoFilter', 'Photo Filter…', '', 'photo'],
+  ['gradientMap', 'Gradient Map (foreground → background)', '', 'map'],
   ['autoTone', 'Auto Tone', 'Shift+Ctrl+L', null]
 ]
 const FILTERS = [
@@ -43,7 +46,10 @@ const FILTERS = [
   ['pixelate', 'Mosaic…', [['size', 'Cell size', 2, 200, 12]]],
   ['emboss', 'Emboss', null],
   ['findEdges', 'Find Edges', null],
-  ['vignette', 'Vignette…', [['amount', 'Amount', 0, 100, 50], ['size', 'Size', 0, 100, 50]]]
+  ['vignette', 'Vignette…', [['amount', 'Amount', 0, 100, 50], ['size', 'Size', 0, 100, 50]]],
+  ['highPass', 'High Pass…', [['radius', 'Radius', 1, 100, 4]]],
+  ['median', 'Reduce Noise (Median)…', [['radius', 'Radius', 1, 3, 1]]],
+  ['twirl', 'Twirl…', [['angle', 'Angle', -720, 720, 90]]]
 ]
 /** [key, label, min, max, value, step] | [key, label, options, value] | [key, label, boolean] as form fields. */
 const fieldsOf = list => list.map(([key, label, a, b, value, step = 1]) => Array.isArray(a) ? { key, label, type: 'select', options: a, value: b }
@@ -409,7 +415,11 @@ export async function studioPage(root, ctx, query = '') {
       l.v++
       S.render()
     }
-    const done = await form(title.replace('…', ''), fields === 'curve' ? [{ key: 'points', type: 'curve' }] : fieldsOf(fields), { live: show })
+    const list = fields === 'curve' ? [{ key: 'points', type: 'curve' }]
+      : fields === 'photo' ? [{ key: 'color', label: 'Filter colour', type: 'color', value: '#ec8a00' }, { key: 'density', label: 'Density', type: 'range', min: 1, max: 100, value: 25 }]
+        : fields === 'map' ? null : fieldsOf(fields)
+    if (!list) { ops.apply(S, kind, name, { from: S.fg, to: S.bg }); S.commit(title); return }
+    const done = await form(title.replace('…', ''), list, { live: show })
     if (!done) { l.canvas = original; l.v++; S.render(); return }
     show(done)
     S.commit(title.replace('…', ''))
@@ -515,6 +525,12 @@ export async function studioPage(root, ctx, query = '') {
       const d = asImage(ops.active(S).canvas).data
       combine(S.doc, Uint8Array.from({ length: S.doc.width * S.doc.height }, (_, p) => d[p * 4 + 3])); S.commit('Select Layer Pixels')
     },
+    background: () => { combine(S.doc, ops.backgroundMask(asImage(flat(S.doc)))); S.commit('Select Background') },
+    subject: () => { combine(S.doc, MASK.invert(ops.backgroundMask(asImage(flat(S.doc))))); S.commit('Select Subject') },
+    range: async () => {
+      const v = await form('Color Range', [{ key: 'color', label: 'Colour', type: 'color', value: S.fg }, { key: 'tolerance', label: 'Fuzziness', type: 'range', min: 0, max: 255, value: 40 }])
+      if (v) { combine(S.doc, ops.colourRange(asImage(flat(S.doc)), v.color, v.tolerance)); S.commit('Color Range') }
+    },
     modify: async kind => {
       if (!S.doc.selection) return say2('Make a selection first.')
       const v = await form(kind, [{ key: 'by', label: 'Pixels', type: 'number', min: 1, max: 200, value: kind === 'Feather' ? 8 : 4 }])
@@ -545,6 +561,10 @@ export async function studioPage(root, ctx, query = '') {
       if (S.clip) { ops.addLayer(S, { name: 'Pasted' }); edit(ops.active(S)).drawImage(S.clip, 0, 0); S.commit('Paste') }
     },
     clear: () => { if (ops.clear(S)) S.commit('Clear') },
+    contentFill: () => {
+      if (!S.doc.selection) return say2('Select what to remove first (lasso or marquee), then Content-Aware Fill.')
+      if (ops.contentFill(S)) { S.doc.selection = null; S.commit('Content-Aware Fill') }
+    },
     fill: async () => {
       const v = await form('Fill', [{ key: 'use', label: 'Contents', type: 'select', options: [['fg', 'Foreground colour'], ['bg', 'Background colour'], ['c', 'Colour…']], value: 'fg' },
         { key: 'color', label: 'Colour', type: 'color', value: S.fg }])
@@ -603,6 +623,7 @@ export async function studioPage(root, ctx, query = '') {
     mergeDown: () => { if (mergeDown(S.doc, S.doc.active)) S.commit('Merge Down'); else say2('There is no layer below to merge into.') },
     mergeVisible: () => { flatten(S.doc, true); S.commit('Merge Visible') },
     flatten: () => { flatten(S.doc); S.commit('Flatten Image') },
+    stamp: () => { const c = flat(S.doc); ops.addLayer(S, { name: 'Stamp visible', canvas: c }); S.commit('Stamp Visible') },
     mask: kind => {
       const l = ops.active(S)
       const m = canvas(S.doc.width, S.doc.height)
@@ -653,15 +674,15 @@ export async function studioPage(root, ctx, query = '') {
       { text: 'Undo ' + (S.history.canUndo() ? S.history.entries[S.history.at].label : ''), sub: 'Ctrl+Z', disabled: !S.history.canUndo(), run: edits.undo },
       { text: 'Redo', sub: 'Shift+Ctrl+Z', disabled: !S.history.canRedo(), run: edits.redo }, '-',
       { text: 'Cut', sub: 'Ctrl+X', run: () => edits.copy(true) }, { text: 'Copy', sub: 'Ctrl+C', run: () => edits.copy() }, { text: 'Paste', sub: 'Ctrl+V', run: edits.paste },
-      { text: 'Clear', sub: 'Delete', run: edits.clear }, '-', { text: 'Fill…', sub: 'Shift+F5', run: edits.fill }, { text: 'Stroke…', run: edits.stroke }, '-',
+      { text: 'Clear', sub: 'Delete', run: edits.clear }, { text: 'Content-Aware Fill', sub: 'Shift+Backspace', disabled: !S.doc.selection, run: edits.contentFill }, '-', { text: 'Fill…', sub: 'Shift+F5', run: edits.fill }, { text: 'Stroke…', run: edits.stroke }, '-',
       { text: 'Free Transform…', sub: 'Alt+Ctrl+T', run: edits.transform }, { text: 'Rotate layer 90° clockwise', run: () => transformLayer({ angle: 90 }, 'Rotate 90°') },
       { text: 'Rotate layer 180°', run: () => transformLayer({ angle: 180 }, 'Rotate 180°') },
       { text: 'Flip layer horizontal', run: () => transformLayer({ flipX: true }, 'Flip Horizontal') }, { text: 'Flip layer vertical', run: () => transformLayer({ flipY: true }, 'Flip Vertical') }],
-    Image: () => [{ label: 'Adjustments' }, ...ADJUSTMENTS.map(([name, title, sub, fields]) => ({ text: title, sub, run: () => adjust('adjust', name, title, fields) })), '-',
-      { text: 'Image Size…', sub: 'Alt+Ctrl+I', run: imageSize }, { text: 'Canvas Size…', sub: 'Alt+Ctrl+C', run: canvasSize },
+    Image: () => [{ text: 'Image Size…', sub: 'Alt+Ctrl+I', run: imageSize }, { text: 'Canvas Size…', sub: 'Alt+Ctrl+C', run: canvasSize },
       { text: 'Rotate 90° clockwise', run: () => rotateCanvas(90) }, { text: 'Rotate 90° counter-clockwise', run: () => rotateCanvas(-90) }, { text: 'Rotate 180°', run: () => rotateCanvas(180) },
       { text: 'Flip canvas horizontal', run: () => flipCanvas(true) }, { text: 'Flip canvas vertical', run: () => flipCanvas(false) },
       { text: 'Crop to selection', disabled: !S.doc.selection, run: () => { const b = S.doc.selection.bounds; transformAll(S.doc, b.w, b.h, (src, c, cg) => cg.drawImage(src, -b.x, -b.y)); S.fit(); S.commit('Crop') } }],
+    Adjust: () => ADJUSTMENTS.map(([name, title, sub, fields]) => ({ text: title, sub, run: () => adjust('adjust', name, title, fields) })),
     Layer: () => [{ text: 'New layer', sub: 'Shift+Ctrl+N', run: layerCmd.new }, { text: 'Layer via Copy', sub: 'Ctrl+J', run: () => layerCmd.viaCopy() },
       { text: 'Layer via Cut', sub: 'Shift+Ctrl+J', run: () => layerCmd.viaCopy(true) }, { text: 'Duplicate layer', run: layerCmd.duplicate }, { text: 'Delete layer', run: layerCmd.remove },
       { text: 'Rename layer…', run: () => rename(S.doc.active) }, '-', { text: 'Layer style…', run: layerCmd.style },
@@ -670,9 +691,11 @@ export async function studioPage(root, ctx, query = '') {
       { text: 'Rasterize type', run: layerCmd.rasterize }, '-', { text: 'Bring to front', sub: 'Shift+Ctrl+]', run: () => layerCmd.arrange(Infinity) },
       { text: 'Bring forward', sub: 'Ctrl+]', run: () => layerCmd.arrange(1) }, { text: 'Send backward', sub: 'Ctrl+[', run: () => layerCmd.arrange(-1) },
       { text: 'Send to back', sub: 'Shift+Ctrl+[', run: () => layerCmd.arrange(-Infinity) }, '-', { text: 'Merge down', sub: 'Ctrl+E', run: layerCmd.mergeDown },
-      { text: 'Merge visible', sub: 'Shift+Ctrl+E', run: layerCmd.mergeVisible }, { text: 'Flatten image', run: layerCmd.flatten }],
+      { text: 'Merge visible', sub: 'Shift+Ctrl+E', run: layerCmd.mergeVisible }, { text: 'Stamp visible to a new layer', sub: 'Shift+Ctrl+Alt+E', run: layerCmd.stamp },
+      { text: 'Flatten image', run: layerCmd.flatten }],
     Select: () => [{ text: 'All', sub: 'Ctrl+A', run: select.all }, { text: 'Deselect', sub: 'Ctrl+D', run: select.none }, { text: 'Reselect', sub: 'Shift+Ctrl+D', run: select.again },
-      { text: 'Inverse', sub: 'Shift+Ctrl+I', run: select.inverse }, { text: 'Layer pixels', run: select.layer }, '-',
+      { text: 'Inverse', sub: 'Shift+Ctrl+I', run: select.inverse }, { text: 'Layer pixels', run: select.layer },
+      { text: 'Subject', run: select.subject }, { text: 'Background', run: select.background }, { text: 'Color Range (foreground colour)…', run: select.range }, '-',
       { text: 'Expand…', run: () => select.modify('Expand') }, { text: 'Contract…', run: () => select.modify('Contract') }, { text: 'Feather…', sub: 'Shift+F6', run: () => select.modify('Feather') }],
     Filter: () => [{ text: 'Last filter' + (S.lastFilter ? ': ' + S.lastFilter[1].replace('…', '') : ''), sub: 'Ctrl+F', disabled: !S.lastFilter, run: () => adjust('filter', ...S.lastFilter) }, '-',
       ...FILTERS.map(([name, title, fields]) => ({ text: title, run: () => adjust('filter', name, title, fields) }))],
@@ -697,7 +720,7 @@ export async function studioPage(root, ctx, query = '') {
     'ctrl+=': () => S.zoomBy(1.25), 'ctrl++': () => S.zoomBy(1.25), 'ctrl+-': () => S.zoomBy(0.8), "ctrl+'": () => { S.grid = !S.grid; S.render() }, 'ctrl+alt+t': edits.transform,
     'ctrl+alt+i': imageSize, 'ctrl+alt+c': canvasSize, 'ctrl+/': shortcuts, 'ctrl+c': () => edits.copy(), 'ctrl+x': () => edits.copy(true),
     delete: edits.clear, backspace: edits.clear, 'alt+backspace': () => ops.fill(S, S.fg) && S.commit('Fill'), 'ctrl+backspace': () => ops.fill(S, S.bg) && S.commit('Fill'),
-    'shift+f5': edits.fill, 'shift+f6': () => select.modify('Feather'),
+    'shift+f5': edits.fill, 'shift+backspace': edits.contentFill, 'ctrl+shift+alt+e': layerCmd.stamp, 'shift+f6': () => select.modify('Feather'),
     x: () => S.setColors(S.bg, S.fg), d: () => S.setColors('#000000', '#ffffff'), '\\': () => { S.maskEdit = !S.maskEdit; drawTools() },
     '[': () => brushSize(-1), ']': () => brushSize(1)
   }
@@ -805,6 +828,7 @@ export async function studioPage(root, ctx, query = '') {
     ['Sharpen', whole('Sharpen', () => ops.apply(S, 'filter', 'sharpen', { amount: 80, radius: 1 }))],
     ['Soft blur', whole('Soft blur', () => ops.apply(S, 'filter', 'gaussianBlur', { radius: 3 }))],
     ['Square crop', () => { const s = Math.min(S.doc.width, S.doc.height); const ox = (S.doc.width - s) / 2; const oy = (S.doc.height - s) / 2; transformAll(S.doc, s, s, (src, c, cg) => cg.drawImage(src, -ox, -oy)); S.fit(); S.commit('Square crop') }],
+    ['Remove background', whole('Remove background', () => { combine(S.doc, ops.backgroundMask(asImage(flat(S.doc)))); ops.clear(S); S.doc.selection = null })],
     ['Rotate', () => rotateCanvas(90)],
     ['Mirror', () => flipCanvas(true)],
     ['Add text', async () => {

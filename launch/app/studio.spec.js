@@ -242,11 +242,11 @@ test('type, shapes, crop, eyedropper, zoom and hand tools', async ({ page }) => 
 test('adjustments and filters preview live, cancel restores, OK applies; Ctrl+F repeats the last filter', async ({ page }) => {
   await openStudio(page)
   await studio(page, S => { const g = S.doc.layers[0].canvas.getContext('2d'); g.fillStyle = '#806040'; g.fillRect(0, 0, 400, 300); S.doc.layers[0].v++; S.commit('Brown') })
-  await menu(page, 'Image', 'Invert')
+  await menu(page, 'Adjust', 'Invert')
   expect(await pixel(page, 10, 10)).toEqual([0x7f, 0x9f, 0xbf, 255])
   await page.keyboard.press('Control+z')
   // Levels: moving the input white point brightens while the dialog is open; Cancel puts it back.
-  await menu(page, 'Image', 'Levels…')
+  await menu(page, 'Adjust', 'Levels…')
   const dlg = page.locator('.studio-dialog')
   await dlg.getByLabel('Input white', { exact: true }).fill('160')
   await expect.poll(async () => (await pixel(page, 10, 10))[0]).toBe(204) // 128 / 160 × 255
@@ -272,18 +272,18 @@ test('adjustments and filters preview live, cancel restores, OK applies; Ctrl+F 
   expect((await pixel(page, 10, 10))[0]).toBeLessThan(grey[0] - 20)
   // Every adjustment and filter in the menus runs without error on a busy image.
   await studio(page, S => { const g = S.doc.layers[0].canvas.getContext('2d'); for (let x = 0; x < 400; x += 20) { g.fillStyle = x % 40 ? '#ffffff' : '#000000'; g.fillRect(x, 0, 20, 300) } S.doc.layers[0].v++; S.commit('Stripes') })
-  for (const item of ['Posterize…', 'Threshold…', 'Sepia…', 'Vibrance…', 'Exposure…', 'Color Balance…', 'Brightness/Contrast…']) {
-    await menu(page, 'Image', item)
+  for (const item of ['Posterize…', 'Threshold…', 'Sepia…', 'Vibrance…', 'Exposure…', 'Color Balance…', 'Brightness/Contrast…', 'Shadows/Highlights…', 'Photo Filter…']) {
+    await menu(page, 'Adjust', item)
     await dlg.getByRole('button', { name: 'OK' }).click()
   }
-  for (const item of ['Auto Tone', 'Black & White']) await menu(page, 'Image', item)
+  for (const item of ['Auto Tone', 'Black & White', 'Gradient Map (foreground → background)']) await menu(page, 'Adjust', item)
   for (const item of ['Emboss', 'Find Edges']) await menu(page, 'Filter', item)
-  for (const item of ['Motion Blur…', 'Unsharp Mask…', 'Add Noise…', 'Mosaic…', 'Vignette…']) {
+  for (const item of ['Motion Blur…', 'Unsharp Mask…', 'Add Noise…', 'Mosaic…', 'Vignette…', 'High Pass…', 'Reduce Noise (Median)…', 'Twirl…']) {
     await menu(page, 'Filter', item)
     await dlg.getByRole('button', { name: 'OK' }).click()
   }
-  await page.keyboard.press('Control+z') // back to a clean stripe edge for the blur check
-  for (let i = 0; i < 13; i++) await page.keyboard.press('Control+z')
+  await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Twirl')
+  await page.getByRole('list', { name: 'History' }).getByRole('button', { name: 'Stripes' }).click() // back to a clean stripe edge
   expect(await pixel(page, 19, 10)).toEqual([0, 0, 0, 255])
   await menu(page, 'Filter', 'Gaussian Blur…')
   await dlg.getByLabel('Radius', { exact: true }).fill('6')
@@ -472,7 +472,7 @@ test('Simple mode: a prompt and one-click fixes for the whole picture; Pro shows
   expect((await png).suggestedFilename()).toBe('ocade-image.png')
   await page.getByRole('radio', { name: 'Pro' }).click()
   await expect(page.getByRole('menubar', { name: 'Image Studio menu' })).toBeVisible()
-  await expect(page.getByRole('toolbar', { name: 'Tools' }).getByRole('button')).toHaveCount(29) // 25 tools + swap, default colours, mask painting
+  await expect(page.getByRole('toolbar', { name: 'Tools' }).getByRole('button')).toHaveCount(30) // 26 tools + swap, default colours, mask painting
   expect(await page.evaluate(() => localStorage.getItem('ocade.studio.mode'))).toBe('pro')
 })
 
@@ -488,4 +488,38 @@ test('a design from the earlier Image Studio opens as layers', async ({ page }) 
   await expect.poll(() => studio(page, S => S.doc.layers.map(l => l.name)).catch(() => [])).toEqual(['Background', 'Box', 'Title'])
   expect(await pixel(page, 150, 150)).toEqual([255, 0, 0, 255])
   expect(await pixel(page, 400, 100)).toEqual([0, 0, 0, 255])
+})
+
+test('repair tools: spot healing, content-aware fill, select subject and remove background', async ({ page }) => {
+  await openStudio(page)
+  await studio(page, S => {
+    const g = S.doc.layers[0].canvas.getContext('2d')
+    g.fillStyle = '#3366cc'; g.fillRect(0, 0, 400, 300)
+    g.fillStyle = '#000000'; g.fillRect(95, 95, 10, 10) // a speck to heal
+    g.fillStyle = '#ffff00'; g.fillRect(250, 100, 60, 60) // an object to remove
+    S.doc.layers[0].v++
+    S.commit('Scene')
+  })
+  await tool(page, 'Spot Healing Brush')
+  await drag(page, [98, 100], [102, 100], { steps: 2 })
+  expect(close(await pixel(page, 100, 100), [0x33, 0x66, 0xcc], 20)).toBe(true)
+  // Content-aware fill: select the yellow square (with a margin) and rebuild it from the blue around it.
+  await tool(page, 'Rectangular Marquee')
+  await drag(page, [244, 94], [316, 166])
+  await page.locator('.studio-stage').focus()
+  await page.keyboard.press('Shift+Backspace')
+  await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Content-Aware Fill')
+  expect(close(await pixel(page, 280, 130), [0x33, 0x66, 0xcc], 20)).toBe(true)
+  // Select Subject finds the object on a plain background.
+  await studio(page, S => { const g = S.doc.layers[0].canvas.getContext('2d'); g.fillStyle = '#ff0000'; g.fillRect(150, 100, 100, 100); S.doc.layers[0].v++; S.commit('Subject') })
+  await menu(page, 'Select', 'Subject')
+  await expect.poll(() => studio(page, S => S.doc.selection?.bounds)).toEqual(expect.objectContaining({ x: expect.any(Number) }))
+  const b = await studio(page, S => S.doc.selection.bounds)
+  expect(Math.abs(b.x - 150)).toBeLessThan(3)
+  expect(Math.abs(b.w - 100)).toBeLessThan(5)
+  // Simple mode's Remove background leaves the subject on transparency.
+  await page.getByRole('radio', { name: 'Simple' }).click()
+  await page.getByRole('group', { name: 'Quick fixes' }).getByRole('button', { name: 'Remove background' }).click()
+  expect((await pixel(page, 20, 20))[3]).toBe(0)
+  expect(await pixel(page, 200, 150)).toEqual([255, 0, 0, 255])
 })
