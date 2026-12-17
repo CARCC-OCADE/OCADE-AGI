@@ -13,6 +13,8 @@ export const LANGUAGES = [
   ['vi', 'Tiếng Việt'], ['th', 'ไทย (Thai)'], ['zh', '中文 (Chinese)'], ['ja', '日本語 (Japanese)'], ['ko', '한국어 (Korean)'],
   ['sw', 'Kiswahili'], ['fil', 'Filipino']
 ]
+// Languages whose interface text ships with the app, so they work offline and without an AI provider.
+const BUNDLED = { hi: () => import('./lang/hi.js') }
 const RTL = new Set(['ar', 'ur', 'fa', 'he'])
 export const isRtl = code => RTL.has(code)
 const english = code => LANGUAGES.find(([c]) => c === code)?.[1].replace(/^.*\((.*)\)$/, '$1') || code
@@ -70,11 +72,15 @@ function apply([node, attr, base]) {
 async function translateMany(strings, online) {
   const out = {}
   try {
-    if (globalThis.Translator && (await Translator.availability({ sourceLanguage: 'en', targetLanguage: lang })) === 'available') {
+    // An on-device model that still has to download is fetched in the background for next time; it never
+    // holds up this pass (a download can take minutes, or wait for a user gesture).
+    const state = globalThis.Translator && (await Translator.availability({ sourceLanguage: 'en', targetLanguage: lang }))
+    if (state === 'available') {
       const t = await Translator.create({ sourceLanguage: 'en', targetLanguage: lang })
       for (const s of strings) out[s] = await t.translate(s)
       return out
     }
+    if (state === 'downloadable') Translator.create({ sourceLanguage: 'en', targetLanguage: lang }).catch(() => {})
   } catch {}
   if (!online) return out
   for (let i = 0; i < strings.length; i += 120) {
@@ -120,6 +126,7 @@ export async function setLanguage(code, call) {
   document.documentElement.dir = isRtl(lang) ? 'rtl' : 'ltr'
   observer?.disconnect()
   try { cache = lang === 'en' ? {} : JSON.parse(localStorage.getItem('ocade.i18n.' + lang) || '{}') } catch { cache = {} }
+  if (BUNDLED[lang]) cache = { ...cache, ...(await BUNDLED[lang]()).default }
   await pass()
 }
 

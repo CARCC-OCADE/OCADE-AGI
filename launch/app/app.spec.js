@@ -738,6 +738,19 @@ test('signing in with a password', async ({ page }) => {
   await expect(page.locator('#app')).toBeVisible()
 })
 
+test('Hindi works fully without the network or an AI provider: the text ships with the app', async ({ page }) => {
+  await mockBackend(page)
+  await page.route('**/functions/v1/ocade-app/translate', route => route.fulfill({ status: 503, json: { error: 'unavailable' } }))
+  await open(page, '#/settings/language')
+  await page.getByLabel('Interface language').selectOption('hi')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'hi')
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr')
+  await expect(page.locator('#new-chat')).toContainText('नई चैट')
+  await page.goto('/app#/code')
+  await expect(page.locator('.mbar')).toContainText('फ़ाइल')
+  await expect(page.locator('.mbar')).toContainText('सहायता')
+})
+
 test('the interface language changes the whole app, right to left for Arabic, and leaves chats alone', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
