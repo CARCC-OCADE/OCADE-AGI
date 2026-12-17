@@ -5,9 +5,9 @@
 // watches (studio-ai.js), and every result stays ordinary, editable layers. Simple mode keeps it to a prompt and
 // big one-click fixes for people who never opened an image editor. Nothing leaves the device except prompts (and,
 // for "Edit picture", a small copy of the picture); exports carry no watermark.
-import { ADJUST, MASK, hex, histogram } from './studio-pixels.js'
+import { ADJUST, MASK, hex, histogram, onlyChannel } from './studio-pixels.js'
 import { BLENDS, canvas, cloneCanvas, newDoc, composite, flat, mergeDown, flatten, edit, transformAll, combine, selectionFromMask,
-  History, serialize, deserialize, loadImage, asImage, drawText, mergeGroup, members, inside, nextId } from './studio-doc.js'
+  History, serialize, deserialize, loadImage, asImage, putPixels, drawText, mergeGroup, members, inside, nextId } from './studio-doc.js'
 import { TOOLS, tool as toolById, toolForKey } from './studio-tools.js'
 import * as ops from './studio-ops.js'
 import { CREATE_BRIEF, EDIT_BRIEF, script, legacy, run } from './studio-ai.js'
@@ -32,6 +32,10 @@ const PATTERNS = {
   Diagonal: g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 16, 16); g.strokeStyle = '#111111'; g.lineWidth = 3; g.beginPath(); g.moveTo(-4, 20); g.lineTo(20, -4); g.stroke() }
 }
 const tile = draw => { const c = canvas(16, 16); draw(c.getContext('2d')); return c }
+/** Channel index in RGBA pixels; 'rgb' is the composite. */
+const CHANNEL = { r: 0, g: 1, b: 2, a: 3 }
+/** Tools whose strokes stay inside the one channel chosen in the Channels panel. */
+const CHANNEL_TOOLS = new Set(['brush', 'pencil', 'eraser', 'bucket', 'gradient', 'clone', 'heal', 'blur', 'sharpen', 'smudge', 'dodge', 'burn'])
 const SNAPS = new Set(['move', 'transform', 'marquee', 'ellipseMarquee', 'polyLasso', 'crop', 'gradient', 'rectShape', 'ellipseShape', 'lineShape', 'starShape', 'text'])
 export const PRESETS = { 'Square 1080': [1080, 1080], 'Portrait 1080×1350': [1080, 1350], 'Story 1080×1920': [1080, 1920], 'HD 1920×1080': [1920, 1080],
   'A4 300 dpi': [2480, 3508], 'Small 800×600': [800, 600] }
@@ -89,7 +93,7 @@ export async function studioPage(root, ctx, query = '') {
   const S = {
     doc: newDoc(1080, 1080), history: new History({ steps: 80, bytes: 400e6 }), fg: '#000000', bg: '#ffffff', tool: 'brush',
     zoom: 1, maskEdit: false, grid: false, options: {}, api, lastFilter: null, clip: null, agent: null, pointer: null,
-    snap: true, showGuides: true, rulers: false, channel: 'rgb', quick: null, ghost: null
+    snap: true, showGuides: true, rulers: false, channel: 'rgb', chanOff: new Set(), chanBase: null, quick: null, ghost: null
   }
   const saved = key => { try { return JSON.parse(localStorage.getItem(key) || '{}') || {} } catch { return {} } }
   const userPatterns = {}
@@ -157,11 +161,24 @@ export async function studioPage(root, ctx, query = '') {
     if (view.width !== w || view.height !== h) { view.width = over.width = w; view.height = over.height = h; size() }
     g.clearRect(0, 0, w, h)
     composite(S.doc, g)
-    const ch = { r: 0, g: 1, b: 2 }[S.channel]
-    if (ch != null) {
+    const ch = CHANNEL[S.channel]
+    if (ch === 3) {
+      // The alpha channel is the active layer's transparency: opaque shows white, transparent black.
+      const a = ops.active(S)?.canvas
+      const img = g.createImageData(w, h)
+      const d = a ? asImage(a).data : null
+      for (let i = 0; i < img.data.length; i += 4) { img.data[i] = img.data[i + 1] = img.data[i + 2] = d ? d[i + 3] : 0; img.data[i + 3] = 255 }
+      g.putImageData(img, 0, 0)
+    } else if (ch != null) {
       // One channel on its own shows as grey, like Photoshop's Channels panel.
       const img = g.getImageData(0, 0, w, h)
       for (let i = 0; i < img.data.length; i += 4) img.data[i] = img.data[i + 1] = img.data[i + 2] = img.data[i + ch]
+      g.putImageData(img, 0, 0)
+    } else if (S.chanOff.size) {
+      // Hidden colour channels drop out of the view only; the pixels keep them.
+      const img = g.getImageData(0, 0, w, h)
+      const off = [...S.chanOff].map(c => CHANNEL[c])
+      for (let i = 0; i < img.data.length; i += 4) for (const o of off) img.data[i + o] = 0
       g.putImageData(img, 0, 0)
     }
     og.clearRect(0, 0, w, h)
@@ -297,6 +314,12 @@ export async function studioPage(root, ctx, query = '') {
   S.refresh = () => { drawLayers(); drawHistory(); drawColours(); drawChannels(); S.render() }
   let saveTimer
   S.commit = label => {
+    if (S.chanBase) {
+      // A single channel was chosen: the stroke keeps only that channel, the others come back from before it.
+      const { l, img, c } = S.chanBase
+      S.chanBase = null
+      putPixels(l, onlyChannel(img, asImage(l.canvas), c))
+    }
     S.history.push(label, S.doc)
     S.refresh()
     clearTimeout(saveTimer)
@@ -325,11 +348,57 @@ export async function studioPage(root, ctx, query = '') {
   const begin = e => {
     down = true
     S.pointer = at(e)
+    S.chanBase = null
+    const c = CHANNEL[S.channel]
+    if (c != null && CHANNEL_TOOLS.has(current().id) && !S.maskEdit && !S.quick) {
+      const l = ops.active(S)
+      if (l && !l.kind && l.canvas) S.chanBase = { l, img: asImage(l.canvas), c }
+    }
     current().down?.(S, S.pointer, e)
+  }
+  /** The guide within 4 screen pixels of a pointer, when the Move tool (or Ctrl) can grab guides. */
+  const guideAt = e => {
+    if (!S.showGuides || !(S.tool === 'move' || e.ctrlKey || e.metaKey) || !S.doc.guides?.length) return -1
+    const r = over.getBoundingClientRect()
+    const x = ((e.clientX - r.left) / r.width) * S.doc.width
+    const y = ((e.clientY - r.top) / r.height) * S.doc.height
+    return S.doc.guides.findIndex(gd => Math.abs((gd.axis === 'x' ? x : y) - gd.at) * S.zoom <= 4)
+  }
+  /** Drags one guide; letting go outside the picture deletes it. */
+  function moveGuide(e, i) {
+    e.preventDefault()
+    // A fresh copy: history snapshots share guide objects, so the one being dragged must not be theirs.
+    S.doc.guides = S.doc.guides.map(x => ({ ...x }))
+    const gd = S.doc.guides[i]
+    const size = gd.axis === 'x' ? S.doc.width : S.doc.height
+    const was = gd.at
+    const move = m => {
+      const r = over.getBoundingClientRect()
+      gd.at = gd.axis === 'x' ? ((m.clientX - r.left) / r.width) * S.doc.width : ((m.clientY - r.top) / r.height) * S.doc.height
+      S.render()
+    }
+    const up = m => {
+      removeEventListener('pointermove', move)
+      removeEventListener('pointerup', up)
+      move(m)
+      if (gd.at < 0 || gd.at > size) { S.doc.guides = S.doc.guides.filter(x => x !== gd); S.commit('Delete Guide') }
+      else if (Math.round(gd.at) !== was) { gd.at = Math.round(gd.at); S.commit('Move Guide') }
+      else { gd.at = was; S.render() }
+    }
+    addEventListener('pointermove', move)
+    addEventListener('pointerup', up)
+  }
+  async function editGuide(i) {
+    const gd = S.doc.guides[i]
+    const v = await form('Guide position', [{ key: 'at', label: (gd.axis === 'x' ? 'Vertical' : 'Horizontal') + ' guide position (px)', type: 'number', min: 0, max: gd.axis === 'x' ? S.doc.width : S.doc.height, value: Math.round(gd.at) }], { ok: 'Move guide' })
+    if (!v || !isFinite(+v.at)) return
+    S.doc.guides = S.doc.guides.map((x, k) => (k === i ? { axis: x.axis, at: Math.max(0, Math.min(x.axis === 'x' ? S.doc.width : S.doc.height, +v.at)) } : x))
+    S.commit('Move Guide')
   }
   over.onpointerdown = e => {
     if (e.button === 2) return
     stage.focus({ preventScroll: true })
+    if (e.pointerType !== 'touch') { const gi = guideAt(e); if (gi >= 0) return moveGuide(e, gi) }
     over.setPointerCapture(e.pointerId)
     if (e.pointerType === 'touch') {
       touches.set(e.pointerId, [e.clientX, e.clientY])
@@ -359,6 +428,7 @@ export async function studioPage(root, ctx, query = '') {
       if (pending && Math.hypot(e.clientX - pending.clientX, e.clientY - pending.clientY) > 6) { begin(pending); pending = null }
     }
     S.pointer = at(e)
+    if (!down && !S.spaceHand) { const gi = guideAt(e); over.style.cursor = gi >= 0 ? (S.doc.guides[gi].axis === 'x' ? 'col-resize' : 'row-resize') : (current().cursor === 'none' ? 'crosshair' : current().cursor) }
     if (down) current().move?.(S, S.pointer, e)
     else if (current().hover || current().id === 'polyLasso') current().move?.(S, S.pointer, e)
     S.render()
@@ -370,10 +440,11 @@ export async function studioPage(root, ctx, query = '') {
     if (!down) return
     down = false
     current().up?.(S, at(e), e)
+    S.chanBase = null
   }
   over.onpointercancel = e => { touches.delete(e.pointerId); gesture = null; pending = null; down = false }
   over.onpointerleave = () => { S.pointer = null; S.render() }
-  over.ondblclick = () => current().dbl?.(S)
+  over.ondblclick = e => { const gi = guideAt(e); gi >= 0 ? editGuide(gi) : current().dbl?.(S) }
   stage.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); S.zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e) } }, { passive: false })
 
   // ---------- type ----------
@@ -961,11 +1032,43 @@ export async function studioPage(root, ctx, query = '') {
   }
   function drawChannels() {
     const pick2 = c => { S.channel = c; drawChannels(); S.render() }
-    channelList.replaceChildren(...[['rgb', 'RGB'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue']].map(([c, name]) => el('li', {},
-      el('button', { type: 'button', className: 'studio-layer-name', textContent: name, ariaPressed: String(S.channel === c), onclick: () => pick2(c) }),
+    const eye = c => {
+      if (c === 'rgb') S.chanOff.clear()
+      else S.chanOff.has(c) ? S.chanOff.delete(c) : S.chanOff.add(c)
+      drawChannels(); S.render()
+    }
+    // Small previews: each channel as grey, the composite in colour, alpha from the active layer.
+    const T = 28
+    const small = canvas(T, T)
+    small.getContext('2d').drawImage(flat(S.doc), 0, 0, T, T)
+    const sd = small.getContext('2d').getImageData(0, 0, T, T).data
+    const al = ops.active(S)?.canvas
+    let ad = null
+    if (al) { const a = canvas(T, T); a.getContext('2d').drawImage(al, 0, 0, T, T); ad = a.getContext('2d').getImageData(0, 0, T, T).data }
+    const thumb = c => {
+      const t = canvas(T, T)
+      t.className = 'studio-chan-thumb'
+      t.setAttribute('aria-hidden', 'true')
+      const tg = t.getContext('2d')
+      const img = tg.createImageData(T, T)
+      const k = CHANNEL[c]
+      for (let i = 0; i < img.data.length; i += 4) {
+        if (k == null) { img.data.set(sd.subarray(i, i + 4), i); continue }
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = k === 3 ? (ad ? ad[i + 3] : 0) : sd[i + k]
+        img.data[i + 3] = 255
+      }
+      tg.putImageData(img, 0, 0)
+      return t
+    }
+    channelList.replaceChildren(...[['rgb', 'RGB'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue'], ['a', 'Alpha']].map(([c, name]) => el('li', {},
+      c === 'a' ? el('span', { className: 'studio-eye' }) : el('button', { type: 'button', className: 'studio-eye', textContent: (c === 'rgb' ? !S.chanOff.size : !S.chanOff.has(c)) ? '👁' : '·',
+        ariaLabel: c === 'rgb' ? 'Show all colour channels' : `${S.chanOff.has(c) ? 'Show' : 'Hide'} ${name} channel`, ariaPressed: String(c === 'rgb' ? !S.chanOff.size : !S.chanOff.has(c)), onclick: () => eye(c) }),
+      thumb(c),
+      el('button', { type: 'button', className: 'studio-layer-name', textContent: name, title: c === 'rgb' ? 'Paint and adjust all channels' : `Paint and adjust only the ${name.toLowerCase()} channel`, ariaPressed: String(S.channel === c), onclick: () => pick2(c) }),
       c === 'rgb' ? '' : el('button', { type: 'button', className: 'btn small', textContent: 'Select', title: `Load the ${name.toLowerCase()} channel as a selection`, ariaLabel: `Load ${name} as selection`, onclick: () => {
         const d = asImage(flat(S.doc)).data
-        const i = { r: 0, g: 1, b: 2 }[c]
+        const i = CHANNEL[c]
+        if (i === 3) { const l = ops.active(S); if (!l?.canvas) return; const ad2 = asImage(l.canvas).data; combine(S.doc, Uint8Array.from({ length: S.doc.width * S.doc.height }, (_, p) => ad2[p * 4 + 3])); return S.commit('Load Alpha Channel') }
         combine(S.doc, Uint8Array.from({ length: S.doc.width * S.doc.height }, (_, p) => d[p * 4 + i]))
         S.commit(`Load ${name} Channel`)
       } }))))
