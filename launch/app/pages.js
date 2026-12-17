@@ -346,8 +346,11 @@ function devicesPanel(root, page) {
     const offline = devices.filter(d => !c.deviceOnline(d))
     const clearOffline = offline.length > 1 ? button(`Remove ${offline.length} disconnected`, async () => {
       if (!(await c.ask({ title: `Remove ${offline.length} disconnected devices?`, text: 'Connected devices stay. Select Connect a device to add any of them again.', ok: 'Remove', danger: true }))) return
-      const { error } = await c.sb.from('ocade_app_devices').delete().in('id', offline.map(d => d.id))
-      if (error) return c.say('Could not remove the devices. Check your connection.')
+      // In chunks: hundreds of ids in one request would exceed URL length limits.
+      for (let i = 0; i < offline.length; i += 40) {
+        const { error } = await c.sb.from('ocade_app_devices').delete().in('id', offline.slice(i, i + 40).map(d => d.id))
+        if (error) { c.say('Could not remove the devices. Check your connection.'); break }
+      }
       await c.loadDevices()
       draw()
     }, 'btn small danger') : ''
