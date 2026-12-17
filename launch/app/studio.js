@@ -1,255 +1,880 @@
-// Image Studio (Beta): images drawn from shapes, gradients and type, not generated pixels. The model designs a
-// layer list (JSON); the studio draws it layer by layer so the person watches it being built, then every layer
-// stays editable: move it by dragging, change colours, gradients, text and size, add or delete layers, ask for
-// changes in words, undo, and export PNG or SVG. No watermark; nothing is uploaded except the prompt.
+// Image Studio (Beta): a Photoshop-style raster editor in the browser. Pixel layers with blend modes, opacity,
+// masks and styles; Photoshop's tools and shortcuts; menus for files, editing, image, layers, selections, filters
+// and view; adjustments and filters with live preview; a history to step back through. The AI works with the
+// same tools: it answers a prompt with a tool script that the studio carries out step by step while the person
+// watches (studio-ai.js), and every result stays ordinary, editable layers. Simple mode keeps it to a prompt and
+// big one-click fixes for people who never opened an image editor. Nothing leaves the device except prompts (and,
+// for "Edit picture", a small copy of the picture); exports carry no watermark.
+import { ADJUST, MASK, hex } from './studio-pixels.js'
+import { BLENDS, canvas, cloneCanvas, newDoc, composite, flat, mergeDown, flatten, edit, transformAll, combine, selectionFromMask,
+  History, serialize, deserialize, loadImage, asImage, drawText } from './studio-doc.js'
+import { TOOLS, tool as toolById, toolForKey } from './studio-tools.js'
+import * as ops from './studio-ops.js'
+import { CREATE_BRIEF, EDIT_BRIEF, script, legacy, run } from './studio-ai.js'
 
-const SIZES = { square: [1080, 1080], story: [1080, 1920], wide: [1920, 1080], poster: [1240, 1754] }
-const KEY = 'ocade.studio'
+export { script }
+const MODE_KEY = 'ocade.studio.mode'
+const OLD_KEY = 'ocade.studio' // the previous studio's vector design, carried over once
+const SWATCHES = ['#000000', '#ffffff', '#7f7f7f', '#c3c3c3', '#ef4444', '#f97316', '#f59e0b', '#facc15', '#84cc16', '#22c55e', '#14b8a6', '#06b6d4',
+  '#0ea5e9', '#3b82f6', '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899', '#f43f5e', '#78350f', '#1e3a8a', '#064e3b', '#fde68a']
+export const PRESETS = { 'Square 1080': [1080, 1080], 'Portrait 1080×1350': [1080, 1350], 'Story 1080×1920': [1080, 1920], 'HD 1920×1080': [1920, 1080],
+  'A4 300 dpi': [2480, 3508], 'Small 800×600': [800, 600] }
 
-export const DESIGN_BRIEF = `You are a graphic designer. Design an image as layers drawn on a canvas. Reply with JSON only:
-{"width":1080,"height":1080,"background":FILL,"layers":[LAYER,...]}
-FILL is a colour "#rrggbb" or a gradient {"from":"#rrggbb","to":"#rrggbb","angle":0-360}.
-LAYER is one of:
-{"type":"rect","x":0,"y":0,"w":100,"h":100,"fill":FILL,"radius":0,"opacity":1,"rotate":0}
-{"type":"ellipse","x":0,"y":0,"w":100,"h":100,"fill":FILL,"opacity":1}
-{"type":"text","x":0,"y":0,"text":"…","size":64,"weight":700,"font":"system-ui","fill":"#rrggbb","align":"left|center|right","opacity":1}
-{"type":"line","x":0,"y":0,"x2":100,"y2":100,"stroke":"#rrggbb","width":4}
-{"type":"polygon","points":[[x,y],…],"fill":FILL,"opacity":1}
-Use 6 to 30 layers, a clear focal point, generous spacing, a harmonious palette, readable contrast, and real words.
-Coordinates are pixels from the top-left. Name each layer with a short "name".`
+const ADJUSTMENTS = [
+  ['brightnessContrast', 'Brightness/Contrast…', '', [['brightness', 'Brightness', -150, 150, 0], ['contrast', 'Contrast', -50, 100, 0]]],
+  ['levels', 'Levels…', 'Ctrl+L', [['inBlack', 'Input black', 0, 253, 0], ['inWhite', 'Input white', 2, 255, 255], ['gamma', 'Midtones', 0.1, 9.99, 1, 0.01], ['outBlack', 'Output black', 0, 255, 0], ['outWhite', 'Output white', 0, 255, 255]]],
+  ['curves', 'Curves…', 'Ctrl+M', 'curve'],
+  ['exposure', 'Exposure…', '', [['exposure', 'Exposure', -5, 5, 0, 0.05], ['offset', 'Offset', -0.5, 0.5, 0, 0.01], ['gamma', 'Gamma', 0.1, 9.99, 1, 0.01]]],
+  ['vibrance', 'Vibrance…', '', [['vibrance', 'Vibrance', -100, 100, 0]]],
+  ['hueSaturation', 'Hue/Saturation…', 'Ctrl+U', [['hue', 'Hue', -180, 180, 0], ['saturation', 'Saturation', -100, 100, 0], ['lightness', 'Lightness', -100, 100, 0]]],
+  ['colorBalance', 'Color Balance…', 'Ctrl+B', [['tones', 'Tones', [['shadows', 'Shadows'], ['midtones', 'Midtones'], ['highlights', 'Highlights']], 'midtones'], ['cyanRed', 'Cyan ↔ Red', -100, 100, 0], ['magentaGreen', 'Magenta ↔ Green', -100, 100, 0], ['yellowBlue', 'Yellow ↔ Blue', -100, 100, 0]]],
+  ['blackWhite', 'Black & White', 'Shift+Ctrl+U', null],
+  ['sepia', 'Sepia…', '', [['amount', 'Amount', 0, 100, 100]]],
+  ['invert', 'Invert', 'Ctrl+I', null],
+  ['posterize', 'Posterize…', '', [['levels', 'Levels', 2, 64, 4]]],
+  ['threshold', 'Threshold…', '', [['level', 'Level', 1, 255, 128]]],
+  ['autoTone', 'Auto Tone', 'Shift+Ctrl+L', null]
+]
+const FILTERS = [
+  ['gaussianBlur', 'Gaussian Blur…', [['radius', 'Radius', 0, 100, 4]]],
+  ['motionBlur', 'Motion Blur…', [['angle', 'Angle', -90, 90, 0], ['distance', 'Distance', 1, 200, 12]]],
+  ['sharpen', 'Unsharp Mask…', [['amount', 'Amount %', 1, 500, 100], ['radius', 'Radius', 0, 50, 1, 0.5]]],
+  ['noise', 'Add Noise…', [['amount', 'Amount %', 0, 100, 20], ['mono', 'Monochromatic', true]]],
+  ['pixelate', 'Mosaic…', [['size', 'Cell size', 2, 200, 12]]],
+  ['emboss', 'Emboss', null],
+  ['findEdges', 'Find Edges', null],
+  ['vignette', 'Vignette…', [['amount', 'Amount', 0, 100, 50], ['size', 'Size', 0, 100, 50]]]
+]
+/** [key, label, min, max, value, step] | [key, label, options, value] | [key, label, boolean] as form fields. */
+const fieldsOf = list => list.map(([key, label, a, b, value, step = 1]) => Array.isArray(a) ? { key, label, type: 'select', options: a, value: b }
+  : typeof a === 'boolean' ? { key, label, type: 'check', value: a } : { key, label, type: 'range', min: a, max: b, value, step })
 
-/** The first JSON object in a model answer, or null. */
-export function design(text) {
-  const start = text.indexOf('{')
-  const end = text.lastIndexOf('}')
-  if (start < 0 || end <= start) return null
-  try {
-    const d = JSON.parse(text.slice(start, end + 1))
-    if (!Array.isArray(d.layers)) return null
-    d.width = Math.min(4000, Math.max(64, +d.width || 1080))
-    d.height = Math.min(4000, Math.max(64, +d.height || 1080))
-    d.layers = d.layers.slice(0, 200).filter(l => ['rect', 'ellipse', 'text', 'line', 'polygon'].includes(l?.type))
-    return d
-  } catch {
-    return null
+// ---------- autosave (IndexedDB: a picture with layers is too big for localStorage) ----------
+const store = (mode, fn) => new Promise((resolve, reject) => {
+  const req = indexedDB.open('ocade-studio', 1)
+  req.onupgradeneeded = () => req.result.createObjectStore('docs')
+  req.onerror = () => reject(req.error)
+  req.onsuccess = () => {
+    const t = req.result.transaction('docs', mode)
+    const r = fn(t.objectStore('docs'))
+    t.oncomplete = () => resolve(r.result)
+    t.onerror = () => reject(t.error)
   }
-}
-
-function paint(g, fill, box) {
-  if (!fill || typeof fill === 'string') return fill || '#000'
-  const a = ((+fill.angle || 0) * Math.PI) / 180
-  const cx = box.x + box.w / 2
-  const cy = box.y + box.h / 2
-  const r = Math.hypot(box.w, box.h) / 2
-  const grad = g.createLinearGradient(cx - Math.cos(a) * r, cy - Math.sin(a) * r, cx + Math.cos(a) * r, cy + Math.sin(a) * r)
-  grad.addColorStop(0, fill.from || '#000')
-  grad.addColorStop(1, fill.to || '#fff')
-  return grad
-}
-
-const bounds = l => l.type === 'line' ? { x: Math.min(l.x, l.x2), y: Math.min(l.y, l.y2), w: Math.abs(l.x2 - l.x) || 1, h: Math.abs(l.y2 - l.y) || 1 }
-  : l.type === 'polygon' ? (() => { const xs = l.points.map(p => p[0]); const ys = l.points.map(p => p[1]); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } })()
-    : l.type === 'text' ? { x: l.align === 'center' ? l.x - (l.text.length * (l.size || 48)) / 4 : l.align === 'right' ? l.x - (l.text.length * (l.size || 48)) / 2 : l.x, y: l.y - (l.size || 48), w: (l.text.length * (l.size || 48)) / 2, h: (l.size || 48) * 1.2 }
-      : { x: l.x, y: l.y, w: l.w, h: l.h }
-
-/** Draws a design onto a 2D context; `upto` limits how many layers are drawn (for the build-up animation). */
-export function draw(g, d, upto = d.layers.length, selected = -1) {
-  g.save()
-  g.clearRect(0, 0, d.width, d.height)
-  g.fillStyle = paint(g, d.background || '#ffffff', { x: 0, y: 0, w: d.width, h: d.height })
-  g.fillRect(0, 0, d.width, d.height)
-  d.layers.slice(0, upto).forEach((l, i) => {
-    g.save()
-    g.globalAlpha = l.opacity ?? 1
-    const b = bounds(l)
-    if (l.rotate) {
-      g.translate(b.x + b.w / 2, b.y + b.h / 2)
-      g.rotate((l.rotate * Math.PI) / 180)
-      g.translate(-(b.x + b.w / 2), -(b.y + b.h / 2))
-    }
-    g.fillStyle = paint(g, l.fill, b)
-    if (l.type === 'rect') {
-      g.beginPath()
-      g.roundRect(l.x, l.y, l.w, l.h, l.radius || 0)
-      g.fill()
-    } else if (l.type === 'ellipse') {
-      g.beginPath()
-      g.ellipse(l.x + l.w / 2, l.y + l.h / 2, Math.abs(l.w / 2), Math.abs(l.h / 2), 0, 0, Math.PI * 2)
-      g.fill()
-    } else if (l.type === 'text') {
-      g.font = `${l.weight || 400} ${l.size || 48}px ${l.font || 'system-ui'}, sans-serif`
-      g.textAlign = l.align || 'left'
-      g.textBaseline = 'alphabetic'
-      g.fillText(String(l.text ?? ''), l.x, l.y)
-    } else if (l.type === 'line') {
-      g.strokeStyle = l.stroke || '#000'
-      g.lineWidth = l.width || 2
-      g.lineCap = 'round'
-      g.beginPath()
-      g.moveTo(l.x, l.y)
-      g.lineTo(l.x2, l.y2)
-      g.stroke()
-    } else if (l.type === 'polygon' && l.points?.length > 2) {
-      g.beginPath()
-      l.points.forEach(([x, y], j) => (j ? g.lineTo(x, y) : g.moveTo(x, y)))
-      g.closePath()
-      g.fill()
-    }
-    g.restore()
-    if (i === selected) {
-      g.save()
-      g.strokeStyle = '#2c67c5'
-      g.lineWidth = Math.max(2, d.width / 400)
-      g.setLineDash([12, 8])
-      g.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12)
-      g.restore()
-    }
-  })
-  g.restore()
-}
-
-/** The design as SVG text. */
-export function svg(d) {
-  const esc = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c])
-  const defs = []
-  const fill = (f, id) => {
-    if (!f || typeof f === 'string') return esc(f || '#000')
-    defs.push(`<linearGradient id="g${id}" gradientTransform="rotate(${+f.angle || 0} .5 .5)"><stop offset="0" stop-color="${esc(f.from)}"/><stop offset="1" stop-color="${esc(f.to)}"/></linearGradient>`)
-    return `url(#g${id})`
-  }
-  const body = d.layers.map((l, i) => {
-    const o = `opacity="${l.opacity ?? 1}"`
-    if (l.type === 'rect') return `<rect x="${l.x}" y="${l.y}" width="${l.w}" height="${l.h}" rx="${l.radius || 0}" fill="${fill(l.fill, i)}" ${o}/>`
-    if (l.type === 'ellipse') return `<ellipse cx="${l.x + l.w / 2}" cy="${l.y + l.h / 2}" rx="${Math.abs(l.w / 2)}" ry="${Math.abs(l.h / 2)}" fill="${fill(l.fill, i)}" ${o}/>`
-    if (l.type === 'text') return `<text x="${l.x}" y="${l.y}" font-size="${l.size || 48}" font-weight="${l.weight || 400}" font-family="${esc(l.font || 'system-ui')}, sans-serif" text-anchor="${{ center: 'middle', right: 'end' }[l.align] || 'start'}" fill="${fill(l.fill, i)}" ${o}>${esc(l.text)}</text>`
-    if (l.type === 'line') return `<line x1="${l.x}" y1="${l.y}" x2="${l.x2}" y2="${l.y2}" stroke="${esc(l.stroke || '#000')}" stroke-width="${l.width || 2}" stroke-linecap="round"/>`
-    return `<polygon points="${(l.points || []).map(p => p.join(',')).join(' ')}" fill="${fill(l.fill, i)}" ${o}/>`
-  }).join('')
-  const bg = fill(d.background || '#fff', 'bg')
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${d.width}" height="${d.height}" viewBox="0 0 ${d.width} ${d.height}"><defs>${defs.join('')}</defs><rect width="100%" height="100%" fill="${bg}"/>${body}</svg>`
-}
+})
 
 export async function studioPage(root, ctx, query = '') {
-  const { el, say, api } = ctx
-  let d = JSON.parse(localStorage.getItem(KEY) || 'null') || { width: 1080, height: 1080, background: { from: '#dbeafe', to: '#f5f3ff', angle: 135 }, layers: [] }
-  let selected = -1
-  const history = []
-  const canvas = el('canvas', { className: 'studio-canvas', ariaLabel: 'Image canvas' })
-  const g = canvas.getContext('2d')
-  const layers = el('ol', { className: 'studio-layers', ariaLabel: 'Layers' })
-  const props = el('div', { className: 'studio-props' })
-  const prompt = el('textarea', { rows: 2, placeholder: 'Describe the image, or a change: “make the title bigger and gold”', ariaLabel: 'Describe the image' })
-  const status = el('p', { className: 'muted', role: 'status' })
-  const keep = () => localStorage.setItem(KEY, JSON.stringify(d))
-  const snapshot = () => history.push(JSON.stringify(d))
-  const render = () => {
-    canvas.width = d.width
-    canvas.height = d.height
-    draw(g, d, d.layers.length, selected)
-    layers.replaceChildren(...d.layers.map((l, i) => el('li', {}, el('button', { type: 'button', ariaCurrent: i === selected ? 'true' : undefined,
-      textContent: l.name || (l.type === 'text' ? `Text “${String(l.text).slice(0, 18)}”` : l.type), onclick: () => { selected = i; render() } }))).reverse())
-    drawProps()
+  const { el, say, api, openMenu } = ctx
+  const S = {
+    doc: newDoc(1080, 1080), history: new History({ steps: 80, bytes: 400e6 }), fg: '#000000', bg: '#ffffff', tool: 'brush',
+    zoom: 1, maskEdit: false, grid: false, options: {}, api, lastFilter: null, clip: null, agent: null, pointer: null
   }
-  const field = (label, value, set, type = 'text') => {
-    const input = el('input', { type, value: value ?? '', ariaLabel: label, onchange: () => { snapshot(); set(type === 'number' ? +input.value : input.value); keep(); render() } })
-    return el('label', { className: 'studio-field' }, el('span', { textContent: label }), input)
-  }
-  const colour = v => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : typeof v === 'object' && v?.from ? v.from : '#000000')
-  const drawProps = () => {
-    const l = d.layers[selected]
-    if (!l) return props.replaceChildren(el('p', { className: 'muted', textContent: 'Select a layer to edit it, or drag on the image to move it.' }),
-      field('Background from', colour(d.background), v => (d.background = { ...(typeof d.background === 'object' ? d.background : { angle: 135 }), from: v, to: typeof d.background === 'object' ? d.background.to : v }), 'color'),
-      field('Background to', typeof d.background === 'object' ? d.background.to : colour(d.background), v => (d.background = { ...(typeof d.background === 'object' ? d.background : { from: colour(d.background), angle: 135 }), to: v }), 'color'))
-    const gradient = typeof l.fill === 'object' && l.fill
-    props.replaceChildren(
-      l.type === 'text' ? field('Text', l.text, v => (l.text = v)) : '',
-      l.type === 'text' ? field('Size', l.size, v => (l.size = v), 'number') : '',
-      l.type !== 'line' ? field(gradient ? 'Colour from' : 'Colour', colour(l.fill), v => (l.fill = gradient ? { ...gradient, from: v } : v), 'color') : field('Colour', l.stroke, v => (l.stroke = v), 'color'),
-      gradient ? field('Colour to', gradient.to, v => (l.fill = { ...gradient, to: v }), 'color') : '',
-      l.type !== 'line' ? el('button', { type: 'button', className: 'btn small', textContent: gradient ? 'Solid colour' : 'Make gradient', onclick: () => { snapshot(); l.fill = gradient ? gradient.from : { from: colour(l.fill), to: '#ffffff', angle: 90 }; keep(); render() } }) : '',
-      field('Opacity', l.opacity ?? 1, v => (l.opacity = Math.max(0, Math.min(1, v))), 'number'),
-      'w' in l ? field('Width', l.w, v => (l.w = v), 'number') : '', 'h' in l ? field('Height', l.h, v => (l.h = v), 'number') : '',
-      el('div', { className: 'row' },
-        el('button', { type: 'button', className: 'btn small', textContent: 'Bring forward', onclick: () => { if (selected < d.layers.length - 1) { snapshot(); [d.layers[selected], d.layers[selected + 1]] = [d.layers[selected + 1], d.layers[selected]]; selected++; keep(); render() } } }),
-        el('button', { type: 'button', className: 'btn small danger', textContent: 'Delete layer', onclick: () => { snapshot(); d.layers.splice(selected, 1); selected = -1; keep(); render() } })))
-  }
-  // Dragging on the image moves the topmost layer under the pointer.
-  const at = e => {
-    const r = canvas.getBoundingClientRect()
-    return [((e.clientX - r.left) / r.width) * d.width, ((e.clientY - r.top) / r.height) * d.height]
-  }
-  canvas.onpointerdown = e => {
-    const [x, y] = at(e)
-    selected = d.layers.map((l, i) => [l, i]).reverse().find(([l]) => { const b = bounds(l); return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h })?.[1] ?? -1
-    render()
-    if (selected < 0) return
-    snapshot()
-    canvas.setPointerCapture(e.pointerId)
-    let [px, py] = [x, y]
-    canvas.onpointermove = m => {
-      const [nx, ny] = at(m)
-      const l = d.layers[selected]
-      const dx = nx - px
-      const dy = ny - py
-      ;[px, py] = [nx, ny]
-      if (l.type === 'polygon') l.points = l.points.map(([a, b]) => [a + dx, b + dy])
-      else { l.x += dx; l.y += dy; if (l.type === 'line') { l.x2 += dx; l.y2 += dy } }
-      draw(g, d, d.layers.length, selected)
-    }
-    canvas.onpointerup = () => { canvas.onpointermove = null; keep(); render() }
-  }
-  const add = layer => { snapshot(); d.layers.push(layer); selected = d.layers.length - 1; keep(); render() }
-  const build = async () => {
-    const text = prompt.value.trim()
-    if (!text) return
-    status.textContent = 'Designing…'
-    try {
-      const change = d.layers.length ? `\nCurrent design (change it as asked, keep what works):\n${JSON.stringify(d).slice(0, 60_000)}` : ''
-      const { text: answer } = await api('chat', { messages: [{ role: 'user', text: `${DESIGN_BRIEF}${change}\n\nRequest: ${text}` }], model: ctx.prefs().model })
-      const next = design(answer || '')
-      if (!next) return (status.textContent = 'The design could not be read. Try again or rephrase.')
-      snapshot()
-      d = next
-      selected = -1
-      keep()
-      prompt.value = ''
-      // Watch it being built: one layer at a time.
-      canvas.width = d.width
-      canvas.height = d.height
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-      for (let i = 0; i <= d.layers.length && !still; i++) {
-        draw(g, d, i)
-        status.textContent = `Drawing layer ${i} of ${d.layers.length}…`
-        await new Promise(r => setTimeout(r, 90))
+  S.opts = id => (S.options[id] ??= Object.fromEntries((toolById(id)?.options || []).map(o => [o.key, o.value])))
+
+  // ---------- elements ----------
+  const view = canvas(1, 1)
+  view.className = 'studio-canvas'
+  view.setAttribute('aria-label', 'Image canvas')
+  view.setAttribute('role', 'img')
+  const over = canvas(1, 1)
+  over.className = 'studio-overlay'
+  over.setAttribute('aria-hidden', 'true')
+  const sheet = el('div', { className: 'studio-sheet' }, view, over)
+  const stage = el('div', { className: 'studio-stage', tabIndex: 0, ariaLabel: 'Picture' }, sheet)
+  const status = el('p', { className: 'studio-status', role: 'status' })
+  const info = el('span', { className: 'studio-info' })
+  const optionsBar = el('div', { className: 'studio-options', role: 'toolbar', ariaLabel: 'Tool options' })
+  const toolbar = el('div', { className: 'studio-toolbar', role: 'toolbar', ariaLabel: 'Tools', ariaOrientation: 'vertical' })
+  const layersList = el('ol', { className: 'studio-layers', ariaLabel: 'Layers' })
+  const layerProps = el('div', { className: 'studio-layer-props' })
+  const historyList = el('ol', { className: 'studio-history', ariaLabel: 'History' })
+  const colours = el('div', { className: 'studio-colours' })
+  const prompt = el('textarea', { rows: 2, placeholder: 'Describe a picture to create, or a change to make: “a red sports car at sunset, glossy, low angle”', ariaLabel: 'Describe the image' })
+  const dialog = el('dialog', { className: 'studio-dialog' })
+  const files = el('input', { type: 'file', hidden: true })
+  const g = view.getContext('2d')
+  const og = over.getContext('2d')
+
+  const say2 = text => { status.textContent = text }
+  S.status = say2
+
+  // ---------- drawing ----------
+  let frame = 0
+  S.render = () => { if (!frame) frame = requestAnimationFrame(paintNow) }
+  const antsCache = new WeakMap()
+  function ants(sel) {
+    let c = antsCache.get(sel)
+    if (c) return c
+    const { mask } = sel
+    const { width: w, height: h } = S.doc
+    c = canvas(w, h)
+    const cg = c.getContext('2d')
+    const img = cg.createImageData(w, h)
+    const { x: bx, y: by, w: bw, h: bh } = sel.bounds
+    for (let y = Math.max(0, by - 1); y < Math.min(h, by + bh + 1); y++) {
+      for (let x = Math.max(0, bx - 1); x < Math.min(w, bx + bw + 1); x++) {
+        const p = y * w + x
+        if (mask[p] <= 127) continue
+        if (x && y && x < w - 1 && y < h - 1 && mask[p - 1] > 127 && mask[p + 1] > 127 && mask[p - w] > 127 && mask[p + w] > 127) continue
+        const v = (x + y) % 8 < 4 ? 0 : 255
+        img.data.set([v, v, v, 255], p * 4)
       }
-      status.textContent = `${d.layers.length} layers. Click any layer to edit it.`
-      render()
-    } catch (e) {
-      status.textContent = e.status === 429 ? 'The usage limit for this window is reached.' : 'Could not design right now: ' + e.message
+    }
+    cg.putImageData(img, 0, 0)
+    antsCache.set(sel, c)
+    return c
+  }
+  function paintNow() {
+    frame = 0
+    const { width: w, height: h } = S.doc
+    if (view.width !== w || view.height !== h) { view.width = over.width = w; view.height = over.height = h; size() }
+    g.clearRect(0, 0, w, h)
+    composite(S.doc, g)
+    og.clearRect(0, 0, w, h)
+    if (S.grid) {
+      og.save(); og.strokeStyle = 'rgba(0,120,255,.35)'; og.lineWidth = 1 / S.zoom
+      const step = Math.max(10, Math.round(Math.min(w, h) / 12))
+      og.beginPath()
+      for (let x = step; x < w; x += step) { og.moveTo(x, 0); og.lineTo(x, h) }
+      for (let y = step; y < h; y += step) { og.moveTo(0, y); og.lineTo(w, y) }
+      og.stroke(); og.restore()
+    }
+    if (S.doc.selection) og.drawImage(ants(S.doc.selection), 0, 0)
+    const t = current()
+    t.overlay?.(S, og)
+    if (S.pointer && t.hover && !S.agent) t.hover(S, og, S.pointer)
+    if (S.agent) {
+      // The AI's cursor: a black arrow where it is working.
+      const [x, y] = S.agent
+      const k = 1.2 / S.zoom
+      og.save(); og.translate(x, y); og.scale(k, k)
+      og.fillStyle = '#111'; og.strokeStyle = '#fff'; og.lineWidth = 1.5
+      og.beginPath(); og.moveTo(0, 0); og.lineTo(0, 22); og.lineTo(6, 16); og.lineTo(11, 26); og.lineTo(15, 24); og.lineTo(10, 14); og.lineTo(18, 14); og.closePath()
+      og.fill(); og.stroke(); og.restore()
+    }
+    info.textContent = `${w} × ${h} px · ${Math.round(S.zoom * 100)}%` + (S.pointer ? ` · ${Math.round(S.pointer[0])}, ${Math.round(S.pointer[1])}` : '')
+  }
+  const size = () => {
+    sheet.style.width = S.doc.width * S.zoom + 'px'
+    sheet.style.height = S.doc.height * S.zoom + 'px'
+    sheet.classList.toggle('pixelated', S.zoom >= 2)
+  }
+  S.fit = () => {
+    const w = Math.max(200, stage.clientWidth - 32)
+    const h = Math.max(200, stage.clientHeight - 32)
+    S.zoom = Math.max(0.02, Math.min(4, w / S.doc.width, h / S.doc.height))
+    size()
+    S.render()
+  }
+  S.zoomBy = (f, e) => {
+    const before = S.zoom
+    S.zoom = Math.max(0.02, Math.min(32, S.zoom * f))
+    const r = stage.getBoundingClientRect()
+    const cx = (e?.clientX ?? r.left + r.width / 2) - r.left
+    const cy = (e?.clientY ?? r.top + r.height / 2) - r.top
+    const k = S.zoom / before
+    size()
+    stage.scrollLeft = (stage.scrollLeft + cx) * k - cx
+    stage.scrollTop = (stage.scrollTop + cy) * k - cy
+    S.render()
+  }
+  S.pan = (dx, dy) => { stage.scrollLeft += dx; stage.scrollTop += dy }
+  S.cursor = p => { S.agent = p; S.render() }
+  S.refresh = () => { drawLayers(); drawHistory(); drawColours(); S.render() }
+  let saveTimer
+  S.commit = label => {
+    S.history.push(label, S.doc)
+    S.refresh()
+    clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => store('readwrite', s => s.put(serialize(S.doc), 'current')).catch(() => say2('This browser is out of space; export your picture to keep it.')), 700)
+  }
+  S.setColors = (fg, bg) => { S.fg = fg; S.bg = bg; drawColours(); textFollow({ color: fg }) }
+
+  // ---------- pointer ----------
+  const current = () => (S.spaceHand ? toolById('hand') : toolById(S.tool))
+  const at = e => {
+    const r = over.getBoundingClientRect()
+    return [((e.clientX - r.left) / r.width) * S.doc.width, ((e.clientY - r.top) / r.height) * S.doc.height]
+  }
+  let down = false
+  over.onpointerdown = e => {
+    if (e.button === 2) return
+    stage.focus({ preventScroll: true })
+    over.setPointerCapture(e.pointerId)
+    down = true
+    S.pointer = at(e)
+    current().down?.(S, S.pointer, e)
+  }
+  over.onpointermove = e => {
+    S.pointer = at(e)
+    if (down) current().move?.(S, S.pointer, e)
+    else if (current().hover || current().id === 'polyLasso') current().move?.(S, S.pointer, e)
+    S.render()
+  }
+  over.onpointerup = e => { if (!down) return; down = false; current().up?.(S, at(e), e) }
+  over.onpointercancel = () => { down = false }
+  over.onpointerleave = () => { S.pointer = null; S.render() }
+  over.ondblclick = () => current().dbl?.(S)
+  stage.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); S.zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e) } }, { passive: false })
+
+  // ---------- type ----------
+  S.typeAt = (p, hit) => {
+    let l = hit != null ? S.doc.layers[hit] : null
+    const o = S.opts('text')
+    if (!l) l = ops.text(S, { text: '', x: p[0], y: p[1], size: +o.size, weight: o.weight, font: o.font, align: o.align, color: S.fg }, 'Text')
+    else S.doc.active = hit
+    const t = l.text
+    const box = el('textarea', { className: 'studio-type', value: t.text, ariaLabel: 'Type text', spellcheck: false })
+    Object.assign(box.style, { left: (t.align === 'center' ? t.x - t.size * 3 : t.align === 'right' ? t.x - t.size * 6 : t.x) * S.zoom + 'px',
+      top: (t.y - t.size) * S.zoom + 'px', fontSize: t.size * S.zoom + 'px', fontFamily: t.font, fontWeight: t.weight, color: t.color, textAlign: t.align,
+      width: Math.max(120, t.size * 6 * S.zoom) + 'px' })
+    sheet.append(box)
+    // Focus after the pointer's own mousedown, which would otherwise move focus back to the stage.
+    setTimeout(() => { box.focus(); box.onblur = finish })
+    box.oninput = () => { ops.retext(S, l, { text: box.value }); S.render() }
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      box.remove()
+      if (!l.text.text.trim()) { S.doc.layers.splice(S.doc.layers.indexOf(l), 1); S.doc.active = Math.max(0, Math.min(S.doc.active, S.doc.layers.length - 1)); S.refresh(); return }
+      l.name = l.text.text.slice(0, 24)
+      S.commit(hit != null ? 'Edit Type' : 'Type')
+    }
+    box.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); finish() } }
+    S.refresh()
+  }
+  // The type options follow onto the selected text layer, like Photoshop's character panel.
+  const textFollow = change => {
+    const l = ops.active(S)
+    if (S.tool !== 'text' || !l?.text) return
+    ops.retext(S, l, change)
+    S.commit('Change Type')
+  }
+
+  // ---------- panels ----------
+  function drawTools() {
+    toolbar.replaceChildren(...TOOLS.map(t => el('button', { type: 'button', className: 'studio-tool', textContent: t.icon, ariaLabel: t.name, title: `${t.name} (${t.key.toUpperCase()})`,
+      ariaPressed: String(t.id === S.tool), onclick: () => pick(t.id) })),
+    el('div', { className: 'studio-swatch-pair' },
+      el('input', { type: 'color', value: S.fg, ariaLabel: 'Foreground colour', title: 'Foreground colour', oninput: e => S.setColors(e.target.value, S.bg) }),
+      el('input', { type: 'color', value: S.bg, ariaLabel: 'Background colour', title: 'Background colour', oninput: e => S.setColors(S.fg, e.target.value) })),
+    el('button', { type: 'button', className: 'studio-tool small', textContent: '⇄', ariaLabel: 'Swap colours', title: 'Swap colours (X)', onclick: () => S.setColors(S.bg, S.fg) }),
+    el('button', { type: 'button', className: 'studio-tool small', textContent: '◩', ariaLabel: 'Default colours', title: 'Default colours (D)', onclick: () => S.setColors('#000000', '#ffffff') }),
+    el('button', { type: 'button', className: 'studio-tool small', textContent: '◫', ariaLabel: 'Paint on layer mask', title: 'Paint on the layer mask (\\)', ariaPressed: String(S.maskEdit),
+      onclick: () => { S.maskEdit = !S.maskEdit; if (S.maskEdit && !ops.active(S)?.mask) say2('This layer has no mask: Layer → Add Mask first.'); drawTools() } }))
+  }
+  function pick(id) {
+    current().onKey?.(S, { key: 'Escape' })
+    S.tool = id
+    drawTools()
+    drawOptions()
+    over.style.cursor = toolById(id).cursor === 'none' ? 'crosshair' : toolById(id).cursor
+    S.render()
+  }
+  function drawOptions() {
+    const t = toolById(S.tool)
+    const o = S.opts(t.id)
+    optionsBar.replaceChildren(el('strong', { textContent: t.name }), ...t.options.map(spec => {
+      const set = v => {
+        o[spec.key] = v
+        if (t.id === 'text') textFollow({ [spec.key]: spec.key === 'size' ? +v : v })
+      }
+      if (spec.type === 'check') return el('label', { className: 'studio-opt' }, el('input', { type: 'checkbox', checked: !!o[spec.key], onchange: e => set(e.target.checked) }), spec.label)
+      if (spec.type === 'select') return el('label', { className: 'studio-opt' }, spec.label + ' ', el('select', { onchange: e => set(e.target.value) },
+        ...spec.options.map(([v, text]) => el('option', { value: v, textContent: text, selected: String(o[spec.key]) === v }))))
+      const num = el('input', { type: 'number', min: spec.min, max: spec.max, step: spec.step, value: o[spec.key], ariaLabel: spec.label, className: 'studio-num' })
+      const slider = el('input', { type: 'range', min: spec.min, max: spec.max, step: spec.step, value: o[spec.key], ariaLabel: spec.label + ' slider' })
+      slider.oninput = () => { num.value = slider.value; set(+slider.value) }
+      num.onchange = () => { slider.value = num.value; set(+num.value) }
+      return el('label', { className: 'studio-opt' }, spec.label + ' ', slider, num)
+    }), t.id === 'crop' ? el('button', { type: 'button', className: 'btn small', textContent: 'Apply crop', onclick: () => t.apply(S) }) : '',
+    t.id === 'polyLasso' ? el('button', { type: 'button', className: 'btn small', textContent: 'Close selection', onclick: () => t.finish(S) }) : '')
+  }
+  const thumb = l => {
+    const c = canvas(40, 40)
+    const k = Math.min(40 / S.doc.width, 40 / S.doc.height)
+    c.getContext('2d').drawImage(l.canvas, 0, 0, S.doc.width * k, S.doc.height * k)
+    return c
+  }
+  function drawLayers() {
+    const doc = S.doc
+    layersList.replaceChildren(...doc.layers.map((l, i) => el('li', { className: i === doc.active ? 'active' : '' },
+      el('button', { type: 'button', className: 'studio-eye', textContent: l.visible ? '👁' : '·', ariaLabel: `${l.visible ? 'Hide' : 'Show'} ${l.name}`, ariaPressed: String(l.visible),
+        onclick: () => { l.visible = !l.visible; S.commit(l.visible ? 'Show Layer' : 'Hide Layer') } }),
+      thumb(l),
+      el('button', { type: 'button', className: 'studio-layer-name', textContent: (l.text ? 'T ' : '') + l.name + (l.mask ? ' ◫' : '') + (Object.values(l.style || {}).some(s => s?.on) ? ' fx' : ''),
+        ariaCurrent: i === doc.active ? 'true' : undefined, onclick: () => { doc.active = i; S.refresh() }, ondblclick: () => rename(i) }),
+      el('button', { type: 'button', className: 'studio-eye', textContent: l.locked ? '🔒' : '🔓', ariaLabel: `${l.locked ? 'Unlock' : 'Lock'} ${l.name}`,
+        onclick: () => { l.locked = !l.locked; S.commit(l.locked ? 'Lock Layer' : 'Unlock Layer') } }))).reverse())
+    const l = ops.active(S)
+    if (!l) return layerProps.replaceChildren()
+    const opacity = el('input', { type: 'range', min: 0, max: 100, value: Math.round(l.opacity * 100), ariaLabel: 'Layer opacity' })
+    opacity.oninput = () => { l.opacity = opacity.value / 100; S.render() }
+    opacity.onchange = () => S.commit('Opacity')
+    layerProps.replaceChildren(
+      el('label', { className: 'studio-opt' }, 'Blend ', el('select', { ariaLabel: 'Blend mode', onchange: e => { l.blend = e.target.value; S.commit('Blend Mode') } },
+        ...BLENDS.map(([v, t]) => el('option', { value: v, textContent: t, selected: v === l.blend })))),
+      el('label', { className: 'studio-opt' }, 'Opacity ', opacity),
+      el('div', { className: 'studio-layer-buttons' }, ...[['＋', 'New layer', () => layerCmd.new()], ['⧉', 'Duplicate layer', () => layerCmd.duplicate()],
+        ['◫', 'Add mask', () => layerCmd.mask('reveal')], ['fx', 'Layer style', () => layerCmd.style()], ['↑', 'Move layer up', () => layerCmd.arrange(1)],
+        ['↓', 'Move layer down', () => layerCmd.arrange(-1)], ['⤓', 'Merge down', () => layerCmd.mergeDown()], ['🗑', 'Delete layer', () => layerCmd.remove()]]
+        .map(([t, label, run]) => el('button', { type: 'button', className: 'btn small', textContent: t, ariaLabel: label, title: label, onclick: run }))))
+  }
+  function drawHistory() {
+    historyList.replaceChildren(...S.history.entries.map((e, i) => el('li', {}, el('button', { type: 'button', textContent: e.label, ariaCurrent: i === S.history.at ? 'true' : undefined,
+      className: i > S.history.at ? 'undone' : '', onclick: () => { S.history.go(S.doc, i); S.refresh() } }))))
+    historyList.lastChild?.scrollIntoView?.({ block: 'nearest' })
+  }
+  function drawColours() {
+    colours.replaceChildren(...SWATCHES.map(c => el('button', { type: 'button', className: 'studio-chip', style: `background:${c}`, ariaLabel: 'Colour ' + c, title: c + ' (Alt-click: background)',
+      onclick: e => (e.altKey ? S.setColors(S.fg, c) : S.setColors(c, S.bg)) })))
+    for (const input of toolbar.querySelectorAll('input[type=color]')) input.value = input.ariaLabel.startsWith('Fore') ? S.fg : S.bg
+  }
+  const rename = async i => {
+    const name = await ctx.ask({ title: 'Rename layer', input: 'Name', value: S.doc.layers[i].name, ok: 'Rename' })
+    if (name) { S.doc.layers[i].name = name.slice(0, 80); S.commit('Rename Layer') }
+  }
+
+  // ---------- dialogs ----------
+  /** A form in the studio dialog; `live(values)` previews while it is open. Resolves the values, or null. */
+  function form(title, fields, { live, ok = 'OK' } = {}) {
+    const values = Object.fromEntries(fields.map(f => [f.key, f.value]))
+    let pending = 0
+    const changed = () => { if (live && !pending) pending = requestAnimationFrame(() => { pending = 0; live({ ...values }) }) }
+    const rows = fields.map(f => {
+      if (f.type === 'curve') return curveField(values, f, changed)
+      if (f.type === 'note') return el('p', { className: 'studio-note', textContent: f.label })
+      if (f.type === 'check') return el('label', { className: 'studio-field' }, el('span', { textContent: f.label }), el('input', { type: 'checkbox', checked: !!f.value, onchange: e => { values[f.key] = e.target.checked; changed() } }))
+      if (f.type === 'select') return el('label', { className: 'studio-field' }, el('span', { textContent: f.label }), el('select', { onchange: e => { values[f.key] = e.target.value; changed() } },
+        ...f.options.map(([v, t]) => el('option', { value: v, textContent: t, selected: String(f.value) === String(v) }))))
+      if (f.type === 'color' || f.type === 'text') return el('label', { className: 'studio-field' }, el('span', { textContent: f.label }), el('input', { type: f.type, value: f.value, oninput: e => { values[f.key] = e.target.value; changed() } }))
+      const num = el('input', { type: 'number', min: f.min, max: f.max, step: f.step || 1, value: f.value, ariaLabel: f.label, className: 'studio-num' })
+      const slider = f.type === 'range' ? el('input', { type: 'range', min: f.min, max: f.max, step: f.step || 1, value: f.value, ariaLabel: f.label + ' slider' }) : ''
+      if (slider) slider.oninput = () => { num.value = slider.value; values[f.key] = +slider.value; changed() }
+      num.oninput = () => { if (slider) slider.value = num.value; values[f.key] = +num.value; changed() }
+      return el('label', { className: 'studio-field' }, el('span', { textContent: f.label }), slider, num)
+    })
+    dialog.replaceChildren(el('form', { method: 'dialog' }, el('h3', { textContent: title }), ...rows,
+      el('div', { className: 'row' }, el('button', { type: 'submit', value: 'cancel', className: 'btn', textContent: 'Cancel', formNoValidate: true }),
+        el('button', { type: 'submit', value: 'ok', className: 'btn primary', textContent: ok }))))
+    dialog.returnValue = ''
+    dialog.showModal()
+    if (live) live({ ...values })
+    return new Promise(resolve => { dialog.onclose = () => { cancelAnimationFrame(pending); resolve(dialog.returnValue === 'ok' ? values : null) } })
+  }
+  function curveField(values, f, changed) {
+    const c = canvas(256, 256)
+    c.className = 'studio-curve'
+    c.setAttribute('aria-label', 'Curve: drag points, click to add, double-click to remove')
+    values[f.key] = [[0, 0], [255, 255]]
+    const pts = values[f.key]
+    const cg = c.getContext('2d')
+    const draw = () => {
+      cg.clearRect(0, 0, 256, 256)
+      cg.strokeStyle = 'rgba(128,128,128,.4)'
+      for (let i = 64; i < 256; i += 64) { cg.beginPath(); cg.moveTo(i, 0); cg.lineTo(i, 256); cg.moveTo(0, i); cg.lineTo(256, i); cg.stroke() }
+      const sorted = [...pts].sort((a, b) => a[0] - b[0])
+      cg.strokeStyle = '#111'; cg.lineWidth = 2; cg.beginPath()
+      sorted.forEach(([x, y], i) => (i ? cg.lineTo(x, 255 - y) : cg.moveTo(x, 255 - y))); cg.stroke()
+      for (const [x, y] of sorted) { cg.fillStyle = '#2c67c5'; cg.fillRect(x - 4, 255 - y - 4, 8, 8) }
+    }
+    const pos = e => { const r = c.getBoundingClientRect(); return [Math.round(((e.clientX - r.left) / r.width) * 255), Math.round(255 - ((e.clientY - r.top) / r.height) * 255)] }
+    let drag = null
+    c.onpointerdown = e => {
+      const [x, y] = pos(e)
+      drag = pts.find(p => Math.abs(p[0] - x) < 10 && Math.abs(p[1] - y) < 10)
+      if (!drag) { drag = [x, y]; pts.push(drag) }
+      c.setPointerCapture(e.pointerId)
+      draw(); changed()
+    }
+    c.onpointermove = e => { if (!drag) return; const [x, y] = pos(e); drag[0] = Math.max(0, Math.min(255, x)); drag[1] = Math.max(0, Math.min(255, y)); draw(); changed() }
+    c.onpointerup = () => { drag = null }
+    c.ondblclick = e => { const [x, y] = pos(e); const i = pts.findIndex(p => Math.abs(p[0] - x) < 10 && Math.abs(p[1] - y) < 10); if (i >= 0 && pts.length > 2) pts.splice(i, 1); draw(); changed() }
+    draw()
+    return el('div', { className: 'studio-field' }, c)
+  }
+  /** An adjustment or filter with live preview on the active layer (inside the selection). */
+  async function adjust(kind, name, title, fields) {
+    const l = ops.paintable(S)
+    if (!l) return
+    S.lastFilter = kind === 'filter' ? [name, title, fields] : S.lastFilter
+    if (!fields) { ops.apply(S, kind, name); S.commit(title.replace('…', '')); return }
+    const original = l.canvas
+    const base = asImage(original)
+    const pc = canvas(original.width, original.height)
+    const show = values => {
+      const img = ops.preview(S, kind, name, values, base)
+      pc.getContext('2d').putImageData(new ImageData(img.data, img.width, img.height), 0, 0)
+      l.canvas = pc
+      l.v++
+      S.render()
+    }
+    const done = await form(title.replace('…', ''), fields === 'curve' ? [{ key: 'points', type: 'curve' }] : fieldsOf(fields), { live: show })
+    if (!done) { l.canvas = original; l.v++; S.render(); return }
+    show(done)
+    S.commit(title.replace('…', ''))
+  }
+
+  // ---------- commands ----------
+  const exportAs = async (type, quality) => {
+    const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[type]
+    const c = flat(S.doc, type === 'image/jpeg' ? '#ffffff' : null)
+    const blob = await new Promise(r => c.toBlob(r, type, quality))
+    if (!blob) return say2('This browser cannot export that format.')
+    ctx.download('ocade-image.' + ext, blob)
+    say2(`Exported ${S.doc.width} × ${S.doc.height} ${ext.toUpperCase()}. No watermark.`)
+  }
+  const choose = (accept, multiple = false) => new Promise(resolve => {
+    files.accept = accept
+    files.multiple = multiple
+    files.value = ''
+    files.onchange = () => resolve([...files.files])
+    files.click()
+  })
+  const imageFromFile = file => loadImage(URL.createObjectURL(file))
+  async function openFile(file, asLayer = false) {
+    if (/\.(ocadeimg|json)$/i.test(file.name)) {
+      try {
+        const doc = await deserialize(JSON.parse(await file.text()))
+        Object.assign(S.doc, doc)
+        S.fit(); S.commit('Open ' + file.name)
+      } catch (e) { say2(e.message) }
+      return
+    }
+    if (!file.type.startsWith('image/')) return say2(`${file.name} is not a picture.`)
+    let img
+    try { img = await imageFromFile(file) } catch (e) { return say2(e.message) }
+    if (asLayer) { ops.place(S, img, file.name.replace(/\.\w+$/, '')); S.commit('Place') ; return }
+    const w = Math.min(8000, img.naturalWidth)
+    const h = Math.min(8000, img.naturalHeight)
+    Object.assign(S.doc, newDoc(w, h, 'transparent'))
+    S.doc.layers[0].canvas.getContext('2d').drawImage(img, 0, 0, w, h)
+    S.doc.layers[0].name = file.name.replace(/\.\w+$/, '').slice(0, 60) || 'Background'
+    S.fit(); S.commit('Open ' + file.name)
+  }
+  async function newImage() {
+    const v = await form('New image', [{ key: 'preset', label: 'Preset', type: 'select', options: [['', 'Custom'], ...Object.keys(PRESETS).map(k => [k, k])], value: '' },
+      { key: 'width', label: 'Width', type: 'number', min: 1, max: 8000, value: S.doc.width }, { key: 'height', label: 'Height', type: 'number', min: 1, max: 8000, value: S.doc.height },
+      { key: 'background', label: 'Background', type: 'select', options: [['#ffffff', 'White'], ['#000000', 'Black'], ['bg', 'Background colour'], ['transparent', 'Transparent']], value: '#ffffff' }], { ok: 'Create' })
+    if (!v) return
+    const [w, h] = PRESETS[v.preset] || [v.width, v.height]
+    Object.assign(S.doc, newDoc(Math.max(1, Math.min(8000, w | 0)), Math.max(1, Math.min(8000, h | 0)), v.background === 'bg' ? S.bg : v.background))
+    S.fit(); S.commit('New')
+  }
+  const resample = (w, h) => transformAll(S.doc, w, h, (src, c, cg) => { cg.imageSmoothingQuality = 'high'; cg.drawImage(src, 0, 0, w, h) })
+  async function imageSize() {
+    const v = await form('Image size', [{ key: 'width', label: 'Width', type: 'number', min: 1, max: 8000, value: S.doc.width }, { key: 'height', label: 'Height', type: 'number', min: 1, max: 8000, value: S.doc.height },
+      { key: 'keep', label: 'Keep proportions', type: 'check', value: true }])
+    if (!v) return
+    const w = Math.max(1, Math.min(8000, v.width | 0))
+    const h = v.keep ? Math.round((w * S.doc.height) / S.doc.width) : Math.max(1, Math.min(8000, v.height | 0))
+    resample(w, h); S.fit(); S.commit('Image Size')
+  }
+  async function canvasSize() {
+    const v = await form('Canvas size', [{ key: 'width', label: 'Width', type: 'number', min: 1, max: 8000, value: S.doc.width }, { key: 'height', label: 'Height', type: 'number', min: 1, max: 8000, value: S.doc.height }])
+    if (!v) return
+    const w = Math.max(1, Math.min(8000, v.width | 0))
+    const h = Math.max(1, Math.min(8000, v.height | 0))
+    const ox = (w - S.doc.width) / 2
+    const oy = (h - S.doc.height) / 2
+    transformAll(S.doc, w, h, (src, c, cg) => cg.drawImage(src, ox, oy)); S.fit(); S.commit('Canvas Size')
+  }
+  const rotateCanvas = deg => {
+    const { width: w, height: h } = S.doc
+    const swap = deg % 180 !== 0
+    transformAll(S.doc, swap ? h : w, swap ? w : h, (src, c, cg) => { cg.translate(c.width / 2, c.height / 2); cg.rotate((deg * Math.PI) / 180); cg.drawImage(src, -w / 2, -h / 2) })
+    S.fit(); S.commit(`Rotate ${deg}°`)
+  }
+  const flipCanvas = horizontal => {
+    const { width: w, height: h } = S.doc
+    transformAll(S.doc, w, h, (src, c, cg) => { cg.translate(horizontal ? w : 0, horizontal ? 0 : h); cg.scale(horizontal ? -1 : 1, horizontal ? 1 : -1); cg.drawImage(src, 0, 0) })
+    S.commit(horizontal ? 'Flip Canvas Horizontal' : 'Flip Canvas Vertical')
+  }
+  /** Scales, rotates or flips the active layer around the centre of the image. */
+  function transformLayer({ scale = 100, angle = 0, flipX = false, flipY = false }, label = 'Transform') {
+    const l = ops.paintable(S)
+    if (!l) return
+    const src = l.canvas
+    const g2 = edit(l)
+    g2.clearRect(0, 0, src.width, src.height)
+    g2.save()
+    g2.translate(src.width / 2, src.height / 2)
+    g2.rotate((angle * Math.PI) / 180)
+    g2.scale((flipX ? -1 : 1) * scale / 100, (flipY ? -1 : 1) * scale / 100)
+    g2.imageSmoothingQuality = 'high'
+    g2.drawImage(src, -src.width / 2, -src.height / 2)
+    g2.restore()
+    S.commit(label)
+  }
+  const select = {
+    all: () => { combine(S.doc, new Uint8Array(S.doc.width * S.doc.height).fill(255)); S.commit('Select All') },
+    none: () => { if (!S.doc.selection) return; S.last = S.doc.selection; S.doc.selection = null; S.commit('Deselect') },
+    again: () => { if (S.last) { S.doc.selection = S.last; S.commit('Reselect') } },
+    inverse: () => { combine(S.doc, MASK.invert(S.doc.selection?.mask || new Uint8Array(S.doc.width * S.doc.height))); S.commit('Inverse') },
+    layer: () => {
+      const d = asImage(ops.active(S).canvas).data
+      combine(S.doc, Uint8Array.from({ length: S.doc.width * S.doc.height }, (_, p) => d[p * 4 + 3])); S.commit('Select Layer Pixels')
+    },
+    modify: async kind => {
+      if (!S.doc.selection) return say2('Make a selection first.')
+      const v = await form(kind, [{ key: 'by', label: 'Pixels', type: 'number', min: 1, max: 200, value: kind === 'Feather' ? 8 : 4 }])
+      if (!v) return
+      const { mask } = S.doc.selection
+      const next = kind === 'Feather' ? MASK.feather(mask, S.doc.width, S.doc.height, v.by) : MASK.grow(mask, S.doc.width, S.doc.height, kind === 'Expand' ? v.by : -v.by)
+      const sel = selectionFromMask(next, S.doc.width, S.doc.height)
+      S.doc.selection = sel
+      S.commit(kind)
     }
   }
-  const save = (name, blob) => {
-    const a = el('a', { href: URL.createObjectURL(blob), download: name })
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  const edits = {
+    undo: () => { if (S.history.undo(S.doc)) S.refresh(); else say2('Nothing to undo.') },
+    redo: () => { if (S.history.redo(S.doc)) S.refresh() },
+    copy: (cut = false) => {
+      S.clip = ops.copySelection(S)
+      S.clip.toBlob(b => b && navigator.clipboard?.write?.([new ClipboardItem({ 'image/png': b })]).catch(() => {}))
+      if (cut && ops.clear(S)) S.commit('Cut')
+      else say2('Copied.')
+    },
+    paste: async () => {
+      try {
+        for (const item of await navigator.clipboard.read()) {
+          const type = item.types.find(t => t.startsWith('image/'))
+          if (type) { ops.place(S, await loadImage(URL.createObjectURL(await item.getType(type))), 'Pasted'); return S.commit('Paste') }
+        }
+      } catch {}
+      if (S.clip) { ops.addLayer(S, { name: 'Pasted' }); edit(ops.active(S)).drawImage(S.clip, 0, 0); S.commit('Paste') }
+    },
+    clear: () => { if (ops.clear(S)) S.commit('Clear') },
+    fill: async () => {
+      const v = await form('Fill', [{ key: 'use', label: 'Contents', type: 'select', options: [['fg', 'Foreground colour'], ['bg', 'Background colour'], ['c', 'Colour…']], value: 'fg' },
+        { key: 'color', label: 'Colour', type: 'color', value: S.fg }])
+      if (v && ops.fill(S, v.use === 'fg' ? S.fg : v.use === 'bg' ? S.bg : v.color)) S.commit('Fill')
+    },
+    stroke: async () => {
+      if (!S.doc.selection) return say2('Make a selection to stroke first.')
+      const v = await form('Stroke', [{ key: 'width', label: 'Width', type: 'number', min: 1, max: 200, value: 4 }, { key: 'color', label: 'Colour', type: 'color', value: S.fg }])
+      const l = v && ops.paintable(S)
+      if (!l) return
+      const { mask } = S.doc.selection
+      const outer = MASK.grow(mask, S.doc.width, S.doc.height, v.width)
+      const ring = outer.map((o, p) => Math.max(0, o - mask[p]))
+      const keep = S.doc.selection
+      S.doc.selection = selectionFromMask(ring, S.doc.width, S.doc.height)
+      if (S.doc.selection) ops.fill(S, v.color, l)
+      S.doc.selection = keep
+      S.commit('Stroke')
+    },
+    transform: async () => {
+      const v = await form('Transform layer', [{ key: 'scale', label: 'Scale %', type: 'range', min: 1, max: 400, value: 100 }, { key: 'angle', label: 'Rotate °', type: 'range', min: -180, max: 180, value: 0 }])
+      if (v) transformLayer(v, 'Free Transform')
+    }
   }
-  const size = el('select', { ariaLabel: 'Canvas size', onchange: () => { snapshot(); [d.width, d.height] = SIZES[size.value]; keep(); render() } },
-    ...Object.entries({ square: 'Square 1080', story: 'Story 1080×1920', wide: 'Wide 1920×1080', poster: 'Poster A4' }).map(([v, t]) => el('option', { value: v, textContent: t })))
-  root.append(el('div', { className: 'studio' },
-    el('div', { className: 'studio-tools', role: 'toolbar', ariaLabel: 'Add' },
-      size,
-      el('button', { type: 'button', className: 'btn small', textContent: 'Text', onclick: () => add({ type: 'text', name: 'Text', x: d.width / 2, y: d.height / 2, text: 'Your text', size: 96, weight: 700, fill: '#111111', align: 'center' }) }),
-      el('button', { type: 'button', className: 'btn small', textContent: 'Rectangle', onclick: () => add({ type: 'rect', name: 'Rectangle', x: d.width * 0.3, y: d.height * 0.3, w: d.width * 0.4, h: d.height * 0.2, radius: 24, fill: '#2c67c5' }) }),
-      el('button', { type: 'button', className: 'btn small', textContent: 'Circle', onclick: () => add({ type: 'ellipse', name: 'Circle', x: d.width * 0.35, y: d.height * 0.35, w: d.width * 0.3, h: d.width * 0.3, fill: { from: '#f472b6', to: '#8b5cf6', angle: 45 } }) }),
-      el('button', { type: 'button', className: 'btn small', textContent: 'Line', onclick: () => add({ type: 'line', name: 'Line', x: d.width * 0.2, y: d.height * 0.8, x2: d.width * 0.8, y2: d.height * 0.8, stroke: '#111111', width: 6 }) }),
-      el('button', { type: 'button', className: 'btn small', textContent: 'Undo', onclick: () => { if (history.length) { d = JSON.parse(history.pop()); selected = -1; keep(); render() } } }),
-      el('button', { type: 'button', className: 'btn small', textContent: 'Export PNG', onclick: () => { draw(g, d); canvas.toBlob(b => save('ocade-image.png', b)); render() } }),
-      el('button', { type: 'button', className: 'btn small', textContent: 'Export SVG', onclick: () => save('ocade-image.svg', new Blob([svg(d)], { type: 'image/svg+xml' })) })),
-    el('div', { className: 'studio-main' }, el('div', { className: 'studio-stage' }, canvas), el('aside', { className: 'studio-side' }, el('h3', { textContent: 'Layers' }), layers, props)),
-    el('div', { className: 'studio-ask' }, prompt, el('button', { type: 'button', className: 'btn primary', textContent: 'Design', onclick: build }), status)))
-  prompt.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); build() } }
-  render()
+  const layerCmd = {
+    new: () => { ops.addLayer(S); S.commit('New Layer') },
+    viaCopy: (cut = false) => {
+      const c = ops.copySelection(S)
+      if (cut && !ops.clear(S)) return
+      ops.addLayer(S, { name: cut ? 'Layer via Cut' : 'Layer via Copy' })
+      edit(ops.active(S)).drawImage(c, 0, 0)
+      S.doc.selection = null
+      S.commit(cut ? 'Layer via Cut' : 'Layer via Copy')
+    },
+    duplicate: () => {
+      const l = ops.active(S)
+      S.doc.layers.splice(S.doc.active + 1, 0, { ...l, id: Math.random(), name: l.name + ' copy', canvas: cloneCanvas(l.canvas), mask: l.mask && cloneCanvas(l.mask), style: structuredClone(l.style || {}), text: l.text && { ...l.text } })
+      S.doc.active++
+      S.commit('Duplicate Layer')
+    },
+    remove: () => {
+      if (S.doc.layers.length < 2) return say2('An image needs at least one layer.')
+      S.doc.layers.splice(S.doc.active, 1)
+      S.doc.active = Math.max(0, S.doc.active - 1)
+      S.commit('Delete Layer')
+    },
+    arrange: by => {
+      const i = S.doc.active
+      const j = by === Infinity ? S.doc.layers.length - 1 : by === -Infinity ? 0 : Math.max(0, Math.min(S.doc.layers.length - 1, i + by))
+      if (i === j) return
+      const [l] = S.doc.layers.splice(i, 1)
+      S.doc.layers.splice(j, 0, l)
+      S.doc.active = j
+      S.commit('Arrange')
+    },
+    mergeDown: () => { if (mergeDown(S.doc, S.doc.active)) S.commit('Merge Down'); else say2('There is no layer below to merge into.') },
+    mergeVisible: () => { flatten(S.doc, true); S.commit('Merge Visible') },
+    flatten: () => { flatten(S.doc); S.commit('Flatten Image') },
+    mask: kind => {
+      const l = ops.active(S)
+      const m = canvas(S.doc.width, S.doc.height)
+      const mg = m.getContext('2d')
+      mg.fillStyle = '#fff'
+      if (kind === 'reveal') mg.fillRect(0, 0, m.width, m.height)
+      else if (kind === 'selection') { if (!S.doc.selection) return say2('Make a selection first.'); mg.fill(S.doc.selection.path) }
+      l.mask = m
+      l.v++
+      S.commit('Add Layer Mask')
+    },
+    unmask: apply => {
+      const l = ops.active(S)
+      if (!l.mask) return
+      if (apply) { const gm = edit(l); gm.globalCompositeOperation = 'destination-in'; gm.drawImage(l.mask, 0, 0) }
+      l.mask = null
+      l.v++
+      S.commit(apply ? 'Apply Layer Mask' : 'Delete Layer Mask')
+    },
+    rasterize: () => { const l = ops.active(S); if (l.text) { l.text = null; S.commit('Rasterize Type') } },
+    style: async () => {
+      const l = ops.active(S)
+      const s = l.style || {}
+      const before = structuredClone(s)
+      const v = await form('Layer style', [
+        { key: 'shadowOn', label: 'Drop shadow', type: 'check', value: !!s.shadow?.on }, { key: 'shadowColor', label: 'Shadow colour', type: 'color', value: s.shadow?.color || '#000000' },
+        { key: 'shadowBlur', label: 'Shadow size', type: 'range', min: 0, max: 100, value: s.shadow?.blur ?? 16 }, { key: 'shadowX', label: 'Shadow X', type: 'range', min: -100, max: 100, value: s.shadow?.x ?? 8 },
+        { key: 'shadowY', label: 'Shadow Y', type: 'range', min: -100, max: 100, value: s.shadow?.y ?? 8 }, { key: 'shadowOpacity', label: 'Shadow opacity', type: 'range', min: 0, max: 100, value: Math.round((s.shadow?.opacity ?? 0.6) * 100) },
+        { key: 'strokeOn', label: 'Stroke', type: 'check', value: !!s.stroke?.on }, { key: 'strokeColor', label: 'Stroke colour', type: 'color', value: s.stroke?.color || '#000000' },
+        { key: 'strokeWidth', label: 'Stroke width', type: 'range', min: 1, max: 40, value: s.stroke?.width ?? 4 },
+        { key: 'glowOn', label: 'Outer glow', type: 'check', value: !!s.glow?.on }, { key: 'glowColor', label: 'Glow colour', type: 'color', value: s.glow?.color || '#ffd54f' },
+        { key: 'glowBlur', label: 'Glow size', type: 'range', min: 1, max: 120, value: s.glow?.blur ?? 24 }],
+      { live: v => { l.style = { shadow: { on: v.shadowOn, color: v.shadowColor, blur: v.shadowBlur, x: v.shadowX, y: v.shadowY, opacity: v.shadowOpacity / 100 },
+        stroke: { on: v.strokeOn, color: v.strokeColor, width: v.strokeWidth }, glow: { on: v.glowOn, color: v.glowColor, blur: v.glowBlur } }; l.v++; S.render() } })
+      if (!v) { l.style = before; l.v++; S.render(); return }
+      S.commit('Layer Style')
+    }
+  }
+  const saveProject = () => { ctx.download('ocade-image.ocadeimg', new Blob([JSON.stringify(serialize(S.doc))], { type: 'application/json' })); say2('Saved the project with all its layers.') }
+  const shortcuts = () => form('Keyboard shortcuts', [{ key: 'x', label: TOOLS.map(t => `${t.key.toUpperCase()} ${t.name}`).join(' · ') + ' · Shift+key: next tool in the group · Space: hand · X swap colours · D default colours · [ ] brush size · Ctrl+Z undo · Shift+Ctrl+Z redo · Ctrl+A/D select all/none · Shift+Ctrl+I inverse · Ctrl+J layer via copy · Ctrl+E merge down · Ctrl+L/M/U/B levels, curves, hue/saturation, colour balance · Ctrl+I invert · Ctrl+F last filter · Ctrl+0 fit · Ctrl+1 100% · Ctrl+= / Ctrl+- zoom · Delete clear · Alt+Backspace fill', type: 'note' }], { ok: 'Close' })
+  const MENUS = {
+    File: () => [
+      { text: 'New…', sub: 'Alt+Ctrl+N', run: newImage }, { text: 'Open image…', sub: 'Ctrl+O', run: async () => { const [f] = await choose('image/*,.ocadeimg,.json'); if (f) openFile(f) } },
+      { text: 'Place image as layer…', run: async () => { for (const f of await choose('image/*', true)) await openFile(f, true) } }, '-',
+      { text: 'Save project (.ocadeimg)', sub: 'Ctrl+S', run: saveProject },
+      { text: 'Export PNG', sub: 'Shift+Ctrl+S', run: () => exportAs('image/png') }, { text: 'Export JPG', run: () => exportAs('image/jpeg', 0.92) }, { text: 'Export WebP', run: () => exportAs('image/webp', 0.92) }],
+    Edit: () => [
+      { text: 'Undo ' + (S.history.canUndo() ? S.history.entries[S.history.at].label : ''), sub: 'Ctrl+Z', disabled: !S.history.canUndo(), run: edits.undo },
+      { text: 'Redo', sub: 'Shift+Ctrl+Z', disabled: !S.history.canRedo(), run: edits.redo }, '-',
+      { text: 'Cut', sub: 'Ctrl+X', run: () => edits.copy(true) }, { text: 'Copy', sub: 'Ctrl+C', run: () => edits.copy() }, { text: 'Paste', sub: 'Ctrl+V', run: edits.paste },
+      { text: 'Clear', sub: 'Delete', run: edits.clear }, '-', { text: 'Fill…', sub: 'Shift+F5', run: edits.fill }, { text: 'Stroke…', run: edits.stroke }, '-',
+      { text: 'Free Transform…', sub: 'Alt+Ctrl+T', run: edits.transform }, { text: 'Rotate layer 90° clockwise', run: () => transformLayer({ angle: 90 }, 'Rotate 90°') },
+      { text: 'Rotate layer 180°', run: () => transformLayer({ angle: 180 }, 'Rotate 180°') },
+      { text: 'Flip layer horizontal', run: () => transformLayer({ flipX: true }, 'Flip Horizontal') }, { text: 'Flip layer vertical', run: () => transformLayer({ flipY: true }, 'Flip Vertical') }],
+    Image: () => [{ label: 'Adjustments' }, ...ADJUSTMENTS.map(([name, title, sub, fields]) => ({ text: title, sub, run: () => adjust('adjust', name, title, fields) })), '-',
+      { text: 'Image Size…', sub: 'Alt+Ctrl+I', run: imageSize }, { text: 'Canvas Size…', sub: 'Alt+Ctrl+C', run: canvasSize },
+      { text: 'Rotate 90° clockwise', run: () => rotateCanvas(90) }, { text: 'Rotate 90° counter-clockwise', run: () => rotateCanvas(-90) }, { text: 'Rotate 180°', run: () => rotateCanvas(180) },
+      { text: 'Flip canvas horizontal', run: () => flipCanvas(true) }, { text: 'Flip canvas vertical', run: () => flipCanvas(false) },
+      { text: 'Crop to selection', disabled: !S.doc.selection, run: () => { const b = S.doc.selection.bounds; transformAll(S.doc, b.w, b.h, (src, c, cg) => cg.drawImage(src, -b.x, -b.y)); S.fit(); S.commit('Crop') } }],
+    Layer: () => [{ text: 'New layer', sub: 'Shift+Ctrl+N', run: layerCmd.new }, { text: 'Layer via Copy', sub: 'Ctrl+J', run: () => layerCmd.viaCopy() },
+      { text: 'Layer via Cut', sub: 'Shift+Ctrl+J', run: () => layerCmd.viaCopy(true) }, { text: 'Duplicate layer', run: layerCmd.duplicate }, { text: 'Delete layer', run: layerCmd.remove },
+      { text: 'Rename layer…', run: () => rename(S.doc.active) }, '-', { text: 'Layer style…', run: layerCmd.style },
+      { text: 'Add mask: reveal all', run: () => layerCmd.mask('reveal') }, { text: 'Add mask: hide all', run: () => layerCmd.mask('hide') },
+      { text: 'Add mask from selection', run: () => layerCmd.mask('selection') }, { text: 'Apply mask', run: () => layerCmd.unmask(true) }, { text: 'Delete mask', run: () => layerCmd.unmask(false) },
+      { text: 'Rasterize type', run: layerCmd.rasterize }, '-', { text: 'Bring to front', sub: 'Shift+Ctrl+]', run: () => layerCmd.arrange(Infinity) },
+      { text: 'Bring forward', sub: 'Ctrl+]', run: () => layerCmd.arrange(1) }, { text: 'Send backward', sub: 'Ctrl+[', run: () => layerCmd.arrange(-1) },
+      { text: 'Send to back', sub: 'Shift+Ctrl+[', run: () => layerCmd.arrange(-Infinity) }, '-', { text: 'Merge down', sub: 'Ctrl+E', run: layerCmd.mergeDown },
+      { text: 'Merge visible', sub: 'Shift+Ctrl+E', run: layerCmd.mergeVisible }, { text: 'Flatten image', run: layerCmd.flatten }],
+    Select: () => [{ text: 'All', sub: 'Ctrl+A', run: select.all }, { text: 'Deselect', sub: 'Ctrl+D', run: select.none }, { text: 'Reselect', sub: 'Shift+Ctrl+D', run: select.again },
+      { text: 'Inverse', sub: 'Shift+Ctrl+I', run: select.inverse }, { text: 'Layer pixels', run: select.layer }, '-',
+      { text: 'Expand…', run: () => select.modify('Expand') }, { text: 'Contract…', run: () => select.modify('Contract') }, { text: 'Feather…', sub: 'Shift+F6', run: () => select.modify('Feather') }],
+    Filter: () => [{ text: 'Last filter' + (S.lastFilter ? ': ' + S.lastFilter[1].replace('…', '') : ''), sub: 'Ctrl+F', disabled: !S.lastFilter, run: () => adjust('filter', ...S.lastFilter) }, '-',
+      ...FILTERS.map(([name, title, fields]) => ({ text: title, run: () => adjust('filter', name, title, fields) }))],
+    View: () => [{ text: 'Zoom in', sub: 'Ctrl+=', run: () => S.zoomBy(1.25) }, { text: 'Zoom out', sub: 'Ctrl+-', run: () => S.zoomBy(0.8) },
+      { text: 'Fit on screen', sub: 'Ctrl+0', run: S.fit }, { text: 'Actual pixels (100%)', sub: 'Ctrl+1', run: () => { S.zoom = 1; size(); S.render() } },
+      { text: (S.grid ? '✓ ' : '') + 'Grid', sub: "Ctrl+'", run: () => { S.grid = !S.grid; S.render() } }],
+    Window: () => ['Layers', 'History', 'Colours'].map(name => ({ text: (panels[name].hidden ? '' : '✓ ') + name, run: () => { panels[name].hidden = !panels[name].hidden } })),
+    Help: () => [{ text: 'Keyboard shortcuts', sub: 'Ctrl+/', run: shortcuts },
+      { text: 'How the AI draws', run: () => say2('The AI answers with steps that use these same tools; you watch it draw, then every layer stays editable. “Edit picture” changes what is there.') }]
+  }
+
+  // ---------- keyboard ----------
+  const KEYS = {
+    'ctrl+z': edits.undo, 'ctrl+shift+z': edits.redo, 'ctrl+y': edits.redo, 'ctrl+alt+n': newImage, 'ctrl+o': () => MENUS.File()[1].run(), 'ctrl+s': saveProject,
+    'ctrl+shift+s': () => exportAs('image/png'), 'ctrl+a': select.all, 'ctrl+d': select.none, 'ctrl+shift+d': select.again, 'ctrl+shift+i': select.inverse,
+    'ctrl+j': () => layerCmd.viaCopy(), 'ctrl+shift+j': () => layerCmd.viaCopy(true), 'ctrl+e': layerCmd.mergeDown, 'ctrl+shift+e': layerCmd.mergeVisible,
+    'ctrl+shift+n': layerCmd.new, 'ctrl+]': () => layerCmd.arrange(1), 'ctrl+[': () => layerCmd.arrange(-1), 'ctrl+shift+]': () => layerCmd.arrange(Infinity), 'ctrl+shift+[': () => layerCmd.arrange(-Infinity),
+    'ctrl+i': () => adjust('adjust', 'invert', 'Invert'), 'ctrl+shift+u': () => adjust('adjust', 'blackWhite', 'Black & White'), 'ctrl+shift+l': () => adjust('adjust', 'autoTone', 'Auto Tone'),
+    'ctrl+l': () => adjust('adjust', ...ADJUSTMENTS[1].filter((_, i) => i !== 2)), 'ctrl+m': () => adjust('adjust', 'curves', 'Curves…', 'curve'),
+    'ctrl+u': () => adjust('adjust', ...ADJUSTMENTS[5].filter((_, i) => i !== 2)), 'ctrl+b': () => adjust('adjust', ...ADJUSTMENTS[6].filter((_, i) => i !== 2)),
+    'ctrl+f': () => S.lastFilter && adjust('filter', ...S.lastFilter), 'ctrl+0': S.fit, 'ctrl+1': () => { S.zoom = 1; size(); S.render() },
+    'ctrl+=': () => S.zoomBy(1.25), 'ctrl++': () => S.zoomBy(1.25), 'ctrl+-': () => S.zoomBy(0.8), "ctrl+'": () => { S.grid = !S.grid; S.render() }, 'ctrl+alt+t': edits.transform,
+    'ctrl+alt+i': imageSize, 'ctrl+alt+c': canvasSize, 'ctrl+/': shortcuts, 'ctrl+c': () => edits.copy(), 'ctrl+x': () => edits.copy(true),
+    delete: edits.clear, backspace: edits.clear, 'alt+backspace': () => ops.fill(S, S.fg) && S.commit('Fill'), 'ctrl+backspace': () => ops.fill(S, S.bg) && S.commit('Fill'),
+    'shift+f5': edits.fill, 'shift+f6': () => select.modify('Feather'),
+    x: () => S.setColors(S.bg, S.fg), d: () => S.setColors('#000000', '#ffffff'), '\\': () => { S.maskEdit = !S.maskEdit; drawTools() },
+    '[': () => brushSize(-1), ']': () => brushSize(1)
+  }
+  const brushSize = dir => {
+    const o = S.opts(S.tool)
+    if (o.size == null) return
+    o.size = Math.max(1, Math.min(500, Math.round(o.size * (dir > 0 ? 1.2 : 1 / 1.2)) + dir))
+    drawOptions(); S.render()
+  }
+  const onKey = e => {
+    if (!root.isConnected) return removeEventListener('keydown', onKey, true)
+    if (mode !== 'pro' || dialog.open || e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('#menu:not([hidden])')) return
+    if (!root.contains(document.activeElement) && document.activeElement !== document.body) return
+    if (current().onKey?.(S, e)) return e.preventDefault()
+    if (e.key === ' ' && !S.spaceHand) { S.spaceHand = true; over.style.cursor = 'grab'; return e.preventDefault() }
+    const combo = [(e.ctrlKey || e.metaKey) && 'ctrl', e.shiftKey && 'shift', e.altKey && 'alt'].filter(Boolean).concat(e.key.toLowerCase()).join('+')
+    const plain = !(e.ctrlKey || e.metaKey || e.altKey)
+    const run = KEYS[combo] || (plain && KEYS[e.key.toLowerCase()])
+    if (run) { e.preventDefault(); run(); return }
+    if (plain && e.key.length === 1) {
+      const t = toolForKey(S.tool, e.key.toLowerCase(), e.shiftKey)
+      if (t) { e.preventDefault(); pick(t.id) }
+    }
+  }
+  addEventListener('keydown', onKey, true)
+  addEventListener('keyup', e => { if (e.key === ' ' && S.spaceHand) { S.spaceHand = false; over.style.cursor = toolById(S.tool).cursor } })
+  root.addEventListener('paste', e => {
+    if (e.target.closest('textarea, input')) return
+    const file = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'))
+    if (file) { e.preventDefault(); openFile(file, true) }
+  })
+  stage.ondragover = e => { e.preventDefault(); stage.classList.add('drop') }
+  stage.ondragleave = () => stage.classList.remove('drop')
+  stage.ondrop = async e => {
+    e.preventDefault()
+    stage.classList.remove('drop')
+    const list = [...e.dataTransfer.files]
+    for (const f of list) await openFile(f, S.history.entries.length > 1 || list.length > 1)
+  }
+
+  // ---------- AI ----------
+  let aborter = null
+  const thumbnail = () => {
+    const c = flat(S.doc, '#ffffff')
+    const k = Math.min(1, 768 / Math.max(c.width, c.height))
+    const t = canvas(Math.round(c.width * k), Math.round(c.height * k))
+    t.getContext('2d').drawImage(c, 0, 0, t.width, t.height)
+    return t.toDataURL('image/jpeg', 0.85).split(',')[1]
+  }
+  async function ai(kind) {
+    const text = prompt.value.trim()
+    if (!text) { prompt.focus(); return say2('Describe what to make first.') }
+    if (aborter) return
+    aborter = new AbortController()
+    stopButton.hidden = false
+    say2(kind === 'edit' ? 'Planning the edit…' : kind === 'photo' ? 'Generating a photo…' : 'Planning the picture…')
+    try {
+      if (kind === 'photo') {
+        const { image } = await api('image', { prompt: text, width: S.doc.width, height: S.doc.height }, aborter.signal)
+        if (!image) throw Object.assign(new Error('no image'), { status: 503 })
+        ops.place(S, await loadImage(image), 'Photo: ' + text.slice(0, 30), { cover: true })
+        S.commit('AI photo')
+        say2('Added the photo as a new layer. Edit it with any tool.')
+      } else {
+        const request = kind === 'edit'
+          ? { messages: [{ role: 'user', text: `${EDIT_BRIEF}\n\nPicture: ${S.doc.width} × ${S.doc.height}. Layers (bottom to top): ${S.doc.layers.map((l, i) => `"${l.name}"${i === S.doc.active ? ' (selected)' : ''}`).join(', ')}.\n\nChange: ${text}`,
+            files: [{ name: 'picture.jpg', type: 'image/jpeg', data: thumbnail() }] }], model: ctx.prefs().model }
+          : { messages: [{ role: 'user', text: `${CREATE_BRIEF}\n\nPicture to make: ${text}` }], model: ctx.prefs().model }
+        const { text: answer } = await api('chat', request, aborter.signal)
+        const sc = script(answer)
+        if (!sc?.steps.length) return say2('The AI’s answer could not be read as drawing steps. Try again or rephrase.')
+        prompt.value = ''
+        const done = await run(S, sc, { api, label: kind === 'edit' ? 'AI edit' : 'AI picture', fresh: kind !== 'edit', signal: aborter.signal,
+          delay: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 70 })
+        say2(`Done: ${done} of ${sc.steps.length} steps. ${S.doc.layers.length} layers, all editable.`)
+      }
+    } catch (e) {
+      say2(e.name === 'AbortError' ? 'Stopped.' : e.status === 429 ? 'The usage limit for this window is reached.' : kind === 'photo' ? 'Photo generation is not available right now. Try Create, which draws with the tools.' : 'Could not reach the AI right now: ' + e.message)
+    } finally {
+      aborter = null
+      stopButton.hidden = true
+      S.cursor(null)
+    }
+  }
+  const stopButton = el('button', { type: 'button', className: 'btn small', textContent: 'Stop', hidden: true, onclick: () => aborter?.abort() })
+  prompt.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ai(S.history.entries.length > 1 && S.doc.layers.length > 1 ? 'edit' : 'create') } }
+
+  // ---------- Simple mode: one-click fixes on the whole picture ----------
+  const whole = (label, fn) => () => {
+    if (S.doc.layers.filter(l => l.visible).length > 1) flatten(S.doc, true)
+    S.doc.selection = null
+    fn()
+    S.commit(label)
+  }
+  const QUICK = [
+    ['Auto fix', whole('Auto fix', () => ops.apply(S, 'adjust', 'autoTone'))],
+    ['Brighter', whole('Brighter', () => ops.apply(S, 'adjust', 'brightnessContrast', { brightness: 30, contrast: 5 }))],
+    ['Darker', whole('Darker', () => ops.apply(S, 'adjust', 'brightnessContrast', { brightness: -30 }))],
+    ['More contrast', whole('More contrast', () => ops.apply(S, 'adjust', 'brightnessContrast', { contrast: 30 }))],
+    ['Vivid colours', whole('Vivid colours', () => ops.apply(S, 'adjust', 'vibrance', { vibrance: 60 }))],
+    ['Black & white', whole('Black & white', () => ops.apply(S, 'adjust', 'blackWhite'))],
+    ['Vintage', whole('Vintage', () => { ops.apply(S, 'adjust', 'sepia', { amount: 80 }); ops.apply(S, 'filter', 'vignette', { amount: 55, size: 60 }) })],
+    ['Warm', whole('Warm', () => ops.apply(S, 'adjust', 'colorBalance', { cyanRed: 18, yellowBlue: -22 }))],
+    ['Cool', whole('Cool', () => ops.apply(S, 'adjust', 'colorBalance', { cyanRed: -12, yellowBlue: 22 }))],
+    ['Sharpen', whole('Sharpen', () => ops.apply(S, 'filter', 'sharpen', { amount: 80, radius: 1 }))],
+    ['Soft blur', whole('Soft blur', () => ops.apply(S, 'filter', 'gaussianBlur', { radius: 3 }))],
+    ['Square crop', () => { const s = Math.min(S.doc.width, S.doc.height); const ox = (S.doc.width - s) / 2; const oy = (S.doc.height - s) / 2; transformAll(S.doc, s, s, (src, c, cg) => cg.drawImage(src, -ox, -oy)); S.fit(); S.commit('Square crop') }],
+    ['Rotate', () => rotateCanvas(90)],
+    ['Mirror', () => flipCanvas(true)],
+    ['Add text', async () => {
+      const t = await ctx.ask({ title: 'Add text', input: 'Text', value: '', ok: 'Add' })
+      if (!t) return
+      ops.text(S, { text: t, x: S.doc.width / 2, y: S.doc.height * 0.85, size: Math.round(S.doc.width / 12), weight: 800, color: '#ffffff', align: 'center' })
+      ops.active(S).style = { shadow: { on: true, color: '#000000', blur: 18, x: 0, y: 4, opacity: 0.6 } }
+      S.commit('Add text')
+    }]
+  ]
+  const quick = el('div', { className: 'studio-quick', role: 'group', ariaLabel: 'Quick fixes' }, ...QUICK.map(([label, runIt]) => el('button', { type: 'button', className: 'btn', textContent: label, onclick: runIt })))
+
+  // ---------- layout ----------
+  let mode = localStorage.getItem(MODE_KEY) || (matchMedia('(max-width: 700px)').matches ? 'simple' : 'pro')
+  const menubar = el('div', { className: 'studio-menubar', role: 'menubar', ariaLabel: 'Image Studio menu' }, ...Object.keys(MENUS).map(name =>
+    el('button', { type: 'button', role: 'menuitem', ariaHasPopup: 'menu', textContent: name, onclick: e => openMenu(e.currentTarget, MENUS[name]()) })))
+  const modeSwitch = el('div', { className: 'studio-mode', role: 'radiogroup', ariaLabel: 'Studio mode' },
+    ...[['simple', 'Simple'], ['pro', 'Pro']].map(([m, label]) => el('button', { type: 'button', role: 'radio', textContent: label, ariaChecked: String(m === mode), onclick: () => setMode(m) })))
+  const panels = {
+    Colours: el('section', { className: 'studio-panel' }, el('h3', { textContent: 'Colours' }), colours),
+    Layers: el('section', { className: 'studio-panel' }, el('h3', { textContent: 'Layers' }), layerProps, layersList),
+    History: el('section', { className: 'studio-panel' }, el('h3', { textContent: 'History' }), historyList)
+  }
+  const shell = el('div', { className: 'studio' },
+    el('div', { className: 'studio-top' }, modeSwitch, menubar, info),
+    optionsBar,
+    el('div', { className: 'studio-body' }, toolbar, stage, el('aside', { className: 'studio-side' }, panels.Colours, panels.Layers, panels.History)),
+    quick,
+    el('div', { className: 'studio-ask' }, prompt, el('div', { className: 'row' },
+      el('button', { type: 'button', className: 'btn primary', textContent: 'Create', title: 'Make a new picture from the description, step by step with the tools', onclick: () => ai('create') }),
+      el('button', { type: 'button', className: 'btn', textContent: 'Edit picture', title: 'Change the current picture as described', onclick: () => ai('edit') }),
+      el('button', { type: 'button', className: 'btn', textContent: 'Photo layer', title: 'Generate a photo-realistic picture as a new layer', onclick: () => ai('photo') }),
+      el('button', { type: 'button', className: 'btn', textContent: 'Upload photo', onclick: async () => { const [f] = await choose('image/*,.ocadeimg,.json'); if (f) openFile(f) } }),
+      el('button', { type: 'button', className: 'btn', textContent: 'Undo', onclick: edits.undo }),
+      el('button', { type: 'button', className: 'btn', textContent: 'Download', onclick: () => exportAs('image/png') }), stopButton), status),
+    dialog, files)
+  function setMode(m) {
+    mode = m
+    shell.dataset.mode = m
+    localStorage.setItem(MODE_KEY, m)
+    for (const b of modeSwitch.children) b.ariaChecked = String(b.textContent.toLowerCase() === m)
+    requestAnimationFrame(S.fit)
+  }
+  shell.dataset.mode = mode
+  dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close('cancel') })
+  root.append(shell)
+
+  // ---------- start: the last picture, the previous studio's design, or a blank one ----------
+  let restored = null
+  try { restored = await store('readonly', s => s.get('current')) } catch {}
+  if (restored) {
+    try { Object.assign(S.doc, await deserialize(restored)) } catch {}
+  } else {
+    try {
+      const old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null')
+      if (old?.layers?.length) {
+        Object.assign(S.doc, newDoc(old.width || 1080, old.height || 1080))
+        await run(S, { steps: legacy(old) }, { api, label: 'Open earlier design', delay: 0 })
+        localStorage.removeItem(OLD_KEY)
+      }
+    } catch {}
+  }
+  for (const l of S.doc.layers) if (l.text) drawText(l, S.doc.width, S.doc.height)
+  if (!S.history.entries.length) S.history.push('Open', S.doc)
+  drawTools(); drawOptions(); S.refresh()
+  requestAnimationFrame(S.fit)
   const q = new URLSearchParams(query).get('q')
-  if (q) { prompt.value = q; build() }
-  else if (!d.layers.length) say('Describe an image, or add text and shapes from the toolbar.')
+  if (q) { prompt.value = q; ai('create') }
+  else say2(mode === 'simple' ? 'Describe a picture and press Create, upload a photo to fix, or switch to Pro for the full editor.' : 'Pick a tool on the left (B brush, M select, T type…) or describe a picture below.')
+  S.hex = hex
+  S.ADJUST = ADJUST
+  root.studio = S // for tests and the browser console: the live document
 }

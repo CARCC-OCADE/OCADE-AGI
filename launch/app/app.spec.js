@@ -834,31 +834,6 @@ test('MADEE: the team of agents plans, writes a file and reviews; the terminal r
   await expect(page.getByRole('navigation', { name: 'Files' })).toContainText('style.css')
 })
 
-test('Image Studio designs from words, draws layer by layer, and every layer stays editable', async ({ page }) => {
-  await mockBackend(page)
-  await open(page, '#/studio')
-  await page.getByLabel('Describe the image').fill('A poster for golden hour')
-  await page.getByRole('button', { name: 'Design', exact: true }).click()
-  await expect(page.getByRole('status').filter({ hasText: '2 layers' })).toBeVisible()
-  const layers = page.getByRole('list', { name: 'Layers' })
-  await expect(layers.getByRole('button')).toHaveCount(2) // the unknown layer type was dropped
-  await layers.getByRole('button', { name: 'Title' }).click()
-  await page.getByLabel('Text', { exact: true }).fill('Blue Hour')
-  await page.getByLabel('Text', { exact: true }).press('Enter')
-  await page.getByLabel('Text', { exact: true }).blur()
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ocade.studio')).layers[1].text)).toBe('Blue Hour')
-  await page.getByRole('button', { name: 'Delete layer' }).click()
-  await expect(layers.getByRole('button')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(layers.getByRole('button')).toHaveCount(2)
-  const png = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export PNG' }).click()
-  expect((await png).suggestedFilename()).toBe('ocade-image.png')
-  const svg = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export SVG' }).click()
-  expect((await svg).suggestedFilename()).toBe('ocade-image.svg')
-})
-
 test('Business: the audit desk flags duplicates and a wrong total; PDF tools merge and sign on the device', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/business')

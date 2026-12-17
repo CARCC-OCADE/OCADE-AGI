@@ -44,6 +44,11 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
       return json(USER)
     }
     if (p.endsWith('/auth/v1/user')) return json(USER)
+    if (p.endsWith('/functions/v1/ocade-app/image')) {
+      calls.image = (calls.image || 0) + 1
+      if (calls.imageDown) return json({ error: 'unavailable' }, 503)
+      return json({ image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGM4IafxHxkzkC4AAFaoINHFgNW/AAAAAElFTkSuQmCC' })
+    }
     if (p.endsWith('/functions/v1/ocade-app/translate')) {
       const body = route.request().postDataJSON()
       calls.translate.push(body)
@@ -55,10 +60,21 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
       await new Promise(r => setTimeout(r, 300))
       if (body.search) return json({ text: 'Fresh answer from the web.', sources: [{ url: 'https://example.com/news', title: 'Example News' }] })
       const ask = body.messages.at(-1)?.text || ''
-      if (ask.startsWith('You are a graphic designer')) return json({ text: '```json\n' + JSON.stringify({ width: 1080, height: 1080, background: { from: '#0f172a', to: '#312e81', angle: 135 }, layers: [
-        { type: 'ellipse', name: 'Sun', x: 340, y: 200, w: 400, h: 400, fill: { from: '#f59e0b', to: '#ef4444', angle: 90 } },
-        { type: 'text', name: 'Title', x: 540, y: 820, text: 'Golden Hour', size: 120, weight: 800, fill: '#ffffff', align: 'center' },
-        { type: 'bogus', x: 1 }] }) + '\n```' })
+      if (ask.startsWith('You are a digital artist working')) return json({ text: '```json\n' + JSON.stringify({ width: 600, height: 400, steps: [
+        { tool: 'gradient', type: 'linear', x1: 0, y1: 0, x2: 0, y2: 400, from: '#0f172a', to: '#312e81' },
+        { tool: 'layer', name: 'Sun' },
+        { tool: 'shape', type: 'ellipse', x: 220, y: 80, w: 160, h: 160, fill: { from: '#f59e0b', to: '#ef4444', angle: 90 } },
+        { tool: 'style', glow: { color: '#fbbf24', blur: 30 } },
+        { tool: 'layer', name: 'Hills' },
+        { tool: 'brush', points: [[0, 330], [150, 300], [300, 320], [450, 290], [600, 320]], size: 60, color: '#064e3b', hardness: 0.9 },
+        { tool: 'text', text: 'Golden Hour', x: 300, y: 380, size: 48, weight: 800, color: '#ffffff', align: 'center', name: 'Title' },
+        { tool: 'photo', prompt: 'a red sports car' },
+        { tool: 'bogus', x: 1 },
+        { tool: 'filter', name: 'vignette', params: { amount: 30 } }] }) + '\n```' })
+      if (ask.startsWith('You are a digital artist editing')) {
+        calls.studioEdit = body
+        return json({ text: '{"steps":[{"tool":"use","layer":"Sun"},{"tool":"adjust","name":"hueSaturation","params":{"hue":120}}]}' })
+      }
       if (ask.startsWith('You are a professional video editor')) return json({ text: '[{"start":0.2,"end":1.0,"caption":"Hook"},{"start":1.5,"end":2.4,"caption":"Punchline"},{"start":5,"end":99}]' })
       if (ask.startsWith('Write 12 flashcards')) return json({ text: 'Q: What do plants make in photosynthesis?\nA: Glucose and oxygen [S1]\n\nQ: Where does it happen?\nA: In chloroplasts [S1]' })
       if (ask.startsWith('Question:')) return json({ text: 'Chloroplasts hold chlorophyll [S1].' })
