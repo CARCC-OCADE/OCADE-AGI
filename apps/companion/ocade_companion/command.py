@@ -20,16 +20,28 @@ from . import tools
 MAX_OUTPUT = 12_000
 
 
-def _shell(command: str) -> list[str]:
-    if platform.system() == "Windows":
-        return ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command]
-    return ["/bin/bash", "-lc", command]
+# The shells a person can open from MADEE's terminal on the web; "default" is PowerShell on Windows, bash elsewhere.
+SHELLS = {
+    "powershell": lambda c: ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", c],
+    "pwsh": lambda c: ["pwsh", "-NoProfile", "-NonInteractive", "-Command", c],
+    "cmd": lambda c: ["cmd", "/d", "/s", "/c", c],
+    "bash": lambda c: ["/bin/bash", "-lc", c],
+    "sh": lambda c: ["/bin/sh", "-c", c],
+    "zsh": lambda c: ["zsh", "-lc", c],
+}
 
 
-def run_command(command: str, timeout: float = 120, cwd: str = "") -> str:
-    """Runs a shell command (PowerShell on Windows, bash elsewhere) in the workspace; returns exit code and output."""
+def _shell(command: str, shell: str = "default") -> list[str]:
+    if shell == "default":
+        shell = "powershell" if platform.system() == "Windows" else "bash"
+    return SHELLS[shell](command)
+
+
+def run_command(command: str, timeout: float = 120, cwd: str = "", shell: str = "default") -> str:
+    """Runs a shell command (PowerShell on Windows, bash elsewhere, or the named shell) in the workspace;
+    returns exit code and output."""
     where = tools.inside(cwd) if cwd else tools.workspace()
-    done = subprocess.run(_shell(command), cwd=where, capture_output=True, text=True, errors="replace",
+    done = subprocess.run(_shell(command, shell), cwd=where, capture_output=True, text=True, errors="replace",
                           timeout=max(1, min(float(timeout), 900)), stdin=subprocess.DEVNULL, check=False)
     out = (done.stdout + ("\n[stderr]\n" + done.stderr if done.stderr.strip() else "")).strip()
     if len(out) > MAX_OUTPUT:

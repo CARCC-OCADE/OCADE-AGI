@@ -1,270 +1,921 @@
-// MADEE (Beta): a coding workspace in the browser. Projects are folders of files kept on this device
-// (IndexedDB). An agent reads the project, plans, writes whole files and reviews its own work; the person sees
-// every change, can undo it, and runs the result in a live preview or the built-in terminal. Code only ever runs
-// inside the sandboxed /canvas frame: no origin, no storage, no network. Online answers use the person's own
-// API keys when they saved some (Settings → API keys), else OCADE's models.
+// MADEE (Beta): a full coding workspace in the browser, in the spirit of Cursor, Windsurf, Claude Code and Codex.
+// Pro mode is an IDE: menu bar, explorer, search, source control with GitHub, tabs and a split editor (CodeMirror),
+// a preview with an element inspector, terminals (a sandboxed shell, or PowerShell/CMD/bash on a paired computer
+// through the Companion), problems, and an AI panel whose agents plan, edit, review and run in parallel; every
+// edit waits as a diff the person accepts or rejects, and every request leaves a checkpoint to restore. Simple mode
+// is the same project for non-developers: describe it, watch it, change it in words.
+// Projects live on this device (IndexedDB). Project code only runs inside the sandboxed /canvas frame: no origin,
+// no storage, no network. Online answers use the person's own API keys when saved (Settings → API keys).
 import { zip } from './docs.js'
+import * as core from './madee-core.js'
+import { client as github } from './madee-github.js'
 
-const DB = 'ocade-madee'
-const open = () => new Promise((resolve, reject) => {
-  const req = indexedDB.open(DB, 1)
-  req.onupgradeneeded = () => req.result.createObjectStore('projects', { keyPath: 'id' })
-  req.onsuccess = () => resolve(req.result)
-  req.onerror = () => reject(req.error)
-})
-const tx = async (mode, fn) => {
-  const db = await open()
-  return new Promise((resolve, reject) => {
-    const t = db.transaction('projects', mode)
-    const out = fn(t.objectStore('projects'))
-    t.oncomplete = () => resolve(out?.result ?? out)
-    t.onerror = () => reject(t.error)
-  })
-}
-export const projects = {
-  all: () => tx('readonly', s => s.getAll()),
-  put: p => tx('readwrite', s => s.put({ ...p, updated: Date.now() })),
-  remove: id => tx('readwrite', s => s.delete(id))
-}
+const SETTINGS_KEY = 'ocade.madee.settings'
+const GH_KEY = 'ocade.madee.github'
+const DEFAULTS = { fontSize: 14, tabSize: 2, wrap: false, theme: 'dark', autosave: 600, autoAccept: false, aiComplete: false, mode: 'pro' }
+const settings = () => ({ ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') })
+const saveSettings = s => localStorage.setItem(SETTINGS_KEY, JSON.stringify(s))
 
-const STARTER = {
-  'index.html': '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>My app</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello from MADEE</h1>\n  <button id="go">Click me</button>\n  <script src="app.js"></script>\n</body>\n</html>\n',
-  'style.css': 'body { font: 16px/1.5 system-ui, sans-serif; margin: 40px; }\nbutton { padding: 8px 14px; }\n',
-  'app.js': "document.getElementById('go').onclick = () => alert('It works')\nconsole.log('app.js loaded')\n"
-}
-const RULES = 'Write clean, accessible, dependency-free code that runs in a browser. Keep files small and named clearly.'
-
-// The agents. Each is a role with its own instructions; "Team" runs them one after another on the same goal.
+// The agents. Each is a role with its own instructions; Team runs them one after another on the same goal.
 export const AGENTS = {
   planner: 'You are the Planner. Read the project and the request, then reply with a short numbered plan: the files to create or change and what each change does. Do not write code.',
-  coder: 'You are the Coder. Make the change. For every file you create or change, reply with the COMPLETE new file in a fenced block whose info string is file:PATH, e.g. ```file:src/app.js. To delete a file, reply with an empty block ```delete:PATH```. Explain in one or two sentences what you changed. Never omit parts of a file with comments like "rest unchanged".',
-  reviewer: 'You are the Reviewer. Check the project for bugs, missing pieces, broken links between files, accessibility and security problems. If something must change, reply with the complete fixed files in ```file:PATH blocks; otherwise reply "Looks good" and one line of why.'
+  coder: 'You are the Coder. Make the change. For every file you create or change, reply with the COMPLETE new file in a fenced block whose info string is file:PATH, e.g. ```file:src/app.js. To delete a file, reply with an empty block ```delete:PATH```. Explain in one or two sentences what you changed. Never omit parts of a file with comments like "rest unchanged". The preview has no network: for 3D use `import * as THREE from \'three\'` and addons such as `three/addons/controls/OrbitControls.js`; they are provided offline. Use type="module" scripts for imports. To remember a lasting fact about this project, add a ```memory block with one short line.',
+  reviewer: 'You are the Reviewer. Check the project for bugs, missing pieces, broken links between files, accessibility and security problems. If something must change, reply with the complete fixed files in ```file:PATH blocks; otherwise reply "Looks good" and one line of why.',
+  ask: 'Answer the question about this project. Do not write file blocks.',
+  inline: 'You rewrite the selected code as asked. Reply with ONLY the replacement code in one fenced block ```replace ... ```, nothing else.'
 }
-
-/** Fenced edits in an answer: [{ path, content }] and [{ path, remove: true }]. */
-export function edits(answer) {
-  const out = []
-  for (const m of answer.matchAll(/```(file|delete):([^\n`]+)\n([\s\S]*?)```/g)) {
-    const path = m[2].trim().replace(/^\.?\/+/, '')
-    if (!path || path.includes('..') || path.length > 200) continue
-    out.push(m[1] === 'delete' ? { path, remove: true } : { path, content: m[3] })
-  }
-  return out
-}
-
-/** The project as one page for the preview: linked CSS and scripts are inlined from the project's files. */
-export function bundle(files, entry = 'index.html') {
-  let html = files[entry] ?? Object.entries(files).find(([p]) => p.endsWith('.html'))?.[1]
-  if (html == null) return null
-  html = html.replace(/<link\b[^>]*href=["']([^"']+\.css)["'][^>]*>/gi, (tag, href) => (files[href.replace(/^\.?\//, '')] != null ? `<style>${files[href.replace(/^\.?\//, '')]}</style>` : tag))
-  html = html.replace(/<script\b([^>]*)src=["']([^"']+\.m?js)["']([^>]*)><\/script>/gi, (tag, a, src, b) => {
-    const code = files[src.replace(/^\.?\//, '')]
-    return code != null ? `<script${a}${b}>${code.replace(/<\/script/gi, '<\\/script')}</script>` : tag
-  })
-  return html
+const SLASH = {
+  '/fix': 'Fix every problem listed under Problems, and any bug you find.',
+  '/explain': 'Explain how this project works, file by file, in plain words.',
+  '/test': 'Add a small test page tests.html that checks the main behaviour and shows pass/fail.',
+  '/review': 'Review the project for bugs, accessibility and security, and fix what matters.',
+  '/plan': null, '/clear': null, '/commit': null
 }
 
 const CAPTURE = `<script>(()=>{const send=(kind,args)=>parent.postMessage({madee:kind,text:args.map(a=>{try{return typeof a==='string'?a:JSON.stringify(a)}catch{return String(a)}}).join(' ')},'*');
 for(const k of ['log','info','warn','error'])console[k]=(...a)=>send(k,a);addEventListener('error',e=>send('error',[e.message+' (line '+e.lineno+')']));
-addEventListener('unhandledrejection',e=>send('error',['Unhandled: '+(e.reason?.message||e.reason)]))})()</script>`
+addEventListener('unhandledrejection',e=>send('error',['Unhandled: '+(e.reason?.message||e.reason)]));
+let on=false,box;const path=n=>{const p=[];for(;n&&n.nodeType===1&&n!==document.documentElement;n=n.parentElement){let s=n.tagName.toLowerCase();if(n.id){p.unshift(s+'#'+n.id);break}const c=[...n.classList].slice(0,2).join('.');if(c)s+='.'+c;const sib=n.parentElement?[...n.parentElement.children].filter(k=>k.tagName===n.tagName):[];if(sib.length>1)s+=':nth-of-type('+(sib.indexOf(n)+1)+')';p.unshift(s)}return p.join(' > ')};
+addEventListener('message',e=>{if(e.source!==parent||e.data?.madee!=='inspect')return;on=e.data.on;if(!on&&box)box.remove()});
+addEventListener('mousemove',e=>{if(!on)return;const r=e.target.getBoundingClientRect();box??=Object.assign(document.createElement('div'),{style:'position:fixed;pointer-events:none;outline:2px solid #4f8cff;background:#4f8cff22;z-index:2147483647'});document.body.append(box);Object.assign(box.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})},true);
+addEventListener('click',e=>{if(!on)return;e.preventDefault();e.stopPropagation();parent.postMessage({madee:'picked',path:path(e.target),html:e.target.outerHTML.slice(0,1200),text:(e.target.innerText||'').slice(0,200)},'*')},true)})()</script>`
+
+let editorModule
+const loadEditor = () => (editorModule ??= import(new URL('/app-code.js' + new URL(import.meta.url).search, location.origin).href))
+const libCache = {}
+const loadLib = name => (libCache[name] ??= fetch(core.LIBS[name]).then(r => r.text()))
 
 export async function codePage(root, ctx, query = '') {
-  const { el, say, ask, api } = ctx
-  let list = await projects.all()
-  if (!list.length) {
-    const first = { id: crypto.randomUUID(), name: 'My first app', files: { ...STARTER }, rules: RULES }
-    await projects.put(first)
-    list = [first]
+  const { el, say, ask, api, openMenu } = ctx
+  const cm = await loadEditor()
+  let opts = settings()
+  let all = await core.projects.all()
+  if (!all.length) {
+    const first = core.newProject('My first app', 'blank')
+    await core.projects.put(first)
+    all = [first]
   }
-  let project = list.sort((a, b) => b.updated - a.updated)[0]
-  let current = Object.keys(project.files)[0]
-  let undo = []
-  const save = () => projects.put(project)
+  let project = upgrade(all.sort((a, b) => b.updated - a.updated)[0])
+  const save = () => core.projects.put(project)
+  let saveTimer
+  const saveSoon = () => { clearTimeout(saveTimer); status.saving.textContent = '●'; saveTimer = setTimeout(async () => { await save(); status.saving.textContent = '' }, opts.autosave) }
 
-  const tree = el('nav', { className: 'madee-tree', ariaLabel: 'Files' })
-  const editor = el('textarea', { className: 'madee-editor', spellcheck: false, ariaLabel: 'Code editor', wrap: 'off' })
-  const title = el('div', { className: 'madee-file' })
+  // ---------- layout ----------
+  const status = { branch: el('button', { type: 'button', className: 'mstat', title: 'Branch' }), problems: el('button', { type: 'button', className: 'mstat', title: 'Problems' }),
+    cursor: el('span', { className: 'mstat' }), lang: el('span', { className: 'mstat' }), pc: el('span', { className: 'mstat' }), saving: el('span', { className: 'mstat', title: 'Saving' }) }
+  const menubar = el('nav', { className: 'mbar', ariaLabel: 'Menu' })
+  const activity = el('nav', { className: 'mact', ariaLabel: 'Side bar' })
+  const side = el('section', { className: 'mside' })
+  const groups = [el('section', { className: 'mgroup' }), el('section', { className: 'mgroup' })]
+  const tabsBar = [el('div', { className: 'mtabs', role: 'tablist' }), el('div', { className: 'mtabs', role: 'tablist' })]
+  const host = [el('div', { className: 'mhost' }), el('div', { className: 'mhost' })]
+  groups.forEach((g, i) => g.append(tabsBar[i], host[i]))
+  const previewBox = el('div', { className: 'mpreview' })
+  const panel = el('section', { className: 'mpanel' })
+  const chat = el('aside', { className: 'mchat', ariaLabel: 'AI agent' })
+  const statusbar = el('footer', { className: 'mstatus' }, status.branch, status.problems, status.saving, el('span', { className: 'grow' }), status.pc, status.cursor, status.lang)
+  const shell = el('div', { className: 'madee' })
+  root.append(shell)
+
+  // ---------- editors ----------
+  const view = { tabs: [[], []], active: [null, null], split: true, second: 'preview', sideView: 'explorer', panelTab: 'terminal', panelOpen: true, sideOpen: true, chatOpen: true }
+  const editors = host.map((h, i) => cm.createEditor({
+    parent: h, settings: opts,
+    onChange: (path, text) => {
+      if (project.files[path] === text) return
+      project.files[path] = text
+      const other = editors[1 - i]
+      if (other.path === path) other.set(text)
+      saveSoon()
+      drawTabs(); lintSoon()
+      if (/\.(html|css|m?js)$/.test(path)) previewSoon()
+    },
+    onCursor: c => { status.cursor.textContent = `Ln ${c.line}, Col ${c.col}${c.selected ? ` (${c.selected} selected)` : ''}` },
+    complete: opts.aiComplete ? async ({ path, before, after }) => {
+      const { text } = await api('chat', { messages: [{ role: 'user', text: `Complete the code at <CURSOR> in ${path}. Reply with only the text to insert, no fences.\n\n${before}<CURSOR>${after}` }], model: ctx.prefs().model })
+      return (text || '').replace(/^```\w*\n?|```$/g, '')
+    } : null
+  }))
+  let focused = 0
+  host.forEach((h, i) => h.addEventListener('focusin', () => { focused = i }))
+  const ed = () => editors[focused]
+  const openFile = (path, group = focused, line) => {
+    if (!(path in project.files)) return
+    if (group === 1 && view.second === 'preview') view.second = 'file'
+    if (!view.tabs[group].includes(path)) view.tabs[group].push(path)
+    view.active[group] = path
+    editors[group].open(path, project.files[path])
+    status.lang.textContent = langName(path)
+    focused = group
+    drawTabs(); drawGroups()
+    if (view.sideView === 'explorer') drawSide()
+    if (line) editors[group].goto(line)
+    lint()
+  }
+  const closeTab = (path, group) => {
+    const t = view.tabs[group]
+    const i = t.indexOf(path)
+    if (i < 0) return
+    t.splice(i, 1)
+    if (view.active[group] === path) {
+      view.active[group] = t[Math.min(i, t.length - 1)] ?? null
+      if (view.active[group]) editors[group].open(view.active[group], project.files[view.active[group]])
+    }
+    if (group === 1 && !t.length) view.second = 'preview'
+    drawTabs(); drawGroups()
+  }
+  const drawTabs = () => {
+    const base = core.headFiles(project)
+    tabsBar.forEach((bar, g) => {
+      bar.replaceChildren(...view.tabs[g].map(path => {
+        const changed = base[path] !== project.files[path]
+        return el('div', { className: 'mtab', role: 'tab', ariaSelected: String(view.active[g] === path), title: path },
+          el('button', { type: 'button', className: 'mtab-name', textContent: path.split('/').pop() + (changed ? ' ●' : ''), onclick: () => openFile(path, g) }),
+          el('button', { type: 'button', className: 'mtab-x', ariaLabel: 'Close ' + path, textContent: '×', onclick: () => closeTab(path, g) }))
+      }), ...(g === 1 ? [el('button', { type: 'button', className: 'mtab mtab-preview', ariaSelected: String(view.second === 'preview'), textContent: 'Preview', onclick: () => { view.second = 'preview'; drawGroups(); preview() } })] : []))
+    })
+  }
+  const drawGroups = () => {
+    groups[1].hidden = !view.split
+    host[1].hidden = view.second === 'preview'
+    previewBox.hidden = !view.split || view.second !== 'preview'
+    for (const g of [0, 1]) if (!view.active[g]) host[g].classList.add('empty'); else host[g].classList.remove('empty')
+    shell.classList.toggle('no-side', !view.sideOpen)
+    shell.classList.toggle('no-panel', !view.panelOpen)
+    shell.classList.toggle('no-chat', !view.chatOpen)
+    shell.classList.toggle('simple', opts.mode === 'simple')
+  }
+
+  // ---------- preview ----------
   const frame = el('iframe', { className: 'madee-frame', title: 'Preview' })
   frame.setAttribute('sandbox', 'allow-scripts allow-modals')
-  const term = el('pre', { className: 'madee-term', ariaLive: 'polite', tabIndex: 0 })
-  const termIn = el('input', { className: 'madee-cmd', placeholder: 'Type help, run app.js, preview…', ariaLabel: 'Terminal command', spellcheck: false })
-  const log = el('div', { className: 'madee-log', ariaLive: 'polite' })
-  const prompt = el('textarea', { className: 'madee-prompt', rows: 3, placeholder: 'Describe what to build or fix. The agent edits the files; you can undo.', ariaLabel: 'Ask the coding agent' })
-  const mode = el('select', { ariaLabel: 'Agent mode' }, ...[['team', 'Team: plan, code, review'], ['coder', 'Agent: code'], ['planner', 'Plan only'], ['ask', 'Ask (no edits)']].map(([v, t]) => el('option', { value: v, textContent: t })))
-  const projectPick = el('select', { ariaLabel: 'Project' })
-  const tasks = el('ul', { className: 'madee-tasks', ariaLabel: 'Background tasks' })
-
-  const write = (text, kind = 'out') => {
-    term.append(el('span', { className: 'term-' + kind, textContent: text + '\n' }))
-    term.scrollTop = term.scrollHeight
+  let device = 'desktop'
+  let inspecting = false
+  const picked = el('div', { className: 'mpicked', hidden: true })
+  const previewBar = el('div', { className: 'mpbar' },
+    el('button', { type: 'button', className: 'btn small', textContent: 'Reload', title: 'Reload preview (F5)', onclick: () => preview() }),
+    el('select', { ariaLabel: 'Device size', onchange: e => { device = e.target.value; frame.dataset.device = device } },
+      ...[['desktop', 'Desktop'], ['tablet', 'Tablet 768'], ['phone', 'Phone 390']].map(([v, t]) => el('option', { value: v, textContent: t }))),
+    el('button', { type: 'button', className: 'btn small', textContent: 'Inspect', ariaPressed: 'false', title: 'Pick an element to see its DOM path and ask the agent about it', onclick: e => {
+      inspecting = !inspecting
+      e.currentTarget.setAttribute('aria-pressed', String(inspecting))
+      frame.contentWindow?.postMessage({ madee: 'inspect', on: inspecting }, '*')
+    } }),
+    el('button', { type: 'button', className: 'btn small', textContent: 'Open in new tab', onclick: () => popOut() }))
+  previewBox.append(previewBar, el('div', { className: 'mframe-wrap' }, frame), picked)
+  groups[1].append(previewBox)
+  const message = async html => {
+    const imports = core.importsFor(Object.values(project.files).join('\n'))
+    const need = [...new Set(Object.values(imports))]
+    const libs = Object.fromEntries(await Promise.all(need.map(async k => [k, await loadLib(k)])))
+    return { html: CAPTURE + html, libs, imports }
   }
-  addEventListener('message', e => {
-    if (!root.isConnected || e.source !== frame.contentWindow || !e.data?.madee) return
-    write(e.data.text, e.data.madee === 'error' ? 'err' : e.data.madee === 'warn' ? 'warn' : 'out')
-  })
-  const show = html => {
-    frame.onload = () => frame.contentWindow?.postMessage({ html: CAPTURE + html }, '*')
+  let lastHtml = ''
+  const show = async html => {
+    lastHtml = html
+    const msg = await message(html)
+    frame.onload = () => { frame.contentWindow?.postMessage(msg, '*'); if (inspecting) setTimeout(() => frame.contentWindow?.postMessage({ madee: 'inspect', on: true }, '*'), 50) }
     frame.src = '/canvas?' + Date.now()
   }
   const preview = () => {
-    const html = bundle(project.files)
-    if (html == null) return write('No .html file to preview. Ask the agent for one, or run a .js file.', 'warn')
+    const html = core.bundle(project.files)
+    if (html == null) return term.write('No .html file to preview. Ask the agent for one, or run a .js file.', 'warn')
     show(html)
   }
-  const drawTree = () => {
-    tree.replaceChildren(...Object.keys(project.files).sort().map(path => el('button', { type: 'button', className: 'madee-path', textContent: path, ariaCurrent: path === current ? 'true' : undefined, onclick: () => { current = path; drawEditor(); drawTree() } })),
-      el('button', { type: 'button', className: 'link-btn', textContent: '+ New file', onclick: async () => {
-        const name = await ask({ title: 'New file', input: 'File name', value: 'new.js', ok: 'Create' })
-        if (!name || name.includes('..')) return
-        project.files[name] ??= ''
-        current = name
-        await save()
-        drawTree()
-        drawEditor()
-      } }))
+  let previewTimer
+  const previewSoon = () => { clearTimeout(previewTimer); previewTimer = setTimeout(preview, 500) }
+  const popOut = async () => {
+    const w = window.open('/canvas?' + Date.now(), '_blank')
+    if (!w) return say('Allow pop-ups to open the preview in a new tab.')
+    const msg = await message(lastHtml || core.bundle(project.files) || '')
+    let n = 0
+    const t = setInterval(() => { try { w.postMessage(msg, '*') } catch {} if (++n > 20) clearInterval(t) }, 150)
   }
-  const drawEditor = () => {
-    editor.value = project.files[current] ?? ''
-    title.textContent = current || 'No file'
-    editor.disabled = current == null
+  addEventListener('message', e => {
+    if (!root.isConnected || e.source !== frame.contentWindow || !e.data?.madee) return
+    if (e.data.madee === 'picked') {
+      picked.hidden = false
+      picked.replaceChildren(el('code', { textContent: e.data.path }),
+        el('button', { type: 'button', className: 'btn small primary', textContent: 'Ask AI about this element', onclick: () => {
+          agent.attach(`Element ${e.data.path}:\n${e.data.html}`, 'Element')
+          agent.prompt.focus()
+        } }),
+        el('button', { type: 'button', className: 'btn small', textContent: 'Find in code', onclick: () => {
+          const id = /#([\w-]+)/.exec(e.data.path)?.[1] || /\.([\w-]+)/.exec(e.data.path.split(' > ').pop())?.[1]
+          if (id) runSearch(id)
+        } }))
+      return
+    }
+    output.write(e.data.text, e.data.madee)
+  })
+
+  // ---------- terminal ----------
+  const term = terminalPanel()
+  const output = outputPanel()
+  const problemsList = el('ul', { className: 'mproblems' })
+  let problems = []
+  const lint = () => {
+    problems = []
+    for (const [path, text] of Object.entries(project.files)) for (const p of cm.lint(path, text)) problems.push({ path, ...p })
+    status.problems.textContent = `⊗ ${problems.length}`
+    problemsList.replaceChildren(...(problems.length ? problems.map(p => el('li', {}, el('button', { type: 'button', className: 'link-btn', textContent: `${p.path}:${p.line}:${p.col}`, onclick: () => openFile(p.path, 0, p.line) }), ' ' + p.message))
+      : [el('li', { className: 'muted', textContent: 'No problems found.' })]))
+    for (const [g, e] of editors.entries()) if (view.active[g]) e.diagnostics(problems.filter(p => p.path === view.active[g]))
   }
-  const drawProjects = () => projectPick.replaceChildren(...list.map(p => el('option', { value: p.id, textContent: p.name, selected: p.id === project.id })), el('option', { value: '+', textContent: '+ New project' }))
-  let typing
-  editor.oninput = () => {
-    project.files[current] = editor.value
-    clearTimeout(typing)
-    typing = setTimeout(() => { save(); if (current.endsWith('.html') || current.endsWith('.css') || current.endsWith('.js')) preview() }, 600)
-  }
-  editor.onkeydown = e => {
-    if (e.key !== 'Tab') return
-    e.preventDefault()
-    editor.setRangeText('  ', editor.selectionStart, editor.selectionEnd, 'end')
-    editor.dispatchEvent(new Event('input'))
-  }
-  projectPick.onchange = async () => {
-    if (projectPick.value === '+') {
-      const name = await ask({ title: 'New project', input: 'Name', value: 'New app', ok: 'Create' })
-      if (name) {
-        project = { id: crypto.randomUUID(), name, files: { ...STARTER }, rules: RULES }
-        await save()
-        list = await projects.all()
-      }
-    } else project = list.find(p => p.id === projectPick.value) || project
-    current = Object.keys(project.files)[0]
-    undo = []
-    drawProjects(); drawTree(); drawEditor(); preview()
+  let lintTimer
+  const lintSoon = () => { clearTimeout(lintTimer); lintTimer = setTimeout(lint, 400) }
+  const panelTabs = { terminal: ['Terminal', term.node], problems: ['Problems', problemsList], output: ['Console', output.node] }
+  const drawPanel = () => {
+    panel.replaceChildren(el('div', { className: 'mpanel-tabs', role: 'tablist' },
+      ...Object.entries(panelTabs).map(([k, [label]]) => el('button', { type: 'button', role: 'tab', ariaSelected: String(view.panelTab === k), textContent: label + (k === 'problems' ? ` (${problems.length})` : ''), onclick: () => { view.panelTab = k; drawPanel() } })),
+      el('span', { className: 'grow' }),
+      el('button', { type: 'button', className: 'icon-x', ariaLabel: 'Close panel', textContent: '×', onclick: () => { view.panelOpen = false; drawGroups() } })),
+    panelTabs[view.panelTab][1])
+    if (view.panelTab === 'terminal') term.focus()
   }
 
-  const apply = changes => {
-    undo.push(structuredClone(project.files))
-    for (const c of changes) c.remove ? delete project.files[c.path] : (project.files[c.path] = c.content)
-    if (!(current in project.files)) current = Object.keys(project.files)[0]
-    save(); drawTree(); drawEditor(); preview()
+  function outputPanel() {
+    const node = el('pre', { className: 'madee-term mconsole', ariaLive: 'polite', tabIndex: 0 })
+    return { node, write: (text, kind = 'log') => { node.append(el('span', { className: 'term-' + (kind === 'error' ? 'err' : kind === 'warn' ? 'warn' : 'out'), textContent: text + '\n' })); node.scrollTop = node.scrollHeight; if (kind === 'error') term.write(text, 'err') } }
   }
-  const context = () => `Project "${project.name}". Rules: ${project.rules || RULES}\nFiles:\n` +
-    Object.entries(project.files).map(([p, c]) => `--- ${p}\n${c.length > 40_000 ? c.slice(0, 40_000) + '\n[truncated]' : c}`).join('\n').slice(0, 180_000)
-  const ask1 = async (role, request, plan = '') => {
-    const item = el('li', { textContent: `${role[0].toUpperCase() + role.slice(1)} · working…` })
-    tasks.prepend(item)
-    const brief = role === 'ask' ? 'Answer the question about this project. Do not write file blocks.' : AGENTS[role]
-    const { text } = await api('chat', { messages: [{ role: 'user', text: `${brief}\n\n${context()}\n\n${plan ? 'Plan to follow:\n' + plan + '\n\n' : ''}Request: ${request}` }], model: ctx.prefs().model })
-    item.textContent = `${role[0].toUpperCase() + role.slice(1)} · done`
-    item.className = 'done'
-    return text || ''
-  }
-  const run = async () => {
-    const request = prompt.value.trim()
-    if (!request) return
-    prompt.value = ''
-    log.append(el('p', { className: 'me', textContent: request }))
-    try {
-      if (mode.value === 'ask' || mode.value === 'planner') {
-        log.append(el('div', { className: 'agent' }, ctx.markdown(await ask1(mode.value, request))))
-      } else {
-        const plan = mode.value === 'team' ? await ask1('planner', request) : ''
-        if (plan) log.append(el('details', {}, el('summary', { textContent: 'Plan' }), el('div', {}, ctx.markdown(plan))))
-        const answer = await ask1('coder', request, plan)
-        let changes = edits(answer)
-        if (changes.length) apply(changes)
-        log.append(el('p', { className: 'agent', textContent: answer.replace(/```[\s\S]*?```/g, '').trim().slice(0, 600) || 'Done.' }),
-          el('p', { className: 'muted', textContent: changes.length ? `Changed ${changes.map(c => c.path).join(', ')}` : 'No file changes.' }))
-        if (mode.value === 'team' && changes.length) {
-          const review = await ask1('reviewer', request)
-          changes = edits(review)
-          if (changes.length) apply(changes)
-          log.append(el('p', { className: 'agent', textContent: 'Review: ' + (review.replace(/```[\s\S]*?```/g, '').trim().slice(0, 400) || 'fixed') }))
+
+  function terminalPanel() {
+    const sessions = []
+    let active = 0
+    const tabs = el('div', { className: 'mterm-tabs' })
+    const body = el('div', { className: 'mterm-body' })
+    const node = el('div', { className: 'madee-terminal' }, tabs, body)
+    const add = profile => {
+      const out = el('pre', { className: 'madee-term', ariaLive: 'polite', tabIndex: 0 })
+      const input = el('input', { className: 'madee-cmd', placeholder: profile.device ? `${profile.label} command…` : 'Type help, ls, run app.js, git status…', ariaLabel: 'Terminal command', spellcheck: false, autocomplete: 'off' })
+      const s = { profile, out, input, history: [], at: 0, cwd: '' }
+      input.onkeydown = e => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault()
+          s.at = Math.max(0, Math.min(s.history.length, s.at + (e.key === 'ArrowUp' ? -1 : 1)))
+          input.value = s.history[s.at] ?? ''
+          return
+        }
+        if (e.key === 'Tab') {
+          e.preventDefault()
+          const word = input.value.split(' ').pop()
+          const hit = Object.keys(project.files).find(p => p.startsWith(word))
+          if (hit && word) input.value = input.value.slice(0, -word.length) + hit
+          return
+        }
+        if (e.key === 'c' && e.ctrlKey && !input.selectionEnd) { write('^C', 'dim'); input.value = ''; return }
+        if (e.key !== 'Enter') return
+        const line = input.value.trim()
+        input.value = ''
+        if (!line) return
+        s.history.push(line)
+        s.at = s.history.length
+        exec(s, line)
+      }
+      sessions.push(s)
+      active = sessions.length - 1
+      draw()
+      write(profile.device ? `${profile.label} on ${profile.device.name}. Commands run on that computer through the Companion; each one is a Control task.` : 'MADEE shell (sandboxed in this browser). Type help.', 'dim')
+      return s
+    }
+    const draw = () => {
+      tabs.replaceChildren(...sessions.map((s, i) => el('div', { className: 'mtab', ariaSelected: String(i === active) },
+        el('button', { type: 'button', className: 'mtab-name', textContent: s.profile.label, onclick: () => { active = i; draw() } }),
+        sessions.length > 1 ? el('button', { type: 'button', className: 'mtab-x', ariaLabel: 'Kill terminal', textContent: '×', onclick: () => { sessions.splice(i, 1); active = Math.max(0, active - (i <= active)); draw() } }) : '')),
+      el('button', { type: 'button', className: 'btn small', textContent: '+', title: 'New terminal', ariaLabel: 'New terminal', onclick: e => openMenu(e.currentTarget, profiles().map(p => ({ text: p.label + (p.device ? ' · ' + p.device.name : ''), icon: 'code', run: () => add(p) }))) }))
+      const s = sessions[active]
+      body.replaceChildren(s.out, s.input)
+    }
+    const write = (text, kind = 'out', s = sessions[active]) => {
+      s.out.append(el('span', { className: 'term-' + kind, textContent: text + '\n' }))
+      s.out.scrollTop = s.out.scrollHeight
+    }
+    const exec = async (s, line) => {
+      write((s.profile.device ? 'PS> ' : '$ ') + line, 'dim', s)
+      if (s.profile.device) return remote(s, line)
+      for (const part of line.split(/\s*&&\s*/)) {
+        const ok = await shellRun(part, text => write(text, 'out', s), text => write(text, 'err', s), s)
+        if (ok === false) break
+      }
+    }
+    // A command on the person's own computer: a task with scope terminal:SHELL, which the Companion runs as-is.
+    const remote = async (s, command) => {
+      const { data, error } = await ctx.sb.from('ocade_app_tasks').insert({ goal: command.slice(0, 4000), device_id: s.profile.device.id, user_id: ctx.state.session.user.id, permission: 'full', scope: ['terminal:' + s.profile.shell] }).select('id').single()
+      if (error) return write(/task_limit/.test(error.message) ? 'The Control limit for this window is reached.' : 'Could not send the command: ' + error.message, 'err', s)
+      const started = Date.now()
+      while (Date.now() - started < 15 * 60_000) {
+        await new Promise(r => setTimeout(r, 1200))
+        if (!root.isConnected) return
+        const { data: t } = await ctx.sb.from('ocade_app_tasks').select('status,result').eq('id', data.id).single()
+        if (t && ['done', 'failed', 'cancelled'].includes(t.status)) {
+          const text = String(t.result || '')
+          const code = /^exit (\d+)/.exec(text)?.[1]
+          return write(text.replace(/^exit \d+\n?/, '') || `(${t.status})`, code && code !== '0' ? 'err' : t.status === 'done' ? 'out' : 'err', s)
         }
       }
-    } catch (e) {
-      log.append(el('p', { className: 'fail', textContent: e.status === 429 ? 'The usage limit for this window is reached. Add your own key in Settings → API keys to keep going.' : 'The agent could not answer: ' + e.message }))
+      write('No answer from the computer yet. Is the Companion running?', 'warn', s)
     }
-    log.scrollTop = log.scrollHeight
+    return { node, add, write: (t, k) => write(t, k), focus: () => sessions[active]?.input.focus(), run: line => exec(sessions[active], line), sessions }
   }
-  prompt.onkeydown = e => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run() }
+  const profiles = () => [{ label: 'MADEE shell' }, ...(ctx.state.devices || []).filter(d => !ctx.deviceIsPhone(d)).flatMap(d => {
+    const win = /win/i.test(d.platform || '')
+    return (win ? [['powershell', 'PowerShell'], ['cmd', 'Command Prompt'], ['bash', 'Git Bash']] : [['bash', 'bash'], ['zsh', 'zsh'], ['pwsh', 'PowerShell']])
+      .map(([shell, label]) => ({ label, shell, device: d }))
+  })]
+
+  // The sandboxed shell: Unix-like commands over the project's files, plus git, run and preview.
+  async function shellRun(line, out, err, s) {
+    // Output redirection (echo hi > a.txt, cat a > b, ls >> list.txt), outside quotes.
+    const redirect = /^((?:[^"'>]|"[^"]*"|'[^']*')*?)\s*(>>?)\s*(\S+)$/.exec(line)
+    let target = null
+    let append = false
+    if (redirect) { line = redirect[1]; append = redirect[2] === '>>'; target = core.clean(at(s, redirect[3])); if (!core.validPath(target)) { err('bad file name'); return false } }
+    const args = (line.match(/"[^"]*"|'[^']*'|\S+/g) || []).map(a => a.replace(/^["']|["']$/g, ''))
+    const [cmd, ...rest] = args
+    const fn = SHELL[cmd]
+    if (!fn) { err(`${cmd}: command not found. Type help.`); return false }
+    let text = ''
+    const ok = await fn(rest, t => (target ? (text += t + '\n') : out(t)), err, s)
+    if (target) { project.files[target] = (append ? project.files[target] ?? '' : '') + text; changed() }
+    return ok
+  }
+  const at = (s, p) => p.startsWith('/') ? p.slice(1) : (s.cwd ? s.cwd + '/' : '') + p
+  const exists = path => path in project.files
+  const isDir = path => !path || Object.keys(project.files).some(p => p.startsWith(path + '/'))
+  const changed = () => { saveSoon(); drawSide(); drawTabs(); lint(); previewSoon(); for (const [g, e] of editors.entries()) if (view.active[g] && view.active[g] in project.files) e.set(project.files[view.active[g]]); else if (view.active[g]) closeTab(view.active[g], g) }
+  const SHELL = {
+    help: (_, out) => out(['Files: ls [dir] · tree · cd DIR · pwd · cat F · head F · tail F · wc F · touch F · mkdir D · rm F|D · mv A B · cp A B · echo TEXT > F · grep TEXT · find NAME · open F',
+      'Run:   run F.js · node F.js · node -e CODE · preview · npm run NAME (package.json scripts) · js (REPL: js 1+2)',
+      'Git:   git status · git diff [F] · git add . · git commit -m MSG · git log · git branch [NAME] · git checkout NAME · git push',
+      'Other: clear · undo · export · history · date · whoami', 'Your computer: + then PowerShell, Command Prompt or bash (needs the Companion).'].join('\n')),
+    ls: ([d = ''], out, err, s) => {
+      const dir = core.clean(at(s, d))
+      if (dir && !isDir(dir)) return exists(dir) ? out(dir) : (err(`ls: ${d}: no such directory`), false)
+      const names = new Set(Object.keys(project.files).filter(p => !dir || p.startsWith(dir + '/')).map(p => p.slice(dir ? dir.length + 1 : 0).split('/')).map(p => p.length > 1 ? p[0] + '/' : p[0]))
+      out([...names].sort().join('  ') || '(empty)')
+    },
+    tree: (_, out) => { const walk = (n, pad) => n.children.flatMap(c => [pad + c.name + (c.dir ? '/' : ''), ...(c.dir ? walk(c, pad + '  ') : [])]); out(walk(core.tree(project.files), '').join('\n') || '(empty)') },
+    cd: ([d = ''], out, err, s) => { const dir = core.clean(d === '..' ? s.cwd.split('/').slice(0, -1).join('/') : d === '/' || !d ? '' : at(s, d)); if (dir && !isDir(dir)) return (err(`cd: ${d}: no such directory`), false); s.cwd = dir },
+    pwd: (_, out, err, s) => out('/' + s.cwd),
+    cat: ([f], out, err, s) => { const p = core.clean(at(s, f || '')); return exists(p) ? out(project.files[p]) : (err(`cat: ${f}: no such file`), false) },
+    head: ([f], out, err, s) => { const p = core.clean(at(s, f || '')); return exists(p) ? out(project.files[p].split('\n').slice(0, 10).join('\n')) : (err(`head: ${f}: no such file`), false) },
+    tail: ([f], out, err, s) => { const p = core.clean(at(s, f || '')); return exists(p) ? out(project.files[p].split('\n').slice(-10).join('\n')) : (err(`tail: ${f}: no such file`), false) },
+    wc: ([f], out, err, s) => { const p = core.clean(at(s, f || '')); if (!exists(p)) return (err(`wc: ${f}: no such file`), false); const t = project.files[p]; out(`${t.split('\n').length} lines ${t.split(/\s+/).filter(Boolean).length} words ${t.length} chars ${p}`) },
+    touch: (fs, out, err, s) => { for (const f of fs) { const p = core.clean(at(s, f)); if (!core.validPath(p)) return (err('touch: bad name ' + f), false); project.files[p] ??= '' } changed() },
+    mkdir: (ds, out, err, s) => { for (const d of ds.filter(d => d !== '-p')) { const p = core.clean(at(s, d)); if (!core.validPath(p)) return (err('mkdir: bad name ' + d), false); if (!isDir(p)) project.files[p + '/.gitkeep'] = '' } changed() },
+    rm: (fs, out, err, s) => { for (const f of fs.filter(f => !/^-/.test(f))) { const p = core.clean(at(s, f)); if (!exists(p) && !isDir(p)) return (err(`rm: ${f}: no such file`), false); core.removePath(project.files, p) } changed() },
+    mv: ([a, b], out, err, s) => { const from = core.clean(at(s, a || '')); const to = core.clean(at(s, b || '')); if (!exists(from) && !isDir(from)) return (err(`mv: ${a}: no such file`), false); if (!core.validPath(to)) return (err('mv: bad target'), false); renamePath(from, to) },
+    cp: ([a, b], out, err, s) => { const from = core.clean(at(s, a || '')); const to = core.clean(at(s, b || '')); if (!exists(from)) return (err(`cp: ${a}: no such file`), false); if (!core.validPath(to)) return (err('cp: bad target'), false); project.files[to] = project.files[from]; changed() },
+    echo: (words, out) => out(words.join(' ')),
+    grep: ([q, ...more], out, err) => { if (!q) return (err('grep: pattern needed'), false); const hits = core.search(project.files, [q, ...more].join(' ')); out(hits.slice(0, 200).map(h => `${h.path}:${h.line}: ${h.text.trim()}`).join('\n') || '(no matches)') },
+    find: ([q = ''], out) => out(Object.keys(project.files).filter(p => p.toLowerCase().includes(q.replace(/^-name\s*/, '').replace(/\*/g, '').toLowerCase())).join('\n') || '(nothing)'),
+    open: ([f], out, err, s) => { const p = core.clean(at(s, f || '')); return exists(p) ? openFile(p, 0) : (err(`open: ${f}: no such file`), false) },
+    run: ([f], out, err, s) => runFile(core.clean(at(s, f || '')), err),
+    node: async ([flag, ...rest], out, err, s) => flag === '-e' ? SHELL.js(rest, out, err) : flag ? runFile(core.clean(at(s, flag)), err) : out('Use node FILE.js or node -e CODE'),
+    js: async (code, out, err) => {
+      // A REPL in the sandbox: the expression runs in a fresh preview frame and its value comes back in the console.
+      const src = code.join(' ')
+      if (!src) return out('js EXPRESSION, for example js [1,2,3].map(x => x * 2)')
+      view.panelTab = 'output'; drawPanel()
+      // The sandbox forbids eval, so the expression becomes the script itself; syntax errors reach the console.
+      show(`<!doctype html><script type="module">const v = await (${src.replace(/<\/script/gi, '<\\/script')}
+);console.log('=> '+(typeof v==='string'?v:JSON.stringify(v)))</script>`)
+    },
+    npm: ([sub, name], out, err) => {
+      if (sub === 'install' || sub === 'i') return out('Packages are not installed in the sandbox. three.js is built in: import * as THREE from "three".')
+      let scripts = {}
+      try { scripts = JSON.parse(project.files['package.json'] || '{}').scripts || {} } catch { return (err('package.json is not valid JSON'), false) }
+      if (sub !== 'run' && sub !== 'start') return out('npm run NAME · npm start')
+      const script = scripts[sub === 'start' ? 'start' : name]
+      if (!script) return out('Scripts: ' + (Object.keys(scripts).join(', ') || '(none in package.json)'))
+      return shellRun(script.replace(/^node\s+/, 'run '), out, err, term.sessions[0])
+    },
+    preview: () => { view.second = 'preview'; view.split = true; drawGroups(); preview() },
+    git: (args, out, err) => git(args, out, err),
+    clear: (_, out, err, s) => s.out.replaceChildren(),
+    undo: (_, out) => { const c = checkpoints.pop(); if (!c) return out('nothing to undo'); project.files = c.files; changed(); out('restored checkpoint: ' + c.label) },
+    export: () => exportZip(),
+    history: (_, out, err, s) => out(s.history.map((h, i) => `${i + 1}  ${h}`).join('\n')),
+    date: (_, out) => out(new Date().toString()),
+    whoami: (_, out) => out(ctx.state.session?.user?.email || 'you')
+  }
+  const runFile = (p, err) => {
+    const code = project.files[p]
+    if (code == null) return (err(`run: ${p}: no such file`), false)
+    view.panelTab = 'output'; drawPanel()
+    output.write(`$ node ${p}  (runs sandboxed in the browser)`, 'info')
+    show(`<!doctype html><body><script type="module">${code.replace(/<\/script/gi, '<\\/script')}</script></body>`)
   }
 
-  const COMMANDS = {
-    help: () => write('help · ls · cat FILE · run FILE.js · preview · rm FILE · touch FILE · undo · export · clear'),
-    ls: () => write(Object.keys(project.files).sort().join('\n') || '(empty)'),
-    cat: f => write(project.files[f] ?? `cat: ${f}: no such file`, project.files[f] == null ? 'err' : 'out'),
-    run: f => {
-      const code = project.files[f]
-      if (code == null) return write(`run: ${f}: no such file`, 'err')
-      write(`$ node ${f}  (runs sandboxed in the browser)`, 'dim')
-      show(`<!doctype html><body>${'<script>' + code.replace(/<\/script/gi, '<\\/script') + '</script>'}</body>`)
-    },
-    preview: () => preview(),
-    rm: f => { if (f in project.files) { apply([{ path: f, remove: true }]); write('removed ' + f) } else write(`rm: ${f}: no such file`, 'err') },
-    touch: f => { if (f && !f.includes('..')) { project.files[f] ??= ''; save(); drawTree(); write('created ' + f) } },
-    undo: () => { if (!undo.length) return write('nothing to undo', 'warn'); project.files = undo.pop(); save(); drawTree(); drawEditor(); preview(); write('undone') },
-    export: () => exportZip(),
-    clear: () => term.replaceChildren()
+  // ---------- source control ----------
+  const git = (args, out, err) => {
+    const [sub, ...rest] = args
+    const base = core.headFiles(project)
+    const list = core.changes(base, project.files)
+    const G = {
+      status: () => out(`On branch ${project.branch}\n` + (list.length ? list.map(c => `  ${c.kind.padEnd(9)} ${c.path}`).join('\n') : 'nothing to commit, working tree clean')),
+      diff: ([f]) => out((f ? [{ path: f }] : list).map(c => `--- ${c.path}\n` + core.diff(base[c.path] ?? '', project.files[c.path] ?? '').filter(l => l.op !== ' ').map(l => l.op + l.text).join('\n')).join('\n') || 'no changes'),
+      add: () => out('(every change is staged; commit when ready)'),
+      commit: r => { const m = r[0] === '-m' ? r.slice(1).join(' ') : r.join(' '); if (!m) return (err('git commit -m "message"'), false); if (!list.length) return out('nothing to commit'); const c = core.commit(project, m); save(); drawSide(); drawTabs(); out(`[${project.branch} ${c.id}] ${m}\n ${list.length} file(s) changed`) },
+      log: () => out(core.log(project).map(c => `${c.id}  ${new Date(c.at).toLocaleString()}  ${c.message}`).join('\n')),
+      branch: ([n]) => { if (!n) return out(Object.keys(project.branches).map(b => (b === project.branch ? '* ' : '  ') + b).join('\n')); if (!core.branch(project, n)) return (err('bad or existing branch name'), false); save(); drawStatus(); out(`Switched to a new branch '${n}'`) },
+      checkout: ([n, m]) => { if (n === '-b') return G.branch([m]); if (list.length) return (err('commit your changes first'), false); if (!core.checkout(project, n)) return (err(`no branch ${n}`), false); save(); changed(); drawStatus(); out(`Switched to branch '${n}'`) },
+      push: () => pushGithub().then(() => out('pushed'), e => err(e.message))
+    }
+    if (!G[sub]) { err('git ' + (sub || '') + ': try status, diff, commit -m, log, branch, checkout, push'); return false }
+    return G[sub](rest)
   }
-  termIn.onkeydown = e => {
-    if (e.key !== 'Enter') return
-    const [cmd, ...args] = termIn.value.trim().split(/\s+/)
-    termIn.value = ''
-    if (!cmd) return
-    write('$ ' + [cmd, ...args].join(' '), 'dim')
-    ;(COMMANDS[cmd === 'node' ? 'run' : cmd] || (() => write(`${cmd}: unknown command. Type help.`, 'err')))(args.join(' '))
+  const drawStatus = () => { status.branch.textContent = '⎇ ' + project.branch; status.pc.textContent = (ctx.state.devices || []).some(d => ctx.deviceOnline(d) && !ctx.deviceIsPhone(d)) ? '● PC connected' : '' }
+
+  const ghToken = () => localStorage.getItem(GH_KEY) || ''
+  async function pushGithub() {
+    if (!project.github?.repo || !ghToken()) throw new Error('Connect GitHub first (Source control → GitHub).')
+    const c = await github(ghToken()).push(project.github.repo, project.branch, Object.fromEntries(Object.entries(project.files).filter(([p]) => !p.endsWith('/.gitkeep'))), core.head(project)?.message || 'Update from MADEE')
+    say(`Pushed ${c.sha.slice(0, 7)} to ${project.github.repo}@${project.branch}`)
+  }
+
+  // ---------- side bar ----------
+  const collapsed = new Set()
+  const ACT = { explorer: ['Explorer', 'Ctrl+Shift+E'], search: ['Search', 'Ctrl+Shift+F'], scm: ['Source control', 'Ctrl+Shift+G'], agents: ['Agents', ''], settings: ['Settings', 'Ctrl+,'] }
+  const drawActivity = () => activity.replaceChildren(...Object.entries(ACT).map(([k, [label, key]]) => el('button', { type: 'button', className: 'mact-btn', ariaPressed: String(view.sideView === k && view.sideOpen), title: label + (key ? ` (${key})` : ''), ariaLabel: label, textContent: { explorer: '▤', search: '⌕', scm: '⎇', agents: '✦', settings: '⚙' }[k], onclick: () => showSide(k) })))
+  const showSide = k => { if (view.sideView === k && view.sideOpen) view.sideOpen = false; else { view.sideView = k; view.sideOpen = true } drawActivity(); drawSide(); drawGroups() }
+  let searchState = { q: '', replace: '', regex: false, caseSensitive: false, wholeWord: false }
+  const runSearch = q => { searchState.q = q; view.sideView = 'search'; view.sideOpen = true; drawActivity(); drawSide(); drawGroups() }
+  const drawSide = () => {
+    const S = { explorer: drawExplorer, search: drawSearch, scm: drawScm, agents: drawAgents, settings: drawSettings }
+    side.replaceChildren(el('h3', { className: 'mside-title', textContent: ACT[view.sideView][0] }), S[view.sideView]())
+    drawStatus()
+  }
+  const drawExplorer = () => {
+    const base = core.headFiles(project)
+    const row = (n, depth) => {
+      const mark = n.dir ? '' : !(n.path in base) ? 'U' : base[n.path] !== project.files[n.path] ? 'M' : ''
+      const b = el('button', { type: 'button', className: 'madee-path' + (n.dir ? ' dir' : ''), style: `padding-inline-start:${8 + depth * 12}px`, ariaCurrent: view.active[focused] === n.path ? 'true' : undefined,
+        textContent: (n.dir ? (collapsed.has(n.path) ? '▸ ' : '▾ ') : '') + n.name, title: n.path,
+        onclick: () => { if (n.dir) { collapsed.has(n.path) ? collapsed.delete(n.path) : collapsed.add(n.path); drawSide() } else openFile(n.path) },
+        oncontextmenu: e => { e.preventDefault(); fileMenu(e.currentTarget, n) } })
+      if (mark) b.append(el('span', { className: 'mmark ' + mark, textContent: mark }))
+      b.draggable = true
+      b.ondragstart = e => e.dataTransfer.setData('text/madee-path', n.path)
+      if (n.dir) { b.ondragover = e => e.preventDefault(); b.ondrop = e => { e.preventDefault(); const from = e.dataTransfer.getData('text/madee-path'); if (from && from !== n.path) renamePath(from, n.path + '/' + from.split('/').pop()) } }
+      return [b, ...(n.dir && !collapsed.has(n.path) ? n.children.filter(c => c.name !== '.gitkeep').flatMap(c => row(c, depth + 1)) : [])]
+    }
+    const listNode = el('nav', { className: 'madee-tree', ariaLabel: 'Files' }, ...core.tree(project.files).children.filter(c => c.name !== '.gitkeep').flatMap(n => row(n, 0)))
+    listNode.ondragover = e => e.preventDefault()
+    listNode.ondrop = e => { e.preventDefault(); if (e.dataTransfer.files.length) importFiles(e.dataTransfer.files) }
+    return el('div', { className: 'mexplorer' },
+      el('div', { className: 'row' },
+        el('button', { type: 'button', className: 'btn small', textContent: '+ File', onclick: () => newFile() }),
+        el('button', { type: 'button', className: 'btn small', textContent: '+ Folder', onclick: () => newFolder() }),
+        el('button', { type: 'button', className: 'btn small', textContent: 'Import', onclick: () => upload.click() }),
+        el('button', { type: 'button', className: 'btn small', textContent: 'Folder…', title: 'Import a folder', onclick: () => uploadDir.click() })),
+      listNode)
+  }
+  const fileMenu = (anchor, n) => openMenu(anchor, [
+    !n.dir && { text: 'Open', icon: 'files', run: () => openFile(n.path) },
+    !n.dir && { text: 'Open to the side', icon: 'files', run: () => { view.split = true; openFile(n.path, 1) } },
+    n.dir && { text: 'New file here', icon: 'plus', run: () => newFile(n.path + '/') },
+    { text: 'Rename', icon: 'edit', run: async () => { const to = await ask({ title: 'Rename', input: 'New path', value: n.path, ok: 'Rename' }); if (to && core.validPath(core.clean(to))) renamePath(n.path, core.clean(to)) } },
+    !n.dir && { text: 'Duplicate', icon: 'copy', run: () => { const dot = n.path.lastIndexOf('.'); const to = dot > 0 ? n.path.slice(0, dot) + '-copy' + n.path.slice(dot) : n.path + '-copy'; project.files[to] = project.files[n.path]; changed() } },
+    { text: 'Copy path', icon: 'copy', run: () => ctx.copy(n.path) },
+    !n.dir && { text: 'Add to chat', icon: 'spark', run: () => agent.mention(n.path) },
+    '-',
+    { text: 'Delete', icon: 'trash', danger: true, run: async () => { if (await ask({ title: `Delete ${n.path}?`, text: 'You can restore it from a checkpoint or commit.', ok: 'Delete', danger: true })) { checkpoint('Delete ' + n.path); core.removePath(project.files, n.path); changed() } } }
+  ])
+  const renamePath = (from, to) => {
+    checkpoint(`Rename ${from}`)
+    for (const [a, b] of core.move(project.files, from, to)) for (const g of [0, 1]) { const i = view.tabs[g].indexOf(a); if (i >= 0) view.tabs[g][i] = b; if (view.active[g] === a) view.active[g] = b; editors[g].rename(a, b) }
+    changed()
+  }
+  const newFile = async (prefix = '') => {
+    const name = core.clean(await ask({ title: 'New file', input: 'File name', value: prefix + 'new.js', ok: 'Create' }) || '')
+    if (!core.validPath(name)) return
+    project.files[name] ??= ''
+    changed(); openFile(name)
+  }
+  const newFolder = async () => {
+    const name = core.clean(await ask({ title: 'New folder', input: 'Folder name', value: 'src', ok: 'Create' }) || '')
+    if (core.validPath(name)) { project.files[name + '/.gitkeep'] = ''; changed() }
+  }
+  const importFiles = async files => {
+    let n = 0
+    for (const f of files) {
+      if (f.size > 2_000_000) continue
+      const text = await f.text()
+      if (text.includes('\u0000')) continue
+      const p = core.clean(f.webkitRelativePath || f.name)
+      if (core.validPath(p)) { project.files[p] = text; n++ }
+    }
+    changed(); say(`Imported ${n} file(s).`)
+  }
+  const upload = el('input', { type: 'file', multiple: true, hidden: true, onchange: () => importFiles(upload.files) })
+  const uploadDir = el('input', { type: 'file', multiple: true, hidden: true, onchange: () => importFiles(uploadDir.files) })
+  uploadDir.webkitdirectory = true
+
+  const drawSearch = () => {
+    const results = el('div', { className: 'msearch-results' })
+    const q = el('input', { type: 'search', placeholder: 'Search', ariaLabel: 'Search in files', value: searchState.q })
+    const r = el('input', { placeholder: 'Replace', ariaLabel: 'Replace with', value: searchState.replace })
+    const flag = (k, label, title) => el('button', { type: 'button', className: 'btn small', textContent: label, title, ariaPressed: String(searchState[k]), onclick: e => { searchState[k] = !searchState[k]; e.currentTarget.setAttribute('aria-pressed', String(searchState[k])); find() } })
+    const find = () => {
+      searchState.q = q.value; searchState.replace = r.value
+      const hits = core.search(project.files, q.value, searchState)
+      const by = Object.groupBy ? Object.groupBy(hits, h => h.path) : hits.reduce((a, h) => ((a[h.path] ||= []).push(h), a), {})
+      results.replaceChildren(el('p', { className: 'muted', textContent: q.value ? `${hits.length} result(s) in ${Object.keys(by).length} file(s)` : '' }),
+        ...Object.entries(by).map(([path, hs]) => el('details', { open: true }, el('summary', { textContent: `${path} (${hs.length})` }),
+          ...hs.slice(0, 100).map(h => el('button', { type: 'button', className: 'msearch-hit', textContent: `${h.line}: ${h.text.trim()}`, onclick: () => openFile(h.path, 0, h.line) })))))
+    }
+    q.oninput = find
+    setTimeout(() => { q.focus(); find() })
+    return el('div', { className: 'msearch' }, q, r, el('div', { className: 'row' }, flag('caseSensitive', 'Aa', 'Match case'), flag('wholeWord', 'ab', 'Whole word'), flag('regex', '.*', 'Regular expression'),
+      el('button', { type: 'button', className: 'btn small', textContent: 'Replace all', onclick: () => {
+        if (!q.value) return
+        let next
+        try { next = core.replaceEverywhere(project.files, q.value, r.value, searchState) } catch { return say('That regular expression is not valid.') }
+        checkpoint('Replace ' + q.value); Object.assign(project.files, next); changed(); find(); say(`Replaced in ${Object.keys(next).length} file(s).`)
+      } })), results)
+  }
+  const diffView = (title, a, b) => {
+    const lines = core.diff(a, b)
+    const d = el('dialog', { className: 'mdiff-dialog' }, el('h3', { textContent: title }),
+      el('pre', { className: 'mdiff' }, ...lines.map(l => el('span', { className: 'd' + ({ '+': 'add', '-': 'del', ' ': 'eq' })[l.op], textContent: l.op + ' ' + l.text + '\n' }))),
+      el('form', { method: 'dialog' }, el('button', { className: 'btn', textContent: 'Close' })))
+    d.onclose = () => d.remove()
+    document.body.append(d); d.showModal()
+  }
+  const drawScm = () => {
+    const base = core.headFiles(project)
+    const list = core.changes(base, project.files)
+    const msg = el('textarea', { rows: 2, placeholder: `Message (commit on ${project.branch})`, ariaLabel: 'Commit message' })
+    const repo = el('input', { placeholder: 'owner/repository', ariaLabel: 'GitHub repository', value: project.github?.repo || '' })
+    const gh = ghToken()
+    return el('div', { className: 'mscm' },
+      msg,
+      el('div', { className: 'row' },
+        el('button', { type: 'button', className: 'btn small primary', textContent: 'Commit', disabled: !list.length, onclick: () => { const m = msg.value.trim() || 'Update ' + list.map(c => c.path).join(', ').slice(0, 80); core.commit(project, m); save(); drawSide(); drawTabs(); say('Committed.') } }),
+        el('button', { type: 'button', className: 'btn small', textContent: '✦ Write message', disabled: !list.length, onclick: async e => {
+          e.currentTarget.disabled = true
+          try { msg.value = (await ai('Write a one-line conventional commit message for this diff. Reply with the message only.\n\n' + list.map(c => `--- ${c.path}\n` + core.diff(base[c.path] ?? '', project.files[c.path] ?? '').filter(l => l.op !== ' ').slice(0, 80).map(l => l.op + l.text).join('\n')).join('\n'))).trim().split('\n')[0] } catch (x) { say(aiError(x)) }
+          e.currentTarget.disabled = false
+        } })),
+      el('h4', { textContent: `Changes (${list.length})` }),
+      el('ul', { className: 'mchanges' }, ...list.map(c => el('li', {}, el('button', { type: 'button', className: 'link-btn', textContent: `${c.kind[0].toUpperCase()} ${c.path}`, onclick: () => diffView(c.path, base[c.path] ?? '', project.files[c.path] ?? '') }),
+        el('button', { type: 'button', className: 'btn small', textContent: 'Discard', onclick: () => { c.kind === 'added' ? delete project.files[c.path] : (project.files[c.path] = base[c.path]); changed() } })))),
+      el('h4', { textContent: 'Branch' }),
+      el('div', { className: 'row' }, el('select', { ariaLabel: 'Branch', onchange: e => git(['checkout', e.target.value], say, say) }, ...Object.keys(project.branches).map(b => el('option', { value: b, textContent: b, selected: b === project.branch }))),
+        el('button', { type: 'button', className: 'btn small', textContent: 'New branch', onclick: async () => { const n = await ask({ title: 'New branch', input: 'Name', value: 'feature', ok: 'Create' }); if (n) git(['branch', n], say, say) } })),
+      el('h4', { textContent: 'History' }),
+      el('ol', { className: 'mhistory' }, ...core.log(project).slice(0, 30).map(c => el('li', {}, el('span', { textContent: `${c.id} ${c.message}` }),
+        el('button', { type: 'button', className: 'btn small', textContent: 'Restore', title: 'Make the files match this commit', onclick: () => { checkpoint('Before restoring ' + c.id); project.files = structuredClone(c.files); changed() } })))),
+      el('h4', { textContent: 'GitHub' }),
+      gh ? el('p', { className: 'muted', textContent: 'Connected with a token saved on this device.' }) : el('p', { className: 'muted', textContent: 'Connect with a fine-grained personal access token (Contents and Pull requests: read and write). It stays on this device.' }),
+      el('div', { className: 'row' }, el('button', { type: 'button', className: 'btn small', textContent: gh ? 'Change token' : 'Connect GitHub', onclick: async () => {
+        const t = await ask({ title: 'GitHub token', text: 'Paste a fine-grained personal access token. It is stored only in this browser.', input: 'Token', type: 'password', ok: 'Connect' })
+        if (!t) return
+        try { const u = await github(t.trim()).user(); localStorage.setItem(GH_KEY, t.trim()); say('Connected as ' + u.login); drawSide() } catch (x) { say('GitHub refused the token: ' + x.message) }
+      } }), gh ? el('button', { type: 'button', className: 'btn small', textContent: 'Disconnect', onclick: () => { localStorage.removeItem(GH_KEY); drawSide() } }) : ''),
+      repo,
+      el('div', { className: 'row' },
+        el('button', { type: 'button', className: 'btn small', textContent: 'Import repo', disabled: !gh, onclick: async () => {
+          try {
+            say('Importing…')
+            const { files, branch, skipped } = await github(gh).pull(repo.value.trim())
+            const p = core.newProject(repo.value.trim().split('/')[1], 'blank')
+            p.files = files; p.commits = []; p.branch = branch; p.branches = { [branch]: null }; p.github = { repo: repo.value.trim() }
+            core.commit(p, 'Imported from GitHub')
+            await core.projects.put(p); all = await core.projects.all(); switchTo(p)
+            say(`Imported ${Object.keys(files).length} file(s)${skipped ? `, skipped ${skipped} binary or large` : ''}.`)
+          } catch (x) { say('Import failed: ' + x.message) }
+        } }),
+        el('button', { type: 'button', className: 'btn small', textContent: 'Push', disabled: !gh, onclick: async () => { project.github = { repo: repo.value.trim() }; save(); try { await pushGithub() } catch (x) { say('Push failed: ' + x.message) } } }),
+        el('button', { type: 'button', className: 'btn small', textContent: 'Pull request', disabled: !gh, onclick: async () => {
+          try { project.github = { repo: repo.value.trim() }; await pushGithub(); const pr = await github(gh).pullRequest(project.github.repo, project.branch, core.head(project)?.message || 'Update from MADEE', 'Made with MADEE.'); say('Opened pull request #' + pr.number); window.open(pr.html_url, '_blank', 'noopener') } catch (x) { say('Pull request failed: ' + x.message) }
+        } })))
+  }
+  const drawSettings = () => {
+    const field = (label, input) => el('label', { className: 'mfield' }, el('span', { textContent: label }), input)
+    const set = (k, v) => { opts[k] = v; saveSettings(opts); editors.forEach(e => e.settings(opts)); drawGroups() }
+    return el('div', { className: 'msettings' },
+      field('Font size', el('input', { type: 'number', min: 10, max: 28, value: opts.fontSize, onchange: e => set('fontSize', +e.target.value) })),
+      field('Tab size', el('select', { onchange: e => set('tabSize', +e.target.value) }, ...[2, 4, 8].map(n => el('option', { value: n, textContent: n, selected: n === opts.tabSize })))),
+      field('Word wrap', el('input', { type: 'checkbox', checked: opts.wrap, onchange: e => set('wrap', e.target.checked) })),
+      field('Editor theme', el('select', { onchange: e => set('theme', e.target.value) }, ...[['dark', 'Dark'], ['light', 'Light']].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === opts.theme })))),
+      field('Autosave delay (ms)', el('input', { type: 'number', min: 100, max: 10000, step: 100, value: opts.autosave, onchange: e => set('autosave', +e.target.value) })),
+      field('Accept agent edits automatically', el('input', { type: 'checkbox', checked: opts.autoAccept, onchange: e => set('autoAccept', e.target.checked) })),
+      field('AI completions on Ctrl+Space (next open)', el('input', { type: 'checkbox', checked: opts.aiComplete, onchange: e => set('aiComplete', e.target.checked) })),
+      el('h4', { textContent: 'Project rules' }),
+      el('p', { className: 'muted', textContent: 'Every agent also reads AGENTS.md, CLAUDE.md, .cursorrules and .windsurfrules from the project.' }),
+      el('textarea', { rows: 5, ariaLabel: 'Project rules', value: project.rules || core.RULES, onchange: e => { project.rules = e.target.value; save() } }),
+      el('h4', { textContent: 'Memories' }),
+      el('ul', { className: 'mmem' }, ...(project.memories || []).map((m, i) => el('li', {}, m, ' ', el('button', { type: 'button', className: 'link-btn', textContent: 'Forget', onclick: () => { project.memories.splice(i, 1); save(); drawSide() } })))),
+      el('button', { type: 'button', className: 'btn small', textContent: 'Add memory', onclick: async () => { const m = await ask({ title: 'Remember', input: 'Fact', ok: 'Remember' }); if (m) { (project.memories ||= []).push(m.slice(0, 300)); save(); drawSide() } } }),
+      el('h4', { textContent: 'Keyboard shortcuts' }),
+      el('dl', { className: 'mkeys' }, ...Object.entries(KEYS).flatMap(([k, [label]]) => [el('dt', { textContent: k }), el('dd', { textContent: label })])))
+  }
+
+  // ---------- checkpoints and pending changes ----------
+  const checkpoints = []
+  const checkpoint = label => { checkpoints.push({ label, files: structuredClone(project.files), at: Date.now() }); if (checkpoints.length > 50) checkpoints.shift(); return checkpoints.length - 1 }
+  const pending = [] // [{ path, before, after, remove, run }]
+  const accept = items => { if (!items.length) return; for (const c of items) { c.remove ? core.removePath(project.files, c.path) : (project.files[c.path] = c.after); pending.splice(pending.indexOf(c), 1) } changed(); agent.drawPending(); if (!view.active[0] && items[0] && !items[0].remove) openFile(items[0].path, 0) }
+  const reject = items => { for (const c of items) pending.splice(pending.indexOf(c), 1); agent.drawPending() }
+  const propose = (changes, run) => {
+    const items = changes.map(c => ({ path: c.path, before: project.files[c.path] ?? '', after: c.remove ? '' : c.content, remove: Boolean(c.remove), run }))
+    for (const it of items) { const old = pending.findIndex(p => p.path === it.path); if (old >= 0) pending.splice(old, 1) }
+    pending.push(...items)
+    if (opts.autoAccept) accept([...items])
+    else agent.drawPending()
+    return items
+  }
+
+  // ---------- AI ----------
+  const aiError = e => e.name === 'AbortError' ? 'Stopped.' : e.status === 429 ? 'The usage limit for this window is reached. Add your own key in Settings → API keys to keep going.' : e.status === 503 || /unavailable/.test(e.message) ? 'The AI provider is not answering right now. Try again, or add your own key in Settings → API keys.' : 'The agent could not answer: ' + e.message
+  const ai = async (text, signal) => (await api('chat', { messages: [{ role: 'user', text }], model: agent.model() || ctx.prefs().model }, signal)).text || ''
+  const rulesText = () => [project.rules || core.RULES, ...core.RULE_FILES.filter(f => project.files[f]).map(f => `From ${f}:\n${project.files[f].slice(0, 6000)}`)].join('\n\n')
+  const context = extra => `Project "${project.name}" (branch ${project.branch}).\nRules:\n${rulesText()}\n${project.memories?.length ? 'Memories:\n- ' + project.memories.join('\n- ') + '\n' : ''}Files:\n` +
+    Object.entries(project.files).filter(([p]) => !p.endsWith('.gitkeep')).map(([p, c]) => `--- ${p}\n${c.length > 40_000 ? c.slice(0, 40_000) + '\n[truncated]' : c}`).join('\n').slice(0, 180_000) +
+    (problems.length ? '\nProblems:\n' + problems.slice(0, 30).map(p => `${p.path}:${p.line}:${p.col} ${p.message}`).join('\n') : '') + (extra ? '\n\n' + extra : '')
+
+  const agent = agentPanel()
+  function agentPanel() {
+    const runs = []
+    let attachments = []
+    const thread = () => { project.chats ||= []; if (!project.chats[0]) project.chats.unshift({ id: crypto.randomUUID(), title: 'New chat', messages: [] }); return project.chats[0] }
+    const log = el('div', { className: 'madee-log', ariaLive: 'polite' })
+    const pendingBox = el('div', { className: 'mpending' })
+    const runsList = el('ul', { className: 'madee-tasks', ariaLabel: 'Background tasks' })
+    const chips = el('div', { className: 'mchips' })
+    const prompt = el('textarea', { className: 'madee-prompt', rows: 4, placeholder: 'Ask, plan or build. @ to add files, / for commands. Ctrl+Enter to send.', ariaLabel: 'Ask the coding agent' })
+    const mode = el('select', { ariaLabel: 'Agent mode' }, ...[['coder', 'Agent'], ['team', 'Team: plan, code, review'], ['planner', 'Plan'], ['ask', 'Ask']].map(([v, t]) => el('option', { value: v, textContent: t })))
+    const models = ctx.state.site?.models?.choices || []
+    const modelPick = el('select', { ariaLabel: 'Model' }, el('option', { value: '', textContent: 'Default model' }), ...models.map(m => el('option', { value: m.id, textContent: m.label })))
+    const background = el('input', { type: 'checkbox', ariaLabel: 'Run in background' })
+    const mentionMenu = el('ul', { className: 'mmention', role: 'listbox', hidden: true })
+    const threadPick = el('select', { ariaLabel: 'Chat', onchange: e => { if (e.target.value === '+') project.chats.unshift({ id: crypto.randomUUID(), title: 'New chat', messages: [] }); else { const i = project.chats.findIndex(c => c.id === e.target.value); project.chats.unshift(...project.chats.splice(i, 1)) } save(); drawLog() } })
+    const drawThreads = () => threadPick.replaceChildren(...(project.chats || []).slice(0, 30).map(c => el('option', { value: c.id, textContent: c.title.slice(0, 40) })), el('option', { value: '+', textContent: '+ New chat' }))
+    const say1 = (role, text, extra = {}) => { const m = { role, text, at: Date.now(), ...extra }; thread().messages.push(m); if (thread().messages.length > 200) thread().messages.shift(); save(); drawMessage(m); return m }
+    const drawMessage = m => {
+      const node = m.role === 'me' ? el('div', { className: 'me' }, el('p', { textContent: m.text }), m.checkpoint != null ? el('button', { type: 'button', className: 'link-btn', textContent: 'Restore checkpoint', title: 'Put the files back as they were before this request', onclick: async () => { if (m.files && await ask({ title: 'Restore checkpoint?', text: 'The files go back to how they were before this request. You can undo with the terminal command undo.', ok: 'Restore' })) { checkpoint('Before restore'); project.files = structuredClone(m.files); changed() } } }) : '')
+        : m.role === 'fail' ? el('p', { className: 'fail', textContent: m.text })
+          : m.role === 'plan' ? el('details', {}, el('summary', { textContent: 'Plan' }), el('div', {}, ctx.markdown(m.text)))
+            : el('div', { className: 'agent' }, ctx.markdown(m.text))
+      log.append(node)
+      log.scrollTop = log.scrollHeight
+    }
+    const drawLog = () => { drawThreads(); log.replaceChildren(); for (const m of thread().messages) drawMessage(m) }
+    const drawChips = () => chips.replaceChildren(...attachments.map((a, i) => el('span', { className: 'chip' }, a.label, el('button', { type: 'button', ariaLabel: 'Remove ' + a.label, textContent: '×', onclick: () => { attachments.splice(i, 1); drawChips() } }))))
+    const attach = (text, label) => { attachments.push({ text, label }); drawChips() }
+    const mention = path => attach(`File ${path}:\n${project.files[path]}`, '@' + path)
+    const drawRuns = () => runsList.replaceChildren(...runs.slice(-12).reverse().map(r => el('li', { className: r.status === 'done' ? 'done' : r.status }, `${r.title} · ${r.status}`, r.status === 'working' ? el('button', { type: 'button', className: 'link-btn', textContent: ' Stop', onclick: () => r.abort.abort() }) : '')))
+    const drawPending = () => {
+      pendingBox.hidden = !pending.length
+      pendingBox.replaceChildren(el('div', { className: 'row' }, el('strong', { textContent: `${pending.length} change(s) to review` }), el('span', { className: 'grow' }),
+        el('button', { type: 'button', className: 'btn small primary', textContent: 'Accept all', onclick: () => accept([...pending]) }),
+        el('button', { type: 'button', className: 'btn small', textContent: 'Reject all', onclick: () => reject([...pending]) })),
+      ...pending.map(c => { const s = core.stat(core.diff(c.before, c.after)); return el('div', { className: 'mpend-row' },
+        el('button', { type: 'button', className: 'link-btn', textContent: `${c.remove ? 'Delete' : c.before ? 'Edit' : 'New'} ${c.path}`, onclick: () => diffView(c.path, c.before, c.after) }),
+        el('span', { className: 'mstat-add', textContent: '+' + s.added }), el('span', { className: 'mstat-del', textContent: '−' + s.removed }),
+        el('button', { type: 'button', className: 'btn small', textContent: 'Accept', ariaLabel: 'Accept ' + c.path, onclick: () => accept([c]) }),
+        el('button', { type: 'button', className: 'btn small', textContent: 'Reject', ariaLabel: 'Reject ' + c.path, onclick: () => reject([c]) })) }))
+    }
+    const ask1 = async (r, role, request, plan = '') => {
+      r.title = `${role === 'coder' ? 'Agent' : role[0].toUpperCase() + role.slice(1)}: ${request.slice(0, 40)}`
+      drawRuns()
+      return ai(`${AGENTS[role]}\n\n${context(r.extra)}\n\n${plan ? 'Plan to follow:\n' + plan + '\n\n' : ''}Request: ${request}`, r.abort.signal)
+    }
+    const remember = answer => { for (const m of answer.matchAll(/```memory\n([\s\S]*?)```/g)) { (project.memories ||= []).push(m[1].trim().slice(0, 300)); save() } }
+    const send = async () => {
+      let request = prompt.value.trim()
+      if (!request) return
+      const slash = request.split(/\s/)[0]
+      if (slash === '/clear') { project.chats.unshift({ id: crypto.randomUUID(), title: 'New chat', messages: [] }); prompt.value = ''; save(); return drawLog() }
+      if (slash === '/commit') { prompt.value = ''; view.sideView = 'scm'; view.sideOpen = true; drawSide(); drawGroups(); return }
+      let role = mode.value
+      if (slash === '/plan') { role = 'planner'; request = request.slice(5).trim() || 'Plan the next steps.' } else if (SLASH[slash]) request = SLASH[slash] + ' ' + request.slice(slash.length).trim()
+      prompt.value = ''
+      if (thread().title === 'New chat') thread().title = request.slice(0, 40)
+      const files = structuredClone(project.files)
+      checkpoint(request.slice(0, 60))
+      say1('me', request, { checkpoint: checkpoints.length - 1, files })
+      const r = { title: request.slice(0, 40), status: 'working', abort: new AbortController(), extra: attachments.map(a => a.text).join('\n\n') }
+      attachments = []; drawChips()
+      runs.push(r); drawRuns()
+      const job = (async () => {
+        try {
+          if (role === 'ask' || role === 'planner') { const t = await ask1(r, role, request); say1(role === 'planner' ? 'plan' : 'agent', t) } else {
+            const plan = role === 'team' ? await ask1(r, 'planner', request) : ''
+            if (plan) say1('plan', plan)
+            const answer = await ask1(r, 'coder', request, plan)
+            remember(answer)
+            let changes = core.edits(answer)
+            const prose = answer.replace(/```[\s\S]*?```/g, '').trim().slice(0, 1200)
+            say1('agent', (prose || 'Done.') + (changes.length ? `\n\n**Proposed:** ${changes.map(c => c.path).join(', ')}` : ''))
+            if (changes.length) propose(changes, r)
+            if (role === 'team' && changes.length) {
+              const review = await ask1(r, 'reviewer', request + '\n\n(The proposed changes are shown as the current files.)')
+              changes = core.edits(review)
+              if (changes.length) propose(changes, r)
+              say1('agent', 'Review: ' + (review.replace(/```[\s\S]*?```/g, '').trim().slice(0, 600) || 'fixed'))
+            }
+          }
+          r.status = 'done'
+        } catch (e) {
+          r.status = e.name === 'AbortError' ? 'stopped' : 'failed'
+          say1('fail', aiError(e))
+        }
+        drawRuns()
+      })()
+      if (!background.checked) await job
+    }
+    prompt.onkeydown = e => {
+      if (!mentionMenu.hidden && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
+        e.preventDefault()
+        const items = [...mentionMenu.children]
+        let i = items.findIndex(x => x.ariaSelected === 'true')
+        if (e.key === 'Escape') { mentionMenu.hidden = true; return }
+        if (e.key === 'Enter' || e.key === 'Tab') return items[Math.max(0, i)]?.click()
+        i = (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+        items.forEach((x, j) => (x.ariaSelected = String(j === i)))
+        return
+      }
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || !e.shiftKey && opts.mode === 'simple')) { e.preventDefault(); send() }
+    }
+    prompt.oninput = () => {
+      const m = /(^|\s)([@/])([\w./-]*)$/.exec(prompt.value.slice(0, prompt.selectionStart))
+      if (!m) { mentionMenu.hidden = true; return }
+      const q = m[3].toLowerCase()
+      const opts1 = m[2] === '/' ? Object.keys(SLASH).filter(s => s.startsWith('/' + q)).map(s => [s, () => { prompt.value = prompt.value.slice(0, prompt.selectionStart - m[3].length - 1) + s + ' '; mentionMenu.hidden = true; prompt.focus() }])
+        : [...Object.keys(project.files).filter(p => p.toLowerCase().includes(q) && !p.endsWith('.gitkeep')).slice(0, 8).map(p => [p, () => mention(p)]),
+          ...[['selection', () => { const s = ed().selection(); if (s.text) attach(`Selected in ${ed().path} (line ${s.line}):\n${s.text}`, '@selection') }], ['problems', () => attach('Problems:\n' + problems.map(p => `${p.path}:${p.line} ${p.message}`).join('\n'), '@problems')],
+            ['terminal', () => attach('Terminal output:\n' + term.sessions.map(s => s.out.textContent.slice(-3000)).join('\n'), '@terminal')], ['console', () => attach('Console:\n' + output.node.textContent.slice(-3000), '@console')]].filter(([k]) => k.startsWith(q))]
+      if (!opts1.length) { mentionMenu.hidden = true; return }
+      mentionMenu.replaceChildren(...opts1.map(([label, pick], i) => el('li', { role: 'option', ariaSelected: String(i === 0), textContent: (m[2] === '@' ? '@' : '') + label, onmousedown: e => e.preventDefault(), onclick: () => {
+        if (m[2] === '@') prompt.value = prompt.value.slice(0, prompt.selectionStart - m[3].length - 1) + prompt.value.slice(prompt.selectionStart)
+        mentionMenu.hidden = true; pick(); prompt.focus()
+      } })))
+      mentionMenu.hidden = false
+    }
+    chat.append(el('div', { className: 'mchat-head' }, threadPick, el('button', { type: 'button', className: 'icon-x', ariaLabel: 'Close AI panel', textContent: '×', onclick: () => { view.chatOpen = false; drawGroups() } })),
+      log, runsList, pendingBox,
+      el('div', { className: 'madee-ask' }, chips, mentionMenu, prompt,
+        el('div', { className: 'row' }, mode, modelPick, el('label', { className: 'mbg', title: 'Keep working while the agent runs; several can run at once' }, background, ' Background'), el('span', { className: 'grow' }),
+          el('button', { type: 'button', className: 'btn small', textContent: '@', title: 'Add context', ariaLabel: 'Add context', onclick: () => { prompt.value += (prompt.value && !/\s$/.test(prompt.value) ? ' ' : '') + '@'; prompt.focus(); prompt.oninput() } }),
+          el('button', { type: 'button', className: 'btn primary', textContent: 'Send', onclick: send }))))
+    drawLog(); drawPending()
+    return { prompt, attach, mention, drawPending, send, model: () => modelPick.value, setMode: v => { mode.value = v }, runs }
+  }
+
+  // Inline edit (Ctrl+K): rewrite the selection in place, shown as a diff first.
+  const inlineEdit = async () => {
+    const e = ed()
+    const sel = e.selection()
+    if (!e.path) return say('Open a file first.')
+    const how = await ask({ title: sel.text ? 'Edit selection' : 'Insert code', input: 'Instruction', value: '', ok: 'Generate' })
+    if (!how) return
+    try {
+      const answer = await ai(`${AGENTS.inline}\n\nFile ${e.path}:\n${project.files[e.path]}\n\nSelected (line ${sel.line}):\n${sel.text || '(nothing: insert at the cursor)'}\n\nInstruction: ${how}`)
+      const code = /```(?:replace|\w+)?\n([\s\S]*?)```/.exec(answer)?.[1] ?? answer
+      const next = project.files[e.path].slice(0, sel.from) + code + project.files[e.path].slice(sel.to)
+      propose([{ path: e.path, content: next }])
+      if (!opts.autoAccept) diffView('Inline edit: ' + e.path, project.files[e.path], next)
+    } catch (x) { say(aiError(x)) }
+  }
+
+  // ---------- menus, palette, keys ----------
+  const toggle = k => { view[k] = !view[k]; drawGroups(); if (k === 'panelOpen' && view[k]) drawPanel() }
+  const newProjectDialog = async () => {
+    const name = await ask({ title: 'New project', input: 'Name', value: 'New app', ok: 'Next' })
+    if (!name) return
+    const d = el('dialog', { className: 'mpalette', ariaLabel: 'Choose a template' }, el('h3', { textContent: 'Start from' }),
+      el('ul', { className: 'mpalette-list', role: 'menu' }, ...Object.entries(core.TEMPLATES).map(([k, t]) => el('li', { role: 'menuitem', tabIndex: 0, textContent: t.label, onclick: async () => {
+        d.close(); const p = core.newProject(name, k); await core.projects.put(p); all = await core.projects.all(); switchTo(p)
+      }, onkeydown: e => e.key === 'Enter' && e.currentTarget.click() }))))
+    d.onclose = () => d.remove()
+    document.body.append(d); d.showModal()
+  }
+  const switchTo = p => {
+    project = upgrade(p)
+    view.tabs = [[], []]; view.active = [null, null]; pending.length = 0; checkpoints.length = 0
+    const first = Object.keys(project.files).find(f => /\.(html|js)$/.test(f)) || Object.keys(project.files)[0]
+    drawProjects(); drawSide(); drawGroups(); agent.drawPending()
+    if (first) openFile(first, 0)
+    preview()
   }
   const exportZip = () => {
     const a = el('a', { href: URL.createObjectURL(zip(project.files)), download: project.name.replace(/\W+/g, '-') + '.zip' })
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
-  const upload = el('input', { type: 'file', multiple: true, hidden: true, onchange: async () => {
-    for (const f of upload.files) if (f.size < 2_000_000) project.files[f.name] = await f.text()
-    await save(); drawTree(); preview()
-  } })
-  const rules = async () => {
-    const text = await ask({ title: 'Project rules', text: 'Instructions every agent follows in this project, like a system prompt: style, framework, do and do not.', input: 'Rules', value: project.rules || RULES, ok: 'Save rules' })
-    if (text != null) { project.rules = text; save() }
+  const cmd = name => () => { ed().run(name) }
+  const MENUS = {
+    File: [['New file', 'Ctrl+Alt+N', () => newFile()], ['New folder', '', () => newFolder()], ['New project…', '', newProjectDialog], '-', ['Open file…', 'Ctrl+P', () => quickOpen()], ['Import files…', '', () => upload.click()], ['Import folder…', '', () => uploadDir.click()],
+      ['Import from GitHub…', '', () => showSide('scm')], '-', ['Save', 'Ctrl+S', () => { save(); say('Saved on this device.') }], ['Save all and commit…', '', () => showSide('scm')], ['Export as ZIP', '', exportZip], '-',
+      ['Rename project…', '', async () => { const n = await ask({ title: 'Rename project', input: 'Name', value: project.name, ok: 'Rename' }); if (n) { project.name = n; save(); all = await core.projects.all(); drawProjects() } }],
+      ['Delete project…', '', async () => { if (!(await ask({ title: `Delete ${project.name}?`, text: 'Its files are removed from this device.', ok: 'Delete', danger: true }))) return; await core.projects.remove(project.id); root.replaceChildren(); codePage(root, ctx) }],
+      ['Close tab', 'Ctrl+W', () => view.active[focused] && closeTab(view.active[focused], focused)], ['Settings', 'Ctrl+,', () => showSide('settings')]],
+    Edit: [['Undo', 'Ctrl+Z', cmd('undo')], ['Redo', 'Ctrl+Shift+Z', cmd('redo')], '-', ['Cut', 'Ctrl+X', () => document.execCommand('cut')], ['Copy', 'Ctrl+C', () => document.execCommand('copy')], ['Paste', 'Ctrl+V', async () => ed().insert(await navigator.clipboard.readText().catch(() => ''))], '-',
+      ['Find', 'Ctrl+F', cmd('find')], ['Replace', 'Ctrl+H', cmd('replace')], ['Find in files', 'Ctrl+Shift+F', () => showSide('search')], '-', ['Toggle line comment', 'Ctrl+/', cmd('toggleComment')], ['Format document', 'Shift+Alt+F', cmd('format')],
+      ['Inline AI edit', 'Ctrl+K', inlineEdit], ['Undo last agent change', '', () => SHELL.undo([], say)]],
+    Selection: [['Select all', 'Ctrl+A', cmd('selectAll')], ['Expand to line', 'Ctrl+L', cmd('selectLine')], ['Add next occurrence', 'Ctrl+D', cmd('selectNextOccurrence')], ['Select all occurrences', 'Ctrl+Shift+L', cmd('selectAllMatches')],
+      ['Add cursor above', 'Ctrl+Alt+Up', cmd('addCursorAbove')], ['Add cursor below', 'Ctrl+Alt+Down', cmd('addCursorBelow')], '-', ['Copy line down', 'Shift+Alt+Down', cmd('copyLineDown')], ['Move line up', 'Alt+Up', cmd('moveLineUp')], ['Move line down', 'Alt+Down', cmd('moveLineDown')], ['Delete line', 'Ctrl+Shift+K', cmd('deleteLine')]],
+    View: [['Command palette…', 'Ctrl+Shift+P', () => palette()], '-', ['Explorer', 'Ctrl+Shift+E', () => showSide('explorer')], ['Search', 'Ctrl+Shift+F', () => showSide('search')], ['Source control', 'Ctrl+Shift+G', () => showSide('scm')], ['Agents', '', () => showSide('agents')], '-',
+      ['Toggle side bar', 'Ctrl+B', () => toggle('sideOpen')], ['Toggle panel', 'Ctrl+J', () => toggle('panelOpen')], ['Toggle AI panel', 'Ctrl+Alt+B', () => toggle('chatOpen')], ['Split editor', 'Ctrl+\\', () => { view.split = true; if (view.active[focused]) openFile(view.active[focused], 1) }], ['Toggle preview', '', () => { view.split = !view.split || view.second !== 'preview'; view.second = 'preview'; drawGroups(); preview() }], '-',
+      ['Word wrap', 'Alt+Z', () => { opts.wrap = !opts.wrap; saveSettings(opts); editors.forEach(e => e.settings(opts)) }], ['Zoom in', 'Ctrl+=', () => { opts.fontSize = Math.min(28, opts.fontSize + 1); saveSettings(opts); editors.forEach(e => e.settings(opts)) }], ['Zoom out', 'Ctrl+-', () => { opts.fontSize = Math.max(10, opts.fontSize - 1); saveSettings(opts); editors.forEach(e => e.settings(opts)) }],
+      ['Fold all', '', cmd('foldAll')], ['Unfold all', '', cmd('unfoldAll')], '-', ['Simple mode', '', () => setMode('simple')], ['Pro mode', '', () => setMode('pro')]],
+    Go: [['Go to file…', 'Ctrl+P', () => quickOpen()], ['Go to line…', 'Ctrl+G', cmd('gotoLine')], ['Go to bracket', 'Ctrl+Shift+\\', cmd('matchingBracket')], ['Next problem', 'F8', () => { const p = problems[0]; if (p) openFile(p.path, 0, p.line) }]],
+    Run: [['Run preview', 'F5', () => { view.split = true; view.second = 'preview'; drawGroups(); preview() }], ['Run active file', 'Ctrl+F5', () => view.active[focused] && runFile(view.active[focused], t => term.write(t, 'err'))], ['Open preview in new tab', '', popOut], ['Inspect element', '', () => previewBar.children[2].click()]],
+    Terminal: [['New terminal', 'Ctrl+Shift+`', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel(); term.add({ label: 'MADEE shell' }) }],
+      ...profiles().filter(p => p.device).map(p => [`${p.label} on ${p.device.name}`, '', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel(); term.add(p) }]),
+      ['Connect my computer…', '', () => ctx.go('#/devices')], ['Run task: npm start', '', () => term.run('npm start')], ['Clear terminal', '', () => term.run('clear')]],
+    AI: [['New chat', '', () => { agent.prompt.value = '/clear'; agent.send() }], ['Inline edit', 'Ctrl+K', inlineEdit], ['Focus chat', 'Ctrl+L', () => { view.chatOpen = true; drawGroups(); agent.prompt.focus() }],
+      ['Explain selection', '', () => { const s = ed().selection(); agent.attach(`Selected in ${ed().path}:\n${s.text}`, '@selection'); agent.setMode('ask'); agent.prompt.value = 'Explain this code.'; agent.send() }],
+      ['Fix problems', '', () => { agent.prompt.value = '/fix'; agent.send() }], ['Review project', '', () => { agent.prompt.value = '/review'; agent.send() }], ['Generate tests', '', () => { agent.prompt.value = '/test'; agent.send() }], ['Rules and memories', '', () => showSide('settings')]],
+    Help: [['Keyboard shortcuts', '', () => showSide('settings')], ['Shell commands', '', () => { view.panelOpen = true; drawGroups(); term.run('help') }], ['About MADEE', '', () => say('MADEE: code with agents. Projects stay on this device; code runs only in a sandbox.')]]
   }
+  const KEYS = {
+    'Ctrl+P': ['Go to file', () => quickOpen()], 'Ctrl+Shift+P': ['Command palette', () => palette()], 'Ctrl+K': ['Inline AI edit', inlineEdit], 'Ctrl+L': ['Focus AI chat', () => { view.chatOpen = true; drawGroups(); agent.prompt.focus() }],
+    'Ctrl+S': ['Save', () => { save(); say('Saved on this device.') }], 'Ctrl+B': ['Toggle side bar', () => toggle('sideOpen')], 'Ctrl+J': ['Toggle panel', () => toggle('panelOpen')], 'Ctrl+`': ['Terminal', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel() }],
+    'Ctrl+Shift+F': ['Find in files', () => showSide('search')], 'Ctrl+Shift+E': ['Explorer', () => showSide('explorer')], 'Ctrl+Shift+G': ['Source control', () => showSide('scm')], 'Ctrl+,': ['Settings', () => showSide('settings')],
+    'Ctrl+\\': ['Split editor', () => { view.split = true; if (view.active[focused]) openFile(view.active[focused], 1) }], 'Ctrl+W': ['Close tab', () => view.active[focused] && closeTab(view.active[focused], focused)], 'F5': ['Run preview', () => { view.split = true; view.second = 'preview'; drawGroups(); preview() }],
+    'Alt+Shift+F': ['Format document', cmd('format')], 'Alt+Z': ['Word wrap', () => MENUS.View.find(m => m[0] === 'Word wrap')[2]()], 'Ctrl+Alt+N': ['New file', () => newFile()]
+  }
+  const keyName = e => [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join('+')
+  const onKey = e => {
+    if (!root.isConnected) return document.removeEventListener('keydown', onKey, true)
+    if (document.querySelector('dialog[open]')) return
+    const hit = KEYS[keyName(e)]
+    if (!hit) return
+    e.preventDefault(); e.stopImmediatePropagation()
+    hit[1]()
+  }
+  document.addEventListener('keydown', onKey, true)
+  const drawMenus = () => menubar.replaceChildren(...Object.entries(MENUS).map(([name, items]) => el('button', { type: 'button', className: 'mmenu', textContent: name, ariaHaspopup: 'menu', onclick: e => openMenu(e.currentTarget, items.map(i => i === '-' ? '-' : { text: i[0] + (i[1] ? '   ' + i[1] : ''), hint: i[1], run: i[2] })) })),
+    el('span', { className: 'grow' }), projectPick,
+    el('div', { className: 'mmode', role: 'group', ariaLabel: 'Mode' }, ...[['simple', 'Simple'], ['pro', 'Pro']].map(([v, t]) => el('button', { type: 'button', className: 'btn small', textContent: t, ariaPressed: String(opts.mode === v), onclick: () => setMode(v) }))))
+  const setMode = m => { opts.mode = m; saveSettings(opts); drawMenus(); drawGroups(); if (m === 'simple') { view.split = true; view.second = 'preview'; preview() } }
+  const pickList = (title, items) => {
+    const input = el('input', { type: 'search', placeholder: title, ariaLabel: title })
+    const ul = el('ul', { className: 'mpalette-list', role: 'listbox' })
+    const d = el('dialog', { className: 'mpalette' }, input, ul)
+    let shown = []
+    let at = 0
+    const fuzzy = (q, s) => { let i = 0; for (const ch of s.toLowerCase()) if (ch === q[i]) i++; return i === q.length }
+    const draw = () => {
+      const q = input.value.toLowerCase().replace(/^>/, '')
+      shown = items.filter(i => fuzzy(q, i.label)).slice(0, 60)
+      at = Math.min(at, Math.max(0, shown.length - 1))
+      ul.replaceChildren(...shown.map((i, n) => el('li', { role: 'option', ariaSelected: String(n === at), onclick: () => { d.close(); i.run() } }, el('span', { textContent: i.label }), el('kbd', { textContent: i.hint || '' }))))
+    }
+    input.oninput = () => { at = 0; draw() }
+    input.onkeydown = e => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(1, shown.length); draw() }
+      if (e.key === 'Enter' && shown[at]) { e.preventDefault(); d.close(); shown[at].run() }
+    }
+    d.onclose = () => d.remove()
+    document.body.append(d); d.showModal(); draw(); input.focus()
+  }
+  const quickOpen = () => pickList('Go to file', Object.keys(project.files).filter(p => !p.endsWith('.gitkeep')).map(p => ({ label: p, run: () => openFile(p) })))
+  const palette = () => pickList('Type a command', Object.entries(MENUS).flatMap(([m, items]) => items.filter(i => i !== '-').map(i => ({ label: `${m}: ${i[0]}`, hint: i[1], run: i[2] }))))
 
-  const bar = el('div', { className: 'madee-bar' }, projectPick,
-    el('button', { type: 'button', className: 'btn small', textContent: 'Rules', onclick: rules }),
-    el('button', { type: 'button', className: 'btn small', textContent: 'Import files', onclick: () => upload.click() }), upload,
-    el('button', { type: 'button', className: 'btn small', textContent: 'Undo', onclick: () => COMMANDS.undo() }),
-    el('button', { type: 'button', className: 'btn small', textContent: 'Export ZIP', onclick: exportZip }),
-    el('button', { type: 'button', className: 'btn small danger', textContent: 'Delete project', onclick: async () => {
-      if (!(await ask({ title: `Delete ${project.name}?`, text: 'Its files are removed from this device.', ok: 'Delete', danger: true }))) return
-      await projects.remove(project.id)
-      root.replaceChildren()
-      codePage(root, ctx)
-    } }))
-  root.append(el('div', { className: 'madee' }, bar,
-    el('div', { className: 'madee-main' },
-      tree,
-      el('section', { className: 'madee-code' }, title, editor),
-      el('section', { className: 'madee-side' },
-        el('div', { className: 'madee-preview' }, frame),
-        el('div', { className: 'madee-terminal' }, term, termIn))),
-    el('section', { className: 'madee-agent', ariaLabel: 'Coding agent' }, tasks, log,
-      el('div', { className: 'madee-ask' }, prompt, el('div', { className: 'row' }, mode, el('button', { type: 'button', className: 'btn primary', textContent: 'Run agent', onclick: run }))))))
-  drawProjects(); drawTree(); drawEditor(); preview()
-  write('MADEE terminal. Type help.', 'dim')
-  const q = new URLSearchParams(query).get('q')
-  if (q) { prompt.value = q; run() }
+  const projectPick = el('select', { ariaLabel: 'Project', onchange: async e => {
+    if (e.target.value === '+') return newProjectDialog().then(drawProjects)
+    switchTo(all.find(p => p.id === e.target.value) || project)
+  } })
+  const drawProjects = () => projectPick.replaceChildren(...all.map(p => el('option', { value: p.id, textContent: p.name, selected: p.id === project.id })), el('option', { value: '+', textContent: '+ New project…' }))
+
+  const drawAgents = () => el('div', { className: 'magents' },
+    el('p', { className: 'muted', textContent: 'Agents that are working or finished. Tick Background in the AI panel to run several at once.' }),
+    el('ul', {}, ...agent.runs.slice().reverse().map(r => el('li', {}, `${r.title} · ${r.status}`, r.status === 'working' ? el('button', { type: 'button', className: 'btn small', textContent: 'Stop', onclick: () => r.abort.abort() }) : ''))),
+    el('h4', { textContent: 'Checkpoints' }),
+    el('ol', {}, ...checkpoints.slice().reverse().map(c => el('li', {}, c.label + ' ', el('button', { type: 'button', className: 'btn small', textContent: 'Restore', onclick: () => { project.files = structuredClone(c.files); changed() } })))))
+
+  // Simple mode: a big prompt and the preview, for people who do not want to see code.
+  const simpleBar = el('div', { className: 'msimple' },
+    el('p', { textContent: 'Describe what you want. MADEE builds it, and you see it on the right. Say what to change in plain words.' }),
+    el('div', { className: 'row' }, ...['A landing page for my bakery', 'A 3D spinning globe website', 'A to-do list app', 'A snake game'].map(t => el('button', { type: 'button', className: 'btn small', textContent: t, onclick: () => { agent.prompt.value = t; agent.send() } }))),
+    el('button', { type: 'button', className: 'btn small', textContent: 'Show the code (Pro mode)', onclick: () => setMode('pro') }))
+
+  shell.append(menubar, el('div', { className: 'mbody' }, activity, side, el('div', { className: 'meditors' }, groups[0], groups[1]), chat), panel, statusbar, simpleBar, upload, uploadDir)
+  status.branch.onclick = () => showSide('scm')
+  status.problems.onclick = () => { view.panelOpen = true; view.panelTab = 'problems'; drawGroups(); drawPanel() }
+  term.add({ label: 'MADEE shell' })
+  drawMenus(); drawProjects(); drawActivity(); drawSide(); drawPanel(); drawGroups()
+  const first = Object.keys(project.files).find(f => f === 'index.html') || Object.keys(project.files)[0]
+  if (first) openFile(first, 0)
+  preview()
+  lint()
+  const params = new URLSearchParams(query)
+  if (params.get('q')) { agent.prompt.value = params.get('q'); agent.send() }
 }
+
+/** Projects saved before source control existed get a branch and a first commit. */
+function upgrade(p) {
+  p.commits ||= []
+  p.branches ||= { main: null }
+  p.branch ||= 'main'
+  p.chats ||= []
+  p.memories ||= []
+  if (!p.commits.length) core.commit(p, 'Initial commit')
+  return p
+}
+const langName = p => ({ js: 'JavaScript', mjs: 'JavaScript', ts: 'TypeScript', tsx: 'TSX', jsx: 'JSX', html: 'HTML', css: 'CSS', json: 'JSON', md: 'Markdown', py: 'Python', svg: 'SVG' })[p.split('.').pop()] || 'Plain text'

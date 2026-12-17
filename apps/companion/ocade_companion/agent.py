@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import platform
+import subprocess
 import time
 
 from . import memory, receipt, tools
@@ -23,12 +24,31 @@ def _plan(token: str, task_id: str, contents: list) -> dict | None:
             time.sleep(10 * (attempt + 1))
 
 
+def terminal_shell(task: dict) -> str:
+    """A command typed in MADEE's terminal arrives as a task whose scope is ["terminal:SHELL"]: it runs as-is in
+    that shell, with no model in between, and its output is the result."""
+    from .command import SHELLS
+
+    scope = task.get("scope") or []
+    name = scope[0][9:] if len(scope) == 1 and str(scope[0]).startswith("terminal:") else ""
+    return name if name in SHELLS or name == "default" else ""
+
+
 def run_task(token: str, task: dict, log=print, run=None) -> tuple[str, str]:
     """Returns (status, result) after reporting the outcome to ocade.in.
 
     `run` is the phone tool runner when this Companion drives a phone; the computer's tools otherwise.
     A task sent with team on is split between several agents (see team.py).
     """
+    shell = terminal_shell(task)
+    if shell and run is None:
+        from .command import run_command
+
+        try:
+            out = run_command(task["goal"], timeout=600, shell=shell)
+            return _finish(token, task, "done", out)
+        except (OSError, subprocess.SubprocessError) as error:
+            return _finish(token, task, "failed", f"{shell}: {error}")
     if task.get("team") and run is None:
         from .team import run_team
 

@@ -3,14 +3,19 @@
 const SUPABASE = 'https://sazhgaisyhkdbrooycdv.supabase.co'
 const ISOLATED = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' }
 const APP_CSP =
-  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://sazhgaisyhkdbrooycdv.supabase.co wss://sazhgaisyhkdbrooycdv.supabase.co; manifest-src 'self'; frame-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+  "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://sazhgaisyhkdbrooycdv.supabase.co wss://sazhgaisyhkdbrooycdv.supabase.co https://api.github.com; manifest-src 'self'; frame-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
 // The canvas frame (app/canvas.js): loaded sandboxed without allow-same-origin, it renders the page the app
 // posts to it. Its own policy allows inline code but no network, so a page cannot send anything anywhere.
+// MADEE sends libraries (three.js) as text with an import map, since this frame cannot fetch anything.
 const CANVAS_HTML = `<!doctype html><meta charset="utf-8"><script>addEventListener('message', e => {
   if (e.source !== parent || typeof e.data?.html !== 'string') return
-  document.open(); document.write(e.data.html); document.close()
+  const libs = e.data.libs || {}, url = {}, imports = {}
+  for (const k in libs) url[k] = URL.createObjectURL(new Blob([libs[k]], { type: 'text/javascript' }))
+  for (const [spec, k] of Object.entries(e.data.imports || {})) if (url[k]) imports[spec] = url[k]
+  const map = Object.keys(imports).length ? '<script type="importmap">' + JSON.stringify({ imports }) + '<' + '/script>' : ''
+  document.open(); document.write(map + e.data.html); document.close()
 }, { once: true })</script>`
-const CANVAS_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-modals"
+const CANVAS_CSP = "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-modals"
 // The docs link /docs/llms.txt (the llms.txt convention): a short map of the site for coding agents.
 const LLMS_TXT = `# OCADE
 
@@ -240,6 +245,9 @@ function serveApp(request, env, path, url) {
     '/app.js': ['text/javascript; charset=utf-8', () => appJs],
     '/app-engine.js': ['text/javascript; charset=utf-8', () => engineJs],
     '/app-pdf.js': ['text/javascript; charset=utf-8', () => pdfJs],
+    '/app-code.js': ['text/javascript; charset=utf-8', () => codeJs],
+    '/app-lib/three.js': ['text/javascript; charset=utf-8', () => libJs.three],
+    '/app-lib/three-addons.js': ['text/javascript; charset=utf-8', () => libJs['three/addons']],
     '/app.css': ['text/css; charset=utf-8', () => appCss],
     '/ocade-skin.css': ['text/css; charset=utf-8', () => skinCss]
   }[path]
@@ -307,7 +315,7 @@ async function routeSite(request, env, url, ctx) {
   if (path === '/canvas')
     return new Response(request.method === 'HEAD' ? null : CANVAS_HTML, { headers: { 'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED } })
-  if (['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
+  if (['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-code.js', '/app-lib/three.js', '/app-lib/three-addons.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
   if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
   if (path === '/manifest.webmanifest')
     return new Response(webManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=300' } })

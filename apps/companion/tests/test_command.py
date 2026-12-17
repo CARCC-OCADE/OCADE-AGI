@@ -49,3 +49,17 @@ def test_open_windows_lists_titles_from_wmctrl(monkeypatch):
         stdout = "0x1  0 host Mozilla Firefox\n0x2  0 host Blender\n0x3  0 host Blender\n0x4  0 host Desktop\n"
 
     assert screen.open_windows(run=lambda *a, **k: Done()) == ["Mozilla Firefox", "Blender"]
+
+
+def test_a_terminal_task_runs_the_command_directly_and_reports_its_output(tmp_path, monkeypatch):
+    from ocade_companion import agent
+
+    tools.use_workspace(str(tmp_path))
+    reports = []
+    monkeypatch.setattr(agent, "call", lambda route, body, token: reports.append((route, body)) or {})
+    task = {"id": "t1", "goal": "echo from-the-web", "scope": ["terminal:sh"]}
+    status, out = agent.run_task("tok", task)
+    assert status == "done" and "from-the-web" in out and out.startswith("exit 0")
+    assert reports == [("report", {"task_id": "t1", "status": "done", "result": out})]
+    assert agent.terminal_shell({"scope": ["terminal:evil"]}) == ""
+    assert agent.terminal_shell({"scope": ["Excel"]}) == ""

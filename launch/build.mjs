@@ -1,3 +1,4 @@
+import { ADDONS } from './app/madee-core.js'
 import sharp from 'sharp'
 import { html } from './story/page.mjs'
 import { appHtml } from './app/page.mjs'
@@ -24,9 +25,17 @@ const appBundle = await build({
 const engineBundle = await build({ entryPoints: ['app/engine.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
 // PDF tools (pdf-lib) load only when the Business studio opens.
 const pdfBundle = await build({ entryPoints: ['app/pdf-tools.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
+// MADEE's editor (CodeMirror) loads only when MADEE opens; three.js only when a MADEE project imports it. The
+// preview sandbox has no network, so these libraries are handed to it as text and mapped with an import map.
+const codeBundle = await build({ entryPoints: ['app/code-editor.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
+const lib = contents => build({ stdin: { contents, resolveDir: '.', loader: 'js' }, bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022', external: ['three'] })
+const libs = {
+  three: (await build({ stdin: { contents: "export * from 'three'", resolveDir: '.', loader: 'js' }, bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })).outputFiles[0].text,
+  'three/addons': (await lib(ADDONS.map(m => `export * from './node_modules/three/examples/jsm/${m}.js'`).join('\n'))).outputFiles[0].text
+}
 const appCssText = (await transform(readFileSync('app/app.css', 'utf8'), { loader: 'css', minify: true })).code
 // Versioned app URLs (/app.js?v=…) can be cached for a year: a new release changes the version.
-const appVersion = createHash('sha256').update(appBundle.outputFiles[0].text).update(appCssText).update(engineBundle.outputFiles[0].text).update(pdfBundle.outputFiles[0].text).digest('hex').slice(0, 12)
+const appVersion = createHash('sha256').update(appBundle.outputFiles[0].text).update(appCssText).update(engineBundle.outputFiles[0].text).update(pdfBundle.outputFiles[0].text).update(codeBundle.outputFiles[0].text).digest('hex').slice(0, 12)
 const dlWorker = await build({ entryPoints: ['app/dl-worker.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022' })
 const release = process.env.RELEASE_SHA || 'development'
 const swJs =
@@ -128,6 +137,10 @@ writeFileSync(
     JSON.stringify(engineBundle.outputFiles[0].text) +
     ',pdfJs=' +
     JSON.stringify(pdfBundle.outputFiles[0].text) +
+    ',codeJs=' +
+    JSON.stringify(codeBundle.outputFiles[0].text) +
+    ',libJs=' +
+    JSON.stringify(libs) +
     ',appVersion=' +
     JSON.stringify(appVersion) +
     ',skinCss=' +
