@@ -711,3 +711,158 @@ test('Business: the audit desk flags duplicates and a wrong total; PDF tools mer
   await page.getByRole('button', { name: 'Sign the last page' }).click()
   expect((await signed).suggestedFilename()).toBe('a-signed.pdf')
 })
+
+test('Sheets: inserting and deleting rows and columns moves sparklines, rules, lists, charts, filters and merges', async () => {
+  const B = await import('./office-book.js')
+  const book = { sheets: [B.newSheet('S')] }
+  const s = book.sheets[0]
+  Object.assign(s, {
+    sparks: [{ cell: 'F2', range: 'A2:E2', type: 'line' }, { cell: 'F5', range: 'A5:E5', type: 'column' }],
+    cond: [{ range: 'B2:B9', op: '>', a: '1' }, { range: 'A5:E5', op: '<', a: '0' }],
+    valid: [{ range: 'C3:C9', list: ['a', 'b'] }],
+    charts: [{ id: 'c', type: 'bar', range: 'A1:B9', at: { r: 10, c: 1 } }],
+    filter: { r: 3, c1: 0, c2: 4, hide: { 2: ['x'] } },
+    merges: [{ r1: 6, r2: 7, c1: 0, c2: 1 }]
+  })
+  B.shiftAxis(book, s, 'row', 1, 2) // two rows above row 2
+  expect(s.sparks).toEqual([{ cell: 'F4', range: 'A4:E4', type: 'line' }, { cell: 'F7', range: 'A7:E7', type: 'column' }])
+  expect(s.cond.map(c => c.range)).toEqual(['B4:B11', 'A7:E7'])
+  expect(s.valid[0].range).toBe('C5:C11')
+  expect(s.charts[0]).toMatchObject({ range: 'A1:B11', at: { r: 12, c: 1 } })
+  expect(s.filter.r).toBe(5)
+  expect(s.merges[0]).toEqual({ r1: 8, r2: 9, c1: 0, c2: 1 })
+  // Deleting row 7 removes its sparkline and the rule that lived only there; the other ranges shrink.
+  B.shiftAxis(book, s, 'row', 6, -1)
+  expect(s.sparks).toEqual([{ cell: 'F4', range: 'A4:E4', type: 'line' }])
+  expect(s.cond.map(c => c.range)).toEqual(['B4:B10'])
+  // Columns: a column inserted at B stretches the data ranges and moves the cells, filter hides follow their column.
+  B.shiftAxis(book, s, 'col', 1, 1)
+  expect(s.sparks).toEqual([{ cell: 'G4', range: 'A4:F4', type: 'line' }])
+  expect(s.filter).toMatchObject({ c1: 0, c2: 5, hide: { 3: ['x'] } })
+  expect(s.charts[0].at).toEqual({ r: 11, c: 2 })
+  // Deleting the sparkline's whole data range deletes the sparkline.
+  B.shiftAxis(book, s, 'col', 0, -6)
+  expect(s.sparks).toEqual([])
+  expect(s.filter).toBe(null)
+})
+
+test('Docs: a long paragraph splits between lines, a tall table between rows with its header repeated, a tall picture shrinks to the page', async ({ page }) => {
+  const errs = errors(page)
+  await mockBackend(page)
+  await openOffice(page)
+  await page.locator('.office-template.k-doc').first().click()
+  const body = page.getByRole('textbox', { name: 'Document' })
+  await expect(body).toBeVisible()
+  await page.evaluate(() => {
+    const b = document.querySelector('.doc-body')
+    const long = Array.from({ length: 260 }, (_, i) => `Sentence ${i + 1} of one very long paragraph.`).join(' ')
+    const rows = Array.from({ length: 90 }, (_, i) => `<tr><td>Row ${i + 1}</td><td>${i * 3}</td></tr>`).join('')
+    const c = Object.assign(document.createElement('canvas'), { width: 40, height: 4000 })
+    c.getContext('2d').fillRect(0, 0, 40, 4000)
+    b.innerHTML = `<p>${long}</p><table><thead><tr><th>Name</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table><p><img alt="tall" src="${c.toDataURL()}"></p>`
+    b.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await expect.poll(() => page.locator('.doc-body p .pg-gap').count()).toBeGreaterThan(0)
+  const r = await page.evaluate(() => {
+    const sheets = [...document.querySelectorAll('.doc-sheet')].map(s => s.getBoundingClientRect())
+    const inside = rect => sheets.some(s => rect.top >= s.top - 1 && rect.bottom <= s.bottom + 1)
+    const range = document.createRange()
+    const lines = [...document.querySelector('.doc-body p').childNodes].filter(n => n.nodeType === 3).flatMap(n => { range.selectNodeContents(n); return [...range.getClientRects()] }).filter(x => x.height > 2)
+    const rows = [...document.querySelectorAll('.doc-body tbody tr:not(.pg-gap)')]
+    const img = document.querySelector('.doc-body img').getBoundingClientRect()
+    return {
+      pages: sheets.length,
+      linesOut: lines.filter(x => !inside(x)).length,
+      rowsOut: rows.filter(x => !inside(x.getBoundingClientRect())).length,
+      headers: document.querySelectorAll('.doc-body tr.pg-gap th').length / 2,
+      tablePages: new Set(rows.map(x => sheets.findIndex(s => x.getBoundingClientRect().top >= s.top - 1 && x.getBoundingClientRect().top < s.bottom))).size,
+      imgFits: img.height <= sheets[0].height && inside(img)
+    }
+  })
+  expect(r.pages).toBeGreaterThan(3)
+  expect(r.linesOut).toBe(0)
+  expect(r.rowsOut).toBe(0)
+  expect(r.headers).toBe(r.tablePages - 1)
+  expect(r.tablePages).toBeGreaterThan(1)
+  expect(r.imgFits).toBe(true)
+  // The layout spacers never reach a file: the Markdown has one header row and one copy of the paragraph.
+  await tab(page, 'File')
+  const dl = page.waitForEvent('download')
+  await rb(page, 'Markdown').click()
+  const md = (await bytesOf(await dl)).toString()
+  expect(md.match(/Name/g)).toHaveLength(1)
+  expect(md).toContain('Sentence 260 of one very long paragraph.')
+  expect(md.match(/Row \d+/g)).toHaveLength(90)
+  expect(errs).toEqual([])
+})
+
+test('Slides: .pptx gradient and picture backgrounds and fills, and entrance, emphasis, exit and motion animations with their starts, play and go back out', async ({ page }) => {
+  const errs = errors(page)
+  await mockBackend(page)
+  const dir = mkdtempSync(join(tmpdir(), 'office-'))
+  const path = join(dir, 'anim.pptx')
+  // python-pptx makes the deck; the XML a PowerPoint user's file would have is put in by hand.
+  execFileSync('python3', ['-I', '-c', `import sys, pptx, zipfile, shutil, base64
+from pptx.util import Inches
+from pptx.dml.color import RGBColor
+p = pptx.Presentation(); p.slide_width = Inches(13.333); p.slide_height = Inches(7.5)
+s = p.slides.add_slide(p.slide_layouts[6])
+a = s.shapes.add_textbox(Inches(1), Inches(1), Inches(3), Inches(1)); a.text_frame.text = 'Alpha'
+b = s.shapes.add_textbox(Inches(1), Inches(3), Inches(3), Inches(1)); b.text_frame.text = 'Beta'
+c = s.shapes.add_shape(1, Inches(6), Inches(1), Inches(3), Inches(2)); c.fill.gradient(); c.fill.gradient_angle = 90
+c.fill.gradient_stops[0].color.rgb = RGBColor(0xff, 0, 0); c.fill.gradient_stops[1].color.rgb = RGBColor(0, 0, 0xff)
+p.save(sys.argv[1] + '.tmp')
+z = zipfile.ZipFile(sys.argv[1] + '.tmp'); out = zipfile.ZipFile(sys.argv[1], 'w')
+ida, idb, idc = a.shape_id, b.shape_id, c.shape_id
+def eff(n, spid, cls, preset, node, inner):
+    return f'<p:par><p:cTn id="{n}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="{n+1}" presetID="{preset}" presetClass="{cls}" presetSubtype="0" fill="hold" nodeType="{node}"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>{inner}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>'
+tg = lambda spid: f'<p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl>'
+fade = lambda spid, t: f'<p:animEffect transition="{t}" filter="fade"><p:cBhvr><p:cTn id="90{spid}" dur="700"/>{tg(spid)}</p:cBhvr></p:animEffect>'
+click1 = eff(10, ida, 'entr', 10, 'clickEffect', fade(ida, 'in')) + eff(12, idb, 'entr', 10, 'withEffect', fade(idb, 'in'))
+click2 = eff(20, ida, 'emph', 8, 'clickEffect', f'<p:animRot by="21600000"><p:cBhvr><p:cTn id="80" dur="1000"/>{tg(ida)}</p:cBhvr></p:animRot>') + eff(22, idb, 'path', 0, 'afterEffect', f'<p:animMotion origin="layout" path="M 0 0 L 0.25 0 E"><p:cBhvr><p:cTn id="81" dur="2000"/>{tg(idb)}</p:cBhvr></p:animMotion>')
+click3 = eff(30, ida, 'exit', 10, 'clickEffect', fade(ida, 'out'))
+seq = ''.join(f'<p:par><p:cTn id="{5+i}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>{g}</p:childTnLst></p:cTn></p:par>' for i, g in enumerate([click1, click2, click3]))
+timing = f'<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>{seq}</p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>'
+bg = '<p:bg><p:bgPr><a:gradFill rotWithShape="1"><a:gsLst><a:gs pos="0"><a:srgbClr val="FFFFFF"/></a:gs><a:gs pos="100000"><a:srgbClr val="1E40AF"/></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/></a:gradFill><a:effectLst/></p:bgPr></p:bg>'
+for item in z.infolist():
+    data = z.read(item.filename)
+    if item.filename == 'ppt/slides/slide1.xml':
+        x = data.decode().replace('<p:cSld>', '<p:cSld>' + bg, 1).replace('</p:sld>', timing + '</p:sld>')
+        data = x.encode()
+    out.writestr(item, data)
+out.close()`, path])
+  await openOffice(page)
+  await page.locator('input[aria-label="Open a file from this device"]').setInputFiles(path)
+  await expect(page.locator('.sl-stage')).toContainText('Alpha')
+  const stage = page.locator('.sl-stage .sl-slide')
+  expect(await stage.evaluate(n => n.style.background)).toMatch(/linear-gradient\((180deg, )?(rgb\(255, 255, 255\)|#ffffff) 0%, (rgb\(30, 64, 175\)|#1e40af) 100%\)/)
+  await expect(page.locator('.sl-stage svg linearGradient stop')).toHaveCount(2)
+  // Badges: Alpha first, Beta second in play order.
+  await expect(page.locator('.sl-stage .sl-anim-badge')).toHaveText(['1', '2'])
+  // The show: nothing yet; click 1 fades both in together; click 2 spins Alpha then moves Beta after it; click 3 fades Alpha out.
+  await tab(page, 'Slide Show')
+  await rb(page, 'From current slide (Shift+F5)').click()
+  const show = page.locator('.sl-show')
+  await expect(show.locator('.sl-anim-hidden')).toHaveCount(2)
+  await page.keyboard.press('ArrowRight')
+  await expect(show.locator('.sl-anim-hidden')).toHaveCount(0)
+  await expect(show.locator('.anim-fade')).toHaveCount(2)
+  await page.keyboard.press('ArrowRight')
+  await expect(show.locator('.anim-emph-spin')).toHaveCount(1)
+  const beta = show.locator('.anim-path')
+  await expect(beta).toHaveCount(1)
+  expect(await beta.evaluate(n => [n.style.translate, n.style.animationDelay, n.style.animationDuration])).toEqual(['240px', '1s', '2s'])
+  await page.keyboard.press('ArrowRight')
+  await expect(show.locator('.anim-out-fade')).toHaveCount(1)
+  await page.keyboard.press('ArrowRight')
+  await expect(show).toHaveCount(0)
+  // Back out to .pptx: every class and start survives, with the gradient background.
+  await tab(page, 'File')
+  const dl = page.waitForEvent('download')
+  await rb(page, 'PowerPoint (.pptx)').click()
+  const out = await python(await dl, 'pptx', `import sys, pptx, zipfile
+p = pptx.Presentation(sys.argv[1]); x = zipfile.ZipFile(sys.argv[1]).read('ppt/slides/slide1.xml').decode()
+print(len(p.slides), all(f'presetClass="{k}"' in x for k in ('entr', 'emph', 'exit', 'path')), 'nodeType="withEffect"' in x, 'nodeType="afterEffect"' in x, '<a:animMotion' in x, x.count('<a:gradFill') >= 2)`)
+  expect(out).toBe('1 True True True False True')
+  expect(errs).toEqual([])
+})

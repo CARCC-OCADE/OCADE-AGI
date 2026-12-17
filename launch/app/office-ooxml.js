@@ -4,6 +4,7 @@ import { zip } from './docs.js'
 import { key, unkey, newSheet, literal, display } from './office-book.js'
 import { addr, parseAddr, parseRange, colName, isErr, shift } from './office-formula.js'
 import { cssOf } from './office-doc.js'
+import { animGroups } from './office-slides.js'
 
 export const esc = s => String(s ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -676,7 +677,17 @@ const SLIDE_W = 960
 const SLIDE_H = 540
 const EMU = 12192000 / SLIDE_W // 16:9 at 13.333in wide
 const GEOM = { rect: 'rect', round: 'roundRect', ellipse: 'ellipse', triangle: 'triangle', diamond: 'diamond', arrow: 'rightArrow', star: 'star5', line: 'line', hexagon: 'hexagon', chevron: 'chevron', cloud: 'cloud', heart: 'heart' }
-const fill = c => (hex(c) ? `<a:solidFill><a:srgbClr val="${hex(c)}"/></a:solidFill>` : '<a:noFill/>')
+const gradXml = g => `<a:gradFill rotWithShape="1"><a:gsLst>${g.stops.map(st => `<a:gs pos="${Math.round(st.pos * 1000)}"><a:srgbClr val="${hex(st.color) || 'FFFFFF'}"/></a:gs>`).join('')}</a:gsLst>${g.radial ? '<a:path path="circle"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path>' : `<a:lin ang="${Math.round((g.angle || 0) * 60000)}" scaled="0"/>`}</a:gradFill>`
+/** A fill (colour string, gradient or picture; see office-slides.js fillCss) as DrawingML. `pic(src)` stores a
+ * picture and returns its relationship id. */
+const fill = (c, pic) => {
+  if (c && typeof c === 'object') {
+    if (c.grad?.stops?.length) return gradXml(c.grad)
+    const rid = c.img && pic?.(c.img)
+    return rid ? `<a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="${rid}"/><a:srcRect/><a:stretch><a:fillRect/></a:stretch></a:blipFill>` : '<a:noFill/>'
+  }
+  return hex(c) ? `<a:solidFill><a:srgbClr val="${hex(c)}"/></a:solidFill>` : '<a:noFill/>'
+}
 
 /** Rich text from a text box (its HTML) as DrawingML paragraphs. */
 function textBody(o) {
@@ -708,23 +719,66 @@ function textBody(o) {
 }
 
 /** A deck (office-slides.js) as a .pptx Blob: text boxes, shapes, images, backgrounds, transitions, notes as text. */
+// PowerPoint preset ids per class: [presetID, transition filter]. Entrance and exit share ids, as PowerPoint does.
 const PRESET = { appear: [1, null], fade: [10, 'fade'], fly: [2, 'fade'], wipe: [22, 'wipe(down)'], zoom: [53, 'fade'] }
-/** Click-by-click entrance animations as PowerPoint's timing tree. `targets` = [[shapeId, effect], …] in order. */
-function timingXml(targets) {
-  if (!targets.length) return ''
+const EMPH_PRESET = { grow: 6, spin: 8, pulse: 26, teeter: 32, flash: 35 }
+const EFFECT_OF = Object.fromEntries(Object.entries(PRESET).map(([k, [id]]) => [id, k]))
+const EMPH_OF = Object.fromEntries(Object.entries(EMPH_PRESET).map(([k, id]) => [id, k]))
+const NODE = { click: 'clickEffect', with: 'withEffect', after: 'afterEffect' }
+/**
+ * Animations as PowerPoint's timing tree. `groups` = click groups from animGroups(), each item `{ spid, a }`;
+ * `auto` = the first group starts with the slide. Entrance, emphasis, exit and motion paths, each with its
+ * on-click, with-previous or after-previous start and its delay inside the click.
+ */
+function timingXml(groups, auto = false) {
+  if (!groups.length) return ''
   let id = 2
-  const clicks = targets.map(([spid, effect]) => {
-    const [preset, filter] = PRESET[effect] || PRESET.fade
-    const a = ++id; const b = ++id; const c = ++id; const d = ++id; const e = ++id
-    return `<p:par><p:cTn id="${a}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${b}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${c}" presetID="${preset}" presetClass="entr" presetSubtype="${effect === 'fly' ? 4 : 0}" fill="hold" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="${d}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>${filter ? `<p:animEffect transition="in" filter="${filter}"><p:cBhvr><p:cTn id="${e}" dur="500"/><p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl></p:cBhvr></p:animEffect>` : ''}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`
+  const tgt = spid => `<p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl>`
+  const vis = (spid, v, delay = 0) => `<p:set><p:cBhvr><p:cTn id="${++id}" dur="1" fill="hold"><p:stCondLst><p:cond delay="${delay}"/></p:stCondLst></p:cTn>${tgt(spid)}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="${v}"/></p:to></p:set>`
+  const behaviour = (spid, a, ms) => {
+    const kind = a.kind || 'entr'
+    if (kind === 'entr' || kind === 'exit') {
+      const filter = (PRESET[a.effect] || PRESET.fade)[1]
+      const fx = filter ? `<p:animEffect transition="${kind === 'entr' ? 'in' : 'out'}" filter="${filter}"><p:cBhvr><p:cTn id="${++id}" dur="${ms}"/>${tgt(spid)}</p:cBhvr></p:animEffect>` : ''
+      return kind === 'entr' ? vis(spid, 'visible') + fx : fx + vis(spid, 'hidden', filter ? ms - 1 : 0)
+    }
+    if (kind === 'path') return `<p:animMotion origin="layout" path="M 0 0 L ${((a.dx || 0) / SLIDE_W).toFixed(4)} ${((a.dy || 0) / SLIDE_H).toFixed(4)} E" pathEditMode="relative"><p:cBhvr><p:cTn id="${++id}" dur="${ms}" fill="hold"/>${tgt(spid)}<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion>`
+    if (a.effect === 'spin' || a.effect === 'teeter') return `<p:animRot by="${a.effect === 'spin' ? 21600000 : 300000}"><p:cBhvr><p:cTn id="${++id}" dur="${ms}"${a.effect === 'teeter' ? ' autoRev="1"' : ''} fill="hold"/>${tgt(spid)}<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst></p:cBhvr></p:animRot>`
+    if (a.effect === 'flash') return `<p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="${++id}" dur="${ms}" autoRev="1"/>${tgt(spid)}</p:cBhvr></p:animEffect>`
+    return `<p:animScale><p:cBhvr><p:cTn id="${++id}" dur="${ms}"${a.effect === 'pulse' ? ' autoRev="1"' : ''} fill="hold"/>${tgt(spid)}</p:cBhvr><p:by x="${a.effect === 'pulse' ? 108000 : 130000}" y="${a.effect === 'pulse' ? 108000 : 130000}"/></p:animScale>`
+  }
+  const clicks = groups.map((g, gi) => {
+    const outer = ++id
+    let start = 0
+    let end = 0
+    const items = g.map(({ spid, a }) => {
+      const kind = a.kind || 'entr'
+      const ms = Math.round((a.dur ?? (kind === 'path' ? 1 : 0.5)) * 1000)
+      const at = a.trigger === 'after' ? end : a.trigger === 'with' ? start : 0
+      start = at
+      end = Math.max(end, at + ms)
+      const preset = kind === 'emph' ? EMPH_PRESET[a.effect] || 26 : kind === 'path' ? 0 : (PRESET[a.effect] || PRESET.fade)[0]
+      const mid = ++id
+      const eff = ++id
+      return `<p:par><p:cTn id="${mid}" fill="hold"><p:stCondLst><p:cond delay="${at}"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${eff}" presetID="${preset}" presetClass="${kind}" presetSubtype="${a.effect === 'fly' ? 4 : 0}" fill="hold" nodeType="${NODE[a.trigger] || 'clickEffect'}"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>${behaviour(spid, a, ms)}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`
+    }).join('')
+    const cond = gi === 0 && auto ? '<p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond>' : '<p:cond delay="indefinite"/>'
+    return `<p:par><p:cTn id="${outer}" fill="hold"><p:stCondLst>${cond}</p:stCondLst><p:childTnLst>${items}</p:childTnLst></p:cTn></p:par>`
   }).join('')
-  return `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="${++id}" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${clicks}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`
+  return `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${clicks}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`
 }
 
 /** A deck (office-slides.js) as a .pptx Blob: text boxes, shapes, pictures, backgrounds, transitions with rehearsed
  * timings, click animations, notes, the slide master's own objects, and the deck theme as the PowerPoint theme. */
 export function writePptx(deck) {
   const media = []
+  /** Stores a data: picture for `part` and returns its relationship id (rId11 onwards). */
+  const addMedia = (src, part) => {
+    const m = /^data:image\/(png|jpeg|jpg|gif);base64,(.+)$/.exec(src || '')
+    if (!m) return null
+    media.push({ part, name: `image${media.length + 1}.${m[1] === 'jpg' ? 'jpeg' : m[1]}`, bytes: Uint8Array.from(atob(m[2]), ch => ch.charCodeAt(0)) })
+    return 'rId' + (10 + media.filter(x => x.part === part).length)
+  }
   const xfrm = o => `<a:xfrm${o.rot ? ` rot="${Math.round(o.rot * 60000)}"` : ''}><a:off x="${Math.round(o.x * EMU)}" y="${Math.round(o.y * EMU)}"/><a:ext cx="${Math.max(1, Math.round(o.w * EMU))}" cy="${Math.max(1, Math.round(o.h * EMU))}"/></a:xfrm>`
   /** Shapes of one part; pictures go to media with relationship ids rId10… of that part. */
   const shapesXml = (objects, part) => {
@@ -733,16 +787,15 @@ export function writePptx(deck) {
     const xml = objects.map(o => {
       const n = id++
       ids.set(o.id, n)
+      const pic = src => addMedia(src, part)
       if (o.type === 'image') {
-        const m = /^data:image\/(png|jpeg|jpg|gif);base64,(.+)$/.exec(o.src || '')
-        if (!m) return ''
-        media.push({ part, name: `image${media.length + 1}.${m[1] === 'jpg' ? 'jpeg' : m[1]}`, bytes: Uint8Array.from(atob(m[2]), ch => ch.charCodeAt(0)) })
-        const rid = 'rId' + (10 + media.filter(x => x.part === part).length)
+        const rid = pic(o.src)
+        if (!rid) return ''
         return `<p:pic><p:nvPicPr><p:cNvPr id="${n}" name="Picture ${n}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(o)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`
       }
       const geom = o.type === 'text' ? 'rect' : GEOM[o.shape] || 'rect'
       const line = o.stroke ? `<a:ln w="${Math.round((o.strokeWidth || 2) * 12700)}">${fill(o.stroke)}</a:ln>` : '<a:ln><a:noFill/></a:ln>'
-      return `<p:sp><p:nvSpPr><p:cNvPr id="${n}" name="${o.type === 'text' ? 'TextBox' : 'Shape'} ${n}"/><p:cNvSpPr${o.type === 'text' ? ' txBox="1"' : ''}/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(o)}<a:prstGeom prst="${geom}"><a:avLst/></a:prstGeom>${o.type === 'text' && !o.fill ? '<a:noFill/>' : fill(o.fill)}${geom === 'line' ? `<a:ln w="${Math.round((o.strokeWidth || 3) * 12700)}">${fill(o.stroke || o.fill || '#333333')}</a:ln>` : line}</p:spPr>${textBody(o.type === 'text' ? o : { ...o, html: o.html || '' })}</p:sp>`
+      return `<p:sp><p:nvSpPr><p:cNvPr id="${n}" name="${o.type === 'text' ? 'TextBox' : 'Shape'} ${n}"/><p:cNvSpPr${o.type === 'text' ? ' txBox="1"' : ''}/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(o)}<a:prstGeom prst="${geom}"><a:avLst/></a:prstGeom>${o.type === 'text' && !o.fill ? '<a:noFill/>' : fill(o.fill, pic)}${geom === 'line' ? `<a:ln w="${Math.round((o.strokeWidth || 3) * 12700)}">${fill(o.stroke || o.fill || '#333333')}</a:ln>` : line}</p:spPr>${textBody(o.type === 'text' ? o : { ...o, html: o.html || '' })}</p:sp>`
     }).join('')
     return { xml, ids }
   }
@@ -753,8 +806,10 @@ export function writePptx(deck) {
     const bg = slide.bg || deck.bg
     const trans = { fade: '<p:fade/>', push: '<p:push dir="u"/>', wipe: '<p:wipe dir="r"/>', zoom: '<p:zoom/>', cover: '<p:cover dir="l"/>' }[slide.transition]
     const adv = slide.advance != null ? ` advTm="${Math.round(slide.advance * 1000)}"` : ''
-    const anims = slide.objects.filter(o => o.anim && ids.has(o.id)).sort((x, y) => (x.anim.order ?? 0) - (y.anim.order ?? 0)).map(o => [ids.get(o.id), o.anim.effect])
-    return XML + `<p:sld xmlns:a="${A}" xmlns:r="${REL}" xmlns:p="${P}"${slide.hidden ? ' show="0"' : ''}><p:cSld>${hex(bg) ? `<p:bg><p:bgPr>${fill(bg)}<a:effectLst/></p:bgPr></p:bg>` : ''}<p:spTree>${group}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trans || adv ? `<p:transition spd="med"${adv}>${trans || ''}</p:transition>` : ''}${timingXml(anims)}</p:sld>`
+    const { groups, auto } = animGroups({ objects: slide.objects.filter(o => ids.has(o.id)) })
+    const timing = timingXml(groups.map(g => g.map(({ o, a }) => ({ spid: ids.get(o.id), a }))), auto)
+    const bgXml = bg && (typeof bg === 'object' || hex(bg)) ? `<p:bg><p:bgPr>${fill(bg, src => addMedia(src, 'slide' + si))}<a:effectLst/></p:bgPr></p:bg>` : ''
+    return XML + `<p:sld xmlns:a="${A}" xmlns:r="${REL}" xmlns:p="${P}"${slide.hidden ? ' show="0"' : ''}><p:cSld>${bgXml}<p:spTree>${group}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trans || adv ? `<p:transition spd="med"${adv}>${trans || ''}</p:transition>` : ''}${timing}</p:sld>`
   })
   const masterShapes = shapesXml(deck.master?.objects || [], 'master').xml
   const notesXml = deck.slides.map((s, i) => s.notes ? XML + `<p:notes xmlns:a="${A}" xmlns:r="${REL}" xmlns:p="${P}"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="Slide Image ${i + 1}"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes ${i + 1}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${s.notes.split('\n').map(l => `<a:p><a:r><a:rPr lang="en-US"/><a:t>${esc(l)}</a:t></a:r></a:p>`).join('')}</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>` : null)
@@ -843,6 +898,22 @@ export async function readPptx(buffer, name = 'Presentation') {
     return { x: +(off?.getAttribute('x') || 0), y: +(off?.getAttribute('y') || 0), w: +(ext?.getAttribute('cx') || 0), h: +(ext?.getAttribute('cy') || 0), rot: rot ? +rot / 60000 : 0 }
   }
   const htmlOf = sp => byTag(sp, 'a:p').map(par => { const t = byTag(par, 'a:t').map(x => x.textContent.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c])).join(''); const bullet = byTag(par, 'a:buChar').length || (par.getElementsByTagName('a:pPr')[0]?.getAttribute('lvl') != null && !byTag(par, 'a:buNone').length); return bullet && t ? `<ul><li>${t}</li></ul>` : `<p>${t}</p>` }).join('').replace(/<\/ul><ul>/g, '')
+  const picOf = (rid, rels2) => { const f = rels2.get(rid); const bytes = f && files.get(f); return bytes ? `data:image/${/\.png$/i.test(f) ? 'png' : /\.gif$/i.test(f) ? 'gif' : 'jpeg'};base64,${b64(bytes)}` : null }
+  /** The fill set directly on `node` (spPr or bgPr; its line's fill is not it): colour, gradient or picture. */
+  const fillOf = (node, rels2) => {
+    const own = [...node.children]
+    const solid = own.find(c => c.tagName === 'a:solidFill')
+    if (solid) return colorOf(solid)
+    const grad = own.find(c => c.tagName === 'a:gradFill')
+    if (grad) {
+      const stops = byTag(grad, 'a:gs').map(gs => ({ pos: Math.round(+gs.getAttribute('pos') / 1000), color: colorOf(gs) || '#ffffff' })).sort((a, b) => a.pos - b.pos)
+      const lin = byTag(grad, 'a:lin')[0]
+      return stops.length ? { grad: { stops, angle: lin ? Math.round(+lin.getAttribute('ang') / 60000) : 0, ...(byTag(grad, 'a:path').length ? { radial: true } : {}) } } : null
+    }
+    const blip = own.find(c => c.tagName === 'a:blipFill')
+    if (blip) { const img = picOf(byTag(blip, 'a:blip')[0]?.getAttribute('r:embed'), rels2); return img ? { img } : null }
+    return null
+  }
   /** Objects of one part (slide or master); `layoutPh` resolves placeholders without their own position. */
   const objectsOf = (d, path, layoutPh, keepPlaceholders = true) => {
     const rels2 = new Map(relsOf(path).map(r => [r.id, r.target]))
@@ -862,18 +933,19 @@ export async function readPptx(buffer, name = 'Presentation') {
         if (!p) continue
         const geom = byTag(node, 'a:prstGeom')[0]?.getAttribute('prst') || 'rect'
         const spPr = byTag(node, 'p:spPr')[0]
-        const fillColor = spPr && !byTag(spPr, 'a:noFill').length ? colorOf(byTag(spPr, 'a:solidFill')[0]) : null
+        const fillColor = spPr ? fillOf(spPr, rels2) : null
         const rPr = byTag(node, 'a:rPr')[0]
         const isTitle = type === 'title' || type === 'ctrTitle'
         const szRaw = rPr?.getAttribute('sz') || from?.sz || (isTitle ? masterTitleSz : ph ? masterBodySz : null)
         const size = szRaw ? Math.round(+szRaw / 100 / 0.75) : isTitle ? 44 : 24
         const color = colorOf(rPr) || (customTheme ? (isTitle ? customTheme.title : customTheme.text) : null)
         const isText = byTag(node, 'p:cNvSpPr')[0]?.getAttribute('txBox') === '1' || ph || !fillColor
+        const textFill = isText && fillColor ? { fill: fillColor } : {}
         const sid = byTag(node, 'p:cNvPr')[0]?.getAttribute('id')
         const base = { id: crypto.randomUUID(), sid, ...place(p), html: htmlOf(node) }
         const alignAttr = byTag(node, 'a:pPr')[0]?.getAttribute('algn')
         const align = { ctr: 'center', r: 'right', just: 'justify' }[alignAttr] || (type === 'ctrTitle' || type === 'subTitle' ? 'center' : undefined)
-        objects.push(isText ? { ...base, type: 'text', html: base.html || '<p></p>', size, ...(color ? { color } : {}), ...(rPr?.getAttribute('b') === '1' || isTitle ? { bold: rPr?.getAttribute('b') !== '0' && isTitle ? true : rPr?.getAttribute('b') === '1' } : {}), ...(align ? { align } : {}), ...(customTheme ? { font: isTitle ? customTheme.titleFont : customTheme.font } : {}) }
+        objects.push(isText ? { ...base, ...textFill, type: 'text', html: base.html || '<p></p>', size, ...(color ? { color } : {}), ...(rPr?.getAttribute('b') === '1' || isTitle ? { bold: rPr?.getAttribute('b') !== '0' && isTitle ? true : rPr?.getAttribute('b') === '1' } : {}), ...(align ? { align } : {}), ...(customTheme ? { font: isTitle ? customTheme.titleFont : customTheme.font } : {}) }
           : { ...base, type: 'shape', shape: Object.entries(GEOM).find(([, v]) => v === geom)?.[0] || 'rect', fill: fillColor, size, color: color || '#ffffff', align: 'center', valign: 'middle' })
       } else if (tag === 'p:pic') {
         const rid = byTag(node, 'a:blip')[0]?.getAttribute('r:embed')
@@ -885,7 +957,7 @@ export async function readPptx(buffer, name = 'Presentation') {
     }
     return objects
   }
-  const bgOf = d => { const bgPr = d?.getElementsByTagName('p:bgPr')[0]; return bgPr ? colorOf(byTag(bgPr, 'a:solidFill')[0]) : null }
+  const bgOf = (d, path) => { const bgPr = d?.getElementsByTagName('p:bgPr')[0]; return bgPr ? fillOf(bgPr, new Map(relsOf(path).map(r => [r.id, r.target]))) : null }
   const slides = []
   for (const sid of byTag(pres, 'p:sldId')) {
     const path = relsOf('ppt/presentation.xml').find(r => r.id === sid.getAttribute('r:id'))?.target
@@ -901,19 +973,30 @@ export async function readPptx(buffer, name = 'Presentation') {
     const tr = sx.getElementsByTagName('p:transition')[0]
     const transition = tr ? ['fade', 'push', 'wipe', 'zoom', 'cover'].find(k => tr.getElementsByTagName('p:' + k).length) || 'none' : 'none'
     const advTm = tr?.getAttribute('advTm')
-    // Click animations: entrance effects in order, matched to shapes by id.
-    const EFFECT = { 1: 'appear', 10: 'fade', 2: 'fly', 22: 'wipe', 53: 'zoom' }
+    // Animations in play order: entrance, emphasis, exit and motion paths with their start (click/with/after).
     let order = 0
-    for (const ctn of byTag(sx, 'p:cTn').filter(c => c.getAttribute('presetClass') === 'entr')) {
+    for (const ctn of byTag(sx, 'p:cTn').filter(c => ['entr', 'emph', 'exit', 'path'].includes(c.getAttribute('presetClass')))) {
       const spid = byTag(ctn, 'p:spTgt')[0]?.getAttribute('spid')
       const o = objects.find(x => x.sid === spid)
-      if (o && !o.anim) o.anim = { effect: EFFECT[ctn.getAttribute('presetID')] || 'fade', order: order++ }
+      if (!o) continue
+      const kind = ctn.getAttribute('presetClass')
+      const preset = ctn.getAttribute('presetID')
+      const trigger = { withEffect: 'with', afterEffect: 'after' }[ctn.getAttribute('nodeType')] || 'click'
+      const durs = byTag(ctn, 'p:cTn').map(c => +c.getAttribute('dur')).filter(d => d > 1)
+      const a = { effect: kind === 'emph' ? EMPH_OF[preset] || 'pulse' : kind === 'path' ? 'custom' : EFFECT_OF[preset] || 'fade', kind, trigger, order: order++, ...(durs.length ? { dur: Math.max(...durs) / 1000 } : {}) }
+      if (kind === 'path') {
+        const nums = (byTag(ctn, 'p:animMotion')[0]?.getAttribute('path') || '').match(/-?\d*\.?\d+(e-?\d+)?/gi)?.map(Number) || []
+        a.dx = nums.length >= 2 ? Math.round(nums[nums.length - 2] * SLIDE_W) : 0
+        a.dy = nums.length >= 2 ? Math.round(nums[nums.length - 1] * SLIDE_H) : 0
+      }
+      if (!o.anim) o.anim = a; else (o.more ||= []).push(a)
     }
     for (const o of objects) delete o.sid
-    slides.push({ id: crypto.randomUUID(), objects, bg: bgOf(sx), notes, transition, ...(advTm ? { advance: +advTm / 1000 } : {}), ...(sx.documentElement.getAttribute('show') === '0' ? { hidden: true } : {}) })
+    const ld = layoutPath && doc(layoutPath)
+    slides.push({ id: crypto.randomUUID(), objects, bg: bgOf(sx, path) || bgOf(ld, layoutPath), notes, transition, ...(advTm ? { advance: +advTm / 1000 } : {}), ...(sx.documentElement.getAttribute('show') === '0' ? { hidden: true } : {}) })
   }
   const master = md ? { objects: objectsOf(md, masterPath, [], false).map(o => { delete o.sid; return o }) } : null
-  return { kind: 'deck', name, slides, theme: customTheme ? 'custom' : 'light', ...(customTheme ? { customTheme } : {}), ...(master?.objects.length ? { master } : {}), ...(bgOf(md) ? { bg: bgOf(md) } : {}) }
+  return { kind: 'deck', name, slides, theme: customTheme ? 'custom' : 'light', ...(customTheme ? { customTheme } : {}), ...(master?.objects.length ? { master } : {}), ...(bgOf(md, masterPath) ? { bg: bgOf(md, masterPath) } : {}) }
 }
 
 export { SLIDE_W, SLIDE_H }

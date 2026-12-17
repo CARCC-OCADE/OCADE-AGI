@@ -52,23 +52,88 @@ export const newDeck = (name = 'Presentation', theme = 'light') => ({ kind: 'dec
 /** One slide as DOM at a scale (thumbnails, editor, show, print). */
 export const themeOf = deck => (deck.theme === 'custom' && deck.customTheme ? deck.customTheme : THEMES[deck.theme] || THEMES.light)
 export const EFFECTS = { appear: 'Appear', fade: 'Fade', fly: 'Fly in', wipe: 'Wipe', zoom: 'Zoom' }
-/** One slide as DOM. The master's objects sit behind every slide. `step` (slide show) shows only the first
- * `step` click animations, and plays the entrance of the last one shown. */
+export const EMPHASIS = { pulse: 'Pulse', spin: 'Spin', grow: 'Grow/Shrink', teeter: 'Teeter', flash: 'Flash' }
+export const EXITS = { appear: 'Disappear', fade: 'Fade out', fly: 'Fly out', wipe: 'Wipe out', zoom: 'Zoom out' }
+export const MOTIONS = { right: ['Right', 200, 0], left: ['Left', -200, 0], up: ['Up', 0, -150], down: ['Down', 0, 150] }
+export const TRIGGERS = { click: 'On click', with: 'With previous', after: 'After previous' }
+const KINDS = { entr: EFFECTS, emph: EMPHASIS, exit: EXITS }
+export const animLabel = a => (a.kind === 'path' ? 'Motion path' : (KINDS[a.kind || 'entr'] || EFFECTS)[a.effect] || a.effect) + (a.trigger && a.trigger !== 'click' ? ` (${TRIGGERS[a.trigger]})` : '')
+
+/** Fill or background value: a colour string, `{ grad: { angle, stops: [{ pos, color }], radial } }` or `{ img }`. */
+const safeSrc = src => (/^(data:image\/(png|jpe?g|gif|webp);base64,|https:)/i.test(src || '') ? src : '')
+export function fillCss(f) {
+  if (!f) return ''
+  if (typeof f === 'string') return f
+  if (f.img) return safeSrc(f.img) ? `center / cover no-repeat url("${safeSrc(f.img)}")` : ''
+  if (f.grad?.stops?.length) {
+    const stops = f.grad.stops.map(st => `${st.color} ${st.pos}%`).join(', ')
+    return f.grad.radial ? `radial-gradient(circle, ${stops})` : `linear-gradient(${((f.grad.angle || 0) + 90) % 360}deg, ${stops})`
+  }
+  return ''
+}
+
+/** Every animation of an object, in the order it was given: `anim` first, then `more`. Each is
+ * `{ effect, order, kind: entr|emph|exit|path, trigger: click|with|after, dur, dx, dy }`. */
+export const animsOf = o => [...(o.anim ? [o.anim] : []), ...(o.more || [])]
+/** The slide's animations in play order, grouped by click. `auto` = the first group starts with the slide. */
+export function animGroups(slide) {
+  const seq = slide.objects.flatMap(o => animsOf(o).map(a => ({ o, a }))).sort((x, y) => (x.a.order ?? 0) - (y.a.order ?? 0))
+  const groups = []
+  for (const it of seq) if (!groups.length || (it.a.trigger || 'click') === 'click') groups.push([it]); else groups.at(-1).push(it)
+  return { groups, auto: !!seq.length && (seq[0].a.trigger || 'click') !== 'click' }
+}
+/** Clicks a slide takes before it moves on. */
+export const clickCount = slide => { const { groups, auto } = animGroups(slide); return groups.length - (auto ? 1 : 0) }
+
+/** One slide as DOM. The master's objects sit behind every slide. `step` (slide show) is the number of clicks
+ * taken: objects show the state after those clicks, and the animations of the last click play, with-previous
+ * and after-previous effects timed in sequence. */
 export function renderSlide(slide, deck, scale = 1, { edit = false, step = null } = {}) {
   const t = themeOf(deck)
   const box = document.createElement('div')
   box.className = 'sl-slide'
-  Object.assign(box.style, { width: SLIDE_W + 'px', height: SLIDE_H + 'px', background: slide.bg || deck.bg || t.bg, transform: scale !== 1 ? `scale(${scale})` : '', transformOrigin: '0 0', fontFamily: t.font })
+  Object.assign(box.style, { width: SLIDE_W + 'px', height: SLIDE_H + 'px', background: fillCss(slide.bg || deck.bg) || t.bg, transform: scale !== 1 ? `scale(${scale})` : '', transformOrigin: '0 0', fontFamily: t.font })
   if (slide !== deck.master) for (const o of deck.master?.objects || []) { const n = renderObject(o, false); n.classList.add('sl-master-obj'); delete n.dataset.id; box.append(n) }
-  const order = slide.objects.filter(o => o.anim).sort((a, b) => a.anim.order - b.anim.order)
+  const { groups, auto } = animGroups(slide)
+  const played = step == null ? null : Math.min(groups.length, step + (auto ? 1 : 0))
+  const state = new Map()
+  for (const o of slide.objects) { const first = animsOf(o).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))[0]; state.set(o, { shown: !first || (first.kind || 'entr') !== 'entr', dx: 0, dy: 0, from: null, play: [] }) }
+  if (played != null) groups.slice(0, played).forEach((g, gi) => {
+    let start = 0
+    let end = 0
+    for (const { o, a } of g) {
+      const st = state.get(o)
+      const kind = a.kind || 'entr'
+      const dur = a.dur ?? (kind === 'path' ? 1 : 0.5)
+      const at = a.trigger === 'after' ? end : a.trigger === 'with' ? start : 0
+      start = at
+      end = Math.max(end, at + dur)
+      if (gi === played - 1) st.play.push({ a, kind, at, dur, fx: st.dx, fy: st.dy })
+      if (kind === 'entr') st.shown = true
+      if (kind === 'exit') st.shown = false
+      if (kind === 'path') { st.dx += a.dx || 0; st.dy += a.dy || 0 }
+    }
+  })
+  const seqNo = new Map()
+  groups.flat().forEach((it, i) => seqNo.has(it.o) || seqNo.set(it.o, i))
   for (const o of slide.objects) {
     const n = renderObject(o, edit)
-    if (o.anim) {
-      const k = order.indexOf(o)
-      if (step != null && k >= step) n.classList.add('sl-anim-hidden')
-      else if (step != null && k === step - 1) n.classList.add('anim-' + o.anim.effect)
-      if (edit) n.append(Object.assign(document.createElement('span'), { className: 'sl-anim-badge', textContent: String(k + 1), title: EFFECTS[o.anim.effect] }))
+    const st = state.get(o)
+    if (played != null) {
+      const playing = st.play.find(p => p.kind === 'exit')
+      if (!st.shown && !playing) n.classList.add('sl-anim-hidden')
+      if (st.dx || st.dy) n.style.translate = `${st.dx}px ${st.dy}px`
+      // One object can have several effects in the click (fade in, then spin): the last one owns the CSS animation.
+      const p = st.play.at(-1)
+      if (p) {
+        n.classList.add(p.kind === 'entr' ? 'anim-' + p.a.effect : p.kind === 'exit' ? 'anim-out-' + p.a.effect : p.kind === 'emph' ? 'anim-emph-' + p.a.effect : 'anim-path')
+        n.style.animationDelay = p.at + 's'
+        n.style.animationDuration = p.dur + 's'
+        if (p.kind === 'path') { n.style.setProperty('--fx', p.fx + 'px'); n.style.setProperty('--fy', p.fy + 'px'); n.style.setProperty('--tx', st.dx + 'px'); n.style.setProperty('--ty', st.dy + 'px') }
+        if (p.kind === 'entr' && st.play.length > 1) n.classList.remove('sl-anim-hidden')
+      }
     }
+    if (edit && seqNo.has(o)) n.append(Object.assign(document.createElement('span'), { className: 'sl-anim-badge', textContent: String(seqNo.get(o) + 1), title: animsOf(o).map(animLabel).join(', ') }))
     box.append(n)
   }
   return box
@@ -93,7 +158,8 @@ function renderObject(o, edit) {
     const p = document.createElementNS('http://www.w3.org/2000/svg', 'path')
     p.setAttribute('d', PATHS[o.shape] || PATHS.rect)
     const line = o.shape === 'line'
-    p.setAttribute('fill', line ? 'none' : o.fill || 'transparent')
+    const paint = !line && o.fill && typeof o.fill === 'object' ? shapePaint(svg, o.fill) : null
+    p.setAttribute('fill', line ? 'none' : paint || (typeof o.fill === 'string' && o.fill) || 'transparent')
     p.setAttribute('stroke', line ? o.stroke || o.fill || '#333' : o.stroke || 'none')
     p.setAttribute('stroke-width', String(o.strokeWidth || (line ? 3 : 2)))
     p.setAttribute('vector-effect', 'non-scaling-stroke')
@@ -105,11 +171,35 @@ function renderObject(o, edit) {
     t.className = 'sl-text'
     setHtml(t, o.html || '')
     Object.assign(t.style, { fontSize: (o.size || 24) + 'px', color: o.color || '', fontFamily: o.font || '', fontWeight: o.bold ? '700' : '', fontStyle: o.italic ? 'italic' : '', textAlign: o.align || 'left',
-      justifyContent: { middle: 'center', bottom: 'flex-end' }[o.valign] || 'flex-start', background: o.type === 'text' && o.fill ? o.fill : '' })
+      justifyContent: { middle: 'center', bottom: 'flex-end' }[o.valign] || 'flex-start', background: o.type === 'text' && o.fill ? fillCss(o.fill) : '' })
     if (edit) t.dataset.editable = '1'
     n.append(t)
   }
   return n
+}
+
+let paints = 0
+/** A gradient or picture fill as an SVG paint server inside `svg`; returns the `url(#…)` to fill with. */
+function shapePaint(svg, f) {
+  const NS = 'http://www.w3.org/2000/svg'
+  const id = 'slp' + ++paints
+  const defs = document.createElementNS(NS, 'defs')
+  let server
+  if (f.img && safeSrc(f.img)) {
+    server = document.createElementNS(NS, 'pattern')
+    for (const [k, v] of [['patternUnits', 'objectBoundingBox'], ['width', '1'], ['height', '1'], ['patternContentUnits', 'objectBoundingBox']]) server.setAttribute(k, v)
+    const img = document.createElementNS(NS, 'image')
+    for (const [k, v] of [['href', safeSrc(f.img)], ['width', '1'], ['height', '1'], ['preserveAspectRatio', 'xMidYMid slice']]) img.setAttribute(k, v)
+    server.append(img)
+  } else if (f.grad?.stops?.length) {
+    server = document.createElementNS(NS, f.grad.radial ? 'radialGradient' : 'linearGradient')
+    if (!f.grad.radial) server.setAttribute('gradientTransform', `rotate(${f.grad.angle || 0} .5 .5)`)
+    for (const st of f.grad.stops) { const s = document.createElementNS(NS, 'stop'); s.setAttribute('offset', st.pos + '%'); s.setAttribute('stop-color', st.color); server.append(s) }
+  } else return null
+  server.id = id
+  defs.append(server)
+  svg.append(defs)
+  return `url(#${id})`
 }
 
 export function slidesEditor(root, ctx, file, persist) {
@@ -370,16 +460,20 @@ export function slidesEditor(root, ctx, file, persist) {
   const addText = () => change(() => { const t = theme(); const o = { id: uid(), type: 'text', x: 280, y: 220, w: 400, h: 80, html: '<p>New text</p>', size: 28, color: t.text, font: t.font }; slide().objects.push(o); selected = new Set([o.id]) }, 'Text box')
   const addShape = shape => change(() => { const o = { id: uid(), type: 'shape', shape, x: 380, y: 170, w: shape === 'line' ? 240 : 200, h: shape === 'line' ? 20 : 200, fill: shape === 'line' ? null : theme().accent, stroke: shape === 'line' ? theme().text : null, html: '', size: 22, color: '#ffffff', align: 'center', valign: 'middle' }; slide().objects.push(o); selected = new Set([o.id]) }, 'Shape')
   const setProp = (patch, label = 'Format') => { if (editingText && ('color' in patch || 'bold' in patch || 'italic' in patch)) { if (patch.color) execText('foreColor', patch.color); if ('bold' in patch) execText('bold'); if ('italic' in patch) execText('italic'); return } if (!selected.size) return say('Select something on the slide first.'); change(() => { for (const o of objs()) Object.assign(o, typeof patch === 'function' ? patch(o) : patch) }, label) }
-  const renumber = () => slide().objects.filter(o => o.anim).sort((a, b) => a.anim.order - b.anim.order).forEach((o, i) => (o.anim.order = i))
+  const renumber = () => slide().objects.flatMap(animsOf).sort((a, b) => a.order - b.order).forEach((a, i) => (a.order = i))
+  const nextOrder = () => Math.max(-1, ...slide().objects.flatMap(animsOf).map(a => a.order)) + 1
+  /** Adds an effect after the object's others (an entrance replaces its entrance). */
+  const addAnim = a => { if (!selected.size) return say('Select something on the slide first.'); change(() => { for (const o of objs()) { const x = { ...a, order: nextOrder() }; if (!o.anim) o.anim = x; else (o.more ||= []).push(x) } }, 'Animation'); drawRibbon() }
+  const setTrigger = trigger => { if (!selected.size) return say('Select an animated object.'); change(() => { for (const o of objs()) { const last = animsOf(o).sort((a, b) => a.order - b.order).at(-1); if (last) last.trigger = trigger } }, 'Animation start'); drawRibbon() }
   const moveAnim = d => {
     const o = objs().find(x => x.anim)
     if (!o) return say('Select an animated object.')
     change(() => {
       renumber()
-      const list = slide().objects.filter(x => x.anim).sort((a, b) => a.anim.order - b.anim.order)
-      const i = list.indexOf(o)
+      const list = slide().objects.flatMap(animsOf).sort((a, b) => a.order - b.order)
+      const i = list.indexOf(o.anim)
       const j = Math.max(0, Math.min(list.length - 1, i + d))
-      ;[list[i].anim.order, list[j].anim.order] = [list[j].anim.order, list[i].anim.order]
+      ;[list[i].order, list[j].order] = [list[j].order, list[i].order]
     }, 'Animation order')
   }
   const arrange = how => change(() => {
@@ -439,7 +533,7 @@ export function slidesEditor(root, ctx, file, persist) {
     let step = 0
     let slideStart = Date.now()
     let auto = 0
-    const steps = s => s.objects.filter(o => o.anim).length
+    const steps = clickCount
     const recorded = rehearse ? {} : null
     const show = el('div', { className: 'sl-show' + (presenter ? ' presenter' : ''), tabIndex: 0, role: 'dialog', ariaLabel: 'Slide show' })
     const screen = el('div', { className: 'sl-screen' })
@@ -564,6 +658,7 @@ export function slidesEditor(root, ctx, file, persist) {
       } else if (f.type.startsWith('image/')) { addSlide('blank'); await addImage(f) }
     }
   } })
+  const bgPicker = el('input', { type: 'file', hidden: true, accept: 'image/png,image/jpeg,image/gif', ariaLabel: 'Picture background', onchange: async () => { const f = bgPicker.files[0]; bgPicker.value = ''; if (f) { const img = await fileToDataUrl(f); change(() => (slide().bg = { img }), 'Background') } } })
   const imagePicker = el('input', { type: 'file', hidden: true, accept: 'image/png,image/jpeg,image/gif,image/webp', ariaLabel: 'Insert picture', onchange: () => { const f = imagePicker.files[0]; imagePicker.value = ''; if (f) addImage(f) } })
 
   // ---------- ribbon ----------
@@ -595,7 +690,7 @@ export function slidesEditor(root, ctx, file, persist) {
       group('Themes', ...(deck.customTheme ? [el('button', { type: 'button', className: 'rb theme-swatch' + (deck.theme === 'custom' ? ' on' : ''), title: 'Imported theme', ariaLabel: 'Theme Imported', style: `background:${deck.customTheme.bg};color:${deck.customTheme.title};border-color:${deck.customTheme.accent}`, textContent: 'Aa', onclick: () => applyTheme('custom') })] : []), ...Object.entries(THEMES).map(([k, t]) => el('button', { type: 'button', className: 'rb theme-swatch' + (k === deck.theme ? ' on' : ''), title: t.name, ariaLabel: 'Theme ' + t.name, style: `background:${t.bg};color:${t.title};border-color:${t.accent}`, textContent: 'Aa', onclick: () => applyTheme(k) }))),
       group('Slide master', btn(masterMode ? 'Close master view' : 'Edit slide master', () => { commitText(); masterMode = !masterMode; selected.clear(); draw(); drawRibbon() }, { title: masterMode ? 'Close master view' : 'Edit slide master: what you add here shows behind every slide' }),
         btn('Footer on every slide', () => { const t = theme(); change(() => deck.master.objects.push({ id: uid(), type: 'text', x: 20, y: 500, w: 600, h: 30, html: `<p>${(file.name || '').replace(/[<>&]/g, '')}</p>`, size: 14, color: t.text, font: t.font }), 'Master footer') }, { title: 'Add a footer to the master' })),
-      group('Background', color('Slide background', v => change(() => (slide().bg = v), 'Background'), '#ffffff'), btn('Apply to all', () => change(() => { for (const s of deck.slides) s.bg = slide().bg }, 'Background')), btn('Reset background', () => change(() => (slide().bg = null), 'Background')))
+      group('Background', color('Slide background', v => change(() => (slide().bg = v), 'Background'), '#ffffff'), btn('Gradient', () => change(() => (slide().bg = { grad: { angle: 135, stops: [{ pos: 0, color: theme().bg }, { pos: 100, color: theme().accent }] } }), 'Background'), { title: 'Gradient background from the theme' }), btn('Picture', () => bgPicker.click(), { title: 'Picture background' }), bgPicker, btn('Apply to all', () => change(() => { for (const s of deck.slides) s.bg = structuredClone(slide().bg) }, 'Background')), btn('Reset background', () => change(() => (slide().bg = null), 'Background')))
     ],
     Transitions: () => [
       group('Transition to this slide', ...Object.entries(TRANSITIONS).map(([k, v]) => el('button', { type: 'button', className: 'rb' + ((slide().transition || 'none') === k ? ' on' : ''), textContent: v, onclick: () => { change(() => (slide().transition = k), 'Transition'); drawRibbon() } })), btn('Apply to all', () => change(() => { for (const s of deck.slides) s.transition = slide().transition }, 'Transition')))
@@ -607,8 +702,12 @@ export function slidesEditor(root, ctx, file, persist) {
       group('Object', btn('Duplicate', duplicate, { title: 'Duplicate (Ctrl+D)' }), btn('Rotate 90°', () => setProp(o => ({ rot: ((o.rot || 0) + 90) % 360 }), 'Rotate')), btn('Flip size', () => setProp(o => ({ w: o.h, h: o.w }), 'Swap size')), btn('Delete', () => change(() => { slide().objects = slide().objects.filter(o => !selected.has(o.id)); selected.clear() }, 'Delete')))
     ],
     Animations: () => [
-      group('Entrance effect (on click)', ...Object.entries(EFFECTS).map(([k, v]) => el('button', { type: 'button', className: 'rb' + (objs()[0]?.anim?.effect === k ? ' on' : ''), textContent: v, title: v, onclick: () => { if (!selected.size) return say('Select something on the slide first.'); change(() => { let next = Math.max(-1, ...slide().objects.filter(o => o.anim).map(o => o.anim.order)) + 1; for (const o of objs()) o.anim = { effect: k, order: o.anim?.order ?? next++ } }, 'Animation'); drawRibbon() } })),
-        btn('No animation', () => change(() => { for (const o of objs()) delete o.anim; renumber() }, 'Animation'), { title: 'Remove animation' })),
+      group('Entrance', ...Object.entries(EFFECTS).map(([k, v]) => el('button', { type: 'button', className: 'rb' + ((objs()[0]?.anim?.kind || 'entr') === 'entr' && objs()[0]?.anim?.effect === k ? ' on' : ''), textContent: v, title: v + ' entrance', onclick: () => { if (!selected.size) return say('Select something on the slide first.'); change(() => { let next = nextOrder(); for (const o of objs()) o.anim = { ...(o.anim || {}), effect: k, kind: 'entr', order: o.anim?.order ?? next++ } }, 'Animation'); drawRibbon() } })),
+        btn('No animation', () => change(() => { for (const o of objs()) { delete o.anim; delete o.more } renumber() }, 'Animation'), { title: 'Remove every animation of the selection' })),
+      group('Emphasis', ...Object.entries(EMPHASIS).map(([k, v]) => btn(v, () => addAnim({ effect: k, kind: 'emph' }), { title: v + ' emphasis' }))),
+      group('Exit', ...Object.entries(EXITS).map(([k, v]) => btn(v, () => addAnim({ effect: k, kind: 'exit' }), { title: v + ' exit' }))),
+      group('Motion path', ...Object.entries(MOTIONS).map(([k, [v, dx, dy]]) => btn(v, () => addAnim({ effect: k, kind: 'path', dx, dy }), { title: 'Move ' + v.toLowerCase() }))),
+      group('Start', ...Object.entries(TRIGGERS).map(([k, v]) => el('button', { type: 'button', className: 'rb' + ((animsOf(objs()[0] || {}).sort((a, b) => a.order - b.order).at(-1)?.trigger || 'click') === k && objs()[0] && animsOf(objs()[0]).length ? ' on' : ''), textContent: v, title: 'Start the last effect ' + v.toLowerCase(), onclick: () => setTrigger(k) }))),
       group('Order', btn('Move earlier', () => moveAnim(-1)), btn('Move later', () => moveAnim(1)), btn('Preview', () => present(current), { title: 'Play this slide' }))
     ],
     'Slide Show': () => [

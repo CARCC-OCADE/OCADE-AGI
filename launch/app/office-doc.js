@@ -57,7 +57,7 @@ export function sanitize(html) {
     for (const n of [...node.childNodes]) {
       if (n.nodeType === 8) { n.remove(); continue }
       if (n.nodeType !== 1) continue
-      if (DROP.has(n.tagName)) { n.remove(); continue }
+      if (DROP.has(n.tagName) || n.classList.contains('pg-gap')) { n.remove(); continue }
       clean(n)
       if (!SAFE_TAGS.has(n.tagName)) { n.replaceWith(...n.childNodes); continue }
       for (const a of [...n.attributes]) {
@@ -158,14 +158,84 @@ export function docEditor(root, ctx, file, persist) {
   let pageCount = 1
   const fieldText = (f, n) => ({ page: String(n), pages: String(pageCount), date: new Date().toLocaleDateString(), title: file.name || '' })[f] ?? ''
   const fillFields = (root, n) => { for (const f of root.querySelectorAll('.field[data-field]')) f.textContent = fieldText(f.dataset.field, n) }
-  /** Moves each block that would cross a page edge (or follows a page break) to the top of the next page. */
+  /**
+   * Lays the flow out on pages. A block that crosses a page edge moves to the next page when it fits there; text
+   * that is longer splits between lines, a table splits between rows and repeats its header row, and a picture is
+   * never taller than a page. The splits are layout-only `.pg-gap` spacers that the sanitiser drops on save.
+   */
   function paginate() {
     const g = geo()
     const content = g.H - g.t - g.b
     const top0 = i => i * (g.H + GAP) + g.t
     sheet.style.width = g.W + 'px'
     Object.assign(page.style, { marginLeft: g.l + 'px', width: g.W - g.l - g.r + 'px', paddingTop: g.t + 'px', paddingBottom: g.b + 'px' })
+    page.style.setProperty('--doc-h', content + 'px')
+    for (const x of page.querySelectorAll('.pg-gap')) x.remove()
     const blocks = [...page.children]
+    const base = page.getBoundingClientRect()
+    const k = base.height / (page.offsetHeight || 1) || 1
+    const yOf = r => (r.top - base.top) / k
+    const gap = (tag, h) => { const n = document.createElement(tag); n.className = 'pg-gap'; n.contentEditable = 'false'; n.setAttribute('aria-hidden', 'true'); n.style.height = Math.max(0, h) + 'px'; return n }
+    /** Where the first line that ends below `limit` starts, or null when that is the block's first line. */
+    const lineBreakAt = (b, limit) => {
+      const nodes = []
+      const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT)
+      for (let n = w.nextNode(); n; n = w.nextNode()) if (n.data.length && !n.parentElement.closest('.pg-gap')) nodes.push(n)
+      const chars = []
+      for (const n of nodes) for (let i = 0; i < n.data.length; i++) chars.push([n, i])
+      const range = document.createRange()
+      const rect = i => { const [n, o] = chars[i]; range.setStart(n, o); range.setEnd(n, o + 1); const rs = range.getClientRects(); return rs.length ? rs[rs.length - 1] : null }
+      let lo = 0
+      let hi = chars.length
+      while (lo < hi) { const mid = (lo + hi) >> 1; const r = rect(mid); if (r && yOf(r) + r.height / k > limit) hi = mid; else lo = mid + 1 }
+      if (lo >= chars.length) return null
+      const lineTop = yOf(rect(lo))
+      let i = lo
+      while (i > 0) { const r = rect(i - 1); if (r && yOf(r) < lineTop - 1) break; i-- }
+      if (i === 0) return null
+      return { at: chars[i], y: lineTop }
+    }
+    const splitText = (b, p) => {
+      for (let guard = 0; guard < 500 && b.offsetTop + b.offsetHeight > top0(p) + content + 1; guard++) {
+        const cut = lineBreakAt(b, top0(p) + content)
+        if (!cut) return null
+        const [n, o] = cut.at
+        const after = o ? n.splitText(o) : n
+        const spacer = gap('span', top0(p + 1) - cut.y)
+        spacer.style.display = 'block'
+        after.before(spacer)
+        p++
+        const fix = top0(p) - yOf(range1(after))
+        if (Math.abs(fix) > 0.5) spacer.style.height = parseFloat(spacer.style.height) + fix + 'px'
+      }
+      return p
+    }
+    const range1 = n => { const r = document.createRange(); r.setStart(n, 0); r.setEnd(n, Math.min(1, n.data.length)); return r.getClientRects()[0] || r.getBoundingClientRect() }
+    const splitTable = (t, p) => {
+      const rows = [...t.rows]
+      const head = t.tHead?.rows[0] || (rows[0] && [...rows[0].cells].every(c => c.tagName === 'TH') ? rows[0] : null)
+      const cols = Math.max(1, ...rows.map(r => [...r.cells].reduce((s, c) => s + (c.colSpan || 1), 0)))
+      let first = true
+      for (const r of rows) {
+        if (r === head) continue
+        const top = yOf(r.getBoundingClientRect())
+        const h = r.getBoundingClientRect().height / k
+        if (top + h > top0(p) + content + 0.5 && !first) {
+          const spacer = gap('tr', 0)
+          spacer.append(Object.assign(document.createElement('td'), { colSpan: cols }))
+          r.before(spacer)
+          if (head) { const copy = head.cloneNode(true); copy.className = 'pg-gap'; copy.contentEditable = 'false'; copy.setAttribute('aria-hidden', 'true'); r.before(copy) }
+          p++
+          spacer.style.height = Math.max(0, top0(p) - yOf(spacer.getBoundingClientRect())) + 'px'
+          const fix = top0(p) + (head ? head.getBoundingClientRect().height / k : 0) - yOf(r.getBoundingClientRect())
+          if (Math.abs(fix) > 0.5) spacer.style.height = Math.max(0, parseFloat(spacer.style.height) + fix) + 'px'
+          first = true
+        }
+        first = false
+        while (yOf(r.getBoundingClientRect()) >= top0(p) + content) p++
+      }
+      return p
+    }
     for (const b of blocks) if (b.dataset.pg) { b.style.removeProperty('margin-top'); delete b.dataset.pg }
     let p = 0
     let force = false
@@ -181,7 +251,11 @@ export function docEditor(root, ctx, file, persist) {
       const top = b.offsetTop
       while (top >= top0(p) + content) p++
       if (force) { p++; place(b, top0(p)) } else if (top < top0(p) - 0.5) place(b, top0(p))
-      else if (top + b.offsetHeight > top0(p) + content + 0.5 && top > top0(p) + 2 && b.offsetHeight <= content) { p++; place(b, top0(p)) }
+      if (b.offsetTop + b.offsetHeight > top0(p) + content + 0.5) {
+        const text = !b.matches('table,hr,img,figure,.page-break,nav.toc') && !b.querySelector('table,img')
+        const moved = () => { if (b.offsetTop > top0(p) + 2 && b.offsetHeight <= content) { p++; place(b, top0(p)); return true } return false }
+        if (b.tagName === 'TABLE') { if (!(b.offsetHeight <= content && moved())) p = splitTable(b, p) } else if (text) { const q = splitText(b, p); if (q == null) { if (!moved() && b.offsetTop > top0(p) + 2) { p++; place(b, top0(p)); p = splitText(b, p) ?? p } } else p = q } else moved()
+      }
       force = false
       while (b.offsetTop + b.offsetHeight > top0(p) + content + 1) p++
     }
@@ -536,7 +610,7 @@ export function docEditor(root, ctx, file, persist) {
   const download = (blob, name) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
   const exportDocx = async () => download(await writeDocx({ html: sanitize(page.innerHTML), header: sanitize(header.innerHTML), footer: sanitize(footer.innerHTML), title: file.name, author, comments: data.comments, page: data.page, watermark: data.watermark }), (file.name || 'Document') + '.docx')
   const exportPdf = () => printHtml(`${header.innerText.trim() ? `<div class="hf">${sanitize(header.innerHTML)}</div>` : ''}${sanitize(page.innerHTML)}${footer.innerText.trim() ? `<div class="hf">${sanitize(footer.innerHTML)}</div>` : ''}`, file.name,
-    `.hf{color:#666;font-size:9pt}.page-break{break-after:page}ul.checklist{list-style:none}del[data-change]{color:#b91c1c}ins[data-change]{color:#047857}.columns-2{columns:2;column-gap:24px}.columns-3{columns:3;column-gap:20px}@page{size:${(() => { let [w, h] = PAPER[data.page.size] || PAPER.A4; if (data.page.orient === 'landscape') [w, h] = [h, w]; return `${w}mm ${h}mm` })()};margin:${data.page.margins.t}mm ${data.page.margins.r}mm ${data.page.margins.b}mm ${data.page.margins.l}mm}`)
+    `.hf{color:#666;font-size:9pt}.page-break{break-after:page}p,li{orphans:2;widows:2}tr,img{break-inside:avoid}thead{display:table-header-group}img{max-height:${(() => { let [w, h] = PAPER[data.page.size] || PAPER.A4; if (data.page.orient === 'landscape') [w, h] = [h, w]; return h - data.page.margins.t - data.page.margins.b })()}mm;object-fit:contain}ul.checklist{list-style:none}del[data-change]{color:#b91c1c}ins[data-change]{color:#047857}.columns-2{columns:2;column-gap:24px}.columns-3{columns:3;column-gap:20px}@page{size:${(() => { let [w, h] = PAPER[data.page.size] || PAPER.A4; if (data.page.orient === 'landscape') [w, h] = [h, w]; return `${w}mm ${h}mm` })()};margin:${data.page.margins.t}mm ${data.page.margins.r}mm ${data.page.margins.b}mm ${data.page.margins.l}mm}`)
   const importer = el('input', { type: 'file', hidden: true, accept: '.docx,.md,.markdown,.txt,.html,.htm', ariaLabel: 'Open a document', onchange: async () => {
     const f = importer.files[0]
     importer.value = ''
@@ -673,7 +747,7 @@ export function docEditor(root, ctx, file, persist) {
   const RIBBON = {
     File: () => [
       group('Open', btn('Open file', () => importer.click(), { title: 'Open .docx, .md, .txt or .html' }), importer),
-      group('Download', btn('Word (.docx)', exportDocx), btn('PDF', exportPdf, { title: 'Print or save as PDF, no watermark' }), btn('Markdown', () => download(new Blob([toMarkdown(page.innerHTML)], { type: 'text/markdown' }), (file.name || 'Document') + '.md')),
+      group('Download', btn('Word (.docx)', exportDocx), btn('PDF', exportPdf, { title: 'Print or save as PDF, no watermark' }), btn('Markdown', () => download(new Blob([toMarkdown(sanitize(page.innerHTML))], { type: 'text/markdown' }), (file.name || 'Document') + '.md')),
         btn('HTML', () => download(new Blob([`<!doctype html><meta charset="utf-8"><title>${(file.name || '').replace(/[<>&]/g, '')}</title><body style="max-width:800px;margin:40px auto;font:16px/1.6 system-ui">${sanitize(page.innerHTML)}</body>`], { type: 'text/html' }), (file.name || 'Document') + '.html')),
         btn('Text', () => download(new Blob([page.innerText], { type: 'text/plain' }), (file.name || 'Document') + '.txt'))),
       group('Share', btn('Copy as text', () => ctx.copy?.(page.innerText) ?? navigator.clipboard.writeText(page.innerText)))

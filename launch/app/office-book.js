@@ -1,7 +1,7 @@
 // The workbook: sheets of cells, the calculation (memoised, dependency-driven, circular references caught), number
 // formats, and the structural edits Excel does (insert/delete rows and columns with formula references kept right,
 // sort, autofill series, find/replace, remove duplicates, pivot summaries). No DOM here.
-import { parse, evaluate, rewrite, shift, isErr, ERR, Err, addr, parseRange, toSerial, toDate, colName, isBlank } from './office-formula.js'
+import { parse, evaluate, rewrite, shift, isErr, ERR, Err, addr, parseRange, parseAddr, toSerial, toDate, colName, isBlank } from './office-formula.js'
 
 export const MAX_ROWS = 100_000
 export const MAX_COLS = 16_384
@@ -191,7 +191,35 @@ export function shiftAxis(book, sheet, axis, at, n) {
     return out
   }
   sheet.merges = sheet.merges.map(fixRange).filter(Boolean)
-  for (const list of [sheet.cond, sheet.valid, sheet.charts]) for (const item of list) { const g = parseRange(item.range); const f = g && fixRange(g); item.range = f ? rangeOf(f) : 'A1' }
+  // Rules, lists and charts whose whole range was deleted go with it, as in Excel.
+  const fixItems = list => list.filter(item => { const g = parseRange(item.range); const f = g && fixRange(g); if (f) item.range = rangeOf(f); return !!f })
+  sheet.cond = fixItems(sheet.cond)
+  sheet.valid = fixItems(sheet.valid)
+  sheet.charts = fixItems(sheet.charts)
+  const fixPoint = p => {
+    const i = R ? p.r : p.c
+    if (del && i >= at && i < at + count) return null
+    return i >= at ? { ...p, [R ? 'r' : 'c']: i + n } : p
+  }
+  for (const ch of sheet.charts) if (ch.at) ch.at = fixPoint(ch.at) || { ...ch.at, [R ? 'r' : 'c']: at }
+  // A sparkline lives in its cell: it moves with the cell, dies with it, and its data range follows like a formula's.
+  if (sheet.sparks) sheet.sparks = sheet.sparks.flatMap(sp => {
+    const cell = parseAddr(sp.cell)
+    const g = parseRange(sp.range)
+    const pc = cell && fixPoint(cell)
+    const pg = g && fixRange(g)
+    return pc && pg ? [{ ...sp, cell: addr(pc.r, pc.c), range: rangeOf(pg) }] : []
+  })
+  if (sheet.filter) {
+    const f = sheet.filter
+    if (R) {
+      const r = fixPoint({ r: f.r, c: 0 })
+      sheet.filter = r ? { ...f, r: r.r } : null
+    } else {
+      const g = fixRange({ r1: f.r, r2: f.r, c1: f.c1, c2: f.c2 })
+      sheet.filter = g ? { ...f, c1: g.c1, c2: g.c2, hide: moveMap(f.hide || {}, at, count, del) } : null
+    }
+  }
   forEachFormula(book, (f, owner) => rewrite(f, p => {
     if ((p.sheet ?? owner.name) !== sheet.name) return p
     const fld = R ? 'r' : 'c'

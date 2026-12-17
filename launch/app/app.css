@@ -1187,6 +1187,8 @@ button.mstat:hover { background: #ffffff22; }
 .doc-header:empty::before, .doc-footer:empty::before { content: attr(data-placeholder); color: #bbb; }
 
 .doc-body { position: relative; z-index: 1; outline: none; overflow-wrap: anywhere; box-sizing: content-box; }
+.doc-body img { max-height: calc(var(--doc-h, 100000px) - 2em); object-fit: contain; vertical-align: bottom; }
+.doc-body .pg-gap { user-select: none; } .doc-body tr.pg-gap > td { border: 0; padding: 0; }
 .doc-body h1 { font-size: 20pt; color: #1f3864; margin: .6em 0 .3em; } .doc-body h2 { font-size: 16pt; color: #1f3864; margin: .6em 0 .3em; } .doc-body h3 { font-size: 13pt; color: #1f3864; } .doc-body h4 { font-size: 12pt; }
 .doc-body p { margin: 0 0 .6em; } .doc-body blockquote { margin: 0 0 .6em 1.5em; color: #555; font-style: italic; border-inline-start: 3px solid #cbd5e1; padding-inline-start: 10px; }
 .doc-body pre { background: #f3f4f6; padding: 8px; border-radius: 4px; white-space: pre-wrap; font: 10pt Consolas, monospace; }
@@ -1246,6 +1248,19 @@ button.mstat:hover { background: #ffffff22; }
 .anim-fade { animation: sl-fade .5s ease both; } .anim-fly { animation: sl-fly .5s ease both; } .anim-zoom { animation: sl-zoom .5s ease both; } .anim-wipe { animation: sl-wipe .6s ease both; }
 @keyframes sl-fly { from { transform: translateY(60%); opacity: 0 } }
 @media (prefers-reduced-motion: reduce) { .anim-fade, .anim-fly, .anim-zoom, .anim-wipe { animation: none; } }
+.anim-appear { animation: sl-appear 0s both; } @keyframes sl-appear { from { visibility: hidden } }
+.anim-out-appear { animation: sl-out-appear 0s both; } @keyframes sl-out-appear { to { visibility: hidden } }
+.anim-out-fade { animation: sl-out-fade .5s ease both; } @keyframes sl-out-fade { to { opacity: 0 } }
+.anim-out-fly { animation: sl-out-fly .5s ease both; } @keyframes sl-out-fly { to { translate: 0 60%; opacity: 0 } }
+.anim-out-zoom { animation: sl-out-zoom .5s ease both; } @keyframes sl-out-zoom { to { scale: .6; opacity: 0 } }
+.anim-out-wipe { animation: sl-out-wipe .6s ease both; } @keyframes sl-out-wipe { to { clip-path: inset(0 100% 0 0) } }
+.anim-emph-pulse { animation: sl-pulse .5s ease both; } @keyframes sl-pulse { 50% { scale: 1.08 } }
+.anim-emph-grow { animation: sl-grow .5s ease both; } @keyframes sl-grow { 50% { scale: 1.3 } }
+.anim-emph-spin { animation: sl-spin 1s ease both; } @keyframes sl-spin { to { rotate: 360deg } }
+.anim-emph-teeter { animation: sl-teeter .5s ease both; } @keyframes sl-teeter { 25% { rotate: -6deg } 75% { rotate: 6deg } }
+.anim-emph-flash { animation: sl-flash .5s steps(2) both; } @keyframes sl-flash { 50% { opacity: 0 } }
+.anim-path { animation: sl-path 1s ease both; } @keyframes sl-path { from { translate: var(--fx, 0) var(--fy, 0) } to { translate: var(--tx, 0) var(--ty, 0) } }
+@media (prefers-reduced-motion: reduce) { [class*="anim-out-"], [class*="anim-emph-"], .anim-path { animation-duration: 0s !important; } }
 .sl-anim-badge { position: absolute; top: -10px; left: -10px; min-width: 18px; height: 18px; border-radius: 4px; background: #c43e1c; color: #fff; font: 700 11px/18px system-ui; text-align: center; z-index: 4; }
 .sl-master-obj { pointer-events: none; }
 .sl-rehearse { position: fixed; top: 12px; left: 12px; background: rgb(0 0 0 / .7); color: #fff; padding: 6px 10px; border-radius: 6px; font: 600 14px system-ui; z-index: 2; }
