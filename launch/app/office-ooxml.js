@@ -2,7 +2,7 @@
 // library. Files are ZIPs (docs.js zip()); reading inflates with the browser's DecompressionStream.
 import { zip } from './docs.js'
 import { key, unkey, newSheet, literal } from './office-book.js'
-import { addr, parseAddr, parseRange, colName, isErr } from './office-formula.js'
+import { addr, parseAddr, parseRange, colName, isErr, shift } from './office-formula.js'
 import { cssOf } from './office-doc.js'
 
 export const esc = s => String(s ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
@@ -139,7 +139,7 @@ export async function readXlsx(buffer, name = 'Book') {
   const wb = xmlDoc(text(files.get('xl/workbook.xml')))
   const relDoc = files.has('xl/_rels/workbook.xml.rels') ? xmlDoc(text(files.get('xl/_rels/workbook.xml.rels'))) : null
   const targets = new Map(relDoc ? byTag(relDoc, 'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target').replace(/^\/?xl\//, '')]) : [])
-  const shared = files.has('xl/sharedStrings.xml') ? byTag(xmlDoc(text(files.get('xl/sharedStrings.xml'))), 'si').map(si => byTag(si, 't').map(t => t.textContent).join('')) : []
+  const strings = files.has('xl/sharedStrings.xml') ? byTag(xmlDoc(text(files.get('xl/sharedStrings.xml'))), 'si').map(si => byTag(si, 't').map(t => t.textContent).join('')) : []
   let xfs = []
   if (files.has('xl/styles.xml')) {
     const st = xmlDoc(text(files.get('xl/styles.xml')))
@@ -178,6 +178,7 @@ export async function readXlsx(buffer, name = 'Book') {
     book.sheets.push(sheet)
     if (!files.has(path)) continue
     const doc = xmlDoc(text(files.get(path)))
+    const shared = new Map() // Excel writes a filled-down formula once (t="shared") and refers to it by si
     for (const c of byTag(doc, 'c')) {
       const p = parseAddr(c.getAttribute('r') || '')
       if (!p) continue
@@ -185,9 +186,13 @@ export async function readXlsx(buffer, name = 'Book') {
       const f = c.getElementsByTagName('f')[0]
       const v = c.getElementsByTagName('v')[0]?.textContent ?? null
       const s = xfs[+c.getAttribute('s')] || null
-      let raw
-      if (f && f.textContent) raw = '=' + f.textContent
-      else if (t === 's') raw = shared[+v] ?? ''
+      let raw = null
+      if (f && f.getAttribute('t') === 'shared' && f.getAttribute('si') != null) {
+        const si = f.getAttribute('si')
+        if (f.textContent) { shared.set(si, { f: '=' + f.textContent, r: p.r, c: p.c }); raw = '=' + f.textContent } else if (shared.has(si)) { const m = shared.get(si); raw = shift(m.f, p.r - m.r, p.c - m.c) }
+      }
+      if (raw != null) {} else if (f && f.textContent) raw = '=' + f.textContent
+      else if (t === 's') raw = strings[+v] ?? ''
       else if (t === 'inlineStr') raw = byTag(c, 't').map(x => x.textContent).join('')
       else if (t === 'b') raw = v === '1' ? 'TRUE' : 'FALSE'
       else if (t === 'str' || t === 'e') raw = v ?? ''

@@ -193,6 +193,34 @@ print(ws.title, ws['D12'].value, v['D12'].value, ws['A1'].font.b, ws['D6'].numbe
   expect(await shown(page, 'D12')).toBe('₹69,620.00')
 })
 
+test('Sheets: a real Excel file with shared (filled-down) formulas, number formats and frozen panes opens', async ({ page }) => {
+  await mockBackend(page)
+  const dir = mkdtempSync(join(tmpdir(), 'office-'))
+  const path = join(dir, 'shared.xlsx')
+  execFileSync('python3', ['-I', '-c', `import sys, openpyxl, zipfile, re, shutil
+wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'Prices'
+for r, v in enumerate([10, 20, 30], 1): ws.cell(r, 1, v); ws.cell(r, 2, f'=A{r}*2')
+ws['C1'] = 0.25; ws['C1'].number_format = '0%'; ws.freeze_panes = 'A2'; ws['A1'].font = openpyxl.styles.Font(bold=True)
+tmp = sys.argv[1] + '.tmp'; wb.save(tmp)
+zin = zipfile.ZipFile(tmp); zout = zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED)
+for item in zin.infolist():
+    data = zin.read(item.filename)
+    if item.filename == 'xl/worksheets/sheet1.xml':
+        x = data.decode()
+        x = x.replace('<f>A1*2</f>', '<f t="shared" ref="B1:B3" si="0">A1*2</f>').replace('<f>A2*2</f>', '<f t="shared" si="0"/>').replace('<f>A3*2</f>', '<f t="shared" si="0"/>')
+        data = x.encode()
+    zout.writestr(item, data)
+zout.close()`, path])
+  await openOffice(page)
+  await page.locator('input[aria-label="Open a file from this device"]').setInputFiles(path)
+  await expect(page.locator('.sh-grid')).toBeVisible()
+  await go(page, 'B3')
+  await expect(page.getByLabel('Formula bar')).toHaveValue('=A3*2')
+  expect(await shown(page, 'B3')).toBe('60')
+  expect(await shown(page, 'C1')).toBe('25%')
+  await expect(page.locator('.sh-pane.fs')).toHaveCSS('height', '24px') // the frozen first row
+})
+
 test('Sheets: AI writes a formula into the active cell', async ({ page }) => {
   await mockBackend(page)
   await page.route('**/functions/v1/ocade-app/chat', route => route.fulfill({ json: { text: '=SUM(A1:A2)' } }))
