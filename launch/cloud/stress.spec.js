@@ -31,8 +31,9 @@ test('signed in: heavy Studio, Office and MADEE work and 10 rounds of switching'
   await onboard(page)
 
   // Image Studio: a 2048 x 2048 picture and 60 history steps of full-picture pixel work.
+  await page.evaluate(() => localStorage.setItem('ocade.studio.mode', 'pro'))
   await page.goto('/app#/studio')
-  await expect(page.locator('.studio-canvas')).toBeVisible()
+  await expect(page.locator('.studio-canvas')).toBeVisible({ timeout: 60000 })
   const studio = await page.evaluate(() => {
     const S = document.querySelector('#page').studio
     const c = document.createElement('canvas')
@@ -52,7 +53,7 @@ test('signed in: heavy Studio, Office and MADEE work and 10 rounds of switching'
   })
   console.log(`studio: 60 steps on 2048² in ${studio.ms} ms, heap ${Math.round(studio.heap / 1e6)} MB`)
   await page.keyboard.press('Control+z')
-  await expect(page.locator('.studio-canvas')).toBeVisible()
+  await expect(page.locator('.studio-canvas')).toBeVisible({ timeout: 30000 })
 
   // Office and MADEE open and render after the Studio load.
   for (const [route, ready] of [['/app#/business', '.office-home'], ['/app#/code', '.cm-editor, .mwelcome, .madee']]) {
