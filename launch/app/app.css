@@ -952,6 +952,46 @@ button.mstat:hover { background: #ffffff22; }
 .madee.simple .mbody { grid-template-columns: minmax(0, 1fr) minmax(340px, 460px); }
 .madee.simple .msimple { display: grid; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--m-line); background: var(--m-side); }
 .madee.simple .msimple .row { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Run and Debug: gutter breakpoints, the paused line, a floating debug toolbar as in VS Code, and the side view. */
+.meditors { position: relative; }
+.madee .cm-bp-gutter { width: 14px; cursor: var(--hand, pointer); }
+.madee .cm-bp-gutter .cm-gutterElement { display: grid; place-items: center; }
+.madee .cm-bp { color: #e51400; font-size: 11px; line-height: 1; } .madee .cm-bp-spacer { visibility: hidden; font-size: 11px; }
+.madee .cm-bp-gutter .cm-gutterElement:hover:not(:has(.cm-bp))::after { content: '●'; color: #e5140066; font-size: 11px; }
+.madee .cm-paused { background: color-mix(in srgb, #ffcc00 22%, transparent) !important; outline: 1px solid #ffcc0088; }
+.mdbgbar { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 2px; padding: 3px 6px;
+  background: var(--m-side); border: 1px solid var(--m-line); border-radius: 8px; box-shadow: 0 6px 20px #0005; }
+.mdbgbar[hidden] { display: none; }
+.mdbg-state { font-size: 12px; color: var(--m-muted); padding: 0 6px; white-space: nowrap; }
+.mdbg { display: grid; gap: 4px; }
+.mdbg-start { width: 100%; margin-top: 4px; }
+.mdbg-time { display: grid; gap: 2px; font-size: 12px; }
+.mdbg-vars { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; margin: 0; font: 12px/1.5 var(--mono, ui-monospace, monospace); }
+.mdbg-vars dt { color: #9cdcfe; } .madee[data-mtheme=light] .mdbg-vars dt { color: #0451a5; }
+.mdbg-vars dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mdbg-watch, .mdbg-bps, .mdbg-stack { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.mdbg-watch li, .mdbg-bps li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.mdbg-watch span, .mdbg-bps code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--m-muted); }
+.mdbg-stack .link-btn { font-family: var(--mono, ui-monospace, monospace); font-size: 12px; text-align: start; }
+/* Extensions: marketplace cards and what the editor extensions draw. */
+.mextview { display: grid; gap: 6px; }
+.mext-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.mext { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; padding: 8px 4px; border-radius: 6px; }
+.mext:hover { background: var(--m-hover); } .mext.off { opacity: .6; }
+.mext-icon { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: var(--m-active); color: var(--m-ink); font-weight: 700; }
+.mext-main { display: grid; gap: 1px; min-width: 0; }
+.mext-name { appearance: none; border: 0; background: none; padding: 0; color: var(--m-ink); font-weight: 600; text-align: start; cursor: var(--hand, pointer); }
+.mext-name:hover { text-decoration: underline; }
+.mext-pub { font-size: 11px; color: var(--m-muted); }
+.mext-desc { margin: 2px 0; font-size: 12px; color: var(--m-ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mblame { color: #ffffffcc; }
+.madee .cm-br1 { color: #ffd700; } .madee .cm-br2 { color: #da70d6; } .madee .cm-br3 { color: #179fff; }
+.madee .cm-todo { background: #ffbd2a33; color: #ffbd2a; font-weight: 600; border-radius: 2px; } .madee .cm-todo-fixme, .madee .cm-todo-bug { background: #f1484833; color: #f14848; }
+.madee .cm-swatch { width: 12px; height: 12px; padding: 0; margin: 0 3px 0 0; border: 1px solid var(--m-line); border-radius: 2px; vertical-align: middle; cursor: var(--hand, pointer); background: none; }
+.madee .cm-swatch::-webkit-color-swatch-wrapper { padding: 0; } .madee .cm-swatch::-webkit-color-swatch { border: 0; }
+.madee .cm-lens { margin-inline-start: 2em; font-style: italic; font-size: .9em; }
+.madee .cm-lens-error { color: #f14c4c; } .madee .cm-lens-warning { color: #cca700; } .madee .cm-lens-info { color: #3794ff; }
+.mmd-body { max-height: 70vh; overflow: auto; }
 @media (max-width: 900px) {
   .madee { height: auto; min-height: calc(100dvh - 76px); grid-template-rows: auto auto auto 24px auto; }
   .mbar { flex-wrap: wrap; padding: 4px 6px; } .mcenter { order: 9; flex-basis: 100%; }
