@@ -91,3 +91,11 @@ Deno.test("a key that hits a rate limit rests, longer when it keeps failing", as
   rest(key, t + 122_000);
   assertEquals(restingNow(key, t + 122_000 + 30 * 60_000), true); // third strike: an hour
 });
+
+Deno.test("a refused key rests an hour at once", async () => {
+  const { rest, restingNow } = await import("./providers.ts");
+  const key = { provider: "gemini" as const, secret: "AIzaREFUSED000000000", base: "x", source: "env" as const };
+  rest(key, 5_000_000, true);
+  assertEquals(restingNow(key, 5_000_000 + 50 * 60_000), true);
+  assertEquals(restingNow(key, 5_000_000 + 61 * 60_000), false);
+});

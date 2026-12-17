@@ -6,7 +6,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { signInLink } from './session.mjs'
+import { onboard, signInLink } from './session.mjs'
 
 // The offline spec uses accounts BASE and BASE + 1 after this one; this spec signs in account BASE.
 const BASE = Number(process.env.CI_ACCOUNT_BASE || 1)
@@ -39,6 +39,7 @@ async function signIn(page, account) {
   await page.goto('/app')
   await page.evaluate(() => localStorage.setItem('ocade.pendingOtp', String(Date.now())))
   await page.goto(link)
+  await onboard(page)
 }
 
 // The sidebar link for a view; on a narrow screen the sidebar is a drawer behind 'Open sidebar'.

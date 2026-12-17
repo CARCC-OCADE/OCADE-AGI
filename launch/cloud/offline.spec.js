@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { signInLink, redPng } from './session.mjs'
+import { onboard, signInLink, redPng } from './session.mjs'
 
 // Each matrix row has its own pair of accounts, so parallel runners never replace each other's sign-in link.
 const BASE = Number(process.env.CI_ACCOUNT_BASE || 1)
@@ -35,6 +35,7 @@ async function signIn(page, account) {
   await page.goto('/app')
   await page.evaluate(() => localStorage.setItem('ocade.pendingOtp', String(Date.now())))
   await page.goto(link)
+  await onboard(page)
 }
 
 // The sidebar link for a view; on a phone the sidebar is a drawer behind 'Open sidebar'.

@@ -3,7 +3,7 @@
 // (CSP, mixed content, cookies, deprecations), mobile overflow, and the app's edge cases signed out and
 // signed in. Findings are collected, not fail-fast, so one run lists everything; any finding fails the test.
 import { test, expect } from '@playwright/test'
-import { signInLink } from './session.mjs'
+import { onboard, signInLink } from './session.mjs'
 
 const ACCOUNT = Number(process.env.CI_AUDIT_ACCOUNT || 12)
 const ORIGIN = 'https://ocade.in'
@@ -139,6 +139,7 @@ async function signIn(page, account) {
   await page.goto('/app')
   await page.evaluate(() => localStorage.setItem('ocade.pendingOtp', String(Date.now())))
   await page.goto(link)
+  await onboard(page)
 }
 
 // The sidebar, which on a narrow screen is a drawer behind 'Open sidebar'.

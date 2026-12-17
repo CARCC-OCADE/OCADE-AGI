@@ -37,3 +37,16 @@ export async function redPng(size = 64) {
     chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))
   ])
 }
+
+// A first sign-in asks to accept the terms, then offers a tour (app/onboard.js). The cloud accounts answer
+// both the way a person would, so the journeys that follow start from the app itself.
+export async function onboard(page) {
+  const terms = page.locator('#terms-dialog')
+  if (await terms.waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false)) {
+    await page.locator('#terms-agree').check()
+    await page.locator('#terms-accept').click()
+    await terms.waitFor({ state: 'hidden' })
+  }
+  const skip = page.getByRole('button', { name: 'Skip tour' })
+  if (await skip.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) await skip.click()
+}

@@ -227,9 +227,10 @@ let turn = 0;
 // failing (a daily quota such as Gemini's requests-per-day is spent). Kept per server instance.
 const resting = new Map<string, { until: number; strikes: number }>();
 const keyId = (k: Key) => k.id ?? k.provider + k.secret.slice(-8);
-export function rest(key: Key, now = Date.now()) {
+export function rest(key: Key, now = Date.now(), refused = false) {
   const prev = resting.get(keyId(key));
-  const strikes = prev && now - prev.until < 600_000 ? prev.strikes + 1 : 1;
+  // A refused key (401/403: revoked, suspended or blocked) rests an hour at once; retrying it only slows every call.
+  const strikes = refused ? 3 : prev && now - prev.until < 600_000 ? prev.strikes + 1 : 1;
   resting.set(keyId(key), { until: now + (strikes >= 3 ? 3_600_000 : 60_000), strikes });
 }
 export const restingNow = (key: Key, now = Date.now()) => (resting.get(keyId(key))?.until ?? 0) > now;
@@ -263,6 +264,7 @@ export async function pass(keys: Key[], request: Row, wanted: string, chain: str
       console.log("ocade-app.provider", key.provider, model, key.source, result);
       if (result === 404) continue;
       if (result === 429) rest(key);
+      if (result === 401 || result === 403) rest(key, Date.now(), true);
       if (![401, 403, 429].includes(result) && result < 500) throw new Error(last);
       break;
     }
