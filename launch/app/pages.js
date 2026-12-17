@@ -548,7 +548,7 @@ function appearance(root) {
   drawSwatches()
   root.append(rows(
     choose('a-theme', 'Theme', 'System follows your device setting.', p.theme, [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], v => pref('theme', v)),
-    choose('a-glass', 'Glass', 'Frosted panels over a soft gradient.', p.glass, [['off', 'Off'], ['frost', 'Frost'], ['sky', 'Sky blue'], ['aurora', 'Aurora'], ['dusk', 'Dusk']], v => pref('glass', v)),
+    choose('a-glass', 'Glass', 'Frosted panels over a soft gradient.', p.glass, [['off', 'Off'], ['frost', 'Frost'], ['sky', 'Sky blue'], ['ice', 'Ice blue'], ['pearl', 'Pearl white'], ['ocean', 'Ocean'], ['lilac', 'Lilac'], ['mint', 'Mint'], ['peach', 'Peach'], ['sunrise', 'Sunrise'], ['aurora', 'Aurora'], ['dusk', 'Dusk']], v => pref('glass', v)),
     h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: 'Accent colour' }), h('small', { textContent: 'Used for primary buttons and selections.' })), swatches),
     choose('a-caret', 'Cursor colour in dark mode', 'Light mode always uses black.', p.caret, [['blue', 'Blue'], ['white', 'White']], v => pref('caret', v)),
     choose('a-font', 'Text size', '', p.fontSize, [['s', 'Small'], ['m', 'Default'], ['l', 'Large']], v => pref('fontSize', v)),

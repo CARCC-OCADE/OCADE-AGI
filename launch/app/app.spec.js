@@ -644,6 +644,10 @@ test('glass gradient themes switch live and persist', async ({ page }) => {
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('.sidebar')).backdropFilter)).toContain('blur')
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-glass', 'sky')
+  for (const theme of ['ice', 'pearl', 'ocean', 'lilac', 'mint', 'peach', 'sunrise']) {
+    await page.getByLabel('Glass').selectOption(theme)
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundImage)).toContain('gradient')
+  }
   await page.getByLabel('Glass').selectOption('off')
   await expect(page.locator('html')).not.toHaveAttribute('data-glass', /./)
 })
