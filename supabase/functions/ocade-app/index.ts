@@ -5,7 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5.9.6";
 import { admin } from "./admin.ts";
 import { parts as fileParts } from "./files.ts";
-import { type Key, PROVIDERS, type Provider, BASES, detect, envKeys, pass, seal, test, unseal } from "./providers.ts";
+import { type Key, PROVIDERS, type Provider, BASES, aspect, detect, envKeys, image, pass, seal, test, unseal } from "./providers.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -451,6 +451,22 @@ async function translate(request: Request, origin: string, body: Record<string, 
   try { out = JSON.parse(raw); } catch { out = null; }
   if (!Array.isArray(out) || out.length !== strings.length) return reply(502, { error: "translate_failed" }, origin);
   return reply(200, { strings: out.map((x, i) => (typeof x === "string" && x.length < 600 ? x : strings[i])) }, origin);
+}
+
+/** Image Studio's photo layers: one picture from an image model, as a data URL. Metered like a chat message. */
+async function picture(request: Request, origin: string, body: Record<string, unknown>) {
+  const userId = await userFrom(request);
+  if (!userId) return reply(401, { error: "sign_in_required" }, origin);
+  if (!(await flag("online_chat"))) return reply(503, { error: "feature_off" }, origin);
+  const prompt = String(body.prompt ?? "").trim().slice(0, 2000);
+  if (!prompt) return reply(400, { error: "bad_request" }, origin);
+  if (!(await db.rpc("ocade_app_rate", { p_bucket: "image:" + userId, p_limit: 20 })).data) return reply(429, { error: "rate_limited" }, origin);
+  const own = await userKey(userId);
+  const refusal = own ? await admit(userId, origin) : await meter(userId, "chat", origin);
+  if (refusal) return refusal;
+  const result = await image(own?.length ? own : await siteKeys(), prompt, aspect(Number(body.width) || 1, Number(body.height) || 1));
+  if (typeof result === "string") return reply(503, { error: "unavailable", detail: result }, origin);
+  return reply(200, { image: `data:${result.mime};base64,${result.data}` }, origin);
 }
 
 /** Saves a snapshot of a chat that anyone with the link can read; the owner can delete it any time. */
@@ -947,6 +963,7 @@ Deno.serve(async (request) => {
     if (route === "chat") return await chat(request, origin, body);
     if (route === "enhance") return await enhance(request, origin, body);
     if (route === "translate") return await translate(request, origin, body);
+    if (route === "image") return await picture(request, origin, body);
     if (route === "share") return await shareChat(request, origin, body);
     if (route === "shared") return await sharedChat(body, origin);
     if (route.startsWith("byok-")) return await byok(request, origin, route, body);

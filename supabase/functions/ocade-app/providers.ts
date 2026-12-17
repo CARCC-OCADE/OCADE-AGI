@@ -297,3 +297,61 @@ export async function test(provider: Provider, secret: string, base?: string): P
     .filter((m) => m && (provider !== "gemini" || /gemini/.test(m))).slice(0, 300);
   return { ok: true, status: 200, models, message: `Connected. ${models.length} models available.` };
 }
+
+// ---------- pictures ----------
+// Gemini's image models (and OpenAI's image model on OpenAI keys) make the photo-realistic layers of Image Studio.
+export const IMAGE_MODELS = ["gemini-2.5-flash-image", "gemini-3-pro-image-preview"];
+const ASPECTS = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"];
+/** The supported aspect ratio closest to width × height. */
+const ratioOf = (a: string) => { const [w, h] = a.split(":").map(Number); return w / h; };
+export function aspect(width: number, height: number): string {
+  const want = Math.log((width || 1) / (height || 1));
+  const off = (a: string) => Math.abs(Math.log(ratioOf(a)) - want);
+  return ASPECTS.reduce((best, a) => (off(a) < off(best) ? a : best));
+}
+
+/** One picture from the first key that makes one: { mime, data } (base64), or why none could. */
+export async function image(keys: Key[], prompt: string, ratio: string): Promise<{ mime: string; data: string } | string> {
+  let last = "no key that can make pictures";
+  const usable = keys.filter((k) => k.provider === "gemini" || k.provider === "openai");
+  const ready = usable.filter((k) => !restingNow(k));
+  for (const key of ready.length ? ready : usable) {
+    const models = key.provider === "gemini" ? IMAGE_MODELS : ["gpt-image-1"];
+    for (const model of models) {
+      let response: Response;
+      try {
+        response = key.provider === "gemini"
+          ? await fetch(`${key.base}/models/${encodeURIComponent(model)}:generateContent`, {
+            method: "POST", signal: AbortSignal.timeout(120_000), headers: { "Content-Type": "application/json", "x-goog-api-key": key.secret },
+            body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: ratio } } }) })
+          : await fetch(`${key.base}/images/generations`, {
+            method: "POST", signal: AbortSignal.timeout(120_000), headers: { "Content-Type": "application/json", Authorization: "Bearer " + key.secret },
+            body: JSON.stringify({ model, prompt, n: 1, size: ratio === "1:1" ? "1024x1024" : ratioOf(ratio) > 1 ? "1536x1024" : "1024x1536" }) });
+      } catch (error) {
+        last = error instanceof Error ? error.message.slice(0, 80) : "network";
+        break;
+      }
+      if (!response.ok) {
+        await response.body?.cancel();
+        last = `provider ${response.status}`;
+        console.log("ocade-app.image", key.provider, model, response.status);
+        if (response.status === 404 || response.status === 400) continue;
+        if (response.status === 429) rest(key);
+        if (response.status === 401 || response.status === 403) rest(key, Date.now(), true);
+        break;
+      }
+      const out = await response.json();
+      if (key.provider === "openai") {
+        const b64 = out?.data?.[0]?.b64_json;
+        if (b64) return { mime: "image/png", data: b64 };
+      } else {
+        for (const p of out?.candidates?.[0]?.content?.parts ?? []) {
+          const d = p.inlineData ?? p.inline_data;
+          if (d?.data) return { mime: d.mimeType ?? d.mime_type ?? "image/png", data: d.data };
+        }
+      }
+      last = "no picture in the reply";
+    }
+  }
+  return last;
+}
