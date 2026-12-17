@@ -9,10 +9,11 @@
 import { zip } from './docs.js'
 import * as core from './madee-core.js'
 import { client as github } from './madee-github.js'
+import { icon } from './icons.js'
 
 const SETTINGS_KEY = 'ocade.madee.settings'
 const GH_KEY = 'ocade.madee.github'
-const DEFAULTS = { fontSize: 14, tabSize: 2, wrap: false, theme: 'dark', autosave: 600, autoAccept: false, aiComplete: false, mode: 'pro' }
+const DEFAULTS = { fontSize: 14, tabSize: 2, wrap: false, theme: 'dark', autosave: 600, autoAccept: false, aiComplete: false, mode: 'pro', full: true }
 const settings = () => ({ ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') })
 const saveSettings = s => localStorage.setItem(SETTINGS_KEY, JSON.stringify(s))
 
@@ -48,6 +49,8 @@ const loadLib = name => (libCache[name] ??= fetch(core.LIBS[name]).then(r => r.t
 
 export async function codePage(root, ctx, query = '') {
   const { el, say, ask, api, openMenu } = ctx
+  // Icon buttons carry their name as label and tooltip (with the shortcut), so nothing is unlabeled.
+  const ib = (name, label, onclick, extra = {}) => el('button', { type: 'button', className: 'mib', title: label, ariaLabel: extra.ariaLabel || label.replace(/ \(.*\)$/, ''), onclick, ...extra }, icon(name, 16))
   const cm = await loadEditor()
   let opts = settings()
   let all = await core.projects.all()
@@ -71,10 +74,14 @@ export async function codePage(root, ctx, query = '') {
   const tabsBar = [el('div', { className: 'mtabs', role: 'tablist' }), el('div', { className: 'mtabs', role: 'tablist' })]
   const host = [el('div', { className: 'mhost' }), el('div', { className: 'mhost' })]
   groups.forEach((g, i) => g.append(tabsBar[i], host[i]))
+  // The welcome page when no file is open, like a fresh Cursor or VS Code window.
+  const welcome = el('div', { className: 'mwelcome' })
+  groups[0].append(welcome)
   const previewBox = el('div', { className: 'mpreview' })
   const panel = el('section', { className: 'mpanel' })
   const chat = el('aside', { className: 'mchat', ariaLabel: 'AI agent' })
-  const statusbar = el('footer', { className: 'mstatus' }, status.branch, status.problems, status.saving, el('span', { className: 'grow' }), status.pc, status.cursor, status.lang)
+  status.indent = el('span', { className: 'mstat' })
+  const statusbar = el('footer', { className: 'mstatus' }, status.branch, status.problems, status.saving, el('span', { className: 'grow' }), status.pc, status.cursor, status.indent, el('span', { className: 'mstat', textContent: 'UTF-8' }), status.lang)
   const shell = el('div', { className: 'madee' })
   root.append(shell)
 
@@ -107,6 +114,8 @@ export async function codePage(root, ctx, query = '') {
     view.active[group] = path
     editors[group].open(path, project.files[path])
     status.lang.textContent = langName(path)
+    status.indent.textContent = `Spaces: ${opts.tabSize}`
+    address.textContent = path.endsWith('.html') ? path : address.textContent
     focused = group
     drawTabs(); drawGroups()
     if (view.sideView === 'explorer') drawSide()
@@ -140,11 +149,17 @@ export async function codePage(root, ctx, query = '') {
     groups[1].hidden = !view.split
     host[1].hidden = view.second === 'preview'
     previewBox.hidden = !view.split || view.second !== 'preview'
-    for (const g of [0, 1]) if (!view.active[g]) host[g].classList.add('empty'); else host[g].classList.remove('empty')
+    for (const g of [0, 1]) host[g].classList.toggle('empty', !view.active[g])
+    welcome.hidden = Boolean(view.active[0])
+    if (!welcome.hidden && !welcome.childElementCount) welcome.append(el('h2', { textContent: 'MADEE' }), el('p', { className: 'muted', textContent: 'Code with agents. Everything stays on this device.' }),
+      el('div', { className: 'mwelcome-grid' }, ...[['file-plus', 'New file', 'Ctrl+Alt+N', () => newFile()], ['search', 'Open file', 'Ctrl+P', () => quickOpen()], ['folder-plus', 'New project from a template', '', () => newProjectDialog()],
+        ['spark', 'Ask the agent', 'Ctrl+L', () => { view.chatOpen = true; drawGroups(); agent.prompt.focus() }], ['branch', 'Import from GitHub', '', () => showSide('scm')], ['terminal', 'Open terminal', 'Ctrl+`', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel() }]]
+        .map(([ic, t, k, fn]) => el('button', { type: 'button', className: 'mwelcome-item', onclick: fn }, icon(ic, 18), el('span', { textContent: t }), el('kbd', { textContent: k })))))
     shell.classList.toggle('no-side', !view.sideOpen)
     shell.classList.toggle('no-panel', !view.panelOpen)
     shell.classList.toggle('no-chat', !view.chatOpen)
     shell.classList.toggle('simple', opts.mode === 'simple')
+    shell.dataset.mtheme = opts.theme
   }
 
   // ---------- preview ----------
@@ -153,16 +168,17 @@ export async function codePage(root, ctx, query = '') {
   let device = 'desktop'
   let inspecting = false
   const picked = el('div', { className: 'mpicked', hidden: true })
+  const address = el('span', { className: 'maddr', textContent: 'index.html' })
+  const inspectBtn = ib('inspect', 'Inspect: pick an element to see its DOM path and ask the agent about it', e => {
+    inspecting = !inspecting
+    e.currentTarget.setAttribute('aria-pressed', String(inspecting))
+    frame.contentWindow?.postMessage({ madee: 'inspect', on: inspecting }, '*')
+  }, { ariaLabel: 'Inspect', ariaPressed: 'false' })
   const previewBar = el('div', { className: 'mpbar' },
-    el('button', { type: 'button', className: 'btn small', textContent: 'Reload', title: 'Reload preview (F5)', onclick: () => preview() }),
-    el('select', { ariaLabel: 'Device size', onchange: e => { device = e.target.value; frame.dataset.device = device } },
+    ib('refresh', 'Reload preview (F5)', () => preview()), address,
+    el('select', { className: 'mpill', ariaLabel: 'Device size', title: 'Device size', onchange: e => { device = e.target.value; frame.dataset.device = device } },
       ...[['desktop', 'Desktop'], ['tablet', 'Tablet 768'], ['phone', 'Phone 390']].map(([v, t]) => el('option', { value: v, textContent: t }))),
-    el('button', { type: 'button', className: 'btn small', textContent: 'Inspect', ariaPressed: 'false', title: 'Pick an element to see its DOM path and ask the agent about it', onclick: e => {
-      inspecting = !inspecting
-      e.currentTarget.setAttribute('aria-pressed', String(inspecting))
-      frame.contentWindow?.postMessage({ madee: 'inspect', on: inspecting }, '*')
-    } }),
-    el('button', { type: 'button', className: 'btn small', textContent: 'Open in new tab', onclick: () => popOut() }))
+    inspectBtn, ib('external', 'Open in new tab', () => popOut()))
   previewBox.append(previewBar, el('div', { className: 'mframe-wrap' }, frame), picked)
   groups[1].append(previewBox)
   const message = async html => {
@@ -193,7 +209,7 @@ export async function codePage(root, ctx, query = '') {
     const t = setInterval(() => { try { w.postMessage(msg, '*') } catch {} if (++n > 20) clearInterval(t) }, 150)
   }
   addEventListener('message', e => {
-    if (!root.isConnected || e.source !== frame.contentWindow || !e.data?.madee) return
+    if (!shell.isConnected || e.source !== frame.contentWindow || !e.data?.madee) return
     if (e.data.madee === 'picked') {
       picked.hidden = false
       picked.replaceChildren(el('code', { textContent: e.data.path }),
@@ -311,7 +327,7 @@ export async function codePage(root, ctx, query = '') {
       const started = Date.now()
       while (Date.now() - started < 15 * 60_000) {
         await new Promise(r => setTimeout(r, 1200))
-        if (!root.isConnected) return
+        if (!shell.isConnected) return
         const { data: t } = await ctx.sb.from('ocade_app_tasks').select('status,result').eq('id', data.id).single()
         if (t && ['done', 'failed', 'cancelled'].includes(t.status)) {
           const text = String(t.result || '')
@@ -443,13 +459,20 @@ export async function codePage(root, ctx, query = '') {
   // ---------- side bar ----------
   const collapsed = new Set()
   const ACT = { explorer: ['Explorer', 'Ctrl+Shift+E'], search: ['Search', 'Ctrl+Shift+F'], scm: ['Source control', 'Ctrl+Shift+G'], agents: ['Agents', ''], settings: ['Settings', 'Ctrl+,'] }
-  const drawActivity = () => activity.replaceChildren(...Object.entries(ACT).map(([k, [label, key]]) => el('button', { type: 'button', className: 'mact-btn', ariaPressed: String(view.sideView === k && view.sideOpen), title: label + (key ? ` (${key})` : ''), ariaLabel: label, textContent: { explorer: '▤', search: '⌕', scm: '⎇', agents: '✦', settings: '⚙' }[k], onclick: () => showSide(k, true) })))
+  const drawActivity = () => activity.replaceChildren(...Object.entries(ACT).map(([k, [label, key]]) => el('button', { type: 'button', className: 'mact-btn', ariaPressed: String(view.sideView === k && view.sideOpen), title: label + (key ? ` (${key})` : ''), ariaLabel: label, onclick: () => showSide(k, true) }, icon({ explorer: 'files', search: 'search', scm: 'branch', agents: 'spark', settings: 'settings' }[k], 22))))
   const showSide = (k, toggle = false) => { if (toggle && view.sideView === k && view.sideOpen) view.sideOpen = false; else { view.sideView = k; view.sideOpen = true } drawActivity(); drawSide(); drawGroups() }
   let searchState = { q: '', replace: '', regex: false, caseSensitive: false, wholeWord: false }
   const runSearch = q => { searchState.q = q; view.sideView = 'search'; view.sideOpen = true; drawActivity(); drawSide(); drawGroups() }
   const drawSide = () => {
     const S = { explorer: drawExplorer, search: drawSearch, scm: drawScm, agents: drawAgents, settings: drawSettings }
-    side.replaceChildren(el('h3', { className: 'mside-title', textContent: ACT[view.sideView][0] }), S[view.sideView]())
+    const actions = {
+      explorer: [ib('file-plus', 'New file (Ctrl+Alt+N)', () => newFile()), ib('folder-plus', 'New folder', () => newFolder()), ib('upload', 'Import files', () => upload.click()), ib('folder', 'Import a folder', () => uploadDir.click()), ib('collapse', 'Collapse folders', () => { for (const n of Object.keys(project.files)) { const d = n.split('/').slice(0, -1); d.forEach((_, i) => collapsed.add(d.slice(0, i + 1).join('/'))) } drawSide() })],
+      search: [ib('refresh', 'Refresh results', () => drawSide())],
+      scm: [ib('refresh', 'Refresh', () => drawSide())],
+      agents: [], settings: []
+    }[view.sideView]
+    side.replaceChildren(el('div', { className: 'mside-head' }, el('h3', { className: 'mside-title', textContent: ACT[view.sideView][0] }), el('div', { className: 'mside-actions' }, ...actions)),
+      view.sideView === 'explorer' ? el('div', { className: 'mworkspace', title: project.name }, '▾ ' + project.name) : '', S[view.sideView]())
     drawStatus()
   }
   const drawExplorer = () => {
@@ -469,13 +492,7 @@ export async function codePage(root, ctx, query = '') {
     const listNode = el('nav', { className: 'madee-tree', ariaLabel: 'Files' }, ...core.tree(project.files).children.filter(c => c.name !== '.gitkeep').flatMap(n => row(n, 0)))
     listNode.ondragover = e => e.preventDefault()
     listNode.ondrop = e => { e.preventDefault(); if (e.dataTransfer.files.length) importFiles(e.dataTransfer.files) }
-    return el('div', { className: 'mexplorer' },
-      el('div', { className: 'row' },
-        el('button', { type: 'button', className: 'btn small', textContent: '+ File', onclick: () => newFile() }),
-        el('button', { type: 'button', className: 'btn small', textContent: '+ Folder', onclick: () => newFolder() }),
-        el('button', { type: 'button', className: 'btn small', textContent: 'Import', onclick: () => upload.click() }),
-        el('button', { type: 'button', className: 'btn small', textContent: 'Folder…', title: 'Import a folder', onclick: () => uploadDir.click() })),
-      listNode)
+    return el('div', { className: 'mexplorer' }, listNode)
   }
   const fileMenu = (anchor, n) => openMenu(anchor, [
     !n.dir && { text: 'Open', icon: 'files', run: () => openFile(n.path) },
@@ -664,7 +681,7 @@ export async function codePage(root, ctx, query = '') {
     const runsList = el('ul', { className: 'madee-tasks', ariaLabel: 'Background tasks' })
     const chips = el('div', { className: 'mchips' })
     const prompt = el('textarea', { className: 'madee-prompt', rows: 4, placeholder: 'Ask, plan or build. @ to add files, / for commands. Ctrl+Enter to send.', ariaLabel: 'Ask the coding agent' })
-    const mode = el('select', { ariaLabel: 'Agent mode' }, ...[['coder', 'Agent'], ['team', 'Team: plan, code, review'], ['planner', 'Plan'], ['ask', 'Ask']].map(([v, t]) => el('option', { value: v, textContent: t })))
+    const mode = el('select', { ariaLabel: 'Agent mode' }, ...[['coder', 'Agent'], ['team', 'Team'], ['planner', 'Plan'], ['ask', 'Ask']].map(([v, t]) => el('option', { value: v, textContent: t })))
     const models = ctx.state.site?.models?.choices || []
     const modelPick = el('select', { ariaLabel: 'Model' }, el('option', { value: '', textContent: 'Default model' }), ...models.map(m => el('option', { value: m.id, textContent: m.label })))
     const background = el('input', { type: 'checkbox', ariaLabel: 'Run in background' })
@@ -737,11 +754,11 @@ export async function codePage(root, ctx, query = '') {
             const answer = await ask1(r, 'coder', request, plan)
             remember(answer)
             let changes = core.edits(answer)
-            const shell = [...answer.matchAll(/```(?:shell|bash|sh)\n([\s\S]*?)```/g)].flatMap(m => m[1].split('\n').map(l => l.trim()).filter(Boolean)).slice(0, 20)
+            const commands = [...answer.matchAll(/```(?:shell|bash|sh)\n([\s\S]*?)```/g)].flatMap(m => m[1].split('\n').map(l => l.trim()).filter(Boolean)).slice(0, 20)
             const prose = answer.replace(/```[\s\S]*?```/g, '').trim().slice(0, 1200)
-            say1('agent', (prose || 'Done.') + (changes.length ? `\n\n**Proposed:** ${changes.map(c => c.path).join(', ')}` : ''), shell.length ? { shell } : {})
+            say1('agent', (prose || 'Done.') + (changes.length ? `\n\n**Proposed:** ${changes.map(c => c.path).join(', ')}` : ''), commands.length ? { shell: commands } : {})
             if (changes.length) propose(changes, r)
-            if (shell.length && opts.autoAccept) runShell(shell)
+            if (commands.length && opts.autoAccept) runShell(commands)
             if (role === 'team' && changes.length) {
               const review = await ask1(r, 'reviewer', request + '\n\n(The proposed changes are shown as the current files.)')
               changes = core.edits(review)
@@ -789,38 +806,63 @@ export async function codePage(root, ctx, query = '') {
     }
     const size = el('span', { className: 'mctx', title: 'Approximate size of the project context each agent reads' })
     const drawSize = () => { size.textContent = `≈${(context().length / 4000).toFixed(1)}k tokens` }
-    const sizeTimer = setInterval(() => (root.isConnected ? drawSize() : clearInterval(sizeTimer)), 3000)
+    const sizeTimer = setInterval(() => (shell.isConnected ? drawSize() : clearInterval(sizeTimer)), 3000)
     drawSize()
-    chat.append(el('div', { className: 'mchat-head' }, threadPick, size, el('button', { type: 'button', className: 'icon-x', ariaLabel: 'Close AI panel', textContent: '×', onclick: () => { view.chatOpen = false; drawGroups() } })),
-      log, runsList, pendingBox,
-      el('div', { className: 'madee-ask' }, chips, mentionMenu, prompt,
-        el('div', { className: 'row' }, mode, modelPick, el('label', { className: 'mbg', title: 'Keep working while the agent runs; several can run at once' }, background, ' Background'), el('span', { className: 'grow' }),
-          imagePick, el('button', { type: 'button', className: 'btn small', textContent: '🖼', title: 'Attach a screenshot or design (or paste one)', ariaLabel: 'Attach image', onclick: () => imagePick.click() }),
-          el('button', { type: 'button', className: 'btn small', textContent: '@', title: 'Add context', ariaLabel: 'Add context', onclick: () => { prompt.value += (prompt.value && !/\s$/.test(prompt.value) ? ' ' : '') + '@'; prompt.focus(); prompt.oninput() } }),
-          el('button', { type: 'button', className: 'btn primary', textContent: 'Send', onclick: send }))))
+    mode.className = modelPick.className = 'mpill'
+    const empty = el('div', { className: 'mchat-empty' }, el('strong', { textContent: 'Build with agents' }),
+      el('p', { textContent: 'Describe a change. The agent edits files and you review every diff. Use @ for context and / for commands.' }),
+      ...[['Explain this project', '/explain'], ['Find and fix bugs', '/fix'], ['Write AGENTS.md', '/init']].map(([t, c]) => el('button', { type: 'button', className: 'mchip-btn', textContent: t, onclick: () => { prompt.value = c; send() } })))
+    const observer = new MutationObserver(() => { empty.hidden = log.childElementCount > 0 })
+    observer.observe(log, { childList: true })
+    chat.append(el('div', { className: 'mchat-head' }, el('span', { className: 'mchat-title', textContent: 'Chat' }), threadPick, size,
+        ib('plus', 'New chat', () => { prompt.value = '/clear'; send() }),
+        ib('close', 'Close AI panel (Ctrl+Alt+B)', () => { view.chatOpen = false; drawGroups() })),
+      empty, log, runsList, pendingBox,
+      el('div', { className: 'madee-ask' }, mentionMenu, el('div', { className: 'mcomposer' }, chips, prompt,
+        el('div', { className: 'mcomposer-row' }, mode, modelPick, el('label', { className: 'mbg', title: 'Keep working while the agent runs; several can run at once' }, background, ' Background'), el('span', { className: 'grow' }),
+          imagePick, ib('image', 'Attach a screenshot or design (or paste one)', () => imagePick.click(), { ariaLabel: 'Attach image' }),
+          ib('at', 'Add context: files, selection, problems, terminal, web', () => { prompt.value += (prompt.value && !/\s$/.test(prompt.value) ? ' ' : '') + '@'; prompt.focus(); prompt.oninput() }, { ariaLabel: 'Add context' }),
+          el('button', { type: 'button', className: 'msend', ariaLabel: 'Send', title: 'Send (Ctrl+Enter)', onclick: send }, icon('send', 16))))))
+    empty.hidden = log.childElementCount > 0
     drawLog(); drawPending()
     const note = (text, extra) => say1('note', text, extra)
     return { prompt, attach, mention, drawPending, send, note, model: () => modelPick.value, setMode: v => { mode.value = v }, runs }
   }
 
   // Inline edit (Ctrl+K): rewrite the selection in place, shown as a diff first.
-  const inlineEdit = async () => {
+  // Inline edit (Ctrl+K), as in Cursor: a prompt bar opens over the editor, the answer comes back as a diff to review.
+  const inlineEdit = () => {
     const e = ed()
-    const sel = e.selection()
     if (!e.path) return say('Open a file first.')
-    const how = await ask({ title: sel.text ? 'Edit selection' : 'Insert code', input: 'Instruction', value: '', ok: 'Generate' })
-    if (!how) return
-    try {
-      const answer = await ai(`${AGENTS.inline}\n\nFile ${e.path}:\n${project.files[e.path]}\n\nSelected (line ${sel.line}):\n${sel.text || '(nothing: insert at the cursor)'}\n\nInstruction: ${how}`)
-      const code = /```(?:replace|\w+)?\n([\s\S]*?)```/.exec(answer)?.[1] ?? answer
-      const next = project.files[e.path].slice(0, sel.from) + code + project.files[e.path].slice(sel.to)
-      propose([{ path: e.path, content: next }])
-      if (!opts.autoAccept) diffView('Inline edit: ' + e.path, project.files[e.path], next)
-    } catch (x) { say(aiError(x)) }
+    const sel = e.selection()
+    const group = groups[focused]
+    group.querySelector('.minline')?.remove()
+    const input = el('input', { ariaLabel: 'Edit instruction', placeholder: sel.text ? 'Edit the selection: describe the change…' : 'Generate code at the cursor…' })
+    const go = el('button', { type: 'button', className: 'btn small primary', textContent: 'Generate' })
+    const bar = el('form', { className: 'minline' }, icon('spark', 14), input, go, ib('close', 'Cancel (Esc)', () => { bar.remove(); e.focus() }))
+    const run = async () => {
+      const how = input.value.trim()
+      if (!how) return
+      go.disabled = input.disabled = true
+      go.textContent = 'Generating…'
+      try {
+        const answer = await ai(`${AGENTS.inline}\n\nFile ${e.path}:\n${project.files[e.path]}\n\nSelected (line ${sel.line}):\n${sel.text || '(nothing: insert at the cursor)'}\n\nInstruction: ${how}`)
+        const code = /```(?:replace|\w+)?\n([\s\S]*?)```/.exec(answer)?.[1] ?? answer
+        const next = project.files[e.path].slice(0, sel.from) + code + project.files[e.path].slice(sel.to)
+        bar.remove()
+        propose([{ path: e.path, content: next }])
+        if (!opts.autoAccept) diffView('Inline edit: ' + e.path, project.files[e.path], next)
+      } catch (x) { say(aiError(x)); go.disabled = input.disabled = false; go.textContent = 'Generate' }
+    }
+    bar.onsubmit = ev => { ev.preventDefault(); run() }
+    go.onclick = run
+    input.onkeydown = ev => { if (ev.key === 'Escape') { ev.preventDefault(); bar.remove(); e.focus() } }
+    group.append(bar)
+    input.focus()
   }
 
   // ---------- menus, palette, keys ----------
-  const toggle = k => { view[k] = !view[k]; drawGroups(); if (k === 'panelOpen' && view[k]) drawPanel() }
+  const toggle = k => { view[k] = !view[k]; drawGroups(); drawMenus(); if (k === 'panelOpen' && view[k]) drawPanel() }
   const newProjectDialog = async () => {
     const name = await ask({ title: 'New project', input: 'Name', value: 'New app', ok: 'Next' })
     if (!name) return
@@ -861,7 +903,7 @@ export async function codePage(root, ctx, query = '') {
       ['Word wrap', 'Alt+Z', () => { opts.wrap = !opts.wrap; saveSettings(opts); editors.forEach(e => e.settings(opts)) }], ['Zoom in', 'Ctrl+=', () => { opts.fontSize = Math.min(28, opts.fontSize + 1); saveSettings(opts); editors.forEach(e => e.settings(opts)) }], ['Zoom out', 'Ctrl+-', () => { opts.fontSize = Math.max(10, opts.fontSize - 1); saveSettings(opts); editors.forEach(e => e.settings(opts)) }],
       ['Fold all', '', cmd('foldAll')], ['Unfold all', '', cmd('unfoldAll')], '-', ['Zen mode', 'Ctrl+Alt+Z', () => zen()], ['Simple mode', '', () => setMode('simple')], ['Pro mode', '', () => setMode('pro')]],
     Go: [['Go to file…', 'Ctrl+P', () => quickOpen()], ['Go to symbol in file…', 'Ctrl+Shift+O', () => outline()], ['Go to line…', 'Ctrl+G', cmd('gotoLine')], ['Go to bracket', 'Ctrl+Shift+\\', cmd('matchingBracket')], ['Next problem', 'F8', () => { const p = problems[0]; if (p) openFile(p.path, 0, p.line) }]],
-    Run: [['Add logpoint', 'F9', () => logpoint()], ['Run preview', 'F5', () => { view.split = true; view.second = 'preview'; drawGroups(); preview() }], ['Run active file', 'Ctrl+F5', () => view.active[focused] && runFile(view.active[focused], t => term.write(t, 'err'))], ['Open preview in new tab', '', popOut], ['Inspect element', '', () => previewBar.children[2].click()]],
+    Run: [['Add logpoint', 'F9', () => logpoint()], ['Run preview', 'F5', () => { view.split = true; view.second = 'preview'; drawGroups(); preview() }], ['Run active file', 'Ctrl+F5', () => view.active[focused] && runFile(view.active[focused], t => term.write(t, 'err'))], ['Open preview in new tab', '', popOut], ['Inspect element', '', () => inspectBtn.click()]],
     Terminal: [['New terminal', 'Ctrl+Shift+`', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel(); term.add({ label: 'MADEE shell' }) }],
       ...profiles().filter(p => p.device).map(p => [`${p.label} on ${p.device.name}`, '', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel(); term.add(p) }]),
       ['Connect my computer…', '', () => ctx.go('#/devices')], ['Run task: npm start', '', () => term.run('npm start')], ['Clear terminal', '', () => term.run('clear')]],
@@ -879,18 +921,28 @@ export async function codePage(root, ctx, query = '') {
   }
   const keyName = e => [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join('+')
   const onKey = e => {
-    if (!root.isConnected) return document.removeEventListener('keydown', onKey, true)
+    if (!shell.isConnected) return document.removeEventListener('keydown', onKey, true)
     if (document.querySelector('dialog[open]')) return
-    const hit = KEYS[keyName(e)]
-    if (!hit) return
+    const name = keyName(e)
+    const hit = KEYS[name]
+    // Ctrl+K is inline edit inside the editor (as in Cursor); elsewhere it stays the app's command palette.
+    if (!hit || (name === 'Ctrl+K' && !e.target.closest?.('.cm-editor'))) return
     e.preventDefault(); e.stopImmediatePropagation()
     hit[1]()
   }
   document.addEventListener('keydown', onKey, true)
-  const drawMenus = () => menubar.replaceChildren(...Object.entries(MENUS).map(([name, items]) => el('button', { type: 'button', className: 'mmenu', textContent: name, ariaHaspopup: 'menu', onclick: e => openMenu(e.currentTarget, items.map(i => i === '-' ? '-' : { text: i[0] + (i[1] ? '   ' + i[1] : ''), hint: i[1], run: i[2] })) })),
-    el('span', { className: 'grow' }), projectPick,
-    el('button', { type: 'button', className: 'btn small', textContent: opts.full ? 'Exit full screen' : 'Full screen', title: 'Use the whole window (Ctrl+Alt+F)', onclick: () => fullScreen() }),
-    el('div', { className: 'mmode', role: 'group', ariaLabel: 'Mode' }, ...[['simple', 'Simple'], ['pro', 'Pro']].map(([v, t]) => el('button', { type: 'button', className: 'btn small', textContent: t, ariaPressed: String(opts.mode === v), onclick: () => setMode(v) }))))
+  // Title bar as in Cursor and Windsurf: menus left, a command center in the middle, layout controls right.
+  const drawMenus = () => menubar.replaceChildren(
+    ib('back', 'Back to OCADE', () => ctx.go('#/online')), el('span', { className: 'mbrand', textContent: 'MADEE' }),
+    el('div', { className: 'mmenus' }, ...Object.entries(MENUS).map(([name, items]) => el('button', { type: 'button', className: 'mmenu', textContent: name, ariaHaspopup: 'menu', onclick: e => openMenu(e.currentTarget, items.map(i => i === '-' ? '-' : { text: i[0] + (i[1] ? '   ' + i[1] : ''), hint: i[1], run: i[2] })) }))),
+    el('button', { type: 'button', className: 'mcenter', ariaLabel: 'Search files and commands', onclick: () => quickOpen() }, icon('search', 14), el('span', { textContent: project.name }), el('kbd', { textContent: 'Ctrl+P' })),
+    projectPick,
+    el('div', { className: 'mlayout', role: 'group', ariaLabel: 'Layout' },
+      ib('sidebar', 'Toggle side bar (Ctrl+B)', () => toggle('sideOpen'), { ariaPressed: String(view.sideOpen) }),
+      ib('panel', 'Toggle panel (Ctrl+J)', () => toggle('panelOpen'), { ariaPressed: String(view.panelOpen) }),
+      ib('panel-right', 'Toggle AI panel (Ctrl+Alt+B)', () => toggle('chatOpen'), { ariaPressed: String(view.chatOpen) })),
+    el('div', { className: 'mmode', role: 'group', ariaLabel: 'Mode' }, ...[['simple', 'Simple'], ['pro', 'Pro']].map(([v, t]) => el('button', { type: 'button', textContent: t, ariaPressed: String(opts.mode === v), onclick: () => setMode(v) }))),
+    ib(opts.full ? 'minimize' : 'maximize', (opts.full ? 'Exit full screen' : 'Full screen') + ' (Ctrl+Alt+F)', () => fullScreen()))
   const fullScreen = () => { opts.full = !opts.full; saveSettings(opts); shell.classList.toggle('full', opts.full); drawMenus() }
   const setMode = m => { opts.mode = m; saveSettings(opts); drawMenus(); drawGroups(); if (m === 'simple') { view.split = true; view.second = 'preview'; preview() } }
   const pickList = (title, items) => {

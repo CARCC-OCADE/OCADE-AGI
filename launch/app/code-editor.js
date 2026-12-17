@@ -1,7 +1,7 @@
 // MADEE's code editor (CodeMirror 6), loaded only when MADEE opens (/app-code.js). One editor view per editor
 // group; each open file keeps its own EditorState so undo history, selection and folds survive tab switches.
 import { EditorView, basicSetup } from 'codemirror'
-import { EditorState, Compartment, EditorSelection } from '@codemirror/state'
+import { EditorState, Compartment, EditorSelection, Prec } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import { indentWithTab, toggleComment, undo, redo, selectLine, copyLineDown, moveLineUp, moveLineDown, deleteLine, indentMore, indentLess, cursorMatchingBracket } from '@codemirror/commands'
 import { openSearchPanel, gotoLine, selectNextOccurrence, selectSelectionMatches, replaceAll } from '@codemirror/search'
@@ -37,7 +37,9 @@ export function createEditor({ parent, onChange, onCursor, complete, settings = 
   const states = new Map()
   let path = null
   const lookOf = s => [
-    EditorView.theme({ '&': { fontSize: (s.fontSize || 14) + 'px', height: '100%' }, '.cm-scroller': { fontFamily: 'var(--mono, ui-monospace, monospace)' } }),
+    // The editor takes its surface colours from the IDE chrome so editor and panels read as one window.
+    Prec.highest(EditorView.theme({ '&': { fontSize: (s.fontSize || 14) + 'px', height: '100%', backgroundColor: 'var(--m-bg, inherit)' }, '.cm-gutters': { backgroundColor: 'var(--m-bg, inherit)', borderRight: '0' },
+      '.cm-activeLineGutter, .cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--m-ink, #888) 6%, transparent)' }, '.cm-scroller': { fontFamily: 'var(--mono, ui-monospace, monospace)', lineHeight: '1.55' } })),
     s.wrap ? EditorView.lineWrapping : [],
     EditorState.tabSize.of(s.tabSize || 2)
   ]

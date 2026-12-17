@@ -73,10 +73,13 @@ test('MADEE is an IDE: menus, explorer, real editor with tabs and split, preview
   await expect(page.locator('.mpanel')).toBeHidden()
   await page.keyboard.press('Control+j')
   await expect(page.locator('.mpanel')).toBeVisible()
-  await page.getByRole('button', { name: 'Full screen' }).click()
+  // Full screen is the default on desktops, like an IDE window (phones always use the whole screen).
+  if ((page.viewportSize()?.width ?? 0) <= 900) return
   await expect(page.locator('.madee')).toHaveClass(/full/)
   await page.getByRole('button', { name: 'Exit full screen' }).click()
   await expect(page.locator('.madee')).not.toHaveClass(/full/)
+  await page.getByRole('button', { name: 'Full screen' }).click()
+  await expect(page.locator('.madee')).toHaveClass(/full/)
 })
 
 test('MADEE command palette, quick open, find in files with replace, and problems', async ({ page }) => {
@@ -190,8 +193,8 @@ test('MADEE inline edit (Ctrl+K) rewrites the selection after review', async ({ 
   await page.locator('.mgroup').first().locator('.cm-content').click()
   await page.keyboard.press('Control+a')
   await page.keyboard.press('Control+k')
-  await page.locator('#ask-dialog input').fill('log rewritten instead')
-  await page.locator('#ask-ok').click()
+  await page.getByLabel('Edit instruction').fill('log rewritten instead')
+  await page.getByLabel('Edit instruction').press('Enter')
   await expect(page.locator('.mdiff .dadd')).toContainText("console.log('rewritten')")
   await page.locator('.mdiff-dialog').getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Accept app.js' }).click()
@@ -275,7 +278,7 @@ test('MADEE templates and Simple mode for people who do not code', async ({ page
   await setup(page)
   await page.getByRole('combobox', { name: 'Project' }).selectOption('+')
   await page.locator('#ask-dialog input').fill('Orb')
-  await page.locator('#ask-ok').click()
+  await page.locator('#ask-dialog input').press('Enter')
   await page.getByRole('menuitem', { name: '3D website (three.js)' }).click()
   await page.getByRole('tab', { name: 'Console' }).click()
   await expect(page.locator('.mconsole')).toContainText('3D scene running', { timeout: 20_000 })

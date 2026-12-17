@@ -116,6 +116,8 @@ function ask({ title, text = '', ok = 'Continue', input, value = '', danger = fa
   $('#ask-input').required = Boolean(input)
   d.showModal()
   if (input) $('#ask-input').select()
+  // Enter confirms. Implicit form submission would pick the first button, which is Cancel.
+  $('#ask-input').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && $('#ask-input').value.trim()) { e.preventDefault(); d.close('ok') } }
   return new Promise(resolve => {
     d.onclose = () => resolve(d.returnValue === 'ok' ? (input ? $('#ask-input').value.trim() || null : true) : null)
     d.returnValue = ''
