@@ -263,3 +263,11 @@ Not built in MADEE (browser limits): step debugger with breakpoints, LSP referen
   rehearsed timings, .pptx theme and placeholders.
 - Hindi covers MADEE, Image Studio and Office; "Label (shortcut)" reuses the label's translation.
 - Worker deployed at 91c8773c (release.txt matches). Cloud E2E run 50060890754 started at that SHA.
+- Cloud E2E run 50069363703 at 0e3b3534: computer, android, and all seven web jobs (Ubuntu, Windows, macOS
+  Chromium/WebKit, Android and iPhone emulation) passed. iPhone simulator job failed ("Unable to interact with
+  Settings app"), as in the three runs before this work. Companion cloud E2E: Ubuntu passed; Windows "planning
+  failed: unavailable" (provider key) and Windows-on-ARM cursor glide still fail. Main fast-forwarded to 0e3b3534;
+  Worker release 0e3b3534. Not deployed (needs approval): edge `image` route for Image Studio photo layers.
+- Cloud fixes: device list cleanup waits for the list (stale runners had piled up to 223), bulk "Remove N
+  disconnected" in chunks of 40, offline strip above the chat scroller on WebKit phones, resume check tolerates a
+  download that finished in the background.
