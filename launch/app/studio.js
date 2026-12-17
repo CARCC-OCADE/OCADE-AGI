@@ -1204,6 +1204,46 @@ export async function studioPage(root, ctx, query = '') {
       const g = edit(l); g.strokeStyle = S.fg; g.lineWidth = Math.max(1, (S.opts('brush').size || 10) / 4); g.lineCap = g.lineJoin = 'round'
       g.stroke(pathShape(S.pen.points, S.pen.closed)); l.v++; S.commit('Stroke Path')
     },
+    /** Generative Fill: a picture made from the prompt, placed in the selection's box and kept only inside it. */
+    genFill: async (prompt, mask, label = 'Generative Fill') => {
+      const { width: W, height: H } = S.doc
+      let x0 = W, y0 = H, x1 = -1, y1 = -1
+      for (let p = 0; p < mask.length; p++) if (mask[p] > 127) { const x = p % W, y = (p / W) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
+      if (x1 < 0) return say2('Make a selection first.')
+      say2('Generating…')
+      try {
+        const { image } = await api('image', { prompt, width: x1 - x0 + 1, height: y1 - y0 + 1 })
+        if (!image) throw Object.assign(new Error('no image'), { status: 503 })
+        const img = await loadImage(image)
+        const l = ops.addLayer(S, { name: label + ': ' + prompt.slice(0, 24) }), g = edit(l)
+        const bw = x1 - x0 + 1, bh = y1 - y0 + 1, k = Math.max(bw / img.width, bh / img.height)
+        g.drawImage(img, x0 + (bw - img.width * k) / 2, y0 + (bh - img.height * k) / 2, img.width * k, img.height * k)
+        const m = canvas(W, H), md = new ImageData(W, H)
+        for (let p = 0; p < mask.length; p++) md.data[p * 4 + 3] = mask[p]
+        m.getContext('2d').putImageData(md, 0, 0)
+        g.globalCompositeOperation = 'destination-in'; g.drawImage(m, 0, 0); g.globalCompositeOperation = 'source-over'
+        S.commit(label)
+        say2('Added a generated layer inside the selection.')
+      } catch (e) {
+        say2(e.status === 429 ? 'The usage limit for this window is reached.' : 'Generation is not available right now.')
+      }
+    },
+    fillPrompt: async () => {
+      if (!S.doc.selection) return say2('Select the area to fill first.')
+      const v = await form('Generative Fill', [{ key: 'prompt', label: 'What to put in the selection', type: 'text', value: '' }])
+      if (v?.prompt) more.genFill(v.prompt, S.doc.selection.mask)
+    },
+    expand: async () => {
+      const v = await form('Generative Expand', [{ key: 'by', label: 'Pixels to add on each side', type: 'number', min: 1, max: 2000, value: 64 },
+        { key: 'prompt', label: 'What the new area shows', type: 'text', value: 'continue the scene naturally' }])
+      if (!v) return
+      const by = Math.max(1, v.by | 0), { width: w, height: h } = S.doc
+      transformAll(S.doc, w + by * 2, h + by * 2, (src, c, cg) => cg.drawImage(src, by, by)); S.fit()
+      const W = w + by * 2, mask = new Uint8Array(W * (h + by * 2))
+      for (let p = 0; p < mask.length; p++) { const x = p % W, y = (p / W) | 0; mask[p] = x < by || y < by || x >= by + w || y >= by + h ? 255 : 0 }
+      S.commit('Expand Canvas')
+      more.genFill(v.prompt, mask, 'Generative Expand')
+    },
     record: () => { S.recording = []; say2('Recording: run adjustments and filters, then stop.') },
     stop: () => {
       if (!S.recording) return
@@ -1226,7 +1266,7 @@ export async function studioPage(root, ctx, query = '') {
       { text: 'Undo ' + (S.history.canUndo() ? S.history.entries[S.history.at].label : ''), sub: 'Ctrl+Z', disabled: !S.history.canUndo(), run: edits.undo },
       { text: 'Redo', sub: 'Shift+Ctrl+Z', disabled: !S.history.canRedo(), run: edits.redo }, '-',
       { text: 'Cut', sub: 'Ctrl+X', run: () => edits.copy(true) }, { text: 'Copy', sub: 'Ctrl+C', run: () => edits.copy() }, { text: 'Paste', sub: 'Ctrl+V', run: edits.paste },
-      { text: 'Clear', sub: 'Delete', run: edits.clear }, { text: 'Content-Aware Fill', sub: 'Shift+Backspace', disabled: !S.doc.selection, run: edits.contentFill }, '-', { text: 'Fill…', sub: 'Shift+F5', run: edits.fill }, { text: 'Stroke…', run: edits.stroke }, '-',
+      { text: 'Clear', sub: 'Delete', run: edits.clear }, { text: 'Content-Aware Fill', sub: 'Shift+Backspace', disabled: !S.doc.selection, run: edits.contentFill }, { text: 'Generative Fill (AI)…', disabled: !S.doc.selection, run: more.fillPrompt }, { text: 'Generative Expand (AI)…', run: more.expand }, '-', { text: 'Fill…', sub: 'Shift+F5', run: edits.fill }, { text: 'Stroke…', run: edits.stroke }, '-',
       { text: 'Free Transform (handles)', sub: 'Alt+Ctrl+T', run: edits.freeTransform }, { text: 'Perspective…', run: () => more.perspective('Perspective') }, { text: 'Distort (four corners)…', run: () => more.perspective('Distort') }, { text: 'Warp…', run: more.warp }, { text: 'Transform numerically…', run: edits.transform },
       { text: 'Define Pattern…', disabled: !S.doc.selection, run: edits.definePattern }, { text: 'Rotate layer 90° clockwise', run: () => transformLayer({ angle: 90 }, 'Rotate 90°') },
       { text: 'Rotate layer 180°', run: () => transformLayer({ angle: 180 }, 'Rotate 180°') },
