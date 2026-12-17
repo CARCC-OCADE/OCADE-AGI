@@ -238,6 +238,7 @@ test('Sheets: charts, conditional formats, notes, filters, sparklines and protec
   await rb(page, 'Column sparkline').click()
   await page.getByLabel('Location cell').fill('F2')
   await page.getByRole('button', { name: 'Insert', exact: true }).click()
+  await go(page, 'F2')
   await expect(page.locator('.sh-spark')).toHaveCount(6)
   await tab(page, 'Review')
   await rb(page, 'Protect sheet').click()
@@ -258,8 +259,9 @@ print(len(ws._charts), type(ws._charts[0]).__name__, cf, ws['A2'].comment.text, 
   await page.getByRole('button', { name: '← Office' }).click()
   await page.locator('input[aria-label="Open a file from this device"]').setInputFiles({ name: 'budget-back.xlsx', mimeType: 'application/octet-stream', buffer: await bytesOf(file) })
   await expect(page.locator('.sh-chart svg')).toBeVisible()
-  await expect(page.locator('.sh-spark')).toHaveCount(6)
   await expect(page.locator('.sh-cell.noted')).toHaveCount(1)
+  await go(page, 'F2')
+  await expect(page.locator('.sh-spark')).toHaveCount(6)
   await tab(page, 'Review')
   await expect(rb(page, 'Unprotect sheet')).toBeVisible()
 })
@@ -598,6 +600,63 @@ p = pptx.Presentation(); s = p.slides.add_slide(p.slide_layouts[1]); s.shapes.ti
   await page.locator('input[aria-label="Open presentation or pictures"]').setInputFiles(path)
   await expect(page.locator('.sl-thumb')).toHaveCount(4)
   await expect(page.locator('.sl-stage')).toContainText('Imported slide')
+})
+
+test('Slides: click animations, slide master, rehearsed timings, and a .pptx with theme and placeholders opens', async ({ page }) => {
+  const errs = errors(page)
+  await mockBackend(page)
+  await openOffice(page)
+  await page.locator('.office-template.k-deck').first().click()
+  // An animated text box on a new slide.
+  await page.getByLabel('New slide').first().selectOption('blank')
+  await tab(page, 'Insert')
+  await rb(page, 'Text box').click()
+  await tab(page, 'Animations')
+  await rb(page, 'Fade').click()
+  await expect(page.locator('.sl-stage .sl-anim-badge')).toHaveText('1')
+  // A footer on the master shows behind every slide.
+  await tab(page, 'Design')
+  await rb(page, 'Add a footer to the master').click()
+  await expect(page.locator('.sl-stage .sl-master-obj')).toHaveCount(1)
+  // The show reveals the animation on the first click, then moves on.
+  await tab(page, 'Slide Show')
+  await rb(page, 'From current slide (Shift+F5)').click()
+  await expect(page.locator('.sl-show .sl-anim-hidden')).toHaveCount(1)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.sl-show .sl-anim-hidden')).toHaveCount(0)
+  await expect(page.locator('.sl-show .anim-fade')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  // Rehearse: two slides, then the timings are saved and used.
+  await rb(page, 'Rehearse timings: the time on each slide is recorded').click()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.sl-show')).toHaveCount(0)
+  await expect(rb(page, 'Advance slides automatically with the rehearsed timings')).toHaveText('Use timings: on')
+  await tab(page, 'File')
+  const dl = page.waitForEvent('download')
+  await rb(page, 'PowerPoint (.pptx)').click()
+  const out = await python(await dl, 'pptx', `import sys, pptx, zipfile
+p = pptx.Presentation(sys.argv[1]); z = zipfile.ZipFile(sys.argv[1])
+s2 = z.read('ppt/slides/slide2.xml').decode()
+master = [sh.text_frame.text for sh in p.slide_master.shapes if sh.has_text_frame]
+print(len(p.slides), 'presetID="10"' in s2 and '<p:spTgt spid=' in s2, 'advTm=' in z.read('ppt/slides/slide1.xml').decode(), master)`)
+  expect(out).toBe("2 True True ['Presentation']")
+  // A deck from python-pptx's default template: placeholders without positions take the layout's, colours the theme's.
+  const dir = mkdtempSync(join(tmpdir(), 'office-'))
+  const path = join(dir, 'theme.pptx')
+  execFileSync('python3', ['-I', '-c', `import sys, pptx
+p = pptx.Presentation(); s = p.slides.add_slide(p.slide_layouts[0]); s.shapes.title.text = 'Quarterly review'; s.placeholders[1].text = 'Team update'; p.save(sys.argv[1])`, path])
+  await page.getByRole('button', { name: '← Office' }).click()
+  await page.locator('input[aria-label="Open a file from this device"]').setInputFiles(path)
+  await expect(page.locator('.sl-stage')).toContainText('Quarterly review')
+  const box = await page.locator('.sl-stage .sl-text', { hasText: 'Quarterly review' }).first().boundingBox()
+  const stage = await page.locator('.sl-stage').boundingBox()
+  expect(box.y - stage.y).toBeGreaterThan(stage.height * 0.2) // the layout's centred title, not the top-left corner
+  await tab(page, 'Design')
+  await expect(page.getByRole('button', { name: 'Theme Imported' })).toHaveCSS('border-color', 'rgb(79, 129, 189)') // the default template's accent 1, 4F81BD
+  expect(errs).toEqual([])
 })
 
 test('Office home: recent files persist, rename, duplicate, delete; a CSV opens as a workbook', async ({ page }) => {

@@ -1153,6 +1153,13 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 @keyframes sl-fade { from { opacity: 0 } } @keyframes sl-push { from { transform: translateY(100%) } } @keyframes sl-push-back { from { transform: translateY(-100%) } } @keyframes sl-wipe { from { clip-path: inset(0 100% 0 0) } } @keyframes sl-zoom { from { transform: scale(.6); opacity: 0 } } @keyframes sl-cover { from { transform: translateX(100%) } }
 @media (prefers-reduced-motion: reduce) { .sl-frame { animation: none !important; } }
 .sl-black { width: 100vw; height: 100vh; background: #000; }
+.sl-anim-hidden { visibility: hidden; }
+.anim-fade { animation: sl-fade .5s ease both; } .anim-fly { animation: sl-fly .5s ease both; } .anim-zoom { animation: sl-zoom .5s ease both; } .anim-wipe { animation: sl-wipe .6s ease both; }
+@keyframes sl-fly { from { transform: translateY(60%); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .anim-fade, .anim-fly, .anim-zoom, .anim-wipe { animation: none; } }
+.sl-anim-badge { position: absolute; top: -10px; left: -10px; min-width: 18px; height: 18px; border-radius: 4px; background: #c43e1c; color: #fff; font: 700 11px/18px system-ui; text-align: center; z-index: 4; }
+.sl-master-obj { pointer-events: none; }
+.sl-rehearse { position: fixed; top: 12px; left: 12px; background: rgb(0 0 0 / .7); color: #fff; padding: 6px 10px; border-radius: 6px; font: 600 14px system-ui; z-index: 2; }
 .sl-presenter { height: 100vh; overflow: auto; padding: 14px; display: grid; gap: 8px; align-content: start; font-size: .95rem; border-inline-start: 1px solid #333; }
 .sl-presenter .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .sl-presenter h4 { margin: 6px 0 0; color: #aaa; font-size: .8rem; text-transform: uppercase; }
 .sl-timer { font: 1.4rem var(--mono); margin-inline-start: auto; } .sl-next { width: 280px; height: 158px; position: relative; overflow: hidden; border: 1px solid #444; }
