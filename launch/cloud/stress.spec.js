@@ -27,8 +27,13 @@ test('burst: 5 rounds of every page and bundle in parallel, all 200 and quick', 
 test('signed in: heavy Studio, Office and MADEE work and 10 rounds of switching', async ({ page }) => {
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  await page.goto(await signInLink(ACCOUNT + 1))
+  // A sign-in link is honoured only in the browser that asked for it (see site.spec.js signIn).
+  const link = await signInLink(ACCOUNT + 1)
+  await page.goto('/app')
+  await page.evaluate(() => localStorage.setItem('ocade.pendingOtp', String(Date.now())))
+  await page.goto(link)
   await onboard(page)
+  await expect(page.locator('#app')).toBeVisible({ timeout: 60000 })
 
   // Image Studio: a 2048 x 2048 picture and 60 history steps of full-picture pixel work.
   await page.evaluate(() => localStorage.setItem('ocade.studio.mode', 'pro'))
