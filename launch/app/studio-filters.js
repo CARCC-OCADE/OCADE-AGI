@@ -403,6 +403,32 @@ const LOOKS = {
   bleach: [[0.75, 0.2, 0.05, 6], [0.2, 0.75, 0.05, 6], [0.2, 0.2, 0.6, 6]]
 }
 export const EXTRA_ADJUST = {
+  /** Stretches brightness so the darkest 0.5% is black and the brightest is white, keeping colour balance. */
+  autoContrast: src => {
+    const s = src.data, hist = new Uint32Array(256)
+    let n = 0
+    for (let i = 0; i < s.length; i += 4) if (s[i + 3]) { hist[Math.round(luma(s[i], s[i + 1], s[i + 2]))]++; n++ }
+    let lo = 0, hi = 255, acc = 0
+    while (lo < 255 && (acc += hist[lo]) < n * 0.005) lo++
+    acc = 0
+    while (hi > 0 && (acc += hist[hi]) < n * 0.005) hi--
+    const k = hi > lo ? 255 / (hi - lo) : 1
+    return perPixel(src, (d, i) => { for (let c = 0; c < 3; c++) d[i + c] = clamp((d[i + c] - lo) * k) })
+  },
+  /** Indexed colour: every pixel snaps to the nearest of a 6x6x6 (web) palette, optionally dithered. */
+  indexed: (src, { dither = true } = {}) => {
+    const { width: w, data } = src, out = copy(src), d = out.data, err = new Float32Array(data.length)
+    for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) {
+      const v = d[i + c] + (dither ? err[i + c] : 0), q = Math.max(0, Math.min(5, Math.round(v / 51))) * 51, e = v - q
+      d[i + c] = q
+      if (!dither) continue
+      const x = (i >> 2) % w
+      if (x + 1 < w) err[i + 4 + c] += e * 7 / 16
+      if (i + w * 4 < d.length) { if (x) err[i + w * 4 - 4 + c] += e * 3 / 16; err[i + w * 4 + c] += e * 5 / 16; if (x + 1 < w) err[i + w * 4 + 4 + c] += e / 16 }
+    }
+    return out
+  },
+  grayscale: src => perPixel(src, (d, i) => { const l = luma(d[i], d[i + 1], d[i + 2]); d[i] = d[i + 1] = d[i + 2] = l }),
   desaturate: src => perPixel(src, (d, i) => { const l = (Math.max(d[i], d[i + 1], d[i + 2]) + Math.min(d[i], d[i + 1], d[i + 2])) / 2; d[i] = d[i + 1] = d[i + 2] = l }),
   /** Histogram equalisation of brightness, applied as a shared tone curve. */
   equalize: src => {

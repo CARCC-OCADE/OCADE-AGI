@@ -196,6 +196,19 @@ export function composite(doc, g, from = 0, to = doc.layers.length, parent = nul
       composite(doc, bg, 0, doc.layers.length, l.id)
       if (l.mask) { bg.save(); bg.globalCompositeOperation = 'destination-in'; bg.drawImage(l.mask, 0, 0); bg.restore() }
     }
+    if (l.clip) {
+      // A clipping mask shows only where the nearest unclipped layer below has pixels.
+      let b = i - 1
+      while (b >= 0 && (doc.layers[b].clip || (doc.layers[b].group ?? null) !== parent)) b--
+      const base = doc.layers[b]
+      if (!base?.visible || !base.canvas) continue
+      const t = canvas(g.canvas.width, g.canvas.height), tg = t.getContext('2d')
+      tg.drawImage(pic, l.dx || 0, l.dy || 0)
+      tg.globalCompositeOperation = 'destination-in'
+      tg.drawImage(visual(base), base.dx || 0, base.dy || 0)
+      pic = t
+      if (l.dx || l.dy) { const sh = canvas(t.width, t.height); sh.getContext('2d').drawImage(t, -(l.dx || 0), -(l.dy || 0)); pic = sh }
+    }
     if (l.blend in PIXEL_BLENDS) { pixelBlend(g, pic, l.blend, l.opacity, l.dx || 0, l.dy || 0); continue }
     g.save()
     g.globalAlpha = l.opacity
@@ -387,7 +400,7 @@ export class History {
 const PROJECT = 'ocade-image'
 export function serialize(doc) {
   return { format: PROJECT, version: 2, width: doc.width, height: doc.height, active: doc.active, guides: doc.guides || [],
-    layers: doc.layers.map(l => ({ id: l.id, kind: l.kind, group: l.group, adjust: l.adjust, name: l.name, opacity: l.opacity, blend: l.blend, visible: l.visible, locked: l.locked, style: l.style, text: l.text,
+    layers: doc.layers.map(l => ({ id: l.id, kind: l.kind, group: l.group, adjust: l.adjust, name: l.name, opacity: l.opacity, blend: l.blend, visible: l.visible, locked: l.locked, clip: !!l.clip, style: l.style, text: l.text,
       png: l.canvas.toDataURL('image/png'), mask: l.mask ? l.mask.toDataURL('image/png') : null })) }
 }
 export function loadImage(src) {
@@ -412,7 +425,7 @@ export async function deserialize(data) {
     layers.push(layer(width, height, { id: Number.isSafeInteger(l.id) ? l.id : undefined, kind: ['group', 'adjust'].includes(l.kind) ? l.kind : undefined,
       group: Number.isSafeInteger(l.group) ? l.group : null, adjust: l.adjust && ADJUST[l.adjust.name] ? { name: l.adjust.name, params: l.adjust.params || {} } : undefined,
       name: String(l.name || 'Layer').slice(0, 80), opacity: Math.max(0, Math.min(1, +l.opacity || 0)),
-      blend: BLENDS.some(([b]) => b === l.blend) ? l.blend : 'source-over', visible: l.visible !== false, locked: !!l.locked,
+      blend: BLENDS.some(([b]) => b === l.blend) ? l.blend : 'source-over', visible: l.visible !== false, locked: !!l.locked, clip: !!l.clip,
       style: l.style && typeof l.style === 'object' ? l.style : {}, text: l.text && typeof l.text === 'object' ? l.text : null,
       canvas: await toCanvas(l.png), mask: l.mask ? await toCanvas(l.mask) : null }))
   }

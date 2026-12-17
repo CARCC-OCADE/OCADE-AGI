@@ -884,3 +884,81 @@ test('filter gallery, extra adjustments, extended blend modes and the sponge, co
   await drag(page, [0, 0], [30, 40])
   await expect(page.locator('.studio-status, [role=status]').filter({ hasText: 'L 50.0 px' }).first()).toBeVisible()
 })
+
+test('layered PSD export and open, clipping masks, selection commands, actions, trim, rotation, auto contrast and modes', async ({ page }) => {
+  await openStudio(page, 'pro', [40, 30])
+  const dlg = page.getByRole('dialog')
+  const fill = (S, hex, rect) => { const c = document.createElement('canvas'); c.width = S.doc.width; c.height = S.doc.height; const g = c.getContext('2d'); g.fillStyle = hex; g.fillRect(...rect); return c }
+  // Two layers: a red square on white, and a blue layer clipped to it.
+  await studio(page, (S, src) => {
+    const fill = new Function('return ' + src)()
+    S.doc.layers = [{ ...S.doc.layers[0], id: 1, name: 'Paper', canvas: fill(S, '#ffffff', [0, 0, 40, 30]), v: 1, blend: 'source-over', opacity: 1, group: null, mask: null },
+      { ...S.doc.layers[0], id: 2, name: 'Square', canvas: fill(S, '#ff0000', [10, 10, 10, 10]), v: 1, blend: 'source-over', opacity: 1, group: null, mask: null },
+      { ...S.doc.layers[0], id: 3, name: 'Tint', canvas: fill(S, '#0000ff', [0, 0, 40, 30]), v: 1, blend: 'source-over', opacity: 1, group: null, mask: null }]
+    S.doc.active = 2
+    S.commit('Layers')
+  }, fill.toString())
+  expect(await pixel(page, 2, 2)).toEqual([0, 0, 255, 255])
+  await menu(page, 'Layer', 'Create Clipping Mask')
+  expect(await pixel(page, 2, 2)).toEqual([255, 255, 255, 255])
+  expect(await pixel(page, 12, 12)).toEqual([0, 0, 255, 255])
+
+  // The layered .psd keeps names, the clip flag and pixels, and opens again as layers.
+  const saved = page.waitForEvent('download')
+  await menu(page, 'File', 'Export layered PSD')
+  const psd = await saved
+  expect(psd.suggestedFilename()).toBe('ocade-image.psd')
+  const bytes = Buffer.concat(await (await psd.createReadStream()).toArray())
+  expect(bytes.subarray(0, 4).toString()).toBe('8BPS')
+  await menu(page, 'Layer', 'Flatten image')
+  const opener = page.waitForEvent('filechooser')
+  await menu(page, 'File', 'Open image…')
+  await (await opener).setFiles({ name: 'layers.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: bytes })
+  await expect.poll(() => studio(page, S => S.doc.layers.map(l => [l.name, !!l.clip]))).toEqual([['Paper', false], ['Square', false], ['Tint', true]])
+  expect(await pixel(page, 12, 12)).toEqual([0, 0, 255, 255])
+  expect(await pixel(page, 2, 2)).toEqual([255, 255, 255, 255])
+
+  // Select: wand on the square, Similar, Border, Save and Load.
+  await studio(page, S => { S.doc.active = 1 })
+  await tool(page, 'Magic Wand')
+  await drag(page, [12, 12], [12, 12], { steps: 1 })
+  await menu(page, 'Select', 'Similar')
+  const count = () => studio(page, S => S.doc.selection.mask.reduce((a, b) => a + (b > 127), 0))
+  const kept = await count()
+  expect(kept).toBeGreaterThan(0)
+  await menu(page, 'Select', 'Save Selection…')
+  await dlg.getByRole('button', { name: 'OK' }).click()
+  await expect(dlg).toBeHidden()
+  await menu(page, 'Select', 'Border…')
+  await dlg.getByRole('button', { name: 'OK' }).click()
+  await expect(dlg).toBeHidden()
+  await expect.poll(count).not.toBe(kept)
+  await menu(page, 'Select', 'Load Selection…')
+  await dlg.getByRole('button', { name: 'OK' }).click()
+  await expect.poll(count).toBe(kept)
+  await menu(page, 'Select', 'Deselect')
+
+  // Actions: record Invert, play it back on another layer.
+  await studio(page, S => { S.doc.active = 0 })
+  await menu(page, 'Actions', 'Start recording')
+  await menu(page, 'Adjust', 'Invert')
+  await menu(page, 'Actions', 'Stop recording')
+  expect(await pixel(page, 2, 2)).toEqual([0, 0, 0, 255])
+  await menu(page, 'Actions', 'Play Action 1 (1 steps)')
+  expect(await pixel(page, 2, 2)).toEqual([255, 255, 255, 255])
+
+  // Image: grayscale mode, arbitrary rotation grows the canvas, trim shrinks it to the pixels.
+  await menu(page, 'Image', 'Grayscale')
+  const g = await pixel(page, 12, 12)
+  expect(g[0]).toBe(g[2])
+  await menu(page, 'Image', 'Arbitrary rotation…')
+  await dlg.getByLabel('Angle (degrees, clockwise)').fill('45')
+  await dlg.getByRole('button', { name: 'OK' }).click()
+  await expect.poll(() => studio(page, S => S.doc.width)).toBeGreaterThan(40)
+  const rw = await studio(page, S => S.doc.width)
+  await menu(page, 'Image', 'Trim transparent edges')
+  await expect.poll(() => studio(page, S => S.doc.width)).toBeLessThanOrEqual(rw)
+  await menu(page, 'Image', 'Auto Contrast')
+  await menu(page, 'Image', 'Indexed Color (web palette, dithered)')
+  await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Indexed Color')
+})

@@ -5,10 +5,11 @@
 // watches (studio-ai.js), and every result stays ordinary, editable layers. Simple mode keeps it to a prompt and
 // big one-click fixes for people who never opened an image editor. Nothing leaves the device except prompts (and,
 // for "Edit picture", a small copy of the picture); exports carry no watermark.
-import { ADJUST, MASK, hex, histogram, onlyChannel } from './studio-pixels.js'
+import { ADJUST, MASK, hex, histogram, onlyChannel, similar } from './studio-pixels.js'
 import { MENU_FILTERS, MENU_ADJUST } from './studio-filters.js'
+import { writePsd, readPsd } from './studio-psd.js'
 import { BLENDS, canvas, cloneCanvas, newDoc, composite, flat, mergeDown, flatten, edit, transformAll, combine, selectionFromMask,
-  History, serialize, deserialize, loadImage, asImage, putPixels, drawText, mergeGroup, members, inside, nextId } from './studio-doc.js'
+  History, serialize, deserialize, loadImage, asImage, putPixels, drawText, mergeGroup, members, inside, nextId, layer } from './studio-doc.js'
 import { TOOLS, tool as toolById, toolForKey } from './studio-tools.js'
 import * as ops from './studio-ops.js'
 import { CREATE_BRIEF, EDIT_BRIEF, script, legacy, run } from './studio-ai.js'
@@ -658,7 +659,8 @@ export async function studioPage(root, ctx, query = '') {
     const l = ops.paintable(S)
     if (!l) return
     S.lastFilter = kind === 'filter' ? [name, title, fields] : S.lastFilter
-    if (!fields) { ops.apply(S, kind, name); S.commit(title.replace('…', '')); return }
+    const rec = params => S.recording?.push({ kind, name, params, title: title.replace('…', '') })
+    if (!fields) { ops.apply(S, kind, name); rec({}); S.commit(title.replace('…', '')); return }
     const original = l.canvas
     const base = asImage(original)
     const pc = canvas(original.width, original.height)
@@ -673,10 +675,11 @@ export async function studioPage(root, ctx, query = '') {
     const list = fields === 'curve' ? [{ key: 'points', type: 'curve' }]
       : fields === 'photo' ? [{ key: 'color', label: 'Filter colour', type: 'color', value: '#ec8a00' }, { key: 'density', label: 'Density', type: 'range', min: 1, max: 100, value: 25 }]
         : fields === 'map' ? null : [...bins, ...fieldsOf(fields)]
-    if (!list) { ops.apply(S, kind, name, { from: S.fg, to: S.bg }); S.commit(title); return }
+    if (!list) { ops.apply(S, kind, name, { from: S.fg, to: S.bg }); rec({ from: S.fg, to: S.bg }); S.commit(title); return }
     const done = await form(title.replace('…', ''), list, { live: show })
     if (!done) { l.canvas = original; l.v++; S.render(); return }
     show(done)
+    rec(done)
     S.commit(title.replace('…', ''))
   }
 
@@ -701,6 +704,21 @@ export async function studioPage(root, ctx, query = '') {
     if (/\.(ocadeimg|json)$/i.test(file.name)) {
       try {
         const doc = await deserialize(JSON.parse(await file.text()))
+        Object.assign(S.doc, doc)
+        S.fit(); S.commit('Open ' + file.name)
+      } catch (e) { say2(e.message) }
+      return
+    }
+    if (/\.psd$/i.test(file.name)) {
+      try {
+        const psd = readPsd(await file.arrayBuffer())
+        const doc = newDoc(psd.width, psd.height, 'transparent')
+        doc.layers = psd.layers.map(p => {
+          const l = layer(psd.width, psd.height, { name: p.name, opacity: p.opacity, visible: p.visible, blend: p.blend, clip: p.clip })
+          l.canvas.getContext('2d').putImageData(new ImageData(p.image.data, p.image.width, p.image.height), p.left, p.top)
+          return l
+        })
+        doc.active = doc.layers.length - 1
         Object.assign(S.doc, doc)
         S.fit(); S.commit('Open ' + file.name)
       } catch (e) { say2(e.message) }
@@ -746,8 +764,9 @@ export async function studioPage(root, ctx, query = '') {
   }
   const rotateCanvas = deg => {
     const { width: w, height: h } = S.doc
-    const swap = deg % 180 !== 0
-    transformAll(S.doc, swap ? h : w, swap ? w : h, (src, c, cg) => { cg.translate(c.width / 2, c.height / 2); cg.rotate((deg * Math.PI) / 180); cg.drawImage(src, -w / 2, -h / 2) })
+    const a = (deg * Math.PI) / 180
+    const nw = Math.round(Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))), nh = Math.round(Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)))
+    transformAll(S.doc, Math.min(8000, nw), Math.min(8000, nh), (src, c, cg) => { cg.translate(c.width / 2, c.height / 2); cg.rotate((deg * Math.PI) / 180); cg.drawImage(src, -w / 2, -h / 2) })
     S.fit(); S.commit(`Rotate ${deg}°`)
   }
   const flipCanvas = horizontal => {
@@ -1075,12 +1094,87 @@ export async function studioPage(root, ctx, query = '') {
         S.commit(`Load ${name} Channel`)
       } }))))
   }
+  // ---------- more image, select, layer and action commands ----------
+  const allLayers = (name, label) => {
+    for (const l of S.doc.layers) if (l.canvas && l.kind !== 'adjust' && l.kind !== 'group') putPixels(l, ADJUST[name](asImage(l.canvas), {}))
+    S.commit(label)
+  }
+  const more = {
+    exportPsd: () => {
+      const parts = S.doc.layers.filter(l => l.canvas && l.kind !== 'adjust' && l.kind !== 'group')
+        .map(l => ({ name: l.name, image: asImage(l.canvas), opacity: l.opacity, visible: l.visible, blend: l.blend, clip: l.clip }))
+      ctx.download('ocade-image.psd', new Blob([writePsd(S.doc.width, S.doc.height, parts, asImage(flat(S.doc)))], { type: 'image/vnd.adobe.photoshop' }))
+      say2('Exported a layered .psd.')
+    },
+    trim: () => {
+      const d = asImage(flat(S.doc)).data, { width: w, height: h } = S.doc
+      let x0 = w, y0 = h, x1 = -1, y1 = -1
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
+      if (x1 < 0) return say2('The picture is empty.')
+      transformAll(S.doc, x1 - x0 + 1, y1 - y0 + 1, (src, c, cg) => cg.drawImage(src, -x0, -y0)); S.fit(); S.commit('Trim')
+    },
+    rotateBy: async () => { const v = await form('Rotate canvas', [{ key: 'deg', label: 'Angle (degrees, clockwise)', type: 'number', min: -359, max: 359, value: 15 }]); if (v) rotateCanvas(+v.deg) },
+    grow: () => {
+      if (!S.doc.selection) return say2('Make a selection first.')
+      const src = asImage(ops.active(S).canvas), { mask } = S.doc.selection, { width: w } = S.doc
+      const at = mask.findIndex(v => v > 127)
+      const seed = similar(src, at % w, (at / w) | 0, 32, true)
+      combine(S.doc, seed.map((v, p) => Math.max(v, mask[p]))); S.commit('Grow')
+    },
+    similar: () => {
+      if (!S.doc.selection) return say2('Make a selection first.')
+      const src = asImage(ops.active(S).canvas), { mask } = S.doc.selection, { width: w } = S.doc
+      const at = mask.findIndex(v => v > 127)
+      const all = similar(src, at % w, (at / w) | 0, 32, false)
+      combine(S.doc, all.map((v, p) => Math.max(v, mask[p]))); S.commit('Similar')
+    },
+    border: async () => {
+      if (!S.doc.selection) return say2('Make a selection first.')
+      const v = await form('Border', [{ key: 'by', label: 'Width (pixels)', type: 'number', min: 1, max: 200, value: 6 }])
+      if (!v) return
+      const { mask } = S.doc.selection, { width: w, height: h } = S.doc
+      const out = MASK.grow(mask, w, h, Math.ceil(v.by / 2)), inner = MASK.grow(mask, w, h, -Math.ceil(v.by / 2))
+      S.doc.selection = selectionFromMask(out.map((x, p) => Math.max(0, x - inner[p])), w, h); S.commit('Border')
+    },
+    smooth: async () => {
+      if (!S.doc.selection) return say2('Make a selection first.')
+      const v = await form('Smooth', [{ key: 'by', label: 'Sample radius', type: 'number', min: 1, max: 100, value: 4 }])
+      if (!v) return
+      const { width: w, height: h } = S.doc, soft = MASK.feather(S.doc.selection.mask, w, h, v.by)
+      S.doc.selection = selectionFromMask(soft.map(x => (x > 127 ? 255 : 0)), w, h); S.commit('Smooth')
+    },
+    saveSel: async () => {
+      if (!S.doc.selection) return say2('Make a selection first.')
+      const v = await form('Save selection', [{ key: 'name', label: 'Name', type: 'text', value: 'Alpha ' + ((S.doc.saved?.length || 0) + 1) }])
+      if (!v) return
+      S.doc.saved = [...(S.doc.saved || []), { name: v.name || 'Alpha', mask: new Uint8Array(S.doc.selection.mask) }]
+      S.commit('Save Selection')
+    },
+    loadSel: async () => {
+      if (!S.doc.saved?.length) return say2('No saved selections yet.')
+      const v = await form('Load selection', [{ key: 'i', label: 'Selection', type: 'select', options: S.doc.saved.map((x, i) => [String(i), x.name]), value: '0' }])
+      if (!v) return
+      combine(S.doc, new Uint8Array(S.doc.saved[+v.i].mask)); S.commit('Load Selection')
+    },
+    clip: on => { const l = ops.active(S); if (!l) return; if (on && S.doc.active === 0) return say2('A clipping mask needs a layer below it.'); l.clip = on; S.commit(on ? 'Create Clipping Mask' : 'Release Clipping Mask') },
+    record: () => { S.recording = []; say2('Recording: run adjustments and filters, then stop.') },
+    stop: () => {
+      if (!S.recording) return
+      if (S.recording.length) S.actions = [...(S.actions || []), { name: 'Action ' + ((S.actions?.length || 0) + 1), steps: S.recording }]
+      say2(`Recorded ${S.recording.length} step${S.recording.length === 1 ? '' : 's'}.`)
+      S.recording = null
+    },
+    play: action => {
+      for (const st of action.steps) ops.apply(S, st.kind, st.name, st.params)
+      S.commit('Play ' + action.name)
+    }
+  }
   const MENUS = {
     File: () => [
-      { text: 'New…', sub: 'Alt+Ctrl+N', run: newImage }, { text: 'Open image…', sub: 'Ctrl+O', run: async () => { const [f] = await choose('image/*,.ocadeimg,.json'); if (f) openFile(f) } },
+      { text: 'New…', sub: 'Alt+Ctrl+N', run: newImage }, { text: 'Open image…', sub: 'Ctrl+O', run: async () => { const [f] = await choose('image/*,.ocadeimg,.json,.psd'); if (f) openFile(f) } },
       { text: 'Place image as layer…', run: async () => { for (const f of await choose('image/*', true)) await openFile(f, true) } }, '-',
       { text: 'Save project (.ocadeimg)', sub: 'Ctrl+S', run: saveProject },
-      { text: 'Export PNG', sub: 'Shift+Ctrl+S', run: () => exportAs('image/png') }, { text: 'Export JPG', run: () => exportAs('image/jpeg', 0.92) }, { text: 'Export WebP', run: () => exportAs('image/webp', 0.92) }],
+      { text: 'Export PNG', sub: 'Shift+Ctrl+S', run: () => exportAs('image/png') }, { text: 'Export layered PSD', run: more.exportPsd }, { text: 'Export JPG', run: () => exportAs('image/jpeg', 0.92) }, { text: 'Export WebP', run: () => exportAs('image/webp', 0.92) }],
     Edit: () => [
       { text: 'Undo ' + (S.history.canUndo() ? S.history.entries[S.history.at].label : ''), sub: 'Ctrl+Z', disabled: !S.history.canUndo(), run: edits.undo },
       { text: 'Redo', sub: 'Shift+Ctrl+Z', disabled: !S.history.canRedo(), run: edits.redo }, '-',
@@ -1093,6 +1187,9 @@ export async function studioPage(root, ctx, query = '') {
     Image: () => [{ text: 'Image Size…', sub: 'Alt+Ctrl+I', run: imageSize }, { text: 'Canvas Size…', sub: 'Alt+Ctrl+C', run: canvasSize },
       { text: 'Rotate 90° clockwise', run: () => rotateCanvas(90) }, { text: 'Rotate 90° counter-clockwise', run: () => rotateCanvas(-90) }, { text: 'Rotate 180°', run: () => rotateCanvas(180) },
       { text: 'Flip canvas horizontal', run: () => flipCanvas(true) }, { text: 'Flip canvas vertical', run: () => flipCanvas(false) },
+      { text: 'Arbitrary rotation…', run: more.rotateBy }, { text: 'Trim transparent edges', run: more.trim },
+      { text: 'Auto Contrast', sub: 'Alt+Shift+Ctrl+L', run: () => adjust('adjust', 'autoContrast', 'Auto Contrast') }, { text: 'Auto Color', sub: 'Shift+Ctrl+B', run: () => adjust('adjust', 'autoTone', 'Auto Color') },
+      { label: 'Mode' }, { text: 'Grayscale', run: () => allLayers('grayscale', 'Grayscale') }, { text: 'Indexed Color (web palette, dithered)', run: () => allLayers('indexed', 'Indexed Color') },
       { text: 'Crop to selection', disabled: !S.doc.selection, run: () => { const b = S.doc.selection.bounds; transformAll(S.doc, b.w, b.h, (src, c, cg) => cg.drawImage(src, -b.x, -b.y)); S.fit(); S.commit('Crop') } }],
     Adjust: () => ADJUSTMENTS.map(([name, title, sub, fields]) => ({ text: title, sub, run: () => adjust('adjust', name, title, fields) })),
     Layer: () => [{ text: 'New layer', sub: 'Shift+Ctrl+N', run: layerCmd.new }, { text: 'New adjustment layer…', run: layerCmd.adjustLayer },
@@ -1102,7 +1199,7 @@ export async function studioPage(root, ctx, query = '') {
       { text: 'Rename layer…', run: () => rename(S.doc.active) }, '-', { text: 'Layer style…', run: layerCmd.style },
       { text: 'Add mask: reveal all', run: () => layerCmd.mask('reveal') }, { text: 'Add mask: hide all', run: () => layerCmd.mask('hide') },
       { text: 'Add mask from selection', run: () => layerCmd.mask('selection') }, { text: 'Apply mask', run: () => layerCmd.unmask(true) }, { text: 'Delete mask', run: () => layerCmd.unmask(false) },
-      { text: 'Rasterize type', run: layerCmd.rasterize }, '-', { text: 'Bring to front', sub: 'Shift+Ctrl+]', run: () => layerCmd.arrange(Infinity) },
+      { text: 'Rasterize type', run: layerCmd.rasterize }, { text: 'Create Clipping Mask', sub: 'Alt+Ctrl+G', run: () => more.clip(true) }, { text: 'Release Clipping Mask', run: () => more.clip(false) }, '-', { text: 'Bring to front', sub: 'Shift+Ctrl+]', run: () => layerCmd.arrange(Infinity) },
       { text: 'Bring forward', sub: 'Ctrl+]', run: () => layerCmd.arrange(1) }, { text: 'Send backward', sub: 'Ctrl+[', run: () => layerCmd.arrange(-1) },
       { text: 'Send to back', sub: 'Shift+Ctrl+[', run: () => layerCmd.arrange(-Infinity) }, '-', { text: 'Merge down', sub: 'Ctrl+E', run: layerCmd.mergeDown },
       { text: 'Merge visible', sub: 'Shift+Ctrl+E', run: layerCmd.mergeVisible }, { text: 'Stamp visible to a new layer', sub: 'Shift+Ctrl+Alt+E', run: layerCmd.stamp },
@@ -1110,6 +1207,8 @@ export async function studioPage(root, ctx, query = '') {
     Select: () => [{ text: 'All', sub: 'Ctrl+A', run: select.all }, { text: 'Deselect', sub: 'Ctrl+D', run: select.none }, { text: 'Reselect', sub: 'Shift+Ctrl+D', run: select.again },
       { text: 'Inverse', sub: 'Shift+Ctrl+I', run: select.inverse }, { text: 'Layer pixels', run: select.layer },
       { text: 'Subject', run: select.subject }, { text: 'Background', run: select.background }, { text: 'Color Range (foreground colour)…', run: select.range }, '-',
+      { text: 'Grow', run: more.grow }, { text: 'Similar', run: more.similar }, { text: 'Border…', run: more.border }, { text: 'Smooth…', run: more.smooth },
+      { text: 'Save Selection…', run: more.saveSel }, { text: 'Load Selection…', run: more.loadSel }, '-',
       { text: 'Expand…', run: () => select.modify('Expand') }, { text: 'Contract…', run: () => select.modify('Contract') }, { text: 'Feather…', sub: 'Shift+F6', run: () => select.modify('Feather') }],
     Filter: () => [{ text: 'Last filter' + (S.lastFilter ? ': ' + S.lastFilter[1].replace('…', '') : ''), sub: 'Ctrl+F', disabled: !S.lastFilter, run: () => adjust('filter', ...S.lastFilter) }, '-',
       ...FILTERS.map(([name, title, fields]) => ({ text: title, run: () => adjust('filter', name, title, fields) })),
@@ -1123,6 +1222,9 @@ export async function studioPage(root, ctx, query = '') {
       { text: 'New guide…', run: newGuide }, { text: 'Clear guides', disabled: !S.doc.guides?.length, run: () => { S.doc.guides = []; S.commit('Clear Guides') } },
       { text: (S.quick ? '✓ ' : '') + 'Quick Mask', sub: 'Q', run: toggleQuick }],
     Window: () => ['Layers', 'Channels', 'History', 'Colours'].map(name => ({ text: (panels[name].hidden ? '' : '✓ ') + name, run: () => { panels[name].hidden = !panels[name].hidden } })),
+    Actions: () => [{ text: S.recording ? 'Stop recording' : 'Start recording', run: S.recording ? more.stop : more.record },
+      ...(S.actions || []).map(a => ({ text: `Play ${a.name} (${a.steps.length} steps)`, run: () => more.play(a) })),
+      { text: 'Clear actions', disabled: !S.actions?.length, run: () => { S.actions = [] } }],
     Help: () => [{ text: 'Keyboard shortcuts', sub: 'Ctrl+/', run: shortcuts },
       { text: 'How the AI draws', run: () => say2('The AI answers with steps that use these same tools; you watch it draw, then every layer stays editable. “Edit picture” changes what is there.') }]
   }
