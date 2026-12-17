@@ -6,6 +6,7 @@
 // is the same project for non-developers: describe it, watch it, change it in words.
 // Projects live on this device (IndexedDB). Project code only runs inside the sandboxed /canvas frame: no origin,
 // no storage, no network. Online answers use the person's own API keys when saved (Settings → API keys).
+import { madeeMore } from './madee-more.js'
 import { zip } from './docs.js'
 import * as core from './madee-core.js'
 import { client as github } from './madee-github.js'
@@ -749,6 +750,9 @@ export async function codePage(root, ctx, query = '') {
       let request = prompt.value.trim()
       if (!request) return
       const slash = request.split(/\s/)[0]
+      const handled = await more.slash(slash, request.slice(slash.length).trim())
+      if (handled === true) { prompt.value = ''; return }
+      if (handled?.request) request = handled.request
       if (slash === '/clear') { project.chats.unshift({ id: crypto.randomUUID(), title: 'New chat', messages: [] }); prompt.value = ''; save(); return drawLog() }
       if (slash === '/commit') { prompt.value = ''; view.sideView = 'scm'; view.sideOpen = true; drawSide(); drawGroups(); return }
       let role = mode.value
@@ -807,10 +811,10 @@ export async function codePage(root, ctx, query = '') {
       const m = /(^|\s)([@/])([\w./-]*)$/.exec(prompt.value.slice(0, prompt.selectionStart))
       if (!m) { mentionMenu.hidden = true; return }
       const q = m[3].toLowerCase()
-      const opts1 = m[2] === '/' ? Object.keys(SLASH).filter(s => s.startsWith('/' + q)).map(s => [s, () => { prompt.value = prompt.value.slice(0, prompt.selectionStart - m[3].length - 1) + s + ' '; mentionMenu.hidden = true; prompt.focus() }])
+      const opts1 = m[2] === '/' ? [...new Set([...Object.keys(SLASH), ...Object.keys(more.SLASH), ...more.customCommands().map(c => c[0])])].filter(s => s.startsWith('/' + q)).map(s => [s, () => { prompt.value = prompt.value.slice(0, prompt.selectionStart - m[3].length - 1) + s + ' '; mentionMenu.hidden = true; prompt.focus() }])
         : [...Object.keys(project.files).filter(p => p.toLowerCase().includes(q) && !p.endsWith('.gitkeep')).slice(0, 8).map(p => [p, () => mention(p)]),
           ...[['selection', () => { const s = ed().selection(); if (s.text) attach(`Selected in ${ed().path} (line ${s.line}):\n${s.text}`, '@selection') }], ['problems', () => attach('Problems:\n' + problems.map(p => `${p.path}:${p.line} ${p.message}`).join('\n'), '@problems')],
-            ['web', () => attach('Search the web when it helps, and cite sources.', '@web')],
+            ['web', () => attach('Search the web when it helps, and cite sources.', '@web')], ...more.mentions,
             ['terminal', () => attach('Terminal output:\n' + term.sessions.map(s => s.out.textContent.slice(-3000)).join('\n'), '@terminal')], ['console', () => attach('Console:\n' + output.node.textContent.slice(-3000), '@console')]].filter(([k]) => k.startsWith(q))]
       if (!opts1.length) { mentionMenu.hidden = true; return }
       mentionMenu.replaceChildren(...opts1.map(([label, pick], i) => el('li', { role: 'option', ariaSelected: String(i === 0), textContent: (m[2] === '@' ? '@' : '') + label, onmousedown: e => e.preventDefault(), onclick: () => {
@@ -841,7 +845,7 @@ export async function codePage(root, ctx, query = '') {
     empty.hidden = log.childElementCount > 0
     drawLog(); drawPending()
     const note = (text, extra) => say1('note', text, extra)
-    return { prompt, attach, mention, drawPending, send, note, model: () => modelPick.value, setMode: v => { mode.value = v }, runs }
+    return { prompt, attach, mention, drawPending, send, note, model: () => modelPick.value, setMode: v => { mode.value = v }, setModel: v => { modelPick.value = v }, thread, drawLog, runs }
   }
 
   // Inline edit (Ctrl+K): rewrite the selection in place, shown as a diff first.
@@ -1098,7 +1102,7 @@ export async function codePage(root, ctx, query = '') {
   }
   const saveNow = () => {
     if (ext.active().includes('prettier') && opts.formatOnSave !== false && ed().path) ed().run('format')
-    save(); say('Saved on this device.')
+    more.remember(); save(); say('Saved on this device.')
   }
 
   // ---------- menus, palette, keys ----------
@@ -1127,6 +1131,9 @@ export async function codePage(root, ctx, query = '') {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
   const cmd = name => () => { ed().run(name) }
+  const more = madeeMore({ el, project, say, ask, ed, openFile, core, term, output, show, view, drawPanel: () => drawPanel(), agent, save, ai, context,
+    pickList: (...a) => pickList(...a), keys: () => KEYS, thread: () => agent.thread(), drawLog: () => agent.drawLog(), models: () => ctx.state.site?.models?.choices || [],
+    get opts() { return opts }, saveSettings: () => saveSettings(opts), undoAgent: () => SHELL.undo([], say), reload: () => changed(), SLASH })
   const MENUS = {
     File: [['New file', 'Ctrl+Alt+N', () => newFile()], ['New folder', '', () => newFolder()], ['New project…', '', newProjectDialog], '-', ['Open file…', 'Ctrl+P', () => quickOpen()], ['Import files…', '', () => upload.click()], ['Import folder…', '', () => uploadDir.click()],
       ['Import from GitHub…', '', () => showSide('scm')], '-', ['Save', 'Ctrl+S', () => saveNow()], ['Save all and commit…', '', () => showSide('scm')], ['Export as ZIP', '', exportZip], '-',
@@ -1164,6 +1171,8 @@ export async function codePage(root, ctx, query = '') {
     'Ctrl+Shift+D': ['Run and Debug', () => showSide('debug')], 'Ctrl+Shift+X': ['Extensions', () => showSide('extensions')],
     'Alt+Shift+F': ['Format document', cmd('format')], 'Ctrl+Shift+O': ['Go to symbol', () => outline()], 'Ctrl+Alt+Z': ['Zen mode', () => zen()], 'Ctrl+Alt+F': ['Full screen', () => fullScreen()], F2: ['Rename symbol', () => renameSymbol()], F9: ['Toggle breakpoint', () => debug.toggle()], 'Shift+F9': ['Add logpoint', () => logpoint()], 'Alt+Z': ['Word wrap', () => MENUS.View.find(m => m[0] === 'Word wrap')[2]()], 'Ctrl+Alt+N': ['New file', () => newFile()]
   }
+  Object.assign(KEYS, more.keys)
+  for (const [m, items] of Object.entries(more.menus)) MENUS[m].push('-', ...items)
   const keyName = e => [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join('+')
   const onKey = e => {
     if (!shell.isConnected) return document.removeEventListener('keydown', onKey, true)
