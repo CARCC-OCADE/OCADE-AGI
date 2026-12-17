@@ -1,13 +1,16 @@
 // MADEE's code editor (CodeMirror 6), loaded only when MADEE opens (/app-code.js). One editor view per editor
 // group; each open file keeps its own EditorState so undo history, selection and folds survive tab switches.
 import { EditorView, basicSetup } from 'codemirror'
-import { EditorState, Compartment, EditorSelection, Prec } from '@codemirror/state'
-import { keymap } from '@codemirror/view'
+import { EditorState, Compartment, EditorSelection, Prec, StateField, StateEffect, RangeSet } from '@codemirror/state'
+import { keymap, gutter, GutterMarker, Decoration } from '@codemirror/view'
 import { indentWithTab, toggleComment, undo, redo, selectLine, copyLineDown, moveLineUp, moveLineDown, deleteLine, indentMore, indentLess, cursorMatchingBracket } from '@codemirror/commands'
 import { openSearchPanel, gotoLine, selectNextOccurrence, selectSelectionMatches, replaceAll } from '@codemirror/search'
 import { foldAll, unfoldAll, foldCode, unfoldCode, indentRange } from '@codemirror/language'
 import { setDiagnostics, lintGutter } from '@codemirror/lint'
-import { autocompletion, startCompletion } from '@codemirror/autocomplete'
+import { autocompletion, startCompletion, snippet } from '@codemirror/autocomplete'
+import { addons, THEMES, expandEmmet } from './code-addons.js'
+export { instrument, RUNTIME, validExpression } from './code-debug.js'
+export { THEMES, SNIPPETS, emmet } from './code-addons.js'
 import { javascript } from '@codemirror/lang-javascript'
 import { html } from '@codemirror/lang-html'
 import { css } from '@codemirror/lang-css'
@@ -24,21 +27,56 @@ const LANGS = {
 }
 export const language = path => LANGS[(path.split('.').pop() || '').toLowerCase()]?.() ?? []
 
+// Breakpoints live in the document as positions, so they move with edits; the host stores them as line numbers.
+const setBreak = StateEffect.define()
+const clearBreaks = StateEffect.define()
+const marker = cls => new class extends GutterMarker { toDOM() { const d = document.createElement('span'); d.className = cls; d.textContent = '●'; return d } }()
+const dot = marker('cm-bp')
+const spacer = marker('cm-bp-spacer')
+const breaks = StateField.define({
+  create: () => RangeSet.empty,
+  update(set, tr) {
+    set = set.map(tr.changes)
+    for (const e of tr.effects) {
+      if (e.is(clearBreaks)) set = RangeSet.empty
+      if (e.is(setBreak)) set = e.value.on ? set.update({ add: [dot.range(e.value.pos)], sort: true }) : set.update({ filter: from => from !== e.value.pos })
+    }
+    return set
+  }
+})
+const breakLines = state => { const out = new Set(); state.field(breaks, false)?.between(0, state.doc.length, from => { out.add(state.doc.lineAt(from).number) }); return [...out] }
+// The line the debugger is paused on.
+const setPaused = StateEffect.define()
+const pausedLine = Decoration.line({ class: 'cm-paused' })
+const paused = StateField.define({
+  create: () => Decoration.none,
+  update(set, tr) {
+    set = set.map(tr.changes)
+    for (const e of tr.effects) if (e.is(setPaused)) set = e.value == null ? Decoration.none : Decoration.set([pausedLine.range(tr.state.doc.line(Math.max(1, Math.min(e.value, tr.state.doc.lines))).from)])
+    return set
+  },
+  provide: f => EditorView.decorations.from(f)
+})
+
 const light = EditorView.theme({
   '&': { backgroundColor: 'var(--bg, #fff)', color: 'var(--ink, #111)' },
   '.cm-gutters': { backgroundColor: 'var(--surface, #f6f6f6)', color: 'var(--muted, #888)', border: 'none' }
 })
 
 /** An editor bound to `parent`. Files are swapped with open(path, text); edits come back via onChange(path, text). */
-export function createEditor({ parent, onChange, onCursor, complete, settings = {} }) {
+export function createEditor({ parent, onChange, onCursor, onBreakpoints, complete, files = () => ({}), settings = {} }) {
   const theme = new Compartment()
   const lang = new Compartment()
   const look = new Compartment()
+  const extras = new Compartment()
+  const themeOf = s => THEMES[s.theme]?.ext ?? (s.theme === 'light' ? light : oneDark)
+  const extrasOf = s => addons(s.extensions || [], { files, path: () => path })
   const states = new Map()
   let path = null
   const lookOf = s => [
     // The editor takes its surface colours from the IDE chrome so editor and panels read as one window.
-    Prec.highest(EditorView.theme({ '&': { fontSize: (s.fontSize || 14) + 'px', height: '100%', backgroundColor: 'var(--m-bg, inherit)' }, '.cm-gutters': { backgroundColor: 'var(--m-bg, inherit)', borderRight: '0' },
+    // Extension themes bring their own surface colours; the built-in ones take the IDE chrome's.
+    Prec.highest(EditorView.theme({ '&': { fontSize: (s.fontSize || 14) + 'px', height: '100%', ...(THEMES[s.theme] ? {} : { backgroundColor: 'var(--m-bg, inherit)' }) }, '.cm-gutters': { ...(THEMES[s.theme] ? {} : { backgroundColor: 'var(--m-bg, inherit)' }), borderRight: '0' },
       '.cm-activeLineGutter, .cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--m-ink, #888) 6%, transparent)' }, '.cm-scroller': { fontFamily: 'var(--mono, ui-monospace, monospace)', lineHeight: '1.55' } })),
     s.wrap ? EditorView.lineWrapping : [],
     EditorState.tabSize.of(s.tabSize || 2)
@@ -51,18 +89,29 @@ export function createEditor({ parent, onChange, onCursor, complete, settings = 
     const text = await complete({ path, before, after })
     return text ? { from: context.pos, options: [{ label: text.split('\n')[0].slice(0, 60) || text.slice(0, 60), detail: 'AI', apply: text }] } : null
   }] })] : []
+  const toggleBreak = (v, pos) => {
+    const line = v.state.doc.lineAt(pos)
+    let on = true
+    v.state.field(breaks).between(line.from, line.from, () => { on = false })
+    v.dispatch({ effects: setBreak.of({ pos: line.from, on }) })
+    onBreakpoints?.(path, breakLines(v.state))
+    return true
+  }
   const extensions = p => [
+    breaks, paused,
+    gutter({ class: 'cm-bp-gutter', renderEmptyElements: true, markers: v => v.state.field(breaks), initialSpacer: () => spacer, domEventHandlers: { mousedown: (v, line) => toggleBreak(v, line.from) } }),
     basicSetup,
     keymap.of([indentWithTab, { key: 'Mod-d', run: selectNextOccurrence }, { key: 'Mod-Shift-l', run: selectSelectionMatches },
       { key: 'Alt-Shift-ArrowDown', run: copyLineDown }, { key: 'Alt-ArrowUp', run: moveLineUp }, { key: 'Alt-ArrowDown', run: moveLineDown },
       { key: 'Mod-Shift-k', run: deleteLine }, { key: 'Mod-/', run: toggleComment }, { key: 'Mod-g', run: gotoLine }, { key: 'Mod-Shift-\\', run: cursorMatchingBracket }]),
     lintGutter(),
     ...ai,
-    theme.of(current.theme === 'light' ? light : oneDark),
+    theme.of(themeOf(current)),
     lang.of(language(p)),
+    extras.of(extrasOf(current)),
     look.of(lookOf(current)),
     EditorView.updateListener.of(u => {
-      if (u.docChanged) onChange?.(p, u.state.doc.toString())
+      if (u.docChanged) { onChange?.(p, u.state.doc.toString()); if (u.state.field(breaks).size) onBreakpoints?.(p, breakLines(u.state)) }
       if (u.selectionSet || u.docChanged) {
         const head = u.state.selection.main.head
         const line = u.state.doc.lineAt(head)
@@ -74,14 +123,28 @@ export function createEditor({ parent, onChange, onCursor, complete, settings = 
   const editor = {
     view,
     get path() { return path },
-    open(p, text) {
+    open(p, text, lines) {
       if (path != null) states.set(path, view.state)
       path = p
       let state = states.get(p)
       if (!state || state.doc.toString() !== text) state = EditorState.create({ doc: text, extensions: extensions(p) })
       view.setState(state)
-      view.dispatch({ effects: [theme.reconfigure(current.theme === 'light' ? light : oneDark), look.reconfigure(lookOf(current))] })
+      view.dispatch({ effects: [theme.reconfigure(themeOf(current)), look.reconfigure(lookOf(current)), extras.reconfigure(extrasOf(current))] })
+      if (lines) editor.breakpoints(lines)
     },
+    /** Sets this file's breakpoints from saved line numbers. */
+    breakpoints(lines) {
+      const doc = view.state.doc
+      view.dispatch({ effects: [clearBreaks.of(null), ...lines.filter(n => n >= 1 && n <= doc.lines).map(n => setBreak.of({ pos: doc.line(n).from, on: true }))] })
+    },
+    breakpointLines: () => breakLines(view.state),
+    toggleBreakpoint() { toggleBreak(view, view.state.selection.main.head) },
+    /** Highlights the paused line (null clears it) and scrolls to it. */
+    pause(line) {
+      view.dispatch({ effects: setPaused.of(line ?? null), ...(line ? { selection: EditorSelection.cursor(view.state.doc.line(Math.max(1, Math.min(line, view.state.doc.lines))).from), scrollIntoView: true } : {}) })
+    },
+    emmet: () => expandEmmet(view),
+    snippet(template) { const r = view.state.selection.main; snippet(template)(view, null, r.from, r.to); view.focus() },
     /** Replaces the whole document (agent edits, replace all) keeping undo history. */
     set(text) {
       if (text === view.state.doc.toString()) return
@@ -101,7 +164,7 @@ export function createEditor({ parent, onChange, onCursor, complete, settings = 
       view.dispatch({ selection: EditorSelection.cursor(Math.min(l.to, l.from + col - 1)), scrollIntoView: true })
       view.focus()
     },
-    settings(s) { current = { ...current, ...s }; view.dispatch({ effects: [theme.reconfigure(current.theme === 'light' ? light : oneDark), look.reconfigure(lookOf(current))] }) },
+    settings(s) { current = { ...current, ...s }; view.dispatch({ effects: [theme.reconfigure(themeOf(current)), look.reconfigure(lookOf(current)), extras.reconfigure(extrasOf(current))] }) },
     diagnostics(list) {
       const doc = view.state.doc
       view.dispatch(setDiagnostics(view.state, list.map(d => {
@@ -140,6 +203,7 @@ export function lint(path, text) {
 }
 
 const COMMANDS = {
+  emmet: v => expandEmmet(v),
   format: v => {
     const text = v.state.doc.toString()
     if (/\{|\[/.test(text[0] || '') && (() => { try { JSON.parse(text); return true } catch { return false } })()) {

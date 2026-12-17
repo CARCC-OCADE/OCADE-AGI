@@ -9,6 +9,7 @@
 import { zip } from './docs.js'
 import * as core from './madee-core.js'
 import { client as github } from './madee-github.js'
+import * as ext from './madee-ext.js'
 import { icon } from './icons.js'
 
 const SETTINGS_KEY = 'ocade.madee.settings'
@@ -50,7 +51,9 @@ const loadLib = name => (libCache[name] ??= fetch(core.LIBS[name]).then(r => r.t
 export async function codePage(root, ctx, query = '') {
   const { el, say, ask, api, openMenu } = ctx
   // Icon buttons carry their name as label and tooltip (with the shortcut), so nothing is unlabeled.
-  const ib = (name, label, onclick, extra = {}) => el('button', { type: 'button', className: 'mib', title: label, ariaLabel: extra.ariaLabel || label.replace(/ \(.*\)$/, ''), onclick, ...extra }, icon(name, 16))
+  // `name` is an icons.js name, or a raw SVG path for the debugger's step glyphs.
+  const glyph = (name, size) => { if (!name.startsWith('M')) return icon(name, size); const s = icon('more', size); s.firstChild.setAttribute('d', name); return s }
+  const ib = (name, label, onclick, extra = {}) => el('button', { type: 'button', className: 'mib', title: label, ariaLabel: extra.ariaLabel || label.replace(/ \(.*\)$/, ''), onclick, ...extra }, glyph(name, 16))
   const cm = await loadEditor()
   let opts = settings()
   let all = await core.projects.all()
@@ -81,14 +84,21 @@ export async function codePage(root, ctx, query = '') {
   const panel = el('section', { className: 'mpanel' })
   const chat = el('aside', { className: 'mchat', ariaLabel: 'AI agent' })
   status.indent = el('span', { className: 'mstat' })
-  const statusbar = el('footer', { className: 'mstatus' }, status.branch, status.problems, status.saving, el('span', { className: 'grow' }), status.pc, status.cursor, status.indent, el('span', { className: 'mstat', textContent: 'UTF-8' }), status.lang)
+  status.blame = el('span', { className: 'mstat mblame', title: 'Last commit that changed this line' })
+  const statusbar = el('footer', { className: 'mstatus' }, status.branch, status.problems, status.saving, el('span', { className: 'grow' }), status.blame, status.pc, status.cursor, status.indent, el('span', { className: 'mstat', textContent: 'UTF-8' }), status.lang)
   const shell = el('div', { className: 'madee' })
   root.append(shell)
 
   // ---------- editors ----------
   const view = { tabs: [[], []], active: [null, null], split: true, second: 'preview', sideView: 'explorer', panelTab: 'terminal', panelOpen: true, sideOpen: true, chatOpen: true }
   const editors = host.map((h, i) => cm.createEditor({
-    parent: h, settings: opts,
+    parent: h, settings: { ...opts, extensions: ext.active() }, files: () => project.files,
+    onBreakpoints: (path, lines) => {
+      project.breakpoints ||= {}
+      if (lines.length) project.breakpoints[path] = lines.sort((a, b) => a - b); else delete project.breakpoints[path]
+      saveSoon()
+      if (view.sideView === 'debug' && view.sideOpen) drawSide()
+    },
     onChange: (path, text) => {
       if (project.files[path] === text) return
       project.files[path] = text
@@ -98,7 +108,7 @@ export async function codePage(root, ctx, query = '') {
       drawTabs(); lintSoon()
       if (/\.(html|css|m?js)$/.test(path)) previewSoon()
     },
-    onCursor: c => { status.cursor.textContent = `Ln ${c.line}, Col ${c.col}${c.selected ? ` (${c.selected} selected)` : ''}` },
+    onCursor: c => { status.cursor.textContent = `Ln ${c.line}, Col ${c.col}${c.selected ? ` (${c.selected} selected)` : ''}`; blameLine(editors[i].path, c.line) },
     complete: opts.aiComplete ? async ({ path, before, after }) => {
       const { text } = await api('chat', { messages: [{ role: 'user', text: `Complete the code at <CURSOR> in ${path}. Reply with only the text to insert, no fences.\n\n${before}<CURSOR>${after}` }], model: ctx.prefs().model })
       return (text || '').replace(/^```\w*\n?|```$/g, '')
@@ -112,7 +122,7 @@ export async function codePage(root, ctx, query = '') {
     if (group === 1 && view.second === 'preview') view.second = 'file'
     if (!view.tabs[group].includes(path)) view.tabs[group].push(path)
     view.active[group] = path
-    editors[group].open(path, project.files[path])
+    editors[group].open(path, project.files[path], project.breakpoints?.[path] || [])
     status.lang.textContent = langName(path)
     status.indent.textContent = `Spaces: ${opts.tabSize}`
     address.textContent = path.endsWith('.html') ? path : address.textContent
@@ -129,7 +139,7 @@ export async function codePage(root, ctx, query = '') {
     t.splice(i, 1)
     if (view.active[group] === path) {
       view.active[group] = t[Math.min(i, t.length - 1)] ?? null
-      if (view.active[group]) editors[group].open(view.active[group], project.files[view.active[group]])
+      if (view.active[group]) editors[group].open(view.active[group], project.files[view.active[group]], project.breakpoints?.[view.active[group]] || [])
     }
     if (group === 1 && !t.length) view.second = 'preview'
     drawTabs(); drawGroups()
@@ -159,7 +169,8 @@ export async function codePage(root, ctx, query = '') {
     shell.classList.toggle('no-panel', !view.panelOpen)
     shell.classList.toggle('no-chat', !view.chatOpen)
     shell.classList.toggle('simple', opts.mode === 'simple')
-    shell.dataset.mtheme = opts.theme
+    shell.dataset.mtheme = cm.THEMES[opts.theme] ? (cm.THEMES[opts.theme].dark ? 'dark' : 'light') : opts.theme
+    drawDebugBar()
   }
 
   // ---------- preview ----------
@@ -175,7 +186,7 @@ export async function codePage(root, ctx, query = '') {
     frame.contentWindow?.postMessage({ madee: 'inspect', on: inspecting }, '*')
   }, { ariaLabel: 'Inspect', ariaPressed: 'false' })
   const previewBar = el('div', { className: 'mpbar' },
-    ib('refresh', 'Reload preview (F5)', () => preview()), address,
+    ib('refresh', 'Reload preview (Ctrl+F5)', () => preview()), address,
     el('select', { className: 'mpill', ariaLabel: 'Device size', title: 'Device size', onchange: e => { device = e.target.value; frame.dataset.device = device } },
       ...[['desktop', 'Desktop'], ['tablet', 'Tablet 768'], ['phone', 'Phone 390']].map(([v, t]) => el('option', { value: v, textContent: t }))),
     inspectBtn, ib('external', 'Open in new tab', () => popOut()))
@@ -200,7 +211,7 @@ export async function codePage(root, ctx, query = '') {
     show(html)
   }
   let previewTimer
-  const previewSoon = () => { clearTimeout(previewTimer); previewTimer = setTimeout(preview, 500) }
+  const previewSoon = () => { if (debug.on) return; clearTimeout(previewTimer); previewTimer = setTimeout(preview, 500) }
   const popOut = async () => {
     const w = window.open('/canvas?' + Date.now(), '_blank')
     if (!w) return say('Allow pop-ups to open the preview in a new tab.')
@@ -210,6 +221,7 @@ export async function codePage(root, ctx, query = '') {
   }
   addEventListener('message', e => {
     if (!shell.isConnected || e.source !== frame.contentWindow || !e.data?.madee) return
+    if (e.data.madee === 'trace') return debug.trace(e.data.steps, e.data.full)
     if (e.data.madee === 'picked') {
       picked.hidden = false
       picked.replaceChildren(el('code', { textContent: e.data.path }),
@@ -233,7 +245,8 @@ export async function codePage(root, ctx, query = '') {
   let problems = []
   const lint = () => {
     problems = []
-    for (const [path, text] of Object.entries(project.files)) for (const p of cm.lint(path, text)) problems.push({ path, ...p })
+    const styled = ext.active().includes('eslint')
+    for (const [path, text] of Object.entries(project.files)) for (const p of [...cm.lint(path, text), ...(styled ? ext.style(path, text) : [])]) problems.push({ path, ...p })
     status.problems.textContent = `⊗ ${problems.length}`
     problemsList.replaceChildren(...(problems.length ? problems.map(p => el('li', {}, el('button', { type: 'button', className: 'link-btn', textContent: `${p.path}:${p.line}:${p.col}`, onclick: () => openFile(p.path, 0, p.line) }), ' ' + p.message))
       : [el('li', { className: 'muted', textContent: 'No problems found.' })]))
@@ -458,17 +471,19 @@ export async function codePage(root, ctx, query = '') {
 
   // ---------- side bar ----------
   const collapsed = new Set()
-  const ACT = { explorer: ['Explorer', 'Ctrl+Shift+E'], search: ['Search', 'Ctrl+Shift+F'], scm: ['Source control', 'Ctrl+Shift+G'], agents: ['Agents', ''], settings: ['Settings', 'Ctrl+,'] }
-  const drawActivity = () => activity.replaceChildren(...Object.entries(ACT).map(([k, [label, key]]) => el('button', { type: 'button', className: 'mact-btn', ariaPressed: String(view.sideView === k && view.sideOpen), title: label + (key ? ` (${key})` : ''), ariaLabel: label, onclick: () => showSide(k, true) }, icon({ explorer: 'files', search: 'search', scm: 'branch', agents: 'spark', settings: 'settings' }[k], 22))))
+  const ACT = { explorer: ['Explorer', 'Ctrl+Shift+E'], search: ['Search', 'Ctrl+Shift+F'], scm: ['Source control', 'Ctrl+Shift+G'], debug: ['Run and Debug', 'Ctrl+Shift+D'], extensions: ['Extensions', 'Ctrl+Shift+X'], agents: ['Agents', ''], settings: ['Settings', 'Ctrl+,'] }
+  const drawActivity = () => activity.replaceChildren(...Object.entries(ACT).map(([k, [label, key]]) => el('button', { type: 'button', className: 'mact-btn', ariaPressed: String(view.sideView === k && view.sideOpen), title: label + (key ? ` (${key})` : ''), ariaLabel: label, onclick: () => showSide(k, true) }, icon({ explorer: 'files', search: 'search', scm: 'branch', debug: 'play', extensions: 'grid', agents: 'spark', settings: 'settings' }[k], 22))))
   const showSide = (k, toggle = false) => { if (toggle && view.sideView === k && view.sideOpen) view.sideOpen = false; else { view.sideView = k; view.sideOpen = true } drawActivity(); drawSide(); drawGroups() }
   let searchState = { q: '', replace: '', regex: false, caseSensitive: false, wholeWord: false }
   const runSearch = q => { searchState.q = q; view.sideView = 'search'; view.sideOpen = true; drawActivity(); drawSide(); drawGroups() }
   const drawSide = () => {
-    const S = { explorer: drawExplorer, search: drawSearch, scm: drawScm, agents: drawAgents, settings: drawSettings }
+    const S = { explorer: drawExplorer, search: drawSearch, scm: drawScm, debug: () => debug.view(), extensions: drawExtensions, agents: drawAgents, settings: drawSettings }
     const actions = {
       explorer: [ib('file-plus', 'New file (Ctrl+Alt+N)', () => newFile()), ib('folder-plus', 'New folder', () => newFolder()), ib('upload', 'Import files', () => upload.click()), ib('folder', 'Import a folder', () => uploadDir.click()), ib('collapse', 'Collapse folders', () => { for (const n of Object.keys(project.files)) { const d = n.split('/').slice(0, -1); d.forEach((_, i) => collapsed.add(d.slice(0, i + 1).join('/'))) } drawSide() })],
       search: [ib('refresh', 'Refresh results', () => drawSide())],
       scm: [ib('refresh', 'Refresh', () => drawSide())],
+      debug: debug.on ? [ib('refresh', 'Restart (Ctrl+Shift+F5)', () => debug.start()), ib('stop', 'Stop (Shift+F5)', () => debug.stop())] : [],
+      extensions: [ib('refresh', 'Refresh', () => drawSide())],
       agents: [], settings: []
     }[view.sideView]
     side.replaceChildren(el('div', { className: 'mside-head' }, el('h3', { className: 'mside-title', textContent: ACT[view.sideView][0] }), el('div', { className: 'mside-actions' }, ...actions)),
@@ -617,12 +632,12 @@ export async function codePage(root, ctx, query = '') {
   }
   const drawSettings = () => {
     const field = (label, input) => el('label', { className: 'mfield' }, el('span', { textContent: label }), input)
-    const set = (k, v) => { opts[k] = v; saveSettings(opts); editors.forEach(e => e.settings(opts)); drawGroups() }
+    const set = (k, v) => { opts[k] = v; saveSettings(opts); applyExtensions() }
     return el('div', { className: 'msettings' },
       field('Font size', el('input', { type: 'number', min: 10, max: 28, value: opts.fontSize, onchange: e => set('fontSize', +e.target.value) })),
       field('Tab size', el('select', { onchange: e => set('tabSize', +e.target.value) }, ...[2, 4, 8].map(n => el('option', { value: n, textContent: n, selected: n === opts.tabSize })))),
       field('Word wrap', el('input', { type: 'checkbox', checked: opts.wrap, onchange: e => set('wrap', e.target.checked) })),
-      field('Editor theme', el('select', { onchange: e => set('theme', e.target.value) }, ...[['dark', 'Dark'], ['light', 'Light']].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === opts.theme })))),
+      field('Editor theme', el('select', { onchange: e => set('theme', e.target.value) }, ...[['dark', 'Dark'], ['light', 'Light'], ...ext.active().filter(id => cm.THEMES[id]).map(id => [id, cm.THEMES[id].label])].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === opts.theme })))),
       field('Autosave delay (ms)', el('input', { type: 'number', min: 100, max: 10000, step: 100, value: opts.autosave, onchange: e => set('autosave', +e.target.value) })),
       field('Accept agent edits automatically', el('input', { type: 'checkbox', checked: opts.autoAccept, onchange: e => set('autoAccept', e.target.checked) })),
       field('AI completions on Ctrl+Space (next open)', el('input', { type: 'checkbox', checked: opts.aiComplete, onchange: e => set('aiComplete', e.target.checked) })),
@@ -861,6 +876,231 @@ export async function codePage(root, ctx, query = '') {
     input.focus()
   }
 
+  // ---------- run and debug ----------
+  // A recording step debugger: the preview runs instrumented code that reports every statement with its
+  // variables and call stack; MADEE steps through that recording. Breakpoints live in the gutter (F9).
+  const debug = (() => {
+    const d = { on: false, steps: [], at: -1, wanted: null, full: false, files: [], compiled: [] }
+    const STEP = { continue: 'M6 5v14M10 5l9 7-9 7z', over: 'M4 13a8 8 0 0 1 15-4M19 4v5h-5M12 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z', into: 'M12 3v10M8 9l4 4 4-4M12 21a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
+      out: 'M12 14V4M8 8l4-4 4 4M12 21a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z', back: 'M20 13a8 8 0 0 0-15-4M5 4v5h5M12 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z' }
+    const bars = el('div', { className: 'mdbgbar', role: 'toolbar', ariaLabel: 'Debug', hidden: true })
+    const isBreak = s => (project.breakpoints?.[d.files[s.f]] || []).includes(s.l)
+    const anyBreaks = () => Object.values(project.breakpoints || {}).some(l => l.length)
+    const find = kind => {
+      const cur = d.steps[d.at]
+      const from = d.at + 1
+      const first = test => { for (let i = from; i < d.steps.length; i++) if (test(d.steps[i])) return i; return -1 }
+      if (kind === 'start') return anyBreaks() ? first(isBreak) : d.steps.length ? 0 : -1
+      if (kind === 'continue') return first(isBreak)
+      if (kind === 'into') return from < d.steps.length ? from : -1
+      if (kind === 'over') return first(s => s.d <= cur.d)
+      if (kind === 'out') return first(s => s.d < cur.d)
+      return -1
+    }
+    const resolve = () => {
+      if (!d.wanted) return
+      const i = find(d.wanted)
+      if (i < 0) return draw()
+      d.at = i; d.wanted = null
+      land()
+    }
+    const land = () => {
+      const s = d.steps[d.at]
+      const path = d.files[s.f]
+      editors.forEach(e => e.pause(null))
+      if (view.active[0] !== path) openFile(path, 0)
+      editors[0].pause(s.l)
+      draw()
+    }
+    const go = kind => {
+      if (!d.on) return kind === 'continue' ? start() : undefined
+      if (kind === 'back') { if (d.at > 0) { d.at--; d.wanted = null; land() } return }
+      if (d.at < 0) return
+      d.wanted = kind
+      resolve()
+    }
+    const start = () => {
+      const watches = (project.watches || []).filter(w => cm.validExpression(w))
+      const copy = { ...project.files }
+      d.files = Object.keys(project.files).filter(p => /\.(m?js|html?)$/.test(p))
+      d.files.forEach((p, i) => {
+        if (/\.m?js$/.test(p)) copy[p] = cm.instrument(project.files[p], i, 0, watches).code
+        else copy[p] = project.files[p].replace(/(<script\b(?![^>]*\bsrc=)[^>]*>)([\s\S]*?)(<\/script>)/gi, (all, open, code, close, at) => open + cm.instrument(code, i, project.files[p].slice(0, at + open.length).split('\n').length - 1, watches).code + close)
+      })
+      const html = core.bundle(copy)
+      if (html == null) return say('Debugging needs an .html page that loads your script.')
+      Object.assign(d, { on: true, steps: [], at: -1, wanted: 'start', full: false, compiled: watches })
+      clearTimeout(previewTimer)
+      editors.forEach(e => e.pause(null))
+      view.split = true; view.second = 'preview'
+      showSide('debug')
+      show(cm.RUNTIME + html)
+    }
+    const stop = () => {
+      if (!d.on) return
+      Object.assign(d, { on: false, steps: [], at: -1, wanted: null })
+      editors.forEach(e => e.pause(null))
+      draw(); drawSide(); preview()
+    }
+    const trace = (steps, full) => { if (!d.on) return; d.steps.push(...steps); d.full = full; resolve(); if (!d.wanted) drawTimeline() }
+    let timeline
+    const drawTimeline = () => { if (timeline?.isConnected) { timeline.max = Math.max(0, d.steps.length - 1); timeline.value = d.at; timeline.nextElementSibling.textContent = stepText() } }
+    const stepText = () => d.at < 0 ? (d.wanted ? 'Running… waiting for a breakpoint' : 'Starting…') : `Step ${d.at + 1} of ${d.steps.length}${d.full ? ' (recording limit reached)' : ''}`
+    const draw = () => {
+      bars.hidden = !d.on
+      const s = d.steps[d.at]
+      bars.replaceChildren(
+        ib(STEP.continue, 'Continue (F5)', () => go('continue')), ib(STEP.over, 'Step over (F10)', () => go('over')), ib(STEP.into, 'Step into (F11)', () => go('into')),
+        ib(STEP.out, 'Step out (Shift+F11)', () => go('out')), ib(STEP.back, 'Step back (Ctrl+Shift+F11)', () => go('back')), ib('refresh', 'Restart (Ctrl+Shift+F5)', start), ib('stop', 'Stop (Shift+F5)', stop),
+        el('span', { className: 'mdbg-state', textContent: s ? `Paused · ${d.files[s.f]}:${s.l}` : d.wanted ? 'Running…' : '' }))
+      if (view.sideView === 'debug' && view.sideOpen) drawSide()
+    }
+    const viewNode = () => {
+      if (!d.on) {
+        return el('div', { className: 'mdbg' },
+          el('button', { type: 'button', className: 'btn primary mdbg-start', textContent: 'Run and Debug (F5)', onclick: start }),
+          el('p', { className: 'muted', textContent: 'Click the gutter left of a line number (or press F9) to set a breakpoint. Without breakpoints the debugger stops on the first line.' }),
+          breakpointsList(), watchList(null))
+      }
+      const s = d.steps[d.at]
+      timeline = el('input', { type: 'range', min: 0, max: Math.max(0, d.steps.length - 1), value: Math.max(0, d.at), ariaLabel: 'Timeline', disabled: !d.steps.length,
+        oninput: e => { d.at = +e.target.value; d.wanted = null; land() } })
+      return el('div', { className: 'mdbg' },
+        el('div', { className: 'mdbg-time' }, timeline, el('span', { className: 'muted', textContent: stepText() })),
+        el('h4', { textContent: 'Variables' }),
+        el('dl', { className: 'mdbg-vars', ariaLabel: 'Variables' }, ...(s ? Object.entries(s.vars).flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })]) : [el('dd', { className: 'muted', textContent: 'Not paused.' })])),
+        watchList(s),
+        el('h4', { textContent: 'Call stack' }),
+        el('ol', { className: 'mdbg-stack', ariaLabel: 'Call stack' }, ...(s ? s.stack.map(f => el('li', {}, el('button', { type: 'button', className: 'link-btn', textContent: `${f.name}  ${d.files[f.f] || ''}:${f.l}`, onclick: () => d.files[f.f] && openFile(d.files[f.f], 0, f.l) }))) : [])),
+        breakpointsList())
+    }
+    const watchList = s => {
+      const input = el('input', { placeholder: 'Add expression', ariaLabel: 'Watch expression', onkeydown: e => {
+        if (e.key !== 'Enter' || !input.value.trim()) return
+        if (!cm.validExpression(input.value.trim())) return say('That is not a JavaScript expression.')
+        ;(project.watches ||= []).push(input.value.trim()); save(); drawSide()
+      } })
+      const value = (w, i) => !s ? '' : d.compiled[i] === w ? s.watch[i] : w in s.vars ? s.vars[w] : 'restart to evaluate'
+      return el('div', {}, el('h4', { textContent: 'Watch' }),
+        el('ul', { className: 'mdbg-watch', ariaLabel: 'Watch' }, ...(project.watches || []).map((w, i) => el('li', {}, el('code', { textContent: w }), el('span', { textContent: value(w, i) }),
+          el('button', { type: 'button', className: 'icon-x', ariaLabel: 'Remove watch ' + w, textContent: '×', onclick: () => { project.watches.splice(i, 1); save(); drawSide() } })))), input)
+    }
+    const breakpointsList = () => {
+      const all = Object.entries(project.breakpoints || {}).flatMap(([p, ls]) => ls.map(l => [p, l]))
+      return el('div', {}, el('h4', { textContent: `Breakpoints (${all.length})` }),
+        el('ul', { className: 'mdbg-bps', ariaLabel: 'Breakpoints' }, ...all.map(([p, l]) => el('li', {}, el('button', { type: 'button', className: 'link-btn', textContent: `${p}:${l}`, onclick: () => openFile(p, 0, l) }),
+          el('code', { textContent: (project.files[p] || '').split('\n')[l - 1]?.trim().slice(0, 40) || '' }),
+          el('button', { type: 'button', className: 'icon-x', ariaLabel: `Remove breakpoint ${p}:${l}`, textContent: '×', onclick: () => removeBreak(p, l) })))),
+        all.length ? el('button', { type: 'button', className: 'btn small', textContent: 'Remove all breakpoints', onclick: () => { project.breakpoints = {}; save(); editors.forEach((e, g) => view.active[g] && e.breakpoints([])); drawSide() } }) : '')
+    }
+    const removeBreak = (p, l) => {
+      project.breakpoints[p] = project.breakpoints[p].filter(x => x !== l)
+      if (!project.breakpoints[p].length) delete project.breakpoints[p]
+      save(); editors.forEach((e, g) => view.active[g] === p && e.breakpoints(project.breakpoints[p] || [])); drawSide()
+    }
+    return { get on() { return d.on }, start, stop, go, trace, view: viewNode, bar: bars, draw, toggle: () => { if (!ed().path) return say('Open a file first.'); ed().toggleBreakpoint() } }
+  })()
+  const drawDebugBar = () => debug.draw()
+
+  // ---------- extensions ----------
+  const applyExtensions = () => {
+    const on = ext.active()
+    if (cm.THEMES[opts.theme] && !on.includes(opts.theme)) { opts.theme = 'dark'; saveSettings(opts) }
+    editors.forEach(e => e.settings({ ...opts, extensions: on }))
+    lint(); drawGroups(); drawStatus()
+    if (!on.includes('gitlens')) status.blame.textContent = ''
+  }
+  const blameLine = (path, line) => {
+    if (!ext.active().includes('gitlens') || !path) return
+    const text = (project.files[path] || '').split('\n')[line - 1] ?? ''
+    const c = text.trim() ? ext.blame(core.log(project), path, text) : null
+    status.blame.textContent = text.trim() ? (c ? `${c.id} · ${c.message.slice(0, 40)} · ${new Date(c.at).toLocaleDateString()}` : 'Not committed yet') : ''
+  }
+  const markdownPreview = () => {
+    const p = ed().path
+    if (!p || !/\.(md|markdown)$/.test(p)) return say('Open a Markdown file first.')
+    const dlg = el('dialog', { className: 'mdiff-dialog mmd', ariaLabel: 'Markdown preview' }, el('h3', { textContent: 'Preview: ' + p }), el('div', { className: 'mmd-body' }, ctx.markdown(project.files[p])),
+      el('form', { method: 'dialog' }, el('button', { className: 'btn', textContent: 'Close' })))
+    dlg.onclose = () => dlg.remove()
+    document.body.append(dlg); dlg.showModal()
+  }
+  const EXT_COMMANDS = {
+    'prettier.formatOnSave': () => { opts.formatOnSave = opts.formatOnSave === false; saveSettings(opts); say('Format on save is ' + (opts.formatOnSave ? 'on.' : 'off.')) },
+    'eslint.fixAll': () => { const p = ed().path; if (!p) return say('Open a file first.'); const next = ext.fixAll(p, project.files[p]); if (next === project.files[p]) return say('Nothing to fix.'); ed().set(next); say('Fixed.') },
+    'snippets.insert': () => {
+      const p = ed().path || ''
+      const items = Object.entries(cm.SNIPPETS).filter(([id, s]) => ext.active().includes(id) && s.langs.test(p)).flatMap(([, s]) => s.items.map(([label, tpl, detail]) => ({ label: `${label} — ${detail}`, run: () => ed().snippet(tpl) })))
+      if (!items.length) return say('No snippets for this file type.')
+      pickList('Insert snippet', items)
+    },
+    'emmet.expand': () => { if (!ed().emmet()) say('Type an abbreviation such as ul>li*3 before the cursor first.') },
+    'todo.list': () => pickList('TODO list', Object.entries(project.files).flatMap(([p, t]) => t.split('\n').flatMap((l, i) => /\b(TODO|FIXME|HACK|BUG)\b/.test(l) ? [{ label: `${l.trim().slice(0, 70)}`, hint: `${p}:${i + 1}`, run: () => openFile(p, 0, i + 1) }] : []))),
+    'markdown.preview': markdownPreview,
+    'gitlens.history': () => {
+      const p = ed().path
+      if (!p) return say('Open a file first.')
+      const commits = core.log(project)
+      const hits = commits.filter((c, i) => (c.files[p] ?? null) !== (commits[i + 1]?.files[p] ?? null))
+      pickList('File history: ' + p, hits.map(c => ({ label: `${c.id} ${c.message.slice(0, 60)}`, hint: new Date(c.at).toLocaleString(), run: () => diffView(`${p} at ${c.id}`, c.files[p] ?? '', project.files[p] ?? '') })))
+    }
+  }
+  const extCommands = () => { const on = ext.active(); const seen = new Set(); return ext.CATALOG.filter(e => on.includes(e.id)).flatMap(e => e.commands || []).filter(([id]) => !seen.has(id) && seen.add(id)).map(([id, label]) => ({ label, run: EXT_COMMANDS[id] })) }
+  let extQuery = ''
+  const drawExtensions = () => {
+    const box = el('div', { className: 'mexts' })
+    const input = el('input', { type: 'search', placeholder: 'Search extensions', ariaLabel: 'Search extensions', value: extQuery, oninput: () => { extQuery = input.value; list() } })
+    const card = e => {
+      const st = ext.installed()[e.id]
+      const actions = st
+        ? [el('button', { type: 'button', className: 'btn small', textContent: st.enabled ? 'Disable' : 'Enable', ariaLabel: (st.enabled ? 'Disable ' : 'Enable ') + e.name, onclick: () => { ext.setEnabled(e.id, !st.enabled); changedExt() } }),
+            el('button', { type: 'button', className: 'btn small', textContent: 'Uninstall', ariaLabel: 'Uninstall ' + e.name, onclick: () => { ext.uninstall(e.id); changedExt() } })]
+        : [el('button', { type: 'button', className: 'btn small primary', textContent: 'Install', ariaLabel: 'Install ' + e.name, onclick: () => installExt(e) })]
+      return el('li', { className: 'mext' + (st && !st.enabled ? ' off' : '') },
+        el('span', { className: 'mext-icon', ariaHidden: 'true', textContent: e.name[0] }),
+        el('div', { className: 'mext-main' },
+          el('button', { type: 'button', className: 'mext-name', textContent: e.name, onclick: () => extDetail(e) }),
+          el('span', { className: 'mext-pub', textContent: `${e.publisher} · ${e.category}${st && !st.enabled ? ' · Disabled' : ''}` }),
+          el('p', { className: 'mext-desc', textContent: e.description }),
+          el('div', { className: 'row' }, ...actions)))
+    }
+    const list = () => {
+      const found = ext.search(extQuery)
+      const mine = ext.installed()
+      const inst = found.filter(e => mine[e.id])
+      const rest = found.filter(e => !mine[e.id])
+      box.replaceChildren(
+        el('h4', { textContent: `Installed (${inst.length})` }), el('ul', { className: 'mext-list', ariaLabel: 'Installed extensions' }, ...inst.map(card)),
+        el('h4', { textContent: `Marketplace (${rest.length})` }), el('ul', { className: 'mext-list', ariaLabel: 'Marketplace' }, ...rest.map(card)),
+        found.length ? '' : el('p', { className: 'muted', textContent: 'No extension matches. Try theme, snippets or lint.' }))
+    }
+    list()
+    return el('div', { className: 'mextview' }, input, box)
+  }
+  const changedExt = () => { applyExtensions(); drawSide() }
+  const installExt = e => {
+    ext.install(e.id)
+    if (e.theme) { opts.theme = e.theme; saveSettings(opts) }
+    changedExt()
+    say(`${e.name} installed.` + (e.commands?.length ? ` Try "${e.commands[0][1]}" in the command palette.` : ''))
+  }
+  const extDetail = e => {
+    const st = ext.installed()[e.id]
+    const contributes = [...(e.commands || []).map(([, l]) => 'Command: ' + l), ...(e.theme ? ['Colour theme: ' + cm.THEMES[e.theme].label] : []), ...(cm.SNIPPETS[e.id]?.items.map(([l, , dsc]) => `Snippet: ${l} (${dsc})`) || [])]
+    const dlg = el('dialog', { className: 'mdiff-dialog mext-detail', ariaLabel: e.name },
+      el('h3', { textContent: e.name }), el('p', { className: 'muted', textContent: `${e.publisher} · ${e.category} · ${st ? (st.enabled ? 'Installed' : 'Disabled') : 'Not installed'}` }),
+      el('p', { textContent: e.description }),
+      contributes.length ? el('div', {}, el('h4', { textContent: 'Contributes' }), el('ul', {}, ...contributes.map(c => el('li', { textContent: c })))) : '',
+      el('form', { method: 'dialog', className: 'row' },
+        st ? el('button', { className: 'btn', textContent: 'Uninstall', onclick: () => { ext.uninstall(e.id); changedExt() } }) : el('button', { className: 'btn primary', textContent: 'Install', onclick: () => installExt(e) }),
+        el('button', { className: 'btn', textContent: 'Close' })))
+    dlg.onclose = () => dlg.remove()
+    document.body.append(dlg); dlg.showModal()
+  }
+  const saveNow = () => {
+    if (ext.active().includes('prettier') && opts.formatOnSave !== false && ed().path) ed().run('format')
+    save(); say('Saved on this device.')
+  }
+
   // ---------- menus, palette, keys ----------
   const toggle = k => { view[k] = !view[k]; drawGroups(); drawMenus(); if (k === 'panelOpen' && view[k]) drawPanel() }
   const newProjectDialog = async () => {
@@ -889,7 +1129,7 @@ export async function codePage(root, ctx, query = '') {
   const cmd = name => () => { ed().run(name) }
   const MENUS = {
     File: [['New file', 'Ctrl+Alt+N', () => newFile()], ['New folder', '', () => newFolder()], ['New project…', '', newProjectDialog], '-', ['Open file…', 'Ctrl+P', () => quickOpen()], ['Import files…', '', () => upload.click()], ['Import folder…', '', () => uploadDir.click()],
-      ['Import from GitHub…', '', () => showSide('scm')], '-', ['Save', 'Ctrl+S', () => { save(); say('Saved on this device.') }], ['Save all and commit…', '', () => showSide('scm')], ['Export as ZIP', '', exportZip], '-',
+      ['Import from GitHub…', '', () => showSide('scm')], '-', ['Save', 'Ctrl+S', () => saveNow()], ['Save all and commit…', '', () => showSide('scm')], ['Export as ZIP', '', exportZip], '-',
       ['Rename project…', '', async () => { const n = await ask({ title: 'Rename project', input: 'Name', value: project.name, ok: 'Rename' }); if (n) { project.name = n; save(); all = await core.projects.all(); drawProjects() } }],
       ['Delete project…', '', async () => { if (!(await ask({ title: `Delete ${project.name}?`, text: 'Its files are removed from this device.', ok: 'Delete', danger: true }))) return; await core.projects.remove(project.id); root.replaceChildren(); codePage(root, ctx) }],
       ['Close tab', 'Ctrl+W', () => view.active[focused] && closeTab(view.active[focused], focused)], ['Settings', 'Ctrl+,', () => showSide('settings')]],
@@ -898,12 +1138,15 @@ export async function codePage(root, ctx, query = '') {
       ['Inline AI edit', 'Ctrl+K', inlineEdit], ['Undo last agent change', '', () => SHELL.undo([], say)]],
     Selection: [['Select all', 'Ctrl+A', cmd('selectAll')], ['Expand to line', 'Ctrl+L', cmd('selectLine')], ['Add next occurrence', 'Ctrl+D', cmd('selectNextOccurrence')], ['Select all occurrences', 'Ctrl+Shift+L', cmd('selectAllMatches')],
       ['Add cursor above', 'Ctrl+Alt+Up', cmd('addCursorAbove')], ['Add cursor below', 'Ctrl+Alt+Down', cmd('addCursorBelow')], '-', ['Copy line down', 'Shift+Alt+Down', cmd('copyLineDown')], ['Move line up', 'Alt+Up', cmd('moveLineUp')], ['Move line down', 'Alt+Down', cmd('moveLineDown')], ['Delete line', 'Ctrl+Shift+K', cmd('deleteLine')]],
-    View: [['Command palette…', 'Ctrl+Shift+P', () => palette()], '-', ['Explorer', 'Ctrl+Shift+E', () => showSide('explorer')], ['Search', 'Ctrl+Shift+F', () => showSide('search')], ['Source control', 'Ctrl+Shift+G', () => showSide('scm')], ['Agents', '', () => showSide('agents')], '-',
+    View: [['Command palette…', 'Ctrl+Shift+P', () => palette()], '-', ['Explorer', 'Ctrl+Shift+E', () => showSide('explorer')], ['Search', 'Ctrl+Shift+F', () => showSide('search')], ['Source control', 'Ctrl+Shift+G', () => showSide('scm')], ['Run and Debug', 'Ctrl+Shift+D', () => showSide('debug')], ['Extensions', 'Ctrl+Shift+X', () => showSide('extensions')], ['Agents', '', () => showSide('agents')], '-',
       ['Toggle side bar', 'Ctrl+B', () => toggle('sideOpen')], ['Toggle panel', 'Ctrl+J', () => toggle('panelOpen')], ['Toggle AI panel', 'Ctrl+Alt+B', () => toggle('chatOpen')], ['Split editor', 'Ctrl+\\', () => { view.split = true; if (view.active[focused]) openFile(view.active[focused], 1) }], ['Toggle preview', '', () => { view.split = !view.split || view.second !== 'preview'; view.second = 'preview'; drawGroups(); preview() }], '-',
       ['Word wrap', 'Alt+Z', () => { opts.wrap = !opts.wrap; saveSettings(opts); editors.forEach(e => e.settings(opts)) }], ['Zoom in', 'Ctrl+=', () => { opts.fontSize = Math.min(28, opts.fontSize + 1); saveSettings(opts); editors.forEach(e => e.settings(opts)) }], ['Zoom out', 'Ctrl+-', () => { opts.fontSize = Math.max(10, opts.fontSize - 1); saveSettings(opts); editors.forEach(e => e.settings(opts)) }],
       ['Fold all', '', cmd('foldAll')], ['Unfold all', '', cmd('unfoldAll')], '-', ['Zen mode', 'Ctrl+Alt+Z', () => zen()], ['Simple mode', '', () => setMode('simple')], ['Pro mode', '', () => setMode('pro')]],
     Go: [['Go to file…', 'Ctrl+P', () => quickOpen()], ['Go to symbol in file…', 'Ctrl+Shift+O', () => outline()], ['Go to line…', 'Ctrl+G', cmd('gotoLine')], ['Go to bracket', 'Ctrl+Shift+\\', cmd('matchingBracket')], ['Next problem', 'F8', () => { const p = problems[0]; if (p) openFile(p.path, 0, p.line) }]],
-    Run: [['Add logpoint', 'F9', () => logpoint()], ['Run preview', 'F5', () => { view.split = true; view.second = 'preview'; drawGroups(); preview() }], ['Run active file', 'Ctrl+F5', () => view.active[focused] && runFile(view.active[focused], t => term.write(t, 'err'))], ['Open preview in new tab', '', popOut], ['Inspect element', '', () => inspectBtn.click()]],
+    Run: [['Start debugging', 'F5', () => debug.go('continue')], ['Run without debugging', 'Ctrl+F5', () => runPreview()], ['Stop debugging', 'Shift+F5', () => debug.stop()], ['Restart debugging', 'Ctrl+Shift+F5', () => debug.start()], '-',
+      ['Step over', 'F10', () => debug.go('over')], ['Step into', 'F11', () => debug.go('into')], ['Step out', 'Shift+F11', () => debug.go('out')], ['Step back', 'Ctrl+Shift+F11', () => debug.go('back')], '-',
+      ['Toggle breakpoint', 'F9', () => debug.toggle()], ['Add logpoint', 'Shift+F9', () => logpoint()], '-',
+      ['Run active file', '', () => view.active[focused] && runFile(view.active[focused], t => term.write(t, 'err'))], ['Open preview in new tab', '', popOut], ['Inspect element', '', () => inspectBtn.click()]],
     Terminal: [['New terminal', 'Ctrl+Shift+`', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel(); term.add({ label: 'MADEE shell' }) }],
       ...profiles().filter(p => p.device).map(p => [`${p.label} on ${p.device.name}`, '', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel(); term.add(p) }]),
       ['Connect my computer…', '', () => ctx.go('#/devices')], ['Run task: npm start', '', () => term.run('npm start')], ['Clear terminal', '', () => term.run('clear')]],
@@ -914,10 +1157,12 @@ export async function codePage(root, ctx, query = '') {
   }
   const KEYS = {
     'Ctrl+P': ['Go to file', () => quickOpen()], 'Ctrl+Shift+P': ['Command palette', () => palette()], 'Ctrl+K': ['Inline AI edit', inlineEdit], 'Ctrl+L': ['Focus AI chat', () => { view.chatOpen = true; drawGroups(); agent.prompt.focus() }],
-    'Ctrl+S': ['Save', () => { save(); say('Saved on this device.') }], 'Ctrl+B': ['Toggle side bar', () => toggle('sideOpen')], 'Ctrl+J': ['Toggle panel', () => toggle('panelOpen')], 'Ctrl+`': ['Terminal', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel() }],
+    'Ctrl+S': ['Save', () => saveNow()], 'Ctrl+B': ['Toggle side bar', () => toggle('sideOpen')], 'Ctrl+J': ['Toggle panel', () => toggle('panelOpen')], 'Ctrl+`': ['Terminal', () => { view.panelOpen = true; view.panelTab = 'terminal'; drawGroups(); drawPanel() }],
     'Ctrl+Shift+F': ['Find in files', () => showSide('search')], 'Ctrl+Shift+E': ['Explorer', () => showSide('explorer')], 'Ctrl+Shift+G': ['Source control', () => showSide('scm')], 'Ctrl+,': ['Settings', () => showSide('settings')],
-    'Ctrl+\\': ['Split editor', () => { view.split = true; if (view.active[focused]) openFile(view.active[focused], 1) }], 'Ctrl+W': ['Close tab', () => view.active[focused] && closeTab(view.active[focused], focused)], 'F5': ['Run preview', () => { view.split = true; view.second = 'preview'; drawGroups(); preview() }],
-    'Alt+Shift+F': ['Format document', cmd('format')], 'Ctrl+Shift+O': ['Go to symbol', () => outline()], 'Ctrl+Alt+Z': ['Zen mode', () => zen()], 'Ctrl+Alt+F': ['Full screen', () => fullScreen()], F2: ['Rename symbol', () => renameSymbol()], F9: ['Add logpoint', () => logpoint()], 'Alt+Z': ['Word wrap', () => MENUS.View.find(m => m[0] === 'Word wrap')[2]()], 'Ctrl+Alt+N': ['New file', () => newFile()]
+    'Ctrl+\\': ['Split editor', () => { view.split = true; if (view.active[focused]) openFile(view.active[focused], 1) }], 'Ctrl+W': ['Close tab', () => view.active[focused] && closeTab(view.active[focused], focused)], F5: ['Start or continue debugging', () => debug.go('continue')], 'Ctrl+F5': ['Run without debugging', () => runPreview()], 'Shift+F5': ['Stop debugging', () => debug.stop()], 'Ctrl+Shift+F5': ['Restart debugging', () => debug.start()],
+    F10: ['Step over', () => debug.go('over')], F11: ['Step into', () => debug.go('into')], 'Shift+F11': ['Step out', () => debug.go('out')], 'Ctrl+Shift+F11': ['Step back', () => debug.go('back')],
+    'Ctrl+Shift+D': ['Run and Debug', () => showSide('debug')], 'Ctrl+Shift+X': ['Extensions', () => showSide('extensions')],
+    'Alt+Shift+F': ['Format document', cmd('format')], 'Ctrl+Shift+O': ['Go to symbol', () => outline()], 'Ctrl+Alt+Z': ['Zen mode', () => zen()], 'Ctrl+Alt+F': ['Full screen', () => fullScreen()], F2: ['Rename symbol', () => renameSymbol()], F9: ['Toggle breakpoint', () => debug.toggle()], 'Shift+F9': ['Add logpoint', () => logpoint()], 'Alt+Z': ['Word wrap', () => MENUS.View.find(m => m[0] === 'Word wrap')[2]()], 'Ctrl+Alt+N': ['New file', () => newFile()]
   }
   const keyName = e => [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join('+')
   const onKey = e => {
@@ -1002,7 +1247,8 @@ export async function codePage(root, ctx, query = '') {
   }
   const zen = () => { const on = view.sideOpen || view.panelOpen || view.chatOpen; view.sideOpen = view.panelOpen = view.chatOpen = !on; drawGroups(); if (!on) drawPanel() }
   const quickOpen = () => pickList('Go to file', Object.keys(project.files).filter(p => !p.endsWith('.gitkeep')).map(p => ({ label: p, run: () => openFile(p) })))
-  const palette = () => pickList('Type a command', Object.entries(MENUS).flatMap(([m, items]) => items.filter(i => i !== '-').map(i => ({ label: `${m}: ${i[0]}`, hint: i[1], run: i[2] }))))
+  const palette = () => pickList('Type a command', [...Object.entries(MENUS).flatMap(([m, items]) => items.filter(i => i !== '-').map(i => ({ label: `${m}: ${i[0]}`, hint: i[1], run: i[2] }))), ...extCommands()])
+  const runPreview = () => { debug.stop(); view.split = true; view.second = 'preview'; drawGroups(); preview() }
 
   const projectPick = el('select', { ariaLabel: 'Project', onchange: async e => {
     if (e.target.value === '+') return newProjectDialog().then(drawProjects)
@@ -1022,7 +1268,7 @@ export async function codePage(root, ctx, query = '') {
     el('div', { className: 'row' }, ...['A landing page for my bakery', 'A 3D spinning globe website', 'A to-do list app', 'A snake game'].map(t => el('button', { type: 'button', className: 'btn small', textContent: t, onclick: () => { agent.prompt.value = t; agent.send() } }))),
     el('button', { type: 'button', className: 'btn small', textContent: 'Show the code (Pro mode)', onclick: () => setMode('pro') }))
 
-  shell.append(menubar, el('div', { className: 'mbody' }, activity, side, el('div', { className: 'meditors' }, groups[0], groups[1]), chat), panel, statusbar, simpleBar, upload, uploadDir)
+  shell.append(menubar, el('div', { className: 'mbody' }, activity, side, el('div', { className: 'meditors' }, groups[0], groups[1], debug.bar), chat), panel, statusbar, simpleBar, upload, uploadDir)
   status.branch.onclick = () => showSide('scm')
   status.problems.onclick = () => { view.panelOpen = true; view.panelTab = 'problems'; drawGroups(); drawPanel() }
   term.add({ label: 'MADEE shell' })
