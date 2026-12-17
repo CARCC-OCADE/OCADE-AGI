@@ -3,6 +3,7 @@
 // transitions; a full-screen slide show with presenter view; .pptx in and out, and PDF. AI drafts whole decks.
 import { writePptx, readPptx, SLIDE_W, SLIDE_H } from './office-ooxml.js'
 import { sanitize, setHtml, cssOf, printHtml } from './office-doc.js'
+import { moreSlides } from './office-slides-more.js'
 import { chartSvg, svgToPng, CHARTS } from './office-chart.js'
 
 export const THEMES = {
@@ -524,11 +525,11 @@ export function slidesEditor(root, ctx, file, persist) {
   }
 
   // ---------- slide show ----------
-  function present(from = 0, presenter = false, { rehearse = false } = {}) {
+  function present(from = 0, presenter = false, { rehearse = false, only = null } = {}) {
     commitText()
     if (masterMode) { masterMode = false; draw() }
-    const order = deck.slides.map((s, i) => i).filter(i => !deck.slides[i].hidden)
-    let at = Math.max(0, order.indexOf(from) >= 0 ? order.indexOf(from) : 0)
+    const order = only ? only.map(id => deck.slides.findIndex(s => s.id === id)).filter(i => i >= 0) : deck.slides.map((s, i) => i).filter(i => !deck.slides[i].hidden)
+    let at = only ? 0 : Math.max(0, order.indexOf(from) >= 0 ? order.indexOf(from) : 0)
     const started = Date.now()
     let step = 0
     let slideStart = Date.now()
@@ -575,7 +576,7 @@ export function slidesEditor(root, ctx, file, persist) {
       if (recorded && d > 0) recorded[order[at]] = (recorded[order[at]] || 0) + (Date.now() - slideStart) / 1000
       const n = at + d
       if (n < 0) return
-      if (n >= order.length) return end()
+      if (n >= order.length) { if (!deck.loop) return end(); at = 0; step = 0; slideStart = Date.now(); return render() }
       at = n
       step = d < 0 ? steps(deck.slides[order[at]]) : 0
       slideStart = Date.now()
@@ -666,6 +667,9 @@ export function slidesEditor(root, ctx, file, persist) {
   const group = (name, ...items) => el('div', { className: 'rb-group', role: 'group', ariaLabel: name }, el('div', { className: 'rb-items' }, ...items), el('div', { className: 'rb-name', textContent: name }))
   const sel = (label, options, onchange) => el('select', { className: 'rb-select', ariaLabel: label, title: label, onchange: e => { const v = e.target.value; e.target.selectedIndex = 0; if (v) onchange(v) } }, el('option', { value: '', textContent: label }), ...Object.entries(options).map(([v, t]) => el('option', { value: v, textContent: t })))
   const color = (label, run, initial) => { const i = el('input', { type: 'color', value: initial, ariaLabel: label }); i.onchange = () => run(i.value); return el('label', { className: 'rb color', title: label }, el('span', { textContent: label[0] }), i) }
+  const more = () => moreSlides({ el, btn, group, deck, slide, change, say, ask, openMenu, ribbon, theme, uid, render: renderSlide, present, drawRibbon: () => drawRibbon(),
+    select: (...ids) => { selected = new Set(ids) }, current: () => current, goTo: i => { commitText(); current = Math.max(0, Math.min(deck.slides.length - 1, i)); selected.clear(); draw() },
+    me: () => ctx.state?.user?.email?.split('@')[0] || 'You' })
   const RIBBON = {
     File: () => [
       group('Open', btn('Open .pptx or pictures', () => importer.click()), importer),
@@ -684,7 +688,8 @@ export function slidesEditor(root, ctx, file, persist) {
     ],
     Insert: () => [
       group('Slides', sel('New slide', LAYOUTS, v => addSlide(v))),
-      group('Content', btn('Text box', addText), btn('Picture', () => imagePicker.click()), imagePicker, sel('Shape', SHAPES, v => addShape(v)), btn('Table', tableDialog), btn('Chart', chartDialog), btn('Slide number', () => change(() => { slide().objects.push({ id: uid(), type: 'text', x: 860, y: 500, w: 80, h: 30, html: `<p>${current + 1}</p>`, size: 14, color: theme().text, align: 'right' }) }, 'Slide number')), btn('Date', () => change(() => slide().objects.push({ id: uid(), type: 'text', x: 20, y: 500, w: 260, h: 30, html: `<p>${new Date().toLocaleDateString()}</p>`, size: 14, color: theme().text }), 'Date')))
+      group('Content', btn('Text box', addText), btn('Picture', () => imagePicker.click()), imagePicker, sel('Shape', SHAPES, v => addShape(v)), btn('Table', tableDialog), btn('Chart', chartDialog), btn('Slide number', () => change(() => { slide().objects.push({ id: uid(), type: 'text', x: 860, y: 500, w: 80, h: 30, html: `<p>${current + 1}</p>`, size: 14, color: theme().text, align: 'right' }) }, 'Slide number')), btn('Date', () => change(() => slide().objects.push({ id: uid(), type: 'text', x: 20, y: 500, w: 260, h: 30, html: `<p>${new Date().toLocaleDateString()}</p>`, size: 14, color: theme().text }), 'Date'))),
+      ...more()['Insert']
     ],
     Design: () => [
       group('Themes', ...(deck.customTheme ? [el('button', { type: 'button', className: 'rb theme-swatch' + (deck.theme === 'custom' ? ' on' : ''), title: 'Imported theme', ariaLabel: 'Theme Imported', style: `background:${deck.customTheme.bg};color:${deck.customTheme.title};border-color:${deck.customTheme.accent}`, textContent: 'Aa', onclick: () => applyTheme('custom') })] : []), ...Object.entries(THEMES).map(([k, t]) => el('button', { type: 'button', className: 'rb theme-swatch' + (k === deck.theme ? ' on' : ''), title: t.name, ariaLabel: 'Theme ' + t.name, style: `background:${t.bg};color:${t.title};border-color:${t.accent}`, textContent: 'Aa', onclick: () => applyTheme(k) }))),
@@ -713,8 +718,10 @@ export function slidesEditor(root, ctx, file, persist) {
     'Slide Show': () => [
       group('Start', btn('From beginning', () => present(0), { title: 'From beginning (F5)' }), btn('From current slide', () => present(current), { title: 'From current slide (Shift+F5)' }), btn('Presenter view', () => present(current, true))),
       group('Set up', btn('Hide slide', () => change(() => (slide().hidden = !slide().hidden), 'Hide slide')), btn('Rehearse timings', () => present(0, false, { rehearse: true }), { title: 'Rehearse timings: the time on each slide is recorded' }),
-        btn(deck.useTimings ? 'Use timings: on' : 'Use timings: off', () => { change(() => (deck.useTimings = !deck.useTimings), 'Timings'); drawRibbon() }, { title: 'Advance slides automatically with the rehearsed timings' }), btn('Clear timings', () => change(() => { for (const s2 of deck.slides) delete s2.advance; deck.useTimings = false }, 'Timings')))
+        btn(deck.useTimings ? 'Use timings: on' : 'Use timings: off', () => { change(() => (deck.useTimings = !deck.useTimings), 'Timings'); drawRibbon() }, { title: 'Advance slides automatically with the rehearsed timings' }), btn('Clear timings', () => change(() => { for (const s2 of deck.slides) delete s2.advance; deck.useTimings = false }, 'Timings'))),
+      ...more()['Slide Show']
     ],
+    View: () => more().View,
     AI: () => [
       group('Create', btn('Create deck from a topic', aiDeck, { title: 'Generate a whole presentation' })),
       group('Improve', btn('Rewrite text', () => aiRewrite('Rewrite this slide text to be punchier and clearer.')), btn('Shorter', () => aiRewrite('Cut this slide text to the essentials.')), btn('Speaker notes (this slide)', () => aiNotes(false)), btn('Speaker notes (all)', () => aiNotes(true)),
