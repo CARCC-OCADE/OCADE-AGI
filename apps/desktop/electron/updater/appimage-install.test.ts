@@ -101,10 +101,7 @@ linuxOnly('replaces an unversioned AppImage in place and relaunches it through O
 })
 
 linuxOnly('relaunches the new file when a versioned AppImage takes the new name', () => {
-  const { old, installed, relaunch } = install(
-    'Ocade-0.99.0-linux-arm64.AppImage',
-    'Ocade-0.99.1-linux-arm64.AppImage'
-  )
+  const { old, installed, relaunch } = install('Ocade-0.99.0-linux-arm64.AppImage', 'Ocade-0.99.1-linux-arm64.AppImage')
 
   const renamed: string = path.join(path.dirname(old), 'Ocade-0.99.1-linux-arm64.AppImage')
   expect(installed).toBe(true)

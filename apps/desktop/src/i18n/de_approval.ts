@@ -30,8 +30,7 @@ export const deApproval: Partial<ApprovalCopy> = {
     timedOut: folder =>
       `Die Anfrage ist abgelaufen — der Zugriff auf den Ordner ${folder} wurde nicht gewährt. Bitten Sie OCADE, es erneut zu versuchen.`,
     alwaysTitle: 'Diesen Ordner immer erlauben?',
-    alwaysDescription:
-      'Der Ordner wird der Sandbox dieses Profils hinzugefügt. OCADE fragt in keinem Chat mehr danach.'
+    alwaysDescription: 'Der Ordner wird der Sandbox dieses Profils hinzugefügt. OCADE fragt in keinem Chat mehr danach.'
   },
   network: {
     title: 'Website-Zugriff',

@@ -132,8 +132,7 @@ export const useOcadeConfigRecord = (profile?: ProfileScope, enabled = true) => 
 const writeOcadeConfigCache =
   (keyFor: () => ReturnType<typeof ocadeConfigKey>) =>
   (
-    next:
-      OcadeConfigRecord | undefined | ((previous: OcadeConfigRecord | undefined) => OcadeConfigRecord | undefined)
+    next: OcadeConfigRecord | undefined | ((previous: OcadeConfigRecord | undefined) => OcadeConfigRecord | undefined)
   ) =>
     void queryClient.setQueryData<OcadeConfigRecord>(keyFor(), previous => {
       const record = typeof next === 'function' ? next(previous) : next
@@ -147,8 +146,7 @@ const writeOcadeConfigCache =
     })
 
 export const setOcadeConfigCache = writeOcadeConfigCache(() => ocadeConfigKey())
-export const ocadeConfigCacheWriter = (profile?: ProfileScope) =>
-  writeOcadeConfigCache(() => ocadeConfigKey(profile))
+export const ocadeConfigCacheWriter = (profile?: ProfileScope) => writeOcadeConfigCache(() => ocadeConfigKey(profile))
 
 export const invalidateOcadeConfig = (profile?: ProfileScope) =>
   queryClient.invalidateQueries({ queryKey: ocadeConfigKey(profile) })

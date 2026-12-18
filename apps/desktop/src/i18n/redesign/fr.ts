@@ -298,8 +298,7 @@ export const frRedesign: RedesignOverlay = {
         unavailableDetail: reason => `OCADE n'a pas pu servir l'application web : ${reason}`,
         restartBusy:
           'Enregistré. Une discussion est en cours, OCADE n’a donc pas redémarré. Choisissez « Redémarrer OCADE » une fois qu’elle est terminée.',
-        restartFailed:
-          "Enregistré, mais OCADE n'a pas pu redémarrer. Choisissez « Redémarrer OCADE » pour réessayer.",
+        restartFailed: "Enregistré, mais OCADE n'a pas pu redémarrer. Choisissez « Redémarrer OCADE » pour réessayer.",
         restartFailedBecause: reason => `OCADE n'a pas pu redémarrer : ${reason}`,
         startTimedOut: "OCADE n'a pas servi l'application web en 90 secondes.",
         stopTimedOut: "OCADE n'a pas cessé de servir l'application web en 90 secondes.",
@@ -906,8 +905,7 @@ export const frRedesign: RedesignOverlay = {
     },
     approval: {
       access: {
-        alwaysDescription:
-          'Le dossier est ajouté au bac à sable de cet agent. OCADE ne le redemandera dans aucun chat.'
+        alwaysDescription: 'Le dossier est ajouté au bac à sable de cet agent. OCADE ne le redemandera dans aucun chat.'
       },
       network: {
         alwaysDescription:

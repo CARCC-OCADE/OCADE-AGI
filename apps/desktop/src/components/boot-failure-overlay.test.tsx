@@ -402,9 +402,7 @@ describe('BootFailureOverlay', () => {
       expect(screen.getByText(/reinstall the app to restore/i)).toBeTruthy()
 
       fireEvent.click(screen.getByRole('button', { name: /reinstall the app/i }))
-      await waitFor(() =>
-        expect(openExternal).toHaveBeenCalledWith('https://ocade.in/docs/user-guide/desktop')
-      )
+      await waitFor(() => expect(openExternal).toHaveBeenCalledWith('https://ocade.in/docs/user-guide/desktop'))
     } finally {
       restore()
     }

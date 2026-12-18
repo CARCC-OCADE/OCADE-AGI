@@ -15,14 +15,25 @@ export function CatalogDeveloper({ kind, actions }: { kind: CatalogKind; actions
 
   return (
     <section data-catalog-section="developer">
-      <header className="catalog-section-heading"><h2>{d.heading}</h2></header>
+      <header className="catalog-section-heading">
+        <h2>{d.heading}</h2>
+      </header>
       <div className="catalog-developer">
         <div className="catalog-developer-content">
           <h3>{d.title}</h3>
-          <p className="text-sm text-(--ui-text-secondary)">{d.pitch}<br />{d.pitchFollowUp}</p>
+          <p className="text-sm text-(--ui-text-secondary)">
+            {d.pitch}
+            <br />
+            {d.pitchFollowUp}
+          </p>
           <div className="catalog-developer-ctas">
-            <Button onClick={() => void openExternalLink(kind === 'plugins' ? PLUGIN_CATALOG_DOCS_URL : SKILLS_DOCS_URL)} size="sm" variant="secondary">
-              {d.docs}<Codicon name="arrow-up-right" />
+            <Button
+              onClick={() => void openExternalLink(kind === 'plugins' ? PLUGIN_CATALOG_DOCS_URL : SKILLS_DOCS_URL)}
+              size="sm"
+              variant="secondary"
+            >
+              {d.docs}
+              <Codicon name="arrow-up-right" />
             </Button>
           </div>
         </div>

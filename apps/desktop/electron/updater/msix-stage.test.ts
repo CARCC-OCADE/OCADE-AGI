@@ -69,9 +69,7 @@ describe('checkAppInstallerMainEntry', () => {
     expect(() => checkAppInstallerMainEntry({ ...CANARY_ENTRY, version: '26.1201.2' }, FEED_URL)).toThrow(
       /Invalid Windows package version/
     )
-    expect(() => checkAppInstallerMainEntry(CANARY_ENTRY, FEED_URL, 'CARCC.OcadeBundled')).toThrow(
-      /identity mismatch/
-    )
+    expect(() => checkAppInstallerMainEntry(CANARY_ENTRY, FEED_URL, 'CARCC.OcadeBundled')).toThrow(/identity mismatch/)
     expect(() => checkAppInstallerMainEntry({ ...CANARY_ENTRY, publisher: ' ' }, FEED_URL)).toThrow(
       /missing required attributes/
     )
@@ -131,8 +129,7 @@ const runRealPowerShell = (script: string, input: string): Promise<NativeCommand
 const descriptor = (body: string, root = 'xmlns="http://schemas.microsoft.com/appx/appinstaller/2018"'): string =>
   `<?xml version="1.0" encoding="utf-8"?>\n<AppInstaller ${root} Version="26.1201.2.4413" Uri="${FEED_URL}">\n${body}\n</AppInstaller>`
 
-const BUNDLE_ATTRS =
-  'Name="CARCC.OcadeBundledCanary" Publisher="CN=CARCC, O=CARCC" Version="26.1201.2.4413"'
+const BUNDLE_ATTRS = 'Name="CARCC.OcadeBundledCanary" Publisher="CN=CARCC, O=CARCC" Version="26.1201.2.4413"'
 
 const BUNDLE_URI = 'https://updates.example/releases/win32/canary/OcadeBundled-26.1201.2.4413-win.msixbundle'
 const BUNDLE = `<MainBundle ${BUNDLE_ATTRS} Uri="${BUNDLE_URI}" />`

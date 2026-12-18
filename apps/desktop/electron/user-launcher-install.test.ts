@@ -149,12 +149,16 @@ test.skipIf(process.platform === 'win32')(
       vi.stubEnv('OCADE_PROBE_TIMEOUT_MS', '200')
 
       await assert.rejects(
-        resolvePublishedLauncherInstall(createInstalledRuntimeGate({}, () => {}), ['serve'], {
-          activeRoot: path.join(ocadeHome, 'ocade'),
-          ocadeHome,
-          isWindows: false,
-          log: () => {}
-        }),
+        resolvePublishedLauncherInstall(
+          createInstalledRuntimeGate({}, () => {}),
+          ['serve'],
+          {
+            activeRoot: path.join(ocadeHome, 'ocade'),
+            ocadeHome,
+            isWindows: false,
+            log: () => {}
+          }
+        ),
         /did not answer in time/
       )
     } finally {

@@ -62,6 +62,7 @@ export function createPreviewAnnotateGuest(webview: PreviewDriveGuest | null): n
         '({ width: window.innerWidth, height: window.innerHeight })',
         signal
       )) as { height: number; width: number }
+
       signal?.throwIfAborted()
       const dataUrl = await window.ocadeDesktop.capturePreview?.({ rect, viewport, webContentsId })
 
@@ -99,7 +100,9 @@ export function overlayInstallScript(source: string, session = ++nextOverlaySess
     `if ((window.__ocadeAnnotateSession || 0) >= ${session}) return;` +
     `window.__ocadeAnnotateSession = ${session};` +
     'if (window.__ocadeAnnotate) window.__ocadeAnnotate.teardown();' +
-    'var api=' + source + ';window.__ocadeAnnotate=api;api.install();})()'
+    'var api=' +
+    source +
+    ';window.__ocadeAnnotate=api;api.install();})()'
   )
 }
 

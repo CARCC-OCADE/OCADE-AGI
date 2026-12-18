@@ -69,38 +69,47 @@ async function grant(files: PluginFiles, folder = vault): Promise<string> {
 // Linux volumes are case-sensitive, so they stand in for a case-sensitive
 // macOS volume here: `Vault` and `vault` are two folders.
 describe('case on a case-sensitive macOS volume', () => {
-  it.runIf(posix && caseSensitiveVolume)('a link from the granted Vault into a sibling vault is outside the folder', async () => {
-    const files = make('darwin')
-    const id = await grant(files)
-    const sibling = path.join(scratch, 'home', 'vault')
-    fs.mkdirSync(sibling)
-    fs.writeFileSync(path.join(sibling, 'secret.txt'), 'not granted')
-    fs.symlinkSync(path.join(sibling, 'secret.txt'), path.join(vault, 'link.txt'))
+  it.runIf(posix && caseSensitiveVolume)(
+    'a link from the granted Vault into a sibling vault is outside the folder',
+    async () => {
+      const files = make('darwin')
+      const id = await grant(files)
+      const sibling = path.join(scratch, 'home', 'vault')
+      fs.mkdirSync(sibling)
+      fs.writeFileSync(path.join(sibling, 'secret.txt'), 'not granted')
+      fs.symlinkSync(path.join(sibling, 'secret.txt'), path.join(vault, 'link.txt'))
 
-    const read = await files.run('plexus', { op: 'readText', folder: id, path: 'link.txt' })
+      const read = await files.run('plexus', { op: 'readText', folder: id, path: 'link.txt' })
 
-    expect(read).toMatchObject({ ok: false, error: 'outside-folder' })
-    expect(JSON.stringify(read)).not.toContain('not granted')
-  })
+      expect(read).toMatchObject({ ok: false, error: 'outside-folder' })
+      expect(JSON.stringify(read)).not.toContain('not granted')
+    }
+  )
 
-  it.runIf(posix && caseSensitiveVolume)('a granted Vault replaced by a differently-cased vault must be granted again', async () => {
-    const files = make('darwin')
-    const id = await grant(files)
-    fs.renameSync(vault, path.join(scratch, 'home', 'vault'))
-    fs.symlinkSync(path.join(scratch, 'home', 'vault'), vault)
+  it.runIf(posix && caseSensitiveVolume)(
+    'a granted Vault replaced by a differently-cased vault must be granted again',
+    async () => {
+      const files = make('darwin')
+      const id = await grant(files)
+      fs.renameSync(vault, path.join(scratch, 'home', 'vault'))
+      fs.symlinkSync(path.join(scratch, 'home', 'vault'), vault)
 
-    expect(await files.run('plexus', { op: 'list', folder: id, path: '' })).toMatchObject({
-      ok: false,
-      error: 'folder-changed'
-    })
-  })
+      expect(await files.run('plexus', { op: 'list', folder: id, path: '' })).toMatchObject({
+        ok: false,
+        error: 'folder-changed'
+      })
+    }
+  )
 
-  it.runIf(posix && caseSensitiveVolume)('a differently-cased spelling of the Ocade home still cannot be granted', async () => {
-    const lookalike = path.join(scratch, 'home', '.OCADE')
-    fs.mkdirSync(lookalike)
+  it.runIf(posix && caseSensitiveVolume)(
+    'a differently-cased spelling of the Ocade home still cannot be granted',
+    async () => {
+      const lookalike = path.join(scratch, 'home', '.OCADE')
+      fs.mkdirSync(lookalike)
 
-    expect(await make('darwin').addGrant('plexus', lookalike)).toMatchObject({ ok: false, error: 'protected' })
-  })
+      expect(await make('darwin').addGrant('plexus', lookalike)).toMatchObject({ ok: false, error: 'protected' })
+    }
+  )
 })
 
 // macOS and Windows match names with Unicode case folding (`ſ` is `s`), so a
@@ -110,21 +119,23 @@ describe('sensitive names after Unicode folding', () => {
   it.each(['id_r\u017fa', '.ENV', '\uff0eenv', '.env.LOCAL', '.e\u200dnv', 'id_\u200brsa', '.np\ufeffmrc'])(
     'refuses reading or writing %s',
     async name => {
-    const files = make()
-    const id = await grant(files)
-    fs.writeFileSync(path.join(vault, name), 'SECRET=1\n')
+      const files = make()
+      const id = await grant(files)
+      fs.writeFileSync(path.join(vault, name), 'SECRET=1\n')
 
-    expect(await files.run('plexus', { op: 'readText', folder: id, path: name })).toMatchObject({
-      ok: false,
-      error: 'sensitive-file'
-    })
-    fs.mkdirSync(path.join(vault, 'fresh'))
+      expect(await files.run('plexus', { op: 'readText', folder: id, path: name })).toMatchObject({
+        ok: false,
+        error: 'sensitive-file'
+      })
+      fs.mkdirSync(path.join(vault, 'fresh'))
 
-    expect(await files.run('plexus', { op: 'writeText', folder: id, path: `fresh/${name}`, text: 'x' })).toMatchObject({
-      ok: false,
-      error: 'sensitive-file'
-    })
-    expect(fs.existsSync(path.join(vault, 'fresh', name))).toBe(false)
+      expect(
+        await files.run('plexus', { op: 'writeText', folder: id, path: `fresh/${name}`, text: 'x' })
+      ).toMatchObject({
+        ok: false,
+        error: 'sensitive-file'
+      })
+      expect(fs.existsSync(path.join(vault, 'fresh', name))).toBe(false)
     }
   )
 
@@ -159,18 +170,27 @@ describe('macOS named forks', () => {
 })
 
 describe('Windows names that open something else', () => {
-  it.each(['CON', 'nul.txt', 'COM1', 'lpt\u00b9', 'CONIN$', 'conout$.log', 'CLOCK$', 'a.md:secret', '.env.', '.env ', 'notes\\..\\..'])(
-    'refuses the segment %s',
-    async rel => {
-      const files = make('win32')
-      const id = await grant(files)
+  it.each([
+    'CON',
+    'nul.txt',
+    'COM1',
+    'lpt\u00b9',
+    'CONIN$',
+    'conout$.log',
+    'CLOCK$',
+    'a.md:secret',
+    '.env.',
+    '.env ',
+    'notes\\..\\..'
+  ])('refuses the segment %s', async rel => {
+    const files = make('win32')
+    const id = await grant(files)
 
-      expect(await files.run('plexus', { op: 'readText', folder: id, path: rel })).toMatchObject({
-        ok: false,
-        error: 'invalid-path'
-      })
-    }
-  )
+    expect(await files.run('plexus', { op: 'readText', folder: id, path: rel })).toMatchObject({
+      ok: false,
+      error: 'invalid-path'
+    })
+  })
 })
 
 describe('Windows second paths to this machine', () => {
@@ -236,7 +256,10 @@ describe('kernel pseudo-filesystems wherever they are mounted', () => {
     }) as never)
 
     for (const op of ['readText', 'readDataUrl', 'stat'] as const) {
-      expect(await files.run('plexus', { op, folder: id, path: 'environ' })).toMatchObject({ ok: false, error: 'protected' })
+      expect(await files.run('plexus', { op, folder: id, path: 'environ' })).toMatchObject({
+        ok: false,
+        error: 'protected'
+      })
     }
 
     expect(await files.run('plexus', { op: 'writeText', folder: id, path: 'environ', text: 'x' })).toMatchObject({

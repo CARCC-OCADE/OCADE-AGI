@@ -287,11 +287,7 @@ describe('mountFreeEnv', () => {
 
   it('drops this app mount from a command run from outside it', () => {
     expect(
-      mountFreeEnv(
-        env,
-        '/home/x/.local/share/ocade/bundles/k/agent-payload/bin/ocade',
-        '/tmp/.mount_OcadeAb12/ocade'
-      )
+      mountFreeEnv(env, '/home/x/.local/share/ocade/bundles/k/agent-payload/bin/ocade', '/tmp/.mount_OcadeAb12/ocade')
     ).toEqual({
       APPIMAGE: '/home/x/Ocade.AppImage',
       PATH: '/usr/bin'
@@ -307,9 +303,7 @@ describe('mountFreeEnv', () => {
       EDITOR: '/tmp/.mount_TermCd34/usr/bin/nvim'
     }
 
-    expect(mountFreeEnv(terminal, '/opt/Ocade/resources/agent-payload/bin/ocade', '/opt/Ocade/ocade')).toBe(
-      terminal
-    )
+    expect(mountFreeEnv(terminal, '/opt/Ocade/resources/agent-payload/bin/ocade', '/opt/Ocade/ocade')).toBe(terminal)
   })
 
   it('keeps the env whole outside an AppImage', () => {

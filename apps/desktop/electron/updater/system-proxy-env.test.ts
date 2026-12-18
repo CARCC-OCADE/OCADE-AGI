@@ -62,7 +62,14 @@ describe('update child proxy env from the system proxy (#123387)', () => {
     for (const answer of ['SOCKS 10.0.0.9:1080', 'SOCKS5 10.0.0.9:1080', 'HTTPS 10.0.0.9:443']) {
       const notes: string[] = []
 
-      expect(await systemProxyEnv({}, async () => answer, ['github.com'], note => notes.push(note))).toEqual({})
+      expect(
+        await systemProxyEnv(
+          {},
+          async () => answer,
+          ['github.com'],
+          note => notes.push(note)
+        )
+      ).toEqual({})
       expect(notes.join()).toContain(`github.com=${answer.split(' ')[0]}`)
     }
   })
@@ -84,7 +91,13 @@ describe('update child proxy env from the system proxy (#123387)', () => {
   it("extends the user's own NO_PROXY instead of replacing it, and restores it for the relaunched app", async () => {
     const user = { PATH: '/usr/bin', NO_PROXY: 'corp.internal' }
     // Pinned to POSIX: on Windows `no_proxy` is the same variable as `NO_PROXY` and restores with it.
-    const env = await systemProxyEnv(user, pac({ 'github.com': 'PROXY 10.0.0.7:7890' }), ['github.com'], () => {}, false)
+    const env = await systemProxyEnv(
+      user,
+      pac({ 'github.com': 'PROXY 10.0.0.7:7890' }),
+      ['github.com'],
+      () => {},
+      false
+    )
 
     expect(env.NO_PROXY).toBe(['corp.internal', ...LOCAL_BYPASS].join(','))
     expect(env.no_proxy).toBe(env.NO_PROXY)
@@ -112,8 +125,13 @@ describe('update child proxy env from the system proxy (#123387)', () => {
 
     expect(env.NO_PROXY?.split(',')).toContain('corp.internal')
     expect(env.OCADE_UPDATE_SYSTEM_PROXY?.split(',')).not.toContain('NO_PROXY')
-    expect(new Set(Object.entries(restored).filter(([key]) => key.toLowerCase() === 'no_proxy').map(([, v]) => v)))
-      .toEqual(new Set(['corp.internal']))
+    expect(
+      new Set(
+        Object.entries(restored)
+          .filter(([key]) => key.toLowerCase() === 'no_proxy')
+          .map(([, v]) => v)
+      )
+    ).toEqual(new Set(['corp.internal']))
   })
 
   it("keeps a fork origin and the user's package mirrors direct when the system sends them direct (S2)", async () => {

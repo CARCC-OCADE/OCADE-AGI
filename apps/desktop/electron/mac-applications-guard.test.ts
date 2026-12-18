@@ -278,18 +278,8 @@ describe('guardMacApplicationsLaunch', () => {
       () => undefined,
       'app-translocation'
     ],
-    [
-      'Downloads folder',
-      '/Users/alice/Downloads/OCADE.app/Contents/MacOS/OCADE',
-      () => undefined,
-      'downloads-folder'
-    ],
-    [
-      'Desktop folder',
-      '/Users/alice/Desktop/OCADE.app/Contents/MacOS/OCADE',
-      () => undefined,
-      'desktop-folder'
-    ]
+    ['Downloads folder', '/Users/alice/Downloads/OCADE.app/Contents/MacOS/OCADE', () => undefined, 'downloads-folder'],
+    ['Desktop folder', '/Users/alice/Desktop/OCADE.app/Contents/MacOS/OCADE', () => undefined, 'desktop-folder']
   ] as const)('offers and executes Move to Applications from %s', async (_label, exePath, access, expectedLocation) => {
     const { deps, app, dialog, userDataDir } = makeDeps({
       access,
@@ -665,9 +655,7 @@ describe('guardMacApplicationsLaunch', () => {
       { '/Applications/OCADE.app': '0.20.0', '/Users/alice/Applications/OCADE.app': null }
     ]
   ] as const)('moves with %s, since Electron only ever replaces /Applications', async (_label, installed) => {
-    const { deps, app } = makeDeps(
-      installedCopies({ '/Volumes/OCADE/OCADE.app': '0.24.0', ...installed })
-    )
+    const { deps, app } = makeDeps(installedCopies({ '/Volumes/OCADE/OCADE.app': '0.24.0', ...installed }))
 
     const decision = captureExistsDecision(app)
 

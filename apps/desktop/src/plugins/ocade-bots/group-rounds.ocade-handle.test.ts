@@ -40,9 +40,7 @@ it('keeps @default and @ocade apart in a room whose live roster rows are gone', 
 
   for (const members of [stored, repersisted]) {
     expect(members.map(member => botMentionTag(member))).toEqual(['default', 'ocade', 'researcher'])
-    expect([...parseGroupChatMentions('@ocade please review', members).mentioned]).toEqual([
-      groupMemberKey(members[1])
-    ])
+    expect([...parseGroupChatMentions('@ocade please review', members).mentioned]).toEqual([groupMemberKey(members[1])])
     expect([...parseGroupChatMentions('@default please review', members).mentioned]).toEqual([
       groupMemberKey(members[0])
     ])

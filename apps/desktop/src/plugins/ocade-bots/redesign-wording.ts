@@ -366,8 +366,7 @@ const ja: BotsWording = {
     createdOn: (name, target) => `${target} にエージェント「${name}」を作成しました`,
     emptySkillsHint: '「空のエージェントを作成」が選択されているため、同梱スキルはインストールされません。',
     freshProfile: '新規エージェント（同梱スキル）',
-    fullConfigHint:
-      'すべての設定を使うには新しいバージョンの Ocade が必要です（Ocade を更新して再起動してください）。',
+    fullConfigHint: 'すべての設定を使うには新しいバージョンの Ocade が必要です（Ocade を更新して再起動してください）。',
     gatewayDefault: 'マシンの既定値',
     inheritLaunch: '継承（起動エージェント）',
     inheritedModel: '起動時のエージェントから継承',
@@ -454,8 +453,7 @@ const ja: BotsWording = {
     autoOpenMenu: 'Screen を自動で開く',
     imageSwitchBody: (current, target) =>
       `サンドボックスはまだ ${current} で動作しており、デスクトップがありません。${target} に切り替えると、エージェントが次にターミナルを使うときにコンテナが再作成されます。/root と /workspace のファイルはこのマシンに残り、コンテナ内にインストールしたパッケージは必要に応じて再インストールされます。`,
-    installHint:
-      'Ocade を実行しているユーザーとしてマシン上で実行されます。sudo は Ocade 経由で一度だけ求められます。',
+    installHint: 'Ocade を実行しているユーザーとしてマシン上で実行されます。sudo は Ocade 経由で一度だけ求められます。',
     managedNotIncludedBody:
       'Ocade Cloud では、メモリが 8 GB 以上のエージェントに Screen が含まれます。これより小さいエージェントにはインストールできません。',
     managedNotIncludedTitle: 'このエージェントには Screen が含まれていません',
@@ -591,8 +589,7 @@ const zh: BotsWording = {
     gatewayDefault: '机器默认值',
     inheritLaunch: '继承（启动智能体）',
     inheritedModel: '继承启动时的智能体',
-    mcpHint:
-      '已配置的服务器从主智能体复制。可在“连接”页面或通过 `ocade mcp add` 添加其他服务器。',
+    mcpHint: '已配置的服务器从主智能体复制。可在“连接”页面或通过 `ocade mcp add` 添加其他服务器。',
     nameFirstHint: '请先为智能体命名，打开此标签页时将创建草稿智能体（取消时会丢弃）。',
     newerGateway: '能力目录需要更新版本的 Ocade（请更新 Ocade，然后重启 Ocade）。',
     noImageModel: '没有可用的图像模型。如果刚启用模型或更新了 Ocade，请重启 Ocade：Ctrl+K →“重启 Ocade”。',
@@ -794,8 +791,7 @@ const zhHant: BotsWording = {
     gatewayDefault: '機器預設值',
     inheritLaunch: '繼承（啟動智慧體）',
     inheritedModel: '繼承啟動時的智慧體',
-    mcpHint:
-      '已設定的伺服器從主要智慧體複製。可在「連線」頁面或透過 `ocade mcp add` 新增其他伺服器。',
+    mcpHint: '已設定的伺服器從主要智慧體複製。可在「連線」頁面或透過 `ocade mcp add` 新增其他伺服器。',
     nameFirstHint: '請先為智慧體命名，開啟此分頁時將建立草稿智慧體（取消時會捨棄）。',
     nameTaken: name => `名為「${name}」的智慧體已存在。`,
     nameTakenOn: (name, target) => `${target} 上已存在名為「${name}」的智慧體。`,
@@ -926,8 +922,7 @@ const ar: BotsWording = {
       'لم نتمكن من تأكيد انتهاء محادثة المجموعة. قد يكون جهاز أحد الوكلاء في وضع السكون أو غير متصل. أعد المحاولة بعد عودته للاتصال.',
     discardWarning:
       'ربما حدثت تغييرات بالفعل. لن يؤدي تجاهل الدور إلى التراجع عنها. بالنسبة لوكيل على جهاز آخر، ينتظر التجاهل تأكيد ذلك الجهاز أن الدور توقف أو لم يبدأ أصلًا.',
-    driverUnavailable:
-      'محادثة المجموعة هذه غير متاحة. حدّث Ocade على الجهاز الذي يستضيفها أو أعد الاتصال بذلك الجهاز.',
+    driverUnavailable: 'محادثة المجموعة هذه غير متاحة. حدّث Ocade على الجهاز الذي يستضيفها أو أعد الاتصال بذلك الجهاز.',
     groupDriverStopped:
       'لا يمكن فتح محادثات المجموعات هنا الآن: محادثات المجموعات لا تعمل على الجهاز المرتبط بهذا الاتصال. أعد تشغيل Ocade على ذلك الجهاز أو حدّثه، ثم حاول مرة أخرى. لن يضيع شيء: تبقى الرسائل السابقة في مكانها.',
     groupsUnreachable:

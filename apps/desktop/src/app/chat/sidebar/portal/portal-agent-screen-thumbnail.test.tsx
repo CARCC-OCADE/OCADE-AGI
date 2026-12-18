@@ -13,7 +13,9 @@ const plugin = vi.hoisted(() => ({
   tone: 'live'
 }))
 
-vi.mock('@/plugins/ocade-bots/i18n', async original => (await import('@/test/bots-screen-mocks')).botsI18nMock(original))
+vi.mock('@/plugins/ocade-bots/i18n', async original =>
+  (await import('@/test/bots-screen-mocks')).botsI18nMock(original)
+)
 vi.mock('@/plugins/ocade-bots/screen-portal', async original =>
   (await import('@/test/bots-screen-mocks')).screenPortalMock(original, plugin)
 )
