@@ -1,4 +1,4 @@
-import { INVEST_EMAIL, CAREERS_EMAIL, GMAIL_COMPOSE, MAILTO, DECK_COMPOSE, careersCompose } from '../config.mjs'
+import { INVEST_EMAIL, GMAIL_COMPOSE, MAILTO, DECK_COMPOSE } from '../config.mjs'
 import { mark, siteFooter } from './footer.mjs'
 const challenges = [
   ['Job displacement and insufficient new employment.', 'Create employment through new industries.'],
@@ -49,10 +49,6 @@ const milestones = [
   ['Build and test', 'Developer pilots on real debugging and maintenance work.'],
   ['First public release', 'OCADE opens to everyone after safety and capability review.'],
   ['ASI and AGSI research', 'Longer-term research toward systems that can invent.']
-]
-const roles = [
-  ['Chief Technology Officer', 'Lead the research platform, evaluation and safety engineering from the first line of code.'],
-  ['Chief Financial Officer', 'Own fundraising, finance, compliance and the path from research to revenue.']
 ]
 const principles = [
   ['Protect', 'Secure research environments, restrict access and maintain audit trails.'],
@@ -158,14 +154,6 @@ const scenes = [
     </div>`
   ],
   [
-    'careers',
-    'Careers',
-    `<h2>Build OCADE with us.</h2>
-    <p>Two founding roles, in Bengaluru.</p>
-    <ul class="roles">${roles.map(([role, line]) => `<li class="glass"><h3>${role}</h3><p>${line}</p><a class="pill" href="${amp(careersCompose(role))}" ${ext}>Apply ${arrow}</a></li>`).join('')}</ul>
-    <p class="alt">Or write to <a href="mailto:${CAREERS_EMAIL}">${CAREERS_EMAIL}</a></p>`
-  ],
-  [
     'studio',
     'Bengaluru',
     `<div class="room" role="img" aria-label="A programmer wearing an OCADE shirt works at night beneath the stars."><div class="monitor" aria-hidden="true"><pre></pre></div><div class="steam" aria-hidden="true"></div></div>
@@ -205,7 +193,7 @@ CRITICAL_CSS<noscript><style>.room{background-image:url(/investor-assets/studio.
 <script type="module" src="/investor-assets/page.js"></script></head>
 <body><a class="skip" href="#main">Skip to content</a><div class="sky" aria-hidden="true"></div>
 <header><a href="#origin" class="name">${mark(26)}OCADE <span>/</span> CARCC</a>
-<nav aria-label="Sections"><a href="#research">Research</a><a href="#roadmap">Roadmap</a><a href="#team">Team</a><a href="#careers">Careers</a></nav>
+<nav aria-label="Sections"><a href="#research">Research</a><a href="#roadmap">Roadmap</a><a href="#team">Team</a></nav>
 <a class="pill" href="${gmail}" ${ext}>Invest ${arrow}</a></header>
 <main id="main">${scenes.map(([id, title, content], i) => `<section id="${id}" aria-label="${title}" tabindex="-1"><div class="frame"><div class="inner">${i && i !== scenes.length - 1 ? `<p class="label chapter">${num(i)} / ${title}</p>` : ''}${content}</div></div></section>`).join('')}</main>
 <div class="cue" aria-hidden="true">Scroll down to continue<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="m3 6 6 6 6-6" stroke="currentColor" stroke-width="1.7"/></svg></div>

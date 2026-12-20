@@ -162,7 +162,7 @@ const heroPreload =
   `<link rel="preload" as="image" type="image/avif" media="(max-width: 960px)" href="${v('world-960.avif')}" fetchpriority="high">` +
   `<link rel="preload" as="image" type="image/avif" media="(min-width: 961px)" href="${v('world.avif')}" fetchpriority="high">`
 const landing = html.replace('HERO_PRELOAD', heroPreload).replace('CRITICAL_CSS', `<style>${pageCss}${heroCss}</style>`)
-for (const id of ['origin', 'roadmap', 'team', 'careers', 'invest']) if (!sectionIds.includes(id)) throw new Error('missing section #' + id)
+for (const id of ['origin', 'roadmap', 'team', 'invest']) if (!sectionIds.includes(id)) throw new Error('missing section #' + id)
 mkdirSync('dist', { recursive: true })
 writeFileSync(
   'dist/worker.mjs',

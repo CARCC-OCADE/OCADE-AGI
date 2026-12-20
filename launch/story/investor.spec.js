@@ -33,8 +33,8 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(page.locator('#proof, .shots')).toHaveCount(0)
   await expect(page.locator('main')).not.toContainText(/\bAI\b/)
   expect(await page.content()).not.toContain('gmail.com</')
-  await expect(page.locator('a[href*="linkedin.com"]')).toHaveCount(1)
-  await expect(page.locator('a[href*="linkedin.com"]')).toHaveAttribute('href', 'https://www.linkedin.com/company/145638956/')
+  await expect(page.locator('a[href*="linkedin.com"]')).toHaveCount(0)
+  await expect(page.locator('#careers, a[href*="careers@"]')).toHaveCount(0)
   await expect(page.locator('footer a[href="mailto:hello@ocade.in"]')).toHaveCount(1)
   for (const path of ['/terms', '/privacy', '/cookies', '/acceptable-use', '/disclaimer'])
     await expect(page.locator(`footer a[href="${path}"]`)).toHaveCount(1)
@@ -42,10 +42,10 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(page.locator('.cue')).toBeInViewport()
   await expect(page.getByRole('link', { name: 'Try OCADE Preview' }).first()).toHaveAttribute('href', '/app')
   const chapters = page.locator('main section')
-  await expect(chapters).toHaveCount(13)
-  // Every investor and careers link opens Gmail compose in a new tab; the alternative uses mailto with the same draft.
+  await expect(chapters).toHaveCount(12)
+  // Every investor link opens Gmail compose in a new tab; the alternative uses mailto with the same draft.
   const gmailLinks = page.locator('a[href^="https://mail.google.com/mail/"]')
-  await expect(gmailLinks).toHaveCount(6)
+  await expect(gmailLinks).toHaveCount(4)
   const drafts = []
   for (const link of await gmailLinks.all()) {
     await expect(link).toHaveAttribute('target', '_blank')
@@ -58,10 +58,6 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   const deck = new URL(await page.getByRole('link', { name: 'Request investor deck' }).getAttribute('href'))
   expect(deck.searchParams.get('to')).toBe('invest@ocade.in')
   expect(deck.searchParams.get('su')).toBe('Deck request – [Name, Firm]')
-  expect(drafts.filter(([to]) => to === 'careers@ocade.in').map(([, su]) => su)).toEqual([
-    'Application – Chief Technology Officer',
-    'Application – Chief Financial Officer'
-  ])
   const mail = new URL(await page.getByRole('link', { name: 'Use another email app' }).getAttribute('href'))
   expect(mail.protocol).toBe('mailto:')
   expect(mail.pathname).toBe('invest@ocade.in')
@@ -104,7 +100,7 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     }
   }
   // Header links land on their sections below the sticky header.
-  for (const [name, id] of [['Research', 'research'], ['Roadmap', 'roadmap'], ['Team', 'team'], ['Careers', 'careers']]) {
+  for (const [name, id] of [['Research', 'research'], ['Roadmap', 'roadmap'], ['Team', 'team']]) {
     if (!(await page.locator('header nav').isVisible())) break
     await page.locator('header nav').getByRole('link', { name }).click()
     await expect(page).toHaveURL(new RegExp('#' + id + '$'))
@@ -138,7 +134,7 @@ test('static story and keyboard access', async ({ page, browserName, context }) 
   await expect(page.locator('.art')).toHaveCSS('background-image', /world(-960)?\.(avif|webp)/)
   // The studio artwork is lazy: it loads only as the reader approaches it.
   await expect(page.locator('.room')).toHaveCSS('background-image', 'none')
-  await page.locator('#careers').scrollIntoViewIfNeeded()
+  await page.locator('#studio').scrollIntoViewIfNeeded()
   await expect(page.locator('.room')).toHaveCSS('background-image', /studio(-960)?\.(avif|webp)/)
   await expect(page.locator('#response li')).toHaveCount(8)
   if (browserName === 'chromium') {
