@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import worker from './dist/worker.mjs'
 const env = { SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture' }
 const get = (path, config = env) => worker.fetch(new Request('https://ocade.in' + path), config)
-for (const path of ['/', '/admin', '/privacy', '/terms', '/contact', '/auth/callback']) {
+for (const path of ['/', '/admin', '/privacy', '/terms', '/cookies', '/acceptable-use', '/disclaimer', '/contact', '/auth/callback']) {
   test(path, async () => {
     const r = await get(path)
     assert.equal(r.status, 200)
@@ -12,10 +12,17 @@ for (const path of ['/', '/admin', '/privacy', '/terms', '/contact', '/auth/call
     if (path === '/') {
       assert.match(page, /Research objectives, not achievements. No system has reached any of them/)
       assert.doesNotMatch(page, /<form|<input|portal\.js|data-invest|data-login/)
+      assert.doesNotMatch(page, /₹|crore|lakh|million|\$\s?\d/i)
+      for (const id of ['roadmap', 'team', 'invest', 'proof', 'milestones']) assert.match(page, new RegExp('<section id="' + id + '"'))
+      assert.match(page, /<a href="#team">Team<\/a>/)
     }
     assert.doesNotMatch(page, /data-invest|data-form="invest"/i)
-    if (path === '/terms' || path === '/privacy') {
-      assert.match(page, path === '/terms' ? /<h1>Terms of Use<\/h1>/ : /<h1>Privacy Policy<\/h1>/)
+    if (['/terms', '/privacy', '/cookies', '/acceptable-use', '/disclaimer'].includes(path)) {
+      const title = { '/terms': 'Terms of Use', '/privacy': 'Privacy Policy', '/cookies': 'Cookie Policy', '/acceptable-use': 'Acceptable Use Policy', '/disclaimer': 'Disclaimer' }[path]
+      assert.match(page, new RegExp('<h1>' + title + '</h1>'))
+      assert.match(page, /CARCC Private Limited, Bengaluru, Karnataka, India/)
+      assert.match(page, /Last updated /)
+      assert.doesNotMatch(page, /NOTE FOR THE OWNER|lawyer in India review/)
       assert.match(page, /<nav class="toc"/)
       assert.doesNotMatch(page, /portal\.js/)
     }
@@ -70,7 +77,8 @@ test('the web app serves its page and fails closed without a key', async () => {
 test('landing page assets are linked by content hash and cached for a year', async () => {
   const page = await (await get('/')).text()
   const links = [...page.matchAll(/\/investor-assets\/[\w.-]+\?v=[a-f0-9]{12}/g)].map(m => m[0])
-  assert.ok(links.some(l => l.includes('page.css')) && links.some(l => l.includes('page.js')))
+  assert.ok(links.some(l => l.includes('page.js')) && links.some(l => l.includes('world.avif')) && /<style>/.test(page))
+  assert.doesNotMatch(page, /url\((?!\/investor-assets\/|"?data:|#)/)
   for (const link of new Set(links)) assert.match((await get(link)).headers.get('cache-control'), /immutable/)
   assert.match((await get(links[0].split('?')[0])).headers.get('cache-control'), /must-revalidate/)
 })

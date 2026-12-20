@@ -15,29 +15,40 @@ test.afterEach(async ({ page }) => {
 
 test('investor chapters, email and launch notice', async ({ page, browserName }, info) => {
   await page.goto('/')
+  // The whole headline is painted on load, both sentences.
+  await expect(page.locator('h1')).toContainText('We are not creating an invention.')
+  await expect(page.locator('h1 em')).toBeVisible()
+  await expect(page.locator('h1 em')).toHaveText('We are creating an inventor.')
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
   await expect(page.locator('input, form')).toHaveCount(0)
-  await expect(page).toHaveTitle('OCADE')
-  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'OCADE')
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-    'content',
-    'OCADE by CARCC: research toward AGI, ASI and AGSI.'
-  )
-  await expect(page.locator('a[href="/privacy"]')).toHaveCount(1)
-  await expect(page.locator('footer a[href="/privacy"]')).toBeVisible()
-  await expect(page.locator('footer a[href="/terms"]')).toBeVisible()
-  await expect(page.locator('.cue')).toHaveText('Scroll down to continue to OCADE')
+  await expect(page).toHaveTitle('OCADE by CARCC – Research towards AGI')
+  await expect(page.locator('.art')).not.toContainText('HAANS')
+  await expect(page.locator('.meter')).toHaveCount(0)
+  await expect(page.locator('body')).not.toContainText(/₹|crore|lakh|million|\$\s?\d/i)
+  for (const path of ['/terms', '/privacy', '/cookies', '/acceptable-use', '/disclaimer'])
+    await expect(page.locator(`footer a[href="${path}"]`)).toHaveCount(1)
+  await expect(page.locator('.cue')).toHaveText('Scroll down to continue')
   await expect(page.locator('.cue')).toBeInViewport()
+  await expect(page.getByRole('link', { name: 'Try OCADE' }).first()).toHaveAttribute('href', '/app')
   const chapters = page.locator('main section')
-  await expect(chapters).toHaveCount(11)
-  const mail = new URL(await page.locator('#email').getAttribute('href'))
+  await expect(chapters).toHaveCount(13)
+  // Every investor link opens Gmail compose in a new tab; the alternative uses mailto with the same draft.
+  const gmailLinks = page.locator('a[href^="https://mail.google.com/mail/"]')
+  await expect(gmailLinks).toHaveCount(4)
+  for (const link of await gmailLinks.all()) {
+    await expect(link).toHaveAttribute('target', '_blank')
+    const url = new URL(await link.getAttribute('href'))
+    expect(url.searchParams.get('view')).toBe('cm')
+    expect(url.searchParams.get('to')).toBe('caeracadane28@gmail.com')
+    expect(url.searchParams.get('su')).toBe('Investment enquiry - OCADE')
+    expect(url.searchParams.get('body')).toBe('Name:\nFirm:\nHow you heard about OCADE:\n')
+  }
+  const mail = new URL(await page.getByRole('link', { name: 'Use another email app' }).getAttribute('href'))
   expect(mail.protocol).toBe('mailto:')
   expect(mail.pathname).toBe('caeracadane28@gmail.com')
-  expect(mail.searchParams.get('subject')).toBe('OCADE investment interest')
-  expect(mail.searchParams.get('body')).toBe(
-    'Name: \r\nOrganisation: \r\nWhere I heard about OCADE: \r\nProposed investment amount: \r\nQuestions: \r\nPreferred meeting time: '
-  )
+  expect(mail.searchParams.get('subject')).toBe('Investment enquiry - OCADE')
+  expect(mail.searchParams.get('body')).toBe('Name:\nFirm:\nHow you heard about OCADE:\n')
   const og = await page.request.get('/investor-assets/preview.jpg')
   expect(og.headers()['content-type']).toBe('image/jpeg')
   const dir = (process.env.PRODUCTION ? 'production/' : 'evidence/') + info.project.name
@@ -54,8 +65,9 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     const frame = chapter.locator('.frame')
     const bounds = await frame.boundingBox()
     expect.soft(Math.abs(bounds.y), id + ' frame must stay at the top').toBeLessThan(3)
-    if (id === 'problem') await expect(page.locator('.cue')).toBeInViewport()
-    if (id === 'research' || id === 'objectives') {
+    // The scroll hint is for the first screen only.
+    if (id !== 'origin') await expect(page.locator('.cue')).toHaveCount(0)
+    if (id === 'research' || id === 'roadmap') {
       await expect.soft(chapter.locator('h2')).toBeInViewport()
     }
     expect(
@@ -64,12 +76,23 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
       ),
       id
     ).toBeTruthy()
+    // Card text stays inside its card.
+    expect(
+      await chapter.evaluate(el => [...el.querySelectorAll('.cards li, .tiles li, .shots li')].every(li => li.scrollHeight <= li.clientHeight + 1)),
+      id + ' cards fit their text'
+    ).toBeTruthy()
     if (browserName === 'chromium' || id === 'origin') {
       await page.screenshot({ path: dir + '/' + id + '.jpg', quality: 90 })
     }
   }
-  await expect(page.locator('.cue')).toBeHidden()
-  const button = page.getByRole('button', { name: 'Continue with OCADE' })
+  // Header links land on their sections below the sticky header.
+  for (const [name, id] of [['Research', 'research'], ['Roadmap', 'roadmap'], ['Team', 'team']]) {
+    if (!(await page.locator('header nav').isVisible())) break
+    await page.locator('header nav').getByRole('link', { name }).click()
+    await expect(page).toHaveURL(new RegExp('#' + id + '$'))
+    await expect(page.locator('#' + id)).toBeInViewport()
+  }
+  const button = page.locator('.end a[href="/app"]')
   await button.focus()
   await page.route('**/app', route => route.fulfill({ contentType: 'text/html', body: '<title>app</title>' }))
   await page.keyboard.press('Enter')
@@ -91,16 +114,19 @@ test('static story and keyboard access', async ({ page, browserName, context }) 
   await page.keyboard.press('Tab')
   await expect(page.locator('.skip')).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page.locator('#invest')).toBeInViewport()
+  await expect(page.locator('#origin')).toBeInViewport()
   await expect(page.locator('canvas,.pinned')).toHaveCount(0)
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
-  await expect(page.locator('.art')).toHaveCSS('background-image', /world.webp/)
-  await expect(page.locator('.room')).toHaveCSS('background-image', /studio.webp/)
+  await expect(page.locator('.art')).toHaveCSS('background-image', /world(-960)?\.(avif|webp)/)
+  // The studio artwork is lazy: it loads only as the reader approaches it.
+  await expect(page.locator('.room')).toHaveCSS('background-image', 'none')
+  await page.locator('#team').scrollIntoViewIfNeeded()
+  await expect(page.locator('.room')).toHaveCSS('background-image', /studio(-960)?\.(avif|webp)/)
   await expect(page.locator('#response li')).toHaveCount(8)
   if (browserName === 'chromium') {
     await context.grantPermissions(['clipboard-write', 'clipboard-read'])
     await page.locator('#copy').click()
-    await expect(page.locator('output')).toHaveText('Email copied')
+    await expect(page.locator('output')).toHaveText('Copied')
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('caeracadane28@gmail.com')
   }
 })

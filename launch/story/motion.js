@@ -92,24 +92,17 @@ export function start(sections) {
   gsap.ticker.add(time => {
     if (heroVisible) orbit(time)
   })
-  gsap.from(split(hero.querySelector('h1'), true), {
-    // Starts from what is already painted (motion.js loads after first paint), so the title never blinks out.
-    opacity: 0.55,
-    yPercent: 12,
-    duration: 0.9,
-    stagger: 0.012,
-    ease: 'expo.out'
-  })
   gsap.from(art, { y: '43vh', duration: 1.85, ease: 'power3.out' })
   // Extra scroll each pinned chapter holds; kept short so the page never feels like it drags.
-  const lengths = [0.5, 0.25, 0.4, 0.8, 0.6, 0.2, 0.2, 0.2, 0.35, 0.2, 0]
+  const lengths = { origin: 0.5, problem: 0.25, response: 0.4, research: 0.8, roadmap: 0.6, studio: 0.35 }
   function size() {
-    sections.forEach((s, i) => {
-      const pin = s.firstElementChild.offsetHeight <= innerHeight + 2 && lengths[i] > 0
+    sections.forEach(s => {
+      const extra = lengths[s.id] || 0
+      const pin = s.firstElementChild.offsetHeight <= innerHeight + 2 && extra > 0
       s.classList.toggle('pinned', pin)
       // Sticky bounds end at the parent's content edge. Padding would leave
       // the frame with zero available travel and create blank gaps.
-      s.style.minHeight = pin ? s.firstElementChild.offsetHeight + lengths[i] * innerHeight + 'px' : ''
+      s.style.minHeight = pin ? s.firstElementChild.offsetHeight + extra * innerHeight + 'px' : ''
     })
   }
   size()
@@ -141,7 +134,7 @@ export function start(sections) {
       })
     switch (section.id) {
       case 'origin': {
-        const marks = q('.glyphs,.etch')
+        const marks = q('.glyphs')
         ScrollTrigger.create({
           trigger: section,
           start: 'top top',
@@ -196,7 +189,7 @@ export function start(sections) {
         })
         break
       }
-      case 'objectives':
+      case 'roadmap':
         q('.orb').forEach((orb, i) =>
           gsap.fromTo(
             orb,
@@ -220,11 +213,14 @@ export function start(sections) {
       case 'today':
         enter('.product', () => ({ rotationY: -26, z: -140 }))
         break
-      case 'roadmap':
+      case 'funds':
         enter('.tiles li', i => ({ rotationX: 45, z: -100 - i * 15 }))
         break
-      case 'round':
-        enter('.team', () => ({ rotationX: -35, y: 55 }))
+      case 'proof':
+        enter('.shots li', i => ({ rotationX: 30, z: -80 - i * 20 }))
+        break
+      case 'team':
+        enter('.person', () => ({ rotationX: -35, y: 55 }))
         break
       case 'studio':
         enter('blockquote', () => ({ y: 90, rotationX: 35 }))
@@ -233,7 +229,7 @@ export function start(sections) {
         enter('.letter', () => ({ rotationX: 22, z: -160 }))
         break
       case 'continue':
-        enter('footer', () => ({ z: -230, y: 80 }))
+        enter('.end', () => ({ z: -230, y: 80 }))
     }
   }
   document.body.dataset.motion = 'ready'

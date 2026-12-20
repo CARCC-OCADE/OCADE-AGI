@@ -1,9 +1,6 @@
 const $ = selector => document.querySelector(selector)
 const modal = $('dialog')
 let scroller
-$('#continue-btn').onclick = () => {
-  location.href = '/app'
-}
 modal.querySelector('button').onclick = () => modal.close()
 modal.onclose = () => scroller?.start()
 if (new URLSearchParams(location.search).get('desktop') === 'updating') {
@@ -15,7 +12,7 @@ $('#copy').onclick = async () => {
   const out = $('output')
   try {
     await navigator.clipboard.writeText($('#address').textContent)
-    out.textContent = 'Email copied'
+    out.textContent = 'Copied'
   } catch {
     const range = document.createRange()
     range.selectNodeContents($('#address'))
@@ -42,11 +39,8 @@ const code = `async function discover(goal) {
 `
 $('pre').innerHTML = code.repeat(4).replace(/async|await|for|return|const|function|if/g, '<b>$&</b>')
 const sections = [...document.querySelectorAll('section')]
-const meter = $('.meter')
 const cue = $('.cue')
-const footer = $('footer')
-let chapter = -1
-// Runs on every scroll frame: write only when the chapter changes so the
+// Runs on every scroll frame: write only when a value changes so the
 // fixed overlays are not restyled and repainted each frame.
 const header = $('header')
 let queued = false
@@ -62,13 +56,8 @@ function onScroll() {
 function progress() {
   const frosted = scrollY > 8
   if (header.classList.contains('scrolled') !== frosted) header.classList.toggle('scrolled', frosted)
-  const end = footer.getBoundingClientRect().top <= innerHeight
-  if (cue.hidden !== end) cue.hidden = end
-  const at = sections.findLastIndex(s => s.getBoundingClientRect().top <= innerHeight * 0.5) + 1
-  if (at === chapter) return
-  chapter = at
-  meter.firstElementChild.textContent = String(at).padStart(2, '0')
-  meter.style.setProperty('--read', at / sections.length)
+  // The scroll hint belongs to the first screen only: gone after the first scroll, for good.
+  if (scrollY > 24 && cue.isConnected) cue.remove()
 }
 // The studio photograph sits nine chapters down; fetch it as the reader
 // approaches so it does not compete with the hero image and fonts on load.
@@ -138,29 +127,10 @@ if (!preference.matches && matchMedia('(pointer: fine)').matches) {
           art.style.setProperty('--mx', last.clientX - box.left + 'px')
           art.style.setProperty('--my', last.clientY - box.top + 'px')
         }
-        scatter(inside ? last : null)
       })
     },
     { passive: true }
   )
-  // Hero letters drift away from the pointer and spring back when it leaves: the headline is playable.
-  let pushed = []
-  const scatter = point => {
-    for (const letter of pushed) letter.style.translate = letter.style.rotate = ''
-    pushed = []
-    if (!point) return
-    for (const letter of document.querySelectorAll('h1 span[aria-hidden]')) {
-      const box = letter.getBoundingClientRect()
-      const dx = box.left + box.width / 2 - point.clientX
-      const dy = box.top + box.height / 2 - point.clientY
-      const near = 1 - Math.hypot(dx, dy) / 110
-      if (near <= 0) continue
-      const scale = (near * 22) / (Math.hypot(dx, dy) || 1)
-      letter.style.translate = `${dx * scale}px ${dy * scale}px`
-      letter.style.rotate = dx * near * 0.12 + 'deg'
-      pushed.push(letter)
-    }
-  }
   // Glass cards tilt toward the pointer and carry a soft light under it.
   for (const card of document.querySelectorAll('.glass, .worlds li')) {
     card.classList.add('tilt')

@@ -45,11 +45,11 @@ const webManifest = JSON.stringify({
   start_url: '/app',
   scope: '/',
   display: 'standalone',
-  background_color: '#0b0d14',
-  theme_color: '#0b0d14',
+  background_color: '#070b0a',
+  theme_color: '#070b0a',
   icons: [
-    { src: '/investor-assets/icon-192.png', sizes: '192x192', type: 'image/png' },
-    { src: '/investor-assets/icon-512.png', sizes: '512x512', type: 'image/png' },
+    { src: '/investor-assets/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+    { src: '/investor-assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
     { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }
   ]
 })
@@ -350,8 +350,7 @@ async function routeSite(request, env, url, ctx) {
     return
   }
   if (
-    path === '/privacy' ||
-    path === '/terms' ||
+    ['/privacy', '/terms', '/cookies', '/acceptable-use', '/disclaimer', '/robots.txt', '/sitemap.xml', '/site.webmanifest'].includes(path) ||
     path === '/portal.css' ||
     path.startsWith('/investor-assets/') ||
     ['/favicon.ico', '/favicon.png', '/favicon.svg', '/apple-touch-icon.png'].includes(path)
@@ -363,11 +362,6 @@ async function routeSite(request, env, url, ctx) {
     return Response.redirect(url.origin + '/docs/user-guide/features/plugin-catalog/', 302)
   if (path === '/install.ps1' || path === '/install.sh')
     return Response.redirect('https://raw.githubusercontent.com/CARCC-OCADE/OCADE-AGI/main/scripts' + path, 302)
-  if (path === '/robots.txt')
-    return new Response(
-      'User-agent: *\nAllow: /\nDisallow: /auth\nSitemap: https://ocade.in/docs/sitemap.xml\n'
-    )
-  if (path === '/sitemap.xml') return Response.redirect(url.origin + '/docs/sitemap.xml', 302)
   const accountPage = /^\/(?:auth|admin)(?:\/|$)/.test(path)
   const servicePath =
     /^\/(?:api|assets|fonts|icons|oauth|account|_serverFn|_server|_build|_actions|_functions|__server|agent|ocade-jarvis)(?:\/|$)/.test(

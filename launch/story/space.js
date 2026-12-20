@@ -311,7 +311,8 @@ export async function render(art, room, pointer) {
   observer.observe(room)
   let quality = 1
   function resize() {
-    sky.setSize(Math.round(Math.min(innerWidth, 1100) * quality), Math.round(Math.min(innerHeight, 850) * quality), false)
+    // The sky is soft mist and points: 60% resolution, scaled up by CSS, looks the same at a third of the cost.
+    sky.setSize(Math.round(Math.min(innerWidth, 1100) * quality * 0.6), Math.round(Math.min(innerHeight, 850) * quality * 0.6), false)
     current = null
     last = 0
   }
@@ -338,7 +339,8 @@ export async function render(art, room, pointer) {
     stage.domElement.remove()
   }
   stage.domElement.addEventListener('webglcontextlost', fallback)
-  let yaw = 0
+  let yaw = 0,
+    drawn = 0
   // Runs first in the ticker, before scroll and tween writes, so the layout
   // reads below never force a synchronous reflow.
   return time => {
@@ -360,10 +362,13 @@ export async function render(art, room, pointer) {
       }
     }
     if (!target) return
+    // Both canvases are capped at 30 fps: the motion is slow, so the eye cannot tell, and the GPU idles half the time.
+    if (time - drawn < 1 / 31) return
+    drawn = time
     adapt(time)
     if (current !== target) {
       fallback()
-      const ratio = Math.min(devicePixelRatio, mobile ? 1.15 : 1.4) * quality
+      const ratio = Math.min(devicePixelRatio, mobile ? 1 : 1.25) * quality
       const w = Math.min(1672, Math.round(target.clientWidth * ratio))
       stage.setSize(w, Math.round((w * H) / W), false)
       target.prepend(stage.domElement)
