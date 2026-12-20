@@ -96,11 +96,6 @@ add('site.webmanifest', 'application/manifest+json', JSON.stringify({
 }))
 add('release.txt', 'text/plain', release)
 add('inter.woff2', 'font/woff2', Buffer.from(font, 'base64'))
-add(
-  'mono.woff2',
-  'font/woff2',
-  readFileSync('node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
-)
 // Headings: Instrument Serif (21 KB a style, preloaded). Handwritten notes: Caveat, fetched only when shown.
 const fonts = 'node_modules/@fontsource/'
 add('display.woff2', 'font/woff2', readFileSync(fonts + 'instrument-serif/files/instrument-serif-latin-400-normal.woff2'))
@@ -114,19 +109,6 @@ for (const family of [
 ]) {
   add(family.split('/')[1] + '.txt', 'text/plain', readFileSync('node_modules/' + family + '/LICENSE'))
 }
-const grain = Buffer.alloc(128 * 128 * 4, 255)
-let seed = 17
-for (let i = 3; i < grain.length; i += 4) {
-  seed = (seed * 16807) % 2147483647
-  grain[i] = seed % 30
-}
-add(
-  'grain.png',
-  'image/png',
-  await sharp(grain, { raw: { width: 128, height: 128, channels: 4 } })
-    .png()
-    .toBuffer()
-)
 // Artwork: AVIF and WebP, full size and a 960 px variant for phones and small windows.
 for (const name of ['world', 'studio']) {
   add(name + '.webp', 'image/webp', readFileSync('story/' + name + '.webp'))
@@ -154,8 +136,8 @@ const v = name => `/investor-assets/${name}?v=${assets['/investor-assets/' + nam
 const pageCss = (await transform(readFileSync('story/page.css', 'utf8'), { loader: 'css', minify: true })).code
   .replace(/url\(([\w.-]+)\)/g, (m, name) => (assets['/investor-assets/' + name] ? `url(${v(name)})` : m))
   .replace(/url\(world\.webp\)/g, `url(${v('world.webp')})`)
-const heroCss = `.art{background-image:image-set(url(${v('world-960.avif')}) type("image/avif"),url(${v('world-960.webp')}) type("image/webp"))}` +
-  `@media (min-width:961px){.art{background-image:image-set(url(${v('world.avif')}) type("image/avif"),url(${v('world.webp')}) type("image/webp"))}}` +
+const heroCss = `.art,.orb{background-image:image-set(url(${v('world-960.avif')}) type("image/avif"),url(${v('world-960.webp')}) type("image/webp"))}` +
+  `@media (min-width:961px){.art,.orb{background-image:image-set(url(${v('world.avif')}) type("image/avif"),url(${v('world.webp')}) type("image/webp"))}}` +
   `.room.near:not(.live){background-image:image-set(url(${v('studio-960.avif')}) type("image/avif"),url(${v('studio-960.webp')}) type("image/webp"))}` +
   `@media (min-width:961px){.room.near:not(.live){background-image:image-set(url(${v('studio.avif')}) type("image/avif"),url(${v('studio.webp')}) type("image/webp"))}}`
 const heroPreload =
@@ -177,10 +159,10 @@ writeFileSync(
     '\n' +
     'const story=' +
     // Asset links in the landing page carry their content hash, so the browser keeps them for a year.
-    JSON.stringify(landing.replace(/\/investor-assets\/([\w.-]+)/g, (link, name) =>
+    JSON.stringify(landing.replace(/\/investor-assets\/([\w.-]+)(?![\w.-]|\?v=)/g, (link, name) =>
       assets[link] && !name.endsWith('.txt') ? `${link}?v=${assets[link][2]}` : link)) +
     ', legalPages=' +
-    JSON.stringify(Object.fromEntries(Object.entries(legalPages).map(([path, page]) => [path, page.replace(/\/investor-assets\/([\w.-]+)/g, (link, name) =>
+    JSON.stringify(Object.fromEntries(Object.entries(legalPages).map(([path, page]) => [path, page.replace(/\/investor-assets\/([\w.-]+)(?![\w.-]|\?v=)/g, (link, name) =>
       assets[link] && !name.endsWith('.txt') ? `${link}?v=${assets[link][2]}` : link)]))) +
     ', assets=' +
     JSON.stringify(assets) +

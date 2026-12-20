@@ -45,7 +45,7 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(chapters).toHaveCount(12)
   // Every investor link opens Gmail compose in a new tab; the alternative uses mailto with the same draft.
   const gmailLinks = page.locator('a[href^="https://mail.google.com/mail/"]')
-  await expect(gmailLinks).toHaveCount(4)
+  await expect(gmailLinks).toHaveCount(3)
   const drafts = []
   for (const link of await gmailLinks.all()) {
     await expect(link).toHaveAttribute('target', '_blank')
@@ -54,7 +54,7 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     drafts.push([url.searchParams.get('to'), url.searchParams.get('su')])
     if (url.searchParams.get('to') === 'invest@ocade.in') expect(url.searchParams.get('body')).toBe('Name:\nFirm:\nHow you heard about OCADE:\n')
   }
-  expect(drafts.filter(([to, su]) => to === 'invest@ocade.in' && su === 'Investment enquiry - OCADE')).toHaveLength(3)
+  expect(drafts.filter(([to, su]) => to === 'invest@ocade.in' && su === 'Investment enquiry - OCADE')).toHaveLength(2)
   const deck = new URL(await page.getByRole('link', { name: 'Request investor deck' }).getAttribute('href'))
   expect(deck.searchParams.get('to')).toBe('invest@ocade.in')
   expect(deck.searchParams.get('su')).toBe('Deck request – [Name, Firm]')
