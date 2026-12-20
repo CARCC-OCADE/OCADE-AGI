@@ -59,7 +59,7 @@ async function handle(request, env, ctx) {
     if (path === '/') {
       headers['Cache-Control'] = 'public, max-age=0, must-revalidate'
       headers['Content-Security-Policy'] =
-        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
       return serve(story, 'text/html')
     }
     const asset = ['/favicon.svg', '/favicon.png', '/apple-touch-icon.png', '/favicon.ico'].includes(path) ? '/investor-assets' + path : path
