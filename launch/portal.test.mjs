@@ -11,9 +11,12 @@ for (const path of ['/', '/admin', '/privacy', '/terms', '/cookies', '/acceptabl
     const page = await r.text()
     if (path === '/') {
       assert.match(page, /Research objectives, not achievements. No system has reached any of them/)
-      assert.doesNotMatch(page, /<form|<input|portal\.js|data-invest|data-login/)
+      assert.doesNotMatch(page, /portal\.js|data-invest|data-login/)
+      assert.equal(page.match(/<form/g).length, 1)
+      assert.match(page, /<form class="waitlist" id="waitlist"/)
+      assert.doesNotMatch(page, /See it working|gmail\.com"|caeracadane/)
       assert.doesNotMatch(page, /₹|crore|lakh|million|\$\s?\d/i)
-      for (const id of ['roadmap', 'team', 'invest', 'proof', 'milestones']) assert.match(page, new RegExp('<section id="' + id + '"'))
+      for (const id of ['roadmap', 'team', 'careers', 'invest', 'milestones']) assert.match(page, new RegExp('<section id="' + id + '"'))
       assert.match(page, /<a href="#team">Team<\/a>/)
     }
     assert.doesNotMatch(page, /data-invest|data-form="invest"/i)
@@ -24,6 +27,8 @@ for (const path of ['/', '/admin', '/privacy', '/terms', '/cookies', '/acceptabl
       assert.match(page, /Last updated /)
       assert.doesNotMatch(page, /NOTE FOR THE OWNER|lawyer in India review/)
       assert.match(page, /<nav class="toc"/)
+      assert.match(page, path === '/privacy' || path === '/cookies' ? /mailto:privacy@ocade\.in/ : /mailto:legal@ocade\.in/)
+      assert.doesNotMatch(page, /caeracadane|gmail\.com/)
       assert.doesNotMatch(page, /portal\.js/)
     }
   })
@@ -194,4 +199,52 @@ test('offline model ranges must be one aligned chunk', async () => {
 })
 test('every answer is nosniff', async () => {
   for (const path of ['/', '/robots.txt', '/manifest.webmanifest', '/missing']) assert.equal((await get(path)).headers.get('X-Content-Type-Options'), 'nosniff')
+})
+
+// The waitlist endpoint: Supabase is faked, so these check the Worker's own rules.
+const post = (body, headers = {}) =>
+  worker.fetch(new Request('https://ocade.in/api/waitlist', { method: 'POST', headers: { origin: 'https://ocade.in', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), env)
+test('waitlist: validates, screens bots and calls the Supabase function', async t => {
+  const calls = []
+  let reply = 'ok'
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push([String(url), JSON.parse(init.body)])
+    return new Response(JSON.stringify(String(url).endsWith('ocade_waitlist_count') ? 777 : reply), { headers: { 'content-type': 'application/json' } })
+  })
+  assert.equal((await post({ email: 'a@b.co', elapsed: 3000 }, { origin: 'https://evil.example' })).status, 403)
+  assert.equal((await post({ email: 'not-an-email', elapsed: 3000 })).status, 400)
+  // A filled hidden field or an instant submit looks like success but stores nothing.
+  assert.equal((await post({ email: 'bot@spam.co', website: 'x', elapsed: 3000 })).status, 200)
+  assert.equal((await post({ email: 'bot@spam.co', elapsed: 200 })).status, 200)
+  assert.equal(calls.length, 0)
+  assert.equal((await post({ email: 'Investor@Example.com ', elapsed: 3000, source: 'linkedin.com' })).status, 200)
+  assert.equal(calls.length, 1)
+  assert.match(calls[0][0], /\/rest\/v1\/rpc\/ocade_join_waitlist$/)
+  assert.equal(calls[0][1].p_email, 'Investor@Example.com')
+  assert.match(calls[0][1].p_network, /^[0-9a-f]{64}$/)
+  reply = 'limited'
+  assert.equal((await post({ email: 'c@d.co', elapsed: 3000 })).status, 429)
+  const count = await worker.fetch(new Request('https://ocade.in/api/waitlist'), env)
+  assert.deepEqual(await count.json(), { count: 777 })
+})
+test('waitlist count stays hidden at 500 or fewer, and without configuration', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('500', { headers: { 'content-type': 'application/json' } }))
+  assert.deepEqual(await (await worker.fetch(new Request('https://ocade.in/api/waitlist'), env)).json(), { count: null })
+  assert.deepEqual(await (await worker.fetch(new Request('https://ocade.in/api/waitlist'), {})).json(), { count: null })
+})
+test('visits are counted without cookies, IP addresses or bots', async t => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => (calls.push([String(url), JSON.parse(init.body)]), new Response('null')))
+  const waits = []
+  const ctx = { waitUntil: p => waits.push(p) }
+  const r = await worker.fetch(new Request('https://ocade.in/?utm_source=deck&utm_campaign=seed', { headers: { referer: 'https://www.linkedin.com/feed/x', 'cf-connecting-ip': '203.0.113.9' } }), env, ctx)
+  assert.equal(r.headers.get('set-cookie'), null)
+  await Promise.all(waits)
+  assert.equal(calls.length, 1)
+  assert.match(calls[0][0], /ocade_record_visit$/)
+  assert.deepEqual(calls[0][1], { p_path: '/', p_referrer: 'linkedin.com', p_source: 'deck', p_medium: null, p_campaign: 'seed', p_country: null })
+  assert.doesNotMatch(JSON.stringify(calls[0][1]), /203\.0\.113/)
+  await worker.fetch(new Request('https://ocade.in/', { headers: { 'user-agent': 'Googlebot/2.1' } }), env, ctx)
+  await Promise.all(waits)
+  assert.equal(calls.length, 1)
 })

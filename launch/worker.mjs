@@ -48,6 +48,7 @@ async function handle(request, env, ctx) {
       headers['Content-Security-Policy'] =
         "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
       headers['Cache-Control'] = 'public, max-age=300'
+      ctx?.waitUntil?.(visit(request, env, url, SUPABASE))
       return serve(legalPages[path], 'text/html')
     }
     if (path === '/robots.txt') return serve('User-agent: *\nAllow: /\nDisallow: /auth\nDisallow: /app\nSitemap: https://ocade.in/sitemap.xml\n', 'text/plain')
@@ -60,6 +61,7 @@ async function handle(request, env, ctx) {
       headers['Cache-Control'] = 'public, max-age=0, must-revalidate'
       headers['Content-Security-Policy'] =
         "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
+      ctx?.waitUntil?.(visit(request, env, url, SUPABASE))
       return serve(story, 'text/html')
     }
     const asset = ['/favicon.svg', '/favicon.png', '/apple-touch-icon.png', '/favicon.ico'].includes(path) ? '/investor-assets' + path : path

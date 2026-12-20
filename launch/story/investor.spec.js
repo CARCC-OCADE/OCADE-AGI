@@ -21,32 +21,50 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(page.locator('h1 em')).toHaveText('We are creating an inventor.')
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
-  await expect(page.locator('input, form')).toHaveCount(0)
+  // The only form is the waitlist under the hero.
+  await expect(page.locator('form')).toHaveCount(1)
+  await expect(page.locator('#origin form#waitlist')).toBeVisible()
+  await expect(page.locator('#waitlist .count')).toBeHidden()
   await expect(page).toHaveTitle('OCADE by CARCC – Research towards AGI')
   await expect(page.locator('.art')).not.toContainText('HAANS')
   await expect(page.locator('.meter')).toHaveCount(0)
   await expect(page.locator('body')).not.toContainText(/₹|crore|lakh|million|\$\s?\d/i)
+  // Research stage: no product screenshots, the app is a Preview, and "AI" is not used as a label.
+  await expect(page.locator('#proof, .shots')).toHaveCount(0)
+  await expect(page.locator('main')).not.toContainText(/\bAI\b/)
+  expect(await page.content()).not.toContain('gmail.com</')
+  await expect(page.locator('a[href*="linkedin.com"]')).toHaveCount(1)
+  await expect(page.locator('a[href*="linkedin.com"]')).toHaveAttribute('href', 'https://www.linkedin.com/company/145638956/')
+  await expect(page.locator('footer a[href="mailto:hello@ocade.in"]')).toHaveCount(1)
   for (const path of ['/terms', '/privacy', '/cookies', '/acceptable-use', '/disclaimer'])
     await expect(page.locator(`footer a[href="${path}"]`)).toHaveCount(1)
   await expect(page.locator('.cue')).toHaveText('Scroll down to continue')
   await expect(page.locator('.cue')).toBeInViewport()
-  await expect(page.getByRole('link', { name: 'Try OCADE' }).first()).toHaveAttribute('href', '/app')
+  await expect(page.getByRole('link', { name: 'Try OCADE Preview' }).first()).toHaveAttribute('href', '/app')
   const chapters = page.locator('main section')
   await expect(chapters).toHaveCount(13)
-  // Every investor link opens Gmail compose in a new tab; the alternative uses mailto with the same draft.
+  // Every investor and careers link opens Gmail compose in a new tab; the alternative uses mailto with the same draft.
   const gmailLinks = page.locator('a[href^="https://mail.google.com/mail/"]')
-  await expect(gmailLinks).toHaveCount(4)
+  await expect(gmailLinks).toHaveCount(6)
+  const drafts = []
   for (const link of await gmailLinks.all()) {
     await expect(link).toHaveAttribute('target', '_blank')
     const url = new URL(await link.getAttribute('href'))
     expect(url.searchParams.get('view')).toBe('cm')
-    expect(url.searchParams.get('to')).toBe('caeracadane28@gmail.com')
-    expect(url.searchParams.get('su')).toBe('Investment enquiry - OCADE')
-    expect(url.searchParams.get('body')).toBe('Name:\nFirm:\nHow you heard about OCADE:\n')
+    drafts.push([url.searchParams.get('to'), url.searchParams.get('su')])
+    if (url.searchParams.get('to') === 'invest@ocade.in') expect(url.searchParams.get('body')).toBe('Name:\nFirm:\nHow you heard about OCADE:\n')
   }
+  expect(drafts.filter(([to, su]) => to === 'invest@ocade.in' && su === 'Investment enquiry - OCADE')).toHaveLength(3)
+  const deck = new URL(await page.getByRole('link', { name: 'Request investor deck' }).getAttribute('href'))
+  expect(deck.searchParams.get('to')).toBe('invest@ocade.in')
+  expect(deck.searchParams.get('su')).toBe('Deck request – [Name, Firm]')
+  expect(drafts.filter(([to]) => to === 'careers@ocade.in').map(([, su]) => su)).toEqual([
+    'Application – Chief Technology Officer',
+    'Application – Chief Financial Officer'
+  ])
   const mail = new URL(await page.getByRole('link', { name: 'Use another email app' }).getAttribute('href'))
   expect(mail.protocol).toBe('mailto:')
-  expect(mail.pathname).toBe('caeracadane28@gmail.com')
+  expect(mail.pathname).toBe('invest@ocade.in')
   expect(mail.searchParams.get('subject')).toBe('Investment enquiry - OCADE')
   expect(mail.searchParams.get('body')).toBe('Name:\nFirm:\nHow you heard about OCADE:\n')
   const og = await page.request.get('/investor-assets/preview.jpg')
@@ -78,7 +96,7 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     ).toBeTruthy()
     // Card text stays inside its card.
     expect(
-      await chapter.evaluate(el => [...el.querySelectorAll('.cards li, .tiles li, .shots li')].every(li => li.scrollHeight <= li.clientHeight + 1)),
+      await chapter.evaluate(el => [...el.querySelectorAll('.cards li, .tiles li, .roles li')].every(li => li.scrollHeight <= li.clientHeight + 1)),
       id + ' cards fit their text'
     ).toBeTruthy()
     if (browserName === 'chromium' || id === 'origin') {
@@ -86,7 +104,7 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     }
   }
   // Header links land on their sections below the sticky header.
-  for (const [name, id] of [['Research', 'research'], ['Roadmap', 'roadmap'], ['Team', 'team']]) {
+  for (const [name, id] of [['Research', 'research'], ['Roadmap', 'roadmap'], ['Team', 'team'], ['Careers', 'careers']]) {
     if (!(await page.locator('header nav').isVisible())) break
     await page.locator('header nav').getByRole('link', { name }).click()
     await expect(page).toHaveURL(new RegExp('#' + id + '$'))
@@ -120,13 +138,50 @@ test('static story and keyboard access', async ({ page, browserName, context }) 
   await expect(page.locator('.art')).toHaveCSS('background-image', /world(-960)?\.(avif|webp)/)
   // The studio artwork is lazy: it loads only as the reader approaches it.
   await expect(page.locator('.room')).toHaveCSS('background-image', 'none')
-  await page.locator('#team').scrollIntoViewIfNeeded()
+  await page.locator('#careers').scrollIntoViewIfNeeded()
   await expect(page.locator('.room')).toHaveCSS('background-image', /studio(-960)?\.(avif|webp)/)
   await expect(page.locator('#response li')).toHaveCount(8)
   if (browserName === 'chromium') {
     await context.grantPermissions(['clipboard-write', 'clipboard-read'])
     await page.locator('#copy').click()
     await expect(page.locator('output')).toHaveText('Copied')
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('caeracadane28@gmail.com')
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('invest@ocade.in')
   }
+})
+
+test('waitlist: one request per click, friendly errors, count only above 500', async ({ page }) => {
+  let posts = 0
+  let count = 120
+  await page.route('**/api/waitlist', async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { count } })
+    posts++
+    const body = route.request().postDataJSON()
+    expect(body.website).toBe('')
+    expect(body.elapsed).toBeGreaterThan(0)
+    await new Promise(r => setTimeout(r, 300))
+    if (body.email === 'busy@example.com') return route.fulfill({ status: 429, json: { error: 'limited' } })
+    return route.fulfill({ json: { status: 'ok' } })
+  })
+  await page.goto('/')
+  const form = page.locator('#waitlist')
+  await expect(form.locator('.count')).toBeHidden()
+  await form.getByRole('button', { name: 'Join the waitlist' }).click()
+  await expect(form.locator('.status')).toHaveText('Enter a valid email address.')
+  expect(posts).toBe(0)
+  await form.getByLabel('Join the waitlist').fill('investor@example.com')
+  await page.waitForTimeout(1600)
+  const button = form.getByRole('button', { name: 'Join the waitlist' })
+  // A double click sends one request: the button is disabled while the first is in flight.
+  await button.dblclick()
+  await expect(form.locator('.status')).toHaveText("You're on the list. We'll email you when there's news.")
+  expect(posts).toBe(1)
+  await expect(form.getByLabel('Join the waitlist')).toHaveValue('')
+  await form.getByLabel('Join the waitlist').fill('busy@example.com')
+  await button.click()
+  await expect(form.locator('.status')).toHaveText('Too many sign-ups from this network. Try again later.')
+  // The browser logs the refused request itself; that is the expected answer here.
+  page.errorsSeen.splice(0, Infinity, ...page.errorsSeen.filter(text => !/\b429\b/.test(text)))
+  count = 1234
+  await page.reload()
+  await expect(page.locator('#waitlist .count')).toHaveText('1,234 people are on the waitlist.')
 })

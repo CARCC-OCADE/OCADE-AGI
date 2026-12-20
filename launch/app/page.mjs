@@ -2,7 +2,7 @@
 // The theme script is external (CSP has no 'unsafe-inline'), so the first paint uses the system theme.
 export const appHtml = (key, v) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>OCADE</title><meta name="robots" content="noindex">
+<title>OCADE Preview</title><meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@ export const appHtml = (key, v) => `<!doctype html>
 <main id="login" class="auth" hidden>
   <div class="auth-card">
     <a class="logo" href="/"><svg class="mark" width="28" height="28" aria-hidden="true" focusable="false"><use href="#ocade-mark"/></svg>OCADE</a>
-    <h1>Sign in to OCADE</h1>
+    <h1>Sign in to OCADE Preview</h1>
     <p class="muted">Use your Google account, a one-time code by email, or your password.</p>
     <p id="login-offline" class="banner" hidden>You're offline. Connect to sign in. Once offline chat is set up, it works without internet.</p>
     <button id="google" class="btn primary wide" type="button">Continue with Google</button>
@@ -34,7 +34,7 @@ export const appHtml = (key, v) => `<!doctype html>
 <div id="app" class="shell" hidden>
   <aside id="sidebar" class="sidebar" aria-label="Sidebar">
     <div class="side-head">
-      <a class="logo" href="/" title="OCADE home"><svg class="mark" width="26" height="26" aria-hidden="true" focusable="false"><use href="#ocade-mark"/></svg><span>OCADE</span></a>
+      <a class="logo" href="/" title="OCADE home"><svg class="mark" width="26" height="26" aria-hidden="true" focusable="false"><use href="#ocade-mark"/></svg><span>OCADE</span><span class="beta">Preview</span></a>
       <button class="icon-btn" data-action="toggle-sidebar" aria-label="Close sidebar" title="Close sidebar (Ctrl+Shift+S)" data-icon="sidebar"></button>
     </div>
     <button id="new-chat" class="side-new" type="button" data-icon="plus"><span>New chat</span><kbd>Ctrl Shift O</kbd></button>
@@ -42,8 +42,9 @@ export const appHtml = (key, v) => `<!doctype html>
       <div class="side-modes" hidden><a href="#/online" data-nav="online" data-icon="chat">Online chat</a>
       <a href="#/offline" data-nav="offline" data-icon="offline">Offline chat<span id="offline-badge" class="pill">Not set up</span></a></div>
       <button type="button" data-action="search" data-icon="search">Search<kbd>Ctrl K</kbd></button>
+      <a href="#/explore" data-nav="explore" data-icon="spark">Explore (Preview)</a>
+      <div id="explore" hidden>
       <a href="#/control" data-nav="control" data-icon="control">OCADE Control</a>
-      <details id="explore" class="explore"><summary class="side-group" data-icon="spark">Explore</summary>
       <a href="#/library" data-nav="library" data-icon="library">Library</a>
       <a href="#/recipes" data-nav="recipes" data-icon="spark">Recipes</a>
       <a href="#/files" data-nav="files" data-icon="files">Files</a>
@@ -55,7 +56,7 @@ export const appHtml = (key, v) => `<!doctype html>
       <a href="#/create" data-nav="create" data-icon="play">Content <span class="beta">Beta</span></a>
       <a href="#/devices" data-nav="devices" data-icon="devices">Connected devices</a>
       <a href="#/apps" data-nav="apps" data-icon="plug">Apps and connectors</a>
-      </details>
+      </div>
       <h2 class="side-group" data-staff hidden>Admin</h2>
       <a href="#/admin" data-nav="admin" data-icon="chart" data-staff hidden>Owner dashboard</a>
       <a href="#/admin/roles" data-nav="staff" data-icon="shield" data-staff hidden>Staff</a>
@@ -67,7 +68,6 @@ export const appHtml = (key, v) => `<!doctype html>
       <div id="history" class="history-list"></div>
     </section>
     <div class="side-foot">
-      <a id="meter" class="meter-card" href="#/settings/usage" hidden></a>
       <a href="#/settings" data-nav="settings" class="side-link" data-icon="settings">Settings</a>
       <button id="profile" class="profile" type="button" aria-haspopup="menu"><span id="avatar" class="avatar" aria-hidden="true"></span>
         <span class="who"><span id="who"></span><span id="net" class="net">Online</span></span></button>

@@ -1053,7 +1053,7 @@ html {
 /* Card grids size to their text. */
 .cards li,
 .tiles li,
-.shots li {
+.roles li {
   position: relative;
   height: auto;
   min-width: 0;
@@ -1081,43 +1081,9 @@ html {
 .timeline li {
   color: #e4f0ef;
 }
-.shots {
-  list-style: none;
-  padding: 0;
-  margin: clamp(24px, 5vh, 56px) 0 clamp(20px, 4vh, 40px);
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: clamp(12px, 1.5vw, 28px);
-}
-.shots li {
-  padding: clamp(14px, 1.4vw, 22px);
-}
-.shots h3 {
-  font-size: 1.05em;
-  font-weight: 600;
-  margin-top: 14px;
-}
-.shots p {
-  font-size: 0.9em;
-  margin-top: 6px;
-}
-.screen {
-  aspect-ratio: 16 / 10;
-  border-radius: 14px;
-  border: 1px dashed #d6fbf555;
-  background: linear-gradient(160deg, #0f1916, #0a100e);
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font: 500 12px var(--mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
 .people {
   display: grid;
-  grid-template-columns: 3fr 2fr;
+  max-width: 880px;
   gap: clamp(12px, 1.5vw, 28px);
   margin-top: clamp(24px, 5vh, 56px);
 }
@@ -1151,8 +1117,74 @@ html {
   background: radial-gradient(circle at 30% 25%, #2b4a40, #0f1715);
   border: 1px solid var(--line);
 }
-.hiring {
-  border-style: dashed;
+/* Careers: two founding roles. */
+.roles {
+  list-style: none;
+  padding: 0;
+  margin: clamp(20px, 4vh, 44px) 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(12px, 1.5vw, 28px);
+}
+.roles li {
+  padding: clamp(22px, 2.4vw, 40px);
+}
+.roles h3 {
+  font: 400 clamp(26px, 2.2vw, 40px) / 1.1 Display, Inter, sans-serif;
+}
+.roles p {
+  margin: 10px 0 18px;
+}
+/* Waitlist under the hero. */
+.waitlist {
+  margin-top: clamp(16px, 2.4vh, 28px);
+  max-width: 34rem;
+}
+.waitlist label {
+  display: block;
+  font-size: 0.95em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.waitlist .row {
+  display: flex;
+  gap: 8px;
+}
+.waitlist input[type='email'] {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #0b1210cc;
+  color: var(--ink);
+  font: inherit;
+}
+.waitlist input[type='email']:focus-visible {
+  outline: 2px solid #bdfde6;
+  outline-offset: 2px;
+}
+.waitlist .trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.waitlist button[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.waitlist .status,
+.waitlist .count {
+  margin-top: 8px;
+  font-size: 0.9em;
+  min-height: 1.4em;
+  color: #bdfde6;
+}
+.waitlist .status.error {
+  color: #ffb4a8;
 }
 .alt {
   margin-top: 1.4em;
@@ -1216,8 +1248,7 @@ html {
   color: var(--muted);
 }
 @media (max-width: 960px) {
-  .tiles,
-  .shots {
+  .tiles {
     grid-template-columns: repeat(2, 1fr);
   }
   .timeline {
@@ -1233,7 +1264,7 @@ html {
   }
   .cards,
   .tiles,
-  .shots,
+  .roles,
   .timeline {
     grid-template-columns: 1fr;
   }
@@ -1246,6 +1277,9 @@ html {
     margin-bottom: 8px;
   }
   .person {
+    flex-direction: column;
+  }
+  .waitlist .row {
     flex-direction: column;
   }
   /* Blur is costly on phones: a solid translucent surface reads the same. */

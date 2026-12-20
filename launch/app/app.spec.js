@@ -226,13 +226,11 @@ test('after Connect a device hands off to the Companion, Escape closes it and li
 test('on a phone, tapping the page you are on closes the menu', async ({ page }, info) => {
   test.skip(wide(info.project.use), 'the menu is a drawer only on narrow screens')
   await mockBackend(page)
-  await open(page, '#/control')
+  await open(page, '#/explore')
   await page.getByRole('button', { name: 'Open sidebar' }).click()
-  await page.locator('[data-nav=control]').click()
+  await page.locator('#sidebar [data-nav=explore]').click()
   await expect(page.locator('#app')).not.toHaveClass(/drawer/)
-  await page.getByRole('button', { name: 'Open sidebar' }).click()
-  await page.locator('#explore summary').click()
-  await page.locator('[data-nav=library]').click()
+  await page.getByRole('link', { name: 'Open Library' }).click()
   await expect(page).toHaveURL(/#\/library/)
 })
 
@@ -452,10 +450,6 @@ test('a shared recipe link offers to add the recipe', async ({ page }) => {
 test('usage shows as a percentage of the window and the magic pen rewrites a rough prompt', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  if (wide({ viewport: page.viewportSize() })) {
-    await expect(page.locator('#meter')).toContainText('Free plan')
-    await expect(page.locator('#meter .meter-row').first()).toContainText('25%') // 7 of 28
-  }
   await page.fill('#prompt', 'email landlord heating broke fix pls')
   await (await tool(page, 'Enhance prompt')).click()
   await expect(page.locator('#prompt')).toHaveValue(/clear, friendly email to my landlord/)
@@ -999,4 +993,28 @@ test('a failed answer explains the problem and Retry asks again; long answers st
   await expect(page.locator('#messages .msg.assistant')).toContainText('Stopped.')
   await expect(page.locator('#messages .msg.assistant')).not.toContainText('word399')
   expect(backend.calls.chat.length).toBe(1)
+})
+
+test('the sidebar shows only New chat, Search, Explore (Preview) and recent chats; previews live on one page', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/online')
+  const opener = page.getByRole('button', { name: 'Open sidebar' })
+  if (await opener.isVisible()) await opener.click()
+  await expect(page.locator('#sidebar [data-nav=explore]')).toBeVisible()
+  const nav = page.locator('#sidebar .side-nav')
+  const shown = await nav.locator(':scope > :visible').evaluateAll(n => n.map(x => x.textContent.replace(/\s+/g, ' ').trim()))
+  expect(shown).toEqual(['SearchCtrl K', 'Explore (Preview)'])
+  await expect(page.locator('#new-chat')).toBeVisible()
+  await expect(page.locator('#sidebar .history')).toBeVisible()
+  await expect(page.locator('#sidebar .logo')).toContainText('Preview')
+  await expect(page).toHaveTitle('OCADE Preview')
+  await page.locator('#sidebar [data-nav=explore]').click()
+  await expect(page).toHaveURL(/#\/explore$/)
+  await expect(page.locator('#view-title')).toHaveText('Explore (Preview)')
+  await expect(page.locator('#sidebar [data-nav=explore]')).toHaveAttribute('aria-current', 'page')
+  const names = await page.locator('#page .rows a.grow > span').allTextContents()
+  expect(names).toEqual(expect.arrayContaining(['OCADE Control', 'Library', 'MADEE', 'Image Studio', 'Business', 'Study', 'Content']))
+  await page.getByRole('link', { name: 'Open Image Studio' }).click()
+  await expect(page).toHaveURL(/#\/studio$/)
+  await expect(page.locator('#view-title')).toHaveText('Image Studio')
 })

@@ -296,7 +296,7 @@ function route() {
   const r = (state.route = parse())
   const chat = r.view in MODES
   if (r.view === 'connect' && r.id) return approveConnect(r.id)
-  if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', 'admin', ...Object.keys(STUDIOS)].includes(r.view)) return go('#/online')
+  if (!chat && !['explore', 'library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', 'admin', ...Object.keys(STUDIOS)].includes(r.view)) return go('#/online')
   if ((r.view === 'offline' && !flagOn('offline_chat')) || (r.view === 'control' && !flagOn('control'))) return go('#/online')
   document.body.dataset.view = r.view
   const nav = r.view === 'project' ? 'projects' : r.view === 'admin' && r.id === 'roles' ? 'staff' : r.view
@@ -1719,6 +1719,7 @@ async function refreshUsage() {
 ctx.refreshUsage = refreshUsage
 function renderMeter() {
   const box = $('#meter')
+  if (!box) return
   box.hidden = !state.usage
   if (!state.usage) return
   const pro = state.usage.plan === 'pro'

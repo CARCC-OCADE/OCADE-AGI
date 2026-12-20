@@ -1376,18 +1376,6 @@ svg.mark { width: 26px; height: 26px; border-radius: 0; background: none; color:
 .terms-mark { background: none; color: var(--ink); }
 .terms-mark svg.mark { width: 40px; height: 40px; }
 .logo svg.mark { margin-right: 2px; }
-.side-nav > .explore { display: block; padding: 0; min-height: 0; background: none; }
-.side-nav > .explore:hover { background: none; }
-.explore > summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: var(--hand, pointer); border-radius: var(--r); min-height: 36px; padding: 0 10px; color: var(--ink-2); font: 500 .9rem var(--font); }
-.explore > summary::-webkit-details-marker { display: none; }
-.explore > summary::after { content: ''; margin-left: auto; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--t); }
-.explore[open] > summary::after { transform: rotate(45deg); }
-.explore > summary:hover { background: var(--hover); }
-.explore > a { appearance: none; color: var(--ink-2); font: 500 .9rem var(--font); display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px 0 22px; border-radius: var(--r); text-decoration: none !important; transition: background var(--t); }
-.explore > a:hover { background: var(--hover); }
-.explore > a[aria-current=page] { background: var(--active); color: var(--ink); }
-.explore .icon { color: var(--muted); }
-@media (pointer: coarse) { .explore > a, .explore > summary { min-height: 44px; } }
 .tools-pop { position: fixed; inset: auto auto auto auto; margin: 0; min-width: 220px; padding: 6px; border: 1px solid var(--line-2); border-radius: var(--r-lg, 14px); background: var(--surface); color: var(--ink); box-shadow: 0 12px 32px #0000002e; }
 .tools-pop > button { appearance: none; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--r); background: transparent; color: var(--ink-2); font: 500 .9rem var(--font); text-align: left; cursor: var(--hand, pointer); }
 .tools-pop > button:hover, .tools-pop > button:focus-visible { background: var(--hover); color: var(--ink); }

@@ -216,8 +216,8 @@ export function start(sections) {
       case 'funds':
         enter('.tiles li', i => ({ rotationX: 45, z: -100 - i * 15 }))
         break
-      case 'proof':
-        enter('.shots li', i => ({ rotationX: 30, z: -80 - i * 20 }))
+      case 'careers':
+        enter('.roles li', i => ({ rotationX: 30, z: -80 - i * 20 }))
         break
       case 'team':
         enter('.person', () => ({ rotationX: -35, y: 55 }))

@@ -298,6 +298,7 @@ async function routeSite(request, env, url, ctx) {
   }
   if (/^\/(investor-leads|api\/investor-interest)(\/|$)/i.test(path))
     return new Response(null, { status: 404 })
+  if (path === '/api/waitlist') return waitlist(request, env, url, SUPABASE)
   if (path === '/home' || path === '/home/') return Response.redirect(url.origin + '/', 302)
   // The web app. Google sign-ins started there come back through /auth/callback with this cookie.
   if (path === '/auth/callback' && /(?:^|;\s*)ocade_next=app(?:;|$)/.test(request.headers.get('cookie') || ''))
