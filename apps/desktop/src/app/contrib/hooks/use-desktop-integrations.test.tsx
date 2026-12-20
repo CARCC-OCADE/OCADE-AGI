@@ -356,9 +356,7 @@ describe('useDesktopIntegrations', () => {
 
       render({ profileReady: true, sessions: [session({ id: 'other-session', profile: 'default' })] })
 
-      await waitFor(() =>
-        expect(window.localStorage.getItem('ocade.desktop.lastSessionId.profile.default')).toBeNull()
-      )
+      await waitFor(() => expect(window.localStorage.getItem('ocade.desktop.lastSessionId.profile.default')).toBeNull())
       expect(navigate).not.toHaveBeenCalledWith('/unlisted-session', { replace: true })
     })
 
@@ -1113,6 +1111,7 @@ describe('useDesktopIntegrations', () => {
     it('HADESK-234: refreshes sessions once when a secondary gateway becomes reachable in $fleetRoster or opens, marks it hydrating, and does not loop on steady roster polls', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
       let resolveRefresh!: () => void
+
       const refreshSessions = vi.fn(
         () =>
           new Promise<void>(resolve => {

@@ -59,9 +59,7 @@ export function downloadViaTokenToFile(
         method: 'GET',
         headers: {
           ...options.remoteHeaders,
-          ...(options.bearer
-            ? { Authorization: `Bearer ${options.bearer}` }
-            : { 'X-Ocade-Session-Token': token ?? '' })
+          ...(options.bearer ? { Authorization: `Bearer ${options.bearer}` } : { 'X-Ocade-Session-Token': token ?? '' })
         }
       },
       (response: http.IncomingMessage): void => {

@@ -19,9 +19,7 @@ function ContextMenuPortal({ ...props }: React.ComponentProps<typeof ContextMenu
 export const OCADE_CONTEXT_MENU_TRIGGER_ATTR = 'data-ocade-context-menu-trigger'
 
 function ContextMenuTrigger({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Trigger>) {
-  return (
-    <ContextMenuPrimitive.Trigger data-slot="context-menu-trigger" {...props} data-ocade-context-menu-trigger="" />
-  )
+  return <ContextMenuPrimitive.Trigger data-slot="context-menu-trigger" {...props} data-ocade-context-menu-trigger="" />
 }
 
 function ContextMenuGroup({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Group>) {

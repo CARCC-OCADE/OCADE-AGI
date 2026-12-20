@@ -100,19 +100,22 @@ test('controlSocketPath is stable, short, and host-distinct', () => {
 })
 
 // Windows OpenSSH has no ControlMaster, so no AF_UNIX control socket and no sun_path budget.
-test.skipIf(process.platform === 'win32')('controlSocketPath default base stays under sun_path even with the temp-listener suffix', () => {
-  // OpenSSH binds a temporary listener at `<ControlPath>.<16 random chars>` (a
-  // 17-byte suffix) while opening the master. The macOS regression was the
-  // default base under os.tmpdir() (/var/folders/.../T/) pushing it over 104.
-  const p = controlSocketPath('ocade', 'remote-build-server', 22) // no baseDir → default
-  const worstCase = `${p}.0123456789abcdef` // mimic the .<16-char> temp suffix
-  assert.ok(
-    worstCase.length <= 104,
-    `default control socket + temp suffix must fit sun_path (got ${worstCase.length}: ${worstCase})`
-  )
-  // And it must NOT live under the deeply-nested macOS per-user temp dir.
-  assert.ok(!p.includes('/var/folders/'), 'default base must not be os.tmpdir() on macOS')
-})
+test.skipIf(process.platform === 'win32')(
+  'controlSocketPath default base stays under sun_path even with the temp-listener suffix',
+  () => {
+    // OpenSSH binds a temporary listener at `<ControlPath>.<16 random chars>` (a
+    // 17-byte suffix) while opening the master. The macOS regression was the
+    // default base under os.tmpdir() (/var/folders/.../T/) pushing it over 104.
+    const p = controlSocketPath('ocade', 'remote-build-server', 22) // no baseDir → default
+    const worstCase = `${p}.0123456789abcdef` // mimic the .<16-char> temp suffix
+    assert.ok(
+      worstCase.length <= 104,
+      `default control socket + temp suffix must fit sun_path (got ${worstCase.length}: ${worstCase})`
+    )
+    // And it must NOT live under the deeply-nested macOS per-user temp dir.
+    assert.ok(!p.includes('/var/folders/'), 'default base must not be os.tmpdir() on macOS')
+  }
+)
 
 test.runIf(process.platform !== 'win32')(
   'deep HOME uses a private short directory and binds a real listener',

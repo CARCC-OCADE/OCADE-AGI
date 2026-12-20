@@ -43,11 +43,17 @@ $unsafe = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdenti
 [Console]::Write(($acl.AreAccessRulesProtected -and $unsafe.Count -eq 0 -and $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -in $allowed))
 `
 
-  const result = execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+  const result = execFileSync(
+    path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
     ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
-    { env: { ...process.env, PRIVATE_FILE_UNDER_TEST: file }, windowsHide: true, timeout: 10_000, encoding: 'utf8' })
+    { env: { ...process.env, PRIVATE_FILE_UNDER_TEST: file }, windowsHide: true, timeout: 10_000, encoding: 'utf8' }
+  )
 
-  assert.equal(result.trim(), 'True', 'credential file requires a protected native ACL with no other-account data access')
+  assert.equal(
+    result.trim(),
+    'True',
+    'credential file requires a protected native ACL with no other-account data access'
+  )
 }
 
 test('atomic credential writes preserve exact bytes under private native permissions', () => {
@@ -62,7 +68,12 @@ test('the shared gateway registry is private after native migration', () => {
   const root = scratch()
   const userData = path.join(root, 'userData')
   fs.mkdirSync(userData)
-  const store = createGatewayConnectionsStore({ root, userData, legacyRegistry: () => normalizeRegistry({ version: 2, connections: [] }), decrypt: () => '' })
+  const store = createGatewayConnectionsStore({
+    root,
+    userData,
+    legacyRegistry: () => normalizeRegistry({ version: 2, connections: [] }),
+    decrypt: () => ''
+  })
   store.read()
   assertPrivate(store.file)
 })

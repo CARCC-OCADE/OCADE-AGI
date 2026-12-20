@@ -75,7 +75,6 @@ test('truncation really frees the file, and an append-mode writer restarts at 0'
     const handle = fs.openSync(file, 'a+')
 
     try {
-
       assert.equal(
         reclaimActiveLogIfOversized(file, {
           size: f => fs.statSync(f).size,

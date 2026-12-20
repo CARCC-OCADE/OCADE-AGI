@@ -57,7 +57,8 @@ export const portalTheme: DesktopTheme = {
     userBubbleBorder: '#131325'
   },
   typography: {
-    fontSans: '"Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", emoji',
+    fontSans:
+      '"Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", emoji',
     fontUrl: '',
     lineHeight: '1.5',
     letterSpacing: '0'

@@ -4,7 +4,11 @@ import { cn } from '@/lib/utils'
 export function BrandMark({ className, ...props }: React.ComponentProps<'span'>) {
   return (
     <span
-      className={cn('inline-flex shrink-0 items-center justify-center font-semibold tracking-[0.18em] text-foreground', className, 'size-auto text-sm')}
+      className={cn(
+        'inline-flex shrink-0 items-center justify-center font-semibold tracking-[0.18em] text-foreground',
+        className,
+        'size-auto text-sm'
+      )}
       {...props}
     >
       OCADE

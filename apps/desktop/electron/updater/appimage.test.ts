@@ -144,19 +144,22 @@ describe('AppImage strategy', () => {
 })
 
 describe('appImageReplaceable', () => {
-  it.skipIf(process.platform === 'win32')('needs write access to the folder holding the AppImage, not to the file', () => {
-    const dir: string = fs.mkdtempSync(path.join(os.tmpdir(), 'appimage-dir-'))
+  it.skipIf(process.platform === 'win32')(
+    'needs write access to the folder holding the AppImage, not to the file',
+    () => {
+      const dir: string = fs.mkdtempSync(path.join(os.tmpdir(), 'appimage-dir-'))
 
-    try {
-      const image: string = path.join(dir, 'Ocade.AppImage')
-      fs.writeFileSync(image, '')
-      fs.chmodSync(image, 0o555)
-      expect(appImageReplaceable(image)).toBe(true)
-      fs.chmodSync(dir, 0o555)
-      expect(appImageReplaceable(image)).toBe(process.getuid?.() === 0)
-    } finally {
-      fs.chmodSync(dir, 0o755)
-      fs.rmSync(dir, { recursive: true, force: true })
+      try {
+        const image: string = path.join(dir, 'Ocade.AppImage')
+        fs.writeFileSync(image, '')
+        fs.chmodSync(image, 0o555)
+        expect(appImageReplaceable(image)).toBe(true)
+        fs.chmodSync(dir, 0o555)
+        expect(appImageReplaceable(image)).toBe(process.getuid?.() === 0)
+      } finally {
+        fs.chmodSync(dir, 0o755)
+        fs.rmSync(dir, { recursive: true, force: true })
+      }
     }
-  })
+  )
 })

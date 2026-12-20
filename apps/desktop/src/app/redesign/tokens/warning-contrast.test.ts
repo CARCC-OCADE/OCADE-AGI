@@ -70,16 +70,17 @@ describe('warning ink contrast', () => {
     expect(contrast(classicValues[0]!, surface)).toBeGreaterThanOrEqual(AA)
   })
 
-  it.each([
-    ['#0d0d0e'],
-    ['#161618'],
-    ['#0a0a0b']
-  ])('classic dark --ui-warning clears AA on the dark panel %s', surface => {
-    expect(contrast(classicValues[1]!, surface)).toBeGreaterThanOrEqual(AA)
-  })
+  it.each([['#0d0d0e'], ['#161618'], ['#0a0a0b']])(
+    'classic dark --ui-warning clears AA on the dark panel %s',
+    surface => {
+      expect(contrast(classicValues[1]!, surface)).toBeGreaterThanOrEqual(AA)
+    }
+  )
 
   it('the portal light status warning clears AA on the light page and white panels', () => {
-    const ink = portalWarning(/:root\[data-shell='portal'\]:not\(\.dark\)[\s\S]*?--portal-status-warning:\s*var\((--portal-raw-[\w-]+)\)/)
+    const ink = portalWarning(
+      /:root\[data-shell='portal'\]:not\(\.dark\)[\s\S]*?--portal-status-warning:\s*var\((--portal-raw-[\w-]+)\)/
+    )
 
     for (const surface of ['#ffffff', '#f2f2f2', '#f8faff']) {
       expect(contrast(ink, surface)).toBeGreaterThanOrEqual(AA)
@@ -87,7 +88,9 @@ describe('warning ink contrast', () => {
   })
 
   it('the portal dark status warning clears AA on the dark stage', () => {
-    const ink = portalWarning(/:root\[data-shell='portal'\][^{]*\{[\s\S]*?--portal-status-warning:\s*var\((--portal-raw-[\w-]+)\)/)
+    const ink = portalWarning(
+      /:root\[data-shell='portal'\][^{]*\{[\s\S]*?--portal-status-warning:\s*var\((--portal-raw-[\w-]+)\)/
+    )
 
     expect(contrast(ink, primitive('--portal-raw-black'))).toBeGreaterThanOrEqual(AA)
     expect(contrast(ink, '#0e0e23')).toBeGreaterThanOrEqual(AA)

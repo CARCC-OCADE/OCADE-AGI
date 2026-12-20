@@ -514,8 +514,7 @@ export const deRedesign: RedesignOverlay = {
     appliedLive: 'Ohne Neustart von OCADE angewendet.',
     connectingLive: 'OCADE verbindet sich mit den neuen Zugangsdaten.',
     restartNeeded: 'Gespeichert. Starten Sie OCADE neu, damit die neuen Einstellungen wirksam werden.',
-    restartFailedManual:
-      'OCADE-Neustart fehlgeschlagen – starten Sie OCADE manuell neu und prüfen Sie die OCADE-Logs.',
+    restartFailedManual: 'OCADE-Neustart fehlgeschlagen – starten Sie OCADE manuell neu und prüfen Sie die OCADE-Logs.',
     relayLink: {
       managedNote: (platform: string) =>
         `Team Gateway übernimmt auf dieser Instanz das Messaging, daher schaltet OCADE die direkte ${platform}-Verbindung bei jedem Start ab. Um sie parallel zum Relay zu betreiben, setze GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true in der Umgebung von OCADE (eine direkte Verbindung verhindert das Herunterskalieren auf null und kann Nachrichten doppelt zustellen).`
@@ -793,7 +792,8 @@ export const deRedesign: RedesignOverlay = {
     },
     approvalMode: {
       perProfile: 'Pro Agent',
-      perProfileDescription: 'Genehmigungsmodi werden pro Agent festgelegt. Öffne einen Agenten, um seinen Modus zu ändern.'
+      perProfileDescription:
+        'Genehmigungsmodi werden pro Agent festgelegt. Öffne einen Agenten, um seinen Modus zu ändern.'
     },
     statusbar: {
       gateway: 'Rechner',

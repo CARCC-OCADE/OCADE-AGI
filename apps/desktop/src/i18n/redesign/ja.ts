@@ -152,8 +152,7 @@ export const jaRedesign: RedesignOverlay = {
         unavailableDetail: reason => `OCADE が Web アプリを提供できませんでした: ${reason}`,
         restartBusy:
           '保存しました。チャットが実行中のため、OCADE は再起動しませんでした。終了したら「OCADE を再起動」を選んでください。',
-        restartFailed:
-          '保存しましたが、OCADE を再起動できませんでした。「OCADE を再起動」を選んで再試行してください。',
+        restartFailed: '保存しましたが、OCADE を再起動できませんでした。「OCADE を再起動」を選んで再試行してください。',
         restartFailedBecause: reason => `OCADE を再起動できませんでした: ${reason}`,
         startTimedOut: 'OCADE が 90 秒以内に Web アプリを提供しませんでした。',
         stopTimedOut: 'OCADE が 90 秒以内に Web アプリの提供を停止しませんでした。',
@@ -605,7 +604,8 @@ export const jaRedesign: RedesignOverlay = {
     },
     approvalMode: {
       perProfile: 'エージェントごと',
-      perProfileDescription: '承認モードはエージェントごとに設定されます。変更するには、対象のエージェントを開いてください。'
+      perProfileDescription:
+        '承認モードはエージェントごとに設定されます。変更するには、対象のエージェントを開いてください。'
     },
     statusbar: {
       gateway: 'マシン',

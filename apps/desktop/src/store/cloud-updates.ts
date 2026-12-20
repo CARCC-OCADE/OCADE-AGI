@@ -21,7 +21,10 @@ function connectedToOcadeCloud(connection: OcadeConnection | null): boolean {
 }
 
 /** Whether Ocade Cloud owns updates for `target` under `connection`. */
-export function cloudOwnsUpdates(target: UpdateTarget, connection: OcadeConnection | null = $connection.get()): boolean {
+export function cloudOwnsUpdates(
+  target: UpdateTarget,
+  connection: OcadeConnection | null = $connection.get()
+): boolean {
   return servedByOcadeCloud() || (target === 'backend' && connectedToOcadeCloud(connection))
 }
 

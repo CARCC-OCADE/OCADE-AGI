@@ -17,7 +17,6 @@ const PROVIDER_ORDER: Record<string, number> = {
   'claude-code': 6
 }
 
-
 export const providerTitle = (p: OAuthProvider) => PROVIDER_DISPLAY_NAMES[p.id] ?? p.name
 const orderOf = (p: OAuthProvider) => PROVIDER_ORDER[p.id] ?? 99
 

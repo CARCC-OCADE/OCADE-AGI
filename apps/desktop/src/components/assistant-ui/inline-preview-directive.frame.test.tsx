@@ -34,6 +34,7 @@ afterEach(() => {
 
 async function mountFrame(target?: string) {
   const directive = <InlinePreviewDirective attrs={{ file: '/work/card.html' }} streaming={false} />
+
   const { container } = render(
     target ? (
       <ComposerScopeProvider value={{ ...MAIN_COMPOSER_SCOPE, target }}>{directive}</ComposerScopeProvider>

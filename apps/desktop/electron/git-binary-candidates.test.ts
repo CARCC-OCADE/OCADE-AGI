@@ -58,10 +58,10 @@ describe('ugitGitBinaries (#61494)', () => {
 describe('managedGitBinaries', () => {
   test('finds the newest PM-managed Git under Ocade tools', () => {
     const managed = path.join(LAD, 'ocade', 'tools', 'git-2.53.0+3-win32-x64', 'cmd', 'git.exe')
-    const fs = fakeFs(
-      { [path.join(LAD, 'ocade', 'tools')]: ['git-2.52.0+2-win32-x64', 'git-2.53.0+3-win32-x64'] },
-      [managed]
-    )
+
+    const fs = fakeFs({ [path.join(LAD, 'ocade', 'tools')]: ['git-2.52.0+2-win32-x64', 'git-2.53.0+3-win32-x64'] }, [
+      managed
+    ])
 
     assert.deepEqual(managedGitBinaries(LAD, fs), [managed])
   })
@@ -100,10 +100,8 @@ describe('windowsGitCandidates (#61494)', () => {
   test('selects PM-managed Git before the ocade-bundled portable git', () => {
     const managed = path.join(LAD, 'ocade', 'tools', 'git-2.53.0+3-win32-x64', 'cmd', 'git.exe')
     const portable = path.join(env.localAppData, 'ocade', 'git', 'cmd', 'git.exe')
-    const fs = fakeFs(
-      { [path.join(LAD, 'ocade', 'tools')]: ['git-2.53.0+3-win32-x64'] },
-      [managed, portable]
-    )
+
+    const fs = fakeFs({ [path.join(LAD, 'ocade', 'tools')]: ['git-2.53.0+3-win32-x64'] }, [managed, portable])
 
     const candidates = windowsGitCandidates(env, fs)
 

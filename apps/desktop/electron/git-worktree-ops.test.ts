@@ -111,7 +111,10 @@ test('listBranches: lists locals and flags the checked-out branch', async () => 
     // The repo's own checkout is flagged; the unused branch is convertible.
     assert.equal(branches.find(b => b.name === current).checkedOut, true)
     assert.equal(branches.find(b => b.name === current).isDefault, true)
-    assert.equal(fs.realpathSync.native(branches.find(b => b.name === current).worktreePath), fs.realpathSync.native(dir))
+    assert.equal(
+      fs.realpathSync.native(branches.find(b => b.name === current).worktreePath),
+      fs.realpathSync.native(dir)
+    )
     assert.equal(branches.find(b => b.name === 'feature').checkedOut, false)
     assert.equal(branches.find(b => b.name === 'feature').isDefault, false)
     assert.equal(branches.find(b => b.name === 'feature').worktreePath, null)

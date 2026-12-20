@@ -323,7 +323,11 @@ function AgentChannelRow({ platform, pending, onEdit }: AgentChannelRowProps) {
   )
 }
 
-export function MessagingView({ embedded = false, setStatusbarItemGroup: _setStatusbarItemGroup, ...props }: MessagingViewProps) {
+export function MessagingView({
+  embedded = false,
+  setStatusbarItemGroup: _setStatusbarItemGroup,
+  ...props
+}: MessagingViewProps) {
   const { t } = useI18n()
   const frame = usePageFrameCopy()
   const m = t.messaging
@@ -534,8 +538,7 @@ export function MessagingView({ embedded = false, setStatusbarItemGroup: _setSta
   }, [changeEventsAvailable, refreshAll])
 
   const selectedCatalog = useMemo(
-    () =>
-      catalogRowsWithKept(available, keptCatalog).find(row => catalogRowId(row) === selectedId) ?? null,
+    () => catalogRowsWithKept(available, keptCatalog).find(row => catalogRowId(row) === selectedId) ?? null,
     [available, keptCatalog, selectedId]
   )
 
@@ -1523,8 +1526,7 @@ const PLATFORM_INTRO: Record<string, string> = {
   matrix: 'Sign in to your homeserver with the bot account, then copy the access token, user ID, and homeserver URL.',
   signal:
     'Run a signal-cli REST bridge somewhere reachable, then point Ocade at the URL and the registered phone number.',
-  whatsapp:
-    'Start the WhatsApp bridge that ships with Ocade, scan the QR code on first run, then enable the platform.',
+  whatsapp: 'Start the WhatsApp bridge that ships with Ocade, scan the QR code on first run, then enable the platform.',
   bluebubbles:
     'Run BlueBubbles Server on a Mac with iMessage, expose its API, then point Ocade at the URL with the server password.',
   homeassistant:

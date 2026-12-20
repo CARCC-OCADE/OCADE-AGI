@@ -450,8 +450,7 @@ export const enRedesign: RedesignOverlay = {
   },
   skills: {
     plugins: {
-      agentBlurb:
-        'Add tools, hooks, and providers to the selected agent. Changes take effect after you restart OCADE.',
+      agentBlurb: 'Add tools, hooks, and providers to the selected agent. Changes take effect after you restart OCADE.',
       halfDesktopHint: 'this app, same for every agent',
       halfAgentIn: (profile: string) => `Agent: ${profile}`,
       defaultProfile: 'Default agent',
@@ -781,8 +780,7 @@ export const enRedesign: RedesignOverlay = {
     }
   },
   install: {
-    setupChoiceDesc:
-      'Connect this app to a machine already running OCADE, or install OCADE locally on this computer.',
+    setupChoiceDesc: 'Connect this app to a machine already running OCADE, or install OCADE locally on this computer.',
     setupChoiceDescLocal: 'Install OCADE on this computer, or connect to a machine already running OCADE.',
     remoteSetupDesc: 'Enter your machine URL. OCADE Desktop will detect whether it needs a token or browser sign-in.',
     remoteUrlTitle: 'Machine URL',
