@@ -1265,3 +1265,8 @@ html {
     max-width: none;
   }
 }
+header nav a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
