@@ -10,6 +10,7 @@ const sendChat = async (page, text) => {
   await page.fill('#prompt', text)
   await page.keyboard.press('Enter')
   await expect(page.locator('#messages .msg.assistant .body table').last()).toBeVisible()
+  await expect(page.locator('#send')).not.toHaveClass(/stop/)
 }
 const wide = ({ viewport }) => viewport.width > 900
 // Search, Temporary chat, Enhance prompt and Voice conversation live in the composer's + menu.
@@ -700,6 +701,7 @@ test('slash commands: the list filters, Tab completes, /plan and /tone run, /com
   expect(backend.calls.chat[0].messages.at(-1).text).toContain('numbered plan')
   expect(backend.calls.chat[0].messages.at(-1).text).toContain('a trip to Goa')
   await expect(page.locator('#messages .msg.assistant .body table').last()).toBeVisible()
+  await expect(page.locator('#send')).not.toHaveClass(/stop/)
   await page.fill('#prompt', '/tone strict')
   await page.keyboard.press('Enter')
   await expect(page.locator('#notice')).toContainText('Tone: strict.')
