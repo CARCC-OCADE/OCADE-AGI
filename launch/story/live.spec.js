@@ -5,7 +5,7 @@ if (process.env.PRODUCTION) {
     const dir = 'production/' + info.project.name
     mkdirSync(dir, { recursive: true })
     await page.goto('/?ref=deck')
-    await expect(page).toHaveTitle('OCADE')
+    await expect(page).toHaveTitle('OCADE by CARCC – Research towards AGI')
     for (const path of ['/terms/', '/api/investor-interest', '/investor-leads', '/home', '/enter']) {
       const response = await page.request.get(path, { maxRedirects: 0 })
       expect([301, 302, 307, 308, 404], path).toContain(response.status())
@@ -62,6 +62,6 @@ if (process.env.PRODUCTION) {
     await expect(page.getByRole('heading', { name: 'Sign in to OCADE' })).toBeVisible()
     await page.goto('/')
     await expect(page.locator('h1')).toContainText('We are not creating an invention.')
-    await expect(page).toHaveTitle('OCADE')
+    await expect(page).toHaveTitle('OCADE by CARCC – Research towards AGI')
   })
 }

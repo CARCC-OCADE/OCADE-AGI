@@ -1,6 +1,7 @@
 import { ADDONS } from './app/madee-core.js'
 import sharp from 'sharp'
-import { html } from './story/page.mjs'
+import { html, sectionIds } from './story/page.mjs'
+import { legalPages } from './story/legal-pages.mjs'
 import { appHtml } from './app/page.mjs'
 import { build, transform } from 'esbuild'
 import { createHash } from 'node:crypto'
@@ -61,14 +62,39 @@ for (const name of ['page', 'motion', 'space', 'navigation']) {
   })
   add(name + '.js', 'text/javascript', result.outputFiles[0].contents)
 }
-const orb = readFileSync('story/orb.svg')
-add('favicon.svg', 'image/svg+xml', orb)
-add('favicon.png', 'image/png', await sharp(orb).resize(32, 32).png().toBuffer())
-add('apple-touch-icon.png', 'image/png', await sharp(orb).resize(180, 180).png().toBuffer())
-add('icon-192.png', 'image/png', await sharp(orb).resize(192, 192).png().toBuffer())
-add('icon-512.png', 'image/png', await sharp(orb).resize(512, 512).png().toBuffer())
+// Icons: the OCADE mark in white on the site's near-black, on a rounded square (full bleed for touch icons,
+// which the platform masks itself).
+const markSvg = readFileSync('brand/mark.svg', 'utf8')
+const [, vx, vy, vw, vh] = /viewBox="(\S+) (\S+) (\S+) (\S+)"/.exec(markSvg).map(Number)
+const markPath = /<path [^>]*d="([^"]+)"/.exec(markSvg)[1]
+const icon = (radius, pad) => {
+  const side = Math.max(vw, vh) * (1 + 2 * pad)
+  const ox = vx - (side - vw) / 2, oy = vy - (side - vh) / 2
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${ox} ${oy} ${side} ${side}"><rect x="${ox}" y="${oy}" width="${side}" height="${side}" rx="${side * radius}" fill="#070b0a"/><path fill="#ffffff" fill-rule="evenodd" d="${markPath}"/></svg>`)
+}
+const tabIcon = icon(0.22, 0.1), touchIcon = icon(0, 0.18)
+const png = (svg, size) => sharp(svg, { density: 300 }).resize(size, size).png().toBuffer()
+const favicon32 = await png(tabIcon, 32)
+add('favicon.svg', 'image/svg+xml', tabIcon)
+add('favicon.png', 'image/png', favicon32)
+// favicon.ico: one 32 px PNG image inside an ICO container.
+const ico = Buffer.alloc(22)
+ico.writeUInt16LE(1, 2); ico.writeUInt16LE(1, 4); ico.writeUInt8(32, 6); ico.writeUInt8(32, 7)
+ico.writeUInt16LE(1, 10); ico.writeUInt16LE(32, 12); ico.writeUInt32LE(favicon32.length, 14); ico.writeUInt32LE(22, 18)
+add('favicon.ico', 'image/x-icon', Buffer.concat([ico, favicon32]))
+add('apple-touch-icon.png', 'image/png', await png(touchIcon, 180))
+add('icon-192.png', 'image/png', await png(touchIcon, 192))
+add('icon-512.png', 'image/png', await png(touchIcon, 512))
+add('site.webmanifest', 'application/manifest+json', JSON.stringify({
+  name: 'OCADE', short_name: 'OCADE', start_url: '/app', scope: '/', display: 'standalone',
+  background_color: '#070b0a', theme_color: '#070b0a',
+  icons: [
+    { src: '/investor-assets/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+    { src: '/investor-assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+    { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }
+  ]
+}))
 add('release.txt', 'text/plain', release)
-add('page.css', 'text/css', readFileSync('story/page.css'))
 add('inter.woff2', 'font/woff2', Buffer.from(font, 'base64'))
 add(
   'mono.woff2',
@@ -88,12 +114,6 @@ for (const family of [
 ]) {
   add(family.split('/')[1] + '.txt', 'text/plain', readFileSync('node_modules/' + family + '/LICENSE'))
 }
-for (const name of ['world', 'studio']) add(name + '.webp', 'image/webp', readFileSync('story/' + name + '.webp'))
-add(
-  'preview.jpg',
-  'image/jpeg',
-  await sharp('story/world.webp').resize(1200, 630).jpeg({ quality: 90 }).toBuffer()
-)
 const grain = Buffer.alloc(128 * 128 * 4, 255)
 let seed = 17
 for (let i = 3; i < grain.length; i += 4) {
@@ -107,22 +127,61 @@ add(
     .png()
     .toBuffer()
 )
+// Artwork: AVIF and WebP, full size and a 960 px variant for phones and small windows.
+for (const name of ['world', 'studio']) {
+  add(name + '.webp', 'image/webp', readFileSync('story/' + name + '.webp'))
+  add(name + '-960.webp', 'image/webp', await sharp('story/' + name + '.webp').resize(960).webp({ quality: 72 }).toBuffer())
+  add(name + '.avif', 'image/avif', await sharp('story/' + name + '.webp').avif({ quality: 50, effort: 6 }).toBuffer())
+  add(name + '-960.avif', 'image/avif', await sharp('story/' + name + '.webp').resize(960).avif({ quality: 50, effort: 6 }).toBuffer())
+}
+// Social preview: the current hero artwork with the headline, so shared links match the page.
+const previewText = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
+<defs><linearGradient id="f" x1="0" x2="1"><stop offset="0" stop-color="#060807" stop-opacity=".96"/><stop offset=".55" stop-color="#060807" stop-opacity=".55"/><stop offset="1" stop-color="#060807" stop-opacity="0"/></linearGradient></defs>
+<rect width="1200" height="630" fill="url(#f)"/>
+<g transform="translate(64 64) scale(0.05)" fill="#fff"><path fill-rule="evenodd" transform="translate(${-vx} ${-vy})" d="${markPath}"/></g>
+<text x="128" y="100" font-family="sans-serif" font-size="26" letter-spacing="5" fill="#f4fffb">OCADE / CARCC</text>
+<text x="64" y="330" font-family="serif" font-size="64" fill="#fbfafe">We are not creating</text>
+<text x="64" y="408" font-family="serif" font-size="64" fill="#fbfafe">an invention.</text>
+<text x="64" y="500" font-family="serif" font-style="italic" font-size="64" fill="#aefde0">We are creating an inventor.</text>
+</svg>`)
+add(
+  'preview.jpg',
+  'image/jpeg',
+  await sharp('story/world.webp').resize(1200, 630, { fit: 'cover', position: 'right' }).composite([{ input: previewText }]).jpeg({ quality: 85 }).toBuffer()
+)
+const v = name => `/investor-assets/${name}?v=${assets['/investor-assets/' + name][2]}`
+// The stylesheet is inlined (one request fewer before first paint); its font and image links carry hashes.
+const pageCss = (await transform(readFileSync('story/page.css', 'utf8'), { loader: 'css', minify: true })).code
+  .replace(/url\(([\w.-]+)\)/g, (m, name) => (assets['/investor-assets/' + name] ? `url(${v(name)})` : m))
+  .replace(/url\(world\.webp\)/g, `url(${v('world.webp')})`)
+const heroCss = `.art{background-image:image-set(url(${v('world-960.avif')}) type("image/avif"),url(${v('world-960.webp')}) type("image/webp"))}` +
+  `@media (min-width:961px){.art{background-image:image-set(url(${v('world.avif')}) type("image/avif"),url(${v('world.webp')}) type("image/webp"))}}` +
+  `.room.near:not(.live){background-image:image-set(url(${v('studio-960.avif')}) type("image/avif"),url(${v('studio-960.webp')}) type("image/webp"))}` +
+  `@media (min-width:961px){.room.near:not(.live){background-image:image-set(url(${v('studio.avif')}) type("image/avif"),url(${v('studio.webp')}) type("image/webp"))}}`
+const heroPreload =
+  `<link rel="preload" as="image" type="image/avif" media="(max-width: 960px)" href="${v('world-960.avif')}" fetchpriority="high">` +
+  `<link rel="preload" as="image" type="image/avif" media="(min-width: 961px)" href="${v('world.avif')}" fetchpriority="high">`
+const landing = html.replace('HERO_PRELOAD', heroPreload).replace('CRITICAL_CSS', `<style>${pageCss}${heroCss}</style>`)
+for (const id of ['origin', 'roadmap', 'team', 'invest']) if (!sectionIds.includes(id)) throw new Error('missing section #' + id)
 mkdirSync('dist', { recursive: true })
 writeFileSync(
   'dist/worker.mjs',
   readFileSync('desktop-data.mjs', 'utf8').replaceAll('export const ', 'const ') +
     '\n' +
-    readFileSync('legal.mjs', 'utf8').replaceAll('export const ', 'const ') +
-    '\n' +
     'const securityText=' +
     JSON.stringify(readFileSync('security.txt', 'utf8')) +
     ';\n' +
+    readFileSync('site-api.mjs', 'utf8').replace(/^export /gm, '') +
+    '\n' +
     readFileSync('routes.mjs', 'utf8') +
     '\n' +
     'const story=' +
     // Asset links in the landing page carry their content hash, so the browser keeps them for a year.
-    JSON.stringify(html.replace(/\/investor-assets\/([\w.-]+)/g, (link, name) =>
+    JSON.stringify(landing.replace(/\/investor-assets\/([\w.-]+)/g, (link, name) =>
       assets[link] && !name.endsWith('.txt') ? `${link}?v=${assets[link][2]}` : link)) +
+    ', legalPages=' +
+    JSON.stringify(Object.fromEntries(Object.entries(legalPages).map(([path, page]) => [path, page.replace(/\/investor-assets\/([\w.-]+)/g, (link, name) =>
+      assets[link] && !name.endsWith('.txt') ? `${link}?v=${assets[link][2]}` : link)]))) +
     ', assets=' +
     JSON.stringify(assets) +
     ', css=' +

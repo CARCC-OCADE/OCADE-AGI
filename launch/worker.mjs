@@ -1,7 +1,7 @@
+const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+  ['/', '/terms', '/privacy', '/cookies', '/acceptable-use', '/disclaimer'].map(p => `<url><loc>https://ocade.in${p}</loc></url>`).join('') + '</urlset>'
 const login = '<button class="primary" data-login>Sign in with Google</button>'
 const pages = new Map([
-  ['/privacy', privacy],
-  ['/terms', terms],
   [
     '/contact',
     '<h1>Contact CARCC</h1><form data-form="contact"><label>Email<input type="email" name="email" required maxlength="254"></label><label>Message<textarea name="message" required maxlength="3000"></textarea></label><button class="primary">Send message</button></form>'
@@ -44,14 +44,27 @@ async function handle(request, env, ctx) {
       })
     }
     if (!['GET', 'HEAD'].includes(request.method)) return serve('Method not allowed', 'text/plain', 405)
-    if (path === '/') {
+    if (Object.hasOwn(legalPages, path)) {
       headers['Content-Security-Policy'] =
-        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
+        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
+      headers['Cache-Control'] = 'public, max-age=300'
+      ctx?.waitUntil?.(visit(request, env, url, SUPABASE))
+      return serve(legalPages[path], 'text/html')
+    }
+    if (path === '/robots.txt') return serve('User-agent: *\nAllow: /\nDisallow: /auth\nDisallow: /app\nSitemap: https://ocade.in/sitemap.xml\n', 'text/plain')
+    if (path === '/sitemap.xml') {
+      headers['Cache-Control'] = 'public, max-age=3600'
+      return serve(sitemap, 'application/xml')
+    }
+    if (path === '/site.webmanifest') return serve(assets['/investor-assets/site.webmanifest'] && atob(assets['/investor-assets/site.webmanifest'][1]), 'application/manifest+json')
+    if (path === '/') {
+      headers['Cache-Control'] = 'public, max-age=0, must-revalidate'
+      headers['Content-Security-Policy'] =
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
+      ctx?.waitUntil?.(visit(request, env, url, SUPABASE))
       return serve(story, 'text/html')
     }
-    const asset = ['/favicon.svg', '/favicon.png', '/apple-touch-icon.png', '/favicon.ico'].includes(path)
-      ? '/investor-assets' + (path === '/favicon.ico' ? '/favicon.png' : path)
-      : path
+    const asset = ['/favicon.svg', '/favicon.png', '/apple-touch-icon.png', '/favicon.ico'].includes(path) ? '/investor-assets' + path : path
     if (asset.startsWith('/investor-assets/')) {
       if (!Object.hasOwn(assets, asset)) return serve('Not found', 'text/plain', 404)
       const [type, data, hash] = assets[asset]
@@ -65,15 +78,14 @@ async function handle(request, env, ctx) {
     if (path === '/portal.js') return serve(client, 'text/javascript')
     if (!pages.has(path)) return serve('Not found', 'text/plain', 404)
     const key = env.SUPABASE_PUBLISHABLE_KEY
-    const legalPage = path === '/privacy' || path === '/terms'
-    if (!legalPage && !/^sb_publishable_[\w-]+$/.test(key ?? ''))
+    if (!/^sb_publishable_[\w-]+$/.test(key ?? ''))
       return serve('Site configuration required', 'text/plain', 503)
     return serve(
       `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${{ '/terms': 'Terms of Use · OCADE', '/privacy': 'Privacy Policy · OCADE' }[path] ?? 'OCADE'}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/portal.css">${legalPage ? '' : '<script type="module" src="/portal.js"></script>'}</head>
-<body data-key="${legalPage ? '' : key}"><header><a class="brand" href="/">OCADE</a><nav><a href="/app">Chat</a><a href="/docs/">Docs</a><a href="/contact">Contact</a>${legalPage ? '<a href="/auth">Sign in</a>' : '<button id="account" data-login>Sign in</button>'}</nav></header>
+<title>OCADE</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/portal.css"><script type="module" src="/portal.js"></script></head>
+<body data-key="${key}"><header><a class="brand" href="/">OCADE</a><nav><a href="/app">Chat</a><a href="/docs/">Docs</a><a href="/contact">Contact</a><button id="account" data-login>Sign in</button></nav></header>
 <main><aside id="announcement"></aside><div id="notice" role="status"></div>${pages.get(path) ?? '<h1>Page not found</h1><a href="/">Return home</a>'}</main>
-<footer><span>CARCC</span><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a></footer>
+<footer><span>© CARCC Private Limited</span><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/cookies">Cookies</a><a href="/acceptable-use">Acceptable use</a><a href="/disclaimer">Disclaimer</a></footer>
 </body></html>`,
       'text/html',
       pages.has(path) ? 200 : 404

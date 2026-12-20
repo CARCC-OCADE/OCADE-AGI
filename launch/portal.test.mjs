@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import worker from './dist/worker.mjs'
 const env = { SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture' }
 const get = (path, config = env) => worker.fetch(new Request('https://ocade.in' + path), config)
-for (const path of ['/', '/admin', '/privacy', '/terms', '/contact', '/auth/callback']) {
+for (const path of ['/', '/admin', '/privacy', '/terms', '/cookies', '/acceptable-use', '/disclaimer', '/contact', '/auth/callback']) {
   test(path, async () => {
     const r = await get(path)
     assert.equal(r.status, 200)
@@ -11,12 +11,24 @@ for (const path of ['/', '/admin', '/privacy', '/terms', '/contact', '/auth/call
     const page = await r.text()
     if (path === '/') {
       assert.match(page, /Research objectives, not achievements. No system has reached any of them/)
-      assert.doesNotMatch(page, /<form|<input|portal\.js|data-invest|data-login/)
+      assert.doesNotMatch(page, /portal\.js|data-invest|data-login/)
+      assert.equal(page.match(/<form/g).length, 1)
+      assert.match(page, /<form class="waitlist" id="waitlist"/)
+      assert.doesNotMatch(page, /See it working|gmail\.com"|caeracadane/)
+      assert.doesNotMatch(page, /₹|crore|lakh|million|\$\s?\d/i)
+      for (const id of ['roadmap', 'team', 'invest', 'milestones']) assert.match(page, new RegExp('<section id="' + id + '"'))
+      assert.match(page, /<a href="#team">Team<\/a>/)
     }
     assert.doesNotMatch(page, /data-invest|data-form="invest"/i)
-    if (path === '/terms' || path === '/privacy') {
-      assert.match(page, path === '/terms' ? /<h1>Terms of Use<\/h1>/ : /<h1>Privacy Policy<\/h1>/)
+    if (['/terms', '/privacy', '/cookies', '/acceptable-use', '/disclaimer'].includes(path)) {
+      const title = { '/terms': 'Terms of Use', '/privacy': 'Privacy Policy', '/cookies': 'Cookie Policy', '/acceptable-use': 'Acceptable Use Policy', '/disclaimer': 'Disclaimer' }[path]
+      assert.match(page, new RegExp('<h1>' + title + '</h1>'))
+      assert.match(page, /CARCC Private Limited, Bengaluru, Karnataka, India/)
+      assert.match(page, /Last updated /)
+      assert.doesNotMatch(page, /NOTE FOR THE OWNER|lawyer in India review/)
       assert.match(page, /<nav class="toc"/)
+      assert.match(page, path === '/privacy' || path === '/cookies' ? /mailto:privacy@ocade\.in/ : /mailto:legal@ocade\.in/)
+      assert.doesNotMatch(page, /caeracadane|gmail\.com/)
       assert.doesNotMatch(page, /portal\.js/)
     }
   })
@@ -70,7 +82,8 @@ test('the web app serves its page and fails closed without a key', async () => {
 test('landing page assets are linked by content hash and cached for a year', async () => {
   const page = await (await get('/')).text()
   const links = [...page.matchAll(/\/investor-assets\/[\w.-]+\?v=[a-f0-9]{12}/g)].map(m => m[0])
-  assert.ok(links.some(l => l.includes('page.css')) && links.some(l => l.includes('page.js')))
+  assert.ok(links.some(l => l.includes('page.js')) && links.some(l => l.includes('world.avif')) && /<style>/.test(page))
+  assert.doesNotMatch(page, /url\((?!\/investor-assets\/|"?data:|#)/)
   for (const link of new Set(links)) assert.match((await get(link)).headers.get('cache-control'), /immutable/)
   assert.match((await get(links[0].split('?')[0])).headers.get('cache-control'), /must-revalidate/)
 })
@@ -186,4 +199,52 @@ test('offline model ranges must be one aligned chunk', async () => {
 })
 test('every answer is nosniff', async () => {
   for (const path of ['/', '/robots.txt', '/manifest.webmanifest', '/missing']) assert.equal((await get(path)).headers.get('X-Content-Type-Options'), 'nosniff')
+})
+
+// The waitlist endpoint: Supabase is faked, so these check the Worker's own rules.
+const post = (body, headers = {}) =>
+  worker.fetch(new Request('https://ocade.in/api/waitlist', { method: 'POST', headers: { origin: 'https://ocade.in', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), env)
+test('waitlist: validates, screens bots and calls the Supabase function', async t => {
+  const calls = []
+  let reply = 'ok'
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push([String(url), JSON.parse(init.body)])
+    return new Response(JSON.stringify(String(url).endsWith('ocade_waitlist_count') ? 777 : reply), { headers: { 'content-type': 'application/json' } })
+  })
+  assert.equal((await post({ email: 'a@b.co', elapsed: 3000 }, { origin: 'https://evil.example' })).status, 403)
+  assert.equal((await post({ email: 'not-an-email', elapsed: 3000 })).status, 400)
+  // A filled hidden field or an instant submit looks like success but stores nothing.
+  assert.equal((await post({ email: 'bot@spam.co', website: 'x', elapsed: 3000 })).status, 200)
+  assert.equal((await post({ email: 'bot@spam.co', elapsed: 200 })).status, 200)
+  assert.equal(calls.length, 0)
+  assert.equal((await post({ email: 'Investor@Example.com ', elapsed: 3000, source: 'linkedin.com' })).status, 200)
+  assert.equal(calls.length, 1)
+  assert.match(calls[0][0], /\/rest\/v1\/rpc\/ocade_join_waitlist$/)
+  assert.equal(calls[0][1].p_email, 'Investor@Example.com')
+  assert.match(calls[0][1].p_network, /^[0-9a-f]{64}$/)
+  reply = 'limited'
+  assert.equal((await post({ email: 'c@d.co', elapsed: 3000 })).status, 429)
+  const count = await worker.fetch(new Request('https://ocade.in/api/waitlist'), env)
+  assert.deepEqual(await count.json(), { count: 777 })
+})
+test('waitlist count stays hidden at 500 or fewer, and without configuration', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('500', { headers: { 'content-type': 'application/json' } }))
+  assert.deepEqual(await (await worker.fetch(new Request('https://ocade.in/api/waitlist'), env)).json(), { count: null })
+  assert.deepEqual(await (await worker.fetch(new Request('https://ocade.in/api/waitlist'), {})).json(), { count: null })
+})
+test('visits are counted without cookies, IP addresses or bots', async t => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => (calls.push([String(url), JSON.parse(init.body)]), new Response('null')))
+  const waits = []
+  const ctx = { waitUntil: p => waits.push(p) }
+  const r = await worker.fetch(new Request('https://ocade.in/?utm_source=deck&utm_campaign=seed', { headers: { referer: 'https://www.linkedin.com/feed/x', 'cf-connecting-ip': '203.0.113.9' } }), env, ctx)
+  assert.equal(r.headers.get('set-cookie'), null)
+  await Promise.all(waits)
+  assert.equal(calls.length, 1)
+  assert.match(calls[0][0], /ocade_record_visit$/)
+  assert.deepEqual(calls[0][1], { p_path: '/', p_referrer: 'linkedin.com', p_source: 'deck', p_medium: null, p_campaign: 'seed', p_country: null })
+  assert.doesNotMatch(JSON.stringify(calls[0][1]), /203\.0\.113/)
+  await worker.fetch(new Request('https://ocade.in/', { headers: { 'user-agent': 'Googlebot/2.1' } }), env, ctx)
+  await Promise.all(waits)
+  assert.equal(calls.length, 1)
 })
