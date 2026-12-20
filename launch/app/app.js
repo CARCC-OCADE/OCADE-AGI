@@ -472,7 +472,13 @@ async function shareConversation(c) {
 
 // ---------- conversation view ----------
 const SUGGEST = {
-  online: ['Explain a concept simply', 'Draft a polite follow-up email', 'Summarise a long text I paste', 'Plan a week of meals on a budget'],
+  // [label, what goes in the box] or [label, '#/route']: each starter shows what OCADE is for.
+  online: [
+    ['Help me fix a bug in my code', 'Help me find and fix a bug. Here is the code and the error message:\n\n'],
+    ['Summarise research on a topic', 'Summarise the current research on this topic, with the key findings and open questions: '],
+    ['Plan a project with milestones', 'Plan this project for me as milestones with tasks, risks and a first step: '],
+    ['Computer control (preview)', '#/control']
+  ],
   offline: ['Describe an image I attach', 'Rewrite this paragraph more clearly', 'Brainstorm names for a project', 'Explain an error message'],
   control: ['Create a budget spreadsheet for my shop and open it', 'Write tomorrow\'s meeting notes in a document', 'Open Settings and turn on dark mode', 'Take a screenshot of my screen']
 }
@@ -482,7 +488,7 @@ function openConversation(conv) {
   state.conv = conv
   $('#view-title').textContent = conv ? conv.title : MODES[mode]
   for (const b of $$('#mode-switch [data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === mode))
-  $('#mode-switch').hidden = mode === 'control' || Boolean(conv?.messages.length)
+  showModel()
   $('#device').hidden = $('#perm').hidden = mode !== 'control'
   $('#prompt').dataset.mentions = mode === 'control' ? 'on' : 'off'
   if (mode !== 'control') mentions.reset()
@@ -511,7 +517,13 @@ function renderEmpty() {
   $('#empty').replaceChildren(...(show ? [el('h2', { textContent: temporary ? 'Temporary chat' : GREETING[mode] }),
     temporary ? el('p', { className: 'muted temp-note', textContent: 'This chat is not saved to your history and does not use or update memory. It is gone when you leave it.' }) : '',
     mode === 'control' && !state.devices.length ? el('p', { className: 'muted' }, 'Pair a computer or phone first. ', el('a', { href: '#/devices', textContent: 'Connect a device' })) : '',
-    el('div', { className: 'suggest' }, ...SUGGEST[mode].map(text => el('button', { type: 'button', textContent: text, onclick: () => { $('#prompt').value = text; autosize(); $('#prompt').focus() } })))] : []))
+    el('div', { className: 'suggest' }, ...SUGGEST[mode].map(item => {
+      const [label, value] = Array.isArray(item) ? item : [item, item]
+      return el('button', { type: 'button', textContent: label, onclick: () => {
+        if (value.startsWith('#/')) return go(value)
+        $('#prompt').value = value; autosize(); $('#prompt').focus()
+      } })
+    }))] : []))
 }
 
 const LONG = 2400
@@ -729,7 +741,7 @@ function contextUsed(conv) {
 function renderContext() {
   const pct = contextUsed(state.conv)
   const node = $('#context')
-  node.hidden = !state.conv || state.mode === 'control'
+  node.hidden = !state.conv || state.mode === 'control' || pct < 1
   node.textContent = pct < 1 ? '' : pct + '%'
   node.title = `Context used: about ${pct}% of the model's window. Type /compact to summarise.`
   node.style.setProperty('--p', pct)
@@ -1160,11 +1172,22 @@ $('[data-action=copy-pair]').onclick = e => copy($('#pair-code').textContent, e.
 // ---------- model picker (online chat): the choices come from the owner dashboard, live ----------
 const choices = () => (state.site.models.choices?.length ? state.site.models.choices : [{ id: 'ocade', label: 'OCADE' }])
 const modelName = id => choices().find(m => m.id === id)?.label || choices()[0].label
+// The one picker for where answers come from: an online model, or the offline model on this device.
 function showModel() {
-  $('#model-name').textContent = modelName(prefs().model)
+  $('#model-name').textContent = state.mode === 'offline' ? 'Offline' : modelName(prefs().model)
 }
-$('#model').onclick = e => openMenu(e.currentTarget, choices().map(m =>
-  ({ text: m.label, icon: (prefs().model || choices()[0].id) === m.id ? 'check' : 'spark', run: () => { setPref('model', m.id); showModel(); $('#prompt').focus() } })))
+function pickOffline() {
+  go('#/offline')
+  // The setup offer appears only when someone chooses offline chat and the model is not on this device yet.
+  if (!state.offlineReady && !document.querySelector('dialog[open]')) $('#setup-dialog').showModal()
+}
+$('#model').onclick = e => openMenu(e.currentTarget, [
+  { label: 'Online' },
+  ...choices().map(m => ({ text: m.label, icon: state.mode === 'online' && (prefs().model || choices()[0].id) === m.id ? 'check' : 'spark',
+    run: () => { setPref('model', m.id); if (state.mode !== 'online') go('#/online'); showModel(); $('#prompt').focus() } })),
+  flagOn('offline_chat') && '-',
+  flagOn('offline_chat') && { text: 'Offline', sub: state.offlineReady ? 'Runs on this device' : 'Download once, then chat without internet', icon: state.mode === 'offline' ? 'check' : 'offline', run: pickOffline }
+])
 showModel()
 
 // How freely OCADE acts on the device, as in other agents' permission modes. Saved per browser.
@@ -1221,7 +1244,7 @@ function updateComposer() {
   $('#mic').hidden = !Recognition || mode === 'offline'
   $('#talk').hidden = !Recognition || !('speechSynthesis' in globalThis) || mode === 'offline' || !flagOn('voice')
   $('#mic').hidden ||= !flagOn('voice')
-  $('#model').hidden = mode !== 'online'
+  $('#model').hidden = mode === 'control'
   $('#team').hidden = mode !== 'control' || !flagOn('swarm')
   const web = $('#web')
   web.hidden = mode !== 'online' || !flagOn('web_search')
@@ -1229,7 +1252,18 @@ function updateComposer() {
   const temp = $('#temporary')
   temp.hidden = mode === 'control'
   temp.setAttribute('aria-pressed', String(Boolean(state.temporary || state.conv?.temporary)))
+  $('#tools').hidden = $$('#tools-pop > button').every(b => b.hidden)
 }
+// The + menu holds the less frequent tools so the message box keeps four controls: attach, model, mic, send.
+const toolsPop = $('#tools-pop')
+toolsPop.addEventListener('beforetoggle', e => {
+  if (e.newState !== 'open') return
+  const box = $('#tools').getBoundingClientRect()
+  toolsPop.style.left = Math.max(8, Math.min(box.left, innerWidth - 248)) + 'px'
+  toolsPop.style.bottom = innerHeight - box.top + 8 + 'px'
+})
+toolsPop.addEventListener('toggle', e => $('#tools').setAttribute('aria-expanded', String(e.newState === 'open')))
+toolsPop.addEventListener('click', e => e.target.closest('button') && toolsPop.hidePopover())
 // Temporary chat (as Claude's incognito, ChatGPT's temporary and Grok's private chats): the next chat is not
 // saved and leaves memory alone. Turning it on or off starts a fresh chat in the same mode.
 // Web search (as ChatGPT search, Claude's web search and Grok's DeepSearch): answers cite their sources.
@@ -1828,8 +1862,12 @@ const next = RETURN_TO[new URLSearchParams(location.search).get('next')]
 function useAccount(a) {
   state.account = a
   state.store = accountStore(a.id)
-  $('#who').textContent = state.store.settings().name || a.email
-  $('#avatar').textContent = (state.store.settings().name || a.email || '?').trim()[0].toUpperCase()
+  // The sidebar shows a name, never the raw email: the saved name, the sign-in name, or the address's local part.
+  const local = (a.email || '').split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+  const name = state.store.settings().name || a.name || local || 'You'
+  $('#who').textContent = name
+  $('#profile').title = a.email || ''
+  $('#avatar').textContent = name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()
 }
 ctx.useAccount = a => {
   useAccount(a)
@@ -1860,7 +1898,8 @@ async function enter(s) {
   if (state.session?.user.id === s.user.id) return void (state.session = s) // a refreshed token, same account
   state.session = s
   remember(s.user)
-  useAccount({ id: s.user.id, email: s.user.email || 'Signed in' })
+  const meta = s.user.user_metadata || {}
+  useAccount({ id: s.user.id, email: s.user.email || '', name: meta.full_name || meta.name || '' })
   openShell()
   refreshOffline()
   await loadSite()
@@ -1880,13 +1919,6 @@ async function enter(s) {
   }
   clearTimeout(timer)
   poll()
-  // Offer offline chat once per sign-in; declining is fine, it stays available in Offline chat and Settings.
-  if (navigator.onLine && flagOn('offline_chat') && !sessionStorage.getItem('ocade.setupAsked') && !(await offline.isReady()) && !(await offline.unsupportedReason())
-    && !document.querySelector('dialog[open]') && location.hash.startsWith('#/online')) {
-    // Asked only on a calm chat screen: never stacked over another dialog or a page the person opened.
-    sessionStorage.setItem('ocade.setupAsked', '1')
-    $('#setup-dialog').showModal()
-  }
 }
 $('#setup-dialog').onclose = () => $('#setup-dialog').returnValue === 'setup' && setupOffline()
 

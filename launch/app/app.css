@@ -1369,3 +1369,35 @@ button.mstat:hover { background: #ffffff22; }
 .cc-clip[aria-selected=true] { outline: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 55%, var(--raised)); color: var(--on-accent); }
 .cc-ai { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .cc textarea { width: 100%; }
+
+/* ---------- OCADE mark, Explore group, + tools menu ---------- */
+svg.mark { width: 26px; height: 26px; border-radius: 0; background: none; color: var(--ink); display: block; flex: none; }
+.boot svg.mark { width: 44px; height: 44px; background: none; }
+.terms-mark { background: none; color: var(--ink); }
+.terms-mark svg.mark { width: 40px; height: 40px; }
+.logo svg.mark { margin-right: 2px; }
+.side-nav > .explore { display: block; padding: 0; min-height: 0; background: none; }
+.side-nav > .explore:hover { background: none; }
+.explore > summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: var(--hand, pointer); border-radius: var(--r); min-height: 36px; padding: 0 10px; color: var(--ink-2); font: 500 .9rem var(--font); }
+.explore > summary::-webkit-details-marker { display: none; }
+.explore > summary::after { content: ''; margin-left: auto; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--t); }
+.explore[open] > summary::after { transform: rotate(45deg); }
+.explore > summary:hover { background: var(--hover); }
+.explore > a { appearance: none; color: var(--ink-2); font: 500 .9rem var(--font); display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px 0 22px; border-radius: var(--r); text-decoration: none !important; transition: background var(--t); }
+.explore > a:hover { background: var(--hover); }
+.explore > a[aria-current=page] { background: var(--active); color: var(--ink); }
+.explore .icon { color: var(--muted); }
+@media (pointer: coarse) { .explore > a, .explore > summary { min-height: 44px; } }
+.tools-pop { position: fixed; inset: auto auto auto auto; margin: 0; min-width: 220px; padding: 6px; border: 1px solid var(--line-2); border-radius: var(--r-lg, 14px); background: var(--surface); color: var(--ink); box-shadow: 0 12px 32px #0000002e; }
+.tools-pop > button { appearance: none; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--r); background: transparent; color: var(--ink-2); font: 500 .9rem var(--font); text-align: left; cursor: var(--hand, pointer); }
+.tools-pop > button:hover, .tools-pop > button:focus-visible { background: var(--hover); color: var(--ink); }
+.tools-pop > button[aria-pressed=true] { color: var(--ink); background: var(--active); }
+.tools-pop > button[aria-pressed=true]::after { content: '✓'; margin-left: auto; color: var(--ink); }
+.tools-pop .icon { color: var(--muted); }
+/* One reading column for questions and answers. */
+:root { --measure: 760px; }
+.composer-bar { gap: 4px; }
+.topbar .view-title { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.topbar .top-actions, .topbar .icon-btn { flex: none; }
+.topbar .top-actions { gap: 4px; }
+.composer-bar #mic:not([hidden]), .composer-bar #mic[hidden] + .send { margin-left: auto; }

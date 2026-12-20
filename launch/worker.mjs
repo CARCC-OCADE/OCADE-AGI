@@ -46,7 +46,7 @@ async function handle(request, env, ctx) {
     if (!['GET', 'HEAD'].includes(request.method)) return serve('Method not allowed', 'text/plain', 405)
     if (Object.hasOwn(legalPages, path)) {
       headers['Content-Security-Policy'] =
-        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
+        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
       headers['Cache-Control'] = 'public, max-age=300'
       return serve(legalPages[path], 'text/html')
     }
