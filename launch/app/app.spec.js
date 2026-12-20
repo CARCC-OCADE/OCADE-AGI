@@ -975,3 +975,26 @@ test('chat layout: one column, a calm composer, name in the sidebar and offline 
   await expect(page).toHaveURL(/#\/offline/)
   await expect(page.locator('#setup-dialog')).toBeVisible()
 })
+
+test('a failed answer explains the problem and Retry asks again; long answers stream in and Stop keeps the shown part', async ({ page }) => {
+  const backend = await mockBackend(page, { answer: Array.from({ length: 400 }, (_, i) => 'word' + i).join(' ') })
+  let fail = true
+  await page.route('**/functions/v1/ocade-app/chat', route => {
+    if (!fail) return route.fallback()
+    fail = false
+    return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"boom"}' })
+  })
+  await open(page, '#/online')
+  await page.fill('#prompt', 'Hello')
+  await page.keyboard.press('Enter')
+  const error = page.locator('#messages .error-row')
+  await expect(error).toContainText('could not answer')
+  await error.getByRole('button', { name: 'Retry' }).click()
+  // The reply arrives word by word; Stop halts it and keeps what is on screen.
+  await expect(page.locator('#messages .msg.assistant .body')).toContainText('word0')
+  await expect(page.locator('#send')).toHaveClass(/stop/)
+  await page.locator('#send').click()
+  await expect(page.locator('#messages .msg.assistant')).toContainText('Stopped.')
+  await expect(page.locator('#messages .msg.assistant')).not.toContainText('word399')
+  expect(backend.calls.chat.length).toBe(1)
+})

@@ -550,7 +550,8 @@ function messageNode(conv, m, index) {
   else if (m.role === 'assistant' && !m.text && busy) body.append(liveLine(m.activity || (conv.mode === 'offline' ? 'Thinking on this device' : 'Thinking')))
   else if (m.role === 'assistant') body.append(markdown(m.text || '', (code, button) => copy(code, button), openCanvas))
   else body.textContent = m.text
-  if (m.state === 'error') body.append(el('p', { textContent: m.error || 'OCADE could not answer.' }))
+  if (m.state === 'error') body.append(el('div', { className: 'error-row', role: 'alert' }, el('p', { textContent: m.error || 'OCADE could not answer.' }),
+    el('button', { type: 'button', className: 'btn small', textContent: 'Retry', disabled: needsNet(conv.mode) && !navigator.onLine, onclick: () => regenerate(conv, m) })))
   if (m.state === 'stopped') body.append(el('p', { className: 'muted', textContent: 'Stopped.' }))
   if (m.sources?.length) body.append(el('ol', { className: 'sources', ariaLabel: 'Sources' }, ...m.sources.map(s =>
     el('li', {}, el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', textContent: s.title || new URL(s.url).hostname })))))
@@ -833,8 +834,8 @@ async function reply(conv, cont) {
       const { text, activity, sources } = await api('chat', { messages: turns.slice(-30), model: prefs().model, search, memory: !conv.temporary && state.store.memory().enabled && state.store.memory().account !== false }, controller.signal)
       if (activity?.length) m.activity = activity.join(' · ')
       if (sources?.length) m.sources = sources
-      m.text = cont ? before + text : text || '(No answer)'
       refreshUsage()
+      await reveal(conv, m, cont ? before : '', text || '(No answer)', controller.signal)
     } else {
       const lastUser = [...history].reverse().find(x => x.role === 'user')
       const img = lastUser?.files?.find(f => f.type.startsWith('image/'))
@@ -876,6 +877,23 @@ async function reply(conv, cont) {
 }
 function stop() {
   state.busy.get(state.conv?.id)?.controller.abort()
+}
+/** Writes an online answer in word by word, as a streamed reply would arrive; Stop keeps what is shown. */
+async function reveal(conv, m, before, text, signal) {
+  const words = text.split(/(?<=\s)/)
+  if (words.length < 12 || matchMedia('(prefers-reduced-motion: reduce)').matches) return void (m.text = before + text)
+  const step = Math.max(1, Math.ceil(words.length / 45))
+  for (let i = step; i < words.length + step; i += step) {
+    if (signal.aborted) {
+      m.state = 'stopped'
+      return
+    }
+    m.text = before + words.slice(0, i).join('')
+    rerender(conv, m)
+    scrollToEnd()
+    await new Promise(r => setTimeout(r, 28))
+  }
+  m.text = before + text
 }
 
 // ---------- OCADE Control ----------

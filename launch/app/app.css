@@ -1401,3 +1401,5 @@ svg.mark { width: 26px; height: 26px; border-radius: 0; background: none; color:
 .topbar .top-actions, .topbar .icon-btn { flex: none; }
 .topbar .top-actions { gap: 4px; }
 .composer-bar #mic:not([hidden]), .composer-bar #mic[hidden] + .send { margin-left: auto; }
+.error-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--sunken); }
+.error-row p { margin: 0; flex: 1; min-width: 12ch; }

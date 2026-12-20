@@ -29,7 +29,7 @@ The web quota defaults to 50 attempts per UTC day, five per minute, in addition 
 
 ## Investor story
 
-The root document has no authentication dependency. It loads its own styles, scripts and original artwork from /investor-assets/. The Worker embeds the artwork, the social JPEG and the Latin subsets of Inter, JetBrains Mono, Instrument Serif and Caveat with their licences (all SIL Open Font License). The investment link opens an email draft. It does not submit data to the portal.
+The root document has no authentication dependency. Its stylesheet is inlined; scripts and original artwork load from /investor-assets/ with content-hashed URLs cached for a year. The Worker embeds the artwork (AVIF and WebP, full size and 960 px), the social JPEG, the icons generated from brand/mark.svg and the Latin subsets of Inter, JetBrains Mono, Instrument Serif and Caveat with their licences (all SIL Open Font License). Investor links open Gmail compose in a new tab, with a mailto alternative; neither submits data to the portal. The contact address, company details and LinkedIn links live in config.mjs: change them there and rebuild. The legal pages (/terms, /privacy, /cookies, /acceptable-use, /disclaimer) are in story/legal-pages.mjs and need a lawyer's review before launch.
 
 The portal job in CI runs the built Worker on loopback. The investor-story-evidence artifact contains viewport captures and the mobile Lighthouse report. The desktop and touch viewport checks are browser simulations. Check frame pacing separately on physical devices before claiming 60 fps. Short viewports allow long chapters to scroll naturally so content remains reachable.
 
