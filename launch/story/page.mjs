@@ -83,10 +83,9 @@ const scenes = [
       <div class="glyphs" aria-hidden="true">${['∑', '{ }', 'λ', 'π', '0x', '∫', '∞', '≔', '∂', '&lt;/&gt;', 'φ', 'Δ'].map(x => `<i>${x}</i>`).join('')}</div>
     </div>
     <div class="intro">
-      <p class="label">Research towards AGI <span>·</span> Pre-product research stage</p>
+      <p class="label">Research towards AGI <span>·</span> Pre-product</p>
       <h1>We are not creating an invention. <em>We are creating an inventor.</em></h1>
       <p class="sub">OCADE by CARCC. Built in India. Built for humanity. Built for the world.</p>
-      <div class="actions hero-actions"><a class="pill bright" href="/app">Try OCADE Preview ${arrow}</a><a class="pill" href="${gmail}" ${ext}>Invest</a></div>
       <form class="waitlist" id="waitlist" novalidate>
         <label for="waitlist-email">Join the waitlist for research updates and early access.</label>
         <div class="row"><input id="waitlist-email" type="email" name="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
@@ -94,6 +93,7 @@ const scenes = [
         <button class="pill bright" type="submit">Join the waitlist</button></div>
         <p class="status" role="status" aria-live="polite"></p><p class="count" hidden></p>
       </form>
+      <p class="hero-link"><a href="/app">Try OCADE Preview ${arrow}</a></p>
     </div>
 `
   ],
@@ -164,7 +164,7 @@ const scenes = [
     'Investor enquiries',
     `<div class="glass letter"><h2>Invest in OCADE</h2>
     <p>We're raising our pre-seed round to build the OCADE research team and first release. Contact us for the investor deck and terms.</p>
-    <div class="actions"><a class="pill bright" id="email" href="${gmail}" ${ext}>Email us ${arrow}</a><a class="pill" href="${amp(DECK_COMPOSE)}" ${ext}>Request investor deck ${arrow}</a></div>
+    <div class="actions"><a class="pill bright" id="email" href="${gmail}" ${ext}>Email us ${arrow}</a><a class="text-link" href="${amp(DECK_COMPOSE)}" ${ext}>Request investor deck ${arrow}</a></div>
     <p class="alt"><a href="${mail}">Use another email app</a><span aria-hidden="true">·</span><span id="address">${INVEST_EMAIL}</span><button class="link" id="copy" type="button">Copy email</button></p>
     <output role="status" aria-live="polite"></output></div>`
   ],
