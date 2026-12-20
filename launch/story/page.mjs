@@ -163,7 +163,7 @@ const scenes = [
     `<h2>Build OCADE with us.</h2>
     <p>Two founding roles, in Bengaluru.</p>
     <ul class="roles">${roles.map(([role, line]) => `<li class="glass"><h3>${role}</h3><p>${line}</p><a class="pill" href="${amp(careersCompose(role))}" ${ext}>Apply ${arrow}</a></li>`).join('')}</ul>
-    <p class="alt">Or write to <a href="mailto:${CAREERS_EMAIL}">${CAREERS_EMAIL}</a>.</p>`
+    <p class="alt">Or write to <a href="mailto:${CAREERS_EMAIL}">${CAREERS_EMAIL}</a></p>`
   ],
   [
     'studio',
