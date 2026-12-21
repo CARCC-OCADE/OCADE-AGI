@@ -18,7 +18,7 @@ from fastapi import APIRouter, HTTPException, Request
 from ocade_cli.auth_constants import _codex_err
 from ocade_cli.web_deps import LateState, late
 from ocade_cli.web_server_oauth import (  # session registry re-exported: tests and callers use these names
-    _external_process_cli_command, _gc_oauth_sessions, _new_oauth_session, _oauth_profile_name,
+    _drop_oauth_session, _external_process_cli_command, _gc_oauth_sessions, _new_oauth_session, _oauth_profile_name,
     _oauth_sessions, _oauth_sessions_lock, _scoped_card, _start_poller, _track_oauth_setup, _truncate_token,
     is_ocade_minted_anthropic_oauth, login_inherited_from_root, own_credential_pool,
 )
