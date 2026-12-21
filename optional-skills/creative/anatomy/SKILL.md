@@ -2,7 +2,7 @@
 name: anatomy
 description: Explain an idea as an interactive isometric machine figure.
 version: 1.0.0
-author: Ryan (wheresryan22), ported to OCADE by CARCC
+author: Ryan (wheresryan22), ported to Hermes Agent by Nous Research
 license: MIT
 platforms: [linux, macos, windows]
 metadata:

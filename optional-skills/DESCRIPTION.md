@@ -1,6 +1,6 @@
 # Optional Skills
 
-Official skills maintained by CARCC that are **not activated by default**.
+Official skills from the upstream Hermes Agent by Nous Research. They are **not activated by default**.
 
 These skills ship with the ocade repository but are not copied to
 `~/.ocade/skills/` during setup. They are discoverable via the Skills Hub:

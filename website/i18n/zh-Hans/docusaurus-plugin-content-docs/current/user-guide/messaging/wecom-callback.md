@@ -7,12 +7,12 @@ description: "WeCom 回调模式已从 OCADE 核心移出，改为 wecom OCADE L
 # WeCom 回调（自建应用）
 
 :::warning OCADE Labs 插件
-WeCom is now a OCADE Labs plugin: built by CARCC, not supported, and likely not maintained going forward. Fixes from the community are welcome.
+WeCom is now a OCADE Labs plugin: built by Nous Research, not supported, and likely not maintained going forward. Fixes from the community are welcome.
 
-企业微信（WeCom）现在是 OCADE Labs 插件：由 CARCC 构建，不提供支持，今后很可能不再维护。欢迎社区提交修复。
+企业微信（WeCom）现在是 OCADE Labs 插件：由 Nous Research 构建，不提供支持，今后很可能不再维护。欢迎社区提交修复。
 :::
 
-企业微信（WeCom）自建应用回调平台（`wecom_callback`）已不再是 OCADE 核心的一部分，现与 [WeCom AI Bot](wecom.md) 模式一起由 Carcc/ocade-labs-plugins 中的 `wecom` OCADE Labs 插件提供，完整的配置指南也在该插件中。
+企业微信（WeCom）自建应用回调平台（`wecom_callback`）已不再是 OCADE 核心的一部分，现与 [WeCom AI Bot](wecom.md) 模式一起由 NousResearch/hermes-labs-plugins 中的 `wecom` OCADE Labs 插件提供，完整的配置指南也在该插件中。
 
 ## 安装
 

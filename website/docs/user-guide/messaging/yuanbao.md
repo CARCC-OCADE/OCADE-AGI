@@ -7,10 +7,10 @@ description: "Yuanbao moved out of OCADE core into the yuanbao OCADE Labs plugin
 # Yuanbao
 
 :::warning OCADE Labs plugin
-Yuanbao is now a OCADE Labs plugin: built by CARCC, not supported, and likely not maintained going forward. Fixes from the community are welcome.
+Yuanbao is now a OCADE Labs plugin: built by Nous Research, not supported, and likely not maintained going forward. Fixes from the community are welcome.
 :::
 
-The [Yuanbao](https://yuanbao.tencent.com/) gateway platform and its `yb_*` tools (`yb_query_group_info`, `yb_query_group_members`, `yb_send_dm`, `yb_search_sticker`, `yb_send_sticker`) are no longer part of OCADE core. They ship as the `yuanbao` plugin in Carcc/hermes-labs-plugins, which carries the full setup guide.
+The [Yuanbao](https://yuanbao.tencent.com/) gateway platform and its `yb_*` tools (`yb_query_group_info`, `yb_query_group_members`, `yb_send_dm`, `yb_search_sticker`, `yb_send_sticker`) are no longer part of OCADE core. They ship as the `yuanbao` plugin in NousResearch/hermes-labs-plugins, which carries the full setup guide.
 
 ## Install
 

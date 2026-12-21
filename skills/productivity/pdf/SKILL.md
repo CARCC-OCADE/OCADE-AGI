@@ -2,7 +2,7 @@
 name: pdf
 description: "PDF files: create, read, merge, fill, OCR, edit text."
 version: 1.1.0
-author: CARCC
+author: Nous Research
 license: MIT
 platforms: [linux, macos, windows]
 metadata:

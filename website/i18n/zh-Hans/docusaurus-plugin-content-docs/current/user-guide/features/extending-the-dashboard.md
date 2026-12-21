@@ -828,7 +828,7 @@ curl http://127.0.0.1:9119/api/dashboard/plugins/rescan
 **安装：**
 
 ```bash
-git clone https://github.com/Carcc/ocade-example-plugins.git
+git clone https://github.com/NousResearch/hermes-example-plugins.git
 
 # Theme
 cp ocade-example-plugins/strike-freedom-cockpit/theme/strike-freedom.yaml \

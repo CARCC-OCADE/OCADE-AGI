@@ -5,7 +5,7 @@ description: "QQ Bot moved out of OCADE core into the official qqbot plugin, ins
 
 # QQ Bot
 
-The [QQ Bot](https://q.qq.com) gateway platform (Official QQ Bot API v2: C2C, group @-mentions, guild and direct messages, voice transcription) is no longer part of OCADE core. It ships as the official `qqbot` plugin in Carcc/hermes-official-plugins, maintained by CARCC, which carries the full setup guide.
+The [QQ Bot](https://q.qq.com) gateway platform (Official QQ Bot API v2: C2C, group @-mentions, guild and direct messages, voice transcription) is no longer part of OCADE core. It ships as the official `qqbot` plugin in NousResearch/hermes-official-plugins, maintained by Nous Research, which carries the full setup guide.
 
 ## Install
 

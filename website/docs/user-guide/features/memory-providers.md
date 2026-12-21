@@ -599,7 +599,7 @@ Holographic used to ship inside the OCADE tree. If your `config.yaml` already ha
 
 Your facts (`$OCADE_HOME/memory_store.db`, or the `db_path` you set) and your `plugins.ocade-memory-store` settings are read exactly as before, so no memory is lost. Verify with `ocade memory status` and `ocade plugins list`.
 
-If you installed CARCC's interim copy by URL (`Carcc/hermes-plugin-holographic`, now archived), `ocade plugins update holographic` moves it onto the catalog entry; your data stays where it is.
+If you installed Nous Research's interim copy by URL (`NousResearch/hermes-plugin-holographic`, now archived), `ocade plugins update holographic` moves it onto the catalog entry; your data stays where it is.
 
 ---
 
@@ -705,7 +705,7 @@ What changes on disk: the plugin appears in `~/.ocade/plugins/supermemory/` and 
 
 :::caution OCADE Labs plugins: not supported
 ByteRover and RetainDB used to ship inside OCADE. They now install from the plugin catalog as
-OCADE Labs plugins: built by CARCC,
+OCADE Labs plugins: built by Nous Research,
 **not supported**, and likely not maintained going forward. Fixes from the community are welcome.
 A profile that already had `memory.provider: byterover` or `retaindb` gets the plugin installed
 automatically (same migration as the other providers below) with a one-time notice saying so.
@@ -818,7 +818,7 @@ in Desktop, or with the first reply on a messaging platform. If the install cann
 
 ByteRover and RetainDB found no maintainer, so they moved to the
 OCADE Labs repository instead (built by
-CARCC, not supported). They migrate the same way: `ocade update` or the next agent start
+Nous Research, not supported). They migrate the same way: `ocade update` or the next agent start
 installs the catalog plugin for a profile that names one, and that install line adds once that it
 is now an unsupported OCADE Labs plugin. Your config, data directory and keys stay as they are.
 

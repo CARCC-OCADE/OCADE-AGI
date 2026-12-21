@@ -872,7 +872,7 @@ The `strike-freedom-cockpit` plugin (companion repo `ocade-example-plugins`) is 
 **Install:**
 
 ```bash
-git clone https://github.com/CARCC/ocade-example-plugins.git
+git clone https://github.com/NousResearch/hermes-example-plugins.git
 
 # Theme
 cp ocade-example-plugins/strike-freedom-cockpit/theme/strike-freedom.yaml \
