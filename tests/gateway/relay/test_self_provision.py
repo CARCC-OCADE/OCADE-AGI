@@ -6,8 +6,8 @@ relay_route_keys() config readers. The connector HTTP POST is monkeypatched
 TRIGGER logic, in-process env wiring, and fail-soft boot behaviour.
 
 The trigger is deliberately NOT is_managed() (that means NixOS/package-manager-
-managed, which is False on a NAS-hosted Fly agent). The real gate is
-"relay_url set + no pinned secret + a resolvable NAS token".
+managed). The real gate is
+"relay_url set + no pinned secret + a resolvable identity token".
 """
 
 from __future__ import annotations
@@ -58,15 +58,15 @@ def _stub_post(captured: dict):
     return _fake
 
 
-def _arm(monkeypatch, *, url="wss://connector.example/relay", token="nas-token"):
-    """Arm the real trigger: a relay URL + a resolvable NAS token.
+def _arm(monkeypatch, *, url="wss://connector.example/relay", token="idp-token"):
+    """Arm the real trigger: a relay URL + a resolvable identity token.
 
     Note there is intentionally no `managed` knob — self-provision no longer
-    consults is_managed(). A test that wants the "no NAS identity" branch
-    monkeypatches resolve_nous_access_token to raise instead.
+    consults is_managed(). A test that wants the "no identity" branch leaves
+    the identity provider unconfigured instead.
     """
     monkeypatch.setattr(relay, "relay_url", lambda: url)
-    monkeypatch.setattr("ocade_cli.auth.resolve_nous_access_token", lambda: token)
+    monkeypatch.setattr(relay, "_resolve_relay_identity_token", lambda: token)
 
 
 # ─────────────────────────── config readers ───────────────────────────
@@ -114,7 +114,7 @@ def test_provisions_and_sets_env_in_process(monkeypatch):
     assert relay.self_provision_relay() is True
     # The connector POST carried the gateway-asserted endpoint + route keys.
     assert captured["provision_url"] == "https://connector.example/relay/provision"
-    assert captured["access_token"] == "nas-token"
+    assert captured["access_token"] == "idp-token"
     assert captured["gateway_endpoint"] == "https://gw.example.com/inbound"
     assert captured["route_keys"] == ["guild-1", "guild-2"]
     # Creds landed in os.environ (in-process), so register_relay_adapter() reads them.
@@ -145,8 +145,6 @@ def test_post_provision_body_includes_instanceId_only_when_set(monkeypatch):
     """The real _post_provision adds `instanceId` to the JSON body ONLY when a
     value is supplied — omitting it lets the connector store null (back-compat),
     rather than binding an empty string."""
-    import json
-
     sent: dict = {}
 
     class _Resp:
@@ -211,16 +209,12 @@ def test_forwards_wake_url_to_provision(monkeypatch):
 
 # ─────────────────────────── fail-soft ───────────────────────────
 
-def test_no_nas_token_is_non_fatal(monkeypatch):
-    """A self-hosted box with a relay URL but no resolvable NAS identity skips
-    quietly (this is the branch that replaces the old is_managed() gate for the
-    non-NAS case)."""
+def test_no_identity_token_is_non_fatal(monkeypatch):
+    """A self-hosted box with a relay URL but no identity provider configured skips
+    quietly (this is the branch that replaces the old is_managed() gate)."""
     monkeypatch.setattr(relay, "relay_url", lambda: "wss://connector.example/relay")
-
-    def _boom():
-        raise RuntimeError("no token")
-
-    monkeypatch.setattr("ocade_cli.auth.resolve_nous_access_token", _boom)
+    monkeypatch.delenv("GATEWAY_RELAY_IDP_TOKEN_URL", raising=False)
+    monkeypatch.setattr(relay, "_gateway_cfg", dict)
     # Must not raise; returns False; no creds set.
     assert relay.self_provision_relay() is False
     assert relay.relay_connection_auth() == (None, None)
@@ -245,72 +239,6 @@ def test_relay_display_name_suppresses_stock_brand(monkeypatch):
 
 # ───────────────── boot refresh routing on a multiplexed gateway ─────────────────
 
-
-def _boot_with_expired_login(tmp_path, monkeypatch, *, env_file: str, stored_portal: str) -> list[str]:
-    """Launch home whose Nous access token expired while the box slept, so the startup
-    self-provision is the first caller to refresh it. Returns the Portal URLs the refresh used."""
-    launch_home = tmp_path / ".ocade"
-    launch_home.mkdir()
-    (launch_home / ".env").write_text(env_file, encoding="utf-8")
-    (launch_home / "auth.json").write_text(json.dumps({
-        "active_provider": "nous",
-        "providers": {"nous": {
-            "portal_base_url": stored_portal,
-            "access_token": "expired-access-token", "refresh_token": "refresh-token",
-            "expires_at": "2000-01-01T00:00:00+00:00",
-        }},
-    }), encoding="utf-8")
-    monkeypatch.setenv("OCADE_HOME", str(launch_home))
-    for name in ("OCADE_PORTAL_BASE_URL", "NOUS_PORTAL_BASE_URL", "NOUS_INFERENCE_BASE_URL"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(relay, "relay_url", lambda: "wss://connector.example/relay")
-    monkeypatch.setattr(relay, "register_relay_adapter", lambda: False)
-    portals: list[str] = []
-
-    def _refresh(**kwargs):
-        portals.append(kwargs["portal_base_url"])
-        raise RuntimeError("stop before any network call")
-
-    monkeypatch.setattr("ocade_cli.auth._refresh_nous_or_quarantine", _refresh)
-    return portals
-
-
-def test_startup_refresh_uses_launch_profile_portal_when_multiplexed(tmp_path, monkeypatch, caplog):
-    """A Portal override in the launch profile's .env survives the startup refresh."""
-    portals = _boot_with_expired_login(
-        tmp_path, monkeypatch, env_file="OCADE_PORTAL_BASE_URL=https://portal.example\n",
-        stored_portal="https://portal.example")
-    secret_scope.set_multiplex_active(True)
-
-    with caplog.at_level(logging.WARNING):
-        GatewayStartupMixin._start_register_plugins_relay_hooks()
-
-    assert portals == ["https://portal.example"]
-    assert not [r for r in caplog.records if "no profile secret scope" in r.getMessage()]
-
-
-def test_startup_refresh_without_override_stays_on_default_portal(tmp_path, monkeypatch):
-    """With no override anywhere, the startup refresh keeps the default Portal."""
-    from ocade_cli.auth_nous import DEFAULT_NOUS_PORTAL_URL
-
-    portals = _boot_with_expired_login(
-        tmp_path, monkeypatch, env_file="", stored_portal=DEFAULT_NOUS_PORTAL_URL)
-    secret_scope.set_multiplex_active(True)
-
-    GatewayStartupMixin._start_register_plugins_relay_hooks()
-
-    assert portals == [DEFAULT_NOUS_PORTAL_URL]
-
-
-def test_startup_refresh_single_profile_reads_process_env_override(tmp_path, monkeypatch):
-    """Single-profile hosts (multiplexing off) still take the override from the process env."""
-    portals = _boot_with_expired_login(
-        tmp_path, monkeypatch, env_file="", stored_portal="https://portal.example")
-    monkeypatch.setenv("OCADE_PORTAL_BASE_URL", "https://portal.example")
-
-    GatewayStartupMixin._start_register_plugins_relay_hooks()
-
-    assert portals == ["https://portal.example"]
 
 
 def test_startup_idp_secret_ref_keeps_launch_env_value_when_multiplexed(tmp_path, monkeypatch):

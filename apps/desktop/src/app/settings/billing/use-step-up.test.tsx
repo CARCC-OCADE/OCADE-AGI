@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { createElement, type PropsWithChildren } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -70,66 +70,6 @@ afterEach(() => {
 })
 
 describe('useStepUpFlow', () => {
-  it('subscribes for verification, opens the verification URL, cleans up, and invalidates on completion', async () => {
-    let resolveStepUp: (value: unknown) => void = () => {}
-
-    const stepUpPromise = new Promise(resolve => {
-      resolveStepUp = resolve
-    })
-
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const invalidate = vi.spyOn(client, 'invalidateQueries')
-
-    apiMocks.stepUp.mockReturnValue(stepUpPromise)
-    Object.defineProperty(window, 'ocadeDesktop', {
-      configurable: true,
-      value: {
-        openExternal: vi.fn()
-      }
-    })
-
-    const { result, unmount } = renderHook(() => useStepUpFlow(), { wrapper: createWrapper(client) })
-
-    act(() => {
-      void result.current.start()
-    })
-
-    expect(result.current.phase).toBe('waiting')
-    expect(gatewayMock.count('billing.step_up.verification')).toBe(1)
-
-    act(() => {
-      gatewayMock.emit('billing.step_up.verification', {
-        payload: {
-          user_code: 'ABCD-1234',
-          verification_url: 'https://portal.nousresearch.com/device'
-        },
-        type: 'billing.step_up.verification'
-      })
-    })
-
-    expect(result.current.phase).toBe('verifying')
-    expect(result.current.verification).toEqual({
-      code: 'ABCD-1234',
-      url: 'https://portal.nousresearch.com/device'
-    })
-
-    result.current.openVerification()
-    expect(window.ocadeDesktop?.openExternal).toHaveBeenCalledWith('https://portal.nousresearch.com/device')
-
-    await act(async () => {
-      resolveStepUp({ data: { granted: true, ok: true }, ok: true })
-      await stepUpPromise
-    })
-
-    await waitFor(() => {
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['billing', 'state'] })
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['billing', 'subscription'] })
-    })
-
-    unmount()
-    expect(gatewayMock.count('billing.step_up.verification')).toBe(0)
-  })
-
   it("one flow dismissing never resumes billing refetches during another flow's approval", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 

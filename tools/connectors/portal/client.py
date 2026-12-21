@@ -8,7 +8,6 @@ from urllib.parse import quote
 import requests
 from pydantic import ValidationError
 
-from ocade_cli.nous_account import resolve_nous_portal_base_url
 from tools.connectors.gateway.errors import (
     GatewayAuthError,
     GatewayUnavailable,
@@ -23,7 +22,6 @@ from tools.connectors.portal.wire import (
     ConnectorPolicyWriteResponse,
     ConnectorToolsListing,
 )
-from tools.managed_gateway_auth import read_nous_access_token
 from tools.managed_gateway_identity import connector_headers, log_connector_outcome, response_request_id
 
 
@@ -58,12 +56,13 @@ def _default_transport() -> Transport:
 
 
 def _default_endpoint_resolver() -> str:
-    return resolve_nous_portal_base_url()
+    """No hosted connector portal is configured in this build: every call degrades to local-only."""
+    raise GatewayUnavailable("hosted connectors are not available", code="NOT_CONFIGURED", status=404)
 
 
 def _default_header_provider(_url: str) -> dict[str, str]:
-    token = read_nous_access_token()
-    return {"Authorization": f"Bearer {token}"} if isinstance(token, str) and token.strip() else {}
+    """No hosted credential exists, so no auth header is ever attached."""
+    return {}
 
 
 class PortalConnectorClient:

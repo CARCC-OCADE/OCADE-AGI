@@ -317,10 +317,6 @@ class TestCuratedAccessors:
         ]
 
 
-    def test_nous_returns_none_when_catalog_empty(self, isolated_home):
-        from ocade_cli import model_catalog
-        with patch.object(model_catalog, "_fetch_manifest", return_value=None):
-            assert model_catalog.get_curated_nous_models() is None
 
 
 class TestDefaultModelFromCache:
@@ -362,8 +358,8 @@ class TestDefaultModelFromCache:
 
 
     def test_shipped_manifest_labels_the_silent_default(self, isolated_home):
-        """Contract with the in-repo manifest: both provider blocks label the
-        same default entry the code constant points at."""
+        """Contract with the in-repo manifest: the provider block labels the
+        default entry the code constant points at."""
         from ocade_cli import model_catalog
         from ocade_cli.models import PREFERRED_SILENT_DEFAULT_MODEL
 
@@ -371,7 +367,7 @@ class TestDefaultModelFromCache:
         manifest = json.loads(
             (repo_root / "website" / "static" / "api" / "model-catalog.json").read_text()
         )
-        for provider in ("openrouter", "nous"):
+        for provider in ("openrouter",):
             block = manifest["providers"][provider]
             labeled = [m["id"] for m in block["models"] if m.get("default")]
             assert labeled == [PREFERRED_SILENT_DEFAULT_MODEL], (
@@ -606,18 +602,8 @@ class TestManifestMatchesInRepoLists:
 
         assert self._strip_volatile(actual) == self._strip_volatile(expected), (
             "website/static/api/model-catalog.json is out of sync with "
-            "_PROVIDER_MODELS['nous'] / OPENROUTER_MODELS. "
+            "OPENROUTER_MODELS. "
             "Run: python scripts/build_model_catalog.py && "
             "git add website/static/api/model-catalog.json"
         )
 
-    def test_nous_lists_portal_served_muse_spark_but_not_contributor_twins(self):
-        """The Portal serves plain muse-spark; only the -contributor twins are OpenRouter-only."""
-        from ocade_cli.models_catalog_static import _PROVIDER_MODELS, OPENROUTER_MODELS
-
-        nous = _PROVIDER_MODELS["nous"]
-        twins = [m for m, _ in OPENROUTER_MODELS if m.startswith("meta/muse-spark-") and m.endswith("-contributor")]
-        assert twins
-        for twin in twins:
-            assert twin.removesuffix("-contributor") in nous
-            assert twin not in nous

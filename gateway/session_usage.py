@@ -11,7 +11,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
-import time
 
 _COUNTERS = (("input_tokens", "session_input_tokens"), ("output_tokens", "session_output_tokens"),
              ("cache_read_tokens", "session_cache_read_tokens"),
@@ -59,23 +58,6 @@ def _rate_limit(agent):
     return None
 
 
-def plan_gauge(agent) -> dict | None:
-    """Window plans only: the allowance the status bar shows at a glance (today's, else the one that binds),
-    from the reply headers the agent already tracks — no extra round trip, None for everyone else."""
-    with contextlib.suppress(Exception):
-        state = getattr(agent, "_credits_state", None)
-        if getattr(state, "is_usage_window", False) is True:  # `is True`: a Mock agent's attribute is not a plan
-            binding = state.binding_gauge
-            day = next((g for g in state.gauges if g.id == "day" and g.scope == "all"), None)
-            # A full allowance is what blocks, so it wins over today's; a passed reset is no longer current.
-            gauge = binding if binding is not None and binding.full else (day or binding)
-            reset = getattr(gauge, "resets_at_ms", None)
-            if gauge is not None and not (isinstance(reset, int) and 0 < reset <= int(time.time() * 1000)):
-                return {"id": gauge.id, "label": gauge.label, "used_bp": int(gauge.used_bp),
-                        "resets_at_ms": gauge.resets_at_ms}
-    return None
-
-
 def usage_stats(agent) -> dict:
     """The frozen ``session.usage`` / ``session.stats`` dict; zeros before the first turn built an agent."""
     stats: dict = {key: int(getattr(agent, attr, 0) or 0) for key, attr in _COUNTERS}
@@ -99,8 +81,6 @@ def usage_stats(agent) -> dict:
                  model=str(getattr(agent, "model", "") or ""), provider=str(getattr(agent, "provider", "") or ""),
                  fallback_model=(str(getattr(agent, "model", "") or "") or None)
                  if getattr(agent, "_fallback_activated", False) is True else None)
-    if (gauge := plan_gauge(agent)) is not None:  # absent off a window plan, as on the embedded path
-        stats["plan_gauge"] = gauge
     if (warm_until := safe_warm_until(agent)) is not None:
         stats["prompt_cache_warm_until"] = warm_until
     return stats
@@ -134,10 +114,8 @@ def stored_warm_until(authority, ref) -> float | None:
 
 
 def status_bar_extras(agent) -> dict:
-    """The embedded ``_get_usage`` view's ``plan_gauge`` and ``cache_warm_until``, each only when known."""
+    """The embedded ``_get_usage`` view's ``cache_warm_until``, only when known."""
     extras: dict = {}
-    if (gauge := plan_gauge(agent)) is not None:
-        extras["plan_gauge"] = gauge
     if (warm_until := safe_warm_until(agent)) is not None:
         extras["cache_warm_until"] = warm_until
     return extras
@@ -194,8 +172,6 @@ def tui_usage(stats: dict) -> dict:
             usage[key] = round(float(stats[source_key]), 1)
     if isinstance(stats.get("active_subagents"), int):
         usage["active_subagents"] = stats["active_subagents"]
-    if isinstance(stats.get("plan_gauge"), dict):
-        usage["plan_gauge"] = stats["plan_gauge"]
     if isinstance(stats.get("prompt_cache_warm_until"), (int, float)):
         usage["cache_warm_until"] = stats["prompt_cache_warm_until"]
     return usage

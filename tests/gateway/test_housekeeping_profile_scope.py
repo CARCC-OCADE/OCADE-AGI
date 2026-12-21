@@ -39,10 +39,10 @@ class _Ticks:
 def _profile(home: Path, base_url: str) -> None:
     home.mkdir(parents=True, exist_ok=True)
     (home / "config.yaml").write_text("model:\n  provider: nous\n", encoding="utf-8")
-    (home / ".env").write_text(f"NOUS_INFERENCE_BASE_URL={base_url}\n", encoding="utf-8")
+    (home / ".env").write_text(f"OCADE_SCOPE_PROBE_URL={base_url}\n", encoding="utf-8")
     (home / "auth.json").write_text(json.dumps({"version": 1, "providers": {"nous": {
         "access_token": "x.y.z", "refresh_token": "r", "expires_at": 0,
-        "portal_base_url": "https://portal.nousresearch.com", "client_id": "c"}}}), encoding="utf-8")
+        "portal_base_url": "https://portal.example.test", "client_id": "c"}}}), encoding="utf-8")
 
 
 @pytest.fixture
@@ -55,7 +55,7 @@ def two_homes(tmp_path, monkeypatch):
     _profile(b, "https://b.example/v1")
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
     monkeypatch.setenv("OCADE_HOME", str(a))
-    monkeypatch.delenv("NOUS_INFERENCE_BASE_URL", raising=False)
+    monkeypatch.delenv("OCADE_SCOPE_PROBE_URL", raising=False)
     # The store the current scope resolves must stay INSIDE the sandbox: a resolution that escaped
     # to the real home would have these tests writing the live store.
     resolved = store_location(profile_scope())
@@ -64,15 +64,15 @@ def two_homes(tmp_path, monkeypatch):
 
 
 def _record_credential_chores(monkeypatch):
-    """Replace the credential-reading chores with recorders of (home, Nous override) they see."""
+    """Replace the credential-reading chores with recorders of (home, profile secret) they see."""
     from agent import curator
-    from ocade_cli.auth_nous import _nous_inference_env_override
+    from agent.secret_scope import get_secret
     from ocade_constants import get_ocade_home
 
     seen: dict = {"curator": []}
 
     def _rec(key):
-        return lambda *a, **k: seen[key].append((get_ocade_home().name, _nous_inference_env_override()))
+        return lambda *a, **k: seen[key].append((get_ocade_home().name, get_secret("OCADE_SCOPE_PROBE_URL")))
 
     monkeypatch.setattr(curator, "maybe_run_curator", _rec("curator"))
     return seen

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from agent.portal_tags import reset_conversation_context, set_conversation_context
+from agent.conversation_scope import reset_conversation_context, set_conversation_context
 from ocade_cli import lifecycle
 from ocade_cli.observability import relay_shared_metrics
 from tests.ocade_cli.test_relay_shared_metrics_runtime import (

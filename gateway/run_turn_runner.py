@@ -83,10 +83,8 @@ _LEDGER_PASSTHROUGH_KEYS = (
     "reasoning_tokens", "total_tokens", "provider", "turn_exit_reason", "service_tier",
 )
 # Beside ``failure_reason`` and ``error``: what ``agent.error_surface.build_error_surface_from_result`` reads,
-# so the authority's ``message.complete`` carries the same error card the TUI path builds;
-# ``usage_window_message`` also marks a window-plan refusal for the chat rewording.
-_FAILURE_DESCRIPTOR_KEYS = (
-    "free_tier", "free_plan_limit", "failure_retryable", "failure_resets_at", "usage_window_message", "primary_auth_failure")
+# so the authority's ``message.complete`` carries the same error card the TUI path builds.
+_FAILURE_DESCRIPTOR_KEYS = ("failure_retryable", "failure_resets_at", "primary_auth_failure")
 
 
 def _finite_viewer_turn() -> bool:
@@ -455,10 +453,6 @@ class TurnRunner(GatewayTurnProgressMixin, GatewaySessionAgentMixin):
         def present():
             try:
                 line = render_notice_line(notice)
-                if key.startswith("credits."):
-                    # Window plans (e.g. a paused plan's line): a chat's /topup has no credits settings.
-                    from agent.plan_limits import portal_wording
-                    line = portal_wording(line)
             except Exception:
                 logger.debug("render_notice_line failed", exc_info=True)
                 return
@@ -1547,8 +1541,6 @@ class TurnRunner(GatewayTurnProgressMixin, GatewaySessionAgentMixin):
         common = {
             "messages": result.get("messages", []), "api_calls": result.get("api_calls", 0),
             "failed": result.get("failed", False), "failure_reason": result.get("failure_reason"),
-            # Usage-window limit (agent/plan_limits.py): the gateway offers the plan's model as a button.
-            "usage_limit": result.get("usage_limit"),
             "partial": result.get("partial", False), "completed": result.get("completed"),
             "interrupted": result.get("interrupted", False), "interrupt_message": result.get("interrupt_message"),
             "error": result.get("error"),

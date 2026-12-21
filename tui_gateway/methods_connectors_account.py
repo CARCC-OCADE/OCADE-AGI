@@ -82,11 +82,9 @@ def _(rid, request):
 )
 def _(rid, _params):
     from tools.connectors.portal.client import PortalConnectorClient
-    from tools.managed_tool_gateway import read_nous_access_token
     from tui_gateway.contracts.connectors import ConnectorsCatalogResult
 
-    client = PortalConnectorClient()
-    catalog = client.catalog() if read_nous_access_token() else client.public_catalog()
+    catalog = PortalConnectorClient().public_catalog()
     return _ok(rid, ConnectorsCatalogResult.model_validate(catalog, from_attributes=True).model_dump(mode="json"))
 
 
@@ -100,11 +98,10 @@ def _(rid, _params):
     unavailable_message="Connector accounts are unavailable.",
 )
 def _(rid, request):
-    from tools.connectors.portal.client import PortalConnectorClient
-    from tools.managed_tool_gateway import read_nous_access_token
-    from tui_gateway.contracts.connectors import ConnectorAccountRow, ConnectorAccountsResult
+    from tui_gateway.contracts.connectors import ConnectorAccountsResult
 
-    accounts = PortalConnectorClient().list_accounts() if read_nous_access_token() else []
+    # No hosted account exists in this build, so there are no connector accounts to list.
+    accounts: list = []
     rows = [account for account in accounts if request.connector is None or account["connector"] == request.connector]
     result = ConnectorAccountsResult(accounts=[_account_row(account) for account in rows])
     return _ok(rid, result.model_dump(mode="json"))

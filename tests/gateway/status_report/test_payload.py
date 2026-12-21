@@ -31,7 +31,7 @@ def _full_status_body() -> dict:
             "not a platform key": {"state": "connected"},
             "signal": "connected",
         },
-        "nous_session_valid": "valid",
+        "nous_session_valid": "valid",  # a retired field an older record may still carry: never sent
         "install_id": "install-0001", "profiles": ["default", "work"], "parked_profiles": ["old"],
         "active_sessions": 3, "active_agents": 1, "auth_required": True, "auth_providers": ["password"],
         "memory": {"pressure": "ok"}, "disk": {"pressure": "ok"}, "ocade_home": "/srv/ocade",
@@ -52,7 +52,6 @@ def test_status_keeps_only_the_allow_listed_fields():
             "work:slack": {"state": "retrying"},
             "matrix": {"state": "unknown"},
         },
-        "nous_session_valid": "valid",
     }
 
 
@@ -127,7 +126,6 @@ def test_the_status_comes_from_this_gateways_runtime_record():
             "telegram": {"state": "fatal", "error_code": "telegram_polling_conflict"},
             "work:slack": {"state": "connected"},
         },
-        "nous_session_valid": "unknown",  # no sign-in in this home
     }
 
 
@@ -142,14 +140,3 @@ def test_a_platform_entry_left_by_an_earlier_gateway_process_is_not_reported(mon
     monkeypatch.setattr(payload, "read_runtime_status", lambda: record)
 
     assert allowlisted_status(read_status_source())["gateway_platforms"] == {"telegram": {"state": "connected"}}
-
-
-def test_an_unreadable_sign_in_state_leaves_the_field_out(monkeypatch):
-    def unreadable():
-        raise OSError("auth store unreadable")
-
-    monkeypatch.setattr(payload, "get_nous_session_validity", unreadable)
-
-    status = allowlisted_status(read_status_source())
-
-    assert "nous_session_valid" not in status and status["gateway_running"] is True

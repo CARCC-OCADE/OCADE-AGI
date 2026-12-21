@@ -1,4 +1,3 @@
-import type { FreeTierClaimNudgeResult } from '@ocade/shared'
 import { atom } from 'nanostores'
 
 import { invalidateAllConnectors } from '@/app/capabilities/connectors/data/keys'
@@ -229,7 +228,7 @@ async function claimFreeTierOffer(requestGateway: FreeTierRequester, kind: FreeT
   try {
     // A trial claim sends no `kind`: an older backend rejects the unknown key, and defaults to the trial.
     const params = kind === 'trial' ? undefined : { kind }
-    claimed = (await requestGateway<FreeTierClaimNudgeResult>('free_tier.claim_nudge', params))?.claimed === true
+    claimed = (await requestGateway<{ claimed?: boolean }>('free_tier.claim_nudge', params))?.claimed === true
   } catch {
     // Not claimed; the next status read tries again. No re-read here, or a failing call would loop.
     return

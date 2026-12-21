@@ -17,17 +17,16 @@ from agent import secret_scope
 from gateway import run as gateway_run
 from gateway.run_startup import GatewayStartupMixin
 
-PORTAL = "https://portal.staging-nousresearch.com"
+PORTAL = "https://probe.example.test"
 
 
 @pytest.fixture
 def multiplex_home(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
-    (home / ".env").write_text(f"OCADE_PORTAL_BASE_URL={PORTAL}\n")
+    (home / ".env").write_text(f"OCADE_SCOPE_PROBE_URL={PORTAL}\n")
     monkeypatch.setenv("OCADE_HOME", str(home))
-    monkeypatch.delenv("OCADE_PORTAL_BASE_URL", raising=False)
-    monkeypatch.delenv("NOUS_PORTAL_BASE_URL", raising=False)
+    monkeypatch.delenv("OCADE_SCOPE_PROBE_URL", raising=False)
     secret_scope.set_multiplex_active(True)
     try:
         yield home
@@ -37,9 +36,9 @@ def multiplex_home(tmp_path, monkeypatch):
 
 def _probe(seen: dict):
     def probe() -> int:
-        from ocade_cli.auth_nous import _nous_portal_env_override
+        from agent.secret_scope import get_secret
         seen["scope_installed"] = secret_scope.current_secret_scope() is not None
-        seen["portal_override"] = _nous_portal_env_override()
+        seen["portal_override"] = get_secret("OCADE_SCOPE_PROBE_URL")
         return 1
     return probe
 
@@ -82,7 +81,7 @@ def test_single_profile_warmup_keeps_environ_semantics(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("OCADE_HOME", str(home))
-    monkeypatch.setenv("OCADE_PORTAL_BASE_URL", PORTAL)
+    monkeypatch.setenv("OCADE_SCOPE_PROBE_URL", PORTAL)
     secret_scope.set_multiplex_active(False)
     seen = _run_warmup(monkeypatch, multiplex=False)
     assert seen["scope_installed"] is False

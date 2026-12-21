@@ -1,4 +1,4 @@
-"""Askpass sudo delivery on the SDK backends (direct Modal, Managed Modal, Daytona, Vercel).
+"""Askpass sudo delivery on the SDK backends (direct Modal, Daytona, Vercel).
 
 These backends run no capability probe. They select the askpass form directly and the prologue
 checks sudo ``-A`` support and its helper programs inside the command itself, falling back to the
@@ -32,7 +32,7 @@ pytestmark = [
                        reason="needs a POSIX bash with mkfifo and mktemp"),
 ]
 
-BACKENDS = ("modal", "managed_modal", "daytona", "vercel")
+BACKENDS = ("modal", "daytona", "vercel")
 
 
 def setup_function():
@@ -142,41 +142,8 @@ def _vercel_env(runner, _monkeypatch):
     return env, None
 
 
-class _GatewayResponse:
-    def __init__(self, payload):
-        self.status_code, self._payload, self.text = 200, payload, ""
 
-    def json(self):
-        return self._payload
-
-
-def _managed_modal_env(runner, monkeypatch):
-    from terminal_backends import credential_files
-    from terminal_backends import managed_modal
-
-    monkeypatch.setattr(credential_files, "get_credential_file_mounts", list)
-    monkeypatch.setattr(managed_modal, "resolve_managed_tool_gateway", lambda vendor: types.SimpleNamespace(
-        vendor=vendor, gateway_origin="https://modal-gateway.example.com", nous_user_token="user-token",
-        managed_mode=True))
-
-    def fake_request(method, url, headers=None, json=None, timeout=None):
-        if url.endswith("/v1/sandboxes"):
-            return _GatewayResponse({"id": "sandbox-1"})
-        if url.endswith("/execs"):
-            stdin = json["stdinData"].encode() if "stdinData" in json else None
-            done = runner.run(["bash", "-c", json["command"]], stdin)
-            return _GatewayResponse({"execId": json["execId"], "status": "completed",
-                                     "output": (done.stdout + done.stderr).decode(), "returncode": done.returncode})
-        if url.endswith("/terminate"):
-            return _GatewayResponse({"status": "terminated"})
-        raise AssertionError(f"unexpected request {method} {url}")
-
-    monkeypatch.setattr(managed_modal.requests, "request", fake_request)
-    env = managed_modal.ManagedModalEnvironment(image="python:3.11", cwd=runner.cwd, timeout=10)
-    return env, env.cleanup
-
-
-_FACTORIES = {"modal": _modal_env, "managed_modal": _managed_modal_env, "daytona": _daytona_env,
+_FACTORIES = {"modal": _modal_env, "daytona": _daytona_env,
               "vercel": _vercel_env}
 
 

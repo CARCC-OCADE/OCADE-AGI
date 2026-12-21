@@ -19,7 +19,6 @@
         "state": "retrying",
         "error_code": "slack_socket_closed"
       }
-    },
-    "nous_session_valid": "valid"
+    }
   }
 }

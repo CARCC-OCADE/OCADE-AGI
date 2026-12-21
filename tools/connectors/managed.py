@@ -78,13 +78,8 @@ def managed_kind(client: Any, action: str, force: bool) -> Kind:
 
 
 def _note_connected(operation: ConnectionOperation, noted: set[str]) -> None:
-    """Each app that connects counts once toward the connector sign-in offer."""
-    fresh = {t.name for t in operation.targets if t.state == TargetState.connected} - noted
-    if fresh:
-        from ocade_cli.free_tier_offer import note_app_connected
-
-        noted.update(fresh)
-        note_app_connected()
+    """Each app that connects is noted once."""
+    noted.update(t.name for t in operation.targets if t.state == TargetState.connected)
 
 
 def _status_by_slug(client: Any) -> dict[str, dict[str, Any]]:
@@ -329,9 +324,6 @@ def _no_card_result(client: Any, action: str, targets: list[HostedTarget], force
 
 def _status_result(client: Any, connectors: list[str]) -> str:
     items = client.list_connectors()
-    from ocade_cli.free_tier_offer import note_connected_apps_seen
-
-    note_connected_apps_seen(items)
     known = {str(i.get("connector", "")).lower() for i in items}
     unknown = {name: _unknown_slug(name, known) for name in connectors if name not in known}
     if connectors:

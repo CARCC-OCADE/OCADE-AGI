@@ -465,18 +465,6 @@ def _auth_gate_status() -> dict[str, Any]:
             "auth_flows": auth_flows, "peer_access": peer_access}
 
 
-def _nous_session_validity() -> str:
-    """Nous bootstrap-session validity for the NAS health sweep: a hosted agent whose Nous
-    auth dies terminally looks HEALTHY to every liveness probe yet every inference turn
-    fails, and this is the ONLY signal that surfaces it (local auth-store state, no token
-    needed). Best-effort: never let auth classification break the probe."""
-    try:
-        from ocade_cli.auth import get_nous_session_validity
-        return get_nous_session_validity()
-    except Exception:
-        return "unknown"
-
-
 async def _component_health(gateway: dict[str, Any]) -> dict[str, Any]:
     """Component-level health rollup: counts and status enums only (public payload — no
     messages, paths or other detail that could carry secrets). The storage probe reuses the
@@ -533,14 +521,13 @@ async def _advisory_pressure(status: dict[str, Any], home: Path) -> None:
 
 
 def _status_local_reads() -> dict[str, Any]:
-    """The probe's synchronous local reads: the raw config.yaml stamp, the install method, the
-    auth store and (first call only) git provenance. Run on a worker thread: on the event loop that
+    """The probe's synchronous local reads: the raw config.yaml stamp, the install method
+    and (first call only) git provenance. Run on a worker thread: on the event loop that
     also serves the session WebSocket they stalled every Desktop request behind the disk (#143561)."""
     current_ver, latest_ver = check_config_version()
     return {"version": get_version_info().base_version, "config_version": current_ver,
             "latest_config_version": latest_ver,
-            "can_update_ocade": not _dashboard_local_update_managed_externally(),
-            "nous_session_valid": _nous_session_validity()}
+            "can_update_ocade": not _dashboard_local_update_managed_externally()}
 
 
 #: What the Portal stamps on every agent it runs (``OCADE_HOSTING``).
@@ -687,7 +674,7 @@ async def get_status(profile: Optional[str] = None,
             "gateway_drainable": derive_gateway_drainable(
                 gateway_running=gateway_running, gateway_state=gateway_state),
             "restart_drain_timeout": restart_drain_timeout, "active_sessions": active_sessions,
-            **auth, "nous_session_valid": local["nous_session_valid"]}
+            **auth}
 
         # Stable per-install identity (first call may touch disk). Omitted (not null) when
         # unpersistable so older-client behavior and the no-identity fallback stay identical.

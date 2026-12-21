@@ -95,7 +95,7 @@ def test_link_code_is_minted_with_the_gateway_bearer_and_points_at_the_shared_bo
     assert refused["error"] == "relay_not_authorized" and refused["status"] == 401
 
 
-def test_portal_managed_agent_is_sent_to_the_portal_instead_of_a_code_that_binds_nothing(connector, monkeypatch):
+def test_portal_managed_agent_is_refused_a_code_that_binds_nothing(connector, monkeypatch):
     """On a Portal-managed agent a gateway-bearer code carries no owner, so its redeem binds no
     account (connector scopeService: managed agents take only the Portal setting)."""
     from gateway.relay.link import relay_link_verb
@@ -108,4 +108,4 @@ def test_portal_managed_agent_is_sent_to_the_portal_instead_of_a_code_that_binds
 
     assert refused["ok"] is False and refused["error"] == "managed_by_portal"
     assert [path for path, *_ in connector.seen] == ["/manage/link-status"]
-    assert status["managed_by"] == "portal" and status["portal_url"].endswith("/agents")
+    assert status["managed_by"] == "portal" and "portal_url" not in status

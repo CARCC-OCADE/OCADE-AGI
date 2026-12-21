@@ -42,10 +42,9 @@ class NasCronClient:
         self.timeout_seconds = timeout_seconds
 
     def _headers(self) -> dict[str, str]:
-        """Bearer auth with the agent's existing Nous Portal access token (refresh-aware)."""
-        from ocade_cli.auth import resolve_nous_access_token
-        return {"Authorization": f"Bearer {resolve_nous_access_token()}",
-                "Content-Type": "application/json"}
+        """No credential exists for the scheduler service: the hosted account sign-in it relied on
+        was removed, so every request is refused before it leaves the process."""
+        raise NasCronClientError("managed cron is unavailable: no scheduler credential is configured")
 
     def _request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
         """Issue one request; raise NasCronClientError on transport error or non-2xx."""

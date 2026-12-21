@@ -1,4 +1,4 @@
-"""Pet generation must use the same native Krea route as the managed image tool."""
+"""Pet generation picks a reference-capable image route the same way the image tool does."""
 
 from __future__ import annotations
 
@@ -40,60 +40,40 @@ def _write_config(home: Path, text: str) -> None:
 def providers(tmp_path, monkeypatch):
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
     monkeypatch.delenv("OCADE_PET_IMAGE_PROVIDER", raising=False)
-    _write_config(tmp_path, "image_gen:\n  provider: nous\n  model: krea-3\n")
+    _write_config(tmp_path, "image_gen:\n  provider: krea\n  model: krea-3\n")
     output = tmp_path / "generated.png"
     Image.new("RGBA", (8, 8), "blue").save(output)
     monkeypatch.setattr(imagegen, "_discover", lambda: None)
     image_gen_registry._registry.reset_for_tests()
-    recorders = {name: RecordingProvider(name, output) for name in ("nous", "openai", "openrouter", "krea")}
+    recorders = {name: RecordingProvider(name, output) for name in ("openai", "openrouter", "krea")}
     for provider in recorders.values():
         image_gen_registry._registry.register(provider)
     yield SimpleNamespace(home=tmp_path, output=output, **recorders)
     image_gen_registry._registry.reset_for_tests()
 
 
-@pytest.mark.parametrize("prefer", [None, "nous"])
-def test_nous_krea_model_routes_draft_and_row_to_krea(providers, prefer):
-    sprite = imagegen.resolve_provider(prefer=prefer)
-    assert (sprite.name, sprite.provider) == ("nous", providers.krea)
-    imagegen.generate("a pet", provider=sprite)
-    imagegen.generate("a pet running", provider=sprite, reference_images=[providers.output])
-
-    assert providers.nous.calls == []
-    assert [call["model"] for call in providers.krea.calls] == ["krea-3", "krea-3"]
-    assert providers.krea.calls[1]["reference_images"] == [str(providers.output)]
 
 
-def test_krea_unavailable_skips_nous_and_keeps_scanning(providers):
-    providers.krea.available = False
-    assert imagegen.resolve_provider().provider is providers.openai
-    assert "nous" not in [row["name"] for row in imagegen.list_sprite_providers()]
-
-    providers.openai.available = providers.openrouter.available = False
-    for require_references in (True, False):
-        with pytest.raises(imagegen.GenerationError, match="Krea gateway"):
-            imagegen.resolve_provider(require_references=require_references)
-    assert providers.nous.calls == []
 
 
 @pytest.mark.parametrize(
-    ("config", "prefer"),
+    ("config", "prefer", "expected"),
     [
-        # Another backend picked while the stored model is a Krea id.
-        ("image_gen:\n  provider: nous\n  model: krea-3\n", "openrouter"),
-        ("image_gen:\n  provider: nous\n  model: krea-3\n", "openai"),
-        ("image_gen:\n  provider: nous\n  model: krea-3\n", "krea"),
-        # Nous without a Krea model keeps the Portal's own chain (env, image_gen.nous.model).
-        ("image_gen:\n  provider: nous\n  model: fal-ai/flux-2/klein/9b\n", None),
-        ("image_gen:\n  provider: fal\n  model: fal-ai/flux-2/klein/9b\n", None),
+        # Another backend picked while the stored model is a Krea id: the pick wins.
+        ("image_gen:\n  provider: krea\n  model: krea-3\n", "openrouter", "openrouter"),
+        ("image_gen:\n  provider: krea\n  model: krea-3\n", "openai", "openai"),
+        ("image_gen:\n  provider: krea\n  model: krea-3\n", "krea", "krea"),
+        # No pick: the active reference-capable backend, else the first one available.
+        ("image_gen:\n  provider: openrouter\n", None, "openrouter"),
+        ("image_gen:\n  provider: fal\n  model: fal-ai/flux-2/klein/9b\n", None, "openai"),
         # A key with no value, or a non-mapping value, must not crash the resolver.
-        ("image_gen:\n", None),
-        ("image_gen: nous\n", None),
+        ("image_gen:\n", None, "openai"),
+        ("image_gen: openrouter\n", None, "openai"),
     ],
 )
-def test_other_choices_keep_their_own_model_resolution(providers, config, prefer):
+def test_other_choices_keep_their_own_model_resolution(providers, config, prefer, expected):
     _write_config(providers.home, config)
-    expected = getattr(providers, prefer or "nous")
+    expected = getattr(providers, expected)
     sprite = imagegen.resolve_provider(prefer=prefer)
     assert sprite.provider is expected
     imagegen.generate("a pet", provider=sprite)

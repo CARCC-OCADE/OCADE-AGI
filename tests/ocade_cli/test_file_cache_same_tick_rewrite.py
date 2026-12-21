@@ -109,12 +109,11 @@ def audit(event, args):
 sys.addaudithook(audit)
 from agent import skill_utils
 import providers
-from ocade_cli import free_tier_bootstrap, model_switch, profiles
+from ocade_cli import model_switch, profiles
 calls = {
     "skills": skill_utils.get_external_skills_dirs,
     "named_custom": lambda: providers._has_named_custom_provider("foo", home, "k"),
     "alias_source": model_switch._direct_alias_source_identity,
-    "free_tier": free_tier_bootstrap._config_stamp,
     "standalone": lambda: profiles.profile_is_standalone(home),
 }
 for name, call in calls.items():
@@ -159,9 +158,7 @@ from agent.safe_worker_policy import _bind_worker_config
 _bind_worker_config({"agent": {"max_turns": 3}})
 bound = keys()
 from ocade_cli.config_backend import config_cache_version
-from ocade_cli import free_tier_bootstrap
-print(json.dumps({"unbound": unbound, "bound": bound, "config_layer": [
-    config_cache_version(cfg)[-1], free_tier_bootstrap._config_stamp()[0][-1]]}))
+print(json.dumps({"unbound": unbound, "bound": bound, "config_layer": [config_cache_version(cfg)[-1]]}))
 """
 
 
@@ -176,4 +173,4 @@ def test_utils_keys_config_yaml_alike_in_a_frozen_worker_while_the_config_layer_
     keys = json.loads(out.stdout.strip().splitlines()[-1])
     assert keys["bound"] == keys["unbound"]
     assert all(key[-1] for key in keys["bound"])
-    assert keys["config_layer"] == ["", ""]
+    assert keys["config_layer"] == [""]

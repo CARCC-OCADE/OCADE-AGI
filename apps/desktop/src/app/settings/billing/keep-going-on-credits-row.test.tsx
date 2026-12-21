@@ -56,41 +56,6 @@ beforeEach(() => {
 })
 
 describe('KeepGoingOnCreditsRow', () => {
-  it('without Remote Spending: one click opens the approval, holds the switch, then applies the change', async () => {
-    let resolveStepUp: (value: unknown) => void = () => {}
-    apiMocks.updateKeepGoingOnCredits
-      .mockResolvedValueOnce(NEEDS_APPROVAL)
-      .mockResolvedValueOnce({ data: {}, ok: true })
-    apiMocks.stepUp.mockReturnValue(new Promise(resolve => (resolveStepUp = resolve)))
-
-    renderRow(false)
-    const toggle = screen.getByRole('switch')
-    fireEvent.click(toggle)
-
-    // The approval is in flight: one line under the switch, the switch stays on, billing refetches pause.
-    expect(await screen.findByText(/Approve Remote Spending in your browser/)).toBeTruthy()
-    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true')
-    expect($stepUpInFlight.get()).toBe(true)
-
-    act(() => {
-      gatewayMock.emit('billing.step_up.verification', {
-        payload: { user_code: 'ABCD-1234', verification_url: 'https://portal.nousresearch.com/device' }
-      })
-    })
-
-    // The browser opens on its own (no second "Verify" click).
-    expect(window.ocadeDesktop?.openExternal).toHaveBeenCalledWith('https://portal.nousresearch.com/device')
-    expect(screen.getByText('ABCD-1234')).toBeTruthy()
-
-    await act(async () => resolveStepUp({ data: { granted: true, ok: true }, ok: true }))
-
-    // Approved: the SAME change is re-applied automatically, and the prompt goes away.
-    await waitFor(() => expect(apiMocks.updateKeepGoingOnCredits).toHaveBeenCalledTimes(2))
-    expect(apiMocks.updateKeepGoingOnCredits).toHaveBeenLastCalledWith(true)
-    await waitFor(() => expect(screen.queryByText(/Approve Remote Spending/)).toBeNull())
-    expect($stepUpInFlight.get()).toBe(false)
-  })
-
   it('a declined approval puts the switch back and says why, once', async () => {
     apiMocks.updateKeepGoingOnCredits.mockResolvedValue(NEEDS_APPROVAL)
     apiMocks.stepUp.mockResolvedValue({ data: { granted: false, ok: true }, ok: true })

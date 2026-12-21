@@ -327,27 +327,11 @@ def _resolve_with_env(**overrides):
         return _default_endpoint_resolver()
 
 
-def test_default_resolver_uses_the_connector_gateway_origin():
-    # Connector routes live on the connectors deployment's own host, so the
-    # resolver wants that origin — never a fabricated "connectors" vendor
-    # passthrough host, and never the media/on-origin-vendor host.
-    assert _resolve_with_env(CONNECTOR_GATEWAY_URL="http://127.0.0.1:3009") == (
-        "http://127.0.0.1:3009"
-    )
-    assert _resolve_with_env(TOOL_GATEWAY_DOMAIN="gw.example.com") == (
-        "https://connector-gateway.gw.example.com"
-    )
-
-
-def test_default_resolver_ignores_the_media_host_override():
-    # TOOL_GATEWAY_URL moves the media/on-origin-vendor host only. Letting it
-    # drag the connectors client along would silently point connector calls at
-    # a host that does not serve them.
-    assert _resolve_with_env(
-        TOOL_GATEWAY_URL="http://127.0.0.1:3009",
-        TOOL_GATEWAY_DOMAIN="gw.example.com",
-    ) == "https://connector-gateway.gw.example.com"
-
+def test_default_resolver_has_no_hosted_connector_gateway():
+    # The hosted connector gateway is gone: no environment points connector calls anywhere.
+    assert _resolve_with_env() is None
+    assert _resolve_with_env(CONNECTOR_GATEWAY_URL="http://127.0.0.1:3009") is None
+    assert _resolve_with_env(TOOL_GATEWAY_URL="http://127.0.0.1:3009", TOOL_GATEWAY_DOMAIN="gw.example.com") is None
 
 def test_default_resolver_is_none_on_a_misconfigured_scheme():
     assert _resolve_with_env(TOOL_GATEWAY_SCHEME="ftp") is None

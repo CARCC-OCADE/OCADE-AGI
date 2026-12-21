@@ -45,8 +45,6 @@ def client(monkeypatch):
 def nous(monkeypatch):
     from ocade_cli import webapp_access
 
-    monkeypatch.setattr(webapp_access, "nous_signed_in", lambda: True)
-    monkeypatch.setattr(webapp_access, "_register_nous_sign_in", lambda _callback: None)
     monkeypatch.setattr(webapp_access, "lan_address", lambda: "192.168.1.50")
 
 

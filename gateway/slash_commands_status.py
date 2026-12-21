@@ -688,21 +688,9 @@ class GatewayStatusCommandsMixin:
             render_account_usage_lines(account_snapshot, markdown=True) if account_snapshot else []
         )
 
-        # The Nous section (shared with CLI/TUI) after the provider's block, whenever Nous is signed in;
-        # its top-up lines only on a Nous route. Fail-open: never break /usage.
-        from agent.account_usage_nous import nous_usage_lines
-        from agent.billing_links import is_nous_inference_route
-        credits_state = getattr(agent, "_credits_state", None) if agent else None
-        nous_route = is_nous_inference_route(provider or "", base_url or "")
-        credits_lines = await _quiet(lambda: asyncio.to_thread(
-            nous_usage_lines, nous_route=nous_route, markdown=True, credits_state=credits_state), [])
-        # Window plans: a chat's /topup has no Keep going control, so point the setting at the Portal.
-        from agent.plan_limits import portal_wording
-        credits_lines = [portal_wording(line) for line in credits_lines]
-
         def _with_account_blocks(lines: list[str]) -> str:
             # Each block is preceded by a blank divider only when something precedes it.
-            for block in (account_lines, credits_lines):
+            for block in (account_lines,):
                 if block:
                     if lines:
                         lines.append("")
@@ -731,7 +719,7 @@ class GatewayStatusCommandsMixin:
                 t("gateway.usage.label_estimated_context", count=_fmt(approx)),
                 t("gateway.usage.detailed_after_first"),
             ])
-        if account_lines or credits_lines:
+        if account_lines:
             return _with_account_blocks([])
         return t("gateway.usage.no_data")
 

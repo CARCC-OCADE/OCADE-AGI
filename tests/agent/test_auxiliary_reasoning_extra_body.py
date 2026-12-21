@@ -12,64 +12,8 @@ from agent.auxiliary_reasoning_floor import _FLOORED_ROUTES
 from agent.title_generator import _TITLE_RESPONSE_FORMAT
 
 
-def _mock_nous_mandatory_caps(monkeypatch, model: str) -> None:
-    monkeypatch.setattr(
-        "ocade_cli.models_reasoning_caps.nous_model_reasoning_capabilities",
-        lambda m: {"supports_reasoning": True, "supported_efforts": ["xhigh", "high", "medium", "low"], "mandatory": True}
-        if m == model else None,
-    )
 
 
-def test_title_generation_on_mandatory_nous_model_drops_task_extra_body_reasoning_effort(monkeypatch):
-    _mock_nous_mandatory_caps(monkeypatch, "google/gemini-4-neon")
-    monkeypatch.setattr(
-        aux, "_get_auxiliary_task_config",
-        lambda _task: {"provider": "auto", "model": "", "extra_body": {"reasoning_effort": "xhigh"}},
-    )
-
-    extra_body = aux._get_task_extra_body("title_generation")
-    extra_body["response_format"] = _TITLE_RESPONSE_FORMAT
-    kwargs = aux._build_call_kwargs(
-        provider="nous",
-        model="google/gemini-4-neon",
-        messages=[{"role": "user", "content": "Summarize this thread"}],
-        max_tokens=512,
-        temperature=None,
-        timeout=30.0,
-        extra_body=extra_body,
-        reasoning_config={"enabled": False},
-        base_url="https://inference-api.nousresearch.com/v1",
-        task="title_generation",
-    )
-
-    assert "reasoning_effort" not in kwargs
-    assert "reasoning_effort" not in kwargs["extra_body"]
-    assert kwargs["extra_body"]["reasoning"] == {"enabled": True, "effort": "low"}
-    assert kwargs["extra_body"]["response_format"] == _TITLE_RESPONSE_FORMAT
-
-    sent_payloads: list[dict] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        sent_payloads.append(json.loads(request.content.decode("utf-8")))
-        return httpx.Response(200, json={
-            "id": "chatcmpl-test",
-            "object": "chat.completion",
-            "created": 1700000000,
-            "model": "google/gemini-4-neon",
-            "choices": [{"index": 0, "message": {"role": "assistant", "content": '{"title": "Thread Summary"}'}, "finish_reason": "stop"}],
-        })
-
-    client = openai.OpenAI(
-        api_key="test-key",
-        base_url="https://inference-api.nousresearch.com/v1",
-        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
-    )
-    client.chat.completions.create(**kwargs)
-
-    assert len(sent_payloads) == 1
-    body = sent_payloads[0]
-    assert "reasoning_effort" not in body
-    assert body["reasoning"] == {"enabled": True, "effort": "low"}
 
 
 def test_disabled_caller_drops_extra_body_reasoning_keys_on_openrouter(monkeypatch):

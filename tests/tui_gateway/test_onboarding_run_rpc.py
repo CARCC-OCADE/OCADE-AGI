@@ -11,7 +11,7 @@ from tui_gateway import server
 from agent.onboarding import PROFILE_BUILD_FLAG
 from ocade_cli import profiles
 from ocade_cli.config import read_user_config_raw
-from tests.ocade_cli.anon_portal import as_local_desktop_backend
+from tests.ocade_cli.desktop_backend import as_local_desktop_backend
 
 
 @pytest.fixture

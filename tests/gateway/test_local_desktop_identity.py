@@ -1,6 +1,6 @@
 """Who counts as the Desktop app on this machine, on the unified gateway.
 
-The welcome trial and first-run onboarding are offered only to the local Desktop. The proof is per
+First-run onboarding is offered only to the local Desktop. The proof is per
 connection: the Desktop says it is local (``client.capabilities
 {desktop_local}``), and that counts only on a connection that redeemed a native ticket.
 """
@@ -78,6 +78,7 @@ async def _request(conn, rid, method, params):
 
 @pytest.mark.asyncio
 async def test_a_fresh_install_is_offered_onboarding_once_the_desktop_says_it_is_local(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test")  # a provider can carry the first chat
     conn = await _connect(tmp_path, monkeypatch)
     try:
         before = await _request(conn, 1, "onboarding.state", {"assume_fresh": True})
@@ -91,6 +92,21 @@ async def test_a_fresh_install_is_offered_onboarding_once_the_desktop_says_it_is
 
         after = await _request(conn, 4, "onboarding.state", {"assume_fresh": True})
         assert after["result"]["run"] is True and after["result"]["eligible"] is True, after
+    finally:
+        await conn.connection.close()
+
+
+@pytest.mark.asyncio
+async def test_a_fresh_local_install_without_a_provider_is_not_offered_onboarding(tmp_path, monkeypatch):
+    for name in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr("tui_gateway.methods_onboarding._provider_configured", lambda: False)
+    conn = await _connect(tmp_path, monkeypatch)
+    try:
+        await _request(conn, 1, "client.capabilities", {"server_requests": True})
+        await _request(conn, 2, "client.capabilities", {"desktop_local": True})
+        state = await _request(conn, 3, "onboarding.state", {"assume_fresh": True})
+        assert state["result"]["run"] is True and state["result"]["eligible"] is False, state
     finally:
         await conn.connection.close()
 
@@ -110,12 +126,12 @@ async def test_the_declaration_counts_only_on_a_native_ticket(tmp_path, monkeypa
 
 @pytest.mark.asyncio
 async def test_a_desktop_chat_runs_its_turns_as_work_for_the_local_desktop(tmp_path, monkeypatch):
-    """The trial's free inference is resolved inside the turn, away from any request: the chat carries
+    """Local-Desktop work is resolved inside the turn, away from any request: the chat carries
     the fact from its creation, and only a Desktop chat created on a declared connection does."""
     from contextlib import nullcontext
     from gateway.session_local_recovery import local_source
     from gateway.session_policy import local_desktop_turn
-    from ocade_cli.anon_auth import on_local_desktop_backend
+    from ocade_cli.process_identity import serves_local_desktop_now as on_local_desktop_backend
 
     conn = await _connect(tmp_path, monkeypatch,
                           config="model:\n  provider: openrouter\n  default: anthropic/claude-sonnet-4\n")
@@ -138,122 +154,6 @@ async def test_a_desktop_chat_runs_its_turns_as_work_for_the_local_desktop(tmp_p
 
 
 
-@pytest.mark.asyncio
-async def test_a_trial_users_desktop_chat_runs_on_the_free_model(tmp_path, monkeypatch):
-    """A claimed welcome trial and no configured model: the chat freezes the free model instead of
-    no model at all (a launch policy with no model can never be restored)."""
-    from ocade_cli import anon_auth
-    guest = {"auth_method": anon_auth.ANON_AUTH_METHOD, anon_auth.WELCOME_CLAIM_FLAG: True}
-    monkeypatch.setattr(anon_auth, "current_nous_state", lambda *a, **k: guest)
-    conn = await _connect(tmp_path, monkeypatch)
-    try:
-        await _request(conn, 1, "client.capabilities", {"desktop_local": True})
-        created = await _request(conn, 2, "session.create", {"source": "gui", "request_id": "a"})
-        assert "result" in created, created
-        receipt = conn.authority.persistence.bindings.receipt(created["result"]["stored_session_id"])
-        assert receipt.policy["model"] == anon_auth.GUEST_MODEL
-
-        conn.transport.desktop_local = False
-        other = await _request(conn, 3, "session.create", {"source": "gui", "request_id": "b"})
-        assert "result" in other, other
-        assert conn.authority.persistence.bindings.receipt(other["result"]["stored_session_id"]).policy["model"] == anon_auth.GUEST_MODEL
-    finally:
-        await conn.connection.close()
-
-
-@pytest.mark.asyncio
-async def test_a_fresh_launch_claims_the_trial_and_opens_onboarding_on_it(tmp_path, monkeypatch):
-    """The whole first launch: the claim mints the guest, and the chat it opens runs on the free model."""
-    from ocade_cli import anon_auth, welcome_trial
-    state = {}
-    guest = {"auth_method": anon_auth.ANON_AUTH_METHOD, anon_auth.WELCOME_CLAIM_FLAG: True}
-
-    def claim(**kwargs):
-        if welcome_trial.claim_blocker(assume_fresh=kwargs.get("assume_fresh", False)):
-            return None
-        state.update(guest)
-        return dict(guest)
-
-    monkeypatch.setattr(anon_auth, "current_nous_state", lambda *a, **k: dict(state) if state else None)
-    monkeypatch.setattr(welcome_trial, "claim_desktop_free_tier", claim)
-    monkeypatch.setattr(welcome_trial, "_has_nous_identity", lambda: bool(state))
-    conn = await _connect(tmp_path, monkeypatch)
-    try:
-        await _request(conn, 1, "client.capabilities", {"desktop_local": True})
-        started = await _request(conn, 2, "onboarding.start",
-                                 {"fresh_launch": True, "assume_fresh": True, "facts_source": "local", "locale": "en"})
-        assert "result" in started, started
-        resumed = await _request(conn, 3, "session.resume", {"session_id": started["result"]["stored_session_id"]})
-        assert "error" not in resumed, resumed
-    finally:
-        await conn.connection.close()
-
-
-@pytest.mark.asyncio
-async def test_a_trial_users_desktop_chat_can_be_created_and_resumed(tmp_path, monkeypatch):
-    """An explicitly claimed trial supplies the model for a normal resumable Desktop chat."""
-    from ocade_cli import anon_auth
-    guest = {"auth_method": anon_auth.ANON_AUTH_METHOD, anon_auth.WELCOME_CLAIM_FLAG: True}
-    monkeypatch.setattr(anon_auth, "current_nous_state", lambda *a, **k: guest)
-    conn = await _connect(tmp_path, monkeypatch)
-    try:
-        await _request(conn, 1, "client.capabilities", {"desktop_local": True})
-        created = await _request(conn, 2, "session.create", {"source": "gui", "request_id": "trial-chat"})
-        assert "result" in created, created
-        stored = created["result"]["stored_session_id"]
-        resumed = await _request(conn, 3, "session.resume", {"session_id": stored})
-        assert "result" in resumed, resumed
-        assert resumed["result"]["session_id"] == stored
-        assert conn.authority.persistence.bindings.receipt(stored).policy["model"] == anon_auth.GUEST_MODEL
-    finally:
-        await conn.connection.close()
-
-
-@pytest.mark.asyncio
-async def test_the_first_local_desktop_connection_runs_the_desktop_boot_work(tmp_path, monkeypatch):
-    from ocade_cli import anon_auth, free_tier_bootstrap, onboarding_run
-    from tui_gateway import server
-    seen = []
-    monkeypatch.setattr(onboarding_run, "latch_first_install", lambda: seen.append(anon_auth.on_local_desktop_backend()))
-    monkeypatch.setattr(server, "_local_desktop_boot_started", False)
-    free_tier_bootstrap.reset_for_tests()
-    conn = await _connect(tmp_path, monkeypatch)
-    try:
-        await _request(conn, 1, "client.capabilities", {"desktop_local": True})
-        await _request(conn, 2, "client.capabilities", {"desktop_local": True})
-        assert free_tier_bootstrap.wait_for_record(timeout=20) is not None
-        assert seen == [True]
-    finally:
-        await conn.connection.close()
-        free_tier_bootstrap.reset_for_tests()
-
-
-def test_the_desktop_boot_work_runs_for_the_launch_profile_whichever_profile_connects_first(tmp_path, monkeypatch):
-    """The setup record and the first-install latch belong to the launch profile. On a multiplexing
-    gateway a Desktop connection runs in its own profile's scope, so a first connection for another
-    profile must not build the launch record from that profile's home."""
-    from agent import secret_scope
-    from ocade_cli import free_tier_bootstrap, onboarding_run
-    from ocade_constants import get_ocade_home, get_process_ocade_home, set_ocade_home_override
-    from tui_gateway import server
-    launch = get_process_ocade_home()
-    secondary = tmp_path / "profiles" / "work"
-    secondary.mkdir(parents=True)
-    seen = []
-    monkeypatch.setattr(onboarding_run, "latch_first_install", lambda: seen.append(get_ocade_home()))
-    monkeypatch.setattr(server, "_local_desktop_boot_started", False)
-    monkeypatch.setattr(secret_scope, "_MULTIPLEX_ACTIVE", True)
-    free_tier_bootstrap.reset_for_tests()
-    token = set_ocade_home_override(secondary)
-    try:
-        server.begin_local_desktop_boot()
-        assert free_tier_bootstrap.wait_for_record(timeout=20) is not None
-    finally:
-        from ocade_constants import reset_ocade_home_override
-        reset_ocade_home_override(token)
-        free_tier_bootstrap.reset_for_tests()
-    assert seen == [launch]
-
 
 @pytest.mark.asyncio
 async def test_an_exact_create_retry_from_a_socket_not_yet_declared_local_resumes_the_chat(tmp_path, monkeypatch):
@@ -263,7 +163,7 @@ async def test_an_exact_create_retry_from_a_socket_not_yet_declared_local_resume
     from contextlib import nullcontext
     from gateway.session_local_recovery import local_source
     from gateway.session_policy import local_desktop_turn
-    from ocade_cli.anon_auth import on_local_desktop_backend
+    from ocade_cli.process_identity import serves_local_desktop_now as on_local_desktop_backend
 
     conn = await _connect(tmp_path, monkeypatch,
                           config="model:\n  provider: openrouter\n  default: anthropic/claude-sonnet-4\n")
@@ -288,59 +188,6 @@ async def test_an_exact_create_retry_from_a_socket_not_yet_declared_local_resume
         await conn.connection.close()
 
 
-@pytest.mark.asyncio
-async def test_a_chat_opened_on_the_trial_moves_to_the_provider_the_user_connects(tmp_path, monkeypatch):
-    """A trial-only chat runs on the free model; once the user connects a real provider, the same
-    chat's next turn runs on that provider's model instead of asking a paid route for nous/welcome."""
-    from ocade_cli import anon_auth
-    from gateway.session_policy import restore_policy
-    guest = {"auth_method": anon_auth.ANON_AUTH_METHOD, anon_auth.WELCOME_CLAIM_FLAG: True}
-    monkeypatch.setattr(anon_auth, "current_nous_state", lambda *a, **k: guest)
-    conn = await _connect(tmp_path, monkeypatch)
-    try:
-        await _request(conn, 1, "client.capabilities", {"desktop_local": True})
-        created = await _request(conn, 2, "session.create", {"source": "gui", "request_id": "a"})
-        stored = created["result"]["stored_session_id"]
-
-        def next_model():
-            return restore_policy(conn.authority.persistence.bindings.receipt(stored).policy).current_model(conn.authority)
-
-        assert next_model() == anon_auth.GUEST_MODEL
-        (Path(store_location(conn.authority.persistence.scope)).parent / "config.yaml").write_text(  # the owning profile's
-            "model:\n  provider: openrouter\n  default: anthropic/claude-sonnet-4\n", encoding="utf-8")
-        assert next_model() == "anthropic/claude-sonnet-4"
-    finally:
-        await conn.connection.close()
-
-
-@pytest.mark.asyncio
-async def test_a_desktop_boot_that_could_not_record_the_install_tries_again_on_the_next_connection(
-        tmp_path, monkeypatch):
-    """The gateway outlives app launches. A first boot whose install record failed (a locked
-    config.yaml) is retried when the Desktop next connects, as the per-launch ``ocade serve`` did."""
-    from ocade_cli import free_tier_bootstrap, onboarding_run
-    from tui_gateway import server
-    attempts = []
-
-    def latch():
-        attempts.append(len(attempts))
-        if len(attempts) == 1:
-            raise OSError("config.yaml is locked")
-        return True
-
-    monkeypatch.setattr(onboarding_run, "latch_first_install", latch)
-    monkeypatch.setattr(server, "_local_desktop_boot_started", False)
-    free_tier_bootstrap.reset_for_tests()
-    conn = await _connect(tmp_path, monkeypatch)
-    try:
-        await _request(conn, 1, "client.capabilities", {"desktop_local": True})
-        assert free_tier_bootstrap.wait_for_record(timeout=20) is not None
-        await _request(conn, 2, "client.capabilities", {"desktop_local": True})
-        await async_wait_until(lambda: len(attempts) == 2, timeout=20, what="the boot ran again")
-    finally:
-        await conn.connection.close()
-        free_tier_bootstrap.reset_for_tests()
-
 
 @pytest.mark.asyncio
 async def test_a_desktop_chat_saved_before_the_mark_moved_still_resumes_and_runs_as_the_local_desktops(
@@ -353,7 +200,7 @@ async def test_a_desktop_chat_saved_before_the_mark_moved_still_resumes_and_runs
     from gateway.session_local import publish_local_policy
     from gateway.session_local_recovery import local_source
     from gateway.session_policy import local_desktop_turn
-    from ocade_cli.anon_auth import on_local_desktop_backend
+    from ocade_cli.process_identity import serves_local_desktop_now as on_local_desktop_backend
 
     conn = await _connect(tmp_path, monkeypatch,
                           config="model:\n  provider: openrouter\n  default: anthropic/claude-sonnet-4\n")
@@ -383,5 +230,34 @@ async def test_a_desktop_chat_saved_before_the_mark_moved_still_resumes_and_runs
         source = local_source(conn.authority, stored, conn.connection.actor.subject)
         with local_desktop_turn(conn.runner, source, nullcontext()):
             assert on_local_desktop_backend() is True
+    finally:
+        await conn.connection.close()
+
+
+@pytest.mark.asyncio
+async def test_a_desktop_boot_that_could_not_record_the_install_tries_again_on_the_next_connection(
+        tmp_path, monkeypatch):
+    """The gateway outlives app launches. A first boot whose install record failed (a locked
+    config.yaml) is retried when the Desktop next connects, and not again once it succeeded."""
+    from ocade_cli import onboarding_run
+    from tui_gateway import server
+    attempts = []
+
+    def latch():
+        attempts.append(len(attempts))
+        if len(attempts) == 1:
+            raise OSError("config.yaml is locked")
+        return True
+
+    monkeypatch.setattr(onboarding_run, "latch_first_install", latch)
+    monkeypatch.setattr(server, "_local_desktop_boot_started", False)
+    monkeypatch.setattr(server, "_install_recorded", False, raising=False)
+    conn = await _connect(tmp_path, monkeypatch)
+    try:
+        await _request(conn, 1, "client.capabilities", {"desktop_local": True})
+        await _request(conn, 2, "client.capabilities", {"desktop_local": True})
+        await async_wait_until(lambda: len(attempts) == 2, timeout=20, what="the boot ran again")
+        await _request(conn, 3, "client.capabilities", {"desktop_local": True})
+        assert len(attempts) == 2
     finally:
         await conn.connection.close()
