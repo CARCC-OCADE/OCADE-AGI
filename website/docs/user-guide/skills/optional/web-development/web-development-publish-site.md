@@ -17,7 +17,6 @@ Versioned site deploys to GitHub/Cloudflare/Netlify Pages.
 | Source | Optional — install with `ocade skills install official/web-development/publish-site` |
 | Path | `optional-skills/web-development/publish-site` |
 | Version | `1.0.0` |
-| Author | OCADE (CARCC) |
 | License | MIT |
 | Platforms | linux, macos, windows |
 | Tags | `publish`, `deploy`, `hosting`, `github-pages`, `cloudflare-pages`, `netlify`, `static-site`, `versioning`, `rollback`, `web-development` |

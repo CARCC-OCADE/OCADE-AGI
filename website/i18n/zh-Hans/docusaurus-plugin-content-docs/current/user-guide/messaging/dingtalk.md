@@ -7,12 +7,12 @@ description: "钉钉（DingTalk）已移出 OCADE 核心，改为 dingtalk OCADE
 # DingTalk
 
 :::warning OCADE Labs 插件
-DingTalk is now a OCADE Labs plugin: built by CARCC, not supported, and likely not maintained going forward. Fixes from the community are welcome.
+DingTalk is now a OCADE Labs plugin: not supported, and likely not maintained going forward. Fixes from the community are welcome.
 
-钉钉现在是 OCADE Labs 插件：由 CARCC 构建，不提供支持，今后很可能不再维护。欢迎社区提交修复。
+钉钉现在是 OCADE Labs 插件：不提供支持，今后很可能不再维护。欢迎社区提交修复。
 :::
 
-[钉钉（DingTalk）](https://www.dingtalk.com/) 网关平台（Stream 模式机器人、AI 卡片、扫码配置）已不再属于 OCADE 核心，而是作为 Carcc/ocade-labs-plugins 中的 `dingtalk` 插件发布，完整的配置指南见插件仓库。
+[钉钉（DingTalk）](https://www.dingtalk.com/) 网关平台（Stream 模式机器人、AI 卡片、扫码配置）已不再属于 OCADE 核心，而是作为插件目录中的 `dingtalk` 插件发布，完整的配置指南见插件仓库。
 
 ## 安装
 

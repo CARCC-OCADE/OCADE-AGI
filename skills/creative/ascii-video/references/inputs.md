@@ -388,12 +388,12 @@ Common fixes:
 ```python
 # Display text: line breaks control visual layout
 QUOTES = [
-    ("It can do far more than the Claws,\nand you don't need to buy a Mac Mini.\nCarcc has a winner here.", "Brian Roemmele"),
+    ("Your quote goes here,\nsplit across lines\nfor the display.", "Author Name"),
 ]
 
 # TTS text: flat, phonetically corrected for speech
 QUOTES_TTS = [
-    "It can do far more than the Claws, and you don't need to buy a Mac Mini. Noose Research has a winner here.",
+    "Your quote goes here, split across lines for the display.",
 ]
 # Keep both arrays in sync -- same indices
 ```

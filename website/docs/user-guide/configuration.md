@@ -715,7 +715,7 @@ terminal:
 Runs commands in a [Sprite](https://fly.io/sprites), a stateful cloud sandbox on Fly.io with checkpoint and restore. It is the `sprites` plugin; install it, then select it:
 
 ```bash
-ocade plugins install Carcc/hermes-plugin-sprites --enable
+ocade plugins install NousResearch/hermes-plugin-sprites --enable
 ocade config set terminal.backend sprites
 ```
 

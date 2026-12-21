@@ -2,7 +2,7 @@
 name: system-atlas
 description: "Build explorable isometric architecture atlases as HTML."
 version: 1.0.0
-author: Harshyt Goel (adapted by CARCC)
+author: Harshyt Goel
 license: MIT
 platforms: [linux, macos]
 metadata:

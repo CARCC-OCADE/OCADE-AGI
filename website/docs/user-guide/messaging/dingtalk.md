@@ -7,10 +7,10 @@ description: "DingTalk moved out of OCADE core into the dingtalk OCADE Labs plug
 # DingTalk
 
 :::warning OCADE Labs plugin
-DingTalk is now a OCADE Labs plugin: built by CARCC, not supported, and likely not maintained going forward. Fixes from the community are welcome.
+DingTalk is now a OCADE Labs plugin: not supported, and likely not maintained going forward. Fixes from the community are welcome.
 :::
 
-The [DingTalk](https://www.dingtalk.com/) gateway platform (Stream Mode bot, AI Cards, QR-code setup) is no longer part of OCADE core. It ships as the `dingtalk` plugin in Carcc/hermes-labs-plugins, which carries the full setup guide.
+The [DingTalk](https://www.dingtalk.com/) gateway platform (Stream Mode bot, AI Cards, QR-code setup) is no longer part of OCADE core. It ships as the `dingtalk` plugin from the plugin catalog, which carries the full setup guide.
 
 ## Install
 

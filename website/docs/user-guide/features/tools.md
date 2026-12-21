@@ -162,7 +162,7 @@ ocade config set terminal.singularity_image ~/python.sif
 A plugin (`sprites`) that runs commands in a stateful [Sprite](https://fly.io/sprites) on Fly.io. See [Sprites Backend](../configuration.md#sprites-backend).
 
 ```bash
-ocade plugins install Carcc/hermes-plugin-sprites --enable
+ocade plugins install NousResearch/hermes-plugin-sprites --enable
 ocade config set terminal.backend sprites
 # Add SPRITES_TOKEN to ~/.ocade/.env
 ```
