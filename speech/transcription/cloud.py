@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 from ocade_cli.version_info import ocade_user_agent
-from tools.tool_backend_helpers import read_selection, selection_error
+from tools import tool_backend_helpers
 from utils import is_truthy_value
 from speech.transcription.audio import _transcode_audio_for_stt
 from speech.transcription.settings import (
@@ -425,8 +425,8 @@ def _resolve_openai_audio_client_config() -> tuple[str, str]:
     if direct is not None:
         return direct
     failure = "neither stt.openai.api_key in config nor VOICE_TOOLS_OPENAI_KEY/OPENAI_API_KEY is set"
-    if (selected := read_selection("stt")) is not None:
-        raise ValueError(selection_error("stt", selected, failure))
+    if (selected := tool_backend_helpers.read_selection("stt")) is not None:
+        raise ValueError(tool_backend_helpers.selection_error("stt", selected, failure))
     raise ValueError(failure[0].upper() + failure[1:])
 
 
