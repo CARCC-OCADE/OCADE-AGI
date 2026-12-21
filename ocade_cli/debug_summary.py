@@ -47,8 +47,8 @@ _KNOWN_LOGGER_ROOTS = frozenset({
 
 PUBLIC_SUMMARY_BANNER = (
     "[ocade debug share: PUBLIC SUMMARY. Allowlisted fields only (versions, config key "
-    "shape, error counts); no log lines or message text. Full redacted logs go only to "
-    "private storage: ocade debug share --nous]\n")
+    "shape, error counts); no log lines or message text. Full redacted logs stay on the "
+    "machine: ocade debug share --local]\n")
 
 
 def _guarded(fn, default: Any = "unknown") -> Any:

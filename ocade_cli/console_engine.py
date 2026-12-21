@@ -307,7 +307,6 @@ _CLI_FAMILIES: dict[str, tuple[_CliSurface, str]] = {
         "list, show, info, *create, *use, *describe, *rename, *delete, *export, *import, "
         "*install, *update"),
     "cron": (_sub("cron", "build_cron_parser", "cmd_cron"), "*create, *edit, *remove, *tick"),
-    "portal": (_CliSurface("adder", "ocade_cli.portal_cli", "add_parser"), "info, tools"),
     "project": (
         _CliSurface("builder", "ocade_cli.projects_cmd", "build_parser", "cmd_project"),
         "list, show, *create, *add-folder, *remove-folder, *rename, *set-primary, *use, "
@@ -359,8 +358,6 @@ _BLOCKED_PAIRS = {
     ("profile", "alias"): "`profile alias` creates shell wrappers and is not available in Ocade Console.",
     ("skills", "config"): "`skills config` is interactive and is not available in Ocade Console.",
     ("skills", "publish"): "`skills publish` is not available in Ocade Console.",
-    ("portal", "login"): "`portal login` is interactive and is not available in Ocade Console.",
-    ("portal", "open"): "`portal open` opens a browser and is not available in Ocade Console.",
     ("kanban", "tail"): "`kanban tail` streams output and is not available in Ocade Console.",
     ("kanban", "watch"): "`kanban watch` streams output and is not available in Ocade Console.",
     ("kanban", "daemon"): "`kanban daemon` starts a service and is not available in Ocade Console.",

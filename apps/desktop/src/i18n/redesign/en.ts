@@ -9,7 +9,7 @@ export const enRedesign: RedesignOverlay = {
   sharedMetrics: {
     collectedMilestones: 'Setup: which steps finished, provider connections, how many skills, plugins and routines',
     sending:
-      'If you share, OCADE sends stats to Nous once a day with a random ID for this agent. Apart from a one-time note that OCADE was installed, stats from before you opt in are never sent. Change this anytime in Settings.',
+      'If you share, OCADE sends stats once a day to the endpoint you configure with a random ID for this agent. Apart from a one-time note that OCADE was installed, stats from before you opt in are never sent. Change this anytime in Settings.',
     sendDesc:
       'Counts only, sent once a day with a random ID for this agent. Never your messages, files, paths or error text.',
     consentBody:
@@ -145,10 +145,6 @@ export const enRedesign: RedesignOverlay = {
       checkpointsDisabled: 'Checkpoints are not enabled for this chat (set checkpoints.enabled in config.yaml).',
       backupUsage: 'usage: /backup export [agent] | /backup import — /backup snapshot runs in the terminal'
     }
-  },
-  sendDiagnostics: {
-    privacyNotice:
-      'This uploads a debug bundle to Nous-internal storage (not a public paste). It includes system info (OS, versions, provider, which API keys are configured — never the keys themselves) and full agent, OCADE service, and desktop logs (up to 512 KB each), which likely contain conversation content, tool outputs, and file paths. Secrets are redacted before upload. The bundle is viewable only by Nous staff and allowlisted Discord moderators, and auto-deletes after 14 days.'
   },
   keybinds: {
     categories: {

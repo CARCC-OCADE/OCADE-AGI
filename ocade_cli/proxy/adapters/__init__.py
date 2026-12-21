@@ -1,13 +1,10 @@
 """Upstream adapter registry for the local proxy server (see :class:`UpstreamAdapter`)."""
 
-from typing import Dict, Type
-
 from ocade_cli.proxy.adapters.base import UpstreamAdapter
-from ocade_cli.proxy.adapters.nous_portal import NousPortalAdapter
 from ocade_cli.proxy.adapters.xai import XAIGrokAdapter
 
 # Keyed by the ``ocade proxy start --provider <name>`` value.
-ADAPTERS: dict[str, type[UpstreamAdapter]] = {"nous": NousPortalAdapter, "xai": XAIGrokAdapter}
+ADAPTERS: dict[str, type[UpstreamAdapter]] = {"xai": XAIGrokAdapter}
 
 
 def get_adapter(name: str) -> UpstreamAdapter:

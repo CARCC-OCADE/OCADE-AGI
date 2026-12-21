@@ -156,10 +156,10 @@ describe('desktop slash command curation', () => {
     expect(isDesktopSlashCommand('/my-skill')).toBe(true)
   })
 
-  it('does not run /login on desktop before the catalog is loaded', () => {
+  it('does not run /sethome on desktop before the catalog is loaded', () => {
     rememberDesktopCommandsCatalog(undefined)
-    expect(isDesktopSlashCommand('/login')).toBe(false)
-    expect(desktopSlashUnavailableMessage('/login')).not.toBeNull()
+    expect(isDesktopSlashCommand('/sethome')).toBe(false)
+    expect(desktopSlashUnavailableMessage('/sethome')).not.toBeNull()
   })
 
   it('routes /compress through the session-compression action', () => {
@@ -390,7 +390,6 @@ describe('desktop slash command curation', () => {
       '/statusbar',
       '/verbose',
       '/tools',
-      '/login',
       '/discard',
       '/mute',
       '/topic',
@@ -404,7 +403,6 @@ describe('desktop slash command curation', () => {
     expect(isDesktopSlashSuggestion('/pause')).toBe(true)
     expect(desktopSlashUnavailableMessage('/sethome')).toBe('/sethome is only used from messaging platforms.')
     expect(desktopSlashUnavailableMessage('/restart')).toBe('/restart is only used from messaging platforms.')
-    expect(desktopSlashUnavailableMessage('/login')).toBe('/login is managed from the desktop sidebar.')
     // User-activated extensions are never hidden.
     expect(isDesktopSlashSuggestion('/gif-search')).toBe(true)
   })

@@ -197,7 +197,7 @@ def test_status_egress_block_follows_its_own_permission(allowed, sees_egress, mo
 
 
 @pytest.mark.parametrize("old, new", [
-    ("subgoal", "goal-add"), ("codex-runtime", "model-runtime"), ("commands", "help-pages"), ("topup", "billing")])
+    ("subgoal", "goal-add"), ("codex-runtime", "model-runtime"), ("commands", "help-pages")])
 def test_an_old_name_in_user_allowed_commands_grants_what_replaced_it(old, new):
     runner, source = _gated_runner([old])
     assert runner._check_slash_access(source, new) is None

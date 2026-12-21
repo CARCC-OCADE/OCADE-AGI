@@ -8,7 +8,7 @@ export const esRedesign: RedesignOverlay = {
   },
   sharedMetrics: {
     sending:
-      'Si compartes, OCADE envía las estadísticas a Nous una vez al día con un ID aleatorio para este agente. Salvo un aviso único de que OCADE se instaló, las estadísticas de antes de aceptar nunca se envían. Puedes cambiarlo cuando quieras en Configuración.',
+      'Si compartes, OCADE envía las estadísticas una vez al día al endpoint configurado con un ID aleatorio para este agente. Salvo un aviso único de que OCADE se instaló, las estadísticas de antes de aceptar nunca se envían. Puedes cambiarlo cuando quieras en Configuración.',
     sendDesc:
       'Solo recuentos, enviados una vez al día con un ID aleatorio para este agente. Nunca tus mensajes, archivos, rutas ni textos de error.',
     consentBody:
@@ -106,10 +106,6 @@ export const esRedesign: RedesignOverlay = {
         `Título del chat establecido: ${title}${queued ? ' (en cola mientras se inicia el chat)' : ''}`,
       titleCleared: 'Título del chat borrado.'
     }
-  },
-  sendDiagnostics: {
-    privacyNotice:
-      'Esto sube un paquete de depuración a un almacenamiento interno de Nous (no a un sitio público). Incluye información del sistema (SO, versiones, proveedor y qué claves API están configuradas, nunca las claves en sí) y los registros completos del agente, del servicio OCADE y de la app de escritorio (hasta 512 KB cada uno), que probablemente contengan contenido de conversaciones, salidas de herramientas y rutas de archivos. Los secretos se ocultan antes de subirlo. Solo el personal de Nous y los moderadores autorizados de Discord pueden ver el paquete, que se elimina automáticamente a los 14 días.'
   },
   keybinds: {
     categories: {

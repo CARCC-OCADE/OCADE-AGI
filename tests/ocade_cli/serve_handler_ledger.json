@@ -2,12 +2,12 @@
  "counts": {
   "http": {
    "keep-host-wide": 1,
-   "undecided": 356
+   "undecided": 354
   },
   "rpc": {
    "authority": 117,
    "keep-host-wide": 1,
-   "undecided": 180
+   "undecided": 179
   },
   "websocket": {
    "undecided": 10
@@ -57,7 +57,6 @@
   {"current_path": "ocade_cli.dashboard_auth.routes:api_auth_me", "decision": "undecided", "handler": "GET /api/auth/me", "kind": "http", "ref": ""},
   {"current_path": "ocade_cli.dashboard_auth.routes:api_auth_providers", "decision": "undecided", "handler": "GET /api/auth/providers", "kind": "http", "ref": ""},
   {"current_path": "ocade_cli.web_routers.chat_workspaces:get_chat_workspaces", "decision": "undecided", "handler": "GET /api/chat/workspaces", "kind": "http", "ref": ""},
-  {"current_path": "ocade_cli.web_routers.status:list_cloud_agents", "decision": "undecided", "handler": "GET /api/cloud/agents", "kind": "http", "ref": ""},
   {"current_path": "ocade_cli.web_routers.config_env:get_config", "decision": "undecided", "handler": "GET /api/config", "kind": "http", "ref": ""},
   {"current_path": "ocade_cli.web_routers.config_env:get_defaults", "decision": "undecided", "handler": "GET /api/config/defaults", "kind": "http", "ref": ""},
   {"current_path": "ocade_cli.web_routers.analytics:get_config_raw", "decision": "undecided", "handler": "GET /api/config/raw", "kind": "http", "ref": ""},
@@ -149,7 +148,6 @@
   {"current_path": "ocade_cli.web_routers.ops:list_checkpoints", "decision": "undecided", "handler": "GET /api/ops/checkpoints", "kind": "http", "ref": ""},
   {"current_path": "ocade_cli.web_routers.ops:list_hooks", "decision": "undecided", "handler": "GET /api/ops/hooks", "kind": "http", "ref": ""},
   {"current_path": "ocade_cli.web_routers.ops:list_pairing", "decision": "undecided", "handler": "GET /api/pairing", "kind": "http", "ref": ""},
-  {"current_path": "ocade_cli.web_routers.status:get_portal_status", "decision": "undecided", "handler": "GET /api/portal", "kind": "http", "ref": ""},
   {"current_path": "ocade_cli.web_routers.profiles:list_profiles_endpoint", "decision": "undecided", "handler": "GET /api/profiles", "kind": "http", "ref": ""},
   {"current_path": "ocade_cli.web_routers.profiles:get_active_profile_endpoint", "decision": "undecided", "handler": "GET /api/profiles/active", "kind": "http", "ref": ""},
   {"current_path": "ocade_cli.web_routers.profiles:get_profiles_projects_tree", "decision": "undecided", "handler": "GET /api/profiles/projects/tree", "kind": "http", "ref": ""},
@@ -442,7 +440,6 @@
   {"current_path": "authority; standalone: unknown method", "decision": "authority", "handler": "cron.submit", "kind": "rpc", "ref": ""},
   {"current_path": "authority; standalone: legacy server.dispatch", "decision": "authority", "handler": "delegation.pause", "kind": "rpc", "ref": ""},
   {"current_path": "legacy fallback; standalone: legacy server.dispatch", "decision": "undecided", "handler": "delegation.status", "kind": "rpc", "ref": "D3"},
-  {"current_path": "legacy fallback; standalone: legacy server.dispatch", "decision": "undecided", "handler": "diagnostics.share_nous", "kind": "rpc", "ref": "D3"},
   {"current_path": "legacy fallback; standalone: legacy server.dispatch", "decision": "undecided", "handler": "display.install", "kind": "rpc", "ref": "D3"},
   {"current_path": "legacy fallback; standalone: legacy server.dispatch", "decision": "undecided", "handler": "display.lease.acquire", "kind": "rpc", "ref": "D3"},
   {"current_path": "legacy fallback; standalone: legacy server.dispatch", "decision": "undecided", "handler": "display.lease.release", "kind": "rpc", "ref": "D3"},

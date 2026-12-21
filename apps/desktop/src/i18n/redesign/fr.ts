@@ -8,7 +8,7 @@ export const frRedesign: RedesignOverlay = {
   },
   sharedMetrics: {
     sending:
-      'Si vous partagez, OCADE envoie les statistiques à Nous une fois par jour avec un identifiant aléatoire propre à cet agent. Hormis une note unique indiquant que OCADE a été installé, les statistiques d’avant votre accord ne sont jamais envoyées. Modifiez ce choix à tout moment dans les Paramètres.',
+      'Si vous partagez, OCADE envoie les statistiques une fois par jour au point de terminaison configuré avec un identifiant aléatoire propre à cet agent. Hormis une note unique indiquant que OCADE a été installé, les statistiques d’avant votre accord ne sont jamais envoyées. Modifiez ce choix à tout moment dans les Paramètres.',
     sendDesc:
       'Uniquement des comptages, envoyés une fois par jour avec un identifiant aléatoire pour cet agent. Jamais vos messages, fichiers, chemins ni textes d’erreur.',
     consentBody:
@@ -128,10 +128,6 @@ export const frRedesign: RedesignOverlay = {
   },
   keepAwakeOffer: {
     title: 'Votre ordinateur s’est mis en veille pendant que l’agent travaillait'
-  },
-  sendDiagnostics: {
-    privacyNotice:
-      "Cela téléverse un paquet de débogage vers un stockage interne de Nous, et non vers un service de partage public. Il contient des informations système (système d'exploitation, versions, fournisseur et clés API configurées — jamais les clés elles-mêmes) ainsi que les journaux complets de l'agent, du service OCADE et du Desktop (jusqu'à 512 Ko chacun), susceptibles de contenir des conversations, des résultats d'outils et des chemins de fichiers. Les secrets sont expurgés avant l'envoi. Seuls le personnel de Nous et les modérateurs Discord autorisés peuvent consulter le paquet, qui est automatiquement supprimé après 14 jours."
   },
   keybinds: {
     categories: {

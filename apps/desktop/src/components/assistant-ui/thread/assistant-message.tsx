@@ -93,7 +93,6 @@ import { startManualProviderOAuth } from '@/store/onboarding'
 import { useReplyAwaitingContinuation } from '@/store/paused-replies'
 import { $activeGatewayProfile, normalizeProfileKey, requestFreshSession } from '@/store/profile'
 import { sessionCommandApprovalPending } from '@/store/prompts'
-import { requestSendDiagnostics } from '@/store/send-diagnostics'
 import { $connection, $currentModel, setModelPickerOpen } from '@/store/session'
 import { sessionTileDelegate } from '@/store/session-states'
 import { notifyThreadEditOpen } from '@/store/thread-scroll'
@@ -1030,8 +1029,7 @@ const ErrorDetailsBlock: FC<{ errorText: string; hidden: boolean; id: string; su
 
   return (
     <div className="aui-error-details" data-slot="aui_error-details" hidden={hidden} id={id}>
-      {/* Nous DS Copy (portal /ds/components/copy, CommandBlock): the raw error on
-          the dark code slab with the copy glyph at its end. */}
+      {/* The raw error on the dark code slab with the copy glyph at its end. */}
       {errorText && (
         <div className="aui-error-details-slab">
           <code className="aui-error-details-raw" data-selectable-text="true">
@@ -1057,13 +1055,6 @@ const ErrorDetailsBlock: FC<{ errorText: string; hidden: boolean; id: string; su
             {remoteConnection ? copy.errorOpenDesktopLogs : copy.errorOpenLogs}
           </button>
         )}
-        <button
-          className="aui-error-details-link"
-          onClick={() => requestSendDiagnostics(diagnosticsText())}
-          type="button"
-        >
-          {copy.errorSendDiagnostics}
-        </button>
       </div>
     </div>
   )

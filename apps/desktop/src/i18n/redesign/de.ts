@@ -10,7 +10,7 @@ export const deRedesign: RedesignOverlay = {
     collectedMilestones:
       'Einrichtung: welche Schritte abgeschlossen sind, Anbieterverbindungen, wie viele Skills, Plugins und Routinen',
     sending:
-      'Wenn Sie teilen, sendet OCADE Statistiken einmal täglich mit einer zufälligen ID für diesen Agenten an Nous. Abgesehen von einem einmaligen Hinweis, dass OCADE installiert wurde, werden Statistiken von vor Ihrer Zustimmung nie gesendet. Sie können das jederzeit in den Einstellungen ändern.',
+      'Wenn Sie teilen, sendet OCADE Statistiken einmal täglich mit einer zufälligen ID für diesen Agenten an den konfigurierten Endpunkt. Abgesehen von einem einmaligen Hinweis, dass OCADE installiert wurde, werden Statistiken von vor Ihrer Zustimmung nie gesendet. Sie können das jederzeit in den Einstellungen ändern.',
     sendDesc:
       'Nur Zählwerte, einmal täglich mit einer zufälligen ID für diesen Agenten gesendet. Niemals Ihre Nachrichten, Dateien, Pfade oder Fehlertexte.',
     consentBody:
@@ -115,10 +115,6 @@ export const deRedesign: RedesignOverlay = {
       titleSet: (title, queued) => `Chat-Titel gesetzt: ${title}${queued ? ' (wartet auf den Start des Chats)' : ''}`,
       titleCleared: 'Chat-Titel entfernt.'
     }
-  },
-  sendDiagnostics: {
-    privacyNotice:
-      'Damit laden Sie ein Debug-Paket in den internen Nous-Speicher hoch (kein öffentliches Paste). Es enthält Systeminfos (Betriebssystem, Versionen, Provider, welche API-Keys konfiguriert sind – niemals die Keys selbst) sowie vollständige Logs des Agenten, des OCADE-Dienstes und der Desktop-App (bis zu 512 KB je Datei), die sehr wahrscheinlich Gesprächsinhalte, Tool-Ausgaben und Dateipfade enthalten. Geheimnisse werden vor dem Upload geschwärzt. Das Paket ist nur für Nous-Mitarbeitende und freigeschaltete Discord-Moderatoren einsehbar und wird nach 14 Tagen automatisch gelöscht.'
   },
   keybinds: {
     categories: {

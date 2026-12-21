@@ -8,11 +8,12 @@ from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
-#: Production ingest endpoint. Overridable through config only — deliberately NOT by an
-#: environment variable: AGENTS.md reserves OCADE_* for secrets, and an inherited variable
-#: could silently redirect consented metrics to any host with nothing visible in config.
-#: Tests and the staging E2E write this key into a throwaway profile instead.
-DEFAULT_ENDPOINT = "https://telemetry.nousresearch.com/v1/telemetry"
+#: No default ingest endpoint: nothing is sent until ``telemetry.shared_metrics.endpoint`` names
+#: one. Set through config only — deliberately NOT by an environment variable: AGENTS.md reserves
+#: OCADE_* for secrets, and an inherited variable could silently redirect consented metrics to any
+#: host with nothing visible in config. Tests and the staging E2E write this key into a throwaway
+#: profile instead.
+DEFAULT_ENDPOINT = ""
 
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "[::1]"})
 
@@ -45,7 +46,7 @@ def _endpoint_is_safe(endpoint: str) -> bool:
 
 
 def resolve_send_config(config: dict | None) -> SendConfig:
-    """Resolve transmission settings from config (endpoint: config > production default).
+    """Resolve transmission settings from config (endpoint: config only; none means no sending).
 
     ``send`` is False whenever transmission cannot legitimately happen, so callers never
     have to re-check the combination.
@@ -77,6 +78,9 @@ def resolve_send_config(config: dict | None) -> SendConfig:
     if not isinstance(endpoint, str) or not endpoint.strip():
         endpoint = DEFAULT_ENDPOINT
     endpoint = endpoint.strip()
+
+    if not endpoint:
+        return SendConfig(enabled=enabled, send=False, endpoint="")
 
     if send_requested and not _endpoint_is_safe(endpoint):
         logger.error(

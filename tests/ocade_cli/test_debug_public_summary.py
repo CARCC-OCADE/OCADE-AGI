@@ -1,13 +1,10 @@
-"""The PUBLIC debug paste is an allowlisted summary; full logs only reach private storage (#46006).
+"""The PUBLIC debug paste is an allowlisted summary; full logs never leave the machine (#46006).
 
 Subtractive redaction scrubs credentials but not IPs, room IDs, display names or message bodies,
 so every surface that publishes to the public paste (``ocade debug share``, the ``/debug`` gateway
-command, the dashboard ``POST /api/ops/debug-share``) must upload no log line text at all. The
-private ``--nous`` bundle still carries the redacted tails.
+command, the dashboard ``POST /api/ops/debug-share``) must upload no log line text at all.
 """
 
-import gzip
-import json
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -77,7 +74,7 @@ def test_cli_public_share_uploads_only_the_allowlisted_summary(pii_home, capsys)
             patch("ocade_cli.debug._sweep_expired_pastes", return_value=(0, 0)):
         # --no-redact must not be able to put logs on the public paste either.
         for no_redact in (False, True):
-            run_debug_share(SimpleNamespace(lines=200, expire=1, local=False, nous=False,
+            run_debug_share(SimpleNamespace(lines=200, expire=1, local=False,
                                             yes=True, no_redact=no_redact))
 
     assert len(uploaded) == 2  # one summary paste per share, no full-log pastes
@@ -131,22 +128,6 @@ async def test_gateway_debug_uploads_only_the_summary(pii_home):
     assert len(uploaded) == 1
     _assert_no_pii(uploaded[0])
     assert "RateLimitError" in uploaded[0]
-
-
-def test_nous_share_still_carries_redacted_log_tails(pii_home):
-    from ocade_cli.debug import run_debug_share
-
-    with patch("ocade_cli.diagnostics_upload.share_to_nous",
-               return_value={"id": "x", "viewUrl": "https://v"}) as share, \
-            patch("ocade_cli.debug.upload_to_pastebin") as paste, \
-            patch("ocade_cli.debug._sweep_expired_pastes", return_value=(0, 0)):
-        run_debug_share(SimpleNamespace(lines=200, expire=1, local=False, nous=True,
-                                        yes=True, no_redact=False))
-
-    paste.assert_not_called()
-    envelope = json.loads(gzip.decompress(share.call_args[0][0]))
-    assert _MESSAGE in envelope["files"]["agent.log"]
-    assert _MESSAGE in envelope["files"]["report"]
 
 
 def test_lines_bounds_the_scanned_tail(tmp_path, monkeypatch):
