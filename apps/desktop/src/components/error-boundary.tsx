@@ -195,6 +195,7 @@ function RootErrorFallback({ error, reset }: ErrorBoundaryFallbackProps) {
                 // The recovery must still leave the crashed window.
                 console.error('[error-boundary] could not persist the classic choice', error)
               }
+
               document.documentElement.removeAttribute('data-shell')
               window.location.reload()
             }}
