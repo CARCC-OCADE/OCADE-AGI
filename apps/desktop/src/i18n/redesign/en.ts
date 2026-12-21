@@ -9,7 +9,7 @@ export const enRedesign: RedesignOverlay = {
   sharedMetrics: {
     collectedMilestones: 'Setup: which steps finished, provider connections, how many skills, plugins and routines',
     sending:
-      'If you share, OCADE sends stats to Nous once a day with a random ID for this agent. Apart from a one-time note that OCADE was installed, stats from before you opt in are never sent. Change this anytime in Settings.',
+      'If you share, OCADE sends stats once a day to the endpoint you configure with a random ID for this agent. Apart from a one-time note that OCADE was installed, stats from before you opt in are never sent. Change this anytime in Settings.',
     sendDesc:
       'Counts only, sent once a day with a random ID for this agent. Never your messages, files, paths or error text.',
     consentBody:

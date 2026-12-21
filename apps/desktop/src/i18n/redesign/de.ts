@@ -10,7 +10,7 @@ export const deRedesign: RedesignOverlay = {
     collectedMilestones:
       'Einrichtung: welche Schritte abgeschlossen sind, Anbieterverbindungen, wie viele Skills, Plugins und Routinen',
     sending:
-      'Wenn Sie teilen, sendet OCADE Statistiken einmal täglich mit einer zufälligen ID für diesen Agenten an Nous. Abgesehen von einem einmaligen Hinweis, dass OCADE installiert wurde, werden Statistiken von vor Ihrer Zustimmung nie gesendet. Sie können das jederzeit in den Einstellungen ändern.',
+      'Wenn Sie teilen, sendet OCADE Statistiken einmal täglich mit einer zufälligen ID für diesen Agenten an den konfigurierten Endpunkt. Abgesehen von einem einmaligen Hinweis, dass OCADE installiert wurde, werden Statistiken von vor Ihrer Zustimmung nie gesendet. Sie können das jederzeit in den Einstellungen ändern.',
     sendDesc:
       'Nur Zählwerte, einmal täglich mit einer zufälligen ID für diesen Agenten gesendet. Niemals Ihre Nachrichten, Dateien, Pfade oder Fehlertexte.',
     consentBody:

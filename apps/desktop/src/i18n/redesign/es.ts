@@ -8,7 +8,7 @@ export const esRedesign: RedesignOverlay = {
   },
   sharedMetrics: {
     sending:
-      'Si compartes, OCADE envía las estadísticas a Nous una vez al día con un ID aleatorio para este agente. Salvo un aviso único de que OCADE se instaló, las estadísticas de antes de aceptar nunca se envían. Puedes cambiarlo cuando quieras en Configuración.',
+      'Si compartes, OCADE envía las estadísticas una vez al día al endpoint configurado con un ID aleatorio para este agente. Salvo un aviso único de que OCADE se instaló, las estadísticas de antes de aceptar nunca se envían. Puedes cambiarlo cuando quieras en Configuración.',
     sendDesc:
       'Solo recuentos, enviados una vez al día con un ID aleatorio para este agente. Nunca tus mensajes, archivos, rutas ni textos de error.',
     consentBody:
