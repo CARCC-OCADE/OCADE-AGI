@@ -21,6 +21,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Optional, Dict, Any
 
+from tools.tool_backend_helpers import RETIRED_MANAGED_SELECTION
 from utils import is_truthy_value
 from speech.transcription.settings import (
     BUILTIN_STT_PROVIDERS, CLOUD_STT_PROVIDERS, DEFAULT_ELEVENLABS_STT_MODEL,
@@ -253,7 +254,6 @@ def _get_provider(stt_config: dict) -> str:
     explicit = "provider" in stt_config
     provider = stt_config.get("provider", DEFAULT_PROVIDER)
     # A retired hosted-tools selection reads as unset: autodetect, like a fresh install.
-    from tools.tool_backend_helpers import RETIRED_MANAGED_SELECTION
     if isinstance(provider, str) and provider.strip().lower() == RETIRED_MANAGED_SELECTION:
         explicit, provider = False, DEFAULT_PROVIDER
     if explicit and provider == "local":

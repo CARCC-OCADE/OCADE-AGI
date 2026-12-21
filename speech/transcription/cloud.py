@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 from ocade_cli.version_info import ocade_user_agent
+from tools.tool_backend_helpers import read_selection, selection_error
 from utils import is_truthy_value
 from speech.transcription.audio import _transcode_audio_for_stt
 from speech.transcription.settings import (
@@ -419,7 +420,6 @@ def _resolve_openai_audio_client_config() -> tuple[str, str]:
     """``(api_key, base_url)`` for the OpenAI STT client from ``stt.openai`` or the env keys.
     Failures raise ValueError naming the stored ``stt`` selection when there is one."""
     from speech.transcription.transcriber import _load_stt_config
-    from tools.tool_backend_helpers import read_selection, selection_error
     openai_cfg = _load_stt_config().get("openai") or {}
     direct = _direct_openai_credentials(openai_cfg.get("api_key", ""), openai_cfg.get("base_url", ""))
     if direct is not None:

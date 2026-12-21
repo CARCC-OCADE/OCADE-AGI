@@ -145,8 +145,6 @@ def test_post_provision_body_includes_instanceId_only_when_set(monkeypatch):
     """The real _post_provision adds `instanceId` to the JSON body ONLY when a
     value is supplied — omitting it lets the connector store null (back-compat),
     rather than binding an empty string."""
-    import json
-
     sent: dict = {}
 
     class _Resp:

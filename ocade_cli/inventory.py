@@ -244,7 +244,6 @@ def _apply_limits(rows: list[dict]) -> None:
     """Attach ``limit`` to rows whose credential pool is rate-limited, so a picker can say why and until
     when instead of the row just looking broken. Only providers with a persisted pool are read (no
     seeding), and a pool that fails to load says nothing rather than failing the whole catalog."""
-    import logging
     from datetime import datetime, timezone
 
     from agent.credential_pool import load_pool
@@ -361,7 +360,6 @@ def _pool_usage_accounts(slug: str, wire_windows, account_resets_at,
     account with state unknown/limited/unavailable, so the chip can count honestly without bogus
     fetches. DEAD auth rows stay visible as ``unavailable`` (never a quota row). No secrets, raw
     payloads or base URLs ride the wire."""
-    import logging
     import time
 
     from agent.account_usage_cache import _identity_id_for, cached_account_usage, has_account_usage, snapshot_is_stale
