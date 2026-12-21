@@ -108,7 +108,7 @@ ocade profile migrate-identity A B   Retry a completed rename's session/routing 
 
 ```
 ocade auth                 Interactive credential manager
-ocade auth add [PROVIDER]  Add OAuth or API-key credential (nous, openai-codex, qwen-oauth, …)
+ocade auth add [PROVIDER]  Add OAuth or API-key credential (openai-codex, qwen-oauth, …)
 ocade auth list|remove P IDX|reset PROVIDER|status
 ```
 Multiple credentials per provider form a pool that rotates automatically and skips exhausted keys.

@@ -44,7 +44,7 @@ Each entry is a *connection*:
 | **Local** | "The OCADE runtime managed by this app." | automatic |
 | **Remote gateway** | "A OCADE gateway reachable over HTTP(S) — LAN, Tailscale, or the internet." | session token or sign-in |
 | **SSH** | "A OCADE install reached over SSH." The app opens the tunnel and starts the dashboard for you | SSH key + adopted token |
-| **OCADE Cloud** | "A hosted instance discovered through your OCADE Cloud account." | portal sign-in |
+| **OCADE Cloud** | "A hosted instance discovered through your OCADE Cloud account." | Cloud account sign-in |
 
 Rules worth knowing:
 
@@ -106,7 +106,7 @@ are remembered on this desktop. Collapsing a gateway preserves its profiles'
 individual collapse states. Each profile's new-session action targets that
 profile on its owning gateway.
 
-The OCADE Cloud panel also lists **Saved Cloud gateways** when portal discovery
+The OCADE Cloud panel also lists **Saved Cloud gateways** when Cloud discovery
 is signed out. **Use gateway** selects an existing saved connection without
 changing the default gateway; **Active in this window** identifies the current
 one. Adding a new instance uses its friendly Cloud name, while existing custom
@@ -132,8 +132,7 @@ authentication; manage sign-in from the registered connection controls.
        - **Session token** — paste the dashboard session token from the
          remote gateway. When editing, *"Leave blank to keep the saved
          token."*
-       - **Sign in** (the OAuth path) — the common browser sign-in path, not
-         limited to Nous Portal. The app probes the entered gateway URL and
+       - **Sign in** (the OAuth path) — the common browser sign-in path. The app probes the entered gateway URL and
          normally labels the action **Sign in with `<provider>`**. If all
          advertised providers are password-based, it keeps the generic
          **Sign in** label, which opens the backend's `/login` page in an app

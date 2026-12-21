@@ -96,7 +96,7 @@ The install also ships `ocade`, a minimal runner that sends one query and exits:
 | `ocade mcp` | Manage MCP server configurations. Running OCADE as an MCP server is the [mcp-serve plugin](../user-guide/features/mcp.md#running-ocade-as-an-mcp-server). |
 | `ocade connectors` | List, connect, rename and disconnect hosted connector accounts. |
 | `ocade plugins` | Manage OCADE plugins (install, enable, disable, remove). |
-| `ocade portal` | Nous Portal status, subscription link, and Tool Gateway routing. See [Tool Gateway](../user-guide/features/tool-gateway.md). |
+| `ocade portal` | Nous Portal status, subscription link, and Tool Gateway routing. See Tool Gateway. |
 | `ocade tools` | Configure enabled tools per platform. |
 | `ocade computer-use` | Install or check the Computer Use (cua-driver) backend (macOS/Windows/Linux). |
 | `ocade pets` | Browse, install, and select [petdex](../user-guide/features/pets.md) animated pets shown across the CLI, TUI, and desktop app. Subcommands: `list`, `install`, `select`, `show`, `off`, `scale`, `remove`, `doctor`. |
@@ -428,7 +428,7 @@ the full guide, supported languages, and configuration knobs.
 ocade setup [model|tts|terminal|gateway|tools|agent] [--non-interactive] [--reset] [--quick] [--reconfigure] [--portal]
 ```
 
-**Easiest path:** `ocade setup --portal` — OAuth into Nous Portal and opt into the [Tool Gateway](../user-guide/features/tool-gateway.md) in one shot.
+**Easiest path:** `ocade setup --portal` — OAuth into Nous Portal and opt into the Tool Gateway in one shot.
 
 **First run:** launches the first-time wizard.
 
@@ -454,7 +454,7 @@ Options:
 | `--non-interactive` | Use defaults / environment values without prompts. |
 | `--reset` | Reset configuration to defaults before setup. |
 | `--reconfigure` | Backwards-compat alias — bare `ocade setup` on an existing install now does this by default. |
-| `--portal` | One-shot Nous Portal setup: log in via OAuth, set Nous as the inference provider, and opt into the [Tool Gateway](../user-guide/features/tool-gateway.md). Skips the rest of the wizard. |
+| `--portal` | One-shot Nous Portal setup: log in via OAuth, set Nous as the inference provider, and opt into the Tool Gateway. Skips the rest of the wizard. |
 
 ## `ocade portal`
 
@@ -470,7 +470,7 @@ Inspect Nous Portal auth, Tool Gateway routing, and reach the subscription page.
 | `open` | Open `portal.nousresearch.com/manage-subscription` in your default browser. |
 | `tools` | List every Tool Gateway partner (Firecrawl, FAL, OpenAI TTS, Browser Use, Modal) and which are routed via Nous. |
 
-For configuration of the gateway itself, see [Tool Gateway](../user-guide/features/tool-gateway.md). For the one-shot setup path, see `ocade setup --portal` above.
+For configuration of the gateway itself, see Tool Gateway. For the one-shot setup path, see `ocade setup --portal` above.
 
 ## `ocade whatsapp`
 
@@ -1704,7 +1704,7 @@ See [MCP Config Reference](./mcp-config-reference.md), [Use MCP with OCADE](../g
 ocade connectors <subcommand>
 ```
 
-Manage hosted connector accounts (apps such as Gmail reached through the Nous tool gateway). Needs a Nous Portal sign-in. One app can have several named accounts; see [Multiple connector accounts](../user-guide/features/tool-gateway.md#multiple-connector-accounts).
+Manage hosted connector accounts (apps such as Gmail reached through the Nous tool gateway). Needs a Nous Portal sign-in. One app can have several named accounts; see Multiple connector accounts.
 
 | Subcommand | Description |
 |------------|-------------|

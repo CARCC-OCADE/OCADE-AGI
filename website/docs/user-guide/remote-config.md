@@ -25,11 +25,11 @@ cannot select the backend, because the backend is what serves config.
 |---|---|
 | `OCADE_CONFIG_BACKEND=remote` | Use the config plane instead of `config.yaml` (default `file`). |
 | `OCADE_CONFIG_INSTANCE_ID` | This agent's id in the plane. OCADE Cloud sets it; on-prem the operator sets it when registering the agent. Required. |
-| `OCADE_CONFIG_REMOTE_URL` | The plane's base URL (default `https://config-config.nousresearch.com`). |
+| `OCADE_CONFIG_REMOTE_URL` | The plane's base URL. |
 
 The agent authenticates as itself:
 
-- **OCADE Cloud**: the Nous access token in the profile's `auth.json`.
+- **OCADE Cloud**: the access token in the profile's `auth.json`.
 - **On-prem**: an OAuth2 client-credentials token from your identity provider,
   configured in `.env` with `GATEWAY_RELAY_IDP_TOKEN_URL`,
   `GATEWAY_RELAY_IDP_CLIENT_ID`, `GATEWAY_RELAY_IDP_CLIENT_SECRET`, and
@@ -39,7 +39,7 @@ These values, and the `OCADE_CONFIG_*` variables above, must come from
 `auth.json`, a `.env` file (the profile's, the project `.env` a OCADE command
 loads, or the managed one), or the process environment. If a `secrets:` source
 (1Password, Bitwarden, a command) supplies any of them, OCADE refuses to
-start. The same holds for `OCADE_PORTAL_BASE_URL`, `NOUS_PORTAL_BASE_URL` and
+start. The same holds for `OCADE_PORTAL_BASE_URL` and
 `OCADE_SHARED_AUTH_DIR` (they decide where the Cloud token is read and sent).
 A multi-profile process (gateway, dashboard) that serves a profile whose
 `secrets:` source supplies one of these names refuses to serve that profile.
