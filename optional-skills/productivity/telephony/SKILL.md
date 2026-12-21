@@ -2,7 +2,6 @@
 name: telephony
 description: Provision Twilio numbers, SMS/MMS, and AI outbound calls.
 version: 1.0.0
-author: Nous Research
 license: MIT
 platforms: [linux, macos, windows]
 metadata:

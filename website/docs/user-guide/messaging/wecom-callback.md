@@ -7,10 +7,10 @@ description: "WeCom callback mode moved out of OCADE core into the wecom OCADE L
 # WeCom Callback (Self-Built App)
 
 :::warning OCADE Labs plugin
-WeCom is now a OCADE Labs plugin: built by Nous Research, not supported, and likely not maintained going forward. Fixes from the community are welcome.
+WeCom is now a OCADE Labs plugin: not supported, and likely not maintained going forward. Fixes from the community are welcome.
 :::
 
-The WeCom (Enterprise WeChat) self-built app callback platform (`wecom_callback`) is no longer part of OCADE core. It ships in the `wecom` OCADE Labs plugin in NousResearch/hermes-labs-plugins, together with the [WeCom AI Bot](wecom.md) mode; the plugin carries the full setup guide.
+The WeCom (Enterprise WeChat) self-built app callback platform (`wecom_callback`) is no longer part of OCADE core. It ships in the `wecom` OCADE Labs plugin from the plugin catalog, together with the [WeCom AI Bot](wecom.md) mode; the plugin carries the full setup guide.
 
 ## Install
 

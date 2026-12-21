@@ -7,10 +7,10 @@ description: "WeCom moved out of OCADE core into the wecom OCADE Labs plugin"
 # WeCom (Enterprise WeChat)
 
 :::warning OCADE Labs plugin
-WeCom is now a OCADE Labs plugin: built by Nous Research, not supported, and likely not maintained going forward. Fixes from the community are welcome.
+WeCom is now a OCADE Labs plugin: not supported, and likely not maintained going forward. Fixes from the community are welcome.
 :::
 
-The [WeCom](https://work.weixin.qq.com/) (Enterprise WeChat) gateway platform is no longer part of OCADE core. It ships as the `wecom` OCADE Labs plugin in NousResearch/hermes-labs-plugins, which carries the full setup guide. The same plugin serves both WeCom modes: the AI Bot WebSocket gateway (this page) and the [self-built app callback](wecom-callback.md).
+The [WeCom](https://work.weixin.qq.com/) (Enterprise WeChat) gateway platform is no longer part of OCADE core. It ships as the `wecom` OCADE Labs plugin from the plugin catalog, which carries the full setup guide. The same plugin serves both WeCom modes: the AI Bot WebSocket gateway (this page) and the [self-built app callback](wecom-callback.md).
 
 ## Install
 

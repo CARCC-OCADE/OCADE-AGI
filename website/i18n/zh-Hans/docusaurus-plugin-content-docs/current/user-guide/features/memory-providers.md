@@ -420,7 +420,7 @@ ocade config set memory.provider holographic
 ### ByteRover 与 RetainDB（OCADE Labs）
 
 :::caution OCADE Labs 插件：不提供支持
-ByteRover 和 RetainDB 曾内置于 OCADE，现在作为 OCADE Labs 插件从插件目录安装：由 Nous Research 构建，**不提供支持**，今后很可能不再维护，欢迎社区修复。已配置 `memory.provider: byterover` 或 `retaindb` 的 profile 会自动安装该插件，并收到一次性提示。
+ByteRover 和 RetainDB 曾内置于 OCADE，现在作为 OCADE Labs 插件从插件目录安装：**不提供支持**，今后很可能不再维护，欢迎社区修复。已配置 `memory.provider: byterover` 或 `retaindb` 的 profile 会自动安装该插件，并收到一次性提示。
 :::
 
 **ByteRover**：通过外部 `brv` CLI 实现持久化记忆（分层知识树 + 分层检索），本地优先，可选云端同步（`BRV_API_KEY`）。工具：`brv_query`、`brv_curate`、`brv_status`。
@@ -546,7 +546,7 @@ Base URL 优先级为 `supermemory.json` → `SUPERMEMORY_BASE_URL` → `https:/
 - **云端提供者**（RetainDB）自动派生 profile 范围的项目名称
 - **环境变量提供者**（OpenViking）通过每个 profile 的 `.env` 文件配置
 
-ByteRover 和 RetainDB 没有找到维护者，因此移入 OCADE Labs 仓库（由 Nous Research 构建，不提供支持）。`ocade update` 或下一次 Agent 启动会为配置了它们的 profile 安装插件目录中的插件，并提示一次它现在是不受支持的 OCADE Labs 插件。你的配置、数据目录和密钥保持不变。
+ByteRover 和 RetainDB 没有找到维护者，因此移入 OCADE Labs 仓库（不提供支持）。`ocade update` 或下一次 Agent 启动会为配置了它们的 profile 安装插件目录中的插件，并提示一次它现在是不受支持的 OCADE Labs 插件。你的配置、数据目录和密钥保持不变。
 
 ## 构建记忆提供者
 
