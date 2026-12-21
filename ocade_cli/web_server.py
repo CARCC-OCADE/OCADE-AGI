@@ -896,13 +896,15 @@ def _no_auth_provider_message(host: str) -> str:
     unconfigured provider is not reported as merely "no providers".
     """
     skip_reasons: list[str] = []
-    try:
-        from plugins.dashboard_auth import nous as _nous_plugin
+    import importlib
 
-        if _nous_plugin.LAST_SKIP_REASON:
-            skip_reasons.append(f"  • nous: {_nous_plugin.LAST_SKIP_REASON}")
-    except Exception:
-        pass
+    for _name in ("self_hosted", "session_token", "drain", "basic"):
+        try:
+            _reason = getattr(importlib.import_module(f"plugins.dashboard_auth.{_name}"), "LAST_SKIP_REASON", "")
+        except Exception:
+            continue
+        if _reason:
+            skip_reasons.append(f"  • {_name}: {_reason}")
 
     # A listener that declares its own public URL (the gateway's Webapp: webapp.public_url) is
     # gated by that setting, never by dashboard.public_url.
@@ -940,8 +942,7 @@ def _no_auth_provider_message(host: str) -> str:
         "    (hash with: python -c \"from "
         "plugins.dashboard_auth.basic import hash_password; "
         "print(hash_password('your-password'))\")\n"
-        "  • OAuth: run `ocade dashboard register` (Nous Portal) or "
-        "install a DashboardAuthProvider plugin.\n"
+        "  • OAuth: install a DashboardAuthProvider plugin.\n"
         "  • Deployment token: provision OCADE_DASHBOARD_SESSION_TOKEN "
         "(a literal token, or 'file:<path>' naming a secret-manager-decrypted "
         "token file) — the bundled session-token provider then authorizes "
@@ -1509,13 +1510,6 @@ def _start_server_runtime(
     apply_nofile_soft_limit()
 
     import uvicorn
-
-    try:
-        from ocade_cli.nous_auth_keepalive import start_nous_auth_keepalive
-
-        start_nous_auth_keepalive()
-    except Exception as exc:
-        _log.debug("Nous auth keepalive did not start: %s", exc)
 
     _configure_auth_gate(host, allow_public, ssh_session_token, ssh_owner_nonce)
 

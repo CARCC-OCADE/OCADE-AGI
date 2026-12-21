@@ -67,8 +67,7 @@ def test_setup_summary_local_browser_unavailable_without_chromium(
     """End-to-end: browser-harness present but no Chromium in local mode must
     render as unavailable with an install hint — not a false 'available'.
 
-    Unlike the mocked-feature tests above, this drives the real
-    ``get_nous_subscription_features`` so the surface stays aligned with the
+    This drives the real summary row so the surface stays aligned with the
     launcher's Chromium selection (``ocade_cli.browser_runtime.chromium_executable``).
     """
     monkeypatch.setenv("OCADE_HOME", str(tmp_path))
@@ -82,12 +81,7 @@ def test_setup_summary_local_browser_unavailable_without_chromium(
     browser_cfg["cloud_provider"] = "local"
     save_config(cfg)
 
-    # Only stub the readiness probes; the feature resolver itself is real.
-    monkeypatch.setattr("ocade_cli.nous_subscription._has_browser_harness", lambda: True)
-    monkeypatch.setattr(
-        "ocade_cli.nous_subscription.get_nous_portal_account_info",
-        lambda *a, **k: None,
-    )
+    # Only stub the readiness probes; the row builder itself is real.
     monkeypatch.setattr("ocade_cli.browser_runtime.chromium_executable", lambda **_kw: None)
     monkeypatch.setattr(
         "agent.auxiliary_client.get_available_vision_backends", list

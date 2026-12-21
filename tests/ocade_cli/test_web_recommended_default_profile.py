@@ -25,8 +25,6 @@ def client(_isolate_ocade_home, monkeypatch):
     from ocade_cli import nous_account
 
     # The launch profile's account is paid, the "freebie" profile's is free tier.
-    monkeypatch.setattr(nous_account, "get_nous_portal_account_info", lambda **_k: SimpleNamespace(
-        is_free_tier=get_ocade_home().name == "freebie"))
 
     from ocade_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
@@ -35,15 +33,3 @@ def client(_isolate_ocade_home, monkeypatch):
     return c
 
 
-def test_nous_recommendation_reads_the_requested_profile(client):
-    launch = client.get("/api/model/recommended-default", params={"provider": "nous"})
-    named = client.get("/api/model/recommended-default",
-                       params={"provider": "nous", "profile": "freebie"})
-    unknown = client.get("/api/model/recommended-default",
-                         params={"provider": "nous", "profile": "no-such-profile"})
-
-    assert launch.status_code == named.status_code == 200
-    assert launch.json()["free_tier"] is False
-    assert named.json()["free_tier"] is True
-    assert unknown.status_code == 404, unknown.text
-    assert "no-such-profile" in unknown.json()["detail"]

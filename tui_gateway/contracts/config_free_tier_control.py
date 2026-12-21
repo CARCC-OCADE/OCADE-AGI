@@ -191,8 +191,6 @@ class FreeTierStatusResult(Result):
     connector_nudge_due_in: int | None = None
 
 
-method("free_tier.status", params=ProfileParams, result=FreeTierStatusResult,
-       doc="Pure read of the focused profile's free-tier identity state (no network, no side effects).")
 
 
 class FreeTierChallengeResultParams(ProfileParams):
@@ -205,8 +203,6 @@ class FreeTierChallengeResult(Result):
     accepted: bool
 
 
-method("free_tier.challenge_result", params=FreeTierChallengeResultParams, result=FreeTierChallengeResult,
-       doc="Report a browser window outcome for the matching pending attempt; mint remains authoritative.")
 
 
 class FreeTierProvisionResult(Result):
@@ -218,16 +214,12 @@ class FreeTierProvisionResult(Result):
     retry_after: int | None = None
 
 
-method("free_tier.provision", params=ProfileParams, result=FreeTierProvisionResult,
-       doc="Explicit retry of the free-tier identity mint when the boot bootstrap could not create it.")
 
 
 class FreeTierAckNoticeResult(Result):
     acked: bool
 
 
-method("free_tier.ack_notice", params=ProfileParams, result=FreeTierAckNoticeResult,
-       doc="Mark the one-time availability notice as shown on the free-tier identity.")
 
 
 class FreeTierClaimNudgeParams(ProfileParams):
@@ -238,8 +230,6 @@ class FreeTierClaimNudgeResult(Result):
     claimed: bool
 
 
-method("free_tier.claim_nudge", params=FreeTierClaimNudgeParams, result=FreeTierClaimNudgeResult,
-       doc="Claim the due sign-in offer; true for exactly one caller each time an offer comes due.")
 
 
 # ── shared metrics consent ────────────────────────────────────────────────────────────────────

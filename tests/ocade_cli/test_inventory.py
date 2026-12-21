@@ -98,16 +98,6 @@ def _list_auth_returning(rows: list[dict]):
     )
 
 
-def _nous_row(model: str = "openai/gpt-5.5") -> dict:
-    return {
-        "slug": "nous",
-        "name": "Nous",
-        "models": [model],
-        "total_models": 1,
-        "is_current": True,
-        "is_user_defined": False,
-        "source": "built-in",
-    }
 
 
 def test_build_models_payload_returns_expected_shape():
@@ -206,7 +196,7 @@ def test_explicit_only_filters_ambient_credentials_but_keeps_current_and_custom_
         {"slug": "copilot", "name": "Copilot", "models": ["gpt-5.4"],
          "total_models": 1, "is_current": False, "is_user_defined": False,
          "source": "ocade"},
-        {"slug": "nous", "name": "Nous", "models": ["anthropic/claude-sonnet-5"],
+        {"slug": "openrouter", "name": "OpenRouter", "models": ["anthropic/claude-sonnet-5"],
          "total_models": 1, "is_current": False, "is_user_defined": False,
          "source": "ocade"},
         {"slug": "custom:lab", "name": "Lab", "models": ["lab-1"],
@@ -539,7 +529,7 @@ def test_user_defined_rows_carry_alias_set_for_gui_current_match():
             "source": "user-config",
             "api_url": "http://localhost:8000/v1",
         },
-        _nous_row() | {"is_current": False},
+        _aggregator_row("openrouter", ["a/m"]),
     ]
     ctx = _empty_ctx(provider="custom:myep", model="my-model")
 
@@ -552,7 +542,7 @@ def test_user_defined_rows_carry_alias_set_for_gui_current_match():
     assert "custom:myep" in aliases
     assert "myep" in aliases
     assert "custom:my-endpoint" in aliases
-    assert "aliases" not in by_slug["nous"]
+    assert "aliases" not in by_slug["openrouter"]
 
 
 def test_aggregator_dedup_removes_overlapping_models():
@@ -800,21 +790,3 @@ def test_picker_metadata_uses_one_config_read_for_real_models_dev_lookups(tmp_pa
     assert large_row["featured_models"] == []
 
 
-def test_apply_limits_skips_window_plan_rows():
-    """A window plan says its limits in ``plan_usage``; the credential-cooldown chip would add a second,
-    unrelated reset time, so ``_apply_limits`` leaves that row alone. Other pooled rows keep it."""
-    from ocade_cli import inventory
-
-    class _Pool:
-        def limit_state(self, models):
-            return {"scope": "account", "resets_at": 1_800_000_000}
-
-    rows = [
-        {"slug": "nous", "models": ["a/b"], "plan_usage": {"kind": "usage_window"}},
-        {"slug": "example", "models": ["a/b"]},
-    ]
-    with patch("ocade_cli.auth.read_credential_pool", return_value={"nous": [{}], "example": [{}]}), \
-            patch("agent.credential_pool.load_pool", return_value=_Pool()):
-        inventory._apply_limits(rows)
-    assert "limit" not in rows[0]
-    assert rows[1]["limit"]["scope"] == "account"

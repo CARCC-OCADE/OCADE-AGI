@@ -45,7 +45,7 @@ STOP_PATH_MODULES = (
     "gateway.restart_when_idle", "gateway.run_api", "gateway.session_acp_lifecycle",
     "gateway.session_hosted_service", "gateway.session_llm_oneshot", "gateway.shutdown_flush", "gateway.status",
     "gateway.stuck_loop_counts",
-    "ocade_cli._launchers", "ocade_cli.nous_auth_keepalive", "ocade_cli.observability.shared_metrics_process",
+    "ocade_cli._launchers", "ocade_cli.observability.shared_metrics_process",
     "persistence_assembly",
     "agent.subagents.background", "browser.session_lifecycle", "terminal_backends.environment",
     "terminal_backends.local", "terminal_backends.process_registry", "terminal_backends.lifecycle",
@@ -534,12 +534,6 @@ async def _start_gateway_shutdown_tail(
         except Exception:
             logger.debug("Control socket stop failed (non-fatal)", exc_info=True)
 
-    def _stop_keepalive() -> None:
-        from ocade_cli.nous_auth_keepalive import stop_nous_auth_keepalive
-        stop_nous_auth_keepalive()
-
-    _best_effort(_stop_keepalive)
-
     # Never join(): an in-flight cron delivery is a coroutine on THIS loop; a sync join would drop it.
     # Stop cron scheduler + housekeeping cleanly. These MUST be awaited cooperatively, not join()ed. A cron
     # delivery in flight when the gateway restarts is a coroutine scheduled onto THIS event loop
@@ -738,7 +732,7 @@ async def _start_gateway_listener_and_runner(
     """Start the runtime API listener, record lifecycle startup, and run ``runner.start()``.
 
     Returns ``(early_verdict, ws_preload, unclean_exit)``. If an operator stop or restart begins
-    during the Webapp address wait, aborts before recording startup, starting keepalive, or
+    during the Webapp address wait, aborts before recording startup or
     discovering MCP tools.
     """
     from gateway.run import (
@@ -781,12 +775,7 @@ async def _start_gateway_listener_and_runner(
         from gateway.lifecycle_ledger import record_startup
         return record_startup()
 
-    def _start_keepalive() -> None:
-        from ocade_cli.nous_auth_keepalive import start_nous_auth_keepalive
-        start_nous_auth_keepalive()
-
     _unclean_exit = _best_effort(_lifecycle_record_startup, "Lifecycle ledger startup record failed: %s")
-    _best_effort(_start_keepalive, "Nous auth keepalive did not start: %s")
     _ensure_windows_gateway_venv_imports()
     preload_stop_path_modules()
     return await _start_gateway_run_runner(runner, _signal_initiated_shutdown), ws_preload, _unclean_exit

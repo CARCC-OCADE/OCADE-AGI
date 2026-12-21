@@ -70,8 +70,6 @@ class UsageModel(Result):
     topup_bar: UsageBar | None = None
 
 
-method("usage.bars", params=ProfileParams, result=UsageModel,
-       doc="Two-bar dollar usage view shared by /usage, /topup and /subscription; fail-open to unavailable.")
 
 
 # ── billing.state ─────────────────────────────────────────────────────────────────────────────
@@ -171,8 +169,6 @@ class BillingStateResult(Result):
     plan_usage: PlanUsage | None = None
 
 
-method("billing.state", params=ProfileParams, result=BillingStateResult,
-       doc="Read-only billing view (no scope); the Nous free tier is answered locally without a portal call.")
 
 
 # ── subscription.state / preview / change / resume / upgrade ──────────────────────────────────
@@ -227,8 +223,6 @@ class SubscriptionStateResult(Result):
     plan_usage: PlanUsage | None = None
 
 
-method("subscription.state", params=ProfileParams, result=SubscriptionStateResult,
-       doc="Current plan, tier catalog and usage for the picker; fail-open when logged out.")
 
 
 class SubscriptionPreviewParams(ProfileParams):
@@ -256,8 +250,6 @@ class SubscriptionPreviewResult(BillingEnvelope):
     effective_at: str | None = None
 
 
-method("subscription.preview", params=SubscriptionPreviewParams, result=SubscriptionPreviewResult,
-       doc="Chargeless quote of what a plan change would do (billing:manage).")
 
 
 class SubscriptionChangeParams(ProfileParams):
@@ -271,10 +263,6 @@ class BillingPendingChangeResult(BillingEnvelope):
     """``_billing_pending_change``: ``message`` + the raw NAS body in ``payload`` on success."""
 
 
-method("subscription.change", params=SubscriptionChangeParams, result=BillingPendingChangeResult,
-       doc="Schedule a downgrade / same-price change or a period-end cancellation.")
-method("subscription.resume", params=ProfileParams, result=BillingPendingChangeResult,
-       doc="Clear a scheduled downgrade / cancellation (re-enables recurring spend).")
 
 
 class SubscriptionUpgradeParams(ProfileParams):
@@ -294,8 +282,6 @@ class SubscriptionUpgradeResult(BillingEnvelope):
     idempotency_key: str | None = None
 
 
-method("subscription.upgrade", params=SubscriptionUpgradeParams, result=SubscriptionUpgradeResult,
-       doc="Prorate, charge and flip the plan (billing:manage, idempotent).")
 
 
 # ── billing.charge / charge_status / auto_reload / step_up ───────────────────────────────────
@@ -313,8 +299,6 @@ class BillingChargeResult(BillingEnvelope):
     idempotency_key: str | None = None
 
 
-method("billing.charge", params=BillingChargeParams, result=BillingChargeResult,
-       doc="Start a one-off top-up charge (billing:manage, idempotent).")
 
 
 class BillingChargeStatusParams(ProfileParams):
@@ -330,8 +314,6 @@ class BillingChargeStatusResult(BillingEnvelope):
     reason: str | None = None
 
 
-method("billing.charge_status", params=BillingChargeStatusParams, result=BillingChargeStatusResult,
-       doc="Poll one charge by id.")
 
 
 class BillingAutoReloadParams(ProfileParams):
@@ -344,16 +326,12 @@ class BillingMutationResult(BillingEnvelope):
     """A write with no success payload beyond ``ok``."""
 
 
-method("billing.auto_reload", params=BillingAutoReloadParams, result=BillingMutationResult,
-       doc="Enable/disable auto top-up with its threshold and reload amount (billing:manage).")
 
 
 class BillingKeepGoingOnCreditsParams(ProfileParams):
     enabled: bool = False
 
 
-method("billing.keep_going_on_credits", params=BillingKeepGoingOnCreditsParams, result=BillingMutationResult,
-       doc="Window plans: turn 'Keep going on credits' on/off (billing:manage).")
 
 
 class BillingStepUpParams(ProfileParams):
@@ -366,8 +344,6 @@ class BillingStepUpResult(BillingEnvelope):
     granted: bool | None = None
 
 
-method("billing.step_up", params=BillingStepUpParams, result=BillingStepUpResult,
-       doc="Run the billing:manage device flow; the URL/code arrive via billing.step_up.verification.")
 
 
 # ── delegation / subagent.steer ───────────────────────────────────────────────────────────────

@@ -73,7 +73,12 @@ def runtime():
     return Runtime()
 
 
+_TEST_ENDPOINT = "https://telemetry.example.test/v1/telemetry"
+
+
 def _config(**shared):
+    # There is no default ingest endpoint: sending needs one named in config.
+    shared.setdefault("endpoint", _TEST_ENDPOINT)
     return {"telemetry": {"shared_metrics": shared}}
 
 

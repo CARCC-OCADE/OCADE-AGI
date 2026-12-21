@@ -1663,14 +1663,13 @@ def test_command_stt_idle_timeout_preserves_transcription_contract(tmp_path, pro
 # ============================================================================
 
 class TestExplicitOpenaiSelectionError:
-    """A managed-route outage must not be reported as generic setup guidance.
+    """An explicit OpenAI selection must not be reported as generic setup guidance.
 
     When ``_resolve_openai_audio_client_config()`` raises its
-    selection-specific ValueError (managed openai-audio gateway unavailable,
-    with the ``ocade tools`` remediation for managed-Nous users), the old
-    boolean probe flattened it into False — the log said "no API key" and
-    the transcription result returned the all-provider install hint,
-    pointing operators at unrelated setup instead of their managed route.
+    selection-specific ValueError (no OpenAI audio key configured), the old
+    boolean probe flattened it into False and the transcription result
+    returned the all-provider install hint instead of naming the key the
+    chosen provider needs.
     """
 
     def _no_openai_credentials(self, monkeypatch):
@@ -1680,29 +1679,15 @@ class TestExplicitOpenaiSelectionError:
             "tools.tool_backend_helpers.resolve_openai_audio_api_key",
             lambda: None,
         )
-        monkeypatch.setattr(
-            "tools.managed_tool_gateway.resolve_managed_tool_gateway",
-            lambda vendor: None,
-        )
-
 
     def test_dispatch_returns_selection_specific_error(self, monkeypatch):
-        """The final transcription result carries the managed-route error and
-        its ocade tools remediation instead of the all-provider install
-        hint."""
+        """The final transcription result names the missing OpenAI key
+        instead of the all-provider install hint."""
         self._no_openai_credentials(monkeypatch)
-        monkeypatch.setattr(
-            "tools.tool_backend_helpers.managed_nous_tools_enabled", lambda: True
-        )
         monkeypatch.setattr(
             "speech.transcription.transcriber._load_stt_config", dict
         )
-        with patch("speech.transcription.transcriber._HAS_OPENAI", True), \
-             patch("speech.transcription.transcriber._HAS_FASTER_WHISPER", False), \
-             patch(
-                 "tools.tool_backend_helpers.nous_tool_gateway_unavailable_message",
-                 lambda what: f"managed route down for {what}; run `ocade tools`",
-             ):
+        with patch("speech.transcription.transcriber._HAS_OPENAI", True), patch("speech.transcription.transcriber._HAS_FASTER_WHISPER", False):
             from speech.transcription.transcriber import _dispatch_stt_provider
 
             result = _dispatch_stt_provider(
@@ -1710,8 +1695,8 @@ class TestExplicitOpenaiSelectionError:
             )
 
         assert result["success"] is False
-        assert "managed route down" in result["error"]
-        assert "ocade tools" in result["error"]
+        assert "stt.openai.api_key" in result["error"]
+        assert "OPENAI_API_KEY" in result["error"]
         assert "No STT provider available" not in result["error"]
 
     def test_auto_detect_none_keeps_generic_hint(self, monkeypatch):

@@ -1,9 +1,9 @@
-"""OpenRouter-compatible image generation backend (OpenRouter + Nous Portal).
+"""OpenRouter image generation backend.
 
-Both speak the OpenAI-style ``/chat/completions`` image protocol (``modalities:
+Speaks the OpenAI-style ``/chat/completions`` image protocol (``modalities:
 ["image","text"]``, references as ``image_url`` parts, output in
-``choices[0].message.images[].image_url.url``); only ``(base_url, api_key)`` differs,
-via :func:`ocade_cli.runtime_provider.resolve_runtime_provider`. OpenRouter alone also
+``choices[0].message.images[].image_url.url``) with ``(base_url, api_key)`` from
+:func:`ocade_cli.runtime_provider.resolve_runtime_provider`. OpenRouter also
 has the Dedicated Image API (``POST /images/generations``, own catalog, exact ratios,
 up to 16 references) — see :func:`_select_surface`.
 """
@@ -171,7 +171,7 @@ _IMAGE_API_INTS = (
 
 _ATTRIBUTION_HEADERS = {
     "Content-Type": "application/json",
-    # OpenRouter attribution headers (harmless against Nous Portal).
+    # OpenRouter attribution headers.
     "HTTP-Referer": "https://github.com/CARCC-OCADE/OCADE-AGI",
     "X-Title": "OCADE",
 }
@@ -500,8 +500,8 @@ def _image_api_extra(
 
 
 class OpenRouterCompatImageProvider(ImageGenProvider):
-    """One instance per backend (OpenRouter, Nous Portal); they differ only in the runtime
-    provider supplying ``(base_url, api_key)``, the config namespace, and Image API support."""
+    """One instance per OpenRouter-compatible backend: the runtime provider supplying
+    ``(base_url, api_key)``, the config namespace, and Image API support."""
 
     def __init__(
         self, *, provider_name: str, display_name: str, runtime_name: str, config_key: str,
@@ -552,7 +552,7 @@ class OpenRouterCompatImageProvider(ImageGenProvider):
 
     def list_models(self) -> list[dict[str, Any]]:
         """Live catalog: OpenRouter = ``GET /images/models`` ∪ chat-completions image models (new
-        releases selectable); Nous Portal = chat-completions only. Offline: default chain + snapshot."""
+        releases selectable); a backend without the Image API = chat-completions only. Offline: default chain + snapshot."""
         merged: dict[str, dict[str, Any]] = {}
         if self._supports_image_api:
             merged = {entry["id"]: entry for entry in self._image_api_live_models()}
@@ -819,16 +819,10 @@ def _build_providers() -> list[OpenRouterCompatImageProvider]:
                     "key": "OPENROUTER_API_KEY", "prompt": "OpenRouter API key", "url": "https://openrouter.ai/keys",
                 }],
             }),
-        # No picker row: Portal models are offered inside the single managed "Nous Subscription" row
-        # (tools/image_generation_managed.py). A row of its own also wrote `provider: nous` and so
-        # read "active" alongside the managed FAL row while the runtime routed its pick to FAL.
-        OpenRouterCompatImageProvider(
-            provider_name="nous", display_name="Nous Portal", runtime_name="nous", config_key="nous",
-            model_env_var="NOUS_IMAGE_MODEL", setup_schema=None),
     ]
 
 
 def register(ctx: Any) -> None:
-    """Register the OpenRouter + Nous Portal image gen providers."""
+    """Register the OpenRouter image gen provider."""
     for provider in _build_providers():
         ctx.register_image_gen_provider(provider)

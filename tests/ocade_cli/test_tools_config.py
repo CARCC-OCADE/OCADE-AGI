@@ -1,16 +1,12 @@
 """Tests for ocade_cli.tools_config platform tool persistence."""
 
 import logging
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
-from ocade_cli.nous_account import NousPortalAccountInfo, NousToolAccessInfo
-from ocade_cli.nous_subscription import NousSubscriptionFeatures
 from ocade_cli.tools_config import (
-    _apply_toolset_change, _checklist_toolset_keys, _run_post_setup, _save_platform_tools, _toolset_has_keys,
-    TOOL_CATEGORIES, _visible_providers)
+    _apply_toolset_change, _checklist_toolset_keys, _run_post_setup, _save_platform_tools, _toolset_has_keys)
 from tools.toolsets import _DEFAULT_OFF_TOOLSETS, _RECENTLY_SHIPPED_TOOLSETS, _get_platform_tools, CONFIGURABLE_TOOLSETS
 
 
@@ -544,41 +540,6 @@ def test_vision_picker_custom_endpoint(tmp_path, monkeypatch):
     save_env.assert_called_once_with("OPENAI_API_KEY", "sk-secret")
 
 
-def test_visible_providers_reuses_pool_video_feature_snapshot(monkeypatch):
-    from ocade_cli import tools_config
-
-    account = NousPortalAccountInfo(
-        logged_in=True,
-        source="jwt",
-        fresh=False,
-        paid_service_access=False,
-        tool_access=NousToolAccessInfo(
-            enabled=True,
-            coverage={"fal-video": False},
-        ),
-    )
-    features = NousSubscriptionFeatures(
-        subscribed=True,
-        nous_auth_present=True,
-        provider_is_nous=False,
-        features={},
-        account_info=account,
-    )
-    monkeypatch.setattr(
-        tools_config,
-        "get_nous_subscription_features",
-        lambda *args, **kwargs: pytest.fail("feature snapshot was resolved again"),
-    )
-
-    providers = _visible_providers(
-        TOOL_CATEGORIES["video_gen"], {}, features=features
-    )
-
-    assert not any(
-        provider.get("managed_nous_feature") == "video_gen"
-        for provider in providers
-    )
-
 
 # ── One managed image row ─────────────────────────────────────────────────────
 #
@@ -586,24 +547,6 @@ def test_visible_providers_reuses_pool_video_feature_snapshot(monkeypatch):
 # model id picks the gateway. Before, the Portal plugin rendered its own row that also wrote
 # `provider: nous`, so two rows read active at once and the Portal pick generated on FAL.
 
-
-def _managed_image_row() -> dict:
-    return next(p for p in TOOL_CATEGORIES["image_gen"]["providers"] if p.get("managed_nous_feature") == "image_gen")
-
-
-def test_pool_only_account_is_offered_fal_models_only(monkeypatch):
-    from ocade_cli import tools_config
-    from ocade_cli.tools_config_providers import _managed_image_catalog
-
-    pool = NousPortalAccountInfo(
-        logged_in=True, source="jwt", fresh=False, paid_service_access=False,
-        tool_access=NousToolAccessInfo(enabled=True, coverage={"fal": True, "krea": False}))
-    monkeypatch.setattr(
-        tools_config, "get_nous_subscription_features",
-        lambda *args, **kwargs: SimpleNamespace(features={}, account_info=pool))
-    catalog, _ = _managed_image_catalog({})
-
-    assert catalog and {meta["backend"] for meta in catalog.values()} == {"fal"}
 
 
 # ── Toolsets that shipped after a platform's last `ocade tools` save ────────

@@ -2,7 +2,7 @@
 
 - ``delivery``: output post-processing, container repair and delivery files.
 - ``providers``: cloud backends (Edge, ElevenLabs, xAI, MiniMax, Mistral, Gemini).
-- ``openai_compatible``: OpenAI and DeepInfra backends and the managed-gateway route.
+- ``openai_compatible``: OpenAI and DeepInfra backends.
 - ``local``: local backends (Piper, KittenTTS, NeuTTS).
 - ``neutts_synth``: the NeuTTS child script, run by file path from ``local``.
 - ``plugins``: dispatch to plugin TTS providers.

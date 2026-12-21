@@ -29,20 +29,6 @@ def _upstream_bundle(monkeypatch, skill_md=SAFE_SKILL_MD):
     return bundle
 
 
-@pytest.mark.parametrize("upstream", [True, False])
-def test_install_panel_names_upstream_repo_and_drops_nous_wording(monkeypatch, upstream):
-    from ocade_cli import skills_hub as hub_cli
-    from tools.skills_hub_models import SkillBundle
-
-    bundle = (_upstream_bundle(monkeypatch) if upstream else SkillBundle(
-        name="brag", files={}, source="official", identifier="official/creative/brag", trust_level="builtin"))
-    out = StringIO()
-    monkeypatch.setattr(hub_cli, "_confirm_or_cancel", lambda *_a, **_k: False)
-    hub_cli._confirm_install(Console(file=out, width=200), bundle, "creative", True)
-    text = out.getvalue()
-
-    assert ("https://github.com/example-owner/brag" in text) is upstream
-    assert ("official optional skill maintained by CARCC" in text) is not upstream
 
 
 @pytest.mark.parametrize(("force", "skip_confirm"), [(True, False), (False, True)])

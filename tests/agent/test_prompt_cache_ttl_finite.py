@@ -160,14 +160,14 @@ def test_auto_chat_started_on_a_5m_route_sends_1h_after_switching_to_openrouter(
     from agent.turn_request_assembly import assemble_api_request
     from run_agent import AIAgent
 
-    cfg = {"prompt_caching": {"cache_ttl": "auto", "route_ttl_ceilings": {"nous": "5m"}}}
+    cfg = {"prompt_caching": {"cache_ttl": "auto", "route_ttl_ceilings": {"alibaba": "5m"}}}
     monkeypatch.setattr(ocade_cli.config, "load_config_readonly", lambda: cfg)
     monkeypatch.setattr(ocade_cli.config, "load_config", lambda: cfg)
     for key in ("OCADE_SESSION_SOURCE", "OCADE_SESSION_SOURCE_EXPLICIT", "OCADE_SINGLE_QUERY_SESSION"):
         monkeypatch.delenv(key, raising=False)
     agent = AIAgent(
-        platform="cli", provider="nous", api_key="fixture-key",
-        base_url="https://inference-api.nousresearch.com/v1", model="anthropic/claude-sonnet-4.6",
+        platform="cli", provider="alibaba", api_key="fixture-key",
+        base_url="https://dashscope-intl.aliyuncs.com/compatible-mode/v1", model="qwen3.6-plus",
         quiet_mode=True, skip_context_files=True, skip_memory=True,
         save_trajectories=False, enabled_toolsets=["file"],
     )
@@ -187,6 +187,7 @@ def test_auto_chat_started_on_a_5m_route_sends_1h_after_switching_to_openrouter(
         agent._current_turn_timestamp = 1.0
         assert sent_markers() and all(marker.get("ttl") in (None, "5m") for marker in sent_markers())
         agent.provider, agent.base_url = "openrouter", "https://openrouter.ai/api/v1"
+        agent.model = "anthropic/claude-sonnet-4.6"
         agent._use_prompt_caching, agent._use_native_cache_layout = agent._anthropic_prompt_cache_policy()
         agent._cache_ttl = "1h"  # the chat paused once and upgraded; the route clamp no longer applies
         markers = sent_markers()

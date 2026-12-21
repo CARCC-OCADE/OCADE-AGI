@@ -188,8 +188,8 @@ def is_available_safe(
 
 
 def configured_provider_name(section: str, logger: logging.Logger) -> Optional[str]:
-    """Read ``<section>.provider`` from config.yaml, mapping the managed Nous
-    selection to ``fal`` (the FAL plugin services it via the managed gateway)."""
+    """Read ``<section>.provider`` from config.yaml. The retired hosted-tools selection reads as
+    unset, so the category falls back to the user's own credentials."""
     configured: Optional[str] = None
     try:
         from ocade_cli.config import load_config_readonly
@@ -201,10 +201,7 @@ def configured_provider_name(section: str, logger: logging.Logger) -> Optional[s
     except Exception as exc:
         logger.debug("Could not read %s.provider from config: %s", section, exc)
     if configured:
-        try:
-            from tools.tool_backend_helpers import NOUS_MANAGED_PROVIDER
-            if configured.lower() == NOUS_MANAGED_PROVIDER:
-                configured = "fal"
-        except Exception:  # pragma: no cover — helpers are in-repo
-            pass
+        from tools.tool_backend_helpers import RETIRED_MANAGED_SELECTION
+        if configured.lower() == RETIRED_MANAGED_SELECTION:
+            return None
     return configured

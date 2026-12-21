@@ -5,7 +5,7 @@ lags the issuer's — different VM/container, NTP jitter — fails verification 
 ``ImmatureSignatureError``. Invariants covered here, one per acceptance case:
 
 1. A future-``iat`` token (clock skew) verifies with the default leeway — for the
-   shared ``verify_jwt``, the self-hosted OIDC provider and the Nous provider.
+   shared ``verify_jwt`` and the self-hosted OIDC provider.
 2. ``ImmatureSignatureError`` beyond the leeway is a *validation* failure
    (``InvalidCodeError`` → ``verify_session`` returns ``None`` → the middleware
    retries/refreshes), NOT a ``ProviderError`` (which surfaces as 503
@@ -30,7 +30,6 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 import plugins.dashboard_auth._shared as shared
-import plugins.dashboard_auth.nous as nous_plugin
 import plugins.dashboard_auth.self_hosted as oidc_plugin
 from ocade_cli.dashboard_auth import InvalidCodeError, ProviderError
 
@@ -93,14 +92,6 @@ def _self_hosted_provider(rsa_keypair, *, leeway: float | None = None) -> Any:
     return p
 
 
-def _nous_provider(rsa_keypair, *, leeway: float | None = None) -> Any:
-    kwargs: dict[str, Any] = {"client_id": "agent:inst123", "portal_url": _PORTAL}
-    if leeway is not None:
-        kwargs["token_leeway"] = leeway
-    p = nous_plugin.NousDashboardAuthProvider(**kwargs)
-    p._jwks_client = _fake_jwks_client(rsa_keypair)
-    return p
-
 
 # ---------------------------------------------------------------------------
 # 1. Future-iat tokens verify with the default leeway (clock skew tolerated)
@@ -124,13 +115,6 @@ class TestDefaultLeewayAbsorbsClockSkew:
     def test_self_hosted_verify_session(self, rsa_keypair):
         provider = _self_hosted_provider(rsa_keypair)
         token = _mint_token(rsa_keypair, iss=_ISSUER, aud=_CLIENT_ID, iat_offset=self.SKEW)
-        session = provider.verify_session(access_token=token)
-        assert session is not None
-        assert session.user_id == "usr_abc"
-
-    def test_nous_verify_session(self, rsa_keypair):
-        provider = _nous_provider(rsa_keypair)
-        token = _mint_token(rsa_keypair, iss=_PORTAL, aud="agent:inst123", iat_offset=self.SKEW)
         session = provider.verify_session(access_token=token)
         assert session is not None
         assert session.user_id == "usr_abc"
@@ -159,11 +143,6 @@ class TestImmatureSignatureClassification:
     def test_self_hosted_verify_session_returns_none(self, rsa_keypair):
         provider = _self_hosted_provider(rsa_keypair)
         token = _mint_token(rsa_keypair, iss=_ISSUER, aud=_CLIENT_ID, iat_offset=self.HUGE_SKEW)
-        assert provider.verify_session(access_token=token) is None
-
-    def test_nous_verify_session_returns_none(self, rsa_keypair):
-        provider = _nous_provider(rsa_keypair)
-        token = _mint_token(rsa_keypair, iss=_PORTAL, aud="agent:inst123", iat_offset=self.HUGE_SKEW)
         assert provider.verify_session(access_token=token) is None
 
 
@@ -238,30 +217,3 @@ class TestSelfHostedConfig:
         provider = _self_hosted_provider(rsa_keypair, leeway=0)
         token = _mint_token(rsa_keypair, iss=_ISSUER, aud=_CLIENT_ID, iat_offset=60)
         assert provider.verify_session(access_token=token) is None
-
-
-class TestNousConfig:
-    @pytest.fixture(autouse=True)
-    def clear_env(self, monkeypatch):
-        monkeypatch.delenv("OCADE_DASHBOARD_OAUTH_CLIENT_ID", raising=False)
-
-    def test_leeway_from_config_yaml(self, monkeypatch):
-        _patch_oauth_config(monkeypatch, {"client_id": "agent:inst123", "token_leeway": 120})
-        ctx = MagicMock()
-        nous_plugin.register(ctx)
-        registered = ctx.register_dashboard_auth_provider.call_args.args[0]
-        assert registered._token_leeway == 120.0
-
-    def test_unset_leeway_uses_default(self, monkeypatch):
-        _patch_oauth_config(monkeypatch, {"client_id": "agent:inst123"})
-        ctx = MagicMock()
-        nous_plugin.register(ctx)
-        registered = ctx.register_dashboard_auth_provider.call_args.args[0]
-        assert registered._token_leeway == shared.DEFAULT_TOKEN_LEEWAY_SECONDS
-
-    def test_invalid_config_leeway_fails_closed(self, monkeypatch):
-        _patch_oauth_config(monkeypatch, {"client_id": "agent:inst123", "token_leeway": -3})
-        ctx = MagicMock()
-        nous_plugin.register(ctx)
-        registered = ctx.register_dashboard_auth_provider.call_args.args[0]
-        assert registered._token_leeway == 0.0

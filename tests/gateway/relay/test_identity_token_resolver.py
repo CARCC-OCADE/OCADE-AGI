@@ -1,4 +1,4 @@
-"""Unit tests for the generic-OIDC / Nous-Portal caller-identity token resolver.
+"""Unit tests for the generic-OIDC caller-identity token resolver.
 
 Covers gateway.relay._resolve_relay_identity_token() — the canonical resolver
 shared by the runtime self-provision path and the `ocade gateway enroll` CLI.
@@ -10,9 +10,9 @@ Three modes:
   1b. Ambient token endpoint when token_url is configured WITHOUT client
      credentials: plain GET, body is the token (raw JWT or JSON envelope).
      The metadata-server pattern (e.g. Domino's $DOMINO_API_PROXY/access-token).
-  2. Nous Portal (resolve_nous_access_token) otherwise — the default.
+  2. No identity provider otherwise: resolving raises.
 
-The HTTP calls and the Nous resolver are monkeypatched; these prove the mode
+The HTTP calls are monkeypatched; these prove the mode
 SELECTION, the request shapes, and the fail-closed paths.
 """
 
@@ -255,3 +255,11 @@ def test_ambient_via_config_yaml(monkeypatch):
 
     monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
     assert relay._resolve_relay_identity_token() == _FAKE_JWT
+
+
+def test_no_token_url_raises_instead_of_falling_back(monkeypatch):
+    """With no ``gateway.idp.token_url`` there is no default identity provider: enrollment and
+    self-provision get an error, never a token from another service."""
+    monkeypatch.setattr(relay, "_gateway_cfg", dict)
+    with pytest.raises(RuntimeError, match="token_url"):
+        relay._resolve_relay_identity_token()

@@ -5,13 +5,6 @@ import pytest
 from ocade_cli import model_switch
 
 
-def test_startup_route_uses_configured_nous_provider(monkeypatch):
-    monkeypatch.setattr(model_switch, "DIRECT_ALIASES", {})
-    route = model_switch.resolve_startup_model_route(
-        "nous/deepseek-v4-pro",
-        user_providers={"nous": {"base_url": "https://inference.example/v1"}},
-    )
-    assert route == model_switch.StartupModelRoute("deepseek-v4-pro", "nous", "")
 
 
 def test_startup_route_keeps_configured_custom_provider_name(monkeypatch):

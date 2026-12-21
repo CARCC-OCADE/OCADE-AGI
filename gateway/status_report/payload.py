@@ -10,7 +10,6 @@ from typing import Any, Literal, Mapping
 
 from gateway.status import get_process_start_time, read_runtime_status
 from gateway.status_report.public import public_exit_reason, public_platform_entry
-from ocade_cli.auth import get_nous_session_validity
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +19,6 @@ ReportKind = Literal["beat", "goodbye"]
 _LIFECYCLE_CODE_RE = re.compile(r"[a-z][a-z0-9_]{0,63}")
 _PLATFORM_KEY_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}(?::[a-z0-9][a-z0-9_-]{0,63})?")
 _PLATFORM_FIELDS = ("state", "error_code")
-_SESSION_VALIDITY = frozenset({"valid", "terminal", "unknown"})
 # What a stop writes to the runtime record as it begins, a moment after it has cleared the flag
 # the reporter watches: read then, the record can still say ``running``.
 _STOPPING_STATE = "draining"
@@ -37,10 +35,6 @@ def read_status_source() -> dict[str, Any]:
         "gateway_exit_reason": runtime.get("exit_reason"),
         "gateway_platforms": _own_platforms(runtime.get("platforms")),
     }
-    try:
-        source["nous_session_valid"] = get_nous_session_validity()
-    except Exception:
-        logger.debug("status report: session validity unavailable", exc_info=True)
     return source
 
 
@@ -74,8 +68,6 @@ def allowlisted_status(source: Mapping[str, Any]) -> dict[str, Any]:
             key: {name: entry[name] for name in _PLATFORM_FIELDS if name in entry} for key, entry in entries.items()
         },
     }
-    if source.get("nous_session_valid") in _SESSION_VALIDITY:
-        status["nous_session_valid"] = source["nous_session_valid"]
     return status
 
 

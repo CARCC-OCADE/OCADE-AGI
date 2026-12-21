@@ -93,7 +93,6 @@ _SCHEMA_OVERRIDES: dict[str, dict[str, Any]] = {
     "terminal.vercel_runtime": _select(
         "Legacy Vercel Sandbox runtime (deprecated by Vercel; a pinned runtime overrides the image; clear to use the image)",
         "node24", "node22", "python3.13", clearable=True),
-    "terminal.modal_mode": _select("Modal sandbox mode", "sandbox", "function"),
     "proxy.enabled": {
         "type": "boolean",
         "description": (
@@ -647,7 +646,6 @@ def _prepare_main_assignment(cfg: dict, provider: str, model: str, base_url: str
 def _apply_main_assignment_sync(cfg: dict, provider: str, model: str, base_url: str, api_key: str,
                                 prepared: "Optional[tuple[str, ModelSwitchResult]]" = None) -> dict:
     from ocade_cli.config import save_config
-    from ocade_cli.free_tier_bootstrap import reconcile_record
     from ocade_cli.model_assignment import (
         BARE_CUSTOM_SELECTORS, apply_main_model_assignment, entry_points_elsewhere, is_explicit_custom_endpoint,
     )
@@ -703,8 +701,6 @@ def _apply_main_assignment_sync(cfg: dict, provider: str, model: str, base_url: 
         save_config(cfg)
     if new_provider in BARE_CUSTOM_SELECTORS and base_url and not endpoint_already_known:
         _register_custom_endpoint(base_url, stored_key, model)
-    # The serve process's boot record may still say "nothing configured"; the chat gates on it.
-    reconcile_record()
 
     return {
         "ok": True,

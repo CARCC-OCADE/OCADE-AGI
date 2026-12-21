@@ -52,9 +52,6 @@ class AccountUsageSnapshot:
     # Exact decoded provider response body (no headers/credentials) for integrations that need
     # fields Ocade does not normalize yet. Only populated by providers that fetch a JSON body.
     raw: Optional[dict] = None
-    # Usage-window plans only: the stacked bar layout. Every other snapshot
-    # renders exactly as before.
-    usage_window: bool = False
 
     @property
     def available(self) -> bool:
@@ -100,23 +97,9 @@ def _format_reset(dt: Optional[datetime]) -> str:
     return f"in {hours}h {minutes}m ({stamp})" if hours else f"in {minutes}m ({stamp})"
 
 
-def _reset_phrase(dt: Optional[datetime]) -> str:
-    """``resets in 23h`` — no wall-clock stamp (those wrap and collide in the TUI)."""
-    if not dt:
-        return "resets soon"
-    try:
-        from ocade_cli.model_picker_usage import format_resets_in
-        return format_resets_in(int(dt.timestamp() * 1000))
-    except Exception:
-        logger.debug("Reset phrase formatting failed", exc_info=True)
-        return f"resets {_format_reset(dt)}"
-
-
 def render_account_usage_lines(snapshot: Optional[AccountUsageSnapshot], *, markdown: bool = False) -> list[str]:
     if not snapshot:
         return []
-    if snapshot.usage_window:
-        return _render_usage_window_lines(snapshot)
     bold = "**" if markdown else ""
     plan = f" ({snapshot.plan})" if snapshot.plan else ""
     lines = [f"📈 {bold}{snapshot.title}{bold}", f"Provider: {snapshot.provider}{plan}"]
@@ -145,38 +128,6 @@ def account_limit_lines(provider: Optional[str], *, base_url: Optional[str] = No
         return []
     return render_account_usage_lines(fetch_account_usage(provider, base_url=base_url, api_key=api_key),
                                       markdown=markdown)
-
-
-def _render_usage_window_lines(snapshot: AccountUsageSnapshot) -> list[str]:
-    """Usage-window plans: plain stacked bar lines for CLI ``/usage`` and the TUI panel. No emoji,
-    no ANSI, no markdown — Ink ``<Text>`` would otherwise count escape bytes as width and smear the wrap."""
-    if snapshot.plan:
-        lines = [snapshot.plan]
-    else:
-        lines = [snapshot.title, f"Provider: {snapshot.provider}"]
-    label_w = max((len(window.label) for window in snapshot.windows), default=0)
-    for window in snapshot.windows:
-        label = f"{window.label:<{label_w}}" if label_w else window.label
-        if window.used_percent is None:
-            base = f"{label}  unavailable"
-        else:
-            used = max(0.0, min(100.0, float(window.used_percent))) / 100.0
-            try:
-                from ocade_cli.model_picker_usage import format_percent_used, render_bar
-                bar, pct = render_bar(used), format_percent_used(used)
-            except Exception:
-                logger.debug("Usage bar rendering failed", exc_info=True)
-                bar, pct = "", f"{int(used * 100)}%"
-            base = f"{label}  {bar}  {pct} used" if bar else f"{label}  {pct} used"
-        if window.reset_at:
-            base += f"  ·  {_reset_phrase(window.reset_at)}"
-        elif window.detail:
-            base += f"  ·  {window.detail}"
-        lines.append(base)
-    lines.extend(snapshot.details)
-    if snapshot.unavailable_reason:
-        lines.append(f"Unavailable: {snapshot.unavailable_reason}")
-    return lines
 
 
 def _is_num(v: Any) -> TypeGuard[float]:
@@ -729,18 +680,3 @@ def fetch_account_usage(
     remember_account_usage(provider, snapshot, identity_id=identity_id, base_url=base_url,
                            started_monotonic=started)
     return snapshot
-
-
-# Published plugin API (ocade_cli/data/plugin_api.json lists this whole module): names that moved to the Nous
-# sibling stay importable here; catalog plugins import build_credits_view and build_nous_credits_snapshot.
-# Bottom of the file because the sibling late-imports this facade.
-from agent.usage_gauges import BP_FULL
-from agent.account_usage_nous import (
-    CreditsView,
-    apply_header_gauge,
-    build_credits_view,
-    build_nous_credits_snapshot,
-    nous_credits_lines,
-    nous_credits_usage_fields,
-    nous_credits_view,
-)

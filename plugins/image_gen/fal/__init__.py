@@ -1,4 +1,4 @@
-"""FAL.ai registration adapter. Catalog, payload, submission, managed-gateway selection and
+"""FAL.ai registration adapter. Catalog, payload, submission and
 Clarity Upscaler chaining live in :mod:`tools.image_generation_tool`; this plugin imports it at
 call time so tests keep patching ``image_tool.*`` and there is one FAL code path."""
 
@@ -29,7 +29,7 @@ class FalImageGenProvider(StaticImageGenProvider):
         key="FAL_KEY", prompt="FAL API key", url="https://fal.ai/dashboard/keys")
 
     def is_available(self) -> bool:
-        # Direct FAL_KEY or a managed Nous fal-queue origin, per the legacy module.
+        # Direct FAL_KEY, per the legacy module.
         import tools.image_generation_tool as _it
 
         try:

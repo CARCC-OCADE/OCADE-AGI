@@ -317,10 +317,6 @@ class TestCuratedAccessors:
         ]
 
 
-    def test_nous_returns_none_when_catalog_empty(self, isolated_home):
-        from ocade_cli import model_catalog
-        with patch.object(model_catalog, "_fetch_manifest", return_value=None):
-            assert model_catalog.get_curated_nous_models() is None
 
 
 class TestDefaultModelFromCache:
@@ -606,18 +602,8 @@ class TestManifestMatchesInRepoLists:
 
         assert self._strip_volatile(actual) == self._strip_volatile(expected), (
             "website/static/api/model-catalog.json is out of sync with "
-            "_PROVIDER_MODELS['nous'] / OPENROUTER_MODELS. "
+            "OPENROUTER_MODELS. "
             "Run: python scripts/build_model_catalog.py && "
             "git add website/static/api/model-catalog.json"
         )
 
-    def test_nous_lists_portal_served_muse_spark_but_not_contributor_twins(self):
-        """The Portal serves plain muse-spark; only the -contributor twins are OpenRouter-only."""
-        from ocade_cli.models_catalog_static import _PROVIDER_MODELS, OPENROUTER_MODELS
-
-        nous = _PROVIDER_MODELS["nous"]
-        twins = [m for m, _ in OPENROUTER_MODELS if m.startswith("meta/muse-spark-") and m.endswith("-contributor")]
-        assert twins
-        for twin in twins:
-            assert twin.removesuffix("-contributor") in nous
-            assert twin not in nous

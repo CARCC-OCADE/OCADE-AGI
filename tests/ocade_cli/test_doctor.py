@@ -365,7 +365,6 @@ class TestDoctorMemoryProviderSection:
         # Stub auth checks to avoid real API calls
         try:
             from ocade_cli import auth as _auth_mod
-            monkeypatch.setattr(_auth_mod, "get_nous_auth_status_local", dict)
             monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
             monkeypatch.setattr(_auth_mod, "get_xai_oauth_auth_status", dict)
         except Exception:
@@ -467,7 +466,6 @@ def test_run_doctor_accepts_named_provider_from_providers_section(monkeypatch, t
 
     try:
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status_local", dict)
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_xai_oauth_auth_status", dict)
     except Exception:
@@ -510,7 +508,6 @@ def test_run_doctor_accepts_stable_key_when_provider_name_differs(
 
     try:
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status_local", dict)
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_xai_oauth_auth_status", dict)
     except Exception:
@@ -551,7 +548,6 @@ def test_run_doctor_accepts_bare_custom_provider(monkeypatch, tmp_path):
 
     try:
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status_local", dict)
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_xai_oauth_auth_status", dict)
     except Exception:
@@ -590,7 +586,6 @@ def test_run_doctor_flags_missing_credentials_for_active_openrouter_provider(mon
     try:
         from ocade_cli import auth as _auth_mod
 
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status_local", dict)
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_minimax_oauth_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_gemini_oauth_auth_status", dict)
@@ -640,7 +635,6 @@ def test_run_doctor_accepts_ocade_provider_ids_that_catalog_aliases(
 
     try:
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status_local", dict)
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_xai_oauth_auth_status", dict)
     except Exception:
@@ -686,7 +680,6 @@ def test_run_doctor_accepts_vendor_slugs_for_named_custom_provider(monkeypatch, 
 
     try:
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status_local", dict)
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_xai_oauth_auth_status", dict)
     except Exception:
@@ -741,7 +734,6 @@ def test_run_doctor_vendor_slug_policy_for_openai_api_endpoint(
 
     try:
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status_local", dict)
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_xai_oauth_auth_status", dict)
     except Exception:
@@ -783,7 +775,6 @@ def test_run_doctor_accepts_kimi_coding_cn_provider(monkeypatch, tmp_path):
 
     try:
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status_local", dict)
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_auth_status", lambda provider: {"logged_in": True})
         monkeypatch.setattr(_auth_mod, "get_xai_oauth_auth_status", dict)
@@ -823,7 +814,6 @@ def _doctor_env_for_browser(monkeypatch, tmp_path):
 
     try:
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_xai_oauth_auth_status", dict)
     except Exception:
@@ -926,7 +916,6 @@ def test_run_doctor_kimi_cn_env_is_detected_and_probe_is_null_safe(monkeypatch, 
 
     try:
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_xai_oauth_auth_status", dict)
     except Exception:
@@ -974,7 +963,6 @@ def test_run_doctor_dashscope_retries_china_endpoint_after_intl_unauthorized(mon
 
     try:
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_xai_oauth_auth_status", dict)
     except ImportError:
@@ -1032,7 +1020,6 @@ def test_run_doctor_opencode_go_skips_invalid_models_probe(monkeypatch, tmp_path
 
     try:
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_xai_oauth_auth_status", dict)
     except ImportError:
@@ -1099,7 +1086,7 @@ def _run_doctor_with_healthy_oauth_fallback(
     home.mkdir(parents=True, exist_ok=True)
     (home / "config.yaml").write_text(
         "model:\n"
-        "  provider: nous\n"
+        "  provider: openrouter\n"
         "  default: moonshotai/kimi-k2.6\n",
         encoding="utf-8",
     )
@@ -1125,7 +1112,6 @@ def _run_doctor_with_healthy_oauth_fallback(
 
     from ocade_cli import auth as _auth_mod
 
-    monkeypatch.setattr(_auth_mod, "get_nous_auth_status_local", lambda: {"logged_in": True})
     monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
     monkeypatch.setattr(_auth_mod, "get_minimax_oauth_auth_status", lambda: minimax_oauth_status)
     _xai_status = xai_oauth_status if xai_oauth_status is not None else {}
@@ -1225,7 +1211,6 @@ class TestDoctorXaiOAuthStatus:
         monkeypatch.setitem(sys.modules, "tools.schemas", fake_model_tools)
 
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status_local", lambda: {"logged_in": False})
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", lambda: {"logged_in": False})
         monkeypatch.setattr(_auth_mod, "get_minimax_oauth_auth_status", lambda: {"logged_in": False})
         monkeypatch.setattr(_auth_mod, "get_xai_oauth_auth_status", xai_auth_fn)
@@ -1249,7 +1234,7 @@ class TestDoctorXaiOAuthStatus:
 
 
     def test_import_failure_does_not_affect_other_providers(self, monkeypatch, tmp_path):
-        """Nous / Codex / Gemini / MiniMax rows must survive an xAI import failure."""
+        """Codex / Gemini / MiniMax rows must survive an xAI import failure."""
         home = tmp_path / ".ocade"
         home.mkdir(parents=True, exist_ok=True)
         (home / "config.yaml").write_text("memory: {}\n", encoding="utf-8")
@@ -1266,7 +1251,6 @@ class TestDoctorXaiOAuthStatus:
         monkeypatch.setitem(sys.modules, "tools.schemas", fake_model_tools)
 
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status_local", lambda: {"logged_in": True})
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", lambda: {"logged_in": False})
         monkeypatch.setattr(_auth_mod, "get_minimax_oauth_auth_status", lambda: {"logged_in": False})
         monkeypatch.delattr(_auth_mod, "get_xai_oauth_auth_status", raising=False)
@@ -1275,8 +1259,8 @@ class TestDoctorXaiOAuthStatus:
         with contextlib.redirect_stdout(buf):
             doctor_mod.run_doctor(Namespace(fix=False))
         out = buf.getvalue()
-        assert "Nous Portal auth" in out
-        assert "logged in" in out
+        assert "OpenAI Codex auth" in out
+        assert "MiniMax" in out
 
     def test_function_raises_does_not_crash_doctor(self, monkeypatch, tmp_path):
         """A runtime exception from get_xai_oauth_auth_status must be swallowed."""
@@ -1670,7 +1654,6 @@ def _doctor_output_for_config(monkeypatch, tmp_path, config_text: str) -> str:
     monkeypatch.setitem(sys.modules, "model_tools", fake_model_tools)
     try:
         from ocade_cli import auth as _auth_mod
-        monkeypatch.setattr(_auth_mod, "get_nous_auth_status_local", dict)
         monkeypatch.setattr(_auth_mod, "get_codex_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_minimax_oauth_auth_status", dict)
         monkeypatch.setattr(_auth_mod, "get_gemini_oauth_auth_status", dict)
@@ -1714,7 +1697,7 @@ _LEGACY_KEY_ENV_CONFIG = (
         (_KEY_ENV_CONFIG, "lm-secret", False),
         (_KEY_ENV_CONFIG + "    api_key: inline-secret\n", None, False),
         (_KEY_ENV_CONFIG + "    key_cmd: print-my-token\n", None, False),
-        (_KEY_ENV_CONFIG.replace("provider: mylocal", "provider: nous"), None, False),
+        (_KEY_ENV_CONFIG.replace("provider: mylocal", "provider: openrouter"), None, False),
     ],
     ids=["unset", "legacy-list", "variable-set", "inline-api-key", "key-cmd", "not-the-active-provider"],
 )
@@ -1744,11 +1727,11 @@ _INLINE_KEY_CONFIG = (
 
 
 @pytest.mark.parametrize(
-    ("config_text", "env_text", "nous_logged_in", "configured"),
+    ("config_text", "env_text", "codex_logged_in", "configured"),
     [
         ('{"model": {"provider": "auto", "base_url": "https://openrouter.ai/api/v1"}}', _TEMPLATE_ENV, False, False),
         (_INLINE_KEY_CONFIG, "TERMINAL_TIMEOUT=60\n", False, True),
-        ('{"model": {"provider": "nous"}}', "TELEGRAM_BOT_TOKEN=1:a\n", True, True),
+        ('{"model": {"provider": "openai-codex"}}', "TELEGRAM_BOT_TOKEN=1:a\n", True, True),
         ('{"model": {"provider": "openrouter"}}', "OPENROUTER_API_KEY=sk-or-x\n", False, True),
         ('{"model": {"provider": "gemini"}}', "GEMINI_API_KEY=AIza-real\n", False, True),
         ('{"model": {"provider": "gemini"}}', "OPENROUTER_API_KEY=sk-or-x\n", False, False),
@@ -1764,7 +1747,7 @@ _INLINE_KEY_CONFIG = (
          "keyless-local-server-alias", "keyless-lmstudio", "direct-openai-alias", "direct-openai-alias-other-key"],
 )
 def test_env_check_reports_a_credential_exactly_where_a_turn_finds_one(
-    monkeypatch, tmp_path, config_text, env_text, nous_logged_in, configured,
+    monkeypatch, tmp_path, config_text, env_text, codex_logged_in, configured,
 ):
     """The credential row substring-scanned the .env text: commented template keys passed it, while
     a key in config.yaml or an OAuth login was reported missing and sent to 'ocade setup'. The
@@ -1789,9 +1772,9 @@ def test_env_check_reports_a_credential_exactly_where_a_turn_finds_one(
         if line and not line.startswith("#"):
             monkeypatch.setenv(*line.split("=", 1))
     monkeypatch.setattr(doctor_mod, "OCADE_HOME", home)
-    for getter in ("get_codex_auth_status", "get_minimax_oauth_auth_status", "get_xai_oauth_auth_status"):
+    for getter in ("get_minimax_oauth_auth_status", "get_xai_oauth_auth_status"):
         monkeypatch.setattr(auth_mod, getter, dict)
-    monkeypatch.setattr(auth_mod, "get_nous_auth_status_local", lambda: {"logged_in": nous_logged_in})
+    monkeypatch.setattr(auth_mod, "get_codex_auth_status", lambda: {"logged_in": codex_logged_in})
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         finding = doctor_config._check_env_file(False)

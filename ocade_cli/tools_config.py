@@ -9,8 +9,6 @@ from typing import Dict, List, NoReturn, Optional, Set
 from ocade_cli.cli_output import print_info as _print_info
 from ocade_cli.colors import Colors, color
 from ocade_cli.config import cfg_get, load_config, save_config, get_env_value
-from ocade_cli.nous_subscription import (
-    NousSubscriptionFeatures, get_nous_subscription_features)
 from ocade_cli.platforms import PLATFORMS as _PLATFORMS_REGISTRY
 from ocade_cli.toolset_scope import (
     _TOOLSET_PLATFORM_RESTRICTIONS, toolset_allowed_for_platform as _toolset_allowed_for_platform)
@@ -141,7 +139,7 @@ def _key(key: str, prompt: str, url: str = "", **extra) -> dict:
 
 
 def _row(name: str, badge: str = "", tag: str = "", env_vars: list = (), **markers) -> dict:
-    """One TOOL_CATEGORIES provider row; ``markers`` are the ``*_provider`` / ``post_setup`` / Nous keys."""
+    """One TOOL_CATEGORIES provider row; ``markers`` are the ``*_provider`` / ``post_setup`` keys."""
     row = {"name": name}
     if badge:
         row["badge"] = badge
@@ -408,7 +406,7 @@ def _provider_env_ready(provider: dict) -> bool:
 
 
 def _toolset_has_keys(
-    ts_key: str, config: dict | None = None, *, force_fresh: bool = False, features: Optional[NousSubscriptionFeatures] = None,
+    ts_key: str, config: dict | None = None, *, force_fresh: bool = False,
 ) -> bool:
     """Check if a toolset's required API keys are configured."""
     if config is None:
@@ -419,16 +417,10 @@ def _toolset_has_keys(
             return resolve_vision_provider_client()[1] is not None
         except Exception:
             return False
-    if ts_key in {"web", "image_gen", "video_gen", "tts", "stt", "browser"}:
-        if features is None:
-            features = get_nous_subscription_features(config, force_fresh=force_fresh)
-        feature = features.features.get(ts_key)
-        if feature and (feature.available or feature.managed_by_nous):
-            return True
     # Provider-aware categories first: a no-key provider (Local Browser, Edge TTS) counts as configured.
     cat = TOOL_CATEGORIES.get(ts_key)
     if cat:
-        return any(_provider_env_ready(p) for p in _visible_providers(cat, config, force_fresh=force_fresh, features=features))
+        return any(_provider_env_ready(p) for p in _visible_providers(cat, config, force_fresh=force_fresh))
     return all(get_env_value(var) for var, _ in TOOLSET_ENV_REQUIREMENTS.get(ts_key, []))
 
 

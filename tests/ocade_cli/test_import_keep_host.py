@@ -110,30 +110,6 @@ def _tree(root: Path) -> dict[str, str]:
     return out
 
 
-def test_keep_host_replaces_the_agent_but_keeps_its_nous_signin_and_platform_settings(homes, monkeypatch):
-    src, dst, tmp = homes
-    archive = _backup(monkeypatch, src, tmp / "src.zip")
-    host_cfg = _yaml(dst / "config.yaml")
-
-    _import(monkeypatch, dst, archive, keep_host=True)
-
-    assert (dst / "SOUL.md").read_text() == "source persona\n"
-    assert (dst / "memories/MEMORY.md").read_text() == "source memory\n"
-    assert (dst / "skills/mine/SKILL.md").exists() and not (dst / "skills/cloud-only").exists()
-    assert json.loads((dst / "cron/jobs.json").read_text())["jobs"][0]["id"] == "srcjob"
-    assert _ids(dst / "state.db") == ["src-chat"]
-    cfg = _yaml(dst / "config.yaml")
-    assert cfg["display"] == {"skin": "ares"} and cfg["platforms"] == {"telegram": {"enabled": True}}
-    for key in ("model", "nous", "cron", "dashboard"):
-        assert cfg[key] == host_cfg[key]
-    env = dict(line.split("=", 1) for line in (dst / ".env").read_text().split())
-    assert env == {"OPENROUTER_API_KEY": "SRC-OR", "TELEGRAM_BOT_TOKEN": "SRC-TG",
-                   "NOUS_API_KEY": "DST-NOUS", "API_SERVER_KEY": "DST-API"}
-    auth = json.loads((dst / "auth.json").read_text())
-    assert auth["providers"]["anthropic"] == {"access_token": "SRC-ANT"}
-    assert auth["providers"]["nous"] == {"access_token": "DST-NOUS", "refresh_token": "DST-NOUS-RT"}
-    assert auth["active_provider"] == "nous"
-    assert "SRC-NOUS" not in (dst / "auth.json").read_text() + (dst / ".env").read_text()
 
 
 def test_keep_host_only_merges_the_root_home(homes, monkeypatch):

@@ -93,21 +93,21 @@ def test_managed_local_cloud_provider_wins_over_the_user_file(homes, monkeypatch
     assert get_cloud_provider() is None
 
 
-def test_browser_exec_cloud_routing_reads_the_managed_gateway_selection(homes):
-    """``browser_exec``'s own ``browser:`` read (Browser Use direct API vs the Nous gateway) sees the managed
+def test_browser_exec_reads_the_managed_cloud_provider_selection(homes):
+    """``browser_exec``'s own ``browser:`` read (local Chromium vs Browser Use cloud) sees the managed
     selection the session layer sees."""
     from tools import browser_use_cli
 
     home, managed = homes
     _write(home / "config.yaml", """
         browser:
-          cloud_provider: browser-use
+          cloud_provider: local
         """)
     _write(managed / "config.yaml", """
         browser:
-          cloud_provider: nous
+          cloud_provider: browser-use
         """)
-    assert browser_use_cli._use_gateway(browser_use_cli._read_browser_cfg()) is True
+    assert browser_use_cli._read_browser_cfg().get("cloud_provider") == "browser-use"
 
 
 def test_real_profile_pin_follows_the_managed_overlay(homes):

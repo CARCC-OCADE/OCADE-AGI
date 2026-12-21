@@ -228,7 +228,7 @@ class TestVaultEgressRedaction:
 class TestLegacyCloudMigration:
     """Pre-CLI direct-API Browser Use cloud configs (cloud_provider:
     "browser-use" + BROWSER_USE_API_KEY) run on the CLI's native Browser Use
-    cloud (BU_AUTOSPAWN); Nous-gateway users stay on the provider path."""
+    cloud (BU_AUTOSPAWN)."""
 
     _LEGACY = {"browser": {"cloud_provider": "browser-use"}}
 
@@ -236,10 +236,10 @@ class TestLegacyCloudMigration:
         monkeypatch.setenv("BROWSER_USE_API_KEY", "bu-key")
         assert bu_cli.is_legacy_browser_use_cloud_config(self._LEGACY["browser"]) is True
 
-    def test_gateway_config_stays_on_legacy_path(self, monkeypatch):
+    def test_a_retired_gateway_flag_with_a_key_migrates_like_a_direct_config(self, monkeypatch):
         monkeypatch.setenv("BROWSER_USE_API_KEY", "bu-key")
         assert bu_cli.is_legacy_browser_use_cloud_config(
-            {"cloud_provider": "browser-use", "use_gateway": True}) is False
+            {"cloud_provider": "browser-use", "use_gateway": True}) is True
 
     def test_no_api_key_stays_on_legacy_path(self, monkeypatch):
         assert bu_cli.is_legacy_browser_use_cloud_config(self._LEGACY["browser"]) is False
@@ -979,7 +979,7 @@ class TestLightpandaPickerRow:
         from ocade_cli.tools_config import _write_provider_config
 
         config = {"browser": {"cloud_provider": "browserbase"}}
-        _write_provider_config(self._row("Lightpanda"), config, managed_feature=None)
+        _write_provider_config(self._row("Lightpanda"), config)
         assert config["browser"]["cloud_provider"] == "local"
         assert config["browser"]["engine"] == "lightpanda"
 
@@ -987,7 +987,7 @@ class TestLightpandaPickerRow:
         from ocade_cli.tools_config import _write_provider_config
 
         config = {"browser": {"cloud_provider": "local", "engine": "lightpanda"}}
-        _write_provider_config(self._row("Local Browser"), config, managed_feature=None)
+        _write_provider_config(self._row("Local Browser"), config)
         assert config["browser"]["engine"] == "auto"
 
     def test_active_row_follows_engine(self):
