@@ -358,8 +358,8 @@ class TestDefaultModelFromCache:
 
 
     def test_shipped_manifest_labels_the_silent_default(self, isolated_home):
-        """Contract with the in-repo manifest: both provider blocks label the
-        same default entry the code constant points at."""
+        """Contract with the in-repo manifest: the provider block labels the
+        default entry the code constant points at."""
         from ocade_cli import model_catalog
         from ocade_cli.models import PREFERRED_SILENT_DEFAULT_MODEL
 
@@ -367,7 +367,7 @@ class TestDefaultModelFromCache:
         manifest = json.loads(
             (repo_root / "website" / "static" / "api" / "model-catalog.json").read_text()
         )
-        for provider in ("openrouter", "nous"):
+        for provider in ("openrouter",):
             block = manifest["providers"][provider]
             labeled = [m["id"] for m in block["models"] if m.get("default")]
             assert labeled == [PREFERRED_SILENT_DEFAULT_MODEL], (
