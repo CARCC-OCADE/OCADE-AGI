@@ -9,10 +9,6 @@ OCADE can optionally hand `openai/*`, `openai-codex/*` and [named custom provide
 
 This is **opt-in only**. Default OCADE behavior is unchanged unless you flip the flag. OCADE never auto-routes you onto this runtime. Weighing the two? [OCADE vs Codex](https://ocade.in/compare/codex) compares model choice, platforms and pricing with sources.
 
-:::tip
-Not using OpenAI Codex? `ocade setup --portal` configures a non-Codex backend with Claude/Gemini/etc. in one step. See [Nous Portal](../../integrations/nous-portal.md).
-:::
-
 ## Why
 
 - Run OpenAI agent turns against your **ChatGPT subscription** (no API key required) using the same auth flow Codex CLI uses.

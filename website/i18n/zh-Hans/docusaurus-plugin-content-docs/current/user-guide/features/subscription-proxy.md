@@ -1,7 +1,7 @@
 ---
 sidebar_position: 15
 title: "订阅代理"
-description: "将你的 Nous Portal 订阅（或其他 OAuth 提供商）用作外部应用的 OpenAI 兼容端点"
+description: "将你的 OAuth 提供商订阅用作外部应用的 OpenAI 兼容端点"
 ---
 
 # 订阅代理
@@ -13,7 +13,7 @@ description: "将你的 Nous Portal 订阅（或其他 OAuth 提供商）用作�
 | | API 服务器 | 订阅代理 |
 |---|---|---|
 | 服务内容 | 你的 Agent（完整工具集、记忆、技能） | 原始模型推理 |
-| 使用场景 | "将 OCADE 用作聊天后端" | "从其他应用使用我的 Portal 订阅" |
+| 使用场景 | "将 OCADE 用作聊天后端" | "从其他应用使用我的订阅" |
 | 认证 | 你的 `API_SERVER_KEY` | 任意 bearer（代理附加真实凭据） |
 | 工具调用 | 是——Agent 执行工具 | 否——仅透传 |
 
@@ -24,19 +24,19 @@ description: "将你的 Nous Portal 订阅（或其他 OAuth 提供商）用作�
 ### 1. 登录你的提供商（仅需一次）
 
 ```bash
-ocade portal
+ocade auth add xai-oauth --type oauth
 ```
 
-这会打开浏览器进行 Nous Portal OAuth 流程。OCADE 将刷新令牌存储在 `~/.ocade/auth.json` 中——与所有 OCADE 提供商登录信息存放在同一位置。
+这会打开浏览器进行 xAI Grok OAuth 流程。OCADE 将刷新令牌存储在 `~/.ocade/auth.json` 中——与所有 OCADE 提供商登录信息存放在同一位置。
 
 ### 2. 启动代理
 
 ```bash
-ocade proxy start
+ocade proxy start --provider xai
 ```
 
 ```
-Starting OCADE proxy for Nous Portal
+Starting OCADE proxy for xAI Grok OAuth
   Listening on:  http://127.0.0.1:8645/v1
   Forwarding to: (resolved per-request from your subscription)
   Use any bearer token in the client — the proxy attaches your real credential.
@@ -51,10 +51,10 @@ Starting OCADE proxy for Nous Portal
 ```
 Base URL:   http://127.0.0.1:8645/v1
 API key:    任意值（例如 "sk-unused"）
-Model:      Hermes-4-70B    # 或 Hermes-4.3-36B、Hermes-4-405B
+Model:      <model-name>    # 你的订阅提供的任意模型（见 /v1/models）
 ```
 
-代理会忽略来自你应用的 `Authorization` 请求头，并将你真实的 Portal 凭据附加到上游请求中。当 bearer 令牌临近过期时，刷新会自动进行。
+代理会忽略来自你应用的 `Authorization` 请求头，并将你真实的提供商凭据附加到上游请求中。当 bearer 令牌临近过期时，刷新会自动进行。
 
 ## 可用提供商
 
@@ -62,7 +62,7 @@ Model:      Hermes-4-70B    # 或 Hermes-4.3-36B、Hermes-4-405B
 ocade proxy providers
 ```
 
-当前已内置：`nous`（Nous Portal）。更多 OAuth 提供商可通过在 `ocade_cli/proxy/adapters/` 中实现 `UpstreamAdapter` 接口来添加。
+当前已内置：`xai`（xAI / Grok）。更多 OAuth 提供商可通过在 `ocade_cli/proxy/adapters/` 中实现 `UpstreamAdapter` 接口来添加。
 
 ## 检查状态
 
@@ -73,17 +73,18 @@ ocade proxy status
 ```
 OCADE proxy upstream adapters
 
-  [nous    ] Nous Portal — ready (bearer expires 2026-05-15T06:43:21Z)
+  [xai     ] xAI Grok OAuth — ready
 ```
 
-如果显示 `not logged in`，请运行 `ocade portal`。如果显示 `credentials need attention`，说明你的刷新令牌已被撤销（较少见——通常发生在你从 Portal Web UI 退出登录时）——重新运行 `ocade portal` 即可。
+如果显示 `not logged in`，请运行 `ocade auth add xai-oauth --type oauth`。如果显示 `credentials need attention`，说明你的刷新令牌已被撤销——重新运行 `ocade auth add xai-oauth --type oauth` 即可。
 
 ## 允许的路径
 
-代理仅转发上游实际提供的路径。对于 Nous Portal：
+代理仅转发上游实际提供的路径。对于 xAI：
 
 | 路径 | 用途 |
 |------|---------|
+| `/v1/responses` | Responses API |
 | `/v1/chat/completions` | 聊天补全（流式与非流式） |
 | `/v1/completions` | 旧版文本补全 |
 | `/v1/embeddings` | Embeddings（嵌入） |
@@ -91,7 +92,7 @@ OCADE proxy upstream adapters
 
 其他路径（`/v1/images/generations`、`/v1/audio/speech` 等）将返回 404，并附带明确的错误信息指向允许的路径。这可防止游离客户端向上游发送异常请求。
 
-## 配置 OpenViking 使用 Portal
+## 配置 OpenViking 使用代理
 
 OpenViking 是一个上下文数据库，需要 LLM 提供商来支持其 VLM（用于提取记忆的视觉/语言模型）和 embedding 模型。通过代理，你可以将其 `vlm.api_base` 指向本地代理：
 
@@ -101,7 +102,7 @@ OpenViking 是一个上下文数据库，需要 LLM 提供商来支持其 VLM（
 {
   "vlm": {
     "provider": "openai",
-    "model": "Hermes-4-70B",
+    "model": "<model-name>",
     "api_base": "http://127.0.0.1:8645/v1",
     "api_key": "unused-proxy-attaches-real-creds"
   }
@@ -112,13 +113,13 @@ OpenViking 是一个上下文数据库，需要 LLM 提供商来支持其 VLM（
 
 ```bash
 # 终端 1
-ocade proxy start
+ocade proxy start --provider xai
 
 # 终端 2
 openviking-server
 ```
 
-OpenViking 的 VLM 调用现在将通过你的 Portal 订阅进行。Embedding 模型侧仍需要自己的提供商——Portal 确实提供 `/v1/embeddings`，但模型选择取决于你的套餐所支持的内容；请查看 `portal.nousresearch.com/models`。
+OpenViking 的 VLM 调用现在将通过你的订阅进行。Embedding 模型侧可能仍需要自己的提供商——代理会转发 `/v1/embeddings`，但可用的 embedding 模型取决于你的提供商；请查看代理的 `/v1/models` 列表。
 
 ## 配置 Karakeep（或任何书签/摘要应用）
 
@@ -128,7 +129,7 @@ OpenViking 的 VLM 调用现在将通过你的 Portal 订阅进行。Embedding �
 # Karakeep .env
 OPENAI_API_BASE_URL=http://127.0.0.1:8645/v1
 OPENAI_API_KEY=any-non-empty-string
-INFERENCE_TEXT_MODEL=Hermes-4-70B
+INFERENCE_TEXT_MODEL=<model-name>
 ```
 
 同样的方式适用于 Open WebUI、LobeChat、NextChat 或任何其他 OpenAI 兼容客户端。
@@ -141,11 +142,11 @@ INFERENCE_TEXT_MODEL=Hermes-4-70B
 ocade proxy start --host 0.0.0.0 --port 8645
 ```
 
-⚠ **注意：** 你网络中的任何人现在都可以使用你的 Portal 订阅。通配符绑定会跳过 `Host` 检查（任何主机名都可以访问），因此它会拒绝网页发出的所有请求（任何 `Origin`，或 `Sec-Fetch-Site` 不是 `none`）：浏览器无法使用以通配符绑定的代理。代理本身没有认证机制——它接受任意 bearer。如果你将其暴露在可信网络之外，请使用防火墙、VPN 或带有适当认证的反向代理。
+⚠ **注意：** 你网络中的任何人现在都可以使用你的订阅。通配符绑定会跳过 `Host` 检查（任何主机名都可以访问），因此它会拒绝网页发出的所有请求（任何 `Origin`，或 `Sec-Fetch-Site` 不是 `none`）：浏览器无法使用以通配符绑定的代理。代理本身没有认证机制——它接受任意 bearer。如果你将其暴露在可信网络之外，请使用防火墙、VPN 或带有适当认证的反向代理。
 
 ## 速率限制
 
-你的 Portal 套餐的 RPM/TPM 限制适用于整个代理。代理不进行扇出或连接池——它是单个 bearer，使用你的完整订阅配额。请在 [portal.nousresearch.com](https://portal.nousresearch.com) 监控使用情况。
+你的提供商套餐的 RPM/TPM 限制适用于整个代理。代理不进行扇出或连接池——它是单个 bearer，使用你的完整订阅配额。请在你的提供商自己的控制台中监控使用情况。
 
 ## 架构
 

@@ -146,4 +146,4 @@ ocade kanban create "Wire the webhook" --project payments
   `CLAUDE.md` instruction files that load into a session.
 - https://ocade.in/docs/user-guide/features/kanban#managing-boards-from-the-dashboard
   (board ↔ project binding) and
-  https://ocade.in/docs/reference/cli-commands#hermes-project
+  https://ocade.in/docs/reference/cli-commands#ocade-project

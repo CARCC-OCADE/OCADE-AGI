@@ -48,7 +48,7 @@ ocade [global-options] <command> [subcommand/options]
 | `ocade setup` | 全部或部分配置的交互式设置向导。 |
 | `ocade whatsapp` | 配置并配对 WhatsApp 桥接。 |
 | `ocade slack` | Slack 辅助工具（当前功能：生成将每条命令注册为原生斜杠命令的 app manifest）。 |
-| `ocade auth` | 管理凭据——添加、列出、删除、重置、设置策略。处理 Codex/Nous/Anthropic 的 OAuth 流程。 |
+| `ocade auth` | 管理凭据——添加、列出、删除、重置、设置策略。处理 Codex/Anthropic 的 OAuth 流程。 |
 | `ocade login` / `logout` | **已弃用** — 请改用 `ocade auth`。 |
 | `ocade status` | 显示 agent、auth 和平台状态。 |
 | `ocade cron` | 检查并触发 cron 调度器。 |
@@ -72,7 +72,6 @@ ocade [global-options] <command> [subcommand/options]
 | `ocade acp` | 将 OCADE 作为 ACP 服务器运行，用于编辑器集成。 |
 | `ocade mcp` | 管理 MCP 服务器配置，并将 OCADE 作为 MCP 服务器运行。 |
 | `ocade plugins` | 管理 OCADE plugin（安装、启用、禁用、删除）。 |
-| `ocade portal` | Nous Portal 状态、订阅链接和 Tool Gateway 路由。参见 [Tool Gateway](../user-guide/features/tool-gateway.md)。 |
 | `ocade tools` | 按平台配置已启用的工具。 |
 | `ocade computer-use` | 安装或检查 cua-driver 后端（macOS Computer Use）。 |
 | `ocade sessions` | 浏览、导出、修剪、重命名和删除会话。 |
@@ -98,7 +97,7 @@ ocade chat [options]
 | `-q`, `--query "..."` | 单次非交互式 prompt。 |
 | `-m`, `--model <model>` | 覆盖本次运行的模型。 |
 | `-t`, `--toolsets <csv>` | 启用逗号分隔的 toolset 集合。 |
-| `--provider <provider>` | 强制指定 provider：`auto`、`openrouter`、`nous`、`openai-codex`、`anthropic`、`gemini`、`huggingface`、`novita`（别名 `novita-ai`、`novitaai`）、`openai-api`、`zai`、`kimi-coding`、`kimi-coding-cn`、`minimax`、`minimax-cn`、`minimax-oauth`、`kilocode`、`xiaomi`、`arcee`、`gmi`、`alibaba`、`alibaba-coding-plan`（别名 `alibaba_coding`）、`deepseek`、`nvidia`、`ollama-cloud`、`xai`（别名 `grok`）、`xai-oauth`（别名 `grok-oauth`）、`qwen-oauth`、`bedrock`、`opencode-zen`、`opencode-go`、`ai-gateway`、`azure-foundry`、`lmstudio`、`stepfun`、`tencent-tokenhub`（别名 `tencent`、`tokenhub`）。 |
+| `--provider <provider>` | 强制指定 provider：`auto`、`openrouter`、`openai-codex`、`anthropic`、`gemini`、`huggingface`、`novita`（别名 `novita-ai`、`novitaai`）、`openai-api`、`zai`、`kimi-coding`、`kimi-coding-cn`、`minimax`、`minimax-cn`、`minimax-oauth`、`kilocode`、`xiaomi`、`arcee`、`gmi`、`alibaba`、`alibaba-coding-plan`（别名 `alibaba_coding`）、`deepseek`、`nvidia`、`ollama-cloud`、`xai`（别名 `grok`）、`xai-oauth`（别名 `grok-oauth`）、`qwen-oauth`、`bedrock`、`opencode-zen`、`opencode-go`、`ai-gateway`、`azure-foundry`、`lmstudio`、`stepfun`、`tencent-tokenhub`（别名 `tencent`、`tokenhub`）。 |
 | `-s`, `--skills <name>` | 为会话预加载一个或多个 skill（可重复或逗号分隔）。 |
 | `-v`, `--verbose` | 详细输出。 |
 | `-Q`, `--quiet` | 程序化模式：抑制横幅/spinner/工具预览。 |
@@ -162,7 +161,7 @@ ocade model
 
 在以下情况使用此命令：
 - **添加新 provider**（OpenRouter、Anthropic、DeepSeek、自定义等）
-- 登录基于 OAuth 的 provider（Anthropic、Codex、Nous Portal）
+- 登录基于 OAuth 的 provider（Anthropic、Codex）
 - 输入或更新 API 密钥
 - 从 provider 特定的模型列表中选择
 - 配置自定义/自托管端点
@@ -257,7 +256,7 @@ ocade lsp <subcommand>
 ## `ocade setup`
 
 ```bash
-ocade setup [model|tts|terminal|gateway|tools|agent] [--non-interactive] [--reset] [--quick] [--reconfigure] [--portal]
+ocade setup [model|tts|terminal|gateway|tools|agent] [--non-interactive] [--reset] [--quick] [--reconfigure]
 ```
 
 **首次运行：** 启动首次使用向导。
@@ -282,23 +281,6 @@ ocade setup [model|tts|terminal|gateway|tools|agent] [--non-interactive] [--rese
 | `--non-interactive` | 使用默认值/环境变量，不显示提示。 |
 | `--reset` | 在设置前将配置重置为默认值。 |
 | `--reconfigure` | 向后兼容别名——在已有安装上裸运行 `ocade setup` 现在默认执行此操作。 |
-| `--portal` | 一键 Nous Portal 设置：通过 OAuth 登录，将 Nous 设为推理 provider，并选择加入 [Tool Gateway](../user-guide/features/tool-gateway.md)。跳过向导其余部分。 |
-
-## `ocade portal`
-
-```bash
-ocade portal [status|open|tools]
-```
-
-检查 Nous Portal 认证、Tool Gateway 路由，并访问订阅页面。不带子命令时运行 `status`。
-
-| 子命令 | 说明 |
-|------------|-------------|
-| `status`（默认） | Portal 认证状态 + 每个工具的 Tool Gateway 路由摘要。不带子命令时也会显示。 |
-| `open` | 在默认浏览器中打开 `portal.nousresearch.com/manage-subscription`。 |
-| `tools` | 列出每个 Tool Gateway 合作伙伴（Firecrawl、FAL、OpenAI TTS、Browser Use、Modal）及哪些通过 Nous 路由。 |
-
-关于 gateway 本身的配置，请参阅 [Tool Gateway](../user-guide/features/tool-gateway.md)。关于一键设置路径，请参阅上方的 `ocade setup --portal`。
 
 ## `ocade whatsapp`
 
@@ -539,7 +521,6 @@ api_keys:
   openrouter           set
   openai               not set
   anthropic            set
-  nous                 not set
   firecrawl            set
   ...
 
@@ -576,19 +557,16 @@ config_overrides:
 ocade debug share [options]
 ```
 
-将调试摘要上传到公共粘贴服务并获取可分享的 URL；或使用 `--nous` 将完整的脱敏日志发送到 Nous 私有存储。
+将调试摘要上传到公共粘贴服务并获取可分享的 URL；或使用 `--local` 在本地打印报告。
 
 | 选项 | 说明 |
 |--------|-------------|
-| `--lines <N>` | 每个日志文件的行数：用于摘要中的错误计数，并在 `--nous` / `--local` 中（脱敏后）包含（默认：200）。 |
+| `--lines <N>` | 每个日志文件的行数：用于摘要中的错误计数，并在 `--local` 中（脱敏后）包含（默认：200）。 |
 | `--expire <days>` | dpaste.com 备用粘贴的保留天数（默认：1）。 |
-| `--nous` | 上传到 Nous 内部诊断存储，而非公共粘贴服务。 |
 | `--local` | 在本地打印报告而非上传。 |
-| `--no-redact` | 关闭 `--nous` / `--local` 日志的密钥脱敏。对公共粘贴无影响，公共粘贴从不包含日志文本。 |
+| `--no-redact` | 关闭 `--local` 日志的密钥脱敏。对公共粘贴无影响，公共粘贴从不包含日志文本。 |
 
 **公共粘贴（默认）。** 上传内容是白名单摘要，绝不包含日志行或消息文本：OCADE、Python 和操作系统版本；安装方式；已连接平台和已配置内置工具集的名称；`config.yaml` 中设置了哪些键（仅键名，无值；提供商、MCP 服务器等用户命名的条目只计数不列名）；以及近期日志中按 logger、异常类和 HTTP 状态统计的警告/错误数。gateway 的 `/debug upload` 命令和仪表盘的 **Share debug report** 按钮上传的也是这份摘要。依次尝试的粘贴服务：paste.rs、dpaste.com。
-
-**私有包（`--nous`）。** 完整调试报告、系统 dump 以及 agent、gateway、GUI/仪表盘和桌面端日志（每文件 512 KB），以及存在时的更新与桌面更新交接日志，会发送到 Nous 私有诊断存储。除非设置 `--no-redact`，密钥会被脱敏；日志中的其他个人数据（名称、ID、消息文本）不会被脱敏。返回的查看链接仅供 Nous 团队使用，14 天后自动删除。
 
 ### 示例
 
@@ -619,7 +597,7 @@ ocade backup [options]
 
 - `*.db-wal`、`*.db-shm`、`*.db-journal` — SQLite 的 WAL/共享内存/日志附属文件。`*.db` 文件已通过 `sqlite3.backup()` 获得一致快照；将活跃附属文件一并打包会导致恢复时看到半提交状态。
 - `checkpoints/` — 每会话轨迹缓存。以 hash 为键，每次会话重新生成；无论如何都无法干净地移植到其他安装。
-- `~/.ocade` 根目录下的 `portal-recovery/` 和 `lost+found/` — 宿主自己的状态（OCADE Cloud 的恢复快照，agent 往往无权读取；以及卷的 `lost+found/`）。`ocade import` 会跳过旧归档中仍带有的这些内容。skill 或命名 profile 中的同名文件夹会保留。
+- `~/.ocade` 根目录下的 `portal-recovery/` 和 `lost+found/` — 宿主自己的状态（宿主的恢复快照，agent 往往无权读取；以及卷的 `lost+found/`）。`ocade import` 会跳过旧归档中仍带有的这些内容。skill 或命名 profile 中的同名文件夹会保留。
 - `ocade` 代码本身（这是用户数据备份，不是仓库快照）。
 
 ### 示例

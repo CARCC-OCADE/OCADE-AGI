@@ -250,7 +250,7 @@ The active provider is chosen by the `cron.provider` config key:
 - **empty (default)** → the built-in `InProcessCronScheduler`, which runs the
   historical in-process loop calling `scheduler.tick()` every 60 seconds. This
   is byte-identical to the pre-provider behavior.
-- **a named provider** (e.g. `chronos`, a managed-cron provider for
+- **a named provider** (for example a managed-cron provider for
   scale-to-zero deployments) → discovered from `plugins/cron_providers/<name>/` or
   `$OCADE_HOME/plugins/<name>/`.
 
@@ -277,59 +277,6 @@ Upgrade notes for the gateway-owned runtime (the retired
 `cron.bot_chat_delivery_timeout_seconds` key, legacy `cron/bot_chat_pending/` records,
 and runs interrupted by the cutover restart) are in
 [Updating](../getting-started/updating.md#upgrading-to-the-gateway-owned-session-runtime).
-
-### Managed cron (Chronos) for scale-to-zero
-
-Hosted gateways can run the **Chronos** provider (`cron.provider: chronos`)
-instead of the built-in ticker. Chronos lets an idle gateway **scale to zero**
-and still fire cron jobs: rather than a 60-second in-process loop (which would
-keep the process awake), it asks Nous infrastructure to arm exactly **one
-managed one-shot per job at that job's real next-fire time**. At fire time Nous
-calls the gateway back over an authenticated webhook (`POST /api/cron/fire`);
-the gateway runs the job through the same `run_one_job` path as the built-in,
-then re-arms the next one-shot. Between fires the process can be fully stopped —
-it wakes only on a genuine fire, never on a periodic timer.
-
-The flow (the managed scheduler is provided by Nous; the agent holds no
-scheduler credentials):
-
-```
-create/update a cron job
-  → Chronos asks Nous to arm a one-shot at the job's next_run_at
-      (authenticated with the agent's existing Nous token)
-  → at fire time Nous calls the gateway: POST {callback_url}/api/cron/fire
-      (authenticated with a short-lived, purpose-scoped Nous-minted JWT)
-  → the gateway verifies the token, claims the job (store compare-and-set so
-    multi-replica deployments fire at-most-once), runs it, and re-arms the next
-    one-shot
-```
-
-On hosted instances that callback lands on the dashboard, which hands it to the
-gateway over the gateway's local control socket (`cron-fire` verb,
-`gateway/cron_fire.py`), so scheduled jobs keep firing with the API server
-channel switched off. The verb admits fires only for the scheduler the gateway
-actually started (on a multi-profile host that is the built-in ticker, which
-takes no external fire), delivers a secondary profile's fire through that
-profile's own bot, and counts each fire as running work from admission to the
-end of its run, so a shutdown drain waits for a fire that is still being
-claimed.
-
-Config (all non-secret; on hosted agents Nous sets these at provision time, in the root
-OCADE home's `config.yaml`, and every profile reads the `cron.chronos.*` keys from there):
-
-| key | meaning |
-|---|---|
-| `cron.provider` | `chronos` to activate (empty = built-in ticker) |
-| `cron.chronos.portal_url` | Nous base URL (arming + the fire-token issuer) |
-| `cron.chronos.callback_url` | the gateway's own public base URL for inbound fires |
-| `cron.chronos.expected_audience` | this agent's fire-token audience |
-| `cron.chronos.nas_jwks_url` | key set for verifying the inbound fire token |
-
-If Chronos is misconfigured or the agent isn't logged into Nous,
-`resolve_cron_scheduler()` falls back to the built-in ticker (logged warning) —
-cron never loses its trigger. Recurring jobs re-arm after each fire; `repeat`-N
-jobs stop cleanly when the count is exhausted (no orphaned one-shot). The full
-agent↔Nous wire contract lives in [Chronos managed-cron contract](chronos-managed-cron-contract.md).
 
 ### Fresh Session Isolation
 

@@ -11,7 +11,7 @@ In this tutorial, you'll build a personal briefing bot that wakes up every morni
 By the end, you'll have a fully automated workflow combining **web search**, **cron scheduling**, **delegation**, and **messaging delivery** — no code required.
 
 :::tip
-This recipe hits web search, summarization, and optional TTS — all bundled in a Portal subscription. The fastest setup is `ocade setup --portal`. See [Nous Portal](../integrations/nous-portal.md).
+This recipe hits web search, summarization, and optional TTS, so set up a model provider with `ocade model` and those tools with `ocade tools` first.
 :::
 
 ## What We're Building

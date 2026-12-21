@@ -482,18 +482,13 @@ offline (no network call, no subprocess):
   not its `-shm` gains the `-shm` SQLite needs to read that `-wal`.
   A group chat created and disbanded inside the window is not counted as created.
   Room ids, names, members, link targets and message text are never read into the event.
-- `hosting` (`self_hosted`, `nous_cloud`): who hosts the install.
-  It reads `nous_cloud` only when the `OCADE_HOSTING` environment variable says so (OCADE Cloud sets it on
-  the agents it runs); anything else, or nothing, reads `self_hosted`, and the variable's raw value is never
-  recorded.
-  It carries no account, agent or machine identifier.
 
 ### Decision-data metrics
 
 These answer product questions the activity counters cannot: what makes people
 stay, where new users drop off, which surfaces and models carry real usage, and
 which extensions are worth investing in. Every dimension is a closed enum, a
-bucket, a provider/model identifier (as on model routes) or a public name Nous
+bucket, a provider/model identifier (as on model routes) or a public name OCADE
 itself ships.
 
 | Metric | Dimensions | Question it answers |
@@ -895,7 +890,7 @@ packages use v4, which adds `failure_class` to `ocade.compression.count` and
 `ocade.memory.op.count` and still accepts their v3 field sets (and, extended in place with additive values only, also after v4 shipped in a stable release,
 `failure_class` on `ocade.extension.install.count` / `ocade.update.run` plus `registry` on the
 former, still accepting their earlier v4 field sets; `ocade.prepared_compaction.count` and the
-snapshot's optional `compression_prepare_ahead`, `group_chat_*` counts and `hosting` arrived the same way), as v3 accepted the v2
+snapshot's optional `compression_prepare_ahead` and `group_chat_*` counts arrived the same way), as v3 accepted the v2
 field sets of `ocade.model_route.count`, `ocade.tool_call.count` and the task
 counters, so counters recorded before an upgrade drain safely.
 Vocabularies derived from in-repo registries (tool names, platforms, memory
@@ -982,7 +977,7 @@ Transmission is a **separate opt-in** from collection, under a new config key:
 telemetry:
   shared_metrics:
     enabled: false   # collect locally
-    send: false      # NEW: transmit to the Nous telemetry service
+    send: false      # NEW: transmit to the telemetry service
 ```
 
 - `send` defaults to **false**. Collection alone never transmits.
@@ -993,7 +988,7 @@ telemetry:
   managed-scope configuration.
 
 Both keys are asked once per profile, with the same two answers everywhere
-(Share with Nous / No thanks). Each answer sets both keys: "Share with Nous"
+(share / No thanks). Each answer sets both keys: the share answer
 writes `enabled: true, send: true`, "No thanks" writes both false. The keys stay
 separate so the sender keeps its own gate. Collecting without sending is no
 longer offered; a hand-edited config can still set it.

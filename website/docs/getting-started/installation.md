@@ -179,16 +179,6 @@ ocade config get     # Inspect individual config values
 ocade setup          # Or run the full setup wizard to configure everything at once
 ```
 
-:::tip Fastest path: Nous Portal
-One subscription covers 300+ models plus the [Tool Gateway](../user-guide/features/tool-gateway.md) (web search, image generation, TTS, cloud browser). Skip the per-tool key juggling:
-
-```bash
-ocade setup --portal
-```
-
-That logs you in, sets Nous as your provider, and turns on the Tool Gateway in one command.
-:::
-
 :::tip Already running OCADE on another machine?
 You don't need to rebuild your setup from scratch. Restore a full backup with `ocade import` (see [Exporting OCADE to another machine](../reference/faq.md#exporting-ocade-to-another-machine)), or bring over a single agent with `ocade profile import` (see [Moving a single profile to another machine](../reference/faq.md#moving-a-single-profile-to-another-machine)). Note that a profile export excludes credentials by design, so an export alone is not a full backup — [`ocade backup` vs `ocade profile export`](../reference/faq.md#ocade-backup-vs-ocade-profile-export) explains which to use.
 :::

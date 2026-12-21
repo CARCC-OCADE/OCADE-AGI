@@ -137,9 +137,8 @@ serves instead; that requires the same sign-in. A proxy in another container or 
 cannot reach that loopback address: see [Docker → Behind a tunnel or reverse proxy](./docker.md#webapp-behind-a-proxy).
 `ocade webapp` then opens the Webapp's address, where you sign in with
 your dashboard account: `webapp.public_url` when set; on the LAN, the address **Web Access → Start**
-registered Nous sign-in for, while it is still this machine's address and the Webapp's port; on an
-IP address you set, that address (if Web Access registered Nous sign-in for another address, the
-command says that sign-in cannot finish there); else the loopback address (a password provider, or sign-in you set up by hand for that address). One-use
+set up, while it is still this machine's address and the Webapp's port; on an
+IP address you set, that address; else the loopback address (a password provider, or sign-in you set up by hand for that address). One-use
 links serve only a Webapp that needs no sign-in. HTTPS is strongly recommended remotely.
 
 **What plain HTTP loses.** Browsers turn off features that need a secure context on a plain-HTTP
@@ -184,8 +183,8 @@ or subagent runs, stay read-only.
 
 ### Open it from your phone or another computer
 
-In the native app, **Settings → Web Access** turns the Webapp on for other devices, behind sign-in with
-your Nous account (Providers → Accounts). It appears only in the native app on its local connection,
+In the native app, **Settings → Web Access** turns the Webapp on for other devices, behind sign-in.
+It appears only in the native app on its local connection,
 and only that app can change it: a browser signed in over the network cannot.
 
 - **This network:** devices on the same Wi-Fi open `http://<this computer's address>:<port>`, where the
@@ -198,8 +197,7 @@ and only that app can change it: a browser signed in over the network cannot.
   from your router directly.
 
 **Start** builds the Webapp if it is missing or out of date (the same build `ocade webapp` runs, which
-can take a few minutes the first time), registers its sign-in address with your Nous account when that
-address changed, saves the `webapp:` settings and restarts the gateway, which reads them when it
+can take a few minutes the first time), saves the `webapp:` settings and restarts the gateway, which reads them when it
 starts. Until it is done the pane names the step it is on and how long Start has run, also in a
 pane opened during it. While a chat is running the gateway refuses to restart: the pane shows
 **Restart needed**, the settings apply on the next restart, and **Restart gateway** restarts it once
@@ -208,10 +206,7 @@ the chat ends. **Stop** turns the Webapp off the same way. A Webapp you turned o
 
 Web Access changes only the `webapp:` settings and keeps your `webapp.port`. It leaves
 `dashboard.public_url` alone, so a standalone dashboard you publish separately keeps its own address.
-Its Nous sign-in uses a sign-in client of its own, which the first Start registers with your Nous
-account and keeps in the gateway's home (`webapp/sign-in-registration.json`). Start never reads or
-writes `OCADE_DASHBOARD_OAUTH_CLIENT_ID` in `.env`, so turning Web Access on never changes the
-standalone dashboard's Nous sign-in. A standalone profile with its own gateway serves its Webapp on a
+A standalone profile with its own gateway serves its Webapp on a
 port of its own: when its `webapp.port` is unset, the first Start picks the first free port above 9120
 that no other profile uses and saves it as that profile's `webapp.port`, so its address stays the same
 after restarts. A `webapp.port` you set is always kept. `ocade update` rebuilds the Webapp
@@ -413,8 +408,8 @@ when you pick another gateway in Sessions. **New terminal** (**+** on the termin
 gateway picked in Sessions. When an SSH gateway is registered, the chevron under **+** (or a
 right-click on **+**) opens one on **This device** or any SSH gateway, so several hosts can be open
 side by side. A tab shows its gateway as a small glyph on its rail square and in its tooltip
-(`zsh · NAS`); This device tabs are labeled only once tabs run on more than one host. URL/token and
-cloud gateways have no shell access, so a terminal opened while one is picked runs on This device
+(`zsh · NAS`); This device tabs are labeled only once tabs run on more than one host. URL/token
+gateways have no shell access, so a terminal opened while one is picked runs on This device
 and says so. After a relaunch, each tab reopens on its own gateway. Editing an SSH gateway
 disconnects its tabs (press Enter to reconnect). If a tab's gateway was removed, the tab says so and
 does not start a shell anywhere else.
@@ -639,7 +634,7 @@ Windows hand-off counts new output in this log as progress; a child that produce
 no output is still subject to the idle watchdog. Process liveness alone does not
 reset that watchdog, and cancelling an update does not wait for its build to finish.
 
-The desktop app and the OCADE backend it talks to update on separate clocks — the app package on your machine, the backend wherever it runs. When more than one update target exists (a remote gateway, or several registered gateways), the update affordances (**Update now** on the About panel, the ⌘K **Update OCADE** row, and the update-ready toast) update **everything**: the connected backend first, then every other eligible registered gateway (OCADE Cloud entries are platform-managed and skipped), and the desktop app itself last, since applying the client update relaunches the app. Single-machine installs keep the one-button experience.
+The desktop app and the OCADE backend it talks to update on separate clocks — the app package on your machine, the backend wherever it runs. When more than one update target exists (a remote gateway, or several registered gateways), the update affordances (**Update now** on the About panel, the ⌘K **Update OCADE** row, and the update-ready toast) update **everything**: the connected backend first, then every other eligible registered gateway, and the desktop app itself last, since applying the client update relaunches the app. Single-machine installs keep the one-button experience.
 
 After any backend update, the app also re-checks its own version and warns with a one-click **Update desktop app** action if the GUI is still behind — so updating a remote backend can never silently leave you on a stale desktop build.
 
@@ -705,25 +700,23 @@ Everything connection-related lives on one settings page: **Settings → Gateway
 **Settings → Gateways → Primary gateway → Connection mode** offers the alternatives to the local gateway:
 
 - **Remote gateway** — enter the URL of a `ocade serve` backend you run yourself and sign in. This is the mode the rest of this section walks through.
-- **OCADE Cloud** — sign in once to OCADE Cloud and pick from the agents on your account; no URL to paste. The app discovers your agents (with an organization picker if your account spans several orgs), and connecting to one switches the session over automatically. The status bar shows the cloud connection while it's active.
 
 Gateway connections are **machine-level**: the Gateways page manages which gateway backends this desktop can connect to, and profiles are discovered *from* the gateways you connect. Sessions select one gateway at a time, while the adjacent profile rail selects a profile discovered on that gateway.
 
 ### The multi-connection registry
 
-Under **Settings → Gateways → Saved connections**, the registry manages a named list of every OCADE gateway the app knows about — the local runtime, any number of remote gateways (LAN, Tailscale, internet), OCADE Cloud instances, and SSH hosts — all persisted together in one place. You can jump there from the plug button at the right end of the sidebar profile rail (**Connect another OCADE gateway…**) or via **⌘K → Gateways**. The full guide, including the union agent roster, `@name-device` handles, fleet-wide updates, and the plugin SDK surface, is at [Connecting Desktop to Many OCADE Instances](./multi-connection-desktop.md).
+Under **Settings → Gateways → Saved connections**, the registry manages a named list of every OCADE gateway the app knows about — the local runtime, any number of remote gateways (LAN, Tailscale, internet), and SSH hosts — all persisted together in one place. You can jump there from the plug button at the right end of the sidebar profile rail (**Connect another OCADE gateway…**) or via **⌘K → Gateways**. The full guide, including the union agent roster, `@name-device` handles, fleet-wide updates, and the plugin SDK surface, is at [Connecting Desktop to Many OCADE Instances](./multi-connection-desktop.md).
 
 - **Every connection needs a unique name** (a device name such as "Homelab" or "Work laptop"). When the same profile name exists on several registered gateways, surfaces disambiguate it as `@profile-device` (e.g. `@research-homelab`).
 - **Switch gateways from the Sessions sidebar.** A named gateway selector appears when more than one gateway is registered and handles any registry size without making gateways look like profiles. The adjacent profile rail then shows only that gateway's agents and remembers the last profile used there; large profile sets condense independently.
 - **Hide the profile rail.** If your profiles are bots rather than workspaces, the colored strip of profile squares at the foot of the sidebar duplicates the sessions list. Turn it off from the Sessions view menu (**Profile rail**), the shell's right-click menu, or **⌘K → Toggle profile rail**. While it is hidden, a **Profiles** dropdown appears in the status bar next to the gateway selector with the same choices — this gateway's profiles, other gateways' agents, **New profile**, **Import profile…**, **Manage profiles…** — so switching profiles always has a door.
 - **Choose what opens after a restart.** **Open on launch** keeps the backward-compatible **Primary gateway** default, or can resume the **Last used** gateway after it connects successfully. This preference is stored outside the application bundle and survives Desktop updates.
-- **Add / edit / remove / test** connections from the panel. The **Add** flow offers all four kinds — **Local**, **OCADE Cloud**, **Remote gateway**, and **SSH** (the Local button is disabled while the app-managed local entry exists, and a hint points cloud adds at the sign-in/discovery flow above). The local entry is managed by the app and cannot be removed. **Test** probes the connection's own HTTP and WebSocket legs directly.
-- **Duplicates are rejected at save time**: only one **local** entry ever; remote and cloud entries are deduplicated on the normalized URL (trimmed, trailing slashes stripped, lowercased — across both kinds); SSH entries on the normalized `user@host:port` plus remote profile.
+- **Add / edit / remove / test** connections from the panel. The **Add** flow offers all three kinds — **Local**, **Remote gateway**, and **SSH** (the Local button is disabled while the app-managed local entry exists). The local entry is managed by the app and cannot be removed. **Test** probes the connection's own HTTP and WebSocket legs directly.
+- **Duplicates are rejected at save time**: only one **local** entry ever; remote entries are deduplicated on the normalized URL (trimmed, trailing slashes stripped, lowercased); SSH entries on the normalized `user@host:port` plus remote profile.
 - Existing settings are **imported automatically, once**, the first time you run a build with the shared list: your current global connection, any legacy per-profile overrides and your saved connections become named entries. The old files in the app's user-data directory are left untouched, so older builds keep working, and they are never read again after that import: a connection you remove stays removed after a restart, in the native app and in the Webapp.
-- Cloud entries come from the OCADE Cloud sign-in/discovery flow above, not from a hand-typed URL.
 - The list and its credentials live in your OCADE home, shared by the native app and the [Webapp](#reach-your-other-gateways-from-one-webapp): `gateway-connections.json` (connections, including session tokens and extra headers) and `gateway-connection-tokens.json` (sign-in credentials). Both are owner-only (0600) files holding the secrets as plain text, so the Webapp's server can read them; the OS keychain option does not apply to them. See [Security notes](./multi-connection-desktop.md#security-notes).
 
-Side-by-side routing is live: each registered gateway dials its own backends and sockets on demand (keyed per connection + profile), the plugin SDK exposes the union agent roster (`host.agents()` / `host.ensureAgent()`), and **Update all instances** on the Gateways page dispatches `ocade update` to every eligible gateway at once — OCADE Cloud entries are skipped (the platform updates them), and each instance reports its own result.
+Side-by-side routing is live: each registered gateway dials its own backends and sockets on demand (keyed per connection + profile), the plugin SDK exposes the union agent roster (`host.agents()` / `host.ensureAgent()`), and **Update all instances** on the Gateways page dispatches `ocade update` to every eligible gateway at once, and each instance reports its own result.
 
 
 :::info The remote backend is a running `ocade serve` process
@@ -734,10 +727,10 @@ The connection has two halves: on the backend you protect it with an **auth prov
 
 **Pick a provider based on where the backend lives:**
 
-- **OAuth — preferred for anything reachable beyond your own machine.** This is the browser sign-in path for a VPS, public host, or other remote backend, and it is not tied to one identity provider. Nous Portal is the common hosted option: register the dashboard with `ocade dashboard register` (or the Portal [`/local-dashboards`](https://portal.nousresearch.com/local-dashboards) page) to provision its OAuth client. A self-hosted OIDC provider works the same way.
+- **OAuth — preferred for anything reachable beyond your own machine.** This is the browser sign-in path for a VPS, public host, or other remote backend, and it is not tied to one identity provider. A self-hosted OIDC provider is one option.
 - **Username/password — local / trusted-network use only.** The simplest option when the backend is on the same trusted LAN or reachable only over a VPN (e.g. Tailscale). It protects a single shared credential with no external identity provider, so **do not use it for a dashboard exposed to the public internet** — reach for OAuth there instead.
 
-The rest of this section shows the username/password path because it's the quickest to stand up on a trusted network; for the OAuth path see [Web Dashboard → Default provider: Nous Portal](./features/web-dashboard.md#default-provider-nous-portal).
+The rest of this section shows the username/password path because it's the quickest to stand up on a trusted network; for the OAuth path see [Web Dashboard → Self-hosted OIDC provider](./features/web-dashboard.md#self-hosted-oidc-provider).
 
 ### On the backend (the remote machine)
 
@@ -793,7 +786,7 @@ There are two ways in, both under **Settings → Gateways**.
      gets a plain **Sign in** button ("This gateway uses a username and
      password"); clicking it opens the backend's `/login` page in an app
      window, where you enter the credentials from step 1. An OAuth backend gets
-     **Sign in with `<provider>`** (e.g. *Sign in with Nous Portal*), which
+     **Sign in with `<provider>`**, which
      runs that provider's browser sign-in. If the probe fails or returns no
      providers, the label stays **Sign in with your identity provider**.
 3. Complete sign-in when using the **Sign in** option, then click
@@ -964,11 +957,6 @@ failed** — provider/model, custom endpoint, streaming connection,
 authentication, billing, gateway, local runtime, or disk — instead of a
 generic error toast. The card offers recovery actions matched to the failure:
 
-- **View plans** — if your signed-in Nous account reaches its free-model limit,
-  this opens **Manage Subscription** in your browser without leaving the chat.
-  After an upgrade, return to the chat and choose **Send previous prompt** to
-  continue. Returning alone never resends it. To wait instead, choose **Send
-  when it resets** if a reset time is shown. You can cancel from the same card.
 - **Retry** — re-runs the failed turn in place (hidden when retrying would
   deterministically reproduce the failure, e.g. a content-policy rejection).
   When a rate-limit or usage-limit response names when the limit lifts
@@ -985,17 +973,9 @@ generic error toast. The card offers recovery actions matched to the failure:
   provider/model right away (Settings → Models only changes the default for new
   chats). When no chat surface is on screen it falls back to Settings → Models.
 - **Open logs** — opens `OCADE_HOME/logs` in your file manager. On a remote
-  or Cloud connection the button reads **Open Desktop logs**: it opens the
+  connection the button reads **Open Desktop logs**: it opens the
   local Desktop-side logs (transport evidence), since the failed turn's
   gateway/agent logs live on the remote machine.
-- **Send diagnostics** — uploads a redacted debug bundle to Nous-internal
-  storage after an explicit consent prompt (same pipeline as
-  `ocade debug share --nous`; secrets are always redacted, the bundle is
-  viewable by Nous staff only and auto-deletes after 14 days). On success you
-  get a private view link to paste into your support thread, plus quick links
-  to GitHub Issues, Nous Portal Support, and Discord. On a remote or Cloud
-  connection the backend bundles its own agent/gateway logs and the local
-  Desktop log is attached alongside, so support sees both halves.
 - **Copy error details** — copies a compact plain-text summary (layer, code,
   provider/model, error message) you can paste into a bug report or Discord.
 
