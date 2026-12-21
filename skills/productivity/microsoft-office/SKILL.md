@@ -2,6 +2,7 @@
 name: microsoft-office
 description: Create, read, and edit Word, PowerPoint, and Excel files.
 version: 2.0.0
+author: OCADE contributors
 license: MIT
 platforms: [linux, macos, windows]
 metadata:
