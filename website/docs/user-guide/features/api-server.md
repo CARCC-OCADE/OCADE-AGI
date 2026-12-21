@@ -10,8 +10,8 @@ The API server exposes ocade as an OpenAI-compatible HTTP endpoint. Any frontend
 
 Your agent handles requests with its full toolset (terminal, file operations, web search, memory, skills) and returns the final response. When streaming, tool progress indicators appear inline so frontends can show what the agent is doing.
 
-:::tip One backend covers models + tools
-OCADE itself needs a configured provider and tool backends for the API server to be useful. A [Nous Portal](./tool-gateway.md) subscription handles both — 300+ models plus web/image/TTS/browser via the Tool Gateway. Run `ocade setup --portal` once before starting the API server and frontends like Open WebUI or LobeChat get a fully tool-equipped backend.
+:::tip Set up models + tools first
+OCADE itself needs a configured provider and tool backends for the API server to be useful. Set them up with `ocade model` and `ocade tools` before starting the API server, so frontends like Open WebUI or LobeChat get a fully tool-equipped backend.
 :::
 
 ## Quick Start

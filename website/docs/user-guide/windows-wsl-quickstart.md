@@ -259,7 +259,7 @@ For webhooks from cloud messaging providers (Telegram `setWebhook`, Slack events
 
 ## Running OCADE services long-term on Windows
 
-The OCADE [Tool Gateway](./features/tool-gateway.md) and the API server are long-lived processes. In WSL2 you have a few options for keeping them up.
+The OCADE [messaging gateway](./messaging/index.md) and the API server are long-lived processes. In WSL2 you have a few options for keeping them up.
 
 ### Desktop shortcut for opening OCADE quickly
 
@@ -356,4 +356,4 @@ WSL2 stores its VM disk as a sparse VHDX under `%LOCALAPPDATA%\Packages\...`. It
 - **[Installation](../getting-started/installation.md)** — actual install steps (Linux/WSL2 use the same installer).
 - **[Integrations → Providers → WSL2 Networking](../integrations/providers.md#wsl2-networking-windows-users)** — the canonical networking deep-dive for local model servers.
 - **[MCP guide → WSL → Windows Chrome](../guides/use-mcp-with-ocade.md#wsl2-bridge-ocade-in-wsl-to-windows-chrome)** — controlling your signed-in Windows Chrome from OCADE in WSL.
-- **[Tool Gateway](./features/tool-gateway.md)** and **[Web Dashboard](./features/web-dashboard.md)** — the long-lived services you'll most often want to expose from WSL to the rest of your network.
+- **[Messaging gateway](./messaging/index.md)** and **[Web Dashboard](./features/web-dashboard.md)** — the long-lived services you'll most often want to expose from WSL to the rest of your network.

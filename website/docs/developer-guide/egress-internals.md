@@ -317,5 +317,5 @@ The CLI uses argparse, so `--help` is a good first probe for "did my new flag re
 - User-facing setup + troubleshooting: [Egress proxy](https://ocade.in/docs/user-guide/egress/iron-proxy)
 - Docker backend internals: [Docker](https://ocade.in/docs/user-guide/docker)
 - Bitwarden Secrets Manager integration: [`ocade secrets bitwarden`](https://ocade.in/docs/user-guide/secrets/bitwarden)
-- CLI command reference: [`ocade egress`](https://ocade.in/docs/reference/cli-commands#hermes-egress)
+- CLI command reference: [`ocade egress`](https://ocade.in/docs/reference/cli-commands#ocade-egress)
 - Sandbox-injected environment variables: [Egress proxy (sandbox-injected)](https://ocade.in/docs/reference/environment-variables#egress-proxy-sandbox-injected)
