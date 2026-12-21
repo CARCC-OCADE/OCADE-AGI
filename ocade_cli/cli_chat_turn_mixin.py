@@ -928,13 +928,10 @@ class CLIChatTurnMixin:
                 # (A window plan's refusal already reads as its own sentence with the way on; an
                 # "Out of credits" box under it would contradict it.)
                 _bb = turn.result.get("billing_block") or {}
-                if _bb.get("is_nous"):
-                    _cta_lines = [t("cli.chat.billing_cta_nous")]
-                else:
-                    _url = _bb.get("billing_url")
-                    _cta_lines = [t("cli.chat.billing_cta_provider",
-                                    provider=_bb.get("provider_label") or t("cli.chat.your_provider"))
-                                  + (f": [bold]{_url}[/]" if _url else ".")]
+                _url = _bb.get("billing_url")
+                _cta_lines = [t("cli.chat.billing_cta_provider",
+                                provider=_bb.get("provider_label") or t("cli.chat.your_provider"))
+                              + (f": [bold]{_url}[/]" if _url else ".")]
                 _cta_lines.append(t("cli.chat.billing_cta_switch"))
                 try:
                     ChatConsole().print(Panel(

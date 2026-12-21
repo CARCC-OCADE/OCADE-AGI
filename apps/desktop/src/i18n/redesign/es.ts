@@ -107,10 +107,6 @@ export const esRedesign: RedesignOverlay = {
       titleCleared: 'Título del chat borrado.'
     }
   },
-  sendDiagnostics: {
-    privacyNotice:
-      'Esto sube un paquete de depuración a un almacenamiento interno de Nous (no a un sitio público). Incluye información del sistema (SO, versiones, proveedor y qué claves API están configuradas, nunca las claves en sí) y los registros completos del agente, del servicio OCADE y de la app de escritorio (hasta 512 KB cada uno), que probablemente contengan contenido de conversaciones, salidas de herramientas y rutas de archivos. Los secretos se ocultan antes de subirlo. Solo el personal de Nous y los moderadores autorizados de Discord pueden ver el paquete, que se elimina automáticamente a los 14 días.'
-  },
   keybinds: {
     categories: {
       profiles: 'Agentes',

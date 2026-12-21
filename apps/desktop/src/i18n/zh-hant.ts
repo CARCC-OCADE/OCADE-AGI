@@ -156,7 +156,6 @@ export const zhHantOverrides = {
   keepAwakeOffer: zhHantBoot.keepAwakeOffer,
   billingBlock: zhHantCommon.billingBlock,
   freePlanLimit: zhHantCommon.freePlanLimit,
-  sendDiagnostics: zhHantDiagnostics.sendDiagnostics,
   titlebar: zhHantChrome.titlebar,
   language: zhHantSettings.language,
   settings: zhHantSettings.settings,

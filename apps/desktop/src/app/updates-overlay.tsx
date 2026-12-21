@@ -57,7 +57,6 @@ import {
 } from '@/store/updates'
 
 import { DiscontinuedNotice } from './retirement-view'
-import { UpdateErrorReport } from './update-error-report'
 import { PortalUpdateApplying, PortalUpdatePitch, updatesDialogClass } from './updates-portal-views'
 
 function totalItems(groups: readonly CommitGroup[]) {
@@ -730,7 +729,6 @@ function ErrorView({
       <Button onClick={onDismiss} variant="text">
         {u.notNow}
       </Button>
-      <UpdateErrorReport log={log} message={message || u.errorBody} />
     </ErrorState>
   )
 }

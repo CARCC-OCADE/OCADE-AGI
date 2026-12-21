@@ -1,4 +1,4 @@
-"""Read-only gateway introspection commands: /status, /context, /usage, /agents, /insights, /topup.
+"""Read-only gateway introspection commands: /status, /context, /usage, /agents, /insights.
 Bound onto ``GatewayRunner`` through ``GatewaySlashCommandsMixin``."""
 
 from __future__ import annotations
@@ -58,16 +58,6 @@ def _transcript_estimate(history) -> tuple[int, int]:
     from agent.model_metadata import estimate_messages_tokens_rough
     msgs = [m for m in history if m.get("role") in {"user", "assistant"} and m.get("content")]
     return estimate_messages_tokens_rough(msgs), len(msgs)
-
-
-def _lookup_failure_reply(result) -> str | None:
-    """The one /billing verdict for a billing lookup (credits view or subscription state): an outage →
-    retry, a refused/missing credential → sign in again, else None (render the result). ``None`` is a
-    crash inside the lookup, which is not a logout."""
-    from ocade_cli.nous_billing import BillingLookupFailure
-    if result is None or result.failure is BillingLookupFailure.RETRYABLE:
-        return t("gateway.topup.billing_unreachable")
-    return None if result.logged_in else t("gateway.credits.not_logged_in")
 
 
 async def _quiet(call, default=None):
@@ -292,7 +282,7 @@ def _capped_rows(items: list, render) -> list[str]:
 
 
 class GatewayStatusCommandsMixin:
-    """Read-only gateway introspection commands: /status, /context, /usage, /agents, /insights, /topup."""
+    """Read-only gateway introspection commands: /status, /context, /usage, /agents, /insights."""
 
     async def _handle_status_command(self, event: MessageEvent) -> str:
         """Handle /status command. A caller granted ``status-egress`` without ``status`` gets only the

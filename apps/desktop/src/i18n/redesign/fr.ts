@@ -129,10 +129,6 @@ export const frRedesign: RedesignOverlay = {
   keepAwakeOffer: {
     title: 'Votre ordinateur s’est mis en veille pendant que l’agent travaillait'
   },
-  sendDiagnostics: {
-    privacyNotice:
-      "Cela téléverse un paquet de débogage vers un stockage interne de Nous, et non vers un service de partage public. Il contient des informations système (système d'exploitation, versions, fournisseur et clés API configurées — jamais les clés elles-mêmes) ainsi que les journaux complets de l'agent, du service OCADE et du Desktop (jusqu'à 512 Ko chacun), susceptibles de contenir des conversations, des résultats d'outils et des chemins de fichiers. Les secrets sont expurgés avant l'envoi. Seuls le personnel de Nous et les modérateurs Discord autorisés peuvent consulter le paquet, qui est automatiquement supprimé après 14 jours."
-  },
   keybinds: {
     categories: {
       profiles: 'Agents'

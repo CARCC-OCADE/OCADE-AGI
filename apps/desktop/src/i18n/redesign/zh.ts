@@ -89,11 +89,6 @@ export const zhRedesign: RedesignOverlay = {
       titleCleared: '已清除对话标题。'
     }
   },
-  sendDiagnostics: {
-    privacyNotice:
-      '这会将调试包上传到 Nous 内部存储（并非公开粘贴板）。内容包括系统信息（操作系统、版本、服务商、已配置的 API 密钥种类 — 绝不包含密钥本身）以及完整的智能体、OCADE 服务和桌面端日志（每个最多 512 KB，很可能包含对话内容、工具输出与文件路径）。上传前会先脱敏。仅 Nous 员工与获准的 Discord 版主可查看，14 天后自动删除。',
-    doneDescription: '调试包已私密上传。在你的支持工单中分享以下链接，团队即可查看你的日志。'
-  },
   keybinds: {
     categories: {
       profiles: '智能体',
