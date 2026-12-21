@@ -593,40 +593,6 @@ class GatewayStatusCommandsMixin:
             lines += ["", t("gateway.agents.none")]
         return "\n".join(lines)
 
-    async def _handle_topup_command(self, event: MessageEvent) -> str:
-        """Handle /topup -- show the Nous balance and hand off to the portal. Does NOT charge, confirm,
-        or track payment (that happens in the browser; the next /topup shows the new balance)."""
-        from agent.account_usage_nous import build_credits_view
-        view = await _quiet(lambda: asyncio.to_thread(build_credits_view, markdown=True))
-        if (reply := _lookup_failure_reply(view)) is not None:
-            return reply
-        # Drop the helper's 📈 header; we print our own.
-        lines = [t("gateway.topup.header")] + [ln for ln in view.balance_lines if not ln.lstrip().startswith("📈")]
-        if view.identity_line:
-            lines += ["", view.identity_line]
-        if view.topup_url:
-            lines += ["", t("gateway.topup.portal_link", url=view.topup_url), t("gateway.topup.hint")]
-        return "\n".join(lines)
-
-    async def _handle_billing_command(self, event: MessageEvent) -> str:
-        """Handle /billing: bare and ``topup`` are /topup; ``upgrade`` links the plan page (a chat has no plan screen)."""
-        sub = (event.get_command_args() or "").strip().lower()
-        routes = {"": self._handle_topup_command, "topup": self._handle_topup_command,
-                  "upgrade": self._billing_upgrade_reply}
-        route = routes.get(sub)
-        return t("gateway.topup.billing_usage") if route is None else await route(event)
-
-    async def _billing_upgrade_reply(self, event: MessageEvent) -> str:
-        from agent.subscription_view import build_subscription_state, subscription_manage_url
-        state = await _quiet(lambda: asyncio.to_thread(build_subscription_state))
-        if (reply := _lookup_failure_reply(state)) is not None:
-            return reply
-        if state.context == "team":  # team plans belong to the org; there is no personal plan to change
-            org = state.org_name or t("cli.subscription.a_team_org")
-            return "\n".join((t("cli.subscription.team_header"), t("gateway.topup.team_account", org=org),
-                              t("cli.subscription.personal_note")))
-        url = subscription_manage_url(state)
-        return t("gateway.topup.upgrade_link", url=url) if url else t("gateway.credits.not_logged_in")
 
     def _context_breakdown_block(self, agent, source, expanded: bool) -> list[str]:
         """/context per-category block (plain text, chars/4 estimate, same engine as /usage).

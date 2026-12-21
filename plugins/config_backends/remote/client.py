@@ -17,7 +17,9 @@ from typing import Any, Dict, Optional
 from .credentials import plane_token
 from .destination import checked_url, display_url, open_credentialed
 
-DEFAULT_URL = "https://config-config.nousresearch.com"
+# No default plane: the operator must set OCADE_CONFIG_REMOTE_URL (an empty URL is refused before
+# any credential is sent, see ``destination.checked_url``).
+DEFAULT_URL = ""
 URL_ENV = "OCADE_CONFIG_REMOTE_URL"
 INSTANCE_ENV = "OCADE_CONFIG_INSTANCE_ID"
 _HTTP_TIMEOUT_S = 15.0

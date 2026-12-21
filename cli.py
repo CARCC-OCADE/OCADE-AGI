@@ -33,7 +33,6 @@ os.environ["OCADE_QUIET"] = "1"  # suppress our modules' startup chatter
 
 from ocade_cli.cli_agent_setup_mixin import CLIAgentSetupMixin
 from ocade_cli.cli_commands_mixin import CLICommandsMixin
-from ocade_cli.cli_billing_mixin import CLIBillingMixin
 from ocade_cli.cli_loops_mixin import CLILoopsMixin
 from ocade_cli.cli_info_mixin import CLIInfoMixin
 from ocade_cli.cli_terminal_mixin import CLITerminalMixin
@@ -881,7 +880,7 @@ from ocade_cli.cli_chat_turn_mixin import CLIChatTurnMixin
 _PASTE_REF_RE = re.compile(r'\[Pasted text #\d+: \d+ lines \u2192 (.+?)\]')
 
 
-class OcadeCLI(CLIBacktrackMixin, CLIInitMixin, CLITuiRuntimeMixin, CLIProcessNotificationsMixin, CLIAgentSetupMixin, CLICommandsMixin, CLIBillingMixin, CLITuiMixin, CLIStatusBarMixin, CLIVoiceMixin, CLIModelSwitchMixin, CLISessionMixin, CLIStreamMixin, CLIModalMixin, CLITerminalMixin, CLIInfoMixin, CLILoopsMixin, CLIChatTurnMixin):
+class OcadeCLI(CLIBacktrackMixin, CLIInitMixin, CLITuiRuntimeMixin, CLIProcessNotificationsMixin, CLIAgentSetupMixin, CLICommandsMixin, CLITuiMixin, CLIStatusBarMixin, CLIVoiceMixin, CLIModelSwitchMixin, CLISessionMixin, CLIStreamMixin, CLIModalMixin, CLITerminalMixin, CLIInfoMixin, CLILoopsMixin, CLIChatTurnMixin):
     """Interactive REPL for the OCADE."""
 
     # Seeded -q first message (see _should_seed_interactive); run() re-creates

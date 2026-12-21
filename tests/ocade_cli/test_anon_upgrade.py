@@ -17,7 +17,7 @@ import httpx
 import pytest
 
 from ocade_cli import anon_auth
-from ocade_cli.auth import _auth_file_path, _load_auth_store
+from ocade_cli.auth import _load_auth_store
 
 WELCOME = "https://welcome-api.nousresearch.com/v1"
 INFERENCE = "https://inference-api.nousresearch.com/v1"
@@ -170,18 +170,6 @@ class TestUpgrade:
         assert shared.get("refresh_token") == REFRESH_TOKEN
         assert "anon_token" not in shared
 
-    def test_ocade_model_signs_a_connector_free_tier_in_instead_of_refusing(self, portal, monkeypatch, capsys):
-        from ocade_cli import model_setup_flows
-        from tests.ocade_cli.anon_portal import as_local_desktop_backend
-        as_local_desktop_backend(monkeypatch)
-        assert anon_auth.guest_without_free_tier(anon_auth.ensure_portal_identity(explicit=True))
-        logins = []
-        monkeypatch.setattr(model_setup_flows, "_run_login", lambda login_fn, *args: logins.append(args))
-
-        model_setup_flows._model_flow_nous({})
-
-        assert len(logins) == 1
-        assert anon_auth.UPGRADE_HINT not in capsys.readouterr().out
 
     def test_the_terminal_device_login_prints_what_moved(self, portal, monkeypatch, capsys):
         import argparse

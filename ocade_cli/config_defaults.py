@@ -2277,9 +2277,9 @@ DEFAULT_CONFIG = {
             # Requires `enabled` (`send` alone logs an error). A package is sent only if its whole
             # period is inside a recorded consent window.
             "send": False,
-            # Ingest endpoint (override for staging/local). Deliberately NOT env- overridable.
-            # Non-HTTPS refused unless the host is localhost.
-            "endpoint": "https://telemetry.nousresearch.com/v1/telemetry",
+            # Ingest endpoint; empty (the default) means nothing is sent. Deliberately NOT env-
+            # overridable. Non-HTTPS refused unless the host is localhost.
+            "endpoint": "",
         },
     },
 
