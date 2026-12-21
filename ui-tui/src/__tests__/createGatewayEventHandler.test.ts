@@ -341,7 +341,6 @@ describe('createGatewayEventHandler', () => {
       payload: {
         billing: {
           billing_url: 'https://openrouter.ai/settings/credits',
-          is_nous: false,
           message: 'out of credits',
           model: 'm',
           provider: 'openrouter',

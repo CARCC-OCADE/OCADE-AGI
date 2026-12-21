@@ -112,27 +112,7 @@ export function useStepUpFlow({ autoOpen = false }: { autoOpen?: boolean } = {})
     setVerification(null)
     setPhase('waiting')
 
-    offRef.current =
-      gateway?.on('billing.step_up.verification', event => {
-        const payload = event.payload
-        const url = typeof payload?.verification_url === 'string' ? payload.verification_url : null
-
-        if (!url) {
-          return
-        }
-
-        setVerification({
-          code: typeof payload?.user_code === 'string' ? payload.user_code : null,
-          url
-        })
-        setPhase('verifying')
-
-        // The user just asked for this (clicked a control that needs it): open the approval page
-        // right away, like sign-in does, instead of making them click a second button for it.
-        if (autoOpen) {
-          void window.ocadeDesktop?.openExternal?.(url)
-        }
-      }) ?? null
+    offRef.current = null
 
     const result = await api.stepUp()
 

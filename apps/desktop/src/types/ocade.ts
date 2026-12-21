@@ -1,4 +1,4 @@
-import type { ConnectionRequestPayload, FreeTierChallengePayload, ToolLabel } from '@ocade/shared'
+import type { ConnectionRequestPayload, ToolLabel } from '@ocade/shared'
 
 import type { ToolResultMetadata } from '@/lib/tool-result-metadata'
 import type { ApprovalKindFields } from '@/types/ocade-approval'
@@ -226,7 +226,6 @@ export interface FreeTierStatus {
   retryable?: boolean
   retry_after?: number
   /** Present while the backend is waiting on a browser challenge. */
-  challenge?: FreeTierChallengePayload | null
   /** Seconds until the one-time first-task sign-in offer is due (0 = now); null when none is owed. */
   nudge_due_in?: number | null
   /** The same for the connector offer: no trial, and apps connected on the free tier. */
@@ -1838,10 +1837,6 @@ export interface DebugShareResponse {
 export interface ModelAssignmentResponse {
   /** Persisted endpoint URL for custom/local providers (echoed back). */
   base_url?: string
-  /** Toolset keys auto-routed through the Nous Tool Gateway as a result of
-   *  switching the main provider to Nous. Empty unless provider === 'nous'
-   *  and the user is a paid subscriber with unconfigured tools. */
-  gateway_tools?: string[]
   confirm_message?: string
   confirm_required?: boolean
   model?: string

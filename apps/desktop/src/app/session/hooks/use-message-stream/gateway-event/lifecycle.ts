@@ -12,7 +12,6 @@ import {
   notifyPlatformsChanged,
   notifyProjectsChanged,
   notifySessionsChanged,
-  notifySetupReady,
   type PetChangeMeta,
   setChangeEventsAvailable
 } from '@/store/live-sync'
@@ -46,20 +45,6 @@ export function handleLifecycleEvent(ctx: GatewayEventContext): boolean {
 
   if (event.type === 'gateway.ready') {
     onGatewayReady((event as GatewayEvent<'gateway.ready'>).payload, fromActiveSource())
-
-    return true
-  }
-
-  if (event.type === 'setup.ready') {
-    // The boot bootstrap (ocade_cli/free_tier_bootstrap.py) resolved the
-    // free-tier identity and the inference route, and broadcast once. The
-    // payload is only a hint — the status snapshot re-reads `setup.status` /
-    // `setup.runtime_check` / `free_tier.status` through its own scoped
-    // requester so the chip, strip and onboarding react now rather than on
-    // the next ambient tick. Only the active source's boot matters here.
-    if (fromActiveSource()) {
-      notifySetupReady()
-    }
 
     return true
   }

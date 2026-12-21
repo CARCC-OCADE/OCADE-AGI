@@ -93,7 +93,7 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
     },
     plugins: {
       bannerTitle: 'Extend Ocade with plugins',
-      bannerBody: count => `${count} plugins from Nous and the community.`,
+      bannerBody: count => `${count} plugins from the community.`,
       browse: 'Browse the plugin catalog',
       onAgent: 'On this agent',
       onAgentDesc: 'This agent’s copy of each plugin. Removing one here doesn’t affect other agents.',

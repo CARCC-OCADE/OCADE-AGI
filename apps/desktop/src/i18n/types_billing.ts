@@ -11,7 +11,6 @@ export interface BillingTranslations {
     sendPrompt: string
   }
   billingBlock: {
-    titleNous: string
     titleProvider: (provider: string) => string
     fallbackMessage: string
     openBilling: string
