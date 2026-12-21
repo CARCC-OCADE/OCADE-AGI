@@ -9291,7 +9291,7 @@ If you'd like to read more about reinforcement learning, check out out RL guide:
 
 [reinforcement-learning-rl-guide](https://docs.unsloth.ai/get-started/reinforcement-learning-rl-guide "mention")
 
-***Authors:** A huge thank you to* [*Keith*](https://www.linkedin.com/in/keith-truongcao-7bb84a23b/) *and* [*Datta*](https://www.linkedin.com/in/datta0/) *for contributing to this article!*
+***Authors:** A huge thank you to* Keith *and* Datta *for contributing to this article!*
 
 **Examples:**
 

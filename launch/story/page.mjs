@@ -171,7 +171,7 @@ const scenes = [
   [
     'continue',
     'OCADE',
-    `<div class="end"><a href="/app" class="pill bright">Try OCADE Preview ${arrow}</a>${siteFooter()}</div>`
+    `<div class="end"><h2>Build what comes next.</h2><a href="/app" class="pill bright">Try OCADE Preview ${arrow}</a>${siteFooter()}</div>`
   ]
 ]
 const title = 'OCADE by CARCC – Research towards AGI'
@@ -193,8 +193,8 @@ CRITICAL_CSS<noscript><style>.room{background-image:url(/investor-assets/studio.
 <script type="module" src="/investor-assets/page.js"></script></head>
 <body><a class="skip" href="#main">Skip to content</a><div class="sky" aria-hidden="true"></div>
 <header><a href="#origin" class="name">${mark(26)}OCADE <span>/</span> CARCC</a>
-<nav aria-label="Sections"><a href="#research">Research</a><a href="#roadmap">Roadmap</a><a href="#team">Team</a></nav>
-<a class="pill" href="${gmail}" ${ext}>Invest ${arrow}</a></header>
+<nav aria-label="Sections"><a href="#research">Research</a><a href="#roadmap">Roadmap</a><a href="#today">Product</a><a href="#team">Team</a><a href="/docs/">Docs</a></nav>
+<div class="actions-top"><a class="pill" href="${gmail}" ${ext}>Invest ${arrow}</a></div></header>
 <main id="main">${scenes.map(([id, title, content], i) => `<section id="${id}" aria-label="${title}" tabindex="-1"><div class="frame"><div class="inner">${i && i !== scenes.length - 1 ? `<p class="label chapter">${num(i)} / ${title}</p>` : ''}${content}</div></div></section>`).join('')}</main>
 <div class="cue" aria-hidden="true">Scroll down to continue<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="m3 6 6 6 6-6" stroke="currentColor" stroke-width="1.7"/></svg></div>
 <dialog class="glass" aria-labelledby="status"><p id="status">OCADE is being updated. We'll be live soon.</p><button class="pill">Close</button></dialog>

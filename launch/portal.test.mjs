@@ -217,7 +217,7 @@ test('waitlist: validates, screens bots and calls the Supabase function', async 
   assert.equal((await post({ email: 'bot@spam.co', website: 'x', elapsed: 3000 })).status, 200)
   assert.equal((await post({ email: 'bot@spam.co', elapsed: 200 })).status, 200)
   assert.equal(calls.length, 0)
-  assert.equal((await post({ email: 'Investor@Example.com ', elapsed: 3000, source: 'linkedin.com' })).status, 200)
+  assert.equal((await post({ email: 'Investor@Example.com ', elapsed: 3000, source: 'news.ycombinator.com' })).status, 200)
   assert.equal(calls.length, 1)
   assert.match(calls[0][0], /\/rest\/v1\/rpc\/ocade_join_waitlist$/)
   assert.equal(calls[0][1].p_email, 'Investor@Example.com')
@@ -237,12 +237,12 @@ test('visits are counted without cookies, IP addresses or bots', async t => {
   t.mock.method(globalThis, 'fetch', async (url, init) => (calls.push([String(url), JSON.parse(init.body)]), new Response('null')))
   const waits = []
   const ctx = { waitUntil: p => waits.push(p) }
-  const r = await worker.fetch(new Request('https://ocade.in/?utm_source=deck&utm_campaign=seed', { headers: { referer: 'https://www.linkedin.com/feed/x', 'cf-connecting-ip': '203.0.113.9' } }), env, ctx)
+  const r = await worker.fetch(new Request('https://ocade.in/?utm_source=deck&utm_campaign=seed', { headers: { referer: 'https://news.ycombinator.com/item', 'cf-connecting-ip': '203.0.113.9' } }), env, ctx)
   assert.equal(r.headers.get('set-cookie'), null)
   await Promise.all(waits)
   assert.equal(calls.length, 1)
   assert.match(calls[0][0], /ocade_record_visit$/)
-  assert.deepEqual(calls[0][1], { p_path: '/', p_referrer: 'linkedin.com', p_source: 'deck', p_medium: null, p_campaign: 'seed', p_country: null })
+  assert.deepEqual(calls[0][1], { p_path: '/', p_referrer: 'news.ycombinator.com', p_source: 'deck', p_medium: null, p_campaign: 'seed', p_country: null })
   assert.doesNotMatch(JSON.stringify(calls[0][1]), /203\.0\.113/)
   await worker.fetch(new Request('https://ocade.in/', { headers: { 'user-agent': 'Googlebot/2.1' } }), env, ctx)
   await Promise.all(waits)

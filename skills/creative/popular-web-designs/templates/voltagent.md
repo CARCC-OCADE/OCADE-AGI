@@ -194,7 +194,7 @@ Typography leans on the system font stack for headings — achieving maximum ren
 **Community / GitHub Section**
 - Large GitHub icon as the visual anchor
 - Star count and contributor metrics prominently displayed
-- Warm social proof: Discord, X, Reddit, LinkedIn, YouTube links in footer
+- Warm social proof: Discord, X, Reddit, YouTube links in footer
 
 ## 5. Layout Principles
 

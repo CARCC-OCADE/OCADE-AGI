@@ -127,31 +127,6 @@ if (!preference.matches) {
   })
 }
 
-// Each chapter heading gets a pen stroke that draws when the heading comes into view.
-const SVG = 'http://www.w3.org/2000/svg'
-const seen = new IntersectionObserver(
-  entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue
-      entry.target.classList.add('seen')
-      seen.unobserve(entry.target)
-    }
-  },
-  { threshold: 0.6 }
-)
-for (const heading of document.querySelectorAll('section h2')) {
-  const svg = document.createElementNS(SVG, 'svg')
-  svg.setAttribute('class', 'stroke')
-  svg.setAttribute('viewBox', '0 0 200 14')
-  svg.setAttribute('preserveAspectRatio', 'none')
-  svg.setAttribute('aria-hidden', 'true')
-  const path = document.createElementNS(SVG, 'path')
-  path.setAttribute('pathLength', '1')
-  path.setAttribute('d', 'M3 9c30-6 70-8 110-5s60 5 84 1')
-  svg.append(path)
-  heading.append(svg)
-  seen.observe(heading)
-}
 // Pointer light over the hero, and buttons that lean toward the pointer. One write per frame at most.
 if (!preference.matches && matchMedia('(pointer: fine)').matches) {
   const art = $('.art')

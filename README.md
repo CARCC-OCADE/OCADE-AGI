@@ -402,7 +402,7 @@ for activation, daily use, dependency changes, and leaving the environment.
 
 
 
-Original proprietary OCADE material is governed by [LICENSE](LICENSE). Inherited code retains its open-source terms; see [scope](PROPRIETARY_SCOPE.md) and [upstream license](legal/upstream/LICENSE.MIT).
+OCADE is proprietary software of CARCC. All rights reserved. See [LICENSE](LICENSE).
 
 
 

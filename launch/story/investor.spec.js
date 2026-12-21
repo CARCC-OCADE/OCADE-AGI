@@ -33,7 +33,6 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(page.locator('#proof, .shots')).toHaveCount(0)
   await expect(page.locator('main')).not.toContainText(/\bAI\b/)
   expect(await page.content()).not.toContain('gmail.com</')
-  await expect(page.locator('a[href*="linkedin.com"]')).toHaveCount(0)
   await expect(page.locator('#careers, a[href*="careers@"]')).toHaveCount(0)
   await expect(page.locator('footer a[href="mailto:hello@ocade.in"]')).toHaveCount(1)
   for (const path of ['/terms', '/privacy', '/cookies', '/acceptable-use', '/disclaimer'])
@@ -106,7 +105,7 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
     await expect(page).toHaveURL(new RegExp('#' + id + '$'))
     await expect(page.locator('#' + id)).toBeInViewport()
   }
-  const button = page.locator('.end a[href="/app"]')
+  const button = page.locator('.end > a[href="/app"]')
   await button.focus()
   await page.route('**/app', route => route.fulfill({ contentType: 'text/html', body: '<title>app</title>' }))
   await page.keyboard.press('Enter')

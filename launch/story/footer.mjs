@@ -15,6 +15,14 @@ export const legalLinks = [
   ['/disclaimer', 'Disclaimer']
 ]
 
+const columns = [
+  ['Product', [['/app', 'OCADE Preview'], ['/docs/', 'Documentation']]],
+  ['Company', [['/#research', 'Research'], ['/#roadmap', 'Roadmap'], ['/#team', 'Team'], ['/#invest', 'Investors']]],
+  ['Legal', legalLinks]
+]
+const list = links => `<ul>${links.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}</ul>`
+
 export const siteFooter = () =>
-  `<footer class="site-footer"><nav aria-label="Legal">${legalLinks.map(([href, label]) => `<a href="${href}">${label}</a>`).join('')}</nav>
-<p><span>© ${COMPANY}</span><a href="mailto:${HELLO_EMAIL}">${HELLO_EMAIL}</a></p></footer>`
+  `<footer class="site-footer"><div class="cols"><div class="brand">${mark(24)}<strong>OCADE</strong><p>Research towards AGI. Built in India by CARCC.</p></div>
+${columns.map(([title, links]) => `<nav aria-label="${title}"><h3>${title}</h3>${list(links)}</nav>`).join('')}</div>
+<p class="legal"><span>© ${new Date().getFullYear()} ${COMPANY}. All rights reserved.</span><a href="mailto:${HELLO_EMAIL}">${HELLO_EMAIL}</a></p></footer>`

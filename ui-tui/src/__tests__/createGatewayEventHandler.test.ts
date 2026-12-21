@@ -2363,20 +2363,20 @@ describe('createGatewayEventHandler', () => {
         const { handled } = serverRequest(
           'vault.save_login',
           {
-            origin: 'https://www.linkedin.com',
+            origin: 'https://www.example.com',
             session_id: 'sess',
-            site: 'www.linkedin.com'
+            site: 'www.example.com'
           },
           'save-9'
         )
 
         expect(handled).toBe(true)
         expect(getOverlayState().vaultSaveLogin).toEqual({
-          origin: 'https://www.linkedin.com',
+          origin: 'https://www.example.com',
           requestId: 'save-9',
-          site: 'www.linkedin.com'
+          site: 'www.example.com'
         })
-        expect(getUiState().status).toBe('save login for www.linkedin.com')
+        expect(getUiState().status).toBe('save login for www.example.com')
       })
 
       it('tears the card down on request.cancel, but only for the matching request', () => {

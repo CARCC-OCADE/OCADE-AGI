@@ -150,7 +150,7 @@ an explicit operational exception until a CARCC-owned index is provisioned.
 
 Primary proprietary LICENSE covers only exclusively owned original material. Inherited core
 MIT terms and mandatory third-party/font notices remain in force. New private-file helpers
-are explicitly scoped in PROPRIETARY_SCOPE.md; inherited calling files are not falsely
+are governed by LICENSE; inherited calling files are not falsely
 relicensed. No legally redundant mandatory license notice was identified for deletion.
 
 ## Acceptance calculation
