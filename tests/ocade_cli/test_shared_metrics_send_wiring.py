@@ -77,7 +77,7 @@ _TEST_ENDPOINT = "https://telemetry.example.test/v1/telemetry"
 
 
 def _config(**shared):
-    # There is no default ingest endpoint: sending needs one named in config.
+    # There is no default ingest endpoint, so a test that expects sending names one.
     shared.setdefault("endpoint", _TEST_ENDPOINT)
     return {"telemetry": {"shared_metrics": shared}}
 
