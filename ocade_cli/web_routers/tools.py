@@ -225,7 +225,7 @@ def _no_models(name: str) -> dict:
 async def get_toolsets(profile: Optional[str] = None):
     from ocade_cli.tools_config import (
         _CONFIG_ONLY_TOOLSETS, _get_effective_configurable_toolsets, _toolset_configuration_platform,
-        _toolset_has_keys, get_nous_subscription_features, gui_toolset_label)
+        _toolset_has_keys, get_tool_features, gui_toolset_label)
     from tools.toolsets import _get_platform_tools
     from ocade_cli.platforms import platform_label
     from tools.toolsets import resolve_toolset
@@ -240,7 +240,7 @@ async def get_toolsets(profile: Optional[str] = None):
             enabled_by_platform = {
                 platform: _get_platform_tools(config, platform, include_default_mcp_servers=False)
                 for platform in target_platforms}
-            features = get_nous_subscription_features(config)
+            features = get_tool_features(config)
             # Credential presence resolves through the profile's secret scope: outside this block
             # it read the dashboard process env (another profile's keys) or fails closed.
             configured = {name: _toolset_has_keys(name, config, features=features) for name, _, _ in toolset_rows}
@@ -343,6 +343,7 @@ async def get_toolset_config(name: str, profile: Optional[str] = None):
         TOOL_CATEGORIES, _is_provider_active, _visible_providers, provider_readiness_status,
         web_provider_capabilities)
     from ocade_cli.config import get_env_value
+    from ocade_cli.tool_features import get_tool_features
 
     def _read():
         with _profile_scope(profile):
@@ -352,6 +353,8 @@ async def get_toolset_config(name: str, profile: Optional[str] = None):
             providers = []
             active_provider = None
             if cat:
+                # Entitlement state fetched once for the whole matrix.
+                features = get_tool_features(config)
                 for prov in _visible_providers(cat, config, force_fresh=True):
                     env_vars = [
                         {
@@ -379,7 +382,7 @@ async def get_toolset_config(name: str, profile: Optional[str] = None):
                         # automatically ready (logged-out Nous rows, never-run
                         # post_setup installs).
                         "status": provider_readiness_status(
-                            prov, config, features=__DEAD__, is_active=is_active)}
+                            prov, config, features=features, is_active=is_active)}
                     if name == "web" and prov.get("web_backend"):
                         # web is two capabilities (search/extract); surface each
                         # row's backend key + capabilities for per-capability selection.
@@ -503,6 +506,8 @@ async def select_toolset_provider(
     login, so an unentitled selection would write config and never activate.
     """
     from ocade_cli.tools_config import apply_provider_selection, web_provider_capabilities
+    from ocade_cli.tool_features import (
+        get_tool_features)
 
     if body.capability is not None:
         if name != "web":
@@ -555,8 +560,15 @@ async def select_toolset_provider(
             row = _provider_row(config)
             managed_feature = (row or {}).get("managed_feature")
             if managed_feature:
-                response["needs_nous_auth"] = True
-                response["feature"] = managed_feature
+                features = get_tool_features(config)
+                acct = features.account_info
+                entitled = bool(
+                    acct
+                    and acct.logged_in
+                    and acct.tool_gateway_entitled)
+                if not entitled:
+                    response["needs_nous_auth"] = True
+                    response["feature"] = managed_feature
         return response
 
     return await asyncio.to_thread(_run)

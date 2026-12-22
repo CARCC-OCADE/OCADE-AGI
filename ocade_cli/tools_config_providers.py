@@ -13,6 +13,7 @@ from ocade_cli.cli_output import (
 from ocade_cli.colors import Colors, color
 from ocade_cli.config import (
     cfg_get, clear_model_endpoint_credentials, get_env_value, load_config, save_config, save_env_value)
+from ocade_cli.tool_features import ToolFeatures
 from tools.tool_backend_helpers import MANAGED_PROVIDER, fal_key_is_configured
 from speech.transcription.settings import STT_MODEL_CATALOG, STT_MODEL_CONFIG_KEY
 from utils import base_url_hostname, is_truthy_value
@@ -139,15 +140,15 @@ def _computer_use_provider_rows() -> list[dict]:
 
 
 def _visible_providers(
-    cat: dict, config: dict, *, force_fresh: bool = False, features: Optional[NousSubscriptionFeatures] = None,
+    cat: dict, config: dict, *, force_fresh: bool = False, features: Optional[ToolFeatures] = None,
 ) -> list[dict]:
     """Provider entries visible for the current auth/config state.
     Nous-managed rows (``managed_feature``) are always shown, even logged-out/unentitled, to
     advertise the capability."""
-    from ocade_cli.tools_config import get_nous_subscription_features
+    from ocade_cli.tools_config import get_tool_features
 
     if features is None:
-        features = get_nous_subscription_features(config, force_fresh=force_fresh)
+        features = get_tool_features(config)
     acct = features.account_info
     # Pool-only users (free tool pool, no paid access) get image gen but NOT video gen — the pool doesn't
     # fund `fal-video`, so hide the managed video row rather than advertise a denial.
@@ -157,7 +158,7 @@ def _visible_providers(
         managed = provider.get("managed_feature")
         # Managed rows stay visible regardless of auth (selecting one drives an inline Portal login); a
         # `requires_nous_auth` row without a managed feature hides until logged in.
-        if provider.get("requires_nous_auth") and not managed and not features.nous_auth_present:
+        if provider.get("requires_nous_auth") and not managed and not features.gateway_configured:
             continue
         if pool_only and managed == "video_gen" and not (acct and acct.tool_gateway_entitled_for("fal-video")):
             continue
@@ -174,7 +175,7 @@ def provider_readiness_status(provider: dict, config: dict, *, features=None, is
     """Honest readiness state for a provider picker row.
     ``features`` avoids re-fetching portal state per row. ``is_active`` is the completed-setup fallback
     for post_setup hooks with no registered installed-check (selecting a row runs its hook)."""
-    from ocade_cli.tools_config import _POST_SETUP_READY, _provider_env_ready, get_nous_subscription_features
+    from ocade_cli.tools_config import _POST_SETUP_READY, _provider_env_ready, get_tool_features
     from ocade_cli.tools_config_post_setup import _POST_SETUP_AUTH_READY
 
     if provider.get("env_vars", []):
@@ -183,8 +184,8 @@ def provider_readiness_status(provider: dict, config: dict, *, features=None, is
     managed_feature = provider.get("managed_feature")
     if provider.get("requires_nous_auth") or managed_feature:
         if features is None:
-            features = get_nous_subscription_features(config)
-        if not features.nous_auth_present:
+            features = get_tool_features(config)
+        if not features.gateway_configured:
             return "needs_auth"
         if managed_feature:
             # Same per-category entitlement gate the CLI applies at selection time.
@@ -275,7 +276,7 @@ def _configure_tool_category(ts_key: str, cat: dict, config: dict, *, force_fres
     """Provider selection for a tool category, then API-key setup for the chosen row.
     ``reconfigure`` ("Reconfigure an existing tool"): no setup note / skip row / Nous marker, and the
     chosen provider goes through the key-update prompts instead of the new-enable prompts."""
-    from ocade_cli.tools_config import _prompt_choice, _provider_env_ready, get_nous_subscription_features
+    from ocade_cli.tools_config import _prompt_choice, _provider_env_ready, get_tool_features
 
     name = cat["name"]
     providers = _visible_providers(cat, config, force_fresh=force_fresh)
@@ -298,7 +299,7 @@ def _configure_tool_category(ts_key: str, cat: dict, config: dict, *, force_fres
     _nous_logged_in = False
     if not reconfigure:
         try:
-            _nous_logged_in = bool(get_nous_subscription_features(config, force_fresh=force_fresh).nous_auth_present)
+            _nous_logged_in = bool(get_tool_features(config).gateway_configured)
         except Exception:
             pass
 
@@ -408,9 +409,9 @@ def _has_marker(provider: dict, marker: str) -> bool:
 def _managed_provider_active(provider: dict, config: dict, managed_feature: str, force_fresh: bool) -> bool:
     """Active check for a Nous-managed row: the feature must be managed AND the category's selected
     provider must be the row's vendor or ``nous``."""
-    from ocade_cli.tools_config import get_nous_subscription_features
+    from ocade_cli.tools_config import get_tool_features
 
-    feature = get_nous_subscription_features(config, force_fresh=force_fresh).features.get(managed_feature)
+    feature = get_tool_features(config).features.get(managed_feature)
     if feature is None:
         return False
     if managed_feature in ("image_gen", "video_gen"):
@@ -424,16 +425,16 @@ def _managed_provider_active(provider: dict, config: dict, managed_feature: str,
                 and gen_cfg.get("use_gateway") is not None
                 and not is_truthy_value(gen_cfg.get("use_gateway"), default=False)):
                 return False
-        return feature.managed_by_nous
+        return feature.managed
     if _has_marker(provider, "web_backend"):
         # Search and extract pick their route separately: the managed row serves whichever one
         # resolves to the gateway (a ``nous`` override, or the shared ``nous`` selection).
-        return feature.managed_by_nous and MANAGED_PROVIDER in _web_serving_backends(config)
+        return feature.managed and MANAGED_PROVIDER in _web_serving_backends(config)
     for marker, section, key in _MANAGED_SELECTION_KEYS:
         if _has_marker(provider, marker):
             current = cfg_get(config, section, key)
-            return feature.managed_by_nous and current in {provider[marker], MANAGED_PROVIDER}
-    return feature.managed_by_nous
+            return feature.managed and current in {provider[marker], MANAGED_PROVIDER}
+    return feature.managed
 
 
 def _browser_provider_active(provider: dict, config: dict) -> bool:
@@ -513,10 +514,10 @@ def _managed_image_catalog(config: dict):
 
     A free-pool account is funded for FAL only, so its picker never offers a Krea or Portal model it
     would be denied at generation time; a logged-out or paid account sees everything."""
-    from ocade_cli.tools_config import get_nous_subscription_features
+    from ocade_cli.tools_config import get_tool_features
     from tools.image_generation_managed import managed_image_catalog
 
-    acct = get_nous_subscription_features(config).account_info
+    acct = get_tool_features(config).account_info
     pool_only = bool(acct and acct.logged_in and acct.paid_service_access is not True)
     return managed_image_catalog(
         include_krea=not pool_only or acct.tool_gateway_entitled_for("krea"), include_portal=not pool_only)
@@ -779,16 +780,16 @@ def _nous_provider_gate(provider: dict, config: dict, managed_feature, *, force_
     selecting one runs an inline Portal login (auth + entitlement only, no inference-provider switch).
     Pure pre-auth UX rows (``requires_nous_auth`` without a managed feature) keep the older logged-in +
     entitled gate."""
-    from ocade_cli.tools_config import get_nous_subscription_features
+    from ocade_cli.tools_config import get_tool_features
 
     if managed_feature:
         _print_warning("  Not enabled — Nous Portal access is required for this backend.")
         return False
 
     if provider.get("requires_nous_auth"):
-        features = get_nous_subscription_features(config, force_fresh=force_fresh)
+        features = get_tool_features(config)
         entitled = bool(features.account_info and features.account_info.paid_service_access is True)
-        if not features.nous_auth_present or not entitled:
+        if not features.gateway_configured or not entitled:
             _print_warning(f"  {'Nous Subscription is only available after logging into Nous Portal.'}")
             return False
     return True

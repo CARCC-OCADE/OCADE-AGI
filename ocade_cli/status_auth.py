@@ -5,6 +5,7 @@ module object so tests that monkeypatch that module keep working."""
 from datetime import datetime, timezone, UTC
 
 from ocade_cli.auth import AuthError
+from ocade_cli.tool_features import get_tool_features
 from tools.tool_backend_helpers import managed_tools_enabled
 from ocade_cli import config
 from ocade_cli.credential_presence import pool_holds_credential_for
@@ -80,7 +81,7 @@ _APIKEY_PROVIDERS = {
 
 # tool gateway per-feature state: first matching (predicate(feature, nous_auth), text(feature)).
 _FEATURE_STATES = (
-    (lambda f, _: f.managed_by_nous, lambda f: "active via Nous subscription"),
+    (lambda f, _: f.managed, lambda f: "active via Nous subscription"),
     (lambda f, _: f.active, lambda f: f"active via {f.current_provider or 'configured provider'}"),
     (lambda f, auth: f.included_by_default and auth, lambda f: "included by subscription, not currently selected"),
     (lambda f, auth: f.key == "modal" and auth, lambda f: "available via subscription (optional)"))

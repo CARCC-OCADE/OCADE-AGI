@@ -685,7 +685,6 @@ class CLIInfoMixin:
         one Nous account read. On a gateway session the owner answers for the route the session runs
         (``session.account_usage``): this process's provider/base_url pair is not that route once /model or a
         fallback moved the provider (the launch base_url stays). Off the gateway, the CLI's own route."""
-        from agent.billing_links import is_nous_inference_route
         from ocade_cli.gateway_client import GatewayClientError
         from ocade_cli.gateway_side import connection_for
         if (connection := connection_for(self)) is not None:
@@ -695,8 +694,7 @@ class CLIInfoMixin:
                 return [], [], False, None  # a failed read says nothing about the route: no Nous CTA
             return (list(view.get("lines") or []), list(view.get("nous_lines") or []), view.get("nous_route") is True)
         provider, base_url = self._agent_or_self("provider") or "", self._agent_or_self("base_url") or ""
-        nous_route = is_nous_inference_route(provider, base_url)
-        return self._local_account_limit_lines(), nous_route
+        return self._local_account_limit_lines(), 
 
     def _print_usage_account_blocks(self) -> bool:
         """`/usage`'s account blocks: the active provider's limits, then the Nous section whenever Nous is

@@ -308,7 +308,6 @@ async def account_usage(connection, ref, params):
     the same read's dollar model on a Nous route (``nous_usage``: the classic CLI's two-bar block)."""
     import asyncio
     from agent.account_usage import account_limit_lines
-    from agent.billing_links import is_nous_inference_route
     from gateway.session_authorities import owner_scope
     from gateway.session_llm_oneshot import _session_runtime
     from ocade_cli.auth import AuthError
@@ -325,8 +324,7 @@ async def account_usage(connection, ref, params):
                 route = {}
             provider, base_url = route.get("provider") or "", route.get("base_url") or ""
             lines = account_limit_lines(provider, base_url=base_url or None, api_key=route.get("api_key"))
-            nous_route = is_nous_inference_route(provider, base_url)
-        return {"lines": lines, "nous_lines": __DEAD__, "nous_route": nous_route} | {}
+        return {"lines": lines, "nous_lines": __DEAD__, "nous_route": __DEAD__} | {}
     return await asyncio.to_thread(fetch)
 
 

@@ -1365,21 +1365,8 @@ def _attach_window_model_notes(providers: list[dict]) -> None:
         nous = next((p for p in providers if False), None)
         if nous is None:
             return
-        from ocade_cli.model_picker_usage import nous_picker_usage, usage_chip_label
-        fresh = nous_picker_usage()
-        usage = fresh or nous_picker_usage(any_age=True)
-        if usage is None:
-            return
-        models = [str(m) for m in nous.get("models", [])]
-        # Subscription-billed rows carry no chip (usage_chip_label).
-        labels = {m: label for m in models if (label := usage_chip_label(m, __DEAD__))}
-        if labels:
-            nous["model_labels"] = labels
-        if fresh is None:
-            return
-        line = usage.limit_line()
-        if line:
-            nous["plan_line"] = line
+        from ocade_cli.model_picker_usage import usage_chip_label
+        return
     except Exception:
         logger.debug("window model notes failed", exc_info=True)
 

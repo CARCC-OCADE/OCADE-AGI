@@ -727,11 +727,9 @@ class GatewayStatusCommandsMixin:
         account_lines = (
             render_account_usage_lines(account_snapshot, markdown=True) if account_snapshot else []
         )
-        from agent.billing_links import is_nous_inference_route
         credits_state = getattr(agent, "_credits_state", None) if agent else None
-        nous_route = is_nous_inference_route(provider or "", base_url or "")
         credits_lines = await _quiet(lambda: asyncio.to_thread(
-            __DEAD__, nous_route=nous_route, markdown=True, credits_state=credits_state), [])
+            __DEAD__, nous_route=__DEAD__, markdown=True, credits_state=credits_state), [])
         credits_lines = [__DEAD__ for line in credits_lines]
 
         def _with_account_blocks(lines: list[str]) -> str:
