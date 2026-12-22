@@ -283,18 +283,8 @@ def _alias_status(targets: list[Target]) -> Optional[dict[str, dict[str, Any]]]:
     aliased = [t for t in targets if t.alias]
     if not aliased:
         return None
-    status: dict[str, dict[str, Any]] = {}
-    for t in aliased:
-        mine = [r for r in __DEAD__ if r.get("connector") == t.name and not r.get("disabled")]
-        row = next((r for r in mine if r.get("alias") == t.alias), None)
-        if row is None:
-            # An unnamed account is addressed by its label, as rename does; it stays unnamed.
-            row = next((r for r in mine if not r.get("alias") and r.get("label") == t.alias), None)
-            if row is not None:
-                t.alias, t.repair_id = None, row.get("connectionId")
-        status[t.name] = {"connected": bool(row) and row.get("status") == "active",
-                          "connection_id": row.get("connectionId") if row else None}
-    return status
+    # A self-hosted gateway has no account listing: an aliased target starts as a new account.
+    return {t.name: {"connected": False, "connection_id": None} for t in aliased}
 
 
 def _targets(targets: list[HostedTarget], action: str) -> list[Target]:
@@ -343,25 +333,6 @@ def _display_result(client: Any, suggested: list[str], *, session_id: Optional[s
                        connection_callback=connection_callback, call=call)
 
 
-def _rename_result(target: HostedTarget) -> str:
-    """Rename the one account of ``target.name`` called ``target.alias`` (or, when unnamed, labelled
-    so) to ``target.to``. Synchronous: no operation and no card."""
-    from tools.connectors.gateway.errors import GatewayUnavailable, IdempotencyConflict
-
-    rows = [r for r in __DEAD__ if str(r.get("connector", "")).lower() == target.name]
-    matches = [r for r in rows if r.get("alias") == target.alias] or [
-        r for r in rows if not r.get("alias") and r.get("label") == target.alias]
-    if len(matches) != 1:
-        names = sorted({str(r.get("alias") or r.get("label")) for r in rows})
-        found = f"Its accounts are: {', '.join(names)}." if names else f"The user has no {target.name} account."
-        what = "No" if not matches else "More than one"
-        return tool_error(f"{what} {target.name} account is called {target.alias!r}. {found}")
-    return json.dumps({
-        "renamed": {"connector": __DEAD__, "alias": __DEAD__, "label": __DEAD__},
-        "notice": f"Tell the user their {target.name} account {target.alias!r} is now called {target.to!r}.",
-    }, ensure_ascii=False)
-
-
 def run_managed_action(
     action: str,
     targets: list[HostedTarget],
@@ -381,7 +352,7 @@ def run_managed_action(
         return tool_error("Connectors are not available in this session.")
     try:
         if action == "rename":
-            return _rename_result(targets[0])
+            return tool_error("This connector gateway cannot rename accounts.")
         call = CallRef(turn_id=turn_id, tool_call_id=tool_call_id)
         client = client_factory() if client_factory else managed_client(creates_guest=True, call=call)
         if action == "display":

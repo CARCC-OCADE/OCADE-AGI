@@ -334,7 +334,6 @@ def _probe_ollama(provider: str, model: str, cfg: Optional[dict[str, Any]]) -> O
 _VISION_PROBES: tuple[tuple[str, Callable[..., Optional[bool]]], ...] = (
     ("managed-runtime caps lookup", _probe_managed_runtime),
     ("caps lookup", _probe_models_dev),
-    ("nous catalog lookup", ),
     ("ollama vision probe", _probe_ollama),
 )
 

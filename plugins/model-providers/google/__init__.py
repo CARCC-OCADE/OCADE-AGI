@@ -15,7 +15,3 @@ from providers import register_provider
 from .api_key import gemini
 
 register_provider(gemini)
-
-from .account import solstice
-
-register_provider(solstice)

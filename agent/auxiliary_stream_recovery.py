@@ -42,7 +42,7 @@ def _performer(aux: Any, req: Any, retry_kwargs: dict[str, Any], task: str | Non
 
 
 def _credential_ladder(aux: Any, failure: Any, route: Any, kwargs: dict[str, Any]):
-    resp, failure = yield from aux._ladder_credential_rungs(failure, route, kwargs, __DEAD__)
+    resp, failure = yield from aux._ladder_credential_rungs(failure, route, kwargs)
     if failure is None:
         return resp
     raise failure.error

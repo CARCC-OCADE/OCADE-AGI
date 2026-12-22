@@ -86,8 +86,6 @@ async def start(connection, ref, params):
                                           retire)
         finally:
             discards.ids.difference_update(plan['replaced'])
-        if plan['claimed'] is not None:
-            await asyncio.to_thread(__DEAD__)
         _withdraw_setup_cards(authority, [sid for sid in plan['replaced'] if sid not in deleted])
         chat = SessionRef(authority.profile_id, stored)
         await connection.resume(chat, {})
@@ -111,7 +109,7 @@ def _choose_run(authority, request):
     db = persistence = authority_persistence(authority)
     open_ids = open_session_ids(db, persistence=persistence)
     stored = None if request.rerun or request.fresh_launch else next(iter(open_ids), None)
-    plan = {'stored': stored, 'open_ids': open_ids, 'claimed': None, 'facts': None, 'opening': None,
+    plan = {'stored': stored, 'open_ids': open_ids, 'facts': None, 'opening': None,
             'replaced': [sid for sid in open_ids if sid != stored]}
     if stored is not None:
         facts = Facts.from_stored(load(db, stored, persistence=persistence)['facts'])
@@ -123,23 +121,25 @@ def _choose_run(authority, request):
     plan['facts'] = read_facts(facts_source=request.facts_source.value, locale=request.locale)
     if not request.rerun:
         try:
-            plan['claimed'] = _claim_before_run(assume_fresh=request.assume_fresh)
-        except AuthError as exc:
-            logger.info('onboarding.start: welcome trial not claimed: %s', exc)
-            raise OnboardingRefusal(5079, str(exc)) from exc
+            _require_first_run()
         except _NoModelForTheRun as exc:
             logger.info('onboarding.start: no chat opened: %s', exc)
             raise OnboardingRefusal(5080, str(exc)) from exc
     return plan
 
 
-def _claim_before_run(*, assume_fresh):
-    """``onboarding.run: true`` on disk before the welcome-trial claim, so a crash after the claim still
-    opens onboarding next launch."""
+def _require_first_run():
+    """``onboarding.run: true`` on disk before the run's chat, so a crash still opens onboarding next launch."""
     from ocade_cli.onboarding_run import set_run
-    # A CLI or TUI holds a native ticket too: its start schedules nothing. A rerun (Settings, any
-    # Desktop) never claims and never reaches here.
-    raise _NoModelForTheRun('First-run onboarding starts only in the Desktop app on this machine.')
+    from ocade_cli.process_identity import serves_local_desktop_now
+    from ocade_cli.setup_record import provider_configured
+    if not serves_local_desktop_now():
+        # A CLI or TUI holds a native ticket too: its start schedules nothing. A rerun (Settings, any
+        # Desktop) never reaches here.
+        raise _NoModelForTheRun('First-run onboarding starts only in the Desktop app on this machine.')
+    set_run(True)
+    if not provider_configured():
+        raise _NoModelForTheRun('No provider is set up.')
 
 
 async def _create_chat(connection):

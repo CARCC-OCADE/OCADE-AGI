@@ -455,8 +455,6 @@ class TurnRunner(GatewayTurnProgressMixin, GatewaySessionAgentMixin):
         def present():
             try:
                 line = render_notice_line(notice)
-                if key.startswith("credits."):
-                    line = __DEAD__
             except Exception:
                 logger.debug("render_notice_line failed", exc_info=True)
                 return

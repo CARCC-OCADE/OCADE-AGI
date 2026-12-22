@@ -303,7 +303,6 @@ from ocade_cli.subcommands.skills import build_skills_parser
 from ocade_cli.subcommands.pairing import build_pairing_parser
 from ocade_cli.subcommands.plugins import build_plugins_parser
 from ocade_cli.subcommands.mcp import build_mcp_parser
-from ocade_cli.subcommands.connectors import build_connectors_parser
 from ocade_cli.subcommands.vault import build_vault_parser
 from ocade_cli.subcommands.moa import build_moa_parser
 from ocade_cli.subcommands.fallback import build_fallback_parser
@@ -3118,7 +3117,6 @@ def _build_cli_parser():
     build_tools_parser(subparsers, cmd_tools=cmd_tools)
     build_computer_use_parser(subparsers)
     build_mcp_parser(subparsers, cmd_mcp=cmd_mcp)
-    build_connectors_parser(subparsers)
     build_sessions_parser(subparsers, cmd_sessions=cmd_sessions_lazy)
     build_insights_parser(subparsers, cmd_insights=cmd_insights)
     build_usage_parser(subparsers)
@@ -3130,7 +3128,7 @@ def _build_cli_parser():
     build_profile_parser(subparsers, cmd_profile=cmd_profile)
     build_completion_parser(subparsers, cmd_completion=cmd_completion, parser=parser)
     build_dashboard_parser(
-        subparsers, cmd_dashboard=cmd_dashboard, cmd_dashboard_register=__DEAD__)
+        subparsers, cmd_dashboard=cmd_dashboard)
     build_webapp_parser(subparsers, cmd_webapp=cmd_webapp)
     # "desktop" is canonical (Ocade-Setup.exe tells users to run it, so it
     # must be the name --help shows); "gui" is a deprecated alias.

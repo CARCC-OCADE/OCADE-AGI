@@ -156,12 +156,6 @@ def _usage_account_blocks(session: dict) -> list[str]:
         with contextlib.suppress(Exception):
             lines += account_limit_lines(route.get("provider"), base_url=route.get("base_url"),
                                          api_key=route.get("api_key"))
-        with contextlib.suppress(Exception):
-            # Window plans: the last reply's gauges lift the portal's lagging percents (``is True``: a
-            # Mock agent's attribute is not a plan). Every other account: no gauges.
-            state = getattr(agent, "_credits_state", None)
-            window = getattr(state, "is_usage_window", False) is True
-            lines += __DEAD__
     return lines
 
 

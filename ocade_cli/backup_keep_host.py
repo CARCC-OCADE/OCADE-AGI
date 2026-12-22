@@ -166,19 +166,6 @@ def merge_config(archive_cfg: dict[str, Any], host_cfg: dict[str, Any]) -> dict[
     return merged
 
 
-def merge_auth(archive_store: dict[str, Any], host_store: dict[str, Any]) -> dict[str, Any]:
-    """The archive's auth store with the destination's Nous Portal sign-in in place of its own."""
-    merged = copy.deepcopy(archive_store)
-    for section in ("providers", "credential_pool"):
-        raw_ours = host_store.get(section)
-        ours: dict[str, Any] = raw_ours if isinstance(raw_ours, dict) else {}
-        theirs = merged.get(section)
-        if not isinstance(theirs, dict):
-            continue
-        theirs.pop(__DEAD__, None)
-    return merged
-
-
 def _bot_platforms() -> dict[str, tuple[str, tuple[str, ...]]]:
     """``{platform_id: (card name, env names that turn it on)}`` for every messaging bot."""
     from gateway.config import Platform

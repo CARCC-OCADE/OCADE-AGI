@@ -853,27 +853,6 @@ async def delete_cron_job(job_id: str, profile: Optional[str] = None):
     return await _run_cron_dashboard_io(_delete_cron_job_sync, job_id, profile)
 
 
-@router.post("/api/cron/fire")
-async def cron_fire_webhook(request: Request):
-    """Chronos managed-cron fire webhook (NAS -> agent) — gateway forwarder.
-
-    Gated by the NAS-minted JWT (path is in ``PUBLIC_API_PATHS``), not the
-    dashboard cookie. Execution belongs to the GATEWAY process (it owns the live
-    platform adapters relay-fronted and E2EE targets need), so the fire is
-    handed to the gateway's ``cron-fire`` control-socket verb (never the API
-    server channel) and its answer passed through (the gateway re-verifies the
-    JWT). Gateway unreachable -> 503 so NAS retries; deliberately NO
-    local-execution fallback.
-    """
-
-    auth = request.headers.get("Authorization", "")
-    token = auth[7:].strip() if auth.startswith("Bearer ") else ""
-
-    # Same root-config settings the gateway re-verifies with; never a profile's config.
-    settings = await asyncio.to_thread(__DEAD__)
-    return JSONResponse({"error": "invalid fire token"}, status_code=401)
-
-
 def _blueprint_catalog_sync(profile: Optional[str]) -> list:
     """Built-in + ``profile``'s plugin blueprints, with the ``deliver`` slot's options rewritten
     from that profile's configured gateway platforms. Plugin discovery can import plugin code, so

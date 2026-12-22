@@ -74,23 +74,17 @@ def connectors_available(
     """Fail closed so availability failures do not become model-visible errors.
 
     The one gate for the connectors surface, and the tool's ``check_fn``: outside it the tool is
-    not in the schema at all, so the model never narrates a gateway 404 to a user the portal has
-    not enabled. Free-tier identities are always in, and so is a user with no identity who may get
-    one; accounts are in only when the portal says so via the token claim."""
+    not in the schema at all, so the model never narrates a missing gateway. It is in only when a self-hosted
+    connector gateway is configured (``tools.managed_tool_gateway``)."""
     try:
         resolved_loader = config_loader or load_config
         if not resolved_loader().enabled:
             return False
-        if entitlement_check is None:
-
-            entitlement_check = __DEAD__
-        return bool(entitlement_check())
+        from tools.managed_tool_gateway import is_managed_tool_gateway_ready
+        return bool((entitlement_check or (lambda: is_managed_tool_gateway_ready("connector")))())
     except Exception as e:
         logger.debug("Connector availability check failed: %s", e)
         return False
-
-
-_SETUP_FAILED = "Hosted connectors could not be set up. "
 
 
 def operation_session_key(session_id: Optional[str]) -> str:

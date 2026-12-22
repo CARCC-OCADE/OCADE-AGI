@@ -112,28 +112,6 @@ def build_dashboard_parser(
 
     # `register` is nested so bare `ocade dashboard` keeps launching the server.
     dashboard_subparsers = dashboard_parser.add_subparsers(dest="dashboard_subcommand")
-    dashboard_register_parser = dashboard_subparsers.add_parser(
-        "register",
-        help="Register a self-hosted dashboard with Nous Portal (writes the OAuth client ID to .env)",
-        description="Register this install as a self-hosted dashboard with your Nous "
-            "Portal account. Creates an OAuth client, writes "
-            "OCADE_DASHBOARD_OAUTH_CLIENT_ID into ~/.ocade/.env, and prints "
-            "how to engage the login gate. Requires being logged in (ocade setup).")
-    dashboard_register_parser.add_argument(
-        "--name", default=None,
-        help="Human-readable label for the dashboard (default: an auto-generated name)")
-    dashboard_register_parser.add_argument(
-        "--redirect-uri", dest="redirect_uri", default=None,
-        help="Optional public HTTPS OAuth redirect URI for the dashboard, e.g. "
-            "https://ocade.example.com/auth/callback. Omit for localhost-only use.")
-    dashboard_register_parser.add_argument(
-        "--portal-url", dest="portal_url", default=None,
-        help="Override the Nous Portal base URL for registration (default: the "
-            "portal you logged into). The access token must be valid at this "
-            "portal. Also settable via OCADE_DASHBOARD_PORTAL_URL. Mainly for "
-            "testing against a staging/preview portal.")
-    dashboard_register_parser.set_defaults(func=__DEAD__)
-
     dashboard_password_parser = dashboard_subparsers.add_parser(
         "password",
         help="Set or change the dashboard username and password (also the gateway Webapp's sign-in)",

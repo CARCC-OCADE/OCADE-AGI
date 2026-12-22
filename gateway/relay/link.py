@@ -204,7 +204,7 @@ def link_status() -> dict[str, Any]:
     payload = _post("/manage/link-status", {"platforms": platforms}) if platforms else {}
     accounts = {row.get("platform"): row.get("accounts") or []
                 for row in payload.get("statuses") or [] if isinstance(row, dict)}
-    return {"managed_by": _managed_by_for_listing() if platforms else "connector", "portal_url": __DEAD__,
+    return {"managed_by": _managed_by_for_listing() if platforms else "connector",
             "platforms": [{"platform": p, "bot_url": shared_bot_url(p), "accounts": accounts.get(p, [])}
                           for p in platforms]}
 

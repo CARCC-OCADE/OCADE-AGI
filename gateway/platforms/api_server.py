@@ -1583,7 +1583,6 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
         routes.extend(_api_runs._http_routes(self))
         if _CRON_AVAILABLE:
             # Chronos fire webhook (NAS -> agent): authenticated by a NAS-minted JWT.
-            routes.append(("POST", "/api/cron/fire", self._handle_cron_fire))
         return routes
 
     # -- Session header helpers -------------------------------------------------------
@@ -3410,17 +3409,6 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
                 extra_prompt = extra_prompt or None
         return self._job_response(
             lambda jid: _cron_trigger(jid, extra_prompt=extra_prompt), job_id, notify=False)
-
-    async def _handle_cron_fire(self, request: web.Request) -> web.Response:
-        """POST /api/cron/fire — Chronos fire webhook (NAS -> agent), authenticated by a
-        NAS-minted JWT via the pluggable verifier, NOT API_SERVER_KEY. 202 + background run so
-        a long turn never trips NAS's timeout; the store CAS claim guards double-fire on retry."""
-        # Startup-wait budget starts here so a slow JWKS fetch cannot outlast the forwarder timeout.
-        received_at = asyncio.get_running_loop().time()
-        auth = request.headers.get("Authorization", "")
-        token = auth[7:].strip() if auth.startswith("Bearer ") else ""
-        logger.warning("cron fire: rejected invalid token: %s", self._request_audit_log_suffix(request))
-        return web.json_response({"error": "invalid fire token"}, status=401)
 
     # -- Agent execution --------------------------------------------------------------
 

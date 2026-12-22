@@ -56,7 +56,7 @@ def credential_kind() -> str:
 
 def plane_token(home: Path) -> str:
     """A fresh bearer for ``home``'s requests (re-resolved per request, contract §10.2)."""
-    return _idp_token() if credential_kind() == "idp" else __DEAD__
+    return _idp_token()
 
 
 def _bind_owner_secret_scope(home: Path):

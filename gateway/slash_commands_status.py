@@ -60,15 +60,6 @@ def _transcript_estimate(history) -> tuple[int, int]:
     return estimate_messages_tokens_rough(msgs), len(msgs)
 
 
-def _lookup_failure_reply(result) -> str | None:
-    """The one /billing verdict for a billing lookup (credits view or subscription state): an outage →
-    retry, a refused/missing credential → sign in again, else None (render the result). ``None`` is a
-    crash inside the lookup, which is not a logout."""
-    if result is None or result.failure is __DEAD__:
-        return t("gateway.topup.billing_unreachable")
-    return None if result.logged_in else t("gateway.credits.not_logged_in")
-
-
 async def _quiet(call, default=None):
     """Await ``call()`` fail-open: any exception (sync or in the awaitable) yields *default*."""
     try:
@@ -591,38 +582,6 @@ class GatewayStatusCommandsMixin:
         if not (agent_rows or running_processes or background_tasks or delegations):
             lines += ["", t("gateway.agents.none")]
         return "\n".join(lines)
-
-    async def _handle_topup_command(self, event: MessageEvent) -> str:
-        """Handle /topup -- show the Nous balance and hand off to the portal. Does NOT charge, confirm,
-        or track payment (that happens in the browser; the next /topup shows the new balance)."""
-        view = await _quiet(lambda: asyncio.to_thread(__DEAD__, markdown=True))
-        if (reply := _lookup_failure_reply(view)) is not None:
-            return reply
-        # Drop the helper's 📈 header; we print our own.
-        lines = [t("gateway.topup.header")] + [ln for ln in view.balance_lines if not ln.lstrip().startswith("📈")]
-        if view.identity_line:
-            lines += ["", view.identity_line]
-        if view.topup_url:
-            lines += ["", t("gateway.topup.portal_link", url=view.topup_url), t("gateway.topup.hint")]
-        return "\n".join(lines)
-
-    async def _handle_billing_command(self, event: MessageEvent) -> str:
-        """Handle /billing: bare and ``topup`` are /topup; ``upgrade`` links the plan page (a chat has no plan screen)."""
-        sub = (event.get_command_args() or "").strip().lower()
-        routes = {"": self._handle_topup_command, "topup": self._handle_topup_command,
-                  "upgrade": self._billing_upgrade_reply}
-        route = routes.get(sub)
-        return t("gateway.topup.billing_usage") if route is None else await route(event)
-
-    async def _billing_upgrade_reply(self, event: MessageEvent) -> str:
-        state = await _quiet(lambda: asyncio.to_thread(__DEAD__))
-        if (reply := _lookup_failure_reply(state)) is not None:
-            return reply
-        if state.context == "team":  # team plans belong to the org; there is no personal plan to change
-            org = state.org_name or t("cli.subscription.a_team_org")
-            return "\n".join((t("cli.subscription.team_header"), t("gateway.topup.team_account", org=org),
-                              t("cli.subscription.personal_note")))
-        return t("gateway.credits.not_logged_in")
 
     def _context_breakdown_block(self, agent, source, expanded: bool) -> list[str]:
         """/context per-category block (plain text, chars/4 estimate, same engine as /usage).

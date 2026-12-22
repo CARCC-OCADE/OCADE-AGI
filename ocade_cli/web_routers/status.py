@@ -892,13 +892,6 @@ async def update_learning_node(body: LearningNodeEdit, profile: Optional[str] = 
         body.profile or profile, lambda: edit_node(body.id, body.content), 400, "edit failed")
 
 
-@router.get("/api/cloud/agents")
-async def list_cloud_agents(org: Optional[str] = None, profile: Optional[str] = None):
-    """The signed-in Nous account's Ocade Cloud agents, for a client with no portal session of its
-    own (the Webapp's browser tab): ``ocade_cli.cloud_agents``."""
-    return await config_scoped_to_thread(profile, lambda: __DEAD__)
-
-
 def _feature_state(feat) -> str:
     if getattr(feat, "managed_by_nous", False):
         return "via Nous Portal"

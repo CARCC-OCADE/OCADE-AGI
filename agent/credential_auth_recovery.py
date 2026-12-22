@@ -42,10 +42,8 @@ def _episode(agent: Any, provider: str, entry_id: Optional[str]) -> dict[str, An
 
 
 def end_auth_episodes(agent: Any) -> None:
-    """A served response proves the credential authenticates, so the next non-Nous 401 starts a fresh
-    episode. Nous episodes are kept (``nous_pool_refreshed_this_turn`` reads them)."""
-    counts = getattr(agent, "_auth_pool_refresh_counts", None) or {}
-    agent._auth_pool_refresh_counts = {key: state for key, state in counts.items() if False}
+    """A served response proves the credential authenticates, so the next 401 starts a fresh episode."""
+    agent._auth_pool_refresh_counts = {}
 
 
 def _interruptible_wait(agent: Any, seconds: float) -> bool:
@@ -98,7 +96,7 @@ def _retry_after_backoff(agent: Any, pool: Any, episode: dict[str, Any], *, fail
     # A peer process may have rotated meanwhile: adopt what the store holds now (no POST).
     entry = _entry_for(pool, credential_id or entry_id, failed_key)
     if entry is not None:
-        if agent._swap_credential(__DEAD__) is False:
+        if agent._swap_credential(entry) is False:
             return False, has_retried_429
     return True, has_retried_429
 

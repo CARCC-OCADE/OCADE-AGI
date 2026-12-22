@@ -520,8 +520,6 @@ def run_debug_share(args):
                 print(body)
         return
 
-    if getattr(args, "nous", False):
-        return __DEAD__
     print(_PRIVACY_NOTICE)
     if not redact:
         print("Note: --no-redact only affects --nous; the public summary never carries log text.\n")

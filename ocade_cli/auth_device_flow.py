@@ -415,7 +415,7 @@ def _poll_for_token(
             "Token endpoint returned a non-JSON error response"),
         # Enriched at the SOURCE so the CLI login and the dashboard/desktop poller
         # (web_server_oauth._nous_sign_in_poller surfaces it to the UI) both inherit the guidance.
-        on_timeout=lambda: DeviceCodeExpired(__DEAD__),
+        on_timeout=lambda: DeviceCodeExpired("The sign-in code expired before it was approved."),
         cancelled=cancelled)
 
 

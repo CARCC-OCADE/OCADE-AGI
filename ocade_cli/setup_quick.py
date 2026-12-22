@@ -63,14 +63,10 @@ def _own_provider(config: dict) -> None:
 # offered only when they can work (``first_run_power_rows``).
 _POWER_ROWS: tuple[tuple[str, str], ...] = (
     ("imported", "Keep my imported model ({label})"),
-    ("free", "Free, start now — no account, no API key"),
-    ("portal", "Sign in to Nous Portal — 300+ models + web, image, browser tools"),
     ("own", "Use my own API key or a subscription (ChatGPT, OpenCode Go, …)"),
 )
 _POWER_FLOWS = {
     "imported": lambda config: None,
-    "free": __DEAD__,
-    "portal": lambda config: __DEAD__,
     "own": _own_provider,
 }
 
@@ -80,7 +76,7 @@ def first_run_power_rows(config: dict, imported_from: str = "") -> list[tuple[st
     credentials), the free tier when this person can claim it, then the two sign-up routes."""
 
     imported = _imported_model_label(config) if imported_from else ""
-    offered = {"imported": bool(imported), "free": True}
+    offered = {"imported": bool(imported)}
     return [(key, label.format(label=imported)) for key, label in _POWER_ROWS if offered.get(key, True)]
 
 

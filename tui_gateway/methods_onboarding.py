@@ -30,10 +30,11 @@ def _(rid, params: dict) -> dict:
     return _ok(rid, _sessionless_state(retire=False) if params.get("sessionless") else _run_state())
 
 def _sessionless_state(*, assume_fresh=False, retire=True):
+    from ocade_cli.process_identity import serves_local_desktop_now
     from ocade_cli.onboarding_run import guide_progress, should_run
     if retire:
         _retire_conversational_runs()
-    return {"run": should_run(assume_fresh=assume_fresh), "eligible": __DEAD__,
+    return {"run": should_run(assume_fresh=assume_fresh), "eligible": serves_local_desktop_now(),
             **guide_progress()}
 
 
@@ -76,16 +77,24 @@ def _run_state(*, assume_fresh: bool = False) -> dict:
     remote backends answer at once and run onboarding only from Settings. On the local backend the
     answer comes from the boot computation (``onboarding_due``); ``--fresh-install`` asks live."""
     from ocade_cli import onboarding_due
+    from ocade_cli.process_identity import serves_local_desktop_now
     from ocade_cli.onboarding_run import should_run
-    return {"run": should_run(assume_fresh=assume_fresh), "eligible": False, **_active_run()}
+
+    if not serves_local_desktop_now():
+        return {"run": should_run(assume_fresh=assume_fresh), "eligible": False, **_active_run()}
+    due = _due_now(assume_fresh=True) if assume_fresh else onboarding_due.read(_due_now, stamp=_due_stamp)
+    return {**due, **_active_run()}
 
 
 def _due_now(*, assume_fresh: bool = False) -> dict[str, bool]:
     from ocade_cli.onboarding_run import should_run
+    from ocade_cli.setup_record import provider_configured
 
     # Read in the default profile, where onboarding runs, not the launch profile.
     home = _profile_home("default")
-    return {"run": should_run(assume_fresh=assume_fresh), "eligible": __DEAD__}
+    with _session_profile_runtime_scope({"profile_home": str(home) if home else None}):
+        eligible = provider_configured()
+    return {"run": should_run(assume_fresh=assume_fresh), "eligible": eligible}
 
 
 def _due_stamp() -> tuple:
@@ -98,7 +107,7 @@ def _due_stamp() -> tuple:
     home = Path(_profile_home("default") or get_default_ocade_root())
     managed = managed_scope.get_managed_dir()
     paths = (get_default_ocade_root() / "config.yaml", home / "config.yaml", home / ".env", home / "auth.json",
-             *((managed / "config.yaml", managed / ".env") if managed else ()))
+             *__DEAD__, *((managed / "config.yaml", managed / ".env") if managed else ()))
     return tuple(_version(path) for path in paths)
 
 
@@ -114,11 +123,12 @@ def start_due_boot() -> None:
     """Work out the local Desktop's due answer off the RPC path, after the setup bootstrap has recorded
     a fresh install (``begin_local_desktop_boot``)."""
     from agent.memory_provider import spawn_context_thread
-    from ocade_cli import onboarding_due
+    from ocade_cli import setup_record, onboarding_due
 
     finish = onboarding_due.begin_boot(_due_stamp)
 
     def compute() -> dict[str, bool]:
+        setup_record.wait_for_record()
         return _due_now()
 
     # finish() marks the boot done even when compute raises, so no reader waits on a dead thread.
@@ -136,6 +146,7 @@ def begin_local_desktop_boot() -> None:
     left unsettled."""
     global _local_desktop_boot_started
     from agent.memory_provider import spawn_context_thread
+    from ocade_cli import setup_record
     from ocade_cli.process_identity import serving_local_desktop
     from tui_gateway.launch_profile_policy import launch_profile_scope_if_multiplexed
 
@@ -144,8 +155,9 @@ def begin_local_desktop_boot() -> None:
     # The record and the latch are the launch profile's; the connecting profile may be another one.
     with launch_profile_scope_if_multiplexed(), serving_local_desktop(True):  # threads copy this context
         if not first:
-            spawn_context_thread(__DEAD__, name="free-tier-resettle").start()
+            spawn_context_thread(setup_record.resettle_after_failed_boot, name="setup-resettle").start()
             return
+        setup_record.start_background_bootstrap()
         start_due_boot()
 
 
@@ -170,14 +182,18 @@ class _NoModelForTheRun(Exception):
     """The claim was blocked and nothing else can carry the run's first chat."""
 
 
-def _claim_before_run(scope: dict, *, assume_fresh: bool):
-    """Claim the welcome trial with ``onboarding.run: true`` already on disk, so a crash after the claim
-    makes this machine read as used still opens onboarding next launch. The run's chat comes after:
-    a refused claim (error 5079) leaves no guest and no chat, and the install still due. A blocked claim
-    (another install took the trial since the due check) with no trial or provider to run on is error
-    5080, with no chat either: the desktop lands on provider setup and sign-in, not a chat that fails."""
+def _require_first_run(scope: dict) -> None:
+    """``onboarding.run: true`` on disk before the run's chat, so a crash still opens onboarding next
+    launch. No provider to run on is error 5080, with no chat: the desktop lands on provider setup."""
     from ocade_cli.onboarding_run import set_run
-    raise _NoModelForTheRun("First-run onboarding starts only in the Desktop app on this machine.")
+    from ocade_cli.process_identity import serves_local_desktop_now
+    from ocade_cli.setup_record import provider_configured
+    if not serves_local_desktop_now():  # gateway/session_onboarding.py::_require_first_run
+        raise _NoModelForTheRun("First-run onboarding starts only in the Desktop app on this machine.")
+    set_run(True)
+    with _session_profile_runtime_scope(scope):
+        if not provider_configured():
+            raise _NoModelForTheRun("No provider is set up.")
 
 
 @method("onboarding.start")
@@ -187,6 +203,7 @@ def _(rid, params: dict) -> dict:
     from agent.onboarding_record import advance, load, open_session_ids, start
     from agent.onboarding_text import CHAT_TITLE, opening_prompt
     from ocade_cli.auth_constants import AuthError
+    from ocade_cli import setup_record
     from persistence.conversation.sessions import NewSession
     # The app's once-per-launch start: closing the app mid-run does not count, so that run's chat goes
     # and the run starts over. A second window or a reconnect sends no flag and gets the run back.
@@ -196,7 +213,6 @@ def _(rid, params: dict) -> dict:
     with _onboarding_start_lock:
         # A classic run opened here is legacy to the next sessionless state call.
         _sessionless_setup_migrated = False
-        claimed = None
         try:
             with _profile_db(_ONBOARDING_PROFILE, writer=True) as db, _persistence_for(db) as persistence:
                 if db is None:
@@ -211,7 +227,7 @@ def _(rid, params: dict) -> dict:
                     with _session_profile_runtime_scope(scope, hydrate_secrets=False):
                         facts = read_facts(facts_source=params.get("facts_source") or "local", locale=params.get("locale"))
                     if not params.get("rerun"):  # a rerun never claims: it runs on the configured model
-                        claimed = _claim_before_run(scope, assume_fresh=bool(params.get("assume_fresh")))
+                        _require_first_run(scope)
                     stored = persistence.sessions.create(NewSession(session_id=new_session_id(), source="desktop"))
                     # The record exists before the agent is built, so the build folds the onboarding toolset in.
                     start(db, stored, facts, persistence=persistence)

@@ -472,7 +472,6 @@ def _resolve_relay_identity_token() -> str:
           ``$DOMINO_API_PROXY/access-token``): a plain GET whose body IS the token,
           raw JWT or a JSON envelope with ``access_token``. Possession of the
           (typically loopback) endpoint is the credential.
-      2.  Nous Portal (default): ``resolve_nous_access_token()``.
 
     Raises on failure; callers decide whether that's fatal (enroll CLI) or a graceful
     boot no-op (self-provision).
@@ -492,7 +491,7 @@ def _resolve_relay_identity_token() -> str:
         # Only the Nous refresh is scoped: the gateway config read above and the IdP modes below
         # keep resolving ``${VAR}`` refs from the launch env, as they always have.
         with _launch_profile_scope():
-            return __DEAD__
+            raise RuntimeError("no identity provider is configured: set gateway.idp.token_url (GATEWAY_RELAY_IDP_TOKEN_URL)")
 
     if not client_id and not client_secret:
         # Mode 1b — plain GET; the body is the token, raw or JSON-enveloped.

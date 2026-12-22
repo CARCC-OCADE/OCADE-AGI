@@ -30,8 +30,6 @@ from tui_gateway import contracts
 from tui_gateway.contracts.connectors import (
     ConnectorAccountStatus,
     ConnectorErrorReason,
-    ConnectorToolFacet,
-    ConnectorToolsSource,
 )
 from tui_gateway.contracts.connectors_operation import ConnectionSettleReason, ConnectionTargetState
 from tui_gateway.contracts.registry import CANONICAL_METHODS, CANONICAL_NAMESPACES, EVENTS, METHODS, SERVER_REQUESTS
@@ -44,8 +42,6 @@ _ENUM_PAIRS = (
     ("ConnectionTargetState", ConnectionTargetState, "TargetState", TargetState),
     ("ConnectionSettleReason", ConnectionSettleReason, "SettleReason", SettleReason),
     ("ConnectorAccountStatus", ConnectorAccountStatus, "ConnectionStatus", ConnectionStatus),
-    ("ConnectorToolFacet", ConnectorToolFacet, "ConnectorTool.facet"),
-    ("ConnectorToolsSource", ConnectorToolsSource, "ToolsRead.source", get_type_hints(__DEAD__)["source"]),
 )
 
 HEADER = (
