@@ -1,6 +1,7 @@
 ---
 name: pdf
 description: "PDF files: create, read, merge, fill, OCR, edit text."
+author: OCADE
 version: 1.1.0
 license: MIT
 platforms: [linux, macos, windows]
