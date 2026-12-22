@@ -1,6 +1,7 @@
 ---
 name: telephony
 description: Provision Twilio numbers, SMS/MMS, and AI outbound calls.
+author: OCADE
 version: 1.0.0
 license: MIT
 platforms: [linux, macos, windows]
