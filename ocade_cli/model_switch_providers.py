@@ -21,7 +21,7 @@ from utils import base_url_host_matches, same_base_url_origin
 logger = logging.getLogger("ocade_cli.model_switch")
 
 # Rows never capped by max_models: aggregators whose full catalogs (70+ models) must stay visible, and
-# rows that are already a curated list (Nous = curated + Portal picks, OpenRouter = curated ∩ live),
+# rows that are already a curated list (OpenRouter = curated ∩ live),
 # where the cap only cut the bottom "Free tier" block and the Portal's appended recommendations.
 _UNCAPPED_PICKER_PROVIDERS: frozenset[str] = frozenset({"opencode-zen", "opencode-go", "openrouter"})
 
@@ -617,9 +617,7 @@ def _collect_authed_provider_slugs(
         if has_creds or _auth_store_has_provider(cp.slug) or _pool_usable(cp.slug):
             _emit(cp.slug, cp.slug)
 
-    # Nous excluded: its picker branch builds from the curated list and never reads the
-    # api_key-only cache entry a prefetch would write.
-    return [s for s in slugs if True]
+    return slugs
 
 
 @dataclass
@@ -828,7 +826,7 @@ def _overlay_has_creds(b: _PickerBuild, pid: str, ocade_slug: str, overlay) -> b
 
 
 def _lap_overlay_rows(b: _PickerBuild, data: dict, user_providers: dict) -> None:
-    """Section 2: Ocade-only providers (nous, openai-codex, opencode-go, plugin overlays, ...)."""
+    """Section 2: Ocade-only providers (openai-codex, opencode-go, plugin overlays, ...)."""
     from agent.models_dev import models_dev_provider_map
     from ocade_cli.model_switch import _declared_model_ids
     from ocade_cli.providers import ocade_overlays
@@ -1103,8 +1101,7 @@ def _lap_custom_provider_rows(b: _PickerBuild, custom_providers: list) -> None:
 
 def _build_curated_lists(current_provider: str, current_base_url: str, current_model: str,
                         non_blocking: bool = False) -> dict[str, list[str]]:
-    """Curated model lists keyed by ocade provider id, plus the dynamic ones (nous manifest,
-    Ollama Cloud, LM Studio live probe). ``non_blocking`` (GUI read path) takes cached Ollama Cloud
+    """Curated model lists keyed by ocade provider id, plus the dynamic ones (Ollama Cloud, LM Studio live probe). ``non_blocking`` (GUI read path) takes cached Ollama Cloud
     ids and warms them in the background rather than waiting on an 8s probe (#114215)."""
     from ocade_cli.models import OPENROUTER_MODELS, _PROVIDER_MODELS
     curated: dict[str, list[str]] = dict(_PROVIDER_MODELS)
@@ -1155,7 +1152,6 @@ def list_authenticated_providers(
     Returns dicts with ``slug`` (the --provider value), ``name``, ``is_current``,
     ``is_user_defined``, ``models`` (up to max_models), ``total_models``, ``source``
     ("built-in", "ocade", "canonical", "user-config", "model-config").
-    ``force_fresh_nous_tier`` bypasses the short Nous tier cache (account-sensitive flows only);
     ``refresh`` busts the model-id disk cache up front (explicit user action only);
     ``probe_custom_providers`` enables live ``/models`` discovery for saved custom endpoints (CLI
     true, GUI false); ``probe_current_custom_provider`` probes only the selected custom endpoint.
@@ -1345,21 +1341,7 @@ def list_picker_providers(
     from ocade_cli.models_validate import drop_unofferable_model_ids
 
     drop_unofferable_model_ids(filtered)
-    _attach_window_model_notes(filtered)
     return filtered
-
-
-def _attach_window_model_notes(providers: list[dict]) -> None:
-    """Nous on a usage-window plan, for the messaging pickers (same words as the CLI/TUI/desktop pickers):
-    ``model_labels`` {id: "3×" | "0.4×" | "<0.1×" | "Free"} (the gateway's multiplier as sent; plan shape, any-age
-    snapshot; rows without one carry no chip), and
-    from a fresh snapshot only (a stale percent would mislabel it) ``plan_line`` (the limit line: "Weekly
-    limit reached · resets in 21h · paid models now use your credits (pay as you go)").
-    Every field is omitted when empty and for any account not on a window plan. Never raises."""
-    try:
-        return
-    except Exception:
-        logger.debug("window model notes failed", exc_info=True)
 
 
 def _saved_entry_on_other_origin(name: str, base_url: str) -> bool:

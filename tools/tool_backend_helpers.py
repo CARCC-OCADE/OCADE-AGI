@@ -221,12 +221,12 @@ def _raw_section(section: str) -> dict[str, Any] | None:
 
 
 def read_selection(section: str) -> str | None:
-    """THE single runtime read of the persisted `ocade tools` selection: ``"nous"`` (managed
+    """THE single runtime read of the persisted `ocade tools` selection: ``"gateway"`` (managed
     gateway row), a vendor name (direct, own credentials), or ``None`` (never configured ->
     legacy autodetect allowed). Reads the RAW config.yaml so key presence means "actually
     written", not "schema default"; a raw ``local`` is therefore a real user selection.
     Legacy shim: ``use_gateway: true`` was only ever written by the managed row, so it maps
-    to ``"nous"`` regardless of the name key. Never raises."""
+    to ``"gateway"`` regardless of the name key. Never raises."""
     raw = _raw_section(section)
     if raw is None:
         return None
@@ -243,7 +243,7 @@ def read_selection(section: str) -> str | None:
 
 def read_web_capability_selection(capability: Optional[str] = None) -> str | None:
     """Stored selection that decides ONE web capability (``"search"`` / ``"extract"``):
-    ``web.<capability>_backend`` when set (``"nous"`` = managed gateway, a vendor name =
+    ``web.<capability>_backend`` when set (``"gateway"`` = managed gateway, a vendor name =
     that vendor direct), else the shared :func:`read_selection`. Lets search and extract
     each choose between the user's own key and the tool gateway."""
     if capability:

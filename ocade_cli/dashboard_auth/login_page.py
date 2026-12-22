@@ -2,8 +2,7 @@
 
 Providers come from the registry; an OAuth provider renders an anchor to
 ``/auth/login?provider=<name>``, a ``supports_password`` provider renders a
-credential form wired by :data:`_PASSWORD_FORM_SCRIPT`. Styling mirrors the
-``@nous-research/ui`` design system; Oswald and Mona Sans load from Google
+credential form wired by :data:`_PASSWORD_FORM_SCRIPT`. Oswald and Mona Sans load from Google
 Fonts and fall back to the system sans when it is unreachable.
 
 The ``class="provider-btn"`` anchor is test-stable: the suite extracts its
@@ -103,16 +102,6 @@ _LOGIN_HTML_TEMPLATE = """\
     text-transform: uppercase;
     color: var(--midground);
   }}
-  .brand .dot {{
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    background: var(--midground);
-    margin: 0 0.55em 0.18em;
-    vertical-align: middle;
-    border-radius: 1px;
-  }}
-
   .card {{
     position: relative;
     padding: 2.25rem 2rem 2rem;
@@ -260,7 +249,7 @@ _LOGIN_HTML_TEMPLATE = """\
 </head>
 <body>
 <main>
-  <div class="brand">Nous<span class="dot"></span>Research</div>
+  <div class="brand">OCADE</div>
   <div class="card">
     <h1>Sign in</h1>
     <p class="subtitle">Choose a sign-in method to continue to the OCADE dashboard.</p>

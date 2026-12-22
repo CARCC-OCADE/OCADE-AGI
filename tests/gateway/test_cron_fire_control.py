@@ -1,6 +1,6 @@
 """The hosted cron fire path (dashboard -> gateway) never depends on the API server channel.
 
-The dashboard hands a Chronos fire to the gateway's ``cron-fire`` control-socket verb; these tests run
+The dashboard hands an external scheduler's fire to the gateway's ``cron-fire`` control-socket verb; these tests run
 the real dashboard forwarder against a real control socket serving the real verb, with no API server
 listening anywhere.
 """

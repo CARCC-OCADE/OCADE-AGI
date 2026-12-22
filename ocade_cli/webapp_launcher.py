@@ -204,21 +204,6 @@ def _plain_http_note(url: str) -> str | None:
         return PLAIN_HTTP_NOTE
 
 
-def _browser_address(target: Path, settings, served_url: str) -> str:
-    """Where a browser opens the Webapp the gateway serves at *served_url* (its loopback dial origin), as
-    ``webapp-launch`` works it out: ``webapp.public_url`` when set, else behind sign-in the LAN address
-    Web Access registered Nous sign-in for, else *served_url* (a private Webapp's launch link). Read from
-    *target*'s config now, not from when the gateway started."""
-    from ocade_cli.web_server_boundary import public_hosts_engage_gate, public_url_hosts, should_require_auth
-    from ocade_cli.webapp_access import registered_lan_origin
-    # The sign-in gate gateway.run_api.start_gateway_api engages on the Webapp's listener; without it
-    # webapp-launch hands out the loopback launch link and never reads the registration, which outlives
-    # a move back to a loopback bind.
-    gated = should_require_auth(settings.host) or public_hosts_engage_gate(public_url_hosts(settings.public_url))
-    lan = registered_lan_origin(target, urlsplit(served_url).port) if gated else None
-    return settings.public_url or lan or served_url
-
-
 def _status(target: Path) -> int:
     try:
         response = _control(target, "webapp-status")
@@ -243,7 +228,7 @@ def _status(target: Path) -> int:
             print(f"Serving at {live} (this machine's own clients use {status['url']})")
         else:
             print(f"Serving at {status['url']}")
-        if note := _plain_http_note(settings.public_url or live or _browser_address(target, settings, status["url"])):
+        if note := _plain_http_note(settings.public_url or live or status["url"]):
             print(note)
         configured = bind_origin(settings.host, urlsplit(status["url"]).port) if settings.enabled else None
         if settings.enabled and configured != live:
@@ -400,8 +385,6 @@ def cmd_webapp(args) -> int:
     link = response["result"]
     if note := _plain_http_note(link["url"]):
         print(note)
-    if link.get("note"):  # a specific-address Webapp whose Nous sign-in is registered for another address
-        print(link["note"])
     if link.get("sign_in"):
         # The Webapp is behind the dashboard's sign-in: the page asks for it, so its address is no secret.
         if not args.no_open and _open(link["url"]):

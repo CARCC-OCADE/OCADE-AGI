@@ -1,7 +1,6 @@
 """The plane credential (design §4.4 step 2, D26, D31, D32).
 
-Cloud: the Nous access token from the profile's ``auth.json`` (``resolve_nous_access_token``).
-On-prem: an IdP workload token from the OAuth2 client-credentials grant, configured by
+An IdP workload token from the OAuth2 client-credentials grant, configured by
 ``GATEWAY_RELAY_IDP_*`` values in ``.env``. Never from config.yaml (the config is what this token
 fetches) and never from a secret source: :data:`PLANE_CREDENTIAL_ENV_NAMES` lists every env name
 that decides which token is sent where, and boot refuses a secret source that supplies one.
@@ -24,10 +23,8 @@ _IDP_KEYS = ("token_url", "client_id", "client_secret", "scope")
 PLANE_CREDENTIAL_ENV_NAMES = frozenset({
     # which backend, which plane, which agent record
     "OCADE_CONFIG_BACKEND", "OCADE_CONFIG_REMOTE_URL", "OCADE_CONFIG_INSTANCE_ID",
-    # on-prem workload identity
+    # workload identity
     *(IDP_ENV_PREFIX + k.upper() for k in _IDP_KEYS),
-    # Cloud: where auth.json lives and where its refresh token is sent
-    "OCADE_SHARED_AUTH_DIR", "OCADE_PORTAL_BASE_URL", "NOUS_PORTAL_BASE_URL",
 })
 
 _HTTP_TIMEOUT_S = 15.0
@@ -50,36 +47,18 @@ def _idp_env() -> dict[str, str]:
     return {k: os.environ.get(IDP_ENV_PREFIX + k.upper(), "").strip() for k in _IDP_KEYS}
 
 
-def credential_kind() -> str:
-    return "idp" if _idp_env()["token_url"] else "nous"
-
-
 def plane_token(home: Path) -> str:
     """A fresh bearer for ``home``'s requests (re-resolved per request, contract §10.2)."""
     return _idp_token()
 
 
-def _bind_owner_secret_scope(home: Path):
-    """Under multiplexing, bind ``home``'s own secret scope for the token resolution; None otherwise.
-
-    The resolver reads the Portal override (``OCADE_PORTAL_BASE_URL``) through the profile secret
-    scope. The poller thread, and any caller resolving another profile's token, has no scope (or
-    the wrong profile's), so the read fails closed, the override counts as absent and the refresh
-    token is sent to the default Portal. Bound always, not only when nothing is bound: a turn for
-    profile A resolving B's token must route on B's override. Only the secret scope is bound, and
-    secret sources are not hydrated here: both read the profile's config, which this token is used
-    to fetch.
-    """
-    from agent.secret_scope import is_multiplex_active, set_secret_scope
-    if not is_multiplex_active():
-        return None  # single-profile: get_secret reads the process env, which is this profile's
-    from tui_gateway.launch_profile_policy import owner_secret_scope
-    return set_secret_scope(owner_secret_scope(home), profile_home=str(home))
-
-
 def _idp_token() -> str:
     env = _idp_env()
     token_url, client_id, client_secret, scope = (env[k] for k in _IDP_KEYS)
+    if not token_url:
+        raise PlaneCredentialError(
+            f"Remote Config has no identity provider: set {IDP_ENV_PREFIX}TOKEN_URL, {IDP_ENV_PREFIX}CLIENT_ID "
+            f"and {IDP_ENV_PREFIX}CLIENT_SECRET in .env.", retryable=False)
     if not client_id or not client_secret:
         raise PlaneCredentialError(
             f"{IDP_ENV_PREFIX}TOKEN_URL is set but {IDP_ENV_PREFIX}CLIENT_ID / {IDP_ENV_PREFIX}CLIENT_SECRET "

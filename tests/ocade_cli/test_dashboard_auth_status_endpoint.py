@@ -8,7 +8,7 @@ test asserts both shapes (gated and loopback).
 The AuthWidget itself is .tsx — no Python test here. The widget's
 behaviour (renders nothing on 401, shows truncated user_id, etc.) is
 documented in AuthWidget.tsx; covered manually via the Phase 4.2
-smoke test against staging Portal.
+smoke test.
 """
 
 from __future__ import annotations
@@ -97,9 +97,9 @@ def test_status_withholds_host_detail_in_gated_mode(gated_client):
 
 
 
-# ``webapp_url`` drives the SPA's "your dashboard is moving" modal: only a hosted (Ocade Cloud)
+# ``webapp_url`` drives the SPA's "your dashboard is moving" modal: only a hosted
 # agent's signed-in standalone dashboard gets it, never a local one and never the Webapp itself.
-_WEBAPP_URL = "https://otter--app.agents.nousresearch.com"
+_WEBAPP_URL = "https://otter--app.agents.example.com"
 
 
 def _login(client) -> None:
@@ -128,7 +128,7 @@ def test_status_names_the_webapp_to_a_signed_in_hosted_dashboard(gated_client, m
     assert (body["webapp_state"], body["webapp_url"]) == ("ready", _WEBAPP_URL)
 
 
-@pytest.mark.parametrize("state", ["starting", "down", "not_available"])
+@pytest.mark.parametrize("state", ["starting", "down"])
 def test_status_reports_a_webapp_that_is_not_up_without_an_address(gated_client, monkeypatch, state):
     from ocade_cli.web_routers import status
     monkeypatch.setattr(status, "_hosted_webapp_move", lambda: {"state": state, "url": None})
@@ -160,31 +160,23 @@ def _move(state, url=None):
     return {"state": state, "url": url}
 
 
-# ``layout`` is the hosted ``/opt/data`` home; ``stamp`` is the Portal's ``OCADE_HOSTING``.
-@pytest.mark.parametrize("layout,stamp,access,expected", [
-    (True, None, _access(), _move("ready", _WEBAPP_URL)),
-    (False, "nous_cloud", _access(), _move("ready", _WEBAPP_URL)),  # stamped, another layout
-    (False, None, _access(), None),  # not Ocade Cloud
-    (False, "self_hosted", _access(), None),
-    (True, None, _access("starting"), _move("starting")),  # gateway coming up
-    (True, None, _access(served_port=9999), _move("starting")),  # not restarted onto the config yet
-    (True, None, _access("stopped"), _move("down")),  # no gateway answers
-    (True, None, _access("unavailable"), _move("down")),
-    (True, None, _access("off"), _move("down")),  # a gateway older than the Webapp
-    # Not turned on: only the Portal's stamp says this is Cloud, since the Docker image shares
-    # the /opt/data layout.
-    (True, "nous_cloud", _access(enabled=False), _move("not_available")),
-    (True, "nous_cloud", _access(public_url=""), _move("not_available")),
-    (True, None, _access(enabled=False), None),
-    (True, None, _access(public_url=""), None),
+# ``layout`` is the hosted ``/opt/data`` home.
+@pytest.mark.parametrize("layout,access,expected", [
+    (True, _access(), _move("ready", _WEBAPP_URL)),
+    (False, _access(), None),  # not hosted
+    (True, _access("starting"), _move("starting")),  # gateway coming up
+    (True, _access(served_port=9999), _move("starting")),  # not restarted onto the config yet
+    (True, _access("stopped"), _move("down")),  # no gateway answers
+    (True, _access("unavailable"), _move("down")),
+    (True, _access("off"), _move("down")),  # a gateway older than the Webapp
+    # Not turned on: nothing says this is hosted, since the Docker image shares the /opt/data layout.
+    (True, _access(enabled=False), None),
+    (True, _access(public_url=""), None),
 ])
-def test_hosted_webapp_move(monkeypatch, layout, stamp, access, expected):
+def test_hosted_webapp_move(monkeypatch, layout, access, expected):
     from ocade_cli import web_server_files, webapp_access
     from ocade_cli.web_routers import status
     monkeypatch.setattr(web_server_files, "_default_ocade_root_is_opt_data", lambda: layout)
-    monkeypatch.delenv("OCADE_HOSTING", raising=False)
-    if stamp:
-        monkeypatch.setenv("OCADE_HOSTING", stamp)
     monkeypatch.setattr(webapp_access, "access_status", lambda: access)
     assert status._hosted_webapp_move() == expected
 
@@ -193,6 +185,5 @@ def test_local_dashboard_never_asks_the_gateway_about_the_webapp(monkeypatch):
     from ocade_cli import web_server_files, webapp_access
     from ocade_cli.web_routers import status
     monkeypatch.setattr(web_server_files, "_default_ocade_root_is_opt_data", lambda: False)
-    monkeypatch.delenv("OCADE_HOSTING", raising=False)
     monkeypatch.setattr(webapp_access, "access_status", lambda: pytest.fail("queried the gateway"))
     assert status._hosted_webapp_move() is None

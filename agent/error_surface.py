@@ -47,9 +47,6 @@ _REASON_TO_LAYER = {
 # Failures between us and the base_url (not a provider verdict); on a
 # custom/local endpoint they point at the user's endpoint config.
 _TRANSPORT_REASONS = {"timeout", "ssl_cert_verification"}
-# Free-tier kinds where a later send can succeed on its own (a wait, an outage clearing); the
-# rest need a sign-in or another provider.
-_FREE_TIER_RETRYABLE_KINDS = {"rate_limited", "at_capacity", "outage"}
 
 # Deterministic for the request — a bare "Retry" repeats the failure. Fallback
 # only: current backends stamp the classifier's verdict in ``failure_retryable``.
@@ -198,14 +195,6 @@ def build_error_surface_from_result(result: Any, provider: str = "", model: str 
         if error_text and _disk_full(error_text):
             return _surface(LAYER_DISK, "disk_full", False, provider, model)
         if result.get("billing_block") or reason in ("billing", "billing_unverified"):
-            if window_message := str(""):
-                # A window plan's limit, not an empty account: the card shows the stop-line sentence.
-                # Retry is the natural next click once Keep going / a top-up is on, and at the reset.
-                surface = _surface(LAYER_BILLING, "usage_window", True, provider, model)
-                surface["message"] = window_message
-                if isinstance(resets_at := result.get("failure_resets_at"), (int, float)) and not isinstance(resets_at, bool):
-                    surface["resets_at"] = float(resets_at)
-                return surface
             return _surface(LAYER_BILLING, reason or "billing", False, provider, model)
         # The primary's login lapsed at route time and the fallback was refused too: signing the primary
         # back in is the fix, so the card names it. A fallback rate limit or overflow keeps its own card.

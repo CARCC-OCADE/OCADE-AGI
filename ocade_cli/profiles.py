@@ -72,7 +72,7 @@ _CLONE_ALL_STRIP: list[str] = [
 # hold these at root, so the gate avoids silently dropping user data from a named-profile source. Export
 # uses a root allow-list instead (``_DEFAULT_EXPORT_INCLUDE_ROOT``): an archive is a portable snapshot, a
 # clone must run. ``LOCAL_RUNTIME_ROOT_DIRS`` is shared with ``ocade_cli.backup._EXCLUDED_ROOT_DIRS`` so
-# the lists cannot drift; ``HOST_MANAGED_ROOT_DIRS`` (Ocade Cloud's root-owned portal-recovery/, a
+# the lists cannot drift; ``HOST_MANAGED_ROOT_DIRS`` (a hosting platform's root-owned portal-recovery/, a
 # volume's lost+found/) is the host's, unreadable to the agent, and left out of backups by the same rule.
 _CLONE_ALL_DEFAULT_EXCLUDE_ROOT: frozenset[str] =  frozenset({
     "ocade",

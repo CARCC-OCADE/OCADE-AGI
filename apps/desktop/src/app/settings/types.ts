@@ -7,7 +7,6 @@ import type { EnvVarInfo } from '@/types/ocade'
 export type SettingsView =
   | 'about'
   | 'backup'
-  | 'billing'
   | 'connections'
   | 'gateway'
   | 'keybinds'

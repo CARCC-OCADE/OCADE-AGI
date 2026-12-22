@@ -8,12 +8,6 @@ from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
-#: Production ingest endpoint. Overridable through config only — deliberately NOT by an
-#: environment variable: AGENTS.md reserves OCADE_* for secrets, and an inherited variable
-#: could silently redirect consented metrics to any host with nothing visible in config.
-#: Tests and the staging E2E write this key into a throwaway profile instead.
-DEFAULT_ENDPOINT = "https://telemetry.nousresearch.com/v1/telemetry"
-
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "[::1]"})
 
 # Module-level latch: the enabled/send mismatch is a static misconfiguration,
@@ -45,7 +39,9 @@ def _endpoint_is_safe(endpoint: str) -> bool:
 
 
 def resolve_send_config(config: dict | None) -> SendConfig:
-    """Resolve transmission settings from config (endpoint: config > production default).
+    """Resolve transmission settings from config. The endpoint comes from config only
+    (``telemetry.shared_metrics.endpoint``), deliberately NOT an environment variable: AGENTS.md reserves
+    OCADE_* for secrets, and an inherited variable could silently redirect consented metrics.
 
     ``send`` is False whenever transmission cannot legitimately happen, so callers never
     have to re-check the combination.
@@ -71,12 +67,12 @@ def resolve_send_config(config: dict | None) -> SendConfig:
                 "collected, so nothing can be sent. Enable collection or "
                 "turn sending off."
             )
-        return SendConfig(enabled=False, send=False, endpoint=DEFAULT_ENDPOINT)
+        return SendConfig(enabled=False, send=False, endpoint="")
 
     endpoint = shared.get("endpoint")
-    if not isinstance(endpoint, str) or not endpoint.strip():
-        endpoint = DEFAULT_ENDPOINT
-    endpoint = endpoint.strip()
+    endpoint = endpoint.strip() if isinstance(endpoint, str) else ""
+    if not endpoint:  # no destination configured: collection may stay on, nothing is sent
+        return SendConfig(enabled=enabled, send=False, endpoint="")
 
     if send_requested and not _endpoint_is_safe(endpoint):
         logger.error(

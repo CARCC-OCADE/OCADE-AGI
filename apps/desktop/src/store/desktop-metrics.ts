@@ -54,7 +54,6 @@ import type { SharedMetricsRequester } from './shared-metrics'
 /** Settings views (SETTINGS_VIEWS in app/settings/index.tsx) → area. */
 const SETTINGS_AREAS: Record<string, DesktopFeatureArea> = {
   about: 'settings_about',
-  billing: 'settings_billing',
   'config:advanced': 'settings_config_advanced',
   'config:appearance': 'settings_config_appearance',
   'config:browser': 'settings_config_browser',
@@ -100,7 +99,6 @@ export type DesktopFeatureArea =
   | 'session_search'
   | 'session_switcher'
   | 'settings_about'
-  | 'settings_billing'
   | 'settings_config_advanced'
   | 'settings_config_appearance'
   | 'settings_config_browser'
@@ -192,8 +190,6 @@ export type DesktopNoticeId =
   | 'build_discontinued'
   | 'client_behind'
   | 'composer_queue_stuck'
-  | 'credits'
-  | 'free_tier_notice'
   | 'gateway_error'
   | 'gui_skew'
   | 'install_method'
@@ -229,7 +225,6 @@ const NOTICE_IDS: Record<string, DesktopNoticeId> = {
 const NOTICE_PREFIXES: readonly (readonly [string, DesktopNoticeId])[] = [
   ['billing-block:', 'billing_block'],
   ['composer-background-queue-stuck-', 'background_queue_stuck'],
-  ['credits.', 'credits'],
   ['gateway-error:', 'gateway_error'],
   ['mcp-health-', 'mcp_health'],
   ['model-warning-confirm-', 'model_warning'],
@@ -267,13 +262,12 @@ export function longFrameBucket(durationMs: number): LongFrameBucket | null {
 }
 
 export type DesktopFrictionDetail =
-  BackendDisconnectDetail | DesktopNoticeId | ErrorToastCategory | 'free_plan_limit' | RendererCrashDetail | SlowFrameBucket
+  BackendDisconnectDetail | DesktopNoticeId | ErrorToastCategory | RendererCrashDetail | SlowFrameBucket
 
 export type DesktopOnboardingStep =
   | 'choose_later'
   | 'consent'
   | 'first_message'
-  | 'free_tier_ready'
   | 'guide'
   | 'guide_skip'
   | 'model_pick'
@@ -281,7 +275,6 @@ export type DesktopOnboardingStep =
   | 'provider_local'
   | 'provider_oauth'
   | 'provider_setup'
-  | 'sign_in'
 
 export type DesktopOnboardingEvent = 'abandoned' | 'completed' | 'reached'
 
@@ -293,8 +286,7 @@ export const DESKTOP_BUTTON_ACTIONS = {
   messageCopy: 'message.copy',
   messageRetry: 'message.retry',
   sidebarEnableSettings: 'sidebar.simplified.enable_settings',
-  sidebarDisable: 'sidebar.simplified.disable',
-  viewPlans: 'view_plans'
+  sidebarDisable: 'sidebar.simplified.disable'
 } as const
 
 export type DesktopActionVia = 'click' | 'menu' | 'palette' | 'shortcut' | 'state'
@@ -321,7 +313,6 @@ export type DesktopDislikeSignal =
 
 export type DesktopFlowId =
   | 'command_palette'
-  | 'free_tier_sign_in'
   | 'keybind_capture'
   | 'model_picker'
   | 'project_create'

@@ -18,7 +18,7 @@ from fastapi import APIRouter, HTTPException, Request
 from ocade_cli.auth_constants import _codex_err
 from ocade_cli.web_deps import LateState, late
 from ocade_cli.web_server_oauth import (  # session registry re-exported: tests and callers use these names
-    _drop_oauth_session, _external_process_cli_command, _gc_oauth_sessions, _new_oauth_session, _oauth_profile_name,
+    _external_process_cli_command, _gc_oauth_sessions, _new_oauth_session, _oauth_profile_name,
     _oauth_sessions, _oauth_sessions_lock, _scoped_card, _start_poller, _track_oauth_setup, _truncate_token,
     is_ocade_minted_anthropic_oauth, login_inherited_from_root, own_credential_pool,
 )
@@ -279,7 +279,7 @@ def _codex_full_login_worker(session_id: str) -> None:
         # flip "cancelled" between the check and the save and tokens would be
         # persisted after the user believed the login was aborted. The profile scope
         # (which holds _SKILLS_PROFILE_LOCK) is entered first, as in every other saver:
-        # the reverse order deadlocks against a Nous/xAI/MiniMax save finishing at once.
+        # the reverse order deadlocks against an xAI/MiniMax save finishing at once.
         with _profile_scope(session_profile), _oauth_sessions_lock:
             if _codex_cancelled(sess, session_id, " before token save"):
                 return
@@ -319,8 +319,7 @@ def _epoch_ms_to_iso(value: Any) -> Optional[str]:
 
 # Hand-written status cards per provider id: (hauth getter name, raw -> card).
 # Providers absent here fall through to the slug-driven ``get_auth_status``.
-# nous: refresh-free local snapshot so listing providers never performs an OAuth
-# refresh. xai: source_label is a human-readable origin (auth-store path /
+# xai: source_label is a human-readable origin (auth-store path /
 # credential source), not the internal auth_mode string ("oauth_pkce").
 _PROVIDER_STATUS: dict[str, tuple[str, Callable[[dict], dict]]] = {
     "openai-codex": ("get_codex_auth_status", lambda r: _status_card(
@@ -869,14 +868,7 @@ async def poll_oauth_session(provider_id: str, session_id: str, profile: Optiona
     return {
         "session_id": session_id, "status": sess["status"],
         "error_message": sess.get("error_message"), "expires_at": sess.get("expires_at"),
-        # Nous: why a sign-in ended, who signed in, and the default model the completion settled on
-        # (None when the config was on the user's own model).
-        "reason": sess.get("reason"), "account_email": sess.get("account_email"), "model": sess.get("model"),
-        # What the replaced free tier's handoff did: one user-facing line each (moved, reconnect),
-        # and the same result as fields (``guest_handoff.wire_status``; None without a handoff).
-        "handoff": sess.get("handoff"), "handoff_status": sess.get("handoff_status"),
-        # Failed Nous sign-ins: can a later attempt succeed, and after how long.
-        "retryable": sess.get("retryable"), "retry_after": sess.get("retry_after"),
+        "account_email": sess.get("account_email"),
     }
 
 
@@ -902,7 +894,7 @@ async def cancel_oauth_session(session_id: str, request: Request, profile: Optio
         oauth_pkce.close(sess)
     if sess is None:
         return {"ok": False, "message": "session not found"}
-    # Recorded now, not when the poller next wakes: a Nous/xAI poll can block for the code's lifetime.
+    # Recorded now, not when the poller next wakes: an xAI poll can block for the code's lifetime.
     from ocade_cli.observability.shared_metrics_setup import settle_oauth_setup
     await asyncio.to_thread(settle_oauth_setup, sess)
     return {"ok": True, "session_id": session_id}

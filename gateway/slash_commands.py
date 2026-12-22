@@ -1394,8 +1394,8 @@ class GatewaySlashCommandsMixin(
 
     async def _handle_debug_command(self, event: MessageEvent) -> str:
         """Handle /debug — bare: privacy notice only; ``upload``: upload ONLY the allowlisted public
-        summary (no log or message text); full logs go to private storage via
-        ``ocade debug share --nous`` from the CLI."""
+        summary (no log or message text); full logs are printed only by
+        ``ocade debug share --local`` from the CLI."""
         from ocade_cli.debug import (_GATEWAY_PRIVACY_NOTICE, _best_effort_sweep_expired_pastes,
                                       _is_dpaste_url, _schedule_auto_delete, upload_to_pastebin)
         from ocade_cli.debug_redaction import redact_debug_support_text

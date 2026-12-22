@@ -3,17 +3,12 @@ import { normalizeRemoteBaseUrl, normalizeRemoteHeaders, normalizeRemoteProfileN
 // Build + validate a `{ url, authMode, token }` remote block. OAuth gateways
 // authenticate via the login-window session cookie (verified at connect time in
 // resolveRemoteBackend), so only token-auth remotes require a saved token.
-// `org` (optional) is the Ocade Cloud org slug/id the instance was discovered
-// under — persisted so Settings can reopen into the same org; omitted from the
-// block when empty so plain remote connections stay unchanged.
 export function buildRemoteBlock(
   decrypt: (secret: unknown) => string,
   remoteUrl: string,
   authMode: string,
   token: any,
-  org?: string,
   headers?: object,
-  name?: string,
   remoteProfile?: string
 ) {
   if (authMode !== 'oauth' && !decrypt(token)) {
@@ -25,8 +20,6 @@ export function buildRemoteBlock(
     authMode: string
     token: object
     headers?: object
-    org?: string
-    name?: string
     remoteProfile?: string
   } = {
     url: normalizeRemoteBaseUrl(remoteUrl),
@@ -38,18 +31,6 @@ export function buildRemoteBlock(
 
   if (Object.keys(remoteHeaders).length > 0) {
     block.headers = remoteHeaders
-  }
-
-  const nameValue = typeof name === 'string' ? name.trim() : ''
-
-  if (nameValue) {
-    block.name = nameValue
-  }
-
-  const orgValue = typeof org === 'string' ? org.trim() : ''
-
-  if (orgValue) {
-    block.org = orgValue
   }
 
   const remoteProfileName = normalizeRemoteProfileName(remoteProfile)

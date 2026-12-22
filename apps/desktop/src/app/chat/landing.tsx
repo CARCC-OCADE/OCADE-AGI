@@ -7,7 +7,6 @@ import { useStoreSelector } from '@/lib/use-session-slice'
 import { $introView } from '@/store/onboarding-intro'
 import { $setupGuideOnboarding } from '@/store/shell-policy'
 import { usePortalShell } from '@/store/shell-variant'
-import { $signUpRequired } from '@/store/visitor-access'
 import { isMainWindow } from '@/store/windows'
 
 import type { ComposerTarget } from './composer/focus'
@@ -39,8 +38,7 @@ export function useChatLanding(
 interface ComposerLanding {
   /** What the landing lays above the composer: a newcomer's greeting. */
   around?: { above: ReactNode }
-  /** The composer waits for a connection, except a visitor's who must sign up: what they send is
-   *  held, never sent. */
+  /** The composer waits for a connection. */
   disabled: boolean
 }
 
@@ -51,7 +49,6 @@ export function useComposerLanding(
   target: ComposerTarget,
   gatewayOpen: boolean
 ): ComposerLanding {
-  const signUpRequired = useStore($signUpRequired)
   const landing = centered && primary
 
   const around = useMemo(
@@ -59,5 +56,5 @@ export function useComposerLanding(
     [landing, target]
   )
 
-  return { around, disabled: !gatewayOpen && !signUpRequired }
+  return { around, disabled: !gatewayOpen }
 }

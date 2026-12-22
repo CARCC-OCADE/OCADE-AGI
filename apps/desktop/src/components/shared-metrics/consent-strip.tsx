@@ -1,5 +1,6 @@
 import { useStore } from '@nanostores/react'
-import { useMemo, useState } from 'react'
+import { atom } from 'nanostores'
+import { useEffect, useId, useMemo, useState } from 'react'
 
 import { $apiRequestScope } from '@/api/client'
 import { StatusRow } from '@/components/chat/status-row'
@@ -21,18 +22,45 @@ import { usePortalShell } from '@/store/shell-variant'
 
 const CHOICES: readonly SharedMetricsChoice[] = ['share', 'off']
 
-/** Whether a composer stack paints the strip, given that it may (it owns the offer lane and nothing
- *  outranks the question). Classic only: the redesign asks in the chat sidebar (`UsageStatsCard`). */
-export function useSharedMetricsStripShown(mayOffer: boolean): boolean {
+/** Which mounted composer paints the strip. Several can be on screen at once (split zones, a popout
+ *  mid-dock): the first to mount claims it, so one pending question never paints N times. */
+const $stripOwner = atom<null | string>(null)
+
+function useStripOwner(): boolean {
+  const id = useId()
+  const owner = useStore($stripOwner)
+
+  // Also runs when the owner unmounts and releases the claim: a composer still mounted takes it over.
+  useEffect(() => {
+    if (owner === null) {
+      $stripOwner.set(id)
+    }
+  }, [id, owner])
+
+  useEffect(
+    () => () => {
+      if ($stripOwner.get() === id) {
+        $stripOwner.set(null)
+      }
+    },
+    [id]
+  )
+
+  return owner === id
+}
+
+/** Whether this composer stack paints the strip. Classic only: the redesign asks in the chat sidebar
+ *  (`UsageStatsCard`). */
+export function useSharedMetricsStripShown(): boolean {
+  const owns = useStripOwner()
   const pending = sharedMetricsOfferPending(useStore($sharedMetricsConsent))
   const portal = usePortalShell()
 
-  return mayOffer && !portal && pending
+  return owns && !portal && pending
 }
 
 /**
- * The first-run shared-metrics offer, in the composer status stack beside the
- * free-tier strip: it never blocks the composer or takes focus, and it stays
+ * The first-run shared-metrics offer, in the composer status stack: it never blocks the composer or takes focus, and it stays
  * until one of the two equal answers is saved (the backend's `decided` is
  * the only latch). "Details" opens the full explainer the host paints.
  */

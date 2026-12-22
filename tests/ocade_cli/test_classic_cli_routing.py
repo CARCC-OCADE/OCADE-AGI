@@ -33,7 +33,7 @@ def routed(monkeypatch):
         monkeypatch.setattr(m, name, lambda *a, **k: None)
     monkeypatch.setattr(m, "_resolve_use_tui", lambda args: False)
     monkeypatch.setattr(m, "_has_any_provider_configured", lambda: True)
-    import ocade_cli.free_tier_bootstrap as boot
+    import ocade_cli.setup_record as boot
     monkeypatch.setattr(boot, "run_bootstrap", lambda **k: None)
     import ocade_cli.observability.shared_metrics_consent as consent
     monkeypatch.setattr(consent, "offer_consent_before_chat", lambda args: None)

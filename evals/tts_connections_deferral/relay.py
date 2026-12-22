@@ -4,8 +4,8 @@
     relay.py <unix socket path> <log.jsonl>
 
 Listens on a unix socket that the battery binds into each bubblewrap sandbox. Forwards
-``/v1/...`` requests to the Nous inference host over TLS and adds the agent key itself (read
-fresh from ``$OCADE_HOME/auth.json`` per request), so the key never enters a cell. Anything
+``/v1/...`` requests over TLS to ``TCD_INFERENCE_URL`` (default OpenRouter) and adds
+``TCD_INFERENCE_KEY`` (default ``OPENROUTER_API_KEY``) itself, so the key never enters a cell. Anything
 else is refused. One JSON line per request goes to the log: that file is the record of every
 outbound call a battery made.
 """
@@ -17,19 +17,13 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler
-from pathlib import Path
 from urllib.parse import urlsplit
 
 SOCK, LOG = sys.argv[1], sys.argv[2]
-AUTH = Path(os.environ.get("OCADE_HOME") or Path.home() / ".ocade") / "auth.json"
+UPSTREAM = urlsplit(os.environ.get("TCD_INFERENCE_URL") or "https://openrouter.ai/api/v1")
+KEY = os.environ.get("TCD_INFERENCE_KEY") or os.environ["OPENROUTER_API_KEY"]
 _HOP = {"host", "authorization", "connection", "proxy-connection", "keep-alive", "content-length", "transfer-encoding"}
 _lock = threading.Lock()
-
-
-def _upstream():
-    nous = json.loads(AUTH.read_text(encoding="utf-8"))["providers"]["nous"]
-    url = urlsplit(nous["inference_base_url"])
-    return url.hostname, nous["agent_key"]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -41,7 +35,7 @@ class Handler(BaseHTTPRequestHandler):
     def _relay(self):
         t0, status, sent, tail = time.time(), 0, 0, b""
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        host, key = _upstream()
+        host = UPSTREAM.hostname
         try:
             if not self.path.startswith("/v1/"):
                 status = 403
@@ -49,8 +43,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             conn = http.client.HTTPSConnection(host, timeout=600)
             headers = {k: v for k, v in self.headers.items() if k.lower() not in _HOP}
-            headers.update({"Host": host, "Authorization": f"Bearer {key}", "Content-Length": str(len(body))})
-            conn.request(self.command, self.path, body=body, headers=headers)
+            headers.update({"Host": host, "Authorization": f"Bearer {KEY}", "Content-Length": str(len(body))})
+            path = UPSTREAM.path.rstrip("/") + self.path.removeprefix("/v1")
+            conn.request(self.command, path, body=body, headers=headers)
             resp = conn.getresponse()
             status = resp.status
             self.send_response_only(status)

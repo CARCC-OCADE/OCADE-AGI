@@ -56,9 +56,9 @@ def completed_occurrence(job, instant):
 
 
 def redelivered_occurrence_taken(job, occurrence, current_instant):
-    """Whether *occurrence*, the slot an external fire names (NAS sends the ``fire_at`` it was
+    """Whether *occurrence*, the slot an external fire names (the ``fire_at`` it was
     armed for), is a past slot a run already took: it completed, or it is still in flight. A
-    redelivery (the hosted caller timed out while the first delivery waited on a busy ledger, then
+    redelivery (the external caller timed out while the first delivery waited on a busy ledger, then
     retried) would otherwise claim as an off-tick fire once the first run cleared its claim, and
     run the job twice. In flight is read off the ledger, not the fire claim, because completion
     clears the claim before the ledger row turns ``completed``. Failed, unknown and cancelled

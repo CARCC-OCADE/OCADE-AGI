@@ -281,37 +281,25 @@ def test_connectors_available_requires_both_legs_and_fails_closed():
     assert connectors_available(config_loader=off, entitlement_check=lambda: True) is False
 
     def boom():
-        raise RuntimeError("portal exploded")
+        raise RuntimeError("probe exploded")
 
     assert connectors_available(config_loader=on, entitlement_check=boom) is False
     assert connectors_available(config_loader=boom, entitlement_check=lambda: True) is False
 
 
 @pytest.mark.parametrize(
-    "claims, rolled_out",
+    "env, available",
     [
-        # Paid access alone does not enable connectors: the gateway 404s this account.
-        ({"paid_access": True, "tool_access": {"enabled": True, "coverage": {}}}, False),
-        ({"paid_access": True, "managed_tools": True}, True),
-        ({"paid_access": False, "managed_tools": True}, True),
-        ({"managed_tools": False}, False),
-        ({"managed_tools": "true"}, False),  # only a literal boolean counts
+        ({}, False),
+        ({"CONNECTOR_GATEWAY_URL": "https://connectors.example"}, False),
+        ({"TOOL_GATEWAY_USER_TOKEN": "tok"}, False),
+        ({"CONNECTOR_GATEWAY_URL": "https://connectors.example", "TOOL_GATEWAY_USER_TOKEN": "tok"}, True),
+        ({"TOOL_GATEWAY_DOMAIN": "gateway.example", "TOOL_GATEWAY_USER_TOKEN": "tok"}, True),
     ],
 )
-def test_account_gate_reads_the_portal_claim_not_entitlement(monkeypatch, claims, rolled_out):
-    """The account leg mirrors the gateway's own gate: the ``managed_tools`` claim the portal
-    mints. A token without it is not enabled however entitled it is."""
-    import time
-
-    from ocade_cli import nous_account
-    from tools.connectors.gateway.config import managed_tools_rolled_out
-
-    monkeypatch.setattr(
-        "ocade_cli.auth._decode_jwt_claims", lambda token: {"exp": time.time() + 3600, **claims})
-    account = nous_account._info_from_valid_jwt("tok", {}, None, 60)
-    assert account is not None and account.logged_in
-
-    monkeypatch.setattr(nous_account, "get_nous_portal_account_info", lambda **kw: account)
-    assert managed_tools_rolled_out() is rolled_out
-    assert connectors_available(config_loader=lambda: ConnectorConfig(enabled=True),
-                                entitlement_check=managed_tools_rolled_out) is rolled_out
+def test_the_default_gate_needs_a_connector_gateway_and_its_bearer(monkeypatch, env, available):
+    for name in ("CONNECTOR_GATEWAY_URL", "TOOL_GATEWAY_DOMAIN", "TOOL_GATEWAY_USER_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    assert connectors_available(config_loader=lambda: ConnectorConfig(enabled=True)) is available

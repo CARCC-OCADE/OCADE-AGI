@@ -32,7 +32,7 @@ MARKER_DIRNAME = "provider_setup_markers"
 STALE_AFTER_S = 3600
 # Picker rows that are not a provider (menus, removal) never start a setup flow.
 _NOT_A_PROVIDER = frozenset({"aux-config", "cancel", "reasoning", "remove-custom"})
-_AUTH_ERROR_TYPES = frozenset({"AuthError", "SignInCopyError"})
+_AUTH_ERROR_TYPES = frozenset({"AuthError"})
 _OAUTH_SESSION_KEY = "_metrics_setup_flow"
 _OAUTH_FAILURE_KEY = "_metrics_setup_failure"
 # Ends that are not failures: the user stopped it, or let the sign-in code run out.

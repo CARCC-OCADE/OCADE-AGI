@@ -1,8 +1,7 @@
-"""Streamlined setup flows: the Nous Portal one-shot (`ocade portal`), first-time quick setup,
+"""Streamlined setup flows: first-time quick setup,
 Blank Slate setup and the `--quick` missing-items pass. Names from setup.py are imported lazily
 per function so test patches on ``ocade_cli.setup`` take effect."""
 
-import contextlib
 import logging
 import os
 import sys
@@ -59,8 +58,8 @@ def _own_provider(config: dict) -> None:
     setup_model_provider(config)
 
 
-# "How do you want to power Ocade?": (key, label), in menu order. ``imported`` and ``free`` are
-# offered only when they can work (``first_run_power_rows``).
+# "How do you want to power Ocade?": (key, label), in menu order. ``imported`` is
+# offered only when it can work (``first_run_power_rows``).
 _POWER_ROWS: tuple[tuple[str, str], ...] = (
     ("imported", "Keep my imported model ({label})"),
     ("own", "Use my own API key or a subscription (ChatGPT, OpenCode Go, …)"),
@@ -73,7 +72,7 @@ _POWER_FLOWS = {
 
 def first_run_power_rows(config: dict, imported_from: str = "") -> list[tuple[str, str]]:
     """The power choices a first run can offer here: a model an agent import brought (with working
-    credentials), the free tier when this person can claim it, then the two sign-up routes."""
+    credentials), then their own key or subscription."""
 
     imported = _imported_model_label(config) if imported_from else ""
     offered = {"imported": bool(imported)}
@@ -99,11 +98,8 @@ def _print_first_run_primer(config: dict) -> None:
     configured = (model.get("default") if isinstance(model, dict) else model) or ""
     print()
     try:
-        provider = resolve_provider()
-        # On the free tier the welcome host serves only ``nous/welcome`` (``pin_model_for_route``).
-        name = configured
-        free = ""
-        print_success(f"Ocade is ready. Model: {name}{free}" if name else "Ocade is ready.")
+        resolve_provider()
+        print_success(f"Ocade is ready. Model: {configured}" if configured else "Ocade is ready.")
     except AuthError:
         print_warning("No model is set up yet, so Ocade cannot chat. Pick one with: ocade model")
     print()
@@ -117,7 +113,7 @@ def _print_first_run_primer(config: dict) -> None:
     print()
 
 
-def _run_first_time_quick_setup(config: dict, ocade_home, is_existing: bool, power: str = "portal"):
+def _run_first_time_quick_setup(config: dict, ocade_home, is_existing: bool, power: str = "own"):
     """First run after one answer to "How do you want to power Ocade?" (*power*, a ``_POWER_ROWS``
     key): set up that model, give everything else its recommended default (terminal runs locally,
     no messaging, no service), then print where to go next."""

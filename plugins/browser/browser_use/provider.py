@@ -1,7 +1,7 @@
 """Browser Use cloud browser provider — the only backend with dual auth: direct
-``BROWSER_USE_API_KEY`` (https://browser-use.com) or the managed Nous tool gateway (bills to a
-Nous subscription). Direct first, managed second, unless ``tool_gateway.browser: gateway`` flips
-it. Config: ``browser.cloud_provider: "browser-use"``."""
+``BROWSER_USE_API_KEY`` (https://browser-use.com) or a self-hosted tool gateway.
+Direct first, managed second, unless ``browser.cloud_provider: gateway`` selects the gateway.
+Config: ``browser.cloud_provider: "browser-use"``."""
 
 from __future__ import annotations
 
@@ -64,22 +64,19 @@ class BrowserUseBrowserProvider(CloudBrowserProvider):
     label = "Browser Use"
     release_method = "patch"
     release_path = "/browsers/{session_id}"
-    # Hidden from the picker; stays registered for the Nous gateway path and legacy cloud_provider
+    # Hidden from the picker; stays registered for the tool gateway path and legacy cloud_provider
     # configs.
     setup_tag = None
 
     def is_available(self) -> bool:
-        return self._get_config_or_none(refresh_token=False) is not None
+        return self._get_config_or_none() is not None
 
-    def _get_config_or_none(self, *, refresh_token: bool = True) -> Optional[dict[str, Any]]:
-        # Lazy: managed_tool_gateway pulls in the Nous auth stack direct-key users never need.
-        from tools.managed_tool_gateway import read_gateway_token, resolve_managed_tool_gateway
+    def _get_config_or_none(self) -> Optional[dict[str, Any]]:
+        from tools.managed_tool_gateway import resolve_managed_tool_gateway
         from tools.tool_backend_helpers import MANAGED_PROVIDER, read_selection
 
         def _managed_config() -> Optional[dict[str, Any]]:
-            # Keep availability scans off the synchronous OAuth refresh path.
-            managed = resolve_managed_tool_gateway(
-                "browser-use", token_reader=None if refresh_token else read_gateway_token)
+            managed = resolve_managed_tool_gateway("browser-use")
             if managed is None:
                 return None
             return {
@@ -92,7 +89,7 @@ class BrowserUseBrowserProvider(CloudBrowserProvider):
         selected = read_selection("browser")
         direct = {"api_key": api_key, "base_url": _BASE_URL, "managed_mode": False}
 
-        # Strict: "nous" (or legacy use_gateway: true) → managed ONLY; any other stored selection →
+        # Strict: "gateway" (or legacy use_gateway: true) → managed ONLY; any other stored selection →
         # direct ONLY (no silent managed fallback); never-configured → direct if present, else managed.
         if selected == MANAGED_PROVIDER:
             return _managed_config()
@@ -111,7 +108,7 @@ class BrowserUseBrowserProvider(CloudBrowserProvider):
         if selected == MANAGED_PROVIDER:
             raise ValueError(selection_error(
                 "browser", MANAGED_PROVIDER,
-                "the tool gateway is not available (not entitled or unreachable)"))
+                "the tool gateway is not configured"))
         if selected is not None:
             raise ValueError(selection_error("browser", selected, "BROWSER_USE_API_KEY is not set"))
         if managed_tools_enabled():

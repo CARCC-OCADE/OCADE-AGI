@@ -242,7 +242,7 @@ declare global {
       getSecretStorageEncryption?: () => Promise<{ on: boolean }>
       setSecretStorageEncryption?: (on: boolean) => Promise<{ on: boolean }>
       // v2 multi-connection registry: named agent sources, all persisted
-      // together (local + any number of remote/cloud/ssh instances).
+      // together (local + any number of remote/ssh instances).
       connections?: {
         list: () => Promise<DesktopConnectionsRegistry>
         save: (
@@ -1189,7 +1189,7 @@ export interface OcadeConnection {
   authMode?: 'native' | 'oauth' | 'token'
   remoteHost?: string
   remoteIdentity?: string
-  remoteKind?: 'cloud' | 'ssh' | 'url'
+  remoteKind?: 'ssh' | 'url'
   remoteOcadeVersion?: string
   nativeChrome?: { start: number; top: number; end: number }
   nativeOverlayWidth: number
@@ -1215,7 +1215,7 @@ export interface OcadeConnection {
   // A pooled backend also carries `profile`, so presence alone cannot identify
   // the shared-primary routing case.
   sharedPrimary?: boolean
-  // True when `profile` is a request scope on a SHARED registry remote/cloud
+  // True when `profile` is a request scope on a SHARED registry remote
   // backend (one host, many profiles) — the registry analogue of sharedPrimary.
   sharedRemote?: boolean
   windowButtonPosition: { x: number; y: number } | null
@@ -1264,7 +1264,7 @@ export interface DesktopConnectionConfig {
   // remoteAuthMode 'oauth') but is remembered as cloud so settings reopens into
   // the cloud picker. Resolution treats cloud exactly as remote
   // (cloud-auto-discovery Q3/Q6).
-  mode: 'local' | 'remote' | 'cloud' | 'ssh'
+  mode: 'local' | 'remote' | 'ssh'
   // The profile this config describes, or null for the global/default
   // connection. Per-profile entries let a profile point at its own backend.
   profile: null | string
@@ -1318,7 +1318,7 @@ export interface DesktopProfileBackendInput extends DesktopProfileBackendTarget 
 }
 
 export interface DesktopConnectionConfigInput {
-  mode: 'local' | 'remote' | 'cloud' | 'ssh'
+  mode: 'local' | 'remote' | 'ssh'
   // When set, the save/apply/test targets this profile's per-profile remote
   // override instead of the global connection.
   profile?: null | string
@@ -1339,7 +1339,7 @@ export interface DesktopConnectionConfigInput {
   sshKeyPath?: string
   sshRemoteOcadePath?: string
   sshRemoteProfile?: string
-  // For a URL-remote/cloud per-profile override: the profile name on the remote
+  // For a URL-remote per-profile override: the profile name on the remote
   // host when it differs from this Desktop routing label.
   remoteProfile?: string
 }
@@ -1369,7 +1369,7 @@ export interface DesktopConnectionTestResult {
 
 // ── v2 multi-connection registry (named agent sources) ─────────────────────
 
-export type DesktopConnectionKind = 'cloud' | 'local' | 'remote' | 'ssh'
+export type DesktopConnectionKind = 'local' | 'remote' | 'ssh'
 
 // A registered agent source as the renderer sees it: token bytes never cross
 // the IPC boundary (preview + set flag instead, like DesktopConnectionConfig).
@@ -1426,7 +1426,7 @@ export interface DesktopRegistryConnectionInput {
   // Plaintext token to store (encrypted at rest); omit to keep the saved one.
   token?: string
   allowPlainTextToken?: boolean
-  // Extra gateway headers for remote/cloud entries (access proxies such as
+  // Extra gateway headers for remote entries (access proxies such as
   // Cloudflare Access). The map is authoritative when present: name → new
   // plaintext value (encrypted at rest), or null to keep the stored secret
   // for that name. Omit the field entirely to keep the saved set unchanged.

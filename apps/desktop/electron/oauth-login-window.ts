@@ -8,8 +8,8 @@
  * `silent` selects the URL:
  *   - false: `/login`, the public provider chooser the settings UI drives.
  *   - true: the protected root `/`. With no session cookie the gate runs
- *     `_auto_sso_response`: single provider + a live portal session in this
- *     partition → 302 through `/auth/login` → portal `/oauth/authorize` →
+ *     `_auto_sso_response`: single provider + a live provider session in this
+ *     partition → 302 through `/auth/login` → the provider's `/oauth/authorize` →
  *     `/auth/callback`, with no prompt (decisions.md Q5).
  *
  * `background` means nobody asked for this sign-in. The window stays hidden
@@ -116,7 +116,7 @@ export function startOauthLoginWindow<S>(
     try {
       win = deps.createWindow({
         session,
-        title: silent ? 'Connecting to Ocade Cloud agent…' : shellMessages.oauthWindowTitle(),
+        title: silent ? 'Connecting to Ocade gateway…' : shellMessages.oauthWindowTitle(),
         // Silent windows start hidden: the auto-SSO chain normally finishes
         // in well under a second and never needs to be seen.
         show: !silent && !hiddenRecovery
@@ -156,7 +156,7 @@ export function startOauthLoginWindow<S>(
     deps.onWindowCreated?.(live)
     pollTimer = setInterval(() => void checkCookie(), pollMs)
 
-    // Auto-SSO did not finish (no portal session, several providers, loop
+    // Auto-SSO did not finish (no provider session, several providers, loop
     // guard): the window now shows an interactive page the user asked for.
     if (silent && !hiddenRecovery) {
       revealTimer = setTimeout(() => {

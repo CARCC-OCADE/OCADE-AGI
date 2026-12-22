@@ -63,7 +63,7 @@ test('quitPromptFor summarizes past the list cap and counts untitled work', () =
 
 // #79579: only a backend the app owns (started over SSH) dies with it. The
 // local profile gateway is attached (`ocade gateway ensure`), and a remote URL
-// or Ocade Cloud backend is supervised elsewhere: all keep the turn running
+// backend is supervised elsewhere: all keep the turn running
 // after the app quits, so the prompt must not claim the work is lost.
 test('backendOwnedByApp: the local gateway is attached, not owned', () => {
   assert.equal(backendOwnedByApp({ ownedBackendCount: 0, primaryRouteKind: null }), false)
@@ -73,9 +73,8 @@ test('backendOwnedByApp: an SSH primary is owned (the app starts and stops that 
   assert.equal(backendOwnedByApp({ ownedBackendCount: 0, primaryRouteKind: 'ssh' }), true)
 })
 
-test('backendOwnedByApp: a remote URL or cloud primary with nothing spawned is not owned', () => {
+test('backendOwnedByApp: a remote URL primary with nothing spawned is not owned', () => {
   assert.equal(backendOwnedByApp({ ownedBackendCount: 0, primaryRouteKind: 'remote' }), false)
-  assert.equal(backendOwnedByApp({ ownedBackendCount: 0, primaryRouteKind: 'cloud' }), false)
 })
 
 test('backendOwnedByApp: a remote primary alongside a spawned backend stays owned', () => {
@@ -92,7 +91,7 @@ test('quitPromptFor warns about lost work when the app owns the backend (SSH)', 
   assert.deepEqual(prompt.buttons, ['Keep Running', 'Quit Anyway'])
 })
 
-for (const primaryRouteKind of [null, 'remote', 'cloud'] as const) {
+for (const primaryRouteKind of [null, 'remote'] as const) {
   test(`quitPromptFor says the agent keeps running on a ${primaryRouteKind ?? 'local gateway'} backend`, () => {
     const owned = backendOwnedByApp({ ownedBackendCount: 0, primaryRouteKind })
     const prompt = quitPromptFor({ count: 1, titles: ['Fix login'] }, false, owned)

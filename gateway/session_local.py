@@ -315,7 +315,7 @@ def stage_local_session(authority, actor, params, *, trusted_policy=None, truste
         raise AuthorityRefusal('profile_mismatch')
     if 'session:create' not in actor.capabilities:
         raise AuthorityRefusal('permission_denied')
-    from gateway.session_policy import build_policy, BYPASS_FIELDS, FOLLOW_ADOPTED, LOCAL_DESKTOP_CHAT
+    from gateway.session_policy import build_policy, BYPASS_FIELDS, LOCAL_DESKTOP_CHAT
     from gateway.run import _resolve_gateway_model
     from dataclasses import replace
     private_secrets = dict(trusted_secrets or {})
@@ -421,19 +421,6 @@ def publish_local_policy(authority, session_id, *, evict=True):
     adapter.policies[live.source.chat_id] = restore_policy(authority_persistence(authority).bindings.receipt(session_id).policy)
     if evict:
         authority.runner._evict_cached_agent(live.route)
-
-
-def _lazy_model(authority, policy):
-    """The model a not-yet-built session will run: with no provider pinned, the free tier's agent
-    build pins ``nous/welcome`` (``pin_model_for_route``), so the configured default is not it."""
-    import json
-    model = policy.current_model(authority) if policy else None
-    if (policy is None or json.loads(policy.request_json).get('model')
-            or str(policy.provider or '').strip().lower() not in {'', 'auto'}):
-        return model
-    from gateway.session_authorities import owner_scope
-    with owner_scope(authority):
-        return model
 
 
 def _resolved_provider_identity(provider, requested_provider, base_url, model, *, config=None):
@@ -574,7 +561,7 @@ def local_session_info(authority, ref):
         source = policy.source if policy else live.source.platform.value
     info = {'source': source,
             'model': (getattr(agent, 'model', policy.current_model(authority) if policy else None) if agent is not None
-                      else _lazy_model(authority, policy)),
+                      else (policy.current_model(authority) if policy else None)),
             'provider': _session_provider(authority, agent, policy),
             'lazy': agent is None,
             'profile_id': authority.profile_id, 'desktop_protocol': CANONICAL_GATEWAY_PROTOCOL,

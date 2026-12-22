@@ -11,8 +11,8 @@ import types
 
 import pytest
 
-LAUNCH_PORTAL = "https://launch-portal.invalid"
-BEE_PORTAL = "https://bee-portal.invalid"
+LAUNCH_URL = "https://launch-route.invalid"
+BEE_URL = "https://bee-route.invalid"
 
 
 @pytest.fixture
@@ -22,12 +22,12 @@ def homes(tmp_path, monkeypatch):
     launch = tmp_path / "root"
     bee = launch / "profiles" / "bee"
     bee.mkdir(parents=True)
-    (launch / ".env").write_text(f"OCADE_PORTAL_BASE_URL={LAUNCH_PORTAL}\n")
-    (bee / ".env").write_text(f"OCADE_PORTAL_BASE_URL={BEE_PORTAL}\n")
+    (launch / ".env").write_text(f"OPENAI_BASE_URL={LAUNCH_URL}\n")
+    (bee / ".env").write_text(f"OPENAI_BASE_URL={BEE_URL}\n")
     for home in (launch, bee):
         (home / "config.yaml").write_text("{}\n")
     monkeypatch.setenv("OCADE_HOME", str(launch))
-    monkeypatch.setenv("OCADE_PORTAL_BASE_URL", LAUNCH_PORTAL)  # the launch process loaded its own .env
+    monkeypatch.setenv("OPENAI_BASE_URL", LAUNCH_URL)  # the launch process loaded its own .env
     monkeypatch.setenv("LAUNCH_ENV_ONLY_KEY", "from-process-env")  # systemd / Docker / ``op run`` only
     monkeypatch.setattr(server, "_ocade_home", launch)
     monkeypatch.setattr(server, "_served_profile_homes", set())
@@ -39,9 +39,9 @@ def homes(tmp_path, monkeypatch):
     def unwrapped_secret_read(rid, params):
         from agent.secret_scope import get_secret
         from ocade_constants import get_ocade_home
-        seen.append((get_ocade_home().resolve(), get_secret("OCADE_PORTAL_BASE_URL")))
+        seen.append((get_ocade_home().resolve(), get_secret("OPENAI_BASE_URL")))
         return server._ok(rid, {})
-    monkeypatch.setitem(server._methods, "probe.portal", unwrapped_secret_read)
+    monkeypatch.setitem(server._methods, "probe.route", unwrapped_secret_read)
     yield server, launch, bee, seen
     secret_scope.set_multiplex_active(previous)
 
@@ -56,7 +56,7 @@ def _call_on_launch_socket(server, launch, params):
     written, done = [], threading.Event()
     transport = types.SimpleNamespace(write=lambda frame: written.append(frame) or done.set() or True)
     with launch_profile_scope_if_multiplexed():
-        reply = dispatch_legacy(server, {"jsonrpc": "2.0", "id": 1, "method": "probe.portal", "params": params},
+        reply = dispatch_legacy(server, {"jsonrpc": "2.0", "id": 1, "method": "probe.route", "params": params},
                                 transport, actor)
     return reply if reply is not None else (done.wait(10) and written[0])
 
@@ -67,7 +67,7 @@ def test_explicit_profile_on_a_launch_socket_reads_that_profiles_secrets(homes):
     for params in ({"profile": "bee"}, {}, {"profile": "bee"}):
         assert "result" in _call_on_launch_socket(server, launch, params)
 
-    assert seen == [(bee.resolve(), BEE_PORTAL), (launch.resolve(), LAUNCH_PORTAL), (bee.resolve(), BEE_PORTAL)]
+    assert seen == [(bee.resolve(), BEE_URL), (launch.resolve(), LAUNCH_URL), (bee.resolve(), BEE_URL)]
 
 
 def test_explicit_profile_that_does_not_resolve_is_refused_before_the_handler(homes):
@@ -90,7 +90,7 @@ def test_a_secondary_socket_naming_the_launch_profile_runs_in_the_launch_scope(h
     def probe(rid, params):
         from agent.secret_scope import get_secret
         env_only.append(get_secret("LAUNCH_ENV_ONLY_KEY"))
-        return server._methods["probe.portal"](rid, params)
+        return server._methods["probe.route"](rid, params)
     monkeypatch.setitem(server._methods, "probe.env", probe)
     actor = types.SimpleNamespace(profile_id=str(bee), capabilities=frozenset(_PURPOSE_CAPABILITIES["interactive"]))
     written, done = [], threading.Event()
@@ -99,5 +99,5 @@ def test_a_secondary_socket_naming_the_launch_profile_runs_in_the_launch_scope(h
         reply = dispatch_legacy(server, {"jsonrpc": "2.0", "id": 1, "method": "probe.env",
                                          "params": {"profile": "default"}}, transport, actor)
     assert "result" in (reply if reply is not None else (done.wait(10) and written[0]))
-    assert seen == [(launch.resolve(), LAUNCH_PORTAL)]
+    assert seen == [(launch.resolve(), LAUNCH_URL)]
     assert env_only == ["from-process-env"]

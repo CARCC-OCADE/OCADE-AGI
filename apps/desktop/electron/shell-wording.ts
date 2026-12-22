@@ -44,16 +44,6 @@ export const shellMessages = {
       'confirm the plain-text storage option when prompted in Settings → Gateway, ',
       'confirm the plain-text storage option when prompted in Settings → Machines, '
     ),
-  cloudNotSignedIn: () =>
-    pick(
-      'You are not signed in to Ocade Cloud. Open Settings → Gateway, choose Ocade Cloud, and sign in.',
-      'You are not signed in to Ocade Cloud. Open Settings → Machines, choose Ocade Cloud, and sign in.'
-    ),
-  cloudSessionExpired: () =>
-    pick(
-      'Your Ocade Cloud session has expired. Open Settings → Gateway and sign in again.',
-      'Your Ocade Cloud session has expired. Open Settings → Machines and sign in again.'
-    ),
   remoteTokenMissing: () =>
     pick(
       'Remote Ocade gateway is selected, but no session token is saved. ' +

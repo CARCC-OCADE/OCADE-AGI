@@ -3,7 +3,7 @@ import { FIELD_DESCRIPTIONS, FIELD_LABELS } from '@/app/settings/constants'
 
 import { enAppTour } from './en_app_tour'
 import { enApproval } from './en_approval'
-import { enBackupTransfer } from './en_backup_transfer'
+import { enBackup } from './en_backup'
 import { enBilling } from './en_billing'
 import { enBoot } from './en_boot'
 import { enCatalog } from './en_catalog'
@@ -1134,7 +1134,7 @@ export const en: Translations = {
     fieldLabels: FIELD_LABELS,
     fieldDescriptions: FIELD_DESCRIPTIONS,
     uninstallSection: enUninstallSection,
-    backup: enBackupTransfer,
+    backup: enBackup,
     memoryLayers: enMemoryLayers,
     customEndpoints: {
       active: 'Active',

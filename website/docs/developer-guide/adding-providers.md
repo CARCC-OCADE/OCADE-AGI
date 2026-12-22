@@ -132,7 +132,7 @@ See `plugins/model-providers/nvidia/` or `plugins/model-providers/gmi/` as a tem
 
 Use the full checklist below when your provider needs any of the following:
 
-- OAuth or token refresh (Nous Portal, Codex, Qwen Portal)
+- OAuth or token refresh (Codex, xAI, MiniMax)
 - A non-OpenAI API shape that requires a new adapter (Anthropic Messages, Codex Responses)
 - Custom endpoint detection or multi-region probing (z.ai, Kimi)
 - A curated static model catalog or live `/models` fetch
@@ -178,7 +178,7 @@ Use the existing providers as templates:
 - simple API-key path: Z.AI, MiniMax
 - API-key path with endpoint detection: Kimi, Z.AI
 - native token resolution: Anthropic
-- OAuth / auth-store path: Nous, OpenAI Codex
+- OAuth / auth-store path: OpenAI Codex
 
 Questions to answer here:
 
@@ -224,7 +224,7 @@ Add a branch that returns a dict with at least:
     "api_mode": "chat_completions",  # or your native mode
     "base_url": "https://...",
     "api_key": "...",
-    "source": "env|portal|auth-store|explicit",
+    "source": "env|auth-store|explicit",
     "requested_provider": requested_provider,
 }
 ```

@@ -829,14 +829,6 @@ def _gauge_bar_segments(text: str) -> list[tuple[str, str | None]]:
     return segs or [(text, None)]
 
 
-def colorize_gauge_bars_ansi(text: str) -> str:
-    """Color ``[||||    ]`` runs in a header/legend line (numbered-fallback path)."""
-    return "".join(
-        color(chunk, _ANSI_STYLE[style]) if style in _ANSI_STYLE else chunk
-        for chunk, style in _gauge_bar_segments(text)
-    )
-
-
 def format_radio_item_ansi(item: RadioItem) -> str:
     """Apply ANSI colors to a rich radiolist item (numbered fallback / prints)."""
     if isinstance(item, str):

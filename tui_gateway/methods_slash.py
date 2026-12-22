@@ -145,11 +145,9 @@ def _usage_route(session: dict) -> dict:
 
 
 def _usage_account_blocks(session: dict) -> list[str]:
-    """Provider limits then the Nous section (``nous_usage_lines``), as CLI/messaging /usage show them;
-    neither needs an agent. Both read the session profile's credentials, unreadable outside its scope
-    when multiplexed (#132422)."""
+    """Provider limits, as CLI/messaging /usage show them; needs no agent. Reads the session profile's
+    credentials, unreadable outside its scope when multiplexed (#132422)."""
     from agent.account_usage import account_limit_lines
-    agent = session.get("agent")
     lines: list[str] = []
     with _session_profile_runtime_scope(session):
         route = _usage_route(session)

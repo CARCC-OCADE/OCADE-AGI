@@ -169,36 +169,36 @@ class TestMatrixStartupSecret:
 
 class TestToolGatewayUserToken:
     def test_scoped_value_wins(self, monkeypatch):
-        from tools.managed_tool_gateway import _read_user_token_override
+        from tools.managed_tool_gateway import read_gateway_token
 
         monkeypatch.setenv("TOOL_GATEWAY_USER_TOKEN", "env-tok")
         ss.set_multiplex_active(True)
         with _Scope({"TOOL_GATEWAY_USER_TOKEN": "scoped-tok"}):
-            assert _read_user_token_override() == "scoped-tok"
+            assert read_gateway_token() == "scoped-tok"
 
     def test_scoped_miss_no_borrow(self, monkeypatch):
-        from tools.managed_tool_gateway import _read_user_token_override
+        from tools.managed_tool_gateway import read_gateway_token
 
         monkeypatch.setenv("TOOL_GATEWAY_USER_TOKEN", "other-profile-tok")
         ss.set_multiplex_active(True)
         with _Scope({"UNRELATED": "x"}):
-            assert _read_user_token_override() is None
+            assert read_gateway_token() is None
 
     def test_unscoped_multiplex_falls_back(self, monkeypatch):
-        from tools.managed_tool_gateway import _read_user_token_override
+        from tools.managed_tool_gateway import read_gateway_token
 
         monkeypatch.setenv("TOOL_GATEWAY_USER_TOKEN", "own-env-tok")
         ss.set_multiplex_active(True)
-        assert _read_user_token_override() == "own-env-tok"
+        assert read_gateway_token() == "own-env-tok"
 
     def test_scope_failure_never_borrows_env(self, monkeypatch):
-        from tools.managed_tool_gateway import _read_user_token_override
+        from tools.managed_tool_gateway import read_gateway_token
 
         monkeypatch.setenv("TOOL_GATEWAY_USER_TOKEN", "other-profile-tok")
         ss.set_multiplex_active(True)
         with _Scope(_ExplodingScope()):
             with pytest.raises(RuntimeError, match="resolver boom"):
-                _read_user_token_override()
+                read_gateway_token()
 
 # ── Cluster D: auxiliary client key resolution ──────────────────────────────
 

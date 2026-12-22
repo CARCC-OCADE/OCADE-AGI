@@ -14,7 +14,7 @@ import type { DesktopConnectionKind, DesktopRegistryConnection } from '@/global'
 import { useI18n } from '@/i18n'
 import { sameBackendPeerLabel } from '@/lib/connection-display'
 import { triggerHaptic } from '@/lib/haptics'
-import { Check, Cloud, Globe, Loader2, Monitor, Pencil, RefreshCw, Terminal, Trash2 } from '@/lib/icons'
+import { Check, Globe, Loader2, Monitor, Pencil, RefreshCw, Terminal, Trash2 } from '@/lib/icons'
 import { $activeConnectionId } from '@/store/connections'
 import { $fleetRoster, refreshFleetRoster } from '@/store/fleet-roster'
 import { $gatewayState } from '@/store/session'
@@ -25,7 +25,6 @@ import { ListRow, Pill } from './primitives'
 import { useSettingsPagesCopy } from './settings-pages-copy'
 
 const KIND_ICONS: Record<DesktopConnectionKind, typeof Globe> = {
-  cloud: Cloud,
   local: Monitor,
   remote: Globe,
   ssh: Terminal

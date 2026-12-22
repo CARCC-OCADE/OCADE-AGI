@@ -373,10 +373,8 @@ def _create_cron_job_sync(body: CronJobCreate, profile: Optional[str] = None):
 def _fire_cron_job_for_profile(profile: str, job_id: str, *, force: bool = False) -> bool:
     """Run ONE due cron job for ``profile`` via the scheduler provider's ``fire_due``.
 
-    DEPRECATED for NAS webhook fires — superseded by :func:`_forward_cron_fire_to_gateway`, since
-    fires must run in the GATEWAY process (it owns the live adapters; the standalone path here
-    cannot serve relay-fronted platforms or E2EE rooms). Retained for the dashboard trigger path
-    and external callers on the web_deps late-binding seam; do not add new uses.
+    The dashboard trigger path only: the standalone run here has no live adapters, so it cannot
+    serve relay-fronted platforms or E2EE rooms.
     """
     _profile_name, home = _cron_profile_home(profile)
     from cron.scheduler_provider import provider_fire_due_accepts, provider_supports_force_fire, resolve_cron_scheduler
@@ -506,67 +504,3 @@ def _listener_base(profile: str, listener: tuple[bool, str, Path], extra: dict) 
     if multiplex and profile != "default":
         return f"http://127.0.0.1:{port}/p/{profile}"
     return f"http://127.0.0.1:{port}"
-
-
-# Covers the gateway's startup wait for a cold-booted fire (gateway/platforms/api_server_fire_startup.py,
-# 7s) plus token verification.
-_FIRE_HANDOFF_TIMEOUT_SECONDS = 10.0
-
-
-def _hand_fire_to_gateway(
-    profile: str, home: Path, job_id: str, authorization: str, fire_at: Optional[str],
-) -> Optional[tuple[int, dict[str, Any]]]:
-    """Blocking half of :func:`_forward_cron_fire_to_gateway`: the ``cron-fire`` control-socket verb
-    (``gateway/cron_fire.py``) of the gateway serving *profile*."""
-    from gateway.control_socket import query_gateway_control
-    _multiplex, _listener_profile, listener_home = _gateway_listener(profile, home)
-    token = authorization[7:].strip() if authorization.startswith("Bearer ") else ""
-    params = {"job_id": job_id, "token": token, "home": str(home), **({"fire_at": fire_at} if fire_at else {})}
-    answer = query_gateway_control(listener_home, "cron-fire", params=params, timeout=_FIRE_HANDOFF_TIMEOUT_SECONDS)
-    status, body = (answer or {}).get("status"), (answer or {}).get("body")
-    if not isinstance(status, int) or not isinstance(body, dict):
-        _log.warning("cron fire hand-off to the gateway serving %s got no answer from its control socket "
-                     "(%s); returning 503 for NAS retry", profile, listener_home)
-        return None
-    return status, body
-
-
-async def _forward_cron_fire_to_gateway(
-    profile: str, job_id: str, authorization: str, *, fire_at: Optional[str] = None,
-) -> Optional[tuple[int, dict[str, Any]]]:
-    """Hand a Chronos fire callback (same job_id, ``fire_at`` and NAS bearer) to the gateway process.
-    ``fire_at`` names the slot, so a retry of a fire this hand-off timed out on (the gateway may
-    still run it) loses its claim.
-
-    The dashboard is the hosted deployment's only public HTTP door, but cron execution belongs to
-    the GATEWAY process (live adapters → relay-fronted platforms and E2EE rooms work). The hand-off
-    uses the gateway's owner-only control socket, which every running gateway binds, never the API
-    server channel, so a user switching that channel off cannot stop scheduled jobs. The gateway
-    re-verifies the JWT itself.
-
-    Returns ``(status_code, body)``, or ``None`` when the gateway is unreachable (scale-to-zero
-    wake, restart, stopped). The caller maps None to 503 so NAS retries (store CAS de-dupes a
-    double fire) — unless :func:`_gateway_intentionally_stopped`, in which case it drops the fire
-    with 200: retrying into an operator-stopped gateway can never succeed.
-    """
-    _profile_name, home = _cron_profile_home(profile)
-    return await asyncio.to_thread(_hand_fire_to_gateway, _profile_name, home, job_id, authorization, fire_at)
-
-
-def _gateway_intentionally_stopped(profile: Optional[str]) -> bool:
-    """True when the profile's gateway is stopped BY OPERATOR INTENT.
-
-    Reads the durable ``desired_state`` of gateway_state.json, written only by the s6 lifecycle
-    commands (``gateway stop`` persists "stopped"; start/restart persist "running") and by boot
-    (records a legacy running/draining/degraded as "running"), never in transient windows (crash
-    loops, drains, wakes) — so it splits "retry will eventually succeed" from "retry can never
-    succeed". Deliberately does NOT fall back to the volatile ``gateway_state`` runtime field: a
-    legacy/crashed file must stay on the retryable-503 path. Any resolution or parse failure
-    returns False (fail open toward retry).
-    """
-    import json as _json
-    try:
-        data = _json.loads((_cron_profile_home(profile)[1] / "gateway_state.json").read_text(encoding="utf-8-sig"))
-        return isinstance(data, dict) and data.get("desired_state") == "stopped"
-    except Exception:
-        return False

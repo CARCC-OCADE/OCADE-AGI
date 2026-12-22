@@ -26,10 +26,9 @@ export type DesktopRemoteRoute =
       authMode: 'oauth' | 'token'
       connectionId?: string
       headers?: Record<string, unknown>
-      kind: 'cloud' | 'remote'
+      kind: 'remote'
       /** A desktop plugin's launcher on this computer serves this profile route. */
       launcher?: { plugin: string }
-      org?: string
       source: RouteSource
       token?: unknown
       url: string
@@ -71,23 +70,21 @@ export function v1SshTerminalPoolKey(route: { source: string }, profile?: null |
   return ''
 }
 
-/** The route of a per-profile URL or cloud entry. A plugin's launcher route is never a registered source. */
+/** The route of a per-profile URL entry. A plugin's launcher route is never a registered source. */
 function profileOverrideRoute(
   registry: ConnectionRegistry,
   profileConfig: null | Record<string, any>,
   override: NonNullable<ReturnType<typeof profileRemoteOverride>>
 ): DesktopRemoteRoute {
-  const kind = profileConfig?.mode === 'cloud' ? 'cloud' : 'remote'
   const authMode = override.authMode === 'oauth' ? 'oauth' : 'token'
-  const route = { ...profileConfig, kind } as StoredRoute
+  const route = { ...profileConfig, kind: 'remote' } as StoredRoute
 
   return withConnectionId(
     {
       authMode,
       headers: override.headers,
-      kind,
+      kind: 'remote',
       ...(override.launcher ? { launcher: override.launcher } : {}),
-      org: kind === 'cloud' ? String(profileConfig?.org || '').trim() || undefined : undefined,
       source: 'profile' as const,
       token: override.token,
       url: override.url
@@ -164,7 +161,7 @@ export function resolveDesktopRemoteRoute({
 
   if (!modeIsRemoteLike(config.mode)) {
     // Registry-primary fallback (#91564/#90316): "Make primary" on a
-    // registered remote/cloud/ssh gateway only rewrites connections.json —
+    // registered remote/ssh gateway only rewrites connections.json —
     // the v1 config.mode stays 'local'. Without this rung the primary boot
     // resolves local and spawns a loopback `ocade serve` the desktop never
     // uses (it dials the registry primary separately): duplicated MCP sets,
@@ -173,16 +170,14 @@ export function resolveDesktopRemoteRoute({
     return resolveRegistryPrimaryRoute(registry)
   }
 
-  const kind = config.mode === 'cloud' ? 'cloud' : 'remote'
   const authMode = normAuthMode(config.remote?.authMode)
-  const route = { ...config.remote, kind } as StoredRoute
+  const route = { ...config.remote, kind: 'remote' } as StoredRoute
 
   return withConnectionId(
     {
       authMode,
       headers: config.remote?.headers,
-      kind,
-      org: kind === 'cloud' ? String(config.remote?.org || '').trim() || undefined : undefined,
+      kind: 'remote',
       source: 'settings' as const,
       token: config.remote?.token,
       url: String(config.remote?.url || '')
@@ -193,7 +188,7 @@ export function resolveDesktopRemoteRoute({
 
 /**
  * Lowest-precedence rung: the v2 registry PRIMARY's own transport. Returns
- * null unless the primary names a remote/cloud/ssh entry — i.e. only when the
+ * null unless the primary names a remote/ssh entry — i.e. only when the
  * user explicitly made a non-local registered gateway their primary.
  */
 function resolveRegistryPrimaryRoute(registry: ConnectionRegistry): DesktopRemoteRoute | null {
@@ -226,7 +221,7 @@ function resolveRegistryPrimaryRoute(registry: ConnectionRegistry): DesktopRemot
     }
   }
 
-  if (entry.kind !== 'remote' && entry.kind !== 'cloud') {
+  if (entry.kind !== 'remote') {
     return null
   }
 
@@ -241,7 +236,6 @@ function resolveRegistryPrimaryRoute(registry: ConnectionRegistry): DesktopRemot
     connectionId: entry.id,
     headers: entry.headers,
     kind: entry.kind,
-    org: entry.kind === 'cloud' ? String(entry.org || '').trim() || undefined : undefined,
     source: 'registry',
     token: entry.token,
     url

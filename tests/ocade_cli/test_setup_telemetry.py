@@ -9,6 +9,15 @@ from ocade_cli.setup import setup_telemetry
 from ocade_cli.subcommands.setup import build_setup_parser
 
 
+_ENDPOINT = "https://metrics.example/v1/telemetry"
+
+
+def _configure_endpoint() -> None:
+    from ocade_cli.config import save_config
+
+    save_config({"telemetry": {"shared_metrics": {"endpoint": _ENDPOINT}}}, strip_defaults=False)
+
+
 def test_shared_metrics_are_registered_disabled_by_default():
     assert DEFAULT_CONFIG["telemetry"]["shared_metrics"]["enabled"] is False
 
@@ -29,7 +38,7 @@ def test_setup_telemetry_one_answer_sets_both_keys(monkeypatch):
     setup_telemetry(config)
     assert config["telemetry"]["shared_metrics"]["enabled"] is False
     assert config["telemetry"]["shared_metrics"]["send"] is False
-    assert asked == ["Send shared metrics to Nous?"] * 2
+    assert asked == ["Send shared metrics?"] * 2
 
 
 def test_setup_telemetry_defaults_a_collect_only_profile_to_no(monkeypatch):
@@ -129,13 +138,16 @@ def test_chat_offer_asks_an_undecided_profile_once(monkeypatch):
     monkeypatch.delenv("OCADE_DESKTOP", raising=False)
     monkeypatch.delenv("OCADE_NONINTERACTIVE", raising=False)
 
+    consent.offer_consent_before_chat(argparse.Namespace())  # no endpoint: nothing to share, nothing to ask
+    assert asked == []
+    _configure_endpoint()
     consent.offer_consent_before_chat(argparse.Namespace(query="hi"))  # no person to ask
     assert asked == []
     consent.offer_consent_before_chat(argparse.Namespace())
     consent.offer_consent_before_chat(argparse.Namespace())
 
     assert len(asked) == 1
-    assert asked[0][1] == ["Share with Nous", "No thanks"]
+    assert asked[0][1] == ["Share metrics", "No thanks"]
     assert consent.consent_state(read_raw_config()) == {"enabled": True, "send": True, "decided": True, "reask": False}
 
 
@@ -167,11 +179,11 @@ def test_unseen_no_thanks_is_asked_once_more_and_then_settled(monkeypatch):
     monkeypatch.delenv("OCADE_NONINTERACTIVE", raising=False)
 
     for send in (True, False):
-        save_config({"telemetry": {"shared_metrics": {"enabled": True, "send": send}}}, strip_defaults=False)
+        save_config({"telemetry": {"shared_metrics": {"enabled": True, "send": send, "endpoint": _ENDPOINT}}}, strip_defaults=False)
         consent.offer_consent_before_chat(argparse.Namespace())
     assert shown == []
 
-    save_config({"telemetry": {"shared_metrics": {"enabled": False, "send": False}}}, strip_defaults=False)
+    save_config({"telemetry": {"shared_metrics": {"enabled": False, "send": False, "endpoint": _ENDPOINT}}}, strip_defaults=False)
     consent.offer_consent_before_chat(argparse.Namespace())
     consent.offer_consent_before_chat(argparse.Namespace())
 

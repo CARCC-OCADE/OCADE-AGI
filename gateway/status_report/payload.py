@@ -19,7 +19,6 @@ ReportKind = Literal["beat", "goodbye"]
 _LIFECYCLE_CODE_RE = re.compile(r"[a-z][a-z0-9_]{0,63}")
 _PLATFORM_KEY_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}(?::[a-z0-9][a-z0-9_-]{0,63})?")
 _PLATFORM_FIELDS = ("state", "error_code")
-_SESSION_VALIDITY = frozenset({"valid", "terminal", "unknown"})
 # What a stop writes to the runtime record as it begins, a moment after it has cleared the flag
 # the reporter watches: read then, the record can still say ``running``.
 _STOPPING_STATE = "draining"

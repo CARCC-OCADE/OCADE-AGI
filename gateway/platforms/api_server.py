@@ -12,7 +12,7 @@ import errno
 import hashlib
 import itertools
 import json
-from contextlib import contextmanager, nullcontext, suppress
+from contextlib import nullcontext, suppress
 from contextvars import ContextVar, copy_context
 from functools import wraps
 import logging
@@ -800,19 +800,6 @@ def _require_auth(handler):
     return _wrapped
 
 
-@contextmanager
-def _reserve_pending_api_work(adapter):
-    """Keep externally-triggered background work visible across awaits; a handler may detach
-    the reservation to a task whose done callback then owns release."""
-    reservation = {"active": True, "detached": False}
-    adapter._pending_agent_requests += 1
-    try:
-        yield reservation
-    finally:
-        if not reservation["detached"]:
-            _release_pending_api_work(adapter, reservation)
-
-
 class _IdempotencyCache:
     """In-memory idempotency cache with TTL and basic LRU semantics."""
     def __init__(self, max_items: int = 1000, ttl_seconds: int = 300):
@@ -1365,7 +1352,7 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
             "method": self._clean_log_value(request.method, max_len=16),
             "path": self._clean_log_value(request.path_qs, max_len=500),
             "user_agent": self._clean_log_value(request.headers.get("User-Agent", ""), max_len=300),
-            # The Portal user a peer pass holder signed in as; set by the dashboard's /api/peer route.
+            # The user a peer pass holder signed in as; set by the dashboard's /api/peer route.
             "peer_principal": self._clean_log_value(request.headers.get("X-Ocade-Peer-Principal", ""), max_len=128)}
 
     def _request_audit_log_suffix(self, request: web.Request) -> str:
@@ -1581,8 +1568,6 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
             ("POST", "/api/jobs/{job_id}/run", self._handle_run_job)]
         routes.extend(_room_grants._http_routes(self))
         routes.extend(_api_runs._http_routes(self))
-        if _CRON_AVAILABLE:
-            # Chronos fire webhook (NAS -> agent): authenticated by a NAS-minted JWT.
         return routes
 
     # -- Session header helpers -------------------------------------------------------
@@ -2394,11 +2379,12 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
         try:
             from ocade_cli.config import load_config
             from ocade_cli.tools_config import (
-                _get_effective_configurable_toolsets, _toolset_has_keys)
+                _get_effective_configurable_toolsets, _toolset_has_keys, get_tool_features)
             from tools.toolsets import _get_platform_tools
             from tools.toolsets import resolve_toolset
             config = load_config()
             enabled_toolsets = _get_platform_tools(config, "api_server", include_default_mcp_servers=False)
+            features = get_tool_features(config)
             data: list[dict[str, Any]] = []
             for name, label, desc in _get_effective_configurable_toolsets():
                 try:
@@ -2408,7 +2394,7 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
                 data.append({
                     "name": name, "label": label, "description": desc,
                     "enabled": name in enabled_toolsets,
-                    "configured": _toolset_has_keys(name, config, features=__DEAD__),
+                    "configured": _toolset_has_keys(name, config, features=features),
                     "tools": tools})
         except Exception:
             logger.exception("GET /v1/toolsets failed")

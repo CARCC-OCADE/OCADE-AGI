@@ -1626,8 +1626,7 @@ class _AnthropicCompletionsAdapter:
             model=model, messages=kwargs.get("messages", []), tools=kwargs.get("tools"),
             max_tokens=max_tokens, reasoning_config=reasoning_cfg, tool_choice=tool_choice,
             is_oauth=self._is_oauth,
-            # Portal routes on ``anthropic/<slug>`` ids and replays signed thinking
-            # keyed off base_url; omitting it breaks Portal model resolution.
+            # Model ids and thinking replay are decided per endpoint, keyed off base_url.
             base_url=self._base_url,
         )
         # Opus 4.7+ rejects non-default temperature/top_p/top_k; build_anthropic_kwargs
@@ -4618,7 +4617,7 @@ def _resolve_named_custom_branch(req: _ResolveRequest) -> Optional[_ResolveResul
     provider = req.provider
     # If the raw name is an alias (``kimi`` → ``kimi-coding``) and a custom_providers entry exists
     # under it, the custom entry wins over alias rewriting. Only for aliases, so entries matching a
-    # canonical name (e.g. ``nous``) still defer to the built-in.
+    # canonical name (e.g. ``openrouter``) still defer to the built-in.
     custom_entry = None
     if req.original_provider and req.original_provider != provider:
         custom_entry = _get_named_custom_provider(req.original_provider)
@@ -5233,7 +5232,7 @@ def _client_cache_key(
     # share an entry, and the second builder's _store_cached_client would close the first's client.
     model_key = model or runtime.get("model", "")
     api_key_key = _runtime_cache_discriminator("api_key", api_key or "")
-    # Profile home leads the key: callers that omit api_key (pool / Nous auth.json paths) would
+    # Profile home leads the key: callers that omit api_key (pool / auth.json paths) would
     # otherwise share one client across multiplex profiles holding different credentials.
     return (ocade_home_key(), provider, async_mode, base_url or "", api_key_key, api_mode or "", runtime_key, is_vision, task_key, pool_hint, model_key,
             _borrowed_main_credential_key(provider, base_url, api_key, runtime))
@@ -6125,8 +6124,7 @@ def _build_call_kwargs(
     if merged_extra:
         kwargs["extra_body"] = merged_extra
     # Anthropic Messages adapters take reasoning via a private kwarg that plain OpenAI SDK clients
-    # would reject; Portal Claude is dual-wire, so include it only when the catalog id selects
-    # /v1/messages. A profile declaring api_mode=anthropic_messages (commandcode-anthropic) is on
+    # would reject, so include it only on the Messages wire. A profile declaring api_mode=anthropic_messages (commandcode-anthropic) is on
     # that wire regardless of URL shape — once it overrides build_api_kwargs_extras the generic
     # ``extra_body.reasoning`` fallback the adapter used to read is gone, so this is the adapter's
     # only path. _wrap_transport wraps such providers on the same declaration.
@@ -7006,7 +7004,7 @@ def _parameter_rungs(client: Any, max_tokens: Optional[int]) -> tuple:
         # (top-level ``reasoning_effort: none``), and strict-schema gateways reject the generic
         # ``extra_body.reasoning`` fallback outright (#109774); the caller only wanted "no thinking",
         # so retry with every reasoning field omitted and let the route default apply (#112781).
-        # The endpoint refuses the *disable* rather than the field (Nous Portal gpt-6-astra: "Reasoning is
+        # The endpoint refuses the *disable* rather than the field (gpt-6-astra: "Reasoning is
         # mandatory ... cannot be disabled"): step the effort up to the floor and remember the route so
         # the next thinking-off aux call starts there. Ordered before the strip so a floor that still
         # 400s falls through to it.

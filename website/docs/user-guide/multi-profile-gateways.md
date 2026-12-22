@@ -719,7 +719,7 @@ key, xAI video, and every memory-provider identity (`MEM0_USER_ID`,
 `.env`, so a secondary profile's memories land in **its** account/bank/project
 (or the provider's per-profile default), never the default profile's. Custom
 endpoints travel with their keys — `OPENAI_BASE_URL`, `XAI_BASE_URL`,
-`NOUS_INFERENCE_BASE_URL`, `GATEWAY_PROXY_URL`, Firecrawl / Browserbase /
+`GATEWAY_PROXY_URL`, Firecrawl / Browserbase /
 Supermemory / Honcho / Hindsight URLs — so a profile's key is never
 sent to another profile's proxy or self-hosted server. `WEIXIN_HOME_CHANNEL`,
 `OCADE_LANGUAGE` and `display.language`, and `hooks.outbound[].secret_env` are
@@ -1241,7 +1241,7 @@ the host gateway with `gateway.standalone: true` (see
 [No new per-profile gateways](#no-new-per-profile-gateways)), which
 `ocade gateway migrate --multiplex` respects.
 
-### Docker / OCADE Cloud (s6-supervised container)
+### Docker (s6-supervised container)
 
 Inside the official image every profile has an s6 slot
 (`/run/ocade-service/gateway-<profile>`). The container's boot registers every *named*

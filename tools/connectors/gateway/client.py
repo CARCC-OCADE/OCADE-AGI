@@ -443,7 +443,7 @@ class ConnectorClient:
         headers = dict(self._header_provider(url))
         if not headers:
             raise GatewayAuthError(
-                "no portal access token available", code="NO_TOKEN", status=401
+                "no tool gateway token available", code="NO_TOKEN", status=401
             )
         headers.update(connector_headers(self._call))
         headers["Content-Type"] = "application/json"

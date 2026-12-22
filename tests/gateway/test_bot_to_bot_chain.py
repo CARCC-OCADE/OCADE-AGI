@@ -168,19 +168,22 @@ async def test_a_billing_or_auth_failure_holds_bot_turns_until_a_human_writes(mo
     assert await runner._hm_admit_event(_event("bot_b", "still there?", True)) is not None
 
 
-def test_a_usage_window_limit_holds_bot_turns_only_until_its_reset(clock):
-    """A Nous usage-window 402 says when it resets: the hold ends then, with no human message.
-    The result is the one the agent's billing path builds (``_billing_failure_result``)."""
-    import time
-
+def test_a_limit_with_a_reset_time_holds_bot_turns_only_until_then(clock):
+    """A 402 that names its reset (``Retry-After``): the hold ends then, with no human message.
+    The result is the one the agent's billing path builds and stamps (``_billing_failure_result``)."""
+    from agent.agent_runtime_helpers import extract_api_error_context
     from agent.conversation_loop import _billing_failure_result
     from agent.error_classifier import ClassifiedError, FailoverReason
+    from agent.turn_recovery import _stamp_limit_reset
 
     guard = _guard(clock)
+    classified = ClassifiedError(reason=FailoverReason.billing, status_code=402, retryable=False)
     limited = _billing_failure_result(
-        classified=ClassifiedError(reason=FailoverReason.billing, status_code=402, retryable=False),
-        summary="HTTP 402", messages=[], api_call_count=1, provider="nous", base_url="", model="m",
-        usage_window=("You've hit your 5-hour limit.", time.time() + 600, None))
+        classified=classified, summary="HTTP 402", messages=[], api_call_count=1, provider="openrouter",
+        base_url="", model="m")
+    error = Exception("HTTP 402")
+    error.response = SimpleNamespace(headers={"retry-after": "600"})
+    _stamp_limit_reset(limited, SimpleNamespace(_extract_api_error_context=extract_api_error_context), error, classified)
     assert (limited["failure_reason"], limited["failure_retryable"]) == ("billing", False)
     guard.settle_turn(CHAT, limited)
     assert guard.chain_admit(CHAT, PEER, "still limited?", is_bot=True) == (False, "held")

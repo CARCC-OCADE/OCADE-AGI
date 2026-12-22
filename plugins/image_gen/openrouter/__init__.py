@@ -1,10 +1,9 @@
-"""OpenRouter-compatible image generation backend (OpenRouter + Nous Portal).
+"""OpenRouter image generation backend.
 
-Both speak the OpenAI-style ``/chat/completions`` image protocol (``modalities:
+It speaks the OpenAI-style ``/chat/completions`` image protocol (``modalities:
 ["image","text"]``, references as ``image_url`` parts, output in
-``choices[0].message.images[].image_url.url``); only ``(base_url, api_key)`` differs,
-via :func:`ocade_cli.runtime_provider.resolve_runtime_provider`. OpenRouter alone also
-has the Dedicated Image API (``POST /images/generations``, own catalog, exact ratios,
+``choices[0].message.images[].image_url.url``), with ``(base_url, api_key)`` from
+:func:`ocade_cli.runtime_provider.resolve_runtime_provider`, and also has the Dedicated Image API (``POST /images/generations``, own catalog, exact ratios,
 up to 16 references) — see :func:`_select_surface`.
 """
 
@@ -171,7 +170,7 @@ _IMAGE_API_INTS = (
 
 _ATTRIBUTION_HEADERS = {
     "Content-Type": "application/json",
-    # OpenRouter attribution headers (harmless against Nous Portal).
+    # OpenRouter attribution headers.
     "HTTP-Referer": "https://github.com/CARCC-OCADE/OCADE-AGI",
     "X-Title": "OCADE",
 }
@@ -500,12 +499,11 @@ def _image_api_extra(
 
 
 class OpenRouterCompatImageProvider(ImageGenProvider):
-    """One instance per backend (OpenRouter, Nous Portal); they differ only in the runtime
-    provider supplying ``(base_url, api_key)``, the config namespace, and Image API support."""
+    """An OpenRouter-compatible backend: the runtime provider supplies ``(base_url, api_key)``."""
 
     def __init__(
         self, *, provider_name: str, display_name: str, runtime_name: str, config_key: str,
-        model_env_var: str, setup_schema: Optional[dict[str, Any]], supports_image_api: bool = False,
+        model_env_var: str, setup_schema: Optional[dict[str, Any]],
     ) -> None:
         self._name = provider_name
         self._display = display_name
@@ -515,7 +513,6 @@ class OpenRouterCompatImageProvider(ImageGenProvider):
         self._setup_schema = setup_schema
         self._live_models_cache: Optional[tuple] = None
         self._image_api_models_cache: Optional[tuple] = None
-        self._supports_image_api = supports_image_api
 
     @property
     def name(self) -> str:
@@ -544,27 +541,23 @@ class OpenRouterCompatImageProvider(ImageGenProvider):
     def capabilities(self) -> dict[str, Any]:
         # Report the reference cap of the model that would service the next call.
         max_refs = _MAX_REFERENCE_IMAGES
-        if self._supports_image_api:
-            resolved = self._resolve_model_chain()[0]
-            if resolved in _IMAGE_API_MODELS:
-                max_refs = int(_IMAGE_API_MODELS[resolved].get("max_refs") or max_refs)
+        resolved = self._resolve_model_chain()[0]
+        if resolved in _IMAGE_API_MODELS:
+            max_refs = int(_IMAGE_API_MODELS[resolved].get("max_refs") or max_refs)
         return {"modalities": ["text", "image"], "max_reference_images": max_refs}
 
     def list_models(self) -> list[dict[str, Any]]:
-        """Live catalog: OpenRouter = ``GET /images/models`` ∪ chat-completions image models (new
-        releases selectable); Nous Portal = chat-completions only. Offline: default chain + snapshot."""
-        merged: dict[str, dict[str, Any]] = {}
-        if self._supports_image_api:
-            merged = {entry["id"]: entry for entry in self._image_api_live_models()}
+        """Live catalog: ``GET /images/models`` ∪ chat-completions image models (new
+        releases selectable). Offline: default chain + snapshot."""
+        merged: dict[str, dict[str, Any]] = {entry["id"]: entry for entry in self._image_api_live_models()}
         for entry in self._live_models():
             merged.setdefault(entry["id"], entry)
         if merged:
             return sorted(merged.values(), key=lambda m: (_MODEL_PRIORITY.get(m["id"], 2), m["id"]))
         models = [{"id": model_id, **meta} for model_id, meta in _KNOWN_MODEL_META.items()]
-        if self._supports_image_api:
-            models.extend(
-                {"id": model_id, "display": meta["display"], "strengths": f"{meta['strengths']} (Image API)"}
-                for model_id, meta in _IMAGE_API_MODELS.items())
+        models.extend(
+            {"id": model_id, "display": meta["display"], "strengths": f"{meta['strengths']} (Image API)"}
+            for model_id, meta in _IMAGE_API_MODELS.items())
         return models
 
     def _cached_catalog(self, attr: str, label: str, **fetch: Any) -> list[dict[str, Any]]:
@@ -781,9 +774,7 @@ class OpenRouterCompatImageProvider(ImageGenProvider):
         last_error: Optional[dict[str, Any]] = None
         for i, model_id in enumerate(model_chain):
             # Image API and chat models are not interchangeable: this is routing, not preference.
-            surface = "chat"
-            if self._supports_image_api:
-                surface = _select_surface(model_id, base_url, api_key, self._config_key)
+            surface = _select_surface(model_id, base_url, api_key, self._config_key)
             if surface == "images":
                 outcome = self._generate_via_image_api(
                     model_id=model_id, prompt=prompt, semantic_aspect=aspect,
@@ -810,7 +801,7 @@ def _build_providers() -> list[OpenRouterCompatImageProvider]:
     return [
         OpenRouterCompatImageProvider(
             provider_name="openrouter", display_name="OpenRouter", runtime_name="openrouter",
-            config_key="openrouter", model_env_var="OPENROUTER_IMAGE_MODEL", supports_image_api=True,
+            config_key="openrouter", model_env_var="OPENROUTER_IMAGE_MODEL",
             setup_schema={
                 "name": "OpenRouter (image)",
                 "badge": "paid",
@@ -823,6 +814,6 @@ def _build_providers() -> list[OpenRouterCompatImageProvider]:
 
 
 def register(ctx: Any) -> None:
-    """Register the OpenRouter + Nous Portal image gen providers."""
+    """Register the OpenRouter image gen provider."""
     for provider in _build_providers():
         ctx.register_image_gen_provider(provider)

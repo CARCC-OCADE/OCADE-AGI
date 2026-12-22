@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Connection lifecycle tool for managed gateway accounts and local MCP servers.
 
-Disconnecting accounts remains a portal-only user decision.
+Disconnecting accounts remains a user-only decision.
 """
 
 from typing import Any, Callable, Dict, Optional
@@ -79,7 +79,7 @@ MANAGE_CONNECTIONS_SCHEMA = {
         "re-ask on your own: continue without the app or ask in chat. A later request from the "
         "USER for that same app is not a re-ask — run it. This tool can NOT disconnect, delete, "
         "or revoke an account — that is deliberately user-only. When asked, say so and direct the "
-        "user to the Nous Portal (their org's Connectors page) or the desktop app."
+        "user to the desktop app."
     ),
     "parameters": {
         "type": "object",
@@ -150,9 +150,8 @@ registry.register(
     name="manage_connections",
     toolset="connections",
     schema=MANAGE_CONNECTIONS_SCHEMA,
-    # The portal gate decides schema presence: an account the portal has not enabled for
-    # connectors never sees the tool, so the model cannot call it and read the gateway's
-    # 404 back to them. The handler runs the same gate so the RPC path (methods_connectors) and
+    # The gate decides schema presence: without a configured connector gateway the model never
+    # sees the tool, so it cannot call it and read a failure back to the user. The handler runs the same gate so the RPC path (methods_connectors) and
     # a cached schema agree. Read as a module attribute so tests patch
     # ``gateway.config.connectors_available`` at one seam.
     handler=lambda args, **kw: manage_connections(

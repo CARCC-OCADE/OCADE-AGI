@@ -141,7 +141,7 @@ class TestCreateJob:
 
     @pytest.mark.asyncio
     async def test_a_job_created_through_the_dashboard_peer_route_names_its_creator(self, adapter):
-        """The dashboard's /api/peer route signs a peer pass holder's calls with the Portal user it
+        """The dashboard's /api/peer route signs a peer pass holder's calls with the signed-in user it
         verified, so a job they create stays attributable after their pass expires."""
         app = _create_app(adapter)
         mock_create = MagicMock(return_value=SAMPLE_JOB)

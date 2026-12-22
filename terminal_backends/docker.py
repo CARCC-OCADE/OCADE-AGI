@@ -1220,7 +1220,7 @@ class DockerEnvironment(BaseEnvironment):
         except Exception:
             return False  # TimeoutExpired, missing binary; transient, retried next spawn
         logger.debug("Docker --storage-opt support: %s", _storage_opt_ok)
-        return _storage_opt_ok
+        return _storage_opt_ok or False
 
     def _container_image(self, container_id: str) -> Optional[str]:
         """The image reference a container was created from (``Config.Image``: the tag as given

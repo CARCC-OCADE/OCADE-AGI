@@ -17,7 +17,7 @@ export interface DesktopProfileRoute {
 export interface MissingLocalProfileCheck {
   /** App-wide remote mode: one remote gateway serves every legacy (null-connection) route. */
   globalRemote: boolean
-  /** The profile has its own remote, SSH or cloud route. */
+  /** The profile has its own remote or SSH route. */
   hasRemoteOverride: (profile: string) => boolean
   /** The profile this launch named with --profile; like `ocade -p`, it still fails loudly. */
   launchProfile: null | string

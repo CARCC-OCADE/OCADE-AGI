@@ -82,7 +82,7 @@ def _first_available_plugin_provider(registry: str, skip: str | None = None):
     return None
 
 
-# ---- tool_status row builders: each takes (config, subscription_features) and returns
+# ---- tool_status row builders: each takes (config, tool_state) and returns
 # a (name, available, hint) row or None (row omitted). Evaluated in _TOOL_ROW_BUILDERS order.
 
 def _vision_row(config, feats):
@@ -96,7 +96,7 @@ def _vision_row(config, feats):
 
 
 def _managed_or_provider_row(feature, name: str, managed_label: str, missing_hint: str):
-    """Row for a Nous-manageable feature: managed > available (with provider) > missing hint."""
+    """Row for a gateway-manageable feature: managed > available (with provider) > missing hint."""
     if feature.managed:
         return (f"{name} ({managed_label})", True, None)
     if feature.available:
@@ -106,19 +106,19 @@ def _managed_or_provider_row(feature, name: str, managed_label: str, missing_hin
 
 def _web_row(config, feats):
     # Web tools (Exa, Parallel, Firecrawl, Tavily, or Keenable)
-    return _managed_or_provider_row(feats.web, "Web Search & Extract", "Nous subscription", _WEB_MISSING)
+    return _managed_or_provider_row(feats.web, "Web Search & Extract", "tool gateway", _WEB_MISSING)
 
 
 def _browser_row(config, feats):
     # Browser tools (local Chromium, Lightpanda, Browserbase, Browser Use, or Firecrawl)
     hint = _BROWSER_MISSING_HINTS.get(feats.browser.current_provider, _BROWSER_MISSING_DEFAULT)
-    return _managed_or_provider_row(feats.browser, "Browser Automation", "Nous Browser Use", hint)
+    return _managed_or_provider_row(feats.browser, "Browser Automation", "tool gateway", hint)
 
 
 def _image_gen_row(config, feats):
-    # FAL (direct or via Nous), or any plugin-registered provider (OpenAI, etc.)
+    # FAL (direct or via the tool gateway), or any plugin-registered provider (OpenAI, etc.)
     if feats.image_gen.managed:
-        return ("Image Generation (Nous subscription)", True, None)
+        return ("Image Generation (tool gateway)", True, None)
     if feats.image_gen.available:
         return ("Image Generation", True, None)
     # Probe plugin-registered providers so OpenAI-only setups don't show as "missing FAL_KEY".
@@ -132,7 +132,7 @@ def _video_gen_row(config, feats):
     # Opt-in via `ocade tools` → Video Generation. Only show the row when a plugin reports
     # available so we don't badger users who don't care about video gen with a "missing" line.
     if feats.video_gen.managed:
-        return ("Video Generation (FAL via Nous subscription)", True, None)
+        return ("Video Generation (FAL via tool gateway)", True, None)
     backend = _first_available_plugin_provider("video_gen_registry")
     return (f"Video Generation ({backend})", True, None) if backend else None
 
@@ -140,7 +140,7 @@ def _video_gen_row(config, feats):
 def _tts_row(config, feats):
     # Configured provider, gated on its key (or local install)
     if feats.tts.managed:
-        return ("Text-to-Speech (OpenAI via Nous subscription)", True, None)
+        return ("Text-to-Speech (OpenAI via tool gateway)", True, None)
     provider = _setup.cfg_get(config, "tts", "provider", default="edge")
     return _voice_provider_status("Text-to-Speech", provider, _TTS_SUMMARY_ROWS, _TTS_SUMMARY_DEFAULT)
 
@@ -148,20 +148,20 @@ def _tts_row(config, feats):
 def _stt_row(config, feats):
     stt_feature = feats.features.get("stt")
     if stt_feature is not None and stt_feature.managed:
-        return ("Speech-to-Text (OpenAI via Nous subscription)", True, None)
+        return ("Speech-to-Text (OpenAI via tool gateway)", True, None)
     provider = _setup.cfg_get(config, "stt", "provider", default="local") or "local"
     return _voice_provider_status("Speech-to-Text", provider, _STT_SUMMARY_ROWS, _STT_SUMMARY_DEFAULT)
 
 
 def _modal_row(config, feats):
     if feats.modal.managed:
-        return ("Modal Execution (Nous subscription)", True, None)
+        return ("Modal Execution (tool gateway)", True, None)
     if _setup.cfg_get(config, "terminal", "backend") == "modal":
         if feats.modal.direct_override:
             return ("Modal Execution (direct Modal)", True, None)
         return ("Modal Execution", False, "run 'ocade setup terminal'")
     if tool_backend_helpers.managed_tools_enabled() and feats.gateway_configured:
-        return ("Modal Execution (optional via Nous subscription)", True, None)
+        return ("Modal Execution (optional via tool gateway)", True, None)
     return None
 
 
@@ -209,17 +209,16 @@ def _print_setup_summary(config: dict, ocade_home):
     except Exception:
         print()
         _setup.print_warning("No inference provider is configured — Ocade cannot chat yet.")
-        _setup._info("  Finish this one step with either of:",
-              "    ocade model            (pick any provider/model)",
-              "    ocade setup --portal   (Nous Portal OAuth, no API key)")
+        _setup._info("  Finish this one step with:",
+              "    ocade model   (pick any provider/model)")
 
     print()
     _setup.print_header("Tool Availability Summary")
 
     tool_status = []
-    subscription_features = tool_features.get_tool_features(config)
+    tool_state = tool_features.get_tool_features(config)
     for build in _TOOL_ROW_BUILDERS:
-        row = build(config, subscription_features)
+        row = build(config, tool_state)
         tool_status.extend(row if isinstance(row, list) else [] if row is None else [row])
 
     available_count = sum(1 for _, avail, _ in tool_status if avail)

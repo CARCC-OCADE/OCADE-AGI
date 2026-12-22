@@ -105,7 +105,6 @@ def _choose_run(authority, request):
     from session_rules.onboarding_flow import Facts
     from agent.onboarding_record import load, open_session_ids
     from agent.onboarding_text import opening_prompt
-    from ocade_cli.auth_constants import AuthError
     db = persistence = authority_persistence(authority)
     open_ids = open_session_ids(db, persistence=persistence)
     stored = None if request.rerun or request.fresh_launch else next(iter(open_ids), None)

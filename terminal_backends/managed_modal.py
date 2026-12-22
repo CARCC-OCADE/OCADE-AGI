@@ -70,7 +70,7 @@ class ManagedModalEnvironment(BaseEnvironment):
             )
         gateway = resolve_managed_tool_gateway("modal")
         if gateway is None:
-            raise ValueError("Managed Modal requires a configured tool gateway and Nous user token")
+            raise ValueError("Managed Modal requires a configured tool gateway and TOOL_GATEWAY_USER_TOKEN")
         self._gateway_origin = gateway.gateway_origin.rstrip("/")
         self._user_token = gateway.user_token
         self._task_id, self._persistent, self._image = task_id, persistent_filesystem, image

@@ -44,20 +44,20 @@ def uses_single_use_refresh_grants(provider: str) -> bool:
 SINGLE_USE_OAUTH_SINGLETON_FILES = (".anthropic_oauth.json",)
 
 # Providers whose device-code grants live under ``providers.<id>`` (not only the pool).
-# Only a block carrying a refresh token is a forkable grant: an agent_key-only ``nous`` block is
+# Only a block carrying a refresh token is a forkable grant: an agent_key-only block is
 # not single-use and must survive.
 _DEVICE_CODE_BLOCK_PROVIDERS = ("openai-codex", "xai-oauth")
 
 
 def _block_tokens(block: dict[str, Any]) -> dict[str, Any]:
-    # Codex/xAI nest the pair under ``tokens``; Nous stores it flat on the block.
+    # Codex/xAI nest the pair under ``tokens``; others store it flat on the block.
     tokens = block.get("tokens")
     return tokens if isinstance(tokens, dict) else block
 
 
 def _is_forkable_pool_row(provider_id: str, entry: Any) -> bool:
-    # An agent_key-only nous row carries no single-use refresh token: it is not a fork, and
-    # stripping it while its providers block survives lets the profile's next load_pool('nous')
+    # An agent_key-only row carries no single-use refresh token: it is not a fork, and
+    # stripping it while its providers block survives lets the profile's next load_pool()
     # write that block over root's shared row. Same refresh_token gate the block strip uses.
     if not _is_oauth_pool_payload(entry):
         return False
@@ -681,7 +681,7 @@ class _HealPass:
         kept_rows: list[Any] = []
         for row in self.p_rows:
             if not _is_forkable_pool_row(self.provider_id, row):
-                # API keys (and agent_key-only nous rows) are safe to duplicate
+                # API keys (and agent_key-only rows) are safe to duplicate
                 kept_rows.append(row)
                 continue
             match_idx = _find_root_counterpart(row, self.r_rows)

@@ -1,7 +1,7 @@
 """DrainSecretProvider — shared-bearer-secret auth for the drain-control endpoint.
 
 Non-interactive token capability of the ``DashboardAuthProvider`` ABC (``verify_token`` +
-the ``token_auth`` middleware seam): ``nous-account-service`` provisions a per-agent unique
+the ``token_auth`` middleware seam): the operator provisions a per-agent unique
 secret (``OCADE_DASHBOARD_DRAIN_SECRET``, env-only — it is a credential); an inbound bearer
 is compared constant-time and vouched for as the ``drain-control`` principal. Fail-CLOSED
 entropy gate at registration (length, distinct chars, Shannon bits); interactive ABC methods
@@ -120,7 +120,7 @@ def _settings() -> dict:
         raise SkipRegistration(
             "OCADE_DASHBOARD_DRAIN_SECRET is not set. Set a per-agent >=256-bit secret "
             "(e.g. `python -c \"import secrets; print(secrets.token_urlsafe(32))\"`) to enable "
-            "NAS-driven drain coordination; leave it unset to disable the drain endpoint.")
+            "external drain coordination; leave it unset to disable the drain endpoint.")
     section = _load_config_drain_auth_section()
     scope = str(section.get("scope", "drain") or "drain").strip() or "drain"
     try:
@@ -145,7 +145,7 @@ def register(ctx) -> None:
     if kwargs is None:
         return
     # Opt the drain endpoint into the token-auth seam so the interactive cookie gate
-    # doesn't bounce NAS's bearer call.
+    # doesn't bounce the supervisor's bearer call.
     try:
         from ocade_cli.dashboard_auth.token_auth import register_token_route
 

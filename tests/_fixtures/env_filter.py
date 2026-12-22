@@ -40,7 +40,6 @@ _CREDENTIAL_NAMES = frozenset({
     "GITHUB_TOKEN",
     "OPENAI_API_KEY",
     "OPENROUTER_API_KEY",
-    "NOUS_API_KEY",
     "GEMINI_API_KEY",
     "GOOGLE_API_KEY",
     "GROQ_API_KEY",
@@ -205,13 +204,13 @@ _OCADE_BEHAVIORAL_VARS = frozenset({
     # otherwise-unrelated config tests away from the default "ocade" host.
     "OCADE_HONCHO_HOST",
     # Dashboard OAuth auth gate (PR #30156). When set, the bundled
-    # dashboard-auth `nous` plugin auto-registers itself on plugin discovery,
+    # dashboard-auth `self_hosted` plugin auto-registers itself on plugin discovery,
     # which is triggered by any `/api/status` call. That leaks a provider
     # into the dashboard_auth registry across tests in the same worker and
     # makes assertions like `auth_providers == []` flaky. CI never sets
     # these, so production tests must not see them either.
-    "OCADE_DASHBOARD_OAUTH_CLIENT_ID",
-    "OCADE_DASHBOARD_PORTAL_URL",
+    "OCADE_DASHBOARD_OIDC_ISSUER",
+    "OCADE_DASHBOARD_OIDC_CLIENT_ID",
     "TERMINAL_CWD",
     "TERMINAL_ENV",
     "TERMINAL_VERCEL_RUNTIME",

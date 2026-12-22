@@ -11,7 +11,7 @@ export const hasUsageGauge = (text: string): boolean => new RegExp(GAUGE_BAR_RE.
 
 export function gaugeBarStyle(bar: string): GaugeStyle {
   const inner = bar.slice(1, -1)
-  // Fill is what is USED (matches the portal's "N% used"): red once 80%+ is gone.
+  // Fill is what is USED: red once 80%+ is gone.
   const used = inner.length ? (inner.match(/\|/g) ?? []).length / inner.length : 0
 
   if (used > 0.8) {

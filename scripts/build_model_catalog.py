@@ -1,8 +1,7 @@
 #!/usr/bin/env -S bash -c 'exec "$BASH" "$(dirname "$0")/run-in-ocade-env" python3 "$0" "$@"'
 """Build the Ocade Model Catalog — a centralized JSON manifest of curated models.
 
-This script reads the in-repo hardcoded curated lists (``OPENROUTER_MODELS``,
-``_PROVIDER_MODELS["nous"]``) and writes them to a JSON manifest that the
+This script reads the in-repo hardcoded curated lists (``OPENROUTER_MODELS``) and writes them to a JSON manifest that the
 Ocade CLI fetches at runtime. Publishing the catalog through the docs site
 lets maintainers update model lists without shipping a Ocade release.
 
@@ -36,7 +35,6 @@ os.environ.setdefault("OCADE_HOME", os.path.join(os.path.expanduser("~"), ".ocad
 from ocade_cli.models import (
     OPENROUTER_MODELS,
     PREFERRED_SILENT_DEFAULT_MODEL,
-    _PROVIDER_MODELS,
 )
 
 OUTPUT_PATH = os.path.join(REPO_ROOT, "website", "static", "api", "model-catalog.json")

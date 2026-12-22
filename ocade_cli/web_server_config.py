@@ -195,7 +195,7 @@ _SCHEMA_OVERRIDES: dict[str, dict[str, Any]] = {
 
 # Small categories fold into a bigger tab to avoid one-field orphan tabs. Several sources
 # (models_dev, onboarding, mcp, computer_use, telemetry, plugins, doctor, runtime, session,
-# nous, telegram) currently surface a single schema field each.
+# telegram) currently surface a single schema field each.
 _CATEGORY_MERGE: dict[str, str] = {
     "privacy": "security",
     "context": "agent",

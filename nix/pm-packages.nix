@@ -89,7 +89,8 @@ let
       version = pin.version;
 
       srcs = map (artifact: fetchurl {
-        urls = [ artifact.url "${mirror.origin}/${mirror.prefix}${artifact.sha256}" ];
+        urls = [ artifact.url ]
+          ++ lib.optional (mirror.origin != "") "${mirror.origin}/${mirror.prefix}${artifact.sha256}";
         sha256 = artifact.sha256;
       }) (builtins.filter isArchive artifacts);
 

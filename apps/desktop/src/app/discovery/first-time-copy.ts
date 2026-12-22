@@ -7,8 +7,7 @@ import type { Artwork } from '../redesign/artwork'
 
 /** The redesign's first-run surfaces for someone new to Ocade (Figma "Prod - Desktop" › Onboarding,
  *  01 Discover & sign in): the first-time splash and its "Make it yours" step, its tray entries, the
- *  empty chat's heading, the sidebar's sign-up card, and the reply to a message held
- *  until sign up. Only the redesign renders them. The destinations' names (Chats, Agents, ...) are the
+ *  empty chat's heading, and the check-in. Only the redesign renders them. The destinations' names (Chats, Agents, ...) are the
  *  rail's own labels (renamed-names.ts). */
 export interface FirstTimeCopy {
   splash: {
@@ -38,22 +37,15 @@ export interface FirstTimeCopy {
     }
     ready: string
     footnote: string
-    signUp: string
-    lookAround: string
     start: string
   }
   tray: {
-    signUp: { title: string; description: string; action: string }
     meet: { title: string; description: string; action: string }
     checkIn: { title: string; description: string; action: string }
   }
   landing: {
-    /** Over a newcomer's empty chat: Ocade' name where sign up is required (the hosted Portal), and
-     *  the splash's own eyebrow elsewhere. */
-    eyebrowPortal: string
     title: string
     /** In the composer while sign up is required. */
-    signUp: string
     /** The composer's resting text before a first task, and after. */
     placeholderIdeas: string
     placeholderRetired: string
@@ -93,41 +85,6 @@ export interface FirstTimeCopy {
     turnOn: string
     notNow: string
     settingsNote: string
-  }
-  /** The card at the foot of the chat sidebar while sign up is required. */
-  account: { title: string; body: string }
-  held: {
-    /** Who said what, for assistive tech. */
-    you: string
-    ocade: string
-    /** When the held message was sent: it is always the moment before. */
-    justNow: string
-    title: string
-    body: string
-    signUp: string
-  }
-  /** "Let's try signing in again" (Onboarding 18732:33066, 18695:19224): sign up came back without
-   *  signing the visitor in. */
-  recovery: {
-    eyebrow: string
-    title: string
-    /** With a message held, and without one. */
-    subtitleHeld: string
-    subtitle: string
-    /** The rows' list, for assistive tech. */
-    listLabel: string
-    account: string
-    accountLine: string
-    unverified: string
-    request: string
-    saved: string
-    opening: string
-    openingLine: string
-    waiting: string
-    tryAgain: string
-    otherEmail: string
-    expired: string
-    requestNew: string
   }
 }
 
@@ -199,16 +156,9 @@ const en: FirstTimeCopy = {
     },
     ready: 'Ready to get started?',
     footnote: 'Click anywhere in the nav to close. Find this again in notifications.',
-    signUp: 'Sign up',
-    lookAround: 'Look around',
     start: 'Let’s get to work'
   },
   tray: {
-    signUp: {
-      title: 'Ready to get started?',
-      description: 'Your own Ocade, set up in about a minute.',
-      action: 'Sign up to start'
-    },
     meet: {
       title: 'Meet Ocade',
       description: 'See what your agent can do.',
@@ -221,46 +171,13 @@ const en: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'Ocade Portal',
     title: 'Welcome to Ocade',
-    signUp: 'Sign up to start',
     placeholderIdeas: 'Give Ocade a task',
     placeholderRetired: 'Give your agent a task',
     back: 'Welcome back.',
     subtitleRetired: 'What would you like your agent to work on?',
     awayTitle: 'Good to see you again.',
-    awayLine: 'Your chats and Library are here whenever you need them.',
-  },
-  account: {
-    title: 'Create an Account',
-    body: 'Access 200+ cutting-edge models and built-in tools.'
-  },
-  held: {
-    you: 'You',
-    ocade: 'OCADE',
-    justNow: 'Just now',
-    title: 'I can do that',
-    body: 'Sign up and I’ll start on it right away. Your own agent will be ready in about a minute.',
-    signUp: 'Sign up to start'
-  },
-  recovery: {
-    eyebrow: 'Sign in / Recovery',
-    title: 'Let’s try signing in again',
-    subtitleHeld: 'The sign-in window closed before we could finish. Your request is still saved.',
-    subtitle: 'The sign-in window closed before we could finish.',
-    listLabel: 'Where signing in stands',
-    account: 'Your account',
-    accountLine: 'One account for Ocade and Nous',
-    unverified: 'Unverified',
-    request: 'Your request',
-    saved: 'Saved',
-    opening: 'Opening Ocade',
-    openingLine: 'This should only take a moment',
-    waiting: 'Waiting',
-    tryAgain: 'Try again',
-    otherEmail: 'Use another email',
-    expired: 'Email link expired?',
-    requestNew: 'Request a new one.'
+    awayLine: 'Your chats and Library are here whenever you need them.'
   },
   checkIn: {
     eyebrow: 'Return visit / Check in',
@@ -359,16 +276,9 @@ const fr: FirstTimeCopy = {
     },
     ready: 'Prêt à commencer ?',
     footnote: 'Cliquez n’importe où dans la navigation pour fermer. Retrouvez cette page dans les notifications.',
-    signUp: 'S’inscrire',
-    lookAround: 'Jeter un œil',
     start: 'Au travail'
   },
   tray: {
-    signUp: {
-      title: 'Prêt à commencer ?',
-      description: 'Votre propre Ocade, prêt en une minute environ.',
-      action: 'S’inscrire pour commencer'
-    },
     meet: {
       title: 'Découvrir Ocade',
       description: 'Voyez ce que votre agent sait faire.',
@@ -381,46 +291,13 @@ const fr: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'Ocade Portal',
     title: 'Bienvenue dans Ocade',
-    signUp: 'S’inscrire pour commencer',
     placeholderIdeas: 'Confiez une tâche à Ocade',
     placeholderRetired: 'Confiez une tâche à votre agent',
     back: 'Bon retour.',
     subtitleRetired: 'Sur quoi votre agent doit-il travailler ?',
     awayTitle: 'Ravi de vous revoir.',
-    awayLine: 'Vos discussions et votre Bibliothèque sont là quand vous en avez besoin.',
-  },
-  account: {
-    title: 'Créer un compte',
-    body: 'Plus de 200 modèles de pointe et des outils intégrés.'
-  },
-  held: {
-    you: 'Vous',
-    ocade: 'OCADE',
-    justNow: 'À l’instant',
-    title: 'Je peux m’en charger',
-    body: 'Inscrivez-vous et je m’y mets tout de suite. Votre propre agent sera prêt en une minute environ.',
-    signUp: 'S’inscrire pour commencer'
-  },
-  recovery: {
-    eyebrow: 'Connexion / Reprise',
-    title: 'Réessayons de vous connecter',
-    subtitleHeld: 'La fenêtre de connexion s’est fermée avant la fin. Votre demande est toujours enregistrée.',
-    subtitle: 'La fenêtre de connexion s’est fermée avant la fin.',
-    listLabel: 'Où en est la connexion',
-    account: 'Votre compte',
-    accountLine: 'Un seul compte pour Ocade et Nous',
-    unverified: 'Non vérifié',
-    request: 'Votre demande',
-    saved: 'Enregistrée',
-    opening: 'Ouverture de Ocade',
-    openingLine: 'Cela ne devrait prendre qu’un instant',
-    waiting: 'En attente',
-    tryAgain: 'Réessayer',
-    otherEmail: 'Utiliser une autre adresse',
-    expired: 'Lien e-mail expiré ?',
-    requestNew: 'En demander un nouveau.'
+    awayLine: 'Vos discussions et votre Bibliothèque sont là quand vous en avez besoin.'
   },
   checkIn: {
     eyebrow: 'Retour / Point d’étape',
@@ -519,16 +396,9 @@ const de: FirstTimeCopy = {
     },
     ready: 'Bereit loszulegen?',
     footnote: 'Klicke irgendwo in die Navigation, um zu schließen. Du findest das wieder unter Benachrichtigungen.',
-    signUp: 'Registrieren',
-    lookAround: 'Umschauen',
     start: 'An die Arbeit'
   },
   tray: {
-    signUp: {
-      title: 'Bereit loszulegen?',
-      description: 'Dein eigenes Ocade, in etwa einer Minute eingerichtet.',
-      action: 'Registrieren und loslegen'
-    },
     meet: {
       title: 'Ocade kennenlernen',
       description: 'Sieh dir an, was dein Agent kann.',
@@ -541,47 +411,13 @@ const de: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'Ocade Portal',
     title: 'Willkommen bei Ocade',
-    signUp: 'Registrieren und loslegen',
     placeholderIdeas: 'Gib Ocade eine Aufgabe',
     placeholderRetired: 'Gib deinem Agenten eine Aufgabe',
     back: 'Willkommen zurück.',
     subtitleRetired: 'Woran soll dein Agent arbeiten?',
     awayTitle: 'Schön, dich wiederzusehen.',
-    awayLine: 'Deine Chats und deine Bibliothek sind da, wann immer du sie brauchst.',
-  },
-  account: {
-    title: 'Konto erstellen',
-    body: 'Über 200 aktuelle Modelle und integrierte Werkzeuge.'
-  },
-  held: {
-    you: 'Du',
-    ocade: 'OCADE',
-    justNow: 'Gerade eben',
-    title: 'Das kann ich erledigen',
-    body: 'Registriere dich und ich lege sofort los. Dein eigener Agent ist in etwa einer Minute bereit.',
-    signUp: 'Registrieren und loslegen'
-  },
-  recovery: {
-    eyebrow: 'Anmelden / Wiederherstellen',
-    title: 'Versuchen wir die Anmeldung noch einmal',
-    subtitleHeld:
-      'Das Anmeldefenster wurde geschlossen, bevor wir fertig waren. Deine Anfrage ist weiterhin gespeichert.',
-    subtitle: 'Das Anmeldefenster wurde geschlossen, bevor wir fertig waren.',
-    listLabel: 'Stand der Anmeldung',
-    account: 'Dein Konto',
-    accountLine: 'Ein Konto für Ocade und Nous',
-    unverified: 'Nicht bestätigt',
-    request: 'Deine Anfrage',
-    saved: 'Gespeichert',
-    opening: 'Ocade wird geöffnet',
-    openingLine: 'Das dauert nur einen Moment',
-    waiting: 'Wartet',
-    tryAgain: 'Erneut versuchen',
-    otherEmail: 'Andere E-Mail verwenden',
-    expired: 'E-Mail-Link abgelaufen?',
-    requestNew: 'Neuen anfordern.'
+    awayLine: 'Deine Chats und deine Bibliothek sind da, wann immer du sie brauchst.'
   },
   checkIn: {
     eyebrow: 'Wiederbesuch / Rückfrage',
@@ -680,16 +516,9 @@ const es: FirstTimeCopy = {
     },
     ready: '¿Listo para empezar?',
     footnote: 'Haz clic en cualquier parte de la navegación para cerrar. Encuéntralo de nuevo en las notificaciones.',
-    signUp: 'Regístrate',
-    lookAround: 'Echar un vistazo',
     start: 'Manos a la obra'
   },
   tray: {
-    signUp: {
-      title: '¿Listo para empezar?',
-      description: 'Tu propio Ocade, listo en un minuto aproximadamente.',
-      action: 'Regístrate para empezar'
-    },
     meet: {
       title: 'Conoce Ocade',
       description: 'Mira lo que puede hacer tu agente.',
@@ -702,46 +531,13 @@ const es: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'Ocade Portal',
     title: 'Te damos la bienvenida a Ocade',
-    signUp: 'Regístrate para empezar',
     placeholderIdeas: 'Dale una tarea a Ocade',
     placeholderRetired: 'Dale una tarea a tu agente',
     back: 'Hola de nuevo.',
     subtitleRetired: '¿En qué quieres que trabaje tu agente?',
     awayTitle: 'Qué bueno verte de nuevo.',
-    awayLine: 'Tus chats y tu Biblioteca están aquí cuando los necesites.',
-  },
-  account: {
-    title: 'Crear una cuenta',
-    body: 'Más de 200 modelos punteros y herramientas integradas.'
-  },
-  held: {
-    you: 'Tú',
-    ocade: 'OCADE',
-    justNow: 'Justo ahora',
-    title: 'Puedo hacerlo',
-    body: 'Regístrate y empiezo ahora mismo. Tu propio agente estará listo en un minuto aproximadamente.',
-    signUp: 'Regístrate para empezar'
-  },
-  recovery: {
-    eyebrow: 'Iniciar sesión / Recuperación',
-    title: 'Intentemos iniciar sesión de nuevo',
-    subtitleHeld: 'La ventana de inicio de sesión se cerró antes de terminar. Tu petición sigue guardada.',
-    subtitle: 'La ventana de inicio de sesión se cerró antes de terminar.',
-    listLabel: 'Estado del inicio de sesión',
-    account: 'Tu cuenta',
-    accountLine: 'Una cuenta para Ocade y Nous',
-    unverified: 'Sin verificar',
-    request: 'Tu petición',
-    saved: 'Guardada',
-    opening: 'Abriendo Ocade',
-    openingLine: 'Solo tardará un momento',
-    waiting: 'En espera',
-    tryAgain: 'Reintentar',
-    otherEmail: 'Usar otro correo',
-    expired: '¿Caducó el enlace del correo?',
-    requestNew: 'Pide uno nuevo.'
+    awayLine: 'Tus chats y tu Biblioteca están aquí cuando los necesites.'
   },
   checkIn: {
     eyebrow: 'Regreso / Consulta',
@@ -840,16 +636,9 @@ const ja: FirstTimeCopy = {
     },
     ready: 'さっそく始めますか？',
     footnote: 'ナビゲーションのどこかをクリックすると閉じます。通知からもう一度開けます。',
-    signUp: '登録',
-    lookAround: '見てまわる',
     start: 'さっそく始める'
   },
   tray: {
-    signUp: {
-      title: 'さっそく始めますか？',
-      description: 'あなた専用の Ocade を、1 分ほどで準備します。',
-      action: '登録して始める'
-    },
     meet: {
       title: 'Ocade について',
       description: 'エージェントにできることを見てみましょう。',
@@ -862,46 +651,13 @@ const ja: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'Ocade Portal',
     title: 'Ocade へようこそ',
-    signUp: '登録して始める',
     placeholderIdeas: 'Ocade にタスクを任せる',
     placeholderRetired: 'エージェントにタスクを任せる',
     back: 'おかえりなさい。',
     subtitleRetired: 'エージェントに何を任せますか？',
     awayTitle: 'またお会いできてうれしいです。',
-    awayLine: 'チャットとライブラリはいつでもここにあります。',
-  },
-  account: {
-    title: 'アカウントを作成',
-    body: '200 以上の最先端モデルと組み込みツールを利用できます。'
-  },
-  held: {
-    you: 'あなた',
-    ocade: 'OCADE',
-    justNow: 'たった今',
-    title: 'お任せください',
-    body: '登録すれば、すぐに取りかかります。あなた専用のエージェントは 1 分ほどで準備できます。',
-    signUp: '登録して始める'
-  },
-  recovery: {
-    eyebrow: 'サインイン / 復旧',
-    title: 'もう一度サインインしましょう',
-    subtitleHeld: '完了する前にサインイン画面が閉じました。リクエストは保存されたままです。',
-    subtitle: '完了する前にサインイン画面が閉じました。',
-    listLabel: 'サインインの状況',
-    account: 'アカウント',
-    accountLine: 'Ocade と Nous で共通のアカウント',
-    unverified: '未確認',
-    request: 'リクエスト',
-    saved: '保存済み',
-    opening: 'Ocade を開いています',
-    openingLine: 'すぐに終わります',
-    waiting: '待機中',
-    tryAgain: 'もう一度試す',
-    otherEmail: '別のメールアドレスを使う',
-    expired: 'メールのリンクの期限が切れましたか？',
-    requestNew: '新しいリンクを請求する。'
+    awayLine: 'チャットとライブラリはいつでもここにあります。'
   },
   checkIn: {
     eyebrow: '再訪 / チェックイン',
@@ -1000,16 +756,9 @@ const zh: FirstTimeCopy = {
     },
     ready: '准备好开始了吗？',
     footnote: '点击导航中的任意位置即可关闭。可在通知中再次找到此页。',
-    signUp: '注册',
-    lookAround: '先看看',
     start: '开始工作'
   },
   tray: {
-    signUp: {
-      title: '准备好开始了吗？',
-      description: '你自己的 Ocade，大约一分钟即可设置好。',
-      action: '注册并开始'
-    },
     meet: {
       title: '认识 Ocade',
       description: '看看你的智能体能做什么。',
@@ -1022,46 +771,13 @@ const zh: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'Ocade Portal',
     title: '欢迎使用 Ocade',
-    signUp: '注册并开始',
     placeholderIdeas: '给 Ocade 布置任务',
     placeholderRetired: '给你的智能体布置任务',
     back: '欢迎回来。',
     subtitleRetired: '你想让智能体做些什么？',
     awayTitle: '很高兴再次见到你。',
-    awayLine: '你的聊天和资料库随时都在这里。',
-  },
-  account: {
-    title: '创建账户',
-    body: '使用 200 多个前沿模型和内置工具。'
-  },
-  held: {
-    you: '你',
-    ocade: 'OCADE',
-    justNow: '刚刚',
-    title: '这个我能做',
-    body: '注册后我会立刻开始。你自己的智能体大约一分钟就能准备好。',
-    signUp: '注册并开始'
-  },
-  recovery: {
-    eyebrow: '登录 / 恢复',
-    title: '我们再试一次登录',
-    subtitleHeld: '登录窗口在完成前关闭了。你的请求仍已保存。',
-    subtitle: '登录窗口在完成前关闭了。',
-    listLabel: '登录进度',
-    account: '你的账户',
-    accountLine: 'Ocade 与 Nous 共用一个账户',
-    unverified: '未验证',
-    request: '你的请求',
-    saved: '已保存',
-    opening: '正在打开 Ocade',
-    openingLine: '马上就好',
-    waiting: '等待中',
-    tryAgain: '重试',
-    otherEmail: '使用其他邮箱',
-    expired: '邮件链接已过期？',
-    requestNew: '重新获取一个。'
+    awayLine: '你的聊天和资料库随时都在这里。'
   },
   checkIn: {
     eyebrow: '回访 / 问候',
@@ -1160,16 +876,9 @@ const zhHant: FirstTimeCopy = {
     },
     ready: '準備好開始了嗎？',
     footnote: '點按導覽中的任何位置即可關閉。可在通知中再次找到此頁。',
-    signUp: '註冊',
-    lookAround: '先看看',
     start: '開始工作'
   },
   tray: {
-    signUp: {
-      title: '準備好開始了嗎？',
-      description: '你自己的 Ocade，大約一分鐘即可設定好。',
-      action: '註冊並開始'
-    },
     meet: {
       title: '認識 Ocade',
       description: '看看你的代理能做什麼。',
@@ -1182,46 +891,13 @@ const zhHant: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'Ocade Portal',
     title: '歡迎使用 Ocade',
-    signUp: '註冊並開始',
     placeholderIdeas: '交辦任務給 Ocade',
     placeholderRetired: '交辦任務給你的代理',
     back: '歡迎回來。',
     subtitleRetired: '你想讓代理做些什麼？',
     awayTitle: '很高興再次見到你。',
-    awayLine: '你的聊天和資料庫隨時都在這裡。',
-  },
-  account: {
-    title: '建立帳戶',
-    body: '使用 200 多個前沿模型和內建工具。'
-  },
-  held: {
-    you: '你',
-    ocade: 'OCADE',
-    justNow: '剛剛',
-    title: '這個我能做',
-    body: '註冊後我會馬上開始。你自己的代理大約一分鐘就能準備好。',
-    signUp: '註冊並開始'
-  },
-  recovery: {
-    eyebrow: '登入 / 復原',
-    title: '我們再試一次登入',
-    subtitleHeld: '登入視窗在完成前關閉了。你的請求仍然保存著。',
-    subtitle: '登入視窗在完成前關閉了。',
-    listLabel: '登入進度',
-    account: '你的帳戶',
-    accountLine: 'Ocade 與 Nous 共用一個帳戶',
-    unverified: '未驗證',
-    request: '你的請求',
-    saved: '已儲存',
-    opening: '正在開啟 Ocade',
-    openingLine: '馬上就好',
-    waiting: '等待中',
-    tryAgain: '再試一次',
-    otherEmail: '使用其他電子郵件',
-    expired: '郵件連結已過期？',
-    requestNew: '重新索取一個。'
+    awayLine: '你的聊天和資料庫隨時都在這裡。'
   },
   checkIn: {
     eyebrow: '回訪 / 問候',
@@ -1320,16 +996,9 @@ const ru: FirstTimeCopy = {
     },
     ready: 'Готовы начать?',
     footnote: 'Нажмите в любом месте навигации, чтобы закрыть. Эту страницу можно снова найти в уведомлениях.',
-    signUp: 'Зарегистрироваться',
-    lookAround: 'Осмотреться',
     start: 'За работу'
   },
   tray: {
-    signUp: {
-      title: 'Готовы начать?',
-      description: 'Ваш собственный Ocade, готов примерно за минуту.',
-      action: 'Зарегистрироваться'
-    },
     meet: {
       title: 'Знакомство с Ocade',
       description: 'Посмотрите, что умеет ваш агент.',
@@ -1342,46 +1011,13 @@ const ru: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'Ocade Portal',
     title: 'Добро пожаловать в Ocade',
-    signUp: 'Зарегистрироваться',
     placeholderIdeas: 'Дайте Ocade задачу',
     placeholderRetired: 'Дайте агенту задачу',
     back: 'С возвращением.',
     subtitleRetired: 'Над чем поработать вашему агенту?',
     awayTitle: 'Рады видеть вас снова.',
-    awayLine: 'Ваши чаты и Библиотека здесь, когда понадобятся.',
-  },
-  account: {
-    title: 'Создать аккаунт',
-    body: 'Более 200 передовых моделей и встроенные инструменты.'
-  },
-  held: {
-    you: 'Вы',
-    ocade: 'OCADE',
-    justNow: 'Только что',
-    title: 'Я могу это сделать',
-    body: 'Зарегистрируйтесь, и я сразу начну. Ваш собственный агент будет готов примерно за минуту.',
-    signUp: 'Зарегистрироваться'
-  },
-  recovery: {
-    eyebrow: 'Вход / Восстановление',
-    title: 'Попробуем войти ещё раз',
-    subtitleHeld: 'Окно входа закрылось раньше, чем мы закончили. Ваш запрос по-прежнему сохранён.',
-    subtitle: 'Окно входа закрылось раньше, чем мы закончили.',
-    listLabel: 'Как идёт вход',
-    account: 'Ваш аккаунт',
-    accountLine: 'Один аккаунт для Ocade и Nous',
-    unverified: 'Не подтверждён',
-    request: 'Ваш запрос',
-    saved: 'Сохранён',
-    opening: 'Открываем Ocade',
-    openingLine: 'Это займёт всего момент',
-    waiting: 'Ожидание',
-    tryAgain: 'Попробовать снова',
-    otherEmail: 'Другой адрес почты',
-    expired: 'Ссылка из письма устарела?',
-    requestNew: 'Запросите новую.'
+    awayLine: 'Ваши чаты и Библиотека здесь, когда понадобятся.'
   },
   checkIn: {
     eyebrow: 'Возвращение / Как дела',
@@ -1480,16 +1116,9 @@ const ar: FirstTimeCopy = {
     },
     ready: 'هل أنت مستعد للبدء؟',
     footnote: 'انقر في أي مكان في شريط التنقل للإغلاق. ستجد هذه الصفحة مجددًا في الإشعارات.',
-    signUp: 'سجّل',
-    lookAround: 'ألقِ نظرة',
     start: 'لنبدأ العمل'
   },
   tray: {
-    signUp: {
-      title: 'هل أنت مستعد للبدء؟',
-      description: 'نسختك الخاصة من Ocade، جاهزة في نحو دقيقة.',
-      action: 'سجّل للبدء'
-    },
     meet: {
       title: 'تعرّف على Ocade',
       description: 'اكتشف ما يستطيع وكيلك فعله.',
@@ -1502,46 +1131,13 @@ const ar: FirstTimeCopy = {
     }
   },
   landing: {
-    eyebrowPortal: 'Ocade Portal',
     title: 'مرحبًا بك في Ocade',
-    signUp: 'سجّل للبدء',
     placeholderIdeas: 'أعطِ Ocade مهمة',
     placeholderRetired: 'أعطِ وكيلك مهمة',
     back: 'مرحبًا بعودتك.',
     subtitleRetired: 'على ماذا تريد أن يعمل وكيلك؟',
     awayTitle: 'سعداء برؤيتك مجددًا.',
-    awayLine: 'محادثاتك ومكتبتك هنا متى احتجت إليها.',
-  },
-  account: {
-    title: 'أنشئ حسابًا',
-    body: 'أكثر من 200 نموذج متطور وأدوات مدمجة.'
-  },
-  held: {
-    you: 'أنت',
-    ocade: 'OCADE',
-    justNow: 'الآن',
-    title: 'يمكنني فعل ذلك',
-    body: 'سجّل وسأبدأ عليه فورًا. سيكون وكيلك الخاص جاهزًا في نحو دقيقة.',
-    signUp: 'سجّل للبدء'
-  },
-  recovery: {
-    eyebrow: 'تسجيل الدخول / الاسترداد',
-    title: 'لنحاول تسجيل الدخول مرة أخرى',
-    subtitleHeld: 'أُغلقت نافذة تسجيل الدخول قبل أن ننتهي. طلبك لا يزال محفوظًا.',
-    subtitle: 'أُغلقت نافذة تسجيل الدخول قبل أن ننتهي.',
-    listLabel: 'حالة تسجيل الدخول',
-    account: 'حسابك',
-    accountLine: 'حساب واحد لـ Ocade و Nous',
-    unverified: 'غير مُتحقَّق',
-    request: 'طلبك',
-    saved: 'محفوظ',
-    opening: 'جارٍ فتح Ocade',
-    openingLine: 'لن يستغرق ذلك سوى لحظة',
-    waiting: 'في الانتظار',
-    tryAgain: 'حاول مرة أخرى',
-    otherEmail: 'استخدم بريدًا آخر',
-    expired: 'انتهت صلاحية رابط البريد؟',
-    requestNew: 'اطلب رابطًا جديدًا.'
+    awayLine: 'محادثاتك ومكتبتك هنا متى احتجت إليها.'
   },
   checkIn: {
     eyebrow: 'زيارة مجددة / اطمئنان',

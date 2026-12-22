@@ -2,14 +2,6 @@ import { Box, Text, useInput, useStdout } from '@ocade/ink'
 import { fuzzyRank } from '@ocade/shared/fuzzy'
 import type { ModelOptionProvider, ModelOptionsResult } from '@ocade/shared/gateway-events'
 import { modelSearchText } from '@ocade/shared/model-search-text'
-import {
-  formatUsageMultiplier,
-  planBlocks,
-  planLimitLine,
-  sectionAt,
-  usageBasis,
-  usageChip
-} from '@ocade/shared/plan-usage'
 import { providerDisplayNames } from '@ocade/shared/provider-names'
 import { REASONING_EFFORTS } from '@ocade/shared/reasoning-effort'
 import { TUI_SESSION_MODEL_FLAG } from '@ocade/shared/slash-input'
@@ -77,34 +69,6 @@ export function providerIndexAfterClearingFilter(
   return providerRows.findIndex(row => row.provider.slug === provider.slug)
 }
 
-/** Window-plan layout for the model list; every other provider gets plain rows at full height.
- *  Up to two section titles ("Recommended" / "Other models") ride inside the list, so the window shrinks
- *  by two rows to keep the overlay's height fixed; a query is its own order, so no sections while
- *  filtering. Past an allowance, one line in the footnote row says what happens next (pay as you go, or
- *  wait); rows it stops are dimmed rather than annotated. Otherwise that row names the base model every
- *  multiplier chip is against (`1× = <model> price`), when it is listed. */
-function planListLayout(
-  provider: ModelOptionProvider | undefined,
-  models: readonly string[],
-  filtering: boolean,
-  width: number,
-  M: ReturnType<typeof useT>['pickers']['model']
-) {
-  const sectioned = !filtering && sectionAt(provider, models, 0) !== null
-  const levelled = models.some(m => usageChip(provider, m))
-  const limitLine = levelled ? planLimitLine(provider, Date.now(), M.plan) : ''
-  const basis = usageBasis(provider, models)
-
-  return {
-    footnote: limitLine || (basis ? M.plan.basis(basis.name) : ''),
-    levelled,
-    nameWidth: levelled ? Math.min(Math.max(...models.map(m => m.length), 0), Math.max(10, width - 22)) : 0,
-    sectioned,
-    visibleModels: sectioned ? VISIBLE - 2 : VISIBLE
-  }
-}
-
-// health: allow CC -- usage-window plans: multiplier/Free chips, section titles and dimmed rows (layout in planListLayout); this component was over target on main
 export function ModelPicker({
   allowPersistGlobal = true,
   gw,
@@ -288,7 +252,6 @@ export function ModelPicker({
   const listStage = stage === 'provider' || stage === 'model' || stage === 'reasoning'
   useOverlayKeys({ disabled: listStage, onBack: back, onClose: onCancel })
 
-  // health: allow CC -- usage-window plans: the cursor starts on the current model inside its section; this key handler was over target on main
   useInput((ch, key) => {
     // Key entry stage handles its own input
     if (stage === 'key') {
@@ -515,10 +478,7 @@ export function ModelPicker({
         }
 
         setStage('model')
-        // Window plans keep the current model in its section, so start the cursor on it.
-        setModelIdx(
-          provider.plan_usage?.kind === 'usage_window' ? Math.max(0, (provider.models ?? []).indexOf(currentModel)) : 0
-        )
+        setModelIdx(0)
         setFilter('')
 
         return
@@ -816,18 +776,8 @@ export function ModelPicker({
 
   // ── Model selection stage ────────────────────────────────────────────
   const filtering = !!filter.trim()
-
-  const { footnote, levelled, nameWidth, sectioned, visibleModels } = planListLayout(
-    provider,
-    models,
-    filtering,
-    width,
-    M
-  )
-
-  const { items, offset } = windowItems(models, modelIdx, visibleModels)
+  const { items, offset } = windowItems(models, modelIdx, VISIBLE)
   const noModelMatches = filtering && models.length === 0
-  let sectionLines = 0
 
   return (
     <Box flexDirection="column" width={width}>
@@ -842,13 +792,13 @@ export function ModelPicker({
         {filter ? `${C.filter(filter)}▎` : M.provider.filterHint}
       </Text>
       <Text color={t.color.label} wrap="truncate-end">
-        {provider?.warning ? M.provider.warning(provider.warning) : footnote || ' '}
+        {provider?.warning ? M.provider.warning(provider.warning) : ' '}
       </Text>
       <Text color={t.color.muted} wrap="truncate-end">
         {offset > 0 ? C.moreAbove(offset) : ' '}
       </Text>
 
-      {Array.from({ length: visibleModels }, (_, i) => {
+      {Array.from({ length: VISIBLE }, (_, i) => {
         const row = items[i]
         const idx = offset + i
 
@@ -865,39 +815,22 @@ export function ModelPicker({
         }
 
         const prefix = modelIdx === idx ? '▸ ' : row === currentModel ? '* ' : '  '
-        const section = sectioned ? sectionAt(provider, models, idx) : null
-        // Window plans: the gateway's multiplier (`3×`, `0.4×`, `<0.1×`) or Free; a model a full allowance stops is dimmed.
-        const chip = usageChip(provider, row)
-        const level = !chip ? '' : chip.kind === 'free' ? M.plan.free : formatUsageMultiplier(chip.value)
-        const blocked = levelled && planBlocks(provider, row)
-
-        if (section) {
-          sectionLines += 1
-        }
 
         return (
-          <Box flexDirection="column" key={`${provider?.slug ?? 'prov'}:${idx}:${row}`}>
-            {section && (
-              <Text bold color={t.color.muted} wrap="truncate-end">
-                {section === 'recommended' ? M.plan.sectionRecommended : M.plan.sectionOther}
-              </Text>
-            )}
-            <Text color={t.color.muted} dimColor={blocked} {...chipRowProps(t, modelIdx === idx)} wrap="truncate-end">
-              {prefix}
-              {idx + 1}. {levelled ? `${row.padEnd(nameWidth)}  ${level}`.trimEnd() : row}
-            </Text>
-          </Box>
+          <Text
+            color={t.color.muted}
+            key={`${provider?.slug ?? 'prov'}:${idx}:${row}`}
+            {...chipRowProps(t, modelIdx === idx)}
+            wrap="truncate-end"
+          >
+            {prefix}
+            {idx + 1}. {row}
+          </Text>
         )
       })}
-      {sectioned &&
-        Array.from({ length: 2 - sectionLines }, (_, i) => (
-          <Text color={t.color.muted} key={`section-pad-${i}`} wrap="truncate-end">
-            {' '}
-          </Text>
-        ))}
 
       <Text color={t.color.muted} wrap="truncate-end">
-        {offset + visibleModels < models.length ? C.moreBelow(models.length - offset - visibleModels) : ' '}
+        {offset + VISIBLE < models.length ? C.moreBelow(models.length - offset - VISIBLE) : ' '}
       </Text>
 
       <Text color={t.color.muted} wrap="truncate-end">

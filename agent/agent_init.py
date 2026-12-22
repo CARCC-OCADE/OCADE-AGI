@@ -434,7 +434,7 @@ _CONTROL_STATE: dict[str, Any] = {
     "_background_review_lock": threading.Lock,
 }
 
-# Per-turn bookkeeping: budgets, activity tracking, rate-limit/credits telemetry.
+# Per-turn bookkeeping: budgets, activity tracking, rate-limit telemetry.
 _TURN_STATE: dict[str, Any] = {
     # Intermediate pressure warnings made models give up early; ordinary conversations
     # remain opt-in. Dispatcher workers receive a bounded completion checkpoint.

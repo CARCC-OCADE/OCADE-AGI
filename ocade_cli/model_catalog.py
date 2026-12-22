@@ -2,7 +2,7 @@
 
 ``get_catalog()`` returns the parsed manifest: in-process cache (TTL) → disk cache at
 ``~/.ocade/cache/model_catalog.json`` → master URL fetch; any fetch failure keeps the stale copy
-(or ``{}``, and the URL is not retried for ``FETCH_RETRY_DELAY_SECONDS``). ``get_curated_openrouter_models()`` / ``get_curated_nous_models()`` are thin accessors
+(or ``{}``, and the URL is not retried for ``FETCH_RETRY_DELAY_SECONDS``). ``get_curated_openrouter_models()`` is a thin accessor
 whose callers fall back to the in-repo lists on ``None``.
 """
 
@@ -290,20 +290,16 @@ def refresh_interval_seconds() -> float:
 
 
 def refresh_catalogs() -> bool:
-    """Force-refresh every remote catalog the picker reads (manifest, OpenRouter live list, and the
-    Nous Portal recommendations for a Nous account, the only reader), writing each disk cache so the
+    """Force-refresh every remote catalog the picker reads (manifest, OpenRouter live list), writing each disk cache so the
     next ``/model`` open in ANY process sees them. Blocking; run it off the event loop."""
     if not _load_catalog_config()["enabled"]:
         return False
     clear_fetch_backoff()  # provider overrides are re-asked too, not only the forced manifest
     catalog = get_catalog(force_refresh=True)
     try:
-        from agent.secret_scope import get_secret
-        from ocade_cli.auth import read_credential_pool
         from ocade_cli.models import fetch_openrouter_models
 
         fetch_openrouter_models(force_refresh=True)
-        logins = []
     except Exception:
         logger.debug("provider catalog refresh failed", exc_info=True)
     return bool(catalog)

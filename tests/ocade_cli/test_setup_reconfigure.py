@@ -177,7 +177,7 @@ class TestFreshInstall:
             m = _enter_fresh_install_patches(
                 stack,
                 rows=("ocade_cli.setup_quick.first_run_power_rows",
-                      {"return_value": [("portal", "Sign in"), ("own", "Own key")]}),
+                      {"return_value": [("imported", "Keep my imported model"), ("own", "Own key")]}),
                 prompt=("ocade_cli.setup.prompt_choice", {"return_value": 0}),
                 first="ocade_cli.setup_quick._run_first_time_quick_setup",
             )
@@ -201,7 +201,7 @@ class TestFreshInstall:
             m = _enter_fresh_install_patches(
                 stack,
                 rows=("ocade_cli.setup_quick.first_run_power_rows",
-                      {"return_value": [("portal", "Sign in"), ("own", "Own key")]}),
+                      {"return_value": [("imported", "Keep my imported model"), ("own", "Own key")]}),
                 prompt=("ocade_cli.setup.prompt_choice", {"return_value": 3}),  # Blank Slate, after Full
                 blank="ocade_cli.setup_quick._run_blank_slate_setup",
             )

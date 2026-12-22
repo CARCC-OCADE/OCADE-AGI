@@ -25,7 +25,7 @@ from tests.contracts.authority.test_bindings_contract import _legacy, begin
 OWNER = "uid:501"
 STRANGER = "uid:999999"
 WEBAPP_LOGIN = 'auth:v1:["basic","","admin"]'
-RULE = OwnerRule(host_subject=OWNER, login_providers=frozenset({"basic", "nous", "self-hosted", "session-token", "server-internal"}),
+RULE = OwnerRule(host_subject=OWNER, login_providers=frozenset({"basic", "self-hosted", "session-token", "server-internal"}),
                  messaging_labels=frozenset({"telegram", "discord", "teams"}))
 
 

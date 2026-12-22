@@ -11,7 +11,7 @@ import type { TipId } from '@/lib/tips/catalog'
 import type { SimplifiedAgentsCopy } from './simplified-agents'
 import type { AppTourTranslations } from './types_app_tour'
 import type { ApprovalCopy } from './types_approval'
-import type { BackupTransferTranslations } from './types_backup_transfer'
+import type { BackupTranslations } from './types_backup'
 import type { BillingTranslations } from './types_billing'
 import type { BootTranslations } from './types_boot'
 import type { CatalogTranslations } from './types_catalog'
@@ -935,7 +935,7 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
     fieldLabels: Record<string, string>
     fieldDescriptions: Record<string, string>
     uninstallSection: UninstallSectionTranslations
-    backup: BackupTransferTranslations
+    backup: BackupTranslations
     memoryLayers: MemoryLayersTranslations
     customEndpoints: {
       active: string

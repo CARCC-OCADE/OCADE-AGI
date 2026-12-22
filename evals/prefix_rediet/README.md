@@ -36,8 +36,7 @@ python3 evals/prefix_rediet/run.py qwen/qwen3.8-27b 3 --parallel=7
 python3 evals/prefix_rediet/run.py --report
 ```
 
-Inference defaults to the Nous Portal agent key, read fresh from `$OCADE_HOME/auth.json` for every
-cell (read-only; the grant is never refreshed or copied). Set `PRD_INFERENCE_URL` +
+Inference defaults to OpenRouter with `OPENROUTER_API_KEY` from the environment. Set `PRD_INFERENCE_URL` +
 `PRD_INFERENCE_KEY` for any other OpenAI-compatible endpoint.
 
 Errored cells score 0 and stay in the denominator; exit 3 (no model turn at all) is an infra failure

@@ -15,14 +15,8 @@ logger = logging.getLogger(__name__)
 
 SIGN_IN_EXPIRED = "sign_in_expired"
 UNREACHABLE = "unreachable"
-# No Nous identity yet: the first hosted manage_connections action creates one.
-NOT_SET_UP = "not_set_up"
-NOT_SET_UP_MESSAGE = ("Hosted connectors are not set up for this user yet. "
-                      "Call manage_connections to connect the app first; that sets them up.")
 
 __all__ = [
-    "NOT_SET_UP",
-    "NOT_SET_UP_MESSAGE",
     "SIGN_IN_EXPIRED",
     "UNREACHABLE",
     "ConnectorLeg",
@@ -43,8 +37,6 @@ _TOKEN_REJECTED_CODES = frozenset({"UNAUTHORIZED", "INVALID_TOKEN", "TOKEN_EXPIR
 
 
 def _leg_failure(exc: Exception) -> Optional[str]:
-    if isinstance(exc, GatewayAuthError) and exc.code == NOT_SET_UP:
-        return NOT_SET_UP
     if isinstance(exc, GatewayAuthError):
         if exc.status == 401 or str(exc.code).upper() in _TOKEN_REJECTED_CODES:
             return SIGN_IN_EXPIRED
@@ -53,7 +45,7 @@ def _leg_failure(exc: Exception) -> Optional[str]:
 
 
 def _default_client_factory(call: Optional[CallRef] = None):
-    """The real client for the model's read and execute legs. These never create an identity."""
+    """The real client for the model's read and execute legs."""
     from tools.connectors.gateway.client import ConnectorClient
     return ConnectorClient(call=call)
 

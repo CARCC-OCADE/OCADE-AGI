@@ -140,7 +140,7 @@ class CronScheduler(ABC):
     @property
     @abstractmethod
     def name(self) -> str:
-        """Short identifier, e.g. 'builtin', 'chronos'."""
+        """Short identifier, e.g. 'builtin'."""
 
     def is_available(self) -> bool:
         """Whether this provider can run here. MUST NOT make network calls; False → built-in."""
@@ -209,7 +209,7 @@ class CronScheduler(ABC):
         """Durably claim one fire + create its audit attempt. Transports call this synchronously
         before acknowledging, then pass the exact snapshot to ``fire_claimed`` off-thread. Nothing
         is claimed for a profile a plugin runs elsewhere (``ocade_cli.profiles_run_elsewhere``).
-        ``occurrence``: the slot an external caller says this fire is for (NAS ``fire_at``), so a
+        ``occurrence``: the slot an external caller says this fire is for (its ``fire_at``), so a
         redelivery of a slot a run already took is refused (``redelivered_occurrence_taken``)."""
         from cron.executions import create_execution, finish_execution, set_execution_occurrence
         from cron.jobs import claim_job_for_fire

@@ -5,8 +5,8 @@ prompt: the prompt-token delta of a request carrying a ~400-token reasoning trac
 byte-identical request without it, plus a canary-recall question. Stdlib HTTP only; it measures
 the WIRE, not Ocade. See README.md for the method and how to read the matrix.
 
-    python evals/reasoning_replay/harness.py models --route nous
-    python evals/reasoning_replay/harness.py run --route nous --models x-ai/grok-4.7 --out DIR
+    python evals/reasoning_replay/harness.py models
+    python evals/reasoning_replay/harness.py run --route openrouter --models x-ai/grok-4.7 --out DIR
     python evals/reasoning_replay/harness.py run --route custom --kind chat \\
         --base-url https://api.deepseek.com/v1 --key-env DEEPSEEK_API_KEY --models deepseek-chat --out DIR
     python evals/reasoning_replay/harness.py report --out DIR
@@ -27,12 +27,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HOME = Path(os.environ.get("OCADE_HOME") or Path.home() / ".ocade")
-AUTH_JSON = HOME / "auth.json"
 DOTENV = HOME / ".env"
 
-# name -> (kind, base_url, credential source). "nous-auth" reads auth.json at call time.
+# name -> (kind, base_url, credential source).
 ROUTES = {
-    "nous": ("chat", "https://inference-api.carcc.com/v1", "nous-auth"),
     "openai-chat": ("chat", "https://api.openai.com/v1", "OPENAI_API_KEY"),
     "openai-responses": ("responses", "https://api.openai.com/v1", "OPENAI_API_KEY"),
     "xai-chat": ("chat", "https://api.x.ai/v1", "XAI_API_KEY"),
@@ -110,11 +108,6 @@ def _dotenv() -> dict:
     return env
 
 
-def _nous_key() -> str:
-    n = (json.loads(AUTH_JSON.read_text(encoding="utf-8-sig")).get("providers") or {}).get("nous") or {}
-    return n.get("agent_key") or n.get("access_token") or ""
-
-
 class Budget:
     def __init__(self, path: Path, cap: float):
         self.path, self.cap, self.lock = path, cap, threading.Lock()
@@ -144,20 +137,15 @@ class Client:
         self.budget, self.prices, self.env = budget, prices, _dotenv()
 
     def _key(self) -> str:
-        if self.cred == "nous-auth":
-            return _nous_key()
         return os.environ.get(self.cred) or self.env.get(self.cred, "") if self.cred else ""
 
     def post(self, path: str, body: dict, model: str, tag: str) -> tuple[int, dict, float]:
         self.budget.check()
         data = json.dumps(body).encode()
-        last_key, t0 = None, time.time()
+        t0 = time.time()
         status, j = 0, {}
         for attempt in range(6):
             key = self._key()
-            if self.cred == "nous-auth" and key == last_key:
-                time.sleep(15)  # live install rotates the key; give it a chance, then re-read
-                key = self._key()
             url = self.base + path
             headers = {"Content-Type": "application/json"}
             if self.kind == "gemini":
@@ -178,9 +166,6 @@ class Client:
                 j = {"_raw": raw[:2000]}
             if isinstance(j, list):  # Gemini wraps some errors in a one-element list
                 j = j[0] if j and isinstance(j[0], dict) else {"_raw": raw[:2000]}
-            if status == 401 and self.cred == "nous-auth" and last_key is None:
-                last_key = key
-                continue
             if status in (0, 429, 500, 502, 503, 504, 529) and attempt < 5:
                 ra = (hdrs.get("Retry-After") if hdrs else None) or ""
                 time.sleep(min(float(ra) if ra.replace(".", "").isdigit() else 4 * (attempt + 1), 65))
@@ -230,18 +215,14 @@ def norm_usage(kind: str, j: dict) -> dict:
             "cached": (u.get("prompt_tokens_details") or {}).get("cached_tokens")}
 
 
-def lane_of(route: str, j: dict) -> tuple[str, str]:
-    """(lane, id-prefix). On the Portal, gen- ids are the OpenRouter lane; anything else is direct."""
+def id_prefix(j: dict) -> str:
+    """The response id's prefix: which upstream family answered."""
     j = j if isinstance(j, dict) else {}
     rid = str(j.get("id") or j.get("responseId") or "")
     if re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", rid):
-        prefix = "uuid"
-    else:
-        m = re.match(r"[A-Za-z]+[-_]?", rid)
-        prefix = m.group(0) if m else (rid[:6] or "-")
-    if route == "nous":
-        return ("openrouter" if rid.startswith("gen-") else "direct"), prefix
-    return "direct", prefix
+        return "uuid"
+    m = re.match(r"[A-Za-z]+[-_]?", rid)
+    return m.group(0) if m else (rid[:6] or "-")
 
 
 def err_text(j: dict) -> str:
@@ -328,7 +309,7 @@ def default_params(route: str, kind: str) -> dict:
     if kind == "gemini":
         return {"thinking": {"includeThoughts": True, "thinkingLevel": "low"}, "temperature": 0}
     p["temperature"] = 0
-    if route == "nous" or route in ("openrouter",):
+    if route == "openrouter":
         p["reasoning"] = {"effort": "low"}
     elif route in ("openai-chat", "gemini-openai"):
         p["reasoning_effort"] = "low"
@@ -389,12 +370,11 @@ class Prober:
         if extra:
             body.update(extra)
         status, j, dt = self.c.post(path, body, model, f"{step}:{position}:{variant}")
-        lane, prefix = lane_of(self.c.route, j)
         text, reasoning_text = extract_text(kind, j)
         u = norm_usage(kind, j)
         return self.record({
             "route": self.c.route, "model": model, "step": step, "position": position, "variant": variant,
-            "probe": probe, "run_id": run_id, "attempt": attempt, "status": status, "lane": lane, "id_prefix": prefix,
+            "probe": probe, "run_id": run_id, "attempt": attempt, "status": status, "lane": "direct", "id_prefix": id_prefix(j),
             "provider": j.get("provider") if isinstance(j, dict) else None,
             "prompt_tokens": u.get("prompt"), "completion_tokens": u.get("completion"),
             "reasoning_tokens": u.get("reasoning"), "cached_tokens": u.get("cached"),
@@ -402,19 +382,6 @@ class Prober:
             "answer": (text or "")[:200], "canary_in_answer": self.canary in (text or "").lower(),
             "canary_in_reasoning": self.canary in (reasoning_text or "").lower(),
             "secs": round(dt, 2), "t": time.time()})
-
-    def want_direct(self, model: str) -> bool:
-        return self.c.route == "nous" and model in self.a.want_direct
-
-    def sample(self, model, step, position, variant, params, payload, extra=None, probe="std", run_id="") -> list:
-        """One call, or up to --lane-attempts calls until a direct-lane 200 for want-direct ids."""
-        recs = []
-        for attempt in range(self.a.lane_attempts if self.want_direct(model) else 1):
-            r = self.call(model, step, position, variant, params, payload, attempt, extra, probe, run_id)
-            recs.append(r)
-            if not (r["status"] == 200 and r["lane"] == "openrouter"):
-                break
-        return recs
 
     # --- baseline + param discovery
     def discover_params(self, model: str) -> dict | None:
@@ -458,40 +425,23 @@ class Prober:
             if "text" in self.a.steps:
                 for position in self.a.positions:
                     probe = self.a.probe
-                    first = self.sample(model, "text", position, "none", params,
+                    first = self.call(model, "text", position, "none", params,
                                         self.text_payload(position, "none", probe), probe=probe)
-                    if _refused(first[-1]) and probe == "std":
+                    if _refused(first) and probe == "std":
                         probe = "alt"
-                        self.sample(model, "text", position, "none", params,
+                        self.call(model, "text", position, "none", params,
                                     self.text_payload(position, "none", probe), probe=probe)
                     for variant in self.variants():
-                        if variant == "none" and self.c.route != "nous":
-                            continue  # one baseline is enough off the Portal; Portal gets a second
-                        self.sample(model, "text", position, variant, params,
+                        if variant == "none":
+                            continue  # the baseline already ran
+                        self.call(model, "text", position, variant, params,
                                     self.text_payload(position, variant, probe), probe=probe)
-                    self.backfill_baseline(model, "text", position, params, probe)
                     if probe == "alt":
                         self.model_probe[model] = "alt"
             if "opaque" in self.a.steps:
                 self.opaque(model, params)
         except BudgetExceeded as e:
             self.record({"route": self.c.route, "model": model, "step": "budget_stop", "error": str(e)})
-
-    def backfill_baseline(self, model, step, position, params, probe="std"):
-        """Every lane a carrier landed on needs a 'none' baseline on that same lane."""
-        if self.c.route != "nous":
-            return
-        recs = [r for r in read_calls(self.out) if r.get("model") == model and r.get("step") == step
-                and r.get("position") == position and r.get("status") == 200 and r.get("route") == self.c.route
-                and r.get("probe", "std") == probe]
-        have = {r["lane"] for r in recs if r["variant"] == "none"}
-        need = {r["lane"] for r in recs if r["variant"] != "none"} - have
-        for _ in range(3 if need else 0):
-            r = self.call(model, step, position, "none", params, self.text_payload(position, "none", probe), 9,
-                          probe=probe)
-            have.add(r["lane"])
-            if not (need - have):
-                break
 
     # --- step 2: real opaque carriers captured from turn 1 of the SAME model
     def opaque(self, model: str, params: dict) -> None:
@@ -504,23 +454,18 @@ class Prober:
 
     def _turn1(self, model, params, payload):
         """Live turn 1. Effort escalates (low -> medium -> high) until the model emits a tool call
-        AND a reasoning carrier; want-direct ids also resample until a direct-lane response."""
+        AND a reasoning carrier."""
         status, j, lane, prefix = 0, {}, "-", "-"
         efforts = ["low", "medium", "high"] if ("reasoning" in params or "reasoning_effort" in params) else [None]
-        tries = 0
         for effort in efforts:
             p = copy.deepcopy(params)
             if effort and "reasoning" in p:
                 p["reasoning"] = {"effort": effort}
             elif effort:
                 p["reasoning_effort"] = effort
-            for _ in range(self.a.lane_attempts if self.want_direct(model) else 1):
-                tries += 1
-                body = chat_body(model, payload, p, self.a.turn1_max_tokens)
-                status, j, _ = self.c.post("/chat/completions", body, model, f"opaque:turn1:{effort}")
-                lane, prefix = lane_of(self.c.route, j)
-                if status != 200 or lane == "direct" or not self.want_direct(model):
-                    break
+            body = chat_body(model, payload, p, self.a.turn1_max_tokens)
+            status, j, _ = self.c.post("/chat/completions", body, model, f"opaque:turn1:{effort}")
+            lane, prefix = "direct", id_prefix(j)
             if status != 200:
                 return status, j, lane, prefix
             msg = (j.get("choices") or [{}])[0].get("message") or {}
@@ -567,9 +512,9 @@ class Prober:
                     msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": USER1_OPAQUE}, asst]
                     tail = _chat_tail([], position, PROBES[probe])
                     tail[0]["tool_call_id"] = call_id
-                    recs = self.sample(model, "opaque", position, variant, params, msgs + tail, probe=probe,
-                                       run_id=run_id)
-                    if not _refused(recs[-1]) or probe == "alt":
+                    rec = self.call(model, "opaque", position, variant, params, msgs + tail, probe=probe,
+                                    run_id=run_id)
+                    if not _refused(rec) or probe == "alt":
                         break
                     probe = "alt"
 
@@ -592,7 +537,7 @@ class Prober:
         u = norm_usage("responses", j)
         run_id = f"{time.time():.3f}"
         self.record({"route": self.c.route, "model": model, "step": "opaque_turn1", "run_id": run_id, "status": status,
-                     "lane": "direct", "id_prefix": lane_of(self.c.route, j)[1],
+                     "lane": "direct", "id_prefix": id_prefix(j),
                      "error": "" if status == 200 else err_text(j), "has_tool_call": bool(fc),
                      "carriers": ["reasoning_item"] * len(rs),
                      "detail_formats": sorted({"encrypted" if o.get("encrypted_content") else "plain" for o in rs}),
@@ -691,14 +636,13 @@ def read_calls(out: Path) -> list:
 
 # ---------------------------------------------------------------- models / prices
 
-def nous_catalog() -> list:
-    req = urllib.request.Request("https://inference-api.carcc.com/v1/models",
-                                 headers={"Authorization": "Bearer " + _nous_key()})
-    with urllib.request.urlopen(req, timeout=60) as r:
+def openrouter_catalog() -> list:
+    """OpenRouter's public model list: the id selection and the price table."""
+    with urllib.request.urlopen("https://openrouter.ai/api/v1/models", timeout=60) as r:
         return json.loads(r.read())["data"]
 
 
-def nous_selection(catalog: list) -> tuple[list, list]:
+def reasoning_selection(catalog: list) -> tuple[list, list]:
     """Reasoning-capable, text-out, non-alias, non-batch ids sorted by output price; plus skips."""
     keep, skip = [], []
     for m in catalog:
@@ -816,11 +760,6 @@ def _lane_row(route: str, model: str, lane: str, recs: list, latest_lane: dict, 
 
 def summarize(out: Path) -> list:
     calls = read_calls(out)
-    want_direct: set = set()
-    runs = out / "runs.jsonl"
-    if runs.exists():
-        for line in runs.read_text(encoding="utf-8-sig").splitlines():
-            want_direct |= set(json.loads(line).get("want_direct") or [])
     meta = {(c["route"], c["model"]): c for c in calls if c.get("step") == "meta"}
     rows: dict = {}
     for c in calls:
@@ -835,10 +774,6 @@ def summarize(out: Path) -> list:
             row = _lane_row(route, model, lane, recs, latest_lane, trace_tokens)
             if row["text"] or row["opaque"] or row.get("turn1"):
                 table.append(row)
-        if route == "nous" and model in want_direct and "direct" not in lanes:
-            table.append({"route": route, "model": model, "lane": "direct", "text": {}, "opaque": {}, "canary": {},
-                          "errors": {"lane": f"direct lane not reached in {len(recs)} calls (all gen-)"},
-                          "verdict": "direct-lane-not-reached", "id_prefixes": [], "calls": 0})
     # ids whose baseline never succeeded (404, quota, invalid argument) still get a row
     for (route, model), recs in rows.items():
         if not any(t["route"] == route and t["model"] == model for t in table):
@@ -918,21 +853,18 @@ def render(table: list, out: Path) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    m = sub.add_parser("models")
-    m.add_argument("--route", default="nous")
+    sub.add_parser("models")
     r = sub.add_parser("run")
     r.add_argument("--route", required=True, help=f"one of {sorted(ROUTES)} or 'custom'")
     r.add_argument("--kind", choices=("chat", "responses", "gemini"), help="custom routes")
     r.add_argument("--base-url")
     r.add_argument("--key-env", help="env var (process env, then ~/.ocade/.env) holding the key")
-    r.add_argument("--models", required=True, help="comma list, or 'portal-all' / 'portal-max:<usd per M out>'")
+    r.add_argument("--models", required=True, help="comma list, or 'catalog-all' / 'catalog-max:<usd per M out>' (OpenRouter ids)")
     r.add_argument("--exclude", default="")
     r.add_argument("--out", required=True)
     r.add_argument("--steps", default="text,opaque")
     r.add_argument("--positions", default="in_loop,cross_turn")
     r.add_argument("--variants", default="")
-    r.add_argument("--want-direct", default="", help="Portal ids to resample until a direct-lane result")
-    r.add_argument("--lane-attempts", type=int, default=4)
     r.add_argument("--max-tokens", type=int, default=400)
     r.add_argument("--turn1-max-tokens", type=int, default=1024)
     r.add_argument("--budget", type=float, default=10.0, help="USD cap across every run in --out")
@@ -945,7 +877,7 @@ def main() -> None:
     a = ap.parse_args()
 
     if a.cmd == "models":
-        keep, skip = nous_selection(nous_catalog())
+        keep, skip = reasoning_selection(openrouter_catalog())
         print(json.dumps({"test": keep, "skip": skip}, indent=1))
         return
     out = Path(a.out)
@@ -959,15 +891,15 @@ def main() -> None:
     else:
         kind, base, cred = ROUTES[a.route]
         base, cred = a.base_url or base, a.key_env or cred
-    catalog = nous_catalog() if (a.route == "nous" or a.models.startswith("portal")) else []
-    if not catalog:
-        try:
-            catalog = nous_catalog()  # used only as a price table for vendor ids
-        except (urllib.error.URLError, OSError, ValueError, KeyError):
-            catalog = []
+    try:
+        catalog = openrouter_catalog()
+    except (urllib.error.URLError, OSError, ValueError, KeyError):
+        if a.models.startswith("catalog-"):
+            raise
+        catalog = []  # only a price table for vendor ids
     models = [x for x in a.models.split(",") if x]
-    if a.models.startswith("portal"):
-        sel, _ = nous_selection(catalog)
+    if a.models.startswith("catalog-"):
+        sel, _ = reasoning_selection(catalog)
         cap = float(a.models.split(":", 1)[1]) if ":" in a.models else 1e9
         prices = {m["id"]: float((m.get("pricing") or {}).get("completion") or 0) * 1e6 for m in catalog}
         models = [x for x in sel if prices.get(x, 0) <= cap]
@@ -975,7 +907,6 @@ def main() -> None:
     a.steps = a.steps.split(",")
     a.positions = a.positions.split(",")
     a.variants = [v for v in a.variants.split(",") if v]
-    a.want_direct = set(a.want_direct.split(",")) if a.want_direct else set()
     seed = a.seed if a.seed is not None else random.randrange(1 << 30)
     canary = random.Random(seed).choice(_CANARIES)
     trace = make_trace(canary, seed)
@@ -984,8 +915,7 @@ def main() -> None:
     prober = Prober(client, out, canary, trace, a)
     with (out / "runs.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps({"t": time.time(), "route": a.route, "base": base, "kind": kind, "models": models,
-                            "seed": seed, "canary": canary, "trace_chars": len(trace),
-                            "want_direct": sorted(a.want_direct)}) + "\n")
+                            "seed": seed, "canary": canary, "trace_chars": len(trace)}) + "\n")
     with ThreadPoolExecutor(max_workers=a.workers) as ex:
         list(ex.map(prober.run_model, models))
     print(f"spent so far in {out}: ${budget.spent:.4f}")

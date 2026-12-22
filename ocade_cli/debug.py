@@ -1,8 +1,6 @@
 """``ocade debug`` debug tools for OCADE."""
 
 import contextlib
-import datetime
-import gzip
 import io
 import json
 import logging
@@ -128,8 +126,8 @@ _PRIVACY_NOTICE = """\
   • Counts of warnings/errors by logger, exception class and HTTP status
 
 It contains NO log lines, message text, user names/IDs, paths or config
-values. Full (secret-redacted) logs are never sent to the public paste: use
-`ocade debug share --nous` to send them to private Nous storage instead.
+values. Full (secret-redacted) logs are never uploaded: use
+`ocade debug share --local` to print them on this machine.
 
 Pastes auto-delete after 6 hours. If paste.rs is unreachable the upload
 falls back to dpaste.com, which keeps it for the --expire window
@@ -141,8 +139,7 @@ Use --local to view everything on this machine without uploading.
 _GATEWAY_PRIVACY_NOTICE = (
     "⚠️ **Privacy notice:** This uploads an allowlisted debug summary (versions, platform and "
     "toolset names, config key names, error counts) to a public paste service. It contains no "
-    "log lines or message text; full logs go only to private storage via "
-    "`ocade debug share --nous` from the CLI.\n"
+    "log lines or message text; full logs are never uploaded.\n"
     "Pastes auto-delete after 6 hours (dpaste.com fallback pastes: kept for "
     "1 day, cannot be deleted).")
 
@@ -459,7 +456,7 @@ def build_debug_share(
 
     Shared by ``ocade debug share`` and the dashboard ``POST /api/ops/debug-share``. The public
     paste never carries log text (#46006), so ``redact`` has nothing to act on here and the result
-    always reports ``redacted=True``; full logs go only through ``--nous``. Blocking network I/O —
+    always reports ``redacted=True``. Blocking network I/O —
     callers inside an event loop must run it in a worker thread.
     """
     from ocade_cli.debug_summary import collect_public_summary
@@ -522,7 +519,7 @@ def run_debug_share(args):
 
     print(_PRIVACY_NOTICE)
     if not redact:
-        print("Note: --no-redact only affects --nous; the public summary never carries log text.\n")
+        print("Note: --no-redact only affects --local; the public summary never carries log text.\n")
     if not _confirm_upload(args):
         return
     print("Collecting debug summary...\nUploading...")
@@ -554,25 +551,23 @@ def run_debug_share(args):
         print(_FULL_LOGS_HINT)
 
 
-_FULL_LOGS_HINT = ("If support needs the full logs, run `ocade debug share --nous` "
-                   "(private Nous storage, not a public paste).")
+_FULL_LOGS_HINT = "If support needs the full logs, run `ocade debug share --local` and share what you choose."
 
 
 def run_debug_slash(cmd_original: str = "") -> None:
-    """The classic CLI / TUI ``/debug [upload|nous [upload]|local]``: uploads only on ``upload``.
+    """The classic CLI / TUI ``/debug [upload|local]``: uploads only on ``upload``.
 
-    Bare ``/debug`` / ``/debug nous`` print the privacy notice and upload nothing; adding
-    ``upload`` sends to the public paste (or Nous-internal storage with ``nous``); ``local``
+    Bare ``/debug`` prints the privacy notice and uploads nothing; ``upload`` sends to the public paste; ``local``
     renders to stdout and wins over everything else (never touches the network).
     """
     words = {w.lower() for w in cmd_original.split()[1:]}
     local = "local" in words
     if not local and ("upload" not in words or words - {"upload"}):
         # The notice must come BEFORE anything leaves the machine: a bare /debug is a request
-        # for the report, not consent to publish it (#94876). Only `upload` [+ `nous`] consents,
+        # for the report, not consent to publish it (#94876). Only `upload` consents,
         # so a refusal that contains the word (`/debug do not upload`) is not consent.
         print(_PRIVACY_NOTICE)
-        print(f"Nothing was uploaded. Run `/debug {'upload'}` to upload, "
+        print("Nothing was uploaded. Run `/debug upload` to upload, "
               "or `/debug local` to view the report without uploading.")
         return
     # The explicit `upload` word is the consent (yes=True); input() would hang in prompt_toolkit.
@@ -617,16 +612,14 @@ _DEBUG_USAGE = """\
 Usage: ocade debug <command>
 
 Commands:
-  share    Upload an allowlisted debug summary to a public paste (full logs: --nous)
+  share    Upload an allowlisted debug summary to a public paste
   delete   Delete a previously uploaded paste
 
 Options (share):
-  --lines N    Log lines per file in the --nous / --local report (default: 200)
+  --lines N    Log lines per file in the --local report (default: 200)
   --expire N   dpaste.com fallback retention in days (default: 1)
   --local      Print report locally instead of uploading
-  --nous       Upload to Nous-internal storage (private, staff-only,
-               auto-deletes in 14 days) instead of a public paste
-  --no-redact  Disable secret redaction of --nous / --local logs (default: redact)
+  --no-redact  Disable secret redaction of --local logs (default: redact)
 
 Options (delete):
   <url> ...    One or more paste URLs to delete"""

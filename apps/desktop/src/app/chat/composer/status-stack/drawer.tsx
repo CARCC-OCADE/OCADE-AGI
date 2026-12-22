@@ -2,7 +2,6 @@ import './drawer.css'
 
 import type { ReactNode } from 'react'
 
-import { FreePlanLimitStrip } from '@/components/free-tier/plan-limit'
 import { Button } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
@@ -27,16 +26,6 @@ export function StatusDrawerContent({ children, collapsed, id }: StatusDrawerCon
         <div className="status-drawer-content">{children}</div>
       </div>
     </div>
-  )
-}
-
-/** The session's billing blocker stays actionable even when ordinary status is folded away. */
-export function SessionStatusDrawer({ sessionId, ...drawer }: StatusDrawerContentProps & { sessionId: string | null }) {
-  return (
-    <>
-      <StatusDrawerContent {...drawer} />
-      <FreePlanLimitStrip sessionId={sessionId} />
-    </>
   )
 }
 

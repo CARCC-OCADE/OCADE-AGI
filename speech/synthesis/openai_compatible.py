@@ -1,6 +1,6 @@
 """OpenAI-compatible TTS backends for ``tools.tts_tool``: OpenAI and DeepInfra.
 
-Also owns the managed-gateway (Nous portal ``openai-audio`` proxy) route selection that
+Also owns the managed-gateway (its ``openai-audio`` proxy) route selection that
 decides where the OpenAI client points. Seams defined on the origin module (``_load_tts_config``,
 ``_import_openai_client``, ``_resolve_provider_key``, ``_generate_openai_tts``) are resolved
 through :func:`_origin` at call time.
@@ -23,8 +23,7 @@ from speech.synthesis.providers import _tts_response_format_from_path
 logger = logging.getLogger("tools.tts_tool")
 
 DEFAULT_OPENAI_MODEL = "gpt-4o-mini-tts"
-# Speech models the managed Nous audio gateway serves (it bills a model only when NAS has a priced
-# rule for it, so anything else fails closed). Others are coerced to DEFAULT_OPENAI_MODEL.
+# Speech models the tool gateway's audio proxy serves. Others are coerced to DEFAULT_OPENAI_MODEL.
 MANAGED_OPENAI_TTS_MODELS = frozenset({"gpt-4o-mini-tts", "tts-1", "tts-1-hd"})
 DEFAULT_OPENAI_VOICE = "alloy"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
@@ -41,7 +40,7 @@ def _managed_openai_audio_route() -> Optional[tuple]:
 
 def _resolve_openai_audio_client_config() -> tuple[str, str, bool]:
     """``(api_key, base_url, is_managed)`` for the OpenAI audio client (``is_managed`` = the restricted
-    Nous proxy, so callers coerce the request). Strict on the stored ``tts`` selection: ``"nous"``
+    gateway proxy, so callers coerce the request). Strict on the stored ``tts`` selection: ``"gateway"``
     → managed ONLY (error if unavailable); any other → direct credentials ONLY (``tts.openai.api_key``
     then ``VOICE_TOOLS_OPENAI_KEY``/``OPENAI_API_KEY``); unset → config key → env key → managed."""
     origin = _origin()
@@ -52,7 +51,7 @@ def _resolve_openai_audio_client_config() -> tuple[str, str, bool]:
         if route is None:
             raise ValueError(selection_error(
                 "tts", MANAGED_PROVIDER,
-                "the tool gateway is not available (not entitled or unreachable)"))
+                "the tool gateway is not configured"))
         return route
     direct_api_key = openai_cfg.get("api_key") or resolve_openai_audio_api_key()
     if direct_api_key:

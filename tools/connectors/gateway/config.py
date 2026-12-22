@@ -15,8 +15,6 @@ __all__ = [
     "MAX_CALLS_PER_DISPATCH",
     "ConnectorConfig",
     "connectors_available",
-    "ensure_guest_identity",
-    "guest_identity_pending",
     "load_config",
 ]
 

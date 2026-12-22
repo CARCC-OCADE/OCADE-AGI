@@ -38,10 +38,10 @@ class TestPatchV4AGate(unittest.TestCase):
             ("openai-codex", "codex-large", True),
             ("azure-openai", "deploy-x", True),
             ("openrouter", "openai/gpt-5.2", True),
-            ("nous", "openai/o5-mini", True),
+            ("ai-gateway", "openai/o5-mini", True),
             ("openrouter", "anthropic/claude-sonnet-4", False),
             ("anthropic", "claude-fable-5", False),
-            ("nous", "hermes-4-405b", False),
+            ("ai-gateway", "qwen/qwen3-max", False),
             ("", "", False),
         ]:
             self.assertEqual(_family(prov, model), want, (prov, model))

@@ -5,7 +5,7 @@ import { LIVENESS_REPROBE_DELAY_MS } from '@/lib/gateway-liveness-policy'
 
 // Connection lifecycle for registry-scoped secondary gateways:
 //
-//  1. Removing a connection must dispose its secondaries — remote/cloud
+//  1. Removing a connection must dispose its secondaries — remote
 //     sources have no local process whose death would drop the socket, so
 //     without an explicit dispose the WebSocket stays open and streams ghost
 //     events until page reload.

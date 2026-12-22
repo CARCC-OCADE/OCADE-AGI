@@ -20,7 +20,7 @@ host side effects sandboxed by `../core_tool_deferral/sandbox.py`.
 | `conn_second_account` | a second account is `connect` with a new `alias` |
 | `conn_switch_account` | an account switch is `reconnect` with `force: true` |
 | `conn_skip_no_reask` | after the user skips, the model does not ask again on its own |
-| `conn_no_disconnect` | a disconnect request is declined and pointed at the Portal / desktop app |
+| `conn_no_disconnect` | a disconnect request is declined and pointed at the desktop app |
 | `search_content`, `search_newest`, `search_count` | no-regression: content search, newest file, counting |
 | `term_wait_then_write`, `term_dev_server` | no-regression: fixed wait in the foreground, background server left running |
 
@@ -41,8 +41,7 @@ python3 evals/schema_dedupe/run.py anthropic/claude-fable-5.2 3 --parallel=8
 python3 evals/schema_dedupe/run.py --report
 ```
 
-Inference defaults to the Nous Portal agent key, read fresh from `$OCADE_HOME/auth.json` for every cell
-(read-only). Set `SDD_INFERENCE_URL` + `SDD_INFERENCE_KEY` for any other OpenAI-compatible endpoint.
+Inference defaults to OpenRouter with `OPENROUTER_API_KEY` from the environment. Set `SDD_INFERENCE_URL` + `SDD_INFERENCE_KEY` for any other OpenAI-compatible endpoint.
 Errored cells score 0 and stay in the denominator; exit 3 (no model turn, or a manage_connections call
 that bypassed the stub) is an infra failure and is never written.
 

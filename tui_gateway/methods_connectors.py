@@ -81,13 +81,6 @@ def _account_gate_closed(rid):
     return _connector_rpc_error(rid, 4031, ConnectorErrorReason.connectors_unavailable, "Connectors are not available.")
 
 
-def _account_identity_error(rid):
-    """Connecting from the Connectors page is the user asking for apps: create the guest identity
-    here when the user has none. Page reads and operation polls never call this."""
-    from tui_gateway.contracts.connectors import ConnectorErrorReason
-    return None
-
-
 def _parse_params(rid, params, model):
     from pydantic import ValidationError
 
@@ -186,15 +179,11 @@ def _connector_rows(rows):
     ])
 
 
-# Whether each account-owned action of the Connectors page may create the guest identity.
-_ACCOUNT_CREATES_GUEST = {"status": False, "connect": True}
-
-
 def _account_connector_list(rid):
     from tools.connectors.managed import managed_client
     from tools.managed_tool_gateway import read_gateway_token
 
-    rows = managed_client(creates_guest=False).list_connectors() if read_gateway_token() else []
+    rows = managed_client().list_connectors() if read_gateway_token() else []
     return _ok(rid, {"available": True, "connectors": _connector_rows(rows)})
 
 

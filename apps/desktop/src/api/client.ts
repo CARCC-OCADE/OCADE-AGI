@@ -986,7 +986,7 @@ export function ocadeApi<T>(request: OcadeApiRequest): Promise<T> {
 //     owns the routing. Dropping the `'local'` pin (the pre-#91564 behavior,
 //     when an absent id always meant the local pool) silently re-routes a
 //     "This device" pick to the registry PRIMARY once that primary is a
-//     remote/cloud/ssh gateway: the v1 fallback route treats a remote registry
+//     remote/ssh gateway: the v1 fallback route treats a remote registry
 //     primary as global-remote, so the explicit pin is the ONLY way back to
 //     this machine (see apiRequestRegistryConnectionId in Electron main).
 export type ProfileScope = undefined | null | string | { connectionId?: null | string; profile?: null | string }

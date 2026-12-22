@@ -9,8 +9,8 @@ import pytest
 from agent.route_verdicts import ROUTE_REJECTION_FIELDS
 from tests.agent.test_primary_runtime_restore import _make_agent, _make_transport_error
 
-_PAID = "https://inference-api.nousresearch.com/v1"
-_WELCOME = "https://welcome-api.nousresearch.com/v1"
+_A_URL = "https://first.example/v1"
+_MOVED_URL = "https://moved.example/v1"
 
 
 def _verdicts(agent):
@@ -23,30 +23,18 @@ def _tripped(agent):
     return agent
 
 
-@pytest.mark.parametrize("api_mode", ["chat_completions", "anthropic_messages"])
-@pytest.mark.parametrize(("new_url", "kept"), [(_WELCOME, False), (_PAID + "/", True)])
-def test_nous_refresh_onto_another_host_drops_the_old_hosts_verdicts(api_mode, new_url, kept):
-    """The welcome-tier heal moves the session between the welcome and paid hosts: a verdict one
-    host earned must not follow it. A refreshed key on the same host keeps them."""
-    agent = _tripped(_make_agent(provider="nous", base_url=_PAID))
-    agent.api_mode = api_mode
-    agent._rebuild_anthropic_client = MagicMock()
-    with patch("ocade_cli.auth.resolve_nous_runtime_credentials",
-               return_value={"api_key": "fresh-agent-key", "base_url": new_url}), \
-            patch("agent.process_bootstrap.OpenAI", return_value=MagicMock()):
-        assert agent._try_refresh_nous_client_credentials(force=True) is True
-    assert agent.base_url == new_url.rstrip("/")
-    assert _verdicts(agent) == dict.fromkeys(ROUTE_REJECTION_FIELDS, kept)
-
-
-def test_provider_refresh_hook_returning_another_base_url_drops_the_old_verdicts():
+@pytest.mark.parametrize(("new_url", "kept"), [(_MOVED_URL, False), (_A_URL + "/", True)])
+def test_provider_refresh_hook_returning_another_base_url_drops_the_old_verdicts(new_url, kept):
+    """A verdict one host earned must not follow a refresh onto another; a refreshed key on the same
+    host keeps them."""
     agent = _tripped(_make_agent())
-    profile = SimpleNamespace(name="p", refresh_runtime_credentials=lambda **_kw: ("tok", "https://moved.example/v1"))
+    agent.base_url = _A_URL
+    profile = SimpleNamespace(name="p", refresh_runtime_credentials=lambda **_kw: ("tok", new_url))
     with patch("agent.conversation_loop._credential_refresh_profile", return_value=profile), \
             patch("agent.process_bootstrap.OpenAI", return_value=MagicMock()):
         assert agent._try_refresh_provider_runtime_credentials(reason="unauthorized") is True
-    assert agent.base_url == "https://moved.example/v1"
-    assert not any(_verdicts(agent).values())
+    assert agent.base_url == new_url.rstrip("/")
+    assert _verdicts(agent) == dict.fromkeys(ROUTE_REJECTION_FIELDS, kept)
 
 
 def test_transport_recovery_back_to_the_snapshot_url_drops_the_rotated_urls_verdicts():
@@ -264,22 +252,34 @@ def test_a_codex_soft_auth_failure_refresh_onto_another_endpoint_rearms_its_repl
     assert strip() is moved
 
 
-@pytest.mark.parametrize(("new_url", "moved"), [(_WELCOME, True), (_PAID, False)])
-def test_a_nous_401_refresh_onto_another_host_rearms_its_effort_repair(new_url, moved):
-    """Not a pool move: the Nous 401 refresh re-reads the credentials onto the other identity's host."""
+def _profile_refresh_agent():
+    """An agent whose provider profile re-mints its runtime credential after a 401."""
     from types import MethodType
 
     from agent.client_lifecycle import ClientLifecycleMixin
 
     agent = _rotation_agent()
-    agent.provider, agent.base_url, agent._auth_pool_refresh_counts = "nous", _PAID, {}
-    agent._client_kwargs["base_url"], agent._extract_api_error_context = _PAID, lambda exc: {}
-    for name in ("_try_refresh_nous_client_credentials", "_adopt_openai_credentials"):
-        setattr(agent, name, MethodType(getattr(ClientLifecycleMixin, name), agent))
-    retry = _spent_effort_repair(agent)
-    with patch("ocade_cli.auth.resolve_nous_runtime_credentials", return_value={"api_key": "fresh", "base_url": new_url}):
+    agent.base_url = agent._client_kwargs["base_url"] = _A_URL
+    agent._auth_pool_refresh_counts, agent._extract_api_error_context = {}, lambda exc: {}
+    agent._try_refresh_provider_runtime_credentials = MethodType(
+        ClientLifecycleMixin._try_refresh_provider_runtime_credentials, agent)
+    agent._sync_client_kwargs_credentials = agent._apply_client_headers_for_base_url = MagicMock()
+    return agent
+
+
+def _refresh_after_401(agent, retry, new_url):
+    profile = SimpleNamespace(name="p", display_name="P", refresh_runtime_credentials=lambda **_kw: ("fresh", new_url))
+    with patch("agent.conversation_loop._credential_refresh_profile", return_value=profile):
         assert _recover_from(agent, retry, 401, "invalid api key")[0] is True
     assert agent.base_url == new_url
+
+
+@pytest.mark.parametrize(("new_url", "moved"), [(_MOVED_URL, True), (_A_URL, False)])
+def test_a_401_profile_refresh_onto_another_host_rearms_its_effort_repair(new_url, moved):
+    """Not a pool move: the profile's 401 refresh re-reads the credentials onto another host."""
+    agent = _profile_refresh_agent()
+    retry = _spent_effort_repair(agent)
+    _refresh_after_401(agent, retry, new_url)
     _destination_effort_repaired(agent, retry, moved)
 
 
@@ -315,21 +315,10 @@ def test_transport_recovery_onto_another_endpoint_rearms_its_effort_repair(moved
 
 def test_a_return_to_the_endpoint_that_spent_the_repair_rearms_it():
     """A -> B -> A in one call: the return resets A's verdicts, so A's repeated rejection gets a repair."""
-    from types import MethodType, SimpleNamespace
-
-    from agent.client_lifecycle import ClientLifecycleMixin
-    from agent.turn_recovery import _recover_welcome_tier
-
-    agent = _rotation_agent()
-    agent.provider, agent.base_url, agent._auth_pool_refresh_counts = "nous", _PAID, {}
-    agent._client_kwargs["base_url"], agent._extract_api_error_context = _PAID, lambda exc: {}
-    for name in ("_try_refresh_nous_client_credentials", "_adopt_openai_credentials"):
-        setattr(agent, name, MethodType(getattr(ClientLifecycleMixin, name), agent))
+    agent = _profile_refresh_agent()
     retry = _spent_effort_repair(agent)
-    with patch("ocade_cli.auth.resolve_nous_runtime_credentials", return_value={"api_key": "free", "base_url": _WELCOME}):
-        assert _recover_from(agent, retry, 401, "invalid api key")[0] is True
-    heal = SimpleNamespace(error_context={"welcome_route": "named_on_welcome_host"})
-    with patch("ocade_cli.auth.resolve_nous_runtime_credentials", return_value={"api_key": "paid", "base_url": _PAID}):
-        assert _recover_welcome_tier(agent, heal, retry) is True
-    assert agent.base_url == _PAID
+    _refresh_after_401(agent, retry, _MOVED_URL)
+    entry = SimpleNamespace(runtime_api_key="key-a", runtime_base_url=_A_URL, id="a")
+    assert agent._swap_credential(entry) is True
+    assert agent.base_url == _A_URL
     _destination_effort_repaired(agent, retry, True)

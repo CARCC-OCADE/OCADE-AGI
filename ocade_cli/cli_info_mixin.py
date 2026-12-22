@@ -680,29 +680,23 @@ class CLIInfoMixin:
             return
         self._show_usage()
 
-    def _account_usage_view(self) -> tuple[list[str], list[str], bool, Any]:
-        """``(plan-limit lines, Nous section lines, nous_route, Nous dollar model or None)`` for `/usage`, from
-        one Nous account read. On a gateway session the owner answers for the route the session runs
+    def _account_usage_lines(self) -> list[str]:
+        """Plan-limit lines for `/usage`. On a gateway session the owner answers for the route the session runs
         (``session.account_usage``): this process's provider/base_url pair is not that route once /model or a
         fallback moved the provider (the launch base_url stays). Off the gateway, the CLI's own route."""
         from ocade_cli.gateway_client import GatewayClientError
         from ocade_cli.gateway_side import connection_for
-        if (connection := connection_for(self)) is not None:
-            try:
-                view = connection.call("session.account_usage", session_id=self.session_id, timeout=25) or {}
-            except GatewayClientError:
-                return [], [], False, None  # a failed read says nothing about the route: no Nous CTA
-            return (list(view.get("lines") or []), list([]), False)
-        provider, base_url = self._agent_or_self("provider") or "", self._agent_or_self("base_url") or ""
-        return self._local_account_limit_lines(), 
+        if (connection := connection_for(self)) is None:
+            return self._local_account_limit_lines()
+        try:
+            view = connection.call("session.account_usage", session_id=self.session_id, timeout=25) or {}
+        except GatewayClientError:
+            return []
+        return list(view.get("lines") or [])
 
     def _print_usage_account_blocks(self) -> bool:
-        """`/usage`'s account blocks: the active provider's limits, then the Nous section whenever Nous is
-        signed in (its own heading off a Nous route), then the `/billing topup` CTA on a Nous route only. True if
-        anything printed."""
-        lines, nous_lines, nous_route, usage = self._account_usage_view()
-        shown = self._print_account_limits(lines)
-        return self._print_account_limits(__DEAD__) or shown
+        """`/usage`'s account block: the active provider's limits. True if anything printed."""
+        return self._print_account_limits(self._account_usage_lines())
 
     def _agent_or_self(self, name: str):
         """Provider-ish attribute from the live agent, falling back to the CLI's own value."""
@@ -794,11 +788,7 @@ class CLIInfoMixin:
         print()
 
     def _show_usage(self):
-        """Rate limits + session token usage (when a live agent exists) + Nous credits.
-
-        The Nous credits block is agent-independent (portal fetch), so it runs even with no live
-        agent — the TUI's /usage slash-worker resumes the session WITHOUT building an agent.
-        """
+        """Rate limits + session token usage (when a live agent exists)."""
         from cli import datetime, format_duration_compact
 
         def _credits_or(fallback: str) -> None:

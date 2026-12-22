@@ -172,12 +172,10 @@ test('a v2 user keeps every connection, field, secret, quarantined entry and sig
       { id: 'gw', kind: 'remote', label: 'OAuth gw', url: 'https://gw.example', authMode: 'oauth' },
       {
         id: 'cloud',
-        kind: 'cloud',
+        kind: 'remote',
         label: 'Cloud',
         url: 'https://c.example',
-        authMode: 'oauth',
-        org: 'acme',
-        name: 'inst'
+        authMode: 'oauth'
       },
       { id: 'stuck', kind: 'remote', label: 'Stuck', url: 'http://stuck:1', authMode: 'token', token: locked },
       {

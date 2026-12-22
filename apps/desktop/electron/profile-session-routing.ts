@@ -351,7 +351,7 @@ export function assembleSidebarSessionSlices(recents: unknown, cron: unknown, me
 /** One CONNECTED (already-pooled) registry gateway whose sessions belong in the
  *  unified list. `backends` carries the resolved descriptors: one per pooled
  *  (connection, profile) pair for ssh-scoped sources, a single shared host for
- *  remote/cloud. The caller resolves descriptors — this module only fetches,
+ *  remote. The caller resolves descriptors — this module only fetches,
  *  tags, and dedupes, so it stays unit-testable. */
 export interface RegistrySessionSource {
   connectionId: string
@@ -398,7 +398,7 @@ export function hasPinnedRegistrySessionSource(
     return false
   }
 
-  // Shared remote and cloud hosts serve every profile from one backend. An
+  // Shared remote hosts serve every profile from one backend. An
   // absent profile is also allowed because the route can still be an explicit
   // all-profiles request without an ambient renderer profile.
   if (!selectedProfile || selectedProfile === 'all' || !source.kind || !source.backends) {
@@ -631,7 +631,7 @@ export async function fetchRegistrySessionRows(
         return
       }
 
-      // SSH, remote, and cloud hosts share one OCADE_HOME across their
+      // SSH and remote hosts share one OCADE_HOME across their
       // profile descriptors. Read the aggregate once through the first
       // connected backend and preserve the profile labels returned by it.
       const shared = source.backends[0]

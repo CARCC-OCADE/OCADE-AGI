@@ -1,12 +1,8 @@
 """Credential-pool recovery for an auth failure (401/403) on the dispatched credential.
 
-Nous answers bursts of ``401 {"error": "authentication required"}`` for agent keys that are
-still unexpired and valid a few seconds later. Re-minting cannot fix a server-side blip, and
-each forced refresh redeems the single-use refresh token, so a Nous 401 episode gets exactly
-ONE forced refresh. Any later 401 in the same turn (or a refresh that handed back the bearer
-that just failed) waits out ``TRANSIENT_AUTH_BACKOFF_S`` and retries with the store's current
-key, adopting a peer's rotation but never POSTing again. A dead grant (refresh rejected)
-still fails fast through rotation, and so does an entitlement 403.
+Each forced refresh redeems a single-use refresh token, so one entry gets a bounded number of
+refreshes per auth-failure episode; past the cap a peer's rotated bearer may still be adopted, but
+nothing is POSTed again and the pool rotates. An entitlement 403 is never refreshed.
 """
 
 from __future__ import annotations
@@ -14,11 +10,8 @@ from __future__ import annotations
 import time
 from typing import Any, Optional
 
-# Waits before each retry of an unexpired Nous key that keeps answering 401 (~50 s in total).
-TRANSIENT_AUTH_BACKOFF_S = (5.0, 15.0, 30.0)
 # Cap same-entry OAuth refreshes on a persistent auth failure, else a single-entry pool re-mints forever.
 _MAX_AUTH_REFRESH_ATTEMPTS = 2
-_ACTIVITY_TOUCH_S = 30.0
 # A 401 this long after the episode's last one starts a new episode (one more refresh allowed):
 # hour-long turns must still recover from a key revoked later in the same turn.
 _EPISODE_IDLE_S = 120.0
@@ -36,7 +29,7 @@ def _episode(agent: Any, provider: str, entry_id: Optional[str]) -> dict[str, An
     now = time.monotonic()
     episode = agent._auth_pool_refresh_counts.get((provider, entry_id))
     if episode is None or now - episode["last"] > _EPISODE_IDLE_S:
-        episode = agent._auth_pool_refresh_counts[(provider, entry_id)] = {"refreshes": 0, "waits": 0}
+        episode = agent._auth_pool_refresh_counts[(provider, entry_id)] = {"refreshes": 0}
     episode["last"] = now
     return episode
 
@@ -46,20 +39,6 @@ def end_auth_episodes(agent: Any) -> None:
     agent._auth_pool_refresh_counts = {}
 
 
-def _interruptible_wait(agent: Any, seconds: float) -> bool:
-    """Sleep in 200 ms slices; False when the user interrupted."""
-    deadline = time.monotonic() + seconds
-    next_touch = time.monotonic() + _ACTIVITY_TOUCH_S
-    while time.monotonic() < deadline:
-        if getattr(agent, "_interrupt_requested", False):
-            return False
-        time.sleep(min(0.2, max(0.0, deadline - time.monotonic())))
-        if time.monotonic() >= next_touch:
-            agent._touch_activity("waiting out a Nous 401 on a valid key")
-            next_touch = time.monotonic() + _ACTIVITY_TOUCH_S
-    return True
-
-
 def _entry_for(pool: Any, credential_id: Optional[str], api_key_hint: Optional[str]) -> Any:
     entries = pool.entries()
     if credential_id:
@@ -67,38 +46,6 @@ def _entry_for(pool: Any, credential_id: Optional[str], api_key_hint: Optional[s
         if found is not None:
             return found
     return next((e for e in entries if api_key_hint and e.runtime_api_key == api_key_hint), None)
-
-
-def _retry_after_backoff(agent: Any, pool: Any, episode: dict[str, Any], *, failed_key: Optional[str],
-                         entry_id: Optional[str], credential_id: Optional[str], has_retried_429: bool):
-    """Wait out a server-side 401 on an unexpired key, then retry with the store's current key."""
-    log = _ra().logger
-    step = episode["waits"]
-    if step >= len(TRANSIENT_AUTH_BACKOFF_S):
-        log.warning(
-            "Credential auth failure persists for pool entry %s after one refresh and %s "
-            "backoff retries — treating as unrecoverable and allowing fallback to activate.",
-            entry_id, step)
-        return False, has_retried_429
-    wait = TRANSIENT_AUTH_BACKOFF_S[step]
-    episode["waits"] = step + 1
-    log.info(
-        "Credential auth failure on an unexpired key for pool entry %s — transient 401, "
-        "retrying in %.0fs (backoff %s/%s, no further refresh)",
-        entry_id, wait, step + 1, len(TRANSIENT_AUTH_BACKOFF_S))
-    agent._vprint(
-        f"{agent.log_prefix}🔐 Nous rejected a still-valid key (transient); retrying in {wait:.0f}s...",
-        force=True, diagnostic=True)
-    if not _interruptible_wait(agent, wait):
-        # Not recovered: the caller's interrupt check then aborts (or redirects) the turn. A
-        # True here re-sends the request, and the retry loop never re-checks the interrupt.
-        return False, has_retried_429
-    # A peer process may have rotated meanwhile: adopt what the store holds now (no POST).
-    entry = _entry_for(pool, credential_id or entry_id, failed_key)
-    if entry is not None:
-        if agent._swap_credential(entry) is False:
-            return False, has_retried_429
-    return True, has_retried_429
 
 
 def recover_auth_failure(agent, pool, *, status_code, has_retried_429, error_context, api_key_hint,

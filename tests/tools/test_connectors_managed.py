@@ -235,8 +235,7 @@ def test_a_guessed_slug_fails_naming_the_listed_one_and_status_names_it_too():
         out = _run({"action": "connect", "connectors": ["gmail"]}, gw, callback=_desktop_callback(), tick=0.01)
     assert out["targets"][0]["detail"] == "This connector is not allowed by your organization's policy."
 
-    with patch("tools.connectors.managed.portal_accounts", return_value=[]):
-        out = _run({"action": "status", "connectors": ["granola"]}, Fake())
+    out = _run({"action": "status", "connectors": ["granola"]}, Fake())
     assert out["connectors"] == []
     assert out["unknown"] == {"granola": "'granola' is not a connector slug; use granola_mcp"}
 

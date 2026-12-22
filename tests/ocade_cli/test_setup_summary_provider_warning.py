@@ -9,7 +9,7 @@ working model configured (consumer-onboarding audit finding #7, Aug 2026).
 from unittest.mock import patch
 
 from ocade_cli.auth import AuthError
-from ocade_cli import nous_subscription
+from ocade_cli import tool_features
 
 
 def _summary_output(capsys, provider_ready: bool):
@@ -26,7 +26,7 @@ def _summary_output(capsys, provider_ready: bool):
 
     # Keep the summary fast/hermetic: stub the heavier feature probes.
     with patch("ocade_cli.auth.resolve_provider", resolver), \
-         patch.object(nous_subscription, "get_nous_subscription_features") as feats:
+         patch.object(tool_features, "get_tool_features") as feats:
         feats.side_effect = Exception("stubbed")
         try:
             setup_mod._print_setup_summary({}, "/tmp/nowhere")
@@ -42,7 +42,6 @@ def test_summary_warns_when_no_provider(capsys):
     out = _summary_output(capsys, provider_ready=False)
     assert "No inference provider is configured" in out
     assert "ocade model" in out
-    assert "ocade setup --portal" in out
 
 
 def test_summary_quiet_when_provider_ready(capsys):

@@ -6,8 +6,8 @@
     python3 run.py --report
     python3 run.py --schema <tree> <on|off>      # the delegate_task definition a tree builds, as OpenAI tool JSON
 
-Inference: DG_INFERENCE_URL + DG_INFERENCE_KEY, or (default) the Nous Portal agent key read fresh from
-$OCADE_HOME/auth.json for every cell. Read-only: the harness never refreshes or copies the OAuth grant.
+Inference: DG_INFERENCE_URL + DG_INFERENCE_KEY, or (default) OpenRouter with
+OPENROUTER_API_KEY from the environment.
 Resume-safe per (model, task, arm, rep). A cell that errors or times out scores 0 and stays in the denominator; a
 cell with no model turn (worker exit 3) is infra and is rerun, never scored.
 """
@@ -31,9 +31,7 @@ KINDS = {"all": "answer after all (1 unit expected)", "each": "act on each (3 un
 def _inference_env():
     env = dict(os.environ)
     if not env.get("DG_INFERENCE_KEY"):
-        home = Path(os.environ.get("OCADE_HOME") or Path.home() / ".ocade")
-        nous = json.loads((home / "auth.json").read_text())["providers"]["nous"]
-        env["DG_INFERENCE_URL"], env["DG_INFERENCE_KEY"] = nous["inference_base_url"], nous["agent_key"]
+        env["DG_INFERENCE_URL"], env["DG_INFERENCE_KEY"] = "https://openrouter.ai/api/v1", env["OPENROUTER_API_KEY"]
     return env
 
 

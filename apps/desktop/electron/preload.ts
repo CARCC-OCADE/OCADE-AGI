@@ -301,7 +301,7 @@ contextBridge.exposeInMainWorld('ocadeDesktop', {
   // see secret-storage-policy.ts). get never touches the OS keychain.
   getSecretStorageEncryption: () => ipcRenderer.invoke('ocade:secret-storage:get'),
   setSecretStorageEncryption: (on: boolean) => ipcRenderer.invoke('ocade:secret-storage:set', on),
-  // v2 multi-connection registry: named agent sources (local / remote / cloud / ssh).
+  // v2 multi-connection registry: named agent sources (local / remote / ssh).
   connections: {
     list: () => ipcRenderer.invoke('ocade:connections:list'),
     save: payload => ipcRenderer.invoke('ocade:connections:save', payload),
@@ -334,15 +334,6 @@ contextBridge.exposeInMainWorld('ocadeDesktop', {
   oauthLoginConnectionConfig: (remoteUrl, options) =>
     ipcRenderer.invoke('ocade:connection-config:oauth-login', remoteUrl, options),
   oauthLogoutConnectionConfig: remoteUrl => ipcRenderer.invoke('ocade:connection-config:oauth-logout', remoteUrl),
-  // Ocade Cloud: one portal login powers discovery + silent per-agent sign-in
-  // (cloud-auto-discovery Phase 3).
-  cloud: {
-    status: () => ipcRenderer.invoke('ocade:cloud:status'),
-    login: () => ipcRenderer.invoke('ocade:cloud:login'),
-    logout: () => ipcRenderer.invoke('ocade:cloud:logout'),
-    discover: org => ipcRenderer.invoke('ocade:cloud:discover', org),
-    agentSignIn: dashboardUrl => ipcRenderer.invoke('ocade:cloud:agent-sign-in', dashboardUrl)
-  },
   profile: {
     getDefault: () => ipcRenderer.invoke('ocade:profile:default:get'),
     setDefault: (route: DesktopProfileRoute) => ipcRenderer.invoke('ocade:profile:default:set', route),

@@ -26,9 +26,6 @@ export interface BrowserHostGlobals {
   __OCADE_AUTH_REQUIRED__?: boolean
   __OCADE_BASE_PATH__?: string
   __OCADE_DASHBOARD_PROFILE__?: string
-  /** Where a visitor with no account signs up; its presence means nothing runs until they do
-   *  (lib/visitor-access.ts). Injected by the hosting that serves signed-out visitors. */
-  __OCADE_SIGN_UP_URL__?: string
   __OCADE_UI_SURFACE__?: string
 }
 

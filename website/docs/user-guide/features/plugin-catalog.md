@@ -50,7 +50,7 @@ directory of the ocade repository, declaring:
 | `requires_ocade` | Minimum OCADE version, e.g. `>=0.19` (optional). Enforced: installing on an older OCADE is refused with the version it needs, and `ocade plugins update` keeps the installed version until you update OCADE. `search` and `info` still list the entry, marked as needing a newer OCADE |
 | `platforms` | OS restrictions, empty = all (optional) |
 | `title` | Human name shown on cards, e.g. `NVIDIA App` (optional; defaults to `name`) |
-| `onboarding` | `true` offers the plugin on the desktop onboarding card, beside the hosted connectors, on the platforms it lists. Curated: official or verified entries only (optional, default `false`) |
+| `onboarding` | `true` offers the plugin on the desktop onboarding card, on the platforms it lists. Curated: official or verified entries only (optional, default `false`) |
 | `default` | `true` installs and enables the plugin in every OCADE home, once: at the end of an install (or on first start for Desktop, Docker, Nix and Termux), on `ocade update` when it became a default since, and when a profile is created. Removing or disabling it sticks. Official or verified entries only; nothing is fetched where `security.allow_lazy_installs` is off (optional, default `false`) |
 | `docs_url` | External documentation link (optional) |
 | `known_issues` | Short notes shown at the install prompt, e.g. an unsupported install mode. Informational; they never block the install (optional) |

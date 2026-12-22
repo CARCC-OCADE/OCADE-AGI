@@ -527,8 +527,8 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
         """Watch for idle, drive the relay dormant, then self-suspend. On sustained idle: status
         `draining` (NOT _running=False), relay go_dormant() (socket close, NOT disconnect()), no
         mark_resume_pending (suspend preserves RAM), THEN suspend via the flaps socket — Fly autostop
-        sees only INBOUND connections and would freeze mid-job. Without a flaps socket NAS brokers
-        the stop through the stamped GATEWAY_RELAY_SLEEP_URL; with no lever at all the watcher
+        sees only INBOUND connections and would freeze mid-job. Without a flaps socket the host
+        brokers the stop through the stamped GATEWAY_RELAY_SLEEP_URL; with no lever at all the watcher
         abstains."""
         from gateway.scale_to_zero import messaging_is_relay_only_or_absent
         await asyncio.sleep(min(interval, 30.0))  # let startup settle
@@ -622,7 +622,7 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
                 logger.debug("scale-to-zero watcher iteration error", exc_info=True)
 
     async def _scale_to_zero_self_suspend(self) -> None:
-        """Suspend this machine, in-guest where possible and via NAS otherwise (fail-awake).
+        """Suspend this machine, in-guest where possible and via the host otherwise (fail-awake).
 
         Called ONLY after a clean, acked go_dormant(), with the re-dial already held.
         """
@@ -639,8 +639,8 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
                     await self._scale_to_zero_await_freeze_gap()
                     self._scale_to_zero_hold_redial(False)
             else:
-                # No in-guest API (Azure ACA): NAS holds the credential for the stop verb and
-                # brokers it for us.
+                # No in-guest API (Azure ACA): the host holds the credential for the stop verb
+                # and brokers it for us.
                 url = brokered_sleep_url()
                 if not url:
                     # The watcher held on our behalf; nothing is coming to freeze the machine, so

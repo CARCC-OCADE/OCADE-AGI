@@ -1080,6 +1080,7 @@ def _by_message(c: _Ctx) -> Optional[Verdict]:
         return _V_RATE_LIMIT if _has_usage_limit_transient_signal(c.msg, c.body, c.headers) else _V_BILLING
     if _account_gates_model(c.msg):
         return _V_MODEL_ENTITLEMENT
+    usage_limit = any(p in c.msg for p in _USAGE_LIMIT_PATTERNS)
     return _classify_402(c.msg, dict) if usage_limit else _first_match(c.msg, _MESSAGE_TAIL_RULES)
 
 

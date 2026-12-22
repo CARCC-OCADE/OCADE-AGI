@@ -271,7 +271,7 @@ def _public_platform_entry(value: Any) -> Any:
 def _merge_profile_gateway_platforms(gateway_platforms: dict, profile_platforms: dict) -> dict:
     """Merge independent per-profile gateway platform states: hosts running separate gateway
     services per profile (``gateway_mode == "multiple"``) persist each profile's platform
-    failures in its own ``gateway_state.json``, invisible to the machine-level probe NAS
+    failures in its own ``gateway_state.json``, invisible to the machine-level probe a host
     reads unless folded in under the validated ``<profile>:<platform>`` grammar. The active
     profile's own map is skipped (already present); existing keys are never overwritten."""
     try:
@@ -500,7 +500,7 @@ async def _component_health(gateway: dict[str, Any]) -> dict[str, Any]:
 async def _advisory_pressure(status: dict[str, Any], home: Path) -> None:
     """Memory / disk pressure rollups + deferred FTS rebuild progress (coarse numbers/enums
     only; public payload). Deliberately NOT folded into components/overall: pressure is
-    advisory, not a liveness verdict, and flipping ``overall`` on it would page NAS's
+    advisory, not a liveness verdict, and flipping ``overall`` on it would page the host's
     availability sweep for a condition the valve is already handling. Read-only, never raise.
     """
     for key, mod_name, fn_name in (("memory", "gateway.memory_status", "collect_memory_status"),
@@ -531,23 +531,20 @@ def _status_local_reads() -> dict[str, Any]:
 
 
 def _hosted_webapp_move() -> Optional[dict[str, Optional[str]]]:
-    """Where a Ocade Cloud agent's dashboard is moving: the Webapp's ``state`` and, once the
-    gateway serves it, its public ``url``. None anywhere else.
+    """Where a hosted agent's dashboard is moving: the Webapp's ``state`` and, once the gateway serves
+    it, its public ``url``. None anywhere else.
 
     ``ready`` is the gateway serving the Webapp its config asks for, ``starting`` one still coming
-    up or not yet restarted onto that config, ``down`` one that is stopped or cannot serve it, and
-    ``not_available`` an agent whose Webapp the Portal has not turned on. Cloud is the Portal's own
-    stamp, or the hosted ``/opt/data`` layout with the Webapp the Portal seeds: the Docker image
-    shares that layout, so there the layout alone says nothing."""
-    # health: allow HX002 -- read-only deployment stamp the Portal sets on its agents, not a setting; DigitalOcean agents keep their home outside /opt/data, so nothing else marks them
-    stamped = False
-    if not stamped and not _default_ocade_root_is_opt_data():
+    up or not yet restarted onto that config, and ``down`` one that is stopped or cannot serve it.
+    Hosted is the ``/opt/data`` layout with a public Webapp turned on: the Docker image shares that
+    layout, so the layout alone says nothing."""
+    if not _default_ocade_root_is_opt_data():
         return None
     from ocade_cli import webapp_access
     access = webapp_access.access_status()
     url = access["public_url"] or None
     if not access["enabled"] or not url:
-        return {"state": "not_available", "url": None} if stamped else None
+        return None
     if webapp_access.serves_config(access):
         return {"state": "ready", "url": url}
     coming_up = access["gateway"].get("state") in ("starting", "serving")
@@ -639,7 +636,7 @@ async def get_status(profile: Optional[str] = None,
 
         active_sessions = await _status_active_sessions()
 
-        # Busy/drainable (NAS lifecycle-safety gate) derive from the persisted in-flight turn
+        # Busy/drainable (lifecycle-safety gate) derive from the persisted in-flight turn
         # count + liveness via gateway.status. Liveness keys off gateway_running, NEVER
         # gateway_updated_at — a stale heartbeat is reported separately, not treated as death.
         active_agents = parse_active_agents((gateway["runtime"] or {}).get("active_agents", 0))
@@ -892,14 +889,6 @@ async def update_learning_node(body: LearningNodeEdit, profile: Optional[str] = 
         body.profile or profile, lambda: edit_node(body.id, body.content), 400, "edit failed")
 
 
-def _feature_state(feat) -> str:
-    if getattr(feat, "managed_by_nous", False):
-        return "via Nous Portal"
-    if getattr(feat, "active", False):
-        return getattr(feat, "current_provider", None) or "active"
-    return "not configured"
-
-
 # Diagnostics: text-output actions spawned in the background, tailed via /api/actions/<name>.
 
 
@@ -921,8 +910,7 @@ async def run_config_migrate(profile: Optional[str] = None):
 @router.post("/api/ops/debug-share")
 async def run_debug_share_endpoint(body: DebugShareRequest | None = None,
                                    profile: Optional[str] = None):
-    """Upload the allowlisted public debug summary (no log text; full logs only via
-    ``ocade debug share --nous``) and return the paste URL; refused (400) unless the body
+    """Upload the allowlisted public debug summary (no log text) and return the paste URL; refused (400) unless the body
     carries ``consent: true`` from a user confirmation. Synchronous,
     unlike the other diagnostics actions: the point is the shareable URLs, returned as a
     structured payload the dashboard renders as copyable links."""

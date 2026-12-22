@@ -22,9 +22,7 @@ from typing import Any, Callable, Dict, FrozenSet, Optional
 from urllib.parse import parse_qs, urlparse
 from agent.deadline import poll_until
 from ocade_cli.auth_constants import (
-    AuthError, DEVICE_AUTH_POLL_INTERVAL_CAP_SECONDS,
-    DEVICE_CODE_GRANT_TYPE, OAUTH_OVER_SSH_DOCS_URL, httpx)
-from ocade_cli.auth_error_copy import DeviceCodeExpired
+    AuthError, OAUTH_OVER_SSH_DOCS_URL, httpx)
 from utils import is_truthy_value
 
 # Log-record parity with the origin module (caplog tests pin "ocade_cli.auth").
@@ -226,8 +224,7 @@ def _default_verify() -> bool | ssl.SSLContext:
     On macOS with Homebrew Python the system OpenSSL cannot find the system trust store, so pin
     certifi's bundle when importable; elsewhere defer to httpx's built-in default. The bundle is
     resolved through ``agent.ssl_verify``, the one place that re-derives a path an
-    install-environment rotation deleted: the Nous credential exchange builds its context here, and
-    in a long-lived gateway it can be the first TLS client constructed after the rotation.
+    install-environment rotation deleted: in a long-lived gateway this can be the first TLS context constructed after the rotation.
     """
     from agent.ssl_verify import certifi_bundle_path, platform_ssl_context
     bundle = certifi_bundle_path()
@@ -238,31 +235,6 @@ def _default_verify() -> bool | ssl.SSLContext:
     if sys.platform == "darwin":
         return ssl.create_default_context(cafile=bundle)
     return True
-
-
-def _resolve_verify(
-    *, insecure: Optional[bool] = None, ca_bundle: Optional[str] = None,
-    auth_state: Optional[dict[str, Any]] = None) -> bool | ssl.SSLContext:
-    from ocade_cli.auth import _default_verify
-    tls_state = auth_state.get("tls") if isinstance(auth_state, dict) else {}
-    tls_state = tls_state if isinstance(tls_state, dict) else {}
-    effective_insecure = (
-        is_truthy_value(insecure, default=False) if insecure is not None
-        else is_truthy_value(tls_state.get("insecure", False), default=False))
-    effective_ca = (
-        ca_bundle or tls_state.get("ca_bundle") or os.getenv("OCADE_CA_BUNDLE")
-        or os.getenv("SSL_CERT_FILE") or os.getenv("REQUESTS_CA_BUNDLE"))
-    if effective_insecure:
-        return False
-    if effective_ca:
-        ca_path = str(effective_ca)
-        if not os.path.isfile(ca_path):
-            logger.warning(
-                "CA bundle path does not exist: %s — falling back to default certificates",
-                ca_path)
-            return _default_verify()
-        return ssl.create_default_context(cafile=ca_path)
-    return _default_verify()
 
 
 def _request_device_code(
@@ -333,7 +305,7 @@ def _poll_device_token_generic(
     on_non_json_error: Callable[[httpx.Response], Exception],
     on_error: Callable[[httpx.Response, dict[str, Any]], Exception],
     on_timeout: Callable[[], Exception], cancelled: Optional[Callable[[], bool]] = None) -> dict[str, Any]:
-    """RFC 8628 device-code polling loop shared by the Nous and xAI flows.
+    """RFC 8628 device-code polling loop shared by the device-code flows.
 
     ``authorization_pending`` sleeps and retries; ``slow_down`` grows the interval by 1s (cap 30s).
     A non-JSON 408/429/5xx, or a 403 carrying ``x-vercel-mitigated`` (edge/WAF mitigation, never a
@@ -385,38 +357,6 @@ def _poll_device_token_generic(
         raise on_error(response, error_payload)
     # Still failing when the code ran out: a service outage (``__cause__``), not a sign-in left unapproved.
     raise on_timeout() from (ConnectionError(f"token endpoint answered HTTP {unavailable}") if unavailable else None)
-
-
-def _poll_for_token(
-    client: httpx.Client, portal_base_url: str, client_id: str, device_code: str,
-    expires_in: int, poll_interval: int, cancelled: Optional[Callable[[], bool]] = None) -> dict[str, Any]:
-    """Poll the Nous token endpoint until the user approves or the code expires."""
-    def _validate(payload: dict[str, Any]) -> None:
-        if "access_token" not in payload:
-            raise ValueError("Token response did not include access_token")
-
-    def _error(_response, error_payload) -> Exception:
-        # Plain copy per OAuth error code; the raw ``code: description`` stays on a Details line.
-        from ocade_cli.auth_error_copy import device_flow_error
-        return device_flow_error(
-            str(error_payload.get("error", "") or ""),
-            str(error_payload.get("error_description") or "Unknown authentication error"))
-
-    return _poll_device_token_generic(
-        lambda: client.post(
-            f"{portal_base_url}/api/oauth/token",
-            data={
-                "grant_type": DEVICE_CODE_GRANT_TYPE, "client_id": client_id,
-                "device_code": device_code}),
-        expires_in=expires_in,
-        poll_interval=max(1, min(poll_interval, DEVICE_AUTH_POLL_INTERVAL_CAP_SECONDS)),
-        validate_success=_validate, on_error=_error,
-        on_non_json_error=lambda _r: RuntimeError(
-            "Token endpoint returned a non-JSON error response"),
-        # Enriched at the SOURCE so the CLI login and the dashboard/desktop poller
-        # (web_server_oauth._nous_sign_in_poller surfaces it to the UI) both inherit the guidance.
-        on_timeout=lambda: DeviceCodeExpired("The sign-in code expired before it was approved."),
-        cancelled=cancelled)
 
 
 def _prompt_yes_no(prompt: str, *, default: str) -> bool:

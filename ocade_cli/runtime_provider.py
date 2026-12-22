@@ -26,7 +26,7 @@ from agent.credential_pool import (  # custom_provider_pool_key_candidates is re
 from agent.secret_scope import get_secret_str
 from ocade_cli.auth import (  # resolve_external_process_provider_credentials is read via origin by runtime_provider_backends
     ACTUAL_LOCAL_NOAUTH_PLACEHOLDER, AuthError, DEFAULT_CODEX_BASE_URL, MODEL_RATE_LIMITED_CODE, DEFAULT_QWEN_BASE_URL, DEFAULT_XAI_OAUTH_BASE_URL,
-    PROVIDER_REGISTRY, _agent_key_is_usable, _qwen_base_url, format_auth_error, resolve_provider,
+    PROVIDER_REGISTRY, _qwen_base_url, format_auth_error, resolve_provider,
     resolve_codex_runtime_credentials, resolve_xai_oauth_runtime_credentials,
     resolve_qwen_runtime_credentials, resolve_api_key_provider_credentials,
     resolve_external_process_provider_credentials,
@@ -37,7 +37,7 @@ from ocade_cli import config as _config_mod
 from ocade_cli import models as _models  # attribute access keeps ``ocade_cli.models.<name>`` patches effective
 from ocade_constants import OPENROUTER_BASE_URL
 from ocade_cli.providers import determine_api_mode, get_provider, is_actual_route, is_official_openai_host
-from utils import base_url_host_matches, base_url_hostname, base_url_path, env_int, same_base_url_origin
+from utils import base_url_host_matches, base_url_hostname, base_url_path, same_base_url_origin
 
 
 # A frozen session route's config (``frozen_runtime_config``); None = the live profile config.
@@ -396,7 +396,7 @@ def is_foreign_provider_endpoint(provider: Optional[str], base_url: Optional[str
     """True when ``base_url`` is another built-in provider's canonical endpoint, not ``provider``'s.
 
     A persisted session route that pairs one provider with another's endpoint is left over from a
-    switch that kept the old URL (openai-codex + the Nous Portal URL sent the Codex slug to the Portal).
+    switch that kept the old URL (openai-codex + another provider's URL sent the Codex slug there).
     Only registered providers are judged: a custom or proxy URL is never another provider's canonical one.
     """
     pconfig = PROVIDER_REGISTRY.get(str(provider or "").strip().lower())
@@ -1244,7 +1244,7 @@ def resolve_runtime_provider(*, requested: Optional[str] = None, explicit_api_ke
       4. local-endpoint bypass (no explicit creds, config base_url at a non-cloud host)
       5. ``auth.resolve_provider`` → explicit --api-key/--base-url path
       6. credential pool (OpenRouter pool only without custom endpoint/override)
-      7. OAuth specs (nous/codex/xai/qwen; "auto" swallows AuthError, logs, and stamps it on a
+      7. OAuth specs (codex/xai/qwen; "auto" swallows AuthError, logs, and stamps it on a
          keyless fallback as ``auth_error``) → minimax-oauth
          → external-process → anthropic env → bedrock → registry api_key providers
       8. OpenRouter / bare-custom fallback

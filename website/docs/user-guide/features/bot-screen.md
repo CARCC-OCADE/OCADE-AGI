@@ -5,7 +5,7 @@ sidebar_position: 17
 
 # Bot Screen
 
-On a headless Linux gateway host (a server, a cloud VM, OCADE Cloud) each bot
+On a headless Linux gateway host (a server, a cloud VM) each bot
 gets its **own desktop**: an Xfce screen the bot's `computer_use` and headed
 browser act on, streamed live into OCADE Desktop. Watch what the bot does,
 **take over** when it hits a login, 2FA prompt, CAPTCHA or payment step, then
@@ -55,7 +55,7 @@ reverse proxy's access log may record an already-spent ticket.
   manager directly, with no sudo and no password card. When it is not root and
   the host has no `sudo` at all, the pane and the CLI print the exact install
   command for you to run on the host instead of showing a card. The official
-  Docker image (`CARCC-OCADE/OCADE-AGI`, which also powers OCADE Cloud) is
+  Docker image (`CARCC-OCADE/OCADE-AGI`) is
   that second case: the gateway runs as an unprivileged user and the image has no
   `sudo`, so the pane shows the `apt-get` line and an operator runs it once as
   root in the container (`docker exec -u 0 <container> apt-get install -y …`).
@@ -368,8 +368,8 @@ Xauthority, launcher log, per-profile xfconf).
 - **OCADE Desktop** bundles noVNC. It asks the gateway for a single-use ticket
   (`display.observe`) over its normal authenticated connection and opens a
   sibling WebSocket to `/api/display/ws`; the gateway splices the RFB stream
-  through. Nothing new is exposed; the pane works over local, SSH, URL+token
-  and OCADE Cloud connections alike.
+  through. Nothing new is exposed; the pane works over local, SSH
+  and URL+token connections alike.
 - **Control lease.** The gateway drops keyboard, pointer and clipboard messages
   from any viewer that does not hold the lease, at the RFB byte level; noVNC's
   view-only flag is only the UI hint. The same lease gates `computer_use` and

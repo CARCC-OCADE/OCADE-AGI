@@ -1,17 +1,12 @@
 """`ocade proxy` must resolve upstream credentials off the event loop.
 
 ``UpstreamAdapter`` is a synchronous contract (``adapters/base.py`` — every
-method is a plain ``def``), and both shipped adapters implement it with
+method is a plain ``def``), and adapters implement it with
 blocking I/O:
 
-  * ``NousPortalAdapter.get_credential`` takes ``_auth_store_lock()``, a
-    *cross-process* advisory lock with ``AUTH_LOCK_TIMEOUT_SECONDS = 15.0``
-    (``ocade_cli/auth.py:110``), reads ``auth.json`` from disk, and may issue a
-    token-refresh POST. Its terminal-error path takes that lock a second time to
-    persist the quarantined state.
-  * ``NousPortalAdapter.get_retry_credential`` routes to that same
-    ``_get_credential`` with ``force_refresh=True``, so the refresh POST it only
-    *may* perform above is unconditional here.
+  * An OAuth adapter takes ``_auth_store_lock()``, a *cross-process* advisory
+    lock with ``AUTH_LOCK_TIMEOUT_SECONDS = 15.0``, reads ``auth.json`` from
+    disk, and may issue a token-refresh POST.
   * ``XAIGrokAdapter`` reads its key pool off disk under a ``threading.Lock``.
     Its ``get_retry_credential`` loads the pool and calls
     ``try_refresh_current`` / ``mark_exhausted_and_rotate`` under that lock.

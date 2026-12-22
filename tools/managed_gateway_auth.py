@@ -24,7 +24,7 @@ def is_managed_gateway_url(
     (``build_vendor_gateway_url("tool")``) and the connectors host
     (:func:`connector_gateway_origin`). Each is compared as an exact
     ``(scheme, netloc)`` pair — never as a name or a domain suffix — so
-    ``evil-connector-gateway.carcc.com.attacker.dev`` and an ``http``
+    ``connector-gateway.example.com.attacker.dev`` and an ``http``
     downgrade of a real host both stay outside the set.
 
     Anything granting a URL extra trust — our bearer, reading files off disk to
@@ -53,10 +53,9 @@ def managed_gateway_auth_headers(
 ) -> dict:
     """Live auth headers for a managed gateway URL, or ``{}`` when not managed.
 
-    Read fresh on every call rather than cached: a Nous access token expires
-    within the hour, and a long session would otherwise keep presenting a dead
-    bearer. Returns ``{}`` rather than raising when no token is available, so a
-    caller can report "sign in" instead of sending an unauthenticated request.
+    Read fresh on every call rather than cached, so a rotated token is used at
+    once. Returns ``{}`` rather than raising when no token is available, so a
+    caller can report that instead of sending an unauthenticated request.
     """
     if not is_managed_gateway_url(url, gateway_builder):
         return {}

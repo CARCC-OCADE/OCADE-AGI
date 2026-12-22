@@ -27,7 +27,6 @@ from typing import Any, Optional, TYPE_CHECKING
 if TYPE_CHECKING:
     from typing import TypeGuard
 
-from agent.proxy_bypass import is_loopback_host
 from agent.bedrock_service_tiers import BEDROCK_ULTRAFAST_ROUTES, bedrock_fast_mode_overrides
 from ocade_cli.route_identity import normalize_route_base_url
 from ocade_cli.urllib_security import open_credentialed_url
@@ -188,11 +187,6 @@ def _write_openrouter_catalog_disk(curated: list[tuple[str, str]]) -> None:
 _ai_gateway_catalog_cache: list[tuple[str, str]] | None = None
 
 
-# ---------------------------------------------------------------------------
-# Nous Portal free-model helpers — the Portal models endpoint is the source of truth for what is
-# offered (free or paid); we surface it as-is, no local allowlist filtering.
-# ---------------------------------------------------------------------------
-
 
 def _zero_priced(pricing: Any, keys: tuple[str, str], default: str) -> bool:
     """True when both pricing fields parse to 0 (missing fields read as ``default``)."""
@@ -204,34 +198,11 @@ def _zero_priced(pricing: Any, keys: tuple[str, str], default: str) -> bool:
         return False
 
 
-def _is_subscription_billed(entry: Any) -> bool:
-    """The gateway bills this catalog row to a subscription the account holds, not to credits."""
-    return isinstance(entry, dict) and entry.get("billing_mode") == "subscription"
-
-
-def _is_model_free(model_id: str, pricing: dict[str, dict[str, str]]) -> bool:
-    """Return True if *model_id* costs no credits: zero-cost prompt AND completion pricing, or a row
-    the gateway bills to a subscription."""
-    entry = pricing.get(model_id)
-    return bool(entry) and (_is_subscription_billed(entry) or _zero_priced(entry, ("prompt", "completion"), "1"))
-
-
-# Free-tier detection cache, per profile — short so an account upgrade shows within minutes.
-_FREE_TIER_CACHE_TTL: int = 180  # seconds
-_free_tier_cache: dict[str, tuple[bool, float]] = {}  # profile key -> (result, timestamp)
-
-
 def _pricing_profile_key() -> str:
     """Stable profile identity for process-local pricing caches."""
     from ocade_constants import ocade_home_key
 
     return ocade_home_key()
-
-
-def _extract_model_name(entry: Any) -> Optional[str]:
-    """Pull the ``modelName`` field from a recommended-model entry, else None."""
-    model_name = entry.get("modelName") if isinstance(entry, dict) else None
-    return model_name.strip() if isinstance(model_name, str) and model_name.strip() else None
 
 
 def get_preferred_silent_default_model(provider: str = "openrouter") -> str:
@@ -336,7 +307,7 @@ def _openrouter_model_is_free(pricing: Any) -> bool:
 
 def _openrouter_model_supports_tools(item: Any) -> bool:
     """True when ``supported_parameters`` advertises ``tools`` (ocade is tool-calling-first).
-    Permissive when the field is absent/malformed: some OpenRouter-compatible gateways (Nous Portal,
+    Permissive when the field is absent/malformed: some OpenRouter-compatible gateways (self-hosted ones,
     private mirrors) don't populate it, and the picker must not silently empty for them.
 
     Ported from Kilo-Org/kilocode#9068.
@@ -676,7 +647,7 @@ def curated_models_for_provider(
     if normalized == "openrouter":
         return fetch_openrouter_models(force_refresh=force_refresh)
 
-    # Try live API first (Codex, Nous, etc. all support /models)
+    # Try live API first (Codex, etc. all support /models)
     live = provider_model_ids(normalized)
     if live:
         # StepFun's Step Plan /models merge now lives in its provider fetcher
@@ -751,14 +722,14 @@ def detect_static_provider_for_model(
     if alias_match:
         return alias_match
 
-    # Step 0: a bare provider name typed as the model (`/model nous`) is a provider switch to that
+    # Step 0: a bare provider name typed as the model (`/model openrouter`) is a provider switch to that
     # provider's default. Skip "custom" (no catalog) and "openrouter" (needs an explicit model).
     resolved_provider = _PROVIDER_ALIASES.get(name_lower, name_lower)
     if resolved_provider not in {"custom", "openrouter"}:
         default_models = static_catalog(resolved_provider)
         if resolved_provider in _PROVIDER_LABELS and default_models and resolved_provider not in current_keys:
             # Cost-safe default, not ``default_models[0]``: metered aggregators list most-capable-first,
-            # so [0] would silently escalate `/model nous` to the priciest flagship.
+            # so [0] would silently escalate `/model openrouter` to the priciest flagship.
             return (resolved_provider, get_default_model_for_provider(resolved_provider) or default_models[0])
 
     # A model in the current provider's own catalog never suggests switching.
@@ -808,10 +779,10 @@ def _configured_provider_ids() -> set[str]:
 
 
 def _resolve_provider_prefix(model_name: str) -> Optional[tuple[str, str]]:
-    """Route an explicit ``vendor/model`` prefix (``nous/deepseek-v4-pro``, ``ollama/qwen3.5:4b``) to
+    """Route an explicit ``vendor/model`` prefix (``deepinfra/deepseek-v4-pro``, ``ollama/qwen3.5:4b``) to
     a provider the user defined in ``providers:`` (by raw name or alias) instead of the default.
 
-    ``nous/deepseek-v4-pro`` or ``ollama/qwen3.5:4b`` should route to the named provider instead of falling
+    ``deepinfra/deepseek-v4-pro`` or ``ollama/qwen3.5:4b`` should route to the named provider instead of falling
     back to the configured default (which silently sends non-default models to the wrong endpoint, #87189).
     """
     if "/" not in model_name:
@@ -837,7 +808,7 @@ def detect_provider_for_model(
 
     Never hands back a provider the user holds no credentials for: an unauthenticated guess is
     skipped and the ladder continues (``None`` = stay on the current provider). Exceptions: the user
-    NAMED the provider (``/model nous``), or there is no current provider yet (``auto``) — then the
+    NAMED the provider (``/model openrouter``), or there is no current provider yet (``auto``) — then the
     first guess is returned so the credential step fails loudly instead of silently ignoring input."""
     from ocade_cli.models_detect import (
         current_provider_catalog_match, current_provider_owns_vendor, provider_has_credentials)

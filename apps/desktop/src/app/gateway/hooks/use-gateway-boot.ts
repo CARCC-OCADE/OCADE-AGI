@@ -1474,7 +1474,7 @@ export function useGatewayBoot({
     })
 
     // Registry lifecycle: a removed connection's secondaries must close NOW
-    // (remote/cloud have no local process whose death would drop the socket —
+    // (remote have no local process whose death would drop the socket —
     // they'd keep streaming ghost events); a materially edited one is
     // disposed AND re-dialed so its sockets target the new endpoint.
     const offConnectionsChanged = desktop.connections?.onChanged?.(payload => {

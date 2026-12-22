@@ -1,8 +1,7 @@
 """Per-model reasoning capabilities from OpenRouter-schema ``/v1/models`` catalogs.
 
-Split out of ``ocade_cli.models``. OpenRouter and
-Nous Portal share one implementation parametrized by :class:`_CapsSource`; the per-source module
-globals (``_openrouter_reasoning_caps_cache``, ``_nous_caps_disk_checked``, ...) stay defined on
+Split out of ``ocade_cli.models``. Parametrized by :class:`_CapsSource`; the per-source module
+globals (``_openrouter_reasoning_caps_cache``, ...) stay defined on
 ``ocade_cli.models`` — tests reset them there — and are read/written by attribute name.
 
 Tri-state contract for callers deciding whether to emit reasoning controls: a dict with
@@ -170,7 +169,7 @@ def _fetch_reasoning_caps_catalog(url: str, timeout: float) -> Optional[Caps]:
     return _seed_reasoning_caps(url, payload.get("data"))
 
 
-# ── Per-source cache (OpenRouter, Nous Portal) ─────────────────────────
+# ── Per-source cache (OpenRouter) ─────────────────────────
 
 @dataclass(frozen=True)
 class _CapsSource:
@@ -180,31 +179,18 @@ class _CapsSource:
     ``failed_at``: monotonic timestamp of the last FAILED fetch; suppresses re-fetch storms from
     per-turn callers for 60s (mirrors the LM Studio/Ollama probe caching). ``disk_checked`` /
     ``warm_started``: once-per-process guards for the disk hydrate and the background warm.
-    ``vision_refreshed``: once-per-process guard for the vision lookup's own catalog read.
     """
     cache: str
     failed_at: str
     disk_checked: str
     warm_started: str
     url: Callable[[], str]
-    vision_refreshed: str = ""
-    # True when the URL (hence the catalog) follows the active profile's credentials/.env: under a
-    # routed profile the slots then live per home, and the once-per-process guards must not let the
-    # launch profile's disk hydrate or warm count as another profile's.
-    per_profile: bool = False
 
     def get(self, slot: str):
-        if not self.per_profile:
-            return getattr(_origin(), getattr(self, slot))
-        from ocade_cli.models_profile_cache import profile_slot_get
-        return profile_slot_get(_origin(), getattr(self, slot), False if slot in ("disk_checked", "warm_started") else None)
+        return getattr(_origin(), getattr(self, slot))
 
     def set(self, slot: str, value) -> None:
-        if not self.per_profile:
-            setattr(_origin(), getattr(self, slot), value)
-            return
-        from ocade_cli.models_profile_cache import profile_slot_set
-        profile_slot_set(_origin(), getattr(self, slot), value)
+        setattr(_origin(), getattr(self, slot), value)
 
 
 def _fetch_caps(src: _CapsSource, timeout: float = 6.0, *, force: bool = False) -> Optional[Caps]:
@@ -227,8 +213,7 @@ def _fetch_caps(src: _CapsSource, timeout: float = 6.0, *, force: bool = False) 
 def _caps_cached(src: _CapsSource) -> Optional[Caps]:
     """Cache-only caps: memory, else the disk mirror. Never HTTP.
 
-    One disk attempt per process: for the Portal, naming the catalog means resolving credentials,
-    which can itself reach the network to refresh a token — too expensive for a per-turn caller.
+    One disk attempt per process.
     """
     if src.get("cache") is None and not src.get("disk_checked"):
         src.set("disk_checked", True)
@@ -289,49 +274,6 @@ def openrouter_model_reasoning_capabilities(
     """Live-catalog reasoning capabilities for an OpenRouter model (tri-state, see module doc).
     CACHE-ONLY by default — safe on per-request hot paths (never blocks on HTTP)."""
     return _model_caps(_OPENROUTER_CAPS, model_id, timeout=timeout, allow_fetch=allow_fetch)
-
-
-_VISION_READ_LOCKS: dict[str, threading.Lock] = {}
-_VISION_READ_LOCKS_GUARD = threading.Lock()
-
-
-def _vision_read_lock() -> threading.Lock:
-    """One lock per profile home: the catalog slots are per profile, so a slow Portal read for one
-    profile must not hold up another profile's first image."""
-    from ocade_constants import ocade_home_key
-
-    key = ocade_home_key()
-    with _VISION_READ_LOCKS_GUARD:
-        return _VISION_READ_LOCKS.setdefault(key, threading.Lock())
-
-
-def _drop_caps_from_other_endpoint(src: _CapsSource) -> None:
-    """Forget the cached catalog once the profile's Portal URL changes (re-login to staging,
-    ``NOUS_INFERENCE_BASE_URL`` edited under a running gateway): the cache slots are per profile,
-    not per URL, and the old endpoint's modalities must not decide what the new one is sent."""
-    from ocade_constants import ocade_home_key
-
-    url, home = src.url(), ocade_home_key()
-    previous = _CATALOG_URL_BY_HOME.setdefault(home, url)
-    if previous == url:
-        return
-    for slot in ("cache", "failed_at"):
-        src.set(slot, None)
-    for slot in ("disk_checked", "vision_refreshed"):
-        src.set(slot, False)
-    _CATALOG_URL_BY_HOME[home] = url
-
-
-# Profile home -> the Portal URL its Nous catalog slots were last read for.
-_CATALOG_URL_BY_HOME: dict[str, str] = {}
-
-
-def _needs_vision_read(src: _CapsSource, caps_by_id: Optional[Caps]) -> bool:
-    return not src.get("vision_refreshed") and (caps_by_id is None or not _records_vision(caps_by_id))
-
-
-def _records_vision(caps_by_id: Caps) -> bool:
-    return any(isinstance(caps, dict) and "supports_vision" in caps for caps in caps_by_id.values())
 
 
 def warm_openrouter_reasoning_caps_async() -> None:

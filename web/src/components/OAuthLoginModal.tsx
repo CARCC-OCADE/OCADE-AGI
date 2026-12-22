@@ -73,7 +73,7 @@ export function OAuthLoginModal({ provider, onClose, onSuccess }: Props) {
   }, []);
 
   // When the sign-in window lapses locally, the backend poller usually has
-  // the real story (e.g. "Portal sign-in is required before the device code
+  // the real story (e.g. "Account sign-in is required before the device code
   // can be approved") — but its next poll tick is up to 2s away. Rather than
   // preempt it with a bare "expired", ask the poll endpoint once, then fall
   // back to guidance that names the common cause (sign-in stalled in the

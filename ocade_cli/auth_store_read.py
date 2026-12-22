@@ -1,4 +1,4 @@
-"""Reading Ocade' own credential stores (``auth.json``, the shared Nous store) while other processes save them."""
+"""Reading Ocade's own credential stores (``auth.json``) while other processes save them."""
 from __future__ import annotations
 
 import random

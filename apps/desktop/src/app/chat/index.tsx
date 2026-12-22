@@ -9,7 +9,6 @@ import type { SubmitTextOptions } from '@/app/session/hooks/use-prompt-actions/u
 import { sessionShouldHaveTranscript } from '@/app/session/hooks/use-session-actions/utils'
 import { Thread } from '@/components/assistant-ui/thread'
 import { TranscriptWindowProvider } from '@/components/assistant-ui/thread/transcript-window'
-import { FreePlanLimitProvider, useFreePlanLimitOwner } from '@/components/assistant-ui/thread/use-free-plan-limit'
 import { Backdrop } from '@/components/Backdrop'
 import { useSetupChatView } from '@/components/onboarding/first-run/assembly'
 import { IntroCopy } from '@/components/onboarding/first-run/intro-copy'
@@ -52,7 +51,6 @@ import { $transcriptTailBySessionId, transcriptTailState } from '@/store/transcr
 import { isAuxiliaryWindow } from '@/store/windows'
 
 import { ChatDiscovery } from '../discovery/chat-discovery'
-import { useIntroUnlessHeld } from '../discovery/held-exchange'
 import { primaryRouteSelectedSessionId, routeSessionId } from '../routes'
 import { titlebarHeaderBaseClass, titlebarHeaderShadowClass, titlebarHeaderTitleClass } from '../shell/titlebar'
 
@@ -420,13 +418,6 @@ export function ChatRuntimeBoundary({
   // still names older marks, so the entry point must stay live here too.
   const olderAvailable = history.page ? history.page.olderAvailable : windowed || restBackfillAvailable
   const isHistorical = Boolean(history.page)
-  const freeLimit = useFreePlanLimitOwner({
-    messages, busy, isHistorical,
-    sessionId: runtimeId,
-    storedId,
-    view,
-    reload: onReload
-  })
   const newerAvailable = history.page?.newerAvailable ?? false
   const { revealNewer, revealRow, returnToLatest } = history
   const historicalMessages = history.page?.messages
@@ -482,9 +473,7 @@ export function ChatRuntimeBoundary({
   return (
     <ComposerScopeProvider value={composerScope}>
       <TranscriptWindowProvider value={transcriptWindow}>
-        <FreePlanLimitProvider value={freeLimit}>
-          <AssistantRuntimeProvider runtime={runtime}>{children}</AssistantRuntimeProvider>
-        </FreePlanLimitProvider>
+        <AssistantRuntimeProvider runtime={runtime}>{children}</AssistantRuntimeProvider>
       </TranscriptWindowProvider>
     </ComposerScopeProvider>
   )
@@ -669,9 +658,7 @@ const ChatViewContent = memo(function ChatViewContent({
     selectedSessionId
   })
 
-  // A visitor's message held until sign up takes the new chat's landing (held-exchange.tsx).
-  const introShown = useIntroUnlessHeld(showIntro, { primary: isPrimary, routed: isRoutedSessionView })
-  const landing = useChatLanding(introShown, introHoldsThread, setupChat, introPersonality, introSeed)
+  const landing = useChatLanding(showIntro, introHoldsThread, setupChat, introPersonality, introSeed)
   const composerLanding = useComposerLanding(landing.centered, isPrimary, composerScope.target, gatewayOpen)
 
   // Session is still loading if the route references a session we haven't

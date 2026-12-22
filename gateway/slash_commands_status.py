@@ -1,4 +1,4 @@
-"""Read-only gateway introspection commands: /status, /context, /usage, /agents, /insights, /topup.
+"""Read-only gateway introspection commands: /status, /context, /usage, /agents, /insights.
 Bound onto ``GatewayRunner`` through ``GatewaySlashCommandsMixin``."""
 
 from __future__ import annotations
@@ -282,7 +282,7 @@ def _capped_rows(items: list, render) -> list[str]:
 
 
 class GatewayStatusCommandsMixin:
-    """Read-only gateway introspection commands: /status, /context, /usage, /agents, /insights, /topup."""
+    """Read-only gateway introspection commands: /status, /context, /usage, /agents, /insights."""
 
     async def _handle_status_command(self, event: MessageEvent) -> str:
         """Handle /status command. A caller granted ``status-egress`` without ``status`` gets only the
@@ -686,18 +686,12 @@ class GatewayStatusCommandsMixin:
         account_lines = (
             render_account_usage_lines(account_snapshot, markdown=True) if account_snapshot else []
         )
-        credits_state = getattr(agent, "_credits_state", None) if agent else None
-        credits_lines = await _quiet(lambda: asyncio.to_thread(
-            __DEAD__, markdown=True, credits_state=credits_state), [])
-        credits_lines = [__DEAD__ for line in credits_lines]
-
         def _with_account_blocks(lines: list[str]) -> str:
             # Each block is preceded by a blank divider only when something precedes it.
-            for block in (account_lines, credits_lines):
-                if block:
-                    if lines:
-                        lines.append("")
-                    lines.extend(block)
+            if account_lines:
+                if lines:
+                    lines.append("")
+                lines.extend(account_lines)
             return "\n".join(lines)
         if agent and hasattr(agent, "session_total_tokens") and agent.session_api_calls > 0:
             lines = _usage_agent_stats_lines(agent)
@@ -722,7 +716,7 @@ class GatewayStatusCommandsMixin:
                 t("gateway.usage.label_estimated_context", count=_fmt(approx)),
                 t("gateway.usage.detailed_after_first"),
             ])
-        if account_lines or credits_lines:
+        if account_lines:
             return _with_account_blocks([])
         return t("gateway.usage.no_data")
 

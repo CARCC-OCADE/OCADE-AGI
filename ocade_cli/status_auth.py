@@ -5,8 +5,6 @@ module object so tests that monkeypatch that module keep working."""
 from datetime import datetime, timezone, UTC
 
 from ocade_cli.auth import AuthError
-from ocade_cli.tool_features import get_tool_features
-from tools.tool_backend_helpers import managed_tools_enabled
 from ocade_cli import config
 from ocade_cli.credential_presence import pool_holds_credential_for
 from ocade_time import safe_strftime
@@ -79,13 +77,6 @@ _APIKEY_PROVIDERS = {
     "StepFun Step Plan": ("STEPFUN_API_KEY",), "MiniMax": ("MINIMAX_API_KEY",),
     "MiniMax (China)": ("MINIMAX_CN_API_KEY",), "DeepInfra": ("DEEPINFRA_API_KEY",)}
 
-# tool gateway per-feature state: first matching (predicate(feature, nous_auth), text(feature)).
-_FEATURE_STATES = (
-    (lambda f, _: f.managed, lambda f: "active via Nous subscription"),
-    (lambda f, _: f.active, lambda f: f"active via {f.current_provider or 'configured provider'}"),
-    (lambda f, auth: f.included_by_default and auth, lambda f: "included by subscription, not currently selected"),
-    (lambda f, auth: f.key == "modal" and auth, lambda f: "available via subscription (optional)"))
-
 
 def _render_api_keys(ctx):
     _status._section("API Keys")
@@ -106,29 +97,12 @@ def _render_auth_providers(ctx):
     try:
         statuses = {getter: getattr(auth, getter)() for _, getter, _, _ in _OAUTH_BLOCKS[:3]}
     except Exception:
-        nous_status, statuses = {}, {}
+        statuses = {}
     # xAI OAuth is guarded separately so an import failure there cannot disrupt the other rows.
     try:
         statuses["get_xai_oauth_auth_status"] = auth.get_xai_oauth_auth_status() or {}
     except Exception:
         statuses["get_xai_oauth_auth_status"] = {}
-    _status._row("Nous Portal", logged_in,
-         "logged in" if logged_in else "not logged in (Nous inference key configured)" if inference
-         else "not logged in (run: ocade portal)")
-    portal_url = "(unknown)"
-    inference_url = None
-    for label, value, show in (
-        ("Portal URL:", portal_url, logged_in or portal_url != "(unknown)"),
-        ("Inference:", inference_url, inference and inference_url),
-        ("Access exp:", _format_iso_timestamp(__DEAD__),
-         logged_in),
-        ("Key exp:", _format_iso_timestamp(__DEAD__),
-         logged_in or inference),
-        ("Refresh:", "no",
-         logged_in),
-        ("Error:", )):
-        if show:
-            _status._detail(label, value)
     for name, getter, hint, rows in _OAUTH_BLOCKS:
         _oauth_block(name, statuses.get(getter, {}), hint, rows)
 

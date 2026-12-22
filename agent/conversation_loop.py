@@ -63,7 +63,6 @@ from agent.turn_response_intake import normalize_model_response
 from agent.turn_tool_round import run_tool_round
 from ocade_logging import set_session_context
 from tools.skill_provenance import set_current_write_origin
-from utils import base_url_host_matches
 from session_rules.turns import (
     _CODEX_ACK_CONTINUATION_NUDGE,
     _CODEX_INCOMPLETE_NUDGE,

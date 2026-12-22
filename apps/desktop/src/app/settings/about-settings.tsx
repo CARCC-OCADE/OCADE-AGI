@@ -14,7 +14,6 @@ import type { DesktopVersionInfo } from '@/global'
 import { useI18n } from '@/i18n'
 import { Loader2, RefreshCw } from '@/lib/icons'
 import { shortVersion } from '@/lib/version-label'
-import { $cloudOwnsUpdates } from '@/store/cloud-updates'
 import { notifyError } from '@/store/notifications'
 import { $connection } from '@/store/session'
 import { usePortalShell } from '@/store/shell-variant'
@@ -73,10 +72,7 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
   const redesign = usePortalShell()
   const version = useStore($desktopVersion)
   const connection = useStore($connection)
-  const remote = connection?.mode === 'remote'
-  // Ocade Cloud updates its agents itself: no checker, channel or Update button for what it owns.
-  const cloudOwned = useStore($cloudOwnsUpdates)
-  const showBackend = remote && !cloudOwned.backend
+  const showBackend = connection?.mode === 'remote'
 
   // Refresh the running version when About opens or the active gateway changes.
   useEffect((): void => {
@@ -91,7 +87,6 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
   if (redesign) {
     return (
       <RedesignAbout
-        clientOwned={cloudOwned.client}
         includeUninstall={includeUninstall}
         showBackend={showBackend}
         version={version}
@@ -103,18 +98,14 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
     <SettingsContent>
       <VersionHero version={version} />
       <div className="mx-auto mt-4 w-full max-w-2xl">
-        {!cloudOwned.client && (
-          <>
-            <SectionHeading icon={RefreshCw} title={t.settings.about.updates} />
-            <div className="grid gap-3" id={settingElementId(SETTING_IDS.about.updates)}>
-              <UpdateStatusCard target="client" version={version} />
-              <UpdateChannelRow />
-              <PrestageUpdatesRow />
-              {/* Client and remote backend updates are independent. Only the client has release notes. */}
-              {showBackend && <UpdateStatusCard showReleaseNotes={false} target="backend" version={version} />}
-            </div>
-          </>
-        )}
+        <SectionHeading icon={RefreshCw} title={t.settings.about.updates} />
+        <div className="grid gap-3" id={settingElementId(SETTING_IDS.about.updates)}>
+          <UpdateStatusCard target="client" version={version} />
+          <UpdateChannelRow />
+          <PrestageUpdatesRow />
+          {/* Client and remote backend updates are independent. Only the client has release notes. */}
+          {showBackend && <UpdateStatusCard showReleaseNotes={false} target="backend" version={version} />}
+        </div>
         {version && <VersionDetails version={version} />}
         {includeUninstall && <UninstallSection />}
       </div>
@@ -123,7 +114,6 @@ function AppUpdatesSettings({ includeUninstall }: AppUpdatesSettingsProps): Reac
 }
 
 interface RedesignAboutProps {
-  clientOwned: boolean
   includeUninstall: boolean
   showBackend: boolean
   version: DesktopVersionInfo | null
@@ -131,7 +121,7 @@ interface RedesignAboutProps {
 
 /** About & Updates (856:6778): one Version card (this app, the remote gateway, the update channel),
  *  build details under Advanced, then uninstall. Applying an update still runs in the updates overlay. */
-function RedesignAbout({ clientOwned, includeUninstall, showBackend, version }: RedesignAboutProps): ReactElement {
+function RedesignAbout({ includeUninstall, showBackend, version }: RedesignAboutProps): ReactElement {
   const { t } = useI18n()
   const pages = useSettingsPagesCopy()
 
@@ -142,10 +132,10 @@ function RedesignAbout({ clientOwned, includeUninstall, showBackend, version }: 
         <VersionBundleNotice version={version} />
         <SettingsGroup id={settingElementId(SETTING_IDS.about.updates)} title={pages.version}>
           <SettingsCard>
-            <AppVersionRow clientOwned={clientOwned} separateGateway={showBackend} version={version} />
+            <AppVersionRow separateGateway={showBackend} version={version} />
             {showBackend && <GatewayVersionRow />}
-            {!clientOwned && <UpdateChannelRow />}
-            {!clientOwned && <PrestageUpdatesRow />}
+            <UpdateChannelRow />
+            <PrestageUpdatesRow />
           </SettingsCard>
         </SettingsGroup>
         {version && (
@@ -200,12 +190,11 @@ function statusDescription(lead: string, view: UpdateStatusView, lastChecked: st
 }
 
 interface AppVersionRowProps {
-  clientOwned: boolean
   separateGateway: boolean
   version: DesktopVersionInfo | null
 }
 
-function AppVersionRow({ clientOwned, separateGateway, version }: AppVersionRowProps): ReactElement {
+function AppVersionRow({ separateGateway, version }: AppVersionRowProps): ReactElement {
   const { t } = useI18n()
   const u = t.updates
   const pages = useSettingsPagesCopy()
@@ -216,13 +205,13 @@ function AppVersionRow({ clientOwned, separateGateway, version }: AppVersionRowP
     <ListRow
       action={
         <div className="flex items-center gap-2">
-          {!clientOwned && <UpdateRowAction canCheck={!separateGateway} target="client" />}
+          <UpdateRowAction canCheck={!separateGateway} target="client" />
           <Button onClick={() => openUpdateOverlayFor('client')} size="sm" variant="outline">
             {pages.about.whatsNew}
           </Button>
         </div>
       }
-      description={clientOwned ? lead : statusDescription(lead, view, lastChecked)}
+      description={statusDescription(lead, view, lastChecked)}
       title={u.appName}
     />
   )

@@ -291,13 +291,13 @@ describe('StatusRule credits notice render priority', () => {
   it('replaces the idle status with the notice text and keeps model + context', () => {
     const element = StatusRule({
       ...baseProps,
-      notice: { key: 'credits.depleted', kind: 'sticky', level: 'error', text: '✕ credits exhausted' }
+      notice: { key: 'quota.depleted', kind: 'sticky', level: 'error', text: '✕ quota exhausted' }
     })
 
     const rendered = textContent(element)
 
     // Notice replaces the status verb slot …
-    expect(rendered).toContain('✕ credits exhausted')
+    expect(rendered).toContain('✕ quota exhausted')
     expect(rendered).not.toContain('ready')
     // … but model + context stay visible.
     expect(rendered).toContain('opus 4.8')

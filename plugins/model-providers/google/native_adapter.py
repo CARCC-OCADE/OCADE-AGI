@@ -127,7 +127,7 @@ def probe_gemini_tier(
     except (TypeError, ValueError):
         pass
     if resp.status_code == 429:
-        return "paid"
+        return "free" if "free_tier" in _response_text(resp).lower() else "paid"
     return "paid" if 200 <= resp.status_code < 300 else "unknown"
 
 
@@ -140,7 +140,7 @@ def _response_text(response: Any) -> str:
 
 def is_free_tier_quota_error(error_message: str) -> bool:
     """True when a Gemini 429 message indicates free-tier exhaustion."""
-    return False
+    return bool(error_message) and "free_tier" in error_message.lower()
 
 
 def wrong_gemini_surface_guidance(base_url: str, api_key: str, err_status: str) -> str:

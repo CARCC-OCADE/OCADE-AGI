@@ -6,7 +6,7 @@
   only I/O primitives (cross-process flock, atomic 0o600 writes).
 - ``resolve_provider()`` picks the active provider via the documented priority chain.
 - ``OAUTH_PROVIDER_FLOWS`` maps each OAuth provider to its resolver/status builder; the flows live in
-  ``auth_nous``/``auth_codex``/``auth_xai``/``auth_qwen``/``auth_minimax``/``auth_openrouter`` and are
+  ``auth_codex``/``auth_xai``/``auth_qwen``/``auth_minimax``/``auth_openrouter`` and are
   re-imported here so ``ocade_cli.auth.<name>`` stays the public/patchable surface."""
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Literal, Opti
 from urllib.parse import urlparse
 
 from agent.auxiliary_unavailable import no_provider_message_for_profile
-from ocade_constants import OPENROUTER_BASE_URL, display_ocade_home, ocade_home_key, mkdir_under_ocade_home, secure_parent_dir
+from ocade_constants import OPENROUTER_BASE_URL, display_ocade_home, mkdir_under_ocade_home, secure_parent_dir
 from agent.credential_persistence import sanitize_borrowed_credential_payload
 from ocade_cli.auth_store_paths import _resolved_key, open_lock_file, store_lock_path
 from ocade_cli.auth_store_read import read_store_text
@@ -44,10 +44,9 @@ from ocade_cli.auth_model_picker import (
     _prompt_model_selection, _save_model_choice)
 from ocade_cli.auth_device_flow import (
     _can_open_graphical_browser, _default_verify, _is_remote_session,
-    _offer_existing_oauth_credentials,
-    _poll_device_token_generic, _poll_for_token, _print_device_code_instructions,
+    _offer_existing_oauth_credentials, _poll_device_token_generic, _print_device_code_instructions,
     _print_login_success, _print_loopback_ssh_hint, _prompt_yes_no, _request_device_code,
-    _resolve_verify, _ssh_user_at_host)
+    _ssh_user_at_host)
 default_httpx_verify = _default_verify
 from ocade_cli.auth_oauth_grants import (
     SINGLE_USE_REFRESH_POOL_PROVIDERS, _oauth_heal_clean_marks, _oauth_heal_notices,
@@ -78,7 +77,7 @@ from ocade_cli.auth_qwen import (
     _refresh_qwen_cli_tokens, _save_qwen_cli_tokens, get_qwen_auth_status,
     resolve_qwen_runtime_credentials)
 from ocade_cli.auth_constants import (
-    _decode_jwt_claims, AUTH_STORE_VERSION, AUTH_LOCK_TIMEOUT_SECONDS, ACCESS_TOKEN_REFRESH_SKEW_SECONDS, DEFAULT_CODEX_BASE_URL,
+    _decode_jwt_claims, AUTH_STORE_VERSION, AUTH_LOCK_TIMEOUT_SECONDS, DEFAULT_CODEX_BASE_URL,
     DEFAULT_XAI_OAUTH_BASE_URL, MINIMAX_OAUTH_CLIENT_ID, MINIMAX_OAUTH_SCOPE,
     MINIMAX_OAUTH_GLOBAL_BASE, MINIMAX_OAUTH_CN_BASE, MINIMAX_OAUTH_GLOBAL_INFERENCE,
     MINIMAX_OAUTH_CN_INFERENCE, MINIMAX_OAUTH_REFRESH_SKEW_SECONDS, DEFAULT_QWEN_BASE_URL,
@@ -419,8 +418,7 @@ def primary_failure_wording(error: Exception) -> tuple[str, str]:
     return "auth failed", "Primary auth failed"
 
 
-# Entitlement failures: Nous gets a Portal-aware message; other providers a fixed generic one (or
-# the raw error when no generic text exists for the code).
+# Entitlement failures: a fixed generic message, or the raw error when none exists for the code.
 _GENERIC_ENTITLEMENT_MESSAGES = {
     "subscription_required": "No active paid subscription found. Please purchase/activate a subscription, then retry.",
     "insufficient_credits": "Subscription credits are exhausted. Top up/renew credits, then retry."}
@@ -617,8 +615,7 @@ def _file_lock(
     """Cross-process advisory flock helper, reentrant per-thread via ``holder.depth``.
 
     Falls back to a depth-only guard when neither ``fcntl`` nor ``msvcrt`` is available. Callers
-    supply their own ``threading.local`` so independent locks (profile store vs global root vs the
-    shared Nous store) track reentrancy separately."""
+    supply their own ``threading.local`` so independent locks (profile store vs global root) track reentrancy separately."""
     if getattr(holder, "depth", 0) > 0:
         holder.depth += 1
         try:
@@ -678,8 +675,7 @@ def _auth_store_lock(
     """Cross-process advisory lock for one auth.json read/write transaction.
 
     ``target_path`` is required for profile-to-global write-throughs: each path has its own
-    reentrancy tracker and kernel lock. Lock ordering invariant: ``_auth_store_lock`` FIRST (outer),
-    ``_nous_shared_store_lock`` SECOND (inner), else deadlock against a concurrent shared import."""
+    reentrancy tracker and kernel lock."""
     auth_path = target_path if target_path is not None else _auth_file_path()
     lock_path = store_lock_path(auth_path)
     with _file_lock(
@@ -728,12 +724,6 @@ def _load_auth_store(auth_file: Optional[Path] = None) -> dict[str, Any]:
         isinstance(raw.get("providers"), dict) or isinstance(raw.get("credential_pool"), dict)):
         raw.setdefault("providers", {})
         return raw
-
-    if isinstance(raw, dict) and isinstance(raw.get("systems"), dict):  # legacy "systems" format
-        systems = raw["systems"]
-        providers = {}
-        return {**_empty_auth_store(), "providers": providers,
-                "active_provider": "nous" if providers else None}
     return _empty_auth_store()
 
 
@@ -849,8 +839,7 @@ def _save_provider_state_to_source(
     """Persist provider state back to the auth store it was read from.
 
     A token refresh rewrites credentials, not the user's choice of provider: ``active_provider`` is
-    left as it is (a Nous free-tier identity refreshed for a connector call must not become the
-    inference provider of an install that has its own key)."""
+    left as it is."""
     if source_path is None or _same_path(source_path, _auth_file_path()):
         _store_provider_state(auth_store, provider_id, state, set_active=False)
         _save_auth_store(auth_store)
@@ -930,7 +919,7 @@ _POOL_TOKEN_GENERATION_FIELDS = (
     "access_token", "refresh_token", "expires_at", "expires_at_ms", "expires_in", "obtained_at",
     "last_refresh", "agent_key", "agent_key_expires_at", "agent_key_expires_in", "agent_key_id",
     "agent_key_obtained_at", "agent_key_reused",
-    # Refresh-coupled metadata: a Nous refresh rewrites scope and the validated
+    # Refresh-coupled metadata: a refresh can rewrite scope and the validated
     # inference route together with the new pair, so they travel with it.
     "scope", "inference_base_url",
 )
@@ -1457,7 +1446,7 @@ def _openrouter_auto_detected(scoped_key_env: Callable[[str], str]) -> bool:
         return False
 
 
-def _logged_in_oauth_active_provider(*, skip_free_tier: bool = False) -> Optional[str]:
+def _logged_in_oauth_active_provider() -> Optional[str]:
     """auth.json ``active_provider`` when it is a registry provider that reports logged in."""
     try:
         _maybe = _load_auth_store().get("active_provider")
@@ -1476,7 +1465,7 @@ def _config_model_provider() -> tuple[Any, Optional[str]]:
     The normal chat/gateway path resolves config.provider upstream in resolve_requested_provider();
     this is the safety net for the direct ``resolve_provider("auto")`` callers. A configured custom
     endpoint is explicit intent like any registry pin: without this rung the boot inventory
-    (``free_tier_bootstrap``) read a llama.cpp/vLLM install as "nothing configured" and the
+    read a llama.cpp/vLLM install as "nothing configured" and the
     dashboard's Ink chat parked every session on Setup Required while ``ocade chat`` worked
     (#108383)."""
     try:
@@ -1553,22 +1542,13 @@ def resolve_provider(
     requested: Optional[str] = None,
     *,
     explicit_api_key: Optional[str] = None,
-    explicit_base_url: Optional[str] = None,
-    skip_free_tier: bool = False) -> str:
+    explicit_base_url: Optional[str] = None) -> str:
     """Determine which inference provider to use.
 
     "auto" priority (explicit intent beats a stale OAuth login): 1. CLI api_key/base_url ->
     "openrouter"; 2. config.yaml ``model.provider``; 3. OPENROUTER_API_KEY (or an sk-or- key in
     OPENAI_API_KEY) -> "openrouter"; 4. OpenRouter pool; 5. provider env keys; 6. auth.json ``active_provider``;
-    7. Nous free tier when a claimed guest exists on the desktop's local backend (never created here);
-    8. AWS Bedrock chain; 9. AuthError(no_provider_configured).
-
-    ``skip_free_tier`` hides rungs 6-for-a-free-tier-identity and 7: the boot bootstrap asks
-    "what would carry inference if the free tier did not exist?" to decide whether a fresh identity
-    may become ``active_provider``.
-
-    1. 3. 4. 5. Provider-specific API keys (GLM, Kimi, MiniMax, ...) -> that provider 7. 8. Error (no
-    provider configured) See #29285.
+    7. AWS Bedrock chain; 8. AuthError(no_provider_configured). See #29285.
     """
     normalized = (requested or "auto").strip().lower()
     normalized = _plugin_aliases().get(normalized, normalized)
@@ -1596,7 +1576,7 @@ def resolve_provider(
 
     # Determined up front so the env-key tier can warn when an exported key preempts it; the actual
     # OAuth fallback still happens after the env-key tier.
-    _oauth_active = _logged_in_oauth_active_provider(skip_free_tier=skip_free_tier)
+    _oauth_active = _logged_in_oauth_active_provider()
     env_pid = _env_key_auto_detected(_scoped_key_env, _oauth_active)
     if env_pid:
         return env_pid
@@ -1614,10 +1594,11 @@ def resolve_provider(
                 _oauth_active)
         return _oauth_active
     # AWS Bedrock via the boto3 credential chain (IAM roles, SSO, env vars): implicit host state,
-    # below explicit keys and below the free tier.
+    # below explicit keys.
     try:
         from agent.bedrock_adapter import has_aws_credentials
-        if has_aws_credentials(instance_metadata=True):
+        from ocade_cli.process_identity import serves_local_desktop_now  # a laptop: no EC2 metadata lookup
+        if has_aws_credentials(instance_metadata=not serves_local_desktop_now()):
             return "bedrock"
     except ImportError:
         pass  # boto3 not installed
@@ -1650,16 +1631,6 @@ def _parse_iso_timestamp(value: Any) -> Optional[float]:
     return parsed.timestamp()
 
 
-def _is_expiring(expires_at_iso: Any, skew_seconds: int) -> bool:
-    expires_epoch = _parse_iso_timestamp(expires_at_iso)
-    return expires_epoch is None or expires_epoch <= (time.time() + skew_seconds)
-
-
-def _tls_state_from_verify(verify: Any) -> dict[str, Any]:
-    """Persistable ``tls`` block derived from an httpx ``verify`` value."""
-    return {"insecure": verify is False, "ca_bundle": verify if isinstance(verify, str) else None}
-
-
 def _last_auth_error_marker(
     provider: str, error: AuthError, *, reason: str, default_code: Optional[str] = None,
 ) -> dict[str, Any]:
@@ -1675,7 +1646,7 @@ _FLAT_OAUTH_TOKEN_KEYS = ("access_token", "refresh_token", "expires_at", "expire
 
 def _quarantine_flat_oauth_state(state: dict[str, Any], provider: str, exc: AuthError) -> None:
     """Strip dead tokens from a flat OAuth state after a terminal runtime refresh failure so
-    subsequent calls fail fast without a network retry (mirrors the Nous / xAI / Codex pattern)."""
+    subsequent calls fail fast without a network retry (mirrors the xAI / Codex pattern)."""
     for _k in _FLAT_OAUTH_TOKEN_KEYS:
         state.pop(_k, None)
     state["last_auth_error"] = _last_auth_error_marker(
@@ -1689,30 +1660,8 @@ def _coerce_ttl_seconds(expires_in: Any) -> int:
         return 0
 
 
-def _optional_base_url(value: Any) -> Optional[str]:
-    cleaned = value.strip().rstrip("/") if isinstance(value, str) else ""
-    return cleaned or None
-
-# Per-process memo for resolve_nous_access_token: startup runs one check_fn per managed tool and
-# each would trigger its own ~15s blocking refresh of an expired token; a short-TTL memo collapses
-# the burst into one round-trip. Callers needing freshness use force_fresh/refresh_nous_oauth_pure.
-# Keyed by ocade_home_key(): the resolution itself is profile-scoped (_auth_file_path reads the
-# per-turn OCADE_HOME override a multiplex gateway sets), so a single slot would hand profile A's
-# Portal bearer to profile B for up to the TTL.
-_RESOLVE_TOKEN_CACHE_LOCK = threading.Lock()
-_RESOLVE_TOKEN_CACHE: dict[str, tuple[float, str]] = {}
-_RESOLVE_TOKEN_CACHE_TTL_S = 5.0
-
 # Memo for _load_global_auth_store(): (path, file_cache_version, store); same invalidation rule.
 _global_auth_store_cache: Optional[tuple[str, tuple[Any, ...], dict[str, Any]]] = None
-
-
-def _auth_file_cache_key() -> tuple[str, Optional[tuple[Any, ...]]]:
-    auth_file = _auth_file_path()
-    try:
-        return _resolved_key(auth_file), file_cache_version(auth_file)
-    except Exception:  # missing file included: key without an mtime
-        return _resolved_key(auth_file), None
 
 
 @dataclass(frozen=True)

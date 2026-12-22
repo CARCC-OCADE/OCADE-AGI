@@ -14,9 +14,7 @@ import { openExternalLink } from '@/lib/external-link'
 import { triggerHaptic } from '@/lib/haptics'
 import {
   Archive,
-  BarChart3,
   Bell,
-  CloudUpload,
   Cpu,
   Download,
   ExternalLink,
@@ -36,7 +34,6 @@ import {
 } from '@/lib/icons'
 import { isEditableTarget } from '@/lib/keybinds/combo'
 import { typeToFocusChar } from '@/lib/keybinds/composer-focus-keys'
-import { servedByOcadeCloud } from '@/lib/ocade-cloud-host'
 import { cn } from '@/lib/utils'
 import { $commandPaletteOpen, openCommandPalettePage } from '@/store/command-palette'
 import { $activeConnectionId } from '@/store/connections'
@@ -56,8 +53,6 @@ import { SETTINGS_ROUTE } from '../routes'
 import { AboutSettings } from './about-settings'
 import { AppearanceSettings } from './appearance-settings'
 import { BackupSettings } from './backup-settings'
-import { BILLING_VIEWS, BillingSettings, type BillingSubView } from './billing'
-import { deriveBillingView, useBillingState, useSubscriptionState } from './billing/use-billing-state'
 import { ConfigSettings } from './config-settings'
 import { useConfigTransfer } from './config-transfer'
 import { SECTIONS } from './constants'
@@ -96,7 +91,6 @@ const SETTINGS_VIEWS: readonly SettingsViewId[] = [
   'keys',
   'vault',
   'notifications',
-  'billing',
   'sessions',
   'backup',
   'plugins',
@@ -115,23 +109,9 @@ const SUBPAGE_VIEWS: Partial<Record<SettingsViewId, ComponentType<{ subpage?: st
   notifications: NotificationsSettings
 }
 
-/** The Settings pages that carry the page hero band (Account & Plan's overview 18563:12067, Machines
- *  18563:12326); the redesign only. */
-function settingsHeroArt(
-  redesign: boolean,
-  view: SettingsViewId,
-  billingView: BillingSubView,
-  canViewPlans: boolean
-): PageHeroArt | undefined {
-  if (!redesign) {
-    return undefined
-  }
-
-  if (view === 'gateway' || view === 'connections') {
-    return 'veil'
-  }
-
-  return view === 'billing' && (billingView === 'overview' || !canViewPlans) ? 'stream' : undefined
+/** The Settings pages that carry the page hero band (Machines 18563:12326); the redesign only. */
+function settingsHeroArt(redesign: boolean, view: SettingsViewId): PageHeroArt | undefined {
+  return redesign && (view === 'gateway' || view === 'connections') ? 'veil' : undefined
 }
 
 /** The column, and with a band the band's containing block before the content that paints over it. */
@@ -273,7 +253,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
   const [activeView] = useRouteEnumParam(
     'tab',
     SETTINGS_VIEWS,
-    (simplified ? 'billing' : 'config:model') as SettingsViewId
+    (simplified ? 'config:appearance' : 'config:model') as SettingsViewId
   )
 
   useEffect(() => recordFeatureUse(settingsArea(activeView)), [activeView])
@@ -291,7 +271,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
     (view: SettingsViewId, page?: string) => {
       const next = new URLSearchParams(search)
 
-      for (const key of [...PAGE_SCOPED_PARAMS, 'pview', 'kview', 'bview']) {
+      for (const key of [...PAGE_SCOPED_PARAMS, 'pview', 'kview']) {
         next.delete(key)
       }
 
@@ -320,11 +300,6 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
   // sub-view is deep-linkable and survives a refresh.
   const [providerView, setProviderView] = useRouteEnumParam<ProviderView>('pview', PROVIDER_VIEWS, 'accounts')
   const [keysView] = useRouteEnumParam<KeysView>('kview', KEYS_VIEWS, 'tools')
-  const [billingView] = useRouteEnumParam<BillingSubView>('bview', BILLING_VIEWS, 'overview')
-  const billingState = useBillingState()
-  const subscriptionState = useSubscriptionState()
-  const billingPresentation = deriveBillingView(billingState.data, subscriptionState.data)
-  const canViewPlans = billingPresentation.status === 'normal' && Boolean(billingPresentation.plan?.action)
 
   // Jump to a section + its sub-view in one navigate. Two sequential setters
   // would each read the same stale `search` and the second would clobber the
@@ -411,33 +386,6 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
             id: 'notifications',
             label: t.settings.nav.notifications,
             onSelect: () => setActiveView('notifications')
-          },
-          {
-            active: activeView === 'billing',
-            children: [
-              {
-                active: activeView === 'billing' && (billingView === 'overview' || !canViewPlans),
-                icon: BarChart3,
-                id: 'bview:overview',
-                label: t.settings.subpages.billingOverview,
-                onSelect: () => openSubView('billing', 'bview', 'overview', 'overview')
-              },
-              ...(canViewPlans
-                ? [
-                    {
-                      active: activeView === 'billing' && billingView === 'plans',
-                      icon: BarChart3,
-                      id: 'bview:plans',
-                      label: t.settings.subpages.billingPlans,
-                      onSelect: () => openSubView('billing', 'bview', 'plans', 'overview')
-                    }
-                  ]
-                : [])
-            ],
-            icon: BarChart3,
-            id: 'billing',
-            label: t.settings.nav.billing,
-            onSelect: () => setActiveView('billing')
           },
           {
             active: activeView === 'providers',
@@ -541,12 +489,11 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
             label: t.settings.nav.sessions,
             onSelect: () => setActiveView('sessions')
           },
-          // On a Webapp Ocade Cloud serves, the page is backup only: that tab IS a cloud agent.
           {
             active: activeView === 'backup',
-            icon: servedByOcadeCloud() ? Archive : CloudUpload,
+            icon: Archive,
             id: 'backup',
-            label: servedByOcadeCloud() ? t.settings.nav.backupOnly : t.settings.nav.backup,
+            label: t.settings.nav.backup,
             onSelect: () => setActiveView('backup')
           },
           {
@@ -586,8 +533,6 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
       }),
     [
       activeView,
-      billingView,
-      canViewPlans,
       keysView,
       plugins,
       providerView,
@@ -663,8 +608,6 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
     />
   ) : activeView === 'keys' ? (
     <KeysSettings view={keysView} />
-  ) : activeView === 'billing' ? (
-    <BillingSettings />
   ) : activeView === 'web-access' ? (
     <WebAccessSettings />
   ) : activeView === 'plugins' ? (
@@ -699,7 +642,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
             titleAction={<SettingsSearchButton />}
           />
         )}
-        <SettingsMain hero={settingsHeroArt(simplified, activeView, billingView, canViewPlans)}>
+        <SettingsMain hero={settingsHeroArt(simplified, activeView)}>
           <SettingsBreadcrumbContext.Provider value>
             {headerGroup && <SettingsSubpageHeader child={headerChild} group={headerGroup} />}
             {needsSubpageRedirect ? (

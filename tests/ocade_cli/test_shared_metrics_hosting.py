@@ -1,6 +1,6 @@
-"""The daily install snapshot says who hosts the install (``hosting``: ``self_hosted`` or ``nous_cloud``).
+"""The daily install snapshot says who hosts the install (``hosting``: ``self_hosted`` or ``ocade_cloud``).
 
-* ``nous_cloud`` only when the environment says so (``OCADE_HOSTING=nous_cloud``, set by the hosting
+* ``ocade_cloud`` only when the environment says so (``OCADE_HOSTING=ocade_cloud``, set by the hosting
   platform); anything else, or nothing, reads ``self_hosted``. The variable's raw value never leaves.
 * A snapshot whose group chat counts could not be read still carries ``hosting``.
 * Snapshots counted before the field existed still package against the v4 schema.
@@ -34,8 +34,8 @@ def root_home(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize(("value", "expected"), [
     (None, "self_hosted"),
-    ("nous_cloud", "nous_cloud"),
-    (" NOUS_CLOUD ", "nous_cloud"),
+    ("ocade_cloud", "ocade_cloud"),
+    (" OCADE_CLOUD ", "ocade_cloud"),
     ("", "self_hosted"),
     ("acme-private-host", "self_hosted"),
 ])
@@ -51,11 +51,11 @@ def test_snapshot_reads_hosting_from_the_environment(root_home, monkeypatch, val
 
 def test_snapshot_without_readable_group_chats_keeps_hosting(root_home, monkeypatch):
     (root_home / "state.db").write_bytes(b"not a sqlite database" * 64)
-    monkeypatch.setenv("OCADE_HOSTING", "nous_cloud")
+    monkeypatch.setenv("OCADE_HOSTING", "ocade_cloud")
 
     snapshot = collect_install_snapshot({})
 
-    assert snapshot["hosting"] == "nous_cloud"
+    assert snapshot["hosting"] == "ocade_cloud"
     assert not any(k.startswith("group_chat_") for k in snapshot)
     assert contract.counter_dimensions_are_valid(contract.INSTALL_SNAPSHOT_METRIC, snapshot), snapshot
 
@@ -70,7 +70,7 @@ def test_a_row_with_hosting_but_no_other_new_field_is_not_a_valid_shape(root_hom
 
 def test_snapshots_with_and_without_hosting_package_against_the_v4_schema(root_home, tmp_path, monkeypatch):
     jsonschema = pytest.importorskip("jsonschema")
-    monkeypatch.setenv("OCADE_HOSTING", "nous_cloud")
+    monkeypatch.setenv("OCADE_HOSTING", "ocade_cloud")
     current = collect_install_snapshot({})
     before_upgrade = {k: v for k, v in current.items() if k != "hosting" and not k.startswith("group_chat_")}
 
@@ -82,8 +82,8 @@ def test_snapshots_with_and_without_hosting_package_against_the_v4_schema(root_h
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8-sig"))
     jsonschema.Draft202012Validator(schema).validate(package)
     snapshots = [m["dimensions"] for m in package["metrics"] if m["name"] == contract.INSTALL_SNAPSHOT_METRIC]
-    assert sorted(d.get("hosting", "absent") for d in snapshots) == ["absent", "nous_cloud"]
+    assert sorted(d.get("hosting", "absent") for d in snapshots) == ["absent", "ocade_cloud"]
 
     dimensions = schema["$defs"]["install_snapshot_counter"]["properties"]["dimensions"]
     assert "hosting" not in dimensions["required"]
-    assert set(dimensions["properties"]["hosting"]["enum"]) == contract.HOSTINGS == {"nous_cloud", "self_hosted"}
+    assert set(dimensions["properties"]["hosting"]["enum"]) == contract.HOSTINGS == {"ocade_cloud", "self_hosted"}

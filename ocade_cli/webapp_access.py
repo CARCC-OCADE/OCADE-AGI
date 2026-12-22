@@ -2,8 +2,8 @@
 
 The gateway serves the Webapp (``gateway.webapp_listener``) from the ``webapp:`` block of its home's
 ``config.yaml``, read when it starts, so this writes that home's config and the caller restarts the
-gateway. Sign-in is the user's Nous account (a self-hosted portal client registered with the right
-callback); a gated bind without it would keep the Webapp off. Two shapes:
+gateway. Sign-in is whichever dashboard auth provider the user configured (password or their own
+OIDC client); a gated bind without one would keep the Webapp off. Two shapes:
 
 - ``lan``: ``webapp.host: 0.0.0.0``, opened at ``http://<this machine's LAN address>:<port>``; the
   wildcard bind engages the sign-in gate and the callback is rebuilt from each request. A
@@ -12,15 +12,11 @@ callback); a gated bind without it would keep the Webapp off. Two shapes:
   ``webapp.public_url`` engages the gate on the loopback bind and fixes the callback.
 
 Of the config it writes only the ``webapp:`` block; ``dashboard.public_url`` belongs to the standalone
-dashboard, which may sit behind its own tunnel or proxy. Nous sign-in uses a portal client of Web
-Access's own, never the dashboard's ``OCADE_DASHBOARD_OAUTH_CLIENT_ID``, so registering the Webapp's
-callback cannot change the redirect URI the dashboard's sign-in needs. Its id is kept in a user-only
-file under the gateway home, which the gateway reads when it serves the Webapp; ``.env`` is untouched.
+dashboard, which may sit behind its own tunnel or proxy.
 """
 
 from __future__ import annotations
 
-import json
 import os
 import socket
 import threading
@@ -29,8 +25,6 @@ from typing import Optional
 from urllib.parse import urlsplit
 
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
-# Web Access's portal client: its id, the Portal it lives on and the callback last registered on it.
-_REGISTRATION_PATH = Path("webapp") / "sign-in-registration.json"
 
 
 class WebappAccessError(RuntimeError):
@@ -73,91 +67,25 @@ def gateway_home() -> Path:
     return _gateway_home(get_ocade_home())
 
 
-def _registration(home: Path) -> dict:
-    """*home*'s registration record, or ``{}`` when there is none or it cannot be read."""
-    from utils import read_json_or_empty
-    return read_json_or_empty(Path(home) / _REGISTRATION_PATH)
-
-
-def sign_in_client(home) -> Optional[tuple[str, str]]:
-    """``(client_id, portal)`` of the portal client Web Access registered for *home*'s Webapp, or None.
-    A record from an earlier build of Web Access names the dashboard's client, which it registered on
-    then: that is not Web Access's own, so the Webapp keeps the configured client until the next Start
-    registers one."""
-    return _registration_client(_registration(home))
-
-
-def _registration_client(record: dict) -> Optional[tuple[str, str]]:
-    client_id, portal = record.get("client_id"), record.get("portal")
-    if record.get("own_client") is not True or not isinstance(portal, str) or not portal:
-        return None
-    return (client_id, portal) if isinstance(client_id, str) and client_id.startswith("agent:") else None
-
-
-def _registered_callback(record: dict) -> Optional[tuple[Optional[str], Optional[int]]]:
-    """``(hostname, port)`` of the ``http://…/auth/callback`` Web Access last registered Nous sign-in
-    at for the Webapp on the LAN, or None."""
-    try:
-        parts = urlsplit(record["callback"])
-        recorded_port = parts.port
-    except (ValueError, KeyError, TypeError, AttributeError):
-        return None
-    if (parts.scheme, parts.path, parts.query, parts.fragment) != ("http", "/auth/callback", "", ""):
-        return None
-    return None if parts.username is not None else (parts.hostname, recorded_port)
-
-
-def registered_lan_origin(home: Path, port: int) -> Optional[str]:
-    """``http://<LAN address>:<port>`` when Web Access last registered Nous sign-in for *home*'s
-    Webapp on the LAN at that address and *port*, and the address is still this machine's; else None.
-    Sign-in returns only to the callback the Portal has, so ``ocade webapp`` opens this address."""
-    callback = _registered_callback(_registration(home))
-    if callback is None or callback[1] != port or callback[0] != lan_address():
-        return None
-    return f"http://{callback[0]}:{port}"
-
-
-def sign_in_address(home: Path, bound_host: str, port: int, public_url: str) -> tuple[Optional[str], Optional[str]]:
-    """``(address, note)``: where a browser signs in to the gated Webapp bound to *bound_host*:*port*
-    (None for its loopback address), and what to tell the user when Nous sign-in cannot finish there.
-
-    *public_url* wins. A Webapp bound to one specific address opens that address, the only one it
-    listens on besides loopback; a Web Access registration for another address cannot bring sign-in
-    back there, so the note says so instead of opening that address. Every other bind keeps the
-    registered LAN address, as before."""
-    from gateway.webapp_listener import _public_url as read_public_url, bind_origin
-
-    own = bind_origin(bound_host, port)
-    if public_url or own is None:
-        return public_url or registered_lan_origin(home, port), None
-    record = _registration(home)
-    saved = read_public_url(record.get("callback")) or ""
-    if _registration_client(record) and saved.lower().startswith("https://") and saved.endswith("/auth/callback"):
-        return own, ("The saved Web Access registration for Nous sign-in names the previous HTTPS URL, not this IP. "
-                     "Use a password provider, or restore webapp.public_url and its proxy and restart the gateway.")
-    callback = _registered_callback(record)
-    if callback is None:
-        return own, None
-    # An http:// callback with no port is on port 80; only this comparison reads it so.
-    registered_host, registered_port = callback[0], 80 if callback[1] is None else callback[1]
-    if (registered_host, registered_port) == (bound_host, port):
-        return own, None
-    registered = (bind_origin(registered_host or "", registered_port)
-                  or f"http://{registered_host}:{registered_port}")
-    changed = " and ".join(key for key, same in (("webapp.host", registered_host == bound_host),
-                                                  ("webapp.port", registered_port == port)) if not same)
-    return own, (f"Nous sign-in that Settings → Web Access registered returns to {registered}, but the Webapp "
-                 f"now listens on {own}, so Nous sign-in cannot finish there. Sign in with a password provider, "
-                 f"or set {changed} back to that address and restart the gateway.")
-
-
-def plan(mode: str, public_url: Optional[str] = None) -> tuple[str, Optional[int], str, str]:
-    """Check that *mode* can be served and signed in to; returns ``(host, port, public_url, callback)``:
+def plan(mode: str, public_url: Optional[str] = None) -> tuple[str, Optional[int], str]:
+    """Check that *mode* can be served and signed in to; returns ``(host, port, public_url)``:
     the bind host, the port to write (None to keep the config's, :func:`_port_to_serve`) and the URL to
-    pin for :func:`serve`, and the sign-in callback for :func:`register`. Changes nothing but the port
+    pin for :func:`serve`. Changes nothing but the port
     claim of a standalone profile that has none (:func:`_port_to_serve`), so Start runs it, in the
     config write scope, before any slow or lasting step. A refusal before that claim writes nothing."""
-    raise WebappAccessError("Sign in to your Nous account under Providers first.")
+    from ocade_cli.dashboard_auth.registry import list_interactive_providers
+
+    if not list_interactive_providers():
+        raise WebappAccessError("Set up dashboard sign-in first: dashboard.basic_auth or dashboard.oauth in config.yaml.")
+    if mode == "lan":
+        host = _lan_host(gateway_home())
+        if _shown_address(host) is None:
+            raise WebappAccessError("This machine has no network address other devices can reach.")
+        return host, _port_to_serve(gateway_home(), host)[1], ""
+    if mode == "public":
+        url = _public_url(public_url)
+        return "127.0.0.1", _port_to_serve(gateway_home(), "127.0.0.1")[1], url
+    raise WebappAccessError(f"Unknown access mode {mode!r}.")
 
 
 def _lan_host(home: Path) -> str:
@@ -332,15 +260,9 @@ def build_bundle() -> None:
             f"{str(exc).rstrip('.')}. Run ocade webapp --build-only to see the full output, then start again.") from exc
 
 
-def register(callback_url: str) -> None:
-    """Register Nous sign-in for *callback_url* on Web Access's own portal client, unless it already
-    carries that callback on this Portal, so the callback follows a changed LAN address or URL.
-    Writes no config: it waits on the portal, so callers do it before taking the config lock."""
-
-
 def serve(host: str, public_url: str, port: Optional[int] = None) -> None:
     """Serve the Webapp on *host* (and *port* when :func:`plan` chose one) from the gateway's next
-    start. Call :func:`register` first."""
+    start."""
     _write_config(enabled=True, host=host, public_url=public_url, port=port)
 
 

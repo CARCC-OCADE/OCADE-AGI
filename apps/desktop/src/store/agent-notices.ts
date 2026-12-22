@@ -27,7 +27,7 @@ export interface AgentNoticePayload {
   /** Full text behind a short `text` (the low-disk auto-prune question): the toast's expandable body. */
   detail?: string
   /** On `notification.clear`, what ended (`NotificationClearPayload.scope`): `session` = this session no
-   *  longer needs it (it left the Nous route, or a free model suppresses it there); `account` = the account
+   *  longer needs it; `account` = the account
    *  recovered. Absent (an older gateway): the notice is withdrawn outright. */
   scope?: 'account' | 'session' | null
 }
@@ -80,12 +80,6 @@ function releaseNotice(backends: Map<string, Set<string>>, { owner, scope }: Not
   return backends.size > 0
 }
 
-/** `credits.window_limit` (agent/credits_tracker.py CREDITS_WINDOW_LIMIT_KEY). */
-const WINDOW_LIMIT_KEY = 'credits.window_limit'
-
-/** `credits.window.<gauge id>`: a window plan's 90% heads-up (CREDITS_WINDOW_APPROACH_PREFIX). */
-const WINDOW_APPROACH_PREFIX = 'credits.window.'
-
 const LEVEL_TO_TOAST_KIND: Record<string, NotificationKind> = {
   error: 'error',
   info: 'info',
@@ -103,66 +97,6 @@ export function stripGlyph(text: string): string {
   return text.replace(LEADING_GLYPH, '')
 }
 
-/** A `$12.34` money token, as the Nous notice policy formats amounts. */
-const MONEY = /\$(\d+(?:\.\d{2})?)/g
-
-/**
- * Used fraction of the cap derived from a "You've used $X of your $Y cap" notice
- * — the first two money tokens are (used, cap). Returns a value in [0, 1], or
- * `null` when the line has no usable pair.
- */
-export function usageFraction(text: string | undefined): null | number {
-  const amounts = [...(text ?? '').matchAll(MONEY)].map(m => Number(m[1]))
-
-  if (amounts.length < 2 || !(amounts[1] > 0)) {
-    return null
-  }
-
-  return amounts[0] / amounts[1]
-}
-
-/**
- * Accent color for a credit notice, as a range/severity ramp. The usage gauge
- * keys off how much of the cap is spent ($used / $cap): it stays on the toast's
- * default muted color under 75%, then escalates to orange, then red, as the cap
- * nears. `credits.depleted` is red (paused) and `credits.restored` green.
- *
- * Returns a CSS color token or `undefined` (= keep the default muted color).
- * These reuse the app's existing usage palette (`--ui-*`; see the
- * `--context-usage-*` block in styles.css) — no new colors are introduced.
- */
-export function noticeAccent(payload: AgentNoticePayload | undefined): string | undefined {
-  if (payload?.key === 'credits.depleted') {
-    return 'var(--ui-red)'
-  }
-
-  if (payload?.key === 'credits.restored') {
-    return 'var(--ui-green)'
-  }
-
-  // A window plan's 90% heads-up (`credits.window.<id>`, agent/credits_tracker.py): orange, like the
-  // credits gauge past 75%.
-  if (payload?.key?.startsWith(WINDOW_APPROACH_PREFIX)) {
-    return 'var(--ui-orange)'
-  }
-
-  const frac = usageFraction(payload?.text)
-
-  if (frac === null) {
-    return undefined
-  }
-
-  if (frac >= 0.9) {
-    return 'var(--ui-red)'
-  }
-
-  if (frac >= 0.75) {
-    return 'var(--ui-orange)'
-  }
-
-  return undefined
-}
-
 /**
  * Map an agent notice to a toast input, or `null` when it carries no text.
  *
@@ -171,15 +105,13 @@ export function noticeAccent(payload: AgentNoticePayload | undefined): string | 
  * - `level` → toast kind (info/warn/error/success, warn→warning).
  * - `sticky` → `durationMs: 0` (persists); `ttl` → `durationMs: ttl_ms`.
  * - the notice `key` doubles as the toast `id`, so re-emitting the same key
- *   REPLACES the prior toast — the credits 50→75→90 line escalates in place
+ *   REPLACES the prior toast
  *   instead of stacking, and a key-matched `notification.clear` can dismiss it.
  */
 export function noticeToToast(payload: AgentNoticePayload | undefined): NotificationInput | null {
   const text = payload?.text?.trim()
 
-  // A window plan's limit line is said by the refused turn's error card (same
-  // sentence, with Open billing / Retry at reset); a toast would say it twice.
-  if (!text || payload?.key === WINDOW_LIMIT_KEY) {
+  if (!text) {
     return null
   }
 
@@ -187,16 +119,13 @@ export function noticeToToast(payload: AgentNoticePayload | undefined): Notifica
   const ttl = typeof payload?.ttl_ms === 'number' && payload.ttl_ms > 0 ? payload.ttl_ms : undefined
 
   // The Python notice text packs a trailing detail after a middot
-  // (`… used · $220.00 cap`, `Grant spent · $12.00 top-up left`). On one CLI/TUI
+  // (`… · detail`). On one CLI/TUI
   // status line that reads fine, but the toast follows the title-plus-description
   // convention (Sonner/shadcn): the primary status is the message and the detail
   // drops to a muted second line, instead of inlining a `·` separator.
   const [primary, meta] = splitMeta(stripGlyph(text))
 
   return {
-    // Icon + text tint by usage band (muted → orange → red); undefined keeps
-    // the default muted color.
-    accentColor: noticeAccent(payload),
     // sticky → 0 (never auto-dismiss); ttl with a ttl_ms → that value; a ttl
     // without a usable ttl_ms falls back to notify()'s per-kind default.
     durationMs: isTtl ? ttl : 0,
@@ -261,37 +190,4 @@ export function clearAgentNotice(key: string | undefined, ending?: NoticeEnding)
 
   noticeOwners.delete(key) // also on the toast's onDismiss; a clear for a toast already gone has no hook to run
   dismissNotification(key)
-}
-
-// Only these credit notices are urgent enough to break through as a native OS
-// notification (when Ocade is backgrounded): access paused, a window plan's
-// limit reached, and access restored. The escalating usage line
-// (`credits.usage`) and the grant-spent notice stay in-app toasts only — they
-// aren't worth interrupting the user's OS for.
-const NATIVE_NOTICE_KEYS = new Set(['credits.depleted', WINDOW_LIMIT_KEY, 'credits.restored'])
-
-/**
- * Map a notice to a native OS notification input, or `null` when it isn't one of
- * the urgent credit notices. Pure — the caller passes the localized `title` and
- * decides whether to dispatch. `global: true` because credit state is
- * account-wide, not tied to a chat session, so it should fire whenever the user
- * is away regardless of which session (if any) is focused. The notice `text`
- * already carries its glyph and is passed through as the raw body.
- */
-export function nativeNoticeInput(
-  payload: AgentNoticePayload | undefined,
-  title: string
-): NativeNotificationInput | null {
-  const text = payload?.text?.trim()
-
-  if (!text || !payload?.key || !NATIVE_NOTICE_KEYS.has(payload.key)) {
-    return null
-  }
-
-  return {
-    body: text,
-    global: true,
-    kind: 'credits',
-    title
-  }
 }

@@ -2279,7 +2279,7 @@ export function retireLocalProfileGateways(profile: string): void {
 }
 
 // Registry lifecycle: a connection was removed or materially edited. Removal disposes every scoped
-// secondary immediately (a removed remote/cloud source has no local process to die, so otherwise its
+// secondary immediately (a removed remote source has no local process to die, so otherwise its
 // WebSocket streams ghost events). A material edit redials each profile through the normal open path so
 // fresh sockets target the NEW endpoint, but request/relay leases and mounted foreground runtimes keep
 // their old socket until they drain (a keep pin does not: relayLeased, not pinnedOpen); the active

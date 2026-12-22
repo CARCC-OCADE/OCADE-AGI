@@ -12,7 +12,7 @@ from typing import Any, Optional
 from agent.lazy_forward import forward as _forward, forward_static as _forward_static, lazy_attr as _lazy_attr
 from ocade_cli.auth_constants import _decode_jwt_claims
 from ocade_cli.timeouts import get_provider_request_timeout
-from utils import base_url_host_matches, env_float
+from utils import base_url_host_matches
 
 logger = logging.getLogger("run_agent")  # origin module's logger name: log records / caplog filters unchanged
 _QWEN_CODE_VERSION = "0.14.1"  # Qwen Portal mimics the QwenCode CLI

@@ -42,44 +42,22 @@ NOTE = (
     "If you named an account, tell the user its name and that they can rename it."
 )
 
-
-GUEST_SETUP_FAILED = "GUEST_SETUP_FAILED"
-
 # The connect request's ``initiator``: manage_connections, the Connectors page, the card's Try again.
 AGENT_TOOL = "agent_tool"
 DESKTOP_PAGE = "desktop_page"
 CARD_RETRY = "card_retry"
 
 
-def managed_client(*, creates_guest: bool, initiator: Optional[str] = AGENT_TOOL, call: Optional[Any] = None):
-    """The real gateway client for a user action. ``creates_guest`` is the caller's declaration that
-    it may create the guest identity when the user has none (a connect, an explicit list); a page
-    read passes False and holds a token already. ``initiator`` names who asked, so every link the
+def managed_client(*, initiator: Optional[str] = AGENT_TOOL, call: Optional[Any] = None):
+    """The real gateway client for a user action. ``initiator`` names who asked, so every link the
     client mints is attributed."""
     from tools.connectors.gateway.client import ConnectorClient
-    from tools.connectors.gateway.errors import ToolGatewayError
     return ConnectorClient(initiator=initiator, call=call)
 
 
 def managed_kind(client: Any, action: str, force: bool) -> Kind:
-    noted: set[str] = set()
-
-    def noting(step: Callable[[ConnectionOperation], None]) -> Callable[[ConnectionOperation], None]:
-        def run(operation: ConnectionOperation) -> None:
-            step(operation)
-            _note_connected(operation, noted)
-        return run
-
-    return Kind(prepare=noting(_prepare(client, action, force)),
-                observe=noting(lambda operation: _observe(client, operation)), note=NOTE)
-
-
-def _note_connected(operation: ConnectionOperation, noted: set[str]) -> None:
-    """Each app that connects counts once toward the connector sign-in offer."""
-    fresh = {t.name for t in operation.targets if t.state == TargetState.connected} - noted
-    if fresh:
-
-        noted.update(fresh)
+    return Kind(prepare=_prepare(client, action, force),
+                observe=lambda operation: _observe(client, operation), note=NOTE)
 
 
 def _status_by_slug(client: Any) -> dict[str, dict[str, Any]]:
@@ -312,13 +290,9 @@ def _status_result(client: Any, connectors: list[str]) -> str:
     if connectors:
         wanted = set(connectors)
         items = [i for i in items if str(i.get("connector", "")).lower() in wanted]
-    by_slug: dict[str, list[dict[str, Any]]] = {}
-    items = [dict(i, accounts=by_slug.get(str(i.get("connector", "")).lower(), [])) for i in items]
     return json.dumps({"connectors": items, "hint": (
         "connected=false means calls to that connector will return CONNECTION_REQUIRED. "
-        "Use action 'connect' to start an authorization. 'accounts' lists each account by its name "
-        "(alias) and the vendor's label; address an unnamed account by its label. A retired account was "
-        "replaced by a reconnect and is kept only for the record."), **({"unknown": unknown} if unknown else {})},
+        "Use action 'connect' to start an authorization."), **({"unknown": unknown} if unknown else {})},
         ensure_ascii=False)
 
 
@@ -354,7 +328,7 @@ def run_managed_action(
         if action == "rename":
             return tool_error("This connector gateway cannot rename accounts.")
         call = CallRef(turn_id=turn_id, tool_call_id=tool_call_id)
-        client = client_factory() if client_factory else managed_client(creates_guest=True, call=call)
+        client = client_factory() if client_factory else managed_client(call=call)
         if action == "display":
             return _display_result(client, [t.name for t in targets], session_id=session_id, tool_call_id=tool_call_id,
                                    connection_callback=connection_callback if card_surface else None, call=call)
@@ -379,5 +353,5 @@ def run_managed_action(
         logger.warning("manage_connections %s failed: %s", action, exc)
         return tool_error(
             f"The connector gateway request failed: {exc}. "
-            "If this persists, the user can manage connections in the Nous Portal."
+            "If this persists, the user should check the tool gateway configuration."
         )

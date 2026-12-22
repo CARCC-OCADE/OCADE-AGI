@@ -192,7 +192,7 @@ router.include_router(_backend_migration.router)
 
 @router.post("/api/gateway/drain")
 async def gateway_drain(request: Request):
-    """Begin or cancel an external (NAS-driven) gateway drain.
+    """Begin or cancel an external (supervisor-driven) gateway drain.
 
     Authenticated by the non-interactive token-auth seam (the ``dashboard_auth/drain``
     plugin registers this path as a token route and verifies the bearer secret);

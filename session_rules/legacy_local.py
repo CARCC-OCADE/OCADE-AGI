@@ -150,7 +150,7 @@ def legacy_creation_source(row, rule: Optional[OwnerRule]) -> str:
 
 
 def legacy_account_label(row):
-    # main's Desktop stamped the signed-in Nous account on its chats. That is a label, not a route or
+    # Older Desktop builds stamped a ``nous:<account>`` label on their chats. It is not a route or
     # an authenticated owner, so it does not block adoption of an otherwise unrouted Desktop row.
     user_id = row.get('user_id')
     return row['source'] == 'desktop' and isinstance(user_id, str) and user_id.startswith('nous:')

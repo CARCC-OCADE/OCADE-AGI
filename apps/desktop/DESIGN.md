@@ -57,12 +57,12 @@ token-for-token parity with the portal is claimed or checked.
 1. **Flat, not boxed.** No card-in-card, no divider borders inside a panel.
    Group with whitespace and a single hairline, never nested rounded boxes.
 2. **Borderless elevation for floating panels.** Overlays float on
-   `shadow-nous` + a `--stroke-nous` hairline, not thick framed boxes. In-panel
+   `shadow-brand` + a `--stroke-brand` hairline, not thick framed boxes. In-panel
    structure may use token hairlines sparingly.
 3. **One primitive per concern.** One `Button`, one set of control variants,
    one `SearchField`, one `Loader`, one `ErrorState`. Migrate onto them; don't
    fork.
-4. **Tokens, not literals.** Reference CSS vars (`--ui-*`, `--shadow-nous`,
+4. **Tokens, not literals.** Reference CSS vars (`--ui-*`, `--shadow-brand`,
    `--theme-*`), never raw hex / ad-hoc rgba in components.
 5. **Style lives in the primitive.** Variants and sizes own padding, radius,
    color, chrome. Call sites pass a `variant`/`size`, not `className` overrides
@@ -934,7 +934,7 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-settings-h1-tracking` | `var(--portal-tracking-title)` | ″ |  |
 | `--portal-settings-row-label-size` | `0.875rem` | ″ |  |
 | `--portal-settings-row-label-line` | `1.4` | ″ |  |
-| `--portal-settings-section-line` | `1.25rem` | ″ | Section heads: Nous/Compact SemiBold on a 20px line, at the UI step (Figma's 13 drawn at 14). |
+| `--portal-settings-section-line` | `1.25rem` | ″ | Section heads: Compact SemiBold on a 20px line, at the UI step (Figma's 13 drawn at 14). |
 | `--portal-settings-meta-font` | `var(--portal-font-body)` | ″ |  |
 | `--portal-weight-extralight` | `200` | ″ | Weights: Display ExtraLight 200 and Light 300, Body Regular 400, UI Medium 500, SemiBold 600. |
 | `--portal-weight-light` | `300` | ″ |  |
@@ -1022,7 +1022,7 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-settings-nav-gap` | `0.25rem` | ″ |  |
 | `--portal-settings-related-gap` | `1.25rem` | ″ |  |
 | `--portal-settings-link-width` | `17.125rem` | ″ |  |
-| `--portal-settings-nav-title-line` | `2.25rem` | ″ | Its title is Nous/Identity: 30px on a 36px line (16292:16363). The rows start 122px down: Figma's "// META INFO" caption under the title is placeholder copy and not built, its room is kept. |
+| `--portal-settings-nav-title-line` | `2.25rem` | ″ | Its title is Identity: 30px on a 36px line (16292:16363). The rows start 122px down: Figma's "// META INFO" caption under the title is placeholder copy and not built, its room is kept. |
 | `--portal-settings-nav-head-gap` | `3.5rem` | ″ |  |
 | `--portal-dialog-action-height` | `2.75rem` | ″ | The actions of a dialog or drawer footer (1038:7792): taller than the page's 36px buttons. |
 | `--portal-session-tab-inset` | `1.5625rem` | ″ | The band's title pill starts 25px past the stage's leading edge (tab 16292:15297 at x 425, the stage at 400), after the Back/Forward group. |
@@ -1169,14 +1169,14 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-sidebar-label-bottom` | `0.5rem` | ″ |  |
 | `--portal-sidebar-dot` | `0.3125rem` | ″ | The 5px leading dot, 12px before the title (16px past its box in Figma's item). |
 | `--portal-sidebar-dot-gap` | `0.75rem` | ″ |  |
-| `--portal-sidebar-caption` | `0.625rem` | ″ | Tags, ages and statuses: Figma's Nous/Uppercase, the mono signal font at 10px, 0.6px tracking. |
+| `--portal-sidebar-caption` | `0.625rem` | ″ | Tags, ages and statuses: Figma's Uppercase, the mono signal font at 10px, 0.6px tracking. |
 | `--portal-sidebar-caption-tracking` | `0.06em` | ″ |  |
 | `--portal-sidebar-meta-font` | `var(--portal-font-mono)` | ″ |  |
-| `--portal-sidebar-label-font` | `var(--portal-font-mono)` | ″ | Section captions: Nous/Metadata, the mono signal font in sentence case (16292:15526); 14px where Figma draws 13, as every 13px UI step (type.css › --portal-type-ui-size). |
+| `--portal-sidebar-label-font` | `var(--portal-font-mono)` | ″ | Section captions: Metadata, the mono signal font in sentence case (16292:15526); 14px where Figma draws 13, as every 13px UI step (type.css › --portal-type-ui-size). |
 | `--portal-sidebar-label-size` | `var(--portal-type-ui-size)` | ″ |  |
 | `--portal-sidebar-label-line` | `1rem` | ″ |  |
 | `--portal-sidebar-label-glyph` | `1rem` | ″ |  |
-| `--portal-sidebar-row-weight` | `600` | ″ | Row titles: Nous/Compact SemiBold at 20px line (16292:15538). |
+| `--portal-sidebar-row-weight` | `600` | ″ | Row titles: Compact SemiBold at 20px line (16292:15538). |
 | `--portal-sidebar-row-line` | `1.25rem` | ″ |  |
 | `--portal-sidebar-hover` | `var(--portal-raw-ink-4)` | ″ |  |
 | `--portal-sidebar-press` | `color-mix(in srgb, var(--ui-base) 7%, transparent)` | ″ |  |
@@ -1576,8 +1576,8 @@ Floating panels (base `Dialog`, route overlays, boot/install/update surfaces,
 model-picker, onboarding, prompt overlays, notifications) use:
 
 ```
-shadow-nous           /* downward-weighted, layered contact→ambient falloff */
-border-(--stroke-nous) /* currentColor hairline, theme-adaptive */
+shadow-brand           /* downward-weighted, layered contact→ambient falloff */
+border-(--stroke-brand) /* currentColor hairline, theme-adaptive */
 ```
 
 Both are CSS vars in `src/styles.css` — tune in one place, everything inherits.
@@ -1644,7 +1644,7 @@ renderer and Electron's first window paint.
 | -------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `--ui-stroke-primary…quaternary`             | hairlines, in descending strength                                                           |
 | `--ui-stroke-tertiary`                       | the default in-panel divider / list hairline — and every bordered surface in the transcript |
-| `--stroke-nous`                              | the overlay hairline (pairs with `shadow-nous`)                                             |
+| `--stroke-brand`                              | the overlay hairline (pairs with `shadow-brand`)                                             |
 | `--ui-text-primary / -secondary / -tertiary` | text hierarchy                                                                              |
 | `--ui-bg-quaternary`                         | soft control fill (secondary button)                                                        |
 | `--ui-widget-surface-background`             | fill for inline chat widgets (`WIDGET_SHELL_CLASS`)                                         |
@@ -2147,14 +2147,14 @@ The detailed state contract lives in the scoped
 - [ ] Reuse a primitive (`Button`, `SearchField`, `SegmentedControl`,
       `ListRow`, `Loader`, `ErrorState`, `LogView`, `ConfirmDialog`) instead of
       forking one?
-- [ ] Tokens (`--ui-*`, `shadow-nous`, `--stroke-nous`) — zero raw colors /
+- [ ] Tokens (`--ui-*`, `shadow-brand`, `--stroke-brand`) — zero raw colors /
       one-off shadows?
 - [ ] No `className` overriding a primitive's padding / size / radius / chrome?
 - [ ] Tips only where hover teaches something new (no kebab / menu-trigger
       tips; unlabeled chrome that needs discovery gets `<Tip>` + `aria-label`)?
 - [ ] No native `title=` on buttons?
 - [ ] Keybind hints on tipped buttons use `useKeybindHint` / `TipKeybindLabel`?
-- [ ] Overlay uses `shadow-nous` + `border-(--stroke-nous)`, no hard border?
+- [ ] Overlay uses `shadow-brand` + `border-(--stroke-brand)`, no hard border?
 - [ ] Flat — no card-in-card, no gratuitous row dividers?
 - [ ] No automatic navigation, focus steal, or pane opening from background
       events?

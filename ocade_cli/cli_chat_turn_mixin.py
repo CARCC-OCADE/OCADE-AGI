@@ -908,23 +908,9 @@ class CLIChatTurnMixin:
             else:
                 print_reply_box(self, response, mode=mode)
 
-            # Billing CTA pins the single action (Nous → /billing topup, others → billing page) so it
+            # Billing CTA pins the single action (the provider's billing page) so it
             # stays visible instead of scrolling away inside the response prose.
-            _limit = __DEAD__ if turn.result else None
-            if isinstance(_limit, dict):
-                # Usage-window plan: what to do next, in commands that always work here. Ocade never
-                # switches on its own; the user picks.
-                try:
-                    ChatConsole().print(Panel(
-                        __DEAD__,
-                        title="[#CD7F32 bold]⚡ Limit reached[/]", title_align="left", border_style="#CD7F32",
-                        box=rich_box.HORIZONTALS, padding=(1, 4), width=self._scrollback_box_width(),
-                    ))
-                except Exception:
-                    logging.getLogger(__name__).debug("Usage-limit panel rendering failed", exc_info=True)
-            elif (turn.result and turn.result.get("failure_reason") == "billing"):
-                # (A window plan's refusal already reads as its own sentence with the way on; an
-                # "Out of credits" box under it would contradict it.)
+            if turn.result and turn.result.get("failure_reason") == "billing":
                 _bb = turn.result.get("billing_block") or {}
                 _url = _bb.get("billing_url")
                 _cta_lines = [t("cli.chat.billing_cta_provider",

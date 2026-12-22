@@ -1,8 +1,8 @@
-"""Caller identity for requests to the first-party gateways: who is calling, and which turn asked.
+"""Caller identity for requests to the tool gateway: who is calling, and which turn asked.
 
 ``user_agent()`` goes on every request. The correlation headers name the conversation, turn and tool
 call, so they go only to connector routes and only when the profile has opted in to sending
-telemetry. The gateway strips every ``x-nous-`` header before it calls a vendor.
+telemetry.
 """
 
 from __future__ import annotations
@@ -24,9 +24,9 @@ __all__ = [
     "user_agent",
 ]
 
-SESSION_HEADER = "x-nous-ocade-session"
-TURN_HEADER = "x-nous-ocade-turn"
-TOOL_CALL_HEADER = "x-nous-ocade-tool-call"
+SESSION_HEADER = "x-ocade-session"
+TURN_HEADER = "x-ocade-turn"
+TOOL_CALL_HEADER = "x-ocade-tool-call"
 REQUEST_ID_HEADER = "x-request-id"
 
 # sys.platform -> the shared-metrics OS family.
@@ -85,7 +85,7 @@ def _send_consented() -> bool:
 
 
 def _conversation_id() -> Optional[str]:
-    from agent.portal_tags import get_conversation_context
+    from agent.conversation_scope import get_conversation_context
     from gateway.session_context import get_session_env
 
     return get_conversation_context() or get_session_env("OCADE_SESSION_ID", "") or None

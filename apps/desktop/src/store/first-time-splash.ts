@@ -21,7 +21,7 @@ import type { ExistingUserVerdict } from '@/lib/existing-user'
 import { $guidanceLedger, guidanceMark, markGuidance } from './guidance-ledger'
 import { recordIaAction } from './ia-metrics'
 
-export type FirstTimeSplashClose = 'close' | 'escape' | 'nav' | 'signup'
+export type FirstTimeSplashClose = 'close' | 'escape' | 'nav'
 
 /** The places the splash explains, in the rail's own order, so a row and its place read top to
  *  bottom alike (Figma 18924:28709 draws Connections between Agents and Routines; the rail keeps

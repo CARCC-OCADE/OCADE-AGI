@@ -184,10 +184,10 @@ def test_focus_mode_coding_posture_gets_the_tool(monkeypatch):
     assert "manage_connections" in _session_tool_names(selection, connectors=True)
 
 
-def test_session_the_portal_has_not_enabled_never_receives_the_tool(tmp_path, monkeypatch):
-    """The portal gate is the tool's check_fn: a session whose account the portal has not enabled
-    for connectors does not get ``manage_connections`` in its schema on any surface, so the
-    model cannot call it and read the gateway's 404 back to the user. The handler keeps the same
+def test_session_without_a_connector_gateway_never_receives_the_tool(tmp_path, monkeypatch):
+    """The gateway gate is the tool's check_fn: a session with no connector gateway configured
+    does not get ``manage_connections`` in its schema on any surface, so the
+    model cannot call it and read a failure back to the user. The handler keeps the same
     gate for the direct RPC path."""
     from tools.toolsets import _get_platform_tools
     from tools.registry import registry

@@ -9,7 +9,6 @@ import type { SettingsView } from './types'
 /** The redesigned global Settings destinations, in the Figma rail's order (856:1834). The page's
  *  column and the global rail's Settings menu both list exactly these, under the same names. */
 export const REDESIGN_SETTINGS_SECTIONS = [
-  'billing',
   'config:appearance',
   'notifications',
   'keybinds',
@@ -33,7 +32,6 @@ export function redesignSettingsLabels(
   copy: RedesignNavigationCopy
 ): Record<RedesignSettingsSection, string> {
   return {
-    billing: copy.accountPlan,
     'config:appearance': configSectionLabel(t, 'appearance'),
     notifications: t.settings.nav.notifications,
     keybinds: t.settings.nav.keybinds,
@@ -128,7 +126,6 @@ export function redesignSettingsNavigation(
 
 const REDESIGN_LANDING_PAGES: Partial<Record<SettingsView, string>> = {
   'config:appearance': 'general',
-  billing: 'overview',
   notifications: 'alerts',
   keybinds: 'shortcuts',
   sessions: 'archived',
@@ -178,11 +175,10 @@ export function settingsNavigationPresentation(
   }
 
   const appearanceLanding = view === 'config:appearance' && subpage === 'general'
-  // Billing tracks its sub-view in `bview`, not `page`: its overview is the Account & Plan landing.
-  const overviewLanding = REDESIGN_LANDING_PAGES[view] === subpage || activeChild?.id === 'bview:overview'
+  const overviewLanding = REDESIGN_LANDING_PAGES[view] === subpage
 
   const redesigned = redesignSettingsNavigation(groups, labels).map(group =>
-    (group.id === 'config:appearance' && appearanceLanding) || (group.id === 'billing' && group.children?.length === 1)
+    group.id === 'config:appearance' && appearanceLanding
       ? { ...group, children: undefined }
       : REDESIGN_SINGLE_PAGES.has(group.id)
         ? withoutOwnSubpages(group)

@@ -732,16 +732,9 @@ def try_recover_primary_transport(
     agent, api_error: Exception, *, retry_count: int, max_retries: int,
 ) -> bool:
     """Rebuild the primary client once and retry after ``max_retries`` exhaust on a transient
-    transport error. Skipped for aggregators (OpenRouter, Nous) that manage retries server-side."""
+    transport error. Skipped for OpenRouter, which manages retries server-side."""
     error_type = type(api_error).__name__
     if agent._fallback_activated or error_type not in _TRANSIENT_TRANSPORT_ERRORS or agent._is_openrouter_url():
-        return False
-    # Portal OpenAI-wire traffic rides aggregator retry infra (skip), but Portal Claude on native
-    # Messages holds a local Anthropic client that needs the rebuild.
-    if (
-        (agent.provider or "").strip().lower() in set()
-        and getattr(agent, "api_mode", None) != "anthropic_messages"
-    ):
         return False
     try:
         # Never hard-close the shared client here: stale streaming workers may still be unwinding on
@@ -1368,7 +1361,7 @@ def anthropic_prompt_cache_policy(
     if eff_api_mode == "chat_completions" and (catalog := learned_or_catalog_markers(
             eff_provider, eff_base_url, eff_model, getattr(agent, "api_key", "") or "")) is not None:
         return catalog, False
-    # Envelope layout is OpenAI-wire only; Portal Claude on native Messages must fall through to the
+    # Envelope layout is OpenAI-wire only; Claude on native Messages must fall through to the
     # anthropic_messages branch (inner-block markers) or it serves 0% cache hits.
     if is_openrouter and (is_claude or is_kimi) and not is_anthropic_wire:
         return True, False
@@ -1638,7 +1631,7 @@ def _resolve_switch_destination(agent, new_model, new_provider, base_url, api_mo
     from ocade_cli.providers import determine_api_mode, is_actual_route
     from agent.native_compaction import resolve_native_compaction_capabilities
     from ocade_cli.models import opencode_provider_family
-    # Pass model so dual-wire providers (Nous Portal anthropic/* -> Messages) resolve correctly.
+    # Pass model so providers serving several wires resolve per model.
     if not api_mode:
         api_mode = determine_api_mode(new_provider, base_url, model=new_model)
     if not base_url and new_norm == "openai":
@@ -1965,7 +1958,6 @@ def switch_model(
     _reset_stale_streak(agent)
     agent._primary_runtime = _build_primary_runtime_snapshot(agent, api_mode)
     _finish_switch(agent, new_provider, old_norm, new_norm)
-    agent._reconcile_credits_after_switch()  # Nous credits lines leave with the Nous route
     logger.info("Model switched in-place: %s (%s) -> %s (%s)", old_model, old_provider, new_model, new_provider)
     _persist_switch_billing_route(agent)
 

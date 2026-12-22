@@ -105,7 +105,7 @@ def _get_backend() -> str:
     ``web.extract_backend``) name only their own capability and never reroute the other (#113017)."""
     configured = _configured_backend()
     if configured:
-        # "nous" (managed subscription) is serviced by firecrawl, routed through the managed Tool Gateway.
+        # "gateway" is serviced by firecrawl, routed through the tool gateway.
         return "firecrawl" if configured == MANAGED_PROVIDER else configured
     if read_selection("web") is not None:
         # Shared selection exists (use_gateway) but no shared name: firecrawl, no ladder.
@@ -117,8 +117,7 @@ def _get_backend() -> str:
 
 def _autodetect_backend() -> Optional[str]:
     """Autodetect rungs above the keyless tier, or None. Explicit user credentials beat the managed-gateway
-    probe (a Nous OAuth token's tier may not grant web access; the gateway then fails at runtime with no
-    fallback). Free tiers trail paid."""
+    probe. Free tiers trail paid."""
     backend_candidates = (
         ("tavily", _has_env("TAVILY_API_KEY")), ("perplexity", _has_env("PERPLEXITY_API_KEY")),
         ("exa", _has_env("EXA_API_KEY")),
@@ -156,11 +155,10 @@ def _keyless_backend() -> Optional[str]:
 
 
 def _managed_web_search() -> bool:
-    """True when web_search is on the managed Nous route: the stored ``nous`` selection (a
-    ``web.search_backend: nous`` pin, else the shared one), or a never-configured install whose
-    autodetect lands on the gateway — the entitled Firecrawl gateway, or free Perplexity fast search
-    for any Nous identity when nothing else is configured (search-only: the extract ladder is
-    untouched). A stored vendor selection never is."""
+    """True when web_search is on the tool gateway: the stored ``gateway`` selection (a
+    ``web.search_backend: gateway`` pin, else the shared one), or a never-configured install whose
+    autodetect lands on the gateway — its Firecrawl route, or its Perplexity route when nothing else
+    is configured (search-only: the extract ladder is untouched). A stored vendor selection never is."""
     search_pin = _configured_backend("search_backend")
     if search_pin:
         return search_pin == MANAGED_PROVIDER
@@ -170,13 +168,13 @@ def _managed_web_search() -> bool:
     backend = _autodetect_backend()
     if backend == "firecrawl":
         return not (_has_env("FIRECRAWL_API_KEY") or _has_env("FIRECRAWL_API_URL")) and _is_tool_gateway_ready()
-    from tools.managed_tool_gateway import read_gateway_token, resolve_free_search_gateway
-    return backend is None and resolve_free_search_gateway(token_reader=read_gateway_token) is not None
+    from tools.managed_tool_gateway import read_gateway_token, resolve_managed_tool_gateway
+    return backend is None and resolve_managed_tool_gateway("perplexity", token_reader=read_gateway_token) is not None
 
 
 def _get_search_backend() -> str:
     """Backend for web_search: ``web.search_backend`` (strict, no probe) > ``web.backend`` > autodetect.
-    The managed Nous route (a ``nous`` pin or shared selection) serves search from Perplexity (extract
+    The managed route (a ``gateway`` pin or shared selection) serves search from Perplexity (extract
     stays on Firecrawl); managed Firecrawl is the per-call fallback, see ``_memoized_search``."""
     pin = _configured_backend("search_backend")
     if pin and pin != MANAGED_PROVIDER:
@@ -186,7 +184,7 @@ def _get_search_backend() -> str:
 
 def _get_extract_backend() -> str:
     """Backend for web_extract: ``web.extract_backend`` (strict, no probe) > ``web.backend`` > autodetect.
-    A ``nous`` pin is managed Firecrawl; the client picks the gateway route for that capability."""
+    A ``gateway`` pin is managed Firecrawl; the client picks the gateway route for that capability."""
     pin = _configured_backend("extract_backend")
     return "firecrawl" if pin == MANAGED_PROVIDER else pin or _get_backend()
 
@@ -242,7 +240,7 @@ def _is_backend_available(backend: str) -> bool:
     backend = (backend or "").lower().strip()
     provider = None if backend in _LEGACY_WEB_BACKENDS else _registered_web_provider(backend)
     if provider is not None:
-        return _probe(provider, "is_available")
+        return _probe(provider, "is_available") or False
     probe = _BUILTIN_AVAILABILITY.get(backend)
     return probe() if probe else False
 
@@ -251,9 +249,8 @@ def _is_backend_available(backend: str) -> bool:
 # firecrawl client, lazy SDK proxy, dual-auth config resolution, response normalizers, and
 # check_firecrawl_api_key() all live in plugins.web.firecrawl.provider.
 def _web_requires_env() -> list[str]:
-    """Tool-registry metadata env vars for the web backends. Gateway vars are always listed: gating them
-    on ``managed_tools_enabled()`` cost a synchronous portal HTTP refresh at every CLI startup.
-    Contract: set var -> tool sees it; extras are harmless for the not-logged-in."""
+    """Tool-registry metadata env vars for the web backends. Gateway vars are always listed:
+    a set var is one the tool sees; extras are harmless."""
     return [
         "EXA_API_KEY", "PARALLEL_API_KEY", "TAVILY_API_KEY", "PERPLEXITY_API_KEY", "KEENABLE_API_KEY", "FIRECRAWL_API_KEY",
         "FIRECRAWL_API_URL", "FIRECRAWL_GATEWAY_URL", "PERPLEXITY_GATEWAY_URL", "TOOL_GATEWAY_DOMAIN", "TOOL_GATEWAY_SCHEME",

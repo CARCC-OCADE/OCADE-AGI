@@ -2455,7 +2455,6 @@ display:
   status_bar:             # CLI/TUI: choose which status-bar fields are visible
     fields: []            # empty = show the default set; see below
   file_mutation_verifier: true    # Append an advisory footer when write_file/patch calls failed this turn
-  credits_notices: true   # Credits status-bar notices (usage bands, grant-spent, depleted). false = silence them; /usage still works
   cli_rebuild_scrollback_on_redraw: false  # Classic CLI: also wipe terminal scrollback (CSI 3J) on /redraw / Ctrl+L / width-change resize recovery. Enable when a terminal/tmux stack stamps stale prompt chrome into scrollback on maximize/restore.
   language: en            # UI language for static messages (approval prompts, some gateway replies). en | zh | zh-hant | ja | de | es | fr | tr | uk | af | ko | it | ga | pt | ru | hu
 ```
@@ -3467,9 +3466,11 @@ dashboard:
   show_token_analytics: false # Re-enable the (local-estimate-only) token/cost analytics surfaces
   public_url: ""              # Full public authority for OAuth redirect_uri (env: OCADE_DASHBOARD_PUBLIC_URL)
   trusted_proxies: []         # Proxy IPs/CIDRs allowed to supply X-Forwarded-* headers
-  oauth:                      # OAuth gate (engaged with --host and not --insecure)
-    client_id: ""             # OAuth client ID issued by your sign-in provider
-    portal_url: ""            # blank → plugin default
+  oauth:                      # Sign-in through your own identity provider
+    provider: ""              # "self-hosted" for OpenID Connect
+    self_hosted:
+      issuer: ""              # OIDC issuer URL (env: OCADE_DASHBOARD_OIDC_ISSUER)
+      client_id: ""           # OIDC client id (env: OCADE_DASHBOARD_OIDC_CLIENT_ID)
   basic_auth:                 # Self-hosted username/password gate (dashboard_auth/basic plugin)
     username: ""              # blank → plugin no-op
     password_hash: ""         # scrypt$... (preferred — no plaintext at rest)

@@ -8,10 +8,8 @@ describe('resolveRemoteOauthTicket', () => {
   it('reserves a larger bounded roster dial budget only for OAuth remote sources', () => {
     const defaultBudget = rosterSourceEnumerationTimeoutMs({ kind: 'local' })
 
-    for (const kind of ['remote', 'cloud']) {
-      expect(rosterSourceEnumerationTimeoutMs({ kind, authMode: 'oauth' })).toBeGreaterThan(defaultBudget)
-      expect(rosterSourceEnumerationTimeoutMs({ kind, authMode: 'token' })).toBe(defaultBudget)
-    }
+    expect(rosterSourceEnumerationTimeoutMs({ kind: 'remote', authMode: 'oauth' })).toBeGreaterThan(defaultBudget)
+    expect(rosterSourceEnumerationTimeoutMs({ kind: 'remote', authMode: 'token' })).toBe(defaultBudget)
 
     expect(rosterSourceEnumerationTimeoutMs({ kind: 'ssh', authMode: 'oauth' })).toBe(defaultBudget)
     expect(rosterSourceEnumerationTimeoutMs({ kind: 'remote', authMode: 'oauth' })).toBeLessThanOrEqual(30_000)

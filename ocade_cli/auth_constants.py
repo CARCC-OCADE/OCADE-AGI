@@ -1,7 +1,7 @@
 """Shared constants, the lazy ``httpx`` proxy and :class:`AuthError` for the auth package.
 
 Pure leaf: imports nothing from ``ocade_cli.auth`` so the per-provider modules
-(``auth_nous``, ``auth_codex``, ...) can import it at module scope without cycles."""
+(``auth_codex``, ``auth_xai``, ...) can import it at module scope without cycles."""
 
 from __future__ import annotations
 
@@ -49,9 +49,6 @@ else:
 
 AUTH_STORE_VERSION = 1
 AUTH_LOCK_TIMEOUT_SECONDS = 15.0
-# On every guest minted since the welcome trial: True when the desktop's first install claimed it
-# (``ocade_cli.welcome_trial``), False for a connector mint. Absent = minted before the trial existed.
-WELCOME_CLAIM_FLAG = "welcome_claim"
 ACCESS_TOKEN_REFRESH_SKEW_SECONDS = 120       # refresh 2 min before expiry
 DEVICE_AUTH_POLL_INTERVAL_CAP_SECONDS = 1     # poll at most every 1s
 DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"

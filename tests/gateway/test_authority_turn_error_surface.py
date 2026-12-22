@@ -1,5 +1,5 @@
 """A turn that fails on the session authority completes with the same ``error_surface`` the TUI
-path sends, so the Desktop renders the failure's own card (free tier at capacity, rate limit)
+path sends, so the Desktop renders the failure's own card (out of credits, rate limit)
 instead of the generic one."""
 import io
 from types import SimpleNamespace
@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import pytest
 
 from gateway.config import Platform
+from ocade_cli.models import provider_label
 
-_FREE_TIER_FULL = {'free_tier': {'kind': 'at_capacity', 'message': 'The free tier is full right now.'},
-                   'failure_reason': 'rate_limit', 'failure_retryable': True, 'error': 'HTTP 429'}
+
 _RATE_LIMITED = {'failure_reason': 'rate_limit', 'failure_retryable': True, 'failure_resets_at': 1900000000.0,
                  'error': 'HTTP 429: slow down'}
 
@@ -30,7 +30,7 @@ def _authority_turn(platform, failure, identity=None):
 
         def run_conversation(self, message, **kwargs):
             return {'final_response': '', 'messages': [], 'failed': True, 'completed': False,
-                    **({} if identity else {'provider': 'nous', 'model': 'free-model'}), **failure}
+                    **({} if identity else {'provider': 'openrouter', 'model': 'free-model'}), **failure}
 
     ctx = TurnContext(
         source=SessionSource(platform=platform, chat_id='sid', user_id='u'),
@@ -58,11 +58,11 @@ def _complete(response, captured):
 
 
 @pytest.mark.parametrize('platform', [Platform.LOCAL, Platform.TELEGRAM])
-def test_free_tier_at_capacity_turn_completes_with_its_own_surface(platform):
-    complete = _complete(*_authority_turn(platform, _FREE_TIER_FULL))
+def test_a_rate_limited_turn_completes_with_its_surface_on_every_platform(platform):
+    complete = _complete(*_authority_turn(platform, _RATE_LIMITED))
     assert complete['status'] == 'error'
-    assert complete['error_surface']['code'] == 'free_tier_at_capacity'
-    assert complete['error_surface']['message'] == 'The free tier is full right now.'
+    assert complete['error_surface']['code'] == 'rate_limit'
+    assert complete['error_surface']['resets_at'] == _RATE_LIMITED['failure_resets_at']
 
 
 def test_rate_limited_turn_completes_with_rate_limit_and_reset_time():
@@ -75,39 +75,17 @@ def test_rate_limited_turn_completes_with_rate_limit_and_reset_time():
         {k: v for k, v in complete.items() if k not in ('content', 'admission_id', 'outcome')})
 
 
-def test_free_plan_limit_keeps_the_same_org_and_reset_on_both_worker_paths():
-    from agent.managed_worker import accept_result, result_frame
-
-    plan = {'org_id': 'org1', 'billing_url': 'https://portal.nousresearch.com/manage-subscription?org_id=org1'}
-    refusal = {**_RATE_LIMITED, 'free_plan_limit': plan}
-    managed, _ = accept_result(result_frame({'final_response': '', 'failed': True, **refusal}))
-    for complete in (_complete(*_authority_turn(Platform.LOCAL, refusal)), _complete('', {'result': managed})):
-        surface = complete['error_surface']
-        assert surface['code'] == 'free_plan_limit' and surface['resets_at'] == _RATE_LIMITED['failure_resets_at']
-        assert surface['billing_url'] == plan['billing_url'] and surface['org_id'] == 'org1'
-
-
-def test_usage_window_refusal_completes_with_the_window_card():
-    limit = {'limit': 'weekly', 'suggestions': [{'model': 'nous/free-model', 'label': 'Free model'}]}
-    refusal = {'failure_reason': 'billing', 'failure_retryable': False, 'error': 'HTTP 402',
-               'usage_window_message': "You've hit your weekly limit.", 'failure_resets_at': 1900000000.0,
-               'usage_limit': limit}
-    surface = _complete(*_authority_turn(Platform.LOCAL, refusal))['error_surface']
-    assert (surface['code'], surface['message'], surface['resets_at']) == (
-        'usage_window', "You've hit your weekly limit.", 1900000000.0)
-    assert surface['usage_limit'] == limit
-
-
-def test_a_managed_worker_turn_carries_the_free_tier_failure_to_the_owner():
+def test_a_managed_worker_turn_carries_the_failure_to_the_owner():
     from agent.managed_worker import accept_result, encode_frame, read_frame, result_frame
 
-    raw = {'final_response': '', 'failed': True, 'completed': False, 'provider': 'nous', 'model': 'free-model',
-           'messages': [], **_FREE_TIER_FULL}
+    raw = {'final_response': '', 'failed': True, 'completed': False, 'provider': 'openrouter', 'model': 'free-model',
+           'messages': [], **_RATE_LIMITED}
     wire = read_frame(io.BytesIO(encode_frame({'type': 'result', 'result': result_frame(raw)})))
     accepted, usage = accept_result(wire['result'])
     # The owner's projection of a finished worker turn (``session_managed_worker``).
     complete = _complete('', {'result': {**accepted, 'local_viewer': True}, 'usage': usage})
-    assert complete['error_surface']['code'] == 'free_tier_at_capacity'
+    assert complete['error_surface']['code'] == 'rate_limit'
+    assert complete['error_surface']['resets_at'] == _RATE_LIMITED['failure_resets_at']
 
 
 _AUTH_FAILED = {'failure_reason': 'auth', 'failure_retryable': False, 'error': 'HTTP 401: invalid api key'}
@@ -148,8 +126,8 @@ def test_a_successful_turn_completes_without_a_surface():
 
 
 _FALLBACK_SIGNED_OUT = {'failure_reason': 'auth', 'failure_retryable': False, 'error': 'HTTP 401: Not logged in',
-                        'primary_auth_failure': {'provider': 'nous', 'error': 'No access token found for Nous Portal login.',
-                                                 'relogin': 'ocade portal'}}
+                        'primary_auth_failure': {'provider': 'xai-oauth', 'error': 'No access token found for the xAI login.',
+                                                 'relogin': 'ocade auth add xai-oauth'}}
 _DIRECTSDK = {'provider': 'claude-subscription-directsdk-experimental', 'model': 'claude-opus-5-5'}
 
 
@@ -158,13 +136,13 @@ def test_a_turn_whose_primary_login_lapsed_offers_the_primary_sign_in(reason):
     """The primary fell back at route time and the fallback failed too: the card's Sign in action is the primary's."""
     failure = {**_FALLBACK_SIGNED_OUT, 'failure_reason': reason}
     surface = _complete(*_authority_turn(Platform.LOCAL, failure, identity=_DIRECTSDK))['error_surface']
-    assert (surface['layer'], surface['auth_kind'], surface['provider']) == ('auth', 'oauth', 'nous')
-    assert surface['provider_label'] == 'Nous Portal'
+    assert (surface['layer'], surface['auth_kind'], surface['provider']) == ('auth', 'oauth', 'xai-oauth')
+    assert surface['provider_label'] == provider_label('xai-oauth')
 
 
 def test_a_messaging_turn_whose_primary_login_lapsed_also_names_the_primary():
     surface = _complete(*_authority_turn(Platform.TELEGRAM, _FALLBACK_SIGNED_OUT, identity=_DIRECTSDK))['error_surface']
-    assert (surface['provider'], surface['auth_kind']) == ('nous', 'oauth')
+    assert (surface['provider'], surface['auth_kind']) == ('xai-oauth', 'oauth')
 
 
 def test_a_turn_without_a_lapsed_primary_keeps_its_own_provider_on_the_card():

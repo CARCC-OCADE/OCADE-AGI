@@ -482,9 +482,8 @@ offline (no network call, no subprocess):
   not its `-shm` gains the `-shm` SQLite needs to read that `-wal`.
   A group chat created and disbanded inside the window is not counted as created.
   Room ids, names, members, link targets and message text are never read into the event.
-- `hosting` (`self_hosted`, `nous_cloud`): who hosts the install.
-  It reads `nous_cloud` only when the `OCADE_HOSTING` environment variable says so (OCADE Cloud sets it on
-  the agents it runs); anything else, or nothing, reads `self_hosted`, and the variable's raw value is never
+- `hosting` (`self_hosted`, `ocade_cloud`): who hosts the install.
+  It reads `ocade_cloud` only when the `OCADE_HOSTING` environment variable says so; anything else, or nothing, reads `self_hosted`, and the variable's raw value is never
   recorded.
   It carries no account, agent or machine identifier.
 
@@ -493,7 +492,7 @@ offline (no network call, no subprocess):
 These answer product questions the activity counters cannot: what makes people
 stay, where new users drop off, which surfaces and models carry real usage, and
 which extensions are worth investing in. Every dimension is a closed enum, a
-bucket, a provider/model identifier (as on model routes) or a public name Nous
+bucket, a provider/model identifier (as on model routes) or a public name OCADE
 itself ships.
 
 | Metric | Dimensions | Question it answers |
@@ -966,12 +965,13 @@ Status: **implemented.** This appendix answers the product and
 privacy questions that "Current Slices" defers to a future remote exporter. It
 records what was decided and why, so the reasoning survives the implementation.
 
-Sending is off by default and requires both `telemetry.shared_metrics.enabled`
-and `telemetry.shared_metrics.send`.
+Sending is off by default and requires `telemetry.shared_metrics.enabled`,
+`telemetry.shared_metrics.send` and `telemetry.shared_metrics.endpoint`. The
+endpoint has no default: with none set, nothing leaves the machine.
 
 The exporter sends the package files already written under
-`$OCADE_HOME/telemetry/shared_metrics/outbox/` to the OCADE telemetry ingest
-service. That service validates only the envelope (`schema_version` plus a UUID
+`$OCADE_HOME/telemetry/shared_metrics/outbox/` to the ingest service at that
+endpoint. The service validates only the envelope (`schema_version` plus a UUID
 `package_id`) and stores the body verbatim in S3.
 
 ### A.1 Consent
@@ -982,7 +982,8 @@ Transmission is a **separate opt-in** from collection, under a new config key:
 telemetry:
   shared_metrics:
     enabled: false   # collect locally
-    send: false      # NEW: transmit to the Nous telemetry service
+    send: false      # transmit to `endpoint`
+    endpoint: ""     # telemetry ingest URL; no default, nothing is sent without it
 ```
 
 - `send` defaults to **false**. Collection alone never transmits.
@@ -993,14 +994,14 @@ telemetry:
   managed-scope configuration.
 
 Both keys are asked once per profile, with the same two answers everywhere
-(Share with Nous / No thanks). Each answer sets both keys: "Share with Nous"
+(Share metrics / No thanks). Each answer sets both keys: "Share metrics"
 writes `enabled: true, send: true`, "No thanks" writes both false. The keys stay
 separate so the sender keeps its own gate. Collecting without sending is no
 longer offered; a hand-edited config can still set it.
 
 | Surface | Where the offer appears |
 | --- | --- |
-| `ocade setup` | At the end of every flow (Quick, Full, Blank Slate, Portal, `--quick`). |
+| `ocade setup` | At the end of every flow (Quick, Full, Blank Slate, `--quick`). |
 | `ocade` / `ocade --tui` | Once before an interactive chat starts. Skipped for `-q`, piped or JSON output, spawned actions and Desktop-hosted panes. |
 | OCADE Desktop | A strip above the composer, after first-run onboarding. It never blocks the composer or takes focus. |
 | Web dashboard | A banner above every page, for the profile being managed. |

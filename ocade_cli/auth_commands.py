@@ -735,7 +735,7 @@ def auth_status_command(args) -> None:
     # is the refused refresh that takes the instance down (#135518).
     if status.get("grant_expiring"):
         approved = status.get("grant_obtained_at")
-        origin = f"device-code grant, approved {approved}" if approved else "reported by Nous Portal"
+        origin = f"device-code grant, approved {approved}" if approved else "reported by the provider"
         print(f"  grant expires: {status.get('grant_expires_at')} ({origin}) — "
               f"re-login soon with `ocade auth add {provider} --type oauth`")
 
@@ -920,8 +920,7 @@ def _interactive_add() -> None:
         return
     auth_add_command(SimpleNamespace(
         provider=provider, auth_type=auth_type, label=label or None, api_key=None,
-        portal_url=None, inference_url=None, client_id=None, scope=None,
-        no_browser=False, timeout=None, insecure=False, ca_bundle=None))
+        no_browser=False, timeout=None))
 
 
 def _interactive_remove() -> None:
@@ -976,14 +975,10 @@ def _interactive_strategy() -> None:
     print(f"Set {provider} strategy to: {strategy}")
 
 
-def auth_upgrade_command(args) -> None:
-    """``ocade auth upgrade``: sign the free tier into a Nous account, keeping its connectors."""
-
-
 _AUTH_ACTIONS = {
     "add": auth_add_command, "list": auth_list_command, "remove": auth_remove_command,
     "reset": auth_reset_command, "priority": auth_priority_command, "refresh": auth_refresh_command, "status": auth_status_command,
-    "logout": auth_logout_command, "disconnect": auth_disconnect_command, "upgrade": auth_upgrade_command}
+    "logout": auth_logout_command, "disconnect": auth_disconnect_command}
 
 
 def auth_command(args) -> None:

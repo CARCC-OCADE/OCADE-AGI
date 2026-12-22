@@ -1,7 +1,6 @@
 import type { Translations } from '@/i18n'
 import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import { hostHas } from '@/lib/host-capabilities'
-import { servedByOcadeCloud } from '@/lib/ocade-cloud-host'
 import { isBrowserHostedDesktop } from '@/lib/platform'
 import { NATIVE_NOTIFICATION_KINDS } from '@/store/native-notifications'
 import { canUseQuickEntry } from '@/store/quick-entry'
@@ -415,7 +414,6 @@ export const SETTINGS_MANIFEST = {
         'machines',
         'connection',
         'local',
-        'cloud',
         'remote',
         'ssh',
         'url',
@@ -444,8 +442,6 @@ export const SETTINGS_MANIFEST = {
   },
   about: {
     updates: {
-      // A Webapp served by Ocade Cloud renders no Updates section.
-      available: () => !servedByOcadeCloud(),
       subpage: 'updates',
       keywords: ['update', 'auto update', 'download', 'release', 'version'],
       copy: t => ({ label: t.settings.about.updates })

@@ -1152,7 +1152,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         (``provider_configured: false``: nothing carried inference at boot) must follow at once, with
         the ``setup.ready`` broadcast, or the web chat stays gated on "need setup" until a restart
         (setup.status answers from the record)."""
-        from ocade_cli import free_tier_bootstrap as fb
+        from ocade_cli import setup_record as fb
 
         fb.reset_for_tests()
         monkeypatch.setattr("ocade_cli.model_cost_guard.expensive_model_warning", lambda *_a, **_k: None)

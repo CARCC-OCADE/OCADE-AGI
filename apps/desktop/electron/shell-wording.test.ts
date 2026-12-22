@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 
-import { makeNousCloudBackendDownError, makeReauthRequiredError, makeUnsignedOauthError } from './backend-health'
+import { makeReauthRequiredError, makeUnsignedOauthError } from './backend-health'
 import { migrateV1ToRegistry } from './connection-registry'
 import { encryptDesktopSecret } from './hardening'
 import { oauthTicketFailureAuthMessage } from './native-auth-decisions'
@@ -21,7 +21,6 @@ const SESSION = /\bsessions?\b/i
 const SIGN_IN_SESSION = new Set([
   'remoteSessionExpired',
   'ticketSessionRejected',
-  'cloudSessionExpired',
   'remoteTokenMissing'
 ])
 
@@ -30,12 +29,6 @@ const KEEPS: Record<string, string> = {
   // The renderer recognises a reauth failure by this phrase (boot-failure-reauth.ts) and the health
   // contract asserts it (backend-health.test.ts); it changes with both.
   remoteSessionExpired: '"remote gateway session has expired" is matched as a reauth signal'
-}
-
-function cloudDownMessage(): string {
-  const error = Object.assign(new Error('upstream unavailable'), { statusCode: 503 })
-
-  return makeNousCloudBackendDownError('https://ares-3009.agents.carcc.com', error)!.message
 }
 
 function plainTextRefusal(): string {
@@ -77,7 +70,6 @@ describe('classic keeps the main-branch wording', () => {
     expect(makeUnsignedOauthError().message).toBe(unsigned)
     expect(oauthTicketFailureAuthMessage(true)).toBe(expired)
     expect(oauthTicketFailureAuthMessage(false)).toBe(unsigned)
-    expect(cloudDownMessage()).toContain('or switch to Local mode in Settings → Gateway. ')
     expect(plainTextRefusal()).toContain('confirm the plain-text storage option when prompted in Settings → Gateway, ')
   })
 
@@ -85,9 +77,6 @@ describe('classic keeps the main-branch wording', () => {
     adoptShellPreference(CLASSIC)
 
     expect(Object.fromEntries(Object.entries(shellMessages).map(([key, message]) => [key, message()]))).toEqual({
-      cloudNotSignedIn:
-        'You are not signed in to Ocade Cloud. Open Settings → Gateway, choose Ocade Cloud, and sign in.',
-      cloudSessionExpired: 'Your Ocade Cloud session has expired. Open Settings → Gateway and sign in again.',
       nativeSignInTimedOut:
         'Native sign-in timed out. The browser window may not have completed sign-in; open Settings → Gateway and try again.',
       oauthWindowTitle: 'Sign in to Ocade gateway',
@@ -119,7 +108,6 @@ describe('the redesign points at Settings → Machines', () => {
       'The remote Ocade machine uses OAuth, but you are not signed in. ' +
         'Open Settings → Machines and click "Sign in", or switch back to Local.'
     )
-    expect(cloudDownMessage()).toContain('or switch to Local mode in Settings → Machines. ')
     expect(plainTextRefusal()).toContain('confirm the plain-text storage option when prompted in Settings → Machines, ')
   })
 
@@ -131,7 +119,6 @@ describe('the redesign points at Settings → Machines', () => {
         'Open Settings → Machines and save a token, or switch back to Local.'
     )
     expect(shellMessages.oauthWindowTitle()).toBe('Sign in to Ocade')
-    expect(shellMessages.cloudNotSignedIn()).toContain('Open Settings → Machines, choose Ocade Cloud')
   })
 
   test('with no classic noun in any message, beyond a sign-in session', () => {

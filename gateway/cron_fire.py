@@ -1,14 +1,12 @@
 """``cron-fire``: an external cron provider's scheduled fire, taken on the gateway control socket.
 
-On hosted instances the scheduler service (Chronos/NAS) calls the dashboard, the instance's only
-public door, and the dashboard hands the fire to THIS process, which owns the live platform adapters
-delivery needs. The hand-off rides the control socket every running gateway binds (startup aborts
+An external scheduler calls the dashboard, the instance's only public door, and the dashboard hands
+the fire to THIS process, which owns the live platform adapters delivery needs. The hand-off rides the control socket every running gateway binds (startup aborts
 without it), so the user-facing API server channel is not on the path: switching it off, or leaving
 it without a key, no longer stops scheduled jobs. The socket is owner-only (filesystem/pipe ACL) and
 the fire token is still verified here by the active provider before anything is claimed.
 
-Admission mirrors the api_server ``POST /api/cron/fire`` route (kept for self-hosted callers that
-reach it directly): reserve drain-visible work, startup gate, verify, ESTOP, durable claim, then run
+Admission: reserve drain-visible work, startup gate, verify, ESTOP, durable claim, then run
 detached. The provider is the scheduler bootstrap actually started (``runner._cron_provider``): on a
 multi-profile host that is the built-in ticker, which admits no external fire. Delivery uses the
 target profile's own adapters, as the built-in ticker's does.

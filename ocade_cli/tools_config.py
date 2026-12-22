@@ -141,7 +141,7 @@ def _key(key: str, prompt: str, url: str = "", **extra) -> dict:
 
 
 def _row(name: str, badge: str = "", tag: str = "", env_vars: list = (), **markers) -> dict:
-    """One TOOL_CATEGORIES provider row; ``markers`` are the ``*_provider`` / ``post_setup`` / Nous keys."""
+    """One TOOL_CATEGORIES provider row; ``markers`` are the ``*_provider`` / ``post_setup`` / gateway keys."""
     row = {"name": name}
     if badge:
         row["badge"] = badge
@@ -195,8 +195,8 @@ TOOL_CATEGORIES = {
         "name": "Web Search & Extract", "setup_title": "Select Search Provider",
         "setup_note": "A free DuckDuckGo search skill is also included — skip this if you don't need a premium provider.",
         "icon": "🔍",
-        # Provider rows come from plugins.web.<vendor> via _plugin_web_search_providers(). Only the two
-        # non-provider firecrawl setup-flow rows live here: managed via Nous subscription, and self-hosted.
+        # Provider rows come from plugins.web.<vendor> via _plugin_web_search_providers(). Only the
+        # non-provider self-hosted Firecrawl setup-flow row lives here.
         "providers": [
             {"name": "Firecrawl Self-Hosted", "badge": "free · self-hosted", "tag": "Run your own Firecrawl instance (Docker)",
              "web_backend": "firecrawl",
@@ -206,21 +206,13 @@ TOOL_CATEGORIES = {
     "image_gen": {
         "name": "Image Generation", "icon": "🎨",
         # Provider rows (FAL, OpenAI, OpenAI Codex, xAI, Krea, …) come from plugins.image_gen.<vendor> via
-        # _plugin_image_gen_providers(). Only the managed "Nous Subscription" row lives here: ONE row for the
-        # FAL, Krea and Portal gateways, whose union catalog is `imagegen_backend: "nous"`; the stored model id
-        # picks the gateway at run time (tools/image_generation_managed.py).
-        "providers": [
-            
-        ],
+        # _plugin_image_gen_providers().
+        "providers": [],
     },
     "video_gen": {
         "name": "Video Generation", "icon": "🎬",
-        # Mirrors image_gen: managed FAL video billed via the Nous Portal. Plugin-backed rows (FAL BYOK, xAI, …)
-        # are injected at runtime by ``_plugin_video_gen_providers()`` in ``_visible_providers``. Picking this row
-        # sets video_gen.provider = "fal" + use_gateway so the FAL plugin routes through the managed queue gateway.
-        "providers": [
-            
-        ],
+        # Mirrors image_gen: rows are injected at runtime by ``_plugin_video_gen_providers()``.
+        "providers": [],
     },
     "x_search": {
         "name": "X (Twitter) Search", "setup_title": "Select xAI Credential Source",
@@ -242,7 +234,7 @@ TOOL_CATEGORIES = {
         "name": "Browser Automation", "icon": "🌐",
         # Cloud provider rows (Browserbase, Browser Use, Firecrawl) come from plugins.browser.<vendor> via
         # _plugin_browser_providers(); only non-provider setup-flow rows live here. "Local Browser" MUST stay
-        # first so a fresh install's Enter lands on the free local backend (index 0), never on the paid Nous row.
+        # first so a fresh install's Enter lands on the free local backend (index 0), never on a paid row.
         # Lightpanda is local too (cloud_provider: local, browser.engine: lightpanda — browser_exec spawns
         # ``lightpanda serve``; no Chromium).
         "providers": [
@@ -566,7 +558,7 @@ def _shared_metrics_menu_label(config: dict) -> str:
     """Menu row for shared metrics. Collect-only is an answer the offer no longer has; a profile
     that chose it earlier keeps it, and the row names it rather than reading "off" while it collects."""
     enabled, send = _shared_metrics_state(config)
-    state = "off" if not enabled else ("sending to Nous" if send else "collecting locally")
+    state = "off" if not enabled else ("sending" if send else "collecting locally")
     return f"Configure shared metrics  ({state})"
 
 

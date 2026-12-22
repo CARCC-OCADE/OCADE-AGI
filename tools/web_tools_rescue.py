@@ -35,7 +35,7 @@ def _ring_vendor_keyless(name: str) -> bool:
 
     Mirrors the predicate each ring provider evaluates before calling, so eligibility reflects what
     actually happened. Firecrawl owns extra routes that bypass the ring without a key — the managed
-    Nous Tool Gateway (persisted ``nous`` selection, or the legacy never-configured fallback when the
+    tool gateway (persisted ``gateway`` selection, or the legacy never-configured fallback when the
     gateway is ready) and a self-hosted ``FIRECRAWL_API_URL`` — so it is asked directly.
     """
     if name == "firecrawl":
@@ -49,7 +49,7 @@ def _ring_vendor_keyless(name: str) -> bool:
 
 def _managed_search_fallback(provider, original_error: str, query: str, limit: int):
     """Try managed Firecrawl for this call only; None leaves the original error for keyless rescue.
-    Managed Firecrawl is billed, so a caller on free fast search alone never reaches it."""
+    It needs the gateway's Firecrawl route."""
     from agent.web_search_provider import get_provider_env
     from tools import web_tools as _wt
     if (getattr(provider, "name", "") != "perplexity"

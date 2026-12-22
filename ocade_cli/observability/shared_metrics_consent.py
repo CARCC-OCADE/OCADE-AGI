@@ -2,7 +2,7 @@
 
 Every surface reads and writes the same two keys in the profile's config.yaml:
 ``telemetry.shared_metrics.enabled`` (collect) and ``.send`` (upload daily). The offer has two
-answers, and each sets both keys: "Share with Nous" turns both on, "No thanks" turns both off. The
+answers, and each sets both keys: "Share metrics" turns both on, "No thanks" turns both off. The
 question counts as answered once either key is written explicitly; the shipped defaults are not an
 answer. Every answer also writes ``offer_version``. A "No thanks" without it predates the type-ahead
 fix (an Enter pressed during startup could save it unseen), so that profile is asked once more, with
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 # (label, enabled, send): the offer's two answers, in the order every surface shows them.
 OFFER_CHOICES = (
-    ("Share with Nous", True, True),
+    ("Share metrics", True, True),
     ("No thanks", False, False),
 )
 _NO_THANKS = len(OFFER_CHOICES) - 1
@@ -35,7 +35,7 @@ _OFFER_DESCRIPTION = "\n".join((
     "Shared metrics are bounded counters: activity, outcomes, error classes (with a",
     "fixed-list reason when a memory write, compression, update or install fails),",
     "model routes, token totals, feature use and coarse machine facts. Never prompts,",
-    "files, paths, setting values or error text. Sharing sends them to Nous once a",
+    "files, paths, setting values or error text. Sharing uploads them once a",
     "day. Apart from a one-time install note, data from before you opt in is never",
     "sent.",
     f"Details: {DOCS_URL}",
@@ -50,6 +50,11 @@ def _section(cfg: Any) -> dict:
     return section if isinstance(section, dict) else {}
 
 
+def _has_destination(section: dict) -> bool:
+    endpoint = section.get("endpoint")
+    return isinstance(endpoint, str) and bool(endpoint.strip())
+
+
 # Bumped only when every earlier answer must be asked again; 2 = after the type-ahead fix.
 OFFER_VERSION = 2
 
@@ -62,6 +67,8 @@ def consent_state(raw_cfg: Any) -> dict:
     section = _section(raw_cfg)
     enabled = section.get("enabled") is True
     answered = "enabled" in section or "send" in section
+    if not _has_destination(section):  # no endpoint configured: there is nothing to ask about
+        return {"enabled": enabled, "send": False, "decided": True, "reask": False}
     reask = answered and not enabled and section.get("offer_version") != OFFER_VERSION
     return {
         "enabled": enabled,
@@ -142,14 +149,14 @@ def offer_consent(config: dict | None = None, *, reask: bool = False) -> bool:
         return False
     _, enabled, send = OFFER_CHOICES[idx]
     save_consent(enabled, send, config)
-    outcome = "sent to Nous once a day" if send else "off"
+    outcome = "sent once a day" if send else "off"
     print_success(f"Shared metrics {outcome}. Change it any time with `ocade setup telemetry`.")
     return True
 
 
 def offer_consent_if_undecided(config: dict | None = None) -> None:
     """The end-of-setup offer: every ``ocade setup`` flow funnels through the setup-completed
-    record, so this one call covers Quick, Full, Blank Slate, Portal and ``--quick``."""
+    record, so this one call covers Quick, Full, Blank Slate and ``--quick``."""
     from ocade_cli.config import is_managed
     from ocade_cli.setup import is_noninteractive
 

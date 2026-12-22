@@ -4,7 +4,7 @@ the ``run_agent`` facade and its siblings import it directly."""
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Optional
 
 from gateway.session_context import get_session_env
 
@@ -25,9 +25,6 @@ CLI_FAMILY_SOURCES = frozenset({"cli", ONESHOT_SOURCE})
 # approved account's own access (no third-party or downstream use); a plugin session tagged ``telegram`` is
 # someone else's chat even when a local backend builds its agent.
 DAYBREAK_SOURCES = UI_TRANSPORT_SOURCES | {"cli"}
-
-# A person reads the turn as it runs: not cron, batch, a messaging chat, or a one-shot run.
-ATTENDED_SOURCES = UI_TRANSPORT_SOURCES | {"cli", "acp"}
 
 
 def create_surface(source: str) -> str:
@@ -56,17 +53,3 @@ def turn_daybreak_surface() -> Optional[bool]:
     from agent.subagent_lifecycle import get_active_subagent_parent
     verdict = getattr(get_active_subagent_parent(), "daybreak_surface", None)
     return verdict if isinstance(verdict, bool) else None
-
-
-def is_attended(agent: Any) -> bool:
-    """A delegated child answers its parent, not a person, though its copied context still carries
-    the parent's source; a library caller (no platform) has no one reading either."""
-    platform = getattr(agent, "platform", None)
-    if not platform or platform == "subagent":
-        return False
-    # A gateway-admitted ``ocade chat -q`` / ``-z`` turn carries its one-shot fact on the admission,
-    # not in OCADE_SINGLE_QUERY_SESSION (the daemon never had that env).
-    from gateway.session_finite import finite_turn_required
-    if finite_turn_required() is True:
-        return False
-    return session_source_for(platform) in ATTENDED_SOURCES

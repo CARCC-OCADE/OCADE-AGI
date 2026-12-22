@@ -197,7 +197,7 @@ class TestTerminalChunkFenceException:
 class TestCleanStreamEndMidToolCall:
     """The upstream closes the SSE stream cleanly after delivering a tool
     name + the opening '{' of its arguments — NO exception, NO finish_reason,
-    NO [DONE].  Observed live on NVIDIA Nemotron Ultra via the Nous dedicated
+    NO [DONE].  Observed live on NVIDIA Nemotron Ultra via a dedicated
     endpoint: it stalls/drops during large tool-arg generation.
 
     The mock-builder must NOT stamp this as finish_reason='length' (which
@@ -912,8 +912,8 @@ class TestSendTimePadMultimodalSafety:
         assert api_messages[1]["content"] == ""
 
 
-class TestPortalLastOneWithoutDone:
-    """#90848: complete Portal streams can end with lastOne=true and no
+class TestLastOneWithoutDone:
+    """#90848: complete gateway streams can end with lastOne=true and no
     finish_reason / [DONE]. That is a clean terminal, not a drop."""
 
     @patch("run_agent.AIAgent._create_request_openai_client")

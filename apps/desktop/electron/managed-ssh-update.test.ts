@@ -1203,7 +1203,7 @@ test('preflight refusal leaves a healthy primary scope untouched and releases wi
 })
 
 test('refused result is structured and has no managed scopes to restore', () => {
-  const result = refusedManagedSshUpdate('cloud', CORRELATION, 'not managed')
+  const result = refusedManagedSshUpdate('gateway', CORRELATION, 'not managed')
 
   assert.equal(result.outcome, 'refused')
   assert.equal(result.restoreOk, true)

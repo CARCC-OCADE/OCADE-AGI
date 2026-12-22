@@ -1,10 +1,10 @@
 """Regression test: Discord /model picker must surface ALL models for a
-provider whose list exceeds 25 entries (e.g. Nous curated + Portal free
-recommendations), not silently truncate the tail at 25 options.
+provider whose list exceeds 25 entries (e.g. OpenRouter curated + free
+models), not silently truncate the tail at 25 options.
 
 Discord caps a single Select at 25 options and a View at 5 action rows. The
 picker keeps 2 rows for Back/Cancel, so it must partition the model list
-across up to 3 select menus. This is what makes free-tier ``:free`` Portal
+across up to 3 select menus. This is what makes free-tier ``:free``
 picks (appended after the curated list) appear on Discord — they previously
 fell off the 25-option cliff.
 """
@@ -30,8 +30,8 @@ def _all_options(view: ModelPickerView):
     return out
 
 
-def test_nous_free_models_render_across_partitioned_selects():
-    # 37 models: 32 curated + 5 free Portal recommendations appended at the tail
+def test_free_models_render_across_partitioned_selects():
+    # 37 models: 32 curated + 5 free models appended at the tail
     # (the real-world shape that was getting clipped at 25 on Discord).
     models = [
         "anthropic/claude-fable-5",
@@ -78,21 +78,21 @@ def test_nous_free_models_render_across_partitioned_selects():
     view = ModelPickerView(
         providers=[
             {
-                "slug": "nous",
-                "name": "Nous Portal",
+                "slug": "openrouter",
+                "name": "OpenRouter",
                 "models": list(models),
                 "total_models": len(models),
                 "is_current": True,
             }
         ],
         current_model="tencent/hy3",
-        current_provider="nous",
+        current_provider="openrouter",
         session_key="session-1",
         on_model_selected=lambda *a, **k: None,
         allowed_user_ids={"123"},
     )
-    view._selected_provider = "nous"
-    view._build_model_select("nous")
+    view._selected_provider = "openrouter"
+    view._build_model_select("openrouter")
 
     # The tail must render — this is the regression that was failing before
     # multi-select partitioning.
@@ -155,23 +155,3 @@ def test_small_provider_single_select_unchanged():
     ]
     assert len(select_rows) == 1
     assert len(select_rows[0].options) == 10
-
-
-def test_a_multiplier_row_carries_its_chip_as_the_option_description():
-    """Usage-window plans: ``model_labels`` (ocade_cli/model_switch_providers.py) becomes the option's
-    second line (``15×`` / ``Free``); every other row and every other account has no description."""
-    view = ModelPickerView(
-        providers=[{
-            "slug": "nous", "name": "Nous Portal", "models": ["example/model-b", "example/model-free:free"],
-            "total_models": 2, "is_current": True,
-            "model_labels": {"example/model-b": "15×"},
-        }],
-        current_model="example/model-b", current_provider="nous", session_key="session-1",
-        on_model_selected=lambda *a, **k: None, allowed_user_ids={"123"},
-    )
-    view._selected_provider = "nous"
-    view._build_model_select("nous")
-    options = {opt.value: opt.description for child in view.children
-               if str(getattr(child, "custom_id", "")).startswith("model_model_select")
-               for opt in getattr(child, "options", [])}
-    assert options == {"example/model-b": "15×", "example/model-free:free": None}

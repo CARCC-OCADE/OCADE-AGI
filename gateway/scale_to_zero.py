@@ -4,7 +4,7 @@ Owns the *decision* to go idle, drives the relay transport's ``go_dormant()``, t
 machine via the local Fly Machines API socket; wake stays platform-side (autostart on wakeUrl).
 Self-suspend because Fly Proxy only sees INBOUND proxied connections: it would suspend mid-turn or
 before ``go_dormant()`` flipped the relay destination (buffered-event black hole). Enable is gated
-SOLELY by the NAS "Labs" toggle env stamp (not config); the idle timeout IS config.yaml. Quiesce
+SOLELY by the hosting supervisor's env stamp (not config); the idle timeout IS config.yaml. Quiesce
 uses ``go_dormant()`` (never disconnect/drain); ``mark_resume_pending`` is NOT called: suspend
 preserves RAM."""
 
@@ -22,13 +22,13 @@ from typing import Any, Iterable, Optional
 
 logger = logging.getLogger(__name__)
 
-SCALE_TO_ZERO_ENV = "OCADE_SCALE_TO_ZERO"  # stamped by NAS when the Labs toggle is on
+SCALE_TO_ZERO_ENV = "OCADE_SCALE_TO_ZERO"  # stamped by the hosting supervisor
 FLY_APP_NAME_ENV = "FLY_APP_NAME"  # Fly-injected identity; both needed for self_suspend_available()
 FLY_MACHINE_ID_ENV = "FLY_MACHINE_ID"
 # Local flaps (Fly Machines API) socket; POST .../suspend freezes THIS machine.
 FLY_API_SOCKET = "/.fly/api"
 
-# NAS-brokered suspend, stamped where the guest cannot suspend itself. Carries
+# Host-brokered suspend, stamped where the guest cannot suspend itself. Carries
 # its own signed credential in the query string, like GATEWAY_RELAY_WAKE_URL.
 SLEEP_URL_ENV = "GATEWAY_RELAY_SLEEP_URL"
 
@@ -49,7 +49,7 @@ def _env_str(env: Optional[dict], key: str) -> str:
 
 
 def scale_to_zero_enabled(environ: Optional[dict] = None) -> bool:
-    """Whether the Labs toggle stamp is set. Absent/blank/falsey -> disabled."""
+    """Whether the supervisor's stamp is set. Absent/blank/falsey -> disabled."""
     return _env_str(environ, SCALE_TO_ZERO_ENV).lower() in _TRUTHY
 
 
@@ -139,7 +139,7 @@ def self_suspend_available(environ: Optional[dict] = None) -> bool:
 
 
 def brokered_sleep_url(environ: Optional[dict] = None) -> Optional[str]:
-    """The NAS sleep endpoint to POST, or None when this backend has no broker.
+    """The host's sleep endpoint to POST, or None when this backend has no broker.
 
     Validated here rather than at POST time: a malformed value would otherwise let
     the watcher mark draining, hold the re-dial and flip the connector before
@@ -174,7 +174,7 @@ def suspend_available(environ: Optional[dict] = None) -> bool:
     return self_suspend_available(env) or brokered_sleep_url(env) is not None
 
 
-# Must EXCEED the broker's own hard request ceiling (NAS route maxDuration = 30s),
+# Must EXCEED the broker's own hard request ceiling (30s),
 # or we give up while it is still working: the redial hold would be released, the
 # re-dial would clear the flip, and its stop would then land on a live destination.
 BROKERED_SUSPEND_TIMEOUT_S = 40.0
@@ -264,7 +264,7 @@ def request_brokered_suspend(
     timeout: float = BROKERED_SUSPEND_TIMEOUT_S,
     opener: Any = None,
 ) -> SuspendAnswer:
-    """POST the NAS sleep URL so NAS stops this machine on our behalf.
+    """POST the sleep URL so the host stops this machine on our behalf.
 
     Same contract as ``suspend_self``: never raises, True only on 2xx, fail-awake.
     """
@@ -290,7 +290,7 @@ def request_brokered_suspend(
         return False
     answer = suspend_answer(status)
     if answer:
-        logger.info("scale-to-zero: machine suspend accepted by NAS (%s)", status)
+        logger.info("scale-to-zero: machine suspend accepted by the host (%s)", status)
     else:
         logger.warning("scale-to-zero: brokered suspend returned %s", status)
     return answer

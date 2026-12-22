@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import logging
 from contextvars import copy_context
 from dataclasses import dataclass, replace
 from threading import Lock, Thread, current_thread
@@ -253,9 +252,7 @@ def _apply_limits(rows: list[dict]) -> None:
     pooled = {slug for slug, entries in read_credential_pool().items() if entries}
     for row in rows:
         slug = str(row.get("slug") or "")
-        # Window plans say their limits in plan_usage (gauges + limit line); a credential cooldown chip
-        # beside them would show a second, unrelated reset time.
-        if slug not in pooled or row.get("is_user_defined") or row.get("plan_usage"):
+        if slug not in pooled or row.get("is_user_defined"):
             continue
         try:
             state = load_pool(slug).limit_state(row.get("models") or [])
@@ -850,28 +847,11 @@ def _reorder_canonical(rows: list[dict]) -> list[dict]:
     return canon + extras
 
 
-def _plan_usage_window(g) -> dict:
-    """One window-plan allowance in main's ``ProviderUsageWindow`` shape. The label is Ocade's row title
-    (``Today``), like the other providers' English window labels."""
-    from datetime import datetime
-    from agent.usage_gauges import WindowGauge, gauge_title
-    return {
-        "label": gauge_title(WindowGauge(g.label, g.scope, g.title or g.label, 0)),
-        "used_percent": round(g.used_fraction * 100.0, 2),
-        "resets_at": datetime.fromtimestamp(g.resets_at_ms / 1000, UTC).isoformat(),
-        "scope": "account" if g.scope == "all" else "model",
-    }
-
-
-# health: allow CC -- usage-window plans: one branch attaches plan usage to the Nous row (built in _attach_nous_plan_usage); over target on main
 def _apply_pricing(rows: list[dict], *, cached_only: bool = False) -> None:
-    """Set ``row["pricing"] = {model_id: {input, output, cache | None, free}}``; for Nous also
-    ``free_tier`` (account is free-tier) and ``unavailable_models`` (paid models a free user can't pick).
-    ``cached_only`` never hits the network: unknown Nous entitlement fails closed (``free_tier_pending``,
-    all models locked) and missing pricing is marked ``pricing_pending``."""
+    """Set ``row["pricing"] = {model_id: {input, output, cache | None, free}}``.
+    ``cached_only`` never hits the network."""
     from ocade_cli.models_pricing import (
         _format_price_per_mtok,
-        compute_sale_discount,
         get_pricing_for_provider,
     )
 
@@ -880,10 +860,6 @@ def _apply_pricing(rows: list[dict], *, cached_only: bool = False) -> None:
         models = row.get("models") or []
         if not models:
             continue
-        if row.get("free_tier_row"):
-            # The free tier's one model has no Portal pricing and no entitlement to read: pricing
-            # it would lock the only row a free-tier install can select.
-            continue
         try:
             pricing_kwargs = {"cached_only": True} if cached_only else {}
             if slug.startswith("custom:"):
@@ -891,7 +867,6 @@ def _apply_pricing(rows: list[dict], *, cached_only: bool = False) -> None:
             raw_pricing = get_pricing_for_provider(slug, **pricing_kwargs) or {}
         except Exception:
             raw_pricing = {}
-        plan_usage = None
         if not raw_pricing:
             continue
 

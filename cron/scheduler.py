@@ -1544,7 +1544,7 @@ class _CronJobConfig:
 
 def _load_cron_job_config(job: dict, job_id: str, job_name: str) -> _CronJobConfig:
     """Load config.yaml and resolve the run's model: per-job pin > cron.model (fleet default) >
-    the main agent model (config ``model:``, then OCADE_MODEL) > the claimed welcome trial's. Re-read
+    the main agent model (config ``model:``, then OCADE_MODEL). Re-read
     every tick (no cache) so ``ocade cron edit --model`` and ``ocade model`` both apply next tick."""
     model = job.get("model") or cron_env_setting("OCADE_MODEL") or ""
     _cron_default_provider = ""
@@ -3169,8 +3169,8 @@ def _run_one_job_body(
         _fire_scope_tokens = _install_fire_secret_scope()
         # Commit a finite one-shot's dispatch BEFORE its side effect so a tick dying mid-run cannot
         # re-fire it forever on restart. No-op for recurring/infinite jobs (at-most-times).
-        # This lives here in the shared body so BOTH the built-in ticker and the external provider (Chronos
-        # fire_due) get at-most-times semantics. See #38758.
+        # This lives here in the shared body so BOTH the built-in ticker and an external provider's
+        # fire_due get at-most-times semantics. See #38758.
         if not claim_dispatch(job["id"]):
             logger.info(
                 "Job '%s': one-shot dispatch limit reached — skipping",

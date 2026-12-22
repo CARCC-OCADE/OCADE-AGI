@@ -11,10 +11,8 @@ import { Ear, EarOff, iconSize, Layers3, Loader2, Square } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { recordAction } from '@/store/desktop-metrics'
 import { $hudMode, closeHud, resetHudLayout } from '@/store/hud'
-import { $signUpRequired } from '@/store/visitor-access'
 import { $wakeWord, toggleWakeWord } from '@/store/wake-word'
 
-import { ComposerSignUpLink } from '../../discovery/sign-up-link'
 
 import { ACTIVE_ICON_BTN, GHOST_ICON_BTN, PRIMARY_ICON_BTN } from './control-classes'
 import type { ConversationStatus } from './hooks/use-voice-conversation'
@@ -269,7 +267,7 @@ interface ComposerModelRowProps {
 }
 
 /** The redesigned composer puts project/approval on the left and model/effort on the right above
- *  the editor. A visitor who must sign up has no model or workspace controls yet. */
+ *  the editor. */
 export function ComposerModelRow({
   busy = false,
   cwd,
@@ -280,33 +278,23 @@ export function ComposerModelRow({
   redesigned,
   sessionId
 }: ComposerModelRowProps) {
-  const signUpRequired = useStore($signUpRequired)
-
   if (!redesigned) {
     return null
   }
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1" data-slot="composer-model-row">
-      {!signUpRequired && (
-        <ComposerWorkspaceControls
-          busy={busy}
-          cwd={cwd}
-          disabled={disabled}
-          onChangeCwd={onChangeCwd}
-          profile={profile}
-          sessionId={sessionId}
-        />
-      )}
+      <ComposerWorkspaceControls
+        busy={busy}
+        cwd={cwd}
+        disabled={disabled}
+        onChangeCwd={onChangeCwd}
+        profile={profile}
+        sessionId={sessionId}
+      />
       <span className="min-w-0 flex-1" />
-      {signUpRequired ? (
-        <ComposerSignUpLink />
-      ) : (
-        <>
-          <ModelPill disabled={disabled} model={model} />
-          <ReasoningPill disabled={disabled} model={model} />
-        </>
-      )}
+      <ModelPill disabled={disabled} model={model} />
+      <ReasoningPill disabled={disabled} model={model} />
     </div>
   )
 }

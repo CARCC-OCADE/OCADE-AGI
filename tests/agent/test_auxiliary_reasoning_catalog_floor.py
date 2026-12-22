@@ -1,6 +1,6 @@
 """The route's model catalog decides the title lane's first request (no guaranteed 400 on mandatory routes).
 
-OpenRouter's (and the Portal's) ``/v1/models`` flags ``reasoning.mandatory`` per model; such a route answers
+OpenRouter's ``/v1/models`` flags ``reasoning.mandatory`` per model; such a route answers
 a thinking-off aux call (``reasoning: {enabled: false}``) with 400 "Reasoning is mandatory for this endpoint
 and cannot be disabled". The floor memo only learned that from the 400 itself, per process, so an aux-only
 OpenRouter route — nothing else warms that catalog — paid the failed round-trip in every process.

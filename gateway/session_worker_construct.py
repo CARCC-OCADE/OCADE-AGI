@@ -182,7 +182,7 @@ def route_runtime(policy, frozen, model, key, *, fallback=True):
         # resolver already reads from the frozen scope, so a URL-matched credential pool still
         # serves (and rotates on) the frozen endpoint.
         # Same resolution-time walker the in-process one-shot used (#81209): an AuthError
-        # from the frozen primary (expired token, Portal down, exhausted pool) tries the
+        # from the frozen primary (expired token, provider down, exhausted pool) tries the
         # route's own ``fallback_providers`` before the turn is refused. Only a launch URL is
         # explicit (classic one-shot parity): the frozen ``model.base_url`` is resolved by
         # the provider chain, which keeps the credential pool an explicit URL would drop.

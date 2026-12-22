@@ -4,7 +4,7 @@ self-hosted tool gateway (``tools.managed_tool_gateway``)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Iterable, Optional, Set
+from typing import Iterable, Optional
 
 from ocade_cli.config import get_env_value, load_config
 from tools.managed_tool_gateway import is_managed_tool_gateway_ready
@@ -239,8 +239,7 @@ def _audio_features(
     managed: dict[str, bool], selected: dict[str, Optional[str]], use_gateway: dict[str, bool],
 ) -> tuple[ToolFeatureState, ToolFeatureState]:
     tts_gw, stt_gw = use_gateway["tts"], use_gateway["stt"]
-    # STT default is "local" (faster-whisper, needs a pip install); Nous subscribers are routed to the
-    # managed audio gateway by apply_nous_managed_defaults. The MANAGED_PROVIDER selection is serviced by OpenAI
+    # STT default is "local" (faster-whisper, needs a pip install); The MANAGED_PROVIDER selection is serviced by OpenAI
     # — normalize so downstream vendor checks hold.
     tts_current = _audio_provider(tts_cfg, "edge", tts_gw)
     stt_current = _audio_provider(stt_cfg, "local", stt_gw)

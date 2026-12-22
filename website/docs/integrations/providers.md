@@ -127,9 +127,6 @@ Several providers let you sign in to OCADE with a **consumer subscription** (Cla
 
 **Google Gemini.** There is currently no way to sign in to OCADE with a consumer Gemini subscription — the `gemini` provider takes an API key, and [Google Vertex AI](#google-vertex-ai) bills to your GCP project. A billing-enabled Google Cloud project is recommended for agent use; free-tier quotas are too small for long-running agent sessions. See the [Google Gemini guide](../guides/google-gemini.md).
 
-:::tip One subscription instead of five
-:::
-
 ### Anthropic (Native)
 
 Use Claude models directly through the Anthropic API — no OpenRouter proxy needed. Supports three auth methods:

@@ -14,7 +14,6 @@ import {
   noteFirstTimeSplashRow
 } from '@/store/first-time-splash'
 import { PORTAL_SHELL_RELEASE_ENABLED, setPortalPreferred } from '@/store/shell-variant'
-import { $signUpRequired, startSignUp } from '@/store/visitor-access'
 
 import { requestComposerFocus } from '../chat/composer/focus'
 
@@ -29,12 +28,6 @@ import { useSplashFrame } from './splash-surface'
  *  sign up leaves the page. */
 function leave(how: Exclude<FirstTimeSplashClose, 'nav'>, reopened: boolean) {
   closeFirstTimeSplash(how)
-
-  if (how === 'signup') {
-    startSignUp('splash')
-
-    return
-  }
 
   // Next frame: the chat under the splash is inert until the splash has unmounted.
   requestAnimationFrame(() => {
@@ -204,7 +197,6 @@ interface StyleProps extends StepProps {
 function Style({ onBack, reopened, subtitleId, titleId, titleRef }: StyleProps) {
   const { t } = useI18n()
   const copy = useFirstTimeCopy().splash
-  const signUpRequired = useStore($signUpRequired)
 
   return (
     <>
@@ -229,20 +221,9 @@ function Style({ onBack, reopened, subtitleId, titleId, titleRef }: StyleProps) 
         <p className="discovery-welcome-lead-line">{copy.footnote}</p>
       </div>
       <div className="discovery-welcome-actions">
-        {signUpRequired ? (
-          <>
-            <Button className="discovery-welcome-action" onClick={() => leave('signup', reopened)}>
-              {copy.signUp}
-            </Button>
-            <Button className="discovery-welcome-action" onClick={() => leave('close', reopened)} variant="secondary">
-              {copy.lookAround}
-            </Button>
-          </>
-        ) : (
-          <Button className="discovery-welcome-action" onClick={() => leave('close', reopened)}>
-            {copy.start}
-          </Button>
-        )}
+        <Button className="discovery-welcome-action" onClick={() => leave('close', reopened)}>
+          {copy.start}
+        </Button>
         {PORTAL_SHELL_RELEASE_ENABLED && (
           <Button
             className="discovery-welcome-action"

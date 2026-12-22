@@ -1,4 +1,4 @@
-"""Firecrawl web search + extract provider (direct SDK, keyless cloud, or Nous tool-gateway).
+"""Firecrawl web search + extract provider (direct SDK, keyless cloud, or tool gateway).
 
 Config: ``web.backend`` / ``web.search_backend`` / ``web.extract_backend: firecrawl``.
 Env: FIRECRAWL_API_KEY, FIRECRAWL_API_URL (self-hosted), FIRECRAWL_GATEWAY_URL / TOOL_GATEWAY_*.
@@ -92,7 +92,7 @@ def _is_explicit_firecrawl_selection() -> bool:
 
 
 def _use_keyless_ring(capability: Optional[str] = None) -> bool:
-    """Route via the keyless ring only with no direct credentials, when the managed Nous
+    """Route via the keyless ring only with no direct credentials, when the tool
     gateway isn't the selected path for *capability*, and the keyless tier isn't disabled or pinned paid."""
     if _env("FIRECRAWL_API_KEY") or _env("FIRECRAWL_API_URL"):
         return False
@@ -139,7 +139,7 @@ def _get_firecrawl_gateway_url() -> str:
 
 
 def _is_tool_gateway_ready() -> bool:
-    """True when gateway URL + Nous Subscriber token are available."""
+    """True when a gateway URL and token are configured."""
     return _gateway.resolve_managed_tool_gateway("firecrawl", token_reader=_gateway.read_gateway_token) is not None
 
 
@@ -168,14 +168,13 @@ def is_managed_route(capability: Optional[str] = None) -> bool:
 
 
 def _firecrawl_backend_help_suffix() -> str:
-    return ", or use the tool gateway via your subscription (FIRECRAWL_GATEWAY_URL or TOOL_GATEWAY_DOMAIN)" if _backend_helpers.managed_tools_enabled() else ""
+    return ", or use the tool gateway (FIRECRAWL_GATEWAY_URL or TOOL_GATEWAY_DOMAIN)" if _backend_helpers.managed_tools_enabled() else ""
 
 
 def _get_firecrawl_client(capability: Optional[str] = None) -> Any:
     """Get or create the cached Firecrawl client. Strict selection semantics on the stored selection for
-    *capability* (``web.<capability>_backend``, else the shared ``web`` selection): ``"nous"`` → managed Tool
-    Gateway ONLY; any other stored backend → direct Firecrawl ONLY (never a silent managed fallback billed to
-    Nous); never-configured → direct when present, else managed. Raises ValueError when the resolved path is
+    *capability* (``web.<capability>_backend``, else the shared ``web`` selection): ``"gateway"`` → managed Tool
+    Gateway ONLY; any other stored backend → direct Firecrawl ONLY (never a silent managed fallback); never-configured → direct when present, else managed. Raises ValueError when the resolved path is
     unusable."""
     wt = _wt()
     from tools.tool_backend_helpers import MANAGED_PROVIDER, read_web_capability_selection, selection_error
@@ -191,13 +190,13 @@ def _get_firecrawl_client(capability: Optional[str] = None) -> Any:
     def _unconfigured_message() -> str:
         message = "Web tools are not configured. Set FIRECRAWL_API_KEY for cloud Firecrawl or set FIRECRAWL_API_URL for a self-hosted Firecrawl instance."
         if _backend_helpers.managed_tools_enabled():
-            return message + " With your Nous subscription you can also use the Tool Gateway. run `ocade tools` and select Nous Subscription as the web provider."
+            return message + " You can also select the tool gateway as the web provider in `ocade tools`."
         return message + " " + _backend_helpers.tool_gateway_unavailable_message("managed Firecrawl web tools")
 
     # (resolved config, log detail, error message) per selection state; the message is built lazily.
     if selected == MANAGED_PROVIDER:
-        resolved, log, message = _managed(), "the Nous Subscription web selection is stored but the tool gateway is unavailable.", lambda: selection_error(
-            "web", MANAGED_PROVIDER, "the tool gateway is not available (not entitled or unreachable)")
+        resolved, log, message = _managed(), "the tool gateway web selection is stored but the gateway is not configured.", lambda: selection_error(
+            "web", MANAGED_PROVIDER, "the tool gateway is not configured")
     elif selected is not None or _is_explicit_firecrawl_selection():
         # Stored vendor selection (shared name, or a per-capability key naming firecrawl): direct only (no
         # credentials → explicit selection unlocks keyless cloud mode). A per-capability key naming ANOTHER
@@ -384,6 +383,6 @@ class FirecrawlWebSearchProvider(BaseWebSearchProvider):
     def get_setup_schema(self) -> dict[str, Any]:
         return setup_schema(
             "Firecrawl", "keyless/paid · optional gateway",
-            "Full search + extract; supports keyless cloud, direct API, and Nous tool-gateway routing.",
+            "Full search + extract; supports keyless cloud, direct API, and tool-gateway routing.",
             "FIRECRAWL_API_KEY", "Firecrawl API key (optional; blank = keyless cloud or self-hosted)", "https://docs.firecrawl.dev/introduction",
         )

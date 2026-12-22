@@ -92,7 +92,7 @@ OCADE auto-detects local endpoints and relaxes streaming timeouts (read timeout 
 
 ### How much does it cost?
 
-OCADE itself is **free and open-source** (MIT license). You pay only for the LLM API usage from your chosen provider. Local models are completely free to run.
+There is no charge for the OCADE agent itself; the `LICENSE` file in the repository sets the terms of use. You pay only for the LLM API usage from your chosen provider. Local models are completely free to run.
 
 ### Can multiple people use one instance?
 

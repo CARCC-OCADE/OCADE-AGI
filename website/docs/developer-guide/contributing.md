@@ -478,4 +478,4 @@ When you ask OCADE to review a PR in a repository that has `.agents/checks/`, te
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the MIT License.
+By contributing, you agree that your contributions become part of the software covered by the `LICENSE` file in the repository.

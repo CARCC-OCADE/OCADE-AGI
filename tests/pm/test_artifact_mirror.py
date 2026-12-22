@@ -60,6 +60,19 @@ def test_cold_consumers_recover_after_upstream_removal(tmp_path, dl_server, monk
     assert any(path == "/archive/" + digest for path, *_ in RangeHandler.ranges_seen)
 
 
+def test_a_pin_falls_back_only_to_a_configured_mirror(tmp_path, monkeypatch):
+    """No origin configured: the upstream URL stands alone. An origin adds the archived copy of the same digest."""
+    from pm import artifact_mirror
+
+    digest, upstream = "a" * 64, "https://github.com/x/y/releases/download/v1/y.tgz"
+    monkeypatch.setattr(artifact_mirror, "PUBLIC_PREFIX", "")
+    assert artifact_mirror.mirror_url(digest) == ""
+    assert artifact_mirror.pinned_source(upstream, tmp_path / "y.tgz", digest).fallbacks == ()
+    monkeypatch.setattr(artifact_mirror, "PUBLIC_PREFIX", "https://mirror.example/archive/")
+    assert artifact_mirror.pinned_source(upstream, tmp_path / "y.tgz", digest).fallbacks == (
+        "https://mirror.example/archive/" + digest,)
+
+
 def test_npm_artifacts_follow_the_users_npm_registry(tmp_path, monkeypatch):
     """#123132: lock URLs name registry.npmjs.org; ~/.npmrc or npm_config_registry picks the mirror."""
     from pm.artifact_mirror import pinned_source

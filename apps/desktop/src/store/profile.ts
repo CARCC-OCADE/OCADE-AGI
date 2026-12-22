@@ -1123,7 +1123,7 @@ function runRailSwitch(target: string, failedTitle: string, onActivated?: () => 
 
 // Whether a pick becomes the profile this window starts in next time.
 // Electron: only a primary-backend pick of a local profile. Registry-source
-// picks name ANOTHER source's profiles, and a per-profile ssh/remote/cloud
+// picks name ANOTHER source's profiles, and a per-profile ssh/remote
 // override must never replace the local Desktop startup profile.
 // Webapp: every pick. A browser tab has one source, the serving origin — its
 // descriptor always reads `remote`, and a default-route boot names it `local`

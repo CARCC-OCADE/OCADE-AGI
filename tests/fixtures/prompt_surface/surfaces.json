@@ -126,8 +126,8 @@
   "cli.ocade": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1210,
-      "volatile": 1261
+      "stable": 2405,
+      "volatile": 1262
     },
     "tool_tokens": 9443,
     "tools": [

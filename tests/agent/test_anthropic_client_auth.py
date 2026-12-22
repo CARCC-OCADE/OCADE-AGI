@@ -21,11 +21,6 @@ def wire_headers(client) -> dict:
     return dict(client._build_headers(FinalRequestOptions(method="post", url="/v1/messages", json_data={})))
 
 
-
-    # The bearer mirror (no env x-api-key beside a portal JWT) is owned by
-    # tests/agent/test_nous_portal_anthropic_wire.py::TestClientShape.
-
-
 def test_third_party_request_on_the_wire_carries_no_foreign_bearer(monkeypatch):
     """End-to-end through ``build_anthropic_client`` against a local header-capturing server."""
     pytest.importorskip("anthropic")

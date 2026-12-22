@@ -73,7 +73,7 @@ def _has_conversational_runs(db, persistence) -> bool:
 def _run_state(*, assume_fresh: bool = False) -> dict:
     """``run``: the root config says so, else this OS user never used Ocade (or the unpackaged
     desktop's ``--fresh-install`` says to assume that). ``eligible``: this is the desktop's local
-    backend and something can carry the first chat (the welcome trial or a configured provider);
+    backend and a configured provider can carry the first chat;
     remote backends answer at once and run onboarding only from Settings. On the local backend the
     answer comes from the boot computation (``onboarding_due``); ``--fresh-install`` asks live."""
     from ocade_cli import onboarding_due
@@ -100,14 +100,14 @@ def _due_now(*, assume_fresh: bool = False) -> dict[str, bool]:
 def _due_stamp() -> tuple:
     """The files the due answer reads, by their config-cache signature: the root config
     (``onboarding.run``), the default profile's config, ``.env`` and ``auth.json`` (what carries a
-    first chat), the shared Nous store (another profile's sign-in or connector guest) and the managed
+    first chat) and the managed
     layer's ``config.yaml`` and ``.env`` (an admin's onboarding or provider policy)."""
     from ocade_cli import managed_scope
     from ocade_constants import get_default_ocade_root
     home = Path(_profile_home("default") or get_default_ocade_root())
     managed = managed_scope.get_managed_dir()
     paths = (get_default_ocade_root() / "config.yaml", home / "config.yaml", home / ".env", home / "auth.json",
-             *__DEAD__, *((managed / "config.yaml", managed / ".env") if managed else ()))
+             *((managed / "config.yaml", managed / ".env") if managed else ()))
     return tuple(_version(path) for path in paths)
 
 
@@ -179,7 +179,7 @@ def _active_run() -> dict:
 
 
 class _NoModelForTheRun(Exception):
-    """The claim was blocked and nothing else can carry the run's first chat."""
+    """Nothing is configured that can carry the run's first chat."""
 
 
 def _require_first_run(scope: dict) -> None:
@@ -203,7 +203,6 @@ def _(rid, params: dict) -> dict:
     from agent.onboarding_record import advance, load, open_session_ids, start
     from agent.onboarding_text import CHAT_TITLE, opening_prompt
     from ocade_cli.auth_constants import AuthError
-    from ocade_cli import setup_record
     from persistence.conversation.sessions import NewSession
     # The app's once-per-launch start: closing the app mid-run does not count, so that run's chat goes
     # and the run starts over. A second window or a reconnect sends no flag and gets the run back.
@@ -226,7 +225,7 @@ def _(rid, params: dict) -> dict:
                     scope = {"profile_home": str(home) if home else None}
                     with _session_profile_runtime_scope(scope, hydrate_secrets=False):
                         facts = read_facts(facts_source=params.get("facts_source") or "local", locale=params.get("locale"))
-                    if not params.get("rerun"):  # a rerun never claims: it runs on the configured model
+                    if not params.get("rerun"):
                         _require_first_run(scope)
                     stored = persistence.sessions.create(NewSession(session_id=new_session_id(), source="desktop"))
                     # The record exists before the agent is built, so the build folds the onboarding toolset in.
@@ -248,9 +247,8 @@ def _(rid, params: dict) -> dict:
                 # A chat with no messages never got its opening (a restart between start and the first turn).
                 opening = None if getattr(persistence.sessions.get(stored), "message_count", None) else opening_prompt(facts)
         except AuthError as e:
-            # The trial claim failed (portal down, rate limited): no guest and no chat, so the next
-            # launch is still a first install and tries again.
-            logger.info("onboarding.start: welcome trial not claimed: %s", e)
+            # No chat, so the next launch is still a first install and tries again.
+            logger.info("onboarding.start: provider sign-in failed: %s", e)
             return _err(rid, 5079, str(e))
         except _NoModelForTheRun as e:
             logger.info("onboarding.start: no chat opened: %s", e)

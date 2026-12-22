@@ -14,8 +14,7 @@ const sources = [
   { label: 'legacy remote', connectionId: null, mode: 'remote' },
   { label: 'legacy SSH', connectionId: null, mode: 'ssh' },
   { label: 'registry remote', connectionId: 'remote-work', mode: 'remote' },
-  { label: 'registry SSH', connectionId: 'ssh-work', mode: 'ssh' },
-  { label: 'registry cloud', connectionId: 'cloud-work', mode: 'cloud' }
+  { label: 'registry SSH', connectionId: 'ssh-work', mode: 'ssh' }
 ]
 
 for (const method of ['PATCH', 'DELETE']) {

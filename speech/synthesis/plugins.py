@@ -37,7 +37,7 @@ def _plugin_route_key(provider: str, tts_config: dict[str, Any]) -> Optional[str
     """Normalized *provider* when a plugin may service it, else None: built-in names never reach the
     registry and a same-named ``type: command`` provider wins (config is more local than a plugin)."""
     key = (provider or "").lower().strip()
-    if not key or key in BUILTIN_TTS_PROVIDERS or key == MANAGED_PROVIDER:  # nous = the openai path
+    if not key or key in BUILTIN_TTS_PROVIDERS or key == MANAGED_PROVIDER:  # serviced by the openai path
         return None
     if _is_command_provider_config(_get_named_provider_config(tts_config, key)):
         return None

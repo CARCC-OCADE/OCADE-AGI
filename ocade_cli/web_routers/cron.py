@@ -5,7 +5,6 @@ The ``*_sync`` workers, profile resolution and the threadpool wrapper
 late-binding seam so ``monkeypatch.setattr(web_server_cron, ...)`` keeps working.
 """
 
-import asyncio
 import functools
 import math
 import re
@@ -15,8 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, HTTPException
 
 from ocade_cli.web_deps import late
 from ocade_cli.isolated_scope import scope_to_launch_profile
@@ -38,8 +36,6 @@ router = APIRouter()
 
 _find_cron_job_profile = late("_find_cron_job_profile", "ocade_cli.web_server_cron")
 _fire_cron_job_for_profile = late("_fire_cron_job_for_profile", "ocade_cli.web_server_cron")
-_forward_cron_fire_to_gateway = late("_forward_cron_fire_to_gateway", "ocade_cli.web_server_cron")
-_gateway_intentionally_stopped = late("_gateway_intentionally_stopped", "ocade_cli.web_server_cron")
 _notify_cron_provider_for_profile = late("_notify_cron_provider_for_profile", "ocade_cli.web_server_cron")
 _call_cron_for_profile = late("_call_cron_for_profile", "ocade_cli.web_server_cron")
 _cron_profile_dicts = late("_cron_profile_dicts", "ocade_cli.web_server_cron")
@@ -771,12 +767,6 @@ def _delete_cron_job_sync(job_id: str, profile: Optional[str] = None):
     return {"ok": True}
 
 
-# Retry-After (seconds) on retryable cron-fire 503s: sized to clear a
-# scale-to-zero wake or gateway restart so a scheduler that honors it spaces its
-# next attempt past the outage instead of burning its retry budget in it.
-_CRON_FIRE_RETRY_AFTER_SECONDS = 60
-
-
 @router.get("/api/cron/jobs")
 async def list_cron_jobs(profile: str = "all"):
     return await _run_cron_dashboard_io(_list_cron_jobs_sync, profile)
@@ -924,7 +914,7 @@ async def instantiate_blueprint(body: AutomationBlueprintInstantiate, profile: s
         # with the wrapper's own parameters.
         _create = functools.partial(_call_cron_for_profile, profile, "create_job", **spec)
         created = await _run_cron_dashboard_io(_create)
-        # Reconcile the profile-scoped provider (file I/O + NAS calls) off-loop.
+        # Reconcile the profile-scoped provider (file and network I/O) off-loop.
         await _run_cron_dashboard_io(_notify_cron_provider_for_profile, profile)
         return created
     except HTTPException:

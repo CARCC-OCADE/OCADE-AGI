@@ -1,5 +1,4 @@
 import { useStore } from '@nanostores/react'
-import { gaugeTitle } from '@ocade/shared'
 import { useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -17,7 +16,6 @@ import { useFocusedSessionRow } from '@/app/shell/hooks/use-focused-session-row'
 import { usePromptCacheStatusbarItem } from '@/app/shell/prompt-cache-statusbar'
 import { useSystemResourcesStatusbarItem } from '@/app/shell/system-resources-statusbar'
 import { $paneVisible } from '@/components/pane-shell/tree/store'
-import { Badge } from '@/components/ui/badge'
 import { Codicon } from '@/components/ui/codicon'
 import { GlyphSpinner } from '@/components/ui/glyph-spinner'
 import { useI18n } from '@/i18n'
@@ -40,17 +38,13 @@ import { type RuntimeReadinessResult } from '@/lib/runtime-readiness'
 import { resolveSessionTimerSince } from '@/lib/session-timer-since'
 import { cacheHitLabel, contextBarLabel, LiveDuration, tokensPerSecondLabel, usageContextLabel } from '@/lib/statusbar'
 import { rollbackSentence } from '@/lib/update-copy'
-import { formatPercentUsed, formatResetsIn } from '@/lib/usage-percent'
 import { useStoreSelector } from '@/lib/use-session-slice'
 import { cn } from '@/lib/utils'
 import { resolveVersionStatus } from '@/lib/version-status'
 import { requestGatewayForActiveRoute } from '@/store/active-route-request'
 import type { ApprovalModeRequester } from '@/store/approval-mode'
 import { $backendTransitions, backendTransitionLabel, transitionProfileKey } from '@/store/backend-transition'
-import { $cloudOwnsUpdates } from '@/store/cloud-updates'
 import { copyFilePath, revealFile, shouldOfferLocalReveal } from '@/store/file-actions'
-import { $freeTierSignInOpen, $freeTierStatus, FREE_TIER_MODEL } from '@/store/free-tier'
-import { openFreeTierSignIn } from '@/store/free-tier-sign-in'
 import { $gateway } from '@/store/gateway'
 import { revealFileInTree } from '@/store/layout'
 import { $activeGatewayProfile } from '@/store/profile'
@@ -83,7 +77,7 @@ import {
   $updateStatus,
   openUpdateOverlayFor
 } from '@/store/updates'
-import type { FreeTierStatus, StatusResponse, UsageStats } from '@/types/ocade'
+import type { StatusResponse, UsageStats } from '@/types/ocade'
 
 import { CRON_ROUTE, SETTINGS_ROUTE, WEBHOOKS_ROUTE } from '../../routes'
 import { STATUSBAR_WAITING, type StatusbarItem } from '../statusbar-controls'
@@ -131,11 +125,6 @@ function versionItem(
   }
 }
 
-/** The free model a trial runs on, named on the Sign in chip; null for a guest without the trial. */
-function freeTierTrialModel(status: FreeTierStatus | null): string | null {
-  return status?.available ? status.model || FREE_TIER_MODEL : null
-}
-
 /** Items the redesign retires: Cron, whose Routines live on the rail (its dot is the alert). */
 const RETIRED_IN_REDESIGN = new Set(['cron'])
 
@@ -143,7 +132,6 @@ function withoutRetiredItems(items: readonly StatusbarItem[], redesign: boolean)
   return redesign ? items.filter(item => !RETIRED_IN_REDESIGN.has(item.id)) : items
 }
 
-// health: allow CC FUNC_LINES -- usage-window plans: one status-bar gauge item, hidden for every other account; this hook was over both targets on main
 export function useStatusbarItems({
   agentsOpen,
   changeSessionCwd,
@@ -161,7 +149,6 @@ export function useStatusbarItems({
 }: StatusbarItemsOptions) {
   const { t } = useI18n()
   const copy = t.shell.statusbar
-  const freeTierCopy = t.freeTier
   const fileMenu = t.fileMenu
   const primaryActiveSessionId = useStore($activeSessionId)
   const activeGatewayProfile = useStore($activeGatewayProfile)
@@ -210,21 +197,12 @@ export function useStatusbarItems({
       .reduce((sum, [, items]) => sum + failedSubagentCount(items), 0)
   )
 
-  // Backend truth for the free-tier chip. Refreshed on the ambient status
-  // cadence (use-status-snapshot), never polled from here.
-  const freeTier = useStore($freeTierStatus)
-  // The chip is the standing invitation to sign in. It rests while a guided
-  // setup is running, so the chat the user is in has no second call to action,
-  // and comes back when the setup ends.
-  const freeTierSignInOpen = useStore($freeTierSignInOpen)
-  const trialModel = freeTierTrialModel(freeTier)
   const updateStatus = useStore($updateStatus)
   const updateApply = useStore($updateApply)
   const backendUpdateStatus = useStore($backendUpdateStatus)
   const backendUpdateApply = useStore($backendUpdateApply)
   const desktopVersion = useStore($desktopVersion)
   const connection = useStore($connection)
-  const cloudOwnsUpdates = useStore($cloudOwnsUpdates)
 
   // The FOCUSED session (interacted tile, else the primary — the same
   // derivation the titlebar title follows): every session-scoped readout
@@ -381,8 +359,6 @@ export function useStatusbarItems({
   // Both ride the same usage payload the context meter does (session.usage
   // ticks mid-turn, message.complete after) — no extra RPC, no polling.
   const cacheHit = cacheHitLabel(currentUsage)
-  const planGauge = currentUsage.plan_gauge
-  const planUsed = planGauge ? Math.min(1, Math.max(0, planGauge.used_bp / 10_000)) : 0
   const tokensPerSecond = tokensPerSecondLabel(currentUsage)
 
   // Dial the viewed route directly: the ambient `requestGateway` is the
@@ -476,10 +452,8 @@ export function useStatusbarItems({
       version: desktopVersion?.appVersion
     })
 
-    // A Webapp served by Ocade Cloud: Cloud updates it, so there is no version/update pill to open.
-    return versionItem('client', status, applying, copy.toggleVersion, cloudOwnsUpdates.client)
+    return versionItem('client', status, applying, copy.toggleVersion)
   }, [
-    cloudOwnsUpdates.client,
     desktopVersion?.appVersion,
     connection?.mode,
     copy,
@@ -491,8 +465,7 @@ export function useStatusbarItems({
   ])
 
   const backendVersionItem = useMemo<StatusbarItem | null>(() => {
-    // Ocade Cloud updates its agents itself: no backend pill, as outside remote mode.
-    if (connection?.mode !== 'remote' || cloudOwnsUpdates.backend) {
+    if (connection?.mode !== 'remote') {
       return null
     }
 
@@ -513,7 +486,6 @@ export function useStatusbarItems({
 
     return versionItem('backend', status, applying, copy.toggleBackendVersion)
   }, [
-    cloudOwnsUpdates.backend,
     connection?.mode,
     statusSnapshot?.version,
     backendUpdateStatus,
@@ -573,31 +545,6 @@ export function useStatusbarItems({
         title: gatewayHealth.title || inferenceStatus?.reason || undefined,
         toggleLabel: copy.backend,
         variant: 'menu'
-      },
-      {
-        // The model id is the quiet part; the sign-in is the action, so it is
-        // solid and set off by a gap instead of touching the label.
-        detail: (
-          <span className="inline-flex items-center gap-2">
-            {trialModel && <span className="font-mono text-[0.625rem] text-muted-foreground/70">{trialModel}</span>}
-            {/* The class merger drops Badge's own leading-none behind the size's
-                font-size class, so the badge grows to the inherited 1.5 leading and
-                overhangs an 11px label. Restating it here keeps it 11.6px tall. */}
-            <Badge className="leading-none" size="xs" variant="solid">
-              {freeTierCopy.signIn}
-            </Badge>
-          </span>
-        ),
-        // Shown while a guest identity exists (the trial, or apps without it): the
-        // identity carrying the connectors, and the persistent way in to the sign-in.
-        hidden: !freeTierSignInOpen,
-        icon: <Codicon name="account" size="0.75rem" />,
-        id: 'free-tier',
-        label: freeTierCopy.providerName,
-        onSelect: () => openFreeTierSignIn(),
-        title: trialModel ? freeTierCopy.statusLabel(trialModel) : freeTierCopy.providerName,
-        toggleLabel: copy.toggleFreeTier,
-        variant: 'action'
       },
       {
         hidden: !currentCwd,
@@ -693,13 +640,10 @@ export function useStatusbarItems({
       copy,
       currentCwd,
       focusedWorkspaceRemote,
-      freeTierCopy,
       fileMenu.copyPath,
       fileMenu.revealFileManager,
       fileMenu.revealInSidebar,
       offerLocalReveal,
-      trialModel,
-      freeTierSignInOpen,
       gatewayMenuContent,
       gatewayClassName,
       gatewayHealth,
@@ -779,28 +723,6 @@ export function useStatusbarItems({
         toggleLabel: copy.toggleSessionTimer,
         variant: 'text'
       },
-      {
-        // Window plans only: today's allowance (else the one that binds) at a glance; opens Billing.
-        className:
-          planUsed >= 0.8
-            ? 'text-red-600 dark:text-red-400'
-            : planUsed >= 0.5
-              ? 'text-amber-600 dark:text-amber-400'
-              : undefined,
-        hidden: !planGauge,
-        icon: <Activity className="size-3" />,
-        id: 'plan-usage',
-        label: planGauge
-          ? `${gaugeTitle({ label: planGauge.id, title: planGauge.label }, { day: t.modelPicker.today, month: t.modelPicker.month, top_tier: t.modelPicker.topTier, week: t.modelPicker.week })} ${formatPercentUsed(planUsed)}`
-          : undefined,
-        title: planGauge
-          ? copy.planUsageTitle(formatPercentUsed(planUsed), formatResetsIn(planGauge.resets_at_ms) ?? '')
-          : undefined,
-        to: `${SETTINGS_ROUTE}?tab=billing`,
-        // Listed in the bar's show/hide menu only for window plans; everyone else never sees the entry.
-        toggleLabel: planGauge ? copy.togglePlanUsage : undefined,
-        variant: 'link'
-      },
       systemResourcesItem,
       {
         ...approvalModeItem,
@@ -838,11 +760,8 @@ export function useStatusbarItems({
       gaugeUsage,
       sessionStartedAt,
       gatewayState,
-      planGauge,
-      planUsed,
       promptCacheItem,
       systemResourcesItem,
-      t.modelPicker,
       terminalShowing,
       tokensPerSecond,
       turnStartedAt
