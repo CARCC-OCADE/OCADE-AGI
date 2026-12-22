@@ -53,10 +53,3 @@ def put_bundle(upload_url: str, data: bytes, content_type: str = "application/gz
     ``Content-Type`` must match what NAS pinned when signing the URL, otherwise S3 rejects the signature."""
     _urlopen_checked(upload_url, data, "PUT", {"Content-Type": content_type}, timeout=_UPLOAD_TIMEOUT,
                      what="diagnostics bundle PUT")
-
-
-def share_to_nous(report_bundle: bytes) -> dict:
-    """Mint a presigned PUT URL (with the exact ``sizeBytes`` NAS signs), then PUT *report_bundle*."""
-    info = request_upload_url(content_type="application/gzip", size_bytes=len(report_bundle))
-    put_bundle(info["uploadUrl"], report_bundle, content_type="application/gzip")
-    return info

@@ -614,7 +614,6 @@ from datetime import datetime
 
 from ocade_cli.model_setup_flows import (
     _model_flow_openrouter,
-    _model_flow_nous,
     _model_flow_openai_codex,
     _model_flow_xai_oauth,
     _model_flow_qwen_oauth,
@@ -980,12 +979,7 @@ def _has_any_provider_configured(*, strict_profile_scope: bool = False) -> bool:
         return True
     if _dotenv_has_provider_key(get_env_path(), provider_env_vars):
         return True
-
-    # Cheap on-disk checks (auth.json, config.yaml) first: the PROVIDER_REGISTRY
-    # sweep below spawns subprocesses (gh) and can take 15-20s — long enough
-    # that desktop setup.status calls time out.
-    from ocade_cli.anon_auth import own_trial_active
-    if own_trial_active(strict_profile_scope) or _auth_store_logged_in(
+    if _auth_store_logged_in(
             get_ocade_home() / "auth.json", PROVIDER_REGISTRY, strict_profile_scope):
         return True
 
@@ -1661,7 +1655,6 @@ _PROVIDER_MODEL_FLOWS = {
     "openrouter": lambda c, m, a: _model_flow_openrouter(c, m),
     "moa": lambda c, m, a: _model_flow_moa(c, m),
     "ai-gateway": lambda c, m, a: _model_flow_ai_gateway(c, m),
-    "nous": lambda c, m, a: _model_flow_nous(c, m, args=a),
     "openai-codex": lambda c, m, a: _model_flow_openai_codex(c, m),
     "xai-oauth": lambda c, m, a: _model_flow_xai_oauth(c, m, args=a),
     "qwen-oauth": lambda c, m, a: _model_flow_qwen_oauth(c, m),
@@ -3091,9 +3084,6 @@ def _build_cli_parser():
     from ocade_cli.subcommands.peer import build_peer_parser
     build_peer_parser(subparsers)
 
-    from ocade_cli.portal_cli import add_parser as _add_portal_parser
-    _add_portal_parser(subparsers)
-
     from ocade_cli.kanban import build_parser as _build_kanban_parser
     _build_kanban_parser(subparsers).set_defaults(func=cmd_kanban)
 
@@ -3140,7 +3130,7 @@ def _build_cli_parser():
     build_profile_parser(subparsers, cmd_profile=cmd_profile)
     build_completion_parser(subparsers, cmd_completion=cmd_completion, parser=parser)
     build_dashboard_parser(
-        subparsers, cmd_dashboard=cmd_dashboard, cmd_dashboard_register=cmd_dashboard_register)
+        subparsers, cmd_dashboard=cmd_dashboard, cmd_dashboard_register=__DEAD__)
     build_webapp_parser(subparsers, cmd_webapp=cmd_webapp)
     # "desktop" is canonical (Ocade-Setup.exe tells users to run it, so it
     # must be the name --help shows); "gui" is a deprecated alias.

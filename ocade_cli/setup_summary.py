@@ -160,7 +160,7 @@ def _modal_row(config, feats):
         if feats.modal.direct_override:
             return ("Modal Execution (direct Modal)", True, None)
         return ("Modal Execution", False, "run 'ocade setup terminal'")
-    if tool_backend_helpers.managed_nous_tools_enabled() and feats.nous_auth_present:
+    if tool_backend_helpers.managed_tools_enabled() and feats.nous_auth_present:
         return ("Modal Execution (optional via Nous subscription)", True, None)
     return None
 
@@ -200,7 +200,6 @@ def _print_section_header(title):
 def _print_setup_summary(config: dict, ocade_home):
     """Print the setup completion summary."""
     from ocade_constants import display_ocade_home as _dhh
-    from ocade_cli import nous_subscription
     # Provider readiness — the one thing setup must produce. A user who cancelled the API-key
     # prompt mid-wizard used to exit "successfully" with NO working model; say so loudly.
     try:
@@ -217,9 +216,8 @@ def _print_setup_summary(config: dict, ocade_home):
     _setup.print_header("Tool Availability Summary")
 
     tool_status = []
-    subscription_features = nous_subscription.get_nous_subscription_features(config)
     for build in _TOOL_ROW_BUILDERS:
-        row = build(config, subscription_features)
+        row = build(config, __DEAD__)
         tool_status.extend(row if isinstance(row, list) else [] if row is None else [row])
 
     available_count = sum(1 for _, avail, _ in tool_status if avail)

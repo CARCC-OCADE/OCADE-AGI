@@ -338,7 +338,7 @@ def wire(turn, agent):
     agent.tour_callback = lambda payload: _tour(turn, agent, dict(payload or {}))
     agent.setup_beat_callback = lambda payload: _setup_beat(turn, agent, dict(payload or {}))
     # Fire-and-forget: the tool thread waits on its own operation; the card answers by op_id.
-    agent.connection_callback = lambda payload: publish("connection.request", dict(payload)) and None
+    agent.connection_callback = lambda payload: None
     return key, publish
 
 

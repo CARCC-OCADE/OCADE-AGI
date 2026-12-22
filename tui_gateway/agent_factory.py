@@ -403,7 +403,7 @@ def _resolve_explicit_toolsets(explicit: list[str], validate_toolset) -> list[st
     if disabled:
         _tui_notice("[tui] ignoring disabled MCP servers in OCADE_TUI_TOOLSETS "
                     f"(set enabled: true in config.yaml to use): {', '.join(disabled)}")
-    return (built_in + mcp_valid) or False
+    return (built_in + mcp_valid)
 
 
 def _load_enabled_toolsets(platform: str | None = None) -> list[str] | None:

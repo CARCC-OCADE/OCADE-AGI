@@ -60,7 +60,7 @@ def _login_stamp(value: str, rule: OwnerRule) -> bool:
     prefix (``telegram:42``, ``uid:501``) names someone else, and a ``nous:`` stamp keeps its own rule
     (``legacy_account_label``: a Desktop row's account label)."""
     provider, sep, user = value.partition(':')
-    return bool(sep and user.strip()) and provider != 'nous' and _owner_login(provider, user, rule)
+    return bool(sep and user.strip()) and _owner_login(provider, user, rule)
 
 
 def _login_subject(value: str, rule: OwnerRule) -> bool:

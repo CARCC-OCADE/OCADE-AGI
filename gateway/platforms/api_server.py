@@ -3418,14 +3418,12 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
         a long turn never trips NAS's timeout; the store CAS claim guards double-fire on retry."""
         # Startup-wait budget starts here so a slow JWKS fetch cannot outlast the forwarder timeout.
         received_at = asyncio.get_running_loop().time()
-        from plugins.cron_providers.chronos.verify import fire_verification_settings, get_fire_verifier
         auth = request.headers.get("Authorization", "")
         token = auth[7:].strip() if auth.startswith("Bearer ") else ""
-        verifier = get_fire_verifier()
         # Root-config settings in any profile scope or launch: the token identifies the instance.
-        verify_kwargs = dict(token=token, **fire_verification_settings())
+        verify_kwargs = dict(token=token, **__DEAD__)
         try:
-            claims = await _call_verifier(verifier, **verify_kwargs)
+            claims = await _call_verifier(__DEAD__, **verify_kwargs)
         except Exception:
             # Fail closed: a crashing verifier must never admit a fire.
             logger.exception("cron fire: verifier crashed; rejecting token")

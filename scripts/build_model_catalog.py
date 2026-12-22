@@ -51,13 +51,6 @@ def _openrouter_entry(mid: str, desc: str) -> dict:
     return entry
 
 
-def _nous_entry(mid: str) -> dict:
-    entry: dict = {"id": mid}
-    if mid == PREFERRED_SILENT_DEFAULT_MODEL:
-        entry["default"] = True
-    return entry
-
-
 def build_catalog() -> dict:
     return {
         "version": CATALOG_VERSION,
@@ -80,19 +73,6 @@ def build_catalog() -> dict:
                 "models": [
                     _openrouter_entry(mid, desc)
                     for mid, desc in OPENROUTER_MODELS
-                ],
-            },
-            "nous": {
-                "metadata": {
-                    "display_name": "Nous Portal",
-                    "note": (
-                        'The entry labeled "default": true is the model Ocade '
-                        "silently lands on when the user never picked one."
-                    ),
-                },
-                "models": [
-                    _nous_entry(mid)
-                    for mid in _PROVIDER_MODELS.get("nous", [])
                 ],
             },
         },

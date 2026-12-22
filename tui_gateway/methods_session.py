@@ -205,11 +205,8 @@ def _active_pet():
 
 def _billing_call(rid, fn, extra: dict | None = None) -> dict:
     """Portal call → ok; BillingError → serialized envelope, else generic; ``extra`` rides both ERROR envelopes."""
-    from ocade_cli.nous_billing import BillingError
     try:
         return _ok(rid, fn())
-    except BillingError as exc:
-        return _ok(rid, {**_serialize_billing_error(exc), **(extra or {})})
     except Exception as exc:
         return _ok(rid, {"ok": False, "error": "error", "message": str(exc), **(extra or {})})
 
@@ -1353,7 +1350,7 @@ def _(rid, params: dict, session: dict) -> dict:
     usage: dict = _session_usage_snapshot(session)
     if session.get("agent") is None and not usage:
         usage = {"calls": 0, "input": 0, "output": 0, "total": 0}
-    usage.update(_usage_nous_fields(session))
+    usage.update(__DEAD__)
     return _ok(rid, usage)
 
 
@@ -1735,11 +1732,7 @@ def _(rid, params: dict) -> dict:
     bill, so its state is answered locally (``free_tier_account`` set, ``logged_in`` false) without a portal
     round-trip that could only fail."""
     try:
-        from agent.billing_view import BillingState, build_billing_state
-        from ocade_cli.anon_auth import has_free_tier_account
-        if has_free_tier_account():
-            return _ok(rid, _serialize_billing_state(BillingState(logged_in=False), free_tier_account=True))
-        return _ok(rid, _serialize_billing_state(build_billing_state()))
+        return _ok(rid, _serialize_billing_state(__DEAD__))
     except Exception:
         return _ok(rid, {"ok": True, "logged_in": False, "free_tier_account": False, "error": "could not load billing state"})
 
@@ -1755,12 +1748,10 @@ _billing_view("subscription.state", "agent.subscription_view", "build_subscripti
 @_profile_scoped
 def _(rid, params: dict) -> dict:
     """POST /api/billing/subscription/preview → chargeless effect quote. billing:manage."""
-    from agent.subscription_view import subscription_change_preview_from_payload
-    from ocade_cli.nous_billing import post_subscription_preview
     if not (tier_id := params.get("subscription_type_id")):
         return _billing_invalid(rid, "subscription_type_id is required")
     return _billing_call(rid, lambda: _serialize_subscription_preview(
-        subscription_change_preview_from_payload(post_subscription_preview(subscription_type_id=tier_id))))
+        __DEAD__))
 
 
 def _billing_route(name: str, call, *, invalid=None, message: str = "", error: str = "invalid_request",
@@ -1776,8 +1767,7 @@ def _billing_route(name: str, call, *, invalid=None, message: str = "", error: s
             return _billing_invalid(rid, message, error=error)
         key = extra = None
         if idempotent:
-            from agent.billing_view import new_idempotency_key
-            key = params.get("idempotency_key") or new_idempotency_key()
+            key = params.get("idempotency_key")
             extra = {"idempotency_key": key}
         return _billing_call(rid, lambda: call(nb, params, key) | (extra or {}), extra=extra)
 

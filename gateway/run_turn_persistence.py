@@ -710,16 +710,6 @@ class GatewayTurnPersistenceMixin:
             with suppress(Exception):
                 self._evict_cached_agent(session_key)
 
-    @staticmethod
-    def _usage_window_chat_wording(agent_result: dict, response: str) -> str:
-        """A usage-window refusal sent to a chat: credits steps point at the Portal (a chat's /topup has no
-        Keep going control) and the reset reads as a duration (the gateway's clock is not the reader's).
-        Every other reply is returned unchanged."""
-        if not (agent_result.get("usage_window_message") and response):
-            return response
-        from agent.plan_limits import chat_refusal_wording
-        return chat_refusal_wording(response, agent_result.get("failure_resets_at"))
-
     async def _deliver_turn_response_then_limit_offer(
         self, event, source, session_entry, session_key, run_generation,
         agent_result, agent_messages, response, footer_line, intentional_silence,

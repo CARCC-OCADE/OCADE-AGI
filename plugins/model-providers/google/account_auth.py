@@ -24,22 +24,16 @@ def _err(message: str, code: str, *, relogin: bool = False):
 
 def _nas_base_url() -> str:
     """The Nous portal the user is signed into (``OCADE_PORTAL_BASE_URL`` override first)."""
-    from ocade_cli.auth import get_provider_auth_state, nous_portal_base_url
-    return nous_portal_base_url(get_provider_auth_state("nous") or {})
+    from ocade_cli.auth import get_provider_auth_state
+    return __DEAD__
 
 
 def _nas_request(method: str, path: str, *, json: Mapping[str, Any] | None = None) -> dict[str, Any]:
     import httpx
-    from ocade_cli.auth import default_httpx_verify, resolve_nous_access_token
-
-    try:
-        token = resolve_nous_access_token()
-    except Exception as exc:
-        raise _err("sign in to Nous Portal first (`ocade auth add nous`).", "solstice_nous_login_required",
-                   relogin=True) from exc
+    from ocade_cli.auth import default_httpx_verify
     try:
         response = httpx.request(method, _nas_base_url() + path, json=json, timeout=_TIMEOUT_SECONDS,
-                                 headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
+                                 headers={"Accept": "application/json", "Authorization": f"Bearer {__DEAD__}"},
                                  verify=default_httpx_verify())
     except Exception as exc:
         raise _err(f"Nous portal request failed: {type(exc).__name__}", "solstice_broker_unreachable") from exc

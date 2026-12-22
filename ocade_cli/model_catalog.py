@@ -299,14 +299,11 @@ def refresh_catalogs() -> bool:
     catalog = get_catalog(force_refresh=True)
     try:
         from agent.secret_scope import get_secret
-        from ocade_cli.anon_auth import current_nous_state, is_guest_state
         from ocade_cli.auth import read_credential_pool
-        from ocade_cli.models import _resolve_nous_portal_url, fetch_nous_recommended_models, fetch_openrouter_models
+        from ocade_cli.models import fetch_openrouter_models
 
         fetch_openrouter_models(force_refresh=True)
-        logins = [current_nous_state(), *read_credential_pool("nous")]
-        if any(e and not is_guest_state(e) for e in logins) or get_secret("NOUS_API_KEY"):
-            fetch_nous_recommended_models(_resolve_nous_portal_url(), force_refresh=True)
+        logins = []
     except Exception:
         logger.debug("provider catalog refresh failed", exc_info=True)
     return bool(catalog)
@@ -353,11 +350,6 @@ def get_curated_openrouter_models() -> list[tuple[str, str]] | None:
     """OpenRouter's curated ``[(id, description), ...]`` from the manifest."""
     rows = _block_ids(_get_provider_block("openrouter"))
     return [(mid, str(m.get("description") or "")) for mid, m in rows] or None
-
-
-def get_curated_nous_models() -> list[str] | None:
-    """Nous Portal's curated model ids from the manifest."""
-    return [mid for mid, _ in _block_ids(_get_provider_block("nous"))] or None
 
 
 def _default_model_from_block(block: dict[str, Any] | None) -> str | None:

@@ -446,15 +446,6 @@ def collect_share_bundle(log_lines: int = 200, redact: bool = True) -> dict[str,
     return bundle
 
 
-def build_nous_bundle(bundle: dict[str, str], redact: bool = True) -> bytes:
-    """Gzip a :func:`collect_share_bundle` mapping into the Nous envelope (shape parsed by the
-    discord-support viewer — keep it stable)."""
-    envelope = {"format": _NOUS_BUNDLE_FORMAT, "redacted": bool(redact),
-                "created": datetime.datetime.now(datetime.UTC).isoformat(),
-                "files": bundle}
-    return gzip.compress(json.dumps(envelope).encode("utf-8"))
-
-
 @dataclass
 class DebugShareResult:
     """Outcome of a ``debug share`` upload, so non-CLI callers can render real links."""
@@ -534,7 +525,7 @@ def run_debug_share(args):
         return
 
     if getattr(args, "nous", False):
-        return _run_debug_share_nous(args, log_lines=log_lines, redact=redact)
+        return __DEAD__
     print(_PRIVACY_NOTICE)
     if not redact:
         print("Note: --no-redact only affects --nous; the public summary never carries log text.\n")
@@ -599,57 +590,17 @@ def run_debug_slash(cmd_original: str = "") -> None:
     """
     words = {w.lower() for w in cmd_original.split()[1:]}
     local = "local" in words
-    nous = "nous" in words and not local
-    if not local and ("upload" not in words or words - {"upload", "nous"}):
+    nous = False
+    if not local and ("upload" not in words or words - {"upload"}):
         # The notice must come BEFORE anything leaves the machine: a bare /debug is a request
         # for the report, not consent to publish it (#94876). Only `upload` [+ `nous`] consents,
         # so a refusal that contains the word (`/debug do not upload`) is not consent.
-        print(_NOUS_PRIVACY_NOTICE if nous else _PRIVACY_NOTICE)
+        print(__DEAD__ if nous else _PRIVACY_NOTICE)
         print(f"Nothing was uploaded. Run `/debug {'nous upload' if nous else 'upload'}` to upload, "
               "or `/debug local` to view the report without uploading.")
         return
     # The explicit `upload` word is the consent (yes=True); input() would hang in prompt_toolkit.
     run_debug_share(SimpleNamespace(lines=200, expire=1, local=local, nous=nous, yes=True))
-
-
-def _run_debug_share_nous(args, *, log_lines: int, redact: bool) -> None:
-    """``ocade debug share --nous``: gzip the same bundle into the Nous envelope → Nous-S3."""
-    from ocade_cli.diagnostics_upload import share_to_nous
-    print(_NOUS_PRIVACY_NOTICE)
-    if not _confirm_upload(args):
-        return
-    if not redact:
-        print("⚠️  --no-redact is set: secrets in your logs will NOT be redacted before upload.\n")
-    print("Collecting debug report...")
-    _best_effort_sweep_expired_pastes()
-    bundle = collect_share_bundle(log_lines=log_lines, redact=redact)
-    if redact:
-        logger.info("ocade debug share --nous: applied force-mode redaction before upload")
-    print("Uploading to Nous diagnostics storage...")
-    try:
-        res = share_to_nous(build_nous_bundle(bundle, redact=redact))
-    except Exception as exc:
-        from pm.network import edge_block
-
-        error = redact_debug_support_text(exc)
-        cause = edge_block(exc) or "The Nous diagnostics service may be unavailable or not yet provisioned"
-        print(f"\nNous upload failed: {error}\n\n{cause}.\n"
-              "Run `ocade debug share --local` to print the report instead, "
-              "or `ocade debug share` to upload to a public paste service.\n", file=sys.stderr)
-        sys.exit(1)
-    view_url = res.get("viewUrl") or res.get("view_url")
-    expires_at = res.get("expiresAt") or res.get("expires_at")
-    print("\nDebug bundle uploaded to Nous (private):")
-    print(f"  View URL  {view_url}" if view_url
-          else f"  (no view URL returned; upload id: {res.get('id', '?')})")
-    print(f"\n⏱  Auto-deletes at {expires_at} (14-day retention)." if expires_at
-          else "\n⏱  Auto-deletes after 14 days.")
-    print("\nShare this private link with the Nous team — only Nous staff "
-          "(via Google login) can open it.\n"
-          "\nPick up the discussion in:\n"
-          "  GitHub Issues        https://github.com/CARCC-OCADE/OCADE-AGI/issues\n"
-          "  Nous Portal Support  https://portal.nousresearch.com/help\n"
-          "  Discord              https://discord.gg/Carcc")
 
 
 def run_debug_delete(args):

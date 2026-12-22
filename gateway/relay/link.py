@@ -150,14 +150,6 @@ def _get(path: str) -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
-def portal_agents_url() -> str:
-    """The Portal this instance signs in to (operator override, stored login, then default)."""
-    from ocade_cli.auth import get_provider_auth_state
-    from ocade_cli.auth_nous import _nous_portal_base_url
-
-    return f"{_nous_portal_base_url(get_provider_auth_state('nous') or {})}/agents"
-
-
 def managed_by() -> str:
     """``portal`` when the Portal access setting governs this agent, else ``connector``.
 
@@ -212,7 +204,7 @@ def link_status() -> dict[str, Any]:
     payload = _post("/manage/link-status", {"platforms": platforms}) if platforms else {}
     accounts = {row.get("platform"): row.get("accounts") or []
                 for row in payload.get("statuses") or [] if isinstance(row, dict)}
-    return {"managed_by": _managed_by_for_listing() if platforms else "connector", "portal_url": portal_agents_url(),
+    return {"managed_by": _managed_by_for_listing() if platforms else "connector", "portal_url": __DEAD__,
             "platforms": [{"platform": p, "bot_url": shared_bot_url(p), "accounts": accounts.get(p, [])}
                           for p in platforms]}
 

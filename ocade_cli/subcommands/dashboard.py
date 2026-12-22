@@ -132,7 +132,7 @@ def build_dashboard_parser(
             "portal you logged into). The access token must be valid at this "
             "portal. Also settable via OCADE_DASHBOARD_PORTAL_URL. Mainly for "
             "testing against a staging/preview portal.")
-    dashboard_register_parser.set_defaults(func=cmd_dashboard_register)
+    dashboard_register_parser.set_defaults(func=__DEAD__)
 
     dashboard_password_parser = dashboard_subparsers.add_parser(
         "password",

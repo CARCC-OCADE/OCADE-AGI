@@ -1296,24 +1296,19 @@ class CLICommandsMixin(CLICommandsSessionToolsMixin, CLIHandoffMixin):
 
     def _handle_login_command(self, cmd_original: str) -> None:
         """Start an in-chat sign-in without blocking the input loop while approval is pending."""
-        from ocade_cli import anon_auth
         # Pin the output target now. Under the live TUI ``self.console`` writes straight to
         # patch_stdout's StdoutProxy, which mangles Rich's escapes — there ``None`` keeps the
         # panel on the ``_cprint`` path. Only the slash worker (``_app`` is None) swaps the console.
         console = None if getattr(self, "_app", None) else getattr(self, "console", None)
-        _cp(f"  {anon_auth.LOGIN_STARTING}")
-        gen = anon_auth.run_sign_in(timeout_seconds=8.0)
+        _cp(f"  {__DEAD__}")
         try:
-            first = next(gen, None)
+            first = next(__DEAD__, None)
         except KeyboardInterrupt:
-            with suppress(Exception):
-                gen.close()
-            return _cp(anon_auth.UPGRADE_CANCELLED)
+            return _cp(__DEAD__)
         if first is None:
             return
         if first.terminal:
             return _cp(f"  {first.copy}")
-        anon_auth.render_sign_in_cli_code(first, chat=True, printer=_cp)
 
         def _settle_session_model(state) -> None:
             """A completed sign-in moved this profile onto the account: the welcome host is gone and
@@ -1326,13 +1321,9 @@ class CLICommandsMixin(CLICommandsSessionToolsMixin, CLIHandoffMixin):
             """
             if state.kind != "completed" or not getattr(state, "model_changed", False):
                 return
-            if str(getattr(self, "model", "") or "") == anon_auth.GUEST_MODEL:
-                # "" when the settle cleared the default: _ensure_runtime_credentials then applies
-                # the provider's silent default, which is what settle_after_upgrade documents.
-                self.model = state.model or ""
 
         thread = self._side_worker(
-            lambda: anon_auth.drain_sign_in_copy(gen, chat=True, on_terminal=_settle_session_model),
+            lambda: __DEAD__,
             name="login", fail_label=_t("login.label"), header_lines=[f"  {_t('login.label')}"],
             title_suffix=_t("login.title_suffix"), empty_note=f"  {_t('login.no_result')}", console=console)
         thread.start()

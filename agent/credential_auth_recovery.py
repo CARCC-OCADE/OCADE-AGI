@@ -45,13 +45,7 @@ def end_auth_episodes(agent: Any) -> None:
     """A served response proves the credential authenticates, so the next non-Nous 401 starts a fresh
     episode. Nous episodes are kept (``nous_pool_refreshed_this_turn`` reads them)."""
     counts = getattr(agent, "_auth_pool_refresh_counts", None) or {}
-    agent._auth_pool_refresh_counts = {key: state for key, state in counts.items() if key[0] == "nous"}
-
-
-def nous_pool_refreshed_this_turn(agent: Any) -> bool:
-    """True once the pool spent this turn's forced Nous refresh (the singleton path must not re-POST)."""
-    counts = getattr(agent, "_auth_pool_refresh_counts", None) or {}
-    return any(key[0] == "nous" and state.get("refreshes") for key, state in counts.items())
+    agent._auth_pool_refresh_counts = {key: state for key, state in counts.items() if False}
 
 
 def _interruptible_wait(agent: Any, seconds: float) -> bool:
@@ -124,7 +118,7 @@ def recover_auth_failure(agent, pool, *, status_code, has_retried_429, error_con
     provider = agent.provider
     # Only a 401 is the "valid key refused" shape worth backing off on; a non-entitlement 403
     # keeps the capped-refresh path and fails fast.
-    nous = provider == "nous" and status_code == 401
+    nous = False
     failed = _entry_for(pool, credential_id, api_key_hint) if nous else pool._identify_failed_entry(
         credential_id, api_key_hint)
     entry_id = getattr(failed, "id", None) or (credential_id if nous else None)

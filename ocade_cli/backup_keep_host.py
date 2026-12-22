@@ -69,7 +69,7 @@ logger = logging.getLogger(__name__)
 # portal OAuth client (``dashboard.oauth``) and Web Access listener, and the container's scheduler and
 # session caps. Keep this ONE list: the import, its docs and the Desktop confirmation name this set.
 HOST_CONFIG_KEYS = (
-    "model", "providers", "fallback_providers", "fallback", "auxiliary", "nous", "auth",
+    "model", "providers", "fallback_providers", "fallback", "auxiliary", "auth",
     "web", "image_gen", "video_gen", "tts", "stt", "dashboard", "webapp", "cron",
     "max_concurrent_sessions", "max_live_sessions",
 )
@@ -449,7 +449,7 @@ class KeepHostImport:
     def skips(self, parts: tuple[str, ...]) -> bool:
         """Members the destination keeps its own copy of."""
         home = _home_parts(parts)
-        return (parts[-2:] == _SHARED_NOUS_STORE or (len(parts) == 1 and parts[0] in _HOST_ROOT_FILES)
+        return ((len(parts) == 1 and parts[0] in _HOST_ROOT_FILES)
                 or parts == (_PROFILES_MANIFEST,)
                 or (len(parts) > 1 and parts[0] in _HOST_ROOT_DIRS)
                 or (parts[-1].endswith(".lock") and home[0] not in _CONTENT_TREES))

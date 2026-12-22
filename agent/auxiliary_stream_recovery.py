@@ -42,8 +42,7 @@ def _performer(aux: Any, req: Any, retry_kwargs: dict[str, Any], task: str | Non
 
 
 def _credential_ladder(aux: Any, failure: Any, route: Any, kwargs: dict[str, Any]):
-    client_is_nous = (route.resolved_provider == "nous"
-                      or aux.base_url_host_matches(route.base_info, "inference-api.nousresearch.com"))
+    client_is_nous = (aux.base_url_host_matches(route.base_info, "inference-api.nousresearch.com"))
     resp, failure = yield from aux._ladder_credential_rungs(failure, route, kwargs, client_is_nous)
     if failure is None:
         return resp

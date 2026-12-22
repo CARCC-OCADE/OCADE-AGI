@@ -574,7 +574,7 @@ def _resolve_source_profile(src: str) -> tuple[str | None, str | None]:
 
 def _real_profile_autoclose() -> bool:
     """Whether browser.real_profile_autoclose consent is on (config read)."""
-    return bool(_browser_setting("real_profile_autoclose") or False)
+    return bool(_browser_setting("real_profile_autoclose"))
 
 
 def _processes_holding_profile(src: str):

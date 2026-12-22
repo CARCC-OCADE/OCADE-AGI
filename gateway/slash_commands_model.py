@@ -758,7 +758,6 @@ class GatewayModelCommandsMixin:
 
     async def _offer_usage_limit_switch(self, event: MessageEvent, limit: dict,
                                         generation: Optional[int] = None) -> None:
-        from agent.plan_limits import limit_next_steps_from_payload
         try:
             suggestions = [s for s in (limit.get("suggestions") or []) if isinstance(s, dict) and s.get("model")]
             source = event.source
@@ -783,9 +782,6 @@ class GatewayModelCommandsMixin:
                         event, session_key, title=t("gateway.usage_limit.picker_title"), choices=choices,
                         on_choice_selected=_on_choice):
                     return
-            text = limit_next_steps_from_payload(limit, model_command=f"{prefix}model", topup_command=None, portal=True)
-            if adapter is not None and text:
-                await adapter.send(source.chat_id, text, metadata=self._reply_metadata(event))
         except Exception:
             logger.debug("usage-limit offer failed", exc_info=True)
 
@@ -825,7 +821,7 @@ class GatewayModelCommandsMixin:
             with _profile_runtime_scope(profile_home):
                 reply = await _switch()
         after = self._session_model_overrides.get(session_key)
-        switched = after is not None and after is not before and after.get("provider") == "nous"
+        switched = False
         if switched:
             # Only after the switch landed (an error reply leaves the override unchanged). Exactly a typed /retry from the same sender (rewinds the refused turn, runs the message
             # again, and the adapter delivers the reply). Called directly, the re-run's reply would be

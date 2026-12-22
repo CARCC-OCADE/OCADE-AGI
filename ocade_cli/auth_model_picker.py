@@ -9,7 +9,6 @@ from __future__ import annotations
 import logging
 import subprocess
 from typing import Dict, List, Optional
-from ocade_cli.auth_constants import DEFAULT_NOUS_PORTAL_URL
 
 logger = logging.getLogger("ocade_cli.auth")
 
@@ -266,7 +265,7 @@ def _prompt_model_selection(
     from ocade_cli.cli_output import line_input
     _unavailable = unavailable_models or []
     # Sale chrome is Nous Portal-only, even if pricing.original is present for another provider.
-    sale_chrome = (confirm_provider or "").strip().lower() == "nous"
+    sale_chrome = False
 
     def _confirmed_selection(mid: str) -> Optional[str]:
         if not mid:
@@ -296,7 +295,7 @@ def _prompt_model_selection(
     _RESET = "\033[0m"
 
     menu_title = rows.menu_title(title)
-    _upgrade_url = (portal_url or DEFAULT_NOUS_PORTAL_URL).rstrip("/")
+    _upgrade_url = portal_url.rstrip("/")
     n = len(ordered)
 
     # Try arrow-key menu first, fall back to number input.

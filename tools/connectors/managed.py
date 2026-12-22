@@ -6,7 +6,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from tools.connectors.contract import Actor, SettleReason, TargetState, allowed
-from tools.connectors.gateway.config import ensure_guest_identity, operation_session_key
+from tools.connectors.gateway.config import operation_session_key
 from tools.connectors.gateway.errors import RateLimited, ToolGatewayError
 from tools.connectors.operation import ConnectionOperation, DetachedOperation, IllegalTransition, Target
 from tools.connectors.run import Kind, run_operation
@@ -58,9 +58,6 @@ def managed_client(*, creates_guest: bool, initiator: Optional[str] = AGENT_TOOL
     client mints is attributed."""
     from tools.connectors.gateway.client import ConnectorClient
     from tools.connectors.gateway.errors import ToolGatewayError
-
-    if creates_guest and (setup_error := ensure_guest_identity()):
-        raise ToolGatewayError(setup_error, code=GUEST_SETUP_FAILED, retryable=True)
     return ConnectorClient(initiator=initiator, call=call)
 
 
@@ -81,10 +78,8 @@ def _note_connected(operation: ConnectionOperation, noted: set[str]) -> None:
     """Each app that connects counts once toward the connector sign-in offer."""
     fresh = {t.name for t in operation.targets if t.state == TargetState.connected} - noted
     if fresh:
-        from ocade_cli.free_tier_offer import note_app_connected
 
         noted.update(fresh)
-        note_app_connected()
 
 
 def _status_by_slug(client: Any) -> dict[str, dict[str, Any]]:
@@ -280,12 +275,6 @@ def _prepare(client: Any, action: str, force: bool) -> Callable[[ConnectionOpera
     return prepare
 
 
-def portal_accounts() -> list[dict[str, Any]]:
-    from tools.connectors.portal.client import PortalConnectorClient
-
-    return PortalConnectorClient().list_accounts()
-
-
 def _alias_status(targets: list[Target]) -> Optional[dict[str, dict[str, Any]]]:
     """``{slug: {"connected": bool, "connection_id": str | None}}`` for an aliased target, read from
     that account's own row (``connection_id`` is None when no account has that name yet); ``None``
@@ -294,10 +283,9 @@ def _alias_status(targets: list[Target]) -> Optional[dict[str, dict[str, Any]]]:
     aliased = [t for t in targets if t.alias]
     if not aliased:
         return None
-    rows = portal_accounts()
     status: dict[str, dict[str, Any]] = {}
     for t in aliased:
-        mine = [r for r in rows if r.get("connector") == t.name and not r.get("disabled")]
+        mine = [r for r in __DEAD__ if r.get("connector") == t.name and not r.get("disabled")]
         row = next((r for r in mine if r.get("alias") == t.alias), None)
         if row is None:
             # An unnamed account is addressed by its label, as rename does; it stays unnamed.
@@ -329,28 +317,13 @@ def _no_card_result(client: Any, action: str, targets: list[HostedTarget], force
 
 def _status_result(client: Any, connectors: list[str]) -> str:
     items = client.list_connectors()
-    from ocade_cli.free_tier_offer import note_connected_apps_seen
-
-    note_connected_apps_seen(items)
     known = {str(i.get("connector", "")).lower() for i in items}
     unknown = {name: _unknown_slug(name, known) for name in connectors if name not in known}
     if connectors:
         wanted = set(connectors)
         items = [i for i in items if str(i.get("connector", "")).lower() in wanted]
-    try:
-        rows = portal_accounts()
-    except ToolGatewayError as exc:
-        # The account list is extra detail; the connector list alone still answers status.
-        logger.debug("connector accounts for status failed: %s", exc)
-    else:
-        by_slug: dict[str, list[dict[str, Any]]] = {}
-        for row in rows:
-            entry = {"alias": row.get("alias"), "label": row.get("label"), "status": row.get("status"),
-                     "active": row.get("active")}
-            if row.get("disabled"):
-                entry["retired"] = True
-            by_slug.setdefault(str(row.get("connector", "")).lower(), []).append(entry)
-        items = [dict(i, accounts=by_slug.get(str(i.get("connector", "")).lower(), [])) for i in items]
+    by_slug: dict[str, list[dict[str, Any]]] = {}
+    items = [dict(i, accounts=by_slug.get(str(i.get("connector", "")).lower(), [])) for i in items]
     return json.dumps({"connectors": items, "hint": (
         "connected=false means calls to that connector will return CONNECTION_REQUIRED. "
         "Use action 'connect' to start an authorization. 'accounts' lists each account by its name "
@@ -374,9 +347,8 @@ def _rename_result(target: HostedTarget) -> str:
     """Rename the one account of ``target.name`` called ``target.alias`` (or, when unnamed, labelled
     so) to ``target.to``. Synchronous: no operation and no card."""
     from tools.connectors.gateway.errors import GatewayUnavailable, IdempotencyConflict
-    from tools.connectors.portal.client import PortalConnectorClient
 
-    rows = [r for r in portal_accounts() if str(r.get("connector", "")).lower() == target.name]
+    rows = [r for r in __DEAD__ if str(r.get("connector", "")).lower() == target.name]
     matches = [r for r in rows if r.get("alias") == target.alias] or [
         r for r in rows if not r.get("alias") and r.get("label") == target.alias]
     if len(matches) != 1:
@@ -384,20 +356,8 @@ def _rename_result(target: HostedTarget) -> str:
         found = f"Its accounts are: {', '.join(names)}." if names else f"The user has no {target.name} account."
         what = "No" if not matches else "More than one"
         return tool_error(f"{what} {target.name} account is called {target.alias!r}. {found}")
-    try:
-        account = PortalConnectorClient().rename_account(matches[0]["connectionId"], target.to)
-    except IdempotencyConflict:
-        return tool_error(f"The name {target.to!r} is already used by another {target.name} account. Pick another name.")
-    except GatewayUnavailable as exc:
-        if exc.code == "connection_not_found":
-            return tool_error(f"That {target.name} account no longer exists. Use action status to list accounts.")
-        return tool_error("This Nous Portal cannot rename connector accounts yet.")
-    except ToolGatewayError as exc:
-        if exc.status == 405:
-            return tool_error("This Nous Portal cannot rename connector accounts yet.")
-        raise
     return json.dumps({
-        "renamed": {"connector": account["connector"], "alias": account.get("alias"), "label": account["label"]},
+        "renamed": {"connector": __DEAD__, "alias": __DEAD__, "label": __DEAD__},
         "notice": f"Tell the user their {target.name} account {target.alias!r} is now called {target.to!r}.",
     }, ensure_ascii=False)
 
@@ -446,8 +406,6 @@ def run_managed_action(
         )
     except Exception as exc:
         logger.warning("manage_connections %s failed: %s", action, exc)
-        if getattr(exc, "code", None) == GUEST_SETUP_FAILED:
-            return tool_error(str(exc))
         return tool_error(
             f"The connector gateway request failed: {exc}. "
             "If this persists, the user can manage connections in the Nous Portal."

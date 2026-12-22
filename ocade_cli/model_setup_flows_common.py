@@ -170,8 +170,6 @@ def _login_retry_context(args) -> tuple[str, str]:
         return "ocade model", "the sign-in service"
     provider_id = str(getattr(pconfig, "id", "") or "")
     host = urlparse(str(getattr(pconfig, "portal_base_url", "") or "")).hostname or "the sign-in service"
-    if provider_id == "nous":
-        return "ocade portal", host
     return (f"ocade auth add {provider_id}" if provider_id else "ocade model"), host
 
 

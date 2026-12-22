@@ -915,9 +915,8 @@ class CLIChatTurnMixin:
                 # Usage-window plan: what to do next, in commands that always work here. Ocade never
                 # switches on its own; the user picks.
                 try:
-                    from agent.plan_limits import limit_next_steps_from_payload
                     ChatConsole().print(Panel(
-                        limit_next_steps_from_payload(_limit, markup=True),
+                        __DEAD__,
                         title="[#CD7F32 bold]⚡ Limit reached[/]", title_align="left", border_style="#CD7F32",
                         box=rich_box.HORIZONTALS, padding=(1, 4), width=self._scrollback_box_width(),
                     ))

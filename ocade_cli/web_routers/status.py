@@ -465,18 +465,6 @@ def _auth_gate_status() -> dict[str, Any]:
             "auth_flows": auth_flows, "peer_access": peer_access}
 
 
-def _nous_session_validity() -> str:
-    """Nous bootstrap-session validity for the NAS health sweep: a hosted agent whose Nous
-    auth dies terminally looks HEALTHY to every liveness probe yet every inference turn
-    fails, and this is the ONLY signal that surfaces it (local auth-store state, no token
-    needed). Best-effort: never let auth classification break the probe."""
-    try:
-        from ocade_cli.auth import get_nous_session_validity
-        return get_nous_session_validity()
-    except Exception:
-        return "unknown"
-
-
 async def _component_health(gateway: dict[str, Any]) -> dict[str, Any]:
     """Component-level health rollup: counts and status enums only (public payload — no
     messages, paths or other detail that could carry secrets). The storage probe reuses the
@@ -540,7 +528,7 @@ def _status_local_reads() -> dict[str, Any]:
     return {"version": get_version_info().base_version, "config_version": current_ver,
             "latest_config_version": latest_ver,
             "can_update_ocade": not _dashboard_local_update_managed_externally(),
-            "nous_session_valid": _nous_session_validity()}
+            "nous_session_valid": __DEAD__}
 
 
 #: What the Portal stamps on every agent it runs (``OCADE_HOSTING``).
@@ -557,7 +545,7 @@ def _hosted_webapp_move() -> Optional[dict[str, Optional[str]]]:
     stamp, or the hosted ``/opt/data`` layout with the Webapp the Portal seeds: the Docker image
     shares that layout, so there the layout alone says nothing."""
     # health: allow HX002 -- read-only deployment stamp the Portal sets on its agents, not a setting; DigitalOcean agents keep their home outside /opt/data, so nothing else marks them
-    stamped = os.environ.get("OCADE_HOSTING", "").strip() == _NOUS_CLOUD_HOSTING
+    stamped = False
     if not stamped and not _default_ocade_root_is_opt_data():
         return None
     from ocade_cli import webapp_access
@@ -909,25 +897,11 @@ async def update_learning_node(body: LearningNodeEdit, profile: Optional[str] = 
         body.profile or profile, lambda: edit_node(body.id, body.content), 400, "edit failed")
 
 
-# Portal — Nous Portal auth + Tool Gateway routing status (read-only).
-
-
-@router.get("/api/portal")
-async def get_portal_status(profile: Optional[str] = None):
-    # load_config() + auth/subscription snapshots are disk reads on a polled endpoint —
-    # keep them off the event loop.
-    return await config_scoped_to_thread(profile, _get_portal_status_sync)
-
-
 @router.get("/api/cloud/agents")
 async def list_cloud_agents(org: Optional[str] = None, profile: Optional[str] = None):
     """The signed-in Nous account's Ocade Cloud agents, for a client with no portal session of its
     own (the Webapp's browser tab): ``ocade_cli.cloud_agents``."""
-    from ocade_cli.cloud_agents import CloudAgentsError, discover
-    try:
-        return await config_scoped_to_thread(profile, lambda: discover(org))
-    except CloudAgentsError as exc:
-        raise HTTPException(status_code=exc.status, detail={"code": exc.code, "message": str(exc)}) from None
+    return await config_scoped_to_thread(profile, lambda: __DEAD__)
 
 
 def _feature_state(feat) -> str:
@@ -936,38 +910,6 @@ def _feature_state(feat) -> str:
     if getattr(feat, "active", False):
         return getattr(feat, "current_provider", None) or "active"
     return "not configured"
-
-
-def _get_portal_status_sync():
-    cfg = load_config() or {}
-    auth: dict[str, Any] = {}
-    try:
-        from ocade_cli.auth import get_nous_auth_status_local
-        # Refresh-free snapshot so polling never performs an OAuth refresh.
-        auth = get_nous_auth_status_local() or {}
-    except Exception:
-        auth = {}
-
-    features = []
-    try:
-        from ocade_cli.nous_subscription import get_nous_subscription_features
-        feats = get_nous_subscription_features(cfg)
-        if feats is not None:
-            features = [{"label": getattr(feat, "label", ""), "state": _feature_state(feat)}
-                        for feat in feats.items()]
-    except Exception:
-        _log.exception("portal features failed")
-
-    model_cfg = cfg.get("model") if isinstance(cfg.get("model"), dict) else {}
-    return {
-        "logged_in": bool(auth.get("logged_in")), "portal_url": auth.get("portal_base_url"),
-        "inference_url": auth.get("inference_base_url"),
-        "provider": str((model_cfg or {}).get("provider") or ""),
-        # Free tier: a token exists, so logged_in stays true for callers that only ask "is there a
-        # credential"; surfaces that render an account must branch on free_tier first.
-        "free_tier": bool(auth.get("free_tier")), "account_tier": auth.get("account_tier"),
-        "subscription_url": "https://portal.nousresearch.com/manage-subscription",
-        "features": features}
 
 
 # Diagnostics: text-output actions spawned in the background, tailed via /api/actions/<name>.

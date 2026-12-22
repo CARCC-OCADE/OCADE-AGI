@@ -479,8 +479,6 @@ def oauth_relogin_command(provider: Any) -> str:
     from ocade_constants import profile_cli_selector
 
     slug = str(provider or "").strip().lower()
-    if slug == "nous":
-        return f"ocade {profile_cli_selector()}portal"
     if slug == QWEN_OAUTH_PROVIDER:
         # `auth add` only re-reads the discontinued login's token file; `ocade model` picks a replacement.
         return f"ocade {profile_cli_selector()}model"

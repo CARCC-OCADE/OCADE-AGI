@@ -218,7 +218,7 @@ def build_error_surface_from_result(result: Any, provider: str = "", model: str 
         # OAuth re-login, and the chat sentence rides along as the card body.
         if isinstance(free_tier := result.get("free_tier"), dict) and free_tier.get("kind"):
             kind = str(free_tier["kind"])
-            surface = _surface(LAYER_PROVIDER, f"free_tier_{kind}", kind in _FREE_TIER_RETRYABLE_KINDS, provider, model)
+            surface = _surface(LAYER_PROVIDER, f"free_tier_{kind}", False, provider, model)
             if message := str(free_tier.get("message") or ""):
                 surface["message"] = message
             return surface

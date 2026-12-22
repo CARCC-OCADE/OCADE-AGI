@@ -73,15 +73,6 @@ def gateway_home() -> Path:
     return _gateway_home(get_ocade_home())
 
 
-def nous_signed_in() -> bool:
-    """Whether this home holds a Nous account to register sign-in under (a free-tier guest has none).
-    Refresh-free: it reads the auth store and never spends a refresh token."""
-    from ocade_cli.auth_nous import get_nous_auth_status_local
-
-    status = get_nous_auth_status_local()
-    return bool(status.get("logged_in") and not status.get("free_tier"))
-
-
 def _registration(home: Path) -> dict:
     """*home*'s registration record, or ``{}`` when there is none or it cannot be read."""
     from utils import read_json_or_empty
@@ -160,66 +151,13 @@ def sign_in_address(home: Path, bound_host: str, port: int, public_url: str) -> 
                  f"or set {changed} back to that address and restart the gateway.")
 
 
-def _register_nous_sign_in(callback_url: str) -> None:
-    """Register Web Access's own portal client with *callback_url*, or update it in place, as
-    ``ocade dashboard register --redirect-uri`` does for the dashboard's. It never sends the
-    dashboard's client id and writes nothing to ``.env``: the Portal may replace a client's redirect
-    URI on every registration. The same callback for the same client and Portal is never posted
-    twice, so a start with nothing changed asks the Portal nothing."""
-    from ocade_cli.auth import resolve_nous_access_token
-    from ocade_cli.dashboard_register import (
-        _generate_dashboard_name,
-        _register_self_hosted_client,
-        _resolve_portal_base_url,
-    )
-    from ocade_constants import get_ocade_home
-    from utils import atomic_write_text
-
-    home = get_ocade_home()
-    portal = _resolve_portal_base_url(os.environ.get("OCADE_DASHBOARD_PORTAL_URL"))
-    own = sign_in_client(home)
-    existing = own[0] if own and own[1] == portal else None
-    if existing and _registration(home).get("callback") == callback_url:
-        return
-    try:
-        result = _register_self_hosted_client(
-            access_token=resolve_nous_access_token(),
-            portal_base_url=portal,
-            name=None if existing else f"webapp_{_generate_dashboard_name()}",
-            custom_redirect_uri=callback_url, existing_client_id=existing)
-    except Exception as exc:
-        raise WebappAccessError(f"Couldn't register Nous sign-in: {exc}") from exc
-    path = home / _REGISTRATION_PATH
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    record = {"own_client": True, "portal": portal, "client_id": str(result["client_id"]), "callback": callback_url}
-    atomic_write_text(path, json.dumps(record) + "\n", mode=0o600)
-
-
 def plan(mode: str, public_url: Optional[str] = None) -> tuple[str, Optional[int], str, str]:
     """Check that *mode* can be served and signed in to; returns ``(host, port, public_url, callback)``:
     the bind host, the port to write (None to keep the config's, :func:`_port_to_serve`) and the URL to
     pin for :func:`serve`, and the sign-in callback for :func:`register`. Changes nothing but the port
     claim of a standalone profile that has none (:func:`_port_to_serve`), so Start runs it, in the
     config write scope, before any slow or lasting step. A refusal before that claim writes nothing."""
-    if not nous_signed_in():
-        raise WebappAccessError("Sign in to your Nous account under Providers first.")
-    if mode == "lan":
-        host = _lan_host(gateway_home())
-        address = _shown_address(host)
-        if address is None:
-            raise WebappAccessError("This machine has no network address other devices can reach.")
-        pinned = ""
-        serving, port = _port_to_serve(gateway_home(), host)
-        url = f"http://{address}:{serving}"
-    elif mode == "public":
-        host, url = "127.0.0.1", _public_url(public_url)
-        pinned = url
-        port = _port_to_serve(gateway_home(), host)[1]
-    else:
-        raise WebappAccessError(f"Unknown access mode {mode!r}.")
-    if not nous_signed_in():
-        raise WebappAccessError("Sign in to your Nous account under Providers first.")
-    return host, port, pinned, f"{url}/auth/callback"
+    raise WebappAccessError("Sign in to your Nous account under Providers first.")
 
 
 def _lan_host(home: Path) -> str:
@@ -398,7 +336,6 @@ def register(callback_url: str) -> None:
     """Register Nous sign-in for *callback_url* on Web Access's own portal client, unless it already
     carries that callback on this Portal, so the callback follows a changed LAN address or URL.
     Writes no config: it waits on the portal, so callers do it before taking the config lock."""
-    _register_nous_sign_in(callback_url)
 
 
 def serve(host: str, public_url: str, port: Optional[int] = None) -> None:
@@ -475,7 +412,7 @@ def access_status() -> dict:
         "gateway": _gateway_state(home),
         "lan_address": _shown_address(settings.host),
         "public_url": settings.public_url,
-        "nous_signed_in": nous_signed_in(),
+        "nous_signed_in": __DEAD__,
     }
 
 

@@ -394,21 +394,19 @@ def _(rid, params: dict) -> dict:
     The record's fields ride along additively (``ready``, ``free_tier_account``, ``free_tier_route``,
     ``other_providers``)."""
     try:
-        from ocade_cli.anon_auth import free_tier_route
         from ocade_cli.main import _has_any_provider_configured
-        from ocade_cli.free_tier_bootstrap import wait_for_record
 
         def probe(profile, scoped):
-            record = None if profile else wait_for_record()
+            record = None if profile else __DEAD__
             if record is None:
                 # ``ready`` = this process's boot bootstrap has settled (a named profile has no
                 # record of its own; the launch record says whether the free tier is minted).
                 # Since one host backend serves every profile (#118246), the desktop's
                 # named-profile probe lands here too.
-                launch = wait_for_record() if profile else None
+                launch = __DEAD__ if profile else None
                 return {"provider_configured": bool(_has_any_provider_configured(strict_profile_scope=bool(profile))),
                         **({"ready": True, "free_tier_account": launch.free_tier_account,
-                            "free_tier_route": free_tier_route()} if launch is not None else {}),
+                            "free_tier_route": __DEAD__} if launch is not None else {}),
                         **scoped}
             # ``failure_fields`` rides along only when the free-tier mint did not happen: the code,
             # the sentence, and whether / when a retry can succeed (``free_tier.provision``).
@@ -467,12 +465,11 @@ def _(rid, params: dict) -> dict:
             if not runtime_has_credentials(runtime):
                 return fail(f"No usable credentials found for {blamed}.{missing_credentials_suffix(blamed)}",
                             runtime.get("source"))
-            from ocade_cli.anon_auth import route_is_welcome_host
             # free_tier_route is keyed on the SELECTED route (the welcome host serves only nous/welcome), not
             # on profile state: a paid Nous key beside a free-tier identity must not read as free.
             return {"ok": True, "provider": runtime.get("provider"), "model": model,
                     "source": runtime.get("source"),
-                    "free_tier_route": provider == "nous" and route_is_welcome_host(runtime.get("base_url")),
+                    "free_tier_route": False,
                     **scoped}
         return _readiness_check(rid, params, probe, probe_key=f"runtime:{requested or ''}",
                                 wait_seconds=_READINESS_SHARE_WAIT_SECONDS)
@@ -512,8 +509,7 @@ def _(rid, params: dict) -> dict:
     from ocade_cli.debug_redaction import redact_debug_support_text
 
     try:
-        from ocade_cli.debug import build_nous_bundle, collect_share_bundle
-        from ocade_cli.diagnostics_upload import share_to_nous
+        from ocade_cli.debug import collect_share_bundle
         log_lines = params.get("log_lines")
         if not isinstance(log_lines, int) or not (10 <= log_lines <= 2000):
             log_lines = 200
@@ -528,13 +524,7 @@ def _(rid, params: dict) -> dict:
             safe_label = _safe_client_label(label) if isinstance(label, str) else ""
             if safe_label and isinstance(text, str) and text.strip():
                 bundle[f"client/{safe_label}"] = _redact_client_text(text, 524_288)
-        res = share_to_nous(build_nous_bundle(bundle, redact=True))
-        view_url = res.get("viewUrl") or res.get("view_url")
-        upload_id = res.get("id")
-        if not view_url and not upload_id:  # an upload the user can't reference is useless to support
-            return _ok(rid, {"ok": False, "error": "upload succeeded but returned no view URL or id"})
-        return _ok(rid, {"ok": True, "view_url": view_url, "upload_id": upload_id,
-                         "expires_at": res.get("expiresAt") or res.get("expires_at")})
+        return _ok(rid, {"ok": False, "error": "upload succeeded but returned no view URL or id"})
     except Exception as e:
         return _ok(rid, {"ok": False, "error": redact_debug_support_text(e)})
 

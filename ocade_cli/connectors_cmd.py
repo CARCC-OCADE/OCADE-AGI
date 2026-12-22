@@ -38,9 +38,8 @@ def _display_name(row: dict[str, Any]) -> str:
 
 
 def _app_accounts(app: str) -> list[dict[str, Any]]:
-    from tools.connectors.portal.client import PortalConnectorClient
 
-    return [r for r in PortalConnectorClient().list_accounts() if str(r.get("connector", "")).lower() == app]
+    return [r for r in __DEAD__ if str(r.get("connector", "")).lower() == app]
 
 
 def _names_hint(app: str, rows: list[dict[str, Any]]) -> str:
@@ -72,10 +71,9 @@ def _list(args) -> int:
 
 
 def _accounts(args) -> int:
-    from tools.connectors.portal.client import PortalConnectorClient
 
     app = (args.app or "").strip().lower()
-    rows = [r for r in PortalConnectorClient().list_accounts()
+    rows = [r for r in __DEAD__
             if not app or str(r.get("connector", "")).lower() == app]
     retired = [r for r in rows if r.get("disabled")]
     shown = rows if args.all else [r for r in rows if not r.get("disabled")]
@@ -166,23 +164,10 @@ def _connect(args) -> int:
 
 def _rename(args) -> int:
     from tools.connectors.gateway.errors import GatewayUnavailable, IdempotencyConflict, ToolGatewayError
-    from tools.connectors.portal.client import PortalConnectorClient
 
     app = args.app.strip().lower()
     new = _valid_alias(args.to)
     row = _match_named(app, _app_accounts(app), args.name)
-    try:
-        PortalConnectorClient().rename_account(row["connectionId"], new)
-    except IdempotencyConflict:
-        _fail(f"The name {new} is already used by another {app} account.")
-    except GatewayUnavailable as exc:
-        if exc.code == "connection_not_found":
-            _fail("That account no longer exists.")
-        _fail("This Nous Portal cannot rename connector accounts yet.")
-    except ToolGatewayError as exc:
-        if exc.status == 405:
-            _fail("This Nous Portal cannot rename connector accounts yet.")
-        raise
     print(f"Renamed {app} account {args.name} to {new}.")
     return 0
 
@@ -201,7 +186,6 @@ def _pick_account(app: str, alias: str | None, *, retired: bool = False) -> dict
 
 
 def _disconnect(args) -> int:
-    from tools.connectors.portal.client import PortalConnectorClient
 
     app = args.app.strip().lower()
     row = _pick_account(app, args.alias, retired=True)
@@ -213,7 +197,6 @@ def _disconnect(args) -> int:
         if answer not in ("y", "yes"):
             print("Nothing removed.")
             return 0
-    PortalConnectorClient().delete_account(row["connectionId"])
     print(f"Removed {app} account {name}.")
     return 0
 
