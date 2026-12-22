@@ -34,11 +34,6 @@ _profile_scope = late("_profile_scope", "ocade_cli.web_server_profiles")
 _require_token = late("_require_token")
 _resolve_profile_dir = late("_resolve_profile_dir", "ocade_cli.web_server_profiles")
 _OAUTH_PROVIDER_CATALOG = LateState("_OAUTH_PROVIDER_CATALOG", "ocade_cli.web_server_oauth")
-# Pollers are late-bound: they run on a background thread AFTER the route returns, so a
-# test's monkeypatch on web_server_oauth must win at spawn time, not router-import time.
-# A direct import here made those mocks no-ops — the real poller then hit the network
-# from the leaked thread and segfaulted a later test's collection (CI flake, 2026-09-09).
-_nous_sign_in_poller = late("_nous_sign_in_poller", "ocade_cli.web_server_oauth")
 _minimax_poller = late("_minimax_poller", "ocade_cli.web_server_oauth")
 _xai_device_poller = late("_xai_device_poller", "ocade_cli.web_server_oauth")
 _profile_device_poller = late("_profile_device_poller", "ocade_cli.web_server_oauth")

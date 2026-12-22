@@ -90,7 +90,6 @@ class GatewaySessionWatchersMixin(GatewayAutoResumeMixin):
             except Exception as e:
                 logger.debug("SessionStore prune failed: %s", e)
             self._last_session_store_prune_ts = time.time()
-        await self._warn_expiring_nous_grants()
 
     def _cache_expiry_due_keys(self, skip=()) -> list[tuple[str, object, str]]:
         """Cached, idle, human-paced sessions at the cache edge as ``(key, agent, action)``: ``compact``

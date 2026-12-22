@@ -53,7 +53,6 @@ from ocade_cli.auth_oauth_grants import (
     SINGLE_USE_REFRESH_POOL_PROVIDERS, _oauth_heal_clean_marks, _oauth_heal_notices,
     consume_oauth_heal_notices, heal_forked_single_use_oauth_grants,
     strip_cloned_single_use_oauth_grants, uses_single_use_refresh_grants)
-nous_portal_base_url = __DEAD__
 from ocade_cli.auth_minimax import (
     _MINIMAX_OAUTH_ERROR_BODY_LIMIT, _login_minimax_oauth, _minimax_oauth_login, _minimax_pkce_pair,
     _minimax_poll_token, _minimax_post_form, _minimax_request_user_code,
@@ -1698,12 +1697,6 @@ def _optional_base_url(value: Any) -> Optional[str]:
     cleaned = value.strip().rstrip("/") if isinstance(value, str) else ""
     return cleaned or None
 
-
-# Valid Nous Portal hosts; a stored portal_base_url outside this set is a misconfiguration and falls
-# back to the default. localhost / 127.0.0.1 are for local development and testing.
-_NOUS_PORTAL_ALLOWED_HOSTS: frozenset[str] = frozenset({
-    "portal.nousresearch.com", "localhost", "127.0.0.1"})
-
 # Per-process memo for resolve_nous_access_token: startup runs one check_fn per managed tool and
 # each would trigger its own ~15s blocking refresh of an expired token; a short-TTL memo collapses
 # the burst into one round-trip. Callers needing freshness use force_fresh/refresh_nous_oauth_pure.
@@ -1713,16 +1706,6 @@ _NOUS_PORTAL_ALLOWED_HOSTS: frozenset[str] = frozenset({
 _RESOLVE_TOKEN_CACHE_LOCK = threading.Lock()
 _RESOLVE_TOKEN_CACHE: dict[str, tuple[float, str]] = {}
 _RESOLVE_TOKEN_CACHE_TTL_S = 5.0
-
-
-# ── Status helpers ──────────────────────────────────────────────────────────────────────────────────
-
-# Process-level memo for get_nous_auth_status(): it validates via a synchronous refresh POST
-# (~350ms) and read-only UI surfaces call it many times per render (~31x per menu paint), burning
-# single-use refresh tokens. Keyed on auth.json path + file_cache_version so profile switches don't share a memo
-# and login/logout/add/remove invalidate naturally.
-_NOUS_AUTH_STATUS_CACHE_TTL = 15.0  # seconds
-_nous_auth_status_cache: Optional[tuple[float, str, Optional[tuple[Any, ...]], dict[str, Any]]] = None
 
 # Memo for _load_global_auth_store(): (path, file_cache_version, store); same invalidation rule.
 _global_auth_store_cache: Optional[tuple[str, tuple[Any, ...], dict[str, Any]]] = None
@@ -1764,11 +1747,6 @@ class OAuthProviderFlow:
 
 _OAUTH_GRANT_DEAD_CODES = frozenset({"invalid_grant", "invalid_token", "refresh_token_reused"})
 
-# Nous state-shape failures raised BEFORE any refresh POST (no login, no token pair): retrying
-# cannot succeed either, so the pool must not bench them as a transient outage (#113718).
-_NOUS_AUTH_MISSING_CODES = frozenset({
-    "nous_auth_missing", "nous_auth_missing_access_token", "nous_auth_missing_refresh_token"})
-
 OAUTH_PROVIDER_FLOWS: dict[str, OAuthProviderFlow] = {
     "openai-codex": OAuthProviderFlow(
         "openai-codex", "resolve_codex_runtime_credentials", "get_codex_auth_status",
@@ -1788,9 +1766,6 @@ OAUTH_PROVIDER_FLOWS: dict[str, OAuthProviderFlow] = {
 def _is_terminal_refresh_error(exc: Exception, provider: str) -> bool:
     """True when retrying the same *provider* refresh token cannot succeed."""
     return OAUTH_PROVIDER_FLOWS[provider].is_terminal_refresh_error(exc)
-
-
-_is_terminal_nous_refresh_error = partial(_is_terminal_refresh_error, provider="nous")
 _is_terminal_xai_oauth_refresh_error = partial(_is_terminal_refresh_error, provider="xai-oauth")
 _is_terminal_codex_oauth_refresh_error = partial(
     _is_terminal_refresh_error, provider="openai-codex")

@@ -412,7 +412,6 @@ def access_status() -> dict:
         "gateway": _gateway_state(home),
         "lan_address": _shown_address(settings.host),
         "public_url": settings.public_url,
-        "nous_signed_in": __DEAD__,
     }
 
 

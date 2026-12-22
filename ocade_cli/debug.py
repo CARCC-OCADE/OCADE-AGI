@@ -422,10 +422,6 @@ def collect_debug_report(
     return buf.getvalue()
 
 
-# Nous-S3 envelope format id; the discord-support viewer keys off it.
-_NOUS_BUNDLE_FORMAT = "ocade-debug-share/1"
-
-
 def collect_share_bundle(log_lines: int = 200, redact: bool = True) -> dict[str, str]:
     """Collect the debug report + full logs as a label→text mapping.
 
@@ -564,23 +560,6 @@ _FULL_LOGS_HINT = ("If support needs the full logs, run `ocade debug share --nou
                    "(private Nous storage, not a public paste).")
 
 
-_NOUS_PRIVACY_NOTICE = """\
-⚠️  --nous: This uploads your debug bundle to Nous-INTERNAL storage (AWS S3),
-    NOT a public paste service. The following is included:
-  • System info (OS, Python/Ocade version, provider, which API keys are
-    configured — NOT the actual keys)
-  • Full agent.log, gateway.log, and desktop.log (up to 512 KB each — likely
-    contains conversation content, tool outputs, and file paths), plus
-    update.log and desktop-update-handoff.log when present (update/hand-off
-    output — the root cause of update failures)
-
-  • The bundle is viewable only by Nous staff (and allowlisted Discord mods)
-    via a Google-login-gated viewer.
-  • It is NOT a public paste — there is no public URL to the contents.
-  • It auto-deletes after 14 days.
-"""
-
-
 def run_debug_slash(cmd_original: str = "") -> None:
     """The classic CLI / TUI ``/debug [upload|nous [upload]|local]``: uploads only on ``upload``.
 
@@ -590,17 +569,16 @@ def run_debug_slash(cmd_original: str = "") -> None:
     """
     words = {w.lower() for w in cmd_original.split()[1:]}
     local = "local" in words
-    nous = False
     if not local and ("upload" not in words or words - {"upload"}):
         # The notice must come BEFORE anything leaves the machine: a bare /debug is a request
         # for the report, not consent to publish it (#94876). Only `upload` [+ `nous`] consents,
         # so a refusal that contains the word (`/debug do not upload`) is not consent.
-        print(__DEAD__ if nous else _PRIVACY_NOTICE)
-        print(f"Nothing was uploaded. Run `/debug {'nous upload' if nous else 'upload'}` to upload, "
+        print(_PRIVACY_NOTICE)
+        print(f"Nothing was uploaded. Run `/debug {'upload'}` to upload, "
               "or `/debug local` to view the report without uploading.")
         return
     # The explicit `upload` word is the consent (yes=True); input() would hang in prompt_toolkit.
-    run_debug_share(SimpleNamespace(lines=200, expire=1, local=local, nous=nous, yes=True))
+    run_debug_share(SimpleNamespace(lines=200, expire=1, local=local, yes=True))
 
 
 def run_debug_delete(args):

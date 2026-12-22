@@ -228,19 +228,6 @@ def _pricing_profile_key() -> str:
     return ocade_home_key()
 
 
-# ---------------------------------------------------------------------------
-# Nous Portal recommended models — curated paid/free suggestions plus dedicated compaction (aux)
-# and vision picks, TTL-cached per process. Fields read: {paid,free}RecommendedModels:
-# [{modelName}], {paid,free}Recommended{Compaction,Vision}Model: {modelName} | null
-# ---------------------------------------------------------------------------
-
-NOUS_RECOMMENDED_MODELS_MIRROR = "https://web-assets.nousresearch.com/dynamic"
-_NOUS_MIRROR_TIMEOUT: float = 2.0  # seconds: a hanging mirror delays the Portal fallback by at most this
-_NOUS_RECOMMENDED_CACHE_TTL: int = 600  # seconds (10 minutes)
-# (result_dict, monotonic timestamp), scoped to the profile and portal.
-_nous_recommended_cache: dict[tuple[str, str], tuple[dict[str, Any], float]] = {}
-
-
 def _extract_model_name(entry: Any) -> Optional[str]:
     """Pull the ``modelName`` field from a recommended-model entry, else None."""
     model_name = entry.get("modelName") if isinstance(entry, dict) else None
@@ -365,11 +352,6 @@ _openrouter_reasoning_caps_cache: dict[str, Optional[dict[str, Any]]] | None = N
 _openrouter_reasoning_caps_failed_at: float | None = None
 _openrouter_caps_disk_checked = False
 _openrouter_caps_warm_started = False
-_nous_reasoning_caps_cache: dict[str, Optional[dict[str, Any]]] | None = None
-_nous_reasoning_caps_failed_at: float | None = None
-_nous_caps_disk_checked = False
-_nous_caps_warm_started = False
-_nous_caps_vision_refreshed = False
 
 
 from agent.reasoning_effort import CODEX_ASTRA_EFFORTS, clamp_effort as _clamp_effort, is_astra_model

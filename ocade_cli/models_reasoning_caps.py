@@ -275,13 +275,6 @@ _OPENROUTER_CAPS = _CapsSource(
     "_openrouter_caps_disk_checked", "_openrouter_caps_warm_started",
     lambda: _OPENROUTER_CATALOG_URL,
 )
-# Nous Portal serves OpenRouter's catalog schema, so the same parser and contract apply. Its own
-# cache because the two catalogs list different models (and different capabilities for shared ids).
-_NOUS_CAPS = _CapsSource(
-    "_nous_reasoning_caps_cache", "_nous_reasoning_caps_failed_at",
-    "_nous_caps_disk_checked", "_nous_caps_warm_started",
-    lambda: __DEAD__, vision_refreshed="_nous_caps_vision_refreshed", per_profile=True,
-)
 
 
 # Live-catalog metadata first (ported from PrimeIntellect-ai/prime-agent#1258): OpenRouter's /v1/models

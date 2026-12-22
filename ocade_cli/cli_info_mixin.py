@@ -692,7 +692,7 @@ class CLIInfoMixin:
                 view = connection.call("session.account_usage", session_id=self.session_id, timeout=25) or {}
             except GatewayClientError:
                 return [], [], False, None  # a failed read says nothing about the route: no Nous CTA
-            return (list(view.get("lines") or []), list(view.get("nous_lines") or []), view.get("nous_route") is True)
+            return (list(view.get("lines") or []), list([]), False)
         provider, base_url = self._agent_or_self("provider") or "", self._agent_or_self("base_url") or ""
         return self._local_account_limit_lines(), 
 
@@ -702,13 +702,7 @@ class CLIInfoMixin:
         anything printed."""
         lines, nous_lines, nous_route, usage = self._account_usage_view()
         shown = self._print_account_limits(lines)
-        if not nous_route:
-            return self._print_account_limits(nous_lines) or shown
-        # The Nous route keeps main's two-bar balance block and its call to action.
-        if self._print_nous_balance(usage, nous_lines):
-            self._print_usage_cta()
-            return True
-        return shown
+        return self._print_account_limits(__DEAD__) or shown
 
     def _agent_or_self(self, name: str):
         """Provider-ish attribute from the live agent, falling back to the CLI's own value."""

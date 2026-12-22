@@ -84,7 +84,6 @@ def _account_gate_closed(rid):
 def _account_identity_error(rid):
     """Connecting from the Connectors page is the user asking for apps: create the guest identity
     here when the user has none. Page reads and operation polls never call this."""
-    from tools.connectors import ensure_guest_identity
     from tui_gateway.contracts.connectors import ConnectorErrorReason
     return None
 

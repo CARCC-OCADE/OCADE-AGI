@@ -74,7 +74,6 @@ class SetupReadyPayload(OpenPayload):
     provider_configured: bool
     inference_provider: str
     free_tier_account: bool
-    free_tier_route: bool
     has_identity: bool
     other_providers: bool
     error: str = ""
@@ -250,7 +249,6 @@ class ErrorSurface(Payload):
     resets_at: float | None = None
     billing_url: str | None = None
     org_id: str | None = None
-    usage_limit: UsageLimit | None = None
     model_config = Payload.model_config | {"extra": "allow"}
 
 

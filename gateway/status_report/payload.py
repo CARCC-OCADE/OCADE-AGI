@@ -10,7 +10,6 @@ from typing import Any, Literal, Mapping
 
 from gateway.status import get_process_start_time, read_runtime_status
 from gateway.status_report.public import public_exit_reason, public_platform_entry
-from ocade_cli.auth import get_nous_session_validity
 
 logger = logging.getLogger(__name__)
 
@@ -37,10 +36,6 @@ def read_status_source() -> dict[str, Any]:
         "gateway_exit_reason": runtime.get("exit_reason"),
         "gateway_platforms": _own_platforms(runtime.get("platforms")),
     }
-    try:
-        source["nous_session_valid"] = get_nous_session_validity()
-    except Exception:
-        logger.debug("status report: session validity unavailable", exc_info=True)
     return source
 
 
@@ -74,8 +69,6 @@ def allowlisted_status(source: Mapping[str, Any]) -> dict[str, Any]:
             key: {name: entry[name] for name in _PLATFORM_FIELDS if name in entry} for key, entry in entries.items()
         },
     }
-    if source.get("nous_session_valid") in _SESSION_VALIDITY:
-        status["nous_session_valid"] = source["nous_session_valid"]
     return status
 
 

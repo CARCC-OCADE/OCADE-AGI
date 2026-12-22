@@ -373,10 +373,6 @@ async def get_toolset_config(name: str, profile: Optional[str] = None):
                         "tag": prov.get("tag", ""),
                         "env_vars": env_vars,
                         "post_setup": prov.get("post_setup"),
-                        "requires_nous_auth": bool(prov.get("requires_nous_auth")),
-                        # Set on the "Nous Subscription" rows: the GUI tells the gateway row apart
-                        # from a BYOK row of the same vendor (both carry web_backend "firecrawl").
-                        "managed_feature": prov.get("managed_feature"),
                         "is_active": is_active,
                         # Server-side readiness: zero-env-var rows are NOT
                         # automatically ready (logged-out Nous rows, never-run
@@ -414,8 +410,6 @@ async def get_toolset_config(name: str, profile: Optional[str] = None):
                     search_managed = extract_managed = False
                 payload["active_search_backend"] = search_backend
                 payload["active_extract_backend"] = extract_backend
-                payload["search_via_nous"] = bool(search_managed)
-                payload["extract_via_nous"] = bool(extract_managed)
         return payload
 
     return await asyncio.to_thread(_read)
@@ -542,8 +536,7 @@ async def select_toolset_provider(
                     # would read as the user's OWN Firecrawl key. Its pin is "nous" (gateway route).
                     from tools.tool_backend_helpers import MANAGED_PROVIDER
 
-                    _dict_section(config, "web")[f"{body.capability}_backend"] = (
-                        MANAGED_PROVIDER if prov.get("managed_feature") else backend)
+                    _dict_section(config, "web")[f"{body.capability}_backend"] = backend
                 else:
                     try:
                         apply_provider_selection(name, body.provider, config)
@@ -558,7 +551,6 @@ async def select_toolset_provider(
             # ensure_nous_portal_access gate).  Hits the Portal, so it runs AFTER
             # releasing the mutation lock — still in the worker thread + scope.
             row = _provider_row(config)
-            managed_feature = (row or {}).get("managed_feature")
             if managed_feature:
                 features = get_tool_features(config)
                 acct = features.account_info
@@ -567,7 +559,6 @@ async def select_toolset_provider(
                     and acct.logged_in
                     and acct.tool_gateway_entitled)
                 if not entitled:
-                    response["needs_nous_auth"] = True
                     response["feature"] = managed_feature
         return response
 

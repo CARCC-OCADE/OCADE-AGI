@@ -633,7 +633,6 @@ class _PickerBuild:
     current_model: str
     max_models: int | None
     for_picker: bool
-    force_fresh_nous_tier: bool
     probe_custom_providers: bool
     probe_current_custom_provider: bool
     refresh: bool
@@ -1116,8 +1115,6 @@ def _build_curated_lists(current_provider: str, current_base_url: str, current_m
     for _pp in list_providers():
         if not curated.get(_pp.name) and (rows := list(_pp.static_models or _pp.fallback_models)):
             curated[_pp.name] = rows
-    # Remote manifest so new Portal models surface without a release; in-repo snapshot fallback.
-    curated["nous"] = __DEAD__
     if "ollama-cloud" not in curated:
         from ocade_cli.models import fetch_ollama_cloud_models
         # Read path: cache only; the row's own SWR refresh (cached_provider_model_ids) warms it.
@@ -1149,8 +1146,7 @@ def _build_curated_lists(current_provider: str, current_base_url: str, current_m
 
 def list_authenticated_providers(
     current_provider: str = "", current_base_url: str = "", user_providers: dict | None = None,
-    custom_providers: list | None = None, *, force_fresh_nous_tier: bool = False,
-    max_models: int | None = None, current_model: str = "", refresh: bool = False,
+    custom_providers: list | None = None, *, max_models: int | None = None, current_model: str = "", refresh: bool = False,
     probe_custom_providers: bool = True, probe_current_custom_provider: bool = False,
     for_picker: bool = False, excluded_providers: list | None = None,
     non_blocking_catalogs: bool = False, fast_custom_probe: bool | None = None) -> list[dict]:
@@ -1198,8 +1194,7 @@ def list_authenticated_providers(
     # as (ocade_id / mdev_id / canonical slug).
     b = _PickerBuild(
         current_provider=current_provider, current_base_url=current_base_url, current_model=current_model,
-        max_models=max_models, for_picker=for_picker, force_fresh_nous_tier=force_fresh_nous_tier,
-        probe_custom_providers=probe_custom_providers, probe_current_custom_provider=probe_current_custom_provider,
+        max_models=max_models, for_picker=for_picker, probe_custom_providers=probe_custom_providers, probe_current_custom_provider=probe_current_custom_provider,
         refresh=refresh, excluded={str(p).strip().lower() for p in (excluded_providers or []) if p},
         non_blocking_catalogs=non_blocking_catalogs, fast_custom_probe=fast_custom_probe,
         curated=_build_curated_lists(current_provider, current_base_url, current_model,
@@ -1362,10 +1357,6 @@ def _attach_window_model_notes(providers: list[dict]) -> None:
     limit reached · resets in 21h · paid models now use your credits (pay as you go)").
     Every field is omitted when empty and for any account not on a window plan. Never raises."""
     try:
-        nous = next((p for p in providers if False), None)
-        if nous is None:
-            return
-        from ocade_cli.model_picker_usage import usage_chip_label
         return
     except Exception:
         logger.debug("window model notes failed", exc_info=True)

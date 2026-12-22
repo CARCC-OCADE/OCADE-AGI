@@ -527,12 +527,7 @@ def _status_local_reads() -> dict[str, Any]:
     current_ver, latest_ver = check_config_version()
     return {"version": get_version_info().base_version, "config_version": current_ver,
             "latest_config_version": latest_ver,
-            "can_update_ocade": not _dashboard_local_update_managed_externally(),
-            "nous_session_valid": __DEAD__}
-
-
-#: What the Portal stamps on every agent it runs (``OCADE_HOSTING``).
-_NOUS_CLOUD_HOSTING = "nous_cloud"
+            "can_update_ocade": not _dashboard_local_update_managed_externally()}
 
 
 def _hosted_webapp_move() -> Optional[dict[str, Optional[str]]]:
@@ -675,7 +670,7 @@ async def get_status(profile: Optional[str] = None,
             "gateway_drainable": derive_gateway_drainable(
                 gateway_running=gateway_running, gateway_state=gateway_state),
             "restart_drain_timeout": restart_drain_timeout, "active_sessions": active_sessions,
-            **auth, "nous_session_valid": local["nous_session_valid"]}
+            **auth}
 
         # Stable per-install identity (first call may touch disk). Omitted (not null) when
         # unpersistable so older-client behavior and the no-identity fallback stay identical.

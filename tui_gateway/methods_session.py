@@ -1819,12 +1819,7 @@ def _(rid, params: dict) -> dict:
     sid = params.get("session_id") or ""
 
     def call():
-        from ocade_cli.auth import step_up_nous_billing_scope
-        granted = step_up_nous_billing_scope(
-            open_browser=False,
-            on_verification=lambda url, code: _emit(
-                "billing.step_up.verification", sid, {"verification_url": url, "user_code": code}))
-        return {"ok": True, "granted": bool(granted)}
+        return {"ok": True, "granted": __DEAD__}
     return _billing_call(rid, call, extra={"granted": False})
 
 

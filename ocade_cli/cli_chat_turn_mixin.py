@@ -910,7 +910,7 @@ class CLIChatTurnMixin:
 
             # Billing CTA pins the single action (Nous → /billing topup, others → billing page) so it
             # stays visible instead of scrolling away inside the response prose.
-            _limit = (turn.result or {}).get("usage_limit") if turn.result else None
+            _limit = __DEAD__ if turn.result else None
             if isinstance(_limit, dict):
                 # Usage-window plan: what to do next, in commands that always work here. Ocade never
                 # switches on its own; the user picks.
@@ -922,18 +922,14 @@ class CLIChatTurnMixin:
                     ))
                 except Exception:
                     logging.getLogger(__name__).debug("Usage-limit panel rendering failed", exc_info=True)
-            elif (turn.result and turn.result.get("failure_reason") == "billing"
-                  and not turn.result.get("usage_window_message")):
+            elif (turn.result and turn.result.get("failure_reason") == "billing"):
                 # (A window plan's refusal already reads as its own sentence with the way on; an
                 # "Out of credits" box under it would contradict it.)
                 _bb = turn.result.get("billing_block") or {}
-                if _bb.get("is_nous"):
-                    _cta_lines = [t("cli.chat.billing_cta_nous")]
-                else:
-                    _url = _bb.get("billing_url")
-                    _cta_lines = [t("cli.chat.billing_cta_provider",
-                                    provider=_bb.get("provider_label") or t("cli.chat.your_provider"))
-                                  + (f": [bold]{_url}[/]" if _url else ".")]
+                _url = _bb.get("billing_url")
+                _cta_lines = [t("cli.chat.billing_cta_provider",
+                                provider=_bb.get("provider_label") or t("cli.chat.your_provider"))
+                              + (f": [bold]{_url}[/]" if _url else ".")]
                 _cta_lines.append(t("cli.chat.billing_cta_switch"))
                 try:
                     ChatConsole().print(Panel(

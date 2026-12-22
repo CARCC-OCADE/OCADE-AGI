@@ -366,20 +366,6 @@ def _resolve_openrouter_api_key() -> str:
     return _scoped_env("OPENROUTER_API_KEY")
 
 
-_DEFAULT_NOUS_INFERENCE_BASE = "https://inference-api.nousresearch.com"
-
-
-# How long a Nous catalog stays trusted. Its contents depend on the org's policy, which an admin
-# can change at any time and the client cannot observe, so a long-lived process must re-ask.
-# Other providers' catalogs carry no such state and keep the default no-expiry caching.
-_NOUS_CATALOG_TTL_SECONDS = 300.0
-
-
-# Past this size an allowed set reads as a whole catalog rather than an allowlist, and is not
-# worth showing in place of an empty picker.
-_NOUS_POLICY_APPEND_MAX = 64
-
-
 def _remember_provider_cache_key(provider: str, cache_key: str) -> None:
     from ocade_cli.models import _pricing_profile_key
     _pricing_provider_cache_keys[(_pricing_profile_key(), provider)] = cache_key

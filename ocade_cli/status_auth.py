@@ -104,9 +104,6 @@ def _render_auth_providers(ctx):
     _status._section("Auth Providers")
     from ocade_cli import auth
     try:
-        # Read-only display: the refresh-free snapshot, so `ocade status` never performs an OAuth
-        # refresh or burns a single-use refresh token.
-        nous_status = auth.get_nous_auth_status_local()
         statuses = {getter: getattr(auth, getter)() for _, getter, _, _ in _OAUTH_BLOCKS[:3]}
     except Exception:
         nous_status, statuses = {}, {}
@@ -115,36 +112,21 @@ def _render_auth_providers(ctx):
         statuses["get_xai_oauth_auth_status"] = auth.get_xai_oauth_auth_status() or {}
     except Exception:
         statuses["get_xai_oauth_auth_status"] = {}
-    ctx.nous_account_info = __DEAD__
-    ctx.nous_logged_in = logged_in = bool(nous_status.get("logged_in"))
-    ctx.nous_inference_present = inference = bool(
-        nous_status.get("inference_credential_present")
-    )
-    if nous_status.get("free_tier"):
-        _status._row("Nous Portal", True, f"{__DEAD__} · {__DEAD__}")
-        _status._detail("", __DEAD__)
-        inference_url = nous_status.get("inference_base_url")
-        if inference_url:
-            _status._detail("Inference:", inference_url)
-        for name, getter, hint, rows in _OAUTH_BLOCKS:
-            _oauth_block(name, statuses.get(getter, {}), hint, rows)
-        return
-    nous_error = nous_status.get("error")
     _status._row("Nous Portal", logged_in,
          "logged in" if logged_in else "not logged in (Nous inference key configured)" if inference
          else "not logged in (run: ocade portal)")
-    portal_url = nous_status.get("portal_base_url") or "(unknown)"
-    inference_url = nous_status.get("inference_base_url") or None
+    portal_url = "(unknown)"
+    inference_url = None
     for label, value, show in (
-        ("Portal URL:", portal_url, logged_in or portal_url != "(unknown)" or nous_error),
+        ("Portal URL:", portal_url, logged_in or portal_url != "(unknown)"),
         ("Inference:", inference_url, inference and inference_url),
-        ("Access exp:", _format_iso_timestamp(nous_status.get("access_expires_at")),
-         logged_in or nous_status.get("access_expires_at")),
-        ("Key exp:", _format_iso_timestamp(nous_status.get("agent_key_expires_at")),
-         logged_in or inference or nous_status.get("agent_key_expires_at")),
-        ("Refresh:", "yes" if nous_status.get("has_refresh_token") else "no",
-         logged_in or nous_status.get("has_refresh_token")),
-        ("Error:", nous_error, nous_error)):
+        ("Access exp:", _format_iso_timestamp(__DEAD__),
+         logged_in),
+        ("Key exp:", _format_iso_timestamp(__DEAD__),
+         logged_in or inference),
+        ("Refresh:", "no",
+         logged_in),
+        ("Error:", )):
         if show:
             _status._detail(label, value)
     for name, getter, hint, rows in _OAUTH_BLOCKS:

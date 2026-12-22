@@ -114,7 +114,6 @@ class SetupStatusResult(Result):
     provider_configured: bool | None = None
     ready: bool | None = None
     free_tier_account: bool | None = None
-    free_tier_route: bool | None = None
     other_providers: bool | None = None
     inference_provider: str | None = None
     profile: str | None = None
@@ -144,7 +143,6 @@ class SetupRuntimeCheckResult(Result):
     error: str | None = None
     #: ``local_runtime_unavailable``: the selected model is the managed local server and it is down.
     error_code: str | None = None
-    free_tier_route: bool | None = None
     profile: str | None = None
 
 
@@ -152,26 +150,7 @@ method("setup.runtime_check", params=SetupRuntimeCheckParams, result=SetupRuntim
        doc="Strict provider check through the same runtime resolution the agent uses on session creation.")
 
 
-# ── diagnostics.share_nous ────────────────────────────────────────────────────────────────────
-
-
-class DiagnosticsShareNousParams(Params):
-    error_context: str | None = None
-    extra_files: dict[str, str] | None = None
-    log_lines: int | None = None
-
-
-class DiagnosticsShareNousResult(Result):
-    """Structured envelope: ``ok=False`` + ``error`` renders inline instead of failing the RPC."""
-
-    ok: bool
-    view_url: str | None = None
-    upload_id: str | None = None
-    expires_at: str | None = None
-    error: str | None = None
-
-
-method("diagnostics.share_nous", params=DiagnosticsShareNousParams, result=DiagnosticsShareNousResult,
+method("diagnostics.share_nous", params=__DEAD__, result=__DEAD__,
        doc="Upload a force-redacted debug bundle to Nous-internal diagnostics storage.")
 
 
@@ -579,7 +558,6 @@ class ModelOptionProvider(OpenModel):
     capabilities: dict[str, ModelCapabilities] | None = None
     pricing: dict[str, ModelPricing] | None = None
     pricing_pending: bool | None = None
-    free_tier: bool | None = None
     free_tier_pending: bool | None = None
     free_tier_row: bool | None = None
     unavailable_models: list[str] | None = None

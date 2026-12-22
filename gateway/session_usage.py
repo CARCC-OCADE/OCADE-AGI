@@ -324,7 +324,7 @@ async def account_usage(connection, ref, params):
                 route = {}
             provider, base_url = route.get("provider") or "", route.get("base_url") or ""
             lines = account_limit_lines(provider, base_url=base_url or None, api_key=route.get("api_key"))
-        return {"lines": lines, "nous_lines": __DEAD__, "nous_route": __DEAD__} | {}
+        return {"lines": lines} | {}
     return await asyncio.to_thread(fetch)
 
 

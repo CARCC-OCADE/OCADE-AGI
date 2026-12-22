@@ -82,7 +82,6 @@ def connectors_available(
         if not resolved_loader().enabled:
             return False
         if entitlement_check is None:
-            from tools.managed_tool_gateway import _read_nous_provider_state
 
             entitlement_check = __DEAD__
         return bool(entitlement_check())

@@ -493,8 +493,7 @@ def _stopped(record: dict[str, Any], entry: dict[str, Any], cause: Optional[str]
     state, mode, next_at = classify(entry, cause)
     record = {**record, "cwd": cwd or record.get("cwd"), "outcome": entry.get("status"), "resume_mode": mode,
               "next_attempt_at": next_at, "failure_reason": entry.get("failure_reason"),
-              "failure_resets_at": entry.get("failure_resets_at"), "usage_limit": entry.get("usage_limit"),
-              "stopped_at": time.time()}
+              "failure_resets_at": entry.get("failure_resets_at"), "stopped_at": time.time()}
     if state == "resumable" and not record.get("auto_first_stopped_at"):
         record["auto_first_stopped_at"] = record["stopped_at"]
     if isinstance(entry.get("worktree"), dict):

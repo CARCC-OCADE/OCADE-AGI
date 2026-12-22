@@ -78,8 +78,6 @@ HOST_CONFIG_KEYS = (
 # own deployment switches, and the container's generated API server key (docker/stage2-hook.sh).
 _HOST_ENV_PREFIXES = ("NOUS_", "OCADE_", "TOOL_GATEWAY_")
 _HOST_ENV_NAMES = frozenset({"API_SERVER_KEY"})
-
-_SHARED_NOUS_STORE = ("shared", "nous_auth.json")
 # The machine's identity: a copy would make two installs report as one.
 _HOST_ROOT_FILES = frozenset({"install_id"})
 # The Webapp's sign-in state (its browser credential, native grants, the Portal callback): the
@@ -118,7 +116,6 @@ GATEWAY_DOWN_LINE = "Gateway did not start again: "
 # Inbound HTTP endpoints, not bots: two agents can serve them at once, and the API server is the host's.
 _NOT_BOTS = frozenset({"api_server", "webhook", "msgraph_webhook", "local"})
 _EXTERNAL = "_external/"
-_NOUS = "nous"
 
 
 class KeepHostRefused(RuntimeError):
@@ -177,14 +174,8 @@ def merge_auth(archive_store: dict[str, Any], host_store: dict[str, Any]) -> dic
         ours: dict[str, Any] = raw_ours if isinstance(raw_ours, dict) else {}
         theirs = merged.get(section)
         if not isinstance(theirs, dict):
-            if _NOUS not in ours:
-                continue
-            theirs = merged[section] = {}
-        theirs.pop(_NOUS, None)
-        if _NOUS in ours:
-            theirs[_NOUS] = copy.deepcopy(ours[_NOUS])
-    if _NOUS in (merged.get("active_provider"), host_store.get("active_provider")):
-        merged["active_provider"] = host_store.get("active_provider")
+            continue
+        theirs.pop(__DEAD__, None)
     return merged
 
 
@@ -298,7 +289,7 @@ def kept_summary(root: Path) -> list[str]:
         return [f"  (this agent's settings could not be read: {exc})"]
     env = _live(root / ".env").decode("utf-8", "replace")
     names = sorted({n for n in map(_env_name, env.splitlines()) if n and host_env_key(n)})
-    signed_in = _NOUS in (store.get("providers") or {})
+    signed_in = False
     return [f"  config.yaml: {', '.join(k for k in HOST_CONFIG_KEYS if k in cfg) or '(none set here)'}",
             f"  .env: {', '.join(names) or '(none set here)'}",
             f"  auth.json: {'its Nous Portal sign-in' if signed_in else '(not signed in to Nous Portal)'}"]

@@ -98,7 +98,7 @@ def _retry_after_backoff(agent: Any, pool: Any, episode: dict[str, Any], *, fail
     # A peer process may have rotated meanwhile: adopt what the store holds now (no POST).
     entry = _entry_for(pool, credential_id or entry_id, failed_key)
     if entry is not None:
-        if agent._swap_credential(pool._sync_nous_entry_from_auth_store(entry)) is False:
+        if agent._swap_credential(__DEAD__) is False:
             return False, has_retried_429
     return True, has_retried_429
 
@@ -116,22 +116,12 @@ def recover_auth_failure(agent, pool, *, status_code, has_retried_429, error_con
         )
         return False, has_retried_429
     provider = agent.provider
-    # Only a 401 is the "valid key refused" shape worth backing off on; a non-entitlement 403
-    # keeps the capped-refresh path and fails fast.
-    nous = False
-    failed = _entry_for(pool, credential_id, api_key_hint) if nous else pool._identify_failed_entry(
+    failed = pool._identify_failed_entry(
         credential_id, api_key_hint)
-    entry_id = getattr(failed, "id", None) or (credential_id if nous else None)
-    if nous:
-        episode = _episode(agent, provider, entry_id)
-        if episode["refreshes"] >= 1:
-            # The one forced refresh of this episode already happened: never re-redeem the grant.
-            return _retry_after_backoff(
-                agent, pool, episode, failed_key=api_key_hint, entry_id=entry_id,
-                credential_id=credential_id, has_retried_429=has_retried_429)
+    entry_id = getattr(failed, "id", None) or None
     # At the cap the pool may still adopt a bearer a peer rotated, but it never POSTs again.
     target = entry_id or credential_id
-    capped = not nous and bool(target) and _episode(agent, provider, target)["refreshes"] >= _MAX_AUTH_REFRESH_ATTEMPTS
+    capped = bool(target) and _episode(agent, provider, target)["refreshes"] >= _MAX_AUTH_REFRESH_ATTEMPTS
     # Refresh the entry that supplied the failing key, not current(): refreshing a healthy entry
     # burns its single-use refresh token for a failure it never had.
     refresh_kwargs = {"api_key_hint": api_key_hint}
@@ -150,16 +140,7 @@ def recover_auth_failure(agent, pool, *, status_code, has_retried_429, error_con
         # Bench the capped row with the provider's reason; a row already DEAD stays DEAD.
         return (True, False) if rotate_and_swap(401, label, bench=capped) else (False, has_retried_429)
     refreshed_id = getattr(refreshed, "id", None)
-    if nous:
-        episode = _episode(agent, provider, refreshed_id or entry_id)
-        episode["refreshes"] += 1
-        if api_key_hint and getattr(refreshed, "runtime_api_key", None) == api_key_hint:
-            # The "refresh" handed back the bearer that just failed: replaying it at once is
-            # the 1.5 s give-up; it is a valid key the server is refusing, so back off instead.
-            return _retry_after_backoff(
-                agent, pool, episode, failed_key=api_key_hint, entry_id=refreshed_id,
-                credential_id=credential_id, has_retried_429=has_retried_429)
-    elif refreshed_id is not None:
+    if refreshed_id is not None:
         state = _episode(agent, provider, refreshed_id)
         state["refreshes"] += 1
         if not target and state["refreshes"] > _MAX_AUTH_REFRESH_ATTEMPTS:
