@@ -12,7 +12,6 @@ Every other account (credit-grant, pay-as-you-go, free tier) gets nothing from h
 
 from __future__ import annotations
 
-import logging
 import math
 import time
 from dataclasses import dataclass
@@ -227,11 +226,20 @@ def split_recommended(
     return head, [m for m in model_ids if m not in seen]
 
 
+def _is_free(model: str, pricing: Optional[dict]) -> bool:
+    """$0 to the plan: a ``:free`` id or a row the catalog lists as free."""
+    if not model:
+        return False
+    if model.endswith(":free"):
+        return True
+    from ocade_cli.models import _is_model_free
+    return bool(pricing) and _is_model_free(model, pricing)
+
+
 def usage_free_models(model_ids: list[str], pricing: Optional[dict[str, dict[str, Any]]]) -> list[str]:
     """The listed models that draw nothing from the window: a ``:free`` id or a row the catalog lists as
     free (subscription-billed rows count: that subscription pays). A full allowance never dims them."""
-    from agent.plan_limits import is_free
-    return [mid for mid in model_ids if is_free(mid, pricing)]
+    return [mid for mid in model_ids if _is_free(mid, pricing)]
 
 
 def is_subscription_billed_row(pricing_row: Any) -> bool:
@@ -278,18 +286,10 @@ def usage_chip_label(model_id: str, pricing: Optional[dict[str, dict[str, Any]]]
     row = (pricing or {}).get(model_id)
     if is_subscription_billed_row(row):
         return ""
-    from agent.plan_limits import is_free
-    if is_free(model_id, pricing):
+    if _is_free(model_id, pricing):
         return free_label(lang)
     value = usage_multiplier(row)
     return format_usage_multiplier(value) if value is not None else ""
-
-
-def usage_basis() -> Optional[dict[str, str]]:
-    """``{"model_id", "name"}``: the base model the gateway priced this caller's Nous catalog against (sent
-    beside ``data``, never on a row), or None. Cache-only."""
-    from ocade_cli.models_pricing import nous_usage_basis
-    return nous_usage_basis()
 
 
 def basis_line(model_ids: list[str], pricing: Optional[dict[str, dict[str, Any]]], lang: Optional[str] = None,
@@ -297,7 +297,7 @@ def basis_line(model_ids: list[str], pricing: Optional[dict[str, dict[str, Any]]
     """``1× = Model A price`` under a window-plan picker's section headings, named by the gateway: shown
     when the gateway sent a basis (*basis*, else :func:`usage_basis`) and at least one listed row shows a
     multiplier. The basis row itself need not be listed. ``""`` otherwise."""
-    basis = basis if basis is not None else usage_basis()
+    basis = basis or None
     if not basis or not any(usage_chip_label(m, pricing, lang).endswith(MULTIPLIER_SIGN) for m in model_ids):
         return ""
     return _t("basis_line", lang, model=basis.get("name") or basis.get("model_id") or "")
@@ -370,74 +370,6 @@ def _limit_name(g: UsageGauge, lang: Optional[str] = None) -> str:
     return g.title or g.label
 
 
-def _get(obj: Any, name: str, default: Any = None) -> Any:
-    if obj is None:
-        return default
-    if isinstance(obj, dict):
-        return obj.get(name, default)
-    return getattr(obj, name, default)
-
-
-def picker_usage_from_account(info: Any) -> Optional[PickerUsage]:
-    """``NousPortalAccountInfo`` (or a dict shaped like one) → PickerUsage, or None when there is nothing to
-    gauge: only a usage-window plan has plan chrome (credit-grant, pay-as-you-go and free tier get
-    None, as does an unreadable snapshot). Never raises."""
-    try:
-        if info is None or not _get(info, "logged_in", True):
-            return None
-        sub = _get(info, "subscription")
-        plan = _get(sub, "plan")
-        plan = plan if isinstance(plan, str) and plan else None
-        window = _get(info, "usage_window")
-        if window is None:
-            return None
-        from agent.usage_gauges import all_scope, parse_gauges
-        parsed = parse_gauges(_get(window, "gauges"))
-        if not parsed or not all_scope(parsed):
-            return None  # same requirement as the tracker seed: an allowance that stops every model
-        gauges = [UsageGauge(g.id, 1.0 - g.used_fraction, g.resets_at_ms, g.scope, g.label) for g in parsed]
-        featured = tuple(m for m in (_get(window, "featured_model_ids") or ()) if isinstance(m, str) and m)
-        paused = _get(window, "paused_reason")
-        return PickerUsage(
-            plan=plan, gauges=tuple(gauges),
-            paused_reason=paused if isinstance(paused, str) and paused else None,
-            featured_model_ids=featured,
-            credits_pay=_credits_pay(info, window),
-        )
-    except Exception:
-        logging.getLogger(__name__).debug("Plan usage parse failed", exc_info=True)
-        return None
-
-
-def _credits_pay(info: Any, window: Any) -> Optional[bool]:
-    """Past a full allowance, top-up credits pay (pay as you go): "Keep going on credits" is not off AND a
-    top-up balance is left. Same rule as ``CreditsState.credits_pay``. None when the balance is unknown."""
-    if _get(window, "keep_going_on_credits") is False:
-        return False
-    purchased = _get(_get(info, "paid_service_access_info"), "purchased_credits_remaining")
-    if not isinstance(purchased, (int, float)) or isinstance(purchased, bool):
-        return None
-    return purchased > 0
-
-
-def nous_picker_usage(*, warm: bool = False, any_age: bool = False) -> Optional[PickerUsage]:
-    """PickerUsage from the portal account snapshot. Cache-only by default so a picker never adds a
-    round trip; ``warm=True`` fetches once (fills the 60s cache) so a window plan is known
-    on a cold start. ``any_age`` reads the last snapshot past the 60s TTL (plan-shape callers only:
-    its percents may be stale). Never raises."""
-    try:
-        from ocade_cli.nous_account import cached_nous_portal_account_info, get_nous_portal_account_info
-        if warm and cached_nous_portal_account_info() is None:
-            # A known window plan needs a real fetch: the JWT snapshot carries no gauges and never fills the cache.
-            from agent.credits_tracker import _window_seed_fields
-            on_window = _window_seed_fields(_get(cached_nous_portal_account_info(any_age=True), "usage_window")) is not None
-            get_nous_portal_account_info(force_fresh=on_window)
-        return picker_usage_from_account(cached_nous_portal_account_info(any_age=any_age))
-    except Exception:
-        logging.getLogger(__name__).debug("Nous plan usage unavailable", exc_info=True)
-        return None
-
-
 def payload_chip_label(provider_row: Any, model_id: str, lang: Optional[str] = None) -> str:
     """:func:`usage_chip_label` from a ``model.options`` provider row (``usage_free_models`` /
     ``usage_multipliers``, which only a window plan's row carries). ``""`` for every other row."""
@@ -489,31 +421,3 @@ def plan_gauge_lines(usage: PickerUsage) -> list[str]:
         f"{_gauge_name(g):<{label_w}}  {g.bar}  {g.percent_used + ' used':<9}  {format_resets_in(g.resets_at_ms)}"
         for g in usage.gauges
     )]
-
-
-def window_plan_default(model_ids: list[str]) -> str:
-    """A usage-window plan's first featured pick that is listed (the picker's top Recommended row), or
-    "" for every other account. Cache-only: the caller's fresh tier read just filled the snapshot. Never raises."""
-    try:
-        usage = nous_picker_usage(any_age=True)
-        if usage is None:
-            return ""
-        recommended, _other = split_recommended(model_ids, usage.featured_model_ids)
-        return recommended[0] if recommended else ""
-    except Exception:
-        logging.getLogger(__name__).debug("Window plan default unavailable", exc_info=True)
-        return ""
-
-
-def annotate_window_plan_rows(provider_data: dict, model_ids: list) -> tuple[list, Optional[str]]:
-    """``(labels, limit_line)`` for the /model picker's model stage. On a Nous usage-window plan rows carry
-    the TUI's ``3×`` / ``Free`` chips, and with a full allowance ``limit_line`` (above the hint) says it
-    once, with what happens next. Every other account: the bare ids and None. Display only."""
-    if str((provider_data or {}).get("slug") or "").lower() != "nous":
-        return list(model_ids), None
-    try:
-        usage = nous_picker_usage()  # fresh snapshot only: a stale percent would mislabel the line
-        return window_row_labels(provider_data, model_ids), (usage.limit_line() if usage is not None else None)
-    except Exception:
-        logging.getLogger(__name__).debug("Window plan row labels unavailable", exc_info=True)
-        return list(model_ids), None

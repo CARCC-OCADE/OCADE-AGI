@@ -97,21 +97,6 @@ def _bare_custom_provider_def(current_base_url: str) -> Optional[ProviderDef]:
         base_url=base_url, is_aggregator=False, auth_type="api_key", source="model-config")
 
 
-# --- Non-agentic model warning
-
-_OCADE_MODEL_WARNING = (
-    "Nous Research Hermes 3 & 4 models are NOT agentic and are not designed "
-    "for use with OCADE. They lack the tool-calling capabilities "
-    "required for agent workflows. Consider using an agentic model instead "
-    "(Claude, GPT, Gemini, DeepSeek, etc.).")
-
-# Match only the real Nous Research Hermes 3 / 4 chat families; a bare substring check
-# false-positived on tool-capable local Modelfiles like ``ocade-brain:qwen3-14b-ctx16k``.
-#   match:    Carcc/Hermes-3-Llama-3.1-70B, hermes-4-405b, openrouter/hermes3:70b
-#   no match: ocade-brain:qwen3-14b-ctx16k, qwen3:14b, claude-opus-4-6
-_NOUS_OCADE_NON_AGENTIC_RE = re.compile(r"(?:^|[/:])hermes[-_ ]?[34](?:[-_.:]|$)", re.IGNORECASE)
-
-
 # Opaque proxy model IDs (Palantir Foundry: ``ri.language-model-service..language-model.<slug>``)
 # are noise in status output; the provider_label already carries the routing context. Stripped
 # for DISPLAY ONLY — never for wire-side comparison, persistence, config writes or alias lookup.
@@ -124,16 +109,6 @@ def format_model_for_display(model_name: str) -> str:
         if model_name and model_name.startswith(prefix):
             return model_name[len(prefix):] or model_name
     return model_name
-
-
-def is_nous_ocade_non_agentic(model_name: str) -> bool:
-    """True if *model_name* is a real Nous Hermes 3/4 chat model (single owner; cli.py uses it too)."""
-    return bool(model_name and _NOUS_OCADE_NON_AGENTIC_RE.search(model_name))
-
-
-def _check_ocade_model_warning(model_name: str) -> str:
-    """Warning string if *model_name* is a Nous Hermes 3/4 chat model, else ""."""
-    return _OCADE_MODEL_WARNING if is_nous_ocade_non_agentic(model_name) else ""
 
 
 # --- Model aliases -- short names -> (vendor, family) with NO version numbers,
@@ -1710,19 +1685,10 @@ def _opencode_api_mode(provider: str, model: str, api_key: str) -> str:
     return opencode_model_api_mode(provider, model)
 
 
-def _nous_api_mode(provider: str, model: str, api_key: str) -> str:
-    # Portal serves anthropic/* on /v1/messages and everything else on /chat/completions;
-    # re-derive from the FINAL model so alias clears / empty fallbacks cannot leave Claude on the
-    # OpenAI wire.
-    from ocade_cli.providers import nous_api_mode
-    return nous_api_mode(model)
-
-
 # Per-provider api_mode overrides applied after validation, keyed on the final target provider
 # (the key sets are disjoint, so exactly one — or none — fires).
 _PROVIDER_API_MODE_OVERRIDES: dict[str, Any] = {
-    **dict.fromkeys(("opencode-zen", "opencode-go", "opencode"), _opencode_api_mode),
-    **dict.fromkeys(("nous", "nous-portal", "carcc"), _nous_api_mode)}
+    **dict.fromkeys(("opencode-zen", "opencode-go", "opencode"), _opencode_api_mode)}
 
 
 def model_derived_api_mode(provider: str, model: str, api_key: str = "") -> Optional[str]:
@@ -1767,7 +1733,7 @@ def _build_switch_result(st: _Switch) -> ModelSwitchResult:
         is_codex_backend=st.target_provider.strip().lower() == "openai-codex")
     model_info = get_model_info(st.target_provider, st.new_model, allow_network=True)
 
-    warnings = [w for w in (st.validation.get("message"), _check_ocade_model_warning(st.new_model)) if w]
+    warnings = [w for w in (st.validation.get("message"),) if w]
 
     # Carry the switched provider's request_overrides (custom_providers ``extra_body`` such as
     # chat_template_kwargs) so the gateway applies them like the default-provider path does.
