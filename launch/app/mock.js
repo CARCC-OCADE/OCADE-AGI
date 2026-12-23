@@ -217,7 +217,7 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
     if (p.endsWith('/rest/v1/ocade_app_chats')) {
       const method = route.request().method()
       if (method === 'POST') for (const row of route.request().postDataJSON()) { const old = chats.findIndex(x => x.id === row.id); old >= 0 ? (chats[old] = row) : chats.push(row) }
-      if (method === 'DELETE') chats.splice(0)
+      if (method === 'DELETE') { const ids = url.searchParams.get('id'); chats.splice(0, Infinity, ...(ids ? chats.filter(x => !ids.includes(x.id)) : [])) }
       return json(method === 'GET' ? chats : null, method === 'POST' ? 201 : 200)
     }
     if (p.endsWith('/functions/v1/ocade-app/group')) {

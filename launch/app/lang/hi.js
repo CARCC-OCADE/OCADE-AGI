@@ -965,7 +965,7 @@ export default {
   "Create or change files in your OCADE folder": "आपके OCADE फ़ोल्डर में फ़ाइलें बनाना या बदलना",
   "Create spreadsheets in your OCADE folder": "आपके OCADE फ़ोल्डर में स्प्रेडशीट बनाना",
   "Edit Excel or Word files in your OCADE folder": "आपके OCADE फ़ोल्डर में Excel या Word फ़ाइलें बदलना",
-  "Your computer scans the skill first. It refuses one that deletes, sends data, reads passwords or reaches outside your OCADE folder.": "आपका कंप्यूटर पहले कौशल जाँचता है। जो हटाए, डेटा भेजे, पासवर्ड पढ़े या OCADE फ़ोल्डर से बाहर जाए, उसे वह मना कर देता है।",
+  "Your computer scans the skill first. It refuses one whose commands delete or send data, or that reads passwords or reaches outside your OCADE folder. Sending, paying and deleting still ask you each time.": "आपका कंप्यूटर पहले कौशल जाँचता है। जिसकी कमांड डेटा हटाए या भेजे, या जो पासवर्ड पढ़े या OCADE फ़ोल्डर से बाहर जाए, उसे वह मना कर देता है। भेजने, भुगतान और हटाने से पहले हर बार आपसे पूछा जाता है।",
   "Choose a saved skill and what should start it. New ones are off until you switch them on.": "सहेजा कौशल चुनें और बताएँ कि वह कब शुरू हो। नए तब तक बंद रहते हैं जब तक आप चालू न करें।",
   "Save a skill first. Then you can start it by time, file, email or device.": "पहले कोई कौशल सहेजें। फिर उसे समय, फ़ाइल, ईमेल या डिवाइस से शुरू कर सकते हैं।",
   "At a time": "तय समय पर",

@@ -1871,7 +1871,7 @@ async function enter(s) {
   const poll = async () => {
     if (document.visibilityState === 'visible' && navigator.onLine) {
       await loadDevices().then(loadTasks).catch(() => {})
-      if (syncOn()) await sync().catch(() => {})
+      if (syncOn(ctx)) await sync().catch(() => {})
       // Signed out from another device: leave at once, not when this browser's token runs out.
       if (rounds++ % 5 === 0 && (await sb.rpc('ocade_app_session_ok').then(r => r.data, () => null)) === false) return endedElsewhere()
     }

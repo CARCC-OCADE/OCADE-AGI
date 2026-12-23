@@ -65,7 +65,7 @@ export function renderFormPanel(ctx, tasks) {
       for (const [f, input] of inputs) if (input.type !== 'checkbox' && input.value.trim() && !/password|card|cvv|otp|pin/i.test(f.label + f.name)) m[keyOf(f)] = input.value.trim()
       localStorage.setItem(MEMORY, JSON.stringify(m))
     }
-    const { data, error } = await sb.rpc('ocade_app_answer_form', { p_task: task.id, p_answers: answers })
+    const { data, error } = await sb.rpc('ocade_app_answer_form', { p_task: task.id, p_answers: { ...answers, _form: task.form.id } })
     if (error || !data) return say('The details could not be sent. The task may have stopped.')
     panel.hidden = true
     say('Sent. OCADE is filling the form.')
@@ -95,7 +95,8 @@ function decision(ctx, panel, task) {
   const [no, yes] = DECISIONS[kind]
   const ticks = fields.map(f => el('input', { type: 'checkbox', id: 'ff-' + f.name, name: f.name, checked: f.value !== false }))
   const answer = async decided => {
-    const answers = { decision: decided, ...Object.fromEntries(ticks.map(t => [t.name, t.checked])) }
+    // The question's id goes along, so a second click can never answer the question after it.
+    const answers = { decision: decided, _form: task.form.id, ...Object.fromEntries(ticks.map(t => [t.name, t.checked])) }
     const { data, error } = await sb.rpc('ocade_app_answer_form', { p_task: task.id, p_answers: answers })
     if (error || !data) return say('Your answer could not be sent. The task may have stopped.')
     panel.hidden = true

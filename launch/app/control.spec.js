@@ -1,7 +1,7 @@
 // Installing, connecting by sign-in, permissions, approvals, skills, undo and the other device-control pages, against
 // the stubbed server (mock.js). Every test runs on a phone, a tablet, a laptop and a desktop.
 import { test as base, expect } from '@playwright/test'
-import { mockBackend } from './mock.js'
+import { mockBackend, USER } from './mock.js'
 
 const SIZES = { phone: [390, 844, true], tablet: [820, 1180, true], laptop: [1280, 800, false], desktop: [1920, 1080, false] }
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1'
@@ -156,12 +156,12 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await expect(panel.getByRole('button', { name: 'Deny' })).toBeFocused()
       await fits(page, touch)
       await panel.getByRole('button', { name: 'Always allow' }).click()
-      await expect.poll(() => backend.calls.answers.at(-1)?.p_answers).toEqual({ decision: 'always' })
+      await expect.poll(() => backend.calls.answers.at(-1)?.p_answers).toEqual({ decision: 'always', _form: expect.any(String) })
       waiting(backend, { kind: 'approve', title: 'OCADE wants to make a payment', text: 'Press “Pay ₹4,999”' })
       await expect(panel).toContainText('make a payment')
       await expect(panel.getByRole('button', { name: 'Always allow' })).toHaveCount(0) // paying is asked every time
       await page.keyboard.press('Enter')
-      await expect.poll(() => backend.calls.answers.at(-1)?.p_answers).toEqual({ decision: 'deny' })
+      await expect.poll(() => backend.calls.answers.at(-1)?.p_answers).toEqual({ decision: 'deny', _form: expect.any(String) })
     })
     test('ghost preview: untick a step, run the rest', async ({ page }) => {
       const backend = await mockBackend(page)
@@ -171,7 +171,7 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await panel.getByLabel('Press “Send” in Outlook').uncheck()
       await fits(page, touch)
       await panel.getByRole('button', { name: 'Run ticked steps' }).click()
-      await expect.poll(() => backend.calls.answers.at(-1)?.p_answers).toEqual({ decision: 'allow', s0: true, s1: false })
+      await expect.poll(() => backend.calls.answers.at(-1)?.p_answers).toEqual({ decision: 'allow', _form: expect.any(String), s0: true, s1: false })
     })
     test('the user types passwords: OCADE hands the step over', async ({ page }) => {
       const backend = await mockBackend(page)
@@ -179,7 +179,7 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await open(page, '#/control')
       await expect(page.locator('#form-panel input')).toHaveCount(0)
       await page.getByRole('button', { name: 'Continue', exact: true }).click()
-      await expect.poll(() => backend.calls.answers.at(-1)?.p_answers).toEqual({ decision: 'allow' })
+      await expect.poll(() => backend.calls.answers.at(-1)?.p_answers).toEqual({ decision: 'allow', _form: expect.any(String) })
     })
     test('Stop everything works from the bar, the palette and the app shortcut', async ({ page }) => {
       const backend = await mockBackend(page)
@@ -411,7 +411,7 @@ base.describe('phones', () => {
   })
   base('continue anywhere: a chat and its file started on one device open on the other', async ({ page, browser }) => {
     const backend = await mockBackend(page)
-    await page.addInitScript(() => localStorage.setItem('ocade.sync', '1'))
+    await page.addInitScript(id => localStorage.setItem('ocade.sync', id), USER.id)
     await open(page)
     await page.setInputFiles('#file', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('blue boat') })
     await page.fill('#prompt', 'Remember the boat')
@@ -420,7 +420,7 @@ base.describe('phones', () => {
     const other = await (await browser.newContext({ baseURL: 'http://127.0.0.1:4173' })).newPage()
     const second = await mockBackend(other)
     second.chats.push(...backend.chats)
-    await other.addInitScript(() => localStorage.setItem('ocade.sync', '1'))
+    await other.addInitScript(id => localStorage.setItem('ocade.sync', id), USER.id)
     await open(other)
     await other.locator('#history .convo a, #history .convo button').first().click()
     await expect(other.locator('#messages')).toContainText('Remember the boat')
@@ -428,6 +428,30 @@ base.describe('phones', () => {
     await other.locator('#messages .files-row :is(button, a)').first().click()
     expect((await got).suggestedFilename()).toBe('notes.txt')
     await other.context().close()
+  })
+  base('one person turning on Continue anywhere does not send another person\'s chats', async ({ page }) => {
+    const backend = await mockBackend(page)
+    await page.addInitScript(() => localStorage.setItem('ocade.sync', 'somebody-else'))
+    await open(page, '#/settings/privacy')
+    await expect(page.getByRole('checkbox', { name: /Continue anywhere/ })).not.toBeChecked()
+    const other = await page.evaluate(() => localStorage.getItem('ocade.sync'))
+    expect([other, backend.chats]).toEqual(['somebody-else', []])
+  })
+  base('a chat deleted for good leaves the account too and does not come back', async ({ page }) => {
+    const backend = await mockBackend(page)
+    await page.addInitScript(id => localStorage.setItem('ocade.sync', id), USER.id)
+    await open(page)
+    await page.fill('#prompt', 'Secret plan')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => backend.chats[0]?.data.messages.length, { timeout: 15000 }).toBe(2)
+    // It has been in Recently deleted for longer than it is kept.
+    await page.evaluate(() => {
+      const key = Object.keys(localStorage).find(k => k.startsWith('ocade.v2.') && k.endsWith('.convos'))
+      localStorage.setItem(key, JSON.stringify(JSON.parse(localStorage.getItem(key)).map(c => ({ ...c, deletedAt: 1 }))))
+    })
+    await page.reload()
+    await expect.poll(() => backend.chats.length, { timeout: 15000 }).toBe(0)
+    await expect(page.locator('#history')).not.toContainText('Secret plan')
   })
   base('a USB phone needs a browser that can use USB, and says which', async ({ page }) => {
     await mockBackend(page)

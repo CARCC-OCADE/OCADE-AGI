@@ -725,9 +725,9 @@ function privacy(root) {
   root.append(
     section('Where your data goes', rows(
       line('Offline chats, files and memory', 'Stay in this browser. Offline chat never sends anything over the internet.'),
-      line('Online chats', 'Your messages, including memory and instructions when they are on, go to OCADE\'s online model (Google Gemini through Supabase) to get an answer. The history stays in this browser.'),
+      line('Online chats', 'Your messages, including memory and instructions when they are on, go to OCADE\'s online model (Google Gemini through Supabase) to get an answer. The history stays in this browser unless you turn on Continue anywhere.'),
       line('OCADE Control', 'Tasks and their steps are stored in your OCADE account so your devices can run them.'))),
-    c.state.session ? section('Chats on every device', rows(toggle('pv-sync', 'Continue anywhere', 'Keeps online and Control chats, with small attachments, in your OCADE account, so you can go on from another device. Turning it off deletes those copies.', syncOn(), async v => {
+    c.state.session ? section('Chats on every device', rows(toggle('pv-sync', 'Continue anywhere', 'Keeps online and Control chats, with small attachments, in your OCADE account, so you can go on from another device. Turning it off deletes those copies.', syncOn(c), async v => {
       try { await setSync(c, v); c.say(v ? 'Chats now follow you to every device where you turn this on.' : 'The copies in your account were deleted.') } catch (e) { c.say(e.message); c.refresh() }
     }, !c.online()))) : '',
     section('Problem reports', rows(toggle('pv-crash', 'Send crash and error reports', 'Off unless you turn it on. A report has the error text and version. It never has your chats, files, name or account.', prefs().crashReports, v => setPref('crashReports', v)))),

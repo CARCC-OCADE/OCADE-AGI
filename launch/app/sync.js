@@ -3,7 +3,8 @@
 import { files } from './store.js'
 
 const KEY = 'ocade.sync'
-export const syncOn = () => localStorage.getItem(KEY) === '1'
+/** Chosen by the account that is signed in now: another person on this computer has not agreed to it. */
+export const syncOn = ({ state }) => Boolean(state.session) && localStorage.getItem(KEY) === state.session.user.id
 const FILE_BUDGET = 1_200_000 // characters of attachments one chat takes along; larger files stay on their device
 const encode = blob => new Promise((resolve, reject) => {
   const r = new FileReader()
@@ -41,36 +42,41 @@ export function startSync(ctx) {
   const { sb, state } = ctx
   const known = new Map() // chat id -> the version both sides have
   let busy = false
-  async function pull() {
+  async function pull(store, account) {
     const { data, error } = await sb.from('ocade_app_chats').select('id,data,updated').order('updated', { ascending: false }).limit(300)
-    if (error) return false
+    if (error || store !== state.store) return false // another account signed in meanwhile
+    const gone = data.filter(row => store.purged(row.id)).map(row => row.id)
+    if (gone.length) await sb.from('ocade_app_chats').delete().in('id', gone)
     let changed = false
     for (const row of data) {
+      if (gone.includes(row.id)) continue
       known.set(row.id, row.updated)
-      const mine = state.store.get(row.id)
+      const mine = store.get(row.id)
       if (mine && mine.updated >= row.updated) continue
-      state.store.adopt(await unpack(state.account.id, { ...row.data, id: row.id, updated: row.updated }))
+      store.adopt(await unpack(account, { ...row.data, id: row.id, updated: row.updated }))
       changed = true
     }
     if (changed) document.dispatchEvent(new CustomEvent('ocade:synced'))
     return true
   }
-  async function push() {
-    const due = state.store.all().filter(c => shared(c) && c.messages.length && known.get(c.id) !== c.updated).slice(0, 20)
+  async function push(store) {
+    const due = store.all().filter(c => shared(c) && c.messages.length && known.get(c.id) !== c.updated).slice(0, 20)
     if (!due.length) return
     const rows = await Promise.all(due.map(async ({ id, updated, ...data }) => ({ id, updated, data: await withFiles(data) })))
+    if (store !== state.store) return
     const { error } = await sb.from('ocade_app_chats').upsert(rows)
     if (!error) for (const c of due) known.set(c.id, c.updated)
   }
   return async function sync() {
-    if (!syncOn() || busy || !state.session || !navigator.onLine) return
+    if (!syncOn(ctx) || busy || !state.session || !navigator.onLine) return
     busy = true
-    try { if (await pull()) await push() } finally { busy = false }
+    const { store } = state
+    try { if (await pull(store, state.account.id)) await push(store) } finally { busy = false }
   }
 }
 /** Turning it off also deletes the copies in the account. */
 export async function setSync(ctx, on) {
-  if (on) return void localStorage.setItem(KEY, '1')
+  if (on) return void localStorage.setItem(KEY, ctx.state.session.user.id)
   const { error } = await ctx.sb.from('ocade_app_chats').delete().eq('user_id', ctx.state.session.user.id)
   if (error) throw new Error('The copies in your account could not be deleted. Check your connection and try again.')
   localStorage.removeItem(KEY)

@@ -323,7 +323,7 @@ async function sharedSkill(root, id) {
   box.replaceChildren(h('h2', { textContent: s.name }), h('p', { className: 'muted', textContent: `Shared ${when(got.created_at)}. ${s.steps.length} steps. Someone else made this skill. Add it only if you trust them.` }),
     section('What it can do', h('ul', { className: 'steps' }, ...does.map(textContent => h('li', { textContent })))),
     at ? h('div', { className: 'toolbar' }, h('label', { htmlFor: 'computer', textContent: 'Add to' }), at.select, working('Scan and add', async () => { c.say(await run(c, at.now().id, 'import', { skill: s })); c.go('#/skills') }, 'btn small primary')) : noComputer(),
-    h('p', { className: 'muted fine', textContent: 'Your computer scans the skill first. It refuses one that deletes, sends data, reads passwords or reaches outside your OCADE folder.' }))
+    h('p', { className: 'muted fine', textContent: 'Your computer scans the skill first. It refuses one whose commands delete or send data, or that reads passwords or reaches outside your OCADE folder. Sending, paying and deleting still ask you each time.' }))
 }
 function automations(box, device) {
   const list = device?.state?.automations || []

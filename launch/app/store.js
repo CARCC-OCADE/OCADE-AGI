@@ -43,6 +43,7 @@ export function accountStore(accountId) {
   // Remove what has sat in Recently deleted longer than the trash keeps it.
   const cutoff = Date.now() - TRASH_DAYS * 864e5
   if (convos.some(c => c.deletedAt && c.deletedAt < cutoff)) {
+    write(k('purged'), [...read(k('purged'), []), ...convos.filter(c => c.deletedAt && c.deletedAt < cutoff).map(c => c.id)].slice(-1000))
     convos = convos.filter(c => !(c.deletedAt && c.deletedAt < cutoff))
     save()
   }
@@ -90,11 +91,13 @@ export function accountStore(accountId) {
     save,
     remove: id => api.update(id, { deletedAt: Date.now() }),
     restore: id => api.update(id, { deletedAt: null }),
+    /** Chats removed for good: a copy in the account must go too, not come back. */
+    purged: id => read(k('purged'), []).includes(id),
     purge(id) {
-      convos = convos.filter(c => c.id !== id)
-      save()
+      api.purgeAll(c => c.id === id)
     },
     purgeAll(filter = () => true) {
+      write(k('purged'), [...read(k('purged'), []), ...convos.filter(filter).map(c => c.id)].slice(-1000))
       convos = convos.filter(c => !filter(c))
       save()
     },
