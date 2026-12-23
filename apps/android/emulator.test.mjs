@@ -55,6 +55,14 @@ async function accessibility(on) {
   await put('secure', 'enabled_accessibility_services', list.join(':'))
   await put('secure', 'accessibility_enabled', list.length ? '1' : '0')
 }
+const serving = async () => /ServiceRecord\{.*OcadeService/.test(await sh(`dumpsys activity services ${APP}`))
+/** After a forced stop: off and on again. Android 11 counts that stop as a crash and may need it a second time. */
+const switchAgain = () => until(async () => {
+  await accessibility(false)
+  await until(async () => !(await serving()), 'the service to end')
+  await accessibility(true)
+  return until(serving, 'the service', 5000).catch(() => false)
+}, 'the service to start again')
 const plain = text => text.replace(/&(quot|apos|lt|gt|amp);/g, (_, e) => ({ quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' })[e])
 async function dump() {
   const xml = await adb('exec-out', 'uiautomator', 'dump', '/dev/tty')
@@ -343,8 +351,7 @@ test('a restart in the middle goes on where it was, repeats nothing and keeps th
   await sh(`am force-stop ${APP}`)
   assert.equal((await task(id)).status, 'running')
   // Android switches the service off with a forced stop. After a real restart it starts by itself.
-  await accessibility(false)
-  await accessibility(true)
+  await switchAgain()
   const t = await over(id)
   assert.deepEqual([t.status, t.result], ['done', 'Went on.'])
   const known = resumedWith.flatMap(c => c.parts).map(x => x.functionResponse).filter(Boolean)

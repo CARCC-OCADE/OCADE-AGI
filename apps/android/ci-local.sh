@@ -11,7 +11,7 @@ export ADB
 timeout 300 "$ADB" wait-for-device
 timeout 600 bash -c 'until [ "$("$ADB" shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 1; done'
 failed=0
-node --test apps/android/emulator.test.mjs || { failed=1; "$ADB" logcat -b crash,main -d -s OcadeService AndroidRuntime:E | tail -n 80; }
+node --test apps/android/emulator.test.mjs || { failed=1; "$ADB" logcat -b crash,main -d -s OcadeService AndroidRuntime:E | tail -n 40; "$ADB" shell dumpsys accessibility | grep -E "(Bound|Enabled|Binding|Crashed) services" || true; }
 # The website's cable page against the same phone. ADB takes one computer at a time, so its server lets go first.
 if [ -d launch/dist ]; then
   "$ADB" kill-server
