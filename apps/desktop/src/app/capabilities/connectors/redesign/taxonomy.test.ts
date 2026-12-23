@@ -40,7 +40,6 @@ function card(slug: string, options: CardOptions = {}): ConnectorCardModel {
 
   if (options.local) {
     return {
-      inCatalog: false,
       name,
       residency: 'local',
       slug,
@@ -60,7 +59,6 @@ function card(slug: string, options: CardOptions = {}): ConnectorCardModel {
   const state = connected ? 'connected' : 'available'
 
   return {
-    inCatalog: true,
     name,
     residency: 'hosted',
     slug,
@@ -68,9 +66,7 @@ function card(slug: string, options: CardOptions = {}): ConnectorCardModel {
     stateWord: connected ? 'connected' : 'available',
     ways: {
       hosted: {
-        accounts: [],
         connected,
-        retiredAccounts: [],
         state
       },
       local: null

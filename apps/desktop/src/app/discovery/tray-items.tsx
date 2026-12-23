@@ -21,7 +21,8 @@ import {
   $backendUpdateStatus,
   $updateApply,
   $updateStatus,
-  startActiveUpdate
+  startActiveUpdate,
+  updateTargetFor
 } from '@/store/updates'
 import { $usageStatsOfferPlace, clearUsageStatsOffer, openUsageStatsDetails } from '@/store/usage-stats-offer'
 
@@ -111,7 +112,7 @@ export function TrayCard({ action, clear: ownClear, description, glyph, title, u
 }
 
 /** An update for the target this window would install (the same choice as the palette's Update
- *  row), while it waits and nothing is installing it. Ocade Cloud updates its own agents. */
+ *  row), while it waits and nothing is installing it. */
 const $pendingUpdate = computed(
   [$connection, $updateStatus, $backendUpdateStatus, $updateApply, $backendUpdateApply],
   (connection, client, backend, clientApply, backendApply) => {

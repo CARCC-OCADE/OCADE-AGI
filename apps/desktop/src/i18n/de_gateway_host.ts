@@ -18,7 +18,7 @@ export const deGatewayHost: GatewayHostTranslations = {
   webAccess: {
     title: 'Webzugriff',
     intro:
-      'Öffne OCADE auf diesem Computer vom Handy oder einem anderen Computer aus, angemeldet mit deinem Nous-Konto. Wer sich anmeldet, kann Befehle auf diesem Computer ausführen.',
+      'Öffne OCADE auf diesem Computer vom Handy oder einem anderen Computer aus, mit deiner Dashboard-Anmeldung. Wer sich anmeldet, kann Befehle auf diesem Computer ausführen.',
     failed: 'Der Webzugriff konnte nicht geändert werden',
     running: 'Läuft',
     stopped: 'Gestoppt',
@@ -27,7 +27,6 @@ export const deGatewayHost: GatewayHostTranslations = {
     restartNeeded: 'Neustart nötig',
     unavailable: 'Nicht verfügbar',
     notRunningDetail: 'Starte ihn, um OCADE von einem anderen Gerät aus zu öffnen.',
-    needsNous: 'Melde dich zuerst unter Anbieter bei deinem Nous-Konto an.',
     runningLan: 'Öffne diese Adresse auf einem Gerät im selben Netzwerk.',
     runningPublic: 'Über deine URL bereitgestellt.',
     runningLocal:
@@ -45,7 +44,6 @@ export const deGatewayHost: GatewayHostTranslations = {
     startStages: {
       preparing: 'Die Web-App wird vorbereitet. Das Erstellen kann einige Minuten dauern.',
       building: 'Die Web-App wird erstellt. Das kann einige Minuten dauern.',
-      registering: 'Die Nous-Anmeldung wird für diese Adresse eingerichtet.',
       restarting: 'Das Gateway wird neu gestartet, um die Web-App bereitzustellen.'
     },
     startElapsed: time => `Verstrichene Zeit: ${time}`,

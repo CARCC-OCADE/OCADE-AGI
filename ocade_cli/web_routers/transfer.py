@@ -1,4 +1,4 @@
-"""Ocade Cloud transfer: carry a backup from one dashboard to another over JSON, then restore it.
+"""Agent transfer: carry a backup from one dashboard to another over JSON, then restore it.
 
 A client with JSON-only transport (the Desktop's OAuth connections, the Webapp's relayed ones)
 reads a backup off the source in base64 slices and appends each slice to an upload on the

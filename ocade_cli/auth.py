@@ -45,7 +45,7 @@ from ocade_cli.auth_model_picker import (
 from ocade_cli.auth_device_flow import (
     _can_open_graphical_browser, _default_verify, _is_remote_session,
     _offer_existing_oauth_credentials, _poll_device_token_generic, _print_device_code_instructions,
-    _print_login_success, _print_loopback_ssh_hint, _prompt_yes_no, _request_device_code,
+    _print_login_success, _print_loopback_ssh_hint, _prompt_yes_no,
     _ssh_user_at_host)
 default_httpx_verify = _default_verify
 from ocade_cli.auth_oauth_grants import (
@@ -813,14 +813,6 @@ def _store_provider_state(auth_store: dict[str, Any], provider_id: str, state: d
 def _save_provider_state(auth_store: dict[str, Any], provider_id: str, state: dict[str, Any]) -> None:
     """Write *state* under ``providers`` and make *provider_id* the active provider."""
     _store_provider_state(auth_store, provider_id, state, set_active=True)
-
-
-def _save_active_provider_state(provider_id: str, state: dict[str, Any]) -> Path:
-    """Lock, load, write *state* as the active provider, save. Returns the auth store path."""
-    with _auth_store_lock():
-        auth_store = _load_auth_store()
-        _save_provider_state(auth_store, provider_id, state)
-        return _save_auth_store(auth_store)
 
 
 def _persist_provider_state_to_store(
@@ -1629,6 +1621,12 @@ def _parse_iso_timestamp(value: Any) -> Optional[float]:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=UTC)
     return parsed.timestamp()
+
+
+def _is_expiring(expires_at_iso: Any, skew_seconds: int) -> bool:
+    """Whether an ISO expiry is unreadable, past, or within *skew_seconds* (the catalog's spotify plugin imports it)."""
+    expires_epoch = _parse_iso_timestamp(expires_at_iso)
+    return expires_epoch is None or expires_epoch <= (time.time() + skew_seconds)
 
 
 def _last_auth_error_marker(

@@ -320,11 +320,8 @@ def test_get_retry_credential_runs_off_the_event_loop():
 
     ``get_retry_credential`` is the third and last blocking method on the
     ``UpstreamAdapter`` contract, and it is the most expensive of them:
-    ``NousPortalAdapter`` routes it into ``_get_credential(force_refresh=True)``,
-    so the token-refresh POST that ``get_credential`` performs only near expiry
-    is unconditional here, and it happens under the same 15s cross-process
-    ``_auth_store_lock()``. ``XAIGrokAdapter`` loads its key pool off disk and
-    rotates it under ``self._lock``.
+    ``XAIGrokAdapter`` loads its key pool off disk and rotates it under
+    ``self._lock``, and the rotation may issue a token-refresh POST.
 
     Called inline, that whole rotation runs on the loop thread and this
     assertion fails.
@@ -457,8 +454,8 @@ def test_is_authenticated_runs_off_the_event_loop():
     """`/health` must not resolve auth state on the loop thread.
 
     ``adapters/base.py`` documents ``is_authenticated`` as "cheap — no network
-    calls", but ``NousPortalAdapter`` implements it via ``_read_state()``, which
-    takes the same 15s cross-process ``_auth_store_lock()``. ``/health`` is what
+    calls", but an adapter may read its credential store under the 15s cross-process
+    ``_auth_store_lock()``. ``/health`` is what
     a supervisor, systemd unit, container healthcheck or load balancer polls, so
     it is the endpoint least able to afford a lock wait.
     """

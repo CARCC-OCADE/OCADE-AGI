@@ -4,7 +4,7 @@ Contracts:
 - the account a call ran under reaches the model on the single-call and the batch path
 - connect with an alias asks the gateway for that account; reconnect with an alias repairs that
   account by its connection id even when another account of the same connector is healthy
-- rename resolves the name to the account; an unknown name lists the valid names
+- rename is not an action: a self-hosted connector gateway has no account naming
 - an open operation for one account is never reused for another account of the same connector
 """
 
@@ -157,10 +157,10 @@ def test_try_again_on_a_named_account_repairs_the_account_it_minted_not_the_name
     assert gateway.mints == [{"connectors": ("gmail",), "reinitiate": True, "alias": None, "connection_id": "ca_work"}]
 
 
-def test_rename_says_the_gateway_cannot_and_sends_nothing():
+def test_rename_is_refused_and_sends_nothing():
     gateway = _Gateway()
-    out = _run({"action": "rename", "connectors": [{"name": "gmail", "alias": "work", "to": "office"}]}, gateway)
-    assert "cannot rename" in out["error"]
+    out = _run({"action": "rename", "connectors": [{"name": "gmail", "alias": "work"}]}, gateway)
+    assert "action must be one of" in out["error"]
     assert gateway.mints == []
 
 

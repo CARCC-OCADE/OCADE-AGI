@@ -25,16 +25,13 @@ const row = (connector: string, connected: boolean) => ({
 })
 
 const REPLIES = new Map<string, object>([
-  ['connectors.accounts', { accounts: [] }],
-  ['connectors.catalog', { connectors: [] }],
   [
     'connectors.list',
     {
       available: true,
       connectors: [row('gmail', true), row('linear', false), row('notion', false), row('slack', false)]
     }
-  ],
-  ['connectors.policy.get', { layers: [] }]
+  ]
 ])
 
 function gateway() {

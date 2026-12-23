@@ -72,8 +72,7 @@ def _catalog_item_supports_vision(item: Any) -> Optional[bool]:
 # In-process caches are always cold in a short-lived process, and every consumer is on a hot path
 # that must never block on HTTP — so without a disk copy, `ocade -p`, a cron job, or a freshly
 # booted gateway answers "capability unknown" for its whole first turn. One file holds every
-# catalog keyed by URL: OpenRouter and the Portal list different models, and a staging Portal must
-# not answer for production.
+# catalog keyed by URL: two endpoints list different models and must not answer for each other.
 _REASONING_CAPS_DISK_TTL_SECONDS = 24 * 3600
 
 
@@ -117,7 +116,7 @@ def _warm_reasoning_caps_async(refresh) -> None:
     Callers own the once-per-process guard; the fetch keeps its own failure TTL."""
     if os.environ.get("PYTEST_CURRENT_TEST"):
         return
-    # copy_context: the Portal URL and disk mirror are the calling profile's, not the launch home's.
+    # copy_context: the disk mirror is the calling profile's, not the launch home's.
     threading.Thread(target=contextvars.copy_context().run, args=(refresh,), name="reasoning-caps-warm", daemon=True).start()
 
 
@@ -157,7 +156,7 @@ def _seed_reasoning_caps(url: str, items: Any) -> Optional[Caps]:
 
 def _fetch_reasoning_caps_catalog(url: str, timeout: float) -> Optional[Caps]:
     """Fetch one OpenRouter-shaped ``/v1/models`` catalog → per-model caps; None when unreachable or
-    empty so callers remember the failure. Sends a User-Agent: the Portal 403s anonymous reads."""
+    empty so callers remember the failure. Sends a User-Agent: some hosts 403 anonymous reads."""
     from ocade_cli.version_info import ocade_user_agent
     m = _origin()
     try:

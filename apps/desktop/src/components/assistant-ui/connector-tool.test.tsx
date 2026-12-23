@@ -1,7 +1,6 @@
 import type { ToolCallMessagePartProps } from '@assistant-ui/react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { atom } from 'nanostores'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { type SessionView, SessionViewProvider } from '@/app/chat/session-view'
@@ -124,39 +123,21 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function Where() {
-  const { pathname, search } = useLocation()
-
-  return <output data-testid="where">{`${pathname}${search}`}</output>
-}
-
 describe('ConnectorOffer named-account notice', () => {
-  it('names the connected account and opens Rename for that account id on the Connectors tab', () => {
+  it('names the connected account once the operation settles', () => {
     const request = {
       ...REQUEST,
       settled: true,
       targets: [{ ...GMAIL, alias: 'work', connectionId: 'ca_work', state: 'connected' as const }]
     }
 
-    setConnectionRequest(request)
     render(
       <I18nProvider configClient={null} initialLocale="en">
-        <MemoryRouter initialEntries={['/chat']}>
-          <Routes>
-            <Route element={<ConnectorOffer owner={PRIMARY_OWNER} request={request} />} path="/chat" />
-            <Route element={<Where />} path="*" />
-          </Routes>
-        </MemoryRouter>
+        <ConnectorOffer owner={PRIMARY_OWNER} request={request} />
       </I18nProvider>
     )
 
     expect(screen.getAllByText(en.connectors.namedAccount('Gmail', 'work'))).toHaveLength(1)
-
-    fireEvent.click(screen.getByRole('button', { name: en.connectors.renameAccount }))
-
-    expect(screen.getByTestId('where').textContent).toBe(
-      '/capabilities?tab=connectors&connector=gmail&profile=default&rename=ca_work'
-    )
   })
 })
 

@@ -1,14 +1,6 @@
 import { useStore } from '@nanostores/react'
 import type { ModelOptionProvider, ModelOptionsResult, ModelPricing } from '@ocade/shared'
-import {
-  DEFAULT_REASONING_EFFORT,
-  planBlocks,
-  providerUsageBasis,
-  sectionAt,
-  splitRecommended,
-  usageBasis,
-  usageChip
-} from '@ocade/shared'
+import { DEFAULT_REASONING_EFFORT } from '@ocade/shared'
 import { useQuery } from '@tanstack/react-query'
 import {
   createContext,
@@ -22,7 +14,6 @@ import {
   useState
 } from 'react'
 
-import { PlanLimitLine, UsageBasisLine, UsageMultiplierChip } from '@/components/model-picker'
 import { ProviderStatusChip } from '@/components/provider-status-chip'
 import { Badge } from '@/components/ui/badge'
 import { Codicon } from '@/components/ui/codicon'
@@ -86,9 +77,8 @@ import { ModelMenuRowIcon, useModelMenuRowDecoration } from './model-menu-row-de
 export const ModelMenuCloseContext = createContext<() => void>(() => {})
 
 /** Compact per-row price: `$in/$out` per Mtok (cached read appended when the
- *  provider ships it), "free", and a sale tag when the portal reports a
- *  discounted list price. Rendered only when the provider's payload carries
- *  pricing (Nous Portal and others that ship it). */
+ *  provider ships it) or "free". Rendered only when the provider's payload
+ *  carries pricing. */
 function ModelPrice({ pricing }: { pricing: ModelPricing }) {
   const { t } = useI18n()
   const copy = t.shell.modelMenu
@@ -113,9 +103,6 @@ function ModelPrice({ pricing }: { pricing: ModelPricing }) {
     return null
   }
 
-  const discount =
-    typeof pricing.discount_percent === 'number' && pricing.discount_percent > 0 ? pricing.discount_percent : null
-
   return (
     <span
       className="flex shrink-0 items-center gap-1.5 pl-2 text-[0.625rem] tabular-nums text-(--ui-text-tertiary)"
@@ -129,9 +116,6 @@ function ModelPrice({ pricing }: { pricing: ModelPricing }) {
         <span className="text-(--ui-text-quaternary)" title={`${copy.cacheRead} ${cache}/Mtok`}>
           ·{cache}
         </span>
-      ) : null}
-      {discount ? (
-        <span className="rounded bg-(--ui-green)/10 px-1 py-px font-medium text-(--ui-green)">−{discount}%</span>
       ) : null}
     </span>
   )
@@ -293,9 +277,7 @@ export function ModelCatalogMenu({
     // Gateway-first even with no session: a connected (possibly remote)
     // gateway owns the model catalog, including virtual providers the local
     // REST fallback can't know about (#53817).
-    queryFn: (): Promise<ModelOptionsResult> => requestModelOptions({ gateway, profile, request, sessionId }),
-    refetchOnMount: query => nousRefetchOnMount(query.state.data),
-    refetchInterval: query => nousPricingPoll(query.state.data, query.state.dataUpdateCount)
+    queryFn: (): Promise<ModelOptionsResult> => requestModelOptions({ gateway, profile, request, sessionId })
   })
 
   const loading = modelOptions.isPending && !modelOptions.data
@@ -688,18 +670,12 @@ export function ModelCatalogMenu({
     })
   }
 
-  // Keep the selected row in view while arrowing through the scrollable list. Window plans open at
-  // the top (their Recommended picks); the current row stays highlighted and is scrolled to once the
-  // user arrows or searches. Every other account keeps opening on the current model.
+  // Keep the selected row in view while arrowing through the scrollable list.
   const listRef = useRef<HTMLDivElement>(null)
-  const opensAtTop = Boolean(providers?.some(p => p.plan_usage))
-  const followKb = !opensAtTop || kbOverride !== null || Boolean(q)
 
   useEffect(() => {
-    if (followKb) {
-      listRef.current?.querySelector('[data-kb-active]')?.scrollIntoView({ block: 'nearest' })
-    }
-  }, [followKb, kbActiveKey])
+    listRef.current?.querySelector('[data-kb-active]')?.scrollIntoView({ block: 'nearest' })
+  }, [kbActiveKey])
 
   const kbRowProps = (key: string) => {
     const active = kbActiveKey === key
@@ -835,19 +811,9 @@ export function ModelCatalogMenu({
                   />
                   <ProviderStatusChip className="ml-auto mr-0.5" provider={group.provider} />
                 </DropdownMenuItem>
-                {/* Window plans past an allowance: one line saying what happens next (pay as you go
-                    or wait for the reset) instead of a note on every row. */}
-                {!collapsed && !search ? <PlanLimitLine className="px-2 pb-1" provider={group.provider} /> : null}
-                {/* Window plans: what every multiplier is against, once under the group heading. */}
-                {!collapsed && !search ? <GroupUsageBasis group={group} /> : null}
                 {!collapsed &&
-                  group.families.map((family, familyIdx) => (
+                  group.families.map(family => (
                     <Fragment key={`${group.provider.slug}:${family.id}`}>
-                      {!search && sectionTitle(group, familyIdx, copyPicker) ? (
-                        <DropdownMenuLabel className="px-2 pb-0.5 pt-1.5 text-[0.6rem] font-medium uppercase tracking-wide text-(--ui-text-tertiary)">
-                          {sectionTitle(group, familyIdx, copyPicker)}
-                        </DropdownMenuLabel>
-                      ) : null}
                       <ModelFamilyRow
                         controller={controller}
                         current={current}
@@ -1090,14 +1056,9 @@ function ModelFamilyRow({
   const caps = provider.capabilities?.[family.id]
   const limit = familyLimit(provider, family, isCurrent)
 
-  // Live per-model $/Mtok pricing (Nous Portal and other providers that ship
-  // it). A `-fast` sibling shares the base id's price: the collapsed row
+  // Live per-model $/Mtok pricing (providers that ship it). A `-fast` sibling shares the base id's price: the collapsed row
   // fronts the base, so fall back to it when only the fast variant is unpriced.
   const pricing = provider.pricing?.[family.id] ?? (family.fastId ? provider.pricing?.[family.fastId] : undefined)
-
-  // Window plans: no price (the plan covers it); the gateway's multiplier or Free instead.
-  const windowPlan = provider.plan_usage?.kind === 'usage_window'
-  const chip = usageChip(provider, family.id)
 
   // Managed local model loading into memory right now: real load percent,
   // keyed by exact model id (remote providers never collide with GGUF stems).
@@ -1229,8 +1190,7 @@ function ModelFamilyRow({
             <span className="text-[0.62rem] tabular-nums text-(--ui-text-tertiary)">{loadProgress.percent}%</span>
           </span>
         ) : null}
-        {showPricing && pricing && !windowPlan ? <ModelPrice pricing={pricing} /> : null}
-        {windowPlan ? <UsageMultiplierChip basis={providerUsageBasis(provider)} chip={chip} /> : null}
+        {showPricing && pricing ? <ModelPrice pricing={pricing} /> : null}
         {settings.map(setting => (
           <ModelChip key={setting} setting>
             {setting}
@@ -1303,8 +1263,7 @@ function familyLimit(
 ): { reset: null | string; tone?: string } {
   const ms = modelResetMs(provider, family.id) ?? (family.fastId ? modelResetMs(provider, family.fastId) : null)
   const reset = ms === null ? null : formatReset(ms)
-  // Window plans: a model a full allowance stops dims too; the limit line under the provider says why.
-  const dim = !isCurrent && (reset !== null || accountResetMs(provider) !== null || planBlocks(provider, family.id))
+  const dim = !isCurrent && (reset !== null || accountResetMs(provider) !== null)
 
   return { reset, tone: dim ? 'text-(--ui-text-tertiary)' : undefined }
 }
@@ -1415,7 +1374,7 @@ function groupModels(
       current.model &&
       !allFamilies.some(family => family.id === current.model || family.fastId === current.model)
     ) {
-      allFamilies = recommendedFirst(provider, [{ fastId: null, id: current.model }, ...allFamilies])
+      allFamilies = [{ fastId: null, id: current.model }, ...allFamilies]
     }
 
     if (allFamilies.length === 0) {
@@ -1467,69 +1426,6 @@ function groupModels(
   groups.sort((a, b) => a.provider.name.localeCompare(b.provider.name))
 
   return groups
-}
-
-// The Nous row: the only one the menu re-reads on open or while its pricing warms (window-plan labels).
-function isNous(provider: ModelOptionProvider): boolean {
-  return provider.slug === 'nous'
-}
-
-// Nous only: re-read on every open (cached list shows instantly, the re-read swaps in when it
-// lands). The plan (usage-window labels, used-up notes) loads with the first turn, after the
-// list was first fetched at boot, so the 60s cache would hide it until "Refresh models".
-// A cheap local cache-only read (the plan may not be known yet, so any Nous row); every other
-// provider keeps the 60s cache.
-function nousRefetchOnMount(data: ModelOptionsResult | undefined): 'always' | true {
-  return data?.providers?.some(isNous) ? 'always' : true
-}
-
-// A cache-only open on a fresh backend ships rows marked pending while pricing warms in the
-// background; re-read a few times so window-plan labels appear without "Refresh models".
-// Bounded (~10s): a failed pricing fetch can leave rows pending, and an open menu must not
-// poll forever. Only runs while the menu is mounted and a row is pending.
-function nousPricingPoll(data: ModelOptionsResult | undefined, updates: number): false | number {
-  return updates < 6 && data?.providers?.some(p => isNous(p) && p.pricing_pending) ? 2_000 : false
-}
-
-// Window plans: the plan's featured picks lead (the backend lists them first). Re-applied after the
-// current-model pin above, so a pinned custom model lands under "Other models" instead of taking the
-// first pick's "Recommended" heading.
-function recommendedFirst(provider: ModelOptionProvider, families: ModelFamily[]): ModelFamily[] {
-  const split = splitRecommended(
-    provider,
-    families.map(family => family.id)
-  )
-
-  if (!split) {
-    return families
-  }
-
-  const byId = new Map(families.map(family => [family.id, family]))
-
-  return [...split.recommended, ...split.other].flatMap(id => byId.get(id) ?? [])
-}
-
-// Window plans: the `1× = <base model> price` line when any family in the group shows a multiplier.
-function GroupUsageBasis({ group }: { group: ProviderGroup }): ReactElement | null {
-  const basis = usageBasis(group.provider, group.families.map(family => family.id))
-
-  return basis ? <UsageBasisLine basis={basis} className="px-2 pb-0.5" /> : null
-}
-
-// Window plans, no query: "Recommended" above the first of the plan's featured families and
-// "Other models" above the first family after them. The backend already lists the picks first.
-function sectionTitle(
-  group: ProviderGroup,
-  familyIdx: number,
-  words: { sectionOther: string; sectionRecommended: string }
-): null | string {
-  const section = sectionAt(
-    group.provider,
-    group.families.map(family => family.id),
-    familyIdx
-  )
-
-  return section === 'recommended' ? words.sectionRecommended : section === 'other' ? words.sectionOther : null
 }
 
 // Small hooks kept at the bottom so the component reads top-down.

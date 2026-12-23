@@ -58,6 +58,7 @@ for (const name of ['page', 'motion', 'space', 'navigation']) {
     minify: true,
     write: false,
     format: 'esm',
+    loader: { '.svg': 'text' },
     external: ['/investor-assets/*']
   })
   add(name + '.js', 'text/javascript', result.outputFiles[0].contents)

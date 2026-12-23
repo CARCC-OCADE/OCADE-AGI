@@ -670,7 +670,7 @@ _FIRST_TIME_MODES = (
 
 
 def _run_setup_wizard_impl(args):
-    """Run the interactive setup wizard: full/quick (auto-detected), ``--portal``, or one
+    """Run the interactive setup wizard: full/quick (auto-detected), or one
     ``ocade setup <section>`` from SETUP_SECTIONS."""
     from ocade_cli.config import is_managed, managed_error
     if is_managed():

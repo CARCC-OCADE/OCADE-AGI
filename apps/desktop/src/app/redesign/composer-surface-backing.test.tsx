@@ -35,7 +35,7 @@ it('keeps the normal shell across real light, dark and custom skins, with classi
   )
   const edge = () => view.container.querySelector('.portal-composer-edge')
 
-  for (const skin of ['nous', 'portal', customName]) {
+  for (const skin of ['blue', 'portal', customName]) {
     for (const mode of ['light', 'dark'] as const) {
       act(() => {
         appearance.setTheme(skin)

@@ -328,27 +328,27 @@ class TestGatewayNotRunningWarning:
 
 
 class TestExternalCronProviderStatus:
-    """With an external cron provider (e.g. Chronos), jobs fire via a
-    NAS-mediated webhook, NOT the in-process ticker. The ticker-heartbeat /
+    """With an external cron provider jobs fire from an external
+    scheduler, NOT the in-process ticker. The ticker-heartbeat /
     gateway-process heuristics are meaningless there, so neither
     `cron status` nor the create/list warning must claim the gateway being
     absent means jobs won't fire — that was a false-negative on every healthy
-    Chronos instance (the heartbeat is intentionally never written).
+    instance (the heartbeat is intentionally never written).
     """
 
-    def test_status_reports_provider_not_ticker_for_chronos(
+    def test_status_reports_provider_not_ticker_for_external_provider(
         self, tmp_cron_dir, capsys, monkeypatch
     ):
         create_job(prompt="Ping", schedule="every 2m")
         monkeypatch.setattr(
-            "ocade_cli.cron._active_cron_provider_name", lambda: "chronos"
+            "ocade_cli.cron._active_cron_provider_name", lambda: "acme-cron"
         )
-        # Even with NO gateway process and NO ticker heartbeat, Chronos status
+        # Even with NO gateway process and NO ticker heartbeat, external-provider status
         # must NOT report a stall / "not firing".
         monkeypatch.setattr("ocade_cli.gateway.find_gateway_pids", list)
         cron_command(Namespace(cron_command="status"))
         out = capsys.readouterr().out
-        assert "chronos" in out
+        assert "acme-cron" in out
         assert "managed scheduler" in out
         assert "not firing" not in out.lower()
         assert "STALLED" not in out
@@ -357,13 +357,13 @@ class TestExternalCronProviderStatus:
         assert "active job(s)" in out
 
 
-    def test_create_silent_for_chronos_even_without_gateway(
+    def test_create_silent_for_external_provider_even_without_gateway(
         self, tmp_cron_dir, capsys, monkeypatch
     ):
         # The create-time "gateway not running" nag is a ticker-only concern;
         # an external provider doesn't depend on a live in-process ticker.
         monkeypatch.setattr(
-            "ocade_cli.cron._active_cron_provider_name", lambda: "chronos"
+            "ocade_cli.cron._active_cron_provider_name", lambda: "acme-cron"
         )
         monkeypatch.setattr("ocade_cli.gateway.find_gateway_pids", list)
         cron_command(

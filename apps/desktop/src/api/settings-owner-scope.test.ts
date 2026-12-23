@@ -31,7 +31,7 @@ const moa: MoaConfigResponse = {
   default_preset: 'custom',
   active_preset: 'custom',
   presets: {},
-  aggregator: { provider: 'nous', model: 'model-a' },
+  aggregator: { provider: 'xai-oauth', model: 'model-a' },
   aggregator_temperature: 0.5,
   degraded_reference_policy: 'loud',
   enabled: false,
@@ -73,8 +73,8 @@ const operations: Array<{
   },
   {
     name: 'disconnect provider',
-    request: { path: '/api/providers/oauth/nous', method: 'DELETE' },
-    run: scope => disconnectOAuthProvider('nous', scope)
+    request: { path: '/api/providers/oauth/xai-oauth', method: 'DELETE' },
+    run: scope => disconnectOAuthProvider('xai-oauth', scope)
   },
   { name: 'model info', request: { path: '/api/model/info' }, run: getGlobalModelInfo },
   { name: 'auxiliary models', request: { path: '/api/model/auxiliary' }, run: getAuxiliaryModels },

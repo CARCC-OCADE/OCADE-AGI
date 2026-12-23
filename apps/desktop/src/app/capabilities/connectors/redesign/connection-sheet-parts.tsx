@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
@@ -11,7 +11,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
 import { SheetTitle } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { Tip } from '@/components/ui/tooltip'
@@ -19,23 +18,16 @@ import { useI18n } from '@/i18n'
 import { connectorIconUrl } from '@/lib/connector-tools'
 import type { McpServerEntry } from '@/lib/mcp-servers'
 import { isToolEnabled } from '@/lib/mcp-tool-filter'
-import { formatDate } from '@/lib/time'
 import { cn } from '@/lib/utils'
-import type { McpToolAnnotations, ProfileScope } from '@/ocade'
-import { readableError } from '@/store/notifications'
+import type { McpToolAnnotations } from '@/ocade'
 
 import { StatusLabel } from '../../../redesign/status-label'
 import { canReauthenticate, okProbe, type Probe } from '../../mcp/mcp-status'
 import type { McpServersController } from '../../mcp/use-mcp-servers'
-import { type AccountOperation, syncAccountOperation } from '../data/account-operations'
-import { aliasProblem, type AliasProblem } from '../data/alias'
-import { accountName, type ConnectorPolicyView, connectorToolRows, memberRevision } from '../data/join'
-import { useConnectorToolsSave, type WriteOutcome } from '../data/mutations'
-import type { ConnectorToolsView } from '../data/queries'
+import { type AccountOperation, retryable, syncAccountOperation } from '../data/account-operations'
 import { localServerName, localWord } from '../derive'
 import { facetSummary, toolDisplayName, toolRows } from '../derive-tools'
 import type {
-  AccountRow,
   ConnectorCardModel,
   ConnectorWayHosted,
   ConnectorWayLocal,
@@ -47,9 +39,7 @@ import type { SaveResult } from '../use-tools-editor'
 
 import { useConnectionsCopy } from './connections-copy'
 import { isKnownFacet, type ToolFacet } from './filter-logic'
-import { cardCtaKind, taxonomyAppForCard } from './taxonomy'
-
-const NO_DISABLED_TOOLS: readonly string[] = []
+import { cardCtaKind } from './taxonomy'
 
 const CARD = 'conn-card'
 
@@ -59,13 +49,11 @@ const PRIMARY_BUTTON =
   'conn-primary w-full bg-(--portal-surface-brand) text-(--portal-text-on-brand) hover:bg-(--portal-surface-brand-hover)'
 
 export interface SheetBannerState {
-  kind: 'error' | 'success'
   retry?: () => void
   text: string
 }
 
 export interface LocalToolsModel {
-  discovered: readonly string[]
   onSave: (disabled: string[]) => Promise<SaveResult>
   rows: readonly ToolRowModel[]
   savedDisabled: readonly string[]
@@ -120,8 +108,7 @@ function localToolsStatus(card: ConnectorCardModel, probe: Probe | undefined): T
 /** Reads a local MCP server's discovered tools and edits its per-tool disable list. */
 export function useLocalTools(
   controller: McpServersController,
-  card: ConnectorCardModel,
-  enabled: boolean
+  card: ConnectorCardModel
 ): LocalToolsModel {
   const name = localServerName(card)
   const probe = controller.probes[name]
@@ -133,20 +120,17 @@ export function useLocalTools(
   )
 
   useEffect(() => {
-    if (enabled && probe === undefined) {
+    if (probe === undefined) {
       void controller.runProbe(name)
     }
-  }, [controller, enabled, name, probe])
+  }, [controller, name, probe])
 
   const discovered = useMemo(() => okProbe(probe)?.tools.map(tool => tool.name) ?? [], [probe])
   const inputs = useMemo<ToolInput[]>(
     () =>
       (okProbe(probe)?.tools ?? []).map(tool => ({
-        categories: [],
-        deprecated: false,
         description: tool.description ?? '',
         facet: facetFromMcpAnnotations(tool.annotations),
-        hints: [],
         name: toolDisplayName(tool.name),
         slug: tool.name
       })),
@@ -163,7 +147,7 @@ export function useLocalTools(
     [controller, discovered, name, pluginToolsFilter]
   )
 
-  return { discovered, onSave, rows, savedDisabled, status: localToolsStatus(card, probe) }
+  return { onSave, rows, savedDisabled, status: localToolsStatus(card, probe) }
 }
 
 export function SheetBanner({
@@ -173,46 +157,33 @@ export function SheetBanner({
 }: {
   banner: SheetBannerState
   busy?: boolean
-  onDismiss?: () => void
+  onDismiss: () => void
 }) {
   const copy = useConnectionsCopy()
-  const error = banner.kind === 'error'
 
   return (
     <div
-      className={cn(
-        'conn-banner flex items-start gap-2 rounded-[var(--portal-radius-card)] px-3 py-2.5 text-[length:var(--portal-type-ui-size)]',
-        error ? 'conn-banner-error' : 'conn-banner-success',
-        error
-          ? 'bg-(--portal-surface-danger) text-(--portal-text-danger)'
-          : 'bg-[color-mix(in_srgb,var(--portal-status-online)_12%,transparent)] text-(--portal-status-online)'
-      )}
-      role={error ? 'alert' : 'status'}
+      className="conn-banner conn-banner-error flex items-start gap-2 rounded-[var(--portal-radius-card)] bg-(--portal-surface-danger) px-3 py-2.5 text-[length:var(--portal-type-ui-size)] text-(--portal-text-danger)"
+      role="alert"
     >
-      <Codicon
-        className={cn('mt-0.5 shrink-0', error ? 'text-(--portal-text-danger)' : 'text-(--portal-status-online)')}
-        name={error ? 'warning' : 'check'}
-        size="0.875rem"
-      />
+      <Codicon className="mt-0.5 shrink-0 text-(--portal-text-danger)" name="warning" size="0.875rem" />
       <p className="min-w-0 flex-1">
         {banner.text}
-        {error && banner.retry ? (
+        {banner.retry ? (
           <button className="conn-retry ms-1" disabled={busy} onClick={banner.retry} type="button">
             {copy.errors.tryAgain}
           </button>
         ) : null}
       </p>
-      {onDismiss ? (
-        <Button
-          aria-label={copy.sheet.close}
-          className="size-6 shrink-0 text-current"
-          onClick={onDismiss}
-          size="icon-xs"
-          variant="ghost"
-        >
-          <Codicon name="close" size="0.875rem" />
-        </Button>
-      ) : null}
+      <Button
+        aria-label={copy.sheet.close}
+        className="size-6 shrink-0 text-current"
+        onClick={onDismiss}
+        size="icon-xs"
+        variant="ghost"
+      >
+        <Codicon name="close" size="0.875rem" />
+      </Button>
     </div>
   )
 }
@@ -262,7 +233,6 @@ export function SheetHeader({ card, connected, menu, onClose }: SheetHeaderProps
             </SheetTitle>
             {connected ? <StatusLabel tone="ok">{copy.sheet.connected}</StatusLabel> : null}
           </div>
-          {card.description ? <p className="conn-sheet-subtitle">{card.description}</p> : null}
         </div>
       </div>
     </header>
@@ -270,30 +240,16 @@ export function SheetHeader({ card, connected, menu, onClose }: SheetHeaderProps
 }
 
 export interface HeaderMenuProps {
-  canReconnect?: boolean
-  disabled: boolean
-  kind: 'hosted' | 'local'
-  onDisconnect: () => void
   onOpenPlugins?: () => void
-  onReconnect: () => void
+  onReconnect?: () => void
   onRefreshTools: () => void
-  onRemoveLocal?: () => void
+  onRemove?: () => void
 }
 
-export function HeaderMenu({
-  canReconnect,
-  disabled,
-  kind,
-  onDisconnect,
-  onOpenPlugins,
-  onReconnect,
-  onRefreshTools,
-  onRemoveLocal
-}: HeaderMenuProps) {
+/** A local server's own actions; a hosted app's one action sits on its card. */
+export function HeaderMenu({ onOpenPlugins, onReconnect, onRefreshTools, onRemove }: HeaderMenuProps) {
   const copy = useConnectionsCopy()
   const { t } = useI18n()
-  const hosted = kind === 'hosted'
-  const showReconnect = hosted || canReconnect === true
 
   return (
     <DropdownMenu>
@@ -303,8 +259,8 @@ export function HeaderMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="z-(--z-modal-popover)">
-        {showReconnect ? (
-          <DropdownMenuItem className={dropdownMenuRow} disabled={disabled} onSelect={onReconnect}>
+        {onReconnect ? (
+          <DropdownMenuItem className={dropdownMenuRow} onSelect={onReconnect}>
             {copy.card.reconnect}
           </DropdownMenuItem>
         ) : null}
@@ -316,15 +272,14 @@ export function HeaderMenu({
             {t.connectorsPage.dialog.openPlugins}
           </DropdownMenuItem>
         ) : null}
-        {hosted || onRemoveLocal ? (
+        {onRemove ? (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className={cn(dropdownMenuRow, 'text-(--portal-text-danger) focus:text-(--portal-text-danger)')}
-              disabled={disabled}
-              onSelect={() => (hosted ? onDisconnect() : onRemoveLocal?.())}
+              onSelect={onRemove}
             >
-              {hosted ? copy.card.disconnect : copy.card.remove}
+              {copy.card.remove}
             </DropdownMenuItem>
           </>
         ) : null}
@@ -360,422 +315,6 @@ export function AvailabilityCard({
   )
 }
 
-export interface AliasEditorProps {
-  accounts: readonly AccountRow[]
-  busy: boolean
-  error?: null | string
-  initial: string
-  label: string
-  onCancel: () => void
-  onSubmit: (alias: string) => void
-  self?: string
-  submitLabel: string
-}
-
-export function AliasEditor({
-  accounts,
-  busy,
-  error = null,
-  initial,
-  label,
-  onCancel,
-  onSubmit,
-  self,
-  submitLabel
-}: AliasEditorProps) {
-  const copy = useConnectionsCopy()
-  const { t } = useI18n()
-  const [draft, setDraft] = useState(initial)
-  const [problem, setProblem] = useState<AliasProblem | null>(null)
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    const alias = draft.trim()
-
-    if (alias.length === 0) {
-      if (self) {
-        setProblem('invalid')
-
-        return
-      }
-
-      onSubmit('')
-
-      return
-    }
-
-    const next = aliasProblem(alias, accounts, self)
-
-    if (next) {
-      setProblem(next)
-
-      return
-    }
-
-    setProblem(null)
-    onSubmit(alias)
-  }
-
-  const message =
-    problem === null
-      ? error
-      : problem === 'taken'
-        ? t.connectorsPage.accounts.aliasTaken
-        : t.connectorsPage.accounts.aliasInvalid
-
-  return (
-    <form className="grid gap-2 py-2" onSubmit={submit}>
-      <label className="grid gap-1">
-        <span className="text-[length:var(--portal-type-meta-size)] text-(--portal-text-secondary)">{label}</span>
-        <Input
-          autoFocus
-          className="h-8 text-xs"
-          disabled={busy}
-          onChange={event => {
-            setDraft(event.currentTarget.value)
-            setProblem(null)
-          }}
-          placeholder={copy.sheet.renamePlaceholder}
-          value={draft}
-        />
-      </label>
-      {message ? (
-        <p className="text-[length:var(--portal-type-meta-size)] text-(--portal-text-danger)" role="alert">
-          {message}
-        </p>
-      ) : null}
-      <div className="conn-sheet-actions">
-        <Button disabled={busy} loading={busy} size="xs" type="submit">
-          {submitLabel}
-        </Button>
-        <Button disabled={busy} onClick={onCancel} size="xs" type="button" variant="text">
-          {t.common.cancel}
-        </Button>
-      </div>
-    </form>
-  )
-}
-
-export interface AvailabilitySectionProps {
-  agentControls: boolean
-  hostedWay: ConnectorWayHosted | null
-  local: ConnectorWayLocal | null
-  onServerEnabledChange: (next: boolean) => void
-  onToggleForMe?: (next: boolean) => void
-  plugin?: string
-  togglePending: boolean
-}
-
-export function AvailabilitySection({
-  agentControls,
-  hostedWay,
-  local,
-  onServerEnabledChange,
-  onToggleForMe,
-  plugin,
-  togglePending
-}: AvailabilitySectionProps) {
-  if (hostedWay?.connected === true) {
-    return (
-      <AvailabilityCard
-        checked={hostedWay.state !== 'off'}
-        disabled={hostedWay.offBy === 'org' || !agentControls || togglePending || !onToggleForMe}
-        onChange={next => onToggleForMe?.(next)}
-      />
-    )
-  }
-
-  // A plugin owns its server's enabled flag, so the sheet must never offer to pause it.
-  if (local !== null && plugin === undefined) {
-    return (
-      <AvailabilityCard
-        checked={local.serverEnabled === true}
-        disabled={!agentControls || togglePending}
-        onChange={onServerEnabledChange}
-      />
-    )
-  }
-
-  return null
-}
-
-function AccountRowView({
-  account,
-  locale,
-  onRemove,
-  onRename
-}: {
-  account: AccountRow
-  locale: string
-  onRemove: () => void
-  onRename: () => void
-}) {
-  const copy = useConnectionsCopy()
-  const { t } = useI18n()
-
-  return (
-    <li className="conn-account-row flex items-center gap-3 border-t border-(--portal-stroke-divider) py-2 first:border-t-0">
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[length:var(--portal-type-body-size)] text-(--portal-text-primary)">
-          {accountName(account)}
-        </p>
-        <p className="text-[length:var(--portal-type-meta-size)] text-(--portal-text-tertiary)">
-          {copy.sheet.connectedOn(formatDate(new Date(account.created_at), locale))}
-        </p>
-      </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button aria-label={copy.card.menu} size="icon-xs" variant="ghost">
-            <Codicon name="ellipsis" size="0.875rem" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="z-(--z-modal-popover)">
-          <DropdownMenuItem className={dropdownMenuRow} onSelect={onRename}>
-            {t.connectorsPage.accounts.rename}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className={cn(dropdownMenuRow, 'text-(--portal-text-danger) focus:text-(--portal-text-danger)')}
-            onSelect={onRemove}
-          >
-            {t.connectorsPage.accounts.remove}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </li>
-  )
-}
-
-/** An inline account editor hands focus back to the sheet, never to `document.body`. */
-function restoreSheetFocus(): void {
-  requestAnimationFrame(() => {
-    document.querySelector<HTMLElement>('[data-slot="connection-sheet"]')?.focus()
-  })
-}
-
-function RemoveAccountCard({
-  alias,
-  appName,
-  busy,
-  onCancel,
-  onConfirm
-}: {
-  alias: string
-  appName: string
-  busy: boolean
-  onCancel: () => void
-  onConfirm: () => void
-}) {
-  const copy = useConnectionsCopy()
-  const { t } = useI18n()
-
-  return (
-    <section
-      aria-label={copy.sheet.removeAccountTitle(alias)}
-      className="conn-inline-danger"
-      role="alertdialog"
-    >
-      <h3 className={CARD_TITLE}>{copy.sheet.removeAccountTitle(alias)}</h3>
-      <p className={CARD_BODY}>{copy.sheet.removeAccountBody(appName)}</p>
-      <div className="conn-sheet-actions mt-3">
-        <Button
-          className="bg-(--portal-surface-danger-solid) text-(--portal-text-on-danger) hover:opacity-90"
-          disabled={busy}
-          loading={busy}
-          onClick={onConfirm}
-          size="xs"
-        >
-          {t.connectorsPage.accounts.remove}
-        </Button>
-        <Button autoFocus disabled={busy} onClick={onCancel} size="xs" variant="outline">
-          {t.common.cancel}
-        </Button>
-      </div>
-    </section>
-  )
-}
-
-export interface HostedAccountsCardProps {
-  accounts: readonly AccountRow[]
-  appName: string
-  busy: boolean
-  onAdd: (alias?: string) => Promise<WriteOutcome | void>
-  onRemove: (account: AccountRow) => void
-  onRename: (connectionId: string, alias: string) => Promise<WriteOutcome>
-  onRenamed: (alias: string) => void
-  renameAccountId: null | string
-}
-
-export function HostedAccountsCard({
-  accounts,
-  appName,
-  busy,
-  onAdd,
-  onRemove,
-  onRename,
-  onRenamed,
-  renameAccountId
-}: HostedAccountsCardProps) {
-  const copy = useConnectionsCopy()
-  const { locale, t } = useI18n()
-  const [removing, setRemoving] = useState<AccountRow | null>(null)
-  const [edit, setEdit] = useState<{ connectionId: string; draft: string; error: null | string } | null>(null)
-  const [adding, setAdding] = useState(false)
-  const [addError, setAddError] = useState<null | string>(null)
-  const [saving, setSaving] = useState(false)
-  const [handledRename, setHandledRename] = useState<null | string>(null)
-
-  useEffect(() => {
-    if (!renameAccountId || handledRename === renameAccountId) {
-      return
-    }
-
-    const account = accounts.find(row => row.connection_id === renameAccountId)
-
-    if (!account) {
-      return
-    }
-
-    setHandledRename(renameAccountId)
-    setEdit({ connectionId: account.connection_id, draft: account.alias ?? '', error: null })
-  }, [accounts, handledRename, renameAccountId])
-
-  const rename = async (connectionId: string, alias: string) => {
-    setSaving(true)
-
-    try {
-      const outcome = await onRename(connectionId, alias)
-
-      if (outcome.ok) {
-        onRenamed(alias)
-        setEdit(null)
-
-        return
-      }
-
-      setEdit(current =>
-        current?.connectionId === connectionId
-          ? {
-              ...current,
-              error: readableError(outcome.error, t.connectorsPage.page.writeFailed).message
-            }
-          : current
-      )
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const add = async (alias: string) => {
-    const trimmed = alias.trim()
-    setAddError(null)
-    setSaving(true)
-
-    try {
-      const outcome = await onAdd(trimmed.length === 0 ? undefined : trimmed)
-
-      if (outcome && !outcome.ok) {
-        setAddError(readableError(outcome.error, t.connectorsPage.page.writeFailed).message)
-
-        return
-      }
-
-      setAdding(false)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  if (removing) {
-    return (
-      <RemoveAccountCard
-        alias={accountName(removing)}
-        appName={appName}
-        busy={busy}
-        onCancel={() => {
-          setRemoving(null)
-          restoreSheetFocus()
-        }}
-        onConfirm={() => {
-          setRemoving(null)
-          onRemove(removing)
-        }}
-      />
-    )
-  }
-
-  const title = accounts.length === 1 ? copy.sheet.account : copy.sheet.accounts
-
-  return (
-    <section className={cn(CARD, 'conn-card-accounts')}>
-      <h3 className={CARD_TITLE}>{title}</h3>
-      <ul className="mt-1">
-        {accounts.map(account =>
-          edit?.connectionId === account.connection_id ? (
-            <li className="border-t border-(--portal-stroke-divider) first:border-t-0" key={account.connection_id}>
-              <AliasEditor
-                accounts={accounts}
-                busy={busy || saving}
-                error={edit.error}
-                initial={edit.draft}
-                label={t.connectorsPage.accounts.aliasLabel}
-                onCancel={() => {
-                  setEdit(null)
-                  restoreSheetFocus()
-                }}
-                onSubmit={alias => void rename(account.connection_id, alias)}
-                self={account.connection_id}
-                submitLabel={t.common.save}
-              />
-            </li>
-          ) : (
-            <AccountRowView
-              account={account}
-              key={account.connection_id}
-              locale={locale}
-              onRemove={() => {
-                setEdit(null)
-                setRemoving(account)
-              }}
-              onRename={() => setEdit({ connectionId: account.connection_id, draft: account.alias ?? '', error: null })}
-            />
-          )
-        )}
-      </ul>
-
-      {adding ? (
-        <AliasEditor
-          accounts={accounts}
-          busy={busy || saving}
-          error={addError}
-          initial=""
-          label={t.connectorsPage.accounts.aliasLabel}
-          onCancel={() => {
-            setAdding(false)
-            setAddError(null)
-            restoreSheetFocus()
-          }}
-          onSubmit={alias => void add(alias)}
-          submitLabel={copy.card.connect}
-        />
-      ) : (
-        <Button
-          className="conn-section-link mt-2"
-          disabled={busy}
-          onClick={() => {
-            setAddError(null)
-            setAdding(true)
-          }}
-          size="inline"
-          variant="textStrong"
-        >
-          {accounts.length > 0 ? copy.sheet.addAnotherAccount : copy.sheet.addAnAccount}
-        </Button>
-      )}
-    </section>
-  )
-}
-
 export function SignInCard({
   appName,
   busy,
@@ -806,54 +345,37 @@ export function SignInCard({
 
 export function WaitingCard({
   appName,
-  card,
   operation,
   onGiveUp,
-  onReopen,
-  onStopWaiting
+  onRestart
 }: {
   appName: string
-  card: ConnectorCardModel
-  operation: AccountOperation | null
+  operation: AccountOperation
   onGiveUp: (opId: string) => void
-  onReopen: () => void
-  onStopWaiting?: (card: ConnectorCardModel) => void
+  /** Asks the backend for a link again when this window holds none, or only a dead one. */
+  onRestart: () => void
 }) {
   const copy = useConnectionsCopy()
-  const link = operation?.targets.find(target => target.connectUrl)?.connectUrl ?? null
+  const held = operation.targets.find(target => target.connectUrl)?.connectUrl ?? null
+  const link = retryable(operation) ? null : held
 
   useEffect(() => {
-    if (operation && link === null && !operation.settled) {
+    if (held === null && !operation.settled) {
       void syncAccountOperation(operation.opId)
     }
-  }, [link, operation?.opId, operation?.settled])
-
-  const reopen = () => {
-    if (link) {
-      void window.ocadeDesktop?.openExternal?.(link)
-
-      return
-    }
-
-    onReopen()
-  }
-
-  const cancel = () => {
-    if (operation) {
-      onGiveUp(operation.opId)
-
-      return
-    }
-
-    onStopWaiting?.(card)
-  }
+  }, [held, operation.opId, operation.settled])
 
   return (
     <section className={cn(CARD, 'conn-card-waiting grid gap-3')}>
       <div>
         <h3 className={CARD_TITLE}>{copy.sheet.finishSignIn}</h3>
         <p className={CARD_BODY}>{copy.sheet.finishSignInBody(appName)}</p>
-        <Button className="mt-1 h-auto px-0" onClick={reopen} size="inline" variant="textStrong">
+        <Button
+          className="mt-1 h-auto px-0"
+          onClick={() => (link ? void window.ocadeDesktop?.openExternal?.(link) : onRestart())}
+          size="inline"
+          variant="textStrong"
+        >
           {copy.sheet.reopenSignIn}
         </Button>
       </div>
@@ -861,12 +383,81 @@ export function WaitingCard({
         <Button className={cn(PRIMARY_BUTTON, 'w-auto')} disabled>
           {copy.sheet.waitingFor(appName)}
         </Button>
-        {operation !== null || onStopWaiting !== undefined ? (
-          <Button onClick={cancel} size="inline" variant="text">
-            {copy.sheet.cancelConnection}
-          </Button>
-        ) : null}
+        <Button onClick={() => onGiveUp(operation.opId)} size="inline" variant="text">
+          {copy.sheet.cancelConnection}
+        </Button>
       </div>
+    </section>
+  )
+}
+
+export interface HostedConnectionCardProps {
+  busy: boolean
+  card: ConnectorCardModel
+  hosted: ConnectorWayHosted
+  onConnect: (reconnect: boolean) => void
+  onGiveUp: (opId: string) => void
+  operation: AccountOperation | null
+}
+
+/** One hosted app: its open sign-in, the offer to connect it, or its state with the way to repair it. */
+export function HostedConnectionCard({
+  busy,
+  card,
+  hosted,
+  onConnect,
+  onGiveUp,
+  operation
+}: HostedConnectionCardProps) {
+  const copy = useConnectionsCopy()
+  const { t } = useI18n()
+
+  if (operation && !operation.settled) {
+    return (
+      <WaitingCard
+        appName={card.name}
+        onGiveUp={onGiveUp}
+        onRestart={() => onConnect(operation.reconnect)}
+        operation={operation}
+      />
+    )
+  }
+
+  if (hosted.state === 'available') {
+    const noSignIn = cardCtaKind(card) === 'add'
+
+    return (
+      <SignInCard
+        appName={card.name}
+        busy={busy}
+        cta={noSignIn ? copy.card.add : copy.card.connect}
+        noSignIn={noSignIn}
+        onConnect={() => onConnect(false)}
+      />
+    )
+  }
+
+  const words = t.connectorsPage.card
+  const { fact, reason } = hosted
+  const note = reason ? (reason.text ?? words.reason[reason.key]) : fact ? words.fact.toolsOff(fact.count) : null
+
+  return (
+    <section className={cn(CARD, 'conn-card-signin grid gap-3')}>
+      <div>
+        <h3 className={CARD_TITLE}>{words.state[card.stateWord]}</h3>
+        {note ? <p className={CARD_BODY}>{note}</p> : null}
+      </div>
+      {hosted.state === 'off' ? null : (
+        <Button
+          className={reason ? PRIMARY_BUTTON : undefined}
+          disabled={busy}
+          loading={busy}
+          onClick={() => onConnect(true)}
+          variant={reason ? undefined : 'outline'}
+        >
+          {copy.card.reconnect}
+        </Button>
+      )}
     </section>
   )
 }
@@ -915,183 +506,31 @@ export function LocalServerCard({
   )
 }
 
-export interface AccountSectionProps {
-  accounts: readonly AccountRow[]
-  appName: string
-  busy: boolean
-  card: ConnectorCardModel
-  hostedConnected: boolean
-  local: ConnectorWayLocal | null
-  localInstalled: boolean
-  onAdd: (alias?: string) => Promise<WriteOutcome | void>
-  onAuthenticate: () => void
-  onGiveUp: (opId: string) => void
-  onOpenPlugins?: (plugin: string) => void
-  onRemove: (account: AccountRow) => void
-  onRename: (connectionId: string, alias: string) => Promise<WriteOutcome>
-  onRenamed: (alias: string) => void
-  onStopWaiting?: (card: ConnectorCardModel) => void
-  operation: AccountOperation | null
-  renameAccountId: null | string
-  waiting: boolean
-}
-
-export function AccountSection({
-  accounts,
-  appName,
-  busy,
-  card,
-  hostedConnected,
-  local,
-  localInstalled,
-  onAdd,
-  onAuthenticate,
-  onGiveUp,
-  onOpenPlugins,
-  onRemove,
-  onRename,
-  onRenamed,
-  onStopWaiting,
-  operation,
-  renameAccountId,
-  waiting
-}: AccountSectionProps) {
-  const copy = useConnectionsCopy()
-  const ctaKind = cardCtaKind(card)
-  const noSignIn = taxonomyAppForCard(card)?.noSignIn === true || ctaKind === 'add'
-  const localCard =
-    local && (localInstalled || card.ways.hosted === null) ? (
-      <LocalServerCard
-        card={card}
-        local={local}
-        onAuthenticate={onAuthenticate}
-        onOpenPlugins={onOpenPlugins}
-      />
-    ) : null
-
-  if (hostedConnected) {
-    return (
-      <HostedAccountsCard
-        accounts={accounts}
-        appName={appName}
-        busy={busy}
-        onAdd={onAdd}
-        onRemove={onRemove}
-        onRename={onRename}
-        onRenamed={onRenamed}
-        renameAccountId={renameAccountId}
-      />
-    )
-  }
-
-  if (card.ways.hosted === null) {
-    return localCard
-  }
-
-  return (
-    <>
-      {localCard}
-      {waiting ? (
-        <WaitingCard
-          appName={appName}
-          card={card}
-          onGiveUp={onGiveUp}
-          onReopen={() => void onAdd()}
-          onStopWaiting={onStopWaiting}
-          operation={operation}
-        />
-      ) : (
-        <SignInCard
-          appName={appName}
-          busy={busy}
-          cta={ctaKind === 'add' ? copy.card.add : copy.card.connect}
-          noSignIn={noSignIn}
-          onConnect={() => void onAdd()}
-        />
-      )}
-    </>
-  )
-}
-
 export interface ToolPermissionsCardProps {
   card: ConnectorCardModel
-  connected: boolean
-  disabledTools?: readonly string[]
   editable: boolean
-  localTools?: LocalToolsModel
   onError: (message: string) => void
   onOpen: () => void
-  policy: ConnectorPolicyView
-  profile: ProfileScope
-  tools: ConnectorToolsView
+  tools: LocalToolsModel
 }
 
-
-export function ToolPermissionsCard({
-  card,
-  connected,
-  disabledTools = NO_DISABLED_TOOLS,
-  editable,
-  localTools,
-  onError,
-  onOpen,
-  policy,
-  profile,
-  tools
-}: ToolPermissionsCardProps) {
+export function ToolPermissionsCard({ card, editable, onError, onOpen, tools }: ToolPermissionsCardProps) {
   const copy = useConnectionsCopy()
   const { t } = useI18n()
-  const saver = useConnectorToolsSave(profile, card.slug, memberRevision(policy))
   const [saving, setSaving] = useState<null | string>(null)
-
-  const rows = useMemo(() => {
-    if (localTools) {
-      return localTools.rows
-    }
-
-    return editable
-      ? connectorToolRows(policy, card.slug, tools.tools)
-      : toolRows(tools.tools, new Set(disabledTools))
-  }, [card.slug, disabledTools, editable, localTools, policy, tools.tools])
-
-  const onBySlug = useMemo(() => new Map(rows.map(row => [row.slug, row.on])), [rows])
-
-  const summary = useMemo(
-    () => facetSummary(rows, slug => onBySlug.get(slug) === true),
-    [onBySlug, rows]
-  )
-
-  const loadingLocal = localTools?.status === 'loading'
-  const knownLocalCount = card.ways.local?.fact?.count ?? 0
-  const total = rows.filter(row => !row.deprecated).length
-  // Local probes carry real facets when annotated, and fall back to one bucket when unclassified.
-  const facets = localTools ? summary : summary.filter(row => isKnownFacet(row.facet))
-  const reviewCount = loadingLocal ? knownLocalCount : total
+  const { rows } = tools
+  const facets = useMemo(() => facetSummary(rows), [rows])
+  const loading = tools.status === 'loading'
+  const reviewCount = loading ? (card.ways.local?.fact?.count ?? 0) : rows.length
 
   const toggle = async (facet: string, next: boolean) => {
-    const targets = new Set(
-      rows.filter(row => row.facet === facet && row.lockedBy === null && !row.deprecated).map(row => row.slug)
-    )
-    const disabled = new Set(
-      rows.filter(row => row.lockedBy === null && !row.deprecated && !row.on).map(row => row.slug)
-    )
-
-    for (const slug of targets) {
-      if (next) {
-        disabled.delete(slug)
-      } else {
-        disabled.add(slug)
-      }
-    }
+    const disabled = rows.filter(row => (row.facet === facet ? !next : !row.on)).map(row => row.slug)
 
     setSaving(facet)
-    const result = localTools ? await localTools.onSave([...disabled]) : await saver.onSave([...disabled])
+    const result = await tools.onSave(disabled)
     setSaving(null)
 
-    if (result === 'conflict') {
-      saver.reload()
-      onError(t.connectorsPage.tools.conflictTitle)
-    } else if (result === 'failed') {
+    if (result === 'failed') {
       onError(t.connectorsPage.tools.saveFailed)
     }
   }
@@ -1110,14 +549,14 @@ export function ToolPermissionsCard({
             <Codicon name="question" size="0.875rem" />
           </span>
         </Tip>
-        {!loadingLocal || reviewCount > 0 ? (
+        {!loading || reviewCount > 0 ? (
           <Button className="conn-section-link ms-auto" onClick={onOpen} size="inline" variant="textStrong">
-            {connected ? copy.sheet.reviewAll(reviewCount) : copy.sheet.previewAll(reviewCount)}
+            {copy.sheet.reviewAll(reviewCount)}
           </Button>
         ) : null}
       </div>
 
-      {loadingLocal ? (
+      {loading ? (
         <div
           className="mt-2 flex items-center gap-2 py-2 text-[length:var(--portal-type-ui-size)] text-(--portal-text-tertiary)"
           role="status"
@@ -1153,81 +592,18 @@ export function ToolPermissionsCard({
                     {description === null ? null : ` · ${description}`}
                   </p>
                 </div>
-                {connected ? (
-                  <Switch
-                    aria-label={label}
-                    checked={row.switchState !== 'off'}
-                    disabled={!editable || row.locked || saving !== null}
-                    onCheckedChange={next => void toggle(facet, next)}
-                    size="xs"
-                  />
-                ) : (
-                  <span className="shrink-0 text-[length:var(--portal-type-meta-size)] text-(--portal-text-tertiary)">
-                    {danger ? copy.sheet.startsOff : copy.sheet.startsOn}
-                  </span>
-                )}
+                <Switch
+                  aria-label={label}
+                  checked={row.switchState !== 'off'}
+                  disabled={!editable || saving !== null}
+                  onCheckedChange={next => void toggle(facet, next)}
+                  size="xs"
+                />
               </li>
             )
           })}
         </ul>
       )}
-
-      {connected ? null : (
-        <p className="mt-2 text-[length:var(--portal-type-meta-size)] text-(--portal-text-tertiary)">
-          {copy.sheet.changeAfterConnect}
-        </p>
-      )}
     </section>
-  )
-}
-
-export function DisconnectModal({
-  appName,
-  busy,
-  onCancel,
-  onConfirm
-}: {
-  appName: string
-  busy: boolean
-  onCancel: () => void
-  onConfirm: () => void
-}) {
-  const copy = useConnectionsCopy()
-
-  return (
-    <div className="conn-sheet-modal-layer absolute inset-0 z-10 flex justify-end">
-      <button
-        aria-label={copy.sheet.close}
-        className="conn-sheet-modal-scrim absolute inset-0"
-        onClick={onCancel}
-        type="button"
-      />
-      <div
-        aria-label={copy.disconnect.title(appName)}
-        aria-modal="true"
-        className="conn-disconnect-modal relative flex h-full w-[25rem] max-w-full flex-col bg-(--portal-surface-elevated) p-6 shadow-2xl"
-        role="alertdialog"
-      >
-        <h2 className="[font-family:var(--portal-font-display)] text-[length:var(--portal-type-display-lg-size)] leading-tight font-light tracking-[var(--portal-tracking-display)] text-(--portal-text-primary)">
-          {copy.disconnect.title(appName)}
-        </h2>
-        <p className="mt-2 text-[length:var(--portal-type-ui-size)] text-(--portal-text-tertiary)">
-          {copy.disconnect.body(appName)}
-        </p>
-        <div className="conn-sheet-actions mt-auto pt-6">
-          <Button
-            className="bg-(--portal-surface-danger-solid) text-(--portal-text-on-danger) hover:opacity-90"
-            disabled={busy}
-            loading={busy}
-            onClick={onConfirm}
-          >
-            {copy.disconnect.confirm}
-          </Button>
-          <Button autoFocus disabled={busy} onClick={onCancel} variant="outline">
-            {copy.disconnect.cancel}
-          </Button>
-        </div>
-      </div>
-    </div>
   )
 }

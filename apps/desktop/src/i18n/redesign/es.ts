@@ -8,7 +8,7 @@ export const esRedesign: RedesignOverlay = {
   },
   sharedMetrics: {
     sending:
-      'Si compartes, OCADE envía las estadísticas a Nous una vez al día con un ID aleatorio para este agente. Salvo un aviso único de que OCADE se instaló, las estadísticas de antes de aceptar nunca se envían. Puedes cambiarlo cuando quieras en Configuración.',
+      'Si compartes, OCADE envía las estadísticas una vez al día al endpoint de métricas definido en su configuración con un ID aleatorio para este agente. Salvo un aviso único de que OCADE se instaló, las estadísticas de antes de aceptar nunca se envían. Puedes cambiarlo cuando quieras en Configuración.',
     sendDesc:
       'Solo recuentos, enviados una vez al día con un ID aleatorio para este agente. Nunca tus mensajes, archivos, rutas ni textos de error.',
     consentBody:
@@ -18,22 +18,10 @@ export const esRedesign: RedesignOverlay = {
       'Configuración: qué pasos se completaron, conexiones con proveedores, cuántos skills, plugins y rutinas'
   },
   connectorsPage: {
-    dialog: {
-      disconnectBody:
-        'Esto desconecta la cuenta para todos los agentes que usan la misma cuenta de Nous, no solo para este agente. Puedes volver a conectarla cuando quieras.',
-      nousLine: 'Las apps de Nous siguen a tu cuenta, no al agente.',
-      rulesSignIn: 'Inicia sesión para cambiar lo que el agente puede hacer aquí.',
-      appSwitch: (name: string) => `El agente puede usar ${name}`,
-    },
-    accounts: {
-      removeBody:
-        'Esto elimina la cuenta conectada para todos los agentes que usan la misma cuenta de Nous, no solo para este agente. Tus otras cuentas siguen conectadas.'
-    },
     page: {
       noMatchBody: 'No hay coincidencias. Añade tu propio servidor MCP para dar más herramientas al agente.'
     },
     tools: {
-      goneBody: 'El agente ya no puede llamarlo. La fila se queda hasta que la quites, así que nada desaparece.',
       summaryTitle: (name: string) => `Lo que el agente puede hacer con ${name}`,
       summaryPreviewTitle: (name: string) => `Lo que el agente podría hacer con ${name} cuando lo conectes`
     }
@@ -55,8 +43,6 @@ export const esRedesign: RedesignOverlay = {
       remoteSignInHint: signInLabel =>
         `Cierra la sesión guardada del navegador remoto y abre ${signInLabel}. Usa la máquina local para cambiar al backend incluido.`,
       remoteFailureHint: 'Revisa la URL e inicia sesión en Configuración de la máquina, o cambia a la máquina local.',
-      cloudDownDescription:
-        'El agente en la nube administrado por Nous al que se conecta esta app devuelve un error de servidor. No se puede reiniciar desde aquí: revisa su estado, cambia a la máquina local o pide ayuda.',
       signedInMessage: 'Reconectando con la máquina remota…',
       signInToRemoteGateway: 'Iniciar sesión en la máquina remota'
     }
@@ -106,10 +92,6 @@ export const esRedesign: RedesignOverlay = {
         `Título del chat establecido: ${title}${queued ? ' (en cola mientras se inicia el chat)' : ''}`,
       titleCleared: 'Título del chat borrado.'
     }
-  },
-  sendDiagnostics: {
-    privacyNotice:
-      'Esto sube un paquete de depuración a un almacenamiento interno de Nous (no a un sitio público). Incluye información del sistema (SO, versiones, proveedor y qué claves API están configuradas, nunca las claves en sí) y los registros completos del agente, del servicio OCADE y de la app de escritorio (hasta 512 KB cada uno), que probablemente contengan contenido de conversaciones, salidas de herramientas y rutas de archivos. Los secretos se ocultan antes de subirlo. Solo el personal de Nous y los moderadores autorizados de Discord pueden ver el paquete, que se elimina automáticamente a los 14 días.'
   },
   keybinds: {
     categories: {
@@ -268,16 +250,11 @@ export const esRedesign: RedesignOverlay = {
         'Local por predeterminado. Usa remoto cuando esta app deba ejecutar OCADE en otro lugar. Conecta una máquina para descubrir sus agentes.',
       localTitle: 'Máquina local',
       localDesc: 'OCADE se ejecuta en este ordenador.',
-      cloudDesc: 'Alojado para ti. Nada que instalar.',
       remoteDesc: 'OCADE en un servidor que gestionas.',
       sshDesc: 'Conéctate a una máquina por SSH.',
       remoteTitle: 'Máquina remota',
       remoteAuthHint:
         'Las máquinas alojadas usan OAuth o usuario y contraseña; las autoalojadas pueden usar un token de sesión.',
-      cloudSavedTitle: 'Máquinas de Cloud guardadas',
-      cloudSavedDesc:
-        'Usa una máquina guardada sin cambiar la predeterminada. Inicia sesión abajo para añadir instancias. Gestiona los nombres y el inicio de sesión en la lista de conexiones guardadas.',
-      cloudUseSaved: 'Usar máquina',
       probing: 'Comprobando cómo se autentica esta máquina…',
       authSignedInPassword:
         'Esta máquina usa usuario y contraseña. Ya iniciaste sesión; la sesión se actualiza automáticamente.',
@@ -337,18 +314,6 @@ export const esRedesign: RedesignOverlay = {
       },
       appliesDesc: 'Se aplica a chats nuevos. Usa el selector de modelo en el compositor para cambiar el chat activo.',
       mainAppliedMessage: model => `Los chats nuevos usarán ${model}.`
-    },
-    billing: {
-      errors: {
-        remoteSpendingReconnect: (who: string) =>
-          `${who} Vuelve a conectarte desde Configuración -> Máquinas para autorizar de nuevo este dispositivo.`,
-        sessionRevoked: {
-          message: 'Se cerró tu sesión. Vuelve a iniciar sesión desde Configuración → Máquinas.'
-        },
-        transport: {
-          message: 'La solicitud de facturación falló antes de llegar a la máquina.'
-        }
-      }
     },
     vault: {
       otpHint:
@@ -1003,16 +968,6 @@ export const esRedesign: RedesignOverlay = {
   },
   onboarding: {
     headerTitle: 'Vamos a configurar tu agente'
-  },
-  freeTier: {
-    unreachableBody:
-      'OCADE no pudo llegar al servicio de Nous para terminar de iniciar tu sesión. Comprueba tu conexión a internet y vuelve a intentarlo. Tu chat sigue aquí.',
-    setupFailed: {
-      locked:
-        'Este chat no puede continuar sin iniciar sesión. Inicia sesión o crea una cuenta gratuita de Nous para seguir.'
-    },
-    busyBody: (wait: string) =>
-      `OCADE no pudo terminar de iniciar tu sesión porque el servicio de Nous está ocupado. Vuelve a intentarlo en ${wait}. Mientras tanto, tu chat sigue aquí.`
   },
   interfaceMode: {
     hint: 'Cambia lo que se muestra, no lo que puede hacer el agente.',

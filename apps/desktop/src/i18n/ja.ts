@@ -210,36 +210,11 @@ export const jaOverrides = {
       turnDoneBody: 'メッセージが完了しました。',
       turnErrorTitle: 'ターンが失敗しました',
       backgroundDoneTitle: 'バックグラウンドタスクが完了しました',
-      backgroundFailedTitle: 'バックグラウンドタスクが失敗しました',
-      creditsTitle: 'クレジット'
+      backgroundFailedTitle: 'バックグラウンドタスクが失敗しました'
     }
   },
 
   ...jaNotices,
-
-  sendDiagnostics: {
-    title: 'Nous に診断情報を送信',
-    privacyNotice:
-      'デバッグバンドルを Nous 内部ストレージにアップロードします（公開ペーストではありません）。システム情報（OS、バージョン、プロバイダー、設定済み API キーの種類 — キー自体は含まれません）と、エージェント/ゲートウェイ/デスクトップの完全なログ（各最大 512 KB。会話内容、ツール出力、ファイルパスを含む可能性が高い）が含まれます。シークレットはアップロード前にマスクされます。閲覧できるのは Nous スタッフと許可された Discord モデレーターのみで、14 日後に自動削除されます。',
-    upload: 'アップロード',
-    uploading: 'アップロード中…',
-    cancel: 'キャンセル',
-    close: '閉じる',
-    copyLink: 'リンクをコピー',
-    uploadIdFallback: id => `表示リンクが返されませんでした — サポートにアップロード ID ${id} をお伝えください`,
-    doneTitle: '診断情報を送信しました',
-    doneDescription:
-      'バンドルは非公開でアップロードされました。サポートスレッドで以下のリンクを共有すると、チームがログを確認できます。',
-    failedTitle: 'アップロードに失敗しました',
-    failedHint:
-      'ターミナルから `ocade debug share --nous` を実行するか、`ocade debug share --local` でアップロードせずにレポートを表示することもできます。',
-    handoffLead: '続きは次の場所で:',
-    links: {
-      github: 'GitHub Issues',
-      portal: 'Nous Portal サポート',
-      discord: 'Discord'
-    }
-  },
 
   titlebar: {
     hideSidebar: 'サイドバーを非表示',
@@ -269,36 +244,6 @@ export const jaOverrides = {
 
   settings: {
     memoryLayers: jaMemoryLayers,
-    // Window plans (Nous subscription with included usage). Other billing strings: overlay-gaps.json.
-    billing: {
-      keepGoingOnCredits: {
-        title: 'クレジットで続行',
-        description: '含まれる利用量を使い切ったらクレジットを使います。オフ: OCADE はリセットを待ちます。',
-        approveInBrowser: '変更するにはブラウザでリモート支出を承認してください。承認するとすぐに適用されます。',
-        openAgain: 'もう一度開く',
-        cancel: 'キャンセル',
-        approvedRetry: 'リモート支出は承認されましたが、変更を保存できませんでした。',
-        tryAgain: '再試行'
-      },
-      state: {
-        usage: {
-          window: {
-            today: '今日',
-            week: '今週',
-            month: '今月',
-            topTier: '大型モデル（月間）',
-            barLabel: title => `${title}の含まれる利用量の使用率`,
-            captionPaused: '一時停止中: サブスクリプションの支払いに失敗しました',
-            captionPausedOther: '一時停止中: ポータルの請求をご確認ください',
-            captionTopTierUsedUp: '月間の枠を使い切りました。残りはクレジットで支払われます',
-            captionTopTierUsedUpKeepGoingOff: '月間の枠を使い切りました。他の含まれるモデルは引き続き使えます',
-            captionResetsIn: duration => `${duration}後にリセット`,
-            captionIncluded: '含まれる利用量',
-            valueUsed: percent => `${percent} 使用`
-          }
-        }
-      }
-    },
     uninstallSection: {
       dangerZone: '危険ゾーン',
       checkingInstalled: 'インストール内容を確認中…',
@@ -378,9 +323,7 @@ export const jaOverrides = {
       vaultCredentials: '保存済みの認証情報',
       vaultSources: 'パスワードマネージャー',
       appUpdates: 'バージョンと更新',
-      uninstall: 'アンインストール',
-      billingOverview: '概要',
-      billingPlans: 'プラン'
+      uninstall: 'アンインストール'
     },
     plugins: jaPluginSettings.plugins,
     closeSettings: '設定を閉じる',
@@ -406,9 +349,7 @@ export const jaOverrides = {
       archivedChats: 'アーカイブ済みチャット',
       sessions: 'セッション',
       backup: 'バックアップと移行',
-      backupOnly: 'バックアップ',
       about: '情報',
-      billing: '請求',
       notifications: '通知',
       vault: 'パスワードとログイン',
       plugins: 'プラグイン'
@@ -1291,14 +1232,6 @@ export const jaOverrides = {
       activeBackend: '使用中',
       activeBackendHint: 'これが現在アクティブなバックエンドです',
       useBackend: 'このバックエンドを使う',
-      nousIncluded: 'Nous サブスクリプションに含まれています。有効にするには Nous Portal にサインインしてください。',
-      nousAuthNeededTitle: 'Nous Portal にサインイン',
-      nousAuthNeededMessage: provider =>
-        `${provider} は保存されましたが、Nous Portal にサインインするまで有効になりません。`,
-      nousAuthSignIn: 'サインイン',
-      nousAuthDoneTitle: 'Nous Portal に接続しました',
-      nousAuthDoneMessage: 'サブスクリプションのバックエンドが有効になりました。',
-      nousAuthFailed: 'Nous Portal のサインインが完了しませんでした',
       noApiKeyRequired: 'API キーは不要です。',
       postSetupHint: step =>
         `このバックエンドは一度だけインストールが必要です (${step})。このマシン上で実行され、数分かかる場合があります。`,
@@ -1375,10 +1308,10 @@ export const jaOverrides = {
   skillDeepLink: jaSkillDeepLink,
   skills: {
     inventoryScopeHint:
-      'インストールは選択したエージェントとマシンに適用されます。エージェントごとのツールの有効化と個別設定はエージェント設定で管理します。ホスト型コネクタのアカウントは、同じ Nous アカウントを使うエージェント間で共有されます。',
+      'インストールは選択したエージェントとマシンに適用されます。エージェントごとのツールの有効化と個別設定はエージェント設定で管理します。',
     agentScopeHint: '変更はこのエージェントにのみ適用されます。既存の会話では現在のツールが維持されます。',
     toolSecretsHint:
-      'このエージェントが使う API キー、エンドポイント、プロバイダー。プロバイダーへのログイン情報はエージェント間で共有される場合があります。ホスト型コネクタのアカウントは、同じ Nous アカウントを使うエージェント間で共有されます。',
+      'このエージェントが使う API キー、エンドポイント、プロバイダー。プロバイダーへのログイン情報はエージェント間で共有される場合があります。',
     openAgentSettings: 'プロファイル設定',
     openToolLibrary: 'ツールライブラリを見る',
     remotePluginHint:
@@ -1665,7 +1598,7 @@ export const jaOverrides = {
       installedDetail: '認証情報を入力して接続してください。',
       installFailed: (name: string) => `${name} をインストールできませんでした`,
       lazyOff: 'プラグインの自動インストールがオフ (security.allow_lazy_installs) のため、ここからはインストールしません。',
-      runCommand: 'ターミナルでインストール:',
+      runCommand: 'ターミナルでインストール:'
     },
     search: 'メッセージングを検索...',
     statusFilter: {
@@ -1721,8 +1654,6 @@ export const jaOverrides = {
       qrAlt: (platform: string) => `共有 ${platform} ボットの QR コード`,
       managed: 'Team Gateway が管理',
       managedNote: (platform: string) => `このインスタンスではメッセージを Team Gateway が扱うため、ゲートウェイは起動のたびに ${platform} の直接接続をオフにします。リレーと併用するには、ゲートウェイの環境に GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true を設定してください（直接接続があるとインスタンスがゼロまでスケールダウンできず、メッセージが二重に届くことがあります）。`,
-      managedIntro: 'このエージェントのアカウントは Nous Portal からリンクします。',
-      openPortal: 'Nous Portal でアカウントをリンク',
       noNewAccount: (platform: string) =>
         `コードは無効になり、新しいアカウントは表示されませんでした。${platform} アカウントが一覧にない場合は、新しいコードを取得してもう一度お試しください。`
     },
@@ -2991,38 +2922,11 @@ export const jaOverrides = {
     downloading: 'ダウンロード中',
     localDownloadsHeading: 'ローカル',
     noAuthenticatedProviders: '認証済みプロバイダーがありません。',
-    pro: 'Pro',
-    proNeedsSubscription: 'Pro モデルには有料の Nous サブスクリプションが必要です。',
     free: '無料',
-    freeTier: '無料プラン',
     priceTitle: '100 万トークンあたりの入力/出力価格',
-    wasPrice: '旧価格',
     customModel: 'カスタムモデル',
     addCustomModelAction: 'カスタムモデルを追加…',
-    customModelPlaceholder: 'モデル ID を入力（例: openai/gpt-5）',
-    today: '今日',
-    week: '今週',
-    month: '今月',
-    topTier: '大型モデル（月間）',
-    included: '以下のモデルはすべて含まれます',
-    pausedRenewal: '一時停止: 未払い',
-    pausedOther: '一時停止',
-    includedUsedUp: '含まれる利用量を使い切りました',
-    limitReached: name => `${name}の上限に達しました`,
-    limitNames: { day: '1日', month: '月間', top_tier: '大型モデルの月間', week: '週間' },
-    limitThenCredits: '有料モデルはクレジットを使用中（従量課金）',
-    limitThenCreditsLarge: '大型モデルはクレジットを使用中（従量課金）',
-    limitThenWait: 'それまでは無料モデルのみ',
-    limitThenWaitLarge: 'それまで大型モデルは一時停止',
-    percentUsed: percent => `${percent} 使用済み`,
-    resetsIn: duration => `${duration}後にリセット`,
-    usageFree: '無料',
-    usageBasis: model => `1× = ${model} の料金`,
-    usageMultiplierTip: (multiplier, model) =>
-      `1 リクエストあたり ${model} の約 ${multiplier}× のプラン使用量を消費します。`,
-    usageLessTip: model => `1 リクエストあたりのプラン使用量は ${model} より少なくなります。`,
-    sectionRecommended: 'おすすめ',
-    sectionOther: 'その他のモデル'
+    customModelPlaceholder: 'モデル ID を入力（例: openai/gpt-5）'
   },
 
   modelVisibility: {
@@ -3112,8 +3016,6 @@ export const jaOverrides = {
       clientLabel: version => `クライアント v${version}`,
       connectionSsh: host => `SSH: ${host}`,
       connectionRemote: host => `リモート: ${host}`,
-      connectionCloud: host => `クラウド: ${host}`,
-      connectionCloudTooltip: host => `OCADE Cloud · ${host}`,
       connectionSshTooltip: host => `SSH · ${host}`,
       connectionRemoteTooltip: host => `Remote · ${host}`,
       backendLabel: version => `バックエンド v${version}`,
@@ -3516,10 +3418,6 @@ export const jaOverrides = {
           title: provider => `${provider} との接続を検証できません`,
           body: provider =>
             `プロキシまたは古い証明書ストアが ${provider} への安全な接続をブロックしました。修正方法はセットアップガイドを参照してください。`
-        },
-        usage_window: {
-          title: '含まれる利用量を使い切りました',
-          body: 'プランに含まれる利用量はリセットまで使い切りました。続けるには /billing topup でクレジットを追加してください。'
         }
       },
       errorAuthKinds: {
@@ -3545,12 +3443,6 @@ export const jaOverrides = {
       errorRetryAtResetShort: time => `${time} に再試行`,
       errorRateLimitResetBody: (provider, time) => `${provider} のレート制限に達しました。${time} にリセットされます。`,
       errorRetry: '再試行',
-      errorSwitchToModel: (model, note) => (note ? `${model} に切り替え（${note}）` : `${model} に切り替え`),
-      errorSwitchModelFailed: 'モデルを切り替えられませんでした',
-      errorUseCredits: 'クレジットで続行を有効にする',
-      errorUseCreditsFailed: 'クレジットで続行を有効にできませんでした',
-      errorAddCredits: 'クレジットを追加',
-      errorOpenBillingSettings: '請求設定を開く',
       errorRetryScheduled: (time, wait) => `${time} に再試行 — 残り ${wait}`,
       errorRetryScheduledCancel: 'キャンセル',
       errorStartNewSession: '新しいセッションを開始',
@@ -3561,7 +3453,6 @@ export const jaOverrides = {
       errorOpenLogs: 'ログを開く',
       errorOpenLogsFailed: 'ログフォルダを開けませんでした',
       errorOpenDesktopLogs: 'デスクトップのログを開く',
-      errorSendDiagnostics: '診断情報を送信',
       filesChanged: count => `${count} 件のファイルを変更`,
       reviewChanges: 'レビュー',
       readAloudFailed: '読み上げに失敗しました',
@@ -3933,14 +3824,6 @@ export const jaOverrides = {
       title: 'サイドバー',
       description: 'モバイルサイドバーを表示します。',
       toggle: open => `サイドバーを${open ? '表示' : '非表示'}`
-    }
-  },
-  freeTier: {
-    offer: {
-      heading: 'OCADE を使い続ける',
-      body: '現在は無料枠をご利用中です。OCADE を使い続けると、いずれ上限に達します。無料の Nous アカウントでサインインすると、より多くの利用枠が使えます。',
-      signIn: 'サインイン',
-      notNow: '今はしない'
     }
   }
 } satisfies TranslationOverrides

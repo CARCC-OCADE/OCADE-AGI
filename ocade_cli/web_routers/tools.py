@@ -181,7 +181,7 @@ def _category_providers(ts_key: str, config: dict) -> list:
     from ocade_cli.tools_config import TOOL_CATEGORIES, _visible_providers
 
     cat = TOOL_CATEGORIES.get(ts_key)
-    return _visible_providers(cat, config, force_fresh=True) if cat else []
+    return _visible_providers(cat, config) if cat else []
 
 
 def _find_toolset_provider_row(
@@ -192,7 +192,7 @@ def _find_toolset_provider_row(
     rows = _category_providers(ts_key, config)
     if provider:
         return next((p for p in rows if p.get("name") == provider), None)
-    return next((p for p in rows if _is_provider_active(p, config, force_fresh=True)), None)
+    return next((p for p in rows if _is_provider_active(p, config)), None)
 
 
 def _require_known_toolset(name: str) -> None:
@@ -343,7 +343,6 @@ async def get_toolset_config(name: str, profile: Optional[str] = None):
         TOOL_CATEGORIES, _is_provider_active, _visible_providers, provider_readiness_status,
         web_provider_capabilities)
     from ocade_cli.config import get_env_value
-    from ocade_cli.tool_features import get_tool_features
 
     def _read():
         with _profile_scope(profile):
@@ -353,9 +352,7 @@ async def get_toolset_config(name: str, profile: Optional[str] = None):
             providers = []
             active_provider = None
             if cat:
-                # Entitlement state fetched once for the whole matrix.
-                features = get_tool_features(config)
-                for prov in _visible_providers(cat, config, force_fresh=True):
+                for prov in _visible_providers(cat, config):
                     env_vars = [
                         {
                             "key": e["key"], "prompt": e.get("prompt", e["key"]),
@@ -364,7 +361,7 @@ async def get_toolset_config(name: str, profile: Optional[str] = None):
                         for e in prov.get("env_vars", [])]
                     # Same active-provider determination as the CLI picker, so the
                     # GUI highlights the provider actually written to config.
-                    is_active = _is_provider_active(prov, config, force_fresh=True)
+                    is_active = _is_provider_active(prov, config)
                     if is_active and active_provider is None:
                         active_provider = prov["name"]
                     row = {
@@ -378,7 +375,7 @@ async def get_toolset_config(name: str, profile: Optional[str] = None):
                         # automatically ready (never-run
                         # post_setup installs).
                         "status": provider_readiness_status(
-                            prov, config, features=features, is_active=is_active)}
+                            prov, config, is_active=is_active)}
                     if name == "web" and prov.get("web_backend"):
                         # web is two capabilities (search/extract); surface each
                         # row's backend key + capabilities for per-capability selection.

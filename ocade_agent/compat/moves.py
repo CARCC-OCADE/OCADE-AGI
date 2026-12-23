@@ -106,6 +106,8 @@ MOVES: dict[str, str] = {
     "tools.voice_live": "speech.voice.live",
     "tools.voice_mode": "speech.voice.mode",
     "tools.voice_mode_transcript": "speech.voice_mode_transcript",
+    # The ambient conversation/affinity ids kept their names; the operations and ocade-jailbreak-kernel pins import it.
+    "agent.portal_tags": "agent.conversation_scope",
     # Folded into session_rules.turns by the storage interface (#149567); the OpenViking and ocade-council pins import it.
     "agent.message_content": "session_rules.turns",
     # Folded into sqlite_support by the storage interface (#151855); the holographic 0.29.x pin imports it.

@@ -1,5 +1,3 @@
-import type { ConnectorAccountRow } from '@ocade/shared'
-
 import type { McpToolsFilter } from '@/lib/mcp-tool-filter'
 
 export type ConnectorAuthType = 'apiKey' | 'none' | 'oauth'
@@ -8,23 +6,12 @@ export type ConnectorResidency = 'hosted' | 'local'
 
 export type LocalServerStatus = 'error' | 'needs-auth' | 'off' | 'ok' | 'probing' | 'unknown'
 
-/** One hosted account; `disabled` marks an account a reconnect replaced. */
-export type AccountRow = ConnectorAccountRow
-
 export interface HostedConnectorInput {
-  accountLabel?: string
-  /** The app's live accounts, active first, then newest. */
-  accounts?: readonly AccountRow[]
   connected: boolean
-  connectedAt?: string
   connectionStatus?: string
-  description?: string
-  disabledTools?: readonly string[]
   enabled: boolean
-  inCatalog?: boolean
-  orgLocked?: boolean
-  /** Accounts a reconnect replaced: listed, never counted, never offered for reconnect. */
-  retiredAccounts?: readonly AccountRow[]
+  /** A sign-in this window started for the app is still open. */
+  signingIn?: boolean
   slug: string
   statusReason?: string
   toolsOff?: number
@@ -46,18 +33,13 @@ export interface LocalServerInput {
 }
 
 export interface ToolInput {
-  categories: string[]
-  deprecated: boolean
   description: string
   facet: string
-  hints: string[]
   name: string
   slug: string
 }
 
 export type ConnectorState = 'available' | 'broken' | 'connected' | 'connecting' | 'expired' | 'off' | 'unknown'
-
-export type ConnectorOffBy = 'me' | 'org'
 
 export type ConnectorStateWord =
   | 'accessExpired'
@@ -66,8 +48,6 @@ export type ConnectorStateWord =
   | 'connecting'
   | 'connectionUnknown'
   | 'couldNotConnect'
-  | 'offByYourOrganisation'
-  | 'offForYou'
   | 'serverConnecting'
   | 'serverError'
   | 'serverNeedsAuth'
@@ -88,19 +68,12 @@ export interface ConnectorReason {
   text?: string
 }
 
-export type ConnectorVerb =
-  'authenticate' | 'connect' | 'openLogs' | 'reconnect' | 'stopWaiting' | 'tryAgain' | 'turnBackOn'
+export type ConnectorVerb = 'authenticate' | 'connect' | 'openLogs' | 'reconnect' | 'stopWaiting' | 'tryAgain'
 
 export interface ConnectorWayHosted {
-  accountLabel?: string
-  accounts: readonly AccountRow[]
   connected: boolean
-  connectedAt?: string
-  disabledTools?: readonly string[]
   fact?: ConnectorFact
-  offBy?: ConnectorOffBy
   reason?: ConnectorReason
-  retiredAccounts: readonly AccountRow[]
   state: ConnectorState
   verb?: ConnectorVerb
 }
@@ -123,11 +96,8 @@ export interface ConnectorWayLocal {
 export type ConnectorWays = { hosted: ConnectorWayHosted; local: null } | { hosted: null; local: ConnectorWayLocal }
 
 export interface ConnectorCardModel {
-  description?: string
   fact?: ConnectorFact
-  inCatalog: boolean
   name: string
-  offBy?: ConnectorOffBy
   plugin?: string
   reason?: ConnectorReason
   residency: ConnectorResidency
@@ -164,57 +134,25 @@ export interface ConnectorPageModel {
   segments: ConnectorSegmentModel[]
 }
 
-export type HostedPhase = 'failed' | 'loading' | 'ready' | 'signedOut' | 'unavailable'
+export type HostedPhase = 'failed' | 'loading' | 'ready' | 'unavailable'
 
-export interface ToolRowModel {
-  categories: string[]
-  deprecated: boolean
-  description: string
-  facet: string
-  hints: string[]
-  lockedBy: 'org' | null
-  name: string
+export interface ToolRowModel extends ToolInput {
   on: boolean
-  slug: string
 }
 
-export interface ToolsFilter {
-  category: null | string
-  facet: null | string
-  hint: null | string
-  query: string
-  showDeprecated: boolean
-}
+export type ToolsEditorStatus = 'loading' | 'needsAuth' | 'off' | 'unavailable'
 
-export type ToolsEditorPhase =
-  'conflict' | 'gone' | 'loading' | 'needsAuth' | 'off' | 'ready' | 'saving' | 'signedOut' | 'unavailable'
+export type ToolsEditorPhase = 'ready' | 'saving' | ToolsEditorStatus
 
-export type ToolsEditorStatus = Extract<
-  ToolsEditorPhase,
-  'gone' | 'loading' | 'needsAuth' | 'off' | 'signedOut' | 'unavailable'
->
+export type SwitchState = 'mixed' | 'off' | 'on'
 
 export interface FacetSummaryRow {
   facet: string
-  locked: boolean
-  on: number
-  switchState: 'mixed' | 'off' | 'on'
+  switchState: SwitchState
   total: number
 }
 
 export interface ToolsEditorCounts {
   backOn: number
   off: number
-}
-
-export type QuickActionId = 'everything-on' | 'no-destructive' | 'read-only'
-
-export interface QuickAction {
-  facets: readonly string[]
-  id: QuickActionId
-}
-
-export interface ConflictDifference {
-  theyOn: number
-  theyOff: number
 }

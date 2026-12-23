@@ -157,16 +157,6 @@ def check_firecrawl_api_key() -> bool:
     return any(_usable(read_web_capability_selection(cap)) for cap in ("search", "extract"))
 
 
-def is_managed_route(capability: Optional[str] = None) -> bool:
-    """True when Firecrawl calls for *capability* go through the tool gateway rather than the user's
-    own key / instance — the same decision :func:`_get_firecrawl_client` makes, without building a client."""
-    from tools.tool_backend_helpers import MANAGED_PROVIDER, read_web_capability_selection
-    selected = read_web_capability_selection(capability)
-    if selected is not None or _is_explicit_firecrawl_selection():
-        return selected == MANAGED_PROVIDER
-    return _get_direct_firecrawl_config() is None and _is_tool_gateway_ready()
-
-
 def _firecrawl_backend_help_suffix() -> str:
     return ", or use the tool gateway (FIRECRAWL_GATEWAY_URL or TOOL_GATEWAY_DOMAIN)" if _backend_helpers.managed_tools_enabled() else ""
 
@@ -190,7 +180,7 @@ def _get_firecrawl_client(capability: Optional[str] = None) -> Any:
     def _unconfigured_message() -> str:
         message = "Web tools are not configured. Set FIRECRAWL_API_KEY for cloud Firecrawl or set FIRECRAWL_API_URL for a self-hosted Firecrawl instance."
         if _backend_helpers.managed_tools_enabled():
-            return message + " You can also select the tool gateway as the web provider in `ocade tools`."
+            return message + " You can also set `web.backend: gateway` in config.yaml to use your tool gateway."
         return message + " " + _backend_helpers.tool_gateway_unavailable_message("managed Firecrawl web tools")
 
     # (resolved config, log detail, error message) per selection state; the message is built lazily.

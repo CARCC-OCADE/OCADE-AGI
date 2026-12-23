@@ -93,8 +93,7 @@ export function ProviderRow({
   provider: OAuthProvider
 }) {
   const { t } = useI18n()
-  const freeTier = provider.status?.free_tier === true
-  const loggedIn = provider.status?.logged_in && !freeTier
+  const loggedIn = provider.status?.logged_in
   const Trail = provider.flow === 'external' ? Terminal : ChevronRight
   const email = connectedAccountEmail(provider)
 
@@ -103,13 +102,9 @@ export function ProviderRow({
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-[length:var(--conversation-text-font-size)] font-semibold">
-            {freeTier
-              ? t.freeTier.providerRowTitle
-              : !loggedIn && provider.sign_in_label
-                ? provider.sign_in_label
-                : providerTitle(provider)}
+            {!loggedIn && provider.sign_in_label ? provider.sign_in_label : providerTitle(provider)}
           </span>
-          {freeTier ? <FreeTierTag /> : loggedIn ? <ConnectedTag /> : null}
+          {loggedIn ? <ConnectedTag /> : null}
         </div>
         {loggedIn && email ? <p className="mt-0.5 truncate text-xs font-medium text-foreground/85">{email}</p> : null}
         <p className="mt-1 text-xs leading-5 text-muted-foreground">

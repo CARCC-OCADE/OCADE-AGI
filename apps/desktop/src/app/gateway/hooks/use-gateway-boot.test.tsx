@@ -509,7 +509,7 @@ describe('primary failure foreground isolation', () => {
           connectionId: foregroundId,
           profile: 'default',
           mode: primaryMode === 'local' ? 'remote' : 'local',
-          remoteKind: primaryMode === 'local' ? 'cloud' : undefined,
+          remoteKind: primaryMode === 'local' ? 'url' : undefined,
           authMode: primaryMode === 'local' ? 'oauth' : 'token'
         }))
       })
@@ -553,7 +553,7 @@ describe('primary failure foreground isolation', () => {
     desktop.getConnection.mockResolvedValue({
       ...primaryConn,
       mode: 'remote',
-      remoteKind: 'cloud',
+      remoteKind: 'url',
       authMode: 'oauth'
     } as typeof primaryConn)
     ;(window as { ocadeDesktop?: unknown }).ocadeDesktop = desktop
@@ -583,10 +583,10 @@ describe('primary failure foreground isolation', () => {
     async path => {
       const error = 'Your remote gateway session has expired.'
 
-      const cloud = {
+      const remote = {
         ...primaryConn,
         mode: 'remote' as const,
-        remoteKind: 'cloud' as const,
+        remoteKind: 'url' as const,
         authMode: 'oauth' as const
       }
 
@@ -604,7 +604,7 @@ describe('primary failure foreground isolation', () => {
           unsupportedPlatform: null,
           bundled: false
         })),
-        getConnectionConfig: vi.fn(async () => ({ mode: 'cloud', remoteAuthMode: 'oauth', remoteUrl: cloud.baseUrl })),
+        getConnectionConfig: vi.fn(async () => ({ mode: 'remote', remoteAuthMode: 'oauth', remoteUrl: remote.baseUrl })),
         getConnectionFor: vi.fn(async () => ({
           ...coderConn,
           connectionId: 'local',
@@ -615,7 +615,7 @@ describe('primary failure foreground isolation', () => {
         }))
       })
 
-      desktop.getConnection.mockResolvedValue(cloud as typeof primaryConn)
+      desktop.getConnection.mockResolvedValue(remote as typeof primaryConn)
 
       ;(window as { ocadeDesktop?: unknown }).ocadeDesktop = desktop
       const { BootFailureOverlay } = await import('@/components/boot-failure-overlay')
@@ -1376,7 +1376,7 @@ describe('useGatewayBoot remote reconnect loop (real hook, fake socket)', () => 
     await flushAsync()
     await flushAsync()
 
-    // Applying the legacy Local/Cloud mode must not close an independent v2
+    // Applying the legacy Local/Remote mode must not close an independent v2
     // source. The foreground returns to the new primary, while the registered
     // socket remains reusable and cannot arm ws_orphan_reap on the old backend.
     expect(registeredGateway?.connectionState).toBe('open')
@@ -1385,7 +1385,7 @@ describe('useGatewayBoot remote reconnect loop (real hook, fake socket)', () => 
 
   it('re-fetches the profile rail from the NEW backend after a connection apply (#85731)', async () => {
     // The reported repro: connected to backend A, the rail shows A's named
-    // profiles; the user applies a different remote/Cloud connection (soft
+    // profiles; the user applies a different remote connection (soft
     // re-home). The rail must repopulate from backend B — before the fix
     // nothing deterministically re-pulled /api/profiles on the soft switch,
     // so the rail kept (or, with a stale in-flight response, collapsed to)

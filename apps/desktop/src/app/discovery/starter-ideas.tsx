@@ -15,9 +15,8 @@ interface LandingProps {
 
 /**
  * What a newcomer's empty chat says above the composer ($landingMoment): "Welcome to Ocade" before a
- * first task (18695:18388), "Welcome
- * back." after one (C4, C5), "Good to see you again." after a month away (C8). The check-in takes its
- * place while it is due (C7). The app knows no one's name, so it is never "Welcome back, [name]"
+ * first task (18695:18388), "Welcome back." after one (C4, C5), "Good to see you again." after a month
+ * away (C8). The check-in takes its place while it is due (C7). The app knows no one's name, so it is never "Welcome back, [name]"
  * (18732:32622).
  */
 export function LandingGreeting({ target }: LandingProps) {

@@ -30,15 +30,35 @@ const HOSTED_PHASES = {
   expired: { reason: 'reconnect', state: 'expired', verb: 'reconnect' },
   failed: { reason: 'reconnect', state: 'broken', verb: 'tryAgain' },
   inactive: { reason: 'reconnect', state: 'expired', verb: 'reconnect' },
-  pending: { reason: 'finishSignIn', state: 'connecting', verb: 'stopWaiting' },
   revoked: { reason: 'reconnect', state: 'expired', verb: 'reconnect' }
 } satisfies Record<string, Phase>
 
+const AVAILABLE_PHASE: Phase = { reason: undefined, state: 'available', verb: 'connect' }
+
+const OFF_PHASE: Phase = { reason: undefined, state: 'off', verb: undefined }
+
+const SIGNING_IN_PHASE: Phase = { reason: 'finishSignIn', state: 'connecting', verb: 'stopWaiting' }
+
 const UNKNOWN_HOSTED_PHASE: Phase = { reason: undefined, state: 'unknown', verb: undefined }
 
-function hostedPhaseFor(status: string): Phase {
+function hostedPhaseFor(row: HostedConnectorInput): Phase {
+  if (!row.enabled) {
+    return OFF_PHASE
+  }
+
+  if (row.signingIn) {
+    return SIGNING_IN_PHASE
+  }
+
+  const status = row.connectionStatus
+
+  // A sign-in left pending somewhere else can only be started again from here.
+  if (status === undefined || status === 'pending' || status === 'active') {
+    return row.connected ? HOSTED_PHASES.active : AVAILABLE_PHASE
+  }
+
   if (!Object.hasOwn(HOSTED_PHASES, status)) {
-    return UNKNOWN_HOSTED_PHASE
+    return row.connected ? UNKNOWN_HOSTED_PHASE : AVAILABLE_PHASE
   }
 
   // SAFETY: guarded by `Object.hasOwn` on the line above.
@@ -60,7 +80,7 @@ const HOSTED_WORDS = {
   connected: 'connected',
   connecting: 'connecting',
   expired: 'accessExpired',
-  off: 'offForYou',
+  off: 'serverOff',
   unknown: 'connectionUnknown'
 } satisfies Record<ConnectorState, ConnectorStateWord>
 
@@ -75,47 +95,11 @@ const LOCAL_WORDS = {
 } satisfies Record<ConnectorState, ConnectorStateWord>
 
 export function hostedWay(row: HostedConnectorInput): ConnectorWayHosted {
-  const base = {
-    accountLabel: row.accountLabel,
-    accounts: row.accounts ?? [],
-    connected: row.connected,
-    connectedAt: row.connectedAt,
-    disabledTools: row.disabledTools,
-    retiredAccounts: row.retiredAccounts ?? []
-  }
-
-  if (row.orgLocked) {
-    return { ...base, offBy: 'org', state: 'off' }
-  }
-
-  if (!row.enabled) {
-    return { ...base, offBy: 'me', state: 'off', verb: 'turnBackOn' }
-  }
-
-  const status = row.connectionStatus ?? 'active'
-  const phase = row.connected ? hostedPhaseFor(status) : undefined
-
-  if (!phase) {
-    return { ...base, state: 'available', verb: 'connect' }
-  }
-
-  if (phase.state === 'connecting') {
-    return {
-      ...base,
-      accountLabel: undefined,
-      connectedAt: undefined,
-      reason: { key: 'finishSignIn' },
-      state: phase.state,
-      verb: phase.verb
-    }
-  }
+  const phase = hostedPhaseFor(row)
 
   return {
-    ...base,
-    fact:
-      phase.state === 'connected' && row.toolsOff && row.toolsOff > 0
-        ? { count: row.toolsOff, key: 'toolsOff' }
-        : undefined,
+    connected: row.connected,
+    fact: phase.state === 'connected' && row.toolsOff ? { count: row.toolsOff, key: 'toolsOff' } : undefined,
     reason: phase.reason
       ? { key: phase.reason, text: phase.reason === 'reconnect' ? row.statusReason : undefined }
       : undefined,
@@ -158,10 +142,6 @@ export function localWay(server: LocalServerInput): ConnectorWayLocal {
   }
 }
 
-export function hostedStateWord(way: ConnectorWayHosted): ConnectorStateWord {
-  return way.offBy === 'org' ? 'offByYourOrganisation' : HOSTED_WORDS[way.state]
-}
-
 export function localWord(way: ConnectorWayLocal): ConnectorStateWord {
   if (way.reason?.key === 'serverNeedsAuth') {
     return 'serverNeedsAuth'
@@ -170,16 +150,14 @@ export function localWord(way: ConnectorWayLocal): ConnectorStateWord {
   return way.state === 'connected' && way.unused === true ? 'serverOnUnused' : LOCAL_WORDS[way.state]
 }
 
-export interface MergeCardInput {
-  description?: string
-  inCatalog: boolean
+interface CardInput {
   name: string
   slug: string
   ways: ConnectorWays
 }
 
-export function mergeCard({ description, inCatalog, name, slug, ways }: MergeCardInput): ConnectorCardModel {
-  const base = { description, inCatalog, name, slug, ways }
+function cardOf({ name, slug, ways }: CardInput): ConnectorCardModel {
+  const base = { name, slug, ways }
 
   if (ways.hosted) {
     const way = ways.hosted
@@ -187,11 +165,10 @@ export function mergeCard({ description, inCatalog, name, slug, ways }: MergeCar
     return {
       ...base,
       fact: way.fact,
-      offBy: way.offBy,
       reason: way.reason,
       residency: 'hosted',
       state: way.state,
-      stateWord: hostedStateWord(way),
+      stateWord: HOSTED_WORDS[way.state],
       verb: way.verb
     }
   }
@@ -201,7 +178,6 @@ export function mergeCard({ description, inCatalog, name, slug, ways }: MergeCar
   return {
     ...base,
     fact: way.fact,
-    offBy: way.state === 'off' ? 'me' : undefined,
     plugin: way.plugin,
     reason: way.reason,
     residency: 'local',
@@ -211,24 +187,6 @@ export function mergeCard({ description, inCatalog, name, slug, ways }: MergeCar
   }
 }
 
-export function forgetAbandoned(
-  rows: readonly HostedConnectorInput[],
-  abandoned: ReadonlySet<string>
-): HostedConnectorInput[] {
-  return rows.map(row =>
-    abandoned.has(row.slug) && row.connectionStatus === 'pending'
-      ? {
-          ...row,
-          accountLabel: undefined,
-          accounts: row.accounts?.filter(account => account.status !== 'pending'),
-          connected: false,
-          connectedAt: undefined,
-          connectionStatus: undefined
-        }
-      : row
-  )
-}
-
 export function localServerName(card: ConnectorCardModel): string {
   return card.ways.local?.serverName ?? card.slug
 }
@@ -236,7 +194,6 @@ export function localServerName(card: ConnectorCardModel): string {
 export interface DeriveCardsInput {
   hosted: readonly HostedConnectorInput[]
   local: readonly LocalServerInput[]
-  titles?: Readonly<Record<string, string>>
 }
 
 export const hostedCardKey = (slug: string) => `hosted:${slug}`
@@ -247,16 +204,14 @@ export const cardKey = (card: ConnectorCardModel): string =>
   card.ways.hosted === null ? localCardKey(card.slug) : hostedCardKey(card.slug)
 
 // A configured server is its own card, keyed by its config name, so a deep link can still address it.
-export function deriveCards({ hosted, local, titles = {} }: DeriveCardsInput): ConnectorCardModel[] {
+export function deriveCards({ hosted, local }: DeriveCardsInput): ConnectorCardModel[] {
   const cards = new Map<string, ConnectorCardModel>()
 
   for (const row of hosted) {
     cards.set(
       hostedCardKey(row.slug),
-      mergeCard({
-        description: row.description,
-        inCatalog: row.inCatalog ?? false,
-        name: titles[row.slug] ?? connectorTitle(row.slug),
+      cardOf({
+        name: connectorTitle(row.slug),
         slug: row.slug,
         ways: { hosted: hostedWay(row), local: null }
       })
@@ -266,9 +221,8 @@ export function deriveCards({ hosted, local, titles = {} }: DeriveCardsInput): C
   for (const server of local) {
     cards.set(
       localCardKey(server.name),
-      mergeCard({
-        inCatalog: false,
-        name: titles[server.name] ?? server.title ?? connectorTitle(server.name),
+      cardOf({
+        name: server.title ?? connectorTitle(server.name),
         slug: server.name,
         ways: { hosted: null, local: localWay(server) }
       })
@@ -282,18 +236,9 @@ export interface HostedPhaseInput {
   available?: boolean
   errored: boolean
   pending: boolean
-  reason: null | string
 }
 
-export function hostedPhase({ available, errored, pending, reason }: HostedPhaseInput): HostedPhase {
-  if (reason === 'NEEDS_NOUS_AUTH') {
-    return 'signedOut'
-  }
-
-  if (reason === 'CONNECTORS_UNAVAILABLE') {
-    return 'unavailable'
-  }
-
+export function hostedPhase({ available, errored, pending }: HostedPhaseInput): HostedPhase {
   if (errored) {
     return 'failed'
   }

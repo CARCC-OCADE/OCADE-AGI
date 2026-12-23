@@ -23,9 +23,9 @@ interface SplashDefinition {
   Splash: ComponentType<{ reopened: boolean }>
 }
 
-/** The splashes that cover the chat area, first come first. A sign up that came back without signing
- *  the visitor in says so before anything else. The verdict decides which of the other two a person
- *  gets: the rename splash for someone who used Ocade before, the first-time splash for someone new. */
+/** The splashes that cover the chat area, first come first. The verdict decides which one a
+ *  person gets: the rename splash for someone who used Ocade before, the first-time splash for someone
+ *  new. */
 const SPLASHES: readonly SplashDefinition[] = [
   {
     $open: $renameSplash,

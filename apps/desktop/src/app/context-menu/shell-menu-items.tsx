@@ -45,7 +45,7 @@ function shellSections(
   })
 
   if (primaryOnly) {
-    return [newChat, settings, update]
+    return [[newChat, settings, update]]
   }
 
   return [
@@ -94,7 +94,7 @@ function shellSections(
       }),
       settings
     ],
-    ...(update ? [[update]] : [])
+    [update]
   ]
 }
 

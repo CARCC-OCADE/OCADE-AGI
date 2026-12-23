@@ -470,7 +470,7 @@ describe('renderRpcResult', () => {
 
   describe('session.status', () => {
     it('passes through the multi-line plain-text output verbatim', () => {
-      const output = 'Ocade TUI Status\n\nSession ID: s-1\nModel: nous-hermes-3 (unknown)'
+      const output = 'Ocade TUI Status\n\nSession ID: s-1\nModel: example-model-3 (unknown)'
       expect(renderRpcResult({ output }, 'status')).toBe(output)
     })
   })
@@ -482,21 +482,6 @@ describe('renderRpcResult', () => {
       expect(renderRpcResult({ calls: 12, input: 1_234_567, output: 89_012, total: 1_323_579 }, 'usage')).toBe(
         `Usage: ${format(12)} calls · ${format(1_234_567)} in / ${format(89_012)} out · ${format(1_323_579)} total`
       )
-    })
-
-    it('appends credits_lines when present', () => {
-      const body = renderRpcResult(
-        {
-          calls: 1,
-          input: 10,
-          output: 20,
-          total: 30,
-          credits_lines: ['Nous credits: 8,420 remaining', 'Resets: 2026-08-01']
-        },
-        'usage'
-      )
-
-      expect(body.split('\n').slice(1)).toEqual(['Nous credits: 8,420 remaining', 'Resets: 2026-08-01'])
     })
   })
 

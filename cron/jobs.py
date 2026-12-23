@@ -2352,20 +2352,6 @@ def clear_preflight_alerted(job_id: str) -> None:
     _set_alert_flag(job_id, "preflight_alerted", False)
 
 
-def note_fire_forward_failure(job_id: str, detail: str) -> bool:
-    """Durably record (as ``last_fire_error``) that a scheduled fire could not be handed to the
-    runner — written by the dashboard fire webhook when the loopback forward fails. Without it
-    the miss is invisible (no execution row, last_status only covers started runs); mark_job_run
-    clears it."""
-    def apply(jobs, _i, job):
-        job["last_fire_error"] = {
-            "at": _ocade_now().isoformat(), "detail": jobs_error_text.sanitize_persisted_error(str(detail or ""))[:500]}
-        save_jobs(jobs)
-        return True
-
-    return _with_job(job_id, apply, False)
-
-
 def _record_run_outcome(
     job: dict[str, Any], success: bool, error: Optional[str], delivery_error: Optional[str],
     status: Optional[str], now: str, *, silent: bool = False,
@@ -2709,7 +2695,7 @@ def _machine_id() -> str:
 
 def claim_job_for_fire(
     job_id: str, *, claim_ttl_seconds: int = FIRE_CLAIM_TTL_SECONDS, force: bool = False,
-    manual: bool = False, return_job: bool = False, occurrence: Optional[str] = None,
+    manual: bool = False, return_job: bool = False,
 ) -> bool | dict[str, Any]:
     """Atomically claim a job for one external 'fire' (multi-machine at-most-once); True iff THIS
     caller won (``CronScheduler.fire_due``: exactly one of N replicas runs a job). Under the
@@ -2719,7 +2705,7 @@ def claim_job_for_fire(
     resume: no occurrence stamp, so the still-pending ``next_run_at`` slot is not skipped. Lose if a claim younger than
     ``claim_ttl_seconds`` exists (the TTL lets another fire reclaim after a crash; mark_job_run
     clears the claim). Otherwise stamp ``fire_claim`` and, for recurring jobs, advance
-    ``next_run_at``; a re-delivery naming a slot a run already took (``occurrence``) loses too."""
+    ``next_run_at``."""
     def apply(jobs, _i, job):
         if is_terminal_job(job) and not _is_recoverable_error_job(job):
             return False
@@ -2730,7 +2716,7 @@ def claim_job_for_fire(
         now = _ocade_now()
         if _claim_is_live(job.get("fire_claim"), now, claim_ttl_seconds):
             return False  # someone holds a fresh claim
-        from cron.occurrences import completed_occurrence, redelivered_occurrence_taken, scheduled_instant
+        from cron.occurrences import completed_occurrence, scheduled_instant
 
         # ``manual`` (an off-tick run-now) must NOT stamp an occurrence identity: outside a
         # scheduler tick ``next_run_at`` is the NEXT occurrence, not the one being run, so
@@ -2747,8 +2733,6 @@ def claim_job_for_fire(
         if (instant is not None
                 and datetime.fromisoformat(instant) - now >= timedelta(seconds=FIRE_CLAIM_SKEW_SECONDS)):
             instant = None
-        if not manual_fire and redelivered_occurrence_taken(job, occurrence, instant):
-            return False
         if instant and completed_occurrence(job, instant):
             if job.get("schedule", {}).get("kind") in {"cron", "interval"}:
                 nxt = compute_next_run(

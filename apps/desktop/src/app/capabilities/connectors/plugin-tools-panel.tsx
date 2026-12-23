@@ -39,11 +39,8 @@ export function PluginToolsPanel({ card, onOpenPlugins, plugin, scope }: PluginT
   const inputs = useMemo<ToolInput[]>(
     () =>
       probe.data?.tools.map(tool => ({
-        categories: [],
-        deprecated: false,
         description: tool.description ?? '',
         facet: 'unclassified',
-        hints: [],
         name: toolDisplayName(tool.name),
         slug: tool.name
       })) ?? [],
@@ -84,7 +81,6 @@ export function PluginToolsPanel({ card, onOpenPlugins, plugin, scope }: PluginT
           connectorName={card.name}
           editor={editor}
           listKey={name}
-          onReload={() => void probe.refetch()}
           onRetry={() => void probe.refetch()}
           preview
           readOnly

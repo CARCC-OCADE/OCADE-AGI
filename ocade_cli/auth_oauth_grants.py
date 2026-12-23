@@ -55,16 +55,6 @@ def _block_tokens(block: dict[str, Any]) -> dict[str, Any]:
     return tokens if isinstance(tokens, dict) else block
 
 
-def _is_forkable_pool_row(provider_id: str, entry: Any) -> bool:
-    # An agent_key-only row carries no single-use refresh token: it is not a fork, and
-    # stripping it while its providers block survives lets the profile's next load_pool()
-    # write that block over root's shared row. Same refresh_token gate the block strip uses.
-    if not _is_oauth_pool_payload(entry):
-        return False
-    # Pool rows are flat (no ``tokens`` nesting), so read refresh_token directly.
-    return True
-
-
 def _is_oauth_pool_payload(entry: Any) -> bool:
     if not isinstance(entry, dict):
         return False
@@ -105,10 +95,10 @@ def merge_snapshot_auth_preserving_live_single_use_grants(
             snapshot_rows = []
 
         live_grants = [
-            row for row in live_rows if _is_forkable_pool_row(provider_id, row)
+            row for row in live_rows if _is_oauth_pool_payload(row)
         ]
         snapshot_has_grants = any(
-            _is_forkable_pool_row(provider_id, row) for row in snapshot_rows
+            _is_oauth_pool_payload(row) for row in snapshot_rows
         )
         if not live_grants and not snapshot_has_grants:
             continue
@@ -126,7 +116,7 @@ def merge_snapshot_auth_preserving_live_single_use_grants(
         live_grants_by_id = {
             row_id: row
             for row_id, row in live_rows_by_id.items()
-            if _is_forkable_pool_row(provider_id, row)
+            if _is_oauth_pool_payload(row)
         }
         live_without_id = [
             copy.deepcopy(row)
@@ -143,8 +133,8 @@ def merge_snapshot_auth_preserving_live_single_use_grants(
                 if isinstance(row_id, str) and row_id
                 else None
             )
-            live_is_grant = _is_forkable_pool_row(provider_id, live_row)
-            snapshot_is_grant = _is_forkable_pool_row(provider_id, snapshot_row)
+            live_is_grant = _is_oauth_pool_payload(live_row)
+            snapshot_is_grant = _is_oauth_pool_payload(snapshot_row)
 
             if snapshot_is_grant:
                 # A snapshot-only generation may already have spent its refresh token upstream.
@@ -316,7 +306,7 @@ def strip_cloned_single_use_oauth_grants(profile_dir: Path,
             entries = pool.get(provider_id)
             if not isinstance(entries, list) or not _single_use_in_source(provider_id, source_profile_dir):
                 continue
-            kept = [e for e in entries if not _is_forkable_pool_row(provider_id, e)]
+            kept = [e for e in entries if not _is_oauth_pool_payload(e)]
             if len(kept) != len(entries):
                 changed = True
                 stripped["pool"].append(provider_id)
@@ -471,8 +461,8 @@ def _sign(x: Optional[float], y: Optional[float]) -> Optional[int]:
 def oauth_pair_order(a: dict[str, Any], b: dict[str, Any]) -> Optional[int]:
     """1 when *a* holds the later-issued OAuth pair than *b*, -1 the earlier, 0 tied, None unstamped.
 
-    ISSUE time decides: a rotation always issues later, but not always later-expiring (the Portal
-    sets access TTLs per client and per issue), so expiry only orders pairs lacking an issue stamp
+    ISSUE time decides: a rotation always issues later, but not always later-expiring (an issuer may
+    set access TTLs per client and per issue), so expiry only orders pairs lacking an issue stamp
     on either side. Equal whole-second ``iat`` claims (two rotations in one second) fall to the
     sub-second local issue stamp, and stay a tie without one. A side with no stamp at all is older.
     """
@@ -680,8 +670,8 @@ class _HealPass:
     def heal_pool_rows(self) -> None:
         kept_rows: list[Any] = []
         for row in self.p_rows:
-            if not _is_forkable_pool_row(self.provider_id, row):
-                # API keys (and agent_key-only rows) are safe to duplicate
+            if not _is_oauth_pool_payload(row):
+                # API keys are safe to duplicate
                 kept_rows.append(row)
                 continue
             match_idx = _find_root_counterpart(row, self.r_rows)

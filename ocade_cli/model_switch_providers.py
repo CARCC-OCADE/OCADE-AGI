@@ -21,8 +21,7 @@ from utils import base_url_host_matches, same_base_url_origin
 logger = logging.getLogger("ocade_cli.model_switch")
 
 # Rows never capped by max_models: aggregators whose full catalogs (70+ models) must stay visible, and
-# rows that are already a curated list (OpenRouter = curated ∩ live),
-# where the cap only cut the bottom "Free tier" block and the Portal's appended recommendations.
+# rows that are already a curated list (OpenRouter = curated ∩ live).
 _UNCAPPED_PICKER_PROVIDERS: frozenset[str] = frozenset({"opencode-zen", "opencode-go", "openrouter"})
 
 

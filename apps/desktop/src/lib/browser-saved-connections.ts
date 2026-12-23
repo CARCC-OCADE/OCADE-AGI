@@ -118,8 +118,8 @@ export interface BrowserSavedConnections {
  */
 export const RELAYED_ROSTER_TIMEOUT_MS = 8_000
 
-/** The connection kinds the serving gateway reaches for this page (SSH needs a tunnel it does not hold yet). */
-const REACHED_KINDS = new Set(['remote', 'cloud'])
+/** The connection kind the serving gateway reaches for this page (SSH needs a tunnel it does not hold yet). */
+const REACHED_KIND = 'remote'
 
 export function createBrowserSavedConnections({
   api,
@@ -218,7 +218,7 @@ export function createBrowserSavedConnections({
     const relayed = bootstrapFor(connectionId)
 
     return {
-      authMode: row?.kind === 'cloud' ? 'oauth' : row?.authMode || 'token',
+      authMode: row?.authMode || 'token',
       baseUrl: `${window.location.origin}${relayed.basePath}`,
       connectionId,
       isFullscreen: Boolean(document.fullscreenElement),
@@ -228,7 +228,7 @@ export function createBrowserSavedConnections({
       profile: profile || undefined,
       registryScoped: true,
       remoteHost: row?.url ? new URL(row.url).host : connectionId,
-      remoteKind: row?.kind === 'cloud' ? 'cloud' : 'url',
+      remoteKind: 'url',
       sharedPrimary: false,
       sharedRemote: Boolean(profile),
       source: 'settings',
@@ -304,7 +304,7 @@ export function createBrowserSavedConnections({
   const rosterAgents = async (connectionId: string): Promise<DesktopRosterAgent[]> => {
     const row = gateway(connectionId)
 
-    if (row && !REACHED_KINDS.has(row.kind)) {
+    if (row && row.kind !== REACHED_KIND) {
       throw new Error(`${row.label} is an SSH connection, which the Webapp does not reach yet`)
     }
 

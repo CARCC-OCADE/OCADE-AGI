@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotificationStack } from '@/components/notifications'
 import { I18nProvider, type Locale, resolveTranslations, TRANSLATIONS } from '@/i18n'
 import { getStatus } from '@/ocade'
-import { $freeTierStatus } from '@/store/free-tier'
 import { $setupReadyTick, notifySetupReady } from '@/store/live-sync'
 import { $notifications, clearNotifications } from '@/store/notifications'
 import { $desktopOnboarding, refreshOnboarding } from '@/store/onboarding'
@@ -117,27 +116,6 @@ describe('useStatusSnapshot', () => {
     }
   )
 
-  it('drops the free-tier verdict on a profile or source switch, not on a gateway flap', async () => {
-    const requestGateway = vi.fn().mockRejectedValue(new Error('offline')) as unknown as GatewayRequester
-    const signedOut = { available: true, enabled: true, has_guest: true, label: '', model: '', notice_pending: false }
-
-    const { rerender } = renderHook(
-      ({ gatewayState, scope }) => useStatusSnapshot(gatewayState, requestGateway, scope),
-      { initialProps: { gatewayState: 'open', scope: 'local\0work' } }
-    )
-
-    await flushAsync()
-    $freeTierStatus.set(signedOut)
-    rerender({ gatewayState: 'connecting', scope: 'local\0work' })
-    rerender({ gatewayState: 'open', scope: 'local\0work' })
-    await flushAsync()
-    expect($freeTierStatus.get()).toEqual(signedOut)
-
-    rerender({ gatewayState: 'open', scope: 'local\0home' })
-    await flushAsync()
-    expect($freeTierStatus.get()).toBeNull()
-  })
-
   it('pauses status RPCs while visible but unfocused, then catches up on focus', async () => {
     vi.mocked(document.hasFocus).mockReturnValue(false)
     const requestGateway = vi.fn().mockResolvedValue({}) as unknown as GatewayRequester
@@ -158,8 +136,8 @@ describe('useStatusSnapshot', () => {
     await flushAsync()
 
     expect(getStatus).toHaveBeenCalledOnce()
-    // One refresh round = setup.status + setup.runtime_check + free_tier.status.
-    expect(requestGateway).toHaveBeenCalledTimes(3)
+    // One refresh round = setup.status + setup.runtime_check.
+    expect(requestGateway).toHaveBeenCalledTimes(2)
   })
 
   it('keeps the last authoritative readiness through a transient RPC failure', async () => {
@@ -208,7 +186,7 @@ describe('useStatusSnapshot', () => {
     const requestGatewayMock = vi.fn(
       async (method: string) =>
         (method === 'setup.runtime_check'
-          ? { error: 'No usable credentials found for nous.', ok: false }
+          ? { error: 'No usable credentials found for openrouter.', ok: false }
           : { provider_configured: true }) as never
     )
 
@@ -220,7 +198,7 @@ describe('useStatusSnapshot', () => {
 
     expect(result.current.inferenceStatus).toMatchObject({
       ready: false,
-      reason: expect.stringContaining('No usable credentials found for nous.'),
+      reason: expect.stringContaining('No usable credentials found for openrouter.'),
       source: 'runtime_check'
     })
   })
@@ -304,16 +282,16 @@ describe('useStatusSnapshot', () => {
     renderHook(() => useStatusSnapshot('open', requestGateway))
     await flushAsync()
 
-    // Open runs the readiness legs once: setup.status, setup.runtime_check, free_tier.status.
+    // Open runs the readiness legs once: setup.status, setup.runtime_check.
     expect(getStatus).toHaveBeenCalledOnce()
-    expect(requestGatewayMock).toHaveBeenCalledTimes(3)
+    expect(requestGatewayMock).toHaveBeenCalledTimes(2)
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000)
     })
 
     expect(getStatus).toHaveBeenCalledOnce()
-    expect(requestGatewayMock).toHaveBeenCalledTimes(3)
+    expect(requestGatewayMock).toHaveBeenCalledTimes(2)
 
     await act(async () => {
       setup.resolve({ provider_configured: true })
@@ -330,10 +308,10 @@ describe('useStatusSnapshot', () => {
       await vi.advanceTimersByTimeAsync(1)
     })
 
-    // The periodic tick is status-only: readiness and the free-tier verdict
-    // arrive by `setup.ready` push plus the one-shots on open and on return.
+    // The periodic tick is status-only: readiness arrives by
+    // `setup.ready` push plus the one-shots on open and on return.
     expect(getStatus).toHaveBeenCalledTimes(2)
-    expect(requestGatewayMock).toHaveBeenCalledTimes(3)
+    expect(requestGatewayMock).toHaveBeenCalledTimes(2)
   })
 
   it('retries readiness on the 60s tick while no authoritative verdict exists yet', async () => {
@@ -495,7 +473,7 @@ describe('useStatusSnapshot', () => {
     expect(checks()).toBe(6)
   })
 
-  it('re-reads readiness and the free-tier verdict once per setup.ready, off the status tick', async () => {
+  it('re-reads readiness once per setup.ready, off the status tick', async () => {
     const requestGatewayMock = vi.fn(
       async (method: string) =>
         (method === 'setup.runtime_check' ? { ok: true } : { provider_configured: true }) as never
@@ -514,7 +492,6 @@ describe('useStatusSnapshot', () => {
     })
 
     const methods = requestGatewayMock.mock.calls.map(([method]) => method)
-    expect(methods.filter(method => method === 'free_tier.status')).toHaveLength(1)
     expect(methods.filter(method => method === 'setup.runtime_check')).toHaveLength(1)
     expect(methods.filter(method => method === 'setup.status')).toHaveLength(1)
     expect(getStatus).not.toHaveBeenCalled()
@@ -564,7 +541,7 @@ describe('useStatusSnapshot', () => {
 
     const requestGateway = vi.fn(async (method: string) => {
       if (method === 'setup.runtime_check') {
-        return (healthy ? { ok: true } : { error: 'No usable credentials found for nous.', ok: false }) as never
+        return (healthy ? { ok: true } : { error: 'No usable credentials found for openrouter.', ok: false }) as never
       }
 
       return { provider_configured: healthy } as never
@@ -583,7 +560,7 @@ describe('useStatusSnapshot', () => {
     await act(async () => {
       $desktopOnboarding.set({
         ...$desktopOnboarding.get(),
-        flow: { status: 'success', provider: { id: 'nous', name: 'Nous' } as never }
+        flow: { status: 'success', provider: { id: 'openrouter', name: 'OpenRouter' } as never }
       })
       await vi.advanceTimersByTimeAsync(0)
     })
@@ -608,7 +585,7 @@ describe('useStatusSnapshot', () => {
     await act(async () => {
       $desktopOnboarding.set({
         ...$desktopOnboarding.get(),
-        flow: { status: 'starting', provider: { id: 'nous', name: 'Nous' } as never }
+        flow: { status: 'starting', provider: { id: 'openrouter', name: 'OpenRouter' } as never }
       })
       await vi.advanceTimersByTimeAsync(0)
     })

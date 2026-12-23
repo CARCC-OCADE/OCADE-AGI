@@ -329,7 +329,6 @@ async def _start_gateway_start_control_socket(runner):
         from gateway.run_platform_reconcile import reconcile_platforms_verb
         from gateway.run_active_work_verb import active_work_verb
         from gateway.relay.link import relay_link_verb
-        from gateway.cron_fire import FIRE_VERB, cron_fire_verb
         from gateway.drain_control import RESTART_WAIT_REASON
         descriptor = runner.session_runtime_descriptor
 
@@ -416,10 +415,7 @@ async def _start_gateway_start_control_socket(runner):
                            "reconcile-platforms": reconcile_platforms_verb(runner, _main_loop),
                            # The per-gateway relay secret exists only in this process: the dashboard
                            # mints Team Gateway link codes through it.
-                           "relay-link": relay_link_verb,
-                           # The dashboard hands each external-provider fire here, so
-                           # scheduled jobs never depend on the API server channel.
-                           FIRE_VERB: cron_fire_verb(runner, _main_loop)})
+                           "relay-link": relay_link_verb})
         _control_server.ticket_store = runner.session_ticket_store
         # The public client lookup answers from the same descriptor ``identify`` does.
         from gateway.control_resolve import resolve_profile_handler
@@ -474,8 +470,6 @@ def _start_gateway_start_cron_and_housekeeping(runner):
     # External providers own one unscoped remote registry, so they can only serve a single home.
     cron_provider = scheduler_for_profile_mode(
         resolve_cron_scheduler(), multiplex_profiles=_cron_registry_profile_count(cron_profile_homes) > 1)
-    # The control socket's ``cron-fire`` verb admits fires for THIS scheduler, never a re-resolved one.
-    runner._cron_provider = cron_provider
     cron_start_kwargs: Dict[str, Any] = {"adapters": runner.adapters, "loop": asyncio.get_running_loop()}
 
     if isinstance(cron_provider, InProcessCronScheduler) and cron_profile_homes:

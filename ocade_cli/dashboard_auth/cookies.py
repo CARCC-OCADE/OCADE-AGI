@@ -48,7 +48,7 @@ _NAME_VARIANTS = ("__Host-", "__Secure-", "")
 # real authority (an expired RT -> RefreshExpiredError -> re-login).
 _RT_MAX_AGE = 30 * 24 * 60 * 60
 _PKCE_MAX_AGE = 10 * 60
-# Long enough for one portal round trip / back-button; short enough that a user returning later
+# Long enough for one identity-provider round trip / back-button; short enough that a user returning later
 # gets a fresh silent attempt rather than a stuck /login.
 _SSO_ATTEMPT_MAX_AGE = 60
 # Cheap pre-filter: legacy wire forms always contain ``%`` or ``;`` (outside base64url).

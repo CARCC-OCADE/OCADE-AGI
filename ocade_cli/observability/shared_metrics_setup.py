@@ -39,19 +39,12 @@ _OAUTH_FAILURE_KEY = "_metrics_setup_failure"
 _NOT_FAILURES = frozenset({"cancelled", "expired"})
 # Tokens other tools read too (gh, the Hugging Face Hub): saving one is not connecting that provider.
 _SHARED_TOKENS = frozenset({"GH_TOKEN", "GITHUB_TOKEN", "HF_TOKEN"})
-# OAuth session status (+ reason) at its end -> (event, failure_class).
+# OAuth session status at its end -> (event, failure_class).
 _OAUTH_ENDINGS = {
     "approved": ("completed", "none"),
     "cancelled": ("abandoned", "none"),
     "denied": ("failed", "auth"),
     "expired": ("abandoned", "none"),
-}
-_OAUTH_REASONS = {
-    "user_declined": ("abandoned", "none"),
-    "superseded": ("abandoned", "none"),
-    "timeout": ("abandoned", "none"),
-    "account_retired": ("failed", "auth"),
-    "anon_unreachable": ("failed", "network"),
 }
 
 
@@ -450,8 +443,7 @@ def settle_oauth_setup(sess: dict[str, Any] | None, *, abandoned: bool = False) 
         if not isinstance(sess, dict) or sess.get(_OAUTH_SESSION_KEY) is None:
             return
         status = "cancelled" if sess.get("cancelled") else str(sess.get("status") or "")
-        ending = _OAUTH_REASONS.get(str(sess.get("reason") or "")) if status in {"denied", "error"} else None
-        ending = ending or _OAUTH_ENDINGS.get(status)
+        ending = _OAUTH_ENDINGS.get(status)
         if ending is None and status == "error":
             ending = ("failed", sess.get(_OAUTH_FAILURE_KEY) or "other")
         if ending is None:

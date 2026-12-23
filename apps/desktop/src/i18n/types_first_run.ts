@@ -10,8 +10,6 @@ export interface FirstRunCopy {
     model: string
     ready: string
     providerNeeded: string
-    freeModel: string
-    freeUnavailable: string
     providers: string
     finish: string
     skip: string

@@ -128,7 +128,7 @@ test('static story and keyboard access', async ({ page, browserName, context }) 
   await expect(page.locator('.skip')).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.locator('#origin')).toBeInViewport()
-  await expect(page.locator('canvas,.pinned')).toHaveCount(0)
+  await expect(page.locator('canvas,.pinned,.tour')).toHaveCount(0)
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
   await expect(page.locator('.art')).toHaveCSS('background-image', /world(-960)?\.(avif|webp)/)
   // The studio artwork is lazy: it loads only as the reader approaches it.
@@ -179,4 +179,43 @@ test('waitlist: one request per click, friendly errors, count only above 500', a
   count = 1234
   await page.reload()
   await expect(page.locator('#waitlist .count')).toHaveText('1,234 people are on the waitlist.')
+})
+
+test('auto-scroll plays the page, and any input hands it back', async ({ page }, info) => {
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-motion', 'ready', { timeout: 15000 })
+  const tour = page.locator('.tour')
+  const top = () => page.evaluate(() => scrollY)
+  // It starts by itself on the untouched first screen, and says so.
+  await expect(tour).toHaveAccessibleName('Pause auto-scroll', { timeout: 15000 })
+  await expect.poll(top, { timeout: 15000 }).toBeGreaterThan(60)
+  if (info.project.name.endsWith('mobile')) await page.touchscreen.tap(20, 300)
+  else await page.mouse.wheel(0, 40)
+  await expect(tour).toHaveAccessibleName('Start auto-scroll')
+  await page.waitForTimeout(900)
+  const rest = await top()
+  await page.waitForTimeout(700)
+  expect(Math.abs((await top()) - rest)).toBeLessThan(2)
+  // The button resumes from here; a jump the visitor makes stops it again.
+  await page.evaluate(() => scrollTo({ top: innerHeight * 2, behavior: 'instant' }))
+  await tour.click()
+  await expect.poll(top).toBeGreaterThan(await page.evaluate(() => innerHeight * 2 + 20))
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+  await expect(tour).toHaveAccessibleName('Replay from the top')
+})
+
+test('the 3D world draws behind the chapters and follows the roadmap planets', async ({ page, browserName }, info) => {
+  test.skip(browserName !== 'chromium' || info.project.name.endsWith('mobile'), 'needs the software WebGL2 of headless Chromium')
+  await page.goto('/')
+  await page.mouse.move(700, 300)
+  await expect(page.locator('.sky canvas')).toHaveCount(1, { timeout: 60000 })
+  await page.locator('#roadmap .orb').nth(1).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await page.waitForTimeout(2500)
+  const box = await page.locator('#roadmap .orb').nth(1).boundingBox()
+  const shot = await page.screenshot({ clip: { x: box.x + box.width * 0.3, y: box.y + box.height * 0.3, width: box.width * 0.4, height: box.height * 0.4 } })
+  const { default: sharp } = await import('sharp')
+  const { channels } = await sharp(shot).stats()
+  // The second planet is violet: the drawn sphere sits exactly where the page reserved its place.
+  expect(channels[2].mean).toBeGreaterThan(channels[1].mean + 15)
+  expect(channels[2].mean).toBeGreaterThan(70)
 })

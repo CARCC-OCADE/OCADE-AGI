@@ -73,7 +73,7 @@ def classify_jwks_lookup_error(exc: BaseException) -> Exception:
 
     * ``jwt.DecodeError`` — the bearer is not a JWT at all (an opaque peer key, a legacy session token,
     garbage). #94558: hosted agents answered every non-JWT bearer with a fast 503 ``Auth provider 'x'
-    unreachable`` even though Portal was healthy, because "cannot parse" and "cannot reach" were folded into
+    unreachable`` even though the identity provider was healthy, because "cannot parse" and "cannot reach" were folded into
     one branch. * ``jwt.PyJWKSetError`` — the JWKS was fetched fine but holds no usable keys. * A bare
     ``PyJWKClientError`` "Unable to find a signing key that matches" — the JWKS was fetched (and
     refetched) fine but has no key for this token's ``kid`` (rotated/foreign key). PyJWT raises it

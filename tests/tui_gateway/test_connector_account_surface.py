@@ -13,6 +13,7 @@ from tui_gateway import server
 def remote_backend(monkeypatch):
     monkeypatch.delenv("OCADE_DESKTOP", raising=False)
     monkeypatch.setattr("tools.connectors.connectors_available", lambda: True)
+    monkeypatch.setenv("TOOL_GATEWAY_USER_TOKEN", "t")
     live._open.clear()
     yield
     live._open.clear()

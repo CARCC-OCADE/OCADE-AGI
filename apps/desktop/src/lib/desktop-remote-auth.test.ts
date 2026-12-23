@@ -22,20 +22,20 @@ describe('deriveRemoteAuthProviderShape', () => {
 
   it('keeps OAuth copy for redirect providers and mixed deployments', () => {
     expect(
-      deriveRemoteAuthProviderShape([{ name: 'nous', displayName: 'CARCC', supportsPassword: false }])
+      deriveRemoteAuthProviderShape([{ name: 'google', displayName: 'Google', supportsPassword: false }])
     ).toEqual({
       isPassword: false,
-      providerLabel: 'CARCC'
+      providerLabel: 'Google'
     })
 
     expect(
       deriveRemoteAuthProviderShape([
         { name: 'basic', displayName: 'Username & Password', supportsPassword: true },
-        { name: 'nous', displayName: 'CARCC', supportsPassword: false }
+        { name: 'google', displayName: 'Google', supportsPassword: false }
       ])
     ).toEqual({
       isPassword: false,
-      providerLabel: 'Username & Password / CARCC'
+      providerLabel: 'Username & Password / Google'
     })
   })
 

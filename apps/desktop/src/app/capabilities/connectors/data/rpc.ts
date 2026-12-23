@@ -1,17 +1,8 @@
-import type {
-  AccountOwner,
-  ConnectionAnswer,
-  ConnectorChange,
-  ConnectorErrorReason,
-  RpcMethods,
-  ToolsChange
-} from '@ocade/shared'
+import type { AccountOwner, ConnectionAnswer, ConnectorErrorReason, RpcMethods } from '@ocade/shared'
 import { JsonRpcGatewayError } from '@ocade/shared'
 
 import type { ProfileScope } from '@/ocade'
 import { requestGatewayForAgent } from '@/store/gateway'
-
-export type { ConnectorErrorReason }
 
 export class ConnectorRpcError extends Error {
   readonly code: number | undefined
@@ -52,13 +43,6 @@ export function asConnectorError(cause: unknown): ConnectorRpcError {
   const code = error instanceof JsonRpcGatewayError ? error.code : undefined
 
   return new ConnectorRpcError(error.message, code, reasonOf(error))
-}
-
-export function isConnectorReason(cause: unknown, ...reasons: readonly ConnectorErrorReason[]): boolean {
-  const error = asError(cause)
-  const reason = error instanceof ConnectorRpcError ? error.reason : reasonOf(error)
-
-  return reason !== undefined && reasons.includes(reason)
 }
 
 const ACCOUNT_OWNER: AccountOwner = { type: 'account' }
@@ -113,58 +97,11 @@ async function call<M extends keyof RpcMethods>(
 
 export const listConnectors = (scope: ProfileScope) => call(scope, 'connectors.list', { owner: ACCOUNT_OWNER })
 
-export const connectorCatalog = (scope: ProfileScope) => call(scope, 'connectors.catalog', {})
-
-export const connectorAccounts = (scope: ProfileScope, connector?: string) =>
-  call(scope, 'connectors.accounts', connector === undefined ? {} : { connector })
-
-export const connectorPolicy = (scope: ProfileScope) => call(scope, 'connectors.policy.get', {})
-
-export const connectorTools = (scope: ProfileScope, slug: string, refresh = false) =>
-  call(scope, 'connectors.tools', { refresh, slug })
-
 export const accountOperationStatus = (scope: ProfileScope, opId: string) =>
   call(scope, 'connectors.operation.status', { op_id: opId, owner: ACCOUNT_OWNER })
 
-export const setConnectorPolicy = (
-  scope: ProfileScope,
-  change: ConnectorChange | ToolsChange,
-  expectedRevision: string
-) => call(scope, 'connectors.policy.set', { change, expected_revision: expectedRevision }, 'foreground')
-
-export const removeConnectorAccount = (scope: ProfileScope, connectionId: string) =>
-  call(scope, 'connectors.accounts.remove', { connection_id: connectionId }, 'foreground')
-
-export const renameConnectorAccount = (scope: ProfileScope, connectionId: string, alias: string) =>
-  call(scope, 'connectors.accounts.rename', { alias, connection_id: connectionId }, 'foreground')
-
-/** Which account a connect names: `alias` for a named one, `connectionId` to repair an unnamed one. */
-export interface ConnectAddress {
-  alias?: string
-  connectionId?: string
-}
-
-export function connectAccountConnectors(
-  scope: ProfileScope,
-  connectors: readonly string[],
-  reconnect = false,
-  address: ConnectAddress = {}
-) {
-  const params: RpcMethods['connectors.connect']['params'] = {
-    connectors: [...connectors],
-    owner: ACCOUNT_OWNER,
-    reconnect
-  }
-
-  if (address.alias) {
-    params.alias = address.alias
-  } else if (reconnect && address.connectionId) {
-    // An unnamed account has no name to address it by; its id is the only way to repair that one.
-    params.connection_id = address.connectionId
-  }
-
-  return call(scope, 'connectors.connect', params, 'foreground')
-}
+export const connectAccountConnectors = (scope: ProfileScope, connectors: readonly string[], reconnect = false) =>
+  call(scope, 'connectors.connect', { connectors: [...connectors], owner: ACCOUNT_OWNER, reconnect }, 'foreground')
 
 export const wakeAccountOperation = (scope: ProfileScope, opId: string) =>
   call(scope, 'connectors.operation.wake', { op_id: opId, owner: ACCOUNT_OWNER }, 'foreground')

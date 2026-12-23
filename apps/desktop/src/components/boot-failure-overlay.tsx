@@ -10,7 +10,6 @@ import { LogView } from '@/components/ui/log-view'
 import type { DesktopConnectionConfig, DesktopOauthLoginResult } from '@/global'
 import { useI18n } from '@/i18n'
 import { WEBAPP_LAUNCH_REQUIRED } from '@/lib/browser-launch-session'
-import { reestablishCloudAgentSession } from '@/lib/cloud-agent-session'
 import { DESKTOP_DOCS_URL } from '@/lib/docs'
 import { openExternalLink } from '@/lib/external-link'
 import { hostHas } from '@/lib/host-capabilities'
@@ -54,7 +53,6 @@ interface RecoveryActionsInput {
   bootError: string | null
   bundled: boolean
   canManageGateway: boolean
-  cloudDown: boolean
   copy: ReturnType<typeof useI18n>['t']['boot']['failure']
   label: string
   onOpenSettings: () => void
@@ -107,35 +105,6 @@ function resolveRecoveryActions(input: RecoveryActionsInput): { actions: Recover
           hint: copy.remoteSignInHint(input.label)
         }
       : { actions: [signInAction], hint: '' }
-  }
-
-  if (input.cloudDown) {
-    const portalAction: RecoveryAction = {
-      key: 'portal',
-      label: copy.cloudDownCheckPortal,
-      onClick: () => openExternalLink('https://portal.nousresearch.com'),
-      icon: <ExternalLink />
-    }
-
-    const discordAction: RecoveryAction = {
-      key: 'discord',
-      label: copy.cloudDownDiscord,
-      onClick: () => openExternalLink('https://discord.gg/Carcc'),
-      variant: 'ghost'
-    }
-
-    return {
-      actions: canManageGateway
-        ? [
-            portalAction,
-            localAction,
-            { ...retryAction, variant: 'secondary' },
-            discordAction,
-            { ...settingsAction, variant: 'ghost' }
-          ]
-        : [portalAction, { ...retryAction, variant: 'secondary' }, discordAction],
-      hint: copy.cloudDownHint
-    }
   }
 
   if (!canManageGateway) {
@@ -406,11 +375,8 @@ export function BootFailureOverlay() {
   }
 
   // Clear this gateway's stale auth first, then re-establish it through the
-  // connection's owning login flow. Ocade Cloud must reuse its portal session
-  // and per-agent cascade; generic remote gateways use native/embedded OAuth.
-  // Reload after success so boot mints a fresh ticket against the new session.
-  // The cloud ladder is shared with Settings (reestablishCloudAgentSession) so
-  // the boot recovery and the in-Settings recovery cannot drift apart.
+  // connection's native/embedded OAuth. Reload after success so boot mints a
+  // fresh ticket against the new session.
   const signInRemote = async () => {
     if (!remoteReauth) {
       return
@@ -421,41 +387,12 @@ export function BootFailureOverlay() {
     try {
       const desktop = window.ocadeDesktop
 
-      let connected: boolean
-      // Only the oauth arm reports a reason (DesktopOauthLoginResult.error);
-      // the incomplete sign-in notice below surfaces it. The cloud ladder
-      // reports an outcome, handled in its own branch.
-      let error: string | undefined
+      await desktop?.oauthLogoutConnectionConfig?.(remoteReauth.url)
 
-      if (connectionConfig?.mode === 'cloud' && desktop?.cloud) {
-        // The ladder drops this gateway's lapsed cookies itself — logging out
-        // here as well would fire the IPC twice for the cloud path.
-        const outcome = await reestablishCloudAgentSession(desktop, remoteReauth.url)
+      const result: DesktopOauthLoginResult | undefined = await desktop?.oauthLoginConnectionConfig(remoteReauth.url)
+      const error = result?.error
 
-        if (outcome === 'portal-incomplete') {
-          notify({
-            kind: 'warning',
-            title: t.boot.failure.signInIncompleteTitle,
-            message: t.boot.failure.signInIncompleteMessage
-          })
-
-          return
-        }
-
-        connected = true
-      } else {
-        await desktop?.oauthLogoutConnectionConfig?.(remoteReauth.url)
-
-        const result: DesktopOauthLoginResult | undefined = await desktop?.oauthLoginConnectionConfig(remoteReauth.url)
-        connected = result?.connected === true
-        error = result?.error
-      }
-
-      if (connected) {
-        if (connectionConfig?.mode === 'cloud') {
-          await desktop?.resetBootstrap().catch(() => undefined)
-        }
-
+      if (result?.connected === true) {
         notify({ kind: 'success', title: t.boot.failure.signedInTitle, message: t.boot.failure.signedInMessage })
         window.location.reload()
 
@@ -493,17 +430,10 @@ export function BootFailureOverlay() {
     withProvider: copy.signInWithProvider
   })
 
-  // The electron boot path flags a Nous Cloud backend-down (502/503/504) with
-  // the structured isCloudBackendDown/statusCode it carries through boot
-  // progress. When set, the recovery screen leads with the cloud-specific
-  // guidance instead of the generic remote-failure copy (#85335).
-  const cloudDown = Boolean(boot.isCloudBackendDown)
-
   const { actions, hint } = resolveRecoveryActions({
     bootError: boot.error,
     bundled,
     canManageGateway,
-    cloudDown,
     copy,
     label,
     onOpenSettings: () => setView('connect'),
@@ -549,11 +479,11 @@ export function BootFailureOverlay() {
           <div>
             <DialogPrimitive.Title asChild>
               <h2 className="text-[0.9375rem] font-semibold tracking-tight">
-                {remoteReauth ? copy.remoteTitle : cloudDown ? copy.cloudDownTitle : copy.title}
+                {remoteReauth ? copy.remoteTitle : copy.title}
               </h2>
             </DialogPrimitive.Title>
             <p className="mt-1 text-[0.8125rem] leading-5 text-(--ui-text-tertiary)">
-              {remoteReauth ? copy.remoteDescription : cloudDown ? copy.cloudDownDescription : copy.description}
+              {remoteReauth ? copy.remoteDescription : copy.description}
             </p>
           </div>
         </div>

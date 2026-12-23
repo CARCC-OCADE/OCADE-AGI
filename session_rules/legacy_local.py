@@ -1,4 +1,4 @@
-"""The legacy-history rules the store applies when it binds or authorizes unrouted pre-authority local history: the login subject parser, the login label Desktop stamps, the owner rule, the client-app label rule, the Nous account label, the login-owner test and the legacy-row check.
+"""The legacy-history rules the store applies when it binds or authorizes unrouted pre-authority local history: the login subject parser, the login label Desktop stamps, the owner rule, the client-app label rule, the old Desktop account label, the login-owner test and the legacy-row check.
 
 The owner rule decides whether a stored owner stamp (a history binding's subject, a routeless row's ``user_id``) belongs to a caller. Ocade is single-user: every sign-in acts as the host owner's own OS subject, so the login stamps older builds stored (``auth:v1:[provider, issuer, user]`` subjects, the ``<provider>:<user>`` labels a served dashboard stamped) read as the owner's, while a ``local`` stamp names an OS user and matches this machine's account only. The host data it reads arrives as an ``OwnerRule``; without one (None) only an equal stamp or the subject's own login label is its owner, and no label is a client app's.
 
@@ -60,7 +60,7 @@ def _login_stamp(value: str, rule: OwnerRule) -> bool:
     prefix (``telegram:42``, ``uid:501``) names someone else, and a ``nous:`` stamp keeps its own rule
     (``legacy_account_label``: a Desktop row's account label)."""
     provider, sep, user = value.partition(':')
-    return bool(sep and user.strip()) and _owner_login(provider, user, rule)
+    return bool(sep and user.strip()) and provider != 'nous' and _owner_login(provider, user, rule)
 
 
 def _login_subject(value: str, rule: OwnerRule) -> bool:

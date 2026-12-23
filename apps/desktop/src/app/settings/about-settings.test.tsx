@@ -135,15 +135,6 @@ describe('AboutSettings', (): void => {
     expect(checkBackendUpdates).toHaveBeenCalledTimes(2)
   })
 
-  it('hides the Ocade Cloud backend update card and never checks it', (): void => {
-    $connection.set({ ...connection('remote'), baseUrl: 'https://lab.agents.carcc.com', remoteKind: 'cloud' })
-    render(<AboutSettings />)
-
-    expect(screen.getByText(en.updates.latestBody)).toBeTruthy()
-    expect(screen.queryByText(en.updates.latestBodyBackend)).toBeNull()
-    expect(checkBackendUpdates).not.toHaveBeenCalled()
-  })
-
   it('shows the fixed package channel with no selector', (): void => {
     $desktopVersion.set({ ...$desktopVersion.get()!, channel: 'canary' })
     render(<AboutSettings />)

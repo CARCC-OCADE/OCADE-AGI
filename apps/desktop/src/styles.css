@@ -1341,19 +1341,6 @@
   animation: arc-border var(--arc-duration) linear infinite;
 }
 
-/* Flip the arc's travel direction (e.g. the Nous Portal hero row). */
-.arc-border.arc-reverse::before {
-  animation-direction: reverse;
-}
-
-/* Nous Portal hero: slower, blue → orange arc. */
-.arc-border.arc-featured,
-:root.dark .arc-border.arc-featured {
-  --arc-c1: #4f8cff;
-  --arc-c2: #ff8c42;
-  --arc-duration: 3.27s;
-}
-
 /* Sidebar session row — a thin, clipped, single-line host, so it differs twice
    from the default ring:
 
@@ -1364,7 +1351,7 @@
       against the sidebar. With c0 a transparent sentinel and c2 invisible, only
       the bright c1 stop survives each pass, and it repeats along the ring:
       moving dots instead of an arc. Tying c2 to c1 gives each spike a
-      falloff. (`arc-featured` already overrides c2, so the hero is unaffected.) */
+      falloff. */
 .arc-border.arc-row,
 :root.dark .arc-border.arc-row {
   --arc-standoff: 0rem;
@@ -1388,7 +1375,7 @@
   }
 }
 
-/* Keyframes live here, not in per-instance <style> tags: inserting or removing an
+/* Keyframes live here, not in per-instance \3c style> tags: inserting or removing an
    @keyframes rule invalidates every animating element in the document (#99889). */
 @keyframes decode-cursor {
   0%,
@@ -3066,7 +3053,7 @@ button[data-slot='aui_msg-reactions'] svg {
   overflow: hidden !important;
 }
 
-/* The scrollback — the chat BAND, straight from the nous-viz2d chat (which is
+/* The scrollback — the chat BAND, straight from the viz2d chat (which is
    the reference for this whole surface): a fixed-height smoked strip hugging
    the input, tinted from the theme, with the text simply sitting in it.
 
@@ -4179,7 +4166,7 @@ html[data-ocade-desktop-host='browser'] [data-slot='sidebar-container'] {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--err-ink) 30%, transparent);
 }
 
-/* Nous DS Button (portal /ds/components/button, controls.css geometry, size s):
+/* Card button (size s):
  * 32px box, 3px corners, 5px/12px padding, 500 weight. `secondary` is the quiet
  * slab (currentColor 5% → 10% on hover); `ghost` has no slab and brings up the
  * 0.5px brand hairline under the cursor. Both take the card's ink. */
@@ -4241,7 +4228,7 @@ html[data-ocade-desktop-host='browser'] [data-slot='sidebar-container'] {
   pointer-events: none;
 }
 
-/* Details: Nous DS Copy (CommandBlock) slab, then the diagnostics links under it. */
+/* Details: a CommandBlock-style slab. */
 .aui-error-details {
   display: flex;
   flex-direction: column;
@@ -4259,7 +4246,7 @@ html[data-ocade-desktop-host='browser'] [data-slot='sidebar-container'] {
   align-items: flex-start;
   gap: 12px;
   border-radius: 3px;
-  /* Nous DS Copy (CommandBlock): a code slab that stays dark in every theme, like a terminal. */
+  /* CommandBlock: a code slab that stays dark in every theme, like a terminal. */
   box-shadow: inset 0 0 0 1px var(--ui-stroke-tertiary);
   background: color-mix(in srgb, black 88%, var(--ui-accent-secondary));
   padding: 12px 12px 12px 14px;

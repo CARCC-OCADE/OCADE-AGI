@@ -224,9 +224,6 @@ const en: BotsWording = {
     imageSwitchBody: (current, target) =>
       `Your sandbox still runs ${current}, which has no desktop. Switching to ${target} recreates the container the next time the agent uses its terminal: files in /root and /workspace stay on this machine, packages installed inside the container are reinstalled on demand.`,
     installHint: 'Runs on the machine as the user Ocade runs as; sudo is asked for once, through Ocade.',
-    managedNotIncludedBody:
-      'Ocade Cloud includes Screen on agents with 8 GB of memory or more. It can’t be installed on a smaller agent.',
-    managedNotIncludedTitle: 'Screen isn’t included on this agent',
     needsHttps:
       'Agent screens need a secure connection. Open the Webapp over HTTPS, or through an SSH tunnel to 127.0.0.1, to view this one.',
     noPackageManager: 'No supported package manager (apt, dnf, pacman) was found on the machine.',
@@ -456,9 +453,6 @@ const ja: BotsWording = {
       `サンドボックスはまだ ${current} で動作しており、デスクトップがありません。${target} に切り替えると、エージェントが次にターミナルを使うときにコンテナが再作成されます。/root と /workspace のファイルはこのマシンに残り、コンテナ内にインストールしたパッケージは必要に応じて再インストールされます。`,
     installHint:
       'Ocade を実行しているユーザーとしてマシン上で実行されます。sudo は Ocade 経由で一度だけ求められます。',
-    managedNotIncludedBody:
-      'Ocade Cloud では、メモリが 8 GB 以上のエージェントに Screen が含まれます。これより小さいエージェントにはインストールできません。',
-    managedNotIncludedTitle: 'このエージェントには Screen が含まれていません',
     needsHttps:
       'エージェントの画面には安全な接続が必要です。表示するには、Webapp を HTTPS か 127.0.0.1 への SSH トンネル経由で開いてください。',
     noPackageManager: 'マシンに対応するパッケージマネージャー (apt, dnf, pacman) が見つかりません。',
@@ -664,8 +658,6 @@ const zh: BotsWording = {
     imageSwitchBody: (current, target) =>
       `沙箱仍在运行 ${current}，其中没有桌面。切换到 ${target} 后，智能体下次使用终端时会重建容器：/root 和 /workspace 中的文件保留在本机，容器内安装的软件包会按需重新安装。`,
     installHint: '在机器上以运行 Ocade 的用户身份执行；sudo 只会通过 Ocade 询问一次。',
-    managedNotIncludedBody: 'Ocade Cloud 为内存 8 GB 及以上的智能体提供屏幕，较小的智能体无法安装。',
-    managedNotIncludedTitle: '此智能体不包含屏幕',
     needsHttps: '智能体屏幕需要安全连接。请通过 HTTPS 或到 127.0.0.1 的 SSH 隧道打开 Webapp 后查看。',
     noPackageManager: '机器上未找到受支持的包管理器（apt、dnf、pacman）。',
     notInstalledBody: '机器需要 TigerVNC 和 Xfce 核心组件才能为此智能体提供屏幕。在机器上运行:',
@@ -873,8 +865,6 @@ const zhHant: BotsWording = {
     imageSwitchBody: (current, target) =>
       `沙箱仍在執行 ${current}，其中沒有桌面。切換到 ${target} 後，智慧體下次使用終端時會重建容器：/root 和 /workspace 中的檔案保留在本機，容器內安裝的套件會按需重新安裝。`,
     installHint: '在機器上以執行 Ocade 的使用者身分執行；sudo 只會透過 Ocade 詢問一次。',
-    managedNotIncludedBody: 'Ocade Cloud 為記憶體 8 GB 以上的智慧體提供螢幕，較小的智慧體無法安裝。',
-    managedNotIncludedTitle: '此智慧體不包含螢幕',
     needsHttps: '智慧體螢幕需要安全連線。請透過 HTTPS 或到 127.0.0.1 的 SSH 通道開啟 Webapp 後檢視。',
     noPackageManager: '機器上找不到受支援的套件管理器（apt、dnf、pacman）。',
     notInstalledBody: '機器需要 TigerVNC 與 Xfce 核心元件才能為此智慧體提供螢幕。在機器上執行:',

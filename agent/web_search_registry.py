@@ -23,6 +23,7 @@ from typing import Optional
 
 from agent.provider_registry import ProviderRegistry, is_available_safe
 from agent.web_search_provider import WebSearchProvider
+from tools.tool_backend_helpers import MANAGED_PROVIDER
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +54,8 @@ def _configured_backend(capability: str) -> Optional[str]:
     """``web.<capability>_backend`` (preferred) or ``web.backend`` (shared fallback). The managed ``gateway``
     selection names no provider: it is served by Perplexity (search) and Firecrawl (extract)."""
     configured = _read_config_key("web", f"{capability}_backend") or _read_config_key("web", "backend")
+    if configured and configured.lower() == MANAGED_PROVIDER:
+        return "perplexity" if capability == "search" else "firecrawl"
     return configured
 
 

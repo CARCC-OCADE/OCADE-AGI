@@ -13,9 +13,6 @@ export const deFirstRun: FirstRunCopy = {
     ready: 'Ihr Modell ist bereit.',
     providerNeeded:
       'Verbinden Sie einen Anbieter oder nutzen Sie das kostenlose Modell, bevor Sie eine Nachricht senden.',
-    freeModel: 'Kostenloses Modell nutzen',
-    freeUnavailable:
-      'Das kostenlose Modell ist hier nicht verfügbar. Verbinden Sie einen Anbieter oder wählen Sie später einen aus.',
     providers: 'Anbieter verbinden',
     finish: 'Einrichtung abschließen',
     skip: 'Einrichtung überspringen',

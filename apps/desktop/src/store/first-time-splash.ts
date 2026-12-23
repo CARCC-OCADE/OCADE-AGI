@@ -46,7 +46,7 @@ export const $newcomer = computed($guidanceLedger, ledger => ledger.renameSplash
 /** The tray offers the splash again once it has been seen. */
 export const $firstTimeSplashReopenable = computed($guidanceLedger, ledger => ledger.firstTimeSplash === 'seen')
 
-const CLOSE_VIA = { close: 'click', escape: 'shortcut', nav: 'click', signup: 'click' } as const
+const CLOSE_VIA = { close: 'click', escape: 'shortcut', nav: 'click' } as const
 
 // Each row counts once per showing: hovering back and forth is reading, not new interest.
 const rowsNoted = new Set<FirstTimeSplashRow>()

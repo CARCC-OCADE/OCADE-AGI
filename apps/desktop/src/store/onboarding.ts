@@ -561,13 +561,6 @@ function providerResolutionFailure(reason: null | string) {
     : 'Connected, but Ocade still cannot resolve a usable provider.'
 }
 
-/** Re-read the OAuth provider list into the onboarding cache. Exported so a
- *  flow that changes a provider's auth state outside onboarding can keep the cached rows honest instead of leaving the picker
- *  describing the previous identity. */
-export async function refreshOnboardingProviders() {
-  await refreshProviders()
-}
-
 async function refreshProviders() {
   if (providersRefreshPromise) {
     await providersRefreshPromise

@@ -10,7 +10,7 @@ const failed: AccountOperation = {
   connectors: ['gmail'],
   deadlineAt: 1_800_000_000,
   opId: 'op_1',
-  request: { connectionId: 'ca_work', reconnect: true },
+  reconnect: true,
   scope: 'default',
   seq: 1,
   settled: false,

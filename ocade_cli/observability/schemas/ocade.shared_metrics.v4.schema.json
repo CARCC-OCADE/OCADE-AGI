@@ -1250,7 +1250,7 @@
             },
             "hosting": {
               "enum": [
-                "ocade_cloud",
+                "hosted",
                 "self_hosted"
               ]
             }

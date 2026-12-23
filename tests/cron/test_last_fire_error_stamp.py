@@ -1,12 +1,9 @@
 """Tests for the last_fire_error stamp (missed scheduled fires made visible).
 
-When the hosted fire path (NAS -> dashboard -> loopback forward to the
-gateway api_server) cannot reach the gateway, no execution row is ever
-created — the miss used to be invisible outside gui.log. The dashboard fire
-webhook now stamps ``last_fire_error`` on the job record via
-``note_fire_forward_failure`` so `cronjob list`, `ocade cron list`, and the
-dashboard surface it, and ``mark_job_run`` clears the stamp on the next
-successful run so it always describes CURRENT auto-fire health.
+A headless tick that finds no gateway hands nothing over, so no execution row is ever created. The
+tick stamps ``last_fire_error`` on the job record so `cronjob list`, `ocade cron list`, and the
+dashboard surface the miss, and ``mark_job_run`` clears the stamp on the next successful run so it
+always describes CURRENT auto-fire health.
 """
 
 import pytest
@@ -15,8 +12,8 @@ from cron.jobs import (
     create_job,
     get_job,
     mark_job_run,
-    note_fire_forward_failure,
 )
+from cron.scheduler_gateway_gate import _note_fire_refused
 
 
 @pytest.fixture()
@@ -28,10 +25,10 @@ def tmp_cron_dir(tmp_path, monkeypatch):
     return tmp_path
 
 
-class TestNoteFireForwardFailure:
+class TestNoteFireRefused:
     def test_stamps_last_fire_error(self, tmp_cron_dir):
         job = create_job(prompt="Daily invoice triage", schedule="every 1h")
-        assert note_fire_forward_failure(job["id"], "gateway unreachable") is True
+        _note_fire_refused([job["id"]], "gateway unreachable")
 
         stamped = get_job(job["id"])
         err = stamped["last_fire_error"]
@@ -41,13 +38,10 @@ class TestNoteFireForwardFailure:
         from datetime import datetime
         datetime.fromisoformat(err["at"])
 
-    def test_unknown_job_returns_false(self, tmp_cron_dir):
-        assert note_fire_forward_failure("nope", "gateway unreachable") is False
-
     def test_repeated_failures_overwrite_latest_wins(self, tmp_cron_dir):
         job = create_job(prompt="Daily invoice triage", schedule="every 1h")
-        note_fire_forward_failure(job["id"], "first miss")
-        note_fire_forward_failure(job["id"], "second miss")
+        _note_fire_refused([job["id"]], "first miss")
+        _note_fire_refused([job["id"]], "second miss")
         err = get_job(job["id"])["last_fire_error"]
         assert err["detail"] == "second miss"
 
@@ -56,7 +50,7 @@ class TestNoteFireForwardFailure:
         """The stamp describes CURRENT auto-fire health — a run that made it
         through the fire path proves the hand-off works again."""
         job = create_job(prompt="Daily invoice triage", schedule="every 1h")
-        note_fire_forward_failure(job["id"], "gateway unreachable")
+        _note_fire_refused([job["id"]], "gateway unreachable")
         assert get_job(job["id"])["last_fire_error"] is not None
 
         assert mark_job_run(job["id"], success=True) is True
@@ -66,7 +60,7 @@ class TestNoteFireForwardFailure:
         """An agent-level failure is not proof the fire hand-off healed —
         only success clears (mirrors preflight_alerted)."""
         job = create_job(prompt="Daily invoice triage", schedule="every 1h")
-        note_fire_forward_failure(job["id"], "gateway unreachable")
+        _note_fire_refused([job["id"]], "gateway unreachable")
 
         assert mark_job_run(job["id"], success=False, error="boom") is True
         err = get_job(job["id"]).get("last_fire_error")
@@ -79,6 +73,6 @@ class TestFormatJobSurfacesFireError:
         from tools.cronjob_tools import _format_job
 
         job = create_job(prompt="Daily invoice triage", schedule="every 1h")
-        note_fire_forward_failure(job["id"], "gateway unreachable")
+        _note_fire_refused([job["id"]], "gateway unreachable")
         formatted = _format_job(get_job(job["id"]))
         assert formatted["last_fire_error"]["detail"] == "gateway unreachable"

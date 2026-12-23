@@ -215,22 +215,6 @@
   opacity: var(--portal-opacity-disabled);
 }
 
-/* The rail's account square (906:19409): a brand fill that darkens a step on hover and press. */
-:root[data-shell='portal'] .portal-chrome-button.portal-chrome-button-brand {
-  background-color: var(--portal-surface-brand);
-  color: var(--portal-text-on-brand);
-}
-
-:root[data-shell='portal'] .portal-chrome-button.portal-chrome-button-brand:hover:not(:disabled) {
-  background-color: var(--portal-surface-brand-tile-hover);
-  color: var(--portal-text-on-brand);
-}
-
-:root[data-shell='portal'] .portal-chrome-button.portal-chrome-button-brand:active:not(:disabled) {
-  background-color: var(--portal-surface-brand-tile-pressed);
-  color: var(--portal-text-on-brand);
-}
-
 /* ── Rails ────────────────────────────────────────────────────────────────────────────────── */
 
 /* Columns on the canvas, --portal-rail-width wide (906:19409 / 906:19875). The developer rail starts under the band, its
@@ -1670,7 +1654,7 @@ html[data-ocade-desktop-host='browser'][data-shell='portal'][data-portal-safe-ar
 }
 
 /* Bot Mode empty chat screen (plugins/ocade-bots/chat-empty.tsx): align the bot avatar,
-   display title, and prompt subtitle to the Nous redesign's display/mono hierarchy and spacing
+   display title, and prompt subtitle to the redesign's display/mono hierarchy and spacing
    instead of inheriting Classic's oversized Collapse serif fit-text wordmark. Classic untouched. */
 :root[data-shell='portal'] [data-slot='bot_chat_empty'] {
   padding-block: 0 2rem;

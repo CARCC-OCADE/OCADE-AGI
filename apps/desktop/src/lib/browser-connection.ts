@@ -70,7 +70,6 @@ function connectionFor(
 
 function browserConnectionConfig(bootstrap: BrowserBootstrap, profile?: null | string) {
   return {
-    cloudOrg: '',
     envOverride: false,
     mode: 'remote' as const,
     profile: profile || null,

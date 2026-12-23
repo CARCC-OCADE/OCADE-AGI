@@ -30,13 +30,12 @@ const idle: DesktopOnboardingState = {
   configured: true,
   flow: { status: 'idle' },
   mode: 'oauth',
-  providers: [makeOAuthProvider('nous', 'Nous Portal')],
+  providers: [makeOAuthProvider('xai-oauth', 'xAI Grok')],
   reason: null,
   requested: false,
   firstRunSkipped: false,
   manual: false,
-  localEndpoint: false,
-  freeTierReady: false
+  localEndpoint: false
 }
 
 const pendingGateway = (() => new Promise(() => {})) as OnboardingContext['requestGateway']

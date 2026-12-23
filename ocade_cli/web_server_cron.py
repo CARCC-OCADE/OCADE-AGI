@@ -2,7 +2,6 @@
 gateway forwarding.
 """
 
-import asyncio
 import contextlib
 import logging
 import inspect

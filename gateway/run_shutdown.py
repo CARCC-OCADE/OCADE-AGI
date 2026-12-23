@@ -223,14 +223,9 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
         # pool and API-server runs live on the adapter, both outside _running_agents (the #60432 blind
         # spot), so counting agents alone let a suspend land mid-cron-job. Fail-AWAKE: the drain counters
         # (_active_cron_job_count/_active_api_run_count) swallow exceptions to 0, unsafe for a suspend
-        # predicate, so an unreadable source counts as work (sentinel 1); so does a socket fire being claimed.
+        # predicate, so an unreadable source counts as work (sentinel 1).
         from cron.scheduler import get_running_job_ids
-        return len(get_running_job_ids()) + GatewayShutdownMixin._cron_fire_admissions()
-
-    @staticmethod
-    def _cron_fire_admissions() -> int:
-        fires = sys.modules.get("gateway.cron_fire")  # not loaded = no fire admitted
-        return fires.admissions_in_flight() if fires is not None else 0
+        return len(get_running_job_ids())
 
     def _active_cron_job_count(self) -> int:
         """Cron jobs currently executing — they run outside ``_running_agents``; 0 if cron can't import.
@@ -822,8 +817,8 @@ class GatewayShutdownMixin(GatewaySessionEndMixin, GatewayHomeShutdownNoticeMixi
         cron = self._active_cron_job_count()
         with suppress(Exception):  # restart: per profile; a scoped worker of any age outlives it
             from cron.scheduler import get_running_job_details
-            if getattr(self, "_restart_requested", False):  # a fire being claimed has no worker yet
-                cron = sum(not run["restart_safe"] for run in get_running_job_details()) + self._cron_fire_admissions()
+            if getattr(self, "_restart_requested", False):
+                cron = sum(not run["restart_safe"] for run in get_running_job_details())
         return (
             self._running_agent_count() + managed_turn_count(self), cron,
             self._active_api_run_count(), self._active_deferred_agent_worker_count(),

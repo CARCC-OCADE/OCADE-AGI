@@ -113,16 +113,16 @@ it('preserves classic navigation and subpage headings while simplifying redesign
 })
 
 it('names destinations per the redesign while keeping advanced subpage headings', () => {
-  const billing = group('billing', undefined, true)
+  const sessions = group('sessions', undefined, true)
 
-  const presentation = settingsNavigationPresentation([billing], true, 'billing', undefined, {
-    billing: 'Account & Plan'
+  const presentation = settingsNavigationPresentation([sessions], true, 'sessions', undefined, {
+    sessions: 'Chats & History'
   })
 
-  expect(presentation.groups[0].label).toBe('Account & Plan')
-  expect(presentation.headerGroup?.label).toBe('Account & Plan')
-  expect(settingsNavigationPresentation([billing], false, 'billing', undefined, { billing: 'x' }).headerGroup).toBe(
-    billing
+  expect(presentation.groups[0].label).toBe('Chats & History')
+  expect(presentation.headerGroup?.label).toBe('Chats & History')
+  expect(settingsNavigationPresentation([sessions], false, 'sessions', undefined, { sessions: 'x' }).headerGroup).toBe(
+    sessions
   )
 
   const speaking = group('speaking', undefined, true)
@@ -132,14 +132,6 @@ it('names destinations per the redesign while keeping advanced subpage headings'
   expect(presentation2.headerGroup).toBe(voice)
   expect(presentation2.headerChild).toBe(speaking)
   expect(presentation2.groups.find(item => item.id === 'config:advanced')?.active).toBe(true)
-})
-
-it('lands Account & Plan on the billing overview without a lone sub-page row or breadcrumb', () => {
-  const overview = group('bview:overview', undefined, true)
-  const billing = group('billing', [overview], true)
-  const presentation = settingsNavigationPresentation([billing], true, 'billing', undefined)
-  expect(presentation.groups[0].children).toBeUndefined()
-  expect(presentation.headerChild).toBeUndefined()
 })
 
 it('draws one-page destinations without their own subpage rows but keeps related pages filed under them', () => {

@@ -289,12 +289,6 @@ def _new_oauth_session(provider_id: str, flow: str, profile: Optional[str] = Non
     return sid, sess
 
 
-def _drop_oauth_session(sid: str) -> None:
-    """Forget a session that never got started, so the dashboard does not poll a corpse forever."""
-    with _oauth_sessions_lock:
-        _oauth_sessions.pop(sid, None)
-
-
 def _gc_oauth_sessions() -> None:
     cutoff = time.time() - _OAUTH_SESSION_TTL_SECONDS
     with _oauth_sessions_lock:
@@ -350,7 +344,7 @@ def _oauth_poller(label: str):
                     return
                 with _oauth_sessions_lock:
                     # A body that already settled the session (a sign-in the user declined in the
-                    # browser is ``denied`` with a ``reason``) keeps its verdict.
+                    # browser is ``denied``) keeps its verdict.
                     settled = sess["status"] != "pending"
                     if not settled:
                         sess["status"] = "approved"

@@ -30,10 +30,6 @@ export const jaNotifications = {
       label: 'スケジュール済みジョブの結果',
       description: 'スケジュール済みジョブが完了し、結果が受信トレイに届きました。'
     },
-    credits: {
-      label: 'クレジット通知',
-      description: 'クレジットの利用が停止または復旧しました。'
-    },
     plugin: {
       label: 'プラグイン通知',
       description: 'OCADE がバックグラウンドの間に、デスクトッププラグインが通知を送信しました。'

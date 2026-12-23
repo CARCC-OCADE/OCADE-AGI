@@ -8,7 +8,7 @@ export const frRedesign: RedesignOverlay = {
   },
   sharedMetrics: {
     sending:
-      'Si vous partagez, OCADE envoie les statistiques à Nous une fois par jour avec un identifiant aléatoire propre à cet agent. Hormis une note unique indiquant que OCADE a été installé, les statistiques d’avant votre accord ne sont jamais envoyées. Modifiez ce choix à tout moment dans les Paramètres.',
+      'Si vous partagez, OCADE envoie les statistiques une fois par jour au point de terminaison défini dans sa configuration avec un identifiant aléatoire propre à cet agent. Hormis une note unique indiquant que OCADE a été installé, les statistiques d’avant votre accord ne sont jamais envoyées. Modifiez ce choix à tout moment dans les Paramètres.',
     sendDesc:
       'Uniquement des comptages, envoyés une fois par jour avec un identifiant aléatoire pour cet agent. Jamais vos messages, fichiers, chemins ni textes d’erreur.',
     consentBody:
@@ -35,21 +35,9 @@ export const frRedesign: RedesignOverlay = {
     page: {
       noMatchBody: 'Aucun résultat. Indiquez à l’agent votre propre serveur MCP pour l’ajouter.'
     },
-    dialog: {
-      disconnectBody:
-        'Ce compte sera déconnecté pour tous les agents utilisant le même compte Nous, pas seulement pour cet agent. Vous pourrez le reconnecter à tout moment.',
-      appSwitch: (name: string) => `L’agent peut utiliser ${name}`,
-      nousLine: 'Les applications Nous suivent votre compte, pas l’agent.',
-      rulesSignIn: 'Connectez-vous pour modifier ce que l’agent peut faire ici.'
-    },
-    accounts: {
-      removeBody:
-        'Ce compte connecté sera retiré pour tous les agents utilisant le même compte Nous, pas seulement pour cet agent. Vos autres comptes restent connectés.'
-    },
     tools: {
       summaryTitle: (name: string) => `Ce que l’agent peut faire avec ${name}`,
-      summaryPreviewTitle: (name: string) => `Ce que l’agent pourra faire avec ${name} une fois connecté`,
-      goneBody: 'L’agent ne peut plus l’appeler. La ligne reste jusqu’à ce que vous la supprimiez : rien ne disparaît.'
+      summaryPreviewTitle: (name: string) => `Ce que l’agent pourra faire avec ${name} une fois connecté`
     }
   },
   boot: {
@@ -75,8 +63,6 @@ export const frRedesign: RedesignOverlay = {
         `Déconnecte la session navigateur distante enregistrée, puis ouvre ${signInLabel}. Utilisez la machine locale pour passer au backend intégré.`,
       remoteFailureHint:
         'Vérifiez l’URL et l’authentification dans les paramètres de la machine, ou passez à la machine locale.',
-      cloudDownDescription:
-        'L’agent cloud géré par Nous auquel cette application se connecte renvoie une erreur serveur. Il ne peut pas être redémarré depuis ici — vérifiez son état, passez à la machine locale ou contactez l’assistance.',
       signedInMessage: 'Reconnexion à la machine distante…',
       signInToRemoteGateway: 'Se connecter à la machine distante'
     }
@@ -128,10 +114,6 @@ export const frRedesign: RedesignOverlay = {
   },
   keepAwakeOffer: {
     title: 'Votre ordinateur s’est mis en veille pendant que l’agent travaillait'
-  },
-  sendDiagnostics: {
-    privacyNotice:
-      "Cela téléverse un paquet de débogage vers un stockage interne de Nous, et non vers un service de partage public. Il contient des informations système (système d'exploitation, versions, fournisseur et clés API configurées — jamais les clés elles-mêmes) ainsi que les journaux complets de l'agent, du service OCADE et du Desktop (jusqu'à 512 Ko chacun), susceptibles de contenir des conversations, des résultats d'outils et des chemins de fichiers. Les secrets sont expurgés avant l'envoi. Seuls le personnel de Nous et les modérateurs Discord autorisés peuvent consulter le paquet, qui est automatiquement supprimé après 14 jours."
   },
   keybinds: {
     categories: {
@@ -313,16 +295,11 @@ export const frRedesign: RedesignOverlay = {
         'Local par défaut. Utilisez distant quand cette application doit exécuter OCADE ailleurs. Connectez une machine pour découvrir ses agents.',
       localTitle: 'Machine locale',
       localDesc: 'OCADE tourne sur cet ordinateur.',
-      cloudDesc: 'Hébergé pour vous. Rien à installer.',
       remoteDesc: 'OCADE sur un serveur que vous gérez.',
       sshDesc: 'Connectez-vous à une machine via SSH.',
       remoteTitle: 'Machine distante',
       remoteAuthHint:
         'Les machines hébergées utilisent OAuth ou un nom d’utilisateur et un mot de passe ; les machines auto-hébergées peuvent utiliser un jeton de session.',
-      cloudSavedTitle: 'Machines Cloud enregistrées',
-      cloudSavedDesc:
-        'Utilisez une machine enregistrée sans modifier celle par défaut. Connectez-vous ci-dessous pour ajouter des instances. Gérez leurs noms et leur connexion dans la liste des connexions enregistrées.',
-      cloudUseSaved: 'Utiliser la machine',
       probing: 'Vérification de la méthode d’authentification de cette machine…',
       probeError:
         "Impossible d'atteindre cet ordinateur pour le moment. Vérifiez l'URL — la méthode d'authentification apparaîtra une fois qu'il répondra.",
@@ -388,18 +365,6 @@ export const frRedesign: RedesignOverlay = {
       appliesDesc:
         'S’applique aux nouvelles discussions. Utilisez le sélecteur de modèle dans le compositeur pour changer à chaud la discussion active.',
       mainAppliedMessage: model => `Les nouvelles discussions utiliseront ${model}.`
-    },
-    billing: {
-      errors: {
-        remoteSpendingReconnect: (who: string) =>
-          `${who} Reconnectez-vous depuis Paramètres -> Machines pour réautoriser cet appareil.`,
-        sessionRevoked: {
-          message: 'Votre session a été déconnectée. Reconnectez-vous depuis Paramètres → Machines.'
-        },
-        transport: {
-          message: 'La requête de facturation a échoué avant d’atteindre OCADE.'
-        }
-      }
     },
     toolsets: {
       terminalBackend: {
@@ -893,9 +858,6 @@ export const frRedesign: RedesignOverlay = {
           body: provider =>
             `L’agent n’a pas pu se connecter à ${provider} pour cette conversation. Réessayez ; si l’échec persiste, vérifiez le fournisseur dans Paramètres.`
         },
-        free_tier_model_not_free: {
-          body: 'L’agent utilise le modèle gratuit pour le moment. Connectez-vous avec un compte Nous gratuit pour accéder à plus de modèles.'
-        },
         launch_credentials_unavailable: {
           body: 'Cette discussion a démarré avec une clé API qui a depuis été modifiée ou supprimée ; votre message n’a donc pas été envoyé. Une discussion ouverte ne passe jamais d’elle-même à une autre clé. Utilisez « Démarrer une nouvelle discussion » pour utiliser votre clé actuelle.'
         }
@@ -1051,16 +1013,6 @@ export const frRedesign: RedesignOverlay = {
   artifactPreview: {
     missingTitle: 'Élément indisponible',
     missingBody: 'Cet élément ne figure plus dans la bibliothèque.'
-  },
-  freeTier: {
-    unreachableBody:
-      'OCADE n’a pas pu joindre le service Nous pour terminer votre connexion. Vérifiez votre connexion Internet et réessayez. Votre discussion reste disponible.',
-    setupFailed: {
-      locked:
-        'Cette discussion ne peut pas continuer sans connexion. Connectez-vous ou créez un compte Nous gratuit pour poursuivre.'
-    },
-    busyBody: wait =>
-      `OCADE n’a pas pu terminer votre connexion car le service Nous est occupé. Réessayez dans ${wait}. Votre discussion reste disponible entre-temps.`
   },
   zones: {
     closeRunningBody:

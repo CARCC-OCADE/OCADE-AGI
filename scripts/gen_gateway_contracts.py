@@ -27,10 +27,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tui_gateway import contracts
-from tui_gateway.contracts.connectors import (
-    ConnectorAccountStatus,
-    ConnectorErrorReason,
-)
+from tui_gateway.contracts.connectors import ConnectorErrorReason, ConnectorStatus
 from tui_gateway.contracts.connectors_operation import ConnectionSettleReason, ConnectionTargetState
 from tui_gateway.contracts.registry import CANONICAL_METHODS, CANONICAL_NAMESPACES, EVENTS, METHODS, SERVER_REQUESTS
 from tools.connectors.contract import SettleReason, TargetState
@@ -41,7 +38,7 @@ OPENRPC_OUT = ROOT / "apps" / "shared" / "src" / "gateway-contract.openrpc.json"
 _ENUM_PAIRS = (
     ("ConnectionTargetState", ConnectionTargetState, "TargetState", TargetState),
     ("ConnectionSettleReason", ConnectionSettleReason, "SettleReason", SettleReason),
-    ("ConnectorAccountStatus", ConnectorAccountStatus, "ConnectionStatus", ConnectionStatus),
+    ("ConnectorStatus", ConnectorStatus, "ConnectionStatus", ConnectionStatus),
 )
 
 HEADER = (

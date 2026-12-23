@@ -1,19 +1,5 @@
 import { useStore } from '@nanostores/react'
-import type { ModelOptionProvider, ModelPricing, PlanUsage, PlanUsageGauge } from '@ocade/shared'
-import {
-  formatUsageMultiplier,
-  gaugeTitle,
-  PAYMENT_PAUSE_REASON,
-  planBlocks,
-  planLimit,
-  providerUsageBasis,
-  splitRecommended,
-  type UsageBasis,
-  usageBasis,
-  type UsageChip,
-  usageChip,
-  usageTone
-} from '@ocade/shared'
+import type { ModelOptionProvider, ModelPricing } from '@ocade/shared'
 import { fuzzyRank, modelSearchText } from '@ocade/shared'
 import { useQuery } from '@tanstack/react-query'
 import { type ReactElement, useMemo, useRef, useState } from 'react'
@@ -23,7 +9,6 @@ import { catalogProviderMatches, modelOptionsQueryKey, requestModelOptions } fro
 import { currentPickerSelection } from '@/lib/model-status-label'
 import { accountResetMs, formatReset, modelResetMs } from '@/lib/provider-limit'
 import { foldIncludes, normalize } from '@/lib/text'
-import { formatPercentUsed, formatResetsIn } from '@/lib/usage-percent'
 import { cn } from '@/lib/utils'
 import { $customModels, addCustomModel, customModelCandidate, withCustomModels } from '@/store/custom-models'
 import { $localModelsEnabled } from '@/store/local-models-flag'
@@ -361,19 +346,14 @@ function ModelResults({
           return null
         }
 
-        const unavailable = new Set(provider.unavailable_models ?? [])
         const accountLimited = accountResetMs(provider) !== null
-        // Window plans: the base model every multiplier is against (named by the gateway).
-        const basis = usageBasis(provider, models)
 
         const renderModel = (model: string) => {
           const isCurrent = model === currentModel && catalogProviderMatches(provider, currentProvider)
           const price = provider.pricing?.[model]
-          const locked = unavailable.has(model)
           const resetMs = modelResetMs(provider, model)
           const resetLabel = resetMs === null ? null : formatReset(resetMs)
-          // Window plans: a model a full allowance stops looks unavailable; the limit line says why, once.
-          const dimmed = !locked && (accountLimited || resetLabel !== null || planBlocks(provider, model))
+          const dimmed = accountLimited || resetLabel !== null
           // Managed local model loading into memory right now: show the
           // real load percent inline (keyed by exact model id — remote
           // providers never match).
@@ -384,16 +364,10 @@ function ModelResults({
               className={cn(
                 'flex items-center gap-2 pl-6 font-mono',
                 isCurrent &&
-                  'bg-primary text-primary-foreground data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground',
-                locked && 'cursor-not-allowed opacity-45'
+                  'bg-primary text-primary-foreground data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground'
               )}
-              disabled={locked}
               key={`${provider.slug}:${model}`}
-              onSelect={() => {
-                if (!locked) {
-                  onSelectModel(provider, model)
-                }
-              }}
+              onSelect={() => onSelectModel(provider, model)}
               value={`${provider.slug}:${model}`}
             >
               <span className={cn('min-w-0 flex-1 truncate', dimmed && !isCurrent && 'text-muted-foreground')}>
@@ -410,7 +384,6 @@ function ModelResults({
                   <span className="text-[0.62rem] tabular-nums text-muted-foreground">{loadProgress.percent}%</span>
                 </span>
               )}
-              {locked && <span className="shrink-0 text-[0.62rem] uppercase tracking-wide opacity-80">{copy.pro}</span>}
               {resetLabel && (
                 <Badge
                   className="font-sans tabular-nums"
@@ -421,26 +394,13 @@ function ModelResults({
                   {t.shell.modelMenu.modelResets(resetLabel)}
                 </Badge>
               )}
-              {provider.plan_usage?.kind === 'usage_window' ? (
-                <UsageMultiplierChip
-                  basis={providerUsageBasis(provider)}
-                  chip={usageChip(provider, model)}
-                  isCurrent={isCurrent}
-                />
-              ) : (
-                <ModelPrice isCurrent={isCurrent} price={price} />
-              )}
+              <ModelPrice isCurrent={isCurrent} price={price} />
             </CommandItem>
           )
         }
 
-        // Window plans, no query: "Recommended" (the plan's picks) then "Other models".
-        // A query is its own ranking, so the list stays flat while searching.
-        const split = q ? null : splitRecommended(provider, models)
-
         return (
           <CommandGroup heading={<ProviderHeading provider={provider} />} key={provider.slug}>
-            {provider.plan_usage && <PlanUsageSummary provider={provider} usage={provider.plan_usage} />}
             {provider.warning && (
               <div className="px-2 pb-2">
                 <InlineNotice className="px-2.5 py-1.5 text-xs" kind="warning">
@@ -448,25 +408,10 @@ function ModelResults({
                 </InlineNotice>
               </div>
             )}
-            {basis && <UsageBasisLine basis={basis} className="px-6 pb-0.5 pt-1" />}
-            {split ? (
-              <>
-                <ModelSectionLabel>{copy.sectionRecommended}</ModelSectionLabel>
-                {split.recommended.map(renderModel)}
-                {split.other.length > 0 && <ModelSectionLabel>{copy.sectionOther}</ModelSectionLabel>}
-                {split.other.map(renderModel)}
-              </>
-            ) : (
-              models.map(renderModel)
-            )}
+            {models.map(renderModel)}
             {groupDownloads.map(job => (
               <DownloadingModelRow jobId={job.jobId} key={job.jobId} owner={owner} target={job.target} />
             ))}
-            {unavailable.size > 0 && (
-              <div className="px-6 pb-2 pt-1 text-[0.62rem] leading-relaxed text-muted-foreground">
-                {copy.proNeedsSubscription}
-              </div>
-            )}
           </CommandGroup>
         )
       })}
@@ -555,241 +500,6 @@ function DownloadingModelRow({
   )
 }
 
-function gaugeLabel(gauge: PlanUsageGauge, copy: { today: string; week: string; month: string; topTier: string }) {
-  return gaugeTitle(gauge, { day: copy.today, month: copy.month, top_tier: copy.topTier, week: copy.week })
-}
-
-/** Bracketed `[||||      ]` allowance meter (fills as it is USED); a sliver always shows one
- * cell, not-quite-full never shows all ten. */
-function AsciiBar({
-  fill,
-  isCurrent,
-  percentLabel,
-  style
-}: {
-  fill: number
-  isCurrent?: boolean
-  percentLabel?: string
-  style: string
-}) {
-  const cells = 10
-  const value = Math.min(1, Math.max(0, fill))
-  let filled = Math.round(value * cells)
-
-  if (value > 0 && filled === 0) {
-    filled = 1
-  }
-
-  if (value < 1 && filled === cells) {
-    filled = cells - 1
-  }
-
-  // Green / yellow / red: how much of the allowance is used.
-  const color =
-    style === 'red'
-      ? 'text-red-600 dark:text-red-400'
-      : style === 'yellow'
-        ? 'text-amber-600 dark:text-amber-400'
-        : 'text-emerald-600 dark:text-emerald-400'
-
-  return (
-    <span className="inline-flex items-center gap-1 font-mono" title={percentLabel}>
-      <span
-        aria-hidden
-        className={cn(
-          'whitespace-pre text-[0.62rem] leading-none tracking-[-0.08em]',
-          isCurrent ? 'text-primary-foreground/85' : color
-        )}
-      >
-        [{'|'.repeat(filled)}
-        {' '.repeat(cells - filled)}]
-      </span>
-      {percentLabel ? (
-        <span
-          className={cn(
-            'text-[0.62rem] tabular-nums',
-            isCurrent ? 'text-primary-foreground/70' : 'text-muted-foreground'
-          )}
-        >
-          {percentLabel}
-        </span>
-      ) : null}
-    </span>
-  )
-}
-
-/** Allowance gauge: fills as it is used, `NN% used` (same rule as the portal and CLI). */
-function UsageBar({ gauge, isCurrent }: { gauge: PlanUsageGauge; isCurrent?: boolean }) {
-  const { t } = useI18n()
-  const used = 1 - Math.min(1, Math.max(0, gauge.left_fraction))
-
-  return (
-    <AsciiBar
-      fill={used}
-      isCurrent={isCurrent}
-      percentLabel={t.modelPicker.percentUsed(formatPercentUsed(used))}
-      style={gauge.style}
-    />
-  )
-}
-
-/** Window plans: "Recommended" / "Other models" title inside a provider group (not selectable). */
-function ModelSectionLabel({ children }: { children: string }) {
-  return (
-    <div className="px-6 pb-1 pt-2 text-[0.62rem] font-medium uppercase tracking-wide text-muted-foreground">
-      {children}
-    </div>
-  )
-}
-
-/**
- * Window plans: the gateway's cost multiplier against one base model (`3×`, `0.4×`, `<0.1×`) or Free (never runs
- * out); rows with neither carry no chip. Pricier multipliers are amber, then red (`usageTone`); the selected row
- * keeps its inverted style.
- */
-export function UsageMultiplierChip({
-  basis,
-  chip,
-  isCurrent = false
-}: {
-  basis?: null | UsageBasis
-  chip: UsageChip | null
-  isCurrent?: boolean
-}) {
-  const { t } = useI18n()
-  const copy = t.modelPicker
-
-  if (!chip) {
-    return null
-  }
-
-  const basisName = basis?.name ?? null
-
-  const title =
-    chip.kind === 'multiplier' && basisName
-      ? chip.value < 0.1
-        ? copy.usageLessTip(basisName)
-        : copy.usageMultiplierTip(formatUsageMultiplier(chip.value).replace('×', ''), basisName)
-      : undefined
-
-  const tone = chip.kind === 'multiplier' ? usageTone(chip.value) : null
-
-  return (
-    <span
-      className={cn(
-        'shrink-0 rounded-sm px-1 py-0.5 font-sans text-[0.62rem] font-medium tabular-nums',
-        isCurrent
-          ? 'bg-primary-foreground/20 text-primary-foreground'
-          : chip.kind === 'free'
-            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-            : tone === 'high'
-              ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-              : tone === 'mid'
-                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
-                : 'bg-muted text-muted-foreground'
-      )}
-      data-usage-tone={tone ?? undefined}
-      title={title}
-    >
-      {chip.kind === 'free' ? copy.usageFree : formatUsageMultiplier(chip.value)}
-    </span>
-  )
-}
-
-/** Window plans: the muted `1× = <base model> price` line naming what every multiplier is against. */
-export function UsageBasisLine({ basis, className }: { basis: UsageBasis; className?: string }) {
-  const { t } = useI18n()
-
-  return (
-    <div className={cn('text-[0.62rem] leading-snug text-muted-foreground', className)}>
-      {t.modelPicker.usageBasis(basis.name)}
-    </div>
-  )
-}
-
-/**
- * Window plans: one line above the model list once an allowance is full, saying what happens next —
- * paid (or Large) models now bill your top-up credits, pay as you go, or they wait for the reset.
- * Renders nothing while every allowance has room, for every other account, and while paused.
- */
-export function PlanLimitLine({ className, provider }: { className?: string; provider: ModelOptionProvider }) {
-  const { t } = useI18n()
-  const copy = t.modelPicker
-  const limit = planLimit(provider)
-
-  if (!limit) {
-    return null
-  }
-
-  const when = formatResetsIn(limit.gauge.resets_at_ms)
-  const name = gaugeTitle(limit.gauge, copy.limitNames)
-  const head = `${copy.limitReached(name)}${when ? ` · ${copy.resetsIn(when)}` : ''}`
-
-  const then =
-    limit.then === 'credits'
-      ? limit.scope === 'all'
-        ? copy.limitThenCredits
-        : copy.limitThenCreditsLarge
-      : limit.then === 'wait'
-        ? limit.scope === 'all'
-          ? copy.limitThenWait
-          : copy.limitThenWaitLarge
-        : null
-
-  return (
-    <div className={cn('text-[0.62rem] leading-snug', className)}>
-      <span className={limit.then === 'wait' ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}>
-        {head}
-      </span>
-      {then ? (
-        <span className={limit.then === 'credits' ? 'text-foreground' : 'text-muted-foreground'}> · {then}</span>
-      ) : null}
-    </div>
-  )
-}
-
-function PlanUsageSummary({ provider, usage }: { provider: ModelOptionProvider; usage: PlanUsage }) {
-  const { t } = useI18n()
-  const copy = t.modelPicker
-
-  const windowGauges = usage.gauges ?? []
-
-  // Window plans only: any other shape (an older backend's credit-grant gauge) shows nothing.
-  if (usage.kind !== 'usage_window') {
-    return null
-  }
-
-  const limited = planLimit(provider) !== null
-
-  return (
-    <div className="px-6 pb-2 pt-0.5 text-[0.62rem] leading-relaxed text-muted-foreground">
-      <div className="flex flex-col gap-0.5">
-        {limited ? (
-          <PlanLimitLine provider={provider} />
-        ) : (
-          <div>
-            {copy.included}
-            {usage.paused_reason
-              ? ` · ${usage.paused_reason === PAYMENT_PAUSE_REASON ? copy.pausedRenewal : copy.pausedOther}`
-              : ''}
-          </div>
-        )}
-        {windowGauges.map(g => {
-          const when = formatResetsIn(g.resets_at_ms)
-
-          return (
-            <div className="flex items-center gap-2 font-mono" key={g.label}>
-              <span className="w-[4.5rem] shrink-0">{gaugeLabel(g, copy)}</span>
-              <UsageBar gauge={g} />
-              {when ? <span className="text-muted-foreground">{copy.resetsIn(when)}</span> : null}
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
 // Compact In/Out $/Mtok price tag, mirroring the CLI picker's price columns.
 // Renders nothing when pricing is unavailable for the model.
 function ModelPrice({ price, isCurrent }: { price?: ModelPricing; isCurrent: boolean }) {
@@ -802,30 +512,16 @@ function ModelPrice({ price, isCurrent }: { price?: ModelPricing; isCurrent: boo
 
   if (price.free) {
     return (
-      <span className="shrink-0 inline-flex items-center gap-1.5">
-        {typeof price.discount_percent === 'number' ? (
-          <span
-            className={cn(
-              'rounded-sm px-1 py-0.5 text-[0.62rem] font-semibold',
-              isCurrent ? 'bg-primary-foreground/20' : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
-            )}
-          >
-            -{price.discount_percent}%
-          </span>
-        ) : null}
-        <span
-          className={cn(
-            'shrink-0 rounded-sm px-1 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wide',
-            isCurrent ? 'bg-primary-foreground/20' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-          )}
-        >
-          {copy.free}
-        </span>
+      <span
+        className={cn(
+          'shrink-0 rounded-sm px-1 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wide',
+          isCurrent ? 'bg-primary-foreground/20' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+        )}
+      >
+        {copy.free}
       </span>
     )
   }
-
-  const onSale = typeof price.discount_percent === 'number' && Boolean(price.was_input || price.was_output)
 
   return (
     <span
@@ -835,29 +531,9 @@ function ModelPrice({ price, isCurrent }: { price?: ModelPricing; isCurrent: boo
       )}
       title={copy.priceTitle}
     >
-      {onSale ? (
-        <span
-          className={cn(
-            'rounded-sm px-1 py-0.5 text-[0.62rem] font-semibold',
-            isCurrent ? 'bg-primary-foreground/20' : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
-          )}
-        >
-          -{price.discount_percent}%
-        </span>
-      ) : null}
       <span>
         {price.input || '?'} / {price.output || '?'}
       </span>
-      {onSale ? (
-        <span
-          className={cn(
-            'line-through decoration-from-font opacity-70',
-            isCurrent ? 'text-primary-foreground/60' : 'text-muted-foreground/80'
-          )}
-        >
-          {copy.wasPrice} {price.was_input || '?'} / {price.was_output || '?'}
-        </span>
-      ) : null}
     </span>
   )
 }
@@ -875,37 +551,12 @@ function LoadingResults() {
 }
 
 function ProviderHeading({ provider }: { provider: ModelOptionProvider }) {
-  const { t } = useI18n()
-  const copy = t.modelPicker
-
-  // Two different facts wear the same badge: `free_tier` is a signed-in Nous
-  // account on the free plan; `free_tier_row` is the no-account route's own
-  // row. Either way the user is on free inference, so say so. Never match the
-  // route by name — the label is copy.
-  const planName = provider.plan_usage?.plan
-
-  const tierBadge =
-    provider.plan_usage?.kind === 'usage_window' && planName ? (
-      <span className="rounded-sm bg-primary/15 px-1 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-primary">
-        {planName}
-      </span>
-    ) : provider.free_tier === true || provider.free_tier_row === true ? (
-      <span className="rounded-sm bg-emerald-500/15 px-1 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
-        {copy.freeTier}
-      </span>
-    ) : provider.free_tier === false ? (
-      <span className="rounded-sm bg-primary/15 px-1 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-primary">
-        {copy.pro}
-      </span>
-    ) : null
-
   return (
     <span className="flex min-w-0 items-center gap-2">
       <span className="truncate">{provider.name}</span>
       <span className="font-mono text-xs font-normal normal-case tracking-normal text-muted-foreground">
         {provider.slug} · {provider.total_models ?? provider.models?.length ?? 0}
       </span>
-      {tierBadge}
       <ProviderStatusChip provider={provider} />
     </span>
   )

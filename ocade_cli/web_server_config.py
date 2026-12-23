@@ -696,7 +696,6 @@ def _apply_main_assignment_sync(cfg: dict, provider: str, model: str, base_url: 
             repoint_endpoint_key_env(cfg, result.base_url, shared_env, env_name)
 
     new_provider = provider.strip().lower()
-    gateway_tools = []
     # One route: a model.* key locked by the time the save runs (even after the preflight guard
     # above, or on its CAS retry) refuses the whole save instead of being omitted from it.
     with refusing_locked_omissions("model"):
@@ -712,7 +711,6 @@ def _apply_main_assignment_sync(cfg: dict, provider: str, model: str, base_url: 
         "provider": provider,
         "model": model,
         "base_url": model_cfg.get("base_url", ""),
-        "gateway_tools": gateway_tools,
         "stale_aux": _stale_aux_pins(cfg, new_provider),
     }
 

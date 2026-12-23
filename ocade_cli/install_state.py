@@ -1,23 +1,19 @@
 """Has this OS user already used Ocade on this computer?
 
-The desktop's welcome trial goes only to a first install, once per OS user, so ``onboarding.start``
-asks this before it claims one. The answer is about the OS user, not the active profile: it looks at
+The desktop's onboarding opens by itself only on a first install, once per OS user. The answer is about the OS user, not the active profile: it looks at
 every Ocade root the machine names (default roots, channel and package roots, the roots gateway
 services and the ``ocade`` launcher point at) and at a marker file no Ocade setting can move.
 
-This is product gating, not security: the inference API's limits stop abuse. So it reads only small
-known files, never scans the disk, never writes into a Ocade root, and treats doubt as "used".
+This is product gating, not security. So it reads only small known files, never scans the disk, never writes into a Ocade root, and treats doubt as "used".
 """
 
 from __future__ import annotations
 
-import contextlib
 import enum
 import json
 import os
 import re
 import sys
-import threading
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from functools import cache, cached_property
@@ -31,7 +27,7 @@ _MAX_FILE_BYTES = 1 << 20
 class Evidence(enum.Enum):
     """Why the machine counts as used. For logs and tests; never shown to users."""
 
-    MACHINE_MARKER = "machine-marker"      # an earlier probe or trial claim on this machine
+    MACHINE_MARKER = "machine-marker"      # an earlier probe or first launch on this machine
     ONBOARDING_DONE = "onboarding-done"    # a root's config has ``onboarding.run: false``
     NAMED_PROFILE = "named-profile"        # a live profile someone created
     PROVIDER_CONFIG = "provider-config"    # config.yaml picks a provider other than auto
@@ -77,7 +73,7 @@ class Places:
 
         return cls(
             markers=tuple(_expand_all(known_dirs.machine_marker_files())),
-            sources=(_active_root, _home_globs, _shared_auth_dir, _registry_home, _service_homes, _launcher_root),
+            sources=(_active_root, _home_globs, _registry_home, _service_homes, _launcher_root),
             protected=_protected_dirs(),
         )
 
@@ -95,54 +91,15 @@ def probe() -> InstallState:
         return InstallState((Finding(Evidence.MACHINE_MARKER, marker),))
     for root in candidate_roots(places):
         if finding := root_evidence(root, places):
-            if finding.evidence is not Evidence.UNREADABLE:  # doubt blocks the trial, never marks
+            if finding.evidence is not Evidence.UNREADABLE:  # doubt reads as used, never marks
                 _write_marker({}, answer_moved=False)  # this probe is the answer; nothing to recompute
             return InstallState((finding,))
     return InstallState(())
 
 
-def existing_install() -> bool:
-    return probe().existing
-
-
 def mark_machine_used() -> None:
-    """Record that this OS user has a used install, or just claimed the trial. Atomic, idempotent.
-    Overwrites a reservation (:func:`reserve_trial`): a claim consumes it."""
+    """Record that this OS user has a used install. Atomic, idempotent."""
     _write_marker({})
-
-
-_TRIAL_RESERVED = {"trial": "reserved"}
-# Covers a claim's checks, its mint (bounded by its own auth lock and HTTP timeouts) and the marker write.
-CLAIM_LOCK_TIMEOUT_SECONDS = 30.0
-_claim_lock_holder = threading.local()
-
-
-@contextlib.contextmanager
-def claim_lock() -> Iterator[None]:
-    """One welcome-trial claim at a time for this OS user, whichever Ocade data root it runs from
-    (stable and canary started together hold different auth locks). Beside the marker it guards, and
-    taken before any auth lock."""
-    places = machine_places()
-    if not places.markers:
-        yield
-        return
-    from ocade_cli.auth import _file_lock
-
-    lock_path = places.markers[0].with_name(places.markers[0].name + ".lock")
-    with _file_lock(lock_path, _claim_lock_holder, CLAIM_LOCK_TIMEOUT_SECONDS,
-                    f"Timed out waiting for the welcome-trial claim lock ({lock_path})"):
-        yield
-
-
-def reserve_trial() -> None:
-    """The first desktop boot found a fresh install: keep the trial for it, so a later use (a chat
-    before onboarding ran, a key added) does not take it away. The marker also makes the probe read
-    "used" from now on; :func:`trial_reserved` is what the claim checks instead."""
-    _write_marker(_TRIAL_RESERVED)
-
-
-def trial_reserved() -> bool:
-    return any(_read_marker(marker) == _TRIAL_RESERVED for marker in machine_places().markers)
 
 
 def _write_marker(content: dict[str, str], *, answer_moved: bool = True) -> None:
@@ -158,13 +115,6 @@ def _write_marker(content: dict[str, str], *, answer_moved: bool = True) -> None
         from ocade_cli import onboarding_due
 
         onboarding_due.invalidate()
-
-
-def _read_marker(marker: Path) -> Any:
-    try:
-        return json.loads(_read_text(marker)) if marker.is_file() else None
-    except (OSError, ValueError, UnicodeError):
-        return None
 
 
 # ── where to look ─────────────────────────────────────────────────────────────────────────────
@@ -226,11 +176,6 @@ def _home_globs() -> Iterable[Path]:
     from ocade_platform.resolver import known_dirs
 
     return _expand_all(known_dirs.ocade_home_globs())
-
-
-def _shared_auth_dir() -> Iterable[Path]:
-    raw = os.environ.get("OCADE_SHARED_AUTH_DIR", "").strip()
-    return (Path(raw),) if raw else ()
 
 
 def _registry_home() -> Iterable[Path]:

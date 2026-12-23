@@ -10,7 +10,7 @@ export const zhRedesign: RedesignOverlay = {
     collectedMilestones: '设置：完成了哪些步骤、提供商连接，以及技能、插件和例行任务的数量',
     collectedUsage: '智能体质量：未成功的编辑、出错的工具调用、卡住的循环、每个任务的成本',
     sending:
-      '如果你选择分享，OCADE 每天向 Nous 发送一次统计数据，并附带此智能体的随机 ID。除了一条 OCADE 已安装的一次性记录之外，你同意之前的统计数据永远不会被发送。你可以随时在设置中更改。',
+      '如果你选择分享，OCADE 每天向配置中指定的指标端点发送一次统计数据，并附带此智能体的随机 ID。除了一条 OCADE 已安装的一次性记录之外，你同意之前的统计数据永远不会被发送。你可以随时在设置中更改。',
     sendDesc: '仅包含计数，每天发送一次，并附带此智能体的随机 ID。绝不包含你的消息、文件、路径或错误文本。',
     consentBody:
       'OCADE 可以统计你的使用情况：对话时长、运行了哪些模型和工具，以及何时出错。它绝不会记录你的消息、文件、路径或错误文本。',
@@ -38,9 +38,6 @@ export const zhRedesign: RedesignOverlay = {
       remoteSignInHint: signInLabel =>
         `先退出已保存的远程浏览器对话，然后打开${signInLabel}。也可以使用本地机器切换到随应用提供的后端。`,
       remoteFailureHint: '在“机器设置”中检查机器 URL 和登录，或切换到本地机器。',
-      cloudDownTitle: 'Nous Cloud 智能体已宕机',
-      cloudDownDescription:
-        '此机器连接的 Nous 托管云智能体正在返回服务器错误。无法在此处重启——请检查其状态、切换到本地机器或获取支持。',
       signedInMessage: '正在重新连接远程机器…',
       signInToRemoteGateway: '登录远程机器'
     }
@@ -88,11 +85,6 @@ export const zhRedesign: RedesignOverlay = {
       titleSet: (title, queued) => `已设置对话标题：${title}${queued ? '（对话开始后生效）' : ''}`,
       titleCleared: '已清除对话标题。'
     }
-  },
-  sendDiagnostics: {
-    privacyNotice:
-      '这会将调试包上传到 Nous 内部存储（并非公开粘贴板）。内容包括系统信息（操作系统、版本、服务商、已配置的 API 密钥种类 — 绝不包含密钥本身）以及完整的智能体、OCADE 服务和桌面端日志（每个最多 512 KB，很可能包含对话内容、工具输出与文件路径）。上传前会先脱敏。仅 Nous 员工与获准的 Discord 版主可查看，14 天后自动删除。',
-    doneDescription: '调试包已私密上传。在你的支持工单中分享以下链接，团队即可查看你的日志。'
   },
   keybinds: {
     categories: {
@@ -270,14 +262,10 @@ export const zhRedesign: RedesignOverlay = {
       intro: '默认使用本机。需要让此应用在其他机器上运行 OCADE 时，请使用远程。连接机器即可发现其中的智能体。',
       localTitle: '本地机器',
       localDesc: '在这台电脑上运行的 OCADE。',
-      cloudDesc: '为你托管，无需安装。',
       remoteDesc: '运行在你自己服务器上的 OCADE。',
       sshDesc: '通过 SSH 连接到一台机器。',
       remoteTitle: '远程机器',
       remoteAuthHint: '托管机器使用 OAuth 或用户名密码；自托管机器也可能使用会话 token。',
-      cloudSavedTitle: '已保存的云机器',
-      cloudSavedDesc: '使用已保存的机器，不更改默认机器。在下方登录以添加实例。在已保存的连接列表中管理名称和登录。',
-      cloudUseSaved: '使用机器',
       probing: '正在检查此机器的认证方式…',
       probeError: '暂时无法访问此机器。请检查 URL；机器响应后会显示认证方式。',
       authSignedInPassword: '此机器使用用户名和密码。你已登录，会话会自动刷新。',
@@ -338,17 +326,6 @@ export const zhRedesign: RedesignOverlay = {
         }
       },
       appliesDesc: '应用于新对话。可在输入框的模型选择器中临时切换当前对话。'
-    },
-    billing: {
-      errors: {
-        remoteSpendingReconnect: who => `${who} 请从“设置 → 机器”重新连接以重新授权此设备。`,
-        sessionRevoked: {
-          message: '你的会话已登出。请从“设置 → 机器”重新登录。'
-        },
-        transport: {
-          message: '账单请求在到达 OCADE 前失败'
-        }
-      }
     },
     toolsets: {
       browserRealProfile: {
@@ -514,8 +491,7 @@ export const zhRedesign: RedesignOverlay = {
     restartFailedManual: 'OCADE 重启失败 — 请手动重启并检查 OCADE 日志。',
     relayLink: {
       managedNote: (platform: string) =>
-        `此实例的消息由 Team Gateway 承载，因此 OCADE 每次启动都会关闭 ${platform} 的直连。若要与中继同时使用，请在 OCADE 环境中设置 GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true（直连会使实例无法缩容到零，并可能重复投递消息）。`,
-      managedIntro: '此智能体的账号在 Nous Portal 中关联。'
+        `此实例的消息由 Team Gateway 承载，因此 OCADE 每次启动都会关闭 ${platform} 的直连。若要与中继同时使用，请在 OCADE 环境中设置 GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true（直连会使实例无法缩容到零，并可能重复投递消息）。`
     },
     telegramQr: {
       savedRestarting: 'Telegram 已保存；OCADE 正在重启…',
@@ -855,13 +831,6 @@ export const zhRedesign: RedesignOverlay = {
         SESSION_NOT_OWNED: {
           title: '对话已在别处打开',
           body: '此对话已在另一个 OCADE 窗口或终端中打开。请在这里新建对话，或先在那边关闭它。'
-        },
-        free_tier_disabled: {
-          title: '登录以继续对话',
-          body: '使用 Nous 账户登录即可继续对话，完全免费。'
-        },
-        free_tier_refused: {
-          title: '登录以继续对话'
         }
       },
       loadingSession: '正在加载对话',

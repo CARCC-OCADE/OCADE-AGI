@@ -22,7 +22,7 @@ Env vars::
     PERPLEXITY_BASE_URL=...      # optional override of https://api.perplexity.ai
 
 No anonymous tier at Perplexity itself. The managed route serves search through
-``perplexity-gateway.<TOOL_GATEWAY_DOMAIN>`` as ``search_type: "fast"``, where a direct key takes precedence.
+``perplexity-gateway.<TOOL_GATEWAY_DOMAIN>`` as ``search_type: "fast"``; a direct key takes precedence.
 Managed extract stays on Firecrawl.
 
 Extract caveat: Perplexity's only supported page-content route returns the
@@ -72,7 +72,7 @@ def _missing_key_error() -> str:
 
 
 def _managed_gateway(token_reader=None):
-    """tool gateway config when web_search is on the managed route, else None."""
+    """Tool gateway config when web_search is on the managed route, else None."""
     from tools import managed_tool_gateway as gw
     from tools.web_tools import _managed_web_search
 

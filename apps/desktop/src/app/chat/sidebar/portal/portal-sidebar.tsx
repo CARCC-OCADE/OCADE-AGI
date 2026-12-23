@@ -54,7 +54,6 @@ import { agentKey, agentOwner } from '../use-simplified-agents'
 
 import { AGENT_CHAT_CAP, computeAgentChatLimits, computeShowMoreStep } from './agent-chat-cap'
 import { arrangeAgentChats } from './agent-chat-order'
-import { CreateAccountCard } from './create-account-card'
 import { PortalAgentProjects } from './portal-agent-projects'
 import { PortalBotAgentDialogs } from './portal-bot-agent-items'
 import { PortalCreateProjectDialog } from './portal-create-project-dialog'
@@ -806,7 +805,6 @@ export function PortalSidebar(props: ComponentProps<typeof ChatSidebar>) {
       {botModeLoaded && <PortalBotAgentDialogs />}
       {/* One mount for the whole app. The header of WorktreeDialog tells why. */}
       <WorktreeDialog />
-      <CreateAccountCard />
       <UsageStatsCard />
       <PortalSidebarLiveRegion sessions={all} />
       <PortalSubagentPopoverHost />

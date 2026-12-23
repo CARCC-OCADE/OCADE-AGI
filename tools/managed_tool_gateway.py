@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from typing import Callable, Optional
 
 _DEFAULT_TOOL_GATEWAY_SCHEME = "https"
+# Every vendor route Ocade calls; each may be served by its own ``<VENDOR>_GATEWAY_URL``.
+GATEWAY_VENDORS = ("browser-use", "connector", "fal-queue", "firecrawl", "krea", "modal", "openai-audio", "perplexity")
 
 
 @dataclass(frozen=True)
@@ -68,3 +70,9 @@ def is_managed_tool_gateway_ready(
     token_reader: Optional[Callable[[], Optional[str]]] = None) -> bool:
     """True when a gateway URL and a bearer are present."""
     return resolve_managed_tool_gateway(vendor, gateway_builder=gateway_builder, token_reader=token_reader) is not None
+
+
+def is_any_tool_gateway_ready() -> bool:
+    """True when a bearer and at least one vendor route are configured (a shared domain or a single
+    ``<VENDOR>_GATEWAY_URL``)."""
+    return any(map(build_vendor_gateway_url, GATEWAY_VENDORS)) and read_gateway_token() is not None

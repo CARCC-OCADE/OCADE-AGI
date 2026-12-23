@@ -15,6 +15,7 @@ import {
   DoubleSide,
   Group
 } from 'three'
+import { createWorld } from './world.js'
 
 // Coordinates in the artwork's 836 × 470.5 design space. The front surface
 // of each volume receives the same camera projection as the backdrop.
@@ -132,7 +133,7 @@ function hand(material) {
   profiles.forEach(rows => group.add(new Mesh(limb(rows), material)))
   return group
 }
-function particles(uniforms, count, stars = false) {
+function particles(uniforms, count) {
   const geometry = new BufferGeometry(),
     seeds = []
   for (let i = 0; i < count; i++) seeds.push(Math.random(), Math.random(), Math.random())
@@ -141,22 +142,16 @@ function particles(uniforms, count, stars = false) {
     transparent: true,
     depthWrite: false,
     uniforms,
-    defines: { STARS: stars ? 1 : 0 },
     vertexShader: `uniform float time,phase;uniform vec2 pointer;
  varying float light;
  void main(){
   float a=position.x*6.2831853;
   float seed=position.z;
   float wave=sin(time*(.6+seed)+a*13.);
-  #if STARS
-   vec2 p=vec2(fract(position.x+time*.0008*seed)*836.,-position.y*470.5);
-   light=(.55+.35*wave)*seed;
-  #else
    float rise=smoothstep(seed*.58,seed*.58+.42,phase);
    vec2 p=vec2(540.,-162.)+vec2(cos(a),sin(a))*sqrt(position.y)*111.;
    p+=vec2(sin(time+a*17.)*(2.+34.*rise),rise*(160.+100.*seed)+wave*2.);
    light=(.65+.34*wave)*(smoothstep(.0,.1,rise)*(1.-rise)+step(.98,seed)*.75);
-  #endif
   vec2 d=p-pointer;
   p+=d*exp(-dot(d,d)*.00038)*.7;
   gl_PointSize=1.+seed*2.;
@@ -258,25 +253,7 @@ export async function render(art, room, pointer) {
   const camera = new OrthographicCamera(0, W, 0, -H, 1, 1200)
   camera.position.z = 500
   const uniforms = { time: { value: 0 }, phase: { value: 0 }, pointer: { value: [0, 0] } }
-  const background = new Scene()
-  const mist = new Mesh(
-    new PlaneGeometry(W, H),
-    new ShaderMaterial({
-      uniforms,
-      vertexShader: uvVertex,
-      fragmentShader: `uniform float time;varying vec2 v;
-  ${noise}
-  void main(){
-   vec2 p=v*vec2(3.,4.)+vec2(time*.021,time*.009);
-   float f=noise(p)+.48*noise(p*2.1)+.23*noise(p*4.4)+.1*noise(p*9.);
-   float band=exp(-4.*abs(v.y-.42-v.x*.23+f*.18));
-   vec3 colour=mix(vec3(.03,.42,.36),vec3(.33,.62,.18),smoothstep(.12,.9,v.x+.14*sin(time*.1)));
-   gl_FragColor=vec4(vec3(.01,.016,.014)+colour*f*band*.34,1.);
-  }`
-    })
-  )
-  mist.position.set(W / 2, -H / 2, 0)
-  background.add(mist, particles(uniforms, mobile ? 340 : 1060, true))
+  const world = createWorld([...document.querySelectorAll('section')], { mobile, pointer })
   // Same-origin images load without CORS so the request matches the one the
   // stylesheet already made instead of downloading the image a second time.
   const loader = new TextureLoader().setCrossOrigin(undefined)
@@ -291,7 +268,7 @@ export async function render(art, room, pointer) {
   const hero = buildHero(await texture('world'), uniforms, mobile)
   // Compile every program in parallel where the driver allows it, so the first
   // frames do not stall the main thread on shader linking.
-  await Promise.all([sky.compileAsync(background, camera), stage.compileAsync(hero.scene, camera)])
+  await Promise.all([world.compile(sky), stage.compileAsync(hero.scene, camera)])
   let night,
     current,
     last = 0
@@ -311,8 +288,9 @@ export async function render(art, room, pointer) {
   observer.observe(room)
   let quality = 1
   function resize() {
-    // The sky is soft mist and points: 60% resolution, scaled up by CSS, looks the same at a third of the cost.
-    sky.setSize(Math.round(Math.min(innerWidth, 1100) * quality * 0.6), Math.round(Math.min(innerHeight, 850) * quality * 0.6), false)
+    const ratio = Math.min(devicePixelRatio, mobile ? 1 : 1.25, 1800 / innerWidth) * quality
+    sky.setSize(Math.round(innerWidth * ratio), Math.round(innerHeight * ratio), false)
+    world.measure()
     current = null
     last = 0
   }
@@ -340,26 +318,31 @@ export async function render(art, room, pointer) {
   }
   stage.domElement.addEventListener('webglcontextlost', fallback)
   let yaw = 0,
+    pitch = 0,
     drawn = 0
   // Runs first in the ticker, before scroll and tween writes, so the layout
   // reads below never force a synchronous reflow.
-  return time => {
+  const draw = time => {
     if (document.hidden || stage.getContext().isContextLost()) return
     const rect = art.getBoundingClientRect()
     let target = rect.bottom > 0 ? art : null
+    let covered = false
     if (!target && night) {
       const box = room.getBoundingClientRect()
       if (box.top < innerHeight && box.bottom > 0) target = room
+      covered = box.top <= 0 && box.bottom >= innerHeight
     }
     uniforms.time.value = time
-    if (!target || rect.bottom < innerHeight) {
-      if (time - last > 1 / 30) {
-        sky.render(background, camera)
-        // An opaque canvas is black until drawn, so it joins the page only
-        // once it holds a frame.
-        if (!sky.domElement.isConnected) document.querySelector('.sky').append(sky.domElement)
-        last = time
+    // Behind the page: every frame while something moves fast, half of them while it only drifts.
+    if (!covered && time - last > (mobile || !world.moving() ? 1 / 31 : 1 / 62)) {
+      if (!target) adapt(time)
+      world.render(sky, time)
+      // An opaque canvas is black until drawn, so it joins the page only once it holds a frame.
+      if (!sky.domElement.isConnected) {
+        document.querySelector('.sky').append(sky.domElement)
+        document.body.classList.add('world')
       }
+      last = time
     }
     if (!target) return
     // Both canvases are capped at 30 fps: the motion is slow, so the eye cannot tell, and the GPU idles half the time.
@@ -375,7 +358,8 @@ export async function render(art, room, pointer) {
       target.classList.add('live')
       current = target
     }
-    yaw += ((pointer.x - 0.5) * 0.045 - yaw) * 0.055
+    yaw += ((pointer.x - 0.5) * 0.11 - yaw) * 0.055
+    pitch += ((pointer.y - 0.5) * 0.06 - pitch) * 0.055
     if (target === art) {
       art.style.opacity = 1
       uniforms.pointer.value = [
@@ -385,12 +369,14 @@ export async function render(art, room, pointer) {
       uniforms.phase.value = Number(art.dataset.dissolve || 0)
       hero.globe.rotation.y = yaw + 0.018 * Math.sin(time * 0.45)
       hero.arm.rotation.y = yaw
-      hero.arm.rotation.x = 0.01 * Math.sin(time * 0.78)
+      hero.globe.rotation.x = pitch
+      hero.arm.rotation.x = pitch * 0.5 + 0.01 * Math.sin(time * 0.78)
       stage.render(hero.scene, camera)
     } else {
       night.rotation.y = yaw + 0.015 * Math.sin(time * 0.38)
-      night.rotation.x = 0.012 * Math.cos(time * 0.5)
+      night.rotation.x = pitch * 0.5 + 0.012 * Math.cos(time * 0.5)
       stage.render(night, camera)
     }
   }
+  return { draw, world }
 }

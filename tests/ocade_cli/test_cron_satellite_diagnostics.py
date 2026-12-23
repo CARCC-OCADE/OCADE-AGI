@@ -276,11 +276,12 @@ def test_doctor_bounds_persisted_fire_errors(served_root, capsys, detail):
 @pytest.mark.parametrize("dispatch", ["catch_up", "late", "forward_error"])
 def test_doctor_reports_persisted_dispatch_health(served_root, capsys, dispatch):
     from cron import jobs
+    from cron.scheduler_gateway_gate import _note_fire_refused
     from ocade_cli.cron import cron_doctor
 
     job = jobs.create_job(prompt="probe", schedule="every 1h")
     if dispatch == "forward_error":
-        jobs.note_fire_forward_failure(job["id"], "loopback unavailable")
+        _note_fire_refused([job["id"]], "loopback unavailable")
     else:
         records = jobs.load_jobs()
         delay = timedelta(hours=5) if dispatch == "catch_up" else timedelta(minutes=6)

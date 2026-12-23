@@ -405,7 +405,7 @@ def _provider_env_ready(provider: dict) -> bool:
 
 
 def _toolset_has_keys(
-    ts_key: str, config: dict | None = None, *, force_fresh: bool = False, features: Optional[ToolFeatures] = None,
+    ts_key: str, config: dict | None = None, *, features: Optional[ToolFeatures] = None,
 ) -> bool:
     """Check if a toolset's required API keys are configured."""
     if config is None:
@@ -425,7 +425,7 @@ def _toolset_has_keys(
     # Provider-aware categories first: a no-key provider (Local Browser, Edge TTS) counts as configured.
     cat = TOOL_CATEGORIES.get(ts_key)
     if cat:
-        return any(_provider_env_ready(p) for p in _visible_providers(cat, config, force_fresh=force_fresh, features=features))
+        return any(_provider_env_ready(p) for p in _visible_providers(cat, config))
     return all(get_env_value(var) for var, _ in TOOLSET_ENV_REQUIREMENTS.get(ts_key, []))
 
 
@@ -471,7 +471,7 @@ def _estimate_tool_tokens() -> dict[str, int]:
     return counts
 
 
-def _prompt_toolset_checklist(platform_label: str, enabled: set[str], platform: str = "cli", *, force_fresh: bool = True) -> set[str]:
+def _prompt_toolset_checklist(platform_label: str, enabled: set[str], platform: str = "cli") -> set[str]:
     """Multi-select checklist of toolsets. Returns set of selected toolset keys."""
     from ocade_cli.curses_ui import curses_checklist
     from tools.toolsets import resolve_toolset
@@ -483,7 +483,7 @@ def _prompt_toolset_checklist(platform_label: str, enabled: set[str], platform: 
         if _toolset_allowed_for_platform(k, platform) and k not in _CONFIG_ONLY_TOOLSETS]
     labels = [
         f"{ts_label}  ({ts_desc})"
-        + ("  [no API key]" if not _toolset_has_keys(ts_key, force_fresh=force_fresh) and _is_configurable(ts_key) else "")
+        + ("  [no API key]" if not _toolset_has_keys(ts_key) and _is_configurable(ts_key) else "")
         for ts_key, ts_label, ts_desc in effective]
     pre_selected = {i for i, (ts_key, _, _) in enumerate(effective) if ts_key in enabled}
 
@@ -506,22 +506,22 @@ def _prompt_toolset_checklist(platform_label: str, enabled: set[str], platform: 
 
 
 # --- Provider-Aware Configuration ---
-def _configure_toolset(ts_key: str, config: dict, *, force_fresh: bool = True, reconfigure: bool = False):
+def _configure_toolset(ts_key: str, config: dict, *, reconfigure: bool = False):
     """Configure a toolset: provider selection + API keys (TOOL_CATEGORIES), else simple env-var prompts."""
     cat = TOOL_CATEGORIES.get(ts_key)
     if cat:
-        _configure_tool_category(ts_key, cat, config, force_fresh=force_fresh, reconfigure=reconfigure)
+        _configure_tool_category(ts_key, cat, config, reconfigure=reconfigure)
     else:
         _configure_simple_requirements(ts_key, reconfigure=reconfigure)
 
 
-def _reconfigure_tool(config: dict, *, force_fresh: bool = True):
+def _reconfigure_tool(config: dict):
     """Let user reconfigure an existing tool's provider or API key."""
     configurable = [
         (ts_key, ts_label)
         for ts_key, ts_label, _ in _get_effective_configurable_toolsets()
         if _is_configurable(ts_key) and (
-            _toolset_has_keys(ts_key, config, force_fresh=force_fresh)
+            _toolset_has_keys(ts_key, config)
             or _toolset_enabled_for_reconfigure(ts_key, config))]
     if not configurable:
         _print_info("No configured tools to reconfigure.")
@@ -530,7 +530,7 @@ def _reconfigure_tool(config: dict, *, force_fresh: bool = True):
     idx = _prompt_choice("  Which tool would you like to reconfigure?", choices, len(choices) - 1)
     if idx >= len(configurable):
         return
-    _configure_toolset(configurable[idx][0], config, force_fresh=force_fresh, reconfigure=True)
+    _configure_toolset(configurable[idx][0], config, reconfigure=True)
     save_config(config)
 
 
@@ -584,7 +584,7 @@ def _toolsets_needing_setup(new_enabled: set[str], config: dict) -> list[str]:
     """Selected toolsets still missing provider/API-key setup, sorted (opened even when the selection is unchanged)."""
     return [
         ts_key for ts_key in sorted(new_enabled)
-        if _is_configurable(ts_key) and _toolset_needs_configuration_prompt(ts_key, config, force_fresh=True)
+        if _is_configurable(ts_key) and _toolset_needs_configuration_prompt(ts_key, config)
     ]
 
 
@@ -677,7 +677,7 @@ def _configure_platforms(config: dict, platform_keys: list[str], *, all_platform
     label = "All platforms" if all_platforms else PLATFORMS[platform_keys[0]]["label"]
     current = {pk: _current_platform_tools(config, pk) for pk in platform_keys}
     all_current = set().union(*current.values())
-    new_enabled = _prompt_toolset_checklist(label, all_current, force_fresh=True)
+    new_enabled = _prompt_toolset_checklist(label, all_current)
     selected_to_configure = _toolsets_needing_setup(new_enabled, config)
     _configure_list(selected_to_configure, config)
     if new_enabled == all_current and not selected_to_configure:
@@ -736,7 +736,7 @@ def tools_command(args=None, first_install: bool = False, config: dict | None = 
         if idx == done_idx:
             break
         if idx == reconfig_idx:
-            _reconfigure_tool(config, force_fresh=True)
+            _reconfigure_tool(config)
         elif idx == metrics_idx:
             _configure_shared_metrics_interactive(config)
             platform_choices[metrics_idx] = _shared_metrics_menu_label(config)

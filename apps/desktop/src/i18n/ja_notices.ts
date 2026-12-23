@@ -37,27 +37,13 @@ export const jaNotices = {
       'タスクの実行中は、OCADE がコンピューターのスリープを防げます。画面はいつもどおりオフになり、バッテリー駆動中はスリープすることがあります。',
     action: '実行中はスリープしない'
   },
-  freePlanLimit: {
-    title: '無料枠を使い切りました',
-    body: time =>
-      (time ? `無料枠は${time}にリセットされます。` : '') +
-      '月額20米ドルからのプランには、どのモデルでも使える利用枠と、クラウドで動く OCADE が含まれます。パソコンの電源を切っても OCADE は作業を続けます。',
-    status: time => (time ? `無料枠の上限に到達 · ${time}にリセット` : '無料枠の上限に到達'),
-    viewPlans: 'プランを見る',
-    sendWhenResets: 'リセット時に送信',
-    sendsAt: time => `${time}に送信予定`,
-    welcomeBack: 'おかえりなさい。先ほどのメッセージを送信しますか？',
-    sendPrompt: '先ほどのメッセージを送信'
-  },
   billingBlock: {
-    titleNous: 'Nous クレジットが不足しています',
     titleProvider: provider => `クレジット不足 — ${provider}`,
     fallbackMessage: 'アカウントのクレジットが不足しています。続行するにはクレジットを追加してください。',
-    openBilling: '請求を開く',
     addCredits: 'クレジットを追加',
     dismiss: '閉じる'
   }
 } satisfies Pick<
   TranslationOverrides,
-  'remoteDisplayBanner' | 'butterbar' | 'promptNotices' | 'keepAwakeOffer' | 'billingBlock' | 'freePlanLimit'
+  'remoteDisplayBanner' | 'butterbar' | 'promptNotices' | 'keepAwakeOffer' | 'billingBlock'
 >

@@ -20,8 +20,8 @@ def managed_tools_enabled() -> bool:
     """True when a self-hosted tool gateway and its bearer are configured. Never raises."""
     try:
         # health: allow PLC0415 -- the gateway module reads the secret scope; tool registration imports this one
-        from tools.managed_tool_gateway import is_managed_tool_gateway_ready
-        return is_managed_tool_gateway_ready("tool")
+        from tools.managed_tool_gateway import is_any_tool_gateway_ready
+        return is_any_tool_gateway_ready()
     except Exception:
         logger.debug("Tool gateway check failed", exc_info=True)
         return False
@@ -29,7 +29,7 @@ def managed_tools_enabled() -> bool:
 
 def tool_gateway_unavailable_message(capability: str = "The tool gateway") -> str:
     """Guidance for an unavailable tool gateway path."""
-    return f"{capability} is unavailable. Set TOOL_GATEWAY_DOMAIN and TOOL_GATEWAY_USER_TOKEN to use a self-hosted tool gateway."
+    return f"{capability} is unavailable. Set TOOL_GATEWAY_DOMAIN (or the vendor's own *_GATEWAY_URL) and TOOL_GATEWAY_USER_TOKEN to use a self-hosted tool gateway."
 
 
 def normalize_browser_cloud_provider(value: object | None) -> str:

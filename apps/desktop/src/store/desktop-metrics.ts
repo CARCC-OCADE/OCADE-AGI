@@ -163,7 +163,7 @@ export function routeArea(pathname: string, contributedPaths: readonly string[] 
 }
 
 export type DesktopFrictionKind =
-  'backend_disconnect' | 'error_toast' | 'limit_card_shown' | 'notice_dismissed' | 'renderer_crash' | 'slow_frame'
+  'backend_disconnect' | 'error_toast' | 'notice_dismissed' | 'renderer_crash' | 'slow_frame'
 
 /** notifyError's summary rules (store/notifications.ts) → category. */
 export type ErrorToastCategory =

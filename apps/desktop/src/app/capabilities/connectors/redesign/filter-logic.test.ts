@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { UNCATEGORISED } from '../derive-tools'
 import type { ConnectorCardModel, ToolRowModel } from '../types'
 
 import {
@@ -14,9 +13,7 @@ import {
   EMPTY_CONNECTIONS_FILTER,
   filterConnectionCards,
   filterConnectionTools,
-  groupToolsByArea,
   toggleCategoryFilter,
-  toggleToolAreaFilter,
   toggleToolFacetFilter,
   type ToolFacet
 } from './filter-logic'
@@ -25,21 +22,18 @@ import { SIMPLE_CATEGORY_ORDER } from './taxonomy'
 function hosted(
   slug: string,
   name: string,
-  connected: boolean,
-  description?: string
+  connected: boolean
 ): ConnectorCardModel {
   const state = connected ? 'connected' : 'available'
 
   return {
-    description,
-    inCatalog: true,
     name,
     residency: 'hosted',
     slug,
     state,
     stateWord: connected ? 'connected' : 'available',
     ways: {
-      hosted: { accounts: [], connected, retiredAccounts: [], state },
+      hosted: { connected, state },
       local: null
     }
   }
@@ -47,7 +41,6 @@ function hosted(
 
 function local(slug: string, name: string): ConnectorCardModel {
   return {
-    inCatalog: false,
     name,
     residency: 'local',
     slug,
@@ -60,20 +53,16 @@ function local(slug: string, name: string): ConnectorCardModel {
   }
 }
 
-const NOTION = hosted('notion', 'Notion', true, 'Pages and databases')
-const STRIPE = hosted('stripe_mcp', 'Stripe', false, 'Online payments')
-const FIGMA = hosted('figma', 'Figma', false, 'Design files')
+const NOTION = hosted('notion', 'Notion', true)
+const STRIPE = hosted('stripe_mcp', 'Stripe', false)
+const FIGMA = hosted('figma', 'Figma', false)
 const CUSTOM = local('my-private-server', 'My Private Server')
 const CONNECTIONS = [NOTION, STRIPE, FIGMA]
 
 function tool(slug: string, overrides: Partial<ToolRowModel> = {}): ToolRowModel {
   return {
-    categories: ['notes'],
-    deprecated: false,
     description: '',
     facet: 'read',
-    hints: [],
-    lockedBy: null,
     name: slug,
     on: true,
     slug,
@@ -103,7 +92,7 @@ describe('connections filter', () => {
     ).toEqual(['stripe_mcp', 'figma'])
   })
 
-  it('normalizes the search across name, slug and description', () => {
+  it('normalizes the search across name and slug', () => {
     expect(
       filterConnectionCards(CONNECTIONS, { ...EMPTY_CONNECTIONS_FILTER, query: '  NOTION ' }).map(
         entry => entry.slug
@@ -111,11 +100,6 @@ describe('connections filter', () => {
     ).toEqual(['notion'])
     expect(
       filterConnectionCards(CONNECTIONS, { ...EMPTY_CONNECTIONS_FILTER, query: 'stripe mcp' }).map(
-        entry => entry.slug
-      )
-    ).toEqual(['stripe_mcp'])
-    expect(
-      filterConnectionCards(CONNECTIONS, { ...EMPTY_CONNECTIONS_FILTER, query: 'payments' }).map(
         entry => entry.slug
       )
     ).toEqual(['stripe_mcp'])
@@ -228,10 +212,10 @@ describe('connections filter', () => {
 })
 
 describe('tools filter', () => {
-  const SEARCH = tool('search-pages', { categories: ['search'] })
-  const WRITE = tool('create-page', { categories: ['notes'], facet: 'write', on: false })
-  const DESTRUCTIVE = tool('delete-page', { categories: ['notes'], facet: 'destructive' })
-  const UNCLASSIFIED = tool('mystery', { categories: [], facet: 'unclassified' })
+  const SEARCH = tool('search-pages', { description: 'Look things up' })
+  const WRITE = tool('create-page', { facet: 'write', on: false })
+  const DESTRUCTIVE = tool('delete-page', { facet: 'destructive' })
+  const UNCLASSIFIED = tool('mystery', { facet: 'unclassified' })
   const TOOLS = [SEARCH, WRITE, DESTRUCTIVE, UNCLASSIFIED]
 
   const filter = (overrides: Partial<ConnectionToolsFilterState>) =>
@@ -264,33 +248,23 @@ describe('tools filter', () => {
     expect(filter({ facets: ['read'] })).not.toContain(UNCLASSIFIED)
   })
 
-  it('ORs areas inside the group, including uncategorised', () => {
-    expect(filter({ areas: ['search', 'notes'] }).map(entry => entry.slug)).toEqual([
-      'search-pages',
-      'create-page',
-      'delete-page'
-    ])
-    expect(filter({ areas: [UNCATEGORISED] }).map(entry => entry.slug)).toEqual(['mystery'])
-  })
-
-  it('ANDs facets, status, areas and search', () => {
+  it('ANDs facets, status and search', () => {
     expect(
       filter({
-        areas: ['notes'],
         facets: ['write'],
         query: 'create',
         status: 'off'
       }).map(entry => entry.slug)
     ).toEqual(['create-page'])
 
-    expect(filter({ areas: ['search'], facets: ['write'] })).toEqual([])
+    expect(filter({ facets: ['write'], query: 'search' })).toEqual([])
     expect(filter({ facets: ['write'], status: 'on' })).toEqual([])
   })
 
-  it('searches names, slugs, descriptions and areas', () => {
+  it('searches names, slugs and descriptions', () => {
     expect(filter({ query: 'CREATE PAGE' }).map(entry => entry.slug)).toEqual(['create-page'])
     expect(filter({ query: 'search-pages' }).map(entry => entry.slug)).toEqual(['search-pages'])
-    expect(filter({ query: 'notes' }).map(entry => entry.slug)).toEqual(['create-page', 'delete-page'])
+    expect(filter({ query: 'look things' }).map(entry => entry.slug)).toEqual(['search-pages'])
     expect(filter({ query: 'unknown' })).toEqual([])
   })
 
@@ -298,12 +272,11 @@ describe('tools filter', () => {
     expect(activeToolsChipCount(EMPTY_CONNECTION_TOOLS_FILTER)).toBe(0)
     expect(
       activeToolsChipCount({
-        areas: ['notes'],
         facets: ['read', 'write'],
         query: 'page',
         status: 'off'
       })
-    ).toBe(4)
+    ).toBe(3)
   })
 
   it('adds and removes facet chips in the available order', () => {
@@ -316,50 +289,5 @@ describe('tools filter', () => {
     const selected: readonly ToolFacet[] = ['read', 'write']
 
     expect(toggleToolFacetFilter(selected, 'destructive', CONNECTION_TOOL_FACETS)).toEqual([])
-  })
-
-  it('adds, removes and snaps area chips', () => {
-    const available = ['notes', 'search', UNCATEGORISED]
-
-    expect(toggleToolAreaFilter([], 'notes', available)).toEqual(['notes'])
-    expect(toggleToolAreaFilter(['notes'], 'search', available)).toEqual(['notes', 'search'])
-    expect(toggleToolAreaFilter(['notes', 'search'], UNCATEGORISED, available)).toEqual([])
-    expect(toggleToolAreaFilter(['notes', 'search', UNCATEGORISED], 'notes', available)).toEqual([
-      'search',
-      UNCATEGORISED
-    ])
-  })
-})
-
-describe('tools grouping', () => {
-  it('groups by area, busiest first, uncategorised last', () => {
-    const shared = tool('shared', { categories: ['notes', 'search'] })
-    const searchOnly = tool('search-only', { categories: ['search'] })
-    const untagged = tool('untagged', { categories: [] })
-    const groups = groupToolsByArea([shared, searchOnly, untagged])
-
-    expect(groups.map(group => group.area)).toEqual(['search', 'notes', UNCATEGORISED])
-    expect(groups[0]?.tools.map(entry => entry.slug)).toEqual(['shared', 'search-only'])
-    expect(groups[1]?.tools.map(entry => entry.slug)).toEqual(['shared'])
-    expect(groups[2]?.tools.map(entry => entry.slug)).toEqual(['untagged'])
-  })
-
-  it('breaks ties alphabetically', () => {
-    const zebra = tool('zebra', { categories: ['zebra'] })
-    const alpha = tool('alpha', { categories: ['alpha'] })
-    const groups = groupToolsByArea([zebra, alpha])
-
-    expect(groups.map(group => group.area)).toEqual(['alpha', 'zebra'])
-  })
-
-  it('groups a filtered tool list', () => {
-    const shared = tool('shared', { categories: ['notes', 'search'] })
-    const write = tool('write', { categories: ['notes'], facet: 'write' })
-    const filtered = filterConnectionTools([shared, write], {
-      ...EMPTY_CONNECTION_TOOLS_FILTER,
-      facets: ['read']
-    })
-
-    expect(groupToolsByArea(filtered).map(group => group.area)).toEqual(['notes', 'search'])
   })
 })

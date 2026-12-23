@@ -2,7 +2,7 @@ import { contrastRatio } from '@ocade/shared/color'
 import { describe, expect, it } from 'vitest'
 
 import { hexToOklch, withHue } from './color'
-import { githubTheme, blueTheme } from './presets'
+import { blueTheme, githubTheme } from './presets'
 import { retintTheme } from './retint'
 import type { DesktopThemeColors } from './types'
 
@@ -11,7 +11,7 @@ const HUES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]
 // A retint seed for each hue, at the authored accent's lightness/chroma.
 const seedAt = (hue: number) => withHue(blueTheme.colors.primary, hue)
 
-const NOUS_BLUE = '#0053FD'
+const ACCENT_BLUE = '#0053FD'
 
 // The two seeds are the whole point of the fork, and both are load-bearing:
 // `#0053FD` is the brand color and passes on the light sidebar, but only 3.6:1
@@ -136,21 +136,21 @@ describe('retintTheme', () => {
   // (5.4:1) but NOT its dark one (3.6:1), so dark has to adapt or ship
   // invisible section headers.
   describe('a seed that only works in one mode', () => {
-    const blue = retintTheme(blueTheme, NOUS_BLUE)
+    const blue = retintTheme(blueTheme, ACCENT_BLUE)
 
     it('keeps the picked color where it already passes', () => {
-      expect(blue.colors.primary.toLowerCase()).toBe(NOUS_BLUE.toLowerCase())
+      expect(blue.colors.primary.toLowerCase()).toBe(ACCENT_BLUE.toLowerCase())
     })
 
     it('lightens it for the mode where it does not', () => {
       const dark = blue.darkColors!.primary
 
-      expect(dark.toLowerCase()).not.toBe(NOUS_BLUE.toLowerCase())
+      expect(dark.toLowerCase()).not.toBe(ACCENT_BLUE.toLowerCase())
       expect(contrastRatio(dark, blue.darkColors!.sidebarBackground!)).toBeGreaterThanOrEqual(4.5)
     })
 
     it('adapts by lightness, holding the hue — so it still reads as the brand', () => {
-      const picked = hexToOklch(NOUS_BLUE)!
+      const picked = hexToOklch(ACCENT_BLUE)!
       const adapted = hexToOklch(blue.darkColors!.primary)!
 
       expect(Math.abs(adapted.h - picked.h)).toBeLessThan(3)

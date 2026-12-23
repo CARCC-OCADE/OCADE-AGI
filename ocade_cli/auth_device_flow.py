@@ -23,7 +23,6 @@ from urllib.parse import parse_qs, urlparse
 from agent.deadline import poll_until
 from ocade_cli.auth_constants import (
     AuthError, OAUTH_OVER_SSH_DOCS_URL, httpx)
-from utils import is_truthy_value
 
 # Log-record parity with the origin module (caplog tests pin "ocade_cli.auth").
 logger = logging.getLogger("ocade_cli.auth")
@@ -235,24 +234,6 @@ def _default_verify() -> bool | ssl.SSLContext:
     if sys.platform == "darwin":
         return ssl.create_default_context(cafile=bundle)
     return True
-
-
-def _request_device_code(
-    client: httpx.Client, portal_base_url: str, client_id: str, scope: Optional[str],
-) -> dict[str, Any]:
-    """POST to the device code endpoint. Returns device_code, user_code, etc."""
-    response = client.post(
-        f"{portal_base_url}/api/oauth/device/code",
-        data={"client_id": client_id, **({"scope": scope} if scope else {})})
-    response.raise_for_status()
-    data = response.json()
-    required_fields = [
-        "device_code", "user_code", "verification_uri", "verification_uri_complete", "expires_in",
-        "interval"]
-    missing = [f for f in required_fields if f not in data]
-    if missing:
-        raise ValueError(f"Device code response missing fields: {', '.join(missing)}")
-    return data
 
 
 def _print_device_code_instructions(

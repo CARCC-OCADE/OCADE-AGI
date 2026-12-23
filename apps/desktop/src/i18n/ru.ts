@@ -195,8 +195,7 @@ export const ruOverrides = {
       turnDoneBody: '',
       turnErrorTitle: 'Ход не удался',
       backgroundDoneTitle: 'Фоновая задача завершена',
-      backgroundFailedTitle: 'Фоновая задача не удалась',
-      creditsTitle: 'Кредиты'
+      backgroundFailedTitle: 'Фоновая задача не удалась'
     }
   },
   ...ruNotices,
@@ -357,37 +356,6 @@ export const ruOverrides = {
   },
   settings: {
     memoryLayers: ruMemoryLayers,
-    // Window plans (Nous subscription with included usage). Other billing strings: overlay-gaps.json.
-    billing: {
-      keepGoingOnCredits: {
-        title: 'Продолжать за кредиты',
-        description: 'Тратить кредиты, когда включённый объём закончится. Выключено: OCADE ждёт сброса.',
-        approveInBrowser:
-          'Чтобы изменить это, одобрите удалённые траты в браузере. Изменение применится сразу после одобрения.',
-        openAgain: 'Открыть снова',
-        cancel: 'Отмена',
-        approvedRetry: 'Удалённые траты одобрены, но изменение не сохранилось.',
-        tryAgain: 'Повторить'
-      },
-      state: {
-        usage: {
-          window: {
-            today: 'Сегодня',
-            week: 'Эта неделя',
-            month: 'Этот месяц',
-            topTier: 'Крупные модели (месяц)',
-            barLabel: title => `${title}: использовано включённого объёма`,
-            captionPaused: 'Приостановлено: платёж по подписке не прошёл',
-            captionPausedOther: 'Приостановлено: см. раздел «Оплата» на портале',
-            captionTopTierUsedUp: 'Месячный лимит исчерпан, остальное оплачивается кредитами',
-            captionTopTierUsedUpKeepGoingOff: 'Месячный лимит исчерпан, другие включённые модели работают',
-            captionResetsIn: duration => `Сброс через ${duration}`,
-            captionIncluded: 'Включённый объём',
-            valueUsed: percent => `использовано ${percent}`
-          }
-        }
-      }
-    },
     subpages: {
       appearanceTheme: 'Тема',
       appearanceTypography: 'Шрифты и масштаб',
@@ -435,9 +403,7 @@ export const ruOverrides = {
       vaultCredentials: 'Сохранённые учётные данные',
       vaultSources: 'Менеджеры паролей',
       appUpdates: 'Версия и обновления',
-      uninstall: 'Удаление',
-      billingOverview: 'Обзор',
-      billingPlans: 'Тарифы'
+      uninstall: 'Удаление'
     },
     closeSettings: 'Закрыть настройки',
     exportConfig: 'Экспорт конфигурации',
@@ -461,9 +427,7 @@ export const ruOverrides = {
       archivedChats: 'Архив чатов',
       sessions: 'Сеансы',
       backup: 'Резервная копия и перенос',
-      backupOnly: 'Резервная копия',
       about: 'О программе',
-      billing: 'Оплата',
       notifications: 'Уведомления',
       plugins: 'Плагины'
     },
@@ -1072,14 +1036,11 @@ export const ruOverrides = {
       updateAllRunning: 'Обновление всех инстансов…',
       updateAllDone: 'Обновления разосланы',
       updateAllFailed: 'Не удалось разослать обновления',
-      updateSkippedCloud: 'Управляется OCADE Cloud',
       kindLocal: 'Локальный',
       kindRemote: 'Удалённый шлюз',
-      kindCloud: 'OCADE Cloud',
       kindSsh: 'SSH',
       kindLocalDesc: 'Рантайм OCADE, которым управляет это приложение.',
       kindRemoteDesc: 'Шлюз OCADE, доступный по HTTP(S) — LAN, Tailscale или интернет.',
-      kindCloudDesc: 'Хостинговая инстанция, обнаруженная через ваш аккаунт OCADE Cloud.',
       kindSshDesc: 'Установка OCADE, доступная по SSH.',
       labelTitle: 'Имя',
       labelDesc:
@@ -1099,8 +1060,6 @@ export const ruOverrides = {
       duplicateSsh: label => `Соединение с этим SSH-хостом уже есть («${label}»).`,
       sameBackendHint: label => `Тот же бэкенд, что и «${label}»`,
       localAddHint: 'Локальное недоступно: управляемое локальное соединение уже существует (их всегда только одно).',
-      cloudAddHint:
-        'Подсказка: вход в OCADE Cloud выше автоматически обнаруживает ваших агентов — эту форму используйте только для ручной регистрации известного URL инстанса.',
       save: 'Сохранить соединение',
       saving: 'Сохранение…',
       cancel: 'Отмена',
@@ -1123,42 +1082,6 @@ export const ruOverrides = {
       remoteDesc: 'Подключает это приложение к удалённому бэкенду OCADE.',
       remoteAuthHint:
         'Хостинговые шлюзы используют OAuth или логин/пароль; самохостинговые могут использовать токен сессии.',
-      cloudTitle: 'OCADE Cloud',
-      cloudDesc: 'Войдите в OCADE Cloud один раз и выбирайте агентов из своего аккаунта — без вставки URL.',
-      cloudSignInTitle: 'OCADE Cloud',
-      cloudSignIn: 'Войти в OCADE Cloud',
-      cloudSignedIn: 'Вы вошли в OCADE Cloud',
-      cloudNeedsSignIn: 'Войдите в OCADE Cloud, чтобы обнаружить агентов в вашем аккаунте.',
-      cloudSignedInDesc: 'Вы вошли. Выберите агента ниже; сессия обновляется автоматически.',
-      cloudAgentsTitle: 'Ваши агенты',
-      cloudOrgPickerTitle: 'Выберите организацию',
-      cloudOrgSelect: 'Выбрать',
-      cloudOrgChange: 'Сменить организацию',
-      cloudOrgRole: role => `Роль: ${role}`,
-      cloudLoadingAgents: 'Загрузка ваших агентов…',
-      cloudNoAgents: {
-        before: 'Агенты на этом аккаунте не найдены. Создайте агента в',
-        linkText: 'портале Nous',
-        after: ', затем обновите страницу.'
-      },
-      cloudRefresh: 'Обновить',
-      cloudConnect: 'Подключиться',
-      cloudSavedTitle: 'Сохранённые облачные шлюзы',
-      cloudSavedDesc:
-        'Используйте сохранённый шлюз без изменения шлюза по умолчанию. Войдите ниже, чтобы добавить экземпляры. Имена и вход — в списке сохранённых подключений.',
-      cloudUseSaved: 'Использовать шлюз',
-      cloudActive: 'Активен в этом окне',
-      cloudConnecting: 'Подключение…',
-      cloudDiscoverFailed: 'Не удалось загрузить агентов OCADE Cloud',
-      cloudConnectFailed: 'Не удалось подключиться к этому агенту',
-      cloudSignInFailed: 'Не удалось войти в OCADE Cloud',
-      cloudSignedOutTitle: 'Выход из OCADE Cloud',
-      cloudSignedOutMessage: 'Сессия OCADE Cloud сброшена.',
-      cloudConnectedTitle: 'Подключено',
-      cloudConnectedPill: 'Подключено',
-      cloudConnectedTo: name => `Подключено к ${name}.`,
-      cloudAgentProvisioning: 'Развёртывание…',
-      cloudStatusLabel: status => `Статус: ${status}`,
       remoteUrlTitle: 'Удалённый URL',
       remoteUrlDesc: 'Базовый URL удалённого бэкенда дашборда. Поддерживаются префиксы пути, например /ocade.',
       probing: 'Проверяем, как аутентифицируется этот шлюз…',
@@ -1415,13 +1338,6 @@ export const ruOverrides = {
       activeBackend: 'Активен',
       activeBackendHint: 'Это ваш активный бэкенд',
       useBackend: 'Использовать этот бэкенд',
-      nousIncluded: 'Входит в подписку Nous — войдите в Nous Portal, чтобы активировать.',
-      nousAuthNeededTitle: 'Войдите в Nous Portal',
-      nousAuthNeededMessage: provider => `${provider} сохранён, но не активируется, пока вы не войдёте в Nous Portal.`,
-      nousAuthSignIn: 'Войти',
-      nousAuthDoneTitle: 'Nous Portal подключён',
-      nousAuthDoneMessage: 'Ваши бэкенды по подписке теперь активны.',
-      nousAuthFailed: 'Вход в Nous Portal не завершён',
       noApiKeyRequired: 'API-ключ не требуется.',
       postSetupHint: step =>
         `Этому бэкенду нужна однократная установка (${step}). Выполняется на этой машине — может занять несколько минут.`,
@@ -1480,11 +1396,11 @@ export const ruOverrides = {
   skillDeepLink: ruSkillDeepLink,
   skills: {
     inventoryScopeHint:
-      'Установки относятся к выбранным агенту и компьютеру. Включение инструментов и индивидуальные переопределения задаются в настройках агента. Учётные записи размещённых коннекторов общие для агентов, использующих одну учётную запись Nous.',
+      'Установки относятся к выбранным агенту и компьютеру. Включение инструментов и индивидуальные переопределения задаются в настройках агента.',
     agentScopeHint:
       'Изменения применяются только к этому агенту. В существующих беседах сохраняются текущие инструменты.',
     toolSecretsHint:
-      'Ключи API, адреса подключения и провайдеры, используемые этим агентом. Авторизация у провайдеров может быть общей для нескольких агентов; учётные записи размещённых коннекторов общие для агентов, использующих одну учётную запись Nous.',
+      'Ключи API, адреса подключения и провайдеры, используемые этим агентом. Авторизация у провайдеров может быть общей для нескольких агентов.',
     openAgentSettings: 'Настройки профиля',
     openToolLibrary: 'Открыть библиотеку инструментов',
     remotePluginHint:
@@ -1872,7 +1788,7 @@ export const ruOverrides = {
       installedDetail: 'Введите учётные данные, чтобы подключить его.',
       installFailed: (name: string) => `Не удалось установить ${name}`,
       lazyOff: 'Автоматическая установка плагинов отключена (security.allow_lazy_installs), поэтому OCADE не устанавливает его отсюда.',
-      runCommand: 'Установите из терминала:',
+      runCommand: 'Установите из терминала:'
     },
     search: 'Поиск в сообщениях...',
     statusFilter: {
@@ -1979,8 +1895,6 @@ export const ruOverrides = {
       qrAlt: (platform: string) => `QR-код общего бота ${platform}`,
       managed: 'Под управлением Team Gateway',
       managedNote: (platform: string) => `На этом экземпляре сообщения идут через Team Gateway, поэтому шлюз отключает прямое подключение ${platform} при каждом запуске. Чтобы использовать его вместе с ретранслятором, задайте GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true в окружении шлюза (прямое подключение не даёт экземпляру масштабироваться до нуля и может доставлять сообщения дважды).`,
-      managedIntro: 'Аккаунты этого агента привязываются в Nous Portal.',
-      openPortal: 'Привязать аккаунты в Nous Portal',
       noNewAccount: (platform: string) =>
         `Код больше не активен, и новый аккаунт не появился. Если вашего аккаунта ${platform} нет в списке, получите новый код и попробуйте снова.`
     },
@@ -3238,43 +3152,11 @@ export const ruOverrides = {
     addProvider: 'Добавить провайдера',
     loadFailed: 'Не удалось загрузить модели',
     noAuthenticatedProviders: 'Нет провайдеров с аутентификацией.',
-    pro: 'Pro',
-    proNeedsSubscription: 'Модели Pro требуют платной подписки Nous.',
     free: 'Free',
-    freeTier: 'Бесплатный тариф',
     priceTitle: 'Цена вход / выход за миллион токенов',
-    wasPrice: 'было',
     customModel: 'Своя модель',
     addCustomModelAction: 'Добавить свою модель…',
-    customModelPlaceholder: 'Введите id модели, например openai/gpt-5',
-    today: 'Сегодня',
-    week: 'Неделя',
-    month: 'Месяц',
-    topTier: 'Крупные модели (в месяц)',
-    included: 'Все модели ниже включены',
-    pausedRenewal: 'пауза: оплата не прошла',
-    pausedOther: 'пауза',
-    includedUsedUp: 'Включённый объём исчерпан',
-    limitReached: name => `Достигнут ${name}`,
-    limitNames: {
-      day: 'дневной лимит',
-      month: 'месячный лимит',
-      top_tier: 'месячный лимит крупных моделей',
-      week: 'недельный лимит'
-    },
-    limitThenCredits: 'платные модели теперь используют ваши кредиты (оплата по факту)',
-    limitThenCreditsLarge: 'крупные модели теперь используют ваши кредиты (оплата по факту)',
-    limitThenWait: 'до сброса только бесплатные модели',
-    limitThenWaitLarge: 'крупные модели приостановлены до сброса',
-    percentUsed: percent => `${percent} использовано`,
-    resetsIn: duration => `сброс через ${duration}`,
-    usageFree: 'Бесплатно',
-    usageBasis: model => `1× = цена ${model}`,
-    usageMultiplierTip: (multiplier, model) =>
-      `Расходует за запрос примерно в ${multiplier}× больше лимита тарифа, чем ${model}.`,
-    usageLessTip: model => `Расходует за запрос меньше лимита тарифа, чем ${model}.`,
-    sectionRecommended: 'Рекомендуемые',
-    sectionOther: 'Другие модели'
+    customModelPlaceholder: 'Введите id модели, например openai/gpt-5'
   },
 
   modelVisibility: {
@@ -3364,8 +3246,6 @@ export const ruOverrides = {
       clientLabel: version => `клиент v${version}`,
       connectionSsh: host => `SSH: ${host}`,
       connectionRemote: host => `Удалённый: ${host}`,
-      connectionCloud: host => `Облако: ${host}`,
-      connectionCloudTooltip: host => `OCADE Cloud · ${host}`,
       connectionSshTooltip: host => `SSH · ${host}`,
       connectionRemoteTooltip: host => `Удалённый · ${host}`,
       backendLabel: version => `бэкенд v${version}`,
@@ -3667,13 +3547,6 @@ export const ruOverrides = {
   },
   assistant: {
     thread: {
-      errorSwitchToModel: (model: string, note?: string) =>
-        note ? `Переключиться на ${model} (${note})` : `Переключиться на ${model}`,
-      errorSwitchModelFailed: 'Не удалось переключить модель',
-      errorUseCredits: 'Включить «Продолжать за кредиты»',
-      errorUseCreditsFailed: 'Не удалось включить «Продолжать за кредиты»',
-      errorAddCredits: 'Пополнить кредиты',
-      errorOpenBillingSettings: 'Открыть настройки оплаты',
       errorHideDetails: 'Скрыть подробности ошибки',
       errorDetailsCopy: 'Копировать подробности',
       errorCopyRaw: 'Копировать ошибку',
@@ -4028,14 +3901,6 @@ export const ruOverrides = {
       title: 'Боковая панель',
       description: 'Показывает мобильную боковую панель.',
       toggle: open => `${open ? 'Показать' : 'Скрыть'} боковую панель`
-    }
-  },
-  freeTier: {
-    offer: {
-      heading: 'Продолжайте с OCADE',
-      body: 'Вы пользуетесь бесплатным лимитом. Если продолжите работать с OCADE, скоро начнёте упираться в ограничения. Войдите с бесплатной учётной записью Nous, чтобы получить больший лимит.',
-      signIn: 'Войти',
-      notNow: 'Не сейчас'
     }
   }
 } satisfies TranslationOverrides

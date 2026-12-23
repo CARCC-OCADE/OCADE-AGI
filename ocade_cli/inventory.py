@@ -231,8 +231,7 @@ def build_model_options_payload(
     _apply_limits(payload["providers"])
     _apply_usage(payload["providers"])
     if not refresh:
-        _prewarm_pricing_async(payload["providers"], current_provider=ctx.current_provider,
-                               current_base_url=ctx.current_base_url)
+        _prewarm_pricing_async(payload["providers"])
     return payload
 
 
@@ -968,9 +967,7 @@ def _local_runtime_row(ctx: ConfigContext) -> dict | None:
         return None
 
 
-def _prewarm_pricing_async(
-    rows: list[dict], *, current_provider: str = "", current_base_url: str = "",
-) -> Optional[Thread]:
+def _prewarm_pricing_async(rows: list[dict]) -> Optional[Thread]:
     """Warm picker pricing caches without delaying the current payload (one worker per
     profile + endpoint scope; a live worker is reused)."""
     from ocade_constants import ocade_home_key
@@ -984,10 +981,7 @@ def _prewarm_pricing_async(
         for row in rows if row.get("slug")
     }
     endpoint_scope = tuple(sorted(
-        (slug, pricing_cache_scope(
-            slug, base_url=base_url, current_provider=current_provider, current_base_url=current_base_url,
-        ))
-        for slug, base_url in slugs))
+        (slug, pricing_cache_scope(slug, base_url=base_url)) for slug, base_url in slugs))
     prewarm_key = (ocade_home_key(), endpoint_scope)
 
     with _pricing_prewarm_lock:

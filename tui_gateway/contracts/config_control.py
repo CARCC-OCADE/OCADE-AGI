@@ -439,7 +439,7 @@ class ProviderUsage(Result):
 
 class ModelOptionProvider(OpenModel):
     """One ``ocade_cli/inventory.py::build_models_payload`` provider row (the union of every field
-    the builder sets; ``pricing_pending`` marks the cached-only path)."""
+    the builder sets)."""
 
     slug: str
     name: str
@@ -457,7 +457,6 @@ class ModelOptionProvider(OpenModel):
     featured_models: list[str] | None = None
     capabilities: dict[str, ModelCapabilities] | None = None
     pricing: dict[str, ModelPricing] | None = None
-    pricing_pending: bool | None = None
     limit: ProviderLimit | None = None
     usage: ProviderUsage | None = None
 

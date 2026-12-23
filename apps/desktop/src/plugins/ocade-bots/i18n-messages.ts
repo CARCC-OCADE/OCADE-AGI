@@ -341,10 +341,6 @@ export type BotsMessages = {
     portalNotInstalled: string
     portalUnsupported: string
     portalUnavailable: string
-    /** Managed runtimes (Ocade Cloud): updates are the platform's job, not the user's. */
-    portalUnavailableManaged: string
-    managedNotIncludedTitle: string
-    managedNotIncludedBody: string
     unavailableTitle: string
     autoOpenMenu: string
     autoOpenOnToast: (name: string) => string

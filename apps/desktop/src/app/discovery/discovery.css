@@ -23,13 +23,7 @@
   background-blend-mode: normal, normal, var(--artwork-blend);
 }
 
-/* The held reply's way in is the one brand gesture on it, so it wears the accent. */
-:root[data-shell='portal'] .discovery-held-reply [data-variant='default'] {
-  background-color: var(--portal-surface-brand);
-  color: var(--portal-text-on-brand);
-}
-
-/* ── The splashes: first-time, recovery, rename ─────────────────────────────────────────────── */
+/* ── The splashes: first-time, rename ───────────────────────────────────────────────────────── */
 
 :root[data-shell='portal'] .discovery-splash {
   /* The text's inset in the 640 column (Figma's content inset, 32). */
@@ -423,67 +417,6 @@
   color: var(--portal-text-primary);
 }
 
-/* ── Sign-in recovery (18732:33066, 18695:19224): the welcome card's rows, each with a status ── */
-
-:root[data-shell='portal'] .discovery-status-rows > li + li::before {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
-  block-size: 1px;
-  background-color: var(--portal-stroke-divider);
-  content: '';
-}
-
-:root[data-shell='portal'] .discovery-status-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  min-block-size: 4rem;
-  padding-block: 0.75rem;
-}
-
-/* A step still to come steps back, as Figma's Opening Ocade row does. */
-:root[data-shell='portal'] .discovery-status-row[data-tone='waiting'] > :not(.status-label) {
-  opacity: var(--portal-text-quiet-opacity);
-}
-
-:root[data-shell='portal'] .discovery-status-row .discovery-welcome-place-line {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* "Email link expired? / Request a new one.": Metadata, the second line underlined. */
-:root[data-shell='portal'] .discovery-status-expired {
-  display: block;
-  margin: 0;
-  color: var(--portal-text-tertiary);
-  font-family: var(--portal-font-mono);
-  font-size: var(--portal-type-ui-size);
-  line-height: 1.2;
-}
-
-:root[data-shell='portal'] .discovery-status-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-  text-decoration: underline;
-  text-underline-position: from-font;
-}
-
-:root[data-shell='portal'] .discovery-status-link:hover {
-  color: var(--portal-text-primary);
-}
-
-:root[data-shell='portal'] .discovery-status-link:focus-visible {
-  outline: var(--portal-focus-ring-width) solid var(--portal-focus-ring-color);
-  outline-offset: var(--portal-focus-ring-outset);
-}
-
 /* ── Make it yours: colours and light / dark in one row (18695:18076) ── */
 
 :root[data-shell='portal'] .discovery-theme-controls {
@@ -816,25 +749,6 @@
   line-height: 1.43;
 }
 
-/* "Sign up to start" at the composer's top end (18695:18460): Metadata underlined, in full ink. */
-:root[data-shell='portal'] .discovery-composer-sign-up {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--portal-text-primary);
-  cursor: pointer;
-  font-family: var(--portal-font-mono);
-  font-size: var(--portal-type-ui-size);
-  line-height: 1.2;
-  text-decoration: underline;
-  text-underline-position: from-font;
-}
-
-:root[data-shell='portal'] .discovery-composer-sign-up:focus-visible {
-  outline: var(--portal-focus-ring-width) solid var(--portal-focus-ring-color);
-  outline-offset: var(--portal-focus-ring-outset);
-}
-
 /* Hide ideas and Show ideas: small quiet mono text actions under the chips (18677:28385, 18677:28493). */
 :root[data-shell='portal'] .discovery-ideas-toggle {
   color: var(--portal-text-tertiary);
@@ -1072,100 +986,6 @@
   :root[data-shell='portal'] .discovery-check-in-row {
     min-block-size: var(--portal-touch-target);
     padding-block: 0.5rem;
-  }
-}
-
-/* ── A message held until sign up, and Ocade' answer (1C 462:3935) ──────────────────────────── */
-
-:root[data-shell='portal'] .discovery-held {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  overflow-y: auto;
-  padding-block: calc(var(--portal-stage-header-height) + 1.5rem) 14rem;
-}
-
-:root[data-shell='portal'] .discovery-held-column {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  inline-size: min(var(--portal-column-landing), 100% - 2rem);
-  margin-inline: auto;
-}
-
-/* Your message (18695:18637): "Just now" over it, then the ink 5 bubble, 24 in from the column's end. */
-:root[data-shell='portal'] .discovery-held-you {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.75rem;
-  padding-inline: 13.75rem 1.5rem;
-}
-
-:root[data-shell='portal'] .discovery-held-when {
-  margin: 0;
-  color: var(--portal-text-quaternary);
-  font-family: var(--portal-font-mono);
-  font-size: var(--portal-type-meta-size);
-  letter-spacing: var(--portal-tracking-ui);
-  line-height: 1.4;
-}
-
-:root[data-shell='portal'] .discovery-held-text {
-  margin: 0;
-  padding: 0.5rem 0.625rem;
-  border-radius: var(--portal-radius-surface);
-  background-color: var(--portal-surface-control);
-  font-size: var(--portal-type-body-size);
-  font-weight: var(--portal-weight-semibold);
-  line-height: 1.43;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-/* Ocade' answer (18695:18641): the accent at 10%, 24 padding, 15 corners; the words, then the way
-   to sign up at the end of the row. */
-:root[data-shell='portal'] .discovery-held-reply {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 1rem;
-  padding: 1.5rem;
-  border-radius: var(--portal-radius-frame);
-  background-color: var(--portal-surface-brand-card);
-}
-
-:root[data-shell='portal'] .discovery-held-words {
-  display: flex;
-  flex: 1 1 16rem;
-  flex-direction: column;
-  gap: 0.375rem;
-  min-inline-size: 0;
-}
-
-:root[data-shell='portal'] .discovery-held-title {
-  margin: 0;
-  font-size: var(--portal-type-body-size);
-  font-weight: var(--portal-weight-medium);
-  line-height: 1.5;
-}
-
-:root[data-shell='portal'] .discovery-held-body {
-  margin: 0;
-  color: var(--portal-text-tertiary);
-  font-family: var(--portal-font-mono);
-  font-size: var(--portal-type-ui-size);
-  line-height: 1.36;
-}
-
-:root[data-shell='portal'] .discovery-held-action {
-  flex: none;
-}
-
-/* Compact (< 640, breakpoints.ts): the bubble may take most of the column, the column its gutter. */
-@media (max-width: 639.98px) {
-  :root[data-shell='portal'] .discovery-held-you {
-    padding-inline: 3rem 0;
   }
 }
 

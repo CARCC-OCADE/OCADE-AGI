@@ -7,39 +7,13 @@ import { I18nProvider } from '@/i18n'
 import { stubMenuDomApis } from '@/test/jsdom'
 
 import type { McpServersController } from '../../mcp/use-mcp-servers'
-import { type WriteOutcome } from '../data/mutations'
-import type { HostedConnectorsView } from '../data/queries'
-import { asConnectorError } from '../data/rpc'
 import type { ConnectorCardModel } from '../types'
 
 import { ConnectionSheet, type ConnectionSheetProps } from './connection-sheet'
 import { ConnectionToolsPage } from './connection-tools-page'
 
-vi.mock('../data/queries', () => ({
-  useConnectorTools: () => ({ refresh: () => undefined, retry: () => undefined, signedOut: false, status: null, tools: [] })
-}))
-
-const ok = (): Promise<WriteOutcome> => Promise.resolve({ ok: true })
-const fail = (): Promise<WriteOutcome> => Promise.resolve({ ok: false, error: asConnectorError(new Error('nope')) })
-
-const HOSTED: HostedConnectorsView = {
-  accounts: [],
-  accountsLoaded: true,
-  listSlugs: new Set(),
-  phase: 'ready',
-  policy: { member: null, others: [] },
-  refetch: vi.fn(),
-  retryRules: vi.fn(),
-  rows: [],
-  rulesFailed: false,
-  rulesSignedOut: false,
-  titles: {}
-}
-
 function pluginCard(localOverrides: Partial<NonNullable<ConnectorCardModel['ways']['local']>> = {}): ConnectorCardModel {
   return {
-    description: 'Generate 3D models via Meshy',
-    inCatalog: false,
     name: 'Meshy',
     plugin: 'meshy',
     residency: 'local',
@@ -79,18 +53,12 @@ const sheetElement = (props: Partial<ConnectionSheetProps>) => (
         agentControls
         card={pluginCard()}
         controller={makeController()}
-        hosted={HOSTED}
         onClose={vi.fn()}
-        onConnect={ok}
-        onDisconnectApp={ok}
+        onConnect={async () => ({ ok: true })}
         onGiveUp={vi.fn()}
         onOpenToolsPage={vi.fn()}
-        onReconnect={vi.fn()}
-        onRemoveAccount={fail}
         onRemoveLocalServer={vi.fn()}
-        onRenameAccount={ok}
         profile="default"
-        togglePending={false}
         {...props}
       />
     </I18nProvider>
@@ -151,11 +119,7 @@ describe('Desktop Connections sign-off contracts', () => {
               },
               setServerTools
             })}
-            hosted={HOSTED}
             onBack={vi.fn()}
-            onDisconnect={vi.fn()}
-            onReconnect={vi.fn()}
-            profile="default"
           />
         </I18nProvider>
       </MemoryRouter>

@@ -9,7 +9,7 @@
  * a fresh status the caller uses to flip the pane to "Start screen".
  */
 
-import { Button, Codicon, EmptyState, GlyphSpinner, host } from '@ocade/plugin-sdk'
+import { Button, Codicon, GlyphSpinner, host } from '@ocade/plugin-sdk'
 import type { RpcEvent } from '@ocade/plugin-sdk'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -18,7 +18,6 @@ import {
   displayRequest,
   type DisplayStatus,
   isEventForBotScreen,
-  isManagedBackend,
   retainBotScreen
 } from './screen-connection'
 import type { RosterRow } from './types'
@@ -31,21 +30,7 @@ interface ScreenInstallCardProps {
   onInstalled: (status: DisplayStatus) => void
 }
 
-/**
- * The pane for a host without the screen packages. Ocade Cloud ships Screen in the image of
- * its larger sizes; a smaller bot's image leaves it out, and packages installed by hand would
- * not survive the next update, so only a self-managed host is offered the install.
- */
-export function ScreenNotInstalled(props: ScreenInstallCardProps) {
-  const t = useBots()
-
-  if (isManagedBackend(props.bot)) {
-    return <EmptyState description={t.screen.managedNotIncludedBody} title={t.screen.managedNotIncludedTitle} />
-  }
-
-  return <ScreenInstallCard {...props} />
-}
-
+/** The pane for a host without the screen packages. */
 export function ScreenInstallCard({ bot, status, onInstalled }: ScreenInstallCardProps) {
   const t = useBots()
   const [phase, setPhase] = useState<'idle' | 'running' | 'failed'>('idle')

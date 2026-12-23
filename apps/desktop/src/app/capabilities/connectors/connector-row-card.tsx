@@ -6,8 +6,7 @@ import type { Translations } from '@/i18n/types'
 import { connectorIconUrl } from '@/lib/connector-tools'
 import { cn } from '@/lib/utils'
 
-import { CatalogMark } from './catalog-mark'
-import { connectorKindWord, showsCatalogMark } from './connector-kind'
+import { connectorKindWord } from './connector-kind'
 import type { ConnectorCardModel, ConnectorFact, ConnectorState } from './types'
 
 const STATE_DOT = {
@@ -50,7 +49,6 @@ export interface ConnectorRowCardProps {
   busy?: boolean
   card: ConnectorCardModel
   onOpen: () => void
-  onPrefetch?: () => void
   onServerToggle?: (next: boolean) => void
   onVerb?: () => void
   selected?: boolean
@@ -60,7 +58,6 @@ export function ConnectorRowCard({
   busy = false,
   card,
   onOpen,
-  onPrefetch,
   onServerToggle,
   onVerb,
   selected = false
@@ -84,8 +81,6 @@ export function ConnectorRowCard({
       )}
       data-connector={card.slug}
       data-slot="connector-row-card"
-      onFocus={onPrefetch}
-      onPointerEnter={onPrefetch}
     >
       <ConnectorLogo
         className="size-9 shrink-0 rounded-[9px]"
@@ -104,13 +99,9 @@ export function ConnectorRowCard({
           </button>
 
           <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">{connectorKindWord(card, copy)}</span>
-
-          {showsCatalogMark(card) ? <CatalogMark /> : null}
-
-          <AccountSummary card={card} />
         </div>
 
-        <SecondLine card={card} reason={reason} />
+        {reason ? <p className={cn('truncate text-[0.72rem]', REASON_TONE[card.state])}>{reason}</p> : null}
       </div>
 
       <CardLane
@@ -180,30 +171,4 @@ function CardLane({
       ) : null}
     </div>
   )
-}
-
-/** The connected account's name, or how many accounts the app has when there are several. */
-function AccountSummary({ card }: { card: ConnectorCardModel }) {
-  const { t } = useI18n()
-  const accounts = card.ways.hosted?.accounts ?? []
-  const summary = accounts.length > 1 ? t.connectorsPage.accounts.count(accounts.length) : accounts[0]?.alias
-
-  return summary ? (
-    <span
-      className="min-w-0 truncate text-[0.6875rem] text-(--ui-text-secondary)"
-      data-slot="connector-account-summary"
-    >
-      {summary}
-    </span>
-  ) : null
-}
-
-function SecondLine({ card, reason }: { card: ConnectorCardModel; reason?: string }) {
-  if (reason) {
-    return <p className={cn('truncate text-[0.72rem]', REASON_TONE[card.state])}>{reason}</p>
-  }
-
-  return card.description ? (
-    <p className="line-clamp-2 text-[0.72rem] leading-snug text-(--ui-text-secondary)">{card.description}</p>
-  ) : null
 }

@@ -143,8 +143,7 @@ function isRemoteTransportFailure(error: string | null | undefined): boolean {
 // boot error is auth-shaped (connected-but-expired, see isRemoteReauthError), or
 // when the session isn't connected and the failure is not a timeout/transport
 // fault. Only re-establishing the remote session fixes it; the local
-// Retry/Repair buttons can't. 'cloud' counts as remote (it resolves to a remote
-// oauth backend), so a lapsed cloud session is the same failure.
+// Retry/Repair buttons can't.
 export function isRemoteReauthFailure(
   config: DesktopConnectionConfig | null | undefined,
   error?: string | null

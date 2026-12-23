@@ -1,5 +1,5 @@
-"""Status dashboard routes: health, /api/status, system stats, curator, learning graph,
-portal and diagnostics actions.
+"""Status dashboard routes: health, /api/status, system stats, curator, learning graph
+and diagnostics actions.
 
 Extracted from ``ocade_cli.web_server``; app state and helpers are late-bound through
 :mod:`ocade_cli.web_deps` (cycle-safe, monkeypatch-friendly).
@@ -568,7 +568,7 @@ def _fts_rebuild_status() -> Optional[dict[str, Any]]:
 #: What the gateway's Webapp answers a caller who has not signed in: liveness, version and the
 #: sign-in shape (the native-app login probe and uptime checks read nothing else). Profile names,
 #: the install id and host figures wait for sign-in, since a Webapp on a wildcard bind is reachable
-#: by everyone on the network. The standalone dashboard keeps its public body: Ocade Cloud reads
+#: by everyone on the network. The standalone dashboard keeps its public body: a hosting platform reads
 #: the profile list there without a session (#60585).
 _WEBAPP_SIGNED_OUT_STATUS_KEYS = frozenset({
     "version", "release_date", "gateway_running", "gateway_state", "overall", "components",
@@ -685,7 +685,7 @@ async def get_status(profile: Optional[str] = None,
                              else "degraded")
         await _advisory_pressure(status, profile_dir if profile_dir else get_ocade_home())
 
-        # Profile NAMES and ``gateway_mode`` are low-sensitivity product surface (Ocade Cloud
+        # Profile NAMES and ``gateway_mode`` are low-sensitivity product surface (a hosting platform
         # renders the profile list over a gated bind) so they survive the auth gate; the
         # per-gateway ``gateways[]`` carries host ports and stays gated below.
         # An operator's `-p <name> serve --isolated` lists only <name>: a listing choice, not a
@@ -705,7 +705,7 @@ async def get_status(profile: Optional[str] = None,
                 "env_path": str(get_env_path()), "gateway_pid": gateway["gateway_pid"],
                 "gateway_health_url": _GATEWAY_HEALTH_URL, "gateways": topology["gateways"]})
 
-        # The standalone dashboard of a Ocade Cloud agent is being replaced by its Webapp: a
+        # The standalone dashboard of a hosted agent is being replaced by its Webapp: a
         # signed-in caller there gets the Webapp's state and, once it serves, the address to move to
         # (the SPA's "dashboard is moving" modal). Never on a loopback bind, and never from the
         # Webapp itself. Asked only for such a caller: it queries the gateway, which the anonymous

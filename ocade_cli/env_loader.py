@@ -288,7 +288,7 @@ def _hydrate_profile_secret_sources(home: Path) -> dict[str, str]:
         return {}
     # D32, as on the process-global path: a source must never supply the config backend's own
     # deployment or plane credential, for a routed profile either (this snapshot feeds that
-    # profile's secret scope, which the Portal/plane resolvers read). Checked before anything of
+    # profile's secret scope, which the config plane resolver reads). Checked before anything of
     # this attempt is recorded: the remote backend refuses the profile (raises, nothing cached, so
     # every retry refuses again until the mapping is removed); the file backend drops the selector.
     from ocade_cli.config_backend import get_config_backend

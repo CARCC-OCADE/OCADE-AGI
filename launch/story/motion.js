@@ -1,5 +1,6 @@
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { createTour } from './tour.js'
 
 function split(heading, letters) {
   heading.setAttribute('aria-label', heading.innerText.replace(/\s+/g, ' ').trim())
@@ -19,6 +20,29 @@ function split(heading, letters) {
     node.replaceWith(...parts)
   }
   return spans
+}
+
+// The world answers the hand: a click sends a wave through the particles, and dragging empty space spins the
+// current shape. Drags that start on text or controls keep their normal meaning, and touch keeps scrolling.
+function touchWorld(world) {
+  let held = null
+  addEventListener('pointerdown', event => {
+    if (event.target.closest('a, button, input, label, dialog')) return
+    world.pulse(event.clientX, event.clientY)
+    if (event.pointerType === 'mouse' && event.button === 0 && !event.target.closest('h1, h2, h3, p, li, dl, blockquote, strong, footer'))
+      held = [event.clientX, event.clientY]
+  }, { passive: true })
+  addEventListener('pointermove', event => {
+    if (!held) return
+    world.drag(event.clientX - held[0], event.clientY - held[1])
+    held = [event.clientX, event.clientY]
+    document.body.classList.add('turning')
+  }, { passive: true })
+  for (const type of ['pointerup', 'pointercancel', 'blur'])
+    addEventListener(type, () => {
+      held = null
+      document.body.classList.remove('turning')
+    })
 }
 
 export function start(sections) {
@@ -114,9 +138,13 @@ export function start(sections) {
     if (heading)
       gsap.from(split(heading, false), {
         opacity: 0,
-        yPercent: 60,
-        stagger: 0.05,
-        duration: 0.9,
+        yPercent: 70,
+        rotationX: -85,
+        z: -140,
+        transformPerspective: 800,
+        transformOrigin: '50% 100% -30px',
+        stagger: 0.06,
+        duration: 1.1,
         ease: 'expo.out',
         scrollTrigger: { trigger: heading, start: 'top 92%', once: true }
       })
@@ -132,9 +160,26 @@ export function start(sections) {
           scrollTrigger: { trigger: item, start: 'top 100%', end: 'top 72%', scrub: 0.5 }
         })
       })
+    // Each chapter tips back into the distance as the next one arrives.
+    // The studio is a full-bleed photograph pinned to its frame, so it stays put.
+    if (section !== hero && section !== sections.at(-1) && section.id !== 'studio')
+      gsap.to(q('.inner'), {
+        rotationX: 16,
+        z: -320,
+        yPercent: -6,
+        opacity: 0.15,
+        transformPerspective: 1300,
+        transformOrigin: '50% 0%',
+        ease: 'power1.in',
+        scrollTrigger: { trigger: section, start: 'bottom 78%', end: 'bottom 12%', scrub: 0.4 }
+      })
     switch (section.id) {
       case 'origin': {
         const marks = q('.glyphs')
+        // Fly past the planet: the artwork grows and slides aside while the headline falls behind it.
+        const flight = { trigger: section, start: 'top top', end: 'bottom 20%', scrub: 0.5 }
+        gsap.to(art, { scale: 1.42, xPercent: 7, rotation: 5, ease: 'power1.in', scrollTrigger: flight })
+        gsap.fromTo(q('.intro'), { z: 0, rotationX: 0, opacity: 1 }, { z: -260, rotationX: 14, opacity: 0, transformPerspective: 1100, ease: 'power1.in', scrollTrigger: { ...flight, start: 'top -22%', end: 'bottom 30%' } })
         ScrollTrigger.create({
           trigger: section,
           start: 'top top',
@@ -230,6 +275,11 @@ export function start(sections) {
     }
   }
   document.body.dataset.motion = 'ready'
+  const tour = createTour(sections, gsap.ticker)
+  scroller.stop = (halt => () => {
+    tour.stop()
+    halt()
+  })(scroller.stop)
   // The 3D studio is the heaviest download (three.js). Skip it on data saver and low-end devices, and fetch
   // it only once the visitor interacts, so it never competes with the first paint.
   const lowEnd = navigator.connection?.saveData || (navigator.deviceMemory || 8) < 4 || (navigator.hardwareConcurrency || 8) < 4
@@ -239,15 +289,22 @@ export function start(sections) {
     if (!context) return
     context.getExtension('WEBGL_lose_context')?.loseContext()
     const { render } = await import('/investor-assets/space.js')
-    const scene = await render(art, document.querySelector('.room'), pointer)
+    const { draw, world } = await render(art, document.querySelector('.room'), pointer)
     // Prioritised: the scene reads layout before this frame's style writes.
-    gsap.ticker.add(scene, false, true)
+    gsap.ticker.add(draw, false, true)
+    ScrollTrigger.addEventListener('refresh', world.measure)
+    touchWorld(world)
   }
+  let asked = false
   const once = () => {
+    if (asked) return
+    asked = true
     for (const type of ['pointermove', 'scroll', 'keydown', 'touchstart']) removeEventListener(type, once)
     if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 1200 })
     else setTimeout(load, 300)
   }
   for (const type of ['pointermove', 'scroll', 'keydown', 'touchstart']) addEventListener(type, once, { passive: true, once: true })
+  // Desktops have the bandwidth and GPU to start on their own once the page has settled.
+  if (matchMedia('(pointer: fine)').matches) setTimeout(once, 1500)
   return scroller
 }

@@ -1,4 +1,3 @@
-import { UNCATEGORISED } from '../derive-tools'
 import type { ConnectorCardModel, ToolRowModel } from '../types'
 
 import {
@@ -48,14 +47,12 @@ export function isKnownFacet(facet: string): facet is ToolFacet {
 export type ToolStatusFilter = 'any' | 'off' | 'on'
 
 export interface ConnectionToolsFilterState {
-  areas: readonly string[]
   facets: readonly ToolFacet[]
   query: string
   status: ToolStatusFilter
 }
 
 export const EMPTY_CONNECTION_TOOLS_FILTER: ConnectionToolsFilterState = {
-  areas: [],
   facets: [],
   query: '',
   status: 'any'
@@ -75,8 +72,7 @@ export function isConnectionToolsFilterActive(filter: ConnectionToolsFilterState
   return (
     filter.query.trim().length > 0 ||
     filter.status !== 'any' ||
-    filter.facets.length > 0 ||
-    filter.areas.length > 0
+    filter.facets.length > 0
   )
 }
 
@@ -114,7 +110,7 @@ export function filterConnectionCards(
 ): ConnectorCardModel[] {
   return cards.filter(
     card =>
-      matchesQuery([card.name, card.slug, card.description], filter.query) &&
+      matchesQuery([card.name, card.slug], filter.query) &&
       (filter.status === 'any' || (filter.status === 'connected') === isConnectedCard(card)) &&
       matchesConnectionCategory(card, filter.categories)
   )
@@ -198,93 +194,27 @@ export function toggleToolFacetFilter(
   return toggleFilterValue(selected, facet, available)
 }
 
-/** Areas are tool categories; `UNCATEGORISED` keeps tools with no category reachable. */
-export function toggleToolAreaFilter(
-  selected: readonly string[],
-  area: string,
-  available: readonly string[]
-): readonly string[] {
-  return toggleFilterValue(selected, area, available)
-}
-
-/** Status and each selected category/facet/area count as one chip; search never does. */
+/** Status and each selected category/facet count as one chip; search never does. */
 export function activeConnectionsChipCount(filter: ConnectionsFilterState): number {
   return filter.categories.length + (filter.status === 'any' ? 0 : 1)
 }
 
 export function activeToolsChipCount(filter: ConnectionToolsFilterState): number {
-  return filter.facets.length + filter.areas.length + (filter.status === 'any' ? 0 : 1)
+  return filter.facets.length + (filter.status === 'any' ? 0 : 1)
 }
 
-function matchesToolArea(tool: ToolRowModel, areas: readonly string[]): boolean {
-  if (areas.length === 0) {
-    return true
-  }
-
-  if (tool.categories.length === 0) {
-    return areas.includes(UNCATEGORISED)
-  }
-
-  return tool.categories.some(category => areas.includes(category))
-}
-
-/** Query AND status AND facets AND areas; values inside each group are OR'd. */
+/** Query AND status AND facets; facets are OR'd among themselves. */
 export function filterConnectionTools(
   tools: readonly ToolRowModel[],
   filter: ConnectionToolsFilterState
 ): ToolRowModel[] {
   return tools.filter(
     tool =>
-      matchesQuery([tool.name, tool.slug, tool.description, ...tool.categories], filter.query) &&
+      matchesQuery([tool.name, tool.slug, tool.description], filter.query) &&
       (filter.facets.length === 0 ||
         (isToolFacet(tool.facet) && filter.facets.includes(tool.facet))) &&
-      (filter.status === 'any' || (filter.status === 'on') === tool.on) &&
-      matchesToolArea(tool, filter.areas)
+      (filter.status === 'any' || (filter.status === 'on') === tool.on)
   )
-}
-
-export interface ConnectionToolAreaGroup {
-  area: string
-  tools: ToolRowModel[]
-}
-
-/** Busiest area first, then alphabetical; uncategorised tools sit last. */
-export function groupToolsByArea(tools: readonly ToolRowModel[]): ConnectionToolAreaGroup[] {
-  const groups = new Map<string, ToolRowModel[]>()
-
-  const add = (area: string, tool: ToolRowModel) => {
-    const rows = groups.get(area)
-
-    if (rows) {
-      rows.push(tool)
-    } else {
-      groups.set(area, [tool])
-    }
-  }
-
-  for (const tool of tools) {
-    if (tool.categories.length === 0) {
-      add(UNCATEGORISED, tool)
-    } else {
-      for (const area of tool.categories) {
-        add(area, tool)
-      }
-    }
-  }
-
-  return [...groups.entries()]
-    .map(([area, rows]) => ({ area, tools: rows }))
-    .sort((a, b) => {
-      if (a.area === UNCATEGORISED) {
-        return 1
-      }
-
-      if (b.area === UNCATEGORISED) {
-        return -1
-      }
-
-      return b.tools.length - a.tools.length || a.area.localeCompare(b.area)
-    })
 }
 
 export type ConnectionSectionId = 'connected' | 'suggested' | ConnectionCategoryKey

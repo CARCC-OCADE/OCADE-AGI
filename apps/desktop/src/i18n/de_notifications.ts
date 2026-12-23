@@ -30,10 +30,6 @@ export const deNotifications = {
       label: 'Ergebnisse geplanter Jobs',
       description: 'Ein geplanter Job ist fertig und sein Ergebnis liegt im Posteingang.'
     },
-    credits: {
-      label: 'Credit-Alerts',
-      description: 'Der Credit-Zugriff wird pausiert oder wiederhergestellt.'
-    },
     plugin: {
       label: 'Plugin-Benachrichtigungen',
       description: 'Ein Desktop-Plugin hat eine Benachrichtigung gesendet, während OCADE im Hintergrund war.'

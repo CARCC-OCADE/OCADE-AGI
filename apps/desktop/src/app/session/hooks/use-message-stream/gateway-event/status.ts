@@ -10,7 +10,6 @@ import { isProviderSetupErrorCode, isProviderSetupErrorMessage } from '@/lib/pro
 import {
   type AgentNoticePayload,
   clearAgentNotice,
-  nativeNoticeInput,
   type NoticeEnding,
   type NoticeOwner,
   showAgentNotice

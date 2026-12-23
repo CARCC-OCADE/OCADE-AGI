@@ -163,7 +163,7 @@ def _pick_model_or_prompt(model_list, prompt: str, **kwargs):
 def _login_retry_context(args) -> tuple[str, str]:
     """(retry_command, service_host) for a login helper's failure copy, from the ``ProviderConfig``
     among its positional args. An OAuth provider is retried
-    with ``ocade auth add <provider>`` and named by its own portal host (``ocade login`` no longer
+    with ``ocade auth add <provider>`` and named by its own sign-in host (``ocade login`` no longer
     exists). Falls back to ``ocade model`` when no provider config is in play."""
     pconfig = next((a for a in args if hasattr(a, "id") and hasattr(a, "portal_base_url")), None)
     if pconfig is None:

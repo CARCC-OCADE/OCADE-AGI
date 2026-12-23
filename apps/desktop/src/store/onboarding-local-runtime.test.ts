@@ -21,8 +21,7 @@ function coldState(): DesktopOnboardingState {
     requested: false,
     firstRunSkipped: false,
     manual: false,
-    localEndpoint: false,
-    freeTierReady: false
+    localEndpoint: false
   }
 }
 

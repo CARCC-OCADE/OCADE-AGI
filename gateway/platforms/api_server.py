@@ -12,7 +12,7 @@ import errno
 import hashlib
 import itertools
 import json
-from contextlib import nullcontext, suppress
+from contextlib import contextmanager, nullcontext, suppress
 from contextvars import ContextVar, copy_context
 from functools import wraps
 import logging
@@ -800,6 +800,19 @@ def _require_auth(handler):
     return _wrapped
 
 
+@contextmanager
+def _reserve_pending_api_work(adapter):
+    """Keep externally-triggered background work visible across awaits; a handler may detach
+    the reservation to a task whose done callback then owns release. Used by a catalog plugin (talaria-webui)."""
+    reservation = {"active": True, "detached": False}
+    adapter._pending_agent_requests += 1
+    try:
+        yield reservation
+    finally:
+        if not reservation["detached"]:
+            _release_pending_api_work(adapter, reservation)
+
+
 class _IdempotencyCache:
     """In-memory idempotency cache with TTL and basic LRU semantics."""
     def __init__(self, max_items: int = 1000, ttl_seconds: int = 300):
@@ -1140,10 +1153,9 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
     def _gateway_is_draining() -> bool:
         """Whether the owning gateway currently refuses new agent turns."""
         try:
-            from gateway.platforms.api_server_fire_startup import runner_is_draining
             from gateway.run import _gateway_runner_ref
             runner = _gateway_runner_ref()
-            return bool(runner) and runner_is_draining(runner)
+            return bool(getattr(runner, "_draining", False) or getattr(runner, "_external_drain_active", False))
         except Exception:
             return False
 

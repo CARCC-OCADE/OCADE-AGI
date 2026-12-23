@@ -13,7 +13,7 @@ import pytest
 
 import ocade_cli.models as models_mod
 from ocade_cli import models_pricing
-from ocade_cli.models_pricing import fetch_models_with_pricing, peek_cached_pricing
+from ocade_cli.models_pricing import fetch_models_with_pricing
 
 BASE = "https://inference-api.example.com"
 
@@ -131,29 +131,6 @@ def test_force_refresh_replaces_only_its_own_entry(catalog):
     anon = fetch_models_with_pricing(api_key="", base_url=BASE)
     assert sorted(anon) == sorted(_FULL)
     assert len(catalog) == 3, "the anonymous entry should have survived"
-
-
-class TestPeekCachedPricing:
-    def test_returns_empty_when_nothing_cached(self):
-        assert peek_cached_pricing(BASE) == {}
-
-    def test_accepts_a_v1_suffixed_url(self, catalog):
-        """The agent holds a /v1-suffixed base URL; fetchers key on the root."""
-        fetch_models_with_pricing(api_key="sk-test", base_url=BASE)
-        assert sorted(peek_cached_pricing(BASE + "/v1")) == sorted(_FILTERED)
-
-    def test_prefers_the_authenticated_catalog(self, catalog):
-        fetch_models_with_pricing(api_key="", base_url=BASE)
-        fetch_models_with_pricing(api_key="sk-test", base_url=BASE)
-        assert sorted(peek_cached_pricing(BASE)) == sorted(_FILTERED)
-
-    def test_falls_back_to_the_anonymous_catalog(self, catalog):
-        fetch_models_with_pricing(api_key="", base_url=BASE)
-        assert sorted(peek_cached_pricing(BASE)) == sorted(_FULL)
-
-    def test_never_fetches(self, catalog):
-        peek_cached_pricing(BASE)
-        assert catalog == []
 
 
 class TestGovernedCatalogExpiry:

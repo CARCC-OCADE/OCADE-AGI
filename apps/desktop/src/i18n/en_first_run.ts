@@ -11,8 +11,6 @@ export const enFirstRun: FirstRunCopy = {
     model: 'Choose a model',
     ready: 'Your model is ready.',
     providerNeeded: 'Connect a provider or use the free model before sending a message.',
-    freeModel: 'Use free model',
-    freeUnavailable: 'The free model is not available here. Connect a provider or choose one later.',
     providers: 'Connect a provider',
     finish: 'Finish setup',
     skip: 'Skip setup',

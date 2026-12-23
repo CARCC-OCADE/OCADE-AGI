@@ -216,8 +216,8 @@ def _read_browser_cfg() -> dict:
 
 
 def _use_gateway(browser_cfg: dict) -> bool:
-    """True when the browser section selects the tool gateway — by the current ``ocade tools``
-    picker row (``cloud_provider: gateway``) or the pre-picker ``use_gateway: true`` flag. Reading only
+    """True when the browser section selects the tool gateway — by the stored
+    selection (``cloud_provider: gateway``) or the pre-picker ``use_gateway: true`` flag. Reading only
     the legacy flag missed every picker-configured gateway, and the direct-API branch it fell into
     holds no credentials in managed mode (#108310)."""
     if is_truthy_value(browser_cfg.get("use_gateway"), default=False):

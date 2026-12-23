@@ -12,14 +12,12 @@ import {
   getActionStatus,
   getToolsetConfig,
   getToolsetModels,
-  pollOAuthSession,
   type ProfileScope,
   revealEnvVar,
   runToolsetPostSetup,
   selectToolsetModel,
   selectToolsetProvider,
-  setEnvVar,
-  startOAuthLogin
+  setEnvVar
 } from '@/ocade'
 import { upsertDesktopActionTask } from '@/store/activity'
 import { confirm } from '@/store/confirm'
@@ -97,9 +95,10 @@ function providerConfigured(provider: ToolProvider, envState: Record<string, boo
 
 /**
  * Resolve the readiness pill state for a provider row. Prefers the honest
- * server-computed `status` (keys ∧ post-setup install state). Older backends don't send `status` — fall back to the legacy
- * env-var heuristic, mapped onto the same state space (`ready` /
- * `needs_keys`), so the pill still renders against an outdated runtime.
+ * server-computed `status` (keys ∧ sign-in ∧ post-setup install state). Older
+ * backends don't send `status` — fall back to the legacy env-var heuristic,
+ * mapped onto the same state space (`ready` / `needs_keys`), so the pill still
+ * renders against an outdated runtime.
  */
 function providerStatus(provider: ToolProvider, envState: Record<string, boolean>): ToolProviderStatus {
   if (provider.status) {
@@ -594,8 +593,8 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
   // Default the expanded provider to the one actually active in config
   // (`is_active` / `cfg.active_provider`, mirroring the CLI picker), then the
   // first fully-configured provider, else the first provider. Without this the
-  // panel highlighted the first keyless provider even when
-  // the user had already selected another (e.g. DuckDuckGo).
+  // panel highlighted the first keyless provider even when the user had
+  // already selected another (e.g. DuckDuckGo).
   // eslint-disable-next-line no-restricted-syntax -- one-shot provider-choice claim flag, not an atom mirror
   useEffect(() => {
     if (providerChoiceClaimedRef.current || expandedProvider || providers.length === 0) {

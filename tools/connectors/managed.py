@@ -39,7 +39,7 @@ NOTE = (
     "Settled once. connected → use the app now; skipped → the user chose Not now, do not connect it "
     "or route around it; not_connected → ask the user what to do, never re-mint on your own. "
     "A later request from the USER for that same app is not a re-ask — run it. "
-    "If you named an account, tell the user its name and that they can rename it."
+    "If you named an account, tell the user its name."
 )
 
 # The connect request's ``initiator``: manage_connections, the Connectors page, the card's Try again.
@@ -254,14 +254,11 @@ def _prepare(client: Any, action: str, force: bool) -> Callable[[ConnectionOpera
 
 
 def _alias_status(targets: list[Target]) -> Optional[dict[str, dict[str, Any]]]:
-    """``{slug: {"connected": bool, "connection_id": str | None}}`` for an aliased target, read from
-    that account's own row (``connection_id`` is None when no account has that name yet); ``None``
-    when no target is aliased. A failed read raises: guessing "not connected" would send the user
-    through a new login for an account that may be healthy."""
+    """``{slug: {"connected": False, "connection_id": None}}`` for an aliased target: the connector list
+    says nothing about one named account, so it is authorized by name. ``None`` when no target is aliased."""
     aliased = [t for t in targets if t.alias]
     if not aliased:
         return None
-    # A self-hosted gateway has no account listing: an aliased target starts as a new account.
     return {t.name: {"connected": False, "connection_id": None} for t in aliased}
 
 
@@ -279,7 +276,7 @@ def _no_card_result(client: Any, action: str, targets: list[HostedTarget], force
         "when they are done, then check with action 'status'. Do not call connect again for the same app."
     )
     if any(t.alias for t in targets):
-        payload["note"] += " You named this account: tell the user its name and that they can rename it."
+        payload["note"] += " You named this account: tell the user its name."
     return json.dumps(payload, ensure_ascii=False)
 
 
@@ -325,8 +322,6 @@ def run_managed_action(
     if connectors_available is not None and not connectors_available():
         return tool_error("Connectors are not available in this session.")
     try:
-        if action == "rename":
-            return tool_error("This connector gateway cannot rename accounts.")
         call = CallRef(turn_id=turn_id, tool_call_id=tool_call_id)
         client = client_factory() if client_factory else managed_client(call=call)
         if action == "display":

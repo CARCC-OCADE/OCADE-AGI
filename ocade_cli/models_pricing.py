@@ -9,7 +9,6 @@ intercepting.
 from __future__ import annotations
 
 import json
-import os
 import threading
 import time
 import urllib.request
@@ -88,24 +87,6 @@ def _pricing_auth_fingerprint(api_key: str | None) -> str:
 
     digest = hashlib.blake2b(api_key.encode("utf-8", errors="replace"), digest_size=8)
     return _PRICING_AUTH_KEY_PREFIX + digest.hexdigest()
-
-
-def peek_cached_pricing(base_url: str) -> dict[str, dict[str, Any]]:
-    """Pricing already cached for *base_url* (with or without ``/v1``), or ``{}``; never fetches.
-    Prefers an authenticated catalog, scanning newest first (callers hold no credential) and
-    skipping expired entries so a rotated credential does not answer from its predecessor's."""
-    root = _strip_v1((base_url or "").rstrip("/"))
-    authed_prefix = root + _PRICING_AUTH_KEY_PREFIX
-    for key in reversed(list(_pricing_cache)):
-        if key.startswith(authed_prefix):
-            cached = _cached_catalog(key)
-            if cached:
-                return cached
-    return _cached_catalog(root) or {}
-
-
-def _strip_v1(url: str) -> str:
-    return url[:-3].rstrip("/") if url.endswith("/v1") else url
 
 
 def _format_price_per_mtok(per_token_str: str) -> str:
@@ -405,9 +386,7 @@ def resolve_pricing_provider(provider: str, *, base_url: str = "") -> str:
     return normalize_provider(inferred)
 
 
-def pricing_cache_scope(
-    provider: str, *, base_url: str = "", current_provider: str = "", current_base_url: str = ""
-) -> str:
+def pricing_cache_scope(provider: str, *, base_url: str = "") -> str:
     """The current endpoint identity a provider's pricing cache is keyed on. Resolves local configuration
     only, never fetches: picker prewarm single-flight uses it so an endpoint rotation can start a new
     worker while the previous endpoint is still slow or unreachable."""

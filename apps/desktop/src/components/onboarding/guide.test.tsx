@@ -28,7 +28,7 @@ const transport = vi.hoisted(() => ({ request: vi.fn(), ready: false }))
 
 vi.mock('@/ocade', async importOriginal => ({
   ...(await importOriginal<typeof OcadeApi>()),
-  listOAuthProviders: vi.fn(async () => ({ providers: [makeOAuthProvider('nous', 'Nous Portal')] })),
+  listOAuthProviders: vi.fn(async () => ({ providers: [makeOAuthProvider('xai-oauth', 'xAI Grok')] })),
   getGlobalModelOptions: vi.fn(async () => ({ providers: [] }))
 }))
 vi.mock('@/store/onboarding-scope', async importOriginal => ({
@@ -57,9 +57,6 @@ beforeEach(() => {
       case 'setup.runtime_check':
         return { ok: transport.ready, model: 'local-model' }
 
-      case 'free_tier.status':
-        return { enabled: false }
-
       default:
         throw new Error(`Unexpected setup side effect: ${method}`)
     }
@@ -69,13 +66,12 @@ beforeEach(() => {
     configured: false,
     flow: { status: 'idle' },
     mode: 'oauth',
-    providers: [makeOAuthProvider('nous', 'Nous Portal')],
+    providers: [makeOAuthProvider('xai-oauth', 'xAI Grok')],
     reason: null,
     requested: false,
     firstRunSkipped: false,
     manual: false,
-    localEndpoint: false,
-    freeTierReady: false
+    localEndpoint: false
   })
   $guideRecovery.set(null)
   $guideSuspended.set(false)

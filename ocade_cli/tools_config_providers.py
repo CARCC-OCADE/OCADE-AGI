@@ -13,7 +13,6 @@ from ocade_cli.cli_output import (
 from ocade_cli.colors import Colors, color
 from ocade_cli.config import (
     cfg_get, clear_model_endpoint_credentials, get_env_value, load_config, save_config, save_env_value)
-from ocade_cli.tool_features import ToolFeatures
 from tools.tool_backend_helpers import MANAGED_PROVIDER, fal_key_is_configured
 from speech.transcription.settings import STT_MODEL_CATALOG, STT_MODEL_CONFIG_KEY
 from utils import base_url_hostname, is_truthy_value
@@ -139,9 +138,7 @@ def _computer_use_provider_rows() -> list[dict]:
             for name, desc in discover_computer_use_providers() if name != DEFAULT_BACKEND]
 
 
-def _visible_providers(
-    cat: dict, config: dict, *, force_fresh: bool = False, features: Optional[ToolFeatures] = None,
-) -> list[dict]:
+def _visible_providers(cat: dict, config: dict) -> list[dict]:
     """Provider entries of a category: the hardcoded rows, then the plugin-registered ones."""
     visible = list(cat.get("providers", []))
 
@@ -152,9 +149,9 @@ def _visible_providers(
     return visible
 
 
-def provider_readiness_status(provider: dict, config: dict, *, features=None, is_active: Optional[bool] = None) -> str:
+def provider_readiness_status(provider: dict, config: dict, *, is_active: Optional[bool] = None) -> str:
     """Honest readiness state for a provider picker row.
-    ``features`` avoids re-fetching portal state per row. ``is_active`` is the completed-setup fallback
+    ``is_active`` is the completed-setup fallback
     for post_setup hooks with no registered installed-check (selecting a row runs its hook)."""
     from ocade_cli.tools_config import _POST_SETUP_READY, _provider_env_ready
     from ocade_cli.tools_config_post_setup import _POST_SETUP_AUTH_READY
@@ -194,17 +191,17 @@ def _web_registry_readiness(provider: dict) -> str:
     return "ready" if registered is None or registered.is_available() else "needs_auth"
 
 
-def _toolset_needs_configuration_prompt(ts_key: str, config: dict, *, force_fresh: bool = False) -> bool:
+def _toolset_needs_configuration_prompt(ts_key: str, config: dict) -> bool:
     """Return True when enabling this toolset should open provider setup."""
     from ocade_cli.tools_config import TOOL_CATEGORIES, _post_setup_already_installed, _toolset_has_keys
 
     cat = TOOL_CATEGORIES.get(ts_key)
     if not cat:
-        return not _toolset_has_keys(ts_key, config, force_fresh=force_fresh)
+        return not _toolset_has_keys(ts_key, config)
 
     # An unsatisfied post_setup install-state check (e.g. cua-driver not on PATH yet) forces the
     # configuration flow so `_configure_provider` runs the hook and the install actually happens.
-    for provider in _visible_providers(cat, config, force_fresh=force_fresh):
+    for provider in _visible_providers(cat, config):
         post_setup = provider.get("post_setup")
         if post_setup and not _post_setup_already_installed(post_setup):
             return True
@@ -221,7 +218,7 @@ def _toolset_needs_configuration_prompt(ts_key: str, config: dict, *, force_fres
     if ts_key == "video_gen":  # no in-tree fallback — every video backend is a plugin
         return not _any_plugin_provider_available("agent.video_gen_registry")
 
-    return not _toolset_has_keys(ts_key, config, force_fresh=force_fresh)
+    return not _toolset_has_keys(ts_key, config)
 
 
 def _any_plugin_provider_available(registry_module: str) -> bool:
@@ -239,14 +236,14 @@ def _any_plugin_provider_available(registry_module: str) -> bool:
     return False
 
 
-def _configure_tool_category(ts_key: str, cat: dict, config: dict, *, force_fresh: bool = True, reconfigure: bool = False):
+def _configure_tool_category(ts_key: str, cat: dict, config: dict, *, reconfigure: bool = False):
     """Provider selection for a tool category, then API-key setup for the chosen row.
     ``reconfigure`` ("Reconfigure an existing tool"): no setup note / skip row, and the
     chosen provider goes through the key-update prompts instead of the new-enable prompts."""
     from ocade_cli.tools_config import _prompt_choice, _provider_env_ready
 
     name = cat["name"]
-    providers = _visible_providers(cat, config, force_fresh=force_fresh)
+    providers = _visible_providers(cat, config)
     single = len(providers) == 1
     title = "Choose a provider" if reconfigure else cat.get("setup_title", "Choose a provider")
 
@@ -258,7 +255,7 @@ def _configure_tool_category(ts_key: str, cat: dict, config: dict, *, force_fres
     if not reconfigure and cat.get("setup_note"):
         _print_info(f"  {cat['setup_note']}")
     if single:
-        _configure_provider(providers[0], config, force_fresh=force_fresh, reconfigure=reconfigure)
+        _configure_provider(providers[0], config, reconfigure=reconfigure)
         return
     print()
 
@@ -268,7 +265,7 @@ def _configure_tool_category(ts_key: str, cat: dict, config: dict, *, force_fres
         tag = f" — {p['tag']}" if p.get("tag") else ""
         configured = ""
         if _provider_env_ready(p):
-            if _is_provider_active(p, config, force_fresh=force_fresh):
+            if _is_provider_active(p, config):
                 configured = " [active]"
             elif p.get("env_vars", []):
                 configured = " [configured]"
@@ -277,13 +274,13 @@ def _configure_tool_category(ts_key: str, cat: dict, config: dict, *, force_fres
     if not reconfigure:
         provider_choices.append("Skip — keep defaults / configure later")
 
-    default_idx = _detect_active_provider_index(providers, config, force_fresh=force_fresh)
+    default_idx = _detect_active_provider_index(providers, config)
     question = "  Select provider:" if reconfigure else f"  {title}:"
     provider_idx = _prompt_choice(question, provider_choices, default_idx)
     if provider_idx >= len(providers):
         _print_info(f"  Skipped {name}")
         return
-    _configure_provider(providers[provider_idx], config, force_fresh=force_fresh, reconfigure=reconfigure)
+    _configure_provider(providers[provider_idx], config, reconfigure=reconfigure)
 
 
 def _web_tier_matches(provider: dict, config: dict) -> bool:
@@ -385,10 +382,8 @@ _ACTIVE_CHECKS: tuple[tuple[str, Callable[[dict, dict], bool]], ...] = (
     ("imagegen_backend", _imagegen_backend_active))
 
 
-def _is_provider_active(provider: dict, config: dict, *, force_fresh: bool = False) -> bool:
+def _is_provider_active(provider: dict, config: dict) -> bool:
     """Check if a provider entry matches the currently active config."""
-    # Managed entries fall through to the managed branch, which also checks use_gateway — otherwise a
-    # managed FAL pick and a direct-key FAL pick would both report active.
     for section in ("image_gen", "video_gen"):
         plugin_name = provider.get(f"{section}_plugin_name")
         if plugin_name:
@@ -404,12 +399,12 @@ def _is_provider_active(provider: dict, config: dict, *, force_fresh: bool = Fal
     return False
 
 
-def _detect_active_provider_index(providers: list, config: dict, *, force_fresh: bool = False) -> int:
+def _detect_active_provider_index(providers: list, config: dict) -> int:
     """Return the index of the currently active provider, or 0."""
     from ocade_cli.tools_config import _provider_env_ready
 
     for i, p in enumerate(providers):
-        if _is_provider_active(p, config, force_fresh=force_fresh):
+        if _is_provider_active(p, config):
             return i
         if p.get("env_vars", []) and _provider_env_ready(p):  # fallback: env vars present → likely configured
             return i
@@ -534,21 +529,20 @@ def _configure_xai_imagine_storage(section_name: str, config: dict) -> None:
                    else "  xAI stored public URLs enabled without automatic expiry")
 
 
-def _select_into(config: dict, section: str, key: str, vendor, managed) -> dict:
-    """Write ``config[section][key] = vendor`` (``gateway`` for a managed pick) and drop any legacy ``use_gateway``
+def _select_into(config: dict, section: str, key: str, vendor: str) -> dict:
+    """Write ``config[section][key] = vendor`` and drop any legacy ``use_gateway``
     key so the old read-time shim cannot override the new choice. Returns the section dict."""
     from ocade_cli.tools_config import _cfg_section
 
     cfg = _cfg_section(config, section)
-    cfg[key] = MANAGED_PROVIDER if managed else vendor
+    cfg[key] = vendor
     cfg.pop("use_gateway", None)
     return cfg
 
 
-def _select_plugin_gen_provider(section: str, plugin_name: str, config: dict, *, use_gateway: bool = False) -> None:
-    """Persist a plugin-backed image/video gen provider selection (``gateway`` for a managed pick, else the
-    plugin name) and run its model picker."""
-    cfg = _select_into(config, section, "provider", plugin_name, use_gateway)
+def _select_plugin_gen_provider(section: str, plugin_name: str, config: dict) -> None:
+    """Persist a plugin-backed image/video gen provider selection and run its model picker."""
+    cfg = _select_into(config, section, "provider", plugin_name)
     _print_success(f"  {section}.provider set to: {cfg['provider']}")
     _configure_gen_model_for_plugin(section, plugin_name, config)
     if plugin_name == "xai":
@@ -588,18 +582,18 @@ def _write_provider_config(provider: dict, config: dict) -> None:
     """Persist the provider/backend config keys for a selected provider.
     Pure, non-interactive core of :func:`_configure_provider` (no env prompts, post-setup hooks
     or model pickers) shared by the CLI and the GUI ``PUT .../provider`` endpoint. Each pick
-    writes exactly ONE provider string per category  and removes any legacy
+    writes exactly ONE provider string per category and removes any legacy
     ``use_gateway`` key so the read-time shim cannot override the new choice."""
     from ocade_cli.tools_config import TOOL_CATEGORIES
 
     for marker, section_key in (("tts_provider", "tts"), ("stt_provider", "stt")):
         if provider.get(marker):
-            _select_into(config, section_key, "provider", provider[marker], False)
+            _select_into(config, section_key, "provider", provider[marker])
 
     if "browser_provider" in provider:
         bp = provider["browser_provider"]
         if bp:
-            _select_into(config, "browser", "cloud_provider", bp, False)
+            _select_into(config, "browser", "cloud_provider", bp)
         else:
             config.setdefault("browser", {}).pop("use_gateway", None)
     # Local engine rows ("Local Browser" resets to auto, "Lightpanda" sets lightpanda).
@@ -607,7 +601,7 @@ def _write_provider_config(provider: dict, config: dict) -> None:
         config.setdefault("browser", {})["engine"] = provider["browser_engine"]
 
     if provider.get("web_backend"):
-        web_cfg = _select_into(config, "web", "backend", provider["web_backend"], False)
+        web_cfg = _select_into(config, "web", "backend", provider["web_backend"])
         tier = provider.get("web_tier")
         tiers = web_cfg.setdefault("provider_tier", {}) if tier else web_cfg.get("provider_tier")
         if isinstance(tiers, dict):
@@ -618,7 +612,7 @@ def _write_provider_config(provider: dict, config: dict) -> None:
 
     if provider.get("computer_use_backend"):
         config.setdefault("computer_use", {})["backend"] = provider["computer_use_backend"]
-    # Non-gateway pick — clear any stale legacy use_gateway key on the category. Resolve the category from
+    # Clear any stale legacy use_gateway key on the category. Resolve the category from
     # the row's own markers first (plugin-injected rows are NOT in TOOL_CATEGORIES' hardcoded lists), then
     # fall back to the category-membership walk.
     sections = [section_key for marker, section_key in _PROVIDER_MARKER_SECTIONS.items() if marker in provider]
@@ -639,7 +633,7 @@ def apply_provider_selection(ts_key: str, provider_name: str, config: dict) -> N
     if cat is None:
         raise KeyError(f"Toolset has no configurable category: {ts_key}")
 
-    providers = _visible_providers(cat, config, force_fresh=True)
+    providers = _visible_providers(cat, config)
     provider = next((p for p in providers if p.get("name") == provider_name), None)
     if provider is None:
         raise KeyError(f"Unknown provider {provider_name!r} for toolset {ts_key!r}")
@@ -654,7 +648,7 @@ def apply_provider_selection(ts_key: str, provider_name: str, config: dict) -> N
         ("image_gen", "fal" if provider.get("imagegen_backend") else None)]
     for section_key, vendor in selections:
         if vendor:
-            _select_into(config, section_key, "provider", vendor, False)
+            _select_into(config, section_key, "provider", vendor)
 
 
 def _finish_provider_selection(provider: dict, config: dict) -> None:
@@ -662,14 +656,14 @@ def _finish_provider_selection(provider: dict, config: dict) -> None:
     for section in ("image_gen", "video_gen"):
         plugin_name = provider.get(f"{section}_plugin_name")
         if plugin_name:
-            _select_plugin_gen_provider(section, plugin_name, config, use_gateway=False)
+            _select_plugin_gen_provider(section, plugin_name, config)
             return
     backend = provider.get("imagegen_backend")
     if backend:
         _configure_imagegen_model(backend, config)
         # Also drops legacy use_gateway.
-        _select_into(config, "image_gen", "provider", "fal", False)
-    # STT rows prompt for a model after the pick (skipped for managed rows — the gateway pins it).
+        _select_into(config, "image_gen", "provider", "fal")
+    # STT rows prompt for a model after the pick.
     if provider.get("stt_provider"):
         _configure_stt_model(provider["stt_provider"], config)
 
@@ -742,7 +736,7 @@ def _prompt_env_vars(env_vars: list, *, reconfigure: bool) -> bool:
     return all_configured
 
 
-def _configure_provider(provider: dict, config: dict, *, force_fresh: bool = True, reconfigure: bool = False):
+def _configure_provider(provider: dict, config: dict, *, reconfigure: bool = False):
     """Configure a single provider - prompt for API keys and set config.
     ``reconfigure=False`` (new-enable): already-set keys are kept without asking and the post-setup hook
     only runs when every key was provided. ``reconfigure=True`` re-prompts every key and always runs the
@@ -770,9 +764,9 @@ def _configure_provider(provider: dict, config: dict, *, force_fresh: bool = Tru
         _finish_provider_selection(provider, config)
 
 
-def _reconfigure_provider(provider: dict, config: dict, *, force_fresh: bool = True):
+def _reconfigure_provider(provider: dict, config: dict):
     """Reconfigure a provider - update API keys."""
-    _configure_provider(provider, config, force_fresh=force_fresh, reconfigure=True)
+    _configure_provider(provider, config, reconfigure=True)
 
 
 def _configure_vision_backend() -> None:

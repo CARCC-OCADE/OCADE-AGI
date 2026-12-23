@@ -84,7 +84,6 @@ vi.mock('@/components/notifications', () => ({ NotificationStack: () => null }))
 vi.mock('@/components/onboarding', () => ({ DesktopOnboardingOverlay: () => null }))
 vi.mock('@/components/pet/floating-pet', () => ({ FloatingPet: () => null }))
 vi.mock('@/components/remote-display-banner', () => ({ RemoteDisplayBanner: () => null }))
-vi.mock('@/components/send-diagnostics-dialog', () => ({ SendDiagnosticsHost: () => null }))
 vi.mock('@/components/tips', () => ({ TipHost: () => null }))
 vi.mock('../command-palette', () => ({ CommandPalette: () => null }))
 vi.mock('../model-picker-overlay', () => ({ ModelPickerOverlay: () => null }))
@@ -127,7 +126,6 @@ vi.mock('./hooks/use-quick-entry-bridge', () => ({ useQuickEntryBridge: () => ({
 vi.mock('./hooks/use-session-tile-delegate', () => ({ useSessionTileDelegate: () => ({}) }))
 vi.mock('@/themes/use-skin-command', () => ({ useSkinCommand: () => ({}) }))
 vi.mock('../hooks/use-config-record', () => ({ useOcadeConfigRecord: () => ({}) }))
-vi.mock('./dev/credits-notice-demo', () => ({ installCreditsNoticeDemo: () => undefined }))
 vi.mock('@/store/wake-word', async importActual => ({
   ...(await importActual<Record<string, unknown>>()),
   armWakeWord: vi.fn()

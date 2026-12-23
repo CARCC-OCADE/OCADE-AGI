@@ -169,12 +169,6 @@ class CronScheduler(ABC):
         report it as scheduled). Built-in: no-op."""
         return
 
-    def verify_fire(self, token: str) -> dict[str, Any] | None:
-        """Claims of a valid inbound fire token, else None. Callers MUST refuse the fire on None and
-        call this off the event loop (verifying may fetch signing keys). Built-in: accepts nothing,
-        it has no external caller."""
-        return None
-
     def recover_interrupted(self) -> int:
         """Run profile-local attempt recovery for every provider lifecycle."""
         from cron.executions import recover_interrupted_executions
@@ -204,13 +198,11 @@ class CronScheduler(ABC):
         return self.fire_claimed(claimed_job, adapters=adapters, loop=loop)
 
     def claim_fire(
-        self, job_id: str, *, force: bool = False, manual: bool = False, occurrence: str | None = None,
+        self, job_id: str, *, force: bool = False, manual: bool = False,
     ) -> dict | None:
         """Durably claim one fire + create its audit attempt. Transports call this synchronously
         before acknowledging, then pass the exact snapshot to ``fire_claimed`` off-thread. Nothing
-        is claimed for a profile a plugin runs elsewhere (``ocade_cli.profiles_run_elsewhere``).
-        ``occurrence``: the slot an external caller says this fire is for (its ``fire_at``), so a
-        redelivery of a slot a run already took is refused (``redelivered_occurrence_taken``)."""
+        is claimed for a profile a plugin runs elsewhere (``ocade_cli.profiles_run_elsewhere``)."""
         from cron.executions import create_execution, finish_execution, set_execution_occurrence
         from cron.jobs import claim_job_for_fire
         from ocade_cli.profiles_run_elsewhere import run_elsewhere_for_home
@@ -225,8 +217,6 @@ class CronScheduler(ABC):
             claim_kwargs["force"] = True
         if manual:
             claim_kwargs["manual"] = True
-        if occurrence:
-            claim_kwargs["occurrence"] = occurrence
         try:
             claimed_job = claim_job_for_fire(job_id, **claim_kwargs)
             if isinstance(claimed_job, dict):
@@ -278,35 +268,6 @@ def provider_fire_due_accepts(provider: Any, name: str) -> bool:
         )
         for p in parameters
     )
-
-
-def provider_claim_fire_kwargs(provider: Any, *, occurrence: Any) -> dict[str, Any]:
-    """``claim_fire`` keywords for an external fire naming *occurrence*: dropped for a provider whose
-    ``claim_fire`` predates the keyword (it then dedupes on its claim alone, as before)."""
-    if not isinstance(occurrence, str) or not occurrence:
-        return {}
-    try:
-        parameters = inspect.signature(provider.claim_fire).parameters.values()
-    except (TypeError, ValueError):
-        return {}
-    accepts = any(p.kind is inspect.Parameter.VAR_KEYWORD or (
-        p.name == "occurrence" and p.kind is not inspect.Parameter.POSITIONAL_ONLY) for p in parameters)
-    return {"occurrence": occurrence} if accepts else {}
-
-
-def provider_supports_split_fire(provider: Any) -> bool:
-    """Whether a provider implements the two-phase fire contract. A legacy provider overriding only
-    ``fire_due`` must keep being driven through it — routing around the override would drop its
-    custom claim/re-arm/telemetry behavior."""
-    cls = type(provider)
-
-    def overrides(name: str) -> bool:
-        impl = getattr(cls, name, None)
-        return impl is not None and impl is not getattr(CronScheduler, name)
-
-    if overrides("claim_fire") or overrides("fire_claimed"):
-        return True
-    return not overrides("fire_due")
 
 
 def profile_delivery_adapters(

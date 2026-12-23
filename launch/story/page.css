@@ -125,14 +125,13 @@ nav {
   color: #7cfccd;
 }
 .pill {
-  background: #b2f6ed0e;
+  background: #121a17cc;
   border: 1px solid #ffffff55;
   border-radius: 50px;
   min-height: 44px;
   padding: 11px 22px;
   font-size: 15px;
   justify-content: center;
-  backdrop-filter: blur(14px);
   transition:
     background 0.4s,
     color 0.4s;
@@ -351,14 +350,13 @@ body:has(dialog[open]) .cue {
 .glass {
   background:
     radial-gradient(440px circle at var(--x, 10%) var(--y, 0%), #e8fcfa16, transparent),
-    linear-gradient(145deg, #a3e9e016, #baabe608), #11181699;
+    linear-gradient(145deg, #a3e9e016, #baabe608), #0e1513db;
   border: 1px solid var(--line);
   border-top-color: #eafdfa66;
   box-shadow:
     inset 0 1px 4px #d8fbf614,
-    0 28px 60px #00000022;
+    0 28px 60px #00000055;
   border-radius: 22px;
-  backdrop-filter: blur(8px);
 }
 .cards,
 .tiles,
@@ -757,8 +755,11 @@ dialog button {
     gap: 8px;
   }
   .worlds,
-  .safety,
-    .worlds li {
+  .safety {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+  .worlds li {
     position: relative;
     padding-left: 30%;
     font-size: 0.93em;
@@ -901,7 +902,7 @@ h2 {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(192 253 231 / 0.18), transparent 70%);
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(120 253 200 / 0.1), transparent 70%);
   opacity: var(--lit, 0);
   transition: opacity 0.4s ease;
   mix-blend-mode: screen;
@@ -1282,8 +1283,6 @@ html {
     flex-direction: column;
   }
   /* Blur is costly on phones: a solid translucent surface reads the same. */
-  .glass,
-  .pill,
   header.scrolled {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -1333,4 +1332,118 @@ header nav a {
 .actions .text-link {
   min-height: 48px;
   padding: 0 6px;
+}
+
+/* The 3D world shows through once its first frame is drawn (world.js); until then the page keeps flat fills. */
+.world #origin .frame {
+  background: none;
+}
+.world .orb {
+  background: none;
+  box-shadow: none;
+  filter: none !important;
+}
+.world .orb:before {
+  display: none;
+}
+.world .ring {
+  border-color: #ccf9f322;
+  box-shadow: none;
+}
+.world .ring:before {
+  border-color: #c6f9f21f;
+}
+.world .ring li {
+  background: #0c1311d9;
+  box-shadow: 0 0 22px 12px #0c1311d9;
+}
+/* Text over the moving scene keeps a dark halo so it reads at any moment. */
+.world :is(h1, h2, h3, p, .timeline li, dd, dt, blockquote) {
+  text-shadow: 0 0 14px #050807, 0 1px 3px #050807;
+}
+.world em {
+  text-shadow: none;
+}
+.turning,
+.turning * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+/* Cards have depth: their contents float above the surface when a card tilts. */
+.tilt {
+  transform-style: preserve-3d;
+}
+.tilt > * {
+  transition: translate 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tilt:hover > :is(span, strong, h2, h3, p, .photo, dl, .actions) {
+  translate: 0 0 28px;
+}
+/* Auto-scroll control. */
+.tour {
+  position: fixed;
+  z-index: 7;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 17px 0 11px;
+  border: 1px solid #d3faf540;
+  border-radius: 50px;
+  background: #0c110feb;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  transition: border-color 0.3s;
+}
+.tour:hover {
+  border-color: #92fcd5;
+}
+.tour svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tour .track {
+  stroke: #ffffff2e;
+}
+.tour .fill {
+  stroke: #92fcd5;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+.tour .play {
+  fill: currentColor;
+  stroke: none;
+}
+.tour .hold,
+.tour.playing .play {
+  display: none;
+}
+.tour.playing .hold {
+  display: inline;
+}
+body:has(dialog[open]) .tour {
+  display: none;
+}
+@media (max-width: 700px) {
+  .tour {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .tour span {
+    display: none;
+  }
+  /* The form fills the first screen of a phone. */
+  .tour.first {
+    bottom: auto;
+    top: 104px;
+  }
 }

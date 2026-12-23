@@ -63,8 +63,8 @@ _STATIC_PROVIDER_ENV_BLOCKLIST = DEPLOYMENT_STAMP_ENV | frozenset({
     # registry mirrors env_vars only for api_key profiles, and discovering the provider plugins
     # from here, at import, would re-mirror them over a plugin's own registry entry.
     "QWEN_API_KEY",
-    # Ocade' own secrets read in code: the anonymous-inference secret, dashboard auth
-    # (basic, OIDC, drain) and the Google Meet realtime key.
+    # Ocade's own secrets read in code: dashboard auth (basic, OIDC, drain) and the Google Meet
+    # realtime key, plus a retired inference secret an old install's .env may still hold.
     "OCADE_ANON_API_SECRET", "OCADE_DASHBOARD_BASIC_AUTH_PASSWORD",
     "OCADE_DASHBOARD_BASIC_AUTH_SECRET", "OCADE_DASHBOARD_DRAIN_SECRET",
     "OCADE_DASHBOARD_OIDC_CLIENT_SECRET", "OCADE_MEET_REALTIME_KEY",

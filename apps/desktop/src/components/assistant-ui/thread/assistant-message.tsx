@@ -997,11 +997,8 @@ const textButton = (className: string, onClick: () => void, label: ReactNode) =>
 const sameProvider = (a?: string | null, b?: string | null) =>
   Boolean(a && b && a.trim().toLowerCase() === b.trim().toLowerCase())
 
-const OpenBillingAction: FC<{ className: string; label: string; surface?: ErrorSurface }> = ({
-  className,
-  label,
-  surface
-}) => {
+const OpenBillingAction: FC<{ className: string; surface?: ErrorSurface }> = ({ className, surface }) => {
+  const { t } = useI18n()
   const runtimeId = useStore(useSessionView().$runtimeId)
   const wall = useStore($billingBlock)
 
@@ -1016,14 +1013,12 @@ const OpenBillingAction: FC<{ className: string; label: string; surface?: ErrorS
     return null
   }
 
-  return textButton(className, () => runBillingRecovery(block), label)
+  return textButton(className, () => runBillingRecovery(block), t.billingBlock.addCredits)
 }
 
 // One renderer per action (Error System Overhaul action table → the app's existing handlers).
 const ERROR_ACTION_RENDERERS: Record<ErrorActionId, (ctx: ErrorActionContext) => ReactNode> = {
-  open_billing: ({ className, copy, surface }) => (
-    <OpenBillingAction className={className} label={copy.errorOpenBilling} surface={surface} />
-  ),
+  open_billing: ({ className, surface }) => <OpenBillingAction className={className} surface={surface} />,
   retry: ({ className, copy }) => (
     <ActionBarPrimitive.Reload asChild>
       <button

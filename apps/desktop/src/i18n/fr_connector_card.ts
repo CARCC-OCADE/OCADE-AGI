@@ -32,7 +32,6 @@ export const frConnectorCard: TranslationOverrides['connectors'] = {
   authorizedToolsUnavailable: 'Autorisé. Outils indisponibles.',
   required: 'Obligatoire',
   namedAccount: (app: string, alias: string) => `OCADE a nommé ce compte ${app} ${alias}.`,
-  renameAccount: 'Renommer',
   directory: {
     suggested: 'Suggérées',
     allApps: 'Toutes les apps',

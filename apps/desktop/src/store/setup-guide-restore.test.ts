@@ -10,20 +10,19 @@ afterEach(() => {
 })
 
 // Dynamic imports intentionally reload the renderer stores; static imports would retain the old launch.
-async function renderer(redesign = true) {
+async function renderer() {
   const { $shellChoice } = await import('./shell-variant')
-  $shellChoice.set(redesign)
+  $shellChoice.set(true)
 
   return {
     guide: await import('./setup-guide'),
     onboarding: await import('./onboarding'),
-    phase: (await import('./onboarding-phase')).$setupGuidePhase,
-    freeTier: (await import('./free-tier')).$freeTierStatus
+    phase: (await import('./onboarding-phase')).$setupGuidePhase
   }
 }
 
-function backend(run = true) {
-  let state = { run, eligible: true, started: false, step: 'preferences' }
+function backend() {
+  let state = { run: true, eligible: true, started: false, step: 'preferences' }
 
   const request = vi.fn(async (method: string, params?: Record<string, unknown>) => {
     switch (method) {
@@ -44,10 +43,7 @@ function backend(run = true) {
         return { provider_configured: true }
 
       case 'setup.runtime_check':
-        return { ok: true, free_tier_route: true }
-
-      case 'free_tier.status':
-        return { enabled: true, has_guest: true, notice_pending: true }
+        return { ok: true }
 
       default:
         throw new Error(`Unexpected onboarding side effect: ${method}`)
@@ -58,7 +54,7 @@ function backend(run = true) {
 }
 
 it.each(['done', 'skipped'] as const)(
-  'restores a %s guide before releasing a pending free-model welcome',
+  'restores a %s guide in a fresh window from the backend alone',
   async outcome => {
     const request = backend()
     const first = await renderer()
@@ -68,7 +64,6 @@ it.each(['done', 'skipped'] as const)(
     expect(first.phase.get()).toBe('shown')
 
     expect(await first.guide.finishOnboarding(outcome)).toBe(true)
-    expect(first.onboarding.$desktopOnboarding.get().freeTierReady).toBe(false)
 
     // A fresh window has no phase or storage latch; only the backend remembers the guide.
     vi.resetModules()
@@ -79,21 +74,5 @@ it.each(['done', 'skipped'] as const)(
     await fresh.guide.decideOnboarding(request as never)
 
     expect(fresh.phase.get()).toBe('done')
-    expect(fresh.onboarding.$desktopOnboarding.get().freeTierReady).toBe(false)
-    expect(fresh.freeTier.get()?.notice_pending).toBe(true)
-  }
-)
-
-it.each([true, false])(
-  'keeps an unrelated free-model introduction when no guide was started (redesign=%s)',
-  async redesign => {
-    const request = backend(false)
-    const fresh = await renderer(redesign)
-    await fresh.onboarding.refreshOnboarding({ requestGateway: request as never })
-    await fresh.guide.decideOnboarding(request as never)
-
-    expect(fresh.phase.get()).toBe('idle')
-    expect(fresh.onboarding.$desktopOnboarding.get().freeTierReady).toBe(true)
-    expect(fresh.freeTier.get()?.notice_pending).toBe(true)
   }
 )

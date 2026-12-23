@@ -90,7 +90,7 @@ OpenAI = _OpenAIProxy()
 
 # Availability probe mode: check_fns only need to know whether a client is RESOLVABLE, so
 # inside `aux_probe_mode()` constructors return a stub instead of importing openai + building
-# httpx/SSL (~0.3s on CLI startup). Stubs are never cached (see _store_cached_client).
+# httpx/SSL (~0.3s on CLI startup). Stubs are never cached (see _get_cached_client).
 _aux_probe_state = threading.local()
 
 
@@ -5229,7 +5229,7 @@ def _client_cache_key(
     task_key = (task or "", _task_prefers_fast_model(task)) if provider == "auto" else ""
     pool_hint = _pool_cache_hint(provider, main_runtime=main_runtime)
     # Model MUST be in the key: concurrent calls to the same endpoint with different models would
-    # share an entry, and the second builder's _store_cached_client would close the first's client.
+    # share an entry, and the second builder's store would close the first's client.
     model_key = model or runtime.get("model", "")
     api_key_key = _runtime_cache_discriminator("api_key", api_key or "")
     # Profile home leads the key: callers that omit api_key (pool / auth.json paths) would
@@ -5265,16 +5265,6 @@ def _current_event_loop() -> Any:
         return _aio.get_event_loop()
     except RuntimeError:
         return None
-
-
-def _store_cached_client(cache_key: tuple, client: Any, default_model: Optional[str], *, bound_loop: Any = None) -> None:
-    if isinstance(client, _AuxProbeClientStub):
-        return  # probe stubs must never be cached — the next hit would get a dud client
-    with _client_cache_lock:
-        old_entry = _client_cache.get(cache_key)
-        if old_entry is not None and old_entry[0] is not client:
-            _close_cached_client(old_entry[0])
-        _client_cache[cache_key] = (client, default_model, bound_loop)
 
 
 def neuter_async_httpx_del() -> None:

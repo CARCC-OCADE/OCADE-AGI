@@ -261,7 +261,7 @@ def pick_silent_default_model(model_ids: list[str], provider: str = "openrouter"
        picker is never empty — defensive last resort only.
     4. Else (empty list), return ``\"\"``.
 
-    This hardened fallback closes the hole where a Portal-augmented list
+    This hardened fallback closes the hole where a list
     that didn't carry the catalog label fell through to ``model_ids[0]``
     (currently ``anthropic/claude-fable-5``) and billed the most expensive
     Anthropic flagship for traffic the user never opted into.
@@ -818,7 +818,7 @@ def detect_provider_for_model(
         return None
 
     # The current provider's LIVE catalog outranks every static guess: a model it already serves
-    # (Codex early-access ids, Portal-only slugs, Ollama Cloud models absent from _PROVIDER_MODELS)
+    # (Codex early-access ids, Ollama Cloud models absent from _PROVIDER_MODELS)
     # must never re-route the session to another vendor or to metered OpenRouter.
     served = current_provider_catalog_match(name, current_provider)
     if served is not None:

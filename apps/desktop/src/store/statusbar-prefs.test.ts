@@ -50,12 +50,12 @@ describe('statusbar whole-bar visibility', () => {
     expect(store.$statusbarShown.get()).toBe(false)
   })
 
-  it('keeps the Simple-mode policy: the bar rests hidden unless the free tier Sign in needs it', async () => {
+  it('keeps the Simple-mode policy: the bar rests hidden unless onboarding needs it', async () => {
     const store = await loadStore()
     const mode = await import('./interface-mode')
     mode.setInterfaceMode('simple')
     expect(store.$statusbarShown.get()).toBe(false)
-    mode.setModeContext({ freeTierSignInOpen: true })
+    mode.setModeContext({ onboardingOpen: true })
     expect(store.$statusbarShown.get()).toBe(true)
   })
 })

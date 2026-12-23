@@ -1,12 +1,8 @@
-"""image_gen/video_gen provider persistence (managed FAL clobber).
+"""image_gen/video_gen provider persistence.
 
-The selectors once hardcoded the direct (non-managed) routing, so a managed pick was clobbered back to
-direct and every generation went through the user's personal FAL_KEY instead of the tool gateway.
-
-Contract (strict provider-string selection): a pick writes exactly ONE provider string per category,
-``gateway`` for a managed pick and ``fal`` for the BYOK FAL row, and any legacy ``use_gateway`` key is
-popped so the read-time shim (use_gateway: true reads as ``gateway``) cannot override the fresh pick.
-The video twin (``_select_plugin_video_gen_provider``) shares the contract.
+Contract (strict provider-string selection): a pick writes exactly ONE provider string per category, and any
+legacy ``use_gateway`` key is popped so the read-time shim (use_gateway: true reads as ``gateway``) cannot
+override the fresh pick. The video twin (``_select_plugin_video_gen_provider``) shares the contract.
 """
 
 from ocade_cli.tools_config import (
@@ -24,19 +20,8 @@ def _quiet(monkeypatch):
     monkeypatch.setattr(tc, "_configure_videogen_model_for_plugin", lambda *a, **k: None)
 
 
-def test_image_gen_selector_preserves_managed_selection(monkeypatch):
-    """Managed pick: the 'gateway' provider string must survive the selector."""
-    _quiet(monkeypatch)
-    config = {"image_gen": {"provider": "gateway"}}
-
-    # The managed kwarg must NOT clobber the selection back onto the vendor name (direct-key routing).
-    _select_plugin_image_gen_provider("fal", config, use_gateway=True)
-    assert config["image_gen"]["provider"] == "gateway"
-    assert "use_gateway" not in config["image_gen"]
-
-
 def test_image_gen_selector_direct_key_pick_writes_vendor(monkeypatch):
-    """Non-managed pick writes the vendor name and pops the legacy flag."""
+    """A pick writes the vendor name and pops the legacy flag."""
     _quiet(monkeypatch)
     config = {"image_gen": {"use_gateway": True}}
 
@@ -45,21 +30,13 @@ def test_image_gen_selector_direct_key_pick_writes_vendor(monkeypatch):
     assert "use_gateway" not in config["image_gen"]
 
 
-def test_image_and_video_selectors_share_the_selection_contract(monkeypatch):
-    """The two selectors are twins: same kwarg, same persistence behavior."""
+def test_video_gen_selector_shares_the_contract(monkeypatch):
     _quiet(monkeypatch)
+    config = {"video_gen": {"use_gateway": True}}
 
-    for use_gateway, expected in ((True, "gateway"), (False, "fal")):
-        config = {
-            "image_gen": {"use_gateway": not use_gateway},
-            "video_gen": {"use_gateway": not use_gateway},
-        }
-        _select_plugin_image_gen_provider("fal", config, use_gateway=use_gateway)
-        _select_plugin_video_gen_provider("fal", config, use_gateway=use_gateway)
-        assert config["image_gen"]["provider"] == expected
-        assert config["video_gen"]["provider"] == expected
-        assert "use_gateway" not in config["image_gen"]
-        assert "use_gateway" not in config["video_gen"]
+    _select_plugin_video_gen_provider("fal", config)
+    assert config["video_gen"]["provider"] == "fal"
+    assert "use_gateway" not in config["video_gen"]
 
 
 def _quiet_reconfigure(monkeypatch):

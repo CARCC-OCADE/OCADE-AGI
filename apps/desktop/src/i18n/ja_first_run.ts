@@ -11,8 +11,6 @@ export const jaFirstRun: FirstRunCopy = {
     model: 'モデルを選択',
     ready: 'モデルの準備ができました。',
     providerNeeded: 'メッセージを送信する前に、プロバイダーを接続するか無料モデルを使用してください。',
-    freeModel: '無料モデルを使用',
-    freeUnavailable: 'ここでは無料モデルを利用できません。プロバイダーを接続するか、後で選択してください。',
     providers: 'プロバイダーを接続',
     finish: 'セットアップを完了',
     skip: 'セットアップをスキップ',

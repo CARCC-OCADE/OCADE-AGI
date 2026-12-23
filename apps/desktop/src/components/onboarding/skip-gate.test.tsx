@@ -20,13 +20,12 @@ function skippedState(overrides: Partial<DesktopOnboardingState> = {}): DesktopO
     configured: false,
     flow: { status: 'idle' },
     mode: 'oauth',
-    providers: [makeOAuthProvider('nous', 'Nous Portal')],
+    providers: [makeOAuthProvider('xai-oauth', 'xAI Grok')],
     reason: null,
     requested: false,
     firstRunSkipped: true,
     manual: false,
     localEndpoint: false,
-    freeTierReady: false,
     ...overrides
   }
 }

@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
-vi.mock('./onboarding', () => ({ clearFreeTierIntro: vi.fn(), dismissFirstRunOnboarding: vi.fn() }))
+vi.mock('./onboarding', () => ({ dismissFirstRunOnboarding: vi.fn() }))
 
 // A module reload is the launch boundary: only backend state may resume the guide.
 beforeEach(async () => {

@@ -488,11 +488,14 @@ def test_custom_prefix_never_routes_to_a_plugin_grant(idp):
 
 
 def test_other_auth_store_writes_keep_the_plugin_grant(idp):
-    from ocade_cli.auth import _save_active_provider_state
+    from ocade_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store, _save_provider_state
 
     _signed_in(idp)
     before = _grant()
-    _save_active_provider_state("xai-oauth", {"access_token": "unrelated"})
+    with _auth_store_lock():
+        store = _load_auth_store()
+        _save_provider_state(store, "xai-oauth", {"access_token": "unrelated"})
+        _save_auth_store(store)
     assert _grant() == before
 
 

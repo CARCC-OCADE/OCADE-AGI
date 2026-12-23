@@ -31,15 +31,12 @@ describe('per-shell wording', () => {
     expect([classic.settings.nav.gateway, redesign.settings.nav.gateway]).toEqual(['Gateways', 'Machines'])
   })
 
-  // Classic is main's copy verbatim; the redesign's shared-account warning lives in its overlay.
-  it("keeps main's connector and blueprint copy in classic", () => {
+  it('keeps the connector and blueprint copy of classic, and says agent in the redesign', () => {
     const classic = resolveTranslations('en', 'classic').connectorsPage
     const redesign = resolveTranslations('en', 'redesign').connectorsPage
 
-    expect(classic.dialog.disconnectBody).toBe('OCADE stops acting as this account. You can connect again at any time.')
-    expect(classic.accounts.removeBody).toBe('OCADE stops acting as this account. Your other accounts stay connected.')
-    expect(redesign.dialog.disconnectBody).toMatch(/for all agents using the same Nous account/)
-    expect(redesign.accounts.removeBody).toMatch(/for all agents using the same Nous account/)
+    expect(classic.tools.summaryTitle('Linear')).toBe('What OCADE may do with Linear')
+    expect(redesign.tools.summaryTitle('Linear')).toBe('What the agent may do with Linear')
     expect(TRANSLATIONS.en.cron.blueprints.scheduleIt).toBe('Schedule it')
     expect(TRANSLATIONS.en.cron.blueprints.scheduling).toBe('Scheduling...')
   })

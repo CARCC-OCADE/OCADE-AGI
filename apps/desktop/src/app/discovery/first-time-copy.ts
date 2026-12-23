@@ -7,8 +7,8 @@ import type { Artwork } from '../redesign/artwork'
 
 /** The redesign's first-run surfaces for someone new to Ocade (Figma "Prod - Desktop" › Onboarding,
  *  01 Discover & sign in): the first-time splash and its "Make it yours" step, its tray entries, the
- *  empty chat's heading, and the check-in. Only the redesign renders them. The destinations' names (Chats, Agents, ...) are the
- *  rail's own labels (renamed-names.ts). */
+ *  empty chat's heading, and the check-in. Only the redesign renders them. The destinations' names
+ *  (Chats, Agents, ...) are the rail's own labels (renamed-names.ts). */
 export interface FirstTimeCopy {
   splash: {
     eyebrow: string
@@ -45,7 +45,6 @@ export interface FirstTimeCopy {
   }
   landing: {
     title: string
-    /** In the composer while sign up is required. */
     /** The composer's resting text before a first task, and after. */
     placeholderIdeas: string
     placeholderRetired: string

@@ -31,7 +31,7 @@ class _RecordingBuiltin:
 class _RecordingExternal:
     """External provider double — must NOT receive profile_homes."""
 
-    name = "chronos-test"
+    name = "external-test"
 
     def __init__(self):
         self.start_kwargs = None

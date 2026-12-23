@@ -239,29 +239,22 @@ function failedTurnError(
   return { error, errorSurface }
 }
 
-function appendFailedTurnCard(result: ChatMessage[], message: SessionMessage, index: number, rowId?: number): boolean {
+function appendFailedTurnCard(result: ChatMessage[], message: SessionMessage, index: number): void {
   const failure = message.display_kind === 'failed_turn' ? failedTurnError(message.display_metadata) : null
 
   if (!failure) {
-    return false
+    return
   }
 
-  // The free-limit card already explains why this prompt stopped and offers the
-  // resend. It represents the durable boundary itself, not an extra zero-row
-  // card followed by a contradictory generic "send it again" notice.
-  const replacesNotice = failure.errorSurface?.code === 'free_plan_limit'
   result.push({
     id: `${message.timestamp || Date.now()}-${index}-failed-turn-error`,
     role: 'assistant',
     parts: [],
     pending: false,
-    serverRowSpan: replacesNotice ? 1 : 0,
-    ...(replacesNotice && rowId !== undefined ? { rowId } : {}),
+    serverRowSpan: 0,
     ...failure,
     ...(message.timestamp ? { timestamp: message.timestamp } : {})
   })
-
-  return replacesNotice
 }
 
 // agent/turn_failure_copy.py::CONTENT_REFUSED_NOTICE, stored under
@@ -772,12 +765,7 @@ export function toChatMessages(messages: SessionMessage[]): ChatMessage[] {
       flushPendingTools(index)
     }
 
-    if (appendFailedTurnCard(result, message, index, rowId)) {
-      activeAssistantIndex = null
-      emptyRow(message)
-
-      return
-    }
+    appendFailedTurnCard(result, message, index)
 
     const reactions = messageReactions(message.display_metadata)
 

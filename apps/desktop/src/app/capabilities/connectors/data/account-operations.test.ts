@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import type { ConnectionTarget } from '@/store/connection-request'
 
-import { type AccountOperation, accountOperationFor, retryableAccount } from './account-operations'
+import { type AccountOperation, accountOperationFor, retryable, withOpenSignIns } from './account-operations'
 
 const operation = (opId: string, scope: AccountOperation['scope'], settled = false): AccountOperation => ({
   connectors: ['gmail'],
   deadlineAt: 1_800_000_000,
   opId,
-  request: { reconnect: false },
+  reconnect: false,
   scope,
   seq: 0,
   settled,
@@ -35,35 +35,43 @@ describe('accountOperationFor', () => {
   })
 })
 
-describe('retryableAccount', () => {
-  const target = (state: ConnectionTarget['state']): ConnectionTarget => ({
-    action: 'reconnect',
-    connectUrl: null,
-    connectionId: 'ca_new',
-    detail: '',
-    discoveryError: null,
-    instructions: null,
-    kind: 'connector',
-    name: 'gmail',
-    requiredEnv: [],
-    state,
-    tools: []
+describe('withOpenSignIns', () => {
+  const rows = [{ connected: false, enabled: true, slug: 'gmail' }]
+
+  it('marks an app only while its own scope has the sign-in open', () => {
+    const open = { a: operation('a', 'home') }
+
+    expect(withOpenSignIns(rows, open, 'home')[0]?.signingIn).toBe(true)
+    expect(withOpenSignIns(rows, open, 'other')[0]?.signingIn).toBe(false)
+    expect(withOpenSignIns(rows, { a: operation('a', 'home', true) }, 'home')[0]?.signingIn).toBe(false)
+  })
+})
+
+describe('retryable', () => {
+  const withTarget = (state: ConnectionTarget['state'], settled = false): AccountOperation => ({
+    ...operation('a', 'home', settled),
+    targets: [
+      {
+        action: 'reconnect',
+        connectUrl: null,
+        connectionId: 'ca_new',
+        detail: '',
+        discoveryError: null,
+        instructions: null,
+        kind: 'connector',
+        name: 'gmail',
+        requiredEnv: [],
+        state,
+        tools: []
+      }
+    ]
   })
 
-  const repair = (state: ConnectionTarget['state']): AccountOperation => ({
-    ...operation('a', 'home'),
-    request: { connectionId: 'ca_work', reconnect: true },
-    targets: [target(state)]
-  })
-
-  it('names the account a failed or expired sign-in repairs, so only that row may retry', () => {
-    expect(retryableAccount(repair('failed'))).toBe('ca_work')
-    expect(retryableAccount(repair('expired'))).toBe('ca_work')
-  })
-
-  it('names nothing while a sign-in still waits, or for an add', () => {
-    expect(retryableAccount(repair('initiated'))).toBeNull()
-    expect(retryableAccount({ ...repair('failed'), request: { alias: 'work', reconnect: false } })).toBeNull()
-    expect(retryableAccount(null)).toBeNull()
+  it('lets a failed or expired sign-in run again, and nothing else', () => {
+    expect(retryable(withTarget('failed'))).toBe(true)
+    expect(retryable(withTarget('expired'))).toBe(true)
+    expect(retryable(withTarget('initiated'))).toBe(false)
+    expect(retryable(withTarget('failed', true))).toBe(false)
+    expect(retryable(null)).toBe(false)
   })
 })

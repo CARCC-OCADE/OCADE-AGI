@@ -120,9 +120,9 @@ def copilot_in_use(home: Path, *, process_env: bool = False) -> bool:
     return bool(providers_selected(home, _COPILOT_API + _COPILOT_ACP, process_env=process_env))
 
 
-# Google (Gemini AI Studio + Solstice OAuth): ids and every alias their profiles declare.
+# Google (Gemini AI Studio): ids and every alias its profile declares.
 # Prepared ahead of cutover; appended to ``LEFT_CORE`` when ``plugins/model-providers/google/`` leaves core.
-_GOOGLE_PROVIDERS = ("gemini", "google", "google-gemini", "google-ai-studio", "solstice", "solstice-oauth")
+_GOOGLE_PROVIDERS = ("gemini", "google", "google-gemini", "google-ai-studio")
 _GOOGLE_PREEMPTING_ENV_KEYS = ("OPENROUTER_API_KEY", "OPENAI_API_KEY")
 
 
@@ -165,8 +165,8 @@ def _openrouter_pool_configured(home: Path) -> bool:
 
 
 def google_in_use(home: Path, *, process_env: bool = False) -> bool:
-    """Core routed inference through Google (Gemini or Solstice) for *home*:
-    1. Explicit selection of any Gemini/Solstice id or alias (:func:`providers_selected`).
+    """Core routed inference through Google (Gemini) for *home*:
+    1. Explicit selection of any Gemini id or alias (:func:`providers_selected`).
     2. A configured route targeting a native Gemini or Vertex Express URL (excludes ``/openai``
        and Vertex OAuth ``…/endpoints/openapi``).
     3. Env-key auto-detection: ``GOOGLE_API_KEY`` / ``GEMINI_API_KEY`` would win ``resolve_provider("auto")``
