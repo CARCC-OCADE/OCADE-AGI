@@ -21,6 +21,7 @@ ACTIONS = ("open", "look", "click", "fill", "read", "back")
 START_LIMIT = 20.0  # seconds to wait for the browser to start
 LOAD_LIMIT = 20.0  # seconds to wait for a page to load
 MAX_TEXT = 6000
+FRESH = 600.0  # seconds a page left open still says something about the next task
 MAX_ITEMS = 80
 
 _lock = threading.Lock()
@@ -196,6 +197,7 @@ class Tab:
         self.next = 0
         self.target = ""
         self.notes: list[str] = []
+        self.used = time.monotonic()
         self.asked = ("", "")  # the element that brought up a confirm() box, and its question
         self.confirm = False  # how the next confirm() or prompt() dialog is answered
 
@@ -395,6 +397,28 @@ def facts(action: str, target: str = "", **_) -> dict:
         return {}
 
 
+def text() -> str | None:
+    """Every word on this agent's page, None when it cannot be read. What is typed in a field is not among them."""
+    from . import stop as halt
+    from .tools import agent_role
+
+    tab = _state["tabs"].get(agent_role() or "OCADE")
+    try:
+        return str(tab.run("document.body ? document.body.innerText : ''")) if tab else None
+    except halt.Stopped:
+        raise
+    except Exception:  # health: allow BLE001 -- None says it: whoever asked must look again
+        return None
+
+
+def left_open() -> bool:
+    """True while this agent's page from the last few minutes is still there."""
+    from .tools import agent_role
+
+    tab, process = _state["tabs"].get(agent_role() or "OCADE"), _state["process"]
+    return tab is not None and process is not None and process.poll() is None and time.monotonic() - tab.used < FRESH
+
+
 def controls() -> list[tuple[str, str]]:
     """(role, words) of every control on this agent's page, for finding one that moved or was renamed."""
     from .tools import agent_role
@@ -421,6 +445,8 @@ def browser(action: str, url: str = "", target: str = "", text: str = "", submit
 
     tab = _tab(agent_role() or "OCADE")
     tab.confirm, tab.notes, tab.target = confirm, [], target
+    if action != "look":
+        tab.used = time.monotonic()
     result = DO[action](tab, url=url, target=target, text=text, submit=submit)
     if action in ("open", "click", "fill", "back"):
         result += _clear_nags(tab)

@@ -3,11 +3,12 @@ verifies the result. Saved skills run with no model at all."""
 
 from __future__ import annotations
 
-import subprocess
+import json
 import platform
+import subprocess
 import time
 
-from . import approve, guard, journal, receipt, skills, stop, tools, undo, verify
+from . import approve, browser, guard, journal, receipt, skills, stop, tools, undo, verify
 from .client import ApiError, call
 from .report import Reporter, Stats
 
@@ -149,6 +150,9 @@ class Agent:
         self.approved: dict[int, str] = {}
         self.replies: list[dict] = []  # answers to the current reply's calls so far, kept for a restart
         self.refused_finish = 0
+        self.page = ""  # the address of the page the first plan was given
+        self.first, self.early = 0, False  # this reply's first step, and whether finish is in the same reply
+        self.before: str | None = None  # then: the page just before the reply's last press
         self.private: list[str] = []  # what was read on this computer: it must not leave inside a web address
         self.journal = journal.Journal(task_id, role)
 
@@ -167,12 +171,25 @@ class Agent:
                 self.journal.done()
                 return finished
             where = ("Phone: the user's phone, controlled by touch" if self.phone else
-                     f"Computer: {platform.system()} {platform.release()}\nWorkspace files:\n{tools.list_files()}")
+                     f"Computer: {platform.system()} {platform.release()}\nWorkspace files:\n{tools.list_files()}{EARLY_FINISH}{self.open_page()}")
             self.contents = [{"role": "user", "parts": [{"text": f"Goal: {self.goal}\n{where}{hint}"}]}]
         outcome = self.loop()
         self.journal.done()
         self.shared.reporter.flush()
         return outcome
+
+    def open_page(self) -> str:
+        """The page OCADE's own browser still shows from the task before, so that the first plan can already act on it.
+        Only when this task may use that site without a question: otherwise the page stays unmentioned."""
+        look = {"action": "look"}
+        if not browser.left_open():
+            return ""
+        ok, page = tools.run("browser", look)
+        seen = self.facts("browser", look) if ok else {}
+        if not str(seen.get("url", "")).startswith("http") or guard.check(self.shared.session, "browser", look, _facts(seen)) is not None:
+            return ""
+        self.page = seen["url"]
+        return "\nStill open in your browser from the task before (use it only if this goal is about it):\n" + json.dumps(guard.wrap("browser", page))
 
     def loop(self) -> tuple[str, str]:
         for _ in range(MAX_STEPS):
@@ -203,6 +220,7 @@ class Agent:
         responses, picture, halted = [], None, ""
         self.replies = responses
         self.approved, self.expected = {}, ""
+        self.first, self.early, self.before = len(self.steps), any(c.get("name") == "finish" for c in calls), None
         kept = self.preview(calls)
         for i, fc in enumerate(calls):
             stop.check()
@@ -236,9 +254,24 @@ class Agent:
                 return "failed", "The result could not be verified: " + "; ".join(wrong)
             return "Not finished yet: " + "; ".join(wrong)
         summary = str(args.get("summary", "done"))
+        expect = [str(w) for w in args.get("expect") or [] if str(w).strip()]
+        mine = [] if self.phone else self.steps[self.first:]
+        page = str(self.replies[-1]["functionResponse"]["response"].get("untrusted", "")) if self.replies else ""
+        if why := verify.unseen(mine, page, self.before, expect):
+            return "Not finished yet: " + why + "."
         if not self.phone and not tools.on_copy():
-            skills.learn(self.goal, self.steps, summary)
-        return "done", summary
+            skills.learn(self.goal, self.whole(), summary)
+        proof = verify.changed_page(mine) and f"\nChecked on the page: {', '.join(expect)}."
+        return "done", summary + (proof or "")
+
+    def whole(self) -> list[dict]:
+        """The finished steps as a skill needs them: one that began on a page already open has to open it first."""
+        web = next((s for s in self.steps if s["name"] == "browser"), None)
+        if web is None or web["args"].get("action") == "open":
+            return self.steps
+        if not self.page:
+            return []  # nobody knows which page it was, so there is nothing safe to repeat
+        return [{"name": "browser", "args": {"action": "open", "url": self.page}, "ok": True}, *self.steps]
 
     def call(self, i: int, name: str, args: dict) -> tuple[dict, str]:
         """One tool call. Returns (the model's answer, why the calls after it must not run or "")."""
@@ -275,6 +308,8 @@ class Agent:
             self.record(name, args, False, output, 0, kind)
             return False, output
         self.journal.save(self.contents, self.steps, {"name": name, "args": args}, self.replies)
+        if self.early and name == "browser" and (args.get("action") == "click" or args.get("submit")):
+            self.before = browser.text()
         stop.check()  # Stop may have been pressed while a question was open
         began = time.monotonic()
         if self.phone:
@@ -428,8 +463,6 @@ class Agent:
     def repair(self, skill: dict, i: int, step: dict) -> tuple[dict, str, dict] | None:
         if step["name"] not in ("invoke", "browser"):
             return None
-        from . import browser
-
         found = browser.controls() if step["name"] == "browser" else tools.screen.controls(str(step["args"].get("window", "")))
         fixed = skills.repair(step, found)
         if fixed is None:
@@ -438,6 +471,11 @@ class Agent:
         note = f"The app changed: step {i + 1} now uses “{fixed['args'][field]}” instead of “{step['args'].get(field)}”. The skill is corrected."
         self.say("repair", note)
         return fixed, note, fixed
+
+
+EARLY_FINISH = ("\nTo save a round trip: when the last steps of the goal are on a web page, end that same reply with browser read and "
+                "finish, and give finish `expect`: exact words the page will show only if it worked, such as the new record's name. "
+                "OCADE checks them and gives you the page back if they are missing.")
 
 
 def _facts(seen: dict) -> guard.Facts:

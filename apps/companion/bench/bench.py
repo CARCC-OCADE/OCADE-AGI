@@ -4,9 +4,10 @@
 
 Both sides do the same tasks on the same pages, and a task counts only when the server really has the result.
 There is no AI model on this machine, so both plan from the same script: this measures the hands (reading, acting,
-checking), not the brain. One call to a model is replaced by a fixed pause, the same for both sides, and the numbers
-without any pause are given too. The baseline is generous: it sees perfectly (the script tells it where to click), waits only
-until the picture stops changing, and never clicks wrong."""
+checking) and how often a model is asked, not the brain. The times are without any model; "with model" adds the same assumed
+seconds for every call on both sides. The baseline is generous: it sees perfectly (the script tells it where to click),
+waits only until the picture stops changing, never clicks wrong and skips the address bar when the page is already in front.
+It stays an ordinary look, think, act loop: one picture, one answer, one action."""
 
 from __future__ import annotations
 
@@ -24,6 +25,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 from shop import serve
 
 from ocade_companion import agent, browser, client, tools
+
+
+PROOF = {"contacts": "Name", "orders": "Delivery date", "notes": "Title", "booking": "Guest", "settings": "Company name"}  # what is new on the page once it is saved
 
 
 def fill(name: str, value: str) -> tuple[str, str, str]:
@@ -55,24 +59,36 @@ def done(task: dict, store, text: str = "") -> bool:
 
 
 # ---------- OCADE ----------
-def ocade(base: str, store, task: dict, think: float) -> tuple[bool, float]:
-    """One reply opens and looks at the page, one reply fills and saves it, one checks and finishes: the real agent loop."""
+def allowed() -> str:
+    """A new task in which the person has chosen "Always allow" for the test site."""
+    name = f"bench-{time.time_ns()}"
+    agent._shared[name] = agent.Shared("", name, agent.guard.Session({"127.0.0.1": "always"}))
+    return name
+
+
+def ocade(base: str, store, task: dict) -> tuple[bool, float, int]:
+    """The real agent loop with a scripted model. The model opens and looks at a page it was not given, then fills, saves
+    and reads in one reply. A record it can name beforehand is finished in that reply, and OCADE checks it on the page; an
+    answer it does not know yet needs one more reply."""
     fc = lambda name, **args: {"functionCall": {"name": name, "args": args}}
-    fields = [fc("browser", action="click" if kind == "click" else "fill", target=name, text=value) for kind, name, value in task["steps"]]
-    replies = iter([[fc("browser", action="open", url=f"{base}/{task['page']}"), fc("browser", action="look")],
-                    [*fields, fc("browser", action="click", target=task.get("press", "Save")), fc("browser", action="read")],
-                    [fc("finish", summary="done")]])
+    work = [fc("browser", action="click" if kind == "click" else "fill", target=name, text=value) for kind, name, value in task["steps"]]
+    work += [fc("browser", action="click", target=task.get("press", "Save")), fc("browser", action="read")]
+    end = [] if "read" in task else [fc("finish", summary="done", expect=[task["want"][PROOF[task["page"]]]])]
+    replies = [[fc("browser", action="open", url=f"{base}/{task['page']}"), fc("browser", action="look")], [*work, *end], [fc("finish", summary="done")]]
     seen: list[str] = []
 
     def plan(_token, _task, contents):
-        time.sleep(think)
-        seen[:] = [json.dumps(contents[-1])]
-        return {"role": "model", "parts": next(replies)}
+        seen.append(json.dumps(contents[-1]))
+        if len(seen) == 1 and f"{base}/{task['page']}" in seen[0]:
+            replies.pop(0)  # the page is open already and the model has its controls
+        return {"role": "model", "parts": replies.pop(0)}
 
     agent._plan = plan
+    name = allowed()
     began = time.monotonic()
-    status, _ = agent.work("", f"bench-{time.time_ns()}", f"Task {time.time_ns()}", log=lambda *_: None)
-    return status == "done" and done(task, store, seen[0]), time.monotonic() - began
+    status, _ = agent.work("", name, name, log=lambda *_: None)
+    took = time.monotonic() - began
+    return status == "done" and done(task, store, seen[-1]), took, len(seen)
 
 
 # ---------- the screenshot loop ----------
@@ -102,42 +118,59 @@ class Eyes:
         picture.save(tools.inside(name))
         tools.preview(name)
 
-    def where(self, words: str) -> tuple[int, int]:
-        spot = browser._element(self.tab, words, "const r = el.getBoundingClientRect(); return [r.x + r.width / 2 + screenX + (outerWidth - innerWidth) / 2, r.y + r.height / 2 + screenY + outerHeight - innerHeight];")
+    def leave(self) -> None:
+        self.tab.send("Page.navigate", url="about:blank")
+        self.tab.settle()
+
+    def where(self, words: str, typing: bool) -> tuple[int, int]:
+        spot = browser._element(self.tab, words, "const r = el.getBoundingClientRect(); return [r.x + r.width / 2 + screenX + (outerWidth - innerWidth) / 2, r.y + r.height / 2 + screenY + outerHeight - innerHeight];", typing=typing)
         return int(spot[0]), int(spot[1])
 
-    def run(self, base: str, store, task: dict, think: float) -> tuple[bool, float]:
-        began = time.monotonic()
+    def arrived(self, page: str) -> bool:
+        """The new page is there: not the one before it, which may have the same address."""
+        try:
+            return self.tab.run(f"!window.before && location.pathname === '/{page}' && document.readyState === 'complete'")
+        except RuntimeError:
+            return False  # between two pages
+
+    def run(self, base: str, store, task: dict) -> tuple[bool, float, int]:
+        began, asked = time.monotonic(), 0
 
         def step(act) -> None:
+            nonlocal asked
             self.look()
-            time.sleep(think)  # one picture, one answer, one action
+            asked += 1  # one picture, one answer, one action
             act()
+
+        def press(act) -> bool:
+            """A step that loads a page, and the wait for it."""
+            self.tab.run("window.before = true")
+            step(act)
+            while not self.arrived(task["page"]):
+                if time.monotonic() - began > 15:
+                    return False
+                time.sleep(0.02)
+            return True
 
         def go() -> None:
             self.gui.hotkey("ctrl", "l")
             time.sleep(0.15)  # the address bar takes the keyboard a moment later; without this letters are lost
-            self.gui.write(f"{base}/{task['page']}\n")
+            self.gui.write(f"{base}/{task['page']}")
+            self.gui.press("delete")  # drops the ending the browser suggests
+            self.gui.press("enter")
 
-        step(go)
-        self.tab.settle()
-        while task["page"] not in self.tab.run("location.pathname") or self.tab.run("document.readyState") != "complete":
-            if time.monotonic() - began > 15:
-                return False, time.monotonic() - began
-            time.sleep(0.02)
+        if self.tab.run("location.pathname") != f"/{task['page']}" and not press(go):
+            return False, time.monotonic() - began, asked
         for kind, name, value in task["steps"]:
-            step(lambda name=name: self.gui.click(*self.where(name)))
+            step(lambda name=name, typing=kind != "click": self.gui.click(*self.where(name, typing)))
             if kind == "choose":
                 step(lambda value=value: self.gui.write(value + "\n"))
             elif kind == "fill":
                 text = f"{value[8:10]}{value[5:7]}{value[:4]}" if name == "Delivery date" and self._day_first() else f"{value[5:7]}{value[8:10]}{value[:4]}" if name == "Delivery date" else value
                 step(lambda text=text: self.gui.write(text))
-        step(lambda: self.gui.click(*self.where(task.get("press", "Save"))))
-        time.sleep(0.05)
-        self.tab.settle()
+        press(lambda: self.gui.click(*self.where(task.get("press", "Save"), False)))
         self.look()
-        time.sleep(think)
-        return done(task, store, self.tab.run("document.body.innerText")), time.monotonic() - began
+        return done(task, store, self.tab.run("document.body.innerText")), time.monotonic() - began, asked + 1
 
     def _day_first(self) -> bool:
         return self.tab.run("new Date(2027, 0, 31).toLocaleDateString()").startswith("31")
@@ -165,10 +198,27 @@ def small_numbers(base: str, rounds: int = 25) -> dict:
     skill = skills.new("ten", steps)
     for _ in range(rounds):
         began = time.monotonic()
-        outcome, hint = agent.Agent("", f"s{time.time_ns()}", "ten", log=lambda *_: None).play(skill, {})
+        outcome, hint = agent.Agent("", allowed(), "ten", log=lambda *_: None).play(skill, {})
         assert outcome and outcome[0] == "done", (outcome, hint)
         timed["saved skill of 10 steps"].append(time.monotonic() - began)
     return {name: spread(values) for name, values in timed.items()}
+
+
+def side(run, store, rounds: int, model: float, fresh) -> dict:
+    """Every task `rounds` times. `fresh` runs before each one, outside the clock."""
+    times, calls, failed = [], [], []
+    for _ in range(rounds):
+        store.reset()
+        for i, task in enumerate(tasks()):
+            fresh()
+            ok, took, asked = run(task)
+            times.append(took)
+            calls.append(asked)
+            if not ok:
+                failed.append(f"{i + 1} {task['page']}")
+    whole = [t + model * c for t, c in zip(times, calls)]
+    return {**spread(times), "success": round(1 - len(failed) / len(times), 4), **({"failed": failed} if failed else {}),
+            "model calls per task": round(statistics.mean(calls), 2), "median with model": round(statistics.median(whole), 2), "average with model": round(statistics.mean(whole), 2)}
 
 
 def main() -> None:
@@ -182,38 +232,24 @@ def main() -> None:
     folder = Path(tempfile.mkdtemp(prefix="ocade-bench-"))
     client.config_dir = lambda: (folder / "settings").mkdir(exist_ok=True) or folder / "settings"
     tools.use_workspace(str(folder / "work"))
-    # The person allowed the test site and answers every "save this form" with yes, on both sides at no cost.
-    agent.approve.decide = lambda *_: "allow"
-    agent.approve.preview = lambda _t, _i, steps, *_: list(range(len(steps)))
     base, store, server = serve()
-    result: dict = {"tasks": len(tasks())}
+    result: dict = {"tasks": len(tasks()), "assumed seconds per model call": a.model_seconds}
+    minutes = browser.FRESH
     try:
         if a.part != "baseline":
             result["parts"] = small_numbers(base)
-            times, good = [], 0
-            for _ in range(a.rounds):
-                store.reset()
-                for task in tasks():
-                    ok, took = ocade(base, store, task, 0)
-                    good += ok
-                    times.append(took)
-            result["ocade"] = {**spread(times), "success": round(good / len(times), 4), "model calls per task": 3}
-        if a.part != "ocade":
-            eyes = Eyes(base)
-            slow, right, calls = [], 0, []
-            for _ in range(a.baseline_rounds):
-                store.reset()
-                for task in tasks():
-                    ok, took = eyes.run(base, store, task, 0)
-                    right += ok
-                    slow.append(took)
-                    calls.append(3 + sum(2 if kind != "click" else 1 for kind, *_ in task["steps"]))
-            result["screenshot loop"] = {**spread(slow), "success": round(right / len(slow), 4), "model calls per task": statistics.median(calls)}
-        if a.part == "all":
-            hands = result["screenshot loop"]["median"] / result["ocade"]["median"]
-            m = a.model_seconds
-            whole = (result["screenshot loop"]["median"] + m * result["screenshot loop"]["model calls per task"]) / (result["ocade"]["median"] + 3 * m)
-            result["times faster"] = {"hands only": round(hands, 1), f"with {m} s for each model call": round(whole, 1)}
+        eyes = Eyes(base) if a.part != "ocade" else None
+        # First every task alone, with no page open; then the whole list in a row, where the page may still be open.
+        for name, alone in (("each task on its own", True), ("tasks in a row", False)):
+            now = result[name] = {}
+            if a.part != "baseline":
+                browser.FRESH = 0 if alone else minutes
+                now["ocade"] = side(lambda task: ocade(base, store, task), store, a.rounds, a.model_seconds, lambda: None)
+            if eyes:
+                now["screenshot loop"] = side(lambda task: eyes.run(base, store, task), store, a.baseline_rounds, a.model_seconds, eyes.leave if alone else lambda: None)
+            if len(now) == 2:
+                ours, loop = now["ocade"], now["screenshot loop"]
+                now["times faster"] = {label: round(loop[key] / ours[key], 1) for label, key in (("hands only, median", "median"), ("with model, median", "median with model"), ("with model, whole list", "average with model"))}
     finally:
         browser.stop()
         server.shutdown()
