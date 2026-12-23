@@ -10,14 +10,15 @@ on:
     paths: ['apps/companion/**', 'apps/android/**', 'launch/**', 'supabase/**', '.github/workflows/device-tests.yml']
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.sha }}
 
 permissions:
   contents: read
 
 jobs:
   companion:
+    # A commit message with [only:NAME] runs that part alone.
+    if: ${{ !contains(github.event.head_commit.message, '[only:') || contains(github.event.head_commit.message, '[only:companion]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -52,6 +53,8 @@ jobs:
         run: python -m ocade_companion skill nothing-saved; test $? -eq 2
 
   web:
+    # A commit message with [only:NAME] runs that part alone.
+    if: ${{ !contains(github.event.head_commit.message, '[only:') || contains(github.event.head_commit.message, '[only:web]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -91,6 +94,8 @@ jobs:
 
   # Browser, server, database and Companion together: a new person connects with no code and gets a task done.
   together:
+    # A commit message with [only:NAME] runs that part alone.
+    if: ${{ !contains(github.event.head_commit.message, '[only:') || contains(github.event.head_commit.message, '[only:together]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -116,6 +121,8 @@ jobs:
         run: npx playwright test app/connect.spec.js app/pwa.spec.js --project=chromium-desktop --reporter=list
 
   android:
+    # A commit message with [only:NAME] runs that part alone.
+    if: ${{ !contains(github.event.head_commit.message, '[only:') || contains(github.event.head_commit.message, '[only:android]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:

@@ -4,6 +4,7 @@ Polling stays on as the backup, slowly while the channel is up and quickly when 
 
 from __future__ import annotations
 
+import contextlib
 import json
 import threading
 import time
@@ -50,12 +51,10 @@ class Wake:
         wait = 1.0
         while not self._stop.is_set():
             info = self._info
-            try:
+            with contextlib.suppress(Exception):  # any failure means the same thing: poll, and try again shortly
                 self._socket = self._open(info)
                 self._listen(self._socket, info)
                 wait = 1.0
-            except Exception:  # health: allow BLE001 -- any failure means the same thing: poll, and try again shortly
-                pass
             self.up.clear()
             self._stop.wait(wait)
             wait = min(wait * 2, 30)

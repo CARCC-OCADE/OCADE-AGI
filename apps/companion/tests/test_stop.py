@@ -22,7 +22,7 @@ def _reset(tmp_path):
 
 
 def _sleepers():
-    return subprocess.run(["pgrep", "-fc", "^sleep 30$"], capture_output=True, text=True, check=False).stdout.strip()
+    return len(subprocess.run(["pgrep", "-f", "^sleep 30$"], capture_output=True, text=True, check=False).stdout.split())
 
 
 def _timed(work, act=stop.halt, busy=lambda: True):
@@ -51,9 +51,9 @@ def _timed(work, act=stop.halt, busy=lambda: True):
 
 def test_everything_halts_in_under_a_second(monkeypatch):
     monkeypatch.setattr(agent, "call", hang)  # a planning call that hangs
-    took = _timed([lambda: command.run_command("sleep 30"), lambda: tools.wait(10), lambda: agent._plan("t", "x", [])] * 4, busy=lambda: _sleepers() == "4")
+    took = _timed([lambda: command.run_command("sleep 30"), lambda: tools.wait(10), lambda: agent._plan("t", "x", [])] * 4, busy=lambda: _sleepers() == 4)
     assert took < 1
-    assert _sleepers() == "0"  # the programs a command started are gone too
+    assert _sleepers() == 0  # the programs a command started are gone too
 
 
 def test_stopping_one_task_leaves_the_others_running():

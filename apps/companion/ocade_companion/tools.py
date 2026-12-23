@@ -7,6 +7,7 @@ import os
 import platform
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -271,6 +272,8 @@ def preview(path: str) -> str:
 
 
 def _gui():
+    # pyautogui's helper for finding mouse positions ends the whole program where Tk is missing. OCADE never uses it.
+    sys.modules.setdefault("mouseinfo", None)  # type: ignore[arg-type]
     import pyautogui
 
     presence.acted()

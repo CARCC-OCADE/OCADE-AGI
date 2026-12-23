@@ -80,8 +80,7 @@ class Eyes:
     """A visible browser, a real mouse and keyboard, and a picture before every step."""
 
     def __init__(self, base: str) -> None:
-        import pyautogui
-
+        pyautogui = tools._gui()
         pyautogui.PAUSE = pyautogui.MINIMUM_DURATION = 0
         pyautogui.FAILSAFE = False
         self.gui = pyautogui
@@ -117,11 +116,14 @@ class Eyes:
 
         def go() -> None:
             self.gui.hotkey("ctrl", "l")
+            time.sleep(0.15)  # the address bar takes the keyboard a moment later; without this letters are lost
             self.gui.write(f"{base}/{task['page']}\n")
 
         step(go)
         self.tab.settle()
         while task["page"] not in self.tab.run("location.pathname") or self.tab.run("document.readyState") != "complete":
+            if time.monotonic() - began > 15:
+                return False, time.monotonic() - began
             time.sleep(0.02)
         for kind, name, value in task["steps"]:
             step(lambda name=name: self.gui.click(*self.where(name)))
@@ -216,7 +218,7 @@ def main() -> None:
         browser.stop()
         server.shutdown()
     text = json.dumps(result, indent=1)
-    print(text)
+    print(text, flush=True)
     if a.out:
         Path(a.out).write_text(text, encoding="utf-8")
 

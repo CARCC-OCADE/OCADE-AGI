@@ -24,7 +24,7 @@ MAX_TEXT = 6000
 MAX_ITEMS = 80
 
 _lock = threading.Lock()
-_state: dict = {"process": None, "port": 0, "tabs": {}}
+_state: dict = {"process": None, "shown": None, "port": 0, "tabs": {}}
 
 # Finds an element by selector or by what a person sees, scrolls it into view and returns it.
 _FIND = """
@@ -124,8 +124,7 @@ def _launch(profile_name: str, headless: bool = True) -> int:
     if getattr(os, "geteuid", lambda: 1)() == 0:
         args.append("--no-sandbox")  # Chromium refuses to start as root (containers, CI) with its sandbox
     process = subprocess.Popen(args + ["about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if headless:
-        _state["process"] = process
+    _state["process" if headless else "shown"] = process
     deadline = time.monotonic() + START_LIMIT
     while time.monotonic() < deadline:
         try:
@@ -175,7 +174,9 @@ def stop() -> None:
             process.wait(5)
         except subprocess.TimeoutExpired:
             process.kill()
-    _state.update(process=None, port=0, tabs={})
+    if _state["shown"] is not None and _state["shown"].poll() is None:
+        _state["shown"].terminate()  # the window opened for teaching
+    _state.update(process=None, shown=None, port=0, tabs={})
 
 
 def _http(port: int, path: str, method: str = "GET") -> dict:
