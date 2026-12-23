@@ -56,7 +56,7 @@ const device = detectDevice()
 const state = { session: null, account: null, store: null, route: { view: 'online' }, conv: null, devices: [], tasks: new Map(),
   busy: new Map(), attachments: [], installing: null, offlineReady: false, staff: false, usage: null,
   site: { flags: {}, models: { choices: [] }, limits: null, terms: null }, notices: [] }
-export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, download, api: (...a) => api(...a), prefs, markdown, setupOffline, removeOffline,
+export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, copyLink, download, api: (...a) => api(...a), prefs, markdown, setupOffline, removeOffline,
   loadDevices, signOut, applyPrefs, applyLanguage, openConversation, newChat, useRecipe, cancelTask, MODES, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
   deviceOnline: d => Boolean(d.last_seen && Date.now() - new Date(d.last_seen) < 20000), online: () => navigator.onLine, offline, device }
 
@@ -106,6 +106,9 @@ if (intro) {
 }
 const ready = () => setTimeout(() => $('#boot').classList.add('done'), intro ? Math.max(0, INTRO_MS - performance.now()) : 0)
 mountInstallButton(ctx, $('#install-app'))
+
+// Safari sends the Enter that only accepts a Hindi, Japanese or Chinese suggestion as a plain Enter (key code 229).
+addEventListener('keydown', e => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.stopImmediatePropagation() }, true)
 
 // ---------- feedback ----------
 let noticeTimer
@@ -183,6 +186,12 @@ $('#menu').onkeydown = e => {
 }
 addEventListener('pointerdown', e => !$('#menu').contains(e.target) && !$('#menu').anchor?.contains(e.target) && closeMenu())
 
+/** Safari copies only straight after a tap. A link that had to be fetched first is then offered with its own button. */
+async function copyLink(url, action) {
+  const copied = await navigator.clipboard?.writeText(url).then(() => true, () => false)
+  if (copied) say('Link copied: ' + url, action)
+  else say('Your link is ready: ' + url, { label: 'Copy link', run: () => copy(url) })
+}
 async function copy(text, button) {
   try {
     await navigator.clipboard.writeText(text)
@@ -500,9 +509,8 @@ async function shareConversation(c) {
   try {
     const { id } = await api('share', { title: c.title, messages: c.messages.filter(m => m.text && m.state !== 'error').map(m => ({ role: m.role, text: m.text })) })
     const url = location.origin + '/s/' + id
-    await navigator.clipboard?.writeText(url).catch(() => {})
+    await copyLink(url, { label: 'Open', run: () => open(url, '_blank', 'noopener') })
     if (navigator.share && device === 'phone') navigator.share({ title: c.title, url }).catch(() => {})
-    say('Link copied: ' + url, { label: 'Open', run: () => open(url, '_blank', 'noopener') })
   } catch (e) {
     say(ERRORS[e.message]?.() || 'The link could not be created. Try again.')
   }
@@ -1211,8 +1219,9 @@ async function loadTasks() {
   renderHistory()
 }
 function taskFinished(t) {
-  if (!prefs().notify || document.visibilityState === 'visible' || Notification?.permission !== 'granted') return
-  new Notification('OCADE Control: ' + STATUS[t.status][0], { body: t.goal.slice(0, 120), icon: '/favicon.svg', tag: t.id })
+  if (!prefs().notify || document.visibilityState === 'visible' || globalThis.Notification?.permission !== 'granted') return
+  // Phones (iPhone and Android) allow notifications only through the service worker.
+  navigator.serviceWorker?.ready.then(r => r.showNotification('OCADE Control: ' + STATUS[t.status][0], { body: t.goal.slice(0, 120), icon: '/investor-assets/icon-192.png', tag: t.id, data: { task: t.id } })).catch(() => {})
 }
 const { pair, approve } = connectFlow(ctx, { api, route })
 Object.assign(ctx, { pair, approveConnect: approve })

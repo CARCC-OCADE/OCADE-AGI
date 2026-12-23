@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mockBackend } from './mock.js'
 
-const errors = page => { const list = []; page.on('pageerror', e => list.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|favicon|WebSocket/.test(m.text())) list.push(m.text()) }); return list }
+const errors = page => { const list = []; page.on('pageerror', e => list.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|favicon|WebSocket|realtime\/v1\/websocket/.test(m.text())) list.push(m.text()) }); return list }
 const wide = ({ viewport }) => viewport.width > 900
 const openOffice = async page => { await page.goto('/app#/business'); await expect(page.locator('.office-home')).toBeVisible() }
 const bytesOf = async download => { const s = await download.createReadStream(); const parts = []; for await (const d of s) parts.push(d); return Buffer.concat(parts) }
@@ -497,7 +497,8 @@ test('Docs: pasted HTML is sanitised; a .docx opens; AI rewrites the selection',
   await page.evaluate(() => {
     const dt = new DataTransfer()
     dt.setData('text/html', '<p onclick="alert(1)">Safe <img src=x onerror="window.pwned=1"><script>window.pwned=2</script><a href="javascript:alert(1)">link</a></p>')
-    document.querySelector('.doc-body').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+    // Firefox empties the data of a made-up paste, so it is put back.
+    document.querySelector('.doc-body').dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: dt }))
   })
   await expect(body).toContainText('Safe')
   expect(await page.evaluate(() => [window.pwned, document.querySelector('.doc-body').innerHTML.includes('onclick'), document.querySelector('.doc-body').innerHTML.includes('javascript:')])).toEqual([undefined, false, false])

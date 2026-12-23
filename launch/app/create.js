@@ -120,6 +120,19 @@ export function createPage(root, ctx) {
     }
   }
 
+  let sound // Safari and Firefox have no video.captureStream: there the sound is taken through Web Audio, set up once per video element
+  const audioTrack = () => {
+    if (video.captureStream) return video.captureStream().getAudioTracks()[0]
+    if (!sound) {
+      const context = new AudioContext()
+      sound = { context, out: context.createMediaStreamDestination() }
+      const from = context.createMediaElementSource(video)
+      from.connect(sound.out)
+      from.connect(context.destination)
+    }
+    sound.context.resume() // not awaited: a computer with no sound device never answers
+    return sound.out.stream.getAudioTracks()[0]
+  }
   /** Plays each clip into a canvas (with burned-in captions and subtitles) and records the result. */
   const exportVideo = async () => {
     if (!clips.length) return say('Nothing to export yet.')
@@ -127,10 +140,12 @@ export function createPage(root, ctx) {
     const canvas = el('canvas', { width: video.videoWidth || 1280, height: video.videoHeight || 720 })
     const g = canvas.getContext('2d')
     const stream = canvas.captureStream(30)
-    const audio = video.captureStream?.().getAudioTracks?.()[0]
+    const audio = audioTrack()
     if (audio) stream.addTrack(audio)
     const chunks = []
-    const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : 'video/webm' })
+    // Safari records MP4, which the iPhone's Photos app opens; WebM elsewhere.
+    const mimeType = [...(video.captureStream ? [] : ['video/mp4']), 'video/webm;codecs=vp9,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t))
+    const rec = new MediaRecorder(stream, { mimeType })
     rec.ondataavailable = e => e.data.size && chunks.push(e.data)
     const done = new Promise(r => (rec.onstop = r))
     progress.hidden = false
@@ -164,7 +179,7 @@ export function createPage(root, ctx) {
     rec.stop()
     await done
     progress.hidden = true
-    const a = el('a', { href: URL.createObjectURL(new Blob(chunks, { type: 'video/webm' })), download: (file?.name.replace(/\.\w+$/, '') || 'edit') + '-edit.webm' })
+    const a = el('a', { href: URL.createObjectURL(new Blob(chunks, { type: mimeType.split(';')[0] })), download: (file?.name.replace(/\.\w+$/, '') || 'edit') + '-edit.' + mimeType.slice(6).split(';')[0] })
     a.click()
     say('Export finished.')
   }

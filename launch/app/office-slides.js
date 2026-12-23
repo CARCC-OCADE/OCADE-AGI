@@ -600,6 +600,8 @@ export function slidesEditor(root, ctx, file, persist) {
       }
       clearInterval(tick); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); show.remove(); stage.focus() }
     show.requestFullscreen?.().catch(() => {})
+    // In full screen the browser keeps the first Escape for itself and only leaves full screen: that ends the show too.
+    show.addEventListener('fullscreenchange', () => { if (show.isConnected && !document.fullscreenElement) end() })
     addEventListener('resize', () => show.isConnected && render(), { once: false })
     render()
     show.focus()

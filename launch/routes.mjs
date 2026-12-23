@@ -349,8 +349,10 @@ async function routeSite(request, env, url, ctx) {
   if (path === '/app/' || path === '/app.html') return Response.redirect(url.origin + '/app' + url.search, 308)
   if (path.startsWith('/s/')) return sharedPage(request, path.slice(3))
   if (path === '/canvas')
+    // cross-origin: the frame has no origin of its own, so Firefox refuses it under same-origin. It is an empty page
+    // and frame-ancestors still lets only this site show it.
     return new Response(request.method === 'HEAD' ? null : CANVAS_HTML, { headers: { 'content-type': 'text/html; charset=utf-8',
-      'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED } })
+      'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED, 'Cross-Origin-Resource-Policy': 'cross-origin' } })
   if (['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-usb.js', '/app-code.js', '/app-lib/three.js', '/app-lib/three-addons.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
   if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
   if (path === '/manifest.webmanifest')

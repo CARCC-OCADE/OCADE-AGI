@@ -8,7 +8,8 @@ export const pushState = async () => {
   if (platform() === 'ios' && !isInstalled()) return 'install first'
   if (!pushSupported()) return 'unsupported'
   if (Notification.permission === 'denied') return 'denied'
-  return (await (await navigator.serviceWorker.ready).pushManager.getSubscription()) ? 'on' : 'off'
+  // Firefox fails the question itself when its push service is switched off or out of reach.
+  return (await (await navigator.serviceWorker.ready).pushManager.getSubscription().catch(() => null)) ? 'on' : 'off'
 }
 /** Turns push on or off for this device. Resolves the new state; throws a sentence the person can act on. */
 export async function setPush(ctx, on) {

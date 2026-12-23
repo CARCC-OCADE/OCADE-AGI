@@ -302,8 +302,7 @@ async function shareSkill(device, s) {
   if (found.problems.length) throw new Error('This skill cannot be shared: ' + found.problems[0])
   if (!(await c.ask({ title: `Share “${s.name}”?`, text: `Anyone with the link can see its steps. It can: ${found.permissions.join('; ')}. Text you typed is left out.`, ok: 'Create link' }))) return
   const { id } = await c.api('skill-share', { skill: found.skill })
-  await c.copy(`${location.origin}/app#/skills/${id}`)
-  c.say('Link copied.')
+  await c.copyLink(`${location.origin}/app#/skills/${id}`)
 }
 /** Opened from a link: what the skill may do in plain words, then the computer's own scan before it is added. */
 async function sharedSkill(root, id) {

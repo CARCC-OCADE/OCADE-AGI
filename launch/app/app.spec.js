@@ -650,12 +650,13 @@ test('share link, own API key and the form-fill panel', async ({ page }) => {
   await expect(panel).toBeVisible()
   // It floats over the page, and can be dragged by its header.
   const before = await panel.boundingBox()
-  await page.mouse.move(before.x + 40, before.y + 20)
-  await page.mouse.down()
-  await page.mouse.move(before.x - 160, before.y - 60, { steps: 4 })
-  await page.mouse.up()
-  const after = await panel.boundingBox()
-  if (before.x > 200) expect(after.x).toBeLessThan(before.x - 100)
+  if (before.x > 200) { // on a phone it is a sheet along the bottom
+    await page.mouse.move(before.x + 40, before.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(before.x - 160, before.y - 60, { steps: 4 })
+    await page.mouse.up()
+    expect((await panel.boundingBox()).x).toBeLessThan(before.x - 100)
+  }
   await panel.getByLabel('Full name *').fill('Asha Rao')
   await panel.getByLabel('Country').selectOption('Japan')
   await panel.getByRole('button', { name: 'Confirm and fill' }).click()
@@ -716,7 +717,8 @@ test('a long paste becomes a text file attachment; a short one stays in the box'
   const paste = text => page.locator('#prompt').evaluate((n, text) => {
     const data = new DataTransfer()
     data.setData('text/plain', text)
-    n.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    // Firefox empties the data of a made-up paste, so it is put back.
+    n.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }))
   }, text)
   await paste('short note')
   await expect(page.locator('#attachments .attachment')).toHaveCount(0)

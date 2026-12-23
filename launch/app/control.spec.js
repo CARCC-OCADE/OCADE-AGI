@@ -120,9 +120,9 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await expect(d).toBeHidden({ timeout: 8000 })
       await expect(toast(page)).toContainText('New PC is connected')
     })
-    test('permissions: every one has a reason, a state and a choice; denying one leaves the rest', async ({ page, context }) => {
+    test('permissions: every one has a reason, a state and a choice; denying one leaves the rest', async ({ page, context, browserName }) => {
       const backend = await mockBackend(page)
-      await context.grantPermissions(['microphone'])
+      if (browserName !== 'firefox') await context.grantPermissions(['microphone']) // Firefox gets it from playwright.config.js
       await open(page, '#/permissions')
       const row = name => page.locator('#permissions-here .permission', { has: page.getByText(name, { exact: true }) })
       for (const name of ['Notifications', 'Microphone', 'Camera', 'Location', 'Files', 'Clipboard', 'USB']) await expect(row(name)).toBeVisible()
@@ -192,7 +192,7 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await page.goto('/app#/stop')
       await expect(toast(page)).toContainText('Stopped 1 task')
       await expect(page).toHaveURL(/#\/control/)
-      await page.keyboard.press('Control+k')
+      await page.keyboard.press('ControlOrMeta+k')
       await page.getByPlaceholder('Search chats, settings and commands').fill('stop everything')
       await page.keyboard.press('Enter')
       await expect(toast(page)).toContainText('Nothing was running')
@@ -239,8 +239,8 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await expect(toast(page)).toContainText('Put back 1 file')
       expect(backend.calls.actions.find(a => a[0] === 'undo')).toEqual(['undo', { task: 'task-1', step: 2 }, 'pc-1'])
     })
-    test('skills: run with blanks, teach, share by link', async ({ page, context }) => {
-      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    test('skills: run with blanks, teach, share by link', async ({ page, context, browserName }) => {
+      if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'])
       const backend = await mockBackend(page)
       await open(page, '#/skills')
       await page.getByRole('button', { name: /^Weekly report/ }).click()
@@ -251,8 +251,12 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await page.getByRole('button', { name: 'Share by link' }).click()
       await expect(page.locator('#ask-dialog')).toContainText('Create or change files in your OCADE folder')
       await page.getByRole('button', { name: 'Create link' }).click()
-      await expect(toast(page)).toContainText('Link copied')
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/app#\/skills\/abcdefghijklmnop12345678$/)
+      await expect(toast(page)).toContainText('/app#/skills/abcdefghijklmnop12345678')
+      if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/app#\/skills\/abcdefghijklmnop12345678$/)
+      else if (await page.getByRole('button', { name: 'Copy link' }).isVisible()) { // Safari copies only straight after a tap
+        await page.getByRole('button', { name: 'Copy link' }).click()
+        await expect(toast(page)).toHaveText('Copied')
+      }
       await page.getByRole('button', { name: 'Start recording' }).click()
       await page.getByLabel('Skill name').fill('Add a customer')
       await page.getByRole('button', { name: 'Save skill' }).click()

@@ -1044,8 +1044,8 @@ export function sheetEditor(root, ctx, file, persist) {
     tabs.replaceChildren(
       el('button', { type: 'button', className: 'sh-tab-add', ariaLabel: 'Add sheet', title: 'New sheet (Shift+F11)', textContent: '+', onclick: () => { const s = change(() => { const n = B.newSheet(B.uniqueName(book, 'Sheet' + (book.sheets.length + 1))); book.sheets.push(n); return n }, 'Add sheet'); switchSheet(s) } }),
       ...book.sheets.filter(s => !s.hidden).map(s => {
-        const b = el('button', { type: 'button', role: 'tab', className: 'sh-tab', ariaSelected: String(s === sheet), textContent: s.name, onclick: () => switchSheet(s),
-          ondblclick: () => renameSheet(s), oncontextmenu: e => { e.preventDefault(); openMenu(e.currentTarget, [
+        const b = el('button', { type: 'button', role: 'tab', className: 'sh-tab', ariaSelected: String(s === sheet), textContent: s.name, onclick: e => (e.detail === 2 ? renameSheet(s) : switchSheet(s)), // Firefox sends no dblclick to a tab the first click redrew
+          oncontextmenu: e => { e.preventDefault(); openMenu(e.currentTarget, [
             { text: 'Rename…', run: () => renameSheet(s) },
             { text: 'Duplicate', run: () => { const copyS = change(() => { const c = structuredClone(s); c.name = B.uniqueName(book, s.name + ' copy'); book.sheets.splice(book.sheets.indexOf(s) + 1, 0, c); return c }, 'Duplicate sheet'); switchSheet(copyS) } },
             { text: 'Move left', disabled: !book.sheets.indexOf(s), run: () => change(() => { const i = book.sheets.indexOf(s); [book.sheets[i - 1], book.sheets[i]] = [book.sheets[i], book.sheets[i - 1]] }, 'Move sheet') },

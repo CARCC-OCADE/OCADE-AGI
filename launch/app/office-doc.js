@@ -5,6 +5,7 @@
 // Everything that reaches the page passes the sanitiser: no scripts, no event handlers, no remote content.
 import { writeDocx, readDocx } from './office-ooxml.js'
 import { store } from './office-home.js'
+import { keycap } from './detect.js'
 import { Calc, display } from './office-book.js'
 import { moreDoc } from './office-doc-more.js'
 
@@ -306,6 +307,14 @@ export function docEditor(root, ctx, file, persist) {
     }, 500)
     drawOutline(); drawStatus(); drawSide()
   }
+  // Firefox and Safari leave text typed after "select all" outside any paragraph; every block command needs one.
+  let wrapping = false
+  page.addEventListener('input', () => {
+    if (wrapping || ![...page.childNodes].some(n => n.nodeType === 3 && n.data.trim())) return
+    wrapping = true
+    document.execCommand('formatBlock', false, 'p')
+    wrapping = false
+  })
   for (const n of [page, header, footer]) n.addEventListener('input', () => { save(); paginateSoon() })
 
   // ---------- commands ----------
@@ -634,11 +643,18 @@ export function docEditor(root, ctx, file, persist) {
     document.execCommand('insertHTML', false, live(html.replace(/<!--[\s\S]*?-->/g, '')))
     hydrate(page)
   })
+  const caretRange = e => {
+    const at = document.caretPositionFromPoint?.(e.clientX, e.clientY)
+    if (!at) return null
+    const r = document.createRange()
+    r.setStart(at.offsetNode, at.offset)
+    return r
+  }
   page.addEventListener('drop', async e => {
     const f = [...(e.dataTransfer?.files || [])].find(x => x.type.startsWith('image/'))
     if (!f) return
     e.preventDefault()
-    const pos = document.caretRangeFromPoint?.(e.clientX, e.clientY)
+    const pos = document.caretRangeFromPoint?.(e.clientX, e.clientY) || caretRange(e) // Firefox has only the newer call
     if (pos) { const s = getSelection(); s.removeAllRanges(); s.addRange(pos) }
     document.execCommand('insertHTML', false, live(`<img src="${await fileToDataUrl(f)}" alt="" style="width:60%">`))
     hydrate(page)
@@ -649,13 +665,13 @@ export function docEditor(root, ctx, file, persist) {
   sheet.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey
     if (!mod) return
-    const k = e.key.toLowerCase()
+    const k = keycap(e).toLowerCase()
     const map = {
-      k: link, f: () => findDialog(), h: () => findDialog(true), s: () => { save(); persist(file); say('Saved on this device.') }, e: () => exec('justifyCenter'), l: () => exec('justifyLeft'), r: () => exec('justifyRight'), j: () => exec('justifyFull'),
+      k: link, f: () => findDialog(), h: () => findDialog(true), s: () => { save(); persist(file); say('Saved on this device.') }, b: () => exec('bold'), i: () => exec('italic'), u: () => exec('underline'), e: () => exec('justifyCenter'), l: () => exec('justifyLeft'), r: () => exec('justifyRight'), j: () => exec('justifyFull'),
       enter: pageBreak, ']': () => exec('indent'), '[': () => exec('outdent'), '=': () => exec(e.shiftKey ? 'superscript' : 'subscript'), p: () => exportPdf()
     }
-    if (e.altKey && /^[1-4]$/.test(e.key)) { e.preventDefault(); return exec('formatBlock', 'h' + e.key) }
-    if (e.altKey && e.key === '0') { e.preventDefault(); return exec('formatBlock', 'p') }
+    if (e.altKey && /^[1-4]$/.test(k)) { e.preventDefault(); return exec('formatBlock', 'h' + k) }
+    if (e.altKey && k === '0') { e.preventDefault(); return exec('formatBlock', 'p') }
     if (e.altKey && k === 'm') { e.preventDefault(); return addComment() }
     if (e.shiftKey && (e.key === '&' || e.key === '7')) { e.preventDefault(); return exec('insertOrderedList') }
     if (e.shiftKey && (e.key === '*' || e.key === '8')) { e.preventDefault(); return exec('insertUnorderedList') }
