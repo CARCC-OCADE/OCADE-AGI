@@ -293,3 +293,12 @@ Not built in MADEE (browser limits): step debugger with breakpoints, LSP referen
 - Not built: MCP server connections from the browser (the app's network policy blocks arbitrary hosts), agent hooks, minimap/breadcrumbs; Studio smart objects, puppet warp, 16-bit; Sheets pivot charts and slicers.
 - Cloud run 50182529360 at 0f52bcb7 (the Worker serves this version, as the run requires): the stress test passed on Linux, Windows and macOS (Chrome and Safari engines). Up to 120 parallel requests had a slowest 5% at 152 to 283 ms. 60 full-picture steps on a 2048 × 2048 picture took 1.6 to 3.3 s, using up to 148 MB of memory. The Android-browser and iPhone-browser offline jobs passed.
 - The jobs that still fail all need an AI answer: the site chat reply, Companion planning on the computer and iPhone jobs, and the Android phone task. Server logs show the Gemini keys answering 429 (quota) and 403 (rejected). main is not merged because the run did not fully pass.
+
+## 2026-12-23: Nous Portal and Hermes removed; new landing page
+- Removed: the Nous provider, sign-in, billing, free tier, credits, hosted connectors, hosted cron and their UI, tests and docs. Every interface keeps its layout and colours; only Hermes/Nous parts went.
+- Terminal banner, staff glyph, Telegram setup picture and 24 documentation pictures no longer show the old name.
+- Landing page: 3D world behind every chapter, moving shapes, warp on fast scroll, auto-scroll, light mode for computers without a graphics card. `npm test` 25/25; investor spec 11 passed (Chromium desktop and mobile).
+- Local Python run in parts: the remaining failures need ssh, docker or IPv6 (absent here), fail on main too (extra-headers model probe), or come from code this branch does not change (`ocade-legacy` entrypoint matrix, command sites in `apps/companion`).
+- Tried live on the cloud computer with a local fake model: all 69 CLI commands' help, chat with a tool call, the 19 dashboard pages, and terminal chat inside the dashboard.
+- Known slow spot, unchanged from main: the dashboard Plugins page draws all 2,846 catalog entries at once.
+- Open, owner decision: deleting `legal/upstream/LICENSE.MIT` and third-party notices while the code they cover still ships.

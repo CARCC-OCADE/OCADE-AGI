@@ -31,8 +31,8 @@ def read_gateway_token() -> Optional[str]:
     when unscoped. Any other failure propagates: it must never silently borrow the ambient env."""
     try:
         token = get_secret("TOOL_GATEWAY_USER_TOKEN")
-    except UnscopedSecretError:
-        token = os.getenv("TOOL_GATEWAY_USER_TOKEN")  # health: allow HX004 -- availability probes at boot run before any profile is bound; a scoped miss never reaches here
+    except UnscopedSecretError:  # health: allow HX004 -- availability probes at boot run before any profile is bound; a scoped miss never reaches here
+        token = os.getenv("TOOL_GATEWAY_USER_TOKEN")
     return token.strip() if isinstance(token, str) and token.strip() else None
 
 
