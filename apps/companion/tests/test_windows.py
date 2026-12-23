@@ -45,7 +45,7 @@ def saved(out: Path) -> dict:
         return {}
 
 
-def do(name: str, **args) -> str:
+def do(name: str, /, **args) -> str:
     ok, out = tools.run(name, args)
     assert ok, out
     return out

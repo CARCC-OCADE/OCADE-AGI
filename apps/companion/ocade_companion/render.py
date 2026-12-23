@@ -21,11 +21,12 @@ APPS = ("blender", "shotcut")
 
 def _program(app: str) -> str:
     names = {"blender": ("blender",), "shotcut": ("melt", "melt-7", "melt7")}[app]
+    system = platform.system()
     for name in names:
         found = shutil.which(name)
-        if found:
+        # On Windows another program (a setup-file tool) is called melt too; Shotcut's own lies beside shotcut.exe.
+        if found and (system != "Windows" or app != "shotcut" or Path(found).with_name("shotcut.exe").is_file()):
             return found
-    system = platform.system()
     if system == "Windows":
         roots = [Path(os.environ.get(k, "")) for k in ("PROGRAMFILES", "LOCALAPPDATA") if os.environ.get(k)]
         if app == "blender":

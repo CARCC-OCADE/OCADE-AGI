@@ -21,10 +21,12 @@ MAX_OUTPUT = 12_000
 
 
 # The shells a person can open from MADEE's terminal on the web; "default" is PowerShell on Windows, bash elsewhere.
+# Windows shells otherwise answer in an old character set that has no Hindi.
+_UTF8 = "[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; "
 SHELLS = {
-    "powershell": lambda c: ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-Command", c],
-    "pwsh": lambda c: ["pwsh", "-NoProfile", "-NonInteractive", "-Command", c],
-    "cmd": lambda c: ["cmd", "/d", "/s", "/c", c],
+    "powershell": lambda c: ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-Command", _UTF8 + c],
+    "pwsh": lambda c: ["pwsh", "-NoProfile", "-NonInteractive", "-Command", _UTF8 + c],
+    "cmd": lambda c: ["cmd", "/d", "/s", "/c", "chcp 65001 >nul & " + c],
     "bash": lambda c: ["/bin/bash", "-lc", c],
     "sh": lambda c: ["/bin/sh", "-c", c],
     "zsh": lambda c: ["zsh", "-lc", c],
@@ -52,7 +54,8 @@ class _Server:
     """One stdio MCP server process, kept running between calls."""
 
     def __init__(self, command: str):
-        args = shlex.split(command, posix=platform.system() != "Windows")
+        # Windows takes the line as it is: splitting and joining it again would escape the quotes around a path.
+        args = command if platform.system() == "Windows" else shlex.split(command)
         self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                      text=True, encoding="utf-8", cwd=tools.workspace(), env=os.environ.copy(),
                                      shell=platform.system() == "Windows")
@@ -97,9 +100,9 @@ def mcp(server: str, tool: str = "", arguments: dict | str | None = None) -> str
         if live is None or live.proc.poll() is not None:
             live = _servers[server] = _Server(server)
     if not tool:
-        listed = live.request("tools/list", {}).get("tools", [])
+        listed = stop.waiting(live.request, "tools/list", {}).get("tools", [])
         return "\n".join(f"- {t['name']}: {t.get('description', '')[:160]} args={json.dumps(t.get('inputSchema', {}).get('properties', {}))[:300]}"
                          for t in listed) or "no tools"
-    result = live.request("tools/call", {"name": tool, "arguments": arguments or {}})
+    result = stop.waiting(live.request, "tools/call", {"name": tool, "arguments": arguments or {}})
     text = "\n".join(c.get("text", f"[{c.get('type')}]") for c in result.get("content", []))
     return ("error: " if result.get("isError") else "") + text[:MAX_OUTPUT]

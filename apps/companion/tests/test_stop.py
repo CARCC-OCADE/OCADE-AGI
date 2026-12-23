@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import platform
 import subprocess
 import threading
 import time
@@ -11,6 +13,8 @@ from conftest import hang, until
 
 from ocade_companion import agent, command, stop, tools
 from ocade_companion.client import ApiError
+
+NAP = f"sleep 30.{os.getpid()}"  # tells this run's sleepers from anyone else's
 
 
 @pytest.fixture(autouse=True)
@@ -22,7 +26,12 @@ def _reset(tmp_path):
 
 
 def _sleepers():
-    return len(subprocess.run(["pgrep", "-f", "^sleep 30$"], capture_output=True, text=True, check=False).stdout.split())
+    if platform.system() == "Windows":
+        import win32com.client
+
+        found = win32com.client.GetObject("winmgmts:").ExecQuery("select ProcessId from Win32_Process where Name = 'powershell.exe' and CommandLine like '%sleep 30%'")
+        return len(list(found))
+    return len(subprocess.run(["pgrep", "-f", f"^{NAP}$"], capture_output=True, text=True, check=False).stdout.split())
 
 
 def _timed(work, act=stop.halt, busy=lambda: True):
@@ -39,7 +48,7 @@ def _timed(work, act=stop.halt, busy=lambda: True):
     threads = [threading.Thread(target=body, args=(fn,)) for fn in work]
     for t in threads:
         t.start()
-    until(lambda: len(began) == len(work) and busy())
+    until(lambda: len(began) == len(work) and busy(), 20)  # four PowerShells start slowly on a small computer
     pressed = time.monotonic()
     act()
     for t in threads:
@@ -51,7 +60,7 @@ def _timed(work, act=stop.halt, busy=lambda: True):
 
 def test_everything_halts_in_under_a_second(monkeypatch):
     monkeypatch.setattr(agent, "call", hang)  # a planning call that hangs
-    took = _timed([lambda: command.run_command("sleep 30"), lambda: tools.wait(10), lambda: agent._plan("t", "x", [])] * 4, busy=lambda: _sleepers() == 4)
+    took = _timed([lambda: command.run_command(NAP), lambda: tools.wait(10), lambda: agent._plan("t", "x", [])] * 4, busy=lambda: _sleepers() == 4)
     assert took < 1
     assert _sleepers() == 0  # the programs a command started are gone too
 

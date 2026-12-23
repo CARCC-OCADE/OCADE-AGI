@@ -13,6 +13,7 @@ import time
 HOTKEY = "Ctrl+Alt+Q"
 _halted = threading.Event()
 _cancelled: set[str] = set()
+_bound: set[str] = set()  # tasks with a thread at work
 _task = threading.local()
 _running: set[subprocess.Popen] = set()
 _guard = threading.Lock()
@@ -24,6 +25,8 @@ class Stopped(Exception):
 
 def bind(task_id: str) -> None:
     _task.id = task_id
+    if task_id:
+        _bound.add(task_id)
 
 
 def current() -> str:
@@ -31,8 +34,10 @@ def current() -> str:
 
 
 def halt() -> None:
-    """Stops everything on this computer, including the programs its commands started."""
+    """Stops everything on this computer, including the programs its commands started. Each task is marked as well, so
+    one that has not noticed yet stays stopped after a quick Resume."""
     _halted.set()
+    _cancelled.update(tuple(_bound))
     with _guard:
         running = list(_running)
     for proc in running:
@@ -49,6 +54,7 @@ def cancel(task_id: str) -> None:
 
 def forget(task_id: str) -> None:
     _cancelled.discard(task_id)
+    _bound.discard(task_id)
 
 
 def stopped() -> bool:
@@ -107,7 +113,7 @@ def kill(proc: subprocess.Popen) -> None:
 def run(command: list[str], timeout: float, **kwargs) -> tuple[int, str, str]:
     """subprocess.run that a stop ends at once. Returns (exit code, stdout, stderr)."""
     group = {"creationflags": 0x00000200 | 0x08000000} if platform.system() == "Windows" else {"start_new_session": True}
-    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, errors="replace", **group, **kwargs)
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", **group, **kwargs)
     with _guard:
         _running.add(proc)
     deadline = time.monotonic() + timeout

@@ -6,6 +6,7 @@ import base64
 import hashlib
 import json
 import os
+import platform
 import subprocess
 import sys
 import time
@@ -80,6 +81,9 @@ def test_email_and_device_triggers(monkeypatch):
 
 @pytest.mark.parametrize("when", [{"kind": "time", "at": "25:00"}, {"kind": "time", "every": 1}, {"kind": "file", "folder": "/nope"}, {"kind": "email"}, {}])
 def test_bad_triggers_are_explained(when):
+    if when == {"kind": "email"} and platform.system() == "Windows":  # the one system where Outlook can be asked
+        assert automations.check(when)["kind"] == "email"
+        return
     with pytest.raises(ValueError, match=r"\w+.*\."):
         automations.add("s1", "x", when)
 
@@ -195,10 +199,10 @@ def test_a_new_version_that_does_not_work_is_rolled_back(tmp_path, body, works):
     started = []
 
     def start(path):
-        started.append(subprocess.Popen([str(path)]))
+        started.append(subprocess.Popen([sys.executable, str(path)] if platform.system() == "Windows" else [str(path)]))
         return started[-1]
 
-    assert updater.swap(new, target, start, wait=1.5) is works
+    assert updater.swap(new, target, start, wait=5 if works else 1.5) is works
     assert ("print('old')" in target.read_text()) is not works
     for process in started:
         process.kill()

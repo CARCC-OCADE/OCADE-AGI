@@ -140,20 +140,24 @@ class AppWatcher:
         user32 = ctypes.windll.user32
         down, field, before = False, None, ""
         with screen._uia():
+            user32.GetAsyncKeyState(1)  # forget the click that started the recording
             while not self._stop.is_set():
                 time.sleep(0.01)
-                pressed = bool(user32.GetAsyncKeyState(1) & 0x8000)
+                state = user32.GetAsyncKeyState(1)
+                pressed = bool(state & 0x8001)  # held now, or tapped and let go since the last look
                 if pressed and not down:
                     spot = wintypes.POINT()
                     user32.GetCursorPos(ctypes.byref(spot))
                     node, title = uia.at(spot.x, spot.y), screen.where()[0]
                     self._leave(field, before)
                     field = None
+                    if title == "OCADE Companion":  # a click on Finish is not part of the job
+                        node = None
                     if node and node.kind in ("Edit", "Document", "ComboBox"):
                         field, before = (node, title), node.value
-                    elif node and node.name and "OCADE" not in title:
+                    elif node and node.name:
                         self.recorder.press("invoke", node.name, node.kind, title)
-                down = pressed
+                down = bool(state & 0x8000)
             self._leave(field, before)
 
     def _leave(self, field, before: str) -> None:
