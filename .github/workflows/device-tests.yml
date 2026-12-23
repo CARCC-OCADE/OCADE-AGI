@@ -44,7 +44,7 @@ jobs:
         timeout-minutes: 15
         run: python -X faulthandler -u -m pytest apps/companion/tests -v -rs -s --durations=5 -o faulthandler_timeout=90
       - name: Speed, 30 everyday tasks five times, against a screenshot loop
-        if: runner.os != 'macOS' # these Macs give no program the right to move the mouse
+        if: ${{ !cancelled() && runner.os != 'macOS' }} # these Macs give no program the right to move the mouse
         run: |
           python apps/companion/bench/bench.py --rounds 5 --baseline-rounds 1 --out bench.json
           { echo "### ${{ matrix.os }}"; echo '```json'; cat bench.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

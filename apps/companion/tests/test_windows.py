@@ -71,17 +71,16 @@ def test_a_form_is_filled_in_the_background_without_the_mouse_or_the_focus(app):
     """Another window stays in front, the mouse stays where the person left it, and the program really has the values."""
     notepad = subprocess.Popen(["notepad.exe"])
     try:
-        until(lambda: "notepad" in screen.where()[0].lower() or screen.find_window("Notepad"), 20)
-        front, mouse = screen.foreground(), cursor()
-        do("invoke", name="Customer", action="set", value="Asha Rao", window=TITLE)
-        do("invoke", name="ग्राहक का नाम", action="set", value="आशा राव", window=TITLE)
-        do("invoke", name="Invoice is ready", action="toggle", window=TITLE)
-        do("invoke", name="Marble", action="select", window=TITLE)
-        do("invoke", name="Save record", window=TITLE)
+        until(lambda: "notepad" in screen.where()[0].lower(), 20)
+        front, mouse = screen.where()[0], cursor()
+        for args in ({"name": "Customer", "action": "set", "value": "Asha Rao"}, {"name": "ग्राहक का नाम", "action": "set", "value": "आशा राव"},
+                     {"name": "Invoice is ready", "action": "toggle"}, {"name": "Marble", "action": "select"}, {"name": "Save record"}):
+            do("invoke", **args, window=TITLE)
+            assert (screen.where()[0], cursor()) == (front, mouse), args
         until(lambda: app().get("what") == "saved")
         got = app()
         assert (got["customer"], got["hindi"], got["ready"], got["item"]) == ("Asha Rao", "आशा राव", True, "Marble")
-        assert screen.foreground() == front and cursor() == mouse
+        assert (screen.where()[0], cursor()) == (front, mouse)
     finally:
         notepad.kill()
 
