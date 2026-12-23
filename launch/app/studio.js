@@ -5,6 +5,7 @@
 // watches (studio-ai.js), and every result stays ordinary, editable layers. Simple mode keeps it to a prompt and
 // big one-click fixes for people who never opened an image editor. Nothing leaves the device except prompts (and,
 // for "Edit picture", a small copy of the picture); exports carry no watermark.
+import { keycap } from './detect.js'
 import { ADJUST, MASK, hex, histogram, onlyChannel, similar } from './studio-pixels.js'
 import { MENU_FILTERS, MENU_ADJUST } from './studio-filters.js'
 import { writePsd, readPsd } from './studio-psd.js'
@@ -556,7 +557,8 @@ export async function studioPage(root, ctx, query = '') {
         onclick: () => { l.visible = !l.visible; S.commit(l.visible ? 'Show Layer' : 'Hide Layer') } }),
       thumb(l),
       el('button', { type: 'button', className: 'studio-layer-name', textContent: (l.text ? 'T ' : '') + l.name + (l.mask ? ' ◫' : '') + (Object.values(l.style || {}).some(s => s?.on) ? ' fx' : ''),
-        ariaCurrent: i === doc.active ? 'true' : undefined, onclick: () => { doc.active = i; S.refresh() }, ondblclick: () => (l.kind === 'adjust' ? layerCmd.editAdjust(l) : rename(i)) }),
+        ariaCurrent: i === doc.active ? 'true' : undefined,         // The first click redraws the list, and Firefox sends no dblclick to a redrawn button: the click count tells.
+        onclick: e => { if (e.detail === 2) return l.kind === 'adjust' ? layerCmd.editAdjust(l) : rename(i); doc.active = i; S.refresh() } }),
       el('button', { type: 'button', className: 'studio-eye', textContent: l.locked ? '🔒' : '🔓', ariaLabel: `${l.locked ? 'Unlock' : 'Lock'} ${l.name}`,
         onclick: () => { l.locked = !l.locked; S.commit(l.locked ? 'Lock Layer' : 'Unlock Layer') } }))).reverse())
     const l = ops.active(S)
@@ -576,7 +578,7 @@ export async function studioPage(root, ctx, query = '') {
   function drawHistory() {
     historyList.replaceChildren(...S.history.entries.map((e, i) => el('li', {}, el('button', { type: 'button', textContent: e.label, ariaCurrent: i === S.history.at ? 'true' : undefined,
       className: i > S.history.at ? 'undone' : '', onclick: () => { S.history.go(S.doc, i); S.refresh() } }))))
-    historyList.lastChild?.scrollIntoView?.({ block: 'nearest' })
+    historyList.scrollTop = historyList.scrollHeight // only the list moves: scrolling the whole side panel here pulled the layers from under the pointer
   }
   function drawColours() {
     colours.replaceChildren(...SWATCHES.map(c => el('button', { type: 'button', className: 'studio-chip', style: `background:${c}`, ariaLabel: 'Colour ' + c, title: c + ' (Alt-click: background)',
@@ -691,7 +693,7 @@ export async function studioPage(root, ctx, query = '') {
     const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[type]
     const c = flat(S.doc, type === 'image/jpeg' ? '#ffffff' : null)
     const blob = await new Promise(r => c.toBlob(r, type, quality))
-    if (!blob) return say2('This browser cannot export that format.')
+    if (blob?.type !== type) return say2(`This browser cannot make a ${ext.toUpperCase()}. Export PNG or JPG instead.`) // Safari hands back a PNG
     ctx.download('ocade-image.' + ext, blob)
     say2(`Exported ${S.doc.width} × ${S.doc.height} ${ext.toUpperCase()}. No watermark.`)
   }
@@ -824,7 +826,10 @@ export async function studioPage(root, ctx, query = '') {
     redo: () => { if (S.history.redo(S.doc)) S.refresh() },
     copy: (cut = false) => {
       S.clip = ops.copySelection(S)
-      S.clip.toBlob(b => b && navigator.clipboard?.write?.([new ClipboardItem({ 'image/png': b })]).catch(() => {}))
+      // The picture is promised, not awaited: Safari copies only straight after the key or tap.
+      const png = new Promise((done, failed) => S.clip.toBlob(b => (b ? done(b) : failed(new Error('empty')))))
+      png.catch(() => {})
+      navigator.clipboard?.write?.([new ClipboardItem({ 'image/png': png })]).catch(() => {})
       if (cut && ops.clear(S)) S.commit('Cut')
       else say2('Copied.')
     },
@@ -1352,7 +1357,7 @@ export async function studioPage(root, ctx, query = '') {
     if (!root.contains(document.activeElement) && document.activeElement !== document.body) return
     if (current().onKey?.(S, e)) return e.preventDefault()
     if (e.key === ' ' && !S.spaceHand) { S.spaceHand = true; over.style.cursor = 'grab'; return e.preventDefault() }
-    const combo = [(e.ctrlKey || e.metaKey) && 'ctrl', e.shiftKey && 'shift', e.altKey && 'alt'].filter(Boolean).concat(e.key.toLowerCase()).join('+')
+    const combo = [(e.ctrlKey || e.metaKey) && 'ctrl', e.shiftKey && 'shift', e.altKey && 'alt'].filter(Boolean).concat(keycap(e).toLowerCase()).join('+')
     const plain = !(e.ctrlKey || e.metaKey || e.altKey)
     const run = KEYS[combo] || (plain && KEYS[e.key.toLowerCase()])
     if (run) { e.preventDefault(); run(); return }

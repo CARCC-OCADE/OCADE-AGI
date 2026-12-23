@@ -10,6 +10,7 @@ async function openStudio(page, mode = 'pro', size = [400, 300]) {
   await page.addInitScript(m => localStorage.setItem('ocade.studio.mode', m), mode)
   await page.goto('/app#/studio')
   await expect(page.locator('.studio-canvas')).toBeVisible()
+  await page.locator('#page').evaluate(p => { p.style.scrollBehavior = 'auto' }) // a page still gliding would move under the mouse
   if (size) {
     // A small white picture keeps the pixel checks fast and exact.
     await page.evaluate(([w, h]) => {
@@ -97,10 +98,10 @@ test('painting tools: brush, pencil, eraser, bucket and gradient change the pixe
   // History: each step is listed; undo goes back one at a time, redo forward.
   const history = page.getByRole('list', { name: 'History' })
   await expect(history.getByRole('button')).toHaveText(['Open', 'Test picture', 'Brush', 'Pencil', 'Eraser', 'Paint Bucket', 'Gradient'], { useInnerText: true })
-  await page.keyboard.press('Control+z')
+  await page.keyboard.press('ControlOrMeta+z')
   expect(await pixel(page, 300, 250)).toEqual([0, 255, 0, 255])
   expect(await pixel(page, 20, 280)).toEqual([0, 255, 0, 255])
-  await page.keyboard.press('Control+Shift+z')
+  await page.keyboard.press('ControlOrMeta+Shift+z')
   expect((await pixel(page, 20, 280))[0]).toBeLessThan(40)
   await history.getByRole('button', { name: 'Brush' }).click()
   expect(await pixel(page, 100, 150)).toEqual([255, 255, 255, 255])
@@ -118,12 +119,12 @@ test('selections limit painting; marquee, ellipse, wand, lasso, inverse, feather
   expect(await pixel(page, 100, 100)).toEqual([255, 0, 0, 255])
   expect(await pixel(page, 200, 100)).toEqual([255, 255, 255, 255])
   // Inverse, then fill: only outside changes.
-  await page.keyboard.press('Control+Shift+i')
+  await page.keyboard.press('ControlOrMeta+Shift+i')
   await studio(page, S => S.setColors('#0000ff', S.bg))
   await page.keyboard.press('Alt+Backspace')
   expect(await pixel(page, 200, 100)).toEqual([0, 0, 255, 255])
   expect(await pixel(page, 100, 100)).toEqual([255, 0, 0, 255])
-  await page.keyboard.press('Control+d')
+  await page.keyboard.press('ControlOrMeta+d')
   expect(await studio(page, S => S.doc.selection)).toBe(null)
   // The magic wand picks the red square only.
   await tool(page, 'Magic Wand')
@@ -201,7 +202,7 @@ test('type, shapes, crop, eyedropper, zoom and hand tools', async ({ page }) => 
   await click(page, 40, 100)
   const box = page.getByRole('textbox', { name: 'Type text' })
   await box.fill('Hello')
-  await box.press('Control+Enter')
+  await box.press('ControlOrMeta+Enter')
   await expect(page.getByRole('list', { name: 'Layers' })).toContainText('Hello')
   expect(await studio(page, S => S.doc.layers.at(-1).text.text)).toBe('Hello')
   // The type options follow onto the selected text layer.
@@ -229,7 +230,7 @@ test('type, shapes, crop, eyedropper, zoom and hand tools', async ({ page }) => 
   expect(await studio(page, S => S.zoom)).toBeGreaterThan(z * 1.4)
   await click(page, 200, 150, { alt: true })
   expect(Math.abs((await studio(page, S => S.zoom)) - z)).toBeLessThan(0.01)
-  await page.keyboard.press('Control+0')
+  await page.keyboard.press('ControlOrMeta+0')
   // Crop to 200 × 100 with Enter.
   await tool(page, 'Crop')
   await drag(page, [100, 50], [300, 150])
@@ -244,7 +245,7 @@ test('adjustments and filters preview live, cancel restores, OK applies; Ctrl+F 
   await studio(page, S => { const g = S.doc.layers[0].canvas.getContext('2d'); g.fillStyle = '#806040'; g.fillRect(0, 0, 400, 300); S.doc.layers[0].v++; S.commit('Brown') })
   await menu(page, 'Adjust', 'Invert')
   expect(await pixel(page, 10, 10)).toEqual([0x7f, 0x9f, 0xbf, 255])
-  await page.keyboard.press('Control+z')
+  await page.keyboard.press('ControlOrMeta+z')
   // Levels: moving the input white point brightens while the dialog is open; Cancel puts it back.
   await menu(page, 'Adjust', 'Levels…')
   const dlg = page.locator('.studio-dialog')
@@ -254,14 +255,14 @@ test('adjustments and filters preview live, cancel restores, OK applies; Ctrl+F 
   expect(await pixel(page, 10, 10)).toEqual([0x80, 0x60, 0x40, 255])
   // Hue/Saturation with OK: -100 saturation is grey.
   await page.locator('.studio-stage').focus()
-  await page.keyboard.press('Control+u')
+  await page.keyboard.press('ControlOrMeta+u')
   await dlg.getByLabel('Saturation', { exact: true }).fill('-100')
   await dlg.getByRole('button', { name: 'OK' }).click()
   const grey = await pixel(page, 10, 10)
   expect(Math.abs(grey[0] - grey[2])).toBeLessThan(3)
   await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Hue/Saturation')
   // Curves: the dialog has a curve editor; dragging the white point down darkens.
-  await page.keyboard.press('Control+m')
+  await page.keyboard.press('ControlOrMeta+m')
   const curve = dlg.locator('.studio-curve')
   const cb = await curve.boundingBox()
   await page.mouse.move(cb.x + cb.width - 2, cb.y + 2)
@@ -291,7 +292,7 @@ test('adjustments and filters preview live, cancel restores, OK applies; Ctrl+F 
   const soft = (await pixel(page, 19, 10))[0]
   expect(soft).toBeGreaterThan(40)
   await page.locator('.studio-stage').focus()
-  await page.keyboard.press('Control+f')
+  await page.keyboard.press('ControlOrMeta+f')
   await dlg.getByRole('button', { name: 'OK' }).click()
   await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Gaussian Blur')
 })
@@ -329,7 +330,7 @@ test('layers: new, duplicate, hide, lock, blend, opacity, masks, styles, arrange
   await tool(page, 'Rectangular Marquee')
   await drag(page, [0, 0], [200, 300])
   await menu(page, 'Layer', 'Add mask from selection')
-  await page.keyboard.press('Control+d')
+  await page.keyboard.press('ControlOrMeta+d')
   expect(await pixel(page, 300, 10)).toEqual([255, 255, 255, 255])
   expect(await pixel(page, 100, 10)).toEqual([255, 0, 0, 255])
   await page.getByRole('button', { name: 'Paint on layer mask' }).click()
@@ -385,7 +386,7 @@ test('image menu: size, canvas size, rotate and flip; files: open, place, save a
   await expect(page.getByRole('list', { name: 'Layers' })).toContainText('red')
   const saved = page.waitForEvent('download')
   await page.locator('.studio-stage').focus()
-  await page.keyboard.press('Control+s')
+  await page.keyboard.press('ControlOrMeta+s')
   const project = await saved
   expect(project.suggestedFilename()).toBe('ocade-image.ocadeimg')
   const text = await (await project.createReadStream()).toArray().then(b => Buffer.concat(b).toString())
@@ -401,7 +402,12 @@ test('image menu: size, canvas size, rotate and flip; files: open, place, save a
   await menu(page, 'File', 'Open image…')
   await (await opener2).setFiles({ name: 'tiny.png', mimeType: 'image/png', buffer: RED_PNG })
   await expect.poll(() => studio(page, S => [S.doc.width, S.doc.height])).toEqual([4, 4])
-  for (const [item, name] of [['Export PNG', 'ocade-image.png'], ['Export JPG', 'ocade-image.jpg'], ['Export WebP', 'ocade-image.webp']]) {
+  const webp = await page.evaluate(() => document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp'))
+  if (!webp) { // Safari cannot write WebP: the app says so instead of saving a PNG under that name
+    await menu(page, 'File', 'Export WebP')
+    await expect(page.getByText('This browser cannot make a WEBP')).toBeVisible()
+  }
+  for (const [item, name] of [['Export PNG', 'ocade-image.png'], ['Export JPG', 'ocade-image.jpg'], ...(webp ? [['Export WebP', 'ocade-image.webp']] : [])]) {
     const file = page.waitForEvent('download')
     await menu(page, 'File', item)
     expect((await file).suggestedFilename()).toBe(name)
@@ -535,7 +541,7 @@ test('layer groups and non-destructive adjustment layers survive saving and reop
   await page.getByRole('button', { name: 'New layer' }).click()
   await fillRect(page, '#0000ff', [100, 100, 100, 100], 1)
   await page.locator('.studio-stage').focus()
-  await page.keyboard.press('Control+g')
+  await page.keyboard.press('ControlOrMeta+g')
   const layers = page.getByRole('list', { name: 'Layers' })
   await expect(layers).toContainText('Group 1')
   expect(await studio(page, S => S.doc.layers.map(l => [l.name, l.kind || 'pixels', l.group != null]))).toEqual([['Background', 'pixels', false], ['Layer 1', 'pixels', true], ['Group 1', 'group', false]])
@@ -564,7 +570,7 @@ test('layer groups and non-destructive adjustment layers survive saving and reop
   // Save, flatten, reopen: kinds, groups and settings come back.
   const saved = page.waitForEvent('download')
   await page.locator('.studio-stage').focus()
-  await page.keyboard.press('Control+s')
+  await page.keyboard.press('ControlOrMeta+s')
   const text = await (await (await saved).createReadStream()).toArray().then(b => Buffer.concat(b).toString())
   await menu(page, 'Layer', 'Flatten image')
   const opener = page.waitForEvent('filechooser')
@@ -603,10 +609,10 @@ test('free transform with handles: scale, move, rotate, skew; Escape cancels and
   // Skew: Ctrl-drag the top edge sideways.
   await menu(page, 'Edit', 'Free Transform (handles)')
   const before = await studio(page, S => S.doc.layers[1].canvas.toDataURL())
-  await page.keyboard.down('Control')
+  await page.keyboard.down('ControlOrMeta')
   const box = await studio(page, S => { const c = S.doc.layers[1].canvas.getContext('2d').getImageData(0, 0, 400, 300).data; let top = 300, l = 400, r = 0; for (let y = 0; y < 300; y++) for (let x = 0; x < 400; x++) if (c[(y * 400 + x) * 4 + 3]) { top = Math.min(top, y); l = Math.min(l, x); r = Math.max(r, x) } return [top, (l + r) / 2] })
   await drag(page, [box[1], box[0]], [box[1] + 40, box[0]])
-  await page.keyboard.up('Control')
+  await page.keyboard.up('ControlOrMeta')
   await page.keyboard.press('Enter')
   expect(await studio(page, S => S.doc.layers[1].canvas.toDataURL())).not.toBe(before)
 })
@@ -634,7 +640,7 @@ test('liquify pushes, bloats and puckers pixels under the brush', async ({ page 
 test('rulers and guides: a guide from the ruler and from the menu, and selections snap to them', async ({ page }) => {
   await openStudio(page)
   await page.locator('.studio-stage').focus()
-  await page.keyboard.press('Control+r')
+  await page.keyboard.press('ControlOrMeta+r')
   const vRuler = page.getByLabel('Vertical ruler: drag right to add a guide')
   await expect(vRuler).toBeVisible()
   await menu(page, 'View', 'New guide…')
@@ -714,7 +720,7 @@ test('brush presets, saved presets, pattern fill, defined patterns and the Level
   await page.locator('#ask-input').fill('Duo')
   await page.locator('#ask-ok').click()
   await expect(page.getByRole('status').filter({ hasText: 'Saved the pattern' })).toBeVisible()
-  await page.keyboard.press('Control+d')
+  await page.keyboard.press('ControlOrMeta+d')
   await menu(page, 'Edit', 'Fill…')
   await dialog(page).getByLabel('Contents').selectOption('p')
   await dialog(page).locator('select').nth(1).selectOption('Duo')
@@ -726,13 +732,22 @@ test('brush presets, saved presets, pattern fill, defined patterns and the Level
   await dialog(page).getByRole('button', { name: 'Cancel' }).click()
 })
 
-test('touch: one finger paints, two fingers pinch to zoom and pan', async ({ page, hasTouch }) => {
+test('touch: one finger paints, two fingers pinch to zoom and pan', async ({ page, hasTouch, browserName }) => {
   test.skip(!hasTouch, 'touch gestures run on the phone project')
   await openStudio(page)
   await setFg(page, '#ff0000')
   await tool(page, 'Brush')
-  const cdp = await page.context().newCDPSession(page)
-  const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) })
+  // Chrome takes real fingers through its debugger. The other engines get the same pointer events from the page.
+  const cdp = browserName === 'chromium' && await page.context().newCDPSession(page)
+  const fingers = ([type, points]) => {
+    const t = (globalThis.fingers ||= { down: [], on: document.elementFromPoint(...(points[0] || [0, 0])) })
+    t.on.setPointerCapture = () => {} // made-up fingers cannot be captured
+    const send = (name, [x, y], id) => t.on.dispatchEvent(new PointerEvent(name, { bubbles: true, cancelable: true, pointerId: 100 + id, pointerType: 'touch', isPrimary: !id, clientX: x, clientY: y, buttons: 1 }))
+    if (type === 'touchEnd') { t.down.forEach((p, id) => send('pointerup', p, id)); return void delete globalThis.fingers }
+    t.down = points
+    points.forEach((p, id) => send(type === 'touchStart' ? 'pointerdown' : 'pointermove', p, id))
+  }
+  const touch = (type, points) => cdp ? cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) }) : page.evaluate(fingers, [type, points])
   const [ax, ay] = await point(page, 100, 100)
   const [bx] = await point(page, 200, 100)
   await touch('touchStart', [[ax, ay]])
@@ -767,7 +782,7 @@ test('channels: paint only the red channel, hide a channel in the view, alpha ch
   // Only red was painted; green and blue stayed.
   expect(await layerPx()).toEqual([0, 0x64, 0x32, 255])
   await page.locator('.studio-stage').focus()
-  await page.keyboard.press('Control+z')
+  await page.keyboard.press('ControlOrMeta+z')
   expect(await layerPx()).toEqual([0xc8, 0x64, 0x32, 255])
   await channels.getByRole('button', { name: 'RGB', exact: true }).click()
   // Hide green: the view drops it, the pixels keep it.
@@ -798,7 +813,7 @@ test('guides: the Move tool drags one guide, double-click sets its position, dra
   await page.mouse.move(hx, hy)
   await expect(page.locator('.studio-overlay')).toHaveCSS('cursor', 'col-resize')
   await page.locator('.studio-stage').focus()
-  await page.keyboard.press('Control+z')
+  await page.keyboard.press('ControlOrMeta+z')
   expect(await studio(page, S => S.doc.guides[0].at)).toBe(120)
   // Double-click the horizontal guide and type a position.
   const [cx, cy] = await point(page, 300, 80)
@@ -808,9 +823,9 @@ test('guides: the Move tool drags one guide, double-click sets its position, dra
   await expect.poll(() => studio(page, S => S.doc.guides[1].at)).toBe(150)
   // Any tool with Ctrl held grabs a guide; dropping it outside the picture deletes it.
   await tool(page, 'Brush')
-  await page.keyboard.down('Control')
+  await page.keyboard.down('ControlOrMeta')
   await drag(page, [120, 50], [-60, 50])
-  await page.keyboard.up('Control')
+  await page.keyboard.up('ControlOrMeta')
   await expect.poll(() => studio(page, S => S.doc.guides)).toEqual([{ axis: 'y', at: 150 }])
   await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Delete Guide')
 })
