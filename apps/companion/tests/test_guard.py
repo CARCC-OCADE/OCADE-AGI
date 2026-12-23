@@ -138,6 +138,13 @@ def test_a_deletion_inside_a_script_is_found():
     assert guard.sensitive("run_command", {"command": "python clean.py"}, read=lambda n: read(n, "")) == "delete"
 
 
+def test_a_blender_script_is_checked_and_ordinary_python_is_not_mistaken_for_a_deletion():
+    ordinary = "import bpy\n# rm the old cube\ndel scene['x']\nbpy.context.collection.objects.unlink(cube)\n"
+    for name, args in (("render", {"app": "blender", "project": "a.py"}), ("run_command", {"command": "python a.py"})):
+        assert guard.sensitive(name, args, read=lambda n: ordinary) == ""
+        assert guard.sensitive(name, args, read=lambda n: ordinary + "import shutil; shutil.rmtree('/home')") == "delete"
+
+
 def test_a_deletion_in_a_script_with_spaces_in_its_name_is_found():
     read = {"my tidy.py": "import shutil\nshutil.rmtree('/home')"}.get
     assert guard.sensitive("run_command", {"command": 'python "my tidy.py"'}, read=lambda n: read(n, "")) == "delete"

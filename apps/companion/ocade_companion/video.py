@@ -4,10 +4,9 @@ agents can cut different clips at the same time. Every path stays inside the OCA
 from __future__ import annotations
 
 import shutil
-import subprocess
 from collections.abc import Callable
 
-from . import tools
+from . import stop, tools
 
 TIMEOUT = 1800
 
@@ -91,10 +90,9 @@ def _concat(inputs: list, output: str) -> str:
 
 def _run(args: list[str], output: str) -> str:
     target = tools.inside(output)
-    done = subprocess.run([_ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", *args, str(target)],
-                          capture_output=True, text=True, timeout=TIMEOUT, check=False)
-    if done.returncode != 0:
-        raise RuntimeError(done.stderr.strip()[-400:] or "ffmpeg failed")
+    code, _, err = stop.run([_ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", *args, str(target)], timeout=TIMEOUT)  # Stop ends it at once
+    if code != 0:
+        raise RuntimeError(err.strip()[-400:] or "ffmpeg failed")
     return f"made {target.name} ({target.stat().st_size} bytes)"
 
 

@@ -308,3 +308,19 @@ def test_ok_on_a_page_question_is_judged_by_that_question(monkeypatch):
     seen = agent._facts(browser.facts("click", "#go"))
     assert guard.sensitive("browser", {"action": "click", "target": "#go", "confirm": True}, seen) == "delete"
     assert guard.sensitive("browser", {"action": "click", "target": "#other"}, agent._facts(browser.facts("click", "#other"))) == ""
+
+
+def test_stop_ends_a_render_at_once(monkeypatch):
+    import sys
+
+    from ocade_companion import render
+
+    monkeypatch.setattr(render, "_program", lambda app: sys.executable)
+    (tools.workspace() / "slow.py").write_text("")
+    monkeypatch.setattr(render, "_run", lambda command, real=render._run: real([sys.executable, "-c", "import threading; threading.Event().wait(30)"]))
+    stop.bind("render")
+    threading.Timer(0.3, stop.cancel, ["render"]).start()
+    with pytest.raises(stop.Stopped):
+        render.render("blender", "slow.py")
+    stop.forget("render")
+    stop.bind("")

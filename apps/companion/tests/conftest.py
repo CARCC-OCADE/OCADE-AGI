@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from ocade_companion import client, screen
+from ocade_companion import client, screen, stop
 
 screen.real_pixels()  # as the app does when it starts: Windows takes this once, before anything else asks for another scale
 
@@ -20,6 +20,9 @@ def _settings(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(client, "config_dir", lambda: folder)
     monkeypatch.setattr(client, "API", "http://127.0.0.1:9")  # nothing listens there: a test never reaches the live server
     _over.clear()
+    stop.bind("")  # a test's task ends with it, stopped or not
+    stop._bound.clear()
+    stop._cancelled.clear()
     yield folder
     _over.set()
 

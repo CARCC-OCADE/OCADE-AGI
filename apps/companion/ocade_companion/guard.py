@@ -85,8 +85,14 @@ def _command_text(args: dict, read) -> str:
     texts = [command]
     for name in {m.strip().strip("\"'") for m in _SCRIPT.findall(command)}:
         parts = name.split(" ")  # "python my tidy.py": the script's own name may hold spaces
-        texts += [read(" ".join(parts[i:])) for i in range(len(parts))]
+        found = [read(" ".join(parts[i:])) for i in range(len(parts))]
+        texts += map(_python, found) if name.lower().endswith(".py") else found
     return "\n".join(texts)
+
+
+def _python(text: str) -> str:
+    """A Python script without what only looks like a deletion: comments, `del name`, and Blender taking an object out of a list."""
+    return re.sub(r"(?m)^\s*#.*$|^\s*del\s+[\w.\[\]\"', ]+$|\.(objects|children)\.unlink\(", "", text)
 
 
 def _read_script(name: str) -> str:
@@ -165,6 +171,8 @@ def sensitive(name: str, args: dict, facts: Facts = Facts(), read=_read_script) 
         if _TERMINAL.search(facts.window):  # typing into a terminal is running a command
             return command_kind(text)
         return "send" if re.search(r"[\r\n]", text) and _COMPOSE.search(facts.focused) else ""
+    if name == "render":  # Blender runs the project as a Python script
+        return command_kind(_python(read(str(args.get("project", "")))))
     if name in ("open_path", "launch_app"):  # opening a script or program runs it
         path = str(args.get("path") or args.get("name") or "").strip().strip("\"'")
         return (command_kind(read(path)) or "hidden") if path.lower().endswith(_RUNS) and (name == "open_path" or re.search(r"[\\/]", path)) else ""
