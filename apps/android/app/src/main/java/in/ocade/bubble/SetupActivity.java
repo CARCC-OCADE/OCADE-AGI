@@ -1,6 +1,7 @@
 package in.ocade.bubble;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -50,12 +51,21 @@ public final class SetupActivity extends Activity {
         String claim = intent.getStringExtra("claim");
         if (claim == null) return;
         intent.removeExtra("claim");
+        redeem(claim, false);
+    }
+
+    /** `sure`: the person said yes to a link that was made on another network. */
+    private void redeem(String claim, boolean sure) {
         message = "Connecting to your account…";
         new Thread(() -> {
             String result = "";
             try {
-                Connect.redeem(this, claim);
+                Connect.redeem(this, claim, sure);
             } catch (Api.Error e) {
+                if (e.code.equals("confirm")) {
+                    runOnUiThread(() -> confirm(claim));
+                    return;
+                }
                 result = e.status == 404 ? "That link has expired or was already used. In OCADE, tap Connect a device again." : "No internet. Check the connection, then tap Connect a device again.";
             } catch (Exception e) {
                 result = "Connecting did not finish. Tap Connect a device again.";
@@ -63,6 +73,16 @@ public final class SetupActivity extends Activity {
             String shown = result;
             runOnUiThread(() -> { message = shown; if (!isDestroyed()) draw(); });
         }).start();
+    }
+
+    /** Any web page can open a connect link. A stranger's would let them control this phone. */
+    private void confirm(String claim) {
+        message = "This phone was not connected.";
+        if (isDestroyed()) return;
+        draw();
+        new AlertDialog.Builder(this).setTitle("Connect this phone?")
+            .setMessage("This link was made on another network. It lets that OCADE account control this phone. Continue only if you tapped Connect on ocade.in yourself just now.")
+            .setNegativeButton("Do not connect", null).setPositiveButton("Connect my phone", (d, w) -> { redeem(claim, true); draw(); }).show();
     }
 
     @Override

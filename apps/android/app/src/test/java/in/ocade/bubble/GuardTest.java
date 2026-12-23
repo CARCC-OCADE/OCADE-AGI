@@ -38,6 +38,8 @@ public class GuardTest {
         Guard guard = new Guard(new JSONObject().put("bank", "deny"), "auto");
         JSONObject tap = new JSONObject().put("index", 1);
         assertEquals("refused", guard.check("open_app", new JSONObject().put("name", "Bank"), on("")).kind);
+        assertEquals("refused", guard.check("read_screen", new JSONObject(), new Guard.Facts("", "bank", "", false)).kind); // nor is it read
+        assertSame(Guard.OK, guard.check("read_screen", new JSONObject(), on("")));
         Guard.Verdict ask = guard.check("tap", tap, on("Next"));
         assertEquals("app", ask.kind);
         assertTrue(guard.settle(ask, "allow"));

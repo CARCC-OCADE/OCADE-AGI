@@ -80,7 +80,7 @@ final class Agent {
         try {
             status = loop(contents);
         } catch (Stopped e) {
-            if (everywhere) background("stop-all", new JSONObject());
+            if (everywhere) stopEverywhere();
             status = "cancelled";
         } finally {
             if (!leaving) Store.saveProgress(context, id, null);
@@ -88,6 +88,19 @@ final class Agent {
             reports.shutdown();
         }
         return status;
+    }
+
+    /** Kept until the server knows: without internet it would hand this task out again as unfinished. */
+    private void stopEverywhere() throws JSONException {
+        Store.saveOutcome(context, id, new JSONObject().put("status", "failed").put("result", "Stopped on the phone. Finished steps stay done.").toString());
+        reports.submit(() -> {
+            try {
+                Api.call("stop-all", new JSONObject(), token);
+                Store.saveOutcome(context, id, null);
+            } catch (Api.Error offline) {
+                // Told with the next look: the outcome above is waiting.
+            }
+        });
     }
 
     private String loop(JSONArray contents) throws JSONException, Stopped {

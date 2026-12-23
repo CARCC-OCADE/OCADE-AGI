@@ -17,8 +17,8 @@ final class Connect {
     }
 
     /** ocade://connect from the signed-in browser on this phone. */
-    static void redeem(Context context, String claim) throws Api.Error, JSONException {
-        Store.saveToken(context, Api.call("link-redeem", describe().put("claim", claim), null).getString("token"));
+    static void redeem(Context context, String claim, boolean sure) throws Api.Error, JSONException {
+        Store.saveToken(context, Api.call("link-redeem", describe().put("claim", claim).put("confirm", sure), null).getString("token"));
     }
 
     /** Waits, up to ten minutes, for the person to sign in; then opens the setup steps. Only one wait runs at a time. */

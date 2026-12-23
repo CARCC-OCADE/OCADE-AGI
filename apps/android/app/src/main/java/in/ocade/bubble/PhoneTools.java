@@ -51,6 +51,7 @@ final class PhoneTools {
         if (args.has("index") && args.optInt("index", -1) >= 0 && args.optInt("index") < elements.size()) target = elements.get(args.optInt("index"));
         else if (args.has("x") && args.has("y")) target = at(args.optInt("x"), args.optInt("y"));
         else if (name.equals("type_text")) target = focus;
+        if (target != null) target.refresh(); // judged by what it says now, not when the screen was read
         boolean secret = target != null && target.isPassword();
         return new Guard.Facts(target == null ? "" : label(target) + (name.equals("type_text") && target.getHintText() != null ? " " + target.getHintText() : ""), root == null ? "" : appName(String.valueOf(root.getPackageName())), focused, secret);
     }

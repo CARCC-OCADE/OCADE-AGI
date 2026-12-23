@@ -92,12 +92,12 @@ final class Guard {
     Verdict check(String name, JSONObject args, Facts facts) {
         if (name.equals("type_text") && (facts.secret || Secrets.holds(args.optString("text")) || Secrets.isField(facts.label)))
             return new Verdict("refused", "refused: this would type a password, one-time code or card number. OCADE never does that. Call hand_over so the person types it.", "");
-        String app = name.equals("open_app") ? args.optString("name").trim().toLowerCase(Locale.ROOT) : name.equals("tap") || name.equals("type_text") ? facts.app : "";
+        String app = name.equals("open_app") ? args.optString("name").trim().toLowerCase(Locale.ROOT) : name.equals("tap") || name.equals("type_text") || name.equals("read_screen") ? facts.app : "";
         if (!app.isEmpty()) {
             String rule = rules.get(app);
-            if ("deny".equals(rule) || denied.contains(app))
+            if ("deny".equals(rule) || denied.contains(app)) // not even its screen is read
                 return new Verdict("refused", "refused: the person does not allow OCADE to use " + app + ". Do this part without it, or say it cannot be done.", app);
-            if (!"always".equals(rule) && !allowed.contains(app) && !full) return new Verdict("app", "Allow OCADE to use " + app + "?", app);
+            if (!name.equals("read_screen") && !"always".equals(rule) && !allowed.contains(app) && !full) return new Verdict("app", "Allow OCADE to use " + app + "?", app);
         }
         String kind = kind(name, args, facts);
         return kind.isEmpty() || allowed.contains("!" + kind) ? OK : new Verdict(kind, "OCADE wants to " + WHAT.get(kind), app);

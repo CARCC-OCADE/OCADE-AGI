@@ -138,17 +138,15 @@ public final class OcadeService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent event) {}
 
     @Override
-    public void onInterrupt() {
-        Agent a = agent;
-        if (a != null) a.leave();
-    }
+    public void onInterrupt() {} // asks a screen reader to stop talking; any app can send it, and it must not end a task
 
     @Override
     public void onDestroy() {
         alive = false;
         if (wake != null) wake.close();
         look.release();
-        onInterrupt();
+        Agent a = agent;
+        if (a != null) a.leave();
         super.onDestroy();
     }
 }
