@@ -155,7 +155,7 @@ relicensed. No legally redundant mandatory license notice was identified for del
 
 ## Acceptance calculation
 
-PROGRESS.md tracks 12 equally weighted acceptance groups. Only recoverable backup/local
+Acceptance uses 12 equally weighted acceptance groups. Only recoverable backup/local
 Git baseline is fully complete: 1/12 = 8.3%. Partial work is not counted as a complete group.
 This is a conservative verification percentage, not a subjective capability score.
 Launch requires complete source/privacy review, remaining advisories and implementation

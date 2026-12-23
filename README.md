@@ -10,7 +10,7 @@ OCADE is a personal AI agent application maintained by CARCC. It combines model 
 tools, skills, session storage and gateway interfaces.
 
 **Development status:** production verification is in progress. This checkout has not
-passed launch acceptance. See [PROGRESS.md](PROGRESS.md) and
+passed launch acceptance. See
 [PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md) for actual results and limitations.
 
 Model providers include OpenAI, OpenRouter and configured compatible endpoints. See the
