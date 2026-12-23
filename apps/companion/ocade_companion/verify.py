@@ -10,7 +10,7 @@ from . import tools
 
 OUTPUTS = {"write_file": "path", "create_spreadsheet": "path", "video_edit": "output", "render": "output"}
 SUFFIXES = {"create_spreadsheet": (".xlsx",), "office": (".xlsx", ".docx", ".pdf")}
-LOOKS = {"read_screen", "browser", "read_file", "screenshot", "run_command", "office", "mcp"}
+LOOKS = {"read_screen", "browser", "read_file", "list_files", "screenshot", "run_command", "office", "mcp"}
 
 
 def _find(name: str, value: str) -> Path | None:

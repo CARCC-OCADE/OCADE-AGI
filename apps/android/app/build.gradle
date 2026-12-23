@@ -2,27 +2,48 @@ plugins {
     id 'com.android.application'
 }
 
+// The one permanent release key. Its file and passwords come from the owner's safe store, through the environment, and
+// never enter the repository. If the key changes, installed apps can no longer update. See ../README.md.
+def keyFile = System.getenv('OCADE_ANDROID_KEYSTORE')
+
 android {
     namespace 'in.ocade.bubble'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'in.ocade.bubble'
         minSdk 26
-        targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        targetSdk 36
+        versionCode 2
+        versionName '2.0'
+        buildConfigField 'String', 'API', '"https://sazhgaisyhkdbrooycdv.supabase.co/functions/v1/ocade-app/"'
     }
 
     buildFeatures {
         buildConfig true
     }
 
+    signingConfigs {
+        release {
+            if (keyFile) {
+                storeFile file(keyFile)
+                storePassword System.getenv('OCADE_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('OCADE_ANDROID_KEY_ALIAS') ?: 'ocade'
+                keyPassword System.getenv('OCADE_ANDROID_KEY_PASSWORD') ?: System.getenv('OCADE_ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // Tests talk to the server on the computer that runs the emulator (10.0.2.2) when one is named.
+            if (project.hasProperty('api')) buildConfigField 'String', 'API', "\"${project.property('api')}\""
+            manifestPlaceholders = [cleartext: 'true']
+        }
         release {
             minifyEnabled false
-            // Signed with the build machine's key until a release key is configured.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
+            manifestPlaceholders = [cleartext: 'false']
         }
     }
 
@@ -30,4 +51,18 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+// A release without the key would have to be signed with a throwaway one, and nobody could ever update from it.
+tasks.matching { it.name == 'assembleRelease' || it.name == 'bundleRelease' }.configureEach {
+    doFirst {
+        if (!keyFile) throw new GradleException('OCADE_ANDROID_KEYSTORE is not set. A release is signed only with the permanent key: see apps/android/README.md.')
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250517'
 }

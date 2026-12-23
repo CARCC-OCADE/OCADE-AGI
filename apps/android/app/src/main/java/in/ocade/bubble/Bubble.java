@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -23,6 +22,7 @@ import android.widget.TextView;
 final class Bubble {
     interface Actions {
         void stop();
+        void pause(boolean on);
         void prompt(String text);
     }
 
@@ -31,7 +31,7 @@ final class Bubble {
     private final Actions actions;
     private FrameLayout root;
     private LinearLayout input;
-    private boolean open;
+    private boolean open, paused;
 
     Bubble(AccessibilityService service, Actions actions) {
         this.service = service;
@@ -66,48 +66,48 @@ final class Bubble {
         return p;
     }
 
+    /** Pause and Stop are always one tap away while OCADE works; the O opens the website and more instructions. */
     void show() {
         if (root != null) return;
+        paused = false;
         root = new FrameLayout(service);
+        LinearLayout bar = new LinearLayout(service);
+        bar.setOrientation(LinearLayout.VERTICAL);
+        bar.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView main = circle("O", 58, 0xFF5B5BF6);
-        main.setContentDescription("OCADE is working. Tap for options.");
-        FrameLayout.LayoutParams mp = (FrameLayout.LayoutParams) main.getLayoutParams();
-        mp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
-        root.addView(main);
-        // Three options on an arc to the left of the bubble.
-        String[] labels = {"Web", "Prompt", "Stop"};
-        int[][] offsets = {{dp(70), -dp(70)}, {dp(92), 0}, {dp(70), dp(70)}};
-        View.OnClickListener[] clicks = {v -> openWebsite(), v -> showInput(), v -> { actions.stop(); hide(); }};
-        for (int i = 0; i < 3; i++) {
-            TextView option = circle(labels[i], 48, i == 2 ? 0xFFEF4444 : 0xFF5B5BF6);
-            FrameLayout.LayoutParams op = (FrameLayout.LayoutParams) option.getLayoutParams();
-            op.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
-            op.rightMargin = offsets[i][0];
-            op.topMargin = offsets[i][1];
-            option.setVisibility(View.GONE);
-            option.setOnClickListener(clicks[i]);
-            option.setTag("option");
-            root.addView(option);
+        main.setContentDescription("OCADE is working on this phone. Tap for options.");
+        TextView hold = circle("Pause", 50, 0xFF334155), stop = circle("Stop", 50, 0xFFEF4444);
+        TextView web = circle("Web", 48, 0xFF5B5BF6), prompt = circle("Prompt", 48, 0xFF5B5BF6);
+        for (TextView option : new TextView[] {web, prompt}) option.setVisibility(View.GONE);
+        for (TextView v : new TextView[] {main, hold, stop, web, prompt}) {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(v.getLayoutParams().width, v.getLayoutParams().height);
+            p.setMargins(dp(4), dp(4), dp(4), dp(4));
+            bar.addView(v, p);
         }
-        main.setOnClickListener(v -> toggle());
-        wm.addView(root, params(dp(66), dp(66), false));
-    }
-
-    private void toggle() {
-        open = !open;
-        for (int i = 0; i < root.getChildCount(); i++)
-            if ("option".equals(root.getChildAt(i).getTag())) root.getChildAt(i).setVisibility(open ? View.VISIBLE : View.GONE);
-        wm.updateViewLayout(root, params(open ? dp(150) : dp(66), open ? dp(210) : dp(66), false));
+        main.setOnClickListener(v -> {
+            open = !open;
+            web.setVisibility(open ? View.VISIBLE : View.GONE);
+            prompt.setVisibility(open ? View.VISIBLE : View.GONE);
+        });
+        hold.setOnClickListener(v -> {
+            paused = !paused;
+            hold.setText(paused ? "Go on" : "Pause");
+            main.setContentDescription(paused ? "OCADE is paused. Tap for options." : "OCADE is working on this phone. Tap for options.");
+            actions.pause(paused);
+        });
+        stop.setOnClickListener(v -> { actions.stop(); hide(); });
+        web.setOnClickListener(v -> openWebsite());
+        prompt.setOnClickListener(v -> showInput());
+        root.addView(bar);
+        wm.addView(root, params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, false));
     }
 
     private void openWebsite() {
-        service.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://ocade.in/app")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        if (open) toggle();
+        service.startActivity(new Intent(Intent.ACTION_VIEW, MainActivity.APP).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     private void showInput() {
         if (input != null) return;
-        if (open) toggle();
         input = new LinearLayout(service);
         input.setOrientation(LinearLayout.HORIZONTAL);
         input.setPadding(dp(10), dp(10), dp(10), dp(10));

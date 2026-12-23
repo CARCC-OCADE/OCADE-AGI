@@ -23,9 +23,73 @@ import org.json.JSONObject;
 final class PhoneTools {
     private final AccessibilityService service;
     private final List<AccessibilityNodeInfo> elements = new ArrayList<>();
+    private volatile boolean stopped;
 
     PhoneTools(AccessibilityService service) {
         this.service = service;
+    }
+
+    void stop() {
+        stopped = true;
+    }
+
+    void resume() {
+        stopped = false;
+    }
+
+    /** Waits in short pieces, so Stop never waits for it. */
+    private void pause(long ms) throws InterruptedException {
+        for (long left = ms; left > 0 && !stopped; left -= 50) Thread.sleep(Math.min(left, 50));
+    }
+
+    /** What the phone itself says about the element a step touches (see Guard). */
+    Guard.Facts facts(String name, JSONObject args) {
+        AccessibilityNodeInfo root = service.getRootInActiveWindow();
+        AccessibilityNodeInfo focus = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        String focused = focus == null ? "" : label(focus) + " " + (focus.getHintText() == null ? "" : focus.getHintText()) + " " + (focus.getViewIdResourceName() == null ? "" : focus.getViewIdResourceName());
+        AccessibilityNodeInfo target = null;
+        if (args.has("index") && args.optInt("index", -1) >= 0 && args.optInt("index") < elements.size()) target = elements.get(args.optInt("index"));
+        else if (args.has("x") && args.has("y")) target = at(args.optInt("x"), args.optInt("y"));
+        else if (name.equals("type_text")) target = focus;
+        boolean secret = target != null && target.isPassword();
+        return new Guard.Facts(target == null ? "" : label(target) + (name.equals("type_text") && target.getHintText() != null ? " " + target.getHintText() : ""), root == null ? "" : appName(String.valueOf(root.getPackageName())), focused, secret);
+    }
+
+    /** The words on an element, or on what it contains: a button's label often sits on a child. */
+    private static String label(AccessibilityNodeInfo node) {
+        if (node.isPassword()) return "password";
+        CharSequence own = node.getText() != null ? node.getText() : node.getContentDescription();
+        if (own != null && own.length() > 0) return own.toString();
+        StringBuilder inside = new StringBuilder();
+        for (int i = 0; i < node.getChildCount() && inside.length() < 120; i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child != null) inside.append(label(child)).append(' ');
+        }
+        return inside.toString().trim();
+    }
+
+    private AccessibilityNodeInfo at(int x, int y) {
+        AccessibilityNodeInfo best = null;
+        long area = Long.MAX_VALUE;
+        Rect r = new Rect();
+        for (AccessibilityNodeInfo node : elements) {
+            node.getBoundsInScreen(r);
+            long size = (long) r.width() * r.height();
+            if (r.contains(x, y) && size < area) {
+                best = node;
+                area = size;
+            }
+        }
+        return best;
+    }
+
+    private String appName(String packageName) {
+        PackageManager pm = service.getPackageManager();
+        try {
+            return pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString().toLowerCase(Locale.ROOT);
+        } catch (PackageManager.NameNotFoundException e) {
+            return packageName;
+        }
     }
 
     /** Runs one tool; returns {ok, output}. */
@@ -39,7 +103,7 @@ final class PhoneTools {
                 case "press": return ok(press(args.getString("key")));
                 case "open_app": return ok(openApp(args.getString("name")));
                 case "wait":
-                    Thread.sleep((long) (Math.min(args.optDouble("seconds", 1), 10) * 1000));
+                    pause((long) (Math.min(args.optDouble("seconds", 1), 10) * 1000));
                     return ok("waited");
                 default: return new Object[] {false, "unknown tool " + name};
             }
@@ -72,7 +136,7 @@ final class PhoneTools {
     private void walk(AccessibilityNodeInfo node, StringBuilder out, int depth) {
         if (node == null || depth > 40 || elements.size() >= 200) return;
         if (node.isVisibleToUser()) {
-            CharSequence text = node.getText() != null ? node.getText() : node.getContentDescription();
+            CharSequence text = node.isPassword() ? "(the person types here: password)" : node.getText() != null ? node.getText() : node.getContentDescription();
             boolean useful = (text != null && text.length() > 0) || node.isClickable() || node.isEditable() || node.isCheckable();
             if (useful) {
                 Rect r = new Rect();
@@ -151,7 +215,7 @@ final class PhoneTools {
             @Override public void onCancelled(GestureDescription d) { latch.countDown(); }
         }, null);
         latch.await(5, TimeUnit.SECONDS);
-        Thread.sleep(400);
+        pause(250);
         return done[0];
     }
 

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The OCADE mark (launch/brand/mark.svg) in white on the site's near-black. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:fillColor="#5B5BF6" android:pathData="M24,2a22,22 0,1 1,0 44a22,22 0,1 1,0 -44z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M24,12a12,12 0,1 1,0 24a12,12 0,1 1,0 -24zM24,17a7,7 0,1 0,0 14a7,7 0,1 0,0 -14z" />
+    android:width="108dp" android:height="108dp" android:viewportWidth="1617.0" android:viewportHeight="1617.0">
+    <path android:fillColor="#070B0A" android:pathData="M0,0h1617.0v1617.0h-1617.0z" />
+    <group android:translateX="208.5" android:translateY="208.5">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M965 762 918 718 829 810 827 807 699 807 813 920 965 764ZM349 718 388 758 480 758 395 673ZM825 627 672 779 694 802 847 650ZM801 604 598 807 529 807 498 776 406 776 502 872 532 873 493 912 539 958 625 872 739 872 647 780 812 615ZM911 541 837 614 859 636 861 636 933 564ZM505 397 266 635 336 706 382 660 358 635 550 443ZM750 380 710 432 841 563 814 591 825 602 898 528ZM792 325 781 340 932 495 947 480ZM737 368 697 327 667 326 706 287 660 241 574 327 460 327 563 430 601 392 670 392 698 419ZM599 61 75 598 75 601 600 1138 800 933 753 887 599 1044 337 776 268 776 267 775 302 740 171 606 166 599 371 389 372 392 500 392 435 327 433 327 432 324 306 450 294 437 431 300 433 300 446 312 600 155 768 327 791 299 971 479 944 507 1033 599 1028 606 931 705 978 750 1124 601 1124 598Z" />
+    </group>
 </vector>

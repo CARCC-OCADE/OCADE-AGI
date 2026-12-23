@@ -12,7 +12,8 @@ import org.json.JSONObject;
 
 /** HTTPS calls to the ocade-app function, the same routes the PC Companion uses. */
 final class Api {
-    static final String BASE = "https://sazhgaisyhkdbrooycdv.supabase.co/functions/v1/ocade-app/";
+    /** Test builds can point at a local server (BuildConfig.API); release builds always use OCADE's. */
+    static final String BASE = BuildConfig.API;
 
     static final class Error extends Exception {
         final int status;
