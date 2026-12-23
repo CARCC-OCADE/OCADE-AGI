@@ -1446,7 +1446,7 @@ A provider can also accept **peer passes** (`supports_peer_pass = True` + `verif
   `agents:control` includes messaging in any session and adds the rest of the user-facing API: run approvals, clarify, steer and resolve-unknown; session listing, fork, messages, model, rename and delete; scheduled jobs, which keep running after the pass expires; models, skills and toolsets; chat completions and responses.
   Only `agents:control` may set or receive `X-OCADE-Session-Key`, which picks the API server's memory scope.
 - Every chat turn and run is credited to the pass holder: the turn author's id is set to the verified holder, whatever the request body says.
-- Any other path is never forwarded, including `/api/cron/fire`, platform event intake, RoomLink grants and `/health/detailed`.
+- Any other path is never forwarded, including platform event intake, RoomLink grants and `/health/detailed`.
 - A gateway that is asleep or restarting answers 503 with `Retry-After`. A request the gateway dropped after receiving it answers 502 `peer_gateway_dropped` with no retry hint, because it may have run.
 - Only a peer pass opens `/api/peer`. It is checked apart from `verify_token`, so a pass never authorises another provider's token routes, and a pass without the dashboard scope never opens a dashboard session.
 - `/api/status` reports `peer_access`: the peer-pass contract this agent takes (currently `1`), or `0` when no registered provider takes peer passes. A pass issuer should mint passes only for agents that report it, because an agent without `/api/peer` reads a pass as a dashboard sign-in.

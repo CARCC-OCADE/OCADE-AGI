@@ -1334,7 +1334,7 @@ export const zhOverrides = {
     // v2 多连接注册表：设置 → 网关。
     connections: {
       title: '已注册网关',
-      intro: '管理本机以及通过远程、SSH 或 OCADE Cloud 连接可访问的每个 OCADE 网关。',
+      intro: '管理本机以及通过远程或 SSH 连接可访问的每个 OCADE 网关。',
       stagedNote: '所有网关都保持连接。配置档案、聊天、消息和定时任务归属于各自网关，“会话”可以同时显示全部网关。',
       launchModeTitle: '启动时返回上次使用网关的会话视图',
       launchModeDesc: '关闭时，会话将在主网关上打开。',

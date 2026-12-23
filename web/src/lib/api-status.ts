@@ -29,12 +29,6 @@ export interface StatusResponse {
   /** False when the dashboard is running in a hosted/managed layout where
    * updates are handled by the outer launcher instead of ``ocade update``. */
   can_update_ocade?: boolean;
-  /** Set only on a Ocade Cloud agent's dashboard (never a local one), which is moving to the
-   * Ocade web app: `ready` serving, `starting` coming up, `down` stopped or failing,
-   * `not_available` not turned on for this agent. */
-  webapp_state?: "ready" | "starting" | "down" | "not_available";
-  /** The web app's address, once it is `ready`. */
-  webapp_url?: string;
   config_path: string;
   config_version: number;
   env_path: string;

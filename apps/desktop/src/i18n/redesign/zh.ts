@@ -214,7 +214,7 @@ export const zhRedesign: RedesignOverlay = {
     },
     connections: {
       title: '已注册机器',
-      intro: '管理本机以及通过远程、SSH 或 OCADE Cloud 连接可访问的每台运行 OCADE 的机器。',
+      intro: '管理本机以及通过远程或 SSH 连接可访问的每台运行 OCADE 的机器。',
       stagedNote: '所有机器都保持连接。智能体、对话、消息和例行任务归属于各自机器，“对话”可以同时显示全部机器。',
       launchModeTitle: '启动时返回上次使用机器上的对话',
       launchModeDesc: '关闭时，“对话”将在主机器上打开。',

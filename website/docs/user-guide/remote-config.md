@@ -12,7 +12,7 @@ and that profile. The plane layers it from global, tenant, group, owner, and
 agent settings, with the profile's own settings last. Administrators can lock
 keys at an upper level, and the agent cannot change a locked key.
 
-Remote config is for fleet deployments, for example OCADE Cloud. A single
+Remote config is for fleet deployments. A single
 machine with one user should keep `config.yaml`.
 
 ## Turning it on
@@ -24,30 +24,25 @@ cannot select the backend, because the backend is what serves config.
 | Variable | Meaning |
 |---|---|
 | `OCADE_CONFIG_BACKEND=remote` | Use the config plane instead of `config.yaml` (default `file`). |
-| `OCADE_CONFIG_INSTANCE_ID` | This agent's id in the plane. OCADE Cloud sets it; on-prem the operator sets it when registering the agent. Required. |
+| `OCADE_CONFIG_INSTANCE_ID` | This agent's id in the plane. The operator sets it when registering the agent. Required. |
 | `OCADE_CONFIG_REMOTE_URL` | The plane's base URL. |
 
-The agent authenticates as itself:
-
-- **OCADE Cloud**: the access token in the profile's `auth.json`.
-- **On-prem**: an OAuth2 client-credentials token from your identity provider,
-  configured in `.env` with `GATEWAY_RELAY_IDP_TOKEN_URL`,
-  `GATEWAY_RELAY_IDP_CLIENT_ID`, `GATEWAY_RELAY_IDP_CLIENT_SECRET`, and
-  optionally `GATEWAY_RELAY_IDP_SCOPE`.
+The agent authenticates as itself, with an OAuth2 client-credentials token from
+your identity provider, configured in `.env` with `GATEWAY_RELAY_IDP_TOKEN_URL`,
+`GATEWAY_RELAY_IDP_CLIENT_ID`, `GATEWAY_RELAY_IDP_CLIENT_SECRET`, and
+optionally `GATEWAY_RELAY_IDP_SCOPE`.
 
 These values, and the `OCADE_CONFIG_*` variables above, must come from
-`auth.json`, a `.env` file (the profile's, the project `.env` a OCADE command
+a `.env` file (the profile's, the project `.env` a OCADE command
 loads, or the managed one), or the process environment. If a `secrets:` source
 (1Password, Bitwarden, a command) supplies any of them, OCADE refuses to
-start. The same holds for `OCADE_PORTAL_BASE_URL` and
-`OCADE_SHARED_AUTH_DIR` (they decide where the Cloud token is read and sent).
-A multi-profile process (gateway, dashboard) that serves a profile whose
+start. A multi-profile process (gateway, dashboard) that serves a profile whose
 `secrets:` source supplies one of these names refuses to serve that profile.
 
 A OCADE process started for another profile (a `ocade -p <name>` worker, a
 profile's cron or bot child) keeps the `OCADE_CONFIG_*` deployment of the
 process that started it, so it reads that profile's config from the plane too.
-It does not inherit the plane credential: on-prem, put the
+It does not inherit the plane credential: put the
 `GATEWAY_RELAY_IDP_*` values where every profile reads them (the managed
 `/etc/ocade/.env`) or in each profile's `.env`. Without one, the process
 exits with an error rather than read a local file.
