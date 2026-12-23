@@ -162,7 +162,10 @@ class AppWatcher:
         from . import uia
 
         node, title = field
-        now = uia.reread(node)
+        try:
+            now = uia.reread(node)
+        except uia.GONE:  # the window closed with the field in it
+            return
         if now.secret or now.value != before:
             self.recorder.typed("invoke", node.name, node.kind, title, now.value, now.secret)
 

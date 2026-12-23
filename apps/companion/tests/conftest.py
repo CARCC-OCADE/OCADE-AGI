@@ -7,8 +7,9 @@ import time
 
 import pytest
 
-from ocade_companion import client
+from ocade_companion import client, screen
 
+screen.real_pixels()  # as the app does when it starts: Windows takes this once, before anything else asks for another scale
 
 _over = threading.Event()  # set when a test ends, so its hanging calls end too
 

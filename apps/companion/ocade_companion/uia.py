@@ -3,6 +3,7 @@ control back in a single trip to the app; asking control by control costs a trip
 
 from __future__ import annotations
 
+import _ctypes
 import threading
 from dataclasses import dataclass
 from typing import Any
@@ -17,6 +18,11 @@ KINDS = {50000: "Button", 50001: "Calendar", 50002: "CheckBox", 50003: "ComboBox
          50016: "Spinner", 50017: "StatusBar", 50018: "Tab", 50019: "TabItem", 50020: "Text", 50021: "ToolBar", 50022: "ToolTip", 50023: "Tree", 50024: "TreeItem",
          50025: "Custom", 50026: "Group", 50027: "Thumb", 50028: "DataGrid", 50029: "DataItem", 50030: "Document", 50031: "SplitButton", 50032: "Window",
          50033: "Pane", 50034: "Header", 50035: "HeaderItem", 50036: "Table", 50037: "TitleBar", 50038: "Separator"}
+
+
+# What a control or app that has just closed, hangs or was never there raises.
+GONE = (OSError, ValueError, getattr(_ctypes, "COMError", OSError))
+CONNECT_MS, ANSWER_MS = 1000, 5000  # a frozen app may not freeze OCADE: Windows itself would wait 20 seconds a call
 
 
 @dataclass(frozen=True)
@@ -49,14 +55,16 @@ def _client():
         import comtypes.client
 
         core = comtypes.client.GetModule("UIAutomationCore.dll")
-        client = comtypes.client.CreateObject("{ff48dba4-60ef-4201-aa87-54103eef594e}", interface=core.IUIAutomation)
+        client = comtypes.client.CreateObject("{e22ad333-b25f-460c-83d0-0581107395c9}", interface=core.IUIAutomation2)
+        client.ConnectionTimeout, client.TransactionTimeout = CONNECT_MS, ANSWER_MS
         request = client.CreateCacheRequest()
         for prop in CACHED:
             request.AddProperty(prop)
         single = request.Clone()
         single.TreeScope = ELEMENT
-        shown = client.CreateAndCondition(client.CreatePropertyCondition(OFFSCREEN, False), client.CreatePropertyCondition(IS_CONTROL, True))
-        _local.client, _local.request, _local.single, _local.shown = client, request, single, shown
+        every = client.CreatePropertyCondition(IS_CONTROL, True)
+        shown = client.CreateAndCondition(client.CreatePropertyCondition(OFFSCREEN, False), every)
+        _local.client, _local.request, _local.single, _local.shown, _local.every = client, request, single, shown, every
     return _local.client
 
 
@@ -69,23 +77,21 @@ def _node(element) -> Node:
                 bool(element.CachedHasKeyboardFocus), element.GetCachedPropertyValue(TOGGLE) == 1, int(element.CachedNativeWindowHandle or 0), element)
 
 
-def window(hwnd: int) -> Node:
+def children(hwnd: int, hidden: bool = False) -> list[Node]:
+    """Every visible control under a window, in one request. `hidden` adds those scrolled away or off every monitor."""
     client = _client()
-    return _node(client.ElementFromHandleBuildCache(hwnd, _local.single))
-
-
-def children(hwnd: int) -> list[Node]:
-    """Every visible control under a window, in one request."""
-    client = _client()
-    found = client.ElementFromHandle(hwnd).FindAllBuildCache(4, _local.shown, _local.request)
-    return [_node(found.GetElement(i)) for i in range(found.Length)]
+    try:
+        found = client.ElementFromHandle(hwnd).FindAllBuildCache(4, _local.every if hidden else _local.shown, _local.request)
+        return [_node(found.GetElement(i)) for i in range(found.Length)]
+    except GONE as error:
+        raise TimeoutError("that window closed or its app is not answering right now") from error
 
 
 def focused() -> Node | None:
     try:
         client = _client()
         return _node(client.GetFocusedElementBuildCache(_local.single))
-    except OSError:  # nothing has the keyboard focus
+    except GONE:  # nothing has the keyboard focus
         return None
 
 
@@ -96,7 +102,7 @@ def at(x: int, y: int) -> Node | None:
     try:
         client = _client()
         return _node(client.ElementFromPointBuildCache(wintypes.POINT(x, y), _local.single))
-    except OSError:
+    except GONE:
         return None
 
 

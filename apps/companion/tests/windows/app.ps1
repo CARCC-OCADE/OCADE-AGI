@@ -1,4 +1,4 @@
-# A small Windows program for the tests: the controls people meet in office apps, in English and in Hindi.
+﻿# A small Windows program for the tests: the controls people meet in office apps, in English and in Hindi.
 param([string]$Out, [int]$X = 100, [int]$Y = 100, [switch]$Dark)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()

@@ -82,6 +82,16 @@ def foreground() -> int:
     return int(ctypes.windll.user32.GetForegroundWindow() or 0)
 
 
+def _title(hwnd: int) -> str:
+    """Asked of Windows, not of the app: it answers even while the app is closing or frozen.
+    GetWindowText would wait forever for a frozen window of our own."""
+    import ctypes
+
+    text = ctypes.create_unicode_buffer(512)
+    ctypes.windll.user32.InternalGetWindowText(hwnd, text, 512)
+    return text.value
+
+
 def _elevated(hwnd: int) -> bool:
     """True when a window belongs to a program running as administrator, which Windows keeps OCADE out of."""
     import ctypes
@@ -110,7 +120,7 @@ def read(window: str = "") -> str:
             return "No window is open in front."
         if _elevated(hwnd):
             return ADMIN_NOTE
-        top, focused = uia.window(hwnd), uia.focused()
+        focused = uia.focused()
         items: list[Item] = []
         for node in uia.children(hwnd):
             if len(items) >= MAX_ITEMS:
@@ -121,7 +131,7 @@ def read(window: str = "") -> str:
             shown = node.value if node.kind in ("Edit", "ComboBox", "Document") else ""
             items.append(Item(len(items), node.kind, node.name[:80], *node.centre, shown[:80], node.secret, node.auto_id))
         _last[:] = items
-        head = [f"Window: {top.name!r} ({top.cls})"]
+        head = [f"Window: {_title(hwnd)!r}"]
         if focused:
             head.append(f"Focused: {focused.kind} {focused.name!r} {'' if focused.secret else focused.value[:80]!r}")
         return "\n".join(head + [item.line() for item in items])
@@ -146,12 +156,9 @@ def find_window(title: str) -> int:
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     def each(hwnd, _param):
-        length = user32.GetWindowTextLengthW(hwnd)
-        if length and user32.IsWindowVisible(hwnd):
-            text = ctypes.create_unicode_buffer(length + 1)
-            user32.GetWindowTextW(hwnd, text, length + 1)
-            if wanted in text.value.lower():
-                found.append(int(hwnd or 0))
+        text = _title(hwnd) if user32.IsWindowVisible(hwnd) else ""
+        if text and wanted in text.lower():
+            found.append(int(hwnd or 0))
         return True
 
     user32.EnumWindows(each, 0)
@@ -165,7 +172,7 @@ def where() -> tuple[str, str]:
     with _uia():
         hwnd = foreground()
         focused = uia.focused()
-        return (uia.window(hwnd).name if hwnd else ""), (f"{focused.kind} {focused.name}" if focused else "")
+        return (_title(hwnd) if hwnd else ""), (f"{focused.kind} {focused.name}" if focused else "")
 
 
 def focus() -> str:
@@ -182,7 +189,7 @@ def controls(window: str = "") -> list[tuple[str, str]]:
         return []
     with _uia():
         hwnd = find_window(window) if window else foreground()
-        return [(n.kind, n.name) for n in uia.children(hwnd) if n.name and n.kind not in SKIP] if hwnd else []
+        return [(n.kind, n.name) for n in uia.children(hwnd, hidden=True) if n.name and n.kind not in SKIP] if hwnd else []
 
 
 def facts(name: str, kind: str = "", window: str = "", index: int | None = None, x: int | None = None, y: int | None = None) -> dict:
@@ -197,8 +204,8 @@ def facts(name: str, kind: str = "", window: str = "", index: int | None = None,
         return {"window": title, "focused": field}
     with _uia():
         hwnd = find_window(window) if window else foreground()
-        node = match(uia.children(hwnd), name, kind) if hwnd else None
-        return {"window": uia.window(hwnd).name if hwnd else title, "focused": field, **({"label": node.name, "secret": node.secret, "role": node.kind} if node else {})}
+        node = _find(hwnd, name, kind) if hwnd else None
+        return {"window": _title(hwnd) if hwnd else title, "focused": field, **({"label": node.name, "secret": node.secret, "role": node.kind} if node else {})}
 
 
 def point(index: int) -> tuple[int, int]:
@@ -221,6 +228,11 @@ def match(nodes, name: str, kind: str = ""):
         if partial is None and wanted and wanted in label:
             partial = node
     return partial
+
+
+def _find(hwnd: int, name: str, kind: str):
+    """A control by name: what the person can see first, then what is scrolled away or off the screen."""
+    return match(uia.children(hwnd), name, kind) or match(uia.children(hwnd, hidden=True), name, kind)
 
 
 def _walk(window):
@@ -257,21 +269,21 @@ def _send(control, message: int, text: str = "") -> bool:
         return False
     import ctypes
 
-    ctypes.windll.user32.SendMessageW(handle, message, 0, ctypes.c_wchar_p(text) if text else 0)
-    return True
+    if message == WM_SETTEXT:
+        return bool(ctypes.windll.user32.SendMessageTimeoutW(handle, message, 0, ctypes.c_wchar_p(text), 2, 3000, None))
+    return bool(ctypes.windll.user32.PostMessageW(handle, message, 0, 0))  # not sent: a button that opens a dialog would hold OCADE until it closes
+
+
+def _pattern(control, getter: str):
+    """None also where the package gives this kind of control no such method (a button has no value to set)."""
+    get = getattr(control, getter, None)
+    return get() if get else None
 
 
 def _press(control, action: str, value: str, label: str) -> str:
     """Runs one action on a found control: its UI Automation pattern first, a window message second."""
-    rect = control.BoundingRectangle
-    if rect.width() > 0 and rect.height() > 0:
-        _target.point = (rect.xcenter(), rect.ycenter())
-        try:
-            _target.window = control.GetTopLevelControl().NativeWindowHandle
-        except Exception:  # health: allow BLE001 -- no top-level window known: the cursor stays hidden
-            _target.window = 0
     if action == "set":
-        pattern = control.GetValuePattern()
+        pattern = _pattern(control, "GetValuePattern")
         if pattern is not None:
             pattern.SetValue(value, waitTime=0)
             saved = str(pattern.Value)
@@ -281,7 +293,7 @@ def _press(control, action: str, value: str, label: str) -> str:
             raise LookupError(f"{label} takes no text; use click with its index and type_text instead")
         return f"set {label} to {value[:40]!r}"
     getter, method = PATTERNS[action]
-    pattern = getattr(control, getter)()
+    pattern = _pattern(control, getter)
     if pattern is not None:
         getattr(pattern, method)(waitTime=0)  # the package's default sleeps half a second after every action
     elif not (action == "click" and _send(control, BM_CLICK)):
@@ -290,6 +302,13 @@ def _press(control, action: str, value: str, label: str) -> str:
 
 
 def _act(control, action: str, value: str) -> str:
+    rect = control.BoundingRectangle
+    if rect.width() > 0 and rect.height() > 0:
+        _target.point = (rect.xcenter(), rect.ycenter())
+        try:
+            _target.window = control.GetTopLevelControl().NativeWindowHandle
+        except Exception:  # health: allow BLE001 -- no top-level window known: the cursor stays hidden
+            _target.window = 0
     return _press(control, action, value, f"{control.ControlTypeName.removesuffix('Control')} {control.Name!r}")
 
 
@@ -307,13 +326,16 @@ def invoke(name: str, action: str = "click", value: str = "", kind: str = "", wi
             raise LookupError(f"no window titled like {window!r}")
         if _elevated(hwnd):
             raise PermissionError(ADMIN_NOTE)
-        node = match(uia.children(hwnd), name, kind)
+        node = _find(hwnd, name, kind)
         if node is None:
             raise LookupError(f"no control named like {name!r}; call read_screen to see the names")
         if node.secret and action == "set":
             raise PermissionError("this is a password field: call hand_over so the person types it")
         if not node.enabled:
             raise RuntimeError(f"{node.kind} {node.name!r} is switched off in the app right now")
+        left, up, right, down = node.rect
+        if right > left and down > up:
+            _target.point, _target.window = node.centre, hwnd
         control = auto.Control.CreateControlFromElement(node.element)
         return _press(control, action, value, f"{node.kind} {node.name!r}")
 
@@ -350,7 +372,8 @@ def clear_popups(limit: int = 3) -> str:
     notes = []
     with _uia() as auto:
         for _ in range(limit):
-            dialogs = _dialogs(auto.GetForegroundControl())
+            top = auto.GetForegroundControl()
+            dialogs = _dialogs(top) if top else []
             if not dialogs:
                 break
             found, buttons = _popup_of(dialogs[0])

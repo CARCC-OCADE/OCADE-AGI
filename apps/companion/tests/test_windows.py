@@ -28,14 +28,21 @@ def _start(out: Path, *args: str) -> subprocess.Popen:
 
 @pytest.fixture
 def app(tmp_path):
-    screen.real_pixels()
     tools.use_workspace(str(tmp_path / "work"))
     out = tmp_path / "out.json"
     process = _start(out)
-    yield lambda: json.loads(out.read_text(encoding="utf-8-sig")) if out.exists() else {}
+    yield lambda: saved(out)
     process.kill()
     process.wait(10)
     until(lambda: not screen.find_window(TITLE), 10)
+
+
+def saved(out: Path) -> dict:
+    """What the program wrote; empty while it has not finished writing."""
+    try:
+        return json.loads(out.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
 
 
 def do(name: str, **args) -> str:
@@ -107,8 +114,8 @@ def test_a_window_on_another_monitor_or_off_the_screen_is_used_the_same_way(tmp_
     try:
         do("invoke", name="Customer", action="set", value="Other screen", window=TITLE)
         do("invoke", name="Save record", window=TITLE)
-        until(out.exists)
-        assert json.loads(out.read_text(encoding="utf-8-sig"))["customer"] == "Other screen"
+        until(lambda: saved(out))
+        assert saved(out)["customer"] == "Other screen"
     finally:
         process.kill()
 
@@ -119,7 +126,7 @@ def test_dark_colours_change_nothing(tmp_path):
     try:
         assert "Save record" in do("read_screen", window=TITLE)
         do("invoke", name="Save record", window=TITLE)
-        until(out.exists)
+        until(lambda: saved(out))
     finally:
         process.kill()
 
@@ -135,7 +142,9 @@ def test_positions_are_real_pixels_at_every_scale(app):
     box = wintypes.RECT()
     ctypes.windll.user32.GetWindowRect(wintypes.HWND(handle), ctypes.byref(box))
     assert box.left < item.x < box.right and box.top < item.y < box.bottom
-    assert ctypes.windll.user32.GetAwarenessFromDpiAwarenessContext(ctypes.c_void_p(ctypes.windll.user32.GetThreadDpiAwarenessContext())) == 2
+    context = ctypes.windll.user32.GetThreadDpiAwarenessContext
+    context.restype = ctypes.c_void_p
+    assert ctypes.windll.user32.GetAwarenessFromDpiAwarenessContext(ctypes.c_void_p(context())) == 2
 
 
 def test_an_administrator_window_is_left_alone_with_a_plain_explanation(app, monkeypatch):
