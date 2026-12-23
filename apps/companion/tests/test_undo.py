@@ -103,3 +103,15 @@ def test_race_keeps_the_first_verified_result_and_learns(work):
 def test_race_says_when_both_ways_failed(work):
     status, result = race.run("r2", "x", lambda m, g, n: ("failed", f"no {m}"))
     assert status == "failed" and "no files" in result and "no apps" in result
+
+
+@pytest.mark.parametrize(("steps", "fine"), [
+    ([_s("write_file", path="ok.txt")], True),  # OCADE checks the file itself
+    ([_s("invoke", name="Save")], False),
+    ([_s("run_command", command="rm x", kind="delete")], False),
+    ([_s("browser", action="click", target="Pay", kind="pay"), _s("browser", action="read")], False),
+    ([_s("browser", action="click", target="Save"), _s("browser", action="open", url="/list"), _s("browser", action="read")], False),
+    ([_s("browser", action="click", target="Save"), _s("browser", action="read")], True),
+])
+def test_finish_with_unseen_steps(steps, fine):
+    assert (verify.unseen(steps, "Asha Rao Meera", "Asha Rao", ["Meera"]) == "") is fine
