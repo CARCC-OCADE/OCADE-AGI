@@ -124,7 +124,7 @@ async function decide(db: Db, body: Row): Promise<Answer> {
   if (!t || t.until < Date.now()) return no(400, "ticket_expired");
   const { data: task } = await db.from("ocade_app_tasks").select("id,form,answers,status").eq("id", t.task).eq("user_id", t.user).maybeSingle();
   if (task?.status !== "running" || task.answers || task.form?.kind !== "approve" || task.form.id !== t.form) return no(409, "already_answered");
-  await db.from("ocade_app_tasks").update({ answers: { decision: body.allow === true ? "allow" : "deny" }, updated_at: new Date().toISOString() }).eq("id", task.id).is("answers", null);
+  await db.from("ocade_app_tasks").update({ answers: { decision: body.allow === true ? "allow" : "deny", _form: t.form }, updated_at: new Date().toISOString() }).eq("id", task.id).is("answers", null);
   return ok({ ok: true });
 }
 

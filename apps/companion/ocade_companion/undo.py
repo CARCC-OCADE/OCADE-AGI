@@ -45,16 +45,19 @@ def _digest(path: Path) -> str:
 
 
 def _keep(path: Path) -> str:
-    """Copies a file's bytes into the store; returns their name, or "" for a missing or very large file."""
-    if not path.is_file() or path.stat().st_size > MAX_FILE:
+    """Copies a file's bytes into the store; returns their name, or "" for a missing, locked or very large file."""
+    try:
+        if not path.is_file() or path.stat().st_size > MAX_FILE:
+            return ""
+        name = _digest(path)
+        target = _store() / name
+        if not target.exists():
+            temporary = target.with_suffix(f".{threading.get_ident()}.tmp")
+            shutil.copyfile(path, temporary)
+            temporary.replace(target)
+        return name
+    except OSError:  # locked by the app that has it open (Excel's ~$ files), or gone again
         return ""
-    name = _digest(path)
-    target = _store() / name
-    if not target.exists():
-        temporary = target.with_suffix(f".{threading.get_ident()}.tmp")
-        shutil.copyfile(path, temporary)
-        temporary.replace(target)
-    return name
 
 
 _seen: dict[str, tuple[int, int, str]] = {}
@@ -67,7 +70,10 @@ def _snapshot(root: Path) -> dict[str, str]:
         relative = path.relative_to(root).as_posix()
         if relative.startswith("receipts/") or path.is_symlink() or not path.is_file():
             continue
-        stat = path.stat()
+        try:
+            stat = path.stat()
+        except OSError:
+            continue  # deleted while looking
         known = _seen.get(str(path))
         if known is None or known[:2] != (stat.st_mtime_ns, stat.st_size) or (known[2] and not (_store() / known[2]).exists()):
             known = (stat.st_mtime_ns, stat.st_size, _keep(path))
@@ -120,7 +126,9 @@ class Change:
                 return  # a race works on a throwaway copy; what the winner brings back is recorded then
             if not (self.files or self.kind in FOREVER or self.before or self.after):
                 return
-            entry = {"step": self.step, "at": time.time(), "agent": self.role, "action": self.name, "root": str(self.root), "files": self.files,
+            # Agents count their own steps: a number already used would undo another agent's step along with this one.
+            step = max(self.step, 1 + max((e["step"] for e in entries(self.task)), default=0))
+            entry = {"step": step, "at": time.time(), "agent": self.role, "action": self.name, "root": str(self.root), "files": self.files,
                      "before": secrets.mask(self.before)[:500], "after": secrets.mask(self.after)[:500], "forever": FOREVER.get(self.kind, "")}
             with _log(self.task).open("a", encoding="utf-8") as handle:
                 handle.write(json.dumps(entry) + "\n")
@@ -132,9 +140,16 @@ class Change:
 
 def entries(task_id: str) -> list[dict]:
     try:
-        return [json.loads(line) for line in _log(task_id).read_text(encoding="utf-8").splitlines() if line.strip()]
-    except (OSError, ValueError):
+        lines = _log(task_id).read_text(encoding="utf-8").splitlines()
+    except OSError:
         return []
+    found = []
+    for line in lines:
+        try:
+            found.append(json.loads(line))
+        except ValueError:
+            continue  # cut off by a crash: the other steps can still be undone
+    return found
 
 
 def summary(task_id: str) -> dict:
@@ -161,21 +176,25 @@ def undo(task_id: str, step: int | None = None) -> str:
         _log(task_id).write_text("".join(json.dumps(e) + "\n" for e in found), encoding="utf-8")
     lines = [f"Put back {len(set(restored))} file{'' if len(set(restored)) == 1 else 's'}: {', '.join(sorted(set(restored)))}" if restored else "There were no files to put back."]
     if skipped:
-        lines.append("Left alone because they changed since: " + ", ".join(sorted(set(skipped))))
+        lines.append("Left alone because they changed since, are open in an app or were too large to keep: " + ", ".join(sorted(set(skipped))))
     return "\n".join(lines + sorted(set(forever)))
 
 
 def _restore(root: Path, change: dict, restored: list, skipped: list) -> bool:
     path = root / change["path"]
-    now = _digest(path) if path.is_file() else None
-    if now != change["new"] or change["old"] == "":
+    try:
+        now = _digest(path) if path.is_file() else None
+        if now != change["new"] or change["old"] == "":
+            skipped.append(change["path"])
+            return False
+        if change["old"] is None:
+            path.unlink(missing_ok=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(_store() / change["old"], path)
+    except OSError:  # open in another app right now
         skipped.append(change["path"])
         return False
-    if change["old"] is None:
-        path.unlink(missing_ok=True)
-    else:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(_store() / change["old"], path)
     restored.append(change["path"])
     return True
 

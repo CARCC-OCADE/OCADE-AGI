@@ -54,7 +54,7 @@ _PEEK = _FACTS + """
   const sends = !!form && (form.method || 'get').toLowerCase() !== 'get';
   const search = !!form && (form.getAttribute('role') === 'search' || !!form.querySelector('input[type=search]'));
   const submits = !!form && (el.type === 'submit' || el.tagName === 'BUTTON' && el.type !== 'button');
-  return { label: [el.innerText || el.value || '', el.getAttribute('aria-label') || '', el.title || '', submits ? (form.getAttribute('aria-label') || '') : '',
+  return { label: [el.innerText || el.value || '', el.getAttribute('aria-label') || '', el.title || '', el.querySelector?.('img[alt]')?.alt || '', el.querySelector?.('svg title')?.textContent || '', submits ? (form.getAttribute('aria-label') || '') : '',
       (el.href || '').startsWith('mailto:') ? 'send' : ''].join(' ').trim().slice(0, 300),
     secret: secret(el), posts: search ? false : form ? sends || !form.getAttribute('action') : true };
 """
@@ -194,7 +194,9 @@ class Tab:
         self.address = socket_url
         self.socket = websocket.create_connection(socket_url, timeout=30, suppress_origin=True)
         self.next = 0
+        self.target = ""
         self.notes: list[str] = []
+        self.asked = ("", "")  # the element that brought up a confirm() box, and its question
         self.confirm = False  # how the next confirm() or prompt() dialog is answered
 
     def _post(self, method: str, **params) -> int:
@@ -231,6 +233,8 @@ class Tab:
         the planner is told what was asked."""
         kind, text = dialog.get("type", ""), dialog.get("message", "")[:200]
         accept = kind in ("alert", "beforeunload") or self.confirm
+        if not accept:
+            self.asked = (self.target, text)
         self._post("Page.handleJavaScriptDialog", accept=accept)
         self.notes.append(f" [the page showed a {kind} {text!r}; OCADE answered {'OK' if accept else 'Cancel'}"
                           + ("" if accept else "; to answer OK, repeat the action with confirm true") + "]")
@@ -384,6 +388,8 @@ def facts(action: str, target: str = "", **_) -> dict:
         return {}
     try:
         found = _element(tab, target, _PEEK, typing=action == "fill") if action in ("click", "fill") and target.strip() else {}
+        if found and tab.asked[0] == target and tab.asked[1]:  # OK on "Delete everything?" is judged by that question
+            found["label"] = f"{found['label']} {tab.asked[1]}".strip()
         return {**found, "url": tab.run("location.href")}
     except (LookupError, RuntimeError):
         return {}
@@ -414,7 +420,7 @@ def browser(action: str, url: str = "", target: str = "", text: str = "", submit
     from .tools import agent_role
 
     tab = _tab(agent_role() or "OCADE")
-    tab.confirm, tab.notes = confirm, []
+    tab.confirm, tab.notes, tab.target = confirm, [], target
     result = DO[action](tab, url=url, target=target, text=text, submit=submit)
     if action in ("open", "click", "fill", "back"):
         result += _clear_nags(tab)

@@ -5,12 +5,29 @@ computer. No answer means no."""
 
 from __future__ import annotations
 
+import threading
 import time
+from contextlib import contextmanager
 
 from . import guard, stop
 from .client import ApiError, call
 
 TIMEOUT = 15 * 60
+OFFLINE = 20.0  # seconds without internet before a question moves to this computer
+SHOWN = 40  # changes in one list; the server shows at most 60
+_turns: dict[str, threading.RLock] = {}
+
+
+@contextmanager
+def turn(task_id: str):
+    """A task shows one question at a time. Without this, the answer to one agent's question could reach another's."""
+    lock = _turns.setdefault(task_id, threading.RLock())
+    while not lock.acquire(timeout=0.1):
+        stop.check()
+    try:
+        yield
+    finally:
+        lock.release()
 
 
 def on_this_computer(title: str, text: str) -> str:
@@ -21,16 +38,23 @@ def on_this_computer(title: str, text: str) -> str:
 
 def put(token: str, task_id: str, form: dict, wait=stop.sleep, clock=time.monotonic) -> dict:
     """Sends a form and waits for its answers. {} when nobody answered or the task ended."""
-    call("ask", {"task_id": task_id, "form": form}, token)
-    started = clock()
-    while clock() - started < TIMEOUT:
-        reply = call("answers", {"task_id": task_id}, token)
-        if reply.get("answers"):
-            return reply["answers"]
-        if reply.get("status") not in (None, "running"):
-            return {}
-        wait(0.7)
-    return {}
+    with turn(task_id):
+        call("ask", {"task_id": task_id, "form": form}, token)
+        started = heard = clock()
+        while clock() - started < TIMEOUT:
+            try:
+                reply = call("answers", {"task_id": task_id}, token)
+                heard = clock()
+            except ApiError as error:
+                if error.code != "network" or clock() - heard > OFFLINE:
+                    raise
+                reply = {}
+            if reply.get("answers"):
+                return reply["answers"]
+            if reply.get("status") not in (None, "running"):
+                return {}
+            wait(0.7)
+        return {}
 
 
 def decide(token: str, task_id: str, need: guard.Need, detail: str) -> str:
@@ -45,7 +69,10 @@ def decide(token: str, task_id: str, need: guard.Need, detail: str) -> str:
             raise
         return on_this_computer(need.title, detail)
     if decision == "always" and need.kind == "app":
-        call("rule", {"app": need.app, "rule": "always"}, token)
+        try:
+            call("rule", {"app": need.app, "rule": "always"}, token)
+        except ApiError:
+            pass  # it holds for this task; the next one asks again
     return decision if decision in ("allow", "always") else "deny"
 
 
@@ -79,20 +106,27 @@ def words(name: str, args: dict, label: str = "") -> str:
         return f"{str(args.get('action', 'Edit')).capitalize()} {a.get('cell', '')} in {a.get('path', '')}".replace("  ", " ")
     template = WORDS.get(name)
     try:
-        return template.format_map(a)[:400] if template else name.replace("_", " ").capitalize()
+        said = template.format_map(a) if template else name.replace("_", " ").capitalize()
+        return said if len(said) <= 900 else f"{said[:600]} … ({len(said) - 800} characters not shown) … {said[-200:]}"
     except KeyError:
         return name.replace("_", " ").capitalize()
 
 
-def preview(token: str, task_id: str, steps: list[tuple[str, dict]], title: str = "Check before OCADE starts") -> list[int] | None:
-    """Shows every change a plan would make, each with a tick. Returns the numbers the person kept, or None for "no"."""
+def preview(token: str, task_id: str, steps: list[tuple], title: str = "Check before OCADE starts") -> list[int] | None:
+    """Shows every change a plan would make, each with a tick. A step is (tool, arguments, the control's own label).
+    Returns the numbers the person kept, or None for "no"."""
     from . import secrets
 
-    lines = [secrets.mask(words(name, args)) for name, args in steps]
+    lines = [secrets.mask(words(*step)) for step in steps]
     if not token:
         return list(range(len(steps))) if on_this_computer(title, "\n".join(f"{i + 1}. {line}" for i, line in enumerate(lines))) == "allow" else None
-    fields = [{"name": f"s{i}", "label": line[:300], "type": "checkbox", "value": True} for i, line in enumerate(lines)]
-    answers = put(token, task_id, {"kind": "preview", "title": title, "text": "Nothing has changed yet. Untick what you do not want.", "fields": fields})
-    if answers.get("decision") != "allow":
-        return None
-    return [i for i in range(len(steps)) if str(answers.get(f"s{i}", True)).lower() not in ("false", "")]
+    kept = []
+    for first in range(0, len(lines), SHOWN):  # a long skill comes in several lists, so no step goes unseen
+        some = range(first, min(first + SHOWN, len(lines)))
+        fields = [{"name": f"s{i}", "label": lines[i], "type": "checkbox", "value": True} for i in some]
+        part = f" ({first + 1} to {some[-1] + 1} of {len(lines)})" if len(lines) > SHOWN else ""
+        answers = put(token, task_id, {"kind": "preview", "title": title + part, "text": "Nothing has changed yet. Untick what you do not want.", "fields": fields})
+        if answers.get("decision") != "allow":
+            return None
+        kept += [i for i in some if str(answers.get(f"s{i}", True)).lower() not in ("false", "")]
+    return kept

@@ -91,7 +91,11 @@ def _drop(db, path: str, doc: int) -> None:
 
 
 def _walk(root: Path):
-    for path in root.iterdir():
+    try:
+        inside = sorted(root.iterdir())
+    except OSError:
+        return  # one private folder (My Music inside Documents on Windows) must not hide the rest
+    for path in inside:
         if path.name.startswith(".") or path.is_symlink():
             continue
         if path.is_dir():
@@ -114,7 +118,10 @@ def refresh() -> int:
                     if len(seen) >= MAX_FILES:
                         break
                     seen.add(str(path))
-                    stat = path.stat()
+                    try:
+                        stat = path.stat()
+                    except OSError:
+                        continue  # gone since the folder was read
                     old = known.get(str(path))
                     if old and old[1:] == (stat.st_mtime, stat.st_size):
                         continue
@@ -181,9 +188,19 @@ def search(question: str, limit: int = 8, now: float | None = None) -> list[dict
     return sorted(found, key=lambda f: f["score"])[:limit]
 
 
+_said = {"files": 0, "folders": []}
+
+
 def stats() -> dict:
-    with _lock, _db() as db:
-        return {"files": db.execute("select count(*) from files").fetchone()[0], "folders": [r[0] for r in db.execute("select path from folders order by path")]}
+    """For the website. While a long first read goes on this answers what was last known: looking for tasks must not wait."""
+    if not _lock.acquire(timeout=0.5):
+        return dict(_said)
+    try:
+        with _db() as db:
+            _said.update(files=db.execute("select count(*) from files").fetchone()[0], folders=[r[0] for r in db.execute("select path from folders order by path")])
+    finally:
+        _lock.release()
+    return dict(_said)
 
 
 def answer(question: str) -> str:

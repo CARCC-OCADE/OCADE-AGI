@@ -39,6 +39,44 @@ class Journal:
         self.path.unlink(missing_ok=True)
 
 
+def begun(task_id: str) -> bool:
+    """Marks a command as started. True when it had started before a restart."""
+    mark = _folder() / (client.safe_name(task_id) + ".begun")
+    before = mark.exists()
+    mark.touch()
+    return before
+
+
+def clear(task_id: str) -> None:
+    """Nothing of this task goes on: it ended or was stopped."""
+    name = client.safe_name(task_id)
+    for path in _folder().glob(name + "*"):
+        if path.stem == name or path.stem.startswith(name + "-"):
+            path.unlink(missing_ok=True)
+
+
+def note(task_id: str, data: dict) -> None:
+    """A team's parts and what became of each, so a restart goes on with the same split."""
+    path = _folder() / (client.safe_name(task_id) + "-plan.json")
+    path.with_suffix(".tmp").write_text(json.dumps(data), encoding="utf-8")
+    path.with_suffix(".tmp").replace(path)
+
+
+def noted(task_id: str) -> dict:
+    try:
+        return json.loads((_folder() / (client.safe_name(task_id) + "-plan.json")).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def cut_skill(data: dict) -> str:
+    """For the planner: a saved skill was running when OCADE restarted. Its finished steps are not run again."""
+    doing = data.get("doing")
+    return (f"\nOCADE restarted while it ran a saved skill for this goal. {len(data['steps'])} of its steps are done: do not repeat them. "
+            + (f"The step {doing['name']} {json.dumps(doing.get('args', {}))[:600]} was cut off and may or may not have happened. " if doing else "")
+            + "Check the current state and finish the goal from here.")
+
+
 def interrupted(data: dict) -> dict:
     """The turn that tells the planner what was cut off, so it checks before repeating. Every call of a half-finished
     reply gets an answer: the results so far, "cut off" for the one that was running and "not run" for the rest."""

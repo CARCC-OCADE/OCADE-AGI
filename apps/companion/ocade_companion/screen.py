@@ -199,7 +199,12 @@ def facts(name: str, kind: str = "", window: str = "", index: int | None = None,
     title, field = where()
     if index is not None or x is not None:
         item = next((i for i in _last if (i.index == index if index is not None else abs(i.x - x) < 12 and abs(i.y - (y or 0)) < 12)), None)
-        return {"window": title, "focused": field, **({"label": item.name, "secret": item.secret} if item else {})}
+        spot = (item.x, item.y) if item else (int(x or 0), int(y or 0))
+        with _uia():
+            node = uia.at(*spot)  # what is there now: the window may have changed since it was read
+        now = node.name if node and node.kind not in SKIP | {"Document"} else ""
+        label = " ".join(dict.fromkeys(n for n in (item.name if item else "", now) if n))
+        return {"window": title, "focused": field, **({"label": label, "secret": bool(item and item.secret or node and node.secret)} if label or item else {})}
     if not name:
         return {"window": title, "focused": field}
     with _uia():

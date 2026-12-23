@@ -71,6 +71,8 @@ def _direct(token: str, task: dict) -> tuple[str, str] | None:
     shell = terminal_shell(task)
     if not shell:
         return None
+    if journal.begun(task["id"]):
+        return "failed", "OCADE restarted while this command ran. It was not run a second time. Check what it did, then send it again if you need to."
     from .command import run_command
 
     try:
@@ -93,7 +95,8 @@ def run_task(token: str, task: dict, log=print, run=None, rules: dict | None = N
     try:
         direct = _direct(token, task) if run is None else None
         if direct:
-            return _finish(token, task, *direct)
+            journal.clear(task["id"])
+            return _finish(token, task, *direct, undo.summary(task["id"]) if undo.entries(task["id"]) else None)
         if task.get("team") and run is None:
             from .team import run_team
 
@@ -102,6 +105,9 @@ def run_task(token: str, task: dict, log=print, run=None, rules: dict | None = N
             status, result = work(token, task["id"], task["goal"], run=run, log=log)
     except stop.Stopped:
         status, result = "cancelled", "Stopped. Finished steps stay done."
+    except Exception as error:  # health: allow BLE001 -- the person sees why instead of a task that never ends
+        gone = isinstance(error, ApiError) and error.code.startswith("task_")
+        status, result = ("cancelled", "cancelled from ocade.in") if gone else ("failed", f"This task ended early: {error or type(error).__name__}")
     finally:
         both.reporter.flush()
         tools.QUIET.discard(task["id"])
@@ -114,7 +120,10 @@ def run_task(token: str, task: dict, log=print, run=None, rules: dict | None = N
                 result += f"\n\nProof receipt: {proof} in the OCADE workspace."
         except OSError as error:
             log(f"receipt not saved: {error}")
+    journal.clear(task["id"])
     if status == "cancelled":
+        if token and run is None:  # stopped here without internet: ocade.in must not hand it out again as unfinished
+            journal.keep_outcome({"task_id": task["id"], "status": "failed", "result": result})
         return status, result
     return _finish(token, task, status, result, both.stats.body() | (undo.summary(task["id"]) if run is None else {}))
 
@@ -146,12 +155,16 @@ class Agent:
     # ---------- the loop ----------
     def go(self) -> tuple[str, str]:
         saved = self.journal.load()
-        if saved:
+        if saved and saved["contents"]:
             self.steps, self.contents = saved["steps"], [*saved["contents"], journal.interrupted(saved)]
             self.say("resume", "Carrying on after a restart")
         else:
-            finished, hint = self.replay()
+            if saved:  # cut off inside a saved skill
+                self.steps, finished, hint = saved["steps"], None, journal.cut_skill(saved)
+            else:
+                finished, hint = self.replay()
             if finished:
+                self.journal.done()
                 return finished
             where = ("Phone: the user's phone, controlled by touch" if self.phone else
                      f"Computer: {platform.system()} {platform.release()}\nWorkspace files:\n{tools.list_files()}")
@@ -262,6 +275,7 @@ class Agent:
             self.record(name, args, False, output, 0, kind)
             return False, output
         self.journal.save(self.contents, self.steps, {"name": name, "args": args}, self.replies)
+        stop.check()  # Stop may have been pressed while a question was open
         began = time.monotonic()
         if self.phone:
             ok, output = self.run(name, args)
@@ -279,26 +293,32 @@ class Agent:
     def permit(self, name: str, args: dict, facts: guard.Facts, approved: str = "") -> str:
         """"" when the step may run, else the reason it may not."""
         session = self.shared.session
+        leaking = self.leaking(name, args, facts)
         for _ in range(3):  # at most: the app, then the serious action
-            answer = guard.check(session, name, args, facts) or (guard.Need("send", "OCADE wants to open a page whose address holds text from this computer", facts.app)
-                                                                 if self.kind(name, args, facts) == "send" and name == "browser" and args.get("action") == "open" else None)
+            answer = guard.check(session, name, args, facts) or (guard.Need("send", "OCADE wants to open a web address that holds text from this computer", facts.app) if leaking else None)
             if answer is None or isinstance(answer, str):
                 return answer or ""
             if answer.kind == approved:
                 return ""
-            self.say("approve", "Waiting for you: " + answer.title)
-            decision = approve.decide(self.token, self.task_id, answer, self.detail(name, args, facts))
-            allowed = guard.settle(session, answer, decision)
+            with approve.turn(self.task_id):
+                if answer.kind == "app" and guard.check(session, name, args, facts) != answer:
+                    continue  # another agent of this task got the answer while this one waited
+                self.say("approve", "Waiting for you: " + answer.title)
+                decision = approve.decide(self.token, self.task_id, answer, self.detail(name, args, facts))
+                allowed = guard.settle(session, answer, decision)
             if not allowed:
                 return "the person said no. Do not try to do this another way; go on without it or call fail."
             if answer.kind != "app":
                 return ""
-        return ""
+        return "" if answer is None else "the person was asked too often about this step"
+
+    def leaking(self, name: str, args: dict, facts: guard.Facts) -> bool:
+        """True when this step would carry text read on this computer out inside a web address. A link that stands in
+        that text as it is tells its site nothing new."""
+        return any(guard.leaks(url, self.private) for url in guard.addresses(name, args, facts) if not any(url in text for text in self.private))
 
     def kind(self, name: str, args: dict, facts: guard.Facts) -> str:
-        if name == "browser" and args.get("action") == "open" and guard.leaks(str(args.get("url", "")), self.private):
-            return "send"
-        return guard.sensitive(name, args, facts)
+        return guard.sensitive(name, args, facts) or ("send" if self.leaking(name, args, facts) else "")
 
     def detail(self, name: str, args: dict, facts: guard.Facts) -> str:
         from . import secrets
@@ -310,13 +330,14 @@ class Agent:
         before it starts. Returns the numbers of the calls that may run."""
         everything = set(range(len(calls)))
         changing = [i for i in everything if calls[i].get("name") not in NOT_CHANGING | {"finish", "fail"}]
-        kinds = {i: self.kind(calls[i]["name"], calls[i].get("args") or {}, _facts(self.facts(calls[i]["name"], calls[i].get("args") or {}))) for i in changing}
+        facts = {i: _facts(self.facts(calls[i]["name"], calls[i].get("args") or {})) for i in changing}
+        kinds = {i: self.kind(calls[i]["name"], calls[i].get("args") or {}, facts[i]) for i in changing}
         serious = [i for i in changing if kinds[i] in SERIOUS]
         ask_all = self.shared.session.permission == "ask" and changing
         if not ask_all and not (serious and len(changing) > 1):
             return everything
         self.say("preview", "Waiting for you to check the changes")
-        kept = approve.preview(self.token, self.task_id, [(calls[i]["name"], calls[i].get("args") or {}) for i in changing])
+        kept = approve.preview(self.token, self.task_id, [(calls[i]["name"], calls[i].get("args") or {}, facts[i].label) for i in changing])
         allowed = {changing[k] for k in kept or []}
         self.approved = {i: kinds[i] for i in allowed if kinds[i]}
         return (everything - set(changing)) | allowed
@@ -433,7 +454,12 @@ def ask_person(token: str, task_id: str, form: dict, log=print, wait=stop.sleep,
     fields = [f for f in form.get("fields") or [] if not guard.secrets.is_secret_field(f"{f.get('name', '')} {f.get('label', '')}")]
     if form.get("fields") and not fields:
         return {"ok": False, "output": "OCADE never asks for passwords, codes or card numbers. Call hand_over for that field."}
-    call("ask", {"task_id": task_id, "form": {**form, "fields": fields, "kind": "details"}}, token)
+    with approve.turn(task_id):
+        return _answers(token, task_id, {**form, "fields": fields, "kind": "details"}, log, wait, clock)
+
+
+def _answers(token: str, task_id: str, form: dict, log, wait, clock) -> dict:
+    call("ask", {"task_id": task_id, "form": form}, token)
     call("report", {"task_id": task_id, "entry": {"action": "ask_person", "ok": True,
                                                   "note": "Waiting for your details: " + str(form.get("title", ""))[:80]}}, token)
     log("waiting for the person's answers")

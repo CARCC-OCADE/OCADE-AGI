@@ -374,6 +374,8 @@ def facts(name: str, args: dict) -> dict:
         return screen.facts(str(args.get("name", "")), str(args.get("kind", "")), str(args.get("window", "")))
     if name == "click":
         return screen.facts("", index=None if args.get("index") is None else int(args["index"]), x=args.get("x"), y=args.get("y"))
+    if name == "read_screen":  # so an app the person denied is not read either
+        return {"window": str(args.get("window") or "") or screen.where()[0]}
     return screen.facts("") if name in ("type_text", "press_keys", "scroll") else {}
 
 

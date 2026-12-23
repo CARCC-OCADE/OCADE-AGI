@@ -82,6 +82,8 @@ def run(task_id: str, goal: str, attempt) -> tuple[str, str]:
         def racer(method: str) -> None:
             name = f"{task_id}-{method}"
             stop.bind(name)
+            if task_id in tools.QUIET:  # "only in the background" holds for both ways
+                tools.QUIET.add(name)
             tools.use_copy(copies[method])
             tools.set_agent(f"Race {method}", "#06b6d4" if method == "files" else "#f97316", background=True)
             began = time.monotonic()
@@ -94,6 +96,7 @@ def run(task_id: str, goal: str, attempt) -> tuple[str, str]:
             finally:
                 tools.use_copy(None)
                 tools.set_agent("", "")
+                tools.QUIET.discard(name)
             with done:
                 results[method] = (status, result, time.monotonic() - began)
                 done.notify_all()
@@ -114,8 +117,9 @@ def run(task_id: str, goal: str, attempt) -> tuple[str, str]:
                     stop.cancel(f"{task_id}-{method}")
             for thread in threads:
                 thread.join(5)
-            for method in methods:
-                stop.forget(f"{task_id}-{method}")
+            for method, thread in zip(methods, threads):
+                if not thread.is_alive():  # one still busy with a slow call must find itself stopped when it returns
+                    stop.forget(f"{task_id}-{method}")
         if winner is None:
             return "failed", "Neither way worked. " + " ".join(f"{m}: {r[1]}" for m, r in results.items())
         remember(goal, winner, results[winner][2])

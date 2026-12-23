@@ -89,7 +89,7 @@ export async function start({ port = 54321, deno = process.env.DENO || 'deno', v
         const request = JSON.parse(body)
         state.modelCalls.push(request)
         const next = state.model.length > 1 ? state.model.shift() : state.model[0]
-        const parts = typeof next === 'function' ? next(request) : next
+        const parts = typeof next === 'function' ? await next(request) : next
         return send(200, { candidates: [{ content: { role: 'model', parts: parts || [{ text: 'ok' }] } }], usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 50 } })
       }
       if (path === '/push') { state.pushes.push({ to: new URL(req.url, base).searchParams.get('to'), headers: req.headers, body }); return send(state.pushStatus || 201, {}) }

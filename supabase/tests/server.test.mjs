@@ -2,7 +2,12 @@
 //   DENO=/path/to/deno node --test supabase/tests/server.test.mjs
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { createECDH, createDecipheriv, createHmac, createPublicKey, randomBytes, verify } from 'node:crypto'
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { start } from './stack.mjs'
 
 const pair = createECDH('prime256v1')
@@ -58,6 +63,14 @@ test("a stranger's connect link needs a clear yes and names the device", async (
   assert.deepEqual([asked.status, asked.body.error, asked.body.name], [409, 'confirm', "Mallory's PC"])
   assert.equal((await devices(victim)).length, 0)
   assert.equal((await s.device('link-status', {}, start.token)).body.paired, false)
+})
+test("a web page cannot hand a device to a stranger's account without a yes on the device", async () => {
+  const mallory = someone()
+  const { body: { claim } } = await mallory.call('link-offer')
+  const take = extra => s.device('link-redeem', { claim, name: "Asha's PC", platform: 'Windows', ...extra }, '', '203.0.113.9')
+  const asked = await take()
+  assert.deepEqual([asked.status, asked.body.error, (await devices(mallory)).length], [409, 'confirm', 0])
+  assert.equal((await take({ confirm: true })).status, 200)
 })
 test('the wrong account sees nothing and can do nothing', async () => {
   const [owner, other] = [someone(), someone()]
@@ -159,6 +172,37 @@ test('a new task and a stop reach the device through the channel at once', async
 
 // ---------- running tasks ----------
 const fc = (name, args = {}) => [{ functionCall: { name, args } }]
+test('the real Companion starts on a new task within 300 ms, model time left out', { skip: !process.env.COMPANION_PYTHON && 'needs the Companion (COMPANION_PYTHON)' }, async () => {
+  const p = someone()
+  const pc = await connect(p, 'Linux')
+  const folder = mkdtempSync(join(tmpdir(), 'ocade-start-'))
+  mkdirSync(join(folder, 'settings'))
+  writeFileSync(join(folder, 'settings', 'device.json'), JSON.stringify({ token: pc.token }))
+  const against = fileURLToPath(new URL('../../apps/companion/tests/against.py', import.meta.url))
+  const companion = spawn(process.env.COMPANION_PYTHON, [against, s.base + '/functions/v1/ocade-app', folder, 'serve'], { stdio: 'ignore', env: { ...process.env, NO_PROXY: '127.0.0.1' } })
+  try {
+    const took = []
+    for (let i = 0; i <= 25; i++) { // the first one also waits for the program to start and is not counted
+      s.state.model = [[{ functionCall: { name: 'write_file', args: { path: `${i}.txt`, content: 'x' } } }, { functionCall: { name: 'finish', args: { summary: 'ok' } } }]]
+      s.psql(`delete from public.ocade_app_meter where user_id='${p.id}'`) // more tasks than a free account has in a day
+      await new Promise(r => setTimeout(r, 300)) // back to waiting, as before any task
+      const began = Date.now()
+      const { body: [t] } = await send(p, pc, `write file ${i}`)
+      while ((await task(p, t.id)).status !== 'done') {
+        assert.ok(Date.now() - began < 20000, 'the task never finished')
+        await new Promise(r => setTimeout(r, 100))
+      }
+      if (i) took.push(Math.round(statSync(join(folder, 'work', `${i}.txt`)).mtimeMs - began)) // when the first action really happened
+    }
+    took.sort((a, b) => a - b)
+    console.log(`task sent to first action, ${took.length} runs: median ${took[12]} ms, slowest ${took.at(-1)} ms`)
+    assert.ok(took[12] < 300, `median ${took[12]} ms: ${took}`)
+  } finally {
+    companion.kill()
+    s.state.model = []
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
 test('a running task is planned with the safety rules, counts its use and stops at the limit the person set', async () => {
   const p = someone()
   const d = await connect(p)
@@ -283,6 +327,35 @@ test('answers from the website reach the device; another account cannot answer',
   assert.equal((await answer(other)).body, false)
   assert.equal((await answer(p)).body, true)
   assert.deepEqual((await d.call('answers', { task_id: t.id })).body.answers, { decision: 'allow', s0: false })
+})
+
+test('a late answer does not answer the next question', async () => {
+  const p = someone()
+  const d = await connect(p)
+  const { body: [t] } = await send(p, d, 'x')
+  await d.call('poll')
+  const asked = async title => { await d.call('ask', { task_id: t.id, form: { kind: 'approve', title, fields: [] } }); return (await task(p, t.id)).form.id }
+  const answer = _form => p.rest('rpc/ocade_app_answer_form', { method: 'POST', body: { p_task: t.id, p_answers: { decision: 'allow', _form } } })
+  const got = async () => (await d.call('answers', { task_id: t.id })).body.answers
+  const first = await asked('Open Excel')
+  const second = await asked('Pay 900')
+  await answer(first)
+  assert.equal(await got(), null)
+  assert.equal((await task(p, t.id)).form.id, second) // the question is still open
+  await answer(second)
+  assert.deepEqual(await got(), { decision: 'allow' })
+})
+test('agents of one task that plan at the same time are all counted', async () => {
+  const p = someone()
+  const d = await connect(p)
+  const { body: [t] } = await send(p, d, 'x')
+  await d.call('poll')
+  // The second call starts while the first is still open, and ends after it.
+  s.state.model = [() => new Promise(r => setTimeout(r, 300, fc('read_screen')))]
+  const step = () => d.call('step', { task_id: t.id, contents: [{ role: 'user', parts: [{ text: 'Goal: x' }] }] })
+  await Promise.all([step(), new Promise(r => setTimeout(r, 150)).then(step)])
+  s.state.model = [fc('read_screen')]
+  assert.equal((await task(p, t.id)).usage.calls, 2)
 })
 
 // ---------- skills, sync, data ----------

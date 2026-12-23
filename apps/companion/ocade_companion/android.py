@@ -7,6 +7,7 @@ accessibility dump, so the planner taps elements by index, like on iPhone. Used 
 from __future__ import annotations
 
 import re
+import shlex
 import shutil
 import subprocess
 import time
@@ -96,9 +97,8 @@ class ADB:
         if index is not None:
             self.tap(index)
             time.sleep(0.2)
-        # `input text` needs spaces as %s and shell metacharacters escaped.
-        escaped = re.sub(r"([\\\"'`$&|;<>()*?~#!])", r"\\\1", text).replace(" ", "%s")
-        self.shell("input", "text", escaped)
+        # `input text` needs spaces as %s. The phone's shell reads the line: quoted, no text can start a command there.
+        self.shell("input", "text", shlex.quote(text.replace(" ", "%s")))
         return f"typed {len(text)} characters"
 
     def press(self, key: str) -> str:

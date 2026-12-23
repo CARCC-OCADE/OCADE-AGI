@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 
-from . import automations, index, permissions, race, skills, stop, undo
+from . import automations, index, journal, permissions, race, skills, stop, undo
 
 
 def _undo(token: str, task: dict, v: dict) -> str:
@@ -28,14 +28,16 @@ def run_skill(token: str, task: dict, v: dict) -> tuple[str, str]:
     skill = skills.get(str(v.get("id", "")))
     if skill is None:
         return "failed", "This skill is not on this computer any more."
-    agent = Agent(token, task["id"], skill["name"])
+    goal = skill["name"] + (f" with {json.dumps(v['values'], ensure_ascii=False)}" if v.get("values") else "")
+    agent = Agent(token, task["id"], goal)
+    if agent.journal.load():  # OCADE restarted while it ran: the planner goes on, nothing is played twice
+        return agent.go() if token else ("failed", "OCADE restarted while this skill ran. It was not run a second time.")
     outcome, hint = agent.play(skill, v.get("values") or {})
     agent.journal.done()
     if outcome:
         return outcome
     if not token:
         return "failed", hint.strip()
-    agent.goal = skill["name"] + (f" with {json.dumps(v['values'], ensure_ascii=False)}" if v.get("values") else "")
     agent.contents = [{"role": "user", "parts": [{"text": f"Goal: {agent.goal}{hint}"}]}]
     status, result = agent.loop()
     agent.journal.done()
@@ -96,6 +98,7 @@ def _race(token: str, task: dict, v: dict) -> tuple[str, str]:
         agent = Agent(token, task["id"], goal, role="Worker 1" if method == "files" else "Worker 2")
         return agent.go()
 
+    journal.clear(task["id"])  # after a restart both start afresh: their copies of the folder are gone
     return race.run(task["id"], str(v["goal"]), attempt)
 
 

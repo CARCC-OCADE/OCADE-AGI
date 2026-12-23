@@ -36,6 +36,12 @@ class Slots:
         with self._cond:
             return self._free.pop(0) if self._free else None
 
+    def hold(self) -> int:
+        """The next free slot, waiting for one: an automation may take the last one at any moment."""
+        with self._cond:
+            self._cond.wait_for(lambda: bool(self._free))
+            return self._free.pop(0)
+
     def give(self, slot: int) -> None:
         with self._cond:
             self._free.append(slot)
@@ -74,10 +80,10 @@ def ask(kind: str, title: str, text: str) -> str | None:
     with tempfile.TemporaryDirectory() as folder:
         answer = Path(folder) / "answer.txt"
         launcher = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "ocade_companion"]
-        subprocess.run([*launcher, "--dialog", kind, title, text, str(answer)], check=False, timeout=900)
         try:
+            subprocess.run([*launcher, "--dialog", kind, title, text, str(answer)], check=False, timeout=900)
             return answer.read_text(encoding="utf-8").strip() or None
-        except OSError:
+        except (OSError, subprocess.TimeoutExpired):
             return None
 
 
@@ -125,6 +131,7 @@ class Tray:
         self.rules: dict[str, str] = {}
         self.watcher = automations.Watcher(self.automatic)
         self.lock = None
+        self.active: set[str] = set()  # tasks being worked on in this program
 
     def pair(self, *_):
         """Opens ocade.in, where the signed-in browser connects this computer. Nothing to type."""
@@ -166,8 +173,12 @@ class Tray:
         """After a restart: goes on with this computer's unfinished tasks and sends results kept while offline."""
         journal.send_outcomes(self.device.token)
         for task in call("running", {}, self.device.token).get("tasks") or []:
-            self.slots.wait()
-            threading.Thread(target=self.work, args=(task, self.slots.take()), daemon=True).start()
+            if task["id"] not in self.active:  # the internet was gone, not this program: those are still at work
+                self.begin(task, self.slots.hold())
+
+    def begin(self, task: dict, slot: int, token: str | None = None):
+        self.active.add(task["id"])
+        threading.Thread(target=self.work, args=(task, slot, token), daemon=True).start()
 
     def loop(self):
         carried = False
@@ -199,10 +210,13 @@ class Tray:
             self.look.set()  # another one may be waiting already
             direct = str((task.get("scope") or [""])[0]).startswith("do:")
             if not direct and self.settings.get("ask", False) and ask("yes", "OCADE task", f"Allow OCADE to do this?\n\n{task['goal']}") != "True":
-                call("report", {"task_id": task["id"], "status": "failed", "result": "declined on the computer"},
-                     self.device.token)
+                try:
+                    call("report", {"task_id": task["id"], "status": "failed", "result": "declined on the computer"}, self.device.token)
+                except ApiError:
+                    journal.keep_outcome({"task_id": task["id"], "status": "failed", "result": "declined on the computer"})
+                    carried = False
                 continue
-            threading.Thread(target=self.work, args=(task, self.slots.take()), daemon=True).start()
+            self.begin(task, self.slots.hold())
 
     def housekeeping(self):
         """Once a second: the window's buttons and the automations. Now and then: old backups and updates."""
@@ -213,7 +227,7 @@ class Tray:
             if not self.paused:
                 try:
                     self.watcher.tick()
-                except OSError as error:
+                except Exception as error:  # health: allow BLE001 -- this thread also carries the window's Stop button
                     self.set_status(f"An automation could not look ({error})")
             if time.monotonic() > next_update and not self.slots.busy():
                 next_update = time.monotonic() + updater.CHECK_EVERY
@@ -241,7 +255,7 @@ class Tray:
         if slot is None:
             return self.set_status(f"Skipped {item['name']}: OCADE is busy")
         task = {"id": f"auto-{item['id']}-{int(time.time())}", "goal": json.dumps({"id": item["skill"], "values": values}), "scope": ["do:skill"], "title": item["name"]}
-        threading.Thread(target=self.work, args=(task, slot, ""), daemon=True).start()
+        self.begin(task, slot, "")
 
     def panic(self, *_):
         """Stops every agent on this computer now, then tells ocade.in so the other devices stop too."""
@@ -286,6 +300,7 @@ class Tray:
             self.set_status(f"Last task {status}")
         finally:
             set_agent("", "")
+            self.active.discard(task["id"])
             self.slots.give(slot)
         if self.settings.get("quit_after_task", False) and not self.slots.busy():
             self.quit()

@@ -112,8 +112,10 @@ def plugged() -> set[str]:
         return found
     if system == "Darwin":
         return {p.name for p in Path("/Volumes").iterdir()}
+    import pythoncom
     import win32com.client
 
+    pythoncom.CoInitialize()  # the watcher runs in its own thread, which Windows does not set up by itself
     service = win32com.client.GetObject("winmgmts:")
     return {str(d.Name) for d in service.ExecQuery("select Name from Win32_PnPEntity where Present = true and PNPClass in ('USB','WPD','DiskDrive','Bluetooth','Camera','Printer')") if d.Name}
 

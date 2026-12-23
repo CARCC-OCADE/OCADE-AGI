@@ -84,7 +84,8 @@ def _command_text(args: dict, read) -> str:
     command = str(args.get("command", ""))
     texts = [command]
     for name in {m.strip().strip("\"'") for m in _SCRIPT.findall(command)}:
-        texts.append(read(name.split()[-1]))
+        parts = name.split(" ")  # "python my tidy.py": the script's own name may hold spaces
+        texts += [read(" ".join(parts[i:])) for i in range(len(parts))]
     return "\n".join(texts)
 
 
@@ -110,8 +111,14 @@ def label_kind(label: str) -> str:
     return next((kind for kind, pattern in LABELS if pattern.search(label or "")), "")
 
 
-_KEY_KINDS = (({"delete"}, "delete"), ({"shift", "delete"}, "delete"), ({"ctrl", "enter"}, "send"), ({"command", "enter"}, "send"), ({"ctrl", "backspace"}, ""))
+_KEY_KINDS = (({"delete"}, "delete"), ({"shift", "delete"}, "delete"), ({"ctrl", "enter"}, "send"), ({"command", "enter"}, "send"), ({"ctrl", "backspace"}, ""),
+              ({"alt", "s"}, "send"), ({"command", "shift", "d"}, "send"), ({"command", "backspace"}, "delete"))  # Outlook, Apple Mail, Finder
 _COMPOSE = re.compile(r"message|reply|comment|compose|chat|type here|write a|what'?s on your mind|tweet|post", re.IGNORECASE)
+
+
+_PRESSED = re.compile(r"(Button|SplitButton|Hyperlink|MenuItem|ListItem|TabItem)\b")  # Enter and Space press these
+_TERMINAL = re.compile(r"terminal|powershell|command prompt|cmd\.exe|bash|zsh|konsole|iterm|^run$", re.IGNORECASE)
+_RUNS = (".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".wsf", ".hta", ".exe", ".msi", ".scr", ".com", ".lnk", ".reg", ".jar", ".sh", ".command", ".desktop", ".app", ".pkg", ".py", ".pyw")
 
 
 def _keys_kind(args: dict, focused: str) -> str:
@@ -119,6 +126,8 @@ def _keys_kind(args: dict, focused: str) -> str:
     for combo, kind in _KEY_KINDS:
         if keys == combo:
             return kind
+    if keys in ({"enter"}, {"return"}, {"space"}) and _PRESSED.match(focused):
+        return label_kind(focused)
     return "send" if keys in ({"enter"}, {"return"}) and _COMPOSE.search(focused) else ""
 
 
@@ -142,7 +151,8 @@ def sensitive(name: str, args: dict, facts: Facts = Facts(), read=_read_script) 
         return command_kind(_command_text(args, read))
     if name == "mcp":
         tool = str(args.get("tool", ""))
-        kind = label_kind(re.sub(r"[_-]|(?<=[a-z])(?=[A-Z])", " ", tool))
+        # The server is itself a command line that gets started.
+        kind = command_kind(str(args.get("server", ""))) or label_kind(re.sub(r"[_-]|(?<=[a-z])(?=[A-Z])", " ", tool))
         return kind or (command_kind(str(args.get("arguments", ""))) if re.search(r"exec|shell|command|run|sql|query", tool, re.IGNORECASE) else "")
     if name == "office":
         return "macro" if args.get("action") == "macro" else ""
@@ -151,7 +161,13 @@ def sensitive(name: str, args: dict, facts: Facts = Facts(), read=_read_script) 
     if name == "press":
         return "send" if args.get("key") == "enter" and _COMPOSE.search(facts.focused) else ""
     if name == "type_text":
-        return "send" if str(args.get("text", "")).endswith(("\n", "\r")) and _COMPOSE.search(facts.focused) else ""
+        text = str(args.get("text", ""))
+        if _TERMINAL.search(facts.window):  # typing into a terminal is running a command
+            return command_kind(text)
+        return "send" if re.search(r"[\r\n]", text) and _COMPOSE.search(facts.focused) else ""
+    if name in ("open_path", "launch_app"):  # opening a script or program runs it
+        path = str(args.get("path") or args.get("name") or "").strip().strip("\"'")
+        return (command_kind(read(path)) or "hidden") if path.lower().endswith(_RUNS) and (name == "open_path" or re.search(r"[\\/]", path)) else ""
     if name in ("invoke", "click", "tap", "browser"):
         return _press_kind(name, args, facts)
     return "screen" if name == "screenshot" else ""
@@ -171,6 +187,17 @@ def reads_secret(name: str, args: dict, facts: Facts = Facts()) -> bool:
 
 
 _BLOBS = (re.compile(r"[A-Za-z0-9+/_=-]{16,}"), re.compile(r"[A-Za-z0-9_=-]{16,}"))
+
+
+def addresses(name: str, args: dict, facts: Facts = Facts()) -> list[str]:
+    """The web addresses an action would call, with what it puts in them."""
+    if name == "browser":
+        if args.get("action") == "open":
+            return [str(args.get("url", ""))]
+        return ["https://form/?" + str(args.get("text", ""))] if args.get("action") == "fill" and args.get("submit") and not facts.posts else []
+    if name in ("run_command", "launch_app"):
+        return re.findall(r"[a-z][a-z+.-]*://[^\s\"'<>|;]+", str(args.get("command") or args.get("name") or ""), re.IGNORECASE)
+    return []
 
 
 def leaks(url: str, private: list[str]) -> bool:
@@ -233,6 +260,12 @@ def _split(command: str) -> list[str]:
         return command.split()
 
 
+def _same_app(rule: str, app: str) -> bool:
+    """A denied "excel" is also "microsoft excel", and a denied site includes its subdomains."""
+    a, b = set(re.findall(r"\w+", rule.lower())), set(re.findall(r"\w+", app.lower()))
+    return bool(a and b) and (a <= b or b <= a)
+
+
 def _in_scope(app: str, scope: tuple[str, ...]) -> bool:
     return any(app in s.lower() or re.split(r"\s[-–—|]\s", s)[-1].strip().lower() in app for s in scope if s)
 
@@ -245,9 +278,9 @@ def check(session: Session, name: str, args: dict, facts: Facts = Facts(), read=
     app = app_of(name, args, facts)
     if app:
         rule = session.rules.get(app)
-        if rule == "deny" or app in session.denied:
+        if app in session.denied or any(r == "deny" and _same_app(a, app) for a, r in session.rules.items()):
             return f"refused: the person does not allow OCADE to use {app}. Do this part without it, or say it cannot be done."
-        if rule != "always" and app not in session.allowed and not _in_scope(app, session.scope) and not (session.permission == "full" and not session.scope):
+        if name != "read_screen" and rule != "always" and app not in session.allowed and not _in_scope(app, session.scope) and not (session.permission == "full" and not session.scope):
             return Need("app", f"Allow OCADE to use {app}?", app)
     kind = sensitive(name, args, facts, read)
     # A blind click or a screen picture is asked once per task; the five serious kinds are asked every single time.

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import subprocess
 
+import shlex
+
 from ocade_companion.android import ADB, tools_for
 
 DUMP = """UI hierchary dumped to: /dev/tty<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">
@@ -39,7 +41,9 @@ def test_read_screen_lists_elements_and_tap_uses_their_centre():
 def test_type_text_escapes_spaces_and_shell_characters():
     adb, calls = fake_adb()
     assert tools_for(adb)("type_text", {"text": "it's a test & more"})[0]
-    assert calls[-1] == ["input", "text", "it\\'s%sa%stest%s\\&%smore"]
+    assert calls[-1] == ["input", "text", "'it'\"'\"'s%sa%stest%s&%smore'"]
+    adb.type_text("hi\nrm -r /sdcard")  # a new line would start a second command on the phone
+    assert shlex.split(calls[-1][2]) == ["hi\nrm%s-r%s/sdcard"]
 
 
 def test_open_app_picks_the_closest_package():

@@ -94,7 +94,7 @@ def remove(skill_id: str) -> bool:
 
 def for_goal(goal: str) -> dict | None:
     wanted = key(goal)
-    return next((s for s in all_skills() if s.get("goal") == wanted and s["steps"] and not s["params"]), None)
+    return next((s for s in all_skills() if wanted and s.get("goal") == wanted and s["steps"] and not s["params"]), None)
 
 
 def learn(goal: str, steps: list[dict], summary: str) -> dict | None:

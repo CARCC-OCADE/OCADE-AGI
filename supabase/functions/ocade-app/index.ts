@@ -867,9 +867,13 @@ async function linkOffer(request: Request, origin: string) {
   return reply(200, { claim }, origin);
 }
 
-async function linkRedeem(body: Record<string, unknown>) {
+async function linkRedeem(request: Request, body: Record<string, unknown>) {
   const claim = String(body.claim ?? "");
   if (!LINK.test(claim)) return reply(400, { error: "bad_claim" });
+  // A web page can open ocade://connect with a stranger's claim, which would hand this device to that stranger. A claim
+  // made on another network needs a yes on the device itself.
+  const { data: offer } = await db.from("ocade_app_links").select("ip_hash").eq("claim_hash", await sha256(claim)).maybeSingle();
+  if (offer && offer.ip_hash !== await ipHash(request) && body.confirm !== true) return reply(409, { error: "confirm" });
   const { data: link } = await db.from("ocade_app_links").delete().eq("claim_hash", await sha256(claim))
     .gt("expires_at", new Date().toISOString()).not("user_id", "is", null).select("user_id").maybeSingle();
   if (!link) return reply(404, { error: "link_expired" });
@@ -967,7 +971,9 @@ async function stepTask(device: Row, task: Row, body: Record<string, unknown>) {
     system_instruction: { parts: [{ text: (phone ? PHONE_SYSTEM : SYSTEM) + taskRules(task) }] }, contents: body.contents, tools: phone ? PHONE_TOOLS : TOOLS,
     tool_config: { function_calling_config: { mode: "ANY" } }, generationConfig: { maxOutputTokens: 8192 },
   }, undefined, await userKey(device.user_id));
-  const usage = addUsage(task.usage ?? {}, result, (await siteSettings()).models.price);
+  // Read again: other agents of this task had their own answers while the model was thinking.
+  const { data: now } = await db.from("ocade_app_tasks").select("usage").eq("id", task.id).maybeSingle();
+  const usage = addUsage(now?.usage ?? task.usage ?? {}, result, (await siteSettings()).models.price);
   await db.from("ocade_app_tasks").update({ usage }).eq("id", task.id);
   // deno-lint-ignore no-explicit-any
   return reply(200, { content: (result as any).candidates?.[0]?.content ?? null, usage });
@@ -1022,7 +1028,11 @@ async function reportTask(task: Row, body: Record<string, unknown>) {
     update.result = String(body.result ?? "").slice(0, 8000);
     update.usage = finishStats(task.usage ?? {}, body.stats);
   }
-  await db.from("ocade_app_tasks").update(update).eq("id", task.id);
+  const write = db.from("ocade_app_tasks").update(update).eq("id", task.id);
+  // A stop that arrived a moment ago wins over "done".
+  const { data: written, error } = await (update.status ? write.eq("status", "running") : write).select("id");
+  if (error) throw error;
+  if (update.status && !written.length) return reply(409, { error: "task_cancelled" });
   if (update.status) {
     const done = update.status === "done";
     background(notify(db, task.user_id, { kind: update.status, task: task.id, title: done ? "OCADE finished" : "OCADE could not finish", body: String(task.goal).slice(0, 160) }));
@@ -1093,9 +1103,13 @@ const TASK_ROUTES: Record<string, (device: Row, task: Row, body: Row) => Promise
     return reply(200, { ok: true });
   },
   answers: async (_device, task) => {
-    const { data } = await db.from("ocade_app_tasks").select("answers,status").eq("id", task.id).single();
-    if (data?.answers) await db.from("ocade_app_tasks").update({ form: null, answers: null }).eq("id", task.id);
-    return reply(200, { answers: data?.answers ?? null, status: data?.status });
+    const { data } = await db.from("ocade_app_tasks").select("form,answers,status").eq("id", task.id).single();
+    if (!data?.answers) return reply(200, { answers: null, status: data?.status });
+    // A late "Allow" for the question before this one must not answer this one.
+    const { _form, ...answers } = data.answers as Row;
+    const mine = _form === undefined || _form === data.form?.id;
+    await db.from("ocade_app_tasks").update(mine ? { form: null, answers: null } : { answers: null }).eq("id", task.id);
+    return reply(200, { answers: mine ? answers : null, status: data.status });
   },
 };
 
@@ -1191,7 +1205,7 @@ const ROUTES: Record<string, Handler> = {
   "link-status": (request) => linkStatus(request),
   "link-approve": linkApprove,
   "link-offer": (request, origin) => linkOffer(request, origin),
-  "link-redeem": (_request, _origin, body) => linkRedeem(body),
+  "link-redeem": (request, _origin, body) => linkRedeem(request, body),
   // No app asks for a code any more. The route stays until every installed copy connects by sign-in.
   pair: (_request, _origin, body) => pair(body),
   ...PLUGIN_ROUTES,

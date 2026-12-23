@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import platform
@@ -55,7 +56,7 @@ def call(route: str, body: dict, token: str = "") -> dict:
         except ValueError:
             code = "error"
         raise ApiError(error.code, code) from None
-    except (urllib.error.URLError, TimeoutError):
+    except (OSError, http.client.HTTPException, ValueError):  # no connection, one cut half way, or a hotel's sign-in page
         raise ApiError(0, "network") from None
 
 
@@ -98,7 +99,20 @@ class Device:
 
     def redeem(self, claim: str) -> None:
         """Browser first: the claim came from ocade.in through an ocade://connect link."""
-        self.save(call("link-redeem", {"claim": claim, **self.describe(self.kind)})["token"])
+        body = {"claim": claim, **self.describe(self.kind)}
+        try:
+            reply = call("link-redeem", body)
+        except ApiError as error:
+            if error.code != "confirm":
+                raise
+            from .tray import ask
+
+            # The link was made on another network: it may be a stranger's, and would let them control this computer.
+            if ask("yes", "Connect this computer?", "This link was made on another network. It lets that OCADE account control this computer. "
+                   "Continue only if you selected Connect on ocade.in yourself just now.") != "True":
+                raise
+            reply = call("link-redeem", {**body, "confirm": True})
+        self.save(reply["token"])
 
     def connect(self, open_page, wait=time.sleep, timeout: float = 600) -> bool:
         """Companion first: opens ocade.in, where the signed-in browser approves this computer. No code to type."""
