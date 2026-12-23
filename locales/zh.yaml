@@ -1078,7 +1078,7 @@ gateway:
 
     already_running: "⏳ 已有更新正在运行；只有启动它的人可以回答它的提问。请等它完成后再试一次 /update。"
 
-    starting: "☤ 正在启动 Ocade 更新…… 进度将在此处显示。"
+    starting: "◈ 正在启动 Ocade 更新…… 进度将在此处显示。"
 
     reply_failed: "✗ 向更新进程发送响应失败：{error}"
 
@@ -1088,7 +1088,7 @@ gateway:
 
     prompt_default: " （默认：{default}）"
 
-    prompt: "☤ **更新需要你的输入：**\n\n{prompt}{default_hint}\n\n回复 `{prefix}approve`（是）或 `{prefix}deny`（否），或直接输入你的答案。"
+    prompt: "◈ **更新需要你的输入：**\n\n{prompt}{default_hint}\n\n回复 `{prefix}approve`（是）或 `{prefix}deny`（否），或直接输入你的答案。"
 
     finished: "✅ Ocade 更新已完成。"
 
@@ -4394,7 +4394,7 @@ cli:
 
     switching_to_fallback: "⚠️  {reason}——正在切换到备用：{provider} / {model}"
 
-    first_run_no_provider: "☤ 尚未配置推理提供方——我们来解决这个问题。"
+    first_run_no_provider: "◈ 尚未配置推理提供方——我们来解决这个问题。"
 
     first_run_pick_provider: "你将选择一个提供方和一个模型。"
 
@@ -4608,7 +4608,7 @@ cli:
 
     persist_prompt_summary: "{icon} {label}：{detail} → {outcome}"
 
-    goodbye: "再见！☤"
+    goodbye: "再见！◈"
 
     exit_resume_hint: "恢复此会话："
 
@@ -5658,13 +5658,13 @@ cli:
 
       choice_cancel_desc: "保留当前会话"
 
-      title: "☤  更新 OCADE"
+      title: "◈  更新 OCADE"
 
       detail: "这将退出当前会话并运行 `ocade update`。"
 
       cancelled: "🟡 /update 已取消。"
 
-      launching: "☤ 正在启动更新..."
+      launching: "◈ 正在启动更新..."
 
     voice:
 

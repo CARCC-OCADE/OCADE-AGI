@@ -8,6 +8,7 @@ import {
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   LinearFilter,
+  LineSegments,
   Mesh,
   OctahedronGeometry,
   OrthographicCamera,
@@ -138,7 +139,7 @@ const shapes = {
       r = Math.sqrt(1 - y * y),
       a = i * 2.39996,
       ripple = 2.5 + 0.12 * Math.sin(a * 0.02 + y * 18)
-    return [Math.cos(a) * r * ripple + 2.6, y * ripple, Math.sin(a) * r * ripple - 1.5]
+    return [Math.cos(a) * r * ripple, y * ripple, Math.sin(a) * r * ripple]
   },
   studio: () => [spread(22), spread(12), spread(16) - 5],
   invest: markSampler(),
@@ -156,15 +157,30 @@ const poses = {
   problem: [0, 0, 1, 0.62, 0.12],
   response: [0, 0, 1, 0.5, 0.35],
   research: [0, 0, 1, 1, 0],
-  roadmap: [0, 0.4, 1, 0.55, 0.1],
+  roadmap: [0, 0.1, 1, 0.5, 0.1],
   today: [0, 0, 1, 0.8, 0],
-  milestones: [0, 1.9, 1, 0.6, 0],
+  milestones: [0, -2.65, 0.92, 0.75, 0],
   funds: [0, 0, 1, 0.42, 0.25],
-  team: [0.6, 0, 1, 0.85, 1.2],
+  team: [3, 0, 1, 0.75, 1.2],
   studio: [0, 0, 1, 0.6, 0.1],
   invest: [3.3, 0.1, 1, 0.9, 0.55],
   continue: [0, 0, 1, 0.8, 0]
 }
+// How each shape moves while its chapter is read: [orbit, roll, wave, fly].
+const motions = {
+  origin: [1, 0, 0, 0],
+  problem: [0, 0, 0.35, 0],
+  response: [0, 0, 0.5, 0],
+  roadmap: [1, 0, 0, 0],
+  today: [0, 0, 1, 0],
+  milestones: [0, 1, 0, 0],
+  funds: [0, 0, 0.2, 0],
+  studio: [0, 0, 0, 1],
+  continue: [0, 0, 0, 1]
+}
+// Width, height, depth and centre of the ellipse the orbiting shapes run along.
+const ellipses = { origin: [7.5, 2.1, 5, -1.5], roadmap: [1, 0.24, 0.9, -3] }
+const STILL = [0, 0, 0, 0]
 
 function cloud(count, uniforms) {
   const geometry = new BufferGeometry()
@@ -182,11 +198,17 @@ function cloud(count, uniforms) {
     depthWrite: false,
     blending: AdditiveBlending,
     uniforms,
-    vertexShader: `uniform float time,mixer,bright,size,warp,burstAge;uniform vec2 ptr;uniform vec2 burst;
+    vertexShader: `uniform float time,mixer,bright,size,warp,burstAge;uniform vec2 ptr;uniform vec2 burst;uniform vec4 live,ell;
 attribute vec3 target;attribute float seed;varying float glow;varying float tone;
 void main(){
  float t=clamp(mixer*1.35-seed*.35,0.,1.);t=t*t*(3.-2.*t);
  vec3 p=mix(position,target,t);
+ // Each motion is a full transform blended by weight, so chapters fade between them without a jump.
+ float turn=time*.13,co=cos(turn),si=sin(turn);vec2 o=vec2(p.x/ell.x,(p.z-ell.w)/ell.z);
+ vec2 off=vec2(0.,p.y-o.y*ell.y);o=mat2(co,si,-si,co)*o;p=mix(p,vec3(o.x*ell.x,o.y*ell.y+off.y,o.y*ell.z+ell.w),live.x);
+ turn=time*.55;co=cos(turn);si=sin(turn);vec2 h=mat2(co,si,-si,co)*vec2(p.y,p.z+1.5);p=mix(p,vec3(p.x,h.x,h.y-1.5),live.y);
+ p.y+=(sin(p.x*.9+time*1.1)*.34+sin(p.z*.8-time*1.5)*.26)*live.z;
+ p.z=mix(p.z,mod(p.z+20.+time*1.7,26.)-20.,live.w);
  // Between shapes the particles swirl outward instead of sliding in straight lines.
  float lift=sin(t*3.14159);
  float a=lift*(seed-.5)*2.2;
@@ -201,6 +223,8 @@ void main(){
  vec4 view=viewMatrix*w;
  float depth=-view.z;
  glow=bright*(.45+.55*seed)*(.75+.25*sin(time*(1.+seed*2.)+seed*60.))*smoothstep(.4,2.2,depth)*(1.-smoothstep(15.,27.,depth))+near*.25;
+ // A band of light sweeps across every shape.
+ float sweep=sin(w.x*.42+w.y*.3-time*.9);glow*=1.+1.5*smoothstep(.82,1.,sweep);
  tone=seed;
  gl_PointSize=size*(.7+seed*1.1+near)*(1.+warp)/depth;
  gl_Position=projectionMatrix*view;
@@ -267,6 +291,42 @@ void main(){vec3 m=normalize(n);float rim=pow(1.-abs(dot(m,e)),2.2);float key=ma
   )
   mesh.frustumCulled = false
   return mesh
+}
+
+// Lines of light around the camera: a few drift by at rest, and fast scrolling stretches them all into a warp.
+function streaks(count, uniforms) {
+  const place = [],
+    end = []
+  for (let i = 0; i < count; i++) {
+    const a = rand() * TAU,
+      r = 2.6 + rand() * 6,
+      at = [Math.cos(a) * r * 1.3, Math.sin(a) * r * 0.8, rand() * 34]
+    place.push(...at, ...at)
+    const speed = rand()
+    end.push(0, speed, 1, speed)
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(place), 3))
+  geometry.setAttribute('end', new BufferAttribute(new Float32Array(end), 2))
+  const lines = new LineSegments(
+    geometry,
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms,
+      vertexShader: `uniform float time,travel,warp;attribute vec2 end;varying float glow;
+void main(){float comet=step(.94,end.y);
+ float z=mod(position.z+travel*7.+time*(.4+comet*9.),34.)-27.;
+ z-=end.x*(warp*3.6*(.4+end.y)+comet*2.4);
+ vec4 view=viewMatrix*vec4(position.xy,z,1.);
+ glow=(1.-end.x)*(min(1.,warp*1.1)*.75+comet*.6)*smoothstep(1.,4.,-view.z)*(1.-smoothstep(16.,30.,-view.z));
+ gl_Position=projectionMatrix*view;}`,
+      fragmentShader: `uniform vec3 tint;varying float glow;void main(){gl_FragColor=vec4(mix(tint,vec3(1.),.45)*glow,1.);}`
+    })
+  )
+  lines.frustumCulled = false
+  return lines
 }
 
 // The three horizons: a living planet, a banded giant and a star.
@@ -346,11 +406,13 @@ export function createWorld(sections, { mobile, pointer }) {
     ptr: { value: [99, 99] },
     burst: { value: [0, 0] },
     burstAge: { value: 2 },
-    tint: { value: new Color(0.3, 0.95, 0.68) }
+    tint: { value: new Color(0.3, 0.95, 0.68) },
+    live: { value: [0, 0, 0, 0] },
+    ell: { value: ellipses.origin }
   }
   const swarm = cloud(mobile ? 2600 : 9000, uniforms)
   const orbs = planets(mobile ? 14 : 28)
-  scene.add(crystals(mobile ? 20 : 60, uniforms), swarm.points, ...orbs.map(o => o.group))
+  scene.add(crystals(mobile ? 20 : 60, uniforms), streaks(mobile ? 70 : 260, uniforms), swarm.points, ...orbs.map(o => o.group))
 
   // Drifting mist, drawn small a few times a second and stretched: it has no detail to lose.
   const flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
@@ -394,7 +456,8 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
     lastY = scrollY,
     speed = 0,
     misted = -1,
-    at = 0
+    at = 0,
+    arrived = 0
   const pose = [0, 0, 1, 1, 0]
   const tints = { origin: [0.3, 0.95, 0.68], problem: [0.95, 0.6, 0.5], research: [0.35, 0.95, 0.85], roadmap: [0.55, 0.62, 1], milestones: [0.62, 0.55, 1], team: [0.35, 0.8, 1], continue: [0.4, 1, 0.72] }
   const tintOf = id => tints[id] ?? tints.origin
@@ -417,6 +480,17 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
     if (raw > 0.1 && ids[i + 2]) swarm.prepare(ids[i + 2])
     const eased = mixer * mixer * (3 - 2 * mixer)
     for (let k = 0; k < 5; k++) pose[k] = poses[a][k] + (poses[b][k] - poses[a][k]) * eased
+    const m1 = motions[a] ?? STILL,
+      m2 = motions[b] ?? STILL
+    for (let k = 0; k < 4; k++) uniforms.live.value[k] = m1[k] + (m2[k] - m1[k]) * eased
+    uniforms.ell.value = ellipses[a] ?? ellipses[b] ?? ellipses.origin
+    // A finished shape announces itself with a wave from its centre.
+    const chapter = mixer === 1 ? i + 1 : mixer === 0 ? i : arrived
+    if (chapter !== arrived) {
+      arrived = chapter
+      uniforms.burst.value = [poses[ids[chapter]][0], poses[ids[chapter]][1]]
+      burstAt = time
+    }
     let [px, py, scale] = pose
     const narrow = Math.min(1, camera.aspect / 1.5)
     px *= narrow

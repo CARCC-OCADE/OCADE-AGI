@@ -199,7 +199,7 @@ export const esRedesign: RedesignOverlay = {
     connections: {
       title: 'Máquinas registradas',
       intro:
-        'Gestiona este dispositivo y cada máquina con OCADE a la que puede llegar mediante conexiones remotas, SSH o Cloud.',
+        'Gestiona este dispositivo y cada máquina con OCADE a la que puede llegar mediante conexiones remotas o SSH.',
       stagedNote:
         'Todas las máquinas permanecen conectadas. Los agentes, chats, mensajería y rutinas se quedan en su máquina, y Chats puede mostrarlos todos a la vez.',
       launchModeTitle: 'Al iniciar, volver a Chats en la última máquina usada',

@@ -8062,8 +8062,8 @@ async function saveRegistryConnection(input: any = {}) {
   const merged = mergeConnectionInput({ ...input, token, headers }, existing)
   const entry = normalizeConnectionInput(merged, registry)
 
-  // Token-auth remotes must actually have a token to be dialable. OAuth and
-  // cloud entries authenticate via cookies/native tokens instead.
+  // Token-auth remotes must actually have a token to be dialable. OAuth
+  // entries authenticate via cookies/native tokens instead.
   if (entry.kind === 'remote' && entry.authMode !== 'oauth' && !decryptDesktopSecret(entry.token)) {
     throw new Error('Remote gateway session token is required.')
   }
@@ -8298,7 +8298,7 @@ function coerceDesktopConnectionConfig(input: any = {}, existing = readDesktopCo
   if (key) {
     // Per-profile scope: a remote entry pins this profile to its own
     // backend; a local entry clears the override so the profile inherits the
-    // default. The mode tag (remote vs cloud) is preserved on the entry.
+    // default.
     const profiles = { ...(existing.profiles || {}) }
 
     if (remoteLike) {
@@ -9317,7 +9317,7 @@ function configuredRemoteProfileNames() {
 
 // True when the app is in app-global remote mode (Settings → "All profiles" →
 // Remote, or the env override): a SINGLE remote backend serves every
-// profile via ?profile=. Cloud counts — it resolves to a remote backend (Q6).
+// profile via ?profile=.
 // Distinct from per-profile overrides — here there's one host for all.
 function globalRemoteActive() {
   if (process.env.OCADE_DESKTOP_REMOTE_URL) {
@@ -14432,7 +14432,7 @@ ipcMain.handle('ocade:connection-config:oauth-login', async (_event, rawUrl, raw
   // The draft's intended entry shape (kind/authMode the save will persist).
   // The identity branch in oauth-partition.ts gates the pre-save private jar
   // on it: only a cookie-auth remote draft earns its own jar up front; a
-  // cloud or token draft signs in on the legacy jar — the jar the saved
+  // token draft signs in on the legacy jar — the jar the saved
   // entry reads — so login and read can never disagree. Invalid or missing
   // values fail closed to the legacy jar in the resolver.
   const pendingKind = typeof rawOpts?.kind === 'string' ? rawOpts.kind : ''

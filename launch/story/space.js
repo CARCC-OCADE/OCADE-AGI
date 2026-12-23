@@ -242,9 +242,10 @@ function studio(texture) {
   scene.add(head)
   return scene
 }
-// Frames slower than this on average (about 25 fps) mean the GPU cannot keep
-// up; the canvases then render fewer pixels instead of dropping frames.
-const SLOW_FRAME = 0.04
+// Frames slower than this on average mean the GPU cannot keep up; the canvases then render fewer pixels
+// instead of dropping frames. The hero is capped at 30 fps, so its limit is lower.
+const SLOW_FRAME = 0.024
+const SLOW_HERO = 0.04
 const MIN_QUALITY = 0.5
 export async function render(art, room, pointer) {
   const mobile = matchMedia('(max-width: 800px)').matches
@@ -286,7 +287,10 @@ export async function render(art, room, pointer) {
     { rootMargin: '100%' }
   )
   observer.observe(room)
-  let quality = 1
+  // Without a graphics card the processor draws every pixel: start light instead of finding out the slow way.
+  const gl = sky.getContext()
+  const software = /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER))
+  let quality = software ? MIN_QUALITY : 1
   function resize() {
     const ratio = Math.min(devicePixelRatio, mobile ? 1 : 1.25, 1800 / innerWidth) * quality
     sky.setSize(Math.round(innerWidth * ratio), Math.round(innerHeight * ratio), false)
@@ -299,16 +303,20 @@ export async function render(art, room, pointer) {
   // Rolling mean of the frame interval while a canvas is drawing.
   let previous = 0,
     mean = 1 / 60,
-    samples = 0
-  function adapt(time) {
+    watched = 0,
+    calm = mobile || software
+  function adapt(time, limit) {
     const step = time - previous
     previous = time
     // Ignore pauses (hidden tab, idle sky) so only sustained slowness counts.
-    if (step <= 0 || step > 0.25) return
-    mean += (step - mean) * 0.05
-    if (++samples < 90 || mean < SLOW_FRAME || quality <= MIN_QUALITY) return
-    quality = Math.max(MIN_QUALITY, quality * 0.8)
-    samples = 0
+    if (step <= 0 || step > 0.6) return
+    mean += (step - mean) * Math.min(0.5, step * 3)
+    watched += step
+    if (watched < 1.5 || mean < limit || (calm && quality <= MIN_QUALITY)) return
+    // First give up the extra frames of a drifting scene, then resolution.
+    if (calm) quality = Math.max(MIN_QUALITY, quality * 0.7)
+    calm = true
+    watched = 0
     mean = 1 / 60
     resize()
   }
@@ -333,9 +341,9 @@ export async function render(art, room, pointer) {
       covered = box.top <= 0 && box.bottom >= innerHeight
     }
     uniforms.time.value = time
-    // Behind the page: every frame while something moves fast, half of them while it only drifts.
-    if (!covered && time - last > (mobile || !world.moving() ? 1 / 31 : 1 / 62)) {
-      if (!target) adapt(time)
+    // Behind the page: every frame, except that a phone or a slow computer draws half of them while the scene only drifts.
+    if (!covered && time - last > (calm && !world.moving() ? 1 / 31 : 1 / 62)) {
+      if (!target) adapt(time, calm ? SLOW_HERO : SLOW_FRAME)
       world.render(sky, time)
       // An opaque canvas is black until drawn, so it joins the page only once it holds a frame.
       if (!sky.domElement.isConnected) {
@@ -348,7 +356,7 @@ export async function render(art, room, pointer) {
     // Both canvases are capped at 30 fps: the motion is slow, so the eye cannot tell, and the GPU idles half the time.
     if (time - drawn < 1 / 31) return
     drawn = time
-    adapt(time)
+    adapt(time, SLOW_HERO)
     if (current !== target) {
       fallback()
       const ratio = Math.min(devicePixelRatio, mobile ? 1 : 1.25) * quality

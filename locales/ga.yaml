@@ -1078,7 +1078,7 @@ gateway:
 
     already_running: "⏳ Tá nuashonrú ar siúl cheana; ní fhreagraíonn ach an té a thosaigh é a cheisteanna. Fan go gcríochnóidh sé, ansin bain triail as /update arís."
 
-    starting: "☤ Ag tosú nuashonrú Ocade… Cuirfidh mé an dul chun cinn ar shruth anseo."
+    starting: "◈ Ag tosú nuashonrú Ocade… Cuirfidh mé an dul chun cinn ar shruth anseo."
 
     reply_failed: "✗ Theip ar fhreagra a sheoladh chuig an bpróiseas nuashonraithe: {error}"
 
@@ -1088,7 +1088,7 @@ gateway:
 
     prompt_default: " (réamhshocrú: {default})"
 
-    prompt: "☤ **Teastaíonn d'ionchur ón nuashonrú:**\n\n{prompt}{default_hint}\n\nFreagair `{prefix}approve` (tá) nó `{prefix}deny` (níl), nó clóscríobh do fhreagra go díreach."
+    prompt: "◈ **Teastaíonn d'ionchur ón nuashonrú:**\n\n{prompt}{default_hint}\n\nFreagair `{prefix}approve` (tá) nó `{prefix}deny` (níl), nó clóscríobh do fhreagra go díreach."
 
     finished: "✅ Nuashonrú Ocade críochnaithe."
 
@@ -4394,7 +4394,7 @@ cli:
 
     switching_to_fallback: "⚠️  {reason} — ag athrú go dtí an cúltaca: {provider} / {model}"
 
-    first_run_no_provider: "☤ Níl aon soláthraí inférála cumraithe fós — réitímis é sin."
+    first_run_no_provider: "◈ Níl aon soláthraí inférála cumraithe fós — réitímis é sin."
 
     first_run_pick_provider: "Roghnóidh tú soláthraí agus samhail."
 
@@ -4608,7 +4608,7 @@ cli:
 
     persist_prompt_summary: "{icon} {label}: {detail} → {outcome}"
 
-    goodbye: "Slán! ☤"
+    goodbye: "Slán! ◈"
 
     exit_resume_hint: "Atosaigh an seisiún seo le:"
 
@@ -5658,13 +5658,13 @@ cli:
 
       choice_cancel_desc: "coinnigh an seisiún reatha"
 
-      title: "☤  Nuashonraigh OCADE"
+      title: "◈  Nuashonraigh OCADE"
 
       detail: "Scoirfidh sé seo den seisiún reatha agus rithfidh sé `ocade update`."
 
       cancelled: "🟡 /update cealaithe."
 
-      launching: "☤ Ag lainseáil an nuashonraithe..."
+      launching: "◈ Ag lainseáil an nuashonraithe..."
 
     voice:
 

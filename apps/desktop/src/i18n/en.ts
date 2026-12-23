@@ -1207,7 +1207,7 @@ export const en: Translations = {
     connections: {
       title: 'Registered gateways',
       intro:
-        'Manage this device and every OCADE gateway it can reach through remote, SSH, or Cloud connections.',
+        'Manage this device and every OCADE gateway it can reach through remote or SSH connections.',
       stagedNote:
         'Every gateway stays connected. Profiles, chats, messaging, and cron jobs stay with their gateway, and Sessions can show all of them at once.',
       launchModeTitle: 'At startup, return to Sessions on the last-used gateway',

@@ -1513,7 +1513,7 @@ export const esOverrides = {
     connections: {
       title: 'Gateways registrados',
       intro:
-        'Gestiona este dispositivo y cada gateway de OCADE al que puede llegar mediante conexiones remotas, SSH o Cloud.',
+        'Gestiona este dispositivo y cada gateway de OCADE al que puede llegar mediante conexiones remotas o SSH.',
       stagedNote:
         'Todos los gateways permanecen conectados. Los perfiles, chats, mensajería y tareas cron se quedan con su gateway, y Sesiones puede mostrarlos todos a la vez.',
       launchModeTitle: 'Al iniciar, volver a Sesiones en el último gateway usado',

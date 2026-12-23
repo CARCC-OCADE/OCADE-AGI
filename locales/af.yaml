@@ -1078,7 +1078,7 @@ gateway:
 
     already_running: "⏳ 'n Opdatering loop reeds; net wie dit begin het, kan sy vrae beantwoord. Wag tot dit klaar is en probeer dan weer /update."
 
-    starting: "☤ Begin Ocade-opdatering… Ek sal vordering hier stroom."
+    starting: "◈ Begin Ocade-opdatering… Ek sal vordering hier stroom."
 
     reply_failed: "✗ Kon nie antwoord na die opdateerproses stuur nie: {error}"
 
@@ -1088,7 +1088,7 @@ gateway:
 
     prompt_default: " (verstek: {default})"
 
-    prompt: "☤ **Opdatering benodig jou insette:**\n\n{prompt}{default_hint}\n\nAntwoord `{prefix}approve` (ja) of `{prefix}deny` (nee), of tik jou antwoord direk in."
+    prompt: "◈ **Opdatering benodig jou insette:**\n\n{prompt}{default_hint}\n\nAntwoord `{prefix}approve` (ja) of `{prefix}deny` (nee), of tik jou antwoord direk in."
 
     finished: "✅ Ocade-opdatering voltooi."
 
@@ -4394,7 +4394,7 @@ cli:
 
     switching_to_fallback: "⚠️  {reason} — skakel oor na terugval: {provider} / {model}"
 
-    first_run_no_provider: "☤ Geen inferensie-verskaffer is nog opgestel nie — kom ons stel dit reg."
+    first_run_no_provider: "◈ Geen inferensie-verskaffer is nog opgestel nie — kom ons stel dit reg."
 
     first_run_pick_provider: "Jy sal 'n verskaffer en 'n model kies."
 
@@ -4608,7 +4608,7 @@ cli:
 
     persist_prompt_summary: "{icon} {label}: {detail} → {outcome}"
 
-    goodbye: "Totsiens! ☤"
+    goodbye: "Totsiens! ◈"
 
     exit_resume_hint: "Hervat hierdie sessie met:"
 
@@ -5658,13 +5658,13 @@ cli:
 
       choice_cancel_desc: "behou die huidige sessie"
 
-      title: "☤  Dateer OCADE Op"
+      title: "◈  Dateer OCADE Op"
 
       detail: "Dit sal die huidige sessie verlaat en `ocade update` uitvoer."
 
       cancelled: "🟡 /update gekanselleer."
 
-      launching: "☤ Begin opdatering..."
+      launching: "◈ Begin opdatering..."
 
     voice:
 

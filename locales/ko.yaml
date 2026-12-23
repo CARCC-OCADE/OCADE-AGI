@@ -1078,7 +1078,7 @@ gateway:
 
     already_running: "⏳ 이미 업데이트가 진행 중이에요. 업데이트 질문에는 시작한 사람만 답할 수 있어요. 끝난 뒤 /update를 다시 시도해 주세요."
 
-    starting: "☤ Ocade 업데이트를 시작합니다… 진행 상황을 여기에 스트리밍하겠습니다."
+    starting: "◈ Ocade 업데이트를 시작합니다… 진행 상황을 여기에 스트리밍하겠습니다."
 
     reply_failed: "✗ 업데이트 프로세스에 응답을 보내지 못했어요: {error}"
 
@@ -1088,7 +1088,7 @@ gateway:
 
     prompt_default: " (기본값: {default})"
 
-    prompt: "☤ **업데이트에 입력이 필요해요:**\n\n{prompt}{default_hint}\n\n`{prefix}approve`(예) 또는 `{prefix}deny`(아니요)로 답하거나, 답을 직접 입력하세요."
+    prompt: "◈ **업데이트에 입력이 필요해요:**\n\n{prompt}{default_hint}\n\n`{prefix}approve`(예) 또는 `{prefix}deny`(아니요)로 답하거나, 답을 직접 입력하세요."
 
     finished: "✅ Ocade 업데이트가 끝났어요."
 
@@ -4394,7 +4394,7 @@ cli:
 
     switching_to_fallback: "⚠️  {reason} — 대체 제공자로 전환해요: {provider} / {model}"
 
-    first_run_no_provider: "☤ 아직 설정된 추론 제공자가 없어요 — 지금 설정해 볼게요."
+    first_run_no_provider: "◈ 아직 설정된 추론 제공자가 없어요 — 지금 설정해 볼게요."
 
     first_run_pick_provider: "제공자와 모델을 선택하게 돼요."
 
@@ -4608,7 +4608,7 @@ cli:
 
     persist_prompt_summary: "{icon} {label}: {detail} → {outcome}"
 
-    goodbye: "안녕히 가세요! ☤"
+    goodbye: "안녕히 가세요! ◈"
 
     exit_resume_hint: "이 세션을 재개하려면:"
 
@@ -5658,13 +5658,13 @@ cli:
 
       choice_cancel_desc: "현재 세션을 유지해요"
 
-      title: "☤  OCADE 업데이트"
+      title: "◈  OCADE 업데이트"
 
       detail: "현재 세션을 종료하고 `ocade update`를 실행해요."
 
       cancelled: "🟡 /update가 취소됐어요."
 
-      launching: "☤ 업데이트를 시작해요..."
+      launching: "◈ 업데이트를 시작해요..."
 
     voice:
 

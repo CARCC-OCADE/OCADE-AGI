@@ -205,7 +205,7 @@ export const deRedesign: RedesignOverlay = {
     connections: {
       title: 'Registrierte Rechner',
       intro:
-        'Verwalten Sie dieses Gerät und jeden Rechner mit OCADE, den es über Remote-, SSH- oder Cloud-Verbindungen erreichen kann.',
+        'Verwalten Sie dieses Gerät und jeden Rechner mit OCADE, den es über Remote- oder SSH-Verbindungen erreichen kann.',
       stagedNote:
         'Jeder Rechner bleibt verbunden. Agenten, Chats, Nachrichten und Routinen bleiben auf ihrem Rechner, und Chats kann alle gleichzeitig anzeigen.',
       launchModeTitle: 'Beim Start zu Chats auf dem zuletzt verwendeten Rechner zurückkehren',

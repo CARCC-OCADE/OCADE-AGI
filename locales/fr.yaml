@@ -1226,7 +1226,7 @@ gateway:
 
     already_running: "⏳ Une mise à jour est déjà en cours ; seule la personne qui l'a lancée peut répondre à ses questions. Attendez qu'elle se termine, puis relancez /update."
 
-    starting: "☤ Démarrage de la mise à jour Ocade… Je diffuserai la progression ici."
+    starting: "◈ Démarrage de la mise à jour Ocade… Je diffuserai la progression ici."
 
     reply_failed: "✗ Échec de l'envoi de la réponse au processus de mise à jour : {error}"
 
@@ -1238,7 +1238,7 @@ gateway:
 
     prompt: |-
 
-      ☤ **La mise à jour a besoin de votre réponse :**
+      ◈ **La mise à jour a besoin de votre réponse :**
 
 
 
@@ -4912,7 +4912,7 @@ cli:
 
     switching_to_fallback: "⚠️  {reason} — bascule vers le fournisseur de secours : {provider} / {model}"
 
-    first_run_no_provider: "☤ Aucun fournisseur d'inférence n'est encore configuré — réglons cela."
+    first_run_no_provider: "◈ Aucun fournisseur d'inférence n'est encore configuré — réglons cela."
 
     first_run_pick_provider: "Vous allez choisir un fournisseur puis un modèle."
 
@@ -5136,7 +5136,7 @@ cli:
 
     persist_prompt_summary: "{icon} {label} : {detail} → {outcome}"
 
-    goodbye: "Au revoir ! ☤"
+    goodbye: "Au revoir ! ◈"
 
     exit_resume_hint: "Reprenez cette session avec :"
 
@@ -6244,13 +6244,13 @@ cli:
 
       choice_cancel_desc: "conserver la session actuelle"
 
-      title: "☤  Mettre à jour OCADE"
+      title: "◈  Mettre à jour OCADE"
 
       detail: "Cela quittera la session actuelle et exécutera `ocade update`."
 
       cancelled: "🟡 /update annulé."
 
-      launching: "☤ Lancement de la mise à jour..."
+      launching: "◈ Lancement de la mise à jour..."
 
     voice:
 

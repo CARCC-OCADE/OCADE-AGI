@@ -17,6 +17,7 @@ export function createTour(sections, ticker) {
   let playing = false,
     y = 0,
     pace = 0,
+    before = 0,
     range = 1,
     centres = []
 
@@ -41,11 +42,14 @@ export function createTour(sections, ticker) {
     for (const [top, bottom] of centres) nearest = Math.min(nearest, y < top ? top - y : y > bottom ? y - bottom : 0)
     return Math.min(1, nearest / (innerHeight * 0.5))
   }
-  function tick(time, delta) {
+  function tick() {
     if (document.hidden) return
     // The page moved without us (scrollbar, find in page, a script): the visitor is driving.
     if (Math.abs(scrollY - y) > 3) return stop()
-    const step = Math.min(delta, 50) / 1000
+    // Real time, not frames, so a slow computer scrolls at the same speed.
+    const now = performance.now()
+    const step = Math.min(now - before, 250) / 1000
+    before = now
     pace += (READING + (TRAVEL - READING) * between() - pace) * Math.min(1, step * 2.4)
     y = Math.min(range, y + pace * innerHeight * step)
     scrollTo({ top: y, behavior: 'instant' })
@@ -59,6 +63,7 @@ export function createTour(sections, ticker) {
     if (ended()) scrollTo({ top: 0, behavior: 'instant' })
     y = scrollY
     pace = 0
+    before = performance.now()
     ticker.add(tick)
     show()
   }

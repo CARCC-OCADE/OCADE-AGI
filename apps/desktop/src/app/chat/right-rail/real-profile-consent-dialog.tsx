@@ -49,7 +49,7 @@ interface RealProfilePromptGate {
  *
  * Only for a backend on THIS machine: real-profile mode snapshots the
  * backend host's default browser, and the prompt promises "your" profile and
- * "nothing leaves this computer". Over a remote/SSH/cloud connection that is
+ * "nothing leaves this computer". Over a remote/SSH connection that is
  * another machine's browser (often a headless box with none), and "Enable"
  * would write `browser.use_real_profile` into the remote config.yaml — which
  * unregisters its browser tools and re-appears after every reset (#119398).

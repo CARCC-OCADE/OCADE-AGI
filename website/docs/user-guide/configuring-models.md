@@ -82,7 +82,7 @@ OCADE still prints the full data-policy warning and the acknowledgement key on e
 
 ## Setting auxiliary models
 
-Click **Show auxiliary** to reveal one row per auxiliary task (plugins can register more):
+Click **Configure** next to **Auxiliary tasks** to see one row per auxiliary task (plugins can register more):
 
 ![Auxiliary panel expanded](/img/docs/dashboard-models/auxiliary-expanded.png)
 

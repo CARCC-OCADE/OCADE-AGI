@@ -1078,7 +1078,7 @@ gateway:
 
     already_running: "⏳ Zaten bir güncelleme çalışıyor; sorularını yalnızca onu başlatan kişi yanıtlayabilir. Bitmesini bekleyin, sonra /update komutunu yeniden deneyin."
 
-    starting: "☤ Ocade güncellemesi başlatılıyor… İlerlemeyi buraya akıtacağım."
+    starting: "◈ Ocade güncellemesi başlatılıyor… İlerlemeyi buraya akıtacağım."
 
     reply_failed: "✗ Yanıt güncelleme sürecine gönderilemedi: {error}"
 
@@ -1088,7 +1088,7 @@ gateway:
 
     prompt_default: " (varsayılan: {default})"
 
-    prompt: "☤ **Güncelleme girdinizi bekliyor:**\n\n{prompt}{default_hint}\n\n`{prefix}approve` (evet) veya `{prefix}deny` (hayır) yazın ya da yanıtınızı doğrudan yazın."
+    prompt: "◈ **Güncelleme girdinizi bekliyor:**\n\n{prompt}{default_hint}\n\n`{prefix}approve` (evet) veya `{prefix}deny` (hayır) yazın ya da yanıtınızı doğrudan yazın."
 
     finished: "✅ Ocade güncellemesi tamamlandı."
 
@@ -4394,7 +4394,7 @@ cli:
 
     switching_to_fallback: "⚠️  {reason} — yedeğe geçiliyor: {provider} / {model}"
 
-    first_run_no_provider: "☤ Henüz yapılandırılmış bir çıkarım sağlayıcısı yok — hadi bunu halledelim."
+    first_run_no_provider: "◈ Henüz yapılandırılmış bir çıkarım sağlayıcısı yok — hadi bunu halledelim."
 
     first_run_pick_provider: "Bir sağlayıcı ve bir model seçeceksiniz."
 
@@ -4608,7 +4608,7 @@ cli:
 
     persist_prompt_summary: "{icon} {label}: {detail} → {outcome}"
 
-    goodbye: "Hoşça kalın! ☤"
+    goodbye: "Hoşça kalın! ◈"
 
     exit_resume_hint: "Bu oturumu sürdürmek için:"
 
@@ -5658,13 +5658,13 @@ cli:
 
       choice_cancel_desc: "geçerli oturumu koru"
 
-      title: "☤  OCADE'ı Güncelle"
+      title: "◈  OCADE'ı Güncelle"
 
       detail: "Bu işlem geçerli oturumdan çıkar ve `ocade update` komutunu çalıştırır."
 
       cancelled: "🟡 /update iptal edildi."
 
-      launching: "☤ Güncelleme başlatılıyor..."
+      launching: "◈ Güncelleme başlatılıyor..."
 
     voice:
 

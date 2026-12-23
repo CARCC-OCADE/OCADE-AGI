@@ -1078,7 +1078,7 @@ gateway:
 
     already_running: "⏳ Un aggiornamento è già in corso; alle sue domande risponde solo chi lo ha avviato. Attendi che finisca, poi riprova /update."
 
-    starting: "☤ Avvio dell'aggiornamento di Ocade… mostrerò qui i progressi in streaming."
+    starting: "◈ Avvio dell'aggiornamento di Ocade… mostrerò qui i progressi in streaming."
 
     reply_failed: "✗ Impossibile inviare la risposta al processo di aggiornamento: {error}"
 
@@ -1088,7 +1088,7 @@ gateway:
 
     prompt_default: " (predefinito: {default})"
 
-    prompt: "☤ **L'aggiornamento richiede il tuo input:**\n\n{prompt}{default_hint}\n\nRispondi `{prefix}approve` (sì) o `{prefix}deny` (no), oppure digita direttamente la tua risposta."
+    prompt: "◈ **L'aggiornamento richiede il tuo input:**\n\n{prompt}{default_hint}\n\nRispondi `{prefix}approve` (sì) o `{prefix}deny` (no), oppure digita direttamente la tua risposta."
 
     finished: "✅ Aggiornamento di Ocade completato."
 
@@ -4394,7 +4394,7 @@ cli:
 
     switching_to_fallback: "⚠️  {reason} — passo al fallback: {provider} / {model}"
 
-    first_run_no_provider: "☤ Nessun provider di inferenza è ancora configurato — rimediamo subito."
+    first_run_no_provider: "◈ Nessun provider di inferenza è ancora configurato — rimediamo subito."
 
     first_run_pick_provider: "Sceglierai un provider e un modello."
 
@@ -4608,7 +4608,7 @@ cli:
 
     persist_prompt_summary: "{icon} {label}: {detail} → {outcome}"
 
-    goodbye: "Arrivederci! ☤"
+    goodbye: "Arrivederci! ◈"
 
     exit_resume_hint: "Riprendi questa sessione con:"
 
@@ -5658,13 +5658,13 @@ cli:
 
       choice_cancel_desc: "mantieni la sessione attuale"
 
-      title: "☤  Aggiorna OCADE"
+      title: "◈  Aggiorna OCADE"
 
       detail: "Verrà chiusa la sessione attuale ed eseguito `ocade update`."
 
       cancelled: "🟡 /update annullato."
 
-      launching: "☤ Avvio dell'aggiornamento..."
+      launching: "◈ Avvio dell'aggiornamento..."
 
     voice:
 

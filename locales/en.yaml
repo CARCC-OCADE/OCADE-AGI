@@ -1086,7 +1086,7 @@ gateway:
 
     already_running: "⏳ An update is already running; its prompts answer only to whoever started it. Wait for it to finish, then try /update again."
 
-    starting: "☤ Starting Ocade update… I'll stream progress here."
+    starting: "◈ Starting Ocade update… I'll stream progress here."
 
     reply_failed: "✗ Failed to send response to update process: {error}"
 
@@ -1096,7 +1096,7 @@ gateway:
 
     prompt_default: " (default: {default})"
 
-    prompt: "☤ **Update needs your input:**\n\n{prompt}{default_hint}\n\nReply `{prefix}approve` (yes) or `{prefix}deny` (no), or type your answer directly."
+    prompt: "◈ **Update needs your input:**\n\n{prompt}{default_hint}\n\nReply `{prefix}approve` (yes) or `{prefix}deny` (no), or type your answer directly."
 
     finished: "✅ Ocade update finished."
 
@@ -4542,7 +4542,7 @@ cli:
 
     switching_to_fallback: "⚠️  {reason} — switching to fallback: {provider} / {model}"
 
-    first_run_no_provider: "☤ No inference provider is configured yet — let's fix that."
+    first_run_no_provider: "◈ No inference provider is configured yet — let's fix that."
 
     first_run_pick_provider: "You'll pick a provider and a model."
 
@@ -4756,7 +4756,7 @@ cli:
 
     persist_prompt_summary: "{icon} {label}: {detail} → {outcome}"
 
-    goodbye: "Goodbye! ☤"
+    goodbye: "Goodbye! ◈"
 
     exit_resume_hint: "Resume this session with:"
 
@@ -5806,13 +5806,13 @@ cli:
 
       choice_cancel_desc: "keep the current session"
 
-      title: "☤  Update OCADE"
+      title: "◈  Update OCADE"
 
       detail: "This will exit the current session and run `ocade update`."
 
       cancelled: "🟡 /update cancelled."
 
-      launching: "☤ Launching update..."
+      launching: "◈ Launching update..."
 
     voice:
 

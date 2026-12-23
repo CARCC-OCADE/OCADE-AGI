@@ -1078,7 +1078,7 @@ gateway:
 
     already_running: "⏳ يوجد تحديث قيد التشغيل بالفعل؛ لا يجيب على أسئلته إلا من بدأه. انتظر حتى ينتهي، ثم جرّب /update مرة أخرى."
 
-    starting: "☤ جارٍ بدء تحديث Ocade… سأبثّ التقدّم هنا."
+    starting: "◈ جارٍ بدء تحديث Ocade… سأبثّ التقدّم هنا."
 
     reply_failed: "✗ فشل إرسال الردّ إلى عملية التحديث: {error}"
 
@@ -1088,7 +1088,7 @@ gateway:
 
     prompt_default: " (الافتراضي: {default})"
 
-    prompt: "☤ **التحديث يحتاج إلى ردّك:**\n\n{prompt}{default_hint}\n\nأرسل `{prefix}approve` (نعم) أو `{prefix}deny` (لا)، أو اكتب إجابتك مباشرة."
+    prompt: "◈ **التحديث يحتاج إلى ردّك:**\n\n{prompt}{default_hint}\n\nأرسل `{prefix}approve` (نعم) أو `{prefix}deny` (لا)، أو اكتب إجابتك مباشرة."
 
     finished: "✅ انتهى تحديث Ocade."
 
@@ -4394,7 +4394,7 @@ cli:
 
     switching_to_fallback: "⚠️  {reason} — جارٍ التبديل إلى البديل: {provider} / {model}"
 
-    first_run_no_provider: "☤ لم يُضبط أي مزوّد استدلال بعد — لنُصلح ذلك."
+    first_run_no_provider: "◈ لم يُضبط أي مزوّد استدلال بعد — لنُصلح ذلك."
 
     first_run_pick_provider: "ستختار مزوّدًا ونموذجًا."
 
@@ -4608,7 +4608,7 @@ cli:
 
     persist_prompt_summary: "{icon} {label}: {detail} → {outcome}"
 
-    goodbye: "إلى اللقاء! ☤"
+    goodbye: "إلى اللقاء! ◈"
 
     exit_resume_hint: "استأنف هذه الجلسة عبر:"
 
@@ -5658,13 +5658,13 @@ cli:
 
       choice_cancel_desc: "الإبقاء على الجلسة الحالية"
 
-      title: "☤  تحديث OCADE"
+      title: "◈  تحديث OCADE"
 
       detail: "سيؤدي هذا إلى الخروج من الجلسة الحالية وتشغيل `ocade update`."
 
       cancelled: "🟡 أُلغي /update."
 
-      launching: "☤ جارٍ بدء التحديث..."
+      launching: "◈ جارٍ بدء التحديث..."
 
     voice:
 

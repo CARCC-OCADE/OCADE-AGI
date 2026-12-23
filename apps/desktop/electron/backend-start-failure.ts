@@ -24,8 +24,8 @@
 
 export interface BackendStartFailureContext {
   /**
-   * True when the boot that just failed was resolving/dialing a REMOTE (or
-   * cloud) primary backend rather than spawning a local child.
+   * True when the boot that just failed was resolving/dialing a REMOTE
+   * primary backend rather than spawning a local child.
    */
   attemptedRemote: boolean
   /**

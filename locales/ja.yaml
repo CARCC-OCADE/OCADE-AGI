@@ -1078,7 +1078,7 @@ gateway:
 
     already_running: "⏳ 更新はすでに実行中です。その確認には開始した人だけが答えられます。完了してからもう一度 /update を試してください。"
 
-    starting: "☤ Ocade の更新を開始しています… 進捗をここにストリーミングします。"
+    starting: "◈ Ocade の更新を開始しています… 進捗をここにストリーミングします。"
 
     reply_failed: "✗ 更新プロセスへの応答送信に失敗しました: {error}"
 
@@ -1088,7 +1088,7 @@ gateway:
 
     prompt_default: " (デフォルト: {default})"
 
-    prompt: "☤ **更新に入力が必要です:**\n\n{prompt}{default_hint}\n\n`{prefix}approve` (はい) または `{prefix}deny` (いいえ) と返信するか、回答を直接入力してください。"
+    prompt: "◈ **更新に入力が必要です:**\n\n{prompt}{default_hint}\n\n`{prefix}approve` (はい) または `{prefix}deny` (いいえ) と返信するか、回答を直接入力してください。"
 
     finished: "✅ Ocade の更新が終了しました。"
 
@@ -4394,7 +4394,7 @@ cli:
 
     switching_to_fallback: "⚠️  {reason} — フォールバックに切り替えます: {provider} / {model}"
 
-    first_run_no_provider: "☤ 推論プロバイダーがまだ設定されていません — 今から設定しましょう。"
+    first_run_no_provider: "◈ 推論プロバイダーがまだ設定されていません — 今から設定しましょう。"
 
     first_run_pick_provider: "プロバイダーとモデルを選択します。"
 
@@ -4608,7 +4608,7 @@ cli:
 
     persist_prompt_summary: "{icon} {label}: {detail} → {outcome}"
 
-    goodbye: "さようなら！ ☤"
+    goodbye: "さようなら！ ◈"
 
     exit_resume_hint: "このセッションを再開するには:"
 
@@ -5658,13 +5658,13 @@ cli:
 
       choice_cancel_desc: "現在のセッションを維持します"
 
-      title: "☤  OCADE を更新"
+      title: "◈  OCADE を更新"
 
       detail: "現在のセッションを終了し、`ocade update` を実行します。"
 
       cancelled: "🟡 /update をキャンセルしました。"
 
-      launching: "☤ 更新を開始しています..."
+      launching: "◈ 更新を開始しています..."
 
     voice:
 

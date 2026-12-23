@@ -1,4 +1,4 @@
-# OCADE ☤
+# OCADE ◈
 
 <p align="center">
 

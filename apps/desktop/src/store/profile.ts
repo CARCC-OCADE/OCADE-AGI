@@ -119,7 +119,7 @@ export function setActiveProfile(name: string): void {
 // apply (the soft re-home) or a profile/agent activation changes which backend
 // that is while a fetch may still be in flight — and a late response from the
 // PREVIOUS backend must not clobber the list the new backend just served.
-// That was #85731's disappearing rail: applying a different remote/Cloud
+// That was #85731's disappearing rail: applying a different remote
 // connection let the old (often dying, profile-less) backend's response land
 // last, collapsing $profiles and hiding the rail. Bumping the epoch strands
 // every in-flight fetch: the response still resolves for its caller, but it

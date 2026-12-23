@@ -1084,7 +1084,7 @@ gateway:
 
     already_running: "⏳ Már fut egy frissítés; a kérdéseire csak az válaszolhat, aki elindította. Várd meg, amíg befejeződik, majd próbáld újra a /update parancsot."
 
-    starting: "☤ Ocade frissítés indítása… A folyamatot itt fogom közvetíteni."
+    starting: "◈ Ocade frissítés indítása… A folyamatot itt fogom közvetíteni."
 
     reply_failed: "✗ Nem sikerült elküldeni a választ a frissítési folyamatnak: {error}"
 
@@ -1094,7 +1094,7 @@ gateway:
 
     prompt_default: " (alapértelmezett: {default})"
 
-    prompt: "☤ **A frissítéshez a válaszod kell:**\n\n{prompt}{default_hint}\n\nVálaszolj: `{prefix}approve` (igen) vagy `{prefix}deny` (nem), vagy írd be közvetlenül a válaszodat."
+    prompt: "◈ **A frissítéshez a válaszod kell:**\n\n{prompt}{default_hint}\n\nVálaszolj: `{prefix}approve` (igen) vagy `{prefix}deny` (nem), vagy írd be közvetlenül a válaszodat."
 
     finished: "✅ A Ocade frissítése befejeződött."
 
@@ -4428,7 +4428,7 @@ cli:
 
     switching_to_fallback: "⚠️  {reason} — átváltás tartalékra: {provider} / {model}"
 
-    first_run_no_provider: "☤ Még nincs beállítva inferencia-szolgáltató — pótoljuk."
+    first_run_no_provider: "◈ Még nincs beállítva inferencia-szolgáltató — pótoljuk."
 
     first_run_pick_provider: "Választasz egy szolgáltatót és egy modellt."
 
@@ -4642,7 +4642,7 @@ cli:
 
     persist_prompt_summary: "{icon} {label}: {detail} → {outcome}"
 
-    goodbye: "Viszlát! ☤"
+    goodbye: "Viszlát! ◈"
 
     exit_resume_hint: "A munkamenet folytatása:"
 
@@ -5692,13 +5692,13 @@ cli:
 
       choice_cancel_desc: "a jelenlegi munkamenet megtartása"
 
-      title: "☤  OCADE frissítése"
+      title: "◈  OCADE frissítése"
 
       detail: "Ez kilép a jelenlegi munkamenetből, és lefuttatja a `ocade update` parancsot."
 
       cancelled: "🟡 /update megszakítva."
 
-      launching: "☤ Frissítés indítása..."
+      launching: "◈ Frissítés indítása..."
 
     voice:
 

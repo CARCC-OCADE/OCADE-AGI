@@ -1078,7 +1078,7 @@ gateway:
 
     already_running: "⏳ Оновлення вже виконується; на його запитання відповідає лише той, хто його запустив. Дочекайтеся завершення й повторіть /update."
 
-    starting: "☤ Запуск оновлення Ocade… Я транслюватиму прогрес сюди."
+    starting: "◈ Запуск оновлення Ocade… Я транслюватиму прогрес сюди."
 
     reply_failed: "✗ Не вдалося надіслати відповідь процесу оновлення: {error}"
 
@@ -1088,7 +1088,7 @@ gateway:
 
     prompt_default: " (за замовчуванням: {default})"
 
-    prompt: "☤ **Оновлення потребує вашої відповіді:**\n\n{prompt}{default_hint}\n\nВідповідайте `{prefix}approve` (так) або `{prefix}deny` (ні), або введіть відповідь напряму."
+    prompt: "◈ **Оновлення потребує вашої відповіді:**\n\n{prompt}{default_hint}\n\nВідповідайте `{prefix}approve` (так) або `{prefix}deny` (ні), або введіть відповідь напряму."
 
     finished: "✅ Оновлення Ocade завершено."
 
@@ -4394,7 +4394,7 @@ cli:
 
     switching_to_fallback: "⚠️  {reason} — перемикаємося на резервний варіант: {provider} / {model}"
 
-    first_run_no_provider: "☤ Провайдера інференсу ще не налаштовано — давайте це виправимо."
+    first_run_no_provider: "◈ Провайдера інференсу ще не налаштовано — давайте це виправимо."
 
     first_run_pick_provider: "Ви виберете провайдера і модель."
 
@@ -4608,7 +4608,7 @@ cli:
 
     persist_prompt_summary: "{icon} {label}: {detail} → {outcome}"
 
-    goodbye: "До побачення! ☤"
+    goodbye: "До побачення! ◈"
 
     exit_resume_hint: "Відновити цей сеанс:"
 
@@ -5658,13 +5658,13 @@ cli:
 
       choice_cancel_desc: "залишити поточний сеанс"
 
-      title: "☤  Оновлення OCADE"
+      title: "◈  Оновлення OCADE"
 
       detail: "Це завершить поточний сеанс і виконає `ocade update`."
 
       cancelled: "🟡 /update скасовано."
 
-      launching: "☤ Запуск оновлення..."
+      launching: "◈ Запуск оновлення..."
 
     voice:
 

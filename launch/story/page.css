@@ -1447,3 +1447,25 @@ body:has(dialog[open]) .tour {
     top: 104px;
   }
 }
+/* Cards hover in space, each on its own beat. `translate` keeps clear of the scroll and tilt transforms. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 801px) {
+  .world :is(.cards li, .tiles li, .person, .product, .letter) {
+    animation: hover-in-space 7s ease-in-out infinite alternate;
+  }
+  .world :is(.cards, .tiles) li:nth-child(3n + 2) {
+    animation-duration: 8.5s;
+    animation-delay: -3s;
+  }
+  .world :is(.cards, .tiles) li:nth-child(3n) {
+    animation-duration: 6s;
+    animation-delay: -5s;
+  }
+}
+@keyframes hover-in-space {
+  from {
+    translate: 0 -5px;
+  }
+  to {
+    translate: 0 5px;
+  }
+}

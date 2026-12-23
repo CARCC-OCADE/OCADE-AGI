@@ -15,7 +15,7 @@ export interface TerminalGateway {
 }
 
 /** Where a shell for `connectionId` runs: an SSH gateway runs it on its own
- *  host; This device, URL/token and cloud gateways (no shell transport) run it
+ *  host; This device and URL/token gateways (no shell transport) run it
  *  here and say so. Undefined while the registry is unknown (or on a host with
  *  none, like the Webapp), so main keeps routing by the window. */
 export function shellGatewayFor(

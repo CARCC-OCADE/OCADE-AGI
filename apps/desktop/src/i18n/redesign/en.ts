@@ -261,7 +261,7 @@ export const enRedesign: RedesignOverlay = {
     connections: {
       title: 'Registered machines',
       intro:
-        'Manage this device and every machine running OCADE it can reach through remote, SSH, or Cloud connections.',
+        'Manage this device and every machine running OCADE it can reach through remote or SSH connections.',
       stagedNote:
         'Every machine stays connected. Agents, chats, messaging, and routines stay with their machine, and Chats can show all of them at once.',
       launchModeTitle: 'At startup, return to Chats on the last-used machine',

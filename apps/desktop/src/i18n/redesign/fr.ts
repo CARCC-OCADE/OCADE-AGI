@@ -241,7 +241,7 @@ export const frRedesign: RedesignOverlay = {
     },
     connections: {
       intro:
-        'Gérez cet appareil et chaque machine exécutant OCADE qu’il peut atteindre par des connexions distantes, SSH ou Cloud.',
+        'Gérez cet appareil et chaque machine exécutant OCADE qu’il peut atteindre par des connexions distantes ou SSH.',
       stagedNote:
         'Chaque machine reste connectée. Les agents, discussions, messageries et routines restent sur leur machine, et Discussions peut toutes les afficher à la fois.',
       launchModeTitle: 'Au démarrage, revenir aux discussions de la dernière machine utilisée',
