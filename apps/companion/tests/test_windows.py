@@ -7,6 +7,7 @@ import json
 import platform
 import statistics
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -69,19 +70,29 @@ def test_the_window_is_read_as_text_and_the_password_is_never_in_it(app):
 
 def test_a_form_is_filled_in_the_background_without_the_mouse_or_the_focus(app):
     """Another window stays in front, the mouse stays where the person left it, and the program really has the values."""
+    over = threading.Event()
     notepad = subprocess.Popen(["notepad.exe"])
     try:
         until(lambda: "notepad" in screen.where()[0].lower(), 20)
-        front, mouse = screen.where()[0], cursor()
+        note, mouse, seen = screen.foreground(), cursor(), {}
+
+        def look():
+            while not over.wait(0.001):
+                seen.setdefault((screen.foreground(), cursor()), step)
+
+        step = "start"
+        threading.Thread(target=look, daemon=True).start()
         for args in ({"name": "Customer", "action": "set", "value": "Asha Rao"}, {"name": "ग्राहक का नाम", "action": "set", "value": "आशा राव"},
                      {"name": "Invoice is ready", "action": "toggle"}, {"name": "Marble", "action": "select"}, {"name": "Save record"}):
+            step = args["name"]
             do("invoke", **args, window=TITLE)
-            assert (screen.where()[0], cursor()) == (front, mouse), args
         until(lambda: app().get("what") == "saved")
+        over.set()
+        assert set(seen) == {(note, mouse)}, seen  # never, not even for a moment
         got = app()
         assert (got["customer"], got["hindi"], got["ready"], got["item"]) == ("Asha Rao", "आशा राव", True, "Marble")
-        assert (screen.where()[0], cursor()) == (front, mouse)
     finally:
+        over.set()
         notepad.kill()
 
 

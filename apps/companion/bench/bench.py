@@ -85,9 +85,9 @@ def ocade(base: str, store, task: dict) -> tuple[bool, float, int]:
 
     agent._plan = plan
     name = allowed()
-    began = time.monotonic()
+    began = time.perf_counter()
     status, _ = agent.work("", name, name, log=lambda *_: None)
-    took = time.monotonic() - began
+    took = time.perf_counter() - began
     return status == "done" and done(task, store, seen[-1]), took, len(seen)
 
 
@@ -134,7 +134,7 @@ class Eyes:
             return False  # between two pages
 
     def run(self, base: str, store, task: dict) -> tuple[bool, float, int]:
-        began, asked = time.monotonic(), 0
+        began, asked = time.perf_counter(), 0
 
         def step(act) -> None:
             nonlocal asked
@@ -147,7 +147,7 @@ class Eyes:
             self.tab.run("window.before = true")
             step(act)
             while not self.arrived(task["page"]):
-                if time.monotonic() - began > 15:
+                if time.perf_counter() - began > 15:
                     return False
                 time.sleep(0.02)
             return True
@@ -160,7 +160,7 @@ class Eyes:
             self.gui.press("enter")
 
         if self.tab.run("location.pathname") != f"/{task['page']}" and not press(go):
-            return False, time.monotonic() - began, asked
+            return False, time.perf_counter() - began, asked
         for kind, name, value in task["steps"]:
             step(lambda name=name, typing=kind != "click": self.gui.click(*self.where(name, typing)))
             if kind == "choose":
@@ -170,7 +170,7 @@ class Eyes:
                 step(lambda text=text: self.gui.write(text))
         press(lambda: self.gui.click(*self.where(task.get("press", "Save"), False)))
         self.look()
-        return done(task, store, self.tab.run("document.body.innerText")), time.monotonic() - began, asked + 1
+        return done(task, store, self.tab.run("document.body.innerText")), time.perf_counter() - began, asked + 1
 
     def _day_first(self) -> bool:
         return self.tab.run("new Date(2027, 0, 31).toLocaleDateString()").startswith("31")
@@ -188,19 +188,19 @@ def small_numbers(base: str, rounds: int = 25) -> dict:
     tools.run("browser", {"action": "open", "url": f"{base}/contacts"})
     for i in range(rounds):
         for name, args in (("read a page", {"action": "look"}), ("one action", {"action": "fill", "target": "Name", "text": f"Person {i}"})):
-            began = time.monotonic()
+            began = time.perf_counter()
             ok, out = tools.run("browser", args)
-            timed[name].append(time.monotonic() - began)
+            timed[name].append(time.perf_counter() - began)
             assert ok, out
     steps = [{"name": "browser", "args": {"action": "open", "url": f"{base}/orders"}}] + [{"name": "browser", "args": {"action": "fill", "target": f, "text": v}} for f, v in (("Customer", "A"), ("Quantity", "2"))]
     steps += [{"name": "browser", "args": {"action": "open", "url": f"{base}/notes"}}] + [{"name": "browser", "args": {"action": "fill", "target": f, "text": v}} for f, v in (("Title", "T"), ("Text", "X"))]
     steps += [{"name": "write_file", "args": {"path": f"{n}.txt", "content": "x"}} for n in "abc"] + [{"name": "browser", "args": {"action": "read"}}]
     skill = skills.new("ten", steps)
     for _ in range(rounds):
-        began = time.monotonic()
+        began = time.perf_counter()
         outcome, hint = agent.Agent("", allowed(), "ten", log=lambda *_: None).play(skill, {})
         assert outcome and outcome[0] == "done", (outcome, hint)
-        timed["saved skill of 10 steps"].append(time.monotonic() - began)
+        timed["saved skill of 10 steps"].append(time.perf_counter() - began)
     return {name: spread(values) for name, values in timed.items()}
 
 

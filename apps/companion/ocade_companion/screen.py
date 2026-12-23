@@ -237,7 +237,7 @@ def match(nodes, name: str, kind: str = ""):
 
 def _find(hwnd: int, name: str, kind: str):
     """A control by name: what the person can see first, then what is scrolled away or off the screen."""
-    return match(uia.children(hwnd), name, kind) or match(uia.children(hwnd, hidden=True), name, kind)
+    return uia.named(hwnd, name, kind) or match(uia.children(hwnd), name, kind) or match(uia.children(hwnd, hidden=True), name, kind)
 
 
 def _walk(window):
@@ -251,7 +251,7 @@ PATTERNS = {"click": ("GetInvokePattern", "Invoke"), "toggle": ("GetTogglePatter
             "expand": ("GetExpandCollapsePattern", "Expand"), "select": ("GetSelectionItemPattern", "Select")}
 ACTIONS = ("set", *PATTERNS)
 # Window messages for controls without a UI Automation pattern (older Win32 apps): still no mouse or focus.
-WM_SETTEXT, BM_CLICK = 0x000C, 0x00F5
+WM_SETTEXT, BM_CLICK, EM_SETSEL, EM_REPLACESEL = 0x000C, 0x00F5, 0x00B1, 0x00C2
 _target = threading.local()
 
 
@@ -279,6 +279,20 @@ def _send(control, message: int, text: str = "") -> bool:
     return bool(ctypes.windll.user32.PostMessageW(handle, message, 0, 0))  # not sent: a button that opens a dialog would hold OCADE until it closes
 
 
+def _write(control, pattern, value: str) -> bool:
+    """Replaces the text of an ordinary Windows text box by messages, which the person can undo with Ctrl+Z. UI Automation's
+    own way brings the app to the front there, so the person's next keys would land in it. False: not such a box."""
+    if "EDIT" not in str(getattr(control, "ClassName", "")).upper() or not control.NativeWindowHandle or pattern.IsReadOnly:
+        return False
+    import ctypes
+
+    def tell(message: int, w: int, text) -> bool:
+        return bool(ctypes.windll.user32.SendMessageTimeoutW(control.NativeWindowHandle, message, w, text, 2, 3000, None))  # 2: not to a frozen app
+
+    lines = value.replace("\r\n", "\n").replace("\n", "\r\n")
+    return tell(EM_SETSEL, 0, ctypes.c_void_p(-1)) and tell(EM_REPLACESEL, 1, ctypes.c_wchar_p(lines))
+
+
 def _pattern(control, getter: str):
     """None also where the package gives this kind of control no such method (a button has no value to set)."""
     get = getattr(control, getter, None)
@@ -290,7 +304,8 @@ def _press(control, action: str, value: str, label: str) -> str:
     if action == "set":
         pattern = _pattern(control, "GetValuePattern")
         if pattern is not None:
-            pattern.SetValue(value, waitTime=0)
+            if not _write(control, pattern, value):
+                pattern.SetValue(value, waitTime=0)
             saved = str(pattern.Value)
             if saved.replace("\r\n", "\n").strip() != value.replace("\r\n", "\n").strip():
                 raise RuntimeError(f"{label} did not keep the text; it now holds {saved[:60]!r}")
@@ -342,7 +357,13 @@ def invoke(name: str, action: str = "click", value: str = "", kind: str = "", wi
         if right > left and down > up:
             _target.point, _target.window = node.centre, hwnd
         control = auto.Control.CreateControlFromElement(node.element)
-        return _press(control, action, value, f"{node.kind} {node.name!r}")
+        front = foreground()
+        done = _press(control, action, value, f"{node.kind} {node.name!r}")
+        if front not in (0, hwnd) and foreground() == hwnd:  # some apps come forward when used; the person's window goes back
+            import ctypes
+
+            ctypes.windll.user32.SetForegroundWindow(front)
+        return done
 
 
 def _dialogs(window) -> list:

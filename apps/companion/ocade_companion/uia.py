@@ -87,6 +87,19 @@ def children(hwnd: int, hidden: bool = False) -> list[Node]:
         raise TimeoutError("that window closed or its app is not answering right now") from error
 
 
+def named(hwnd: int, name: str, kind: str = "") -> Node | None:
+    """The first visible control with exactly this name (capitals do not matter), without fetching all the others."""
+    client = _client()
+    wanted = client.CreateAndCondition(_local.shown, client.CreatePropertyConditionEx(NAME, name.strip(), 1))  # 1: ignore case
+    number = next((n for n, k in KINDS.items() if k.lower() == kind.lower()), None)
+    if number:
+        wanted = client.CreateAndCondition(wanted, client.CreatePropertyCondition(TYPE, number))
+    try:
+        return _node(client.ElementFromHandle(hwnd).FindFirstBuildCache(4, wanted, _local.request))
+    except GONE:  # none
+        return None
+
+
 def focused() -> Node | None:
     try:
         client = _client()
