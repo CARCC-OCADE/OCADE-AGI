@@ -1,8 +1,8 @@
-"""Drives an Android phone plugged into (or on Wi-Fi debugging with) this computer, through adb.
+"""Drives an Android phone plugged into this computer, through adb.
 
 Nothing is installed on the phone: USB debugging is enough. The screen is read from uiautomator's
 accessibility dump, so the planner taps elements by index, like on iPhone. Used with
-`ocade-companion --android [SERIAL]`, which pairs the phone as its own device."""
+`ocade-companion --android [SERIAL]`, which connects the phone as its own device."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import time
 import xml.etree.ElementTree as ET
+
+from . import stop
 
 BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 KEYS = {"back": "KEYCODE_BACK", "home": "KEYCODE_HOME", "recents": "KEYCODE_APP_SWITCH", "enter": "KEYCODE_ENTER"}
@@ -21,7 +23,8 @@ class ADB:
         self.adb = adb or shutil.which("adb") or "adb"
         self.serial = serial
         self._run = run
-        self.items: list[tuple[int, int, str]] = []
+        self.items: list[dict] = []
+        self.focused = self.package = ""
 
     def shell(self, *args: str, timeout: float = 30) -> str:
         command = [self.adb, *(["-s", self.serial] if self.serial else []), "shell", *args]
@@ -43,8 +46,11 @@ class ADB:
         xml = xml[xml.find("<?xml"):xml.rfind(">") + 1] if "<?xml" in xml else xml
         root = ET.fromstring(xml)
         self.items, lines = [], []
+        self.focused = self.package = ""
         for node in root.iter("node"):
-            label = node.get("text") or node.get("content-desc") or ""
+            secret = node.get("password") == "true"
+            label = (node.get("content-desc") or "") if secret else node.get("text") or node.get("content-desc") or ""
+            self.package = self.package or (node.get("package") if node.get("package") != "com.android.systemui" else "") or ""
             useful = node.get("clickable") == "true" or node.get("focusable") == "true" or label
             match = BOUNDS.match(node.get("bounds", ""))
             if not useful or not match or not label and node.get("class", "").endswith("Layout"):
@@ -53,15 +59,18 @@ class ADB:
             if x2 <= x1 or y2 <= y1:
                 continue
             kind = node.get("class", "").rsplit(".", 1)[-1]
-            self.items.append(((x1 + x2) // 2, (y1 + y2) // 2, kind))
-            focus = " (focused)" if node.get("focused") == "true" else ""
+            self.items.append({"x": (x1 + x2) // 2, "y": (y1 + y2) // 2, "kind": kind, "label": label, "secret": secret,
+                               "box": (x1, y1, x2, y2)})
+            if node.get("focused") == "true":
+                self.focused = f"{kind} {label} {node.get('resource-id', '')}"
+            focus = (" (focused)" if node.get("focused") == "true" else "") + (" (the person types here: password)" if secret else "")
             lines.append(f"[{len(self.items) - 1}] {kind} {label[:80]!r}{focus} @({(x1 + x2) // 2},{(y1 + y2) // 2})")
         return "\n".join(lines[:200]) or "(nothing readable on screen)"
 
     def _point(self, index, x, y) -> tuple[int, int]:
         if index is not None:
             try:
-                x, y, _ = self.items[int(index)]
+                x, y = self.items[int(index)]["x"], self.items[int(index)]["y"]
             except IndexError:
                 raise IndexError(f"no element {index}; call read_screen again") from None
         if x is None or y is None:
@@ -106,6 +115,21 @@ class ADB:
         return f"opened {package}"
 
 
+    def facts(self, name: str, args: dict) -> dict:
+        """What the phone itself calls the element an action would touch (see guard.Facts)."""
+        seen = {"focused": self.focused, "app": "" if name in ("open_app", "read_screen", "wait") else self.package}
+        item = None
+        if args.get("index") is not None:
+            item = self.items[int(args["index"])] if 0 <= int(args["index"]) < len(self.items) else None
+        elif args.get("x") is not None and args.get("y") is not None:
+            x, y = int(args["x"]), int(args["y"])
+            under = [i for i in self.items if i["box"][0] <= x <= i["box"][2] and i["box"][1] <= y <= i["box"][3]]
+            item = min(under, key=lambda i: (i["box"][2] - i["box"][0]) * (i["box"][3] - i["box"][1]), default=None)
+        elif name == "type_text":
+            item = {"label": self.focused, "secret": False}
+        return {**seen, **({"label": item["label"], "secret": item["secret"]} if item else {})}
+
+
 def tools_for(adb: ADB):
     """run(name, args) -> (ok, output) for the phone tool set the server plans with."""
     actions = {
@@ -115,7 +139,7 @@ def tools_for(adb: ADB):
         "swipe": lambda a: adb.swipe(str(a["direction"])),
         "press": lambda a: adb.press(str(a["key"])),
         "open_app": lambda a: adb.open_app(str(a["name"])),
-        "wait": lambda a: (time.sleep(min(float(a.get("seconds", 1)), 10)), "waited")[1],
+        "wait": lambda a: (stop.sleep(min(float(a.get("seconds", 1)), 10)), "waited")[1],
     }
 
     def run(name: str, args: dict) -> tuple[bool, str]:
@@ -127,4 +151,5 @@ def tools_for(adb: ADB):
                 subprocess.TimeoutExpired) as error:
             return False, f"{type(error).__name__}: {error}"[:500]
 
+    run.facts = adb.facts
     return run

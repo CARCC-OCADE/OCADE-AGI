@@ -15,14 +15,14 @@ import shlex
 import subprocess
 import threading
 
-from . import tools
+from . import stop, tools
 
 MAX_OUTPUT = 12_000
 
 
 # The shells a person can open from MADEE's terminal on the web; "default" is PowerShell on Windows, bash elsewhere.
 SHELLS = {
-    "powershell": lambda c: ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", c],
+    "powershell": lambda c: ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-Command", c],
     "pwsh": lambda c: ["pwsh", "-NoProfile", "-NonInteractive", "-Command", c],
     "cmd": lambda c: ["cmd", "/d", "/s", "/c", c],
     "bash": lambda c: ["/bin/bash", "-lc", c],
@@ -41,12 +41,11 @@ def run_command(command: str, timeout: float = 120, cwd: str = "", shell: str = 
     """Runs a shell command (PowerShell on Windows, bash elsewhere, or the named shell) in the workspace;
     returns exit code and output."""
     where = tools.inside(cwd) if cwd else tools.workspace()
-    done = subprocess.run(_shell(command, shell), cwd=where, capture_output=True, text=True, errors="replace",
-                          timeout=max(1, min(float(timeout), 900)), stdin=subprocess.DEVNULL, check=False)
-    out = (done.stdout + ("\n[stderr]\n" + done.stderr if done.stderr.strip() else "")).strip()
+    code, stdout, stderr = stop.run(_shell(command, shell), timeout=max(1, min(float(timeout), 900)), cwd=where)
+    out = (stdout + ("\n[stderr]\n" + stderr if stderr.strip() else "")).strip()
     if len(out) > MAX_OUTPUT:
         out = out[:MAX_OUTPUT // 2] + "\n...[cut]...\n" + out[-MAX_OUTPUT // 2:]
-    return f"exit {done.returncode}\n{out}"
+    return f"exit {code}\n{out}"
 
 
 class _Server:

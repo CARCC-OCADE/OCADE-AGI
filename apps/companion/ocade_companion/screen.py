@@ -12,13 +12,14 @@ import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+from . import uia
 from .popups import Popup, choose, note
 
 SYSTEM = platform.system()
 MAX_ITEMS = 160
 MAX_DEPTH = 14
 # Containers whose names add noise; their children are listed instead.
-SKIP = {"PaneControl", "GroupControl", "CustomControl", "WindowControl", "TitleBarControl", "ScrollBarControl", "ThumbControl"}
+SKIP = {"Pane", "Group", "Custom", "Window", "TitleBar", "ScrollBar", "Thumb"}
 
 
 @dataclass(frozen=True)
@@ -29,73 +30,164 @@ class Item:
     x: int
     y: int
     value: str = ""
+    secret: bool = False
+    auto_id: str = ""
 
     def line(self) -> str:
-        value = f" = {self.value!r}" if self.value else ""
+        value = " (the person types here: password)" if self.secret else f" = {self.value!r}" if self.value else ""
         return f"[{self.index}] {self.kind} {self.name!r}{value} @({self.x},{self.y})"
 
 
 _last: list[Item] = []
 
 
+_ready = threading.local()
+
+
 @contextmanager
 def _uia():
+    """UI Automation in this thread. Windows sets it up once per thread; tearing it down after every call would
+    throw the cached client away and cost more than the read itself."""
     import uiautomation as auto
 
-    with auto.UIAutomationInitializerInThread():
-        yield auto
+    if not getattr(_ready, "done", False):
+        auto.InitializeUIAutomationInCurrentThread()
+        _ready.done = True
+    yield auto
 
 
 def available() -> bool:
     return SYSTEM == "Windows" and importlib.util.find_spec("uiautomation") is not None
 
 
-def _value(control) -> str:
-    try:
-        pattern = control.GetValuePattern()
-        return str(pattern.Value)[:80] if pattern else ""
-    except Exception:  # health: allow BLE001 -- many controls expose no value pattern
-        return ""
+def last_items() -> list[Item]:
+    return list(_last)
 
 
-def read() -> str:
-    """The foreground window's title, the focused control and the clickable controls, numbered."""
+def foreground() -> int:
+    """The window handle in front; 0 when there is none."""
+    import ctypes
+
+    return int(ctypes.windll.user32.GetForegroundWindow() or 0)
+
+
+def _elevated(hwnd: int) -> bool:
+    """True when a window belongs to a program running as administrator, which Windows keeps OCADE out of."""
+    import ctypes
+    from ctypes import wintypes
+
+    pid = wintypes.DWORD()
+    ctypes.windll.user32.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(pid))
+    handle = ctypes.windll.kernel32.OpenProcess(0x0400, False, pid.value)  # PROCESS_QUERY_INFORMATION is refused across that line
+    if handle:
+        ctypes.windll.kernel32.CloseHandle(handle)
+        return False
+    return ctypes.windll.kernel32.GetLastError() == 5 and not ctypes.windll.shell32.IsUserAnAdmin()
+
+
+ADMIN_NOTE = ("This window runs as administrator. Windows does not let OCADE read or use it, and OCADE will not try to get around that. "
+              "Ask the person to do this step with hand_over, or use another way.")
+
+
+def read(window: str = "") -> str:
+    """A window's title, the focused control and its clickable controls, numbered. The foreground window by default."""
     if not available():
         return "read_screen is not available on this computer; take a screenshot instead."
-    with _uia() as auto:
-        window = auto.GetForegroundControl()
-        focused = auto.GetFocusedControl()
+    with _uia():
+        hwnd = find_window(window) if window else foreground()
+        if not hwnd:
+            return "No window is open in front."
+        if _elevated(hwnd):
+            return ADMIN_NOTE
+        top, focused = uia.window(hwnd), uia.focused()
         items: list[Item] = []
-        for control, _depth in auto.WalkControl(window, maxDepth=MAX_DEPTH):
+        for node in uia.children(hwnd):
             if len(items) >= MAX_ITEMS:
                 break
-            kind = control.ControlTypeName
-            name = (control.Name or "").strip()
-            if kind in SKIP or control.IsOffscreen:
+            left, up, right, down = node.rect
+            if node.kind in SKIP or right <= left or down <= up or not (node.name or node.value or node.secret):
                 continue
-            value = _value(control) if kind in ("EditControl", "ComboBoxControl") else ""
-            if not name and not value:
-                continue
-            rect = control.BoundingRectangle
-            if rect.width() <= 0 or rect.height() <= 0:
-                continue
-            items.append(Item(len(items), kind.removesuffix("Control"), name[:80], rect.xcenter(), rect.ycenter(), value))
+            shown = node.value if node.kind in ("Edit", "ComboBox", "Document") else ""
+            items.append(Item(len(items), node.kind, node.name[:80], *node.centre, shown[:80], node.secret, node.auto_id))
         _last[:] = items
-        head = [f"Window: {window.Name!r} ({window.ClassName})"]
+        head = [f"Window: {top.name!r} ({top.cls})"]
         if focused:
-            head.append(f"Focused: {focused.ControlTypeName.removesuffix('Control')} {focused.Name!r} {_value(focused)!r}")
+            head.append(f"Focused: {focused.kind} {focused.name!r} {'' if focused.secret else focused.value[:80]!r}")
         return "\n".join(head + [item.line() for item in items])
+
+
+def secret_boxes() -> list[tuple[int, int, int, int]]:
+    """Where password fields are on screen, to black them out of a picture."""
+    if not available():
+        return []
+    with _uia():
+        hwnd = foreground()
+        return [n.rect for n in uia.children(hwnd) if n.secret] if hwnd else []
+
+
+def find_window(title: str) -> int:
+    """The visible top-level window whose title contains this text; 0 when there is none."""
+    import ctypes
+    from ctypes import wintypes
+
+    wanted, found = title.strip().lower(), []
+    user32 = ctypes.windll.user32
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(hwnd, _param):
+        length = user32.GetWindowTextLengthW(hwnd)
+        if length and user32.IsWindowVisible(hwnd):
+            text = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(hwnd, text, length + 1)
+            if wanted in text.value.lower():
+                found.append(int(hwnd or 0))
+        return True
+
+    user32.EnumWindows(each, 0)
+    return found[0] if found else 0
+
+
+def where() -> tuple[str, str]:
+    """(foreground window title, focused control), for the check before each step. Empty off Windows."""
+    if not available():
+        return "", ""
+    with _uia():
+        hwnd = foreground()
+        focused = uia.focused()
+        return (uia.window(hwnd).name if hwnd else ""), (f"{focused.kind} {focused.name}" if focused else "")
 
 
 def focus() -> str:
     """One line: the foreground window and focused field. Sent after every action, so the planner sees where typing goes."""
     if not available():
         return ""
-    with _uia() as auto:
-        window = auto.GetForegroundControl()
-        focused = auto.GetFocusedControl()
-        where = f"window {window.Name!r}" if window else "no window"
-        return f"{where}; focus {focused.ControlTypeName.removesuffix('Control')} {focused.Name!r}" if focused else where
+    title, field = where()
+    return (f"window {title!r}" if title else "no window") + (f"; focus {field!r}" if field else "")
+
+
+def controls(window: str = "") -> list[tuple[str, str]]:
+    """(role, name) of every control in a window, for finding one that moved or was renamed."""
+    if not available():
+        return []
+    with _uia():
+        hwnd = find_window(window) if window else foreground()
+        return [(n.kind, n.name) for n in uia.children(hwnd) if n.name and n.kind not in SKIP] if hwnd else []
+
+
+def facts(name: str, kind: str = "", window: str = "", index: int | None = None, x: int | None = None, y: int | None = None) -> dict:
+    """What the app itself calls the control an action would touch: its label, window and whether it is a password field."""
+    if not available():
+        return {}
+    title, field = where()
+    if index is not None or x is not None:
+        item = next((i for i in _last if (i.index == index if index is not None else abs(i.x - x) < 12 and abs(i.y - (y or 0)) < 12)), None)
+        return {"window": title, "focused": field, **({"label": item.name, "secret": item.secret} if item else {})}
+    if not name:
+        return {"window": title, "focused": field}
+    with _uia():
+        hwnd = find_window(window) if window else foreground()
+        node = match(uia.children(hwnd), name, kind) if hwnd else None
+        return {"window": uia.window(hwnd).name if hwnd else title, "focused": field, **({"label": node.name, "secret": node.secret, "role": node.kind} if node else {})}
 
 
 def point(index: int) -> tuple[int, int]:
@@ -106,17 +198,17 @@ def point(index: int) -> tuple[int, int]:
     raise LookupError(f"no element {index}; call read_screen again")
 
 
-def _match(window, name: str, kind: str):
-    """The first visible control whose name equals `name` (case-insensitive), else the first that contains it."""
+def match(nodes, name: str, kind: str = ""):
+    """The first control whose name equals `name` (case-insensitive), else the first that contains it."""
     wanted, partial = name.strip().lower(), None
-    for control, _depth in _walk(window):
-        if kind and control.ControlTypeName.removesuffix("Control").lower() != kind.lower():
+    for node in nodes:
+        if kind and node.kind.lower() != kind.lower():
             continue
-        label = (control.Name or "").strip().lower()
+        label = node.name.strip().lower()
         if label == wanted:
-            return control
+            return node
         if partial is None and wanted and wanted in label:
-            partial = control
+            partial = node
     return partial
 
 
@@ -158,7 +250,7 @@ def _send(control, message: int, text: str = "") -> bool:
     return True
 
 
-def _act(control, action: str, value: str) -> str:
+def _press(control, action: str, value: str, label: str) -> str:
     """Runs one action on a found control: its UI Automation pattern first, a window message second."""
     rect = control.BoundingRectangle
     if rect.width() > 0 and rect.height() > 0:
@@ -167,21 +259,27 @@ def _act(control, action: str, value: str) -> str:
             _target.window = control.GetTopLevelControl().NativeWindowHandle
         except Exception:  # health: allow BLE001 -- no top-level window known: the cursor stays hidden
             _target.window = 0
-    label = f"{control.ControlTypeName.removesuffix('Control')} {control.Name!r}"
     if action == "set":
         pattern = control.GetValuePattern()
         if pattern is not None:
-            pattern.SetValue(value)
+            pattern.SetValue(value, waitTime=0)
+            saved = str(pattern.Value)
+            if saved.replace("\r\n", "\n").strip() != value.replace("\r\n", "\n").strip():
+                raise RuntimeError(f"{label} did not keep the text; it now holds {saved[:60]!r}")
         elif not _send(control, WM_SETTEXT, value):
             raise LookupError(f"{label} takes no text; use click with its index and type_text instead")
         return f"set {label} to {value[:40]!r}"
     getter, method = PATTERNS[action]
     pattern = getattr(control, getter)()
     if pattern is not None:
-        getattr(pattern, method)()
+        getattr(pattern, method)(waitTime=0)  # the package's default sleeps half a second after every action
     elif not (action == "click" and _send(control, BM_CLICK)):
         raise LookupError(f"{label} cannot {action}; use click with its index instead")
     return f"{action} {label}"
+
+
+def _act(control, action: str, value: str) -> str:
+    return _press(control, action, value, f"{control.ControlTypeName.removesuffix('Control')} {control.Name!r}")
 
 
 def invoke(name: str, action: str = "click", value: str = "", kind: str = "", window: str = "") -> str:
@@ -193,13 +291,20 @@ def invoke(name: str, action: str = "click", value: str = "", kind: str = "", wi
     if action not in ACTIONS:
         raise ValueError(f"action must be one of {', '.join(ACTIONS)}")
     with _uia() as auto:
-        root = auto.WindowControl(searchDepth=1, SubName=window) if window else auto.GetForegroundControl()
-        if window and not root.Exists(0.5):
+        hwnd = find_window(window) if window else foreground()
+        if not hwnd:
             raise LookupError(f"no window titled like {window!r}")
-        control = _match(root, name, kind)
-        if control is None:
+        if _elevated(hwnd):
+            raise PermissionError(ADMIN_NOTE)
+        node = match(uia.children(hwnd), name, kind)
+        if node is None:
             raise LookupError(f"no control named like {name!r}; call read_screen to see the names")
-        return _act(control, action, value)
+        if node.secret and action == "set":
+            raise PermissionError("this is a password field: call hand_over so the person types it")
+        if not node.enabled:
+            raise RuntimeError(f"{node.kind} {node.name!r} is switched off in the app right now")
+        control = auto.Control.CreateControlFromElement(node.element)
+        return _press(control, action, value, f"{node.kind} {node.name!r}")
 
 
 def _dialogs(window) -> list:

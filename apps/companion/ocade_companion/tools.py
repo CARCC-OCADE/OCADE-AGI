@@ -11,11 +11,12 @@ import threading
 import time
 from pathlib import Path
 
-from . import screen
+from . import presence, screen, stop
 
 SYSTEM = platform.system()
 
 
+_agent = threading.local()
 _chosen: list[Path] = []
 
 
@@ -25,7 +26,8 @@ def use_workspace(path: str) -> None:
 
 
 def workspace() -> Path:
-    path = _chosen[0] if _chosen else Path.home() / "OCADE Workspace"
+    """The OCADE folder, or this agent's own copy of it while two methods race (race.py)."""
+    path = getattr(_agent, "workspace", None) or (_chosen[0] if _chosen else Path.home() / "OCADE Workspace")
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -89,7 +91,7 @@ def read_file(path: str) -> str:
 def list_files() -> str:
     root = workspace()
     names = sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file())
-    return "\n".join(names[:200]) or "(empty)"
+    return "\n".join(n for n in names[:200] if not n.startswith("receipts/")) or "(empty)"
 
 
 def open_path(path: str) -> str:
@@ -111,9 +113,9 @@ def launch_app(name: str) -> str:
             os.startfile(name)  # App Paths and PATH: explorer, chrome, excel, notepad, ...
         except OSError:
             _gui().press("win")  # Start menu search finds installed and Store apps by display name
-            time.sleep(0.35)
+            stop.sleep(0.35)
             _gui().write(name)
-            time.sleep(0.5)
+            stop.sleep(0.5)
             _gui().press("enter")
     elif SYSTEM == "Darwin":
         subprocess.run(["open", "-a", name], check=True, timeout=15, capture_output=True)
@@ -144,12 +146,12 @@ def open_folder(path: str) -> str:
 def _settle(before: str, limit: float = 4.0) -> None:
     """Waits until the foreground changes (a window opened) instead of a fixed sleep."""
     if not screen.available():
-        time.sleep(1.2)
+        stop.sleep(1.2)
         return
     deadline = time.monotonic() + limit
     while time.monotonic() < deadline and screen.focus() == before:
-        time.sleep(0.1)
-    time.sleep(0.15)
+        stop.sleep(0.1)
+    stop.sleep(0.15)
 
 
 def _where() -> str:
@@ -157,8 +159,9 @@ def _where() -> str:
     return f" [{where}]" if where else ""
 
 
-def read_screen() -> str:
-    return screen.read()
+def read_screen(window: str = "") -> str:
+    _agent.looked = True
+    return screen.read(window)
 
 
 def click(index: int | None = None, x: int | None = None, y: int | None = None, button: str = "left", double: bool = False) -> str:
@@ -168,7 +171,7 @@ def click(index: int | None = None, x: int | None = None, y: int | None = None, 
         raise ValueError("give an element index from read_screen, or x and y")
     aim(int(x), int(y))
     _gui().click(int(x), int(y), clicks=2 if double else 1, button=button if button in ("left", "right", "middle") else "left")
-    time.sleep(0.12)
+    stop.sleep(0.12)
     return f"clicked ({x},{y})" + _where()
 
 
@@ -187,7 +190,7 @@ def focus_window(title: str) -> str:
     if window.isMinimized:
         window.restore()
     window.activate()
-    time.sleep(0.15)
+    stop.sleep(0.15)
     return f"focused {window.title!r}" + _where()
 
 
@@ -207,24 +210,49 @@ def press_keys(keys: list) -> str:
     if SYSTEM == "Darwin":
         keys = ["command" if k in ("ctrl", "control", "cmd") else k for k in keys]
     _gui().hotkey(*keys)
-    time.sleep(0.08)
+    stop.sleep(0.08)
     return "pressed " + "+".join(keys) + _where()
 
 
 def wait(seconds: float) -> str:
-    time.sleep(max(0.0, min(float(seconds), 10.0)))
+    stop.sleep(max(0.0, min(float(seconds), 10.0)))
     return "waited"
 
 
 def screenshot(path: str) -> str:
+    """The last resort: only after read_screen could not see the app."""
+    if screen.available() and not getattr(_agent, "looked", False):
+        raise RuntimeError("use read_screen first; a screenshot is only for an app it cannot see")
     target = inside(path if path.endswith(".png") else path + ".png")
     if SYSTEM == "Darwin":
         subprocess.run(["screencapture", "-x", str(target)], check=True, timeout=30)
     else:
         from PIL import ImageGrab
 
-        ImageGrab.grab().save(target)
+        # Every monitor, with password fields blacked out before the picture is saved or sent.
+        picture = ImageGrab.grab(all_screens=True) if SYSTEM == "Windows" else ImageGrab.grab()
+        _black_out(picture)
+        picture.save(target)
     return f"saved screenshot {target.name} ({target.stat().st_size} bytes)"
+
+
+def _black_out(picture) -> None:
+    from PIL import ImageDraw
+
+    boxes = screen.secret_boxes()
+    if boxes:
+        left, top = _origin()
+        draw = ImageDraw.Draw(picture)
+        for x1, y1, x2, y2 in boxes:
+            draw.rectangle((x1 - left, y1 - top, x2 - left, y2 - top), fill="black")
+
+
+def _origin() -> tuple[int, int]:
+    """The top-left corner of all monitors together: negative when one sits left of or above the main one."""
+    import ctypes
+
+    metrics = ctypes.windll.user32.GetSystemMetrics
+    return metrics(76), metrics(77)
 
 
 def preview(path: str) -> str:
@@ -245,6 +273,7 @@ def preview(path: str) -> str:
 def _gui():
     import pyautogui
 
+    presence.acted()
     pyautogui.FAILSAFE = True
     pyautogui.PAUSE = 0.02  # the default 0.1 s after every call makes a task feel sluggish
     return pyautogui
@@ -290,7 +319,14 @@ def mcp(**args) -> str:
     return run_mcp(**args)
 
 
+def ask_pc(question: str) -> str:
+    from .index import answer
+
+    return answer(question)
+
+
 ACTIONS = {
+    "ask_pc": ask_pc,
     "run_command": run_command, "mcp": mcp,
     "invoke": invoke, "video_edit": video_edit, "office": office, "browser": browser, "render": render,
     "create_spreadsheet": create_spreadsheet, "write_file": write_file, "read_file": read_file,
@@ -307,12 +343,40 @@ SCREEN = {"launch_app", "open_folder", "click", "scroll", "focus_window", "type_
 # ("swarm_real_mouse": true): they work through invoke, office, browser and file tools in the background.
 REAL_INPUT = {"click", "scroll", "type_text", "press_keys"}
 INPUT = threading.RLock()
-_agent = threading.local()
 TYPING_PAUSE = 1.2
 
 
 def set_agent(role: str, colour: str, background: bool = False) -> None:
-    _agent.role, _agent.colour, _agent.background = role, colour, background
+    _agent.role, _agent.colour, _agent.background, _agent.looked = role, colour, background, False
+
+
+def use_copy(path: Path | None) -> None:
+    """Points this thread's file tools at a separate copy of the workspace (None: back to the shared one)."""
+    _agent.workspace = path
+
+
+def on_copy() -> bool:
+    return getattr(_agent, "workspace", None) is not None
+
+
+def facts(name: str, args: dict) -> dict:
+    """What this computer knows about the control or page an action would touch (see guard.Facts)."""
+    if name == "browser":
+        from . import browser as pages
+
+        return pages.facts(str(args.get("action", "")), str(args.get("target", "")))
+    if name == "invoke":
+        return screen.facts(str(args.get("name", "")), str(args.get("kind", "")), str(args.get("window", "")))
+    if name == "click":
+        return screen.facts("", index=None if args.get("index") is None else int(args["index"]), x=args.get("x"), y=args.get("y"))
+    return screen.facts("") if name in ("type_text", "press_keys", "scroll") else {}
+
+
+def busy(name: str, args: dict, seen: dict) -> bool:
+    """True when the person is still working in the window this action needs, after a short wait."""
+    if name not in REAL_INPUT and name not in ("invoke", "focus_window"):
+        return False
+    return not presence.wait_free(str(seen.get("window") or args.get("window") or args.get("title") or ""), lambda: screen.where()[0])
 
 
 def agent_role() -> str:
@@ -413,5 +477,7 @@ def run(name: str, args: dict) -> tuple[bool, str]:
         result = action(**args) + _popups(name)
         _show_cursor(name, args)
         return True, result
+    except stop.Stopped:
+        raise
     except Exception as error:  # health: allow BLE001 -- the failure is reported to the model, which can recover
         return False, f"{type(error).__name__}: {error}"[:500]

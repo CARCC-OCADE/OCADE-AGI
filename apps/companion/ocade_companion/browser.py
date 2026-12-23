@@ -41,13 +41,29 @@ _FIND = """
 }
 """
 
+# What the page itself says about an element: its words, whether it takes a secret, and whether its form sends.
+_FACTS = """
+const secret = (el) => el.type === 'password' || /cc-|one-time-code|password/.test(el.autocomplete || '')
+  || /passw|passcode|\\botp\\b|one.?time|verification code|cvv|cvc|card.?number/i.test([el.name, el.id, el.placeholder, el.getAttribute('aria-label')].join(' '));
+"""
+_PEEK = _FACTS + """
+  const form = el.form || el.closest('form');
+  const sends = !!form && (form.method || 'get').toLowerCase() !== 'get';
+  const search = !!form && (form.getAttribute('role') === 'search' || !!form.querySelector('input[type=search]'));
+  const submits = !!form && (el.type === 'submit' || el.tagName === 'BUTTON' && el.type !== 'button');
+  return { label: [el.innerText || el.value || '', el.getAttribute('aria-label') || '', el.title || '', submits ? (form.getAttribute('aria-label') || '') : '',
+      (el.href || '').startsWith('mailto:') ? 'send' : ''].join(' ').trim().slice(0, 300),
+    secret: secret(el), posts: search ? false : form ? sends || !form.getAttribute('action') : true };
+"""
+
 _LOOK = """
 (() => {
+  FACTS
   const seen = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const items = [...document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=link],[contenteditable]')]
     .filter(seen).slice(0, LIMIT).map((el) => {
       const kind = el.tagName.toLowerCase() + (el.type ? `[${el.type}]` : '');
-      const name = (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || el.value || '').trim().slice(0, 60);
+      const name = (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || (secret(el) ? '' : el.value) || '').trim().slice(0, 60);
       return `${kind} ${JSON.stringify(name)}`;
     });
   return `${document.title} - ${location.href}\\n` + items.join('\\n');
@@ -86,17 +102,27 @@ def _start() -> int:
     process = _state["process"]
     if process is not None and process.poll() is None:
         return _state["port"]
+    _state["tabs"] = {}
+    _state["port"] = _launch("browser")
+    return _state["port"]
+
+
+def _launch(profile_name: str, headless: bool = True) -> int:
     from .client import config_dir
 
-    profile = config_dir() / "browser"
+    profile = config_dir() / profile_name
     profile.mkdir(parents=True, exist_ok=True)
     marker = profile / "DevToolsActivePort"
     _remove(marker)
-    args = [find_browser(), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={profile}",
+    args = [find_browser(), "--remote-debugging-port=0", f"--user-data-dir={profile}",
             "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--window-size=1366,900"]
+    if headless:
+        args.append("--headless=new")
     if getattr(os, "geteuid", lambda: 1)() == 0:
         args.append("--no-sandbox")  # Chromium refuses to start as root (containers, CI) with its sandbox
-    _state["process"] = subprocess.Popen(args + ["about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    process = subprocess.Popen(args + ["about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if headless:
+        _state["process"] = process
     deadline = time.monotonic() + START_LIMIT
     while time.monotonic() < deadline:
         try:
@@ -104,11 +130,10 @@ def _start() -> int:
         except OSError:  # Windows: Chromium is still writing it
             lines = []
         if lines and lines[0].isdigit() and _answers(int(lines[0])):
-            _state["port"], _state["tabs"] = int(lines[0]), {}
-            return _state["port"]
+            return int(lines[0])
         time.sleep(0.05)
-    stop()
-    raise TimeoutError("the background browser did not start")
+    process.kill()
+    raise TimeoutError("the browser did not start")
 
 
 def _answers(port: int) -> bool:
@@ -173,9 +198,21 @@ class Tab:
         return self.next
 
     def send(self, method: str, **params) -> dict:
+        import websocket
+
+        from . import stop as halt
+
         want = self._post(method, **params)
+        self.socket.settimeout(0.25)
+        deadline = time.monotonic() + 30
         while True:
-            message = json.loads(self.socket.recv())
+            try:
+                message = json.loads(self.socket.recv())
+            except websocket.WebSocketTimeoutException:
+                halt.check()  # the panic stop does not wait for a slow page
+                if time.monotonic() > deadline:
+                    raise TimeoutError("the page did not answer") from None
+                continue
             if message.get("method") == "Page.javascriptDialogOpening":
                 self._answer(message["params"])
             if message.get("id") == want:
@@ -208,7 +245,13 @@ class Tab:
                     return
             except RuntimeError:
                 pass  # the page is mid-navigation
-            time.sleep(0.05)
+            _pause()
+
+
+def _pause() -> None:
+    from . import stop as halt
+
+    halt.sleep(0.05)
 
 
 def _tab(role: str) -> Tab:
@@ -220,6 +263,16 @@ def _tab(role: str) -> Tab:
             tab = _state["tabs"][role] = Tab(target["webSocketDebuggerUrl"])
             tab.send("Page.enable")
         return tab
+
+
+def visible_tab(url: str) -> Tab:
+    """A normal, visible browser window for teaching, separate from the hidden one."""
+    port = _launch("teach", headless=False)
+    target = next(t for t in _http(port, "/json/list") if t["type"] == "page")
+    tab = Tab(target["webSocketDebuggerUrl"])
+    tab.send("Page.enable")
+    _open(tab, url)
+    return tab
 
 
 def _element(tab: Tab, target: str, then: str):
@@ -277,7 +330,7 @@ def _open(tab: Tab, url: str, **_) -> str:
 
 
 def _look(tab: Tab, **_) -> str:
-    return tab.run(_LOOK.replace("LIMIT", str(MAX_ITEMS)))[:MAX_TEXT]
+    return tab.run(_LOOK.replace("LIMIT", str(MAX_ITEMS)).replace("FACTS", _FACTS))[:MAX_TEXT]
 
 
 def _click(tab: Tab, target: str = "", **_) -> str:
@@ -303,7 +356,7 @@ def _fill(tab: Tab, target: str = "", text: str = "", submit: bool = False, **_)
 
 def _read(tab: Tab, target: str = "", **_) -> str:
     if target:
-        return str(_element(tab, target, "return el.innerText || el.value || '';"))[:MAX_TEXT]
+        return str(_element(tab, target, _FACTS + "return el.innerText || (secret(el) ? '[hidden password]' : el.value) || '';"))[:MAX_TEXT]
     return str(tab.run("document.body ? document.body.innerText : ''"))[:MAX_TEXT]
 
 
@@ -312,6 +365,31 @@ def _back(tab: Tab, **_) -> str:
     time.sleep(0.05)
     tab.settle()
     return f"back at {tab.run('location.href')}"
+
+
+def facts(action: str, target: str = "", **_) -> dict:
+    """What the open page says about the element an action would touch: its label, site and whether it is a secret field."""
+    from .tools import agent_role
+
+    tab = _state["tabs"].get(agent_role() or "OCADE")
+    if tab is None or action == "open":
+        return {}
+    try:
+        found = _element(tab, target, _PEEK) if action in ("click", "fill") and target.strip() else {}
+        return {**found, "url": tab.run("location.href")}
+    except (LookupError, RuntimeError):
+        return {}
+
+
+def controls() -> list[tuple[str, str]]:
+    """(role, words) of every control on this agent's page, for finding one that moved or was renamed."""
+    from .tools import agent_role
+
+    tab = _state["tabs"].get(agent_role() or "OCADE")
+    if tab is None:
+        return []
+    lines = tab.run(_LOOK.replace("LIMIT", str(MAX_ITEMS)).replace("FACTS", _FACTS)).split("\n")[1:]
+    return [(kind, json.loads(name)) for kind, name in (line.split(" ", 1) for line in lines if " " in line)]
 
 
 DO = {"open": _open, "look": _look, "click": _click, "fill": _fill, "read": _read, "back": _back}

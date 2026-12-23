@@ -2,7 +2,7 @@
 
 It opens when the Companion starts and whenever the connection changes, then tucks itself away into the tray.
 It runs in its own process (like the bubble) and talks to the tray through two small files in the config folder:
-status.txt, which the tray writes, and command.txt, which this window writes ("connect", "pause", "resume").
+status.txt, which the tray writes, and command.txt, which this window writes ("connect", "pause", "resume", "stop").
 """
 
 from __future__ import annotations
@@ -21,11 +21,13 @@ def view(status: str) -> tuple[str, str, str]:
     low = text.lower()
     if low.startswith("working"):
         return "busy", "Working", text.split(":", 1)[-1].strip() if ":" in text else text
+    if low.startswith("stopped"):
+        return "wait", "Stopped", "Every agent was stopped. Select Resume to let OCADE take tasks again."
     if low.startswith("paused"):
         return "wait", "Paused", "OCADE will not start new tasks until you resume."
     if low.startswith(("connecting", "offline")):
         return "wait", "Connecting", "Finish in your browser. This window updates by itself." if "browser" in low else "Waiting for the internet."
-    if low.startswith(("not paired", "not connected", "disconnected", "could not")):
+    if low.startswith(("not connected", "disconnected", "could not")):
         return "off", "Not connected", "Connect this computer to your OCADE account."
     return "ok", "Connected", "Ready. Send a task from OCADE Control on any device." if not low.startswith("last task") else text
 
@@ -79,6 +81,7 @@ def run() -> None:  # pragma: no cover - a window, checked by hand and in the Li
     primary.pack(side="left")
     second = button("Pause", lambda: None)
     second.pack(side="left", padx=8)
+    button("Stop", lambda: send("stop")).pack(side="left")
     button("Hide", root.withdraw).pack(side="right")
     state = {"last": None, "touched": False, "hide": None}
     root.bind("<Enter>", lambda _e: state.update(touched=True))
@@ -95,8 +98,8 @@ def run() -> None:  # pragma: no cover - a window, checked by hand and in the Li
         if kind == "off":
             second.configure(text="Connect", command=lambda: send("connect"))
         else:
-            second.configure(text="Resume" if kind == "wait" and line == "Paused" else "Pause",
-                             command=lambda: send("resume" if line == "Paused" else "pause"))
+            second.configure(text="Resume" if line in ("Paused", "Stopped") else "Pause",
+                             command=lambda: send("resume" if line in ("Paused", "Stopped") else "pause"))
         if kind != state["last"]:  # the connection changed: show the window, then tuck it away once connected
             state["last"] = kind
             root.deiconify()

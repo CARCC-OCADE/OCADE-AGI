@@ -14,6 +14,8 @@ import time
 import urllib.error
 import urllib.request
 
+from . import stop
+
 APPS = {
     "settings": "com.apple.Preferences", "safari": "com.apple.mobilesafari", "photos": "com.apple.mobileslideshow",
     "messages": "com.apple.MobileSMS", "mail": "com.apple.mobilemail", "notes": "com.apple.mobilenotes",
@@ -75,8 +77,11 @@ class WDA:
             label = node.get("label") or node.get("name") or node.get("value") or ""
             if node.get("type") in INTERESTING and node.get("isEnabled", True) and rect.get("width", 0) > 0 and (label or "Field" in node.get("type", "")):
                 cx, cy = int(rect["x"] + rect["width"] / 2), int(rect["y"] + rect["height"] / 2)
-                self.elements.append({"x": cx, "y": cy})
                 kind = node["type"].replace("XCUIElementType", "")
+                secret = kind == "SecureTextField"
+                if secret:
+                    label = node.get("label") or node.get("name") or "password"
+                self.elements.append({"x": cx, "y": cy, "label": str(label), "secret": secret, "box": (rect["x"], rect["y"], rect["x"] + rect["width"], rect["y"] + rect["height"])})
                 lines.append(f"[{len(self.elements) - 1}] {kind} '{str(label)[:80]}' at ({cx},{cy})")
             for child in node.get("children") or []:
                 walk(child)
@@ -138,6 +143,18 @@ class WDA:
         return f"opened {name}"
 
 
+    def facts(self, name: str, args: dict) -> dict:
+        """What the iPhone itself calls the element an action would touch (see guard.Facts)."""
+        item = None
+        if args.get("index") is not None:
+            item = self.elements[int(args["index"])] if 0 <= int(args["index"]) < len(self.elements) else None
+        elif args.get("x") is not None and args.get("y") is not None:
+            under = [e for e in self.elements if e["box"][0] <= args["x"] <= e["box"][2] and e["box"][1] <= args["y"] <= e["box"][3]]
+            item = min(under, key=lambda e: (e["box"][2] - e["box"][0]) * (e["box"][3] - e["box"][1]), default=None)
+        app = "" if name in ("open_app", "read_screen", "wait") else str((self._call("GET", "/wda/activeAppInfo").get("value") or {}).get("bundleId", ""))
+        return {"app": app.lower(), **({"label": item["label"], "secret": item["secret"]} if item else {})}
+
+
 def tools_for(wda: WDA):
     """Returns run(name, args) -> (ok, output) for the phone tool set the server plans with."""
     actions = {
@@ -147,7 +164,7 @@ def tools_for(wda: WDA):
         "swipe": lambda a: wda.swipe(str(a["direction"])),
         "press": lambda a: wda.press(str(a["key"])),
         "open_app": lambda a: wda.open_app(str(a["name"])),
-        "wait": lambda a: (time.sleep(min(float(a.get("seconds", 1)), 10)), "waited")[1],
+        "wait": lambda a: (stop.sleep(min(float(a.get("seconds", 1)), 10)), "waited")[1],
     }
 
     def run(name: str, args: dict) -> tuple[bool, str]:
@@ -158,4 +175,5 @@ def tools_for(wda: WDA):
         except (OSError, ValueError, KeyError, IndexError, RuntimeError, urllib.error.URLError) as error:
             return False, f"{type(error).__name__}: {error}"[:500]
 
+    run.facts = wda.facts
     return run

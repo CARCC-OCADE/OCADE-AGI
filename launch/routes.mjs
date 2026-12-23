@@ -39,12 +39,33 @@ const DOWNLOADS = {
   '/download/macos': RELEASES + 'OCADE-Companion-macOS.zip',
   '/download/android': RELEASES + 'OCADE-Android.apk'
 }
+/** SHA256SUMS of the current downloads, as { file: hash }. The Connect screen shows it beside each download. */
+async function checksums() {
+  const response = await fetch(RELEASES + 'SHA256SUMS', { cf: { cacheTtl: 300 } }).catch(() => null)
+  const text = response?.ok ? await response.text() : ''
+  const sums = Object.fromEntries([...text.matchAll(/^([0-9a-f]{64}) [ *]([\w.-]+)$/gm)].map(([, hash, file]) => [file, hash]))
+  return Response.json(sums, { status: response?.ok ? 200 : 503, headers: { 'cache-control': response?.ok ? 'public, max-age=300' : 'no-store', 'x-content-type-options': 'nosniff' } })
+}
+const shortcutIcon = [{ src: '/investor-assets/icon-192.png', sizes: '192x192', type: 'image/png' }]
 const webManifest = JSON.stringify({
+  id: '/app',
   name: 'OCADE',
   short_name: 'OCADE',
+  description: 'Chat with OCADE and give your computer and phone tasks.',
   start_url: '/app',
   scope: '/',
   display: 'standalone',
+  launch_handler: { client_mode: 'navigate-existing' },
+  categories: ['productivity'],
+  shortcuts: [
+    { name: 'New chat', url: '/app#/online', icons: shortcutIcon },
+    { name: 'New task', url: '/app#/control', icons: shortcutIcon },
+    { name: 'Stop', description: 'Stop every task now', url: '/app#/stop', icons: shortcutIcon }
+  ],
+  share_target: { action: '/share-target', method: 'POST', enctype: 'multipart/form-data',
+    params: { title: 'title', text: 'text', url: 'url', files: [{ name: 'files', accept: ['image/*', 'application/pdf', 'text/*', '.docx', '.xlsx', '.pptx', '.csv'] }] } },
+  // Web apps may only register names that start with web+; ocade:// belongs to the Companion and the Android app.
+  protocol_handlers: [{ protocol: 'web+ocade', url: '/app?open=%s' }],
   background_color: '#070b0a',
   theme_color: '#070b0a',
   icons: [
@@ -331,6 +352,9 @@ async function routeSite(request, env, url, ctx) {
   if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
   if (path === '/manifest.webmanifest')
     return new Response(webManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=300' } })
+  if (path === '/download/checksums.json') return checksums()
+  // The service worker answers this inside the installed app; without it only the text of the share is lost.
+  if (path === '/share-target') return Response.redirect(url.origin + '/app#/online', 303)
   if (Object.hasOwn(DOWNLOADS, path)) return Response.redirect(DOWNLOADS[path], 302)
   // The desktop experience on the web is /app until a hosted gateway serves the KV bundle.
   if (

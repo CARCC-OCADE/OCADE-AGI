@@ -34,6 +34,11 @@ def config_dir() -> Path:
     return path
 
 
+def safe_name(text: str) -> str:
+    """A task or skill id as a file name, whatever the server sent."""
+    return "".join(c for c in str(text) if c.isalnum() or c in "-_")[:80] or "none"
+
+
 def call(route: str, body: dict, token: str = "") -> dict:
     request = urllib.request.Request(
         f"{API}/{route}",
@@ -55,7 +60,7 @@ def call(route: str, body: dict, token: str = "") -> dict:
 
 
 class Device:
-    """The paired device token, kept in the user's config folder."""
+    """The connected device token, kept in the user's config folder."""
 
     def __init__(self, path: Path | None = None):
         self.path = path or config_dir() / "device.json"
@@ -81,6 +86,16 @@ class Device:
         name = (platform.node() or "Computer") + {"ios": " iPhone", "android": " Android"}.get(kind or "", "")
         return {"name": name, "platform": kind or platform.system()}
 
+    def disconnect(self) -> None:
+        """Signs this device out on the server too, so its token is useless even if someone copied it."""
+        token = self.token
+        self.forget()
+        if token:
+            try:
+                call("disconnect", {}, token)
+            except ApiError:
+                pass  # offline: the device list on ocade.in still offers Remove
+
     def redeem(self, claim: str) -> None:
         """Browser first: the claim came from ocade.in through an ocade://connect link."""
         self.save(call("link-redeem", {"claim": claim, **self.describe(self.kind)})["token"])
@@ -100,7 +115,3 @@ class Device:
                 if error.status == 410:
                     return False
         return False
-
-    def pair(self, code: str, kind: str | None = None) -> None:
-        reply = call("pair", {"code": code, **self.describe(kind)})
-        self.save(reply["token"])

@@ -5,6 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5.9.6";
 import { admin } from "./admin.ts";
 import { parts as fileParts } from "./files.ts";
+import { addUsage, controlRoute, deviceState, expired, finishStats, needsYou, nextTask, notify, overLimit, pollExtras, PUBLIC_ROUTES, SAFETY, USER_ROUTES } from "./control.ts";
 import * as oauth from "./oauth.ts";
 import { type Key, PROVIDERS, type Provider, BASES, aspect, detect, envKeys, image, pass, seal, test, unseal } from "./providers.ts";
 
@@ -40,17 +41,18 @@ Plan, act, re-plan:
 - Never stop at a partial result. If one way fails twice, switch to another way (a different tool, a command, a
   script, the app's own scripting) instead of repeating it.
 Use the fastest way that works, in this order:
-1. run_command: any app's command line or scripting host with no window. PowerShell on Windows (including COM:
-   New-Object -ComObject Excel.Application, Word.Application, Outlook.Application, Shell.Application; Get-Process,
-   Start-Process, registry, services, files), bash on Linux, osascript on macOS. Heavy apps have engines you can
-   drive directly: blender --background --python script.py, ffmpeg, git, python, node, LibreOffice --headless.
-   Write a script with write_file, run it, read its output, fix and rerun.
-2. mcp: a local MCP server for an app (start with no tool to list its tools; e.g. "npx -y @modelcontextprotocol/server-filesystem ~").
-3. File and app tools that need no screen: create_spreadsheet, write_file, office, browser, video_edit, render.
-4. invoke: presses, fills, toggles or opens a control by its name through UI Automation, in milliseconds, no mouse.
-5. Keyboard shortcuts and command palettes (press_keys), then click by index from read_screen.
-6. A screenshot only when read_screen cannot see the app.
-When you are sure of the next few actions, send them together in one reply; they run in order.
+1. App automation that needs no screen: office (Excel, Word), create_spreadsheet, write_file, video_edit, render, browser
+   (a hidden browser of your own), and mcp (a local MCP server; start with no tool to list its tools).
+2. invoke: presses, fills, toggles or opens a control by its name through UI Automation, in milliseconds, with no mouse.
+   Older apps are reached through window messages by the same tool.
+3. run_command: any app's command line or scripting host with no window. PowerShell on Windows (COM objects, processes,
+   services, files), bash on Linux, osascript on macOS. Heavy apps have engines you can drive directly: blender --background
+   --python script.py, ffmpeg, git, python, node, LibreOffice --headless. Write a script with write_file, run it, read its
+   output, fix and rerun.
+4. Keyboard shortcuts and command palettes (press_keys), then click by index from read_screen.
+5. A screenshot only when read_screen cannot see the app. OCADE refuses a screenshot before read_screen was tried.
+When you are sure of the next few actions, send them together in one reply; they run in order. Before each one OCADE checks
+that the screen is still as expected and gives you the rest back if it changed.
 Look and verify:
 - read_screen lists the foreground window, the focused field and every visible control with an index; use it after
   opening anything and whenever unsure. Every action result ends with [window ...; focus ...]: check it before typing.
@@ -146,6 +148,10 @@ const TOOLS = [{
         name: { type: "string" }, label: { type: "string" }, type: { type: "string", enum: ["text", "email", "tel", "number", "date", "select", "textarea", "checkbox"] },
         options: { type: "array", items: { type: "string" } }, required: { type: "boolean" }, hint: { type: "string" }, value: { type: "string" } }, required: ["name", "label", "type"] } } },
         required: ["title", "fields"] } },
+    { name: "hand_over", description: "Let the person type a password, one-time code or card detail themselves, or finish a step only they may do. Say which window and field. Waits until they press Continue.",
+      parameters: { type: "object", properties: { window: { type: "string" }, what: { type: "string" } }, required: ["what"] } },
+    { name: "ask_pc", description: "Search the person's own files by content, name and date with the private index on this computer, e.g. invoice from March. Returns paths and short extracts.",
+      parameters: { type: "object", properties: { question: { type: "string" } }, required: ["question"] } },
     { name: "plan", description: "Write or revise your plan: the remaining steps to the finished, verified goal, in order. Call it first and whenever the plan changes.",
       parameters: { type: "object", properties: { steps: { type: "array", items: { type: "string" } } }, required: ["steps"] } },
     { name: "finish", description: "Report the goal as done, after checking it is.",
@@ -177,6 +183,8 @@ const PHONE_TOOLS = [{
       parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } },
     { name: "wait", description: "Wait a number of seconds (max 10).",
       parameters: { type: "object", properties: { seconds: { type: "number" } }, required: ["seconds"] } },
+    { name: "hand_over", description: "Let the person type a password, one-time code or card detail themselves. Waits until they press Continue.",
+      parameters: { type: "object", properties: { what: { type: "string" } }, required: ["what"] } },
     { name: "finish", description: "Report the goal as done.",
       parameters: { type: "object", properties: { summary: { type: "string" } }, required: ["summary"] } },
     { name: "fail", description: "Report the goal as impossible.",
@@ -216,8 +224,12 @@ async function userFrom(request: Request): Promise<string | null> {
 async function deviceFrom(request: Request) {
   const token = bearer(request);
   if (!token.startsWith("ocd_")) return null;
-  const { data } = await db.from("ocade_app_devices").select("id,user_id,platform").eq("token_hash", await sha256(token))
+  const { data } = await db.from("ocade_app_devices").select("id,user_id,platform,name,wake,last_seen,created_at").eq("token_hash", await sha256(token))
     .is("revoked_at", null).maybeSingle();
+  if (data && expired(data)) {
+    await db.from("ocade_app_devices").update({ revoked_at: new Date().toISOString() }).eq("id", data.id);
+    return null;
+  }
   if (data) await db.from("ocade_app_devices").update({ last_seen: new Date().toISOString() }).eq("id", data.id);
   return data;
 }
@@ -255,7 +267,7 @@ async function rateLimited(request: Request): Promise<boolean> {
 }
 
 // ---------- site settings (flags, models, limits), cached briefly; the dashboard changes them live ----------
-type Settings = { flags: Record<string, boolean>; models: { default: string; choices: { id: string; label: string; model: string }[] } };
+type Settings = { flags: Record<string, boolean>; models: { default: string; choices: { id: string; label: string; model: string }[]; price?: { in: number; out: number } } };
 let cached: { at: number; value: Settings } | null = null;
 async function siteSettings(): Promise<Settings> {
   if (cached && Date.now() - cached.at < 15_000) return cached.value;
@@ -931,12 +943,13 @@ export function taskRules(task: Row): string {
   const scope = Array.isArray(task.scope) && task.scope.length
     ? `\nAllowed apps: ${(task.scope as string[]).map((a) => String(a).slice(0, 80)).join(", ")}. Work only in these. If the task truly needs another app, call ask_person to ask for it by name and wait for approval.`
     : "\nAllowed apps: the whole computer.";
-  return permission + scope;
+  return permission + scope + "\n" + SAFETY;
 }
 
 async function stepTask(device: Row, task: Row, body: Record<string, unknown>) {
   if (task.status !== "running") return reply(409, { error: "task_" + task.status });
   if (!validContents(body.contents)) return reply(400, { error: "bad_request" });
+  if (overLimit(task)) return reply(409, { error: "task_budget" });
   // CI is already bounded by its daily task cap, each task by the companion's step cap.
   const refusal = await admit(device.user_id);
   if (refusal) return refusal;
@@ -953,8 +966,10 @@ async function stepTask(device: Row, task: Row, body: Record<string, unknown>) {
     system_instruction: { parts: [{ text: (phone ? PHONE_SYSTEM : SYSTEM) + taskRules(task) }] }, contents: body.contents, tools: phone ? PHONE_TOOLS : TOOLS,
     tool_config: { function_calling_config: { mode: "ANY" } }, generationConfig: { maxOutputTokens: 8192 },
   }, undefined, await userKey(device.user_id));
+  const usage = addUsage(task.usage ?? {}, result, (await siteSettings()).models.price);
+  await db.from("ocade_app_tasks").update({ usage }).eq("id", task.id);
   // deno-lint-ignore no-explicit-any
-  return reply(200, { content: (result as any).candidates?.[0]?.content ?? null });
+  return reply(200, { content: (result as any).candidates?.[0]?.content ?? null, usage });
 }
 
 /** Swarm mode: the Supervisor splits a goal into up to ten parts, marking those that need the screen and naming
@@ -984,70 +999,112 @@ async function planTask(device: Row, task: Row) {
   }
 }
 
+/** Work that may outlive the reply (sending a notification) without holding the device up. */
+function background(work: Promise<unknown>) {
+  const quiet = work.catch((error) => console.log("ocade-app.background", error instanceof Error ? error.message.slice(0, 80) : "error"));
+  // deno-lint-ignore no-explicit-any
+  (globalThis as any).EdgeRuntime?.waitUntil?.(quiet);
+}
+
 async function reportTask(task: Row, body: Record<string, unknown>) {
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (body.entry !== undefined) {
-    // deno-lint-ignore no-explicit-any
-    const e = body.entry as any;
-    const entry = { step: Number.isSafeInteger(e?.step) ? e.step : 0, action: String(e?.action ?? "").slice(0, 80),
-      ok: e?.ok === true, note: String(e?.note ?? "").slice(0, 120), output: String(e?.output ?? "").slice(0, 2000) };
-    update.log = [...(task.log as unknown[]), entry].slice(-200);
+  // Steps arrive one by one or, from a busy device, several at a time.
+  const steps = Array.isArray(body.entries) ? body.entries.slice(0, 50) : body.entry === undefined ? [] : [body.entry];
+  if (steps.length) {
+    const entries = (steps as Row[]).map((e) => ({ step: Number.isSafeInteger(e?.step) ? e.step : 0, action: String(e?.action ?? "").slice(0, 80),
+      ok: e?.ok === true, note: String(e?.note ?? "").slice(0, 120), output: String(e?.output ?? "").slice(0, 2000) }));
+    update.log = [...(task.log as unknown[]), ...entries].slice(-200);
   }
   if (["done", "failed"].includes(String(body.status))) {
     if (task.status !== "running") return reply(409, { error: "task_" + task.status });
     update.status = body.status;
     update.result = String(body.result ?? "").slice(0, 8000);
+    update.usage = finishStats(task.usage ?? {}, body.stats);
   }
   await db.from("ocade_app_tasks").update(update).eq("id", task.id);
+  if (update.status) {
+    const done = update.status === "done";
+    background(notify(db, task.user_id, { kind: update.status, task: task.id, title: done ? "OCADE finished" : "OCADE could not finish", body: String(task.goal).slice(0, 160) }));
+  }
   return reply(200, { status: update.status ?? task.status });
 }
 
-async function deviceRoute(request: Request, route: string, body: Record<string, unknown>) {
-  const device = await deviceFrom(request);
-  if (!device) return reply(401, { error: "device_revoked" });
-  if (route === "poll") {
+type DeviceHandler = (device: Row, body: Row) => Promise<Response>;
+/** What a connected device may do without naming a task. */
+const DEVICE_ROUTES: Record<string, DeviceHandler> = {
+  poll: async (device, body) => {
     // The Companion lists its open apps and windows, so the person can pick them with @ in the web app.
+    const update: Row = {};
     if (Array.isArray(body.apps)) {
-      const apps = [...new Set(body.apps.slice(0, 40).map((a) => String(a ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80)).filter(Boolean))];
-      await db.from("ocade_app_devices").update({ apps }).eq("id", device.id);
+      update.apps = [...new Set(body.apps.slice(0, 40).map((a: unknown) => String(a ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80)).filter(Boolean))];
     }
-    const { data: task } = await db.from("ocade_app_tasks").select("id,goal,team,permission,scope").eq("device_id", device.id)
-      .eq("status", "queued").order("created_at").limit(1).maybeSingle();
-    if (!task) return reply(200, { task: null });
-    await db.from("ocade_app_tasks").update({ status: "running", updated_at: new Date().toISOString() })
-      .eq("id", task.id).eq("status", "queued");
-    return reply(200, { task });
-  }
-  if (route === "submit") {
-    // The Companion's floating bubble sends a task to its own device.
+    const state = body.state === undefined ? null : deviceState(body.state);
+    if (state) update.state = state;
+    if (Object.keys(update).length) await db.from("ocade_app_devices").update(update).eq("id", device.id);
+    const [task, extras] = await Promise.all([nextTask(db, device), pollExtras(db, device)]);
+    return reply(200, { task, ...extras });
+  },
+  // After a restart the device asks which of its tasks are still open, and goes on with those.
+  running: async (device) => {
+    const { data } = await db.from("ocade_app_tasks").select("id,goal,team,permission,scope,max_calls").eq("device_id", device.id).eq("status", "running").limit(20);
+    return reply(200, { tasks: data ?? [] });
+  },
+  "stop-all": async (device) => {
+    const { data } = await db.from("ocade_app_tasks").update({ status: "cancelled", updated_at: new Date().toISOString() })
+      .eq("user_id", device.user_id).in("status", ["queued", "running"]).select("id");
+    return reply(200, { stopped: (data ?? []).length });
+  },
+  rule: async (device, body) => {
+    const app = String(body.app ?? "").trim().toLowerCase().slice(0, 80);
+    if (!app || !["always", "deny"].includes(String(body.rule))) return reply(400, { error: "bad_request" });
+    await db.from("ocade_app_rules").upsert({ user_id: device.user_id, app, rule: body.rule, updated_at: new Date().toISOString() });
+    return reply(200, { ok: true });
+  },
+  disconnect: async (device) => {
+    await db.from("ocade_app_devices").update({ revoked_at: new Date().toISOString() }).eq("id", device.id);
+    return reply(200, { ok: true });
+  },
+  // The Companion's floating bubble sends a task to its own device.
+  submit: async (device, body) => {
     const goal = String(body.goal ?? "").trim().slice(0, 4000);
     if (!goal) return reply(400, { error: "bad_request" });
     const { data: task, error } = await db.from("ocade_app_tasks")
       .insert({ user_id: device.user_id, device_id: device.id, goal, team: body.team === true }).select("id").single();
     if (error) throw error;
     return reply(200, { task_id: task.id });
-  }
-  const taskId = String(body.task_id ?? "");
-  const { data: task } = await db.from("ocade_app_tasks").select("id,goal,status,log,steer,permission,scope")
-    .eq("id", taskId).eq("device_id", device.id).maybeSingle();
-  if (!task) return reply(404, { error: "no_task" });
-  if (route === "step") return await stepTask(device, task, body);
-  if (route === "plan") return await planTask(device, task);
-  if (route === "status") return reply(200, { status: task.status, log: (task.log as unknown[]).length });
-  if (route === "ask") {
+  },
+};
+/** What a device may do on one of its own tasks. */
+const TASK_ROUTES: Record<string, (device: Row, task: Row, body: Row) => Promise<Response>> = {
+  step: stepTask,
+  plan: (device, task) => planTask(device, task),
+  status: (_device, task) => Promise.resolve(reply(200, { status: task.status, log: (task.log as unknown[]).length })),
+  report: (_device, task, body) => reportTask(task, body),
+  ask: async (_device, task, body) => {
     const form = body.form as Row;
     if (!form || !Array.isArray(form.fields) || JSON.stringify(form).length > 50_000) return reply(400, { error: "bad_form" });
-    await db.from("ocade_app_tasks").update({ form: { title: String(form.title ?? "Details needed").slice(0, 200), fields: form.fields.slice(0, 60) }, answers: null,
-      updated_at: new Date().toISOString() }).eq("id", task.id);
+    // kind: "approve" is a yes-or-no question, "preview" a list of changes to untick, "hand_over" a step the person does.
+    const kind = ["approve", "preview", "hand_over"].includes(form.kind) ? form.kind : "details";
+    const shown = { id: crypto.randomUUID(), kind, title: String(form.title ?? "Details needed").slice(0, 200), text: String(form.text ?? "").slice(0, 2000),
+      app: String(form.app ?? "").slice(0, 80), fields: form.fields.slice(0, 60) };
+    await db.from("ocade_app_tasks").update({ form: shown, answers: null, updated_at: new Date().toISOString() }).eq("id", task.id);
+    background(needsYou(db, task.user_id, task, shown, `${Deno.env.get("SUPABASE_URL")}/functions/v1/ocade-app`));
     return reply(200, { ok: true });
-  }
-  if (route === "answers") {
+  },
+  answers: async (_device, task) => {
     const { data } = await db.from("ocade_app_tasks").select("answers,status").eq("id", task.id).single();
-    if (data?.answers) await db.from("ocade_app_tasks").update({ form: null }).eq("id", task.id);
+    if (data?.answers) await db.from("ocade_app_tasks").update({ form: null, answers: null }).eq("id", task.id);
     return reply(200, { answers: data?.answers ?? null, status: data?.status });
-  }
-  if (route === "report") return await reportTask(task, body);
-  return reply(404, { error: "not_found" });
+  },
+};
+
+async function deviceRoute(request: Request, route: string, body: Row) {
+  const device = await deviceFrom(request);
+  if (!device) return reply(401, { error: "device_revoked" });
+  if (Object.hasOwn(DEVICE_ROUTES, route)) return await DEVICE_ROUTES[route](device, body);
+  const { data: task } = await db.from("ocade_app_tasks").select("id,user_id,goal,status,log,steer,permission,scope,usage,max_calls")
+    .eq("id", String(body.task_id ?? "")).eq("device_id", device.id).maybeSingle();
+  return task ? await TASK_ROUTES[route](device, task, body) : reply(404, { error: "no_task" });
 }
 
 async function fromThisRepo(request: Request): Promise<boolean> {
@@ -1067,7 +1124,7 @@ async function fromThisRepo(request: Request): Promise<boolean> {
  * A browser sign-in for the CI accounts (1 to 12), as a one-time magic-link token: the cloud tests sign in
  * through the real /app page, like a person following an email link.
  */
-async function ciSession(request: Request, body: Record<string, unknown>) {
+async function ciSession(request: Request, _origin: string, body: Record<string, unknown>) {
   if (!(await fromThisRepo(request))) return reply(401, { error: "oidc_rejected" });
   // Each parallel runner signs in its own accounts: a new magic link replaces the user's previous one.
   const account = Math.trunc(Number(body.account));
@@ -1083,7 +1140,7 @@ async function ciSession(request: Request, body: Record<string, unknown>) {
 }
 
 /** GitHub Actions runners of this repository get a quota-limited CI user, device and task. */
-async function ci(request: Request, body: Record<string, unknown>) {
+async function ci(request: Request, _origin: string, body: Record<string, unknown>) {
   if (!(await fromThisRepo(request))) return reply(401, { error: "oidc_rejected" });
   const goal = String(body.goal ?? "").slice(0, 4000);
   if (!goal) return reply(400, { error: "bad_request" });
@@ -1108,17 +1165,53 @@ async function ci(request: Request, body: Record<string, unknown>) {
   return reply(200, { token, device_id: device.id, task_id: task!.id });
 }
 
+/** Device control routes for a signed-in person, and the two that prove themselves another way (control.ts). */
+async function control(request: Request, origin: string, body: Row, route: string): Promise<Response> {
+  const userId = PUBLIC_ROUTES.has(route) ? undefined : await userFrom(request);
+  if (userId === null) return reply(401, { error: "sign_in_required" }, origin);
+  const refusal = route === "group" ? await admit(userId!, origin) : null;
+  if (refusal) return refusal;
+  const { status, body: out } = await controlRoute(db, route, body, { userId, caller: await ipHash(request) }, async (system, goal, schema) => {
+    const result = await gemini({ system_instruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: goal }] }],
+      generationConfig: { maxOutputTokens: 2048, responseMimeType: "application/json", responseSchema: schema } }, undefined, await userKey(userId!));
+    // deno-lint-ignore no-explicit-any
+    try { return JSON.parse((result as any).candidates?.[0]?.content?.parts?.[0]?.text ?? "{}"); } catch { return {}; }
+  });
+  return reply(status, out, origin);
+}
+
+type Handler = (request: Request, origin: string, body: Row, route: string) => Promise<Response>;
+const each = (routes: Iterable<string>, handler: Handler) => Object.fromEntries([...routes].map((r) => [r, handler]));
+const ROUTES: Record<string, Handler> = {
+  chat, enhance, translate, image: picture, share: shareChat, register, ci, "ci-session": ciSession, "delete-account": deleteAccount,
+  shared: (_request, origin, body) => sharedChat(body, origin),
+  admin: (request, origin, body) => admin(request, db, body, (status, data) => reply(status, data, origin)),
+  "link-start": (request, _origin, body) => linkStart(request, body),
+  "link-status": (request) => linkStatus(request),
+  "link-approve": linkApprove,
+  "link-offer": (request, origin) => linkOffer(request, origin),
+  "link-redeem": (_request, _origin, body) => linkRedeem(body),
+  // No app asks for a code any more. The route stays until every installed copy connects by sign-in.
+  pair: (_request, _origin, body) => pair(body),
+  ...PLUGIN_ROUTES,
+  ...each(["byok-status", "byok-test", "byok-save", "byok-remove", "byok-update"], (request, origin, body, route) => byok(request, origin, route, body)),
+  ...each([...PUBLIC_ROUTES, ...USER_ROUTES], control),
+  ...each([...Object.keys(DEVICE_ROUTES), ...Object.keys(TASK_ROUTES)], (request, _origin, body, route) => deviceRoute(request, route, body)),
+};
+
+function preflight(origin: string): Response {
+  return new Response(null, { status: 204, headers: origin === ORIGIN ? {
+    "Access-Control-Allow-Origin": ORIGIN, "Access-Control-Allow-Methods": "POST",
+    "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Max-Age": "600",
+  } : {} });
+}
+
 Deno.serve(async (request) => {
   const origin = request.headers.get("Origin") ?? "";
-  if (request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: origin === ORIGIN ? {
-      "Access-Control-Allow-Origin": ORIGIN, "Access-Control-Allow-Methods": "POST",
-      "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Max-Age": "600",
-    } : {} });
-  }
+  if (request.method === "OPTIONS") return preflight(origin);
   if (request.method !== "POST") return reply(405, { error: "method" }, origin);
   const route = new URL(request.url).pathname.split("/").filter(Boolean).pop() ?? "";
-  let body: Record<string, unknown>;
+  let body: Row;
   try {
     const text = await request.text();
     if (text.length > (route === "chat" ? 17_000_000 : 1_000_000)) return reply(413, { error: "too_large" }, origin);
@@ -1126,28 +1219,9 @@ Deno.serve(async (request) => {
   } catch {
     return reply(400, { error: "bad_json" }, origin);
   }
+  if (!Object.hasOwn(ROUTES, route)) return reply(404, { error: "not_found" }, origin);
   try {
-    if (route === "chat") return await chat(request, origin, body);
-    if (route === "enhance") return await enhance(request, origin, body);
-    if (route === "translate") return await translate(request, origin, body);
-    if (route === "image") return await picture(request, origin, body);
-    if (route === "share") return await shareChat(request, origin, body);
-    if (route === "shared") return await sharedChat(body, origin);
-    if (route.startsWith("byok-")) return await byok(request, origin, route, body);
-    if (route === "admin") return await admin(request, db, body, (status, data) => reply(status, data, origin));
-    if (route === "link-start") return await linkStart(request, body);
-    if (route === "link-status") return await linkStatus(request);
-    if (route === "link-approve") return await linkApprove(request, origin, body);
-    if (route === "link-offer") return await linkOffer(request, origin);
-    if (route === "link-redeem") return await linkRedeem(body);
-    if (Object.hasOwn(PLUGIN_ROUTES, route)) return await PLUGIN_ROUTES[route](request, origin, body);
-    if (route === "delete-account") return await deleteAccount(request, origin, body);
-    if (route === "pair") return await pair(body);
-    if (route === "register") return await register(request, origin, body);
-    if (route === "ci") return await ci(request, body);
-    if (route === "ci-session") return await ciSession(request, body);
-    if (["poll", "step", "report", "status", "plan", "submit", "ask", "answers"].includes(route)) return await deviceRoute(request, route, body);
-    return reply(404, { error: "not_found" }, origin);
+    return await ROUTES[route](request, origin, body, route);
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     // The task meter and the Control switch live in the database trigger on ocade_app_tasks.

@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from ocade_companion import screen, tools, video
+from ocade_companion import screen, tools, uia, video
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="FFmpeg is not installed")
 
@@ -59,18 +59,12 @@ def test_video_edits_are_off_screen():
     assert {"video_edit", "invoke"}.isdisjoint(tools.SCREEN)
 
 
-class _Control:
-    def __init__(self, kind, name):
-        self.ControlTypeName, self.Name = kind + "Control", name
-
-
-def test_invoke_matches_names_exactly_first(monkeypatch):
-    controls = [_Control("Button", "Save as"), _Control("Edit", "Save"), _Control("Button", "Save")]
-    monkeypatch.setattr(screen, "_walk", lambda window: [(c, 0) for c in controls])
-    assert screen._match(None, "save", "") is controls[1]
-    assert screen._match(None, "SAVE", "button") is controls[2]
-    assert screen._match(None, "save a", "") is controls[0]
-    assert screen._match(None, "export", "") is None
+def test_invoke_matches_names_exactly_first():
+    controls = [uia.Node(kind, name, (0, 0, 9, 9)) for kind, name in (("Button", "Save as"), ("Edit", "Save"), ("Button", "Save"))]
+    assert screen.match(controls, "save") is controls[1]
+    assert screen.match(controls, "SAVE", "button") is controls[2]
+    assert screen.match(controls, "save a") is controls[0]
+    assert screen.match(controls, "export") is None
 
 
 def test_invoke_explains_itself_off_windows(monkeypatch):

@@ -56,6 +56,9 @@ export const appHtml = (key, v) => `<!doctype html>
       <h2 class="side-group">Connections</h2>
       <a href="#/devices" data-nav="devices" data-icon="devices">Connected devices</a>
       <a href="#/apps" data-nav="apps" data-icon="plug">Apps and connectors</a>
+      <h2 class="side-group">OCADE</h2>
+      <a href="/" data-icon="link">Home page</a>
+      <a href="/#invest" data-icon="chart">Invest</a>
       <h2 class="side-group" data-staff hidden>Admin</h2>
       <a href="#/admin" data-nav="admin" data-icon="chart" data-staff hidden>Owner dashboard</a>
       <a href="#/admin/roles" data-nav="staff" data-icon="shield" data-staff hidden>Staff</a>
@@ -68,6 +71,7 @@ export const appHtml = (key, v) => `<!doctype html>
     </section>
     <div class="side-foot">
       <a id="meter" class="meter-card" href="#/settings/usage" hidden></a>
+      <button id="install-app" class="side-link" type="button" data-icon="download" hidden>Install app</button>
       <a href="#/settings" data-nav="settings" class="side-link" data-icon="settings">Settings</a>
       <button id="profile" class="profile" type="button" aria-haspopup="menu"><span id="avatar" class="avatar" aria-hidden="true"></span>
         <span class="who"><span id="who"></span><span id="net" class="net">Online</span></span></button>
@@ -83,6 +87,7 @@ export const appHtml = (key, v) => `<!doctype html>
       <button id="theme-toggle" class="icon-btn theme-btn" type="button" aria-label="Dark mode" title="Switch between light and dark"></button>
     </header>
     <div id="maintenance" class="strip warn" role="status" hidden>OCADE is being updated. Online features are paused for a few minutes; offline chat keeps working.</div>
+    <div id="update-strip" class="strip update" role="status" hidden></div>
     <div id="net-gate" class="strip" role="status" hidden>You're offline. Online chat and OCADE Control need the internet. <a href="#/offline">Use offline chat</a></div>
     <section id="chat-view" class="chat-view" hidden>
       <div id="scroller" class="scroller">
@@ -149,17 +154,17 @@ export const appHtml = (key, v) => `<!doctype html>
   <p class="muted">Download the offline model once. Then OCADE answers without internet, reads images, and has no daily limit. You can do this later in Offline chat or Settings.</p>
   <div class="row end"><button value="later" class="btn">Not now</button><button value="setup" class="btn primary">Download</button></div>
 </form></dialog>
-<dialog id="connect-dialog" class="dialog connect" data-phase="opening"><form method="dialog">
+<dialog id="connect-dialog" class="dialog connect sheet" data-phase="opening" aria-label="Connect a device"><form method="dialog">
   <div class="connect-orb" aria-hidden="true"><i></i><i></i><i></i></div>
-  <section data-when="opening"><h2>Connect this computer</h2><p class="muted">If OCADE Companion is on this computer, open it: it connects to your account by itself.</p>
+  <section data-when="opening"><h2 id="connect-this">Connect this computer</h2><p id="connect-this-text" class="muted"></p>
     <div class="row end"><button type="button" class="link-btn" data-action="need-companion">I don't have it yet</button><a id="open-companion" class="btn primary" href="#" aria-disabled="true">Open OCADE Companion</a></div></section>
-  <section data-when="install"><h2>Add OCADE to this computer</h2>
-    <p class="muted">Get the Companion once. It settles in the tray and connects to your account by itself. No code, nothing to type.</p>
-    <div class="row end"><button type="button" class="btn primary" data-action="get-companion">Get OCADE Companion</button></div></section>
-  <section data-when="waiting"><h2>Waiting for the Companion</h2><p class="muted">Open the download. This window closes when your computer is connected.</p></section>
-  <section data-when="code"><h2>Pairing code</h2><p class="muted">For the Android app and iPhone setup. Works once, for 10 minutes.</p>
-    <p id="pair-code" class="code"></p><div class="row end"><button type="button" class="btn" data-action="copy-pair">Copy</button></div></section>
-  <div class="row between"><button type="button" class="link-btn" data-action="pair-code">Use a pairing code</button><button class="btn">Close</button></div>
+  <section data-when="install" id="connect-get"></section>
+  <section data-when="waiting"><h2>Waiting for the device</h2><p class="muted">Open the download. This window closes when the device is connected.</p>
+    <div class="row end"><button type="button" class="link-btn" data-action="download-again">Show the download again</button></div></section>
+  <section data-when="iphone"><h2>This iPhone is connected</h2><p class="muted">You are signed in, so you can chat here and send tasks to your computer. Apple does not let any web app control other iPhone apps.</p>
+    <p class="muted">To control the iPhone itself you need a Mac with OCADE Companion, Developer Mode and a trusted cable connection. This is an advanced option in Connected devices.</p></section>
+  <section data-when="other" id="connect-other"></section>
+  <div class="row between"><button type="button" class="link-btn" data-action="other-device">Connect another device</button><button class="btn">Close</button></div>
 </form></dialog>
 <dialog id="terms-dialog" class="dialog terms"><form method="dialog">
   <div class="terms-mark" aria-hidden="true">O</div>

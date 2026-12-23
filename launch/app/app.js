@@ -23,6 +23,9 @@ import { LIMITS, base64, inspect } from './intake.js'
 import { onboard, startTour } from './onboard.js'
 import { ownerPage } from './owner.js'
 import { renderFormPanel, reopenFormPanel } from './formpanel.js'
+import { connectFlow } from './connect.js'
+import { isInstalled, mountInstallButton } from './install.js'
+import { watchRelease } from './release.js'
 
 const BASE = 'https://sazhgaisyhkdbrooycdv.supabase.co'
 const KEY = document.body.dataset.key
@@ -47,7 +50,7 @@ const state = { session: null, account: null, store: null, route: { view: 'onlin
   busy: new Map(), attachments: [], installing: null, offlineReady: false, staff: false, usage: null,
   site: { flags: {}, models: { choices: [] }, limits: null, terms: null }, notices: [] }
 export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, download, api: (...a) => api(...a), prefs, markdown, setupOffline, removeOffline,
-  pair, loadDevices, signOut, applyPrefs, applyLanguage, openConversation, newChat, useRecipe, cancelTask, MODES, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
+  loadDevices, signOut, applyPrefs, applyLanguage, openConversation, newChat, useRecipe, cancelTask, MODES, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
   deviceOnline: d => Boolean(d.last_seen && Date.now() - new Date(d.last_seen) < 20000), online: () => navigator.onLine, offline, device }
 
 document.body.dataset.device = device
@@ -87,7 +90,15 @@ $('#theme-toggle').onclick = () => {
   setPref('theme', dark ? 'light' : 'dark')
   applyPrefs()
 }
-const ready = () => $('#boot').classList.add('done')
+// The opening animation plays once per device, in the installed app only, and never with reduced motion.
+const INTRO_MS = 1100
+const intro = isInstalled() && !localStorage.getItem('ocade.intro') && !matchMedia('(prefers-reduced-motion: reduce)').matches && prefs().reduceMotion !== 'on'
+if (intro) {
+  localStorage.setItem('ocade.intro', '1')
+  $('#boot').classList.add('intro')
+}
+const ready = () => setTimeout(() => $('#boot').classList.add('done'), intro ? Math.max(0, INTRO_MS - performance.now()) : 0)
+mountInstallButton(ctx, $('#install-app'))
 
 // ---------- feedback ----------
 let noticeTimer
@@ -190,7 +201,7 @@ async function api(route, body, signal) {
     body: JSON.stringify(body)
   })
   const data = await r.json().catch(() => ({}))
-  if (!r.ok) throw Object.assign(new Error(data.error || 'error'), { status: r.status })
+  if (!r.ok) throw Object.assign(new Error(data.error || 'error'), { status: r.status, data })
   return data
 }
 // Interface language: translated on this device when the browser can, else online once and cached.
@@ -295,7 +306,7 @@ function route() {
   if (!state.account) return
   const r = (state.route = parse())
   const chat = r.view in MODES
-  if (r.view === 'connect' && r.id) return approveConnect(r.id)
+  if (r.view === 'connect' && r.id) return ctx.approveConnect(r.id)
   if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', 'admin', ...Object.keys(STUDIOS)].includes(r.view)) return go('#/online')
   if ((r.view === 'offline' && !flagOn('offline_chat')) || (r.view === 'control' && !flagOn('control'))) return go('#/online')
   document.body.dataset.view = r.view
@@ -358,6 +369,8 @@ $('#profile').onclick = e =>
     { text: 'Keyboard shortcuts', icon: 'apps', run: () => go('#/settings/shortcuts') },
     { text: 'Help and support', icon: 'link', run: () => go('#/settings/help') },
     state.staff && { text: 'Owner dashboard', icon: 'chart', run: () => go('#/admin') },
+    { text: 'OCADE home page', icon: 'link', href: '/' },
+    { text: 'Invest in OCADE', icon: 'chart', href: '/#invest' },
     { text: 'Take the tour', icon: 'spark', run: () => startTour(ctx) },
     '-',
     state.session ? { text: 'Sign out', icon: 'logout', run: signOut } : { text: 'Sign in', icon: 'user', run: () => { state.account = null; showLogin() } }
@@ -909,7 +922,7 @@ async function sendTask(goal) {
   const deviceId = $('#device').value
   const target = state.devices.find(d => d.id === deviceId)
   if (!goal) return say('Describe what the device should do.')
-  if (!target) return say('Pair a computer or phone first, then choose it here.')
+  if (!target) return say('Connect a computer or phone first, then choose it here.')
   if (ctx.deviceIsPhone(target) && state.store.settings().confirmPhone &&
     !(await ask({ title: 'Send this task to ' + target.name + '?', text: 'OCADE will tap and type on the phone until the task is done or you stop it.', ok: 'Send task' }))) return
   let conv = state.conv
@@ -1055,7 +1068,7 @@ function renderDeviceSelect() {
   const blocked = new Set(state.store.settings().blocked)
   const usable = state.devices.filter(d => !blocked.has(d.id))
   const keep = select.value || state.conv?.deviceId || localStorage.getItem('ocade.lastDevice')
-  select.replaceChildren(...(usable.length ? usable.map(d => el('option', { value: d.id, textContent: `${d.name} · ${ctx.deviceOnline(d) ? 'connected' : 'not connected'}` })) : [el('option', { value: '', textContent: 'No device paired' })]))
+  select.replaceChildren(...(usable.length ? usable.map(d => el('option', { value: d.id, textContent: `${d.name} · ${ctx.deviceOnline(d) ? 'connected' : 'not connected'}` })) : [el('option', { value: '', textContent: 'No device connected' })]))
   if (usable.some(d => d.id === keep)) select.value = keep
 }
 $('#device').onchange = () => localStorage.setItem('ocade.lastDevice', $('#device').value)
@@ -1101,87 +1114,8 @@ function taskFinished(t) {
   if (!prefs().notify || document.visibilityState === 'visible' || Notification?.permission !== 'granted') return
   new Notification('OCADE Control: ' + STATUS[t.status][0], { body: t.goal.slice(0, 120), icon: '/favicon.svg', tag: t.id })
 }
-/** Connect a device without a code: an installed Companion opens from the ocade:// link and connects
- * itself; otherwise its download starts, and on first launch it finishes connecting in this browser. */
-async function pair() {
-  if (!navigator.onLine) return say('Connect to the internet to add a device.')
-  const d = $('#connect-dialog')
-  const known = new Set(state.devices.map(x => x.id))
-  const phase = name => { d.dataset.phase = name }
-  phase('opening')
-  $('#open-companion').setAttribute('aria-disabled', 'true')
-  $('#open-companion').href = '#'
-  d.showModal()
-  const wait = connectWatcher(known, d)
-  // Without a claim (server unreachable) the install and pairing-code paths still work.
-  const claim = await api('link-offer', {}).then(r => r.claim, () => null)
-  // The hand-off is a link the person presses, never automatic: a scripted ocade:// navigation that no app
-  // answers leaves Chrome waiting on it, and every later link in the page then stops working.
-  const link = $('#open-companion')
-  if (claim) {
-    link.href = 'ocade://connect?c=' + encodeURIComponent(claim)
-    link.removeAttribute('aria-disabled')
-  } else phase('install')
-  const dev = await wait
-  if (dev) say(`${dev.name} is connected. It waits in the tray for your tasks.`)
-}
-function connectWatcher(known, d) {
-  return new Promise(resolve => {
-    const tick = setInterval(async () => {
-      if (!d.open) return finish(null)
-      await loadDevices()
-      const fresh = state.devices.find(x => !known.has(x.id))
-      if (fresh) finish(fresh)
-    }, 1500)
-    function finish(dev) {
-      clearInterval(tick)
-      if (d.open) d.close()
-      resolve(dev)
-    }
-  })
-}
-/** #/connect/<claim>: a Companion opened this page on its first start; this signed-in browser approves it. */
-async function approveConnect(claim) {
-  history.replaceState(null, '', '#/control')
-  try {
-    let r = await api('link-approve', { claim }).catch(e => e)
-    if (r.message === 'confirm' || r.status === 409) {
-      const ok = await ask({ title: 'Connect this computer?', text: 'A computer on another network asked to join your account. Connect it only if it is yours.', ok: 'Connect' })
-      if (!ok) return route()
-      r = await api('link-approve', { claim, confirm: true })
-    }
-    if (r instanceof Error) throw r
-    await loadDevices()
-    say(`${r.device.name} is connected. You can close the Companion's browser tab.`)
-  } catch (e) {
-    say(e.status === 404 ? 'That connect link has expired. Open the Companion again to get a new one.' : 'Connecting did not finish. Try again.')
-  }
-  route()
-}
-ctx.approveConnect = approveConnect
-const DOWNLOADS = { windows: '/download/windows', mac: '/download/macos', android: '/download/android' }
-function osKey() {
-  const p = (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent).toLowerCase()
-  return /android/.test(navigator.userAgent.toLowerCase()) ? 'android' : /mac/.test(p) ? 'mac' : /win/.test(p) ? 'windows' : 'linux'
-}
-$('[data-action=need-companion]').onclick = () => { $('#connect-dialog').dataset.phase = 'install' }
-$('#open-companion').onclick = e => {
-  if (e.currentTarget.getAttribute('aria-disabled') === 'true') return e.preventDefault()
-  $('#connect-dialog').dataset.phase = 'waiting'
-}
-$('[data-action=get-companion]').onclick = () => {
-  const href = DOWNLOADS[osKey()]
-  if (href) location.href = href
-  $('#connect-dialog').dataset.phase = 'waiting'
-}
-$('[data-action=pair-code]').onclick = async () => {
-  const { data, error } = await sb.rpc('ocade_app_pairing_code')
-  if (error) return say('Could not create a pairing code. Try again.')
-  $('#pair-code').textContent = data
-  $('#connect-dialog').dataset.phase = 'code'
-  // The button that was pressed hides in this phase: keep focus inside the dialog.
-  $('[data-action=copy-pair]').focus()
-}
+const { pair, approve } = connectFlow(ctx, { api, route })
+Object.assign(ctx, { pair, approveConnect: approve })
 // After the ocade:// hand-off Chrome can drop the dialog's built-in Escape (its close request needs a fresh user
 // activation), so Escape always closes an open dialog here, the way people expect.
 addEventListener('keydown', e => {
@@ -1191,7 +1125,6 @@ addEventListener('keydown', e => {
     open.close()
   }
 })
-$('[data-action=copy-pair]').onclick = e => copy($('#pair-code').textContent, e.currentTarget)
 
 // ---------- model picker (online chat): the choices come from the owner dashboard, live ----------
 const choices = () => (state.site.models.choices?.length ? state.site.models.choices : [{ id: 'ocade', label: 'OCADE' }])
@@ -1609,7 +1542,7 @@ function openPalette() {
 const COMMANDS = () => [
   ['New online chat', () => newChat('online'), 'chat'], ['New offline chat', () => newChat('offline'), 'offline'], ['New OCADE Control task', () => newChat('control'), 'control'],
   ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/settings/memory'), 'memory'],
-  ['Connected devices', () => go('#/devices'), 'devices'], ['Pair a device', pair, 'devices'], ['Apps and websites', () => go('#/apps'), 'apps'],
+  ['Connected devices', () => go('#/devices'), 'devices'], ['Connect a device', () => ctx.pair(), 'devices'], ['OCADE home page', () => (location.href = '/'), 'link'], ['Invest in OCADE', () => (location.href = '/#invest'), 'chart'], ['Apps and websites', () => go('#/apps'), 'apps'],
   ['MADEE: code an app', () => go('#/code'), 'code'], ['Image Studio: design an image', () => go('#/studio'), 'image'],
   ['Business: audit a spreadsheet', () => go('#/business'), 'chart'], ['Business: merge, split or sign PDFs', () => go('#/business'), 'file'],
   ['Study: notebook, flashcards and quizzes', () => go('#/study'), 'library'], ['Content: edit a video', () => go('#/create'), 'play'],
@@ -1775,24 +1708,10 @@ $('#bell').onclick = e => {
   renderBell()
 }
 
-// ---------- live updates: a new release applies itself, without losing anything ----------
+// ---------- live updates (release.js): never while something unsaved is open ----------
 const MY_VERSION = new URL(document.querySelector('script[src*="/app.js"]')?.src || location.href).searchParams.get('v')
-let updating = false
-async function checkRelease() {
-  if (!navigator.onLine || !MY_VERSION || updating) return
-  const html = await fetch('/app', { cache: 'no-store', credentials: 'same-origin' }).then(r => (r.ok ? r.text() : ''), () => '')
-  const v = html.match(/\/app\.js\?v=([\w-]+)/)?.[1]
-  if (!v || v === MY_VERSION) return
-  updating = true
-  const idle = () => !state.busy.size && !$('#prompt').value.trim() && !document.querySelector('dialog[open]')
-  const apply = () => { flushDraft(); location.reload() }
-  // A hidden, idle tab refreshes by itself; an open one offers it, as ChatGPT does.
-  if (document.hidden && idle()) return apply()
-  say('A new version of OCADE is ready.', { label: 'Update', run: apply })
-  document.addEventListener('visibilitychange', () => { if (document.hidden && idle()) apply() })
-}
-setInterval(checkRelease, 5 * 60_000)
-addEventListener('focus', () => checkRelease())
+watchRelease({ version: MY_VERSION, el, beforeReload: () => flushDraft(),
+  busy: () => Boolean(state.busy.size || state.attachments.length || $('#prompt').value.trim() || document.querySelector('dialog[open]') || !$('#form-panel').hidden || state.route.view in STUDIOS) })
 
 // ---------- prompt enhancer (the magic pen) ----------
 $('#enhance').onclick = async () => {
@@ -1905,7 +1824,6 @@ async function enter(s) {
   watchSite()
   refreshUsage()
   loadNotices()
-  checkRelease()
   // First sign-in, or new terms: accept them, then a short tour of where things are.
   if (await onboard(ctx)) sessionStorage.setItem('ocade.setupAsked', '1')
   // Poll quickly while a task runs, so its status line keeps up; slowly otherwise.

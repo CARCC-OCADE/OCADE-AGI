@@ -25,9 +25,7 @@ def test_plan_is_reported_not_run(monkeypatch):
     ])
     reported, ran = [], []
     monkeypatch.setattr(agent, "_plan", lambda *_: next(replies))
-    monkeypatch.setattr(agent, "call", lambda route, body, token: reported.append(body))
-    monkeypatch.setattr(agent, "_replay", lambda *a: (None, ""))
-    monkeypatch.setattr(agent.memory, "learn", lambda *a: None)
+    monkeypatch.setattr(agent, "call", lambda route, body, token: reported.append(body) or {})
     status, result = \
         agent.work("t", "task", "build a car", run=lambda n, a: (ran.append(n), (True, ""))[1], log=lambda *_: None)
     assert (status, result) == ("done", "car done")

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import threading
 
+import pytest
+
 from ocade_companion import team, tools
 
 
@@ -71,6 +73,7 @@ def test_unchanged_screenshot_is_reported_to_the_planner(monkeypatch):
     monkeypatch.setattr(agent, "_plan", plan)
     monkeypatch.setattr(agent, "call", lambda *a, **k: {})
     monkeypatch.setattr(agent.tools, "preview", lambda path: "same")
+    monkeypatch.setattr(agent.approve, "decide", lambda *a: "allow")
     monkeypatch.setattr(agent.tools, "run", lambda name, args: (True, "saved"))
     status, _ = agent.work("t", "id", "goal", run=None, log=lambda *_: None)
     texts = [[p.get("text", "") for p in c["parts"]] for c in sent[1:]]
@@ -183,6 +186,7 @@ class _Control:
     ControlTypeName = "ButtonControl"
     BoundingRectangle = _Rect()
     NativeWindowHandle = 77
+    keeps = True
 
     def GetTopLevelControl(self):
         return self
@@ -196,10 +200,12 @@ class _Control:
     def GetValuePattern(self):
         return self if self.patterns else None
 
-    def Invoke(self):
+    def Invoke(self, waitTime):
+        assert waitTime == 0  # the package would otherwise sleep half a second after every action
         self.done.append("invoke")
 
-    def SetValue(self, value):
+    def SetValue(self, value, waitTime):
+        self.Value = value if self.keeps else ""
         self.done.append(("set", value))
 
 
@@ -216,6 +222,10 @@ def test_controls_without_patterns_get_window_messages(monkeypatch):
     screen._act(full, "set", "x")
     assert full.done == [("set", "x")] and len(sent) == 2
     assert screen.target() == (150, 220)
+    full.keeps = False
+    with pytest.raises(RuntimeError, match="did not keep the text"):  # a value the app dropped is not a success
+        screen._act(full, "set", "y")
+    screen.target()
 
 
 def test_every_swarm_role_has_its_own_colour():

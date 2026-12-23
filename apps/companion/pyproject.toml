@@ -1,6 +1,6 @@
 [project]
 name = "ocade-companion"
-version = "0.1.0"
+version = "0.2.0"
 description = "OCADE Companion: the tray app that lets ocade.in carry out tasks on this computer."
 requires-python = ">=3.10"
 dependencies = [
@@ -12,6 +12,9 @@ dependencies = [
   "uiautomation>=2.0.20,<3; sys_platform == 'win32'",
   "pywin32>=306,<312; sys_platform == 'win32'",
   "websocket-client>=1.8,<2",
+  "cryptography>=44,<48",
+  "pypdf>=5,<7",
+  "pynput>=1.7.7,<2; sys_platform != 'win32'",
 ]
 
 [project.scripts]

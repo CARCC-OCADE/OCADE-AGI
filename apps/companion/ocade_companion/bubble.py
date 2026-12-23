@@ -13,6 +13,7 @@ import time
 
 from . import cursors as motion
 from .client import ApiError, Device, call, config_dir
+from .panel import send as command
 
 ACCENT = "#2a4bd7"
 INK, PANEL, MUTED = "#eef2ff", "#0e1526", "#8b97b5"
@@ -263,7 +264,7 @@ def main() -> None:
     root.attributes("-topmost", True)
     root.configure(bg=PANEL)
     width, height = root.winfo_screenwidth(), root.winfo_screenheight()
-    state = {"open": False, "drag": None}
+    state = {"open": False, "drag": None, "working": False}
 
     dot = tk.Canvas(root, width=52, height=52, bg=PANEL, highlightthickness=0, cursor="hand2")
     dot.create_oval(4, 4, 48, 48, fill=ACCENT, outline="")
@@ -278,6 +279,11 @@ def main() -> None:
                    activebackground=PANEL, activeforeground=INK, font=("Segoe UI", 9)).pack(side="left")
     send = tk.Button(row, text="Send", bg=ACCENT, fg="white", relief="flat", padx=14, font=("Segoe UI", 9, "bold"))
     send.pack(side="right")
+    # While OCADE works, the bubble itself says so and holds Pause and Stop.
+    working = tk.Frame(root, bg=PANEL, padx=10, pady=6)
+    tk.Label(working, text="OCADE is working", fg=INK, bg=PANEL, font=("Segoe UI", 9, "bold")).pack(side="left")
+    tk.Button(working, text="Pause", bg="#24304d", fg=INK, relief="flat", padx=8, font=("Segoe UI", 9), command=lambda: command("pause")).pack(side="left", padx=(8, 4))
+    tk.Button(working, text="Stop", bg="#c62828", fg="white", relief="flat", padx=8, font=("Segoe UI", 9, "bold"), command=lambda: command("stop")).pack(side="left")
     status.pack(fill="x")
     entry.pack(fill="both", pady=(6, 6))
     row.pack(fill="x")
@@ -286,6 +292,19 @@ def main() -> None:
         x = root.winfo_x() if root.winfo_ismapped() else width - w - 24
         y = root.winfo_y() if root.winfo_ismapped() else height - h - 72
         root.geometry(f"{w}x{h}+{min(x, width - w)}+{min(y, height - h)}")
+
+    def show_working(on: bool) -> None:
+        if on == state["working"] or state["open"]:
+            return
+        state["working"] = on
+        if on:
+            dot.pack_forget()
+            working.pack(fill="both")
+            place(250, 42)
+        else:
+            working.pack_forget()
+            dot.pack()
+            place(52, 52)
 
     def toggle(_=None) -> None:
         state["open"] = not state["open"]
@@ -332,6 +351,7 @@ def main() -> None:
     def tick() -> None:
         try:
             line = (config_dir() / "status.txt").read_text(encoding="utf-8").strip()
+            show_working(line.lower().startswith("working"))
             if line and state["open"] and not entry.get("1.0", "end").strip():
                 status.config(text=line[:60], fg=INK)
         except OSError:

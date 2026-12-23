@@ -5,6 +5,7 @@ import { files, prefs, setPref, PREF_DEFAULTS } from './store.js'
 import { BUILT_IN, addRecipe, fromLink, rate, ratings, removeRecipe, saved, score, shareLink } from './recipes.js'
 import { LANGUAGES, languageName } from './i18n.js'
 import { PLUGINS, readPlugin } from '../plugins.mjs'
+import { installRow } from './install.js'
 
 const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB')
 const date = t => new Date(t).toLocaleDateString([], { dateStyle: 'medium' })
@@ -360,12 +361,12 @@ function devicesPanel(root, page) {
       !c.online() ? h('p', { className: 'banner', textContent: 'You are offline. Device status updates when you reconnect.' }) : '',
       clearOffline,
       tagged('pc', section('Computers', pcs.length ? rows(...pcs.map(item)) : empty('No computer connected', 'Select Connect a device. One click, no code.'))),
-      tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone connected', 'Install the Android app, or set up an iPhone through a Mac.'))),
+      tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone connected', 'Sign in on the phone and select Connect a device there.'))),
       section('How connecting works', h('ol', { className: 'steps' },
         h('li', { textContent: 'Select Connect a device. If OCADE Companion is installed, it connects at once.' }),
         h('li', { textContent: 'Otherwise get it once. It settles in the tray, starts with your computer and connects itself to this account.' }),
-        h('li', {}, 'Android: install ', h('a', { href: '/download/android', textContent: 'the app' }), ', turn it on in Settings → Accessibility, then use a pairing code.'),
-        h('li', {}, 'iPhone: plug it into a Mac running the Companion once, turn on Developer Mode, then run ', h('code', { textContent: 'ocade-companion --iphone pair CODE' }), '.'))))
+        h('li', {}, 'Android: install ', h('a', { href: '/download/android', textContent: 'the app' }), ', open it and follow its steps. It signs in through your browser.'),
+        h('li', {}, 'iPhone: open ocade.in/app in Safari, sign in and choose Share, Add to Home Screen. You can chat and send tasks to your computer. Apple does not let a web app control other iPhone apps.'))))
   }
   document.addEventListener('ocade:devices', draw)
   const off = () => document.removeEventListener('ocade:devices', draw)
@@ -374,11 +375,6 @@ function devicesPanel(root, page) {
 }
 
 // ---------- Apps and websites ----------
-let installPrompt
-addEventListener('beforeinstallprompt', e => {
-  e.preventDefault()
-  installPrompt = e
-})
 function appsPanel(root) {
   const link = (glyph, title, detail, href, label) => h('div', {}, icon(glyph, 18), h('div', { className: 'grow' }, h('span', { textContent: title }), h('small', { textContent: detail })),
     h('a', { className: 'btn small', href, textContent: label, target: href.startsWith('http') ? '_blank' : undefined, rel: 'noopener' }))
@@ -386,10 +382,9 @@ function appsPanel(root) {
     head('OCADE on your other devices, the services it can use, and where it is available.'),
     section('Apps', rows(
       link('control', 'OCADE Companion for Windows', 'Lets OCADE Control work on this PC. Waits in the system tray.', '/download/windows', 'Download'),
-      link('control', 'OCADE Companion for macOS', 'Lets OCADE Control work on this Mac and pair iPhones.', '/download/macos', 'Download'),
+      link('control', 'OCADE Companion for macOS', 'Lets OCADE Control work on this Mac.', '/download/macos', 'Download'),
       link('phone', 'OCADE for Android', 'Phone control through an accessibility service.', '/download/android', 'Download'),
-      h('div', {}, icon('apps', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Install this web app' }), h('small', { textContent: installPrompt ? 'Opens in its own window and works offline.' : 'Use your browser menu: Install app or Add to Home Screen.' })),
-        installPrompt ? button('Install', async () => { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; c.refresh() }) : ''))),
+      installRow(c))),
     pluginsSection(),
     section('Computer tool servers (OCADE Control)', h('p', { className: 'muted', textContent: 'The Companion starts these MCP servers on your computer when a task needs them, so OCADE can drive almost any app without screenshots. Nothing to set up.' }),
       rows(...LOCAL_MCP.map(([name, cmd, note]) => h('div', {}, icon('plug', 18), h('div', { className: 'grow' }, h('span', { textContent: name }), h('small', { textContent: note })), h('code', { textContent: cmd }))))),
