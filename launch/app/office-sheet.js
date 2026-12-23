@@ -809,7 +809,7 @@ export function sheetEditor(root, ctx, file, persist) {
     openMenu(anchor, items.filter(Boolean))
     setTimeout(() => anchor.remove(), 100)
   }
-  const noteDialog = async () => { const t = await ask({ title: 'Note on ' + addr(sel.r, sel.c), input: 'Note', value: cell(sel.r, sel.c)?.n || '', ok: 'Save note' }); if (t != null) change(() => { const k = B.key(sel.r, sel.c); sheet.cells[k] = { ...(sheet.cells[k] || { v: '' }), n: t || undefined }; if (!t) delete sheet.cells[k].n }, 'Note') }
+  const noteDialog = async () => { const k = B.key(sel.r, sel.c); const t = await ask({ title: 'Note on ' + addr(sel.r, sel.c), input: 'Note', value: cell(sel.r, sel.c)?.n || '', ok: 'Save note' }); if (t != null) change(() => { sheet.cells[k] = { ...(sheet.cells[k] || { v: '' }), n: t || undefined }; if (!t) delete sheet.cells[k].n }, 'Note') }
   const dialog = (title, body, okLabel, onOk) => {
     // The close event comes late: by then the person may be typing in the name box, so the buttons do not wait for it.
     const done = () => { if (d.isConnected) { d.close(); d.remove(); keys.focus({ preventScroll: true }) } }

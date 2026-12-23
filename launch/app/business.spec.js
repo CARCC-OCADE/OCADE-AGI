@@ -651,9 +651,12 @@ p = pptx.Presentation(); s = p.slides.add_slide(p.slide_layouts[0]); s.shapes.ti
   await page.getByRole('button', { name: '← Office' }).click()
   await page.locator('input[aria-label="Open a file from this device"]').setInputFiles(path)
   await expect(page.locator('.sl-stage')).toContainText('Quarterly review')
-  const box = await page.locator('.sl-stage .sl-text', { hasText: 'Quarterly review' }).first().boundingBox()
-  const stage = await page.locator('.sl-stage').boundingBox()
-  expect(box.y - stage.y).toBeGreaterThan(stage.height * 0.2) // the layout's centred title, not the top-left corner
+  // The layout's centred title, not the top-left corner. Read in one go: the slide may still be redrawn as its fonts load.
+  await expect.poll(() => page.locator('.sl-stage').evaluate(stage => {
+    const title = [...stage.querySelectorAll('.sl-text')].find(t => t.textContent.includes('Quarterly review'))
+    const s = stage.getBoundingClientRect()
+    return title ? (title.getBoundingClientRect().y - s.y) / s.height : 0
+  })).toBeGreaterThan(0.2)
   await tab(page, 'Design')
   await expect(page.getByRole('button', { name: 'Theme Imported' })).toHaveCSS('border-color', 'rgb(79, 129, 189)') // the default template's accent 1, 4F81BD
   expect(errs).toEqual([])
