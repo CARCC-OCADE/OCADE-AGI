@@ -116,11 +116,13 @@ function script(...steps) {
 }
 /** The index of the first element with one of these labels. */
 const find = (screen, label) => { const m = new RegExp(`^\\[(\\d+)\\] \\S+ '(?:${label})'`, 'm').exec(screen); return m && Number(m[1]) }
-const PAGE = 'Battery|Apps|Display|Storage|Connected devices|Connections', UP = 'Navigate up'
+const PAGE = 'Battery|Apps|Display|Storage|Connected devices|Connections'
+/** The arrow at the top of a page. Android 11 calls it Back, like the system's own Back button, which is no ImageButton. */
+const up = screen => { const m = /^\[(\d+)\] (?:\S+ 'Navigate up'|ImageButton 'Back')/m.exec(screen); return m && Number(m[1]) }
 const tap = index => [fc('tap', { index }), fc('read_screen')]
 const openSettings = () => [fc('open_app', { name: 'Settings' }), fc('read_screen')]
-const openPage = screen => find(screen, UP) === null && find(screen, PAGE) !== null && tap(find(screen, PAGE))
-const goBack = screen => find(screen, UP) !== null && tap(find(screen, UP))
+const openPage = screen => up(screen) === null && find(screen, PAGE) !== null && tap(find(screen, PAGE))
+const goBack = screen => up(screen) !== null && tap(up(screen))
 const busy = () => Array(50).fill(() => [fc('wait', { seconds: 3 }), fc('read_screen')])
 
 const send = async (goal, device = phone, extra = {}) => {
@@ -132,7 +134,13 @@ const task = async id => (await p.rest(`ocade_app_tasks?id=eq.${id}&select=*`)).
 const over = id => until(async () => { const t = await task(id); return ['done', 'failed', 'cancelled'].includes(t.status) && t }, 'the end of the task', 180000)
 const actions = (t, name) => t.log.filter(e => e.action === name)
 const answer = async (id, decision) => assert.equal((await p.rest('rpc/ocade_app_answer_form', { method: 'POST', body: { p_task: id, p_answers: { decision } } })).body, true)
-const cleanSettings = () => sh('input keyevent KEYCODE_HOME; am force-stop com.android.settings')
+async function cleanSettings() {
+  await sh('input keyevent KEYCODE_HOME; am force-stop com.android.settings')
+  // Until the home screen is really there: it would cover whatever is opened next.
+  await until(async () => { const front = await resumed(); return front && !/settings|packageinstaller/i.test(front) }, 'the home screen')
+}
+/** Opens one of Android's own pages and waits until it is in front. */
+const openAndroid = intent => until(async () => { await sh('am start ' + intent); return /settings/i.test(await resumed()) }, 'the page of Settings')
 const openLink = claim => sh(`am start -a android.intent.action.VIEW -d 'ocade://connect?c=${claim}'`)
 
 before(async () => {
@@ -222,7 +230,7 @@ test('a task opens Settings and taps something, with the bubble on screen for ex
   await cleanSettings()
   assert.equal(await bubble(), null)
   let seen = false
-  script(openSettings, openPage, screen => seen && find(screen, UP) !== null && finish('Opened a page of Settings.'))
+  script(openSettings, openPage, screen => seen && up(screen) !== null && finish('Opened a page of Settings.'))
   const id = await send('Open a page in Settings')
   await until(bubble, 'the bubble')
   assert.equal((await task(id)).status, 'running')
@@ -237,7 +245,7 @@ test('a task opens Settings and taps something, with the bubble on screen for ex
 test('a serious step is asked on the website: nothing happens before the answer, and No means not done', { skip }, async () => {
   for (const decision of ['deny', 'allow']) {
     await cleanSettings()
-    await sh(`am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:${APP}`)
+    await openAndroid(`-a android.settings.APPLICATION_DETAILS_SETTINGS -d package:${APP}`)
     let said
     script(screen => find(screen, 'Uninstall') !== null && [fc('tap', { index: find(screen, 'Uninstall') })],
       (_, results) => { said = results[0].response; return finish('Finished.') })
@@ -263,7 +271,7 @@ test('what a person types in a password field never leaves the phone', { skip },
   if (!/verified successfully/i.test(await sh('locksettings verify 2>&1 || true'))) return t.skip('this phone has a screen lock already')
   const SECRET = 'correcthorse7', FIELD = '\\(the person types here: password\\)'
   await cleanSettings()
-  await sh('am start -a android.app.action.SET_NEW_PASSWORD')
+  await openAndroid('-a android.app.action.SET_NEW_PASSWORD')
   let field = false, typed = false, said
   // On a phone with a fingerprint reader the choice is called "Password • Fingerprint" or "Fingerprint + Password".
   const CHOICE = "(?:[^'\\n]* [•+] )?Password(?: [•+] [^'\\n]*)?"
@@ -329,7 +337,7 @@ test('a restart in the middle goes on where it was, repeats nothing and keeps th
   let resumedWith
   script(openSettings, openPage,
     (_, results, request) => JSON.stringify(request.contents.at(-1)).includes('OCADE restarted in the middle') && (resumedWith = request.contents) && [fc('read_screen')],
-    goBack, screen => find(screen, UP) === null && find(screen, PAGE) !== null && finish('Went on.'))
+    goBack, screen => up(screen) === null && find(screen, PAGE) !== null && finish('Went on.'))
   const id = await send('Open a page in Settings, then go back')
   await until(async () => actions(await task(id), 'tap').length === 1, 'the first tap', 120000)
   await sh(`am force-stop ${APP}`)
@@ -357,7 +365,7 @@ test('speed: 20 times tap, then read the next screen', { skip }, async () => {
   for (let i = 0; i < 4; i++) { // a task may have 60 steps
     await cleanSettings()
     since = 0
-    script(openSettings, timed(openPage), timed(goBack), timed(openPage), timed(goBack), timed(openPage), timed(screen => find(screen, UP) !== null && finish('Done.')))
+    script(openSettings, timed(openPage), timed(goBack), timed(openPage), timed(goBack), timed(openPage), timed(screen => up(screen) !== null && finish('Done.')))
     assert.equal((await over(await send('Go in and out of a page'))).status, 'done')
   }
   took.sort((a, b) => a - b)
@@ -384,7 +392,7 @@ def look(wanted):
 opened = run("open_app", {"name": "settings"})
 index, elements = look(page)
 tapped = run("tap", {"index": index})
-look(["Navigate up"])
+look(["Navigate up", "Back"])
 print(json.dumps({"opened": opened, "elements": elements, "tapped": tapped}))
 `
 test("the Companion's cable path reads and taps the same phone", { skip: skip || (!PYTHON && 'COMPANION_PYTHON is not set') }, async () => {

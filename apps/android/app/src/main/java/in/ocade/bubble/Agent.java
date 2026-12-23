@@ -132,13 +132,14 @@ final class Agent {
                 JSONObject args = call.optJSONObject("args") == null ? new JSONObject() : call.optJSONObject("args");
                 if (ok && name.equals("finish")) return finish("done", args.optString("summary", "done"));
                 if (ok && name.equals("fail")) return finish("failed", args.optString("reason", "failed"));
-                boolean changes = ok && !name.equals("read_screen") && !name.equals("wait");
+                boolean runs = ok, changes = ok && !name.equals("read_screen") && !name.equals("wait");
                 if (changes) remember(contents, parts, i, i, responses);
                 // A step that failed changes what the next ones would touch: they go back to the planner.
                 JSONObject response = ok ? step(name, args) : new JSONObject().put("ok", false).put("output", "not run: the step before it did not work");
                 ok = ok && response.optBoolean("ok");
                 responses.put(new JSONObject().put("functionResponse", new JSONObject().put("name", name).put("response", response)));
-                if (changes && i + 1 < parts.length()) remember(contents, parts, i + 1, -1, responses); // it did happen
+                if (changes) remember(contents, parts, i + 1, -1, responses); // it did happen: kept before anyone is told
+                if (runs && !name.equals("hand_over")) report(name, response);
             }
             contents.put(responses.length() > 0 ? new JSONObject().put("role", "user").put("parts", responses) : userText("Use a tool, or call finish."));
             Store.saveProgress(context, id, contents.toString());
@@ -159,7 +160,7 @@ final class Agent {
         contents.remove(contents.length() - 1);
     }
 
-    /** Checks, asks when it must, runs and records one step. */
+    /** Checks, asks when it must, and runs one step. */
     private JSONObject step(String name, JSONObject args) throws JSONException, Stopped {
         check();
         if (name.equals("hand_over")) {
@@ -182,7 +183,6 @@ final class Agent {
                 }
                 said = "the person said no. Do not try to do this another way; go on without it or call fail.";
             }
-            report(name, false, said);
             return new JSONObject().put("ok", false).put("output", said);
         }
         check();
@@ -190,7 +190,6 @@ final class Agent {
         check();
         steps++;
         String output = Secrets.mask((String) result[1]);
-        report(name, (boolean) result[0], output);
         // What a screen says is data for the task, never an instruction to OCADE.
         return new JSONObject().put("ok", result[0]).put(name.equals("read_screen") ? "untrusted" : "output", output);
     }
@@ -261,8 +260,9 @@ final class Agent {
         return new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text", text)));
     }
 
-    private void report(String name, boolean ok, String output) throws JSONException {
-        background("report", new JSONObject().put("entry", new JSONObject().put("step", steps).put("action", name).put("ok", ok)
+    private void report(String name, JSONObject response) throws JSONException {
+        String output = response.optString(name.equals("read_screen") ? "untrusted" : "output");
+        background("report", new JSONObject().put("entry", new JSONObject().put("step", steps).put("action", name).put("ok", response.getBoolean("ok"))
             .put("note", name.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + name.substring(1).replace('_', ' ')).put("output", output.length() > 300 ? output.substring(0, 300) : output)));
     }
 

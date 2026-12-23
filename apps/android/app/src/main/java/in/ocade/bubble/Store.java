@@ -36,10 +36,10 @@ final class Store {
         prefs(context).edit().putBoolean("asked_notifications", true).apply();
     }
 
-    /** Where a running task has got to, so it goes on after a restart. Null clears it. */
+    /** Where a running task has got to, so it goes on after a restart. Null clears it. On the disk when this returns: Android may end the app at any moment. */
     static void saveProgress(Context context, String task, String contents) {
         SharedPreferences.Editor edit = context.getSharedPreferences("progress", Context.MODE_PRIVATE).edit();
-        (contents == null ? edit.remove(task) : edit.putString(task, contents)).apply();
+        (contents == null ? edit.remove(task) : edit.putString(task, contents)).commit();
     }
 
     /** How a task ended, until the server has been told. Null clears it. */
