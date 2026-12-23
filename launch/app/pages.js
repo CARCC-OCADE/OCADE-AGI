@@ -535,7 +535,7 @@ function pluginsSection() {
   }
   const draw = async () => {
     if (!c.state.session) return box.replaceChildren()
-    box.replaceChildren(title(), h('div', { className: 'skeleton' }))
+    box.replaceChildren(title(), h('div', { className: 'skeleton tall' }))
     const { data, error } = await c.sb.from('ocade_app_connectors').select('id,name,url,enabled,status,approval,instructions,created_at').order('created_at')
     const list = data || []
     const added = new Set(list.map(x => x.url))

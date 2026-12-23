@@ -73,7 +73,7 @@ public final class SetupActivity extends Activity {
 
     private void draw() {
         page.removeAllViews();
-        boolean signedIn = !Store.token(this).isEmpty(), on = Setup.accessibility(this), held = Setup.restricted(this);
+        boolean signedIn = !Store.token(this).isEmpty(), on = Setup.accessibility(this), held = !Setup.restricted(this).equals("allowed");
         page.addView(text(signedIn && on ? "This phone is ready" : "Set up phone control", 26, INK, true));
         page.addView(text("OCADE works on this phone only while you run a task. A bubble with Pause and Stop is on screen the whole time.", 15, MUTED, false));
         if (!message.isEmpty()) page.addView(text(message, 15, 0xFFF2B84B, true));
@@ -81,7 +81,7 @@ public final class SetupActivity extends Activity {
             page.addView(card(R.drawable.step_shield, "Advanced Protection is on", "Android's Advanced Protection can stop apps from outside the Play Store from using Accessibility. This keeps your phone safer, and OCADE will not try to get around it. You can still chat here and send tasks to your computer.", null, null, false));
         page.addView(card(R.drawable.step_account, "Sign in", signedIn ? "This phone is connected to your account." : "Sign in to OCADE. That connects the phone. There is no code.", signedIn ? null : "Sign in", v -> openApp(), signedIn));
         if (Build.VERSION.SDK_INT >= 33 && (held || on))
-            page.addView(card(R.drawable.step_restricted, "Allow restricted settings", "Android asks for this because OCADE did not come from the Play Store. On the App info page, tap the three dots at the top right, then Allow restricted settings. If you do not see it, first open step 3 once, close the message, and come back.",
+            page.addView(card(R.drawable.step_restricted, "Allow restricted settings", "Android asks for this because OCADE did not come from the Play Store. On the App info page, tap the three dots at the top right, then Allow restricted settings. If you do not see it, turn on OCADE in Accessibility once, close the message, and come back. If Android never shows a message, skip this step.",
                 on ? null : "Open App info", v -> settings("restricted"), !held));
         page.addView(card(R.drawable.step_accessibility, "Turn on OCADE in Accessibility", "Tap Installed apps or Downloaded apps, then OCADE, and switch it on. It lets OCADE read the screen as text and press buttons for your tasks. It is not an accessibility tool. You can switch it off at any time.",
             on ? null : "Open Accessibility", v -> settings("accessibility"), on));

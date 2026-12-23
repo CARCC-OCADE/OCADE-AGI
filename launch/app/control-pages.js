@@ -96,7 +96,7 @@ function deviceRows(d) {
   if (!known.length) return h('p', { className: 'muted', textContent: 'This device has not reported its permissions yet. Update OCADE on it, then open it once.' })
   return rows(...known.map(k => {
     const [glyph, title, why] = DEVICE[k]
-    const open = working('Open settings', async () => c.say(await run(c, d.id, 'settings', { name: k })), 'btn small', { ariaLabel: `Open ${title} settings on ${d.name}`, disabled: !c.deviceOnline(d) })
+    const open = working('Open settings', async () => c.say(await run(c, d.id, 'settings', { name: k })), 'btn small', { ariaLabel: `Open settings: ${title} on ${d.name}`, disabled: !c.deviceOnline(d) })
     return h('div', { className: 'permission' }, icon(glyph, 18), h('div', { className: 'grow' }, h('span', { textContent: title }), h('small', { textContent: why })), pill(states[k]), states[k] === 'not needed' ? '' : open)
   }))
 }

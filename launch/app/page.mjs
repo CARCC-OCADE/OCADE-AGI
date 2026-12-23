@@ -144,7 +144,7 @@ export const appHtml = (key, v) => `<!doctype html>
 <dialog id="palette" class="dialog palette" aria-label="Search">
   <div class="palette-in"><span data-icon="search"></span><label class="sr" for="palette-input">Search chats and commands</label>
     <input id="palette-input" type="search" placeholder="Search chats, settings and commands" autocomplete="off"></div>
-  <div id="palette-results" class="palette-results" role="listbox"></div>
+  <div id="palette-results" class="palette-results" role="listbox" aria-label="Results"></div>
   <p class="palette-foot"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</p>
 </dialog>
 <dialog id="ask-dialog" class="dialog"><form method="dialog">

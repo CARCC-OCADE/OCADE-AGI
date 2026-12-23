@@ -75,7 +75,7 @@ export async function codePage(root, ctx, query = '') {
   const activity = el('nav', { className: 'mact', ariaLabel: 'Side bar' })
   const side = el('section', { className: 'mside' })
   const groups = [el('section', { className: 'mgroup' }), el('section', { className: 'mgroup' })]
-  const tabsBar = [el('div', { className: 'mtabs', role: 'tablist' }), el('div', { className: 'mtabs', role: 'tablist' })]
+  const tabsBar = [...['Open files', 'Open files, second group'].map(ariaLabel => el('div', { className: 'mtabs', role: 'group', ariaLabel }))]
   const host = [el('div', { className: 'mhost' }), el('div', { className: 'mhost' })]
   groups.forEach((g, i) => g.append(tabsBar[i], host[i]))
   // The welcome page when no file is open, like a fresh Cursor or VS Code window.
@@ -145,15 +145,17 @@ export async function codePage(root, ctx, query = '') {
     if (group === 1 && !t.length) view.second = 'preview'
     drawTabs(); drawGroups()
   }
+  const tab = (props, on, ...kids) => { const node = el('div', props, ...kids); node.dataset.on = on; return node }
   const drawTabs = () => {
     const base = core.headFiles(project)
     tabsBar.forEach((bar, g) => {
       bar.replaceChildren(...view.tabs[g].map(path => {
         const changed = base[path] !== project.files[path]
-        return el('div', { className: 'mtab', role: 'tab', ariaSelected: String(view.active[g] === path), title: path },
-          el('button', { type: 'button', className: 'mtab-name', textContent: path.split('/').pop() + (changed ? ' ●' : ''), onclick: () => openFile(path, g) }),
+        const on = String(view.active[g] === path)
+        return tab({ className: 'mtab', title: path }, on,
+          el('button', { type: 'button', className: 'mtab-name', ariaCurrent: on, textContent: path.split('/').pop() + (changed ? ' ●' : ''), onclick: () => openFile(path, g) }),
           el('button', { type: 'button', className: 'mtab-x', ariaLabel: 'Close ' + path, textContent: '×', onclick: () => closeTab(path, g) }))
-      }), ...(g === 1 ? [el('button', { type: 'button', className: 'mtab mtab-preview', ariaSelected: String(view.second === 'preview'), textContent: 'Preview', onclick: () => { view.second = 'preview'; drawGroups(); preview() } })] : []))
+      }), ...(g === 1 ? [tab({ className: 'mtab' }, String(view.second === 'preview'), el('button', { type: 'button', className: 'mtab-preview', ariaCurrent: String(view.second === 'preview'), textContent: 'Preview', onclick: () => { view.second = 'preview'; drawGroups(); preview() } }))] : []))
     })
   }
   const drawGroups = () => {
@@ -256,9 +258,10 @@ export async function codePage(root, ctx, query = '') {
   let lintTimer
   const lintSoon = () => { clearTimeout(lintTimer); lintTimer = setTimeout(lint, 400) }
   const panelTabs = { terminal: ['Terminal', term.node], problems: ['Problems', problemsList], output: ['Console', output.node] }
+  let panelDrawn = false
   const drawPanel = () => {
-    panel.replaceChildren(el('div', { className: 'mpanel-tabs', role: 'tablist' },
-      ...Object.entries(panelTabs).map(([k, [label]]) => el('button', { type: 'button', role: 'tab', ariaSelected: String(view.panelTab === k), textContent: label + (k === 'problems' ? ` (${problems.length})` : ''), onclick: () => { view.panelTab = k; drawPanel() } })),
+    panel.replaceChildren(el('div', { className: 'mpanel-tabs' }, el('div', { role: 'tablist', ariaLabel: 'Panel' },
+      ...Object.entries(panelTabs).map(([k, [label]]) => el('button', { type: 'button', role: 'tab', ariaSelected: String(view.panelTab === k), textContent: label + (k === 'problems' ? ` (${problems.length})` : ''), onclick: () => { view.panelTab = k; drawPanel() } }))),
       el('span', { className: 'grow' }),
       view.panelTab === 'output' ? el('button', { type: 'button', className: 'btn small', textContent: 'Send errors to agent', onclick: () => {
         const errs = [...output.node.querySelectorAll('.term-err')].map(n => n.textContent.trim()).slice(-20)
@@ -267,7 +270,8 @@ export async function codePage(root, ctx, query = '') {
       } }) : '',
       el('button', { type: 'button', className: 'icon-x', ariaLabel: 'Close panel', textContent: '×', onclick: () => { view.panelOpen = false; drawGroups() } })),
     panelTabs[view.panelTab][1])
-    if (view.panelTab === 'terminal') term.focus()
+    if (view.panelTab === 'terminal' && panelDrawn) term.focus() // not on opening the page: that would scroll a phone and open its keyboard
+    panelDrawn = true
   }
 
   function outputPanel() {
@@ -315,8 +319,8 @@ export async function codePage(root, ctx, query = '') {
       return s
     }
     const draw = () => {
-      tabs.replaceChildren(...sessions.map((s, i) => el('div', { className: 'mtab', ariaSelected: String(i === active) },
-        el('button', { type: 'button', className: 'mtab-name', textContent: s.profile.label, onclick: () => { active = i; draw() } }),
+      tabs.replaceChildren(...sessions.map((s, i) => tab({ className: 'mtab' }, String(i === active),
+        el('button', { type: 'button', className: 'mtab-name', ariaCurrent: String(i === active), textContent: s.profile.label, onclick: () => { active = i; draw() } }),
         sessions.length > 1 ? el('button', { type: 'button', className: 'mtab-x', ariaLabel: 'Kill terminal', textContent: '×', onclick: () => { sessions.splice(i, 1); active = Math.max(0, active - (i <= active)); draw() } }) : '')),
       el('button', { type: 'button', className: 'btn small', textContent: '+', title: 'New terminal', ariaLabel: 'New terminal', onclick: e => openMenu(e.currentTarget, profiles().map(p => ({ text: p.label + (p.device ? ' · ' + p.device.name : ''), icon: 'code', run: () => add(p) }))) }))
       const s = sessions[active]
@@ -1189,7 +1193,7 @@ export async function codePage(root, ctx, query = '') {
   const drawMenus = () => menubar.replaceChildren(
     ib('back', 'Back to OCADE', () => ctx.go('#/online')), el('span', { className: 'mbrand', textContent: 'MADEE' }),
     el('div', { className: 'mmenus' }, ...Object.entries(MENUS).map(([name, items]) => el('button', { type: 'button', className: 'mmenu', textContent: name, ariaHaspopup: 'menu', onclick: e => openMenu(e.currentTarget, items.map(i => i === '-' ? '-' : { text: i[0] + (i[1] ? '   ' + i[1] : ''), hint: i[1], run: i[2] })) }))),
-    el('button', { type: 'button', className: 'mcenter', ariaLabel: 'Search files and commands', onclick: () => quickOpen() }, icon('search', 14), el('span', { textContent: project.name }), el('kbd', { textContent: 'Ctrl+P' })),
+    el('button', { type: 'button', className: 'mcenter', title: 'Search files and commands', onclick: () => quickOpen() }, icon('search', 14), el('span', { textContent: project.name }), el('kbd', { ariaHidden: 'true', textContent: 'Ctrl+P' })),
     projectPick,
     el('div', { className: 'mlayout', role: 'group', ariaLabel: 'Layout' },
       ib('sidebar', 'Toggle side bar (Ctrl+B)', () => toggle('sideOpen'), { ariaPressed: String(view.sideOpen) }),

@@ -22,15 +22,19 @@ final class Setup {
         return on != null && on.contains(context.getPackageName() + "/");
     }
 
-    /** Android 13 and later hold Accessibility back for apps from outside the Play Store until the person allows it. */
-    static boolean restricted(Context context) {
-        if (Build.VERSION.SDK_INT < 33 || accessibility(context)) return false;
+    /**
+     * Android 13 and later hold Accessibility back for apps from outside the Play Store until the person allows it.
+     * "allowed", "denied", or "" where this Android does not let an app read its own switch.
+     */
+    static String restricted(Context context) {
+        if (Build.VERSION.SDK_INT < 33 || accessibility(context)) return "allowed";
         AppOpsManager ops = (AppOpsManager) context.getSystemService(Context.APP_OPS_SERVICE);
         try {
-            int mode = ops.unsafeCheckOpNoThrow("android:access_restricted_settings", android.os.Process.myUid(), context.getPackageName());
-            return mode != AppOpsManager.MODE_ALLOWED;
-        } catch (IllegalArgumentException unknown) {
-            return false; // this Android has no such switch
+            return ops.unsafeCheckOpNoThrow("android:access_restricted_settings", android.os.Process.myUid(), context.getPackageName()) == AppOpsManager.MODE_ALLOWED ? "allowed" : "denied";
+        } catch (IllegalArgumentException noSwitch) {
+            return "allowed";
+        } catch (SecurityException hidden) {
+            return "";
         }
     }
 
@@ -63,7 +67,8 @@ final class Setup {
     static JSONObject state(Context context) throws JSONException {
         JSONObject p = new JSONObject().put("accessibility", accessibility(context) ? "allowed" : "denied").put("notifications", notifications(context) ? "allowed" : "denied")
             .put("battery", background(context) ? "allowed" : "denied").put("screen", accessibility(context) ? "allowed" : "denied");
-        if (Build.VERSION.SDK_INT >= 33) p.put("restricted", restricted(context) ? "denied" : "allowed");
+        String restricted = restricted(context);
+        if (Build.VERSION.SDK_INT >= 33 && !restricted.isEmpty()) p.put("restricted", restricted);
         return new JSONObject().put("version", BuildConfig.VERSION_NAME).put("permissions", p);
     }
 

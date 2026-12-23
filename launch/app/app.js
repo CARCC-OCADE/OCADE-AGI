@@ -1831,6 +1831,7 @@ function openShell() {
   ready()
   $('#login').hidden = true
   $('#app').hidden = false
+  $('#meter').hidden = !state.session || !navigator.onLine
   if (!location.hash) history.replaceState(null, '', '#/' + (state.store.settings().defaultMode || 'online'))
   applyNetwork()
 }

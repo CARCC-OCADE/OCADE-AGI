@@ -114,9 +114,10 @@ export async function studioPage(root, ctx, query = '') {
   over.className = 'studio-overlay'
   over.setAttribute('aria-hidden', 'true')
   const sheet = el('div', { className: 'studio-sheet' }, view, over)
+  sheet.style.visibility = 'hidden' // until it has its size
   const stage = el('div', { className: 'studio-stage', tabIndex: 0, ariaLabel: 'Picture' }, sheet)
   const status = el('p', { className: 'studio-status', role: 'status' })
-  const info = el('span', { className: 'studio-info' })
+  const info = el('span', { className: 'studio-info', textContent: '1080 × 1080 px' })
   const optionsBar = el('div', { className: 'studio-options', role: 'toolbar', ariaLabel: 'Tool options' })
   const toolbar = el('div', { className: 'studio-toolbar', role: 'toolbar', ariaLabel: 'Tools', ariaOrientation: 'vertical' })
   const layersList = el('ol', { className: 'studio-layers', ariaLabel: 'Layers' })
@@ -299,6 +300,7 @@ export async function studioPage(root, ctx, query = '') {
     const h = Math.max(200, stage.clientHeight - 32)
     S.zoom = Math.max(0.02, Math.min(4, w / S.doc.width, h / S.doc.height))
     size()
+    sheet.style.visibility = ''
     S.render()
   }
   S.zoomBy = (f, e) => {
@@ -567,7 +569,7 @@ export async function studioPage(root, ctx, query = '') {
         ...BLENDS.map(([v, t]) => el('option', { value: v, textContent: t, selected: v === l.blend })))),
       el('label', { className: 'studio-opt' }, 'Opacity ', opacity),
       el('div', { className: 'studio-layer-buttons' }, ...[['＋', 'New layer', () => layerCmd.new()], ['⧉', 'Duplicate layer', () => layerCmd.duplicate()],
-        ['◫', 'Add mask', () => layerCmd.mask('reveal')], ['fx', 'Layer style', () => layerCmd.style()], ['↑', 'Move layer up', () => layerCmd.arrange(1)],
+        ['◫', 'Add mask', () => layerCmd.mask('reveal')], ['fx', 'fx, layer style', () => layerCmd.style()], ['↑', 'Move layer up', () => layerCmd.arrange(1)],
         ['↓', 'Move layer down', () => layerCmd.arrange(-1)], ['⤓', 'Merge down', () => layerCmd.mergeDown()], ['🗑', 'Delete layer', () => layerCmd.remove()]]
         .map(([t, label, run]) => el('button', { type: 'button', className: 'btn small', textContent: t, ariaLabel: label, title: label, onclick: run }))))
   }
@@ -1099,7 +1101,7 @@ export async function studioPage(root, ctx, query = '') {
         ariaLabel: c === 'rgb' ? 'Show all colour channels' : `${S.chanOff.has(c) ? 'Show' : 'Hide'} ${name} channel`, ariaPressed: String(c === 'rgb' ? !S.chanOff.size : !S.chanOff.has(c)), onclick: () => eye(c) }),
       thumb(c),
       el('button', { type: 'button', className: 'studio-layer-name', textContent: name, title: c === 'rgb' ? 'Paint and adjust all channels' : `Paint and adjust only the ${name.toLowerCase()} channel`, ariaPressed: String(S.channel === c), onclick: () => pick2(c) }),
-      c === 'rgb' ? '' : el('button', { type: 'button', className: 'btn small', textContent: 'Select', title: `Load the ${name.toLowerCase()} channel as a selection`, ariaLabel: `Load ${name} as selection`, onclick: () => {
+      c === 'rgb' ? '' : el('button', { type: 'button', className: 'btn small', textContent: 'Select', title: `Load the ${name.toLowerCase()} channel as a selection`, ariaLabel: `Select: load ${name} as selection`, onclick: () => {
         const d = asImage(flat(S.doc)).data
         const i = CHANNEL[c]
         if (i === 3) { const l = ops.active(S); if (!l?.canvas) return; const ad2 = asImage(l.canvas).data; combine(S.doc, Uint8Array.from({ length: S.doc.width * S.doc.height }, (_, p) => ad2[p * 4 + 3])); return S.commit('Load Alpha Channel') }

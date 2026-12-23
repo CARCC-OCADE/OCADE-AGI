@@ -104,7 +104,7 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await expect(row('Microphone').locator('.pill')).toHaveText('Allowed')
       const pc = page.locator('section.section', { has: page.getByRole('heading', { name: 'Studio PC' }) })
       await expect(pc).toContainText('Screen'); await expect(pc).toContainText('Start with this device')
-      await pc.getByRole('button', { name: 'Open Accessibility settings on Studio PC' }).click()
+      await pc.getByRole('button', { name: 'Open settings: Accessibility on Studio PC' }).click()
       await expect(toast(page)).toContainText('Opened the settings page on the computer')
       expect(backend.calls.actions).toEqual([['settings', { name: 'accessibility' }, 'pc-1']])
       await expect(page.locator('#page')).toContainText('Wireless debugging: OCADE does not use it')

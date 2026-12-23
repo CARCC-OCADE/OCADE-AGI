@@ -28,7 +28,7 @@ _state: dict = {"process": None, "port": 0, "tabs": {}}
 
 # Finds an element by selector or by what a person sees, scrolls it into view and returns it.
 _FIND = """
-(target) => {
+(target, typing) => {
   const seen = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   // A plain word is what a person sees, not a tag: "Title" is a field, never <title>.
   if (/[^a-z ]/i.test(target.trim())) try { const hit = document.querySelector(target); if (hit) return hit; } catch (e) {}
@@ -36,9 +36,10 @@ _FIND = """
   const words = (el) => [el.innerText, el.value, el.getAttribute('aria-label'), el.getAttribute('placeholder'),
     el.getAttribute('title'), el.getAttribute('name'), el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.innerText]
     .filter(Boolean).map((w) => String(w).trim().toLowerCase());
-  const all = [...document.querySelectorAll('a,button,input,textarea,select,[role],[onclick],label,summary,[contenteditable]')].filter(seen);
+  const all = [...document.querySelectorAll(typing ? 'input,textarea,select,[role=textbox],[role=searchbox],[role=combobox],label,[contenteditable]'
+    : 'a,button,input,textarea,select,[role],[onclick],label,summary,[contenteditable]')].filter(seen);
   const hit = all.find((el) => words(el).includes(want)) || all.find((el) => words(el).some((w) => w.includes(want)))
-    || (/^[a-z]+[0-9]?$/.test(target.trim()) ? document.body.querySelector(target.trim()) : null);
+    || (/^[a-z]+[0-9]?$/.test(target.trim()) ? document.querySelector(target.trim()) : null);
   return hit && hit.tagName === 'LABEL' && hit.control ? hit.control : hit || null;
 }
 """
@@ -278,10 +279,10 @@ def visible_tab(url: str) -> Tab:
     return tab
 
 
-def _element(tab: Tab, target: str, then: str):
+def _element(tab: Tab, target: str, then: str, typing: bool = False):
     if not target.strip():
         raise ValueError("say which element: a CSS selector or the words on it")
-    found = tab.run(f"(() => {{ const el = ({_FIND})({json.dumps(target)}); if (!el) return null; "
+    found = tab.run(f"(() => {{ const el = ({_FIND})({json.dumps(target)}, {json.dumps(typing)}); if (!el) return null; "
                     f"el.scrollIntoView({{block: 'center'}}); {then} }})()")
     if found is None:
         raise LookupError(f"nothing on the page matches {target!r}; use look to see what is there")
@@ -353,7 +354,7 @@ def _fill(tab: Tab, target: str = "", text: str = "", submit: bool = False, **_)
               "el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); "
               "if (SUBMIT) { if (el.form) el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit(); } "
               "return el.name || el.id || el.tagName;").replace("TEXT", json.dumps(text)).replace("SUBMIT", json.dumps(submit))
-    name = _element(tab, target, setter)
+    name = _element(tab, target, setter, typing=True)
     if submit:
         time.sleep(0.05)
         tab.settle()
@@ -381,7 +382,7 @@ def facts(action: str, target: str = "", **_) -> dict:
     if tab is None or action == "open":
         return {}
     try:
-        found = _element(tab, target, _PEEK) if action in ("click", "fill") and target.strip() else {}
+        found = _element(tab, target, _PEEK, typing=action == "fill") if action in ("click", "fill") and target.strip() else {}
         return {**found, "url": tab.run("location.href")}
     except (LookupError, RuntimeError):
         return {}

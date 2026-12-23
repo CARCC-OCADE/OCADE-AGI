@@ -5,7 +5,7 @@ import { EditorState, Compartment, EditorSelection, Prec, StateField, StateEffec
 import { keymap, gutter, GutterMarker, Decoration } from '@codemirror/view'
 import { indentWithTab, toggleComment, undo, redo, selectLine, copyLineDown, moveLineUp, moveLineDown, deleteLine, indentMore, indentLess, cursorMatchingBracket } from '@codemirror/commands'
 import { openSearchPanel, gotoLine, selectNextOccurrence, selectSelectionMatches, replaceAll } from '@codemirror/search'
-import { foldAll, unfoldAll, foldCode, unfoldCode, indentRange } from '@codemirror/language'
+import { foldAll, unfoldAll, foldCode, unfoldCode, indentRange, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { setDiagnostics, lintGutter } from '@codemirror/lint'
 import { autocompletion, startCompletion, snippet } from '@codemirror/autocomplete'
 import { addons, THEMES, expandEmmet } from './code-addons.js'
@@ -18,6 +18,7 @@ import { json } from '@codemirror/lang-json'
 import { markdown } from '@codemirror/lang-markdown'
 import { python } from '@codemirror/lang-python'
 import { oneDark } from '@codemirror/theme-one-dark'
+import { tags } from '@lezer/highlight'
 
 const LANGS = {
   js: () => javascript(), mjs: () => javascript(), cjs: () => javascript(), jsx: () => javascript({ jsx: true }),
@@ -58,6 +59,8 @@ const paused = StateField.define({
   provide: f => EditorView.decorations.from(f)
 })
 
+// One Dark's grey comments are too faint to read on this background.
+const readable = syntaxHighlighting(HighlightStyle.define([{ tag: [tags.meta, tags.comment], color: '#a3acbb' }]))
 const light = EditorView.theme({
   '&': { backgroundColor: 'var(--bg, #fff)', color: 'var(--ink, #111)' },
   '.cm-gutters': { backgroundColor: 'var(--surface, #f6f6f6)', color: 'var(--muted, #888)', border: 'none' }
@@ -69,7 +72,7 @@ export function createEditor({ parent, onChange, onCursor, onBreakpoints, comple
   const lang = new Compartment()
   const look = new Compartment()
   const extras = new Compartment()
-  const themeOf = s => THEMES[s.theme]?.ext ?? (s.theme === 'light' ? light : oneDark)
+  const themeOf = s => THEMES[s.theme]?.ext ?? (s.theme === 'light' ? light : [readable, oneDark])
   const extrasOf = s => addons(s.extensions || [], { files, path: () => path })
   const states = new Map()
   let path = null
@@ -101,6 +104,8 @@ export function createEditor({ parent, onChange, onCursor, onBreakpoints, comple
     breaks, paused,
     gutter({ class: 'cm-bp-gutter', renderEmptyElements: true, markers: v => v.state.field(breaks), initialSpacer: () => spacer, domEventHandlers: { mousedown: (v, line) => toggleBreak(v, line.from) } }),
     basicSetup,
+    EditorView.contentAttributes.of({ 'aria-label': 'Code', tabindex: '0' }),
+    EditorView.editorAttributes.of({ 'data-no-translate': '' }),
     keymap.of([indentWithTab, { key: 'Mod-d', run: selectNextOccurrence }, { key: 'Mod-Shift-l', run: selectSelectionMatches },
       { key: 'Alt-Shift-ArrowDown', run: copyLineDown }, { key: 'Alt-ArrowUp', run: moveLineUp }, { key: 'Alt-ArrowDown', run: moveLineDown },
       { key: 'Mod-Shift-k', run: deleteLine }, { key: 'Mod-/', run: toggleComment }, { key: 'Mod-g', run: gotoLine }, { key: 'Mod-Shift-\\', run: cursorMatchingBracket }]),

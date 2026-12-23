@@ -49,7 +49,7 @@ test('MADEE is an IDE: menus, explorer, real editor with tabs and split, preview
   const files = page.getByRole('navigation', { name: 'Files' })
   await expect(files).toContainText('index.html')
   await expect(files).toContainText('AGENTS.md')
-  await expect(page.locator('.mtab[aria-selected=true]').first()).toContainText('index.html')
+  await expect(page.locator('.mtab[data-on=true]').first()).toContainText('index.html')
   // Typing in the editor changes the file, marks the tab as changed, and the preview follows.
   await page.locator('.mgroup').first().locator('.cm-content').click()
   await page.keyboard.press('Control+End')
@@ -93,7 +93,7 @@ test('MADEE command palette, quick open, find in files with replace, and problem
   await page.keyboard.press('Control+p')
   await page.getByRole('searchbox', { name: 'Go to file' }).fill('stycss')
   await page.keyboard.press('Enter')
-  await expect(page.locator('.mtab[aria-selected=true]').first()).toContainText('style.css')
+  await expect(page.locator('.mtab[data-on=true]').first()).toContainText('style.css')
   // Find in files, then replace everywhere (undoable through a checkpoint).
   await page.keyboard.press('Control+Shift+F')
   await page.getByRole('searchbox', { name: 'Search in files' }).fill('system-ui')
@@ -519,7 +519,7 @@ test('MADEE: go to definition and references, local history, compare, tasks, tes
   // F12 on addUp opens its definition in util.js; Shift+F12 lists both uses.
   await page.locator('.mgroup').first().locator('.cm-content').getByText('addUp').click()
   await page.keyboard.press('F12')
-  await expect(page.locator('.mtab[aria-selected=true]').first()).toContainText('util.js')
+  await expect(page.locator('.mtab[data-on=true]').first()).toContainText('util.js')
   await page.locator('.mgroup').first().locator('.cm-content').getByText('addUp').click()
   await page.keyboard.press('Shift+F12')
   await expect(page.locator('.mpalette-list li')).toHaveCount(2)
