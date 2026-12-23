@@ -26,9 +26,9 @@ class ADB:
         self.items: list[dict] = []
         self.focused = self.package = ""
 
-    def shell(self, *args: str, timeout: float = 30) -> str:
-        command = [self.adb, *(["-s", self.serial] if self.serial else []), "shell", *args]
-        done = self._run(command, capture_output=True, text=True, timeout=timeout)
+    def shell(self, *args: str, timeout: float = 30, via: str = "shell") -> str:
+        command = [self.adb, *(["-s", self.serial] if self.serial else []), via, *args]
+        done = self._run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         if done.returncode != 0:
             raise RuntimeError((done.stderr or done.stdout or "adb failed").strip()[:300])
         return done.stdout
@@ -42,9 +42,11 @@ class ADB:
         return (int(match[1]), int(match[2])) if match else (1080, 2400)
 
     def read_screen(self) -> str:
-        xml = self.shell("uiautomator", "dump", "/dev/tty", timeout=20)
-        xml = xml[xml.find("<?xml"):xml.rfind(">") + 1] if "<?xml" in xml else xml
-        root = ET.fromstring(xml)
+        # exec-out, not shell: through `adb shell` Android 14 and 16 sent no screen at all.
+        xml = self.shell("uiautomator", "dump", "/dev/tty", timeout=20, via="exec-out")
+        if "<?xml" not in xml:
+            raise RuntimeError("the phone did not give its screen: " + xml.strip()[:300])
+        root = ET.fromstring(xml[xml.find("<?xml"):xml.rfind(">") + 1])
         self.items, lines = [], []
         self.focused = self.package = ""
         for node in root.iter("node"):

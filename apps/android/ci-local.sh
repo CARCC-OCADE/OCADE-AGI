@@ -10,9 +10,11 @@ export ADB
 # The test skips itself when there is no phone. Here that must be a failure.
 timeout 300 "$ADB" wait-for-device
 timeout 600 bash -c 'until [ "$("$ADB" shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 1; done'
-node --test apps/android/emulator.test.mjs
+failed=0
+node --test apps/android/emulator.test.mjs || { failed=1; "$ADB" logcat -b crash,main -d -s OcadeService AndroidRuntime:E System.err | tail -n 80; }
 # The website's cable page against the same phone. ADB takes one computer at a time, so its server lets go first.
 if [ -d launch/dist ]; then
   "$ADB" kill-server
-  (cd launch && ADB_TCP=127.0.0.1:5555 npx playwright test app/usb.spec.js --project=chromium-desktop --reporter=list)
+  (cd launch && ADB_TCP=127.0.0.1:5555 npx playwright test app/usb.spec.js --project=chromium-desktop --reporter=list) || failed=1
 fi
+exit $failed

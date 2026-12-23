@@ -119,11 +119,13 @@ final class Agent {
                 JSONObject args = call.optJSONObject("args") == null ? new JSONObject() : call.optJSONObject("args");
                 if (ok && name.equals("finish")) return finish("done", args.optString("summary", "done"));
                 if (ok && name.equals("fail")) return finish("failed", args.optString("reason", "failed"));
-                if (ok && !name.equals("read_screen") && !name.equals("wait")) remember(contents, parts, i, responses);
+                boolean changes = ok && !name.equals("read_screen") && !name.equals("wait");
+                if (changes) remember(contents, parts, i, i, responses);
                 // A step that failed changes what the next ones would touch: they go back to the planner.
                 JSONObject response = ok ? step(name, args) : new JSONObject().put("ok", false).put("output", "not run: the step before it did not work");
                 ok = ok && response.optBoolean("ok");
                 responses.put(new JSONObject().put("functionResponse", new JSONObject().put("name", name).put("response", response)));
+                if (changes && i + 1 < parts.length()) remember(contents, parts, i + 1, -1, responses); // it did happen
             }
             contents.put(responses.length() > 0 ? new JSONObject().put("role", "user").put("parts", responses) : userText("Use a tool, or call finish."));
             Store.saveProgress(context, id, contents.toString());
@@ -131,10 +133,10 @@ final class Agent {
         return finish("failed", "stopped after " + MAX_STEPS + " steps");
     }
 
-    /** Before a step that changes something: a restart in the middle of it must not make the planner do it again. */
-    private void remember(JSONArray contents, JSONArray parts, int now, JSONArray responses) throws JSONException {
+    /** Around a step that changes something: a restart in the middle must not make the planner do it again. `now` is the step being carried out. */
+    private void remember(JSONArray contents, JSONArray parts, int from, int now, JSONArray responses) throws JSONException {
         JSONArray known = new JSONArray(responses.toString());
-        for (int i = now; i < parts.length(); i++) {
+        for (int i = from; i < parts.length(); i++) {
             JSONObject call = parts.getJSONObject(i).optJSONObject("functionCall");
             if (call != null) known.put(new JSONObject().put("functionResponse", new JSONObject().put("name", call.optString("name"))
                 .put("response", new JSONObject().put("ok", false).put("output", i == now ? "interrupted: it may have happened" : "not run"))));

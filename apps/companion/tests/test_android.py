@@ -18,8 +18,9 @@ def fake_adb(outputs=None):
     calls = []
 
     def run(command, **_):
-        calls.append(command[command.index("shell") + 1:])
-        out = (outputs or {}).get(command[command.index("shell") + 1], "")
+        said = command[command.index("SERIAL") + 2:]  # after `shell` or `exec-out`
+        calls.append(said)
+        out = (outputs or {}).get(said[0], "")
         return subprocess.CompletedProcess(command, 0, out, "")
 
     return ADB("SERIAL", adb="adb", run=run), calls

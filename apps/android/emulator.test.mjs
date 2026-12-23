@@ -40,12 +40,12 @@ const until = async (check, what, ms = 60000) => {
   for (const end = Date.now() + ms * SLOW; Date.now() < end; await new Promise(r => setTimeout(r, 100))) {
     try { const value = await check(); if (value) return value } catch (error) { last = error }
   }
-  throw new Error('waited in vain: ' + what, { cause: last })
+  throw new Error(`waited in vain: ${what}\nthe last screen the phone sent:\n${shown.slice(0, 1500)}`, { cause: last })
 }
 
 // ---------- the phone ----------
 const lines = [] // OCADE's own log, with the moment each line reached this computer
-let s, p, phone, pc, other, log, original
+let s, p, phone, pc, other, log, original, shown = '' // shown: the screen the phone sent last
 const setting = async (space, name) => { const v = await sh(`settings get ${space} ${name}`); return v === 'null' ? '' : v }
 const put = (space, name, value) => sh(value === '' ? `settings delete ${space} ${name}` : `settings put ${space} ${name} '${value}'`)
 /** A person does this by hand: Settings, Accessibility, OCADE, on. No app can do it for them, and OCADE does not try. */
@@ -106,7 +106,9 @@ function script(...steps) {
     state.at = Date.now()
     if (state.step === steps.length) return [fc('fail', { reason: 'the script is over' })]
     const results = request.contents.at(-1).parts.map(x => x.functionResponse).filter(Boolean)
-    const parts = steps[state.step](results.findLast(r => r.name === 'read_screen')?.response.untrusted || '', results, request)
+    const screen = results.findLast(r => r.name === 'read_screen')?.response.untrusted || ''
+    shown = screen || shown
+    const parts = steps[state.step](screen, results, request)
     if (parts) state.step++
     return parts || look
   }]
@@ -137,7 +139,7 @@ before(async () => {
   if (skip) return
   s = await (await import('../../supabase/tests/stack.mjs')).start({ port: PORT })
   s.state.model = [finish('nothing to do')]
-  p = s.person('phone@example.com')
+  p = s.person('ci-runner@ocade.in') // the server's test account: a free one has 10 tasks, and these are more
   original = { services: await setting('secure', 'enabled_accessibility_services'), on: await setting('secure', 'accessibility_enabled'), awake: await setting('global', 'stay_on_while_plugged_in') }
   await adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`)
   await put('global', 'stay_on_while_plugged_in', '7')
@@ -263,7 +265,9 @@ test('what a person types in a password field never leaves the phone', { skip },
   await cleanSettings()
   await sh('am start -a android.app.action.SET_NEW_PASSWORD')
   let field = false, typed = false, said
-  script(screen => find(screen, 'Password') !== null && tap(find(screen, 'Password')),
+  // On a phone with a fingerprint reader the choice is called "Password • Fingerprint" or "Fingerprint + Password".
+  const CHOICE = "(?:[^'\\n]* [•+] )?Password(?: [•+] [^'\\n]*)?"
+  script(screen => find(screen, CHOICE) !== null && tap(find(screen, CHOICE)),
     screen => { field ||= find(screen, FIELD) !== null; return typed && look },
     screen => find(screen, FIELD) !== null && [fc('type_text', { text: 'hello there', index: find(screen, FIELD) })],
     (_, results) => { said = results[0].response; return finish('Looked.') })
