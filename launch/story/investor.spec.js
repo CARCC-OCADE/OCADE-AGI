@@ -187,7 +187,7 @@ test('auto-scroll plays the page, and any input hands it back', async ({ page },
   const tour = page.locator('.tour')
   const top = () => page.evaluate(() => scrollY)
   // It starts by itself on the untouched first screen, and says so.
-  await expect(tour).toHaveAccessibleName('Pause auto-scroll', { timeout: 15000 })
+  await expect(tour).toHaveAccessibleName('Pause auto-scroll', { timeout: 25000 })
   await expect.poll(top, { timeout: 15000 }).toBeGreaterThan(60)
   if (info.project.name.endsWith('mobile')) await page.touchscreen.tap(20, 300)
   else await page.mouse.wheel(0, 40)

@@ -30,7 +30,8 @@ def is_network_error(exc: BaseException) -> bool:
 
 def is_device_code_expired(exc: BaseException) -> bool:
     """True when a device-code sign-in ended because its code ran out (any provider)."""
-    return getattr(exc, "code", None) in _DEVICE_CODE_EXPIRED_CODES
+    return (getattr(exc, "code", None) in _DEVICE_CODE_EXPIRED_CODES
+            or getattr(exc, "oauth_error_code", "") == "expired_token")
 
 
 def is_cancelled(exc: BaseException) -> bool:

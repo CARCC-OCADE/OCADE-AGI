@@ -44,6 +44,7 @@ export type ToolFacet = 'destructive' | 'read' | 'write'
 export function isKnownFacet(facet: string): facet is ToolFacet {
   return facet === 'read' || facet === 'write' || facet === 'destructive'
 }
+
 export type ToolStatusFilter = 'any' | 'off' | 'on'
 
 export interface ConnectionToolsFilterState {
@@ -237,11 +238,13 @@ function compareWithinCategory(a: ConnectorCardModel, b: ConnectorCardModel): nu
 
 function compareConnected(a: ConnectorCardModel, b: ConnectorCardModel, mode: ConnectionInterfaceMode): number {
   const order = categoryOrderForMode(mode)
+
   const position = (card: ConnectorCardModel) => {
     const index = order.indexOf(categoryOfCard(card) as ConnectionCategoryId)
 
     return index === -1 ? order.length : index
   }
+
   const categoryDifference = position(a) - position(b)
 
   return categoryDifference === 0 ? compareWithinCategory(a, b) : categoryDifference

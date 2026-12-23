@@ -155,9 +155,11 @@ class TestLiveCatalog:
             },
         ]
         provider = _openrouter()
-        with patch(_RUNTIME, return_value=_runtime_ok()), patch(
-            "requests.get", return_value=_mock_models_response(entries)
-        ):
+
+        def fake_get(url, **_kwargs):  # /images/models has its own test; this is the chat catalog
+            return _mock_models_response([] if url.endswith("/images/models") else entries)
+
+        with patch(_RUNTIME, return_value=_runtime_ok()), patch("requests.get", side_effect=fake_get):
             models = provider.list_models()
         ids = [m["id"] for m in models]
         assert "openai/gpt-5.4-image-2" in ids

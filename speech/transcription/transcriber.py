@@ -21,6 +21,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Optional, Dict, Any
 
+from tools.tool_backend_helpers import MANAGED_PROVIDER
 from utils import is_truthy_value
 from speech.transcription.settings import (
     BUILTIN_STT_PROVIDERS, CLOUD_STT_PROVIDERS, DEFAULT_ELEVENLABS_STT_MODEL,
@@ -251,8 +252,6 @@ def _get_provider(stt_config: dict) -> str:
     fallback); otherwise auto-detect local > groq > openai > mistral > xai > elevenlabs > deepinfra."""
     if not is_stt_enabled(stt_config):
         return "none"
-    from tools.tool_backend_helpers import MANAGED_PROVIDER, read_selection
-
     explicit = "provider" in stt_config
     provider = stt_config.get("provider", DEFAULT_PROVIDER)
     if isinstance(provider, str) and provider.strip().lower() == MANAGED_PROVIDER:
@@ -261,6 +260,7 @@ def _get_provider(stt_config: dict) -> str:
         # Legacy DEFAULT_CONFIG seeded ``stt.provider: local`` on every install, so only a
         # raw config.yaml selection counts as explicit; otherwise autodetect (local-first anyway).
         try:
+            from tools.tool_backend_helpers import read_selection
             if read_selection("stt") is None:
                 explicit = False
         except Exception:  # pragma: no cover — helpers are in-repo

@@ -847,6 +847,7 @@ describe('buffered writes', () => {
     const storage = pageStorage()
     const setItem = storage.setItem
     const writes: string[] = []
+
     const dayKeyFor = (day: string) =>
       Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index) ?? '')
         .find(key => key.endsWith(`:frames:day:${day}`))
@@ -861,6 +862,7 @@ describe('buffered writes', () => {
 
     expect(closed).toBeDefined()
     const closedValue = window.localStorage.getItem(closed)
+
     const spy = vi.spyOn(storage, 'setItem').mockImplementation(function (this: Storage, key, value) {
       writes.push(key)
       setItem.call(this, key, value)
@@ -896,6 +898,7 @@ describe('buffered writes', () => {
     const base = Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index) ?? '')
       .find(key => key.startsWith(`${DESKTOP_METRICS_STATE_KEY}:`) && key.endsWith(':frames:meta'))!
       .replace(/:frames:meta$/, '')
+
     const legacyDay = `${base}:frames:day:2026-09-27`
 
     window.localStorage.removeItem(legacyDay)

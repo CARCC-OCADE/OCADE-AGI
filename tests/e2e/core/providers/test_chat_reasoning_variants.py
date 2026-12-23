@@ -125,7 +125,7 @@ def test_long_session_replays_every_turns_reasoning(tmp_path) -> None:
     h = Home(tmp_path)
     answers: list[str] = []
     with FakeChatVariantServer(script) as srv:
-        h.write(_impersonated_config("openrouter.ai"), dotenv={"OPENAI_API_KEY": "sk-fake"})
+        h.write(_impersonated_config("openrouter.ai"), dotenv={"OPENROUTER_API_KEY": "sk-or-fake"})
         gw = TuiGateway(h, _proxy_env(srv))
         try:
             created = gw.call("session.create", {"cols": 120})

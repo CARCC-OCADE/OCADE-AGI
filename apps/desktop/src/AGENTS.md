@@ -22,7 +22,7 @@ The gateway `gateway ensure` attaches to is **one multiplexing owner per home**:
 is not how the app finds it, and no per-profile `ocade serve --port 0` child is spawned. One
 gateway process serves sessions from several homes (`tui_gateway/AGENTS.md` § Profile scope); a
 served secondary answers through the multiplexer's control socket (`GatewayEndpoint.control_home`).
-Remote connections (SSH, URL+token, Cloud) likewise reach a backend that may serve several profiles
+Remote connections (SSH, URL+token) likewise reach a backend that may serve several profiles
 from one process. Every lifecycle/status/settings REST call carries `?profile=` (or the `profile`
 param) and every new-session tile records an owner route; a backend-side scope fix is probed twice —
 with the profile as the gateway's own launch home and as a secondary served by one process.

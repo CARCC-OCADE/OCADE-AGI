@@ -366,6 +366,7 @@ describe('main page grouping', () => {
       'simple',
       EMPTY_CONNECTIONS_FILTER
     )
+
     const slugs = sections.flatMap(entry => entry.cards.map(current => current.slug))
 
     expect(new Set(slugs).size).toBe(slugs.length)

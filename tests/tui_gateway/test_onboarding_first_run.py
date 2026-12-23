@@ -29,6 +29,15 @@ def root(tmp_path, monkeypatch) -> Path:
     return home
 
 
+def _first_boot(monkeypatch) -> None:
+    """The desktop's first boot latches the install as due before the user adds a provider."""
+    from ocade_cli import setup_record
+
+    as_local_desktop_backend(monkeypatch)
+    setup_record.reset_for_tests()  # the bootstrap runs once per process
+    setup_record.run_bootstrap(announce=False)
+
+
 def _save_key(home: Path) -> None:
     (home / ".env").write_text("OPENROUTER_API_KEY=sk-or-test\n", encoding="utf-8")
 
@@ -38,7 +47,7 @@ def _call(method: str, params: dict | None = None) -> dict:
 
 
 def test_a_relaunch_reopens_the_run_a_first_install_started(root, monkeypatch):
-    as_local_desktop_backend(monkeypatch)
+    _first_boot(monkeypatch)
     _save_key(root)
 
     state = _call("onboarding.state")["result"]
@@ -52,10 +61,7 @@ def test_a_relaunch_reopens_the_run_a_first_install_started(root, monkeypatch):
 def test_a_start_with_no_provider_opens_no_chat_and_the_install_stays_due(root, monkeypatch):
     """The start opens no chat with no model behind it, so the desktop lands on provider setup. The
     install stays due: once a provider is set, the next start runs onboarding on it."""
-    from ocade_cli import setup_record
-
-    as_local_desktop_backend(monkeypatch)
-    setup_record.run_bootstrap(announce=False)  # the first boot latches the install as due
+    _first_boot(monkeypatch)
 
     refused = _call("onboarding.start", {"fresh_launch": True})
 
@@ -101,11 +107,10 @@ def test_the_dev_fresh_install_switch_treats_a_used_machine_as_new(root, monkeyp
 
 
 def test_the_due_answer_is_worked_out_at_boot_and_served_from_there(root, monkeypatch):
-    from ocade_cli import auth, setup_record
+    from ocade_cli import auth
 
-    as_local_desktop_backend(monkeypatch)
+    _first_boot(monkeypatch)
     _save_key(root)
-    setup_record.run_bootstrap(announce=False)
     real, callers = auth.resolve_provider, []
     monkeypatch.setattr(auth, "resolve_provider",
                         lambda *a, **kw: (callers.append(threading.current_thread().name), real(*a, **kw))[1])
@@ -126,14 +131,11 @@ ELSEWHERE = {
 
 @pytest.mark.parametrize("change", list(ELSEWHERE))
 def test_the_cached_due_answer_follows_the_env_file_and_the_managed_layer(root, monkeypatch, tmp_path, change):
-    from ocade_cli import setup_record
-
     managed = tmp_path / "managed"
     managed.mkdir()
     monkeypatch.setenv("OCADE_MANAGED_DIR", str(managed))
-    as_local_desktop_backend(monkeypatch)
+    _first_boot(monkeypatch)
     _save_key(root)
-    setup_record.run_bootstrap(announce=False)
     cached = _call("onboarding.state")["result"]
     assert (cached["run"], cached["eligible"]) == (True, True)
     write, moved = ELSEWHERE[change]

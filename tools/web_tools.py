@@ -18,6 +18,7 @@ _firecrawl_client = _firecrawl_client_config = _parallel_client = _async_paralle
 
 from plugins.web.firecrawl.provider import _is_tool_gateway_ready, check_firecrawl_api_key
 from tools.debug_helpers import DebugSession
+from tools.managed_tool_gateway import resolve_managed_tool_gateway
 from tools.tool_backend_helpers import MANAGED_PROVIDER, read_selection, selection_exists
 from utils.url_safety import async_is_safe_url
 from tools.web_tools_rescue import _managed_search_fallback, _rescue_eligible, _rescue_search
@@ -168,8 +169,7 @@ def _managed_web_search() -> bool:
     backend = _autodetect_backend()
     if backend == "firecrawl":
         return not (_has_env("FIRECRAWL_API_KEY") or _has_env("FIRECRAWL_API_URL")) and _is_tool_gateway_ready()
-    from tools.managed_tool_gateway import read_gateway_token, resolve_managed_tool_gateway
-    return backend is None and resolve_managed_tool_gateway("perplexity", token_reader=read_gateway_token) is not None
+    return backend is None and resolve_managed_tool_gateway("perplexity") is not None
 
 
 def _get_search_backend() -> str:

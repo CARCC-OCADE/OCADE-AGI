@@ -183,11 +183,14 @@ export function ConnectionsDirectoryRedesign({
   const copy = useConnectionsCopy()
   const { t } = useI18n()
   const deferredQuery = useDeferredValue(filter.query)
+
   const sections = useMemo(
     () => groupCardsForMainPage(cards, mode, deferredQuery === filter.query ? filter : { ...filter, query: deferredQuery }),
     [cards, mode, filter, deferredQuery]
   )
+
   const showSkeleton = loading && cards.length === 0
+
   const addAction =
     onAddServer === undefined ? undefined : (
       <Button

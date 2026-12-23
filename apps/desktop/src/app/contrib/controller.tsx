@@ -375,6 +375,7 @@ const toolPanes = (portal: boolean) => [
     render: renderChatItemsPane
   }
 ]
+
 registry.registerMany(toolPanes($portalShell.get()))
 $portalShell.listen(portal => registry.registerMany(toolPanes(portal)))
 installDeveloperToolPanelWidth()

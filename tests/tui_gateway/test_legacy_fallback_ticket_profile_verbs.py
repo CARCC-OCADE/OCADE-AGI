@@ -40,6 +40,7 @@ def test_secondary_ticket_runs_account_connectors_in_its_own_profile(homes, monk
     seen = []
 
     monkeypatch.setattr(tools.connectors, 'connectors_available', lambda *a, **k: True)
+    monkeypatch.setattr('tools.managed_tool_gateway.read_gateway_token', lambda: 'token')
     monkeypatch.setattr(tools.connectors.managed, 'managed_client', lambda **_: types.SimpleNamespace(
         list_connectors=lambda: seen.append(Path(str(get_ocade_home())).resolve()) or []))
     params = {'owner': {'type': 'account'}}

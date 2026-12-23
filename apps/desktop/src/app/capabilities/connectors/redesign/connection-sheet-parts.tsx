@@ -45,6 +45,7 @@ const CARD = 'conn-card'
 
 const CARD_TITLE = 'conn-sheet-section-title text-[length:var(--portal-type-section-size)] font-medium text-(--portal-text-primary)'
 const CARD_BODY = 'mt-1 text-[length:var(--portal-type-ui-size)] text-(--portal-text-tertiary)'
+
 const PRIMARY_BUTTON =
   'conn-primary w-full bg-(--portal-surface-brand) text-(--portal-text-on-brand) hover:bg-(--portal-surface-brand-hover)'
 
@@ -114,6 +115,7 @@ export function useLocalTools(
   const probe = controller.probes[name]
   const entry = controller.servers[name]
   const pluginToolsFilter = card.ways.local?.toolsFilter
+
   const effectiveEntry = useMemo(
     () => entry ?? (pluginToolsFilter ? { tools: pluginToolsFilter } : undefined),
     [entry, pluginToolsFilter]
@@ -126,6 +128,7 @@ export function useLocalTools(
   }, [controller, name, probe])
 
   const discovered = useMemo(() => okProbe(probe)?.tools.map(tool => tool.name) ?? [], [probe])
+
   const inputs = useMemo<ToolInput[]>(
     () =>
       (okProbe(probe)?.tools ?? []).map(tool => ({
@@ -136,11 +139,14 @@ export function useLocalTools(
       })),
     [probe]
   )
+
   const savedDisabled = useMemo(
     () => discovered.filter(tool => effectiveEntry !== undefined && !isToolEnabled(effectiveEntry, tool)),
     [discovered, effectiveEntry]
   )
+
   const rows = useMemo(() => toolRows(inputs, new Set(savedDisabled)), [inputs, savedDisabled])
+
   const onSave = useCallback(
     async (disabled: string[]) =>
       (await controller.setServerTools(name, disabled, discovered, pluginToolsFilter)) ? 'saved' : 'failed',

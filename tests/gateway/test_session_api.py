@@ -853,8 +853,8 @@ async def test_session_model_lock_endpoint_then_chat_reuses_persisted_lock_and_p
 
     assert captured["provider"] == "xai"
     assert captured["model"] == "x-ai/grok-4.5"
-    assert captured["api_key"] == "sk-openrouter"
-    assert captured["base_url"] == "https://openrouter.example/v1"
+    assert captured["api_key"] == "sk-xai"
+    assert captured["base_url"] == "https://xai.example/v1"
     assert payload["runtime"]["provider"] == "xai"
     assert payload["runtime"]["model"] == "x-ai/grok-4.5"
     assert payload["runtime"]["requested"] == {

@@ -2,12 +2,11 @@ import { useStore } from '@nanostores/react'
 import type { ModelOptionProvider } from '@ocade/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { useI18n } from '@/i18n'
-import { Check, ChevronDown, ChevronLeft, KeyRound, Loader2 } from '@/lib/icons'
+import { Check, ChevronLeft, KeyRound, Loader2 } from '@/lib/icons'
 import { isSubmitEnter } from '@/lib/ime'
 import { isProviderSetupErrorMessage } from '@/lib/provider-setup-errors'
 import { cn } from '@/lib/utils'
@@ -28,7 +27,6 @@ import {
   refreshOnboarding,
   saveOnboardingApiKey,
   setOnboardingMode,
-  startManualOnboarding,
   startProviderOAuth
 } from '@/store/onboarding'
 import { $setupGuidePhase } from '@/store/onboarding-phase'
@@ -39,7 +37,6 @@ import { usePortalShell } from '@/store/shell-variant'
 import type { OAuthProvider } from '@/types/ocade'
 
 import { DocsLink, FlowPanel, Status } from './flow'
-import { DecodedLabel } from './glyph'
 import { SetupGuide, SetupGuideOffer } from './guide'
 import {
   FireworksProviderRow,
@@ -487,6 +484,7 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
   // The standing resume offer lets the user finish configuring local models first.
   const openLocalModels = () => {
     suspendOnboarding()
+
     if (manual) {
       closeManualOnboarding()
     } else {

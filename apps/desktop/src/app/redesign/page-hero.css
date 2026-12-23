@@ -71,17 +71,10 @@
   --page-hero-art: url('../../assets/page-hero-tide-light.avif');
 }
 
-/* Null stream, Account & Plan (18563:12252 dark, 18563:29384 light) and raster veil, Machines
-   (18563:12520 dark, 18563:29634 light): Figma's own renders of the panel's mask group, the panel's
+/* Raster veil, Machines (18563:12520 dark, 18563:29634 light): Figma's own render of the panel's mask group, the panel's
    ground taken back out (inverse screen for dark, a divide for light, the light grain floor lifted),
    cropped where the art ends with a 48px fade, at 1.5x of the 860px panel. The veil sits in the
    panel's trailing corner, so its box keeps to the trailing edge. */
-:where(:root[data-shell='portal']) .portal-page-hero[data-art='stream'] {
-  --page-hero-min-width: 53.75rem;
-  --page-hero-height: 20.5rem;
-  --page-hero-ratio: 860 / 328;
-}
-
 :where(:root[data-shell='portal']) .portal-page-hero[data-art='veil'] {
   --page-hero-min-width: 53.75rem;
   --page-hero-height: 30rem;
@@ -99,14 +92,6 @@
   );
 }
 
-:where(:root[data-shell='portal'].dark) .portal-page-hero[data-art='stream'] {
-  --page-hero-art: url('../../assets/page-hero-stream-dark.avif');
-}
-
-:where(:root[data-shell='portal']:not(.dark)) .portal-page-hero[data-art='stream'] {
-  --page-hero-art: url('../../assets/page-hero-stream-light.avif');
-}
-
 :where(:root[data-shell='portal'].dark) .portal-page-hero[data-art='veil'] {
   --page-hero-art: url('../../assets/page-hero-veil-dark.avif');
 }
@@ -115,10 +100,10 @@
   --page-hero-art: url('../../assets/page-hero-veil-light.avif');
 }
 
-/* Compact (breakpoints.ts: max-width 639.98px): the Settings bands scale down with the column instead
-   of cropping to their brightest corner, which would sit behind the page title and description. */
+/* Compact (breakpoints.ts: max-width 639.98px): the Settings band scales down with the column instead
+   of cropping to its brightest corner, which would sit behind the page title and description. */
 @media (max-width: 639.98px) {
-  :where(:root[data-shell='portal']) .portal-page-hero:is([data-art='stream'], [data-art='veil']) {
+  :where(:root[data-shell='portal']) .portal-page-hero[data-art='veil'] {
     --page-hero-min-width: 0px;
 
     width: 100%;

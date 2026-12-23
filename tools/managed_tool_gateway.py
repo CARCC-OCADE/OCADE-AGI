@@ -10,6 +10,8 @@ import os
 from dataclasses import dataclass
 from typing import Callable, Optional
 
+from agent.secret_scope import UnscopedSecretError, get_secret
+
 _DEFAULT_TOOL_GATEWAY_SCHEME = "https"
 # Every vendor route Ocade calls; each may be served by its own ``<VENDOR>_GATEWAY_URL``.
 GATEWAY_VENDORS = ("browser-use", "connector", "fal-queue", "firecrawl", "krea", "modal", "openai-audio", "perplexity")
@@ -27,12 +29,10 @@ def read_gateway_token() -> Optional[str]:
     """The gateway bearer, read through the profile secret scope. The scope's verdict is authoritative
     when installed (a scoped miss must NOT borrow the process env under multiplex); ``os.environ`` only
     when unscoped. Any other failure propagates: it must never silently borrow the ambient env."""
-    from agent.secret_scope import UnscopedSecretError, get_secret
-
     try:
         token = get_secret("TOOL_GATEWAY_USER_TOKEN")
     except UnscopedSecretError:
-        token = os.getenv("TOOL_GATEWAY_USER_TOKEN")
+        token = os.getenv("TOOL_GATEWAY_USER_TOKEN")  # health: allow HX004 -- availability probes at boot run before any profile is bound; a scoped miss never reaches here
     return token.strip() if isinstance(token, str) and token.strip() else None
 
 

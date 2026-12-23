@@ -131,8 +131,7 @@ export function start(sections) {
   }
   size()
   ScrollTrigger.addEventListener('refreshInit', size)
-  document.fonts.ready.then(() => ScrollTrigger.refresh())
-  for (const section of sections) {
+  const prepare = section => {
     const q = gsap.utils.selector(section)
     const heading = q('h2')[0]
     if (heading)
@@ -274,7 +273,15 @@ export function start(sections) {
         enter('.end', () => ({ z: -230, y: 80 }))
     }
   }
-  document.body.dataset.motion = 'ready'
+  // One chapter per task, so preparing a dozen of them never blocks input or the first paint.
+  const queue = [...sections]
+  const step = () => {
+    prepare(queue.shift())
+    if (queue.length) return setTimeout(step)
+    document.fonts.ready.then(() => ScrollTrigger.refresh())
+    document.body.dataset.motion = 'ready'
+  }
+  step()
   const tour = createTour(sections, gsap.ticker)
   scroller.stop = (halt => () => {
     tour.stop()

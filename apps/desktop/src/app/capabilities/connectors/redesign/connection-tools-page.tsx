@@ -337,6 +337,7 @@ function ToolRowItem({
   const strings = t.connectorsPage.tools
   const name = toolDisplayName(tool.name || tool.slug)
   const on = editor.isOn(tool.slug)
+
   const badge =
     on && isKnownFacet(tool.facet)
       ? { ...FACET_BADGES[tool.facet], label: copy.badges[tool.facet] }

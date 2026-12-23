@@ -5423,10 +5423,10 @@ class TestGpt5ApiModeRouting:
     """Verify provider-specific GPT-5 API-mode routing."""
 
 
-    def test_aggregator_gpt5_stays_on_chat_completions(self, agent):
-        """OpenRouter serves gpt-5.x on /chat/completions — must not upgrade to codex_responses."""
-        agent.provider = "openrouter"
-        agent.base_url = "https://openrouter.ai/api/v1"
+    def test_custom_gateway_gpt5_stays_on_chat_completions(self, agent):
+        """A custom gateway may serve gpt-5.x on /chat/completions only — must not upgrade to codex_responses."""
+        agent.provider = "custom"
+        agent.base_url = "https://gateway.example/v1"
         agent.api_mode = "chat_completions"
         agent.model = "openai/gpt-5.5"
         assert not agent._is_direct_openai_url()

@@ -459,7 +459,7 @@ export interface ModelOptionsResult {
   model?: string
   provider?: string
 }
-/** One ``ocade_cli/inventory.py::build_models_payload`` provider row (the union of every field the builder sets; ``pricing_pending`` marks the cached-only path). */
+/** One ``ocade_cli/inventory.py::build_models_payload`` provider row (the union of every field the builder sets). */
 export interface ModelOptionProvider {
   slug: string
   name: string
@@ -477,7 +477,6 @@ export interface ModelOptionProvider {
   featured_models?: string[] | null
   capabilities?: Record<string, ModelCapabilities> | null
   pricing?: Record<string, ModelPricing> | null
-  pricing_pending?: boolean | null
   limit?: ProviderLimit | null
   usage?: ProviderUsage | null
   [key: string]: unknown

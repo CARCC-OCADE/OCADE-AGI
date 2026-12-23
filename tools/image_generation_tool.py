@@ -39,6 +39,7 @@ from tools.image_generation_catalog import (
     UPSCALER_FACTOR, UPSCALER_GUIDANCE_SCALE, UPSCALER_MODEL, UPSCALER_NEGATIVE_PROMPT,
     UPSCALER_NUM_INFERENCE_STEPS, UPSCALER_RESEMBLANCE, UPSCALER_SAFETY_CHECKER, VALID_ASPECT_RATIOS,
 )
+from tools.image_generation_managed import KREA, UNSUPPORTED, managed_route
 from tools.managed_tool_gateway import resolve_managed_tool_gateway
 from tools.tool_backend_helpers import (
     MANAGED_PROVIDER, fal_key_is_configured, managed_tools_enabled,
@@ -749,8 +750,6 @@ def _normalize_krea_model(model_id: Optional[str]) -> Optional[str]:
 def _managed_model_plugin() -> Optional[tuple]:
     """``(plugin_name, model_id)`` when the stored selection routes to the Krea gateway
     (rule: :func:`tools.image_generation_managed.managed_route`), else ``None``."""
-    from tools.image_generation_managed import KREA, managed_route
-
     model_id = _read_configured_image_model()
     return ("krea", model_id) if managed_route(_read_configured_image_provider(), model_id) == KREA else None
 
@@ -765,8 +764,6 @@ def _maybe_route_managed_model(
     A Krea model with no reachable Krea gateway falls through (direct/BYO users keep their
     pipeline); a model no gateway serves is an error — falling through would silently bill a FAL default.
     """
-    from tools.image_generation_managed import UNSUPPORTED, managed_route
-
     target = _managed_model_plugin()
     if target is None:
         model_id = _read_configured_image_model()

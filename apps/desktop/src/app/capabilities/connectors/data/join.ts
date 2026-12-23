@@ -92,11 +92,13 @@ export function pluginServerRows({ runtime, servers }: PluginServerJoinInput): L
       const split = row.name.indexOf('__')
       const remoteHttp = row.transport === 'http' && text(row.url) !== undefined
       const oauthCapable = remoteHttp && (row.auth === 'oauth' || !row.auth)
+
       const status: LocalServerStatus = state?.needs_auth
         ? 'needs-auth'
         : state
           ? RUNTIME_STATUS[state.status]
           : 'unknown'
+
       const toolsFilter = row.tools !== null && row.tools !== undefined ? readToolsFilter({ tools: row.tools }) : undefined
 
       return {

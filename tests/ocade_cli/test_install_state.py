@@ -141,12 +141,12 @@ def test_a_launcher_in_a_protected_folder_names_its_folder_without_being_opened(
     assert list(install_state._launcher_root()) == [launcher.parent]
 
 
-def test_claiming_marks_the_machine_and_the_next_probe_sees_it(machine):
+def test_marking_the_machine_is_kept_and_the_next_probe_sees_it(machine):
     assert install_state.probe().fresh
 
     install_state.mark_machine_used()
 
-    assert install_state.existing_install()
+    assert install_state.probe().existing
 
 
 def test_gateway_service_definitions_name_their_homes(tmp_path, monkeypatch):

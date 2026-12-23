@@ -33,9 +33,8 @@ def _clear_terminal_env(monkeypatch):
     ]
     for key in keys:
         monkeypatch.delenv(key, raising=False)
-    # Default: no tool gateway — patch both the terminal_tool local
+    # Default: no tool gateway — patch the backends local
     # binding and tool_backend_helpers (used by resolve_modal_backend_state).
-    monkeypatch.setattr(terminal_tool_module, "managed_tools_enabled", lambda: False)
     import tools.tool_backend_helpers as _tbh
     monkeypatch.setattr(_tbh, "managed_tools_enabled", lambda: False)
     monkeypatch.setattr("terminal_backends.backends.managed_tools_enabled", lambda: False)

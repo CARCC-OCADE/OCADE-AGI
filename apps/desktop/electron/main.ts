@@ -14279,6 +14279,7 @@ ipcMain.handle('ocade:connections:update-all', async (_event, payload) => {
     registry.connections.filter(connection => !excludeIds.has(connection.id)),
     async (connection: RegistryConnection) => {
       const base = { connectionId: connection.id, label: connection.label, kind: connection.kind }
+
       try {
         if (connection.kind === 'local') {
           // The app-managed runtime updates through the same pipeline as the

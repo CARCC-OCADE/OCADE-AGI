@@ -12,8 +12,6 @@ managed, which is False on a container-hosted agent). The real gate is
 
 from __future__ import annotations
 
-import json
-import logging
 import os
 
 import pytest

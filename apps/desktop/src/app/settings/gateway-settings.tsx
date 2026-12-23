@@ -1,5 +1,4 @@
 import { useStore } from '@nanostores/react'
-import { isGatewayReauthRequired } from '@ocade/shared'
 import { useEffect, useRef, useState } from 'react'
 
 import { RemoteSetupFields } from '@/components/remote-setup/fields'
@@ -9,28 +8,21 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type {
-  DesktopConnectionConfigInput,
-  DesktopRegistryConnection
+  DesktopConnectionConfigInput
 } from '@/global'
 import { useI18n } from '@/i18n'
-import { ExternalLink } from '@/lib/external-link'
 import { hostHas } from '@/lib/host-capabilities'
 import {
   AlertCircle,
-  Check,
   FileText,
   Globe,
-  Loader2,
-  LogIn,
-  RefreshCw
+  Loader2
 } from '@/lib/icons'
 import { coerceRemoteUrlScheme } from '@/lib/remote-url'
 import { cn } from '@/lib/utils'
 import {
-  $activeConnectionId,
   $connectionsRegistry,
-  refreshConnectionsRegistry,
-  selectConnection
+  refreshConnectionsRegistry
 } from '@/store/connections'
 import { managedUpdatesSupported } from '@/store/managed-updates'
 import { notify, notifyError, readableError } from '@/store/notifications'

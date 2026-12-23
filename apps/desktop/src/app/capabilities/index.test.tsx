@@ -240,6 +240,7 @@ describe('CapabilitiesView tabs', { timeout: 60_000 }, () => {
         </QueryClientProvider>
       )
     })
+
     if (redesign) {
       await waitFor(() => expect(screen.getByTestId('connectors-tab').getAttribute('data-profile')).toBe('"ops"'))
       expect(getToolsets).not.toHaveBeenCalled()

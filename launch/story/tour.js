@@ -1,7 +1,8 @@
 // Auto-scroll: the page plays itself, slowing down while a chapter is centred and speeding up between chapters.
 // It starts by itself once the visitor has left the first screen untouched for a while, and any input (wheel,
 // touch, key, click, focus in a field, dragging the scrollbar) stops it at once. The button always shows the state.
-const IDLE_START = 7000
+// Phones wait longer: reading the first screen and its form takes more time there.
+const IDLE_START = matchMedia('(pointer: coarse)').matches ? 14000 : 7000
 const READING = 0.055 // screens per second while a chapter is centred
 const TRAVEL = 0.32 // and between chapters
 

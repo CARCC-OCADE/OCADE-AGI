@@ -9,6 +9,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
+from tools.managed_tool_gateway import is_managed_tool_gateway_ready
+
 logger = logging.getLogger(__name__)
 
 __all__ = [
@@ -78,7 +80,6 @@ def connectors_available(
         resolved_loader = config_loader or load_config
         if not resolved_loader().enabled:
             return False
-        from tools.managed_tool_gateway import is_managed_tool_gateway_ready
         return bool((entitlement_check or (lambda: is_managed_tool_gateway_ready("connector")))())
     except Exception as e:
         logger.debug("Connector availability check failed: %s", e)

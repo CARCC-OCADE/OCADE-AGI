@@ -85,6 +85,7 @@ function CapabilitiesWorkspacePage({
   if (portal && (tab === 'connectors' || tab === 'messaging')) {
     return <Navigate replace to={`${CONNECTIONS_ROUTE}${search}${hash}`} />
   }
+
   return <CapabilitiesView setStatusbarItemGroup={setStatusbarItemGroup} surface={surface} />
 }
 
@@ -112,6 +113,7 @@ function ConnectionsWorkspacePage({ setStatusbarItemGroup }: { setStatusbarItemG
 
   return <ConnectionsView setStatusbarItemGroup={setStatusbarItemGroup} />
 }
+
 export const SidebarSurface = memo(function SidebarSurface({
   actions,
   currentView

@@ -207,6 +207,7 @@ describe('the first-time splash in the shell', () => {
     const connections = placeRow('connections')
     // jsdom never reports :focus-visible, so say this focus arrived by keyboard.
     const native = Element.prototype.matches
+
     const matches = vi
       .spyOn(Element.prototype, 'matches')
       .mockImplementation(function (this: Element, selector: string) {
@@ -238,6 +239,7 @@ describe('the first-time splash in the shell', () => {
     const chat = rail('chat')
     const capabilities = rail('capabilities')
     const agentGroup = window.document.querySelector<HTMLElement>('[data-slot="agent-group"]')!
+
     const box = (left: number) =>
       ({
         left,
@@ -250,6 +252,7 @@ describe('the first-time splash in the shell', () => {
         y: 100,
         toJSON: () => ({})
       }) as DOMRect
+
     chat.getBoundingClientRect = () => box(10)
     capabilities.getBoundingClientRect = () => box(10)
     agentGroup.getBoundingClientRect = () => box(200)
@@ -270,6 +273,7 @@ describe('the first-time splash in the shell', () => {
       })
     )
     const nativeFromPoint = window.document.elementFromPoint
+
     const restoreFromPoint = () => {
       if (nativeFromPoint) {
         window.document.elementFromPoint = nativeFromPoint
@@ -277,6 +281,7 @@ describe('the first-time splash in the shell', () => {
         Reflect.deleteProperty(window.document, 'elementFromPoint')
       }
     }
+
     window.document.elementFromPoint = (x: number) => (x >= 200 ? agentGroup : chat)
 
     try {

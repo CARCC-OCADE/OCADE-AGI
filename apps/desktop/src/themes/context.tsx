@@ -34,10 +34,10 @@ import { writeBootPalette } from './boot-palette'
 import { $chatFontFamily, chosenChatFontFamily, resolveChatFontFamily } from './chat-font'
 import { harmonize, normalizeHex, readableInk } from './color'
 import {
+  blueTheme,
   BUILTIN_THEME_LIST,
   DEFAULT_TYPOGRAPHY,
   defaultSkinName,
-  blueTheme,
   PORTAL_SKIN_NAME,
   RETIRED_SKINS,
   skinInShell

@@ -346,11 +346,14 @@ function ConnectedProviderRow({
   // An API-key-configured account is managed on the Keys page; an inherited
   // login belongs to the default profile and must never be deleted from here.
   const keyConfigured = provider.status?.source === 'env_var'
+
   // Only fall back to a static hint when the backend supplies none.
   const hint =
     provider.disconnect_hint?.trim() ||
     (provider.flow === 'external' ? copy.removeExternalGeneric(title) : copy.removeKeyManaged(title))
+
   const showHint = !canDisconnect && !terminalDisconnect
+
   const open = () => {
     if (terminalDisconnect) {
       onTerminalDisconnect(provider)
@@ -366,6 +369,7 @@ function ConnectedProviderRow({
 
     onSelect(provider)
   }
+
   const openLabel = keyConfigured ? `${t.settings.nav.providerApiKeys} ${title}` : `${copy.connectAccount} ${title}`
 
   return (

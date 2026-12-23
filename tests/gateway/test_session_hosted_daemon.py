@@ -195,7 +195,7 @@ def test_existing_room_member_switches_off_exhausted_provider(tmp_path):
                 exhausted = True
                 refused = await turn('quota-refusal')
                 assert refused['kind'] == 'turn.failed', refused
-                assert 'Daily limit reached' in refused['payload']['error']
+                assert 'Billing or credits exhausted' in refused['payload']['error']
 
                 replacement = config | {
                     'model': {'provider': 'local-test', 'default': new_model},

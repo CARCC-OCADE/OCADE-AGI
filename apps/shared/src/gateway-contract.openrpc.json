@@ -22402,7 +22402,7 @@
       },
       "ModelOptionProvider": {
         "additionalProperties": true,
-        "description": "One ``ocade_cli/inventory.py::build_models_payload`` provider row (the union of every field\nthe builder sets; ``pricing_pending`` marks the cached-only path).",
+        "description": "One ``ocade_cli/inventory.py::build_models_payload`` provider row (the union of every field\nthe builder sets).",
         "properties": {
           "slug": {
             "title": "Slug",
@@ -22586,18 +22586,6 @@
             ],
             "default": null,
             "title": "Pricing"
-          },
-          "pricing_pending": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Pricing Pending"
           },
           "limit": {
             "anyOf": [

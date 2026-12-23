@@ -185,7 +185,7 @@ async def test_model_buttons_still_over_budget_keep_head_and_tail(plain_keyboard
     from plugins.platforms.telegram.telegram_picker_labels import MODEL_LABEL_BUDGET
 
     ns = "ri.language-model-service..language-model."
-    ids = [ns + "claude-4-5-sonnet-extended-thinking-20250929", ns + "claude-4-5-opus-extended-thinking-20251101"]
+    ids = [ns + "claude-4-5-sonnet-extended-thinking-long-context-20250929", ns + "claude-4-5-opus-extended-thinking-long-context-20251101"]
     labels = await _model_labels_for({"slug": "palantir", "name": "P", "models": ids, "total_models": 2})
     assert len(labels) == 2 and len(set(labels)) == 2
     assert all(len(lbl) <= MODEL_LABEL_BUDGET for lbl in labels)

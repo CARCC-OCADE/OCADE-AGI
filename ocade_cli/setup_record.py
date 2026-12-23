@@ -131,8 +131,8 @@ def _resolve_inference() -> str:
     from ocade_cli.auth import resolve_provider
     try:
         return str(resolve_provider("auto") or "")
-    except Exception as exc:
-        logger.debug("setup record: nothing carries inference (%s)", exc)
+    except Exception:
+        logger.debug("setup record: nothing carries inference", exc_info=True)
         return ""
 
 

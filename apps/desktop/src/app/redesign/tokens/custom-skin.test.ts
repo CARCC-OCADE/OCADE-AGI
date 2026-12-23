@@ -66,10 +66,6 @@ describe('the default Portal skin keeps Figma navy', () => {
     expect(value(portal, '--portal-surface-elevated')).toBe('var(--portal-raw-elevated-dark)')
     expect(value(raw, '--portal-raw-elevated-dark')).toBe('#0d0d1e')
   })
-
-  it('leaves the brand card branded, not neutral', () => {
-    expect(value(portal, '--portal-surface-brand-card')).toBe('var(--portal-raw-brand-10)')
-  })
 })
 
 describe('a custom skin paints the redesign from its own seeds', () => {

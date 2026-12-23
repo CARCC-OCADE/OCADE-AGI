@@ -373,6 +373,7 @@ describe('ConnectionSheet', () => {
       setTimeout(tick.resolve, 10)
       await tick.promise
     }
+
     const onClose = vi.fn()
     renderSheet({ onClose })
 

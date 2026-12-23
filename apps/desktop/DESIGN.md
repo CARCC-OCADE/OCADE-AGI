@@ -47,11 +47,6 @@ generated from the same CSS, so neither needs a hand edit. `scripts/check` fails
 are stale or a redesign stylesheet restates a value a token owns, and the page's coverage tests fail
 when a file in `src/components/ui/` is neither shown nor listed as not shown with a reason.
 
-The Nous portal design system (https://portal.nousresearch.com/ds) is the brand's reference for the
-portal; this app's language shares its spirit (the navy family, one brand blue, a display face for
-names over a plain sans) but is the web app's own reference, with its own names and values. No
-token-for-token parity with the portal is claimed or checked.
-
 ## Principles
 
 1. **Flat, not boxed.** No card-in-card, no divider borders inside a panel.
@@ -329,7 +324,7 @@ page's sidebar panel), never closer to its edges than `--portal-frame-inset`, an
 agent's routines in the shared page sidebar panel like Agents (see Routines below).
 Workspace pages (Capabilities, Library, …) and the overlay pages lie in the same
 workspace frame as the chat. Without an explicit skin pick, the redesign paints the
-OCADE Portal skin and classic paints Nous (`defaultSkinName`); flipping the
+OCADE Portal skin and classic paints Blue (`defaultSkinName`); flipping the
 shell never writes a pick.
 
 Redesigned surfaces use neutral foreground-derived fills and strokes, not
@@ -434,12 +429,12 @@ Turning it off restores classic onboarding and all classic agent rows without
 migrating conversations or destroying the redesign's saved visibility.
 Chat chrome leaves the keyboard tab order when covered by a route overlay, without
 remounting the draft-owning host. The session-search shortcut reopens and focuses
-the redesigned sidebar. Global settings keep seven primary destinations; extra
+the redesigned sidebar. Global settings keep six primary destinations; extra
 configuration remains under Advanced, with active deep links revealed.
-An unqualified Settings entry opens Account & Plan (billing) in the redesign rather
+An unqualified Settings entry opens Appearance in the redesign rather
 than a legacy Model page tucked under Advanced; explicit destinations and the classic
 default remain unchanged. The redesigned rail follows Figma 823:15804 ("does this
-change anything for another agent?" → global, else Agent settings): Account & Plan,
+change anything for another agent?" → global, else Agent settings):
 Appearance, Notifications, Keyboard Shortcuts, Gateways & Machines, Sessions & History,
 About & Updates, Advanced (device-level and remaining global pages), and an Agent
 settings card. Provider accounts and keys live under Agent › Providers & Keys.
@@ -502,16 +497,14 @@ rules; their classic defaults remain unchanged. Route overlays and body-portalle
 chat shell, so their redesign styles must not require the shell as an ancestor.
 
 Redesigned setup is a sessionless preferences/model guide. It resumes from
-root `onboarding.run` / `onboarding.step`, retains a working provider, and offers
-the free model only when the backend reports eligibility. Finishing settles setup
+root `onboarding.run` / `onboarding.step`, and retains a working provider. Finishing settles setup
 without replacing the existing draft, attachments, owner, or route; no setup
 transcript is created. Explicit sessionless migration retires legacy setup
 metadata/cards without deleting conversation history and
 broadcasts the end once so connected classic clients leave setup immediately.
 Resuming an existing guide is read-only; the first-start latch preserves newer
 peer progress and cannot reopen completed setup. A completed/skipped guide with a
-persisted step stays settled after a fresh renderer launch; this does not
-acknowledge unrelated account-level model notices. Older runtimes show an explicit
+persisted step stays settled after a fresh renderer launch. Older runtimes show an explicit
 upgrade/retry offer rather than silently dropping setup or creating a setup chat.
 Local-model configuration releases the modal and leaves a **Resume setup** action.
 
@@ -519,8 +512,6 @@ Global Capabilities is the inventory/catalog entry; agent settings owns
 enablement. Agent Tools groups On/Off switches with per-tool configuration
 disclosures; the page-level Advanced disclosure retains Keys and Config.
 Installations and tool enablement retain their actual agent and machine scopes.
-Hosted connector accounts belong to the Nous identity: agents
-sharing that identity share those accounts, and removing one affects them all.
 Read-only command search must not replace an agent editor's writable inventory.
 
 Capabilities has three tabs, in this order: Connectors, Plugins, Skills, and opens on the first.
@@ -821,7 +812,6 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-settings-card` | `color-mix( in srgb, var(--portal-raw-pure-white) 2%, color-mix(in srgb, var(--portal-raw-black) 65%, color-mix(in srgb, var(--portal-surface-tint) 10%, transparent)) )` | `color-mix(in srgb, var(--portal-raw-pure-white) 85%, transparent)` | Global Settings' cards lift off the page with no stroke (18563:9589): white .02 / black .60 / blue .10 stacked (~65% opaque dark navy-black); their dividers light/5. Section heads at .8 ink. |
 | `--portal-settings-divider` | `var(--portal-raw-ink-10)` | ″ |  |
 | `--portal-welcome-card` | `color-mix( in srgb, var(--portal-raw-pure-white) 2%, color-mix(in srgb, var(--portal-raw-black) 60%, color-mix(in srgb, var(--portal-surface-tint) 20%, transparent)) )` | `color-mix(in srgb, var(--portal-raw-pure-white) 85%, transparent)` | The first-time splash's cards (Onboarding 18695:17163 "Information", the artwork cards): white .02 / black .60 / blue .20 over the stage. |
-| `--portal-surface-brand-card` | `var(--portal-raw-brand-10)` | ″ | Ocade' answer to a message held until sign up (18695:18641): the accent at 10%. |
 | `--portal-badge-ok-fill` | `var(--portal-raw-badge-green)` | `var(--portal-raw-badge-green-tint)` | Status labels (redesign/status-label.tsx): dark wears the solid pill with crisp ink, light the pale tint with the deepened ink; every pair is ≥ 4.5:1 in both modes, computed in status-label.test.tsx. The waiting names are the settings and agent badges' aliases. |
 | `--portal-badge-ok-ink` | `var(--portal-raw-pure-white)` | `var(--portal-raw-badge-green)` |  |
 | `--portal-badge-error-fill` | `var(--portal-raw-badge-red)` | `var(--portal-raw-badge-red-tint)` |  |
@@ -880,8 +870,6 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-status-error-ink` | `var(--portal-raw-danger-soft)` | `var(--portal-raw-danger)` |  |
 | `--portal-focus-ring-color` | `var(--portal-text-brand)` | ″ |  |
 | `--portal-surface-brand-pressed` | `color-mix(in srgb, var(--portal-surface-brand) 80%, var(--portal-raw-black))` | ″ | Interactive control state fills and strokes. |
-| `--portal-surface-brand-tile-hover` | `color-mix(in srgb, var(--portal-surface-brand) 85%, var(--portal-raw-black))` | ″ |  |
-| `--portal-surface-brand-tile-pressed` | `color-mix(in srgb, var(--portal-surface-brand) 70%, var(--portal-raw-black))` | ″ |  |
 | `--portal-surface-brand-chip-hover` | `color-mix(in srgb, var(--portal-surface-brand) 85%, var(--portal-text-on-brand))` | ″ |  |
 | `--portal-surface-control-toggled` | `color-mix(in srgb, var(--portal-surface-brand) 22%, transparent)` | ″ |  |
 | `--portal-surface-switch-hover` | `color-mix(in srgb, var(--ui-base) 20%, transparent)` | ″ |  |
@@ -1281,9 +1269,8 @@ scroller ends `--portal-page-end-space` above the floor. Global Settings keeps i
 
 ### Page hero (`app/redesign/page-hero.tsx`)
 
-A band of artwork behind the top of a page's stage that fades into the page. Three pages carry one:
-the agent page (`tide`, 18563:12658), Account & Plan (`stream`, 18563:12067) and Machines (`veil`,
-18563:12326); no other Settings page does. `<PageHero art="…" />` takes the art as a variant
+A band of artwork behind the top of a page's stage that fades into the page. Two pages carry one:
+the agent page (`tide`, 18563:12658) and Machines (`veil`, 18563:12326); no other Settings page does. `<PageHero art="…" />` takes the art as a variant
 (`PageHeroArt`) and renders one decorative, `aria-hidden`, pointer-transparent box. Mount it as a
 child of the stage, after any page sidebar panel and before the header; the stage must be its
 containing block (`position: relative`: the agent page's `.agent-management`, Settings'
@@ -1395,7 +1382,7 @@ Community posts from the frames are not built.
 The **usage-stats offer** (Figma 1335:32952, 1365:34379) is the redesign's place for classic's
 composer strip: a card at the foot of the chat sidebar (`usage-stats-card.tsx`, its own slot under
 the list on the sidebar's opaque fill, so no row hides under it or shows through), shown wherever the
-sidebar is and nowhere else, waiting while the free-tier notice is up. Share with Nous and No thanks
+sidebar is and nowhere else. Its share and decline answers
 save the answer through the same path as the strip; Details opens "Help improve OCADE", a short
 dialog (`usage-stats-dialog.tsx`, painted by the classic consent host, so every rule about when to
 ask holds) whose Share stats answers and whose Not now, × and Escape only close it; the re-ask reason
@@ -1435,8 +1422,7 @@ list with the pointer clears the place; keyboard focus keeps it until focus leav
 destination's selection stands down in the rail while a splash is up; the glow sits on the button
 itself, so it holds at any UI scale. "Make it yours" leads to step 2: the accent's eight swatches
 and Light / Dark in one card, "Make it beautiful" (the artworks the mode draws, as cards that run
-the stage's width and fade off both sides), and the way in: Sign up and Look around where sign up is
-required, one button elsewhere. A quiet Back on the eyebrow's line returns to step 1. Every control
+the stage's width and fade off both sides), and one button, the way in. A quiet Back on the eyebrow's line returns to step 1. Every control
 is a native button or radio group; there is no ×: a nav click, Escape or the step's buttons close it.
 
 The colours are the redesign's **accent** (`store/portal-accent.ts`, `<html data-portal-accent>`): the
@@ -1450,12 +1436,7 @@ accent keeps the blue's AA duties in both modes (`tokens/portal-accent-contrast.
 A newcomer's empty chat is headed like the splash ("Welcome to OCADE", Figma 18695:18388) and the
 composer asks for a task instead of rotating starters (`app/discovery/starter-ideas.tsx`). The
 starter-idea strip the spec drew under it (four ideas with their glyphs, then Hide) was removed
-(HADESK-65). Where the visitor must sign up before anything runs (`store/visitor-access.ts`; no page
-served today asks it), the composer's model
-row is "Sign up to start", the chat sidebar's foot is "Create an Account" (before the usage-stats card,
-which waits for it), and what they send is held, not sent: the chat shows their message and OCADE'
-local answer with the way to sign up (`held-exchange.tsx`, 18695:18570), never as a transcript, and the
-held message runs first once they are signed in.
+(HADESK-65).
 
 As a newcomer settles in (Figma Onboarding 03, `$landingMoment` in `store/starter-ideas.ts`), the
 heading follows: "Welcome back." after a first finished task (C4, C5), and "Good to see you again."
@@ -1466,16 +1447,6 @@ dismissed; Dismiss puts it in the tray. Someone in Simple whose chat produced a 
 offered the developer view (`developer-view-offer.tsx`, C6: Advanced, previewed while its row is
 hovered, focused or tapped through the interface mode's in-memory override, stored only by Turn on)
 once. Section 03 has its own 36px buttons (`.discovery-landing-action`).
-
-A sign up that comes back without signing the visitor in (`?ocade_sign_in=failed`, read once) opens
-**"Let's try signing in again"** (`sign-in-recovery.tsx`, 18732:33066 / 18695:19224) over the chat, the
-first splash in line: the welcome splash's stage, column and card, with one row per step and a status
-badge (`--portal-badge-*`: Your account UNVERIFIED, Your request SAVED only while a message is held,
-Opening OCADE WAITING). Try again, Use another email and "Request a new one." all start sign up again
-(the hand-off takes no hint for either); a nav click or Escape puts it away, back to the ordinary
-signed-out app. It is the one place a failed sign in is told: the held answer and the tray's card stay
-as they were. There is no "verified" screen: nothing tells the app that a visitor just came back signed
-in while it is still opening.
 
 ### The chat sidebar is a variant
 

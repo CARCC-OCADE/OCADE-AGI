@@ -1,7 +1,7 @@
 import './page-hero.css'
 
 /** The baked hero artworks (`page-hero.css` maps each to its assets and geometry): `tide` the agent
- *  page (18563:12855), `stream` Account & Plan (18563:12252), `veil` Machines (18563:12520). */
+ *  page (18563:12855), `veil` Machines (18563:12520). */
 export type PageHeroArt = 'tide' | 'veil'
 
 /** The band of artwork behind the top of a page's stage (DESIGN.md › Page hero): purely
