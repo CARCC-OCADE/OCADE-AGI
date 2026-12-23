@@ -34,33 +34,7 @@ export function renderPage(container, route, ctx) {
 }
 
 const PAGES = {
-  explore,
   library, recipes: recipesPage, files: filesPage, projects, project, memory: el => memoryPanel(el, true), devices: el => devicesPanel(el, true), apps: appsPanel, settings
-}
-
-// ---------- Explore: everything beyond chat, one click from the sidebar. All of it is a preview. ----------
-const EXPLORE = {
-  control: 'Let OCADE work on a computer or phone you connect, step by step.',
-  library: 'Answers you saved from any chat.',
-  recipes: 'Ready-made multi-step tasks.',
-  files: 'Files you attached to chats.',
-  projects: 'Group chats and files by project.',
-  code: 'A coding workspace with an editor, terminal and preview.',
-  studio: 'Edit pictures with layers, brushes and filters.',
-  business: 'Documents, spreadsheets and slides.',
-  study: 'Notebooks, flashcards and quizzes.',
-  create: 'Cut and caption a video.',
-  devices: 'Computers and phones you connected.',
-  apps: 'Connect other apps and websites.'
-}
-function explore(root) {
-  const items = [...document.querySelectorAll('#explore a[data-nav]')].filter(a => !a.hidden && EXPLORE[a.dataset.nav])
-  root.append(head('Early previews. They may change, and some need a sign-in to another service.'),
-    rows(...items.map(a => {
-      const name = [...a.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()
-      return h('div', {}, h('a', { className: 'grow', href: a.getAttribute('href') }, h('span', { textContent: name }), h('small', { textContent: EXPLORE[a.dataset.nav] })),
-        h('a', { className: 'btn small', href: a.getAttribute('href'), textContent: 'Open', ariaLabel: 'Open ' + name }))
-    })))
 }
 
 // ---------- Library: answers saved from any chat ----------
@@ -799,7 +773,7 @@ function subscription(root) {
   root.append(h('div', { className: 'plans' },
     plan('Free', '$0', ['Online chat: a full allowance every 6 h 28 min', 'OCADE Control: 10 tasks per window', 'Offline chat: unlimited', 'Bring your own key: unlimited online chat'], !pro),
     plan('Pro (weekly)', 'Ask us', ['About 3.5× the online chat allowance', 'OCADE Control: 100 tasks per window', 'Swarm agents and priority models', 'Everything in Free'], pro)),
-  rows(line('Upgrade', 'Paid plans are activated by the OCADE team for now. Nothing is charged automatically.', h('a', { className: 'btn small', href: 'mailto:hello@ocade.in?subject=OCADE%20Pro', textContent: 'Contact us' }))))
+  rows(line('Upgrade', 'Paid plans are activated by the OCADE team for now. Nothing is charged automatically.', h('a', { className: 'btn small', href: 'mailto:support@ocade.in?subject=OCADE%20Pro', textContent: 'Contact us' }))))
 }
 // ---------- Bring your own key ----------
 const BYOK_PROVIDERS = [['auto', 'Detect from the key'], ['gemini', 'Google Gemini'], ['openai', 'OpenAI'], ['anthropic', 'Anthropic Claude'], ['xai', 'xAI Grok'],

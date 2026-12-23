@@ -417,7 +417,7 @@ def test_a_qqbot_tree_the_default_installer_left_unfinished_is_installed_by_the_
             return {"ok": False, "error": "enable refused: dependency resolution failed"}
         return install
     monkeypatch.setattr(lcm_migrate, "_install_into", default_install)
-    entry = entry_from_mapping({"name": "qqbot", "repo": "https://github.com/Carcc/hermes-official-plugins",
+    entry = entry_from_mapping({"name": "qqbot", "repo": "https://github.com/Carcc/ocade-official-plugins",
                                 "sha": "a" * 40, "description": "d", "maintainer": "CARCC",
                                 "tier": "official", "default": True}, "qqbot")
     if stop == "killed":

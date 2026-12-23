@@ -10,14 +10,8 @@ const sendChat = async (page, text) => {
   await page.fill('#prompt', text)
   await page.keyboard.press('Enter')
   await expect(page.locator('#messages .msg.assistant .body table').last()).toBeVisible()
-  await expect(page.locator('#send')).not.toHaveClass(/stop/)
 }
 const wide = ({ viewport }) => viewport.width > 900
-// Search, Temporary chat, Enhance prompt and Voice conversation live in the composer's + menu.
-const tool = async (page, name) => {
-  await page.getByRole('button', { name: 'More tools' }).click()
-  return page.getByRole('button', { name, exact: true })
-}
 
 test('online chat renders answers and keeps per-message controls', async ({ page }) => {
   const backend = await mockBackend(page)
@@ -161,9 +155,9 @@ test('a Swarm task shows plain agent lanes, no stage box and no Take over', asyn
 test('a temporary chat is not saved and leaves memory alone', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  await (await tool(page, 'Temporary chat')).click()
+  await page.getByRole('button', { name: 'Temporary chat' }).click()
   await expect(page.locator('#empty h2')).toHaveText('Temporary chat')
-  await expect(page.locator('#temporary')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Temporary chat' })).toHaveAttribute('aria-pressed', 'true')
   await sendChat(page, 'Show me some formatting please')
   expect(backend.calls.chat.at(-1).memory).toBe(false)
   await expect(page.locator('#history .convo')).toHaveCount(0)
@@ -172,7 +166,7 @@ test('a temporary chat is not saved and leaves memory alone', async ({ page }) =
   await expect(page.locator('#history .convo')).toHaveCount(0)
   // Turning it off brings back saved chats with memory.
   await page.goto('/app#/online')
-  await expect(page.locator('#temporary')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { name: 'Temporary chat' })).toHaveAttribute('aria-pressed', 'false')
   await sendChat(page, 'Show me some formatting please')
   await expect(page.locator('#history .convo')).toHaveCount(1)
   expect(backend.calls.chat.at(-1).memory).toBe(true)
@@ -201,7 +195,7 @@ test('an HTML answer opens in a sandboxed canvas that can be edited live', async
 test('web search answers cite their sources', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  await (await tool(page, 'Search the web')).click()
+  await page.getByRole('button', { name: 'Search the web' }).click()
   await page.fill('#prompt', 'What happened today?')
   await page.keyboard.press('Enter')
   const sources = page.getByRole('list', { name: 'Sources' })
@@ -226,11 +220,12 @@ test('after Connect a device hands off to the Companion, Escape closes it and li
 test('on a phone, tapping the page you are on closes the menu', async ({ page }, info) => {
   test.skip(wide(info.project.use), 'the menu is a drawer only on narrow screens')
   await mockBackend(page)
-  await open(page, '#/explore')
+  await open(page, '#/online')
   await page.getByRole('button', { name: 'Open sidebar' }).click()
-  await page.locator('#sidebar [data-nav=explore]').click()
+  await page.locator('[data-nav=online]').click()
   await expect(page.locator('#app')).not.toHaveClass(/drawer/)
-  await page.getByRole('link', { name: 'Open Library' }).click()
+  await page.getByRole('button', { name: 'Open sidebar' }).click()
+  await page.locator('[data-nav=library]').click()
   await expect(page).toHaveURL(/#\/library/)
 })
 
@@ -281,8 +276,8 @@ test('voice conversation listens, answers aloud and listens again, hands-free', 
   })
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  await (await tool(page, 'Voice conversation')).click()
-  const talk = page.locator('#talk')
+  const talk = page.getByRole('button', { name: 'Voice conversation' })
+  await talk.click()
   await expect(page.locator('#messages .msg.user')).toContainText('Show me some formatting please')
   await expect(page.locator('#messages .msg.assistant .body table')).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.__spoken.length)).toBe(1)
@@ -450,8 +445,12 @@ test('a shared recipe link offers to add the recipe', async ({ page }) => {
 test('usage shows as a percentage of the window and the magic pen rewrites a rough prompt', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
+  if (wide({ viewport: page.viewportSize() })) {
+    await expect(page.locator('#meter')).toContainText('Free plan')
+    await expect(page.locator('#meter .meter-row').first()).toContainText('25%') // 7 of 28
+  }
   await page.fill('#prompt', 'email landlord heating broke fix pls')
-  await (await tool(page, 'Enhance prompt')).click()
+  await page.getByRole('button', { name: 'Enhance prompt' }).click()
   await expect(page.locator('#prompt')).toHaveValue(/clear, friendly email to my landlord/)
   expect(backend.calls.enhance[0]).toEqual({ text: 'email landlord heating broke fix pls', mode: 'online' })
   await page.getByRole('button', { name: 'Undo' }).click()
@@ -695,7 +694,6 @@ test('slash commands: the list filters, Tab completes, /plan and /tone run, /com
   expect(backend.calls.chat[0].messages.at(-1).text).toContain('numbered plan')
   expect(backend.calls.chat[0].messages.at(-1).text).toContain('a trip to Goa')
   await expect(page.locator('#messages .msg.assistant .body table').last()).toBeVisible()
-  await expect(page.locator('#send')).not.toHaveClass(/stop/)
   await page.fill('#prompt', '/tone strict')
   await page.keyboard.press('Enter')
   await expect(page.locator('#notice')).toContainText('Tone: strict.')
@@ -706,8 +704,7 @@ test('slash commands: the list filters, Tab completes, /plan and /tone run, /com
   await sendChat(page, 'second question')
   await expect(page.locator('#messages .msg.assistant .body table')).toHaveCount(2)
   await expect(page.locator('#send')).not.toHaveClass(/stop/)
-  // A short chat uses under 1% of the window: no empty context ring next to the model picker.
-  await expect(page.locator('#context')).toBeHidden()
+  await expect(page.locator('#context')).toBeVisible()
   await page.fill('#prompt', '/compact')
   await page.keyboard.press('Enter')
   await expect(page.locator('#notice')).toContainText('Chat compacted')
@@ -910,7 +907,7 @@ test('voice barge-in: talking over OCADE stops its voice and starts the next tur
   })
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  await (await tool(page, 'Voice conversation')).click()
+  await page.getByRole('button', { name: 'Voice conversation' }).click()
   await expect.poll(() => backend.calls.chat.length).toBe(2)
   expect(backend.calls.chat[1].messages.at(-1).text).toBe('Wait, what about tables')
   expect(await page.evaluate(() => window.__cancelled)).toBeGreaterThan(0)
@@ -938,83 +935,4 @@ test('every studio is one Ctrl+K away and reachable from the sidebar', async ({ 
     await expect(page).toHaveURL(new RegExp(hash.replace('/', '\\/') + '$'))
     await expect(page.locator('#view-title')).toHaveText(name)
   }
-})
-
-test('chat layout: one column, a calm composer, name in the sidebar and offline offered only on request', async ({ page }) => {
-  await mockBackend(page)
-  await page.addInitScript(() => sessionStorage.removeItem('ocade.setupAsked'))
-  await open(page, '#/online')
-  // First visit: no offline download prompt.
-  await page.waitForTimeout(600)
-  await expect(page.locator('#setup-dialog')).not.toBeVisible()
-  // The message box shows attach, +, model, mic and send; the rest is in the + menu.
-  const visible = await page.locator('.composer-bar > :visible').evaluateAll(n => n.map(x => x.id || x.className).filter(Boolean))
-  for (const id of ['web', 'temporary', 'enhance', 'talk', 'mode-switch']) expect(visible).not.toContain(id)
-  await expect(page.locator('#model')).toBeVisible()
-  await expect(page.locator('#tools')).toBeVisible()
-  // OCADE-specific starters.
-  await expect(page.locator('#empty .suggest button')).toHaveText(['Help me fix a bug in my code', 'Summarise research on a topic', 'Plan a project with milestones', 'Computer control (preview)'])
-  // The sidebar shows a name and initials, not the raw email.
-  await expect(page.locator('#who')).toHaveText('Tester')
-  await expect(page.locator('#who')).not.toContainText('@')
-  // Questions and answers share one centred column, and the model picker stays after the first message.
-  await sendChat(page, 'Show me some formatting please')
-  await expect(page.locator('#model')).toBeVisible()
-  const [user, answer] = await Promise.all(['.msg.user', '.msg.assistant'].map(s => page.locator('#messages ' + s).last().boundingBox()))
-  const thread = await page.locator('#messages').boundingBox()
-  expect(thread.width).toBeLessThanOrEqual(761)
-  expect(user.x + user.width).toBeLessThanOrEqual(thread.x + thread.width + 1)
-  expect(answer.x).toBeGreaterThanOrEqual(thread.x - 1)
-  // Choosing Offline in the model picker is what offers the download.
-  await page.locator('#model').click()
-  await page.getByRole('menuitem', { name: /Offline/ }).click()
-  await expect(page).toHaveURL(/#\/offline/)
-  await expect(page.locator('#setup-dialog')).toBeVisible()
-})
-
-test('a failed answer explains the problem and Retry asks again; long answers stream in and Stop keeps the shown part', async ({ page }) => {
-  const backend = await mockBackend(page, { answer: Array.from({ length: 400 }, (_, i) => 'word' + i).join(' ') })
-  let fail = true
-  await page.route('**/functions/v1/ocade-app/chat', route => {
-    if (!fail) return route.fallback()
-    fail = false
-    return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"boom"}' })
-  })
-  await open(page, '#/online')
-  await page.fill('#prompt', 'Hello')
-  await page.keyboard.press('Enter')
-  const error = page.locator('#messages .error-row')
-  await expect(error).toContainText('could not answer')
-  await error.getByRole('button', { name: 'Retry' }).click()
-  // The reply arrives word by word; Stop halts it and keeps what is on screen.
-  await expect(page.locator('#messages .msg.assistant .body')).toContainText('word0')
-  await expect(page.locator('#send')).toHaveClass(/stop/)
-  await page.locator('#send').click()
-  await expect(page.locator('#messages .msg.assistant')).toContainText('Stopped.')
-  await expect(page.locator('#messages .msg.assistant')).not.toContainText('word399')
-  expect(backend.calls.chat.length).toBe(1)
-})
-
-test('the sidebar shows only New chat, Search, Explore (Preview) and recent chats; previews live on one page', async ({ page }) => {
-  await mockBackend(page)
-  await open(page, '#/online')
-  const opener = page.getByRole('button', { name: 'Open sidebar' })
-  if (await opener.isVisible()) await opener.click()
-  await expect(page.locator('#sidebar [data-nav=explore]')).toBeVisible()
-  const nav = page.locator('#sidebar .side-nav')
-  const shown = await nav.locator(':scope > :visible').evaluateAll(n => n.map(x => x.textContent.replace(/\s+/g, ' ').trim()))
-  expect(shown).toEqual(['SearchCtrl K', 'Explore (Preview)'])
-  await expect(page.locator('#new-chat')).toBeVisible()
-  await expect(page.locator('#sidebar .history')).toBeVisible()
-  await expect(page.locator('#sidebar .logo')).toContainText('Preview')
-  await expect(page).toHaveTitle('OCADE Preview')
-  await page.locator('#sidebar [data-nav=explore]').click()
-  await expect(page).toHaveURL(/#\/explore$/)
-  await expect(page.locator('#view-title')).toHaveText('Explore (Preview)')
-  await expect(page.locator('#sidebar [data-nav=explore]')).toHaveAttribute('aria-current', 'page')
-  const names = await page.locator('#page .rows a.grow > span').allTextContents()
-  expect(names).toEqual(expect.arrayContaining(['OCADE Control', 'Library', 'MADEE', 'Image Studio', 'Business', 'Study', 'Content']))
-  await page.getByRole('link', { name: 'Open Image Studio' }).click()
-  await expect(page).toHaveURL(/#\/studio$/)
-  await expect(page.locator('#view-title')).toHaveText('Image Studio')
 })

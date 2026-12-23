@@ -301,4 +301,6 @@ Not built in MADEE (browser limits): step debugger with breakpoints, LSP referen
 - Local Python run in parts: the remaining failures need ssh, docker or IPv6 (absent here), fail on main too (extra-headers model probe), or come from code this branch does not change (`ocade-legacy` entrypoint matrix, command sites in `apps/companion`).
 - Tried live on the cloud computer with a local fake model: all 69 CLI commands' help, chat with a tool call, the 19 dashboard pages, and terminal chat inside the dashboard.
 - Known slow spot, unchanged from main: the dashboard Plugins page draws all 2,846 catalog entries at once.
-- Open, owner decision: deleting `legal/upstream/LICENSE.MIT` and third-party notices while the code they cover still ships.
+- Web app (`launch/app`) restored to the deployed version, commit `928fa6ba`: the built HTML, CSS and JS match ocade.in/app byte for byte. The undeployed redesign from PR #42 (Explore page, + menu, new logo) is gone from the app.
+- `legal/` removed at the owner's request. It held the upstream MIT notice; the agent core, CLI, gateway, dashboard and desktop app still come from that code, and MIT asks for the notice in copies. Restore with `git checkout 042fca89 -- legal pyproject.toml`.
+- Kept, with reasons: `misaki` (speech package), the docs search index name, the vendored conformance fixtures (checksummed), copyright lines and licenses of bundled third-party code, and `plugin-catalog/` (needs its own PR).

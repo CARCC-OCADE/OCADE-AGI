@@ -29,7 +29,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 def _entry_dict(name: str) -> dict:
     return {
-        "name": name, "repo": "https://github.com/Carcc/hermes-official-plugins", "sha": "a" * 40,
+        "name": name, "repo": "https://github.com/Carcc/ocade-official-plugins", "sha": "a" * 40,
         "description": f"{name} desc", "maintainer": "CARCC", "tier": "official", "default": True,
     }
 

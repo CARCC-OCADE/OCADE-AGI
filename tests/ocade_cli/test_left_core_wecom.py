@@ -180,7 +180,7 @@ def test_no_channels_install_takes_the_labs_plugin_for_a_set_up_wecom_home(monke
     from ocade_cli.plugin_catalog import PluginCatalogEntry
     from ocade_constants import get_ocade_home
 
-    entry = PluginCatalogEntry(name="wecom", repo="https://github.com/Carcc/hermes-labs-plugins",
+    entry = PluginCatalogEntry(name="wecom", repo="https://github.com/Carcc/ocade-labs-plugins",
                                sha="1" * 40, description="WeCom.", maintainer="CARCC", tier="community",
                                category="platform")
     monkeypatch.setattr(plugin_catalog, "load_catalog_live", lambda: [entry])

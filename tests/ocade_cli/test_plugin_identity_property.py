@@ -170,7 +170,7 @@ def test_every_plugin_list_reader_gives_the_loaders_verdict(tmp_path, monkeypatc
     from ocade_cli.plugin_catalog import entry_from_mapping
 
     row = next((f for f in LEFT_CORE if f.plugin == plugin), None)
-    entry = entry_from_mapping({"name": plugin, "repo": "https://github.com/Carcc/hermes-official-plugins",
+    entry = entry_from_mapping({"name": plugin, "repo": "https://github.com/Carcc/ocade-official-plugins",
                                 "sha": "a" * 40, "description": "d", "maintainer": "CARCC",
                                 "tier": "official", "default": True}, plugin)
     rng = random.Random(f"plugin-identity-{plugin}")

@@ -32,7 +32,7 @@ authors = [{ name = "CARCC" }]
 
 license = "LicenseRef-OCADE-Proprietary AND MIT"
 
-license-files = ["LICENSE", "legal/upstream/LICENSE.MIT"]
+license-files = ["LICENSE"]
 
 dependencies = [
 

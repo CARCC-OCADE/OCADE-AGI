@@ -1,8 +1,6 @@
 """Tests for the bundled Meta Model API (Muse Spark) provider plugin.
 
-Adapted from the plugin's original suite at
-https://github.com/albertodepaola/hermes-meta-provider — the plugin is now
-bundled, so profiles resolve through normal registry discovery.
+The plugin is bundled, so profiles resolve through normal registry discovery.
 """
 
 
