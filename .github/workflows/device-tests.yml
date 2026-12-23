@@ -40,7 +40,8 @@ jobs:
           Xvfb :99 -screen 0 1600x1000x24 & echo "DISPLAY=:99" >> "$GITHUB_ENV"
           touch ~/.Xauthority
       - name: Every Companion test
-        run: python -m pytest apps/companion/tests -q -rs -s --durations=5
+        timeout-minutes: 15
+        run: python -X faulthandler -u -m pytest apps/companion/tests -v -rs -s --durations=5 -o faulthandler_timeout=90
       - name: Speed, 30 everyday tasks five times, against a screenshot loop
         if: runner.os != 'macOS' # these Macs give no program the right to move the mouse
         run: |
