@@ -384,19 +384,62 @@ test('account memory is saved to the account and the account can be deleted ever
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes('00000000-0000-4000-8000-000000000001')))).toEqual([])
 })
 
-test('a connector is added from its preset and can be removed', async ({ page }) => {
+test('a plugin signs in on its own page, comes back connected and can be removed', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/apps')
-  const github = page.locator('#page .rows > div', { hasText: 'GitHub' }).first()
-  await github.getByRole('button', { name: 'Add' }).click()
-  await page.getByLabel('Access token').fill('ghp_test')
-  await page.getByRole('button', { name: 'Connect' }).click()
-  await expect(page.locator('#notice')).toContainText('GitHub connected with 3 tools')
-  expect(backend.connectors[0]).toMatchObject({ name: 'GitHub', url: 'https://api.githubcopilot.com/mcp/' })
-  await expect(page.getByRole('checkbox', { name: 'Use GitHub' })).toBeChecked()
-  await page.locator('#page').getByRole('button', { name: 'Remove' }).click()
+  await page.getByRole('searchbox', { name: 'Search plugins' }).fill('issues')
+  await expect(page.locator('.plugin-list')).not.toContainText('Canva')
+  await page.getByRole('button', { name: 'Connect Linear' }).click()
+  // The mock service answers its sign-in page with the redirect real ones send.
+  await expect(page.locator('#notice')).toContainText('Linear connected')
+  expect(backend.calls.connect).toMatchObject({ url: 'https://mcp.linear.app/mcp', signIn: true })
+  expect(backend.calls.finish).toEqual([{ code: 'good-code', state: 'st-1' }])
+  await expect(page).toHaveURL(/#\/apps$/)
+  await expect(page.getByRole('checkbox', { name: 'Use Linear' })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Ask before it changes anything' })).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Connect Linear' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Remove Linear' }).click()
   await page.locator('#ask-dialog').getByRole('button', { name: 'Remove' }).click()
-  await expect(page.getByRole('checkbox', { name: 'Use GitHub' })).toHaveCount(0)
+  await expect(page.getByRole('checkbox', { name: 'Use Linear' })).toHaveCount(0)
+})
+
+test('a service without a sign-in page falls back to a key; OCADE Toolkit needs neither', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/apps')
+  await page.getByRole('button', { name: 'Connect OCADE Toolkit' }).click()
+  await expect(page.locator('#notice')).toContainText('OCADE Toolkit is ready')
+  await page.getByRole('button', { name: 'Connect GitHub' }).click()
+  await page.getByLabel('Access key').fill('ghp_test')
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(page.locator('#notice')).toContainText('GitHub connected')
+  expect(backend.connectors.map(c => c.name)).toEqual(['OCADE Toolkit', 'GitHub'])
+})
+
+test('a plugin file opens as a filled form, and a wrong file says why', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/apps')
+  const file = page.locator('#page input[type=file]')
+  await file.setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
+  await expect(page.locator('#notice')).toContainText('"version": 1')
+  await file.setInputFiles('plugins/example/ocade-plugin.json')
+  await expect(page.getByLabel('Name')).toHaveValue('Shop orders')
+  await expect(page.getByLabel('How OCADE should use it (optional)')).toHaveValue(/find_order/)
+})
+
+test('chat stops and asks before a plugin changes something', async ({ page }) => {
+  const backend = await mockBackend(page)
+  for (const [choice, answer, allow] of [['Allow', 'Filed as OCA-12.', true], ["Don't allow", 'I did not file it.', false]]) {
+    await page.goto('about:blank') // a fresh start, so each choice gets its own chat
+    await open(page, '#/online')
+    await page.fill('#prompt', 'File a bug')
+    await page.keyboard.press('Enter')
+    const card = page.getByRole('group', { name: 'Permission needed' })
+    await expect(card).toContainText('Linear wants to: Create issue')
+    await expect(card).toContainText('Login fails')
+    await card.getByRole('button', { name: choice, exact: true }).click()
+    await expect(page.locator('#messages .msg.assistant .body').last()).toHaveText(answer)
+    expect(backend.calls.chat.at(-1)).toMatchObject({ resume: 'sealed', allow })
+  }
 })
 
 test('top bar frosts once a view scrolls', async ({ page }) => {

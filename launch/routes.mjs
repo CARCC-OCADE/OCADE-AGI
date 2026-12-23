@@ -298,6 +298,15 @@ async function routeSite(request, env, url, ctx) {
   }
   if (/^\/(investor-leads|api\/investor-interest)(\/|$)/i.test(path))
     return new Response(null, { status: 404 })
+  if (path === '/mcp') return toolkit(request)
+  // A service returns here after sign-in. The code moves behind the #, where it reaches no log and no referrer;
+  // the signed-in app finishes the exchange (plugin-finish), so this page alone can do nothing with it.
+  if (path === '/plugins/callback') {
+    const back = new URLSearchParams()
+    for (const k of ['code', 'state', 'iss']) if (url.searchParams.get(k)) back.set(k, url.searchParams.get(k).slice(0, 4000))
+    if (!back.get('state')) back.set('state', '-')
+    return new Response(null, { status: 302, headers: { location: url.origin + '/app#/apps/connected?' + back, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } })
+  }
   if (path === '/api/waitlist') return waitlist(request, env, url, SUPABASE)
   if (path === '/home' || path === '/home/') return Response.redirect(url.origin + '/', 302)
   // The web app. Google sign-ins started there come back through /auth/callback with this cookie.

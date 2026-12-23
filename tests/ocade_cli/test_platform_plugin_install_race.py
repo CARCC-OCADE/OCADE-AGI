@@ -22,6 +22,7 @@ from ocade_cli.left_core_migration import homes as lcm_homes
 from ocade_cli.left_core_migration import locks as lcm_locks
 from ocade_cli.left_core_migration import migrate as lcm_migrate
 from ocade_cli.left_core_migration import rows as lcm_rows
+from tests.ocade_cli._shipped_catalog import ship
 
 # A stand-in platform row and catalog, shared by the race processes and the in-process tests.
 _STANDIN = textwrap.dedent("""
@@ -250,7 +251,7 @@ def test_catalog_platform_credentials_install_a_default_entry_and_point_to_any_o
 
 
 def test_a_catalog_platform_whose_credentials_another_platform_serves_is_not_reported(tmp_path, monkeypatch):
-    """The real catalog's community ``ocade-tag`` requires ``FEISHU_APP_ID``/``FEISHU_APP_SECRET``, which the
+    """The catalog's community ``ocade-tag`` requires ``FEISHU_APP_ID``/``FEISHU_APP_SECRET``, which the
     Feishu platform plugin this home has also requires: those credentials are served, so a working Feishu
     user is not told on every start that 'ocade-tag' is missing. A platform nothing serves still is."""
     import ocade_cli.plugin_catalog as catalog
@@ -263,8 +264,7 @@ def test_a_catalog_platform_whose_credentials_another_platform_serves_is_not_rep
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("OCADE_HOME", str(home))
     monkeypatch.setattr(catalog, "fetch_live_catalog", lambda **kwargs: None)
-    names = {entry.name for entry in catalog.load_catalog()}
-    assert {"ocade-tag", "fluxer-platform"} <= names  # the real in-tree catalog file
+    ship(monkeypatch, tmp_path, "ocade-tag", "fluxer-platform")
 
     pending = {entry.name for entry in catalog_platforms.pending_entries(home)}
 
@@ -365,6 +365,7 @@ def test_catalog_platforms_makes_no_network_fetch_when_lazy_installs_off(tmp_pat
         monkeypatch.delenv("OCADE_DISABLE_LAZY_INSTALLS", raising=False)
         (home / "config.yaml").write_text("security:\n  allow_lazy_installs: false\n", encoding="utf-8")
     catalog_platforms._attempted.clear()
+    ship(monkeypatch, tmp_path, "fluxer-platform")
 
     def _forbid_fetch(**kwargs):
         raise AssertionError("fetch_live_catalog must not be called when lazy installs are off")

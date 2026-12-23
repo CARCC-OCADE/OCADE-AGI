@@ -1469,3 +1469,22 @@ body:has(dialog[open]) .tour {
     translate: 0 5px;
   }
 }
+
+/* The word in characters (signal.js). Plain text stands in for it until, or unless, the 3D world draws. */
+.signal {
+  margin: 0;
+  color: #fff2de;
+  font: 700 clamp(64px, 19vw, 300px) / 1 var(--mono);
+  letter-spacing: -0.02em;
+  text-align: center;
+  user-select: none;
+}
+.world .signal {
+  visibility: hidden;
+}
+/* On phones the waitlist form reaches the bottom edge, where the scroll hint would cover its button. */
+@media (max-width: 800px) {
+  .cue {
+    display: none;
+  }
+}

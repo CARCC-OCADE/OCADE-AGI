@@ -1369,3 +1369,94 @@ button.mstat:hover { background: #ffffff22; }
 .cc-clip[aria-selected=true] { outline: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 55%, var(--raised)); color: var(--on-accent); }
 .cc-ai { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .cc textarea { width: 100%; }
+
+/* Plugins: the directory, and the card that asks before a plugin changes something. */
+.plugins h3 { margin: 18px 0 8px; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.plugins #plugin-find { width: 100%; margin-top: 14px; }
+.plugin-mark { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--sunken); color: var(--ink-2); font-weight: 600; }
+.plugin-ask { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: .85rem; color: var(--ink-2); }
+.approve { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--sunken); }
+.approve pre { margin: 8px 0 0; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; }
+
+/* ---------- Phones and tablets ----------
+   Everything below is inside a small-screen or touch query: the desktop look does not change. */
+@media (max-width: 900px) {
+  /* A bare 1fr column grows to its widest child; minmax(0, 1fr) keeps toolbars scrolling inside themselves. */
+  .madee { grid-template-columns: minmax(0, 1fr); }
+  .mbody, .madee.no-side .mbody, .madee.no-chat .mbody, .madee.simple .mbody { grid-template-columns: minmax(0, 1fr); }
+  .biz, .biz-pane, .office, .office-host, .sh, .sh-main, .doc, .doc-main, .sl, .sl-main, .study, .cc, .page-in, .settings { grid-template-columns: minmax(0, 1fr); }
+  .mbar { row-gap: 4px; }
+  .mcomposer-row { flex-wrap: wrap; }
+  .mstatus { overflow-x: auto; scrollbar-width: none; } .mstatus > * { flex: none; }
+  /* Notched phones held sideways: keep content clear of the cut-out and the home bar. */
+  .main { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+  .sidebar { padding-left: calc(8px + env(safe-area-inset-left)); }
+  .side-foot { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .page { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+  .selection-bar { flex-wrap: wrap; }
+}
+@media (max-width: 640px) {
+  .cards { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .studio-colours { grid-template-columns: repeat(8, 1fr); }
+  /* A recipe is text first, then its stars and buttons on their own line. */
+  .rows > .recipe { flex-wrap: wrap; }
+  .recipe > .grow { flex-basis: 100%; }
+  .recipe > .stars { margin-right: auto; }
+  .rows select { max-width: 46%; }
+  .rows > :has(> .swatches) { flex-wrap: wrap; }
+  .rows > :has(> .swatches) > .grow { flex-basis: 100%; }
+  .shortcuts kbd { align-self: start; }
+}
+@media (max-width: 560px) {
+  /* Send stays under the right thumb when the composer's controls wrap. */
+  .composer-bar .send, .mcomposer-row .msend { margin-left: auto; }
+  .composer-bar .device-select { flex: 1 1 110px; min-width: 0; }
+  body[data-view=online] :is(.agents-bar, .agents-pill), body[data-view=control] :is(.agents-bar, .agents-pill), body[data-view=offline] :is(.agents-bar, .agents-pill) { bottom: 180px; }
+}
+@media (min-width: 561px) and (pointer: coarse) {
+  body[data-view=online] :is(.agents-bar, .agents-pill), body[data-view=control] :is(.agents-bar, .agents-pill), body[data-view=offline] :is(.agents-bar, .agents-pill) { bottom: 150px; }
+}
+/* A phone held sideways: the plan and profile scroll with the menu instead of covering it. */
+@media (max-height: 500px) and (max-width: 900px), (max-height: 500px) and (pointer: coarse) {
+  .side-foot { position: static; }
+  .history { flex: none; }
+  .palette { margin-top: 12px; }
+  .empty { margin-top: 3vh; }
+}
+@media (pointer: coarse) {
+  /* iOS zooms the page when a field under 16px takes focus. */
+  input:not([type=checkbox], [type=radio], [type=range], [type=color]), select, textarea { font-size: 16px !important; }
+  /* Touch targets: at least 40px. Small round or text controls keep their look and get a larger hit area. */
+  .btn.small, .toolbar .btn, .model-pick, .device-select, .history-head input { min-height: 40px; }
+  .seg button { min-height: 36px; }
+  .actions .icon-btn { width: 40px; height: 40px; }
+  .convo .icon-btn, .attachment .icon-btn { width: 40px; height: 40px; }
+  .convo a { min-height: 40px; }
+  input.pick { width: 22px; height: 22px; }
+  .menu button, .menu a, .palette-results [role=option], .slash-menu li, .settings-nav a { min-height: 44px; }
+  .settings-nav a { display: flex; align-items: center; }
+  :not(.tile, .rows > *) > .link-btn, .swatch { position: relative; }
+  :not(.tile, .rows > *) > .link-btn::after { content: ''; position: absolute; inset: -11px -6px; }
+  .swatch::after { content: ''; position: absolute; inset: -9px -5px; }
+  input.switch::before { content: ''; position: absolute; inset: -12px -8px; }
+  .fine a, .toc a { display: inline-flex; align-items: center; min-height: 40px; }
+  .fine { align-items: center; margin-top: 2px; }
+  /* Office, Image Studio and MADEE toolbars */
+  .rb { min-width: 40px; height: 40px; }
+  .rb-tabs [role=tab], .biz .tabs button, .sh-tab, .sh-tab-add { min-height: 40px; }
+  .rb-select { height: 40px; padding: 0 28px 0 8px; } .rb-select.small { max-width: 84px; }
+  .rb-items { max-width: none; flex-wrap: nowrap; }
+  .sh-name, .sh-fx { height: 40px; min-height: 40px; }
+  .studio-tool, .studio-tool.small { width: 40px; height: 40px; }
+  .studio-options select { padding-right: 30px; }
+  .studio-swatch-pair { width: 88px; } .studio-swatch-pair input { width: 40px; height: 40px; } .studio-swatch-pair input:last-child { left: 46px; top: 0; }
+  .studio-mode button, .studio-menubar button, .studio-layer-name, .studio-history button { min-height: 40px; }
+  .studio-layers li { grid-template-columns: 40px 40px 1fr 40px; } .studio-eye { min-height: 40px; text-align: center; }
+  .studio-layer-buttons .btn { min-width: 40px; min-height: 40px; }
+  .mib, .mside-actions .mib { width: 40px; height: 40px; }
+  .mside-head { height: 44px; }
+  .madee-path { height: 40px; flex: none; }
+  .mmenu, .mmode button { min-height: 40px; }
+  .mcenter { height: 40px; }
+  .mpill { height: 40px; } .msend { width: 40px; height: 40px; flex: none; }
+}

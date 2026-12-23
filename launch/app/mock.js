@@ -60,6 +60,10 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
       await new Promise(r => setTimeout(r, 300))
       if (body.search) return json({ text: 'Fresh answer from the web.', sources: [{ url: 'https://example.com/news', title: 'Example News' }] })
       const ask = body.messages.at(-1)?.text || ''
+      if (ask.endsWith('File a bug')) {
+        if (!body.resume) return json({ text: '', activity: [], resume: 'sealed', approve: [{ server: 'Linear', title: 'Create issue', args: '{\n "title": "Login fails"\n}' }] })
+        return json({ text: body.allow ? 'Filed as OCA-12.' : 'I did not file it.', activity: ['Linear: Create issue'] })
+      }
       if (ask.startsWith('You are a digital artist working')) return json({ text: '```json\n' + JSON.stringify({ width: 600, height: 400, steps: [
         { tool: 'gradient', type: 'linear', x1: 0, y1: 0, x2: 0, y2: 400, from: '#0f172a', to: '#312e81' },
         { tool: 'layer', name: 'Sun' },
@@ -100,11 +104,35 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
     }
     if (p.endsWith('/functions/v1/ocade-app/connector-add')) {
       const body = JSON.parse(route.request().postData())
-      connectors.push({ id: 'cn-' + (connectors.length + 1), name: body.name, url: body.url, enabled: true, created_at: now })
+      connectors.push({ id: 'cn-' + (connectors.length + 1), name: body.name, url: body.url, enabled: true, status: 'ready', approval: 'ask', created_at: now })
       return json({ ok: true, tools: 3 })
+    }
+    if (p.endsWith('/functions/v1/ocade-app/plugin-connect')) {
+      const body = JSON.parse(route.request().postData())
+      if (body.url.includes('githubcopilot')) return json({ error: 'needs_token' }, 422)
+      if (body.signIn) {
+        calls.connect = body
+        // The service's own sign-in page, reduced to its redirect back.
+        return json({ authorize: 'http://127.0.0.1:4173/plugins/callback?code=good-code&state=st-1' })
+      }
+      connectors.push({ id: 'cn-' + (connectors.length + 1), name: body.name, url: body.url, enabled: true, status: 'ready', approval: 'ask', created_at: now })
+      return json({ ok: true, tools: 5 })
+    }
+    if (p.endsWith('/functions/v1/ocade-app/plugin-finish')) {
+      const body = JSON.parse(route.request().postData())
+      ;(calls.finish ||= []).push(body)
+      if (calls.finish.length > 1 || body.code !== 'good-code' || body.state !== 'st-1') return json({ error: 'sign_in_expired' }, 400)
+      connectors.push({ id: 'cn-' + (connectors.length + 1), name: calls.connect.name, url: calls.connect.url, enabled: true, status: 'ready', approval: 'ask', created_at: now })
+      return json({ ok: true, name: calls.connect.name, tools: 9 })
+    }
+    if (p.endsWith('/functions/v1/ocade-app/plugin-remove')) {
+      const { id } = JSON.parse(route.request().postData())
+      connectors.splice(connectors.findIndex(x => x.id === id), 1)
+      return json({ ok: true })
     }
     if (p.endsWith('/rest/v1/ocade_app_connectors')) {
       if (route.request().method() === 'DELETE') connectors.splice(0)
+      if (route.request().method() === 'PATCH') Object.assign(connectors[0], JSON.parse(route.request().postData()))
       return json(route.request().method() === 'GET' ? connectors : null)
     }
     if (p.endsWith('/rest/v1/ocade_app_memory')) {

@@ -3,7 +3,7 @@
 The /tmp-literal, Bash-shebang and AGENTS.md-size guards read catalog YAML, docs, TypeScript and
 frontend AGENTS.md files as well as Python. Gated on detect's `python` lane, a PR that changed only
 such files skipped them and main's push was the first run to report the finding (#152338 put a
-literal /tmp in plugin-catalog/memtomem.yaml that way). Here the real classifier's lanes for a
+literal /tmp in plugin-catalog/0bull.yaml that way). Here the real classifier's lanes for a
 one-file diff are replayed through ci.yaml and the workflows it calls.
 """
 
@@ -22,7 +22,7 @@ _TREE_GUARDS = {
     "agents-md": "scripts/ci/check_agents_md_size.py",
 }
 _DIFFS = (
-    "plugin-catalog/memtomem.yaml",
+    "plugin-catalog/0bull.yaml",
     "apps/desktop/AGENTS.md",
     "apps/desktop/src/lib/agent-backup.ts",
     "website/src/components/RouteLink.tsx",

@@ -4,6 +4,7 @@ import { icon } from './icons.js'
 import { files, prefs, setPref, PREF_DEFAULTS } from './store.js'
 import { BUILT_IN, addRecipe, fromLink, rate, ratings, removeRecipe, saved, score, shareLink } from './recipes.js'
 import { LANGUAGES, languageName } from './i18n.js'
+import { PLUGINS, readPlugin } from '../plugins.mjs'
 
 const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB')
 const date = t => new Date(t).toLocaleDateString([], { dateStyle: 'medium' })
@@ -389,7 +390,7 @@ function appsPanel(root) {
       link('phone', 'OCADE for Android', 'Phone control through an accessibility service.', '/download/android', 'Download'),
       h('div', {}, icon('apps', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Install this web app' }), h('small', { textContent: installPrompt ? 'Opens in its own window and works offline.' : 'Use your browser menu: Install app or Add to Home Screen.' })),
         installPrompt ? button('Install', async () => { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; c.refresh() }) : ''))),
-    connectorsSection(),
+    pluginsSection(),
     section('Computer tool servers (OCADE Control)', h('p', { className: 'muted', textContent: 'The Companion starts these MCP servers on your computer when a task needs them, so OCADE can drive almost any app without screenshots. Nothing to set up.' }),
       rows(...LOCAL_MCP.map(([name, cmd, note]) => h('div', {}, icon('plug', 18), h('div', { className: 'grow' }, h('span', { textContent: name }), h('small', { textContent: note })), h('code', { textContent: cmd }))))),
     section('Websites', rows(
@@ -398,23 +399,6 @@ function appsPanel(root) {
       link('link', 'ocade.in', 'The OCADE home page.', '/', 'Open'))))
 }
 
-// ---------- Connectors: remote MCP servers online chat can use ----------
-const CONNECTORS = [
-  { name: 'GitHub', url: 'https://api.githubcopilot.com/mcp/', note: 'Repositories, issues and pull requests. Needs a personal access token.' },
-  { name: 'Canva', url: 'https://mcp.canva.com/mcp', note: 'Designs and brand assets. Needs a Canva access token.' },
-  { name: 'Notion', url: 'https://mcp.notion.com/mcp', note: 'Pages and databases. Needs a Notion access token.' },
-  { name: 'Linear', url: 'https://mcp.linear.app/mcp', note: 'Issues and projects. Needs a Linear API key.' },
-  { name: 'Hugging Face', url: 'https://huggingface.co/mcp', note: 'Models, datasets and Spaces. A token is optional.' },
-  { name: 'Gmail, Calendar, Sheets and 8,000 apps (Zapier)', url: '', note: 'Paste your personal MCP URL from zapier.com/mcp after choosing the apps and actions OCADE may use.' },
-  { name: 'Gmail, Drive, Slack and more (Composio)', url: '', note: 'Paste your MCP URL from composio.dev after connecting the apps.' },
-  { name: 'Stripe', url: 'https://mcp.stripe.com', note: 'Payments, customers and invoices. Needs a restricted API key.' },
-  { name: 'Sentry', url: 'https://mcp.sentry.dev/mcp', note: 'Errors and performance issues. Needs a Sentry token.' },
-  { name: 'Supabase', url: 'https://mcp.supabase.com/mcp', note: 'Databases, tables and functions. Needs a personal access token.' },
-  { name: 'Context7', url: 'https://mcp.context7.com/mcp', note: 'Current documentation for thousands of libraries. No token needed.' },
-  { name: 'DeepWiki', url: 'https://mcp.deepwiki.com/mcp', note: 'Ask questions about any public GitHub repository. No token needed.' },
-  { name: 'Cloudflare Docs', url: 'https://docs.mcp.cloudflare.com/mcp', note: 'Cloudflare documentation search. No token needed.' },
-  { name: 'Exa search', url: 'https://mcp.exa.ai/mcp', note: 'Web search and page contents. An Exa API key raises the limits.' }
-]
 // Servers the Companion can start on a computer for OCADE Control (it picks them by itself when useful).
 const LOCAL_MCP = [
   ['Windows desktop', 'uvx windows-mcp', 'Any Windows app through UI Automation.'],
@@ -424,60 +408,154 @@ const LOCAL_MCP = [
   ['Excel files', 'npx -y @negokaz/excel-mcp-server', 'Read and write workbooks without Excel.'],
   ['Blender', 'uvx blender-mcp', 'Scenes and objects, with the Blender add-on running.']
 ]
-function connectorsSection() {
-  const box = h('section', { className: 'section' })
-  const form = preset => {
-    const name = h('input', { id: 'cn-name', value: preset?.name || '', maxLength: 60, required: true })
-    const url = h('input', { id: 'cn-url', type: 'url', value: preset?.url || '', placeholder: 'https://example.com/mcp', required: true })
-    const token = h('input', { id: 'cn-token', type: 'password', autocomplete: 'off', placeholder: 'Only if the server needs one' })
+// ---------- Plugins: services online chat can use (MCP servers, signed in with OAuth) ----------
+const PLUGIN_ERRORS = {
+  connector_unreachable: 'OCADE could not reach that server, or it refused the key. Check the address and key.',
+  bad_connector: 'Use a public https address and a name.',
+  sign_in_expired: 'That sign-in was already used or took longer than 10 minutes. Select Connect again.',
+  sign_in_failed: 'The service did not complete the sign-in. Select Connect to try again.',
+  feature_off: 'Plugins are turned off right now.',
+  rate_limited: 'Too many tries. Wait a minute and try again.'
+}
+const pluginError = e => PLUGIN_ERRORS[e.message] || 'The plugin could not be connected. Check your connection and try again.'
+/** Opens the service's own sign-in page, or connects at once when it needs none. True when the page is leaving. */
+async function connectPlugin(p) {
+  const r = await c.api('plugin-connect', { name: p.name, url: p.url, instructions: p.instructions || '', signIn: p.auth === 'oauth' })
+  if (!r.authorize) return void c.say(`${p.name} is ready. Online chat can use it now.`)
+  location.assign(r.authorize)
+  return true
+}
+function pluginsSection() {
+  const box = h('section', { className: 'section plugins', id: 'plugins' })
+  const title = () => h('h2', { textContent: 'Plugins' })
+  let find = ''
+  // The service sent the person back here: finish the sign-in, once, and drop the code from the address.
+  const back = /^#\/apps\/connected\?(.+)/.exec(location.hash)
+  const finish = async () => {
+    const q = new URLSearchParams(back[1])
+    history.replaceState(null, '', '#/apps')
+    if (!q.get('code')) return c.say('Sign-in was cancelled. Nothing was connected.')
+    box.replaceChildren(title(), h('p', { className: 'muted', role: 'status', textContent: 'Finishing sign-in…' }), h('div', { className: 'skeleton' }))
+    try {
+      const r = await c.api('plugin-finish', { code: q.get('code'), state: q.get('state'), iss: q.get('iss') || undefined })
+      c.say(`${r.name} connected. Online chat can use it now.`)
+    } catch (e) {
+      c.say(pluginError(e))
+    }
+  }
+
+  const form = (preset, why) => {
+    const field = (id, label, input, note) => h('div', { className: 'stack' }, h('label', { htmlFor: id, textContent: label }), Object.assign(input, { id }), note ? h('small', {}, note) : '')
+    const name = h('input', { value: preset?.name || '', maxLength: 60, required: true })
+    const url = h('input', { type: 'url', value: preset?.url || '', placeholder: 'https://example.com/mcp', required: true })
+    const token = h('input', { type: 'password', autocomplete: 'off', placeholder: why ? '' : 'Only if the server uses a key instead of sign-in' })
+    const notes = h('textarea', { rows: 3, maxLength: 4000, value: preset?.instructions || '', placeholder: 'For example: always show prices in rupees' })
     const save = h('button', { className: 'btn small primary', textContent: 'Connect' })
     const f = h('form', { className: 'rows connector-form', onsubmit: async e => {
       e.preventDefault()
+      const p = { name: name.value.trim(), url: url.value.trim(), instructions: notes.value.trim(), auth: preset?.auth === 'oauth' && !why ? 'oauth' : 'none' }
       save.disabled = true
-      save.replaceChildren(h('span', { className: 'spinner' }), 'Checking')
+      save.replaceChildren(h('span', { className: 'spinner' }), 'Connecting')
       try {
-        const r = await c.api('connector-add', { name: name.value.trim(), url: url.value.trim(), token: token.value.trim() })
-        c.say(`${name.value.trim()} connected with ${r.tools} tool${r.tools === 1 ? '' : 's'}. Online chat can use it now.`)
+        if (token.value.trim()) {
+          await c.api('connector-add', { name: p.name, url: p.url, instructions: p.instructions, token: token.value.trim() })
+          c.say(`${p.name} connected. Online chat can use it now.`)
+        } else if (await connectPlugin(p)) return
         draw()
       } catch (err) {
         save.disabled = false
         save.textContent = 'Connect'
-        c.say(err.message === 'connector_unreachable' ? 'OCADE could not reach that server, or it refused the token. Check the address and token.'
-          : err.message === 'bad_connector' ? 'Use a public https address and a name.' : 'Could not add the connector. Try again.')
+        c.say(err.message === 'needs_token' ? 'This server has no sign-in page OCADE can use. Paste an access key instead.' : pluginError(err))
+        if (err.message === 'needs_token') token.focus()
       }
     } },
-    h('div', { className: 'stack' }, h('label', { htmlFor: 'cn-name', textContent: 'Name' }), name),
-    h('div', { className: 'stack' }, h('label', { htmlFor: 'cn-url', textContent: 'Server address (MCP, streamable HTTP)' }), url),
-    h('div', { className: 'stack' }, h('label', { htmlFor: 'cn-token', textContent: 'Access token' }), token,
-      h('small', { textContent: 'Stored with your account and sent only to this server. You can remove it at any time.' })),
+    why ? h('p', { className: 'muted', textContent: why }) : '',
+    field('cn-name', 'Name', name),
+    field('cn-url', 'Server address (MCP, streamable HTTP)', url),
+    field('cn-token', 'Access key', token, preset?.tokenHelp ? h('a', { href: preset.tokenHelp, target: '_blank', rel: 'noopener', textContent: 'Create a key' }) : 'Kept with your account and sent only to this server.'),
+    field('cn-notes', 'How OCADE should use it (optional)', notes),
     h('div', { className: 'row end' }, button('Cancel', () => draw()), save))
-    box.replaceChildren(h('h2', { textContent: 'Add a connector' }), f)
-    ;(preset ? token : name).focus()
+    box.replaceChildren(h('h2', { textContent: preset ? 'Connect ' + preset.name : 'Add your own plugin' }), f)
+    ;(why ? token : preset ? save : name).focus()
+  }
+  const connect = async (p, b) => {
+    b.disabled = true
+    b.replaceChildren(h('span', { className: 'spinner' }), 'Connecting')
+    try {
+      if (await connectPlugin(p)) return
+      draw()
+    } catch (e) {
+      b.disabled = false
+      b.textContent = 'Connect'
+      if (e.message === 'needs_token') return form(p, p.app ? `${p.name} sign-in is not set up for OCADE yet. Connect with an access key for now.` : `${p.name} did not offer a sign-in page. Connect with an access key instead.`)
+      c.say(pluginError(e))
+    }
+  }
+  const open = async file => {
+    try {
+      if (file.size > 100_000) throw new Error('That file is too large for a plugin.')
+      form(readPlugin(await file.text()))
+    } catch (e) {
+      c.say(e.message)
+    }
+  }
+
+  const connectedRow = x => {
+    const change = async (values, input) => {
+      const { error } = await c.sb.from('ocade_app_connectors').update(values).eq('id', x.id)
+      if (error) { input.checked = !input.checked; c.say('Could not change that plugin.') }
+      return !error
+    }
+    const known = PLUGINS.find(p => p.url === x.url)
+    const again = x.status === 'reconnect'
+    const ask = h('input', { type: 'checkbox', id: 'ask-' + x.id, checked: x.approval !== 'auto', onchange: async e => {
+      if (!e.target.checked && !(await c.ask({ title: `Let ${x.name} act without asking?`, text: 'OCADE will create, change and delete things there without showing you first.', ok: 'Stop asking', danger: true }))) return void (e.target.checked = true)
+      change({ approval: e.target.checked ? 'ask' : 'auto' }, e.target)
+    } })
+    return h('div', {}, icon('plug', 18),
+      h('div', { className: 'grow' }, h('span', { textContent: x.name }),
+        h('small', { textContent: again ? 'Signed out. Connect again to keep using it.' : known?.description || x.url }),
+        again ? '' : h('label', { className: 'plugin-ask', htmlFor: ask.id }, ask, ' Ask before it changes anything')),
+      again ? button('Connect', e => connect({ ...known, ...x, auth: 'oauth' }, e.currentTarget), 'btn small primary')
+        : h('input', { type: 'checkbox', className: 'switch', checked: x.enabled, ariaLabel: 'Use ' + x.name, onchange: e => change({ enabled: e.target.checked }, e.target) }),
+      button('Remove', async () => {
+        if (!(await c.ask({ title: `Remove ${x.name}?`, text: 'Online chat stops using it, and its sign-in is deleted.', ok: 'Remove', danger: true }))) return
+        try {
+          await c.api('plugin-remove', { id: x.id })
+        } catch {
+          return c.say('Could not remove the plugin. Check your connection.')
+        }
+        draw()
+      }, 'btn small danger', { ariaLabel: 'Remove ' + x.name }))
   }
   const draw = async () => {
     if (!c.state.session) return box.replaceChildren()
-    box.replaceChildren(h('h2', { textContent: 'Connectors' }), h('div', { className: 'skeleton' }))
-    const { data, error } = await c.sb.from('ocade_app_connectors').select('id,name,url,enabled,created_at').order('created_at')
+    box.replaceChildren(title(), h('div', { className: 'skeleton' }))
+    const { data, error } = await c.sb.from('ocade_app_connectors').select('id,name,url,enabled,status,approval,instructions,created_at').order('created_at')
     const list = data || []
     const added = new Set(list.map(x => x.url))
-    box.replaceChildren(h('h2', { textContent: 'Connectors' }),
-      h('p', { className: 'muted', textContent: 'Give online chat tools from other services through MCP. OCADE uses them when a question needs them, and shows which one it used.' }),
-      error ? h('p', { className: 'banner', textContent: 'Connectors could not be loaded.' }) : list.length ? rows(...list.map(x => h('div', {}, icon('plug', 18),
-        h('div', { className: 'grow' }, h('span', { textContent: x.name }), h('small', { textContent: x.url })),
-        h('input', { type: 'checkbox', className: 'switch', checked: x.enabled, ariaLabel: 'Use ' + x.name, onchange: async e => {
-          const { error } = await c.sb.from('ocade_app_connectors').update({ enabled: e.target.checked }).eq('id', x.id)
-          if (error) { e.target.checked = !e.target.checked; c.say('Could not change that connector.') }
-        } }),
-        button('Remove', async () => {
-          if (!(await c.ask({ title: `Remove ${x.name}?`, text: 'Online chat stops using it and its token is deleted.', ok: 'Remove', danger: true }))) return
-          await c.sb.from('ocade_app_connectors').delete().eq('id', x.id)
-          draw()
-        }, 'btn small danger')))) : '',
-      rows(...CONNECTORS.filter(p => !added.has(p.url)).map(p => h('div', {}, icon('plug', 18),
-        h('div', { className: 'grow' }, h('span', { textContent: p.name }), h('small', { textContent: p.note })), button('Add', () => form(p)))),
-        h('div', {}, icon('plus', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Custom MCP server' }), h('small', { textContent: 'Any public MCP server that speaks streamable HTTP.' })), button('Add', () => form(null)))))
+    const directory = h('div', { className: 'plugin-list' })
+    const fill = () => {
+      const q = find.trim().toLowerCase()
+      const hits = PLUGINS.filter(p => !added.has(p.url) && (!q || `${p.name} ${p.description} ${p.group}`.toLowerCase().includes(q)))
+      const groups = [...new Set(hits.map(p => p.group))]
+      directory.replaceChildren(...(hits.length ? groups.flatMap(g => [h('h3', { textContent: g }), rows(...hits.filter(p => p.group === g).map(p =>
+        h('div', { title: 'Try: ' + p.starter }, h('span', { className: 'plugin-mark', ariaHidden: 'true', textContent: p.name[0] }), h('div', { className: 'grow' }, h('span', { textContent: p.name }), h('small', { textContent: p.description })),
+          button('Connect', e => connect(p, e.currentTarget), 'btn small', { ariaLabel: 'Connect ' + p.name }))))]) : [h('p', { className: 'muted', textContent: 'No plugin matches. Add your own below.' })]))
+    }
+    const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => file.files[0] && open(file.files[0]) })
+    box.replaceChildren(title(),
+      h('p', { className: 'muted', textContent: 'Connect the services you use. You sign in on their own page; OCADE never sees your password. In online chat it uses them when they help, shows which one it used, and asks before it changes anything.' }),
+      error ? h('p', { className: 'banner', textContent: 'Your plugins could not be loaded.' }) : list.length ? rows(...list.map(connectedRow)) : '',
+      h('input', { type: 'search', id: 'plugin-find', value: find, placeholder: 'Search plugins', ariaLabel: 'Search plugins', oninput: e => { find = e.target.value; fill() } }),
+      directory,
+      h('h3', { textContent: 'Your own' }),
+      rows(h('div', {}, icon('plus', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Add your own plugin' }), h('small', { textContent: 'Any public MCP server, with sign-in, a key or neither.' })), button('Add', () => form(null), 'btn small', { ariaLabel: 'Add your own plugin' })),
+        h('div', {}, icon('file', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Import plugin' }), h('small', {}, 'Open an ocade-plugin.json file. ', h('a', { href: '/docs/user-guide/features/app-plugins/', target: '_blank', rel: 'noopener', textContent: 'How to build a plugin' }))), file, button('Import', () => file.click(), 'btn small', { ariaLabel: 'Import plugin' }))))
+    fill()
   }
-  draw()
+  if (back && c.state.session) finish().then(draw)
+  else draw()
   return box
 }
 

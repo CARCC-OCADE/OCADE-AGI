@@ -304,3 +304,12 @@ Not built in MADEE (browser limits): step debugger with breakpoints, LSP referen
 - Web app (`launch/app`) restored to the deployed version, commit `928fa6ba`: the built HTML, CSS and JS match ocade.in/app byte for byte. The undeployed redesign from PR #42 (Explore page, + menu, new logo) is gone from the app.
 - `legal/` removed at the owner's request. It held the upstream MIT notice; the agent core, CLI, gateway, dashboard and desktop app still come from that code, and MIT asks for the notice in copies. Restore with `git checkout 042fca89 -- legal pyproject.toml`.
 - Kept, with reasons: `misaki` (speech package), the docs search index name, the vendored conformance fixtures (checksummed), copyright lines and licenses of bundled third-party code, and `plugin-catalog/` (needs its own PR).
+
+## 2026-12-23 (later): plugins, OCADE scene, phones
+- Web app plugins: 29 services in Apps and connectors, sign-in with OAuth 2.1 (discovery, dynamic registration, PKCE, sealed tokens, refresh, revoke), a permission card before a plugin changes anything, custom servers and `ocade-plugin.json` import. OCADE Toolkit is OCADE's own MCP server at `/mcp`; an example is in `launch/plugins/example`.
+- Sign-in discovery was checked against the live services. No real account was connected: that needs the deployed function. GitHub, Asana, HubSpot and Box need an OAuth app registered by the owner (`OCADE_OAUTH_CLIENTS`); until then they take an access key.
+- Before release: apply `supabase/migrations/20261223090000_ocade_app_plugins.sql`, deploy the `ocade-app` function, then the Worker.
+- Landing page: the OCADE word, wireframe and code scene (`story/signal.js`) after the hero and between chapters. Lighthouse mobile performance 100 in one local run.
+- Plugin catalog: 1,923 of 2,847 entries that point to or name Hermes or Nous are deleted, 924 remain. This includes the sources of Feishu, WeChat, QQ, DingTalk, WeCom, Honcho and Mem0, so `ocade plugins install` no longer finds those.
+- Phones and tablets: touch targets, wrapping toolbars and safe areas for every app page (`app.css`, small-screen and touch queries only), checked by `app/mobile.spec.js` at 360 px.
+- Local evidence on Chromium: app specs 234 passed, 4 skipped (desktop and phone); landing specs 12 passed, 2 skipped; `npm test` 37/37; code health clean.

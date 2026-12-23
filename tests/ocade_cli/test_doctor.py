@@ -24,6 +24,7 @@ from ocade_cli import doctor_tools
 from ocade_cli import doctor_state
 from ocade_cli import doctor_platform
 from ocade_cli import doctor_config
+from tests.ocade_cli._shipped_catalog import ship
 
 
 @pytest.fixture(autouse=True)
@@ -401,6 +402,7 @@ class TestDoctorMemoryProviderSection:
 
     def test_catalog_provider_not_installed_names_install_command(self, monkeypatch, tmp_path):
         # mem0 left core for the plugin catalog: a home still configured for it gets the exact command.
+        ship(monkeypatch, tmp_path, "mem0")
         out = self._run_doctor_and_capture(monkeypatch, tmp_path, provider="mem0")
         section = out.split("Memory Provider", 1)[1][:600]
         assert "Built-in memory active" not in out

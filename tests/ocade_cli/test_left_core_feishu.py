@@ -14,6 +14,7 @@ import ocade_cli.left_core_migration as lcm
 from ocade_cli.left_core_migration import homes as lcm_homes
 from ocade_cli.left_core_migration import migrate as lcm_migrate
 from ocade_cli.left_core_migration import platform_use as lcm_platform_use
+from tests.ocade_cli._shipped_catalog import ship
 
 
 @pytest.fixture(autouse=True)
@@ -221,7 +222,7 @@ def test_the_default_installer_skips_feishu_the_left_core_migration_placed(tmp_p
                                         for name in ("feishu", "platforms/feishu", "feishu-platform"))],
                          ids=["feishu-pending", "disabled-feishu", "disabled-platforms/feishu", "disabled-feishu-platform"])
 def test_feishu_credentials_never_name_the_ocade_tag_override(tmp_path, monkeypatch, config):
-    """The real catalog's ``ocade-tag`` requires ``FEISHU_APP_ID``/``FEISHU_APP_SECRET``. Those credentials are
+    """A catalog's ``ocade-tag`` requires ``FEISHU_APP_ID``/``FEISHU_APP_SECRET``. Those credentials are
     Feishu's: a home whose feishu plugin is not there yet is not told 'ocade-tag' is missing (the left-core
     install serves them and reports its own outcome, as core's bundled Feishu served them), and neither is one
     that turned Feishu off under any of its names (ocade-tag extends the Feishu adapter, so it is no substitute)."""
@@ -230,6 +231,7 @@ def test_feishu_credentials_never_name_the_ocade_tag_override(tmp_path, monkeypa
     home = _home(tmp_path, env=_CREDS, config=config)
     monkeypatch.setenv("OCADE_HOME", str(home))
     monkeypatch.setattr(catalog, "fetch_live_catalog", lambda **kwargs: None)
+    ship(monkeypatch, tmp_path, "ocade-tag")
     assert "ocade-tag" in {entry.name for entry in catalog.load_catalog()}
     assert "ocade-tag" not in {entry.name for entry in catalog_platforms.pending_entries(home)}
 

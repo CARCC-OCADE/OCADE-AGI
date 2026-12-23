@@ -21,6 +21,7 @@ import {
   WebGLRenderTarget
 } from 'three'
 import markSvg from '../brand/mark.svg'
+import { createSignal } from './signal.js'
 
 // The 3D world behind every chapter: one particle cloud that takes a new shape for each chapter, crystals the
 // camera flies past as the page scrolls, and the three planets of the roadmap. Shapes are blended in the vertex
@@ -141,6 +142,7 @@ const shapes = {
       ripple = 2.5 + 0.12 * Math.sin(a * 0.02 + y * 18)
     return [Math.cos(a) * r * ripple, y * ripple, Math.sin(a) * r * ripple]
   },
+  signal: () => [spread(22), spread(12), spread(16) - 5],
   studio: () => [spread(22), spread(12), spread(16) - 5],
   invest: markSampler(),
   // A tunnel that opens toward what comes next.
@@ -154,6 +156,7 @@ const shapes = {
 // Where each shape sits: [x, y, scale, brightness, turn]. Quieter behind dense text.
 const poses = {
   origin: [1.4, 0.2, 1, 0.75, 0.05],
+  signal: [0, 0, 1, 0.35, 0.05],
   problem: [0, 0, 1, 0.62, 0.12],
   response: [0, 0, 1, 0.5, 0.35],
   research: [0, 0, 1, 1, 0],
@@ -175,6 +178,7 @@ const motions = {
   today: [0, 0, 1, 0],
   milestones: [0, 1, 0, 0],
   funds: [0, 0, 0.2, 0],
+  signal: [0, 0, 0, 1],
   studio: [0, 0, 0, 1],
   continue: [0, 0, 0, 1]
 }
@@ -436,6 +440,7 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
  #include <colorspace_fragment>
 }`, { map: { value: small.texture } })
 
+  const signal = createSignal({ mobile, uniforms })
   let centres = [],
     view = { w: 1, h: 1 }
   const orbNodes = [...document.querySelectorAll('.orb')]
@@ -447,6 +452,7 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
     camera.updateProjectionMatrix()
     const h = 2 * CAMERA_Z * Math.tan((camera.fov * Math.PI) / 360)
     view = { w: h * camera.aspect, h }
+    signal.measure(view)
   }
   const toWorld = (x, y) => [(x / innerWidth - 0.5) * view.w, (0.5 - y / innerHeight) * view.h]
 
@@ -491,6 +497,7 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
       uniforms.burst.value = [poses[ids[chapter]][0], poses[ids[chapter]][1]]
       burstAt = time
     }
+    signal.update(time, { from: a, to: b, raw, eased, pointer })
     let [px, py, scale] = pose
     const narrow = Math.min(1, camera.aspect / 1.5)
     px *= narrow
@@ -564,7 +571,7 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
     compile: renderer => {
       swarm.show(ids[0], ids[1])
       for (const orb of orbs) orb.group.visible = true
-      return renderer.compileAsync(scene, camera).then(() => orbs.forEach(o => (o.group.visible = false)))
+      return Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(signal.scene, camera)]).then(() => orbs.forEach(o => (o.group.visible = false)))
     },
     // A drag on empty space turns the shape and lets it coast.
     drag(dx, dy) {
@@ -589,6 +596,7 @@ void main(){vec3 c=texture2D(map,v).rgb+(hash(gl_FragCoord.xy)-.5)*.012;gl_FragC
       renderer.clear()
       renderer.render(sheet, flat)
       renderer.render(scene, camera)
+      if (signal.on()) renderer.render(signal.scene, camera)
     }
   }
 }

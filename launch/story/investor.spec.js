@@ -37,11 +37,22 @@ test('investor chapters, email and launch notice', async ({ page, browserName },
   await expect(page.locator('footer a[href="mailto:hello@ocade.in"]')).toHaveCount(1)
   for (const path of ['/terms', '/privacy', '/cookies', '/acceptable-use', '/disclaimer'])
     await expect(page.locator(`footer a[href="${path}"]`)).toHaveCount(1)
-  await expect(page.locator('.cue')).toHaveText('Scroll down to continue')
-  await expect(page.locator('.cue')).toBeInViewport()
+  // The scroll hint is for large screens; on phones the form fills the first screen and nothing may cover it.
+  if (info.project.name.endsWith('mobile')) {
+    await expect(page.locator('.cue')).toBeHidden()
+    const join = page.getByRole('button', { name: 'Join the waitlist' })
+    await join.scrollIntoViewIfNeeded()
+    expect(await join.evaluate(b => {
+      const r = b.getBoundingClientRect()
+      return [0.15, 0.5, 0.85].every(x => b.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2)))
+    })).toBe(true)
+  } else {
+    await expect(page.locator('.cue')).toHaveText('Scroll down to continue')
+    await expect(page.locator('.cue')).toBeInViewport()
+  }
   await expect(page.getByRole('link', { name: 'Try OCADE Preview' }).first()).toHaveAttribute('href', '/app')
   const chapters = page.locator('main section')
-  await expect(chapters).toHaveCount(12)
+  await expect(chapters).toHaveCount(13)
   // Every investor link opens Gmail compose in a new tab; the alternative uses mailto with the same draft.
   const gmailLinks = page.locator('a[href^="https://mail.google.com/mail/"]')
   await expect(gmailLinks).toHaveCount(3)
@@ -218,4 +229,23 @@ test('the 3D world draws behind the chapters and follows the roadmap planets', a
   // The second planet is violet: the drawn sphere sits exactly where the page reserved its place.
   expect(channels[2].mean).toBeGreaterThan(channels[1].mean + 15)
   expect(channels[2].mean).toBeGreaterThan(70)
+})
+
+test('the OCADE scene is drawn in characters by the 3D world, and in plain text without it', async ({ page, browserName }, info) => {
+  test.skip(browserName !== 'chromium' || info.project.name.endsWith('mobile'), 'needs the software WebGL2 of headless Chromium')
+  await page.goto('/')
+  await page.evaluate(() => {
+    const s = document.querySelector('#signal')
+    scrollTo({ top: s.offsetTop + (s.offsetHeight - innerHeight) / 2, behavior: 'instant' })
+  })
+  await expect(page.locator('.signal')).toBeVisible()
+  await page.mouse.move(700, 300)
+  await expect(page.locator('body')).toHaveClass(/world/, { timeout: 60000 })
+  await expect(page.locator('.signal')).toBeHidden()
+  await page.waitForTimeout(6000)
+  // The word is the brightest thing on the dark page, in its middle.
+  const { default: sharp } = await import('sharp')
+  const { channels } = await sharp(await page.screenshot({ clip: { x: 330, y: 260, width: 720, height: 360 } })).stats()
+  expect(channels[0].max).toBeGreaterThan(200)
+  expect(channels[0].mean).toBeGreaterThan(45)
 })

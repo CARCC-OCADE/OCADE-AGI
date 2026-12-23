@@ -535,6 +535,7 @@ function messageNode(conv, m, index) {
   const body = el('div', { className: 'body' })
   const busy = state.busy.get(conv.id)?.messageId === m.id
   if (m.taskId) body.append(taskCard(conv, m))
+  else if (m.approve) body.append(approvalCard(m.approve))
   else if (m.role === 'assistant' && !m.text && busy) body.append(liveLine(m.activity || (conv.mode === 'offline' ? 'Thinking on this device' : 'Thinking')))
   else if (m.role === 'assistant') body.append(markdown(m.text || '', (code, button) => copy(code, button), openCanvas))
   else body.textContent = m.text
@@ -753,6 +754,34 @@ async function compact(conv = state.conv) {
   }
 }
 
+/** Shows what a plugin is about to do inside the answer, and resolves to true (allow) or false. */
+function approval(conv, m, actions, signal) {
+  return new Promise((resolve, reject) => {
+    const done = allow => {
+      signal.removeEventListener('abort', stop)
+      delete m.approve
+      m.activity = allow ? 'Working in ' + actions[0].server : 'Thinking'
+      rerender(conv, m)
+      resolve(allow)
+    }
+    const stop = () => {
+      delete m.approve
+      reject(new DOMException('Stopped', 'AbortError'))
+    }
+    signal.addEventListener('abort', stop, { once: true })
+    // Kept off the stored conversation: a reload ends the wait, so nothing can be allowed later by accident.
+    Object.defineProperty(m, 'approve', { value: { actions, done }, configurable: true, enumerable: false })
+    rerender(conv, m)
+    scrollToEnd()
+  })
+}
+function approvalCard({ actions, done }) {
+  return el('div', { className: 'approve', role: 'group', ariaLabel: 'Permission needed' },
+    ...actions.map(a => el('div', {}, el('strong', { textContent: `${a.server} wants to: ${a.title}` }), a.args !== '{}' ? el('pre', { textContent: a.args }) : '')),
+    el('div', { className: 'row' }, el('button', { type: 'button', className: 'btn small primary', textContent: 'Allow', onclick: () => done(true) }),
+      el('button', { type: 'button', className: 'btn small', textContent: 'Don\'t allow', onclick: () => done(false) })))
+}
+
 async function send(text) {
   const mode = state.mode
   if (state.busy.has(state.conv?.id)) return
@@ -818,7 +847,14 @@ async function reply(conv, cont) {
     if (conv.mode === 'online') {
       const search = prefs().webSearch === true
       if (search) m.activity = 'Searching the web'
-      const { text, activity, sources } = await api('chat', { messages: turns.slice(-30), model: prefs().model, search, memory: !conv.temporary && state.store.memory().enabled && state.store.memory().account !== false }, controller.signal)
+      const ask = { messages: turns.slice(-30), model: prefs().model, search, memory: !conv.temporary && state.store.memory().enabled && state.store.memory().account !== false }
+      let answer = await api('chat', ask, controller.signal)
+      // A plugin wants to change something: the chat waits here until the person decides.
+      while (answer.approve) {
+        const allow = await approval(conv, m, answer.approve, controller.signal)
+        answer = await api('chat', { ...ask, resume: answer.resume, allow }, controller.signal)
+      }
+      const { text, activity, sources } = answer
       if (activity?.length) m.activity = activity.join(' · ')
       if (sources?.length) m.sources = sources
       m.text = cont ? before + text : text || '(No answer)'
@@ -1655,6 +1691,7 @@ const ERRORS = {
   files_too_large: () => 'The attachments are too large together. Send up to 12 MB of PDFs and pictures per message.',
   too_many_files: () => 'Attach up to 8 files per message.',
   own_key_failed: () => 'Your own API key did not answer. Check it in Settings → API keys, or remove it to use OCADE\'s models.',
+  approval_expired: () => 'That permission request ran out. Send the message again.',
   too_large: () => 'This message is too large. Send fewer or smaller files.'
 }
 async function refreshUsage() {

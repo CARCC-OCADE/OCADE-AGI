@@ -118,7 +118,7 @@ export function start(sections) {
   })
   gsap.from(art, { y: '43vh', duration: 1.85, ease: 'power3.out' })
   // Extra scroll each pinned chapter holds; kept short so the page never feels like it drags.
-  const lengths = { origin: 0.5, problem: 0.25, response: 0.4, research: 0.8, roadmap: 0.6, studio: 0.35 }
+  const lengths = { origin: 0.5, signal: 1, problem: 0.25, response: 0.4, research: 0.8, roadmap: 0.6, studio: 0.35 }
   function size() {
     sections.forEach(s => {
       const extra = lengths[s.id] || 0

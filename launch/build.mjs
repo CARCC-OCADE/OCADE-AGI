@@ -155,6 +155,7 @@ writeFileSync(
     JSON.stringify(readFileSync('security.txt', 'utf8')) +
     ';\n' +
     readFileSync('site-api.mjs', 'utf8').replace(/^export /gm, '') +
+    '\nconst toolkit = (() => {\n' + readFileSync('mcp.mjs', 'utf8').replace(/^export /gm, '') + '\nreturn toolkit })()\n' +
     '\n' +
     readFileSync('routes.mjs', 'utf8') +
     '\n' +
