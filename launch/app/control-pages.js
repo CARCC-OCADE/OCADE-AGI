@@ -59,7 +59,7 @@ const STATE = { granted: ['Allowed', 'ok'], allowed: ['Allowed', 'ok'], denied: 
 const pill = state => h('span', { className: 'pill ' + (STATE[state]?.[1] || ''), textContent: STATE[state]?.[0] || state })
 const denied = () => JSON.parse(localStorage.getItem('ocade.denied') || '[]')
 /** "Deny" in OCADE: a browser does not let a page take a permission back, so OCADE stops using it and says so. */
-export const allowedHere = id => !denied().includes(id)
+const allowedHere = id => !denied().includes(id)
 const setDenied = (id, off) => localStorage.setItem('ocade.denied', JSON.stringify(off ? [...new Set([...denied(), id])] : denied().filter(x => x !== id)))
 
 async function browserRow(p, redraw) {

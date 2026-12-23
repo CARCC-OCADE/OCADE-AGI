@@ -44,7 +44,7 @@ if __name__ == "__main__":
         secret, public = keygen()
         print(f"Private (secret OCADE_RELEASE_KEY, keep it safe): {secret}\nPublic (RELEASE_KEY in ocade_companion/updater.py): {public}")
     elif len(sys.argv) == 4 and sys.argv[1] == "sign":
-        for name, digest in sign(sys.argv[2], Path(sys.argv[3]), os.environ.get("OCADE_RELEASE_KEY", "")).items():
+        for name, digest in sign(sys.argv[2], Path(sys.argv[3]), os.environ.get("OCADE_RELEASE_KEY", "")).items():  # health: allow HX002 -- a secret, given only to the release job
             print(digest, name)
     else:
         sys.exit(__doc__)

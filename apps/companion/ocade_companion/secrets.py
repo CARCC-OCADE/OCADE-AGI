@@ -8,17 +8,17 @@ from __future__ import annotations
 import re
 
 _CARD = re.compile(r"(?<![\w-])(?:\d[ -]?){12,18}\d(?![\w-])")
-_CVV = re.compile(r"\b(cvv2?|cvc2?|security code|card verification)\b(\W{0,12}?)(\d{3,4})\b", re.I)
+_CVV = re.compile(r"\b(cvv2?|cvc2?|security code|card verification)\b(\W{0,12}?)(\d{3,4})\b", re.IGNORECASE)
 _OTP_WORD = (r"(?:otp|one[- ]?time (?:pass(?:word|code)?|code|pin)|verification code|security code|login code|sign[- ]?in code|"
              r"confirmation code|2fa|two[- ]factor|passcode|auth(?:entication)? code|ओटीपी|सत्यापन कोड)")
-_OTP_AFTER = re.compile(rf"({_OTP_WORD}[^\d\n]{{0,40}}?)((?:\d[ -]?){{3,7}}\d)(?!\d)", re.I)
-_OTP_BEFORE = re.compile(rf"(?<!\d)((?:\d[ -]?){{3,7}}\d)(\b[^\d\n]{{0,30}}?{_OTP_WORD})", re.I)
-_PASSWORD = re.compile(r"""((?:\b|_)(?:pass(?:word|wd|phrase|code)?|pwd|pin|secret|api[_ -]?key|access[_ -]?token|auth[_ -]?token|client[_ -]?secret|पासवर्ड)["']?\s*(?:is\s+|[:=]\s*))(["']?)(?!\[hidden)([^\s"',;]{4,})""", re.I)
+_OTP_AFTER = re.compile(rf"({_OTP_WORD}[^\d\n]{{0,40}}?)((?:\d[ -]?){{3,7}}\d)(?!\d)", re.IGNORECASE)
+_OTP_BEFORE = re.compile(rf"(?<!\d)((?:\d[ -]?){{3,7}}\d)(\b[^\d\n]{{0,30}}?{_OTP_WORD})", re.IGNORECASE)
+_PASSWORD = re.compile(r"""((?:\b|_)(?:pass(?:word|wd|phrase|code)?|pwd|pin|secret|api[_ -]?key|access[_ -]?token|auth[_ -]?token|client[_ -]?secret|पासवर्ड)["']?\s*(?:is\s+|[:=]\s*))(["']?)(?!\[hidden)([^\s"',;]{4,})""", re.IGNORECASE)
 _TOKENS = re.compile(r"\b(?:sk-[\w-]{16,}|sk_live_\w{10,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abprs]-[\w-]{10,}|AKIA[0-9A-Z]{16}|"
                      r"AIza[\w-]{30,}|ocd_[\w-]{20,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,})")
-_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S)
+_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.DOTALL)
 SECRET_FIELD = re.compile(r"pass(word|code|phrase)|\bpwd\b|\bpin\b|\botp\b|one[- ]?time|verification code|security code|\bcv[vc]2?\b|"
-                          r"card (number|no)|credit card|debit card|cardnumber|cc-(number|csc)|2fa|authenticator|पासवर्ड|ओटीपी|कार्ड नंबर", re.I)
+                          r"card (number|no)|credit card|debit card|cardnumber|cc-(number|csc)|2fa|authenticator|पासवर्ड|ओटीपी|कार्ड नंबर", re.IGNORECASE)
 
 
 def _luhn(digits: str) -> bool:

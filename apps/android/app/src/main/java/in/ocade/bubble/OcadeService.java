@@ -52,7 +52,7 @@ public final class OcadeService extends AccessibilityService {
 
             @Override public void cancelled(String task) {
                 Agent a = agent;
-                if (a != null && a.isFor(task)) a.stop(); // stopped on the website or another device
+                if (a != null && a.isFor(task)) a.cancelled(); // stopped on the website or another device
             }
         });
         Thread loop = new Thread(this::loop, "ocade-tasks");
@@ -67,8 +67,6 @@ public final class OcadeService extends AccessibilityService {
             String token = Store.token(this);
             try {
                 if (!token.isEmpty()) {
-                    if (!carried) carryOn(token, tools);
-                    carried = true;
                     JSONObject body = new JSONObject();
                     if (System.currentTimeMillis() - stateAt > STATE_MS) {
                         stateAt = System.currentTimeMillis();
@@ -76,9 +74,14 @@ public final class OcadeService extends AccessibilityService {
                     }
                     JSONObject reply = Api.call("poll", body, token);
                     wake.use(reply.optJSONObject("wake"));
-                    JSONObject task = reply.optJSONObject("task");
+                    JSONObject task = reply.optJSONObject("task"), rules = reply.optJSONObject("rules");
+                    if (!carried) {
+                        carryOn(token, tools, rules); // the task just handed out is one of them
+                        carried = true;
+                        continue;
+                    }
                     if (task != null) {
-                        runTask(token, tools, task, reply.optJSONObject("rules"));
+                        runTask(token, tools, task, rules);
                         continue; // another one may be waiting already
                     }
                 }
@@ -100,9 +103,9 @@ public final class OcadeService extends AccessibilityService {
     }
 
     /** After a restart or lost internet: goes on with the tasks this phone had started. */
-    private void carryOn(String token, PhoneTools tools) throws Exception {
+    private void carryOn(String token, PhoneTools tools, JSONObject rules) throws Exception {
         JSONArray open = Api.call("running", new JSONObject(), token).optJSONArray("tasks");
-        for (int i = 0; open != null && i < open.length(); i++) runTask(token, tools, open.getJSONObject(i), null);
+        for (int i = 0; open != null && i < open.length(); i++) runTask(token, tools, open.getJSONObject(i), rules);
     }
 
     private void runTask(String token, PhoneTools tools, JSONObject task, JSONObject rules) throws Exception {
@@ -137,7 +140,7 @@ public final class OcadeService extends AccessibilityService {
     @Override
     public void onInterrupt() {
         Agent a = agent;
-        if (a != null) a.stop();
+        if (a != null) a.leave();
     }
 
     @Override

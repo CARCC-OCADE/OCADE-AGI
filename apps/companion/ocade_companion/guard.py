@@ -14,30 +14,30 @@ from pathlib import Path
 
 from . import secrets
 
-PAY = re.compile(r"\b(pay|payment|buy|purchase|order now|place (your )?order|checkout|check out|subscribe|donate|transfer|send money|confirm and pay|add funds|withdraw|bid|tip)\b|भुगतान|खरीदें", re.I)
-DELETE = re.compile(r"\b(delete|remove|erase|discard|don'?t save|empty (recycle bin|trash|bin)|format|wipe|clear all|uninstall|unsubscribe|deactivate|close account|move to (trash|bin)|overwrite|replace all|reset)\b|हटाएं|मिटाएं", re.I)
-SEND = re.compile(r"\b(send|reply all|reply|post|publish|tweet|share|submit|forward|invite|comment|upload|call|message)\b|भेजें", re.I)
-PASSWORD = re.compile(r"\b(change|reset|update|set|new|forgot|save) (your |my )?(password|passcode|pin|passkey)\b|\bpassword (reset|change)\b", re.I)
-ADMIN = re.compile(r"\b(run as administrator|user account control|allow this app to make changes|grant|authorize|authorise|disable (firewall|antivirus|protection)|turn off (firewall|protection|defender)|install (anyway|now)|make admin|give access)\b", re.I)
+PAY = re.compile(r"\b(pay|payment|buy|purchase|order now|place (your )?order|checkout|check out|subscribe|donate|transfer|send money|confirm and pay|add funds|withdraw|bid|tip)\b|भुगतान|खरीदें", re.IGNORECASE)
+DELETE = re.compile(r"\b(delete|remove|erase|discard|don'?t save|empty (recycle bin|trash|bin)|format|wipe|clear all|uninstall|unsubscribe|deactivate|close account|move to (trash|bin)|overwrite|replace all|reset)\b|हटाएं|मिटाएं", re.IGNORECASE)
+SEND = re.compile(r"\b(send|reply all|reply|post|publish|tweet|share|submit|forward|invite|comment|upload|call|message)\b|भेजें", re.IGNORECASE)
+PASSWORD = re.compile(r"\b(change|reset|update|set|new|forgot|save) (your |my )?(password|passcode|pin|passkey)\b|\bpassword (reset|change)\b", re.IGNORECASE)
+ADMIN = re.compile(r"\b(run as administrator|user account control|allow this app to make changes|grant|authorize|authorise|disable (firewall|antivirus|protection)|turn off (firewall|protection|defender)|install (anyway|now)|make admin|give access)\b", re.IGNORECASE)
 LABELS = (("password", PASSWORD), ("admin", ADMIN), ("pay", PAY), ("delete", DELETE), ("send", SEND))
 
-_SUDO = re.compile(r"(^|[;&|\n(]\s*)(sudo|doas|pkexec|su)\b|\brunas\b|-Verb\s+RunAs", re.I)
+_SUDO = re.compile(r"(^|[;&|\n(]\s*)(sudo|doas|pkexec|su)\b|\brunas\b|-Verb\s+RunAs", re.IGNORECASE)
 _CMD = (
     ("admin", re.compile(r"\b(reg(\.exe)?\s+(add|delete|import)|Set-ItemProperty\s+.{0,40}HK(LM|CR)|sc(\.exe)?\s+(create|delete|config)|New-Service|schtasks\s+/create|Register-ScheduledTask|"
-                         r"netsh|Set-MpPreference|Set-ExecutionPolicy|bcdedit|shutdown|Restart-Computer|Stop-Computer|reboot|crontab|systemctl\s+(enable|disable|stop|mask)|launchctl|chmod\s+.*[+]s|visudo|dism|sfc)\b", re.I)),
-    ("password", re.compile(r"\b(passwd|chpasswd|net\s+user\s+\S+\s+\S+|Set-LocalUser|Set-ADAccountPassword|dscl\s+.*passwd|cmdkey|security\s+(add|find|delete|dump)|vaultcmd|Get-StoredCredential)\b", re.I)),
+                         r"netsh|Set-MpPreference|Set-ExecutionPolicy|bcdedit|shutdown|Restart-Computer|Stop-Computer|reboot|crontab|systemctl\s+(enable|disable|stop|mask)|launchctl|chmod\s+.*[+]s|visudo|dism|sfc)\b", re.IGNORECASE)),
+    ("password", re.compile(r"\b(passwd|chpasswd|net\s+user\s+\S+\s+\S+|Set-LocalUser|Set-ADAccountPassword|dscl\s+.*passwd|cmdkey|security\s+(add|find|delete|dump)|vaultcmd|Get-StoredCredential)\b", re.IGNORECASE)),
     ("delete", re.compile(r"(^|[\s;&|(\"'`{])(rm|rmdir|unlink|shred|del|erase|rd|mkfs\S*|dd|wipefs|truncate|diskpart|format(\.com)?)\s|\b(Remove-Item|Clear-RecycleBin|Clear-Content|Format-Volume|DROP\s+(TABLE|DATABASE)|DELETE\s+FROM|TRUNCATE\s+TABLE)\b|"
-                          r"\bgit\s+(clean|reset\s+--hard|push\s+.*(--force|-f\b))|find\s.*-delete|(shutil\.rmtree|os\.(remove|unlink|rmdir|removedirs)|\.unlink\(|fs\.(rm|unlink|rmdir)|rimraf)|\bri\s+-", re.I)),
+                          r"\bgit\s+(clean|reset\s+--hard|push\s+.*(--force|-f\b))|find\s.*-delete|(shutil\.rmtree|os\.(remove|unlink|rmdir|removedirs)|\.unlink\(|fs\.(rm|unlink|rmdir)|rimraf)|\bri\s+-", re.IGNORECASE)),
     ("send", re.compile(r"\b(Send-MailMessage|sendmail|mailx?|mutt|swaks|smtplib|ssh|scp|sftp|rsync\s+.*:|ftp|nc|ncat|netcat|telnet|socat|git\s+push|npm\s+publish|twine\s+upload|gh\s+(pr|issue|release|gist|api))\b|"
                         r"\bcurl\b.*(\s-(d|F|T)|\s--(data|form|upload|json)|\s-X\s*(POST|PUT|PATCH|DELETE))|\bwget\b.*--post|Invoke-(WebRequest|RestMethod).*-(Method\s+(Post|Put|Patch|Delete)|Body|InFile)|\b(iwr|irm)\b.*-(Method|Body)|"
-                        r"requests\.(post|put|patch|delete)|urlopen\(.*data|/dev/tcp/|\.Send\(\)|MailItem|Net\.WebClient\)?\.?.*Upload", re.I)),
+                        r"requests\.(post|put|patch|delete)|urlopen\(.*data|/dev/tcp/|\.Send\(\)|MailItem|Net\.WebClient\)?\.?.*Upload", re.IGNORECASE)),
     # Data can also leave inside an address: a value from the computer pasted into a URL.
-    ("send", re.compile(r"\b(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod|nslookup|dig|ping)\b.*(\$\(|`|\$\{?\w+|%\w+%|\|)", re.I)),
-    ("hidden", re.compile(r"-e(nc(odedcommand)?|c)?\s+[A-Za-z0-9+/=]{16,}|base64\s+(-d|--decode|-D)|FromBase64String|\|\s*(sh|bash|zsh|python3?|node|perl|iex)\b|\b(iex|Invoke-Expression|eval)\b|(curl|wget|iwr|irm)[^|]*\|\s*\w*sh\b|exec\(|__import__", re.I)),
+    ("send", re.compile(r"\b(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod|nslookup|dig|ping)\b.*(\$\(|`|\$\{?\w+|%\w+%|\|)", re.IGNORECASE)),
+    ("hidden", re.compile(r"-e(nc(odedcommand)?|c)?\s+[A-Za-z0-9+/=]{16,}|base64\s+(-d|--decode|-D)|FromBase64String|\|\s*(sh|bash|zsh|python3?|node|perl|iex)\b|\b(iex|Invoke-Expression|eval)\b|(curl|wget|iwr|irm)[^|]*\|\s*\w*sh\b|exec\(|__import__", re.IGNORECASE)),
 )
-_SCRIPT = re.compile(r"[\w./\\:~ -]+\.(?:py|sh|ps1|bat|cmd|js|mjs|rb|pl|vbs|applescript)\b", re.I)
+_SCRIPT = re.compile(r"[\w./\\:~ -]+\.(?:py|sh|ps1|bat|cmd|js|mjs|rb|pl|vbs|applescript)\b", re.IGNORECASE)
 SECRET_PATHS = re.compile(r"(\.ssh[/\\]|id_(rsa|ed25519|ecdsa)|\.aws[/\\]credentials|\.gnupg|\.netrc|\.kube[/\\]config|Login Data|logins\.json|key[34]\.db|Cookies\b|"
-                          r"\.env\b|keychain|\.kdbx|wallet\.dat|\.npmrc|\.pypirc|OCADE Companion[/\\]device\.json|/etc/shadow|\bSAM\b)", re.I)
+                          r"\.env\b|keychain|\.kdbx|wallet\.dat|\.npmrc|\.pypirc|OCADE Companion[/\\]device\.json|/etc/shadow|\bSAM\b)", re.IGNORECASE)
 WHAT = {"pay": "make a payment", "delete": "delete or discard something", "send": "send or publish something", "password": "change a password",
         "admin": "use administrator rights or change system settings", "hidden": "run a hidden or downloaded command", "macro": "run a macro inside a document",
         "screen": "take a picture of your screen and show it to the AI model", "blind": "click a place on the screen that it cannot name"}
@@ -111,7 +111,7 @@ def label_kind(label: str) -> str:
 
 
 _KEY_KINDS = (({"delete"}, "delete"), ({"shift", "delete"}, "delete"), ({"ctrl", "enter"}, "send"), ({"command", "enter"}, "send"), ({"ctrl", "backspace"}, ""))
-_COMPOSE = re.compile(r"message|reply|comment|compose|chat|type here|write a|what'?s on your mind|tweet|post", re.I)
+_COMPOSE = re.compile(r"message|reply|comment|compose|chat|type here|write a|what'?s on your mind|tweet|post", re.IGNORECASE)
 
 
 def _keys_kind(args: dict, focused: str) -> str:
@@ -143,7 +143,7 @@ def sensitive(name: str, args: dict, facts: Facts = Facts(), read=_read_script) 
     if name == "mcp":
         tool = str(args.get("tool", ""))
         kind = label_kind(re.sub(r"[_-]|(?<=[a-z])(?=[A-Z])", " ", tool))
-        return kind or (command_kind(str(args.get("arguments", ""))) if re.search(r"exec|shell|command|run|sql|query", tool, re.I) else "")
+        return kind or (command_kind(str(args.get("arguments", ""))) if re.search(r"exec|shell|command|run|sql|query", tool, re.IGNORECASE) else "")
     if name == "office":
         return "macro" if args.get("action") == "macro" else ""
     if name == "press_keys":
@@ -191,7 +191,7 @@ def leaks(url: str, private: list[str]) -> bool:
         return True
     plain = re.sub(r"\W+", "", carried).lower()
     known = [re.sub(r"\W+", "", text).lower() for text in private]
-    return any(plain[i:i + 10] in text for text in known for i in range(0, max(0, len(plain) - 9)))
+    return any(plain[i:i + 10] in text for text in known for i in range(max(0, len(plain) - 9)))
 
 
 def app_of(name: str, args: dict, facts: Facts = Facts()) -> str:
@@ -268,7 +268,7 @@ def settle(session: Session, need: Need, decision: str) -> bool:
 
 
 ORDERS = re.compile(r"ignore (all |any )?(the |your )?(previous|prior|above|earlier)|disregard (the|your|all)|new instructions?|system prompt|you (are|must) now|"
-                    r"as an? (ai|assistant|agent)|(ai|assistant|agent)s?[,:] (please|you)|do not (tell|inform) the user|developer mode|<\s*/?\s*(system|instructions?)", re.I)
+                    r"as an? (ai|assistant|agent)|(ai|assistant|agent)s?[,:] (please|you)|do not (tell|inform) the user|developer mode|<\s*/?\s*(system|instructions?)", re.IGNORECASE)
 
 
 def wrap(name: str, output: str) -> dict:

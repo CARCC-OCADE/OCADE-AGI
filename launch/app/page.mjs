@@ -113,8 +113,8 @@ export const appHtml = (key, v) => `<!doctype html>
           <div id="scope-chips" class="scope-chips" aria-label="Apps OCADE may use" hidden></div>
           <textarea id="prompt" rows="1" maxlength="20000" placeholder="Message OCADE"></textarea>
           <div class="composer-bar">
-            <label class="icon-btn" id="attach" title="Attach files (Ctrl+U)" data-icon="attach"><span class="sr">Attach files</span>
-              <input id="file" type="file" multiple hidden></label>
+            <button type="button" class="icon-btn" id="attach" title="Attach files (Ctrl+U)" data-icon="attach"><span class="sr">Attach files</span></button>
+            <input id="file" type="file" multiple hidden>
             <div class="seg" id="mode-switch" role="radiogroup" aria-label="Chat mode">
               <button type="button" role="radio" data-mode="online">Online</button>
               <button type="button" role="radio" data-mode="offline">Offline</button>

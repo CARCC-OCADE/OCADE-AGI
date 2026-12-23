@@ -204,7 +204,3 @@ def cancel() -> None:
     if _session:
         _session["watcher"].close()
         _session.clear()
-
-
-def recording() -> bool:
-    return bool(_session)

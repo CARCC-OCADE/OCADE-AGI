@@ -84,8 +84,6 @@ def test_unchanged_screenshot_is_reported_to_the_planner(monkeypatch):
 
 def test_parts_that_share_a_resource_never_overlap(monkeypatch):
     """Ten workers run at once, but the two that both edit budget.docx take turns on it."""
-    import time
-
     active, peak, overlap = set(), [0], []
     guard = threading.Lock()
     parts = [{"goal": f"part {i}", "screen": False, "uses": ["Budget.docx"] if i < 2 else [f"file{i}"]} for i in range(10)]
@@ -99,7 +97,7 @@ def test_parts_that_share_a_resource_never_overlap(monkeypatch):
                 overlap.append(goal)
             active.add(goal)
             peak[0] = max(peak[0], len(active))
-        time.sleep(0.05)
+        threading.Event().wait(0.05)  # health: allow HX013 -- each part must take some time for overlaps to show
         with guard:
             active.discard(goal)
         return "done", role

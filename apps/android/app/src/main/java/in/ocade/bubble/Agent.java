@@ -23,7 +23,7 @@ final class Agent {
     private final Guard guard;
     private final ExecutorService calls = Executors.newCachedThreadPool();
     private final ExecutorService reports = Executors.newSingleThreadExecutor(); // one at a time, in order
-    private volatile boolean stopped, paused;
+    private volatile boolean stopped, paused, everywhere, leaving;
     private volatile String extra;
     private volatile String id = "";
     private int steps;
@@ -36,9 +36,22 @@ final class Agent {
         this.guard = guard;
     }
 
+    /** Stop pressed on this phone: this task ends now, and so does everything on the person's other devices. */
     void stop() {
+        everywhere = true;
+        cancelled();
+    }
+
+    /** This one task was stopped on the website or another device; the others go on. */
+    void cancelled() {
         stopped = true;
         tools.stop();
+    }
+
+    /** Android is closing the service: this task goes on from here when it is back. */
+    void leave() {
+        leaving = true;
+        cancelled();
     }
 
     void pause(boolean on) {
@@ -57,6 +70,8 @@ final class Agent {
     /** Returns the final status: done, failed or cancelled. */
     String run(JSONObject task) throws JSONException {
         id = task.getString("id");
+        String told = Store.outcome(context, id);
+        if (told != null) return deliver(new JSONObject(told)); // it ended while there was no internet: only the report is missing
         began = System.currentTimeMillis();
         String saved = Store.progress(context, id);
         JSONArray contents = saved != null ? new JSONArray(saved) : new JSONArray().put(userText("Goal: " + task.getString("goal") + "\nPhone: Android"));
@@ -65,10 +80,10 @@ final class Agent {
         try {
             status = loop(contents);
         } catch (Stopped e) {
-            background("stop-all", new JSONObject());
+            if (everywhere) background("stop-all", new JSONObject());
             status = "cancelled";
         } finally {
-            Store.saveProgress(context, id, null);
+            if (!leaving) Store.saveProgress(context, id, null);
             calls.shutdownNow();
             reports.shutdown();
         }
@@ -82,6 +97,8 @@ final class Agent {
                 contents.put(userText("The user adds: " + extra));
                 extra = null;
             }
+            // The server takes 80 turns: the goal stays, the oldest steps go, each call together with its answer.
+            while (contents.length() > 79) do contents.remove(1); while (!contents.getJSONObject(1).optString("role").equals("model"));
             JSONObject content;
             try {
                 content = call("step", new JSONObject().put("contents", contents)).optJSONObject("content");
@@ -102,6 +119,7 @@ final class Agent {
                 JSONObject args = call.optJSONObject("args") == null ? new JSONObject() : call.optJSONObject("args");
                 if (ok && name.equals("finish")) return finish("done", args.optString("summary", "done"));
                 if (ok && name.equals("fail")) return finish("failed", args.optString("reason", "failed"));
+                if (ok && !name.equals("read_screen") && !name.equals("wait")) remember(contents, parts, i, responses);
                 // A step that failed changes what the next ones would touch: they go back to the planner.
                 JSONObject response = ok ? step(name, args) : new JSONObject().put("ok", false).put("output", "not run: the step before it did not work");
                 ok = ok && response.optBoolean("ok");
@@ -111,6 +129,19 @@ final class Agent {
             Store.saveProgress(context, id, contents.toString());
         }
         return finish("failed", "stopped after " + MAX_STEPS + " steps");
+    }
+
+    /** Before a step that changes something: a restart in the middle of it must not make the planner do it again. */
+    private void remember(JSONArray contents, JSONArray parts, int now, JSONArray responses) throws JSONException {
+        JSONArray known = new JSONArray(responses.toString());
+        for (int i = now; i < parts.length(); i++) {
+            JSONObject call = parts.getJSONObject(i).optJSONObject("functionCall");
+            if (call != null) known.put(new JSONObject().put("functionResponse", new JSONObject().put("name", call.optString("name"))
+                .put("response", new JSONObject().put("ok", false).put("output", i == now ? "interrupted: it may have happened" : "not run"))));
+        }
+        contents.put(new JSONObject().put("role", "user").put("parts", known));
+        Store.saveProgress(context, id, contents.toString());
+        contents.remove(contents.length() - 1);
     }
 
     /** Checks, asks when it must, runs and records one step. */
@@ -225,7 +256,7 @@ final class Agent {
         body.put("task_id", id);
         reports.submit(() -> {
             try {
-                if (Api.call(route, body, token).optString("status").equals("cancelled")) stop();
+                if (Api.call(route, body, token).optString("status").equals("cancelled")) cancelled();
             } catch (Api.Error ignored) {
                 // The step still ran; the website shows the last report that arrived.
             }
@@ -233,14 +264,28 @@ final class Agent {
     }
 
     private String finish(String status, String result) throws JSONException {
+        JSONObject outcome = new JSONObject().put("status", status).put("result", Secrets.mask(result))
+            .put("stats", new JSONObject().put("steps", steps).put("seconds", (System.currentTimeMillis() - began) / 1000.0));
+        Store.saveOutcome(context, id, outcome.toString());
         reports.shutdown();
         try {
             reports.awaitTermination(5, TimeUnit.SECONDS);
-            call("report", new JSONObject().put("status", status).put("result", Secrets.mask(result))
-                .put("stats", new JSONObject().put("steps", steps).put("seconds", (System.currentTimeMillis() - began) / 1000.0)));
-        } catch (InterruptedException | Api.Error | Stopped e) {
-            return status; // the outcome stands; the website shows the last state that arrived
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
-        return status;
+        return deliver(outcome);
+    }
+
+    /** Kept until the server has it, so a finished task never runs a second time. */
+    private String deliver(JSONObject outcome) throws JSONException {
+        try {
+            call("report", outcome);
+            Store.saveOutcome(context, id, null);
+        } catch (Api.Error e) {
+            if (e.status >= 400 && e.status < 500) Store.saveOutcome(context, id, null); // already ended or removed on the server
+        } catch (Stopped e) {
+            // The outcome stands and is sent on the next start.
+        }
+        return outcome.getString("status");
     }
 }

@@ -3,7 +3,7 @@
 import { isInstalled, platform } from './install.js'
 
 const raw = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0))
-export const pushSupported = () => 'PushManager' in globalThis && 'serviceWorker' in navigator
+const pushSupported = () => 'PushManager' in globalThis && 'serviceWorker' in navigator
 export const pushState = async () => {
   if (platform() === 'ios' && !isInstalled()) return 'install first'
   if (!pushSupported()) return 'unsupported'

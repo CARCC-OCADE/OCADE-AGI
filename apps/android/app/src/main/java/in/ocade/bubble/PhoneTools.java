@@ -58,14 +58,20 @@ final class PhoneTools {
     /** The words on an element, or on what it contains: a button's label often sits on a child. */
     private static String label(AccessibilityNodeInfo node) {
         if (node.isPassword()) return "password";
-        CharSequence own = node.getText() != null ? node.getText() : node.getContentDescription();
-        if (own != null && own.length() > 0) return own.toString();
+        String own = words(node);
+        if (!own.isEmpty()) return own;
         StringBuilder inside = new StringBuilder();
         for (int i = 0; i < node.getChildCount() && inside.length() < 120; i++) {
             AccessibilityNodeInfo child = node.getChild(i);
             if (child != null) inside.append(label(child)).append(' ');
         }
         return inside.toString().trim();
+    }
+
+    /** An icon button often has an empty text and its name in the description. */
+    private static String words(AccessibilityNodeInfo node) {
+        CharSequence text = node.getText() != null && node.getText().length() > 0 ? node.getText() : node.getContentDescription();
+        return text == null ? "" : text.toString();
     }
 
     private AccessibilityNodeInfo at(int x, int y) {
@@ -136,8 +142,8 @@ final class PhoneTools {
     private void walk(AccessibilityNodeInfo node, StringBuilder out, int depth) {
         if (node == null || depth > 40 || elements.size() >= 200) return;
         if (node.isVisibleToUser()) {
-            CharSequence text = node.isPassword() ? "(the person types here: password)" : node.getText() != null ? node.getText() : node.getContentDescription();
-            boolean useful = (text != null && text.length() > 0) || node.isClickable() || node.isEditable() || node.isCheckable();
+            String text = node.isPassword() ? "(the person types here: password)" : words(node);
+            boolean useful = !text.isEmpty() || node.isClickable() || node.isEditable() || node.isCheckable();
             if (useful) {
                 Rect r = new Rect();
                 node.getBoundsInScreen(r);
@@ -145,7 +151,7 @@ final class PhoneTools {
                     elements.add(node);
                     String kind = node.getClassName() == null ? "View" : node.getClassName().toString().replaceAll(".*\\.", "");
                     out.append('[').append(elements.size() - 1).append("] ").append(kind)
-                        .append(" '").append(text == null ? "" : text.toString().replace('\n', ' ')).append("' (")
+                        .append(" '").append(text.replace('\n', ' ')).append("' (")
                         .append(r.centerX()).append(',').append(r.centerY()).append(')');
                     if (node.isEditable()) out.append(" editable");
                     if (node.isCheckable()) out.append(node.isChecked() ? " on" : " off");

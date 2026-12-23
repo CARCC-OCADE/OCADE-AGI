@@ -30,13 +30,15 @@ _state: dict = {"process": None, "port": 0, "tabs": {}}
 _FIND = """
 (target) => {
   const seen = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-  try { const hit = document.querySelector(target); if (hit) return hit; } catch (e) {}
+  // A plain word is what a person sees, not a tag: "Title" is a field, never <title>.
+  if (/[^a-z ]/i.test(target.trim())) try { const hit = document.querySelector(target); if (hit) return hit; } catch (e) {}
   const want = target.trim().toLowerCase();
   const words = (el) => [el.innerText, el.value, el.getAttribute('aria-label'), el.getAttribute('placeholder'),
     el.getAttribute('title'), el.getAttribute('name'), el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.innerText]
     .filter(Boolean).map((w) => String(w).trim().toLowerCase());
   const all = [...document.querySelectorAll('a,button,input,textarea,select,[role],[onclick],label,summary,[contenteditable]')].filter(seen);
-  const hit = all.find((el) => words(el).includes(want)) || all.find((el) => words(el).some((w) => w.includes(want)));
+  const hit = all.find((el) => words(el).includes(want)) || all.find((el) => words(el).some((w) => w.includes(want)))
+    || (/^[a-z]+[0-9]?$/.test(target.trim()) ? document.body.querySelector(target.trim()) : null);
   return hit && hit.tagName === 'LABEL' && hit.control ? hit.control : hit || null;
 }
 """
@@ -187,6 +189,7 @@ class Tab:
     def __init__(self, socket_url: str) -> None:
         import websocket
 
+        self.address = socket_url
         self.socket = websocket.create_connection(socket_url, timeout=30, suppress_origin=True)
         self.next = 0
         self.notes: list[str] = []
@@ -343,6 +346,9 @@ def _click(tab: Tab, target: str = "", **_) -> str:
 def _fill(tab: Tab, target: str = "", text: str = "", submit: bool = False, **_) -> str:
     setter = ("const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; "
               "if (el.isContentEditable) el.innerText = TEXT; "
+              "else if (el.tagName === 'SELECT') { const want = TEXT.trim().toLowerCase(); const all = [...el.options]; "
+              "const hit = all.find((o) => o.text.trim().toLowerCase() === want || o.value.toLowerCase() === want) || all.find((o) => o.text.toLowerCase().includes(want)); "
+              "if (!hit) throw new Error('no choice named ' + TEXT + '; choices: ' + all.map((o) => o.text).join(', ')); el.value = hit.value; } "
               "else Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, TEXT); "
               "el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); "
               "if (SUBMIT) { if (el.form) el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit(); } "

@@ -30,7 +30,7 @@ export function usbPage(root, ctx) {
         show()
       } catch (e) {
         start()
-        say(/busy|claim/i.test(e.message + e.name) ? 'Another program is using this phone. Close Android Studio or any ADB tool, then try again.' : 'The phone did not connect. Unlock it, check the cable and that USB debugging is on, then try again.')
+        say(/busy|claim|in use|used by/i.test(e.message + e.name) ? 'Another program is using this phone. Close Android Studio or any ADB tool, then try again.' : 'The phone did not connect. Unlock it, check the cable and that USB debugging is on, then try again.')
       }
     }, 'btn primary')
     box.replaceChildren(el('ol', { className: 'steps' }, ...['On the phone open Settings, About phone, and tap Build number seven times. This turns on Developer options.', 'In Settings, System, Developer options, turn on USB debugging.', 'Plug the phone into this computer and unlock it.', 'Select Choose phone below, pick the phone, then select Allow on the phone.'].map(textContent => el('li', { textContent }))),
@@ -41,9 +41,12 @@ export function usbPage(root, ctx) {
     const list = el('div', { className: 'phone-elements', role: 'list', ariaLabel: 'On the screen now' })
     const state = el('strong', { textContent: `Controlling ${phone.name}` })
     let size = { w: 1080, h: 2400 }
-    const act = async work => {
+    // One after another, so Enter never overtakes the text before it.
+    let queue = Promise.resolve()
+    const act = work => {
       if (paused) return say('Paused. Select Resume to go on.')
-      try { await work() } catch (e) { say(e.message) }
+      queue = queue.then(work).catch(e => say(e.message))
+      return queue
     }
     const read = async () => {
       list.replaceChildren(el('div', { className: 'skeleton' }), el('div', { className: 'skeleton' }))
@@ -75,16 +78,19 @@ export function usbPage(root, ctx) {
       else if (e.key.length === 1) { e.preventDefault(); typed += e.key; clearTimeout(timer); timer = setTimeout(flush, 120) }
     }
     const text = el('input', { id: 'phone-text', placeholder: 'Type here, then Send to phone', autocomplete: 'off' })
-    const pause = button('Pause', () => {
-      paused = !paused
+    const label = () => {
       pause.textContent = paused ? 'Resume' : 'Pause'
       state.textContent = paused ? `Paused: ${phone.name}` : `Controlling ${phone.name}`
+    }
+    const pause = button('Pause', () => {
+      paused = !paused
+      label()
       if (paused) phone.stopLive?.()
       else live()
     })
     const stop = async () => { const p = phone; phone = null; await p?.close().catch(() => {}); if (box.isConnected) start(); say('Stopped. The phone is no longer controlled.') }
     const live = async () => {
-      try { size = await phone.live(canvas, { onerror: () => say('The live picture stopped. The list on the right still works.') }) } catch { say('The live picture could not start. Use the list instead.') }
+      try { phone.stopLive?.(); size = await phone.live(canvas, { onerror: () => say('The live picture stopped. The list on the right still works.') }); canvas.style.aspectRatio = `${size.w} / ${size.h}` } catch { say('The live picture could not start. Use the list instead.') }
     }
     box.replaceChildren(
       el('div', { className: 'control-bar', role: 'status' }, el('span', { className: 'agents-pulse', ariaHidden: 'true' }), state, pause, button('Stop', stop, 'btn small danger solid')),
@@ -92,8 +98,17 @@ export function usbPage(root, ctx) {
         el('div', { className: 'row phone-keys' }, ...[['back', 'Back'], ['home', 'Home'], ['recents', 'Recent apps']].map(([k, label]) => button(label, () => act(() => phone.key(k))))),
         el('form', { className: 'toolbar', onsubmit: e => { e.preventDefault(); act(async () => { await phone.type(text.value); text.value = '' }) } }, el('label', { className: 'sr', htmlFor: 'phone-text', textContent: 'Text to type' }), text, el('button', { className: 'btn small', textContent: 'Send to phone' }))),
       el('section', { className: 'section' }, el('div', { className: 'row between' }, el('h2', { textContent: 'On the screen now' }), button('Read again', read)), list)))
-    live()
+    label()
+    if (!paused) live()
     read()
+    addEventListener('hashchange', () => phone?.stopLive?.(), { once: true }) // no picture is taken while this page is closed
+    const here = phone
+    here.gone.then(() => {
+      if (phone !== here) return
+      phone = null
+      if (box.isConnected) start()
+      say('The phone was unplugged. It is no longer controlled.')
+    })
   }
   phone ? show() : start()
 }

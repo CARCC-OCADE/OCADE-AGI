@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import http.server
+import os
+import platform
 import threading
 from pathlib import Path
 
 import pytest
+from conftest import until
 
-from ocade_companion import browser, team, tools
+from ocade_companion import agent, browser, teach, team, tools
 
 PAGE = b"""<!doctype html><title>Shop</title>
 <label for=q>Search</label><input id=q name=q placeholder="Find a product">
@@ -23,9 +26,14 @@ NAGGY = b"""<!doctype html><title>News</title><h1>Headline</h1>
 <button onclick="alert('Saved!'); document.getElementById('r').innerText='alerted'">Save</button><p id=r>-</p>"""
 
 
+FIELDS = b"""<title>Form</title><label for=t>Title</label><input id=t><label for=c>City</label>
+<select id=c><option>Delhi<option>Pune</select><button type=button onclick="document.getElementById('out').textContent =
+document.getElementById('t').value + ' in ' + document.getElementById('c').value">Show</button><p id=out></p>"""
+
+
 class _Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        body = {"/": PAGE, "/naggy": NAGGY}.get(self.path, b"<title>Two</title><h1>Second page</h1>")
+        body = {"/": PAGE, "/naggy": NAGGY, "/fields": FIELDS}.get(self.path, b"<title>Two</title><h1>Second page</h1>")
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
@@ -112,3 +120,42 @@ def test_page_pop_ups_never_block_the_agent(site):
     ok, out = tools.run("browser", {"action": "click", "target": "Save"})
     assert ok and "alert 'Saved!'" in out
     assert tools.run("browser", {"action": "read", "target": "#r"}) == (True, "alerted")
+
+
+def test_fields_are_found_by_their_words_and_lists_take_a_choice(site):
+    """"Title" is the field with that label, not the page's <title>; a drop-down takes one of its own choices."""
+    assert tools.run("browser", {"action": "open", "url": site + "/fields"})[0]
+    assert tools.run("browser", {"action": "fill", "target": "Title", "text": "Monday"})[0]
+    assert tools.run("browser", {"action": "fill", "target": "City", "text": "pune"})[0]
+    assert tools.run("browser", {"action": "click", "target": "Show"})[0]
+    assert tools.run("browser", {"action": "read", "target": "#out"}) == (True, "Monday in Pune")
+    ok, out = tools.run("browser", {"action": "fill", "target": "City", "text": "Paris"})
+    assert not ok and "Delhi" in out
+
+
+@pytest.mark.skipif(not os.environ.get("DISPLAY") and platform.system() == "Linux", reason="needs a screen for the visible browser")
+def test_a_job_shown_once_in_the_browser_is_repeated_with_no_model(site, monkeypatch):
+    """The person's real clicks and keys on a page become a skill; replaying it fills the same form with a new value."""
+    recorded = {}
+    connect = browser.visible_tab
+    monkeypatch.setattr(browser, "visible_tab", lambda url: recorded.setdefault("tab", connect(url)))
+    teach.start(site + "/fields")
+    person = browser.Tab(recorded["tab"].address)
+
+    def press(selector):
+        x, y = person.run(f"(() => {{ const r = document.querySelector({selector!r}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }})()")
+        for kind in ("mousePressed", "mouseReleased"):
+            person.send("Input.dispatchMouseEvent", type=kind, x=x, y=y, button="left", clickCount=1)
+
+    press("#t")
+    person.send("Input.insertText", text="Monday")
+    press("button")
+    until(lambda: len(teach._session["recorder"].steps) >= 3)
+    skill = teach.finish("Name the day")
+    assert [s["args"]["action"] for s in skill["steps"]] == ["open", "fill", "click"] and skill["params"][0]["default"] == "Monday"
+    monkeypatch.setattr(agent, "_plan", lambda *_: pytest.fail("a replay must not call the model"))
+    worker = agent.Agent("", "taught", "Name the day", log=lambda *_: None)
+    worker.shared.session.permission = "full"
+    outcome, hint = worker.play(skill, {skill["params"][0]["name"]: "Friday"})
+    assert outcome and outcome[0] == "done", (outcome, hint)
+    assert tools.run("browser", {"action": "read", "target": "#out"}) == (True, "Friday in Delhi")

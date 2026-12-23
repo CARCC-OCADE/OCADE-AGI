@@ -68,7 +68,7 @@ export function elements(xml) {
 export const quote = text => "'" + String(text).replaceAll("'", "'\\''") + "'"
 
 export class Phone {
-  constructor(adb, name) { this.adb = adb; this.name = name; this.stopLive = null }
+  constructor(adb, name) { this.adb = adb; this.name = name; this.stopLive = null; this.gone = Promise.resolve(adb.disconnected).catch(() => {}) }
   sh(command) { return this.adb.subprocess.noneProtocol.spawnWaitText(command) }
   async size() {
     const m = /(\d+)x(\d+)/.exec((await this.sh('wm size')).split('\n').reverse().join(' '))

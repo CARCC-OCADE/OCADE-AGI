@@ -42,6 +42,15 @@ final class Store {
         (contents == null ? edit.remove(task) : edit.putString(task, contents)).apply();
     }
 
+    /** How a task ended, until the server has been told. Null clears it. */
+    static void saveOutcome(Context context, String task, String outcome) {
+        saveProgress(context, "end-" + task, outcome);
+    }
+
+    static String outcome(Context context, String task) {
+        return progress(context, "end-" + task);
+    }
+
     static String progress(Context context, String task) {
         return context.getSharedPreferences("progress", Context.MODE_PRIVATE).getString(task, null);
     }

@@ -56,6 +56,17 @@ def _uia():
     yield auto
 
 
+def real_pixels() -> None:
+    """Windows then gives and takes true screen positions on every monitor, whatever its scaling. Without this a program
+    sees one made-up scale, and clicks land beside buttons at 125% or on a second monitor. Runs before any window opens."""
+    if SYSTEM != "Windows":
+        return
+    import ctypes
+
+    if not ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):  # per monitor, version 2
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+
+
 def available() -> bool:
     return SYSTEM == "Windows" and importlib.util.find_spec("uiautomation") is not None
 

@@ -16,7 +16,6 @@ RETRYABLE = {"unavailable"}
 OFFLINE_LIMIT = 30 * 60  # how long a task waits for the internet to come back before it gives up
 NOT_CHANGING = skills.LOOK | {"ask_pc", "ask_person", "hand_over"}
 SERIOUS = set(guard.FATAL_KINDS)
-ENDED = {"done", "failed", "cancelled"}
 
 
 class Shared:
@@ -331,7 +330,7 @@ class Agent:
         if not self.expected or args.get("window") or (name == "browser" and args.get("action") == "open") or name in ("launch_app", "focus_window", "read_screen"):
             return ""
         now = self.state(name)
-        app = lambda title: guard.app_of("invoke", {}, guard.Facts(window=title))  # noqa: E731
+        app = lambda title: guard.app_of("invoke", {}, guard.Facts(window=title))
         if not now or now == self.expected or (name != "browser" and app(now) == app(self.expected)):
             return ""
         return f"the screen changed (expected {self.expected[:60]!r}, now {now[:60]!r}). Look again before going on."

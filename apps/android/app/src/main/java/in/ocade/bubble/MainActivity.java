@@ -1,9 +1,11 @@
 package in.ocade.bubble;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.widget.Toast;
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 import com.google.androidbrowserhelper.trusted.TwaLauncher;
 import org.json.JSONObject;
@@ -78,7 +80,12 @@ public final class MainActivity extends Activity {
 
     private void open(Uri page) {
         launcher = new TwaLauncher(this);
-        launcher.launch(new TrustedWebActivityIntentBuilder(page), null, null, null);
+        try {
+            launcher.launch(new TrustedWebActivityIntentBuilder(page), null, null, null);
+        } catch (ActivityNotFoundException none) {
+            Toast.makeText(this, "OCADE needs a web browser. Install or turn one on, then open OCADE again.", Toast.LENGTH_LONG).show();
+            finish();
+        }
     }
 
     @Override

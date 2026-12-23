@@ -49,4 +49,16 @@ earlier, debug-signed download cannot update: remove them once, then install the
 gradle -p apps/android assembleDebug testDebugUnitTest
 ```
 
-`apps/android/test_emulator.py` runs the app on an emulator against the local server in `supabase/tests/stack.mjs`.
+`emulator.test.mjs` runs the real app on an emulator or a phone with USB debugging, against the local server in
+`supabase/tests/stack.mjs` (Postgres 16, Docker, Deno and `npm ci` in `launch/`). It covers connecting, setup, tasks, questions,
+passwords, Stop, a restart, removal and speed. Without a phone it skips and says why.
+
+```bash
+gradle -p apps/android assembleDebug -Papi=http://127.0.0.1:54621/functions/v1/ocade-app/
+DENO=$(which deno) COMPANION_PYTHON=$(which python3) node --test apps/android/emulator.test.mjs
+```
+
+The phone reaches the server through `adb reverse`, which the test sets up. `ANDROID_SERIAL` picks one of several phones, and
+`SLOW=4` waits longer on an emulator without KVM; Stop must still take less than a second. The phone's language must be
+English. The test turns on Accessibility through adb and clears the test app's data; a person turns it on by hand.
+`ci-local.sh` runs the same test inside `android-emulator-runner`.

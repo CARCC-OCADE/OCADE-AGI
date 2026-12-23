@@ -130,7 +130,7 @@ def test_a_deletion_inside_a_script_is_found():
 
 def test_app_rules_allow_once_always_and_deny():
     session = guard.Session(rules={"outlook": "deny", "word": "always"})
-    facts = lambda title: guard.Facts(label="Save", window=title)  # noqa: E731
+    facts = lambda title: guard.Facts(label="Save", window=title)
     assert "does not allow" in guard.check(session, "invoke", {"name": "Save"}, facts("Inbox - Outlook"))
     assert guard.check(session, "invoke", {"name": "Save"}, facts("Report - Word")) is None
     need = guard.check(session, "invoke", {"name": "Save"}, facts("Book1 - Excel"))

@@ -18,7 +18,7 @@ import threading
 import time
 import urllib.request
 
-from . import tools
+from . import screen, tools
 from .agent import run_task
 from .client import ApiError, Device, call
 from .wake import Wake
@@ -115,6 +115,7 @@ def connect(device: Device, link: str) -> int:
 
 
 def main() -> int:
+    screen.real_pixels()
     args = sys.argv[1:]
     if args[:1] == ["--window"]:
         from .panel import run as window

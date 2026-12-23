@@ -2,7 +2,7 @@
 // this browser, through an ocade:// link or by opening this page themselves. There is no code to see or type.
 import { platform } from './install.js'
 
-export const DOWNLOADS = {
+const DOWNLOADS = {
   windows: { href: '/download/windows', file: 'OCADE-Companion-Windows.exe', name: 'Windows' },
   mac: { href: '/download/macos', file: 'OCADE-Companion-macOS.zip', name: 'macOS' },
   linux: { href: '', file: '', name: 'Linux' },
@@ -17,7 +17,7 @@ const WARNINGS = {
 }
 let sums
 /** The published SHA-256 of a download, or '' while it cannot be read. */
-export async function checksum(file) {
+async function checksum(file) {
   sums ||= fetch('/download/checksums.json').then(r => (r.ok ? r.json() : {}), () => ({}))
   const found = (await sums)[file]
   if (!found) sums = undefined

@@ -11,7 +11,7 @@ from typing import Any
 RECT, TYPE, NAME, FOCUS, ENABLED, AUTO_ID, CLASS = 30001, 30003, 30005, 30008, 30010, 30011, 30012
 PASSWORD, HWND, OFFSCREEN, VALUE, TOGGLE, IS_CONTROL = 30019, 30020, 30022, 30045, 30086, 30016
 CACHED = (RECT, TYPE, NAME, FOCUS, ENABLED, AUTO_ID, CLASS, PASSWORD, HWND, OFFSCREEN, VALUE, TOGGLE)
-ELEMENT, SUBTREE = 1, 7
+ELEMENT = 1
 KINDS = {50000: "Button", 50001: "Calendar", 50002: "CheckBox", 50003: "ComboBox", 50004: "Edit", 50005: "Hyperlink", 50006: "Image", 50007: "ListItem",
          50008: "List", 50009: "Menu", 50010: "MenuBar", 50011: "MenuItem", 50012: "ProgressBar", 50013: "RadioButton", 50014: "ScrollBar", 50015: "Slider",
          50016: "Spinner", 50017: "StatusBar", 50018: "Tab", 50019: "TabItem", 50020: "Text", 50021: "ToolBar", 50022: "ToolTip", 50023: "Tree", 50024: "TreeItem",

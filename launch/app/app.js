@@ -31,6 +31,7 @@ import { isAction } from './device-actions.js'
 import { startSync, syncOn } from './sync.js'
 import { usbPage } from './usb.js'
 import { watchCrashes } from './crash.js'
+import { mountVoice, spoken } from './voice.js'
 
 const BASE = 'https://sazhgaisyhkdbrooycdv.supabase.co'
 const KEY = document.body.dataset.key
@@ -97,7 +98,7 @@ $('#theme-toggle').onclick = () => {
 }
 // The opening animation plays once per device, in the installed app only, and never with reduced motion.
 const INTRO_MS = 1100
-const intro = isInstalled() && !localStorage.getItem('ocade.intro') && !matchMedia('(prefers-reduced-motion: reduce)').matches && prefs().reduceMotion !== 'on'
+const intro = isInstalled() && !localStorage.getItem('ocade.intro') && !matchMedia('(prefers-reduced-motion: reduce)').matches && prefs().reduceMotion !== 'reduce'
 if (intro) {
   localStorage.setItem('ocade.intro', '1')
   $('#boot').classList.add('intro')
@@ -158,7 +159,8 @@ function openMenu(anchor, items) {
   menu.style.top = (box.bottom + height + 8 > innerHeight ? Math.max(8, box.top - height - 4) : box.bottom + 4) + 'px'
   anchor.setAttribute('aria-expanded', 'true')
   menu.anchor = anchor
-  menu.querySelector('[role=menuitem]:not(:disabled)')?.focus()
+  menu.tabIndex = -1
+  ;(menu.querySelector('[role=menuitem]:not(:disabled)') || menu).focus()
 }
 function closeMenu() {
   const menu = $('#menu')
@@ -357,6 +359,9 @@ function route() {
   renderAgentsBar()
 }
 
+/** Smooth scrolling, unless the person or their system asked for less movement. */
+const glide = () => (prefs().reduceMotion === 'reduce' || (prefs().reduceMotion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth')
+
 // ---------- sidebar ----------
 function toggleSidebar(force) {
   const shell = $('#app')
@@ -365,6 +370,7 @@ function toggleSidebar(force) {
     shell.classList.toggle('drawer', open)
     $('.scrim').hidden = !open
     if (open) $('#sidebar a[aria-current], #new-chat').focus()
+    else if ($('#sidebar').contains(document.activeElement)) $('.topbar [data-action=toggle-sidebar]')?.focus()
   } else {
     setPref('sidebar', force ?? !prefs().sidebar)
     applyPrefs()
@@ -375,6 +381,7 @@ $$('[data-action=toggle-sidebar]').forEach(b => (b.onclick = () => toggleSidebar
 $('#sidebar').addEventListener('click', e => {
   if (e.target.closest('a[href^="#/"]') && $('#app').classList.contains('drawer')) toggleSidebar(false)
 })
+$('#sidebar').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#app').classList.contains('drawer')) toggleSidebar(false) })
 $('[data-action=search]').onclick = () => openPalette()
 $('#new-chat').onclick = () => newChat()
 $('#history-filter').oninput = () => renderHistory()
@@ -659,7 +666,7 @@ function readAloud(text, button) {
     speechSynthesis.cancel()
     return
   }
-  const u = ocadeVoice(new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, '')))
+  const u = spoken(text)
   u.lang = document.documentElement.lang
   button.setAttribute('aria-pressed', 'true')
   u.onend = u.onerror = () => button.setAttribute('aria-pressed', 'false')
@@ -927,7 +934,7 @@ async function reply(conv, cont) {
     renderHistory()
     scrollToEnd()
     if (state.talk && m.text && m.state !== 'error') speakThenListen(m.text)
-    else if (prefs().autoRead && m.text && m.state !== 'error' && 'speechSynthesis' in globalThis) speechSynthesis.speak(ocadeVoice(new SpeechSynthesisUtterance(m.text.replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, ''))))
+    else if (prefs().autoRead && m.text && m.state !== 'error' && 'speechSynthesis' in globalThis) speechSynthesis.speak(spoken(m.text))
   }
 }
 function stop() {
@@ -1093,7 +1100,7 @@ function renderAgentsBar() {
   const title = `${agents} ${agents === 1 ? 'agent' : 'agents'} working`
   if (small) {
     const pill = el('button', { type: 'button', className: 'agents-pill', ariaExpanded: 'false', title: 'Show the agents bar',
-      onclick: () => { if (shown) return $('#messages .task')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); setPref('agentsBarMin', false); renderAgentsBar(); $('.agents-bar button')?.focus() } }, el('span', { className: 'agents-pulse', ariaHidden: 'true' }), title)
+      onclick: () => { if (shown) return $('#messages .task')?.scrollIntoView({ block: 'center', behavior: glide() }); setPref('agentsBarMin', false); renderAgentsBar(); $('.agents-bar button')?.focus() } }, el('span', { className: 'agents-pulse', ariaHidden: 'true' }), title)
     return host.replaceChildren(pill)
   }
   const open = t => {
@@ -1278,8 +1285,8 @@ function updateComposer() {
       : mode !== 'offline' && usedPct(kind) >= 80 ? `${usedPct(kind)}% used · resets ${resetAt()}` : ''
   $('#enhance').hidden = !flagOn('enhance') || mode === 'offline' || !state.session
   $('#attach').hidden ||= !flagOn('attachments')
-  $('#mic').hidden = !Recognition || mode === 'offline'
-  $('#talk').hidden = !Recognition || !('speechSynthesis' in globalThis) || mode === 'offline' || !flagOn('voice')
+  $('#mic').hidden = !canListen || mode === 'offline'
+  $('#talk').hidden = !canListen || !('speechSynthesis' in globalThis) || mode === 'offline' || !flagOn('voice')
   $('#mic').hidden ||= !flagOn('voice')
   $('#model').hidden = mode !== 'online'
   $('#team').hidden = mode !== 'control' || !flagOn('swarm')
@@ -1421,6 +1428,7 @@ function renderAttachments() {
   )
   updateComposer()
 }
+$('#attach').onclick = () => $('#file').click()
 $('#file').onchange = () => {
   attach([...$('#file').files])
   $('#file').value = ''
@@ -1452,98 +1460,8 @@ chat.ondrop = e => {
   if (e.dataTransfer?.files.length) attach([...e.dataTransfer.files])
 }
 
-// Voice input: the browser's speech recognition (often a cloud service, so online only).
-const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition
-let listening = null
-$('#mic').onclick = () => {
-  if (listening) return listening.stop()
-  if (!navigator.onLine) return say('Voice input needs the internet in this browser.')
-  const rec = (listening = new Recognition())
-  rec.lang = navigator.language
-  rec.interimResults = true
-  const start = $('#prompt').value
-  rec.onresult = e => {
-    $('#prompt').value = (start ? start + ' ' : '') + [...e.results].map(r => r[0].transcript).join('')
-    autosize()
-  }
-  rec.onerror = e => say(e.error === 'not-allowed' ? 'Allow microphone access to use voice input.' : 'Voice input stopped.')
-  rec.onend = () => {
-    listening = null
-    $('#mic').setAttribute('aria-pressed', 'false')
-    state.store.setDraft(draftKey(), $('#prompt').value)
-  }
-  $('#mic').setAttribute('aria-pressed', 'true')
-  rec.start()
-}
-
-// Voice conversation (as ChatGPT's voice mode and Grok's voice): OCADE listens, answers aloud, then listens
-// again, hands-free, until the person presses the button again or says nothing.
-function listenOnce(overSpeech = false) {
-  if (!state.talk || listening) return
-  const rec = (listening = new Recognition())
-  rec.lang = navigator.language
-  let heard = ''
-  rec.onresult = e => {
-    heard = [...e.results].map(r => r[0].transcript).join('').trim()
-    if (heard && speechSynthesis.speaking) speechSynthesis.cancel()
-  }
-  rec.onerror = e => {
-    if (e.error === 'not-allowed') say('Allow microphone access to talk with OCADE.')
-    stopTalk()
-  }
-  rec.onend = () => {
-    listening = null
-    if (!state.talk) return
-    if (!heard && overSpeech) return speechSynthesis.speaking ? listenOnce(true) : listenOnce()
-    if (!heard) return stopTalk('Voice conversation ended.')
-    setTalkStatus('Thinking…')
-    // In OCADE Control a spoken sentence is a command for the computer: it becomes a task right away.
-    if (state.mode === 'control') return send(heard).then(() => speakThenListen('On it. Tell me the next thing whenever you like.'))
-    send(heard)
-  }
-  if (!overSpeech) setTalkStatus('Listening…')
-  rec.start()
-}
-/** OCADE speaks with a female voice when the browser has one for this language. */
-const FEMALE = /female|woman|samantha|victoria|karen|moira|tessa|fiona|zira|aria|jenny|sonia|libby|natasha|hazel|susan|serena|allison|ava|nova|emma|joanna|salli|kendra|heera|veena/i
-function ocadeVoice(u) {
-  const lang = (document.documentElement.lang || navigator.language || 'en').slice(0, 2).toLowerCase()
-  const voices = speechSynthesis.getVoices().filter(v => v.lang?.toLowerCase().startsWith(lang))
-  u.voice = voices.find(v => FEMALE.test(v.name) && v.localService === false) || voices.find(v => FEMALE.test(v.name)) || voices[0] || null
-  u.pitch = 1.05
-  u.rate = Number(prefs().voiceRate) || 1.02
-  return u
-}
-if ('speechSynthesis' in globalThis) speechSynthesis.getVoices() // starts loading the list early
-// Barge-in: OCADE listens while it speaks, so the person can interrupt as in a real conversation; the moment
-// words are heard, it stops talking and takes the new turn.
-function speakThenListen(text) {
-  const u = ocadeVoice(new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, '')))
-  u.lang = document.documentElement.lang
-  u.onend = u.onerror = () => { if (!listening) listenOnce() }
-  setTalkStatus('Speaking… (talk to interrupt)')
-  speechSynthesis.speak(u)
-  listenOnce(true)
-}
-function setTalkStatus(text) {
-  $('#talk').title = text
-  $('#status').textContent = text
-}
-function stopTalk(message) {
-  state.talk = false
-  listening?.abort()
-  speechSynthesis.cancel()
-  $('#talk').setAttribute('aria-pressed', 'false')
-  $('#status').textContent = ''
-  if (message) say(message)
-}
-$('#talk').onclick = () => {
-  if (state.talk) return stopTalk('Voice conversation ended.')
-  if (!navigator.onLine) return say('Voice conversation needs the internet in this browser.')
-  state.talk = true
-  $('#talk').setAttribute('aria-pressed', 'true')
-  listenOnce()
-}
+// Voice input and the hands-free voice conversation (voice.js).
+const { speakThenListen, canListen } = mountVoice({ state, $, say, send: text => send(text), autosize: () => autosize(), saved: () => state.store.setDraft(draftKey(), $('#prompt').value) })
 
 // Keep the newest message in view unless the reader scrolled up.
 const scroller = $('#scroller')
@@ -1564,7 +1482,7 @@ function scrollToEnd(onlyIfPinned = true) {
 }
 $('#to-bottom').onclick = () => {
   pinned = true
-  scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' })
+  scroller.scrollTo({ top: scroller.scrollHeight, behavior: glide() })
 }
 
 // ---------- offline model ----------

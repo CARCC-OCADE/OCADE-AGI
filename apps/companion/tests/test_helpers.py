@@ -162,7 +162,7 @@ def release(tmp_path):
 
 def test_only_a_genuine_newer_update_is_accepted(release, tmp_path):
     folder, key = release
-    fetch = lambda name: (folder / name).read_bytes()  # noqa: E731
+    fetch = lambda name: (folder / name).read_bytes()
     found = updater.available(fetch, "0.2.0", key)
     assert found["version"] == "9.0.0" and updater.available(fetch, "9.0.0", key) is None and updater.available(fetch, "9.1.0", key) is None
     assert updater.download(found, tmp_path / "dl", fetch, "Windows").read_text() == "new program"
@@ -186,9 +186,9 @@ def _program(path, body):
 
 
 @pytest.mark.parametrize("body,works", [
-    ("import pathlib,time\npathlib.Path({mark!r}).write_text('9')\ntime.sleep(5)", True),
+    ("import pathlib,threading\npathlib.Path({mark!r}).write_text('9')\nthreading.Event().wait(5)", True),
     ("raise SystemExit(3)", False),  # crashes at once
-    ("import time\ntime.sleep(30)", False),  # hangs without ever reporting that it works
+    ("import threading\nthreading.Event().wait(30)", False),  # hangs without ever reporting that it works
 ])
 def test_a_new_version_that_does_not_work_is_rolled_back(tmp_path, body, works):
     target, new = _program(tmp_path / "ocade", "print('old')"), _program(tmp_path / "new", body.format(mark=str(updater.healthy_mark())))

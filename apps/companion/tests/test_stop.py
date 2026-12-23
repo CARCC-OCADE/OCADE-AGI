@@ -7,6 +7,7 @@ import threading
 import time
 
 import pytest
+from conftest import hang, until
 
 from ocade_companion import agent, command, stop, tools
 from ocade_companion.client import ApiError
@@ -20,11 +21,16 @@ def _reset(tmp_path):
     tools._chosen.clear()
 
 
-def _timed(work, act=stop.halt):
+def _sleepers():
+    return subprocess.run(["pgrep", "-fc", "^sleep 30$"], capture_output=True, text=True, check=False).stdout.strip()
+
+
+def _timed(work, act=stop.halt, busy=lambda: True):
     """Seconds from the stop to the end of everything in `work`."""
-    ended = []
+    began, ended = [], []
 
     def body(fn):
+        began.append(True)
         try:
             fn()
         except stop.Stopped:
@@ -33,29 +39,29 @@ def _timed(work, act=stop.halt):
     threads = [threading.Thread(target=body, args=(fn,)) for fn in work]
     for t in threads:
         t.start()
-    time.sleep(0.4)
-    began = time.monotonic()
+    until(lambda: len(began) == len(work) and busy())
+    pressed = time.monotonic()
     act()
     for t in threads:
         t.join(5)
-    took = time.monotonic() - began
+    took = time.monotonic() - pressed
     assert len(ended) == len(work)
     return took
 
 
 def test_everything_halts_in_under_a_second(monkeypatch):
-    monkeypatch.setattr(agent, "call", lambda *a, **k: time.sleep(30))  # a planning call that hangs
-    took = _timed([lambda: command.run_command("sleep 30"), lambda: tools.wait(10), lambda: agent._plan("t", "x", [])] * 4)
+    monkeypatch.setattr(agent, "call", hang)  # a planning call that hangs
+    took = _timed([lambda: command.run_command("sleep 30"), lambda: tools.wait(10), lambda: agent._plan("t", "x", [])] * 4, busy=lambda: _sleepers() == "4")
     assert took < 1
-    left = subprocess.run(["pgrep", "-fc", "^sleep 30$"], capture_output=True, text=True, check=False).stdout.strip()
-    assert left == "0"  # the programs a command started are gone too
+    assert _sleepers() == "0"  # the programs a command started are gone too
 
 
 def test_stopping_one_task_leaves_the_others_running():
-    seen = {}
+    seen, began = {}, []
 
     def run(name):
         stop.bind(name)
+        began.append(name)
         try:
             stop.sleep(1.2)
             seen[name] = "finished"
@@ -65,7 +71,7 @@ def test_stopping_one_task_leaves_the_others_running():
     threads = [threading.Thread(target=run, args=(n,)) for n in ("a", "b")]
     for t in threads:
         t.start()
-    time.sleep(0.2)
+    until(lambda: len(began) == 2)
     stop.cancel("a")
     for t in threads:
         t.join()
@@ -75,11 +81,11 @@ def test_stopping_one_task_leaves_the_others_running():
 
 def test_a_stopped_task_is_reported_as_stopped_not_done(monkeypatch):
     sent = []
-    monkeypatch.setattr(agent, "call", lambda route, body, token="": sent.append((route, body)) or (time.sleep(30) if route == "step" else {}))
+    monkeypatch.setattr(agent, "call", lambda route, body, token="": sent.append((route, body)) or (hang() if route == "step" else {}))
     result = {}
     thread = threading.Thread(target=lambda: result.update(r=agent.run_task("t", {"id": "p1", "goal": "g"}, log=lambda *_: None)))
     thread.start()
-    time.sleep(0.4)
+    until(lambda: any(route == "step" for route, _ in sent))
     stop.halt()
     thread.join(3)
     assert result["r"][0] == "cancelled" and not any(b.get("status") == "done" for _r, b in sent)

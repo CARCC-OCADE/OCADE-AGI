@@ -26,10 +26,9 @@ export function platform(nav = navigator) {
 }
 /** True inside the installed app (its own window), on every platform. */
 export const isInstalled = () => ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].some(m => matchMedia(`(display-mode: ${m})`).matches) || navigator.standalone === true
-export const canPrompt = () => Boolean(prompt)
-export const onInstallChange = fn => { listeners.add(fn); return () => listeners.delete(fn) }
+const onInstallChange = fn => { listeners.add(fn); return () => listeners.delete(fn) }
 
-export function installSteps(os = platform(), ua = navigator.userAgent) {
+function installSteps(os = platform(), ua = navigator.userAgent) {
   if (os === 'ios') return ['Tap the Share button (a square with an arrow).', 'Scroll down and tap Add to Home Screen.', 'Tap Add. Open OCADE from your Home Screen.']
   if (os === 'android') return ['Open the browser menu (three dots).', 'Tap Install app or Add to Home screen.', 'Open OCADE from your home screen.']
   if (os === 'mac' && /Safari/.test(ua) && !/Chrome|Edg/.test(ua)) return ['In the menu bar choose File, then Add to Dock.', 'Select Add. Open OCADE from the Dock.']

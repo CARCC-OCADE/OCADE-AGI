@@ -7,6 +7,7 @@ import threading
 import time
 
 import pytest
+from conftest import until
 
 from ocade_companion import agent, approve, client, guard, journal, stop, tools, wake
 from ocade_companion.report import Reporter
@@ -66,7 +67,7 @@ def test_steps_do_not_wait_for_their_reports_and_order_is_kept():
     got = []
 
     def slow(route, body, token):
-        time.sleep(0.1)
+        threading.Event().wait(0.1)  # health: allow HX013 -- the slow network is what the test is about
         got.extend(e["step"] for e in body.get("entries") or [body["entry"]])
         return {}
 
@@ -107,7 +108,7 @@ class _Socket:
             return ""
         if self.inbox:
             return json.dumps(self.inbox.pop(0))
-        time.sleep(0.01)
+        threading.Event().wait(0.01)  # health: allow HX013 -- a socket with nothing to say yet
         raise websocket.WebSocketTimeoutException
 
     def close(self):
@@ -126,9 +127,8 @@ def test_the_instant_channel_wakes_the_companion_and_carries_a_stop():
     socket.inbox.append({"event": "broadcast", "topic": "realtime:ocade-1", "payload": {"payload": {"task": "a", "status": "queued"}}})
     assert woken.wait(1) and time.monotonic() - began < 0.1
     socket.inbox.append({"event": "broadcast", "topic": "realtime:ocade-1", "payload": {"payload": {"task": "gone", "status": "cancelled"}}})
-    time.sleep(0.1)
     stop.bind("gone")
-    assert stop.stopped()
+    until(stop.stopped)
     stop.forget("gone")
     stop.bind("")
     channel.close()
