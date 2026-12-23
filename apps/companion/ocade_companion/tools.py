@@ -342,6 +342,8 @@ SCREEN = {"launch_app", "open_folder", "click", "scroll", "focus_window", "type_
 # The person's own mouse and keyboard. Swarm agents never use them unless settings.json allows it
 # ("swarm_real_mouse": true): they work through invoke, office, browser and file tools in the background.
 REAL_INPUT = {"click", "scroll", "type_text", "press_keys"}
+# Tasks sent with "Work only in the background": nothing that takes the front window either.
+QUIET: set[str] = set()
 INPUT = threading.RLock()
 TYPING_PAUSE = 1.2
 
@@ -464,6 +466,9 @@ def run(name: str, args: dict) -> tuple[bool, str]:
     action = ACTIONS.get(name)
     if action is None:
         return False, f"unknown action {name}"
+    if name in SCREEN and stop.current() in QUIET:
+        return False, (f"{name} was not run: the person chose to work only in the background. "
+                       "Use invoke with a window, office, browser, files or run_command, or leave this step out and say so.")
     if name in REAL_INPUT and getattr(_agent, "background", False) and not real_mouse_allowed():
         return False, (f"{name} would take the person's own mouse or keyboard, which Swarm agents never use. "
                        "Use invoke (press, fill, toggle by name), browser, office or a file tool instead.")

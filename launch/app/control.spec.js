@@ -56,6 +56,36 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await page.keyboard.press('Escape')
       await expect(d).toHaveCount(0)
     })
+    test('work only in the background goes with every task from then on', async ({ page }) => {
+      await mockBackend(page)
+      await open(page, '#/settings/control')
+      await page.locator('#cp-background').check()
+      await page.goto('/app#/control')
+      await page.fill('#prompt', 'Tidy my notes')
+      const sent = page.waitForRequest(r => r.url().includes('ocade_app_tasks') && r.method() === 'POST')
+      await page.locator('#send').click()
+      expect((await sent).postDataJSON().background).toBe(true)
+      await page.goto('/app#/settings/control')
+      await fits(page, touch)
+    })
+    test('a question about places near you sends a rounded place only when allowed, and keeps none', async ({ page, context }) => {
+      await context.setGeolocation({ latitude: 18.520432, longitude: 73.856743 })
+      await mockBackend(page)
+      await open(page)
+      const ask = async text => {
+        const sent = page.waitForRequest(r => /ocade-app\/chat$/.test(r.url()) && r.method() === 'POST')
+        await page.fill('#prompt', text)
+        await page.locator('#send').click()
+        return (await sent).postData()
+      }
+      expect(await ask('Cafes near me')).not.toContain('18.5') // the browser said no
+      await context.grantPermissions(['geolocation'])
+      await page.locator('#new-chat').evaluate(b => b.click())
+      expect(await ask('Cafes near me')).toContain('18.52')
+      await page.locator('#new-chat').evaluate(b => b.click())
+      expect(await ask('What is a cafe?')).not.toContain('18.52')
+      expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('18.52')
+    })
     test('home page and Invest stay in the menu after sign-in', async ({ page }) => {
       await mockBackend(page)
       await open(page)

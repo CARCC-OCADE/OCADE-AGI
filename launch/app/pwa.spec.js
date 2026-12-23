@@ -42,7 +42,7 @@ test.afterAll(() => { server?.close(); if (folder) rmSync(folder, { recursive: t
 async function installed(use = {}) {
   live = 'A'
   const profile = mkdtempSync(join(folder, 'profile-'))
-  const context = await chromium.launchPersistentContext(profile, { executablePath: process.env.CHROMIUM_PATH, headless: true, args: ['--headless=new'], permissions: ['notifications'], ...use })
+  const context = await chromium.launchPersistentContext(profile, { ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }), headless: true, args: ['--headless=new'], permissions: ['notifications'], ...use })
   const tab = context.pages()[0]
   const backend = await mockBackend(context)
   await tab.goto(ORIGIN + '/app')

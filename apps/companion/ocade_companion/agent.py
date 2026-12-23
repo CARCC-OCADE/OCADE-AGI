@@ -87,6 +87,8 @@ def run_task(token: str, task: dict, log=print, run=None, rules: dict | None = N
     """
     stop.bind(task["id"])
     scope = tuple(str(s) for s in task.get("scope") or [])
+    if task.get("background"):
+        tools.QUIET.add(task["id"])
     both = _shared[task["id"]] = Shared(token, task["id"], guard.Session(rules or {}, str(task.get("permission") or "auto"), scope))
     try:
         direct = _direct(token, task) if run is None else None
@@ -102,6 +104,7 @@ def run_task(token: str, task: dict, log=print, run=None, rules: dict | None = N
         status, result = "cancelled", "Stopped. Finished steps stay done."
     finally:
         both.reporter.flush()
+        tools.QUIET.discard(task["id"])
         stop.forget(task["id"])
         _shared.pop(task["id"], None)
     if run is None:  # computer tasks, cancelled ones included, leave a receipt in the workspace

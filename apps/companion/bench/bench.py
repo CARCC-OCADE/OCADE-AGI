@@ -79,13 +79,13 @@ def ocade(base: str, store, task: dict, think: float) -> tuple[bool, float]:
 class Eyes:
     """A visible browser, a real mouse and keyboard, and a picture before every step."""
 
-    def __init__(self) -> None:
+    def __init__(self, base: str) -> None:
         import pyautogui
 
         pyautogui.PAUSE = pyautogui.MINIMUM_DURATION = 0
         pyautogui.FAILSAFE = False
         self.gui = pyautogui
-        self.tab = browser.visible_tab("about:blank")
+        self.tab = browser.visible_tab(base + "/")
 
     def look(self) -> None:
         """Takes pictures until two in a row are the same, then prepares the last one for the model as OCADE does."""
@@ -197,7 +197,7 @@ def main() -> None:
                     times.append(took)
             result["ocade"] = {**spread(times), "success": round(good / len(times), 4), "model calls per task": 3}
         if a.part != "ocade":
-            eyes = Eyes()
+            eyes = Eyes(base)
             slow, right, calls = [], 0, []
             for _ in range(a.baseline_rounds):
                 store.reset()

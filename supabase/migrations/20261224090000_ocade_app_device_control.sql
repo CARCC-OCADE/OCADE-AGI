@@ -14,6 +14,8 @@ alter table public.ocade_app_devices add column if not exists state jsonb not nu
 -- ---------- tasks ----------
 alter table public.ocade_app_tasks add column if not exists usage jsonb not null default '{}'::jsonb;
 alter table public.ocade_app_tasks add column if not exists max_calls integer check (max_calls is null or max_calls between 1 and 400);
+-- Never the person's mouse, keyboard or front window.
+alter table public.ocade_app_tasks add column if not exists background boolean not null default false;
 alter table public.ocade_app_tasks add column if not exists group_id uuid;
 alter table public.ocade_app_tasks add column if not exists needs uuid[] not null default '{}';
 create index if not exists ocade_app_tasks_group on public.ocade_app_tasks (group_id) where group_id is not null;

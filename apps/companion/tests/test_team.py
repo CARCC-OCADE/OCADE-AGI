@@ -6,7 +6,7 @@ import threading
 
 import pytest
 
-from ocade_companion import team, tools
+from ocade_companion import agent, team, tools
 
 
 def test_parts_run_then_advisor_and_monitor(monkeypatch):
@@ -148,6 +148,18 @@ def test_swarm_agents_never_take_the_persons_mouse(_settings, monkeypatch):
     finally:
         tools.set_agent("", "")
     assert tools.run("click", {"x": 1, "y": 1}) == (True, "clicked")  # a single agent still may
+
+
+def test_background_only_tasks_never_take_the_front_window_or_the_mouse(monkeypatch):
+    taken = []
+    for name in tools.SCREEN:
+        monkeypatch.setitem(tools.ACTIONS, name, lambda name=name, **_: taken.append(name) or "done")
+    tried = iter([{"functionCall": {"name": name, "args": {}}} for name in sorted(tools.SCREEN)] + [{"functionCall": {"name": "finish", "args": {"summary": "ok"}}}])
+    monkeypatch.setattr(agent, "_plan", lambda *_: {"role": "model", "parts": [next(tried)]})
+    monkeypatch.setattr(agent, "call", lambda *_a, **_k: {})
+    monkeypatch.setattr(agent.approve, "decide", lambda *_: "allow")
+    agent.run_task("t", {"id": "quiet", "goal": "g", "permission": "full", "background": True}, log=lambda *_: None)
+    assert taken == [] and "quiet" not in tools.QUIET
 
 
 def test_cursor_glides_to_the_control_invoke_pressed(_settings, monkeypatch):

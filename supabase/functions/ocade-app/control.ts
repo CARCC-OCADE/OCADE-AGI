@@ -36,7 +36,7 @@ export const wakeInfo = (device: Row) => ({
 
 /** The oldest queued task whose needed tasks on other devices are finished; their results are added to its goal. */
 export async function nextTask(db: Db, device: Row): Promise<Row | null> {
-  const { data } = await db.from("ocade_app_tasks").select("id,goal,team,permission,scope,needs,max_calls").eq("device_id", device.id)
+  const { data } = await db.from("ocade_app_tasks").select("id,goal,team,permission,scope,needs,max_calls,background").eq("device_id", device.id)
     .eq("status", "queued").order("created_at").limit(20);
   for (const { needs, ...task } of (data ?? []) as Row[]) {
     if (needs?.length) {
@@ -151,7 +151,7 @@ export async function groupTask(db: Db, userId: string, body: Row, plan: Plan): 
     goal: String(p.goal).slice(0, 4000), permission: ["ask", "full"].includes(body.permission) ? body.permission : "auto",
     // Only earlier parts can be waited for, so two parts can never wait for each other.
     needs: [...new Set((p.after ?? []) as number[])].filter((n) => Number.isInteger(n) && n >= 0 && n < i).map((n) => made[n]),
-    max_calls: Number.isInteger(body.max_calls) && body.max_calls >= 1 && body.max_calls <= 400 ? body.max_calls : null }));
+    max_calls: Number.isInteger(body.max_calls) && body.max_calls >= 1 && body.max_calls <= 400 ? body.max_calls : null, background: body.background === true }));
   const { data, error } = await db.from("ocade_app_tasks").insert(rows).select("id,goal,status,log,result,created_at,updated_at,device_id,group_id");
   if (error) throw error;
   return ok({ group, tasks: made.map((id) => data!.find((t) => t.id === id)) });

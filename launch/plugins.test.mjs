@@ -1,5 +1,6 @@
 // Plugins from end to end: the real ocade-app function, bundled for Node, against an in-memory database and a fake
 // service that enforces OAuth the way real ones do (discovery, registration, PKCE, one-use codes, rotating refresh).
+import { fileURLToPath } from 'node:url'
 import { test, before, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -98,7 +99,7 @@ before(async () => {
   const env = { SUPABASE_URL: 'https://db.example', SUPABASE_SERVICE_ROLE_KEY: 'service-key', GEMINI_API_KEY: 'AIzaTest' }
   globalThis.Deno = { env: { get: k => env[k], toObject: () => env }, serve: f => (handler = f) }
   const out = await build({
-    entryPoints: [new URL('../supabase/functions/ocade-app/index.ts', import.meta.url).pathname], bundle: true, write: false, format: 'esm', platform: 'neutral',
+    entryPoints: [fileURLToPath(new URL('../supabase/functions/ocade-app/index.ts', import.meta.url))], bundle: true, write: false, format: 'esm', platform: 'neutral',
     plugins: [{ name: 'fakes', setup(b) {
       b.onResolve({ filter: /^(npm|jsr):/ }, a => ({ path: a.path, namespace: 'fake' }))
       b.onLoad({ filter: /supabase/, namespace: 'fake' }, () => ({ contents: 'export const createClient = () => globalThis.__db' }))

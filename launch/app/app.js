@@ -32,6 +32,7 @@ import { startSync, syncOn } from './sync.js'
 import { usbPage } from './usb.js'
 import { watchCrashes } from './crash.js'
 import { mountVoice, spoken } from './voice.js'
+import { addPlace, placeOf } from './nearby.js'
 
 const BASE = 'https://sazhgaisyhkdbrooycdv.supabase.co'
 const KEY = document.body.dataset.key
@@ -748,7 +749,7 @@ function preface(mode) {
   }
   return parts.length ? `[Context from my OCADE settings — use it when relevant, do not repeat it.]\n${parts.join('\n')}\n\n` : ''
 }
-const withFiles = m => (m.context ? m.text + '\n\n' + m.context : m.text)
+const withFiles = m => (m.context ? m.text + '\n\n' + m.context : m.text) + placeOf(m)
 // After /compact, only the messages since the summary are sent; the summary stands in for the rest.
 const liveMessages = conv => conv.messages.slice(conv.compactAt || 0)
 
@@ -854,6 +855,7 @@ async function send(text) {
   renderAttachments()
   openConversation(conv)
   renderHistory()
+  if (mode === 'online') await addPlace(message)
   reply(conv)
 }
 
@@ -962,7 +964,7 @@ async function sendTask(goal) {
   const scope = mentions.scope()
   if (scope && prefs().race && !ctx.deviceIsPhone(target)) say('Two ways at once needs the whole computer, so it is off for this task.')
   const race = prefs().race && !scope && !team && !ctx.deviceIsPhone(target)
-  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, ...(prefs().permission && prefs().permission !== 'auto' ? { permission: prefs().permission } : {}), ...(scope ? { scope } : {}), ...(race ? { scope: ['do:race'] } : {}), ...(team ? { team } : {}), ...(prefs().maxCalls ? { max_calls: prefs().maxCalls } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id,usage,scope').single()
+  const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, ...(prefs().permission && prefs().permission !== 'auto' ? { permission: prefs().permission } : {}), ...(scope ? { scope } : {}), ...(race ? { scope: ['do:race'] } : {}), ...(team ? { team } : {}), ...(prefs().maxCalls ? { max_calls: prefs().maxCalls } : {}), ...(prefs().background ? { background: true } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id,usage,scope').single()
   if (error) return say(/task_limit/.test(error.message) ? `You've used 100% of OCADE Control for this window. It resets at ${resetAt()}.`
     : /control_disabled/.test(error.message) ? 'OCADE Control is turned off right now.' : 'The task could not be sent. Check your connection and try again.')
   refreshUsage()
@@ -985,7 +987,7 @@ async function sendToAll(goal) {
   const blocked = new Set(state.store.settings().blocked)
   let r
   try {
-    r = await api('group', { goal, devices: state.devices.filter(d => !blocked.has(d.id)).map(d => d.id).slice(0, 6), permission: prefs().permission, max_calls: prefs().maxCalls })
+    r = await api('group', { goal, devices: state.devices.filter(d => !blocked.has(d.id)).map(d => d.id).slice(0, 6), permission: prefs().permission, max_calls: prefs().maxCalls, background: prefs().background === true })
   } catch (e) {
     return say(ERRORS[e.message]?.() || 'The task could not be split between your devices. Try again, or choose one device.')
   }

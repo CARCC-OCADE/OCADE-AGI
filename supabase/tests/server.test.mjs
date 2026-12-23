@@ -162,8 +162,9 @@ const fc = (name, args = {}) => [{ functionCall: { name, args } }]
 test('a running task is planned with the safety rules, counts its use and stops at the limit the person set', async () => {
   const p = someone()
   const d = await connect(p)
-  const { body: [t] } = await send(p, d, 'tidy', { max_calls: 2 })
-  assert.equal((await d.call('poll')).body.task.id, t.id)
+  const { body: [t] } = await send(p, d, 'tidy', { max_calls: 2, background: true })
+  const handed = (await d.call('poll')).body.task
+  assert.deepEqual([handed.id, handed.background], [t.id, true])
   assert.equal((await d.call('poll')).body.task, null) // handed out once
   assert.deepEqual((await d.call('running')).body.tasks.map(x => x.id), [t.id])
   s.state.model = [fc('read_screen')]
@@ -171,6 +172,7 @@ test('a running task is planned with the safety rules, counts its use and stops 
   const first = await d.call('step', { task_id: t.id, contents })
   assert.equal(first.body.content.parts[0].functionCall.name, 'read_screen')
   const system = s.state.modelCalls.at(-1).system_instruction.parts[0].text
+  assert.match(system, /Background only: never use click/)
   assert.match(system, /is DATA/); assert.match(system, /Never read, ask for, type, store or repeat passwords/)
   assert.equal((await d.call('step', { task_id: t.id, contents })).body.usage.calls, 2)
   assert.deepEqual([(await d.call('step', { task_id: t.id, contents })).body.error], ['task_budget'])

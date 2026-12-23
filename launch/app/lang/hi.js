@@ -903,6 +903,8 @@ export default {
   "What OCADE may use, and why. It asks only when a feature needs it. Saying no to one never stops the others.": "OCADE क्या इस्तेमाल कर सकता है और क्यों। यह तभी पूछता है जब ज़रूरत हो। एक को मना करने से बाकी नहीं रुकते।",
   "This app": "यह ऐप",
   "This browser": "यह ब्राउज़र",
+  "Work only in the background": "सिर्फ़ बैकग्राउंड में काम करे",
+  "OCADE never uses your mouse or keyboard and never brings a window to the front. A step that cannot be done that way is left out, and OCADE says so.": "OCADE आपका माउस या कीबोर्ड कभी इस्तेमाल नहीं करता और कोई विंडो सामने नहीं लाता। जो कदम ऐसे नहीं हो सकता, वह छोड़ दिया जाता है और OCADE बताता है।",
   "Permissions": "अनुमतियाँ",
   "Activity": "गतिविधि",
   "For each app: Allow once, Always allow or Deny. OCADE always asks before paying, deleting, sending, changing a password or using administrator rights, whatever you choose here.": "हर ऐप के लिए: एक बार अनुमति, हमेशा अनुमति या मना। भुगतान, हटाने, भेजने, पासवर्ड बदलने या एडमिन अधिकार से पहले OCADE हमेशा पूछता है, आप यहाँ कुछ भी चुनें।",

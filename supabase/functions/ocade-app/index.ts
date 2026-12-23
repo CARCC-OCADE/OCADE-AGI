@@ -943,7 +943,8 @@ export function taskRules(task: Row): string {
   const scope = Array.isArray(task.scope) && task.scope.length
     ? `\nAllowed apps: ${(task.scope as string[]).map((a) => String(a).slice(0, 80)).join(", ")}. Work only in these. If the task truly needs another app, call ask_person to ask for it by name and wait for approval.`
     : "\nAllowed apps: the whole computer.";
-  return permission + scope + "\n" + SAFETY;
+  const background = task.background ? "\nBackground only: never use click, type_text, press_keys, scroll, focus_window, launch_app, open_path or open_folder; they are refused. Use office, files, browser, invoke with a window, and run_command. If a step needs the front window, leave it out and say so in finish." : "";
+  return permission + scope + background + "\n" + SAFETY;
 }
 
 async function stepTask(device: Row, task: Row, body: Record<string, unknown>) {
@@ -1046,7 +1047,7 @@ const DEVICE_ROUTES: Record<string, DeviceHandler> = {
   },
   // After a restart the device asks which of its tasks are still open, and goes on with those.
   running: async (device) => {
-    const { data } = await db.from("ocade_app_tasks").select("id,goal,team,permission,scope,max_calls").eq("device_id", device.id).eq("status", "running").limit(20);
+    const { data } = await db.from("ocade_app_tasks").select("id,goal,team,permission,scope,max_calls,background").eq("device_id", device.id).eq("status", "running").limit(20);
     return reply(200, { tasks: data ?? [] });
   },
   "stop-all": async (device) => {
@@ -1102,7 +1103,7 @@ async function deviceRoute(request: Request, route: string, body: Row) {
   const device = await deviceFrom(request);
   if (!device) return reply(401, { error: "device_revoked" });
   if (Object.hasOwn(DEVICE_ROUTES, route)) return await DEVICE_ROUTES[route](device, body);
-  const { data: task } = await db.from("ocade_app_tasks").select("id,user_id,goal,status,log,steer,permission,scope,usage,max_calls")
+  const { data: task } = await db.from("ocade_app_tasks").select("id,user_id,goal,status,log,steer,permission,scope,usage,max_calls,background")
     .eq("id", String(body.task_id ?? "")).eq("device_id", device.id).maybeSingle();
   return task ? await TASK_ROUTES[route](device, task, body) : reply(404, { error: "no_task" });
 }

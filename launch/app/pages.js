@@ -976,6 +976,7 @@ function controlPermissions(root) {
     rows(
       toggle('cp-phone', 'Ask before sending a task to a phone', 'Phones are tapped and typed on directly.', s.confirmPhone, v => account_().setSetting('confirmPhone', v)),
       choose('cp-calls', 'Limit for each task', 'A task stops when it has used this many AI model calls. Saved skills use none.', String(prefs().maxCalls || ''), [['', 'No limit'], ['10', '10 calls'], ['25', '25 calls'], ['50', '50 calls'], ['100', '100 calls']], v => setPref('maxCalls', v ? Number(v) : 0)),
+      toggle('cp-background', 'Work only in the background', 'OCADE never uses your mouse or keyboard and never brings a window to the front. A step that cannot be done that way is left out, and OCADE says so.', Boolean(prefs().background), v => setPref('background', v)),
       toggle('cp-race', 'Try two ways at once', 'For hard computer tasks: two methods work on separate copies, and the first checked result is kept. Uses about twice the model calls.', Boolean(prefs().race), v => setPref('race', v)),
       line('Always asked first', 'Paying, deleting, sending, changing passwords and administrator rights. No setting turns this off.'),
       line('Apps', 'Allow once, Always allow or Deny, for each app.', h('a', { className: 'btn small', href: '#/permissions', textContent: 'Review' })),

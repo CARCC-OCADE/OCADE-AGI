@@ -141,6 +141,7 @@ const leaves = page(
 <tr><td>A picture of the screen</td><td>Only when you allow it for that task</td><td>OCADE's server and the AI model</td></tr>
 <tr><td>A short line for each step, and the result</td><td>While the task runs</td><td>Your OCADE account</td></tr>
 <tr><td>Device name, system, open window names, permission states, skill names</td><td>While a device is connected</td><td>Your OCADE account</td></tr>
+<tr><td>Your place, rounded to about a kilometre</td><td>Only when you ask about places near you and allow it. It is not kept</td><td>OCADE's server and the AI model</td></tr>
 <tr><td>Email address and sign-in</td><td>When you sign in</td><td>OCADE's server, and Google if you use Google</td></tr>
 </tbody></table>`],
     ['optional', 'Only if you turn it on', `<ul><li><strong>Continue anywhere</strong>: online and Control chats with small attachments, kept in your account.</li><li><strong>Notifications while OCADE is closed</strong>: the title of the task, encrypted, through your browser's push service.</li><li><strong>Crash reports</strong>: the error text and version. No chats, files, name or account.</li><li><strong>Connected plugins</strong>: what you ask a plugin to do, sent to that service.</li><li><strong>A shared chat or skill</strong>: anyone with the link can see it until you delete the link.</li></ul>`],
