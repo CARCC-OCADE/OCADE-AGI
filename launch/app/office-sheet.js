@@ -811,9 +811,11 @@ export function sheetEditor(root, ctx, file, persist) {
   }
   const noteDialog = async () => { const t = await ask({ title: 'Note on ' + addr(sel.r, sel.c), input: 'Note', value: cell(sel.r, sel.c)?.n || '', ok: 'Save note' }); if (t != null) change(() => { const k = B.key(sel.r, sel.c); sheet.cells[k] = { ...(sheet.cells[k] || { v: '' }), n: t || undefined }; if (!t) delete sheet.cells[k].n }, 'Note') }
   const dialog = (title, body, okLabel, onOk) => {
+    // The close event comes late: by then the person may be typing in the name box, so the buttons do not wait for it.
+    const done = () => { if (d.isConnected) { d.close(); d.remove(); keys.focus({ preventScroll: true }) } }
     const d = el('dialog', { className: 'office-dialog' }, el('h3', { textContent: title }), ...body,
-      el('div', { className: 'row end' }, el('button', { type: 'button', className: 'btn', textContent: 'Cancel', onclick: () => d.close() }), el('button', { type: 'button', className: 'btn primary', textContent: okLabel, onclick: () => { if (onOk() !== false) d.close() } })))
-    d.onclose = () => { d.remove(); keys.focus({ preventScroll: true }) }
+      el('div', { className: 'row end' }, el('button', { type: 'button', className: 'btn', textContent: 'Cancel', onclick: () => done() }), el('button', { type: 'button', className: 'btn primary', textContent: okLabel, onclick: () => { if (onOk() !== false) done() } })))
+    d.onclose = done
     document.body.append(d)
     d.showModal()
     return d

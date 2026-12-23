@@ -75,13 +75,20 @@ function apply([node, attr, base]) {
   return true
 }
 
+// Some Chromium builds have the translator's API but never answer it, so it gets a second to do so.
+const onDevice = {}
+const translatorState = to => globalThis.Translator && Promise.race([
+  Translator.availability({ sourceLanguage: 'en', targetLanguage: to }).catch(() => null),
+  new Promise(done => setTimeout(done, 1000, null))
+])
+
 /** Translates a batch of strings; on-device first, then the online model. Resolves { [english]: translated }. */
 async function translateMany(strings, online) {
   const out = {}
   try {
     // An on-device model that still has to download is fetched in the background for next time; it never
     // holds up this pass (a download can take minutes, or wait for a user gesture).
-    const state = globalThis.Translator && (await Translator.availability({ sourceLanguage: 'en', targetLanguage: lang }))
+    const state = await (onDevice[lang] ??= translatorState(lang))
     if (state === 'available') {
       const t = await Translator.create({ sourceLanguage: 'en', targetLanguage: lang })
       for (const s of strings) out[s] = await t.translate(s)
@@ -102,13 +109,15 @@ let onlineCall = null
 async function pass(root = document.body) {
   const items = collect(root)
   const missing = [...new Set(items.filter(it => lang !== 'en' && known(it[2]) == null).map(it => it[2]))]
-  if (missing.length) {
-    Object.assign(cache, await translateMany(missing, onlineCall))
-    try { localStorage.setItem('ocade.i18n.' + lang, JSON.stringify(cache)) } catch {}
-  }
-  observer?.disconnect()
+  items.forEach(apply) // what is already known shows at once
+  observe() // text that appears while the rest is being translated counts too
+  if (!missing.length) return
+  const asked = lang
+  const got = await translateMany(missing, onlineCall)
+  if (lang !== asked) return
+  Object.assign(cache, got)
+  try { localStorage.setItem('ocade.i18n.' + lang, JSON.stringify(cache)) } catch {}
   items.forEach(apply)
-  observe()
 }
 
 function observe() {

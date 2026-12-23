@@ -1409,6 +1409,10 @@ button.mstat:hover { background: #ffffff22; }
   .rows > :not(.stack) > .grow { flex-basis: 9em; }
   .toolbar { flex-wrap: wrap; }
   .page { overflow-wrap: anywhere; }
+  /* A search box asks for twenty letters of room, more than a phone has at 200%: the column decides instead. */
+  .page-in, .section, .office-home, .setup { grid-template-columns: minmax(0, 1fr); }
+  .toolbar input, .row input { min-width: 0; }
+  .setup .btn { max-width: 100%; white-space: normal; }
   .recipe > .grow { flex-basis: 100%; }
   .recipe > .stars { margin-right: auto; }
   .rows select { max-width: 46%; }

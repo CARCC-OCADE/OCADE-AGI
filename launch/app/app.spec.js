@@ -1,5 +1,6 @@
 // The web app against a stubbed Supabase (app/mock.js): chat, history management, OCADE Control, settings, files.
 import { test, expect } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
 import { mockBackend, USER } from './mock.js'
 
 const open = async (page, hash = '') => {
@@ -88,7 +89,7 @@ test('chats can be renamed, pinned, archived, deleted and restored; histories ar
   await page.goto('/app#/online')
   await expect(page.locator('#history .convo')).toHaveCount(1)
   // Ctrl+K finds it.
-  await page.keyboard.press('Control+k')
+  await page.keyboard.press('ControlOrMeta+k')
   await page.fill('#palette-input', 'renamed')
   await expect(page.locator('#palette-results [role=option]').first()).toContainText('Renamed chat')
   await page.keyboard.press('Enter')
@@ -921,7 +922,7 @@ test('Study: sources answer with citations, flashcards turn over, notes are kept
 test('Content: a video opens locally, the AI editor cuts it, clips split and subtitles re-time', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/create')
-  await page.getByLabel('Open a video').setInputFiles(new URL('./fixtures/clip.webm', import.meta.url).pathname)
+  await page.getByLabel('Open a video').setInputFiles(fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url)))
   const clips = page.getByRole('listbox', { name: 'Timeline clips' }).getByRole('option')
   await expect(clips).toHaveCount(1)
   await page.locator('.cc summary').click()
@@ -942,7 +943,7 @@ test('Content: a video opens locally, the AI editor cuts it, clips split and sub
   await expect(clips).toHaveCount(1)
   const exported = page.waitForEvent('download', { timeout: 20000 })
   await page.getByRole('button', { name: 'Export video' }).click()
-  expect((await exported).suggestedFilename()).toBe('clip-edit.webm')
+  expect((await exported).suggestedFilename()).toMatch(/^clip-edit\.(webm|mp4)$/)
 })
 
 test('voice barge-in: talking over OCADE stops its voice and starts the next turn', async ({ page }) => {
@@ -986,7 +987,7 @@ test('every studio is one Ctrl+K away and reachable from the sidebar', async ({ 
   await mockBackend(page)
   await open(page, '#/online')
   for (const [name, hash] of [['MADEE', '#/code'], ['Image Studio', '#/studio'], ['Business', '#/business'], ['Study', '#/study'], ['Content', '#/create']]) {
-    await page.keyboard.press('Control+K')
+    await page.keyboard.press('ControlOrMeta+K')
     await page.locator('#palette-input').fill(name)
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(new RegExp(hash.replace('/', '\\/') + '$'))

@@ -12,6 +12,7 @@ import * as core from './madee-core.js'
 import { client as github } from './madee-github.js'
 import * as ext from './madee-ext.js'
 import { icon } from './icons.js'
+import { keycap } from './detect.js'
 
 const SETTINGS_KEY = 'ocade.madee.settings'
 const GH_KEY = 'ocade.madee.github'
@@ -202,9 +203,12 @@ export async function codePage(root, ctx, query = '') {
     return { html: CAPTURE + html, libs, imports }
   }
   let lastHtml = ''
+  let previewTimer
   const show = async html => {
+    clearTimeout(previewTimer) // a live preview still waiting must not replace the program that was just started
     lastHtml = html
     const msg = await message(html)
+    if (lastHtml !== html) return
     frame.onload = () => { frame.contentWindow?.postMessage(msg, '*'); if (inspecting) setTimeout(() => frame.contentWindow?.postMessage({ madee: 'inspect', on: true }, '*'), 50) }
     frame.src = '/canvas?' + Date.now()
   }
@@ -213,7 +217,6 @@ export async function codePage(root, ctx, query = '') {
     if (html == null) return term.write('No .html file to preview. Ask the agent for one, or run a .js file.', 'warn')
     show(html)
   }
-  let previewTimer
   const previewSoon = () => { if (debug.on) return; clearTimeout(previewTimer); previewTimer = setTimeout(preview, 500) }
   const popOut = async () => {
     const w = window.open('/canvas?' + Date.now(), '_blank')
@@ -1177,7 +1180,7 @@ export async function codePage(root, ctx, query = '') {
   }
   Object.assign(KEYS, more.keys)
   for (const [m, items] of Object.entries(more.menus)) MENUS[m].push('-', ...items)
-  const keyName = e => [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join('+')
+  const keyName = e => [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', keycap(e).length === 1 ? keycap(e).toUpperCase() : e.key].filter(Boolean).join('+')
   const onKey = e => {
     if (!shell.isConnected) return document.removeEventListener('keydown', onKey, true)
     if (document.querySelector('dialog[open]')) return

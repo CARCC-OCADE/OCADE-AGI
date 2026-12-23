@@ -247,19 +247,13 @@ test('text at 200% loses nothing on a phone', async ({ page }) => {
   await page.setViewportSize(PHONE)
   await mockBackend(page)
   const views = await everyView(page)
-  // The body text size is set in px (--fs), so it is doubled along with everything measured from the root.
-  await page.evaluate(() => {
-    const root = document.documentElement
-    const px = parseFloat(getComputedStyle(root).getPropertyValue('--fs'))
-    root.style.fontSize = '200%'
-    root.style.setProperty('--fs', px * 2 + 'px')
-  })
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%' }) // every text size is measured from the root
   const wide = []
   for (const view of views) {
     await open(page, view)
     for (const what of await tooWide(page)) wide.push(`${view}: ${what}`)
   }
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px')
+  expect(await page.evaluate(() => [document.documentElement, document.body].map(e => getComputedStyle(e).fontSize))).toEqual(['32px', '30px'])
   expect(wide).toEqual([])
 })
 

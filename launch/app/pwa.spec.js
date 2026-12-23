@@ -21,7 +21,7 @@ test.beforeAll(async ({}, info) => {
   folder = mkdtempSync(join(tmpdir(), 'ocade-release-'))
   const next = join(folder, 'next')
   cpSync('.', next, { recursive: true, filter: f => !/node_modules|dist|test-results/.test(f) })
-  symlinkSync(join(process.cwd(), 'node_modules'), join(next, 'node_modules'))
+  symlinkSync(join(process.cwd(), 'node_modules'), join(next, 'node_modules'), 'junction') // a plain link needs an administrator on Windows
   const page = join(next, 'app', 'page.mjs')
   writeFileSync(page, readFileSync(page, 'utf8').replace('<span>New chat</span>', '<span>New chat in B</span>'))
   const app = join(next, 'app', 'app.js')
