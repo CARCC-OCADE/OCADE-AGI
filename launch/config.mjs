@@ -6,7 +6,7 @@ export const PRIVACY_EMAIL = 'privacy@ocade.in'
 export const HELLO_EMAIL = 'hello@ocade.in'
 export const COMPANY = 'CARCC Private Limited'
 export const COMPANY_ADDRESS = 'Bengaluru, Karnataka, India'
-export const LEGAL_UPDATED = '20 December 2026'
+export const LEGAL_UPDATED = '23 December 2026'
 
 const q = s => encodeURIComponent(s)
 const gmail = (to, subject, body) => `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${q(subject)}&body=${q(body)}`

@@ -20,9 +20,11 @@ export function renderFormPanel(ctx, tasks) {
     shownFor = ''
     return
   }
-  if (shownFor === task.id) return // keep what the person is typing
-  shownFor = task.id
+  const question = task.id + (task.form.id || '')
+  if (shownFor === question) return // keep what the person is typing
+  shownFor = question
   const { el, say, sb } = ctx
+  if (DECISIONS[task.form.kind]) return decision(ctx, panel, task)
   const memory = remembered()
   const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition
   const inputs = []
@@ -83,6 +85,36 @@ export function renderFormPanel(ctx, tasks) {
   panel.hidden = false
   draggable(panel)
   panel.querySelector('input,select,textarea')?.focus()
+}
+
+// Questions with a yes or no: Allow or Deny one action, tick a list of changes, or "I did it myself".
+const DECISIONS = { approve: ['Deny', 'Allow once'], preview: ['Cancel all', 'Run ticked steps'], hand_over: ['Stop this step', 'Continue'] }
+function decision(ctx, panel, task) {
+  const { el, say, sb } = ctx
+  const { kind, title, text, app, fields = [] } = task.form
+  const [no, yes] = DECISIONS[kind]
+  const ticks = fields.map(f => el('input', { type: 'checkbox', id: 'ff-' + f.name, name: f.name, checked: f.value !== false }))
+  const answer = async decided => {
+    const answers = { decision: decided, ...Object.fromEntries(ticks.map(t => [t.name, t.checked])) }
+    const { data, error } = await sb.rpc('ocade_app_answer_form', { p_task: task.id, p_answers: answers })
+    if (error || !data) return say('Your answer could not be sent. The task may have stopped.')
+    panel.hidden = true
+    say({ deny: 'OCADE will not do that.', always: `OCADE may use ${app} from now on.`, allow: kind === 'approve' ? 'Allowed this time.' : 'OCADE goes on.' }[decided])
+  }
+  const all = value => { for (const t of ticks) t.checked = value }
+  panel.replaceChildren(
+    el('header', { className: 'ff-head' }, el('div', {}, el('h2', { id: 'form-title', textContent: title }), el('p', { className: 'muted', textContent: text || '' })),
+      el('button', { type: 'button', className: 'icon-btn', ariaLabel: 'Hide panel', title: 'Hide (the task keeps waiting)', onclick: () => { panel.hidden = true } }, icon('close', 17))),
+    el('div', { className: 'ff-form' },
+      ticks.length > 3 ? el('div', { className: 'row' }, el('button', { type: 'button', className: 'link-btn', textContent: 'Tick all', onclick: () => all(true) }), el('button', { type: 'button', className: 'link-btn', textContent: 'Untick all', onclick: () => all(false) })) : '',
+      ...ticks.map((t, i) => el('label', { className: 'check ff-change' }, t, el('span', { textContent: fields[i].label }))),
+      el('div', { className: 'row end' }, el('button', { type: 'button', className: 'btn', textContent: no, onclick: () => answer('deny') }),
+        kind === 'approve' && app ? el('button', { type: 'button', className: 'btn', textContent: 'Always allow', onclick: () => answer('always') }) : '',
+        el('button', { type: 'button', className: 'btn primary', textContent: yes, onclick: () => answer('allow') }))))
+  panel.hidden = false
+  draggable(panel)
+  // Deny has the focus: an Enter meant for something else must never allow an action.
+  panel.querySelector('.row.end .btn').focus()
 }
 
 /** Drag the window by its header; it stays inside the viewport. */

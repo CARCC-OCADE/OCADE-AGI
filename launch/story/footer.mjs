@@ -12,7 +12,8 @@ export const legalLinks = [
   ['/privacy', 'Privacy'],
   ['/cookies', 'Cookies'],
   ['/acceptable-use', 'Acceptable use'],
-  ['/disclaimer', 'Disclaimer']
+  ['/disclaimer', 'Disclaimer'],
+  ['/what-leaves', 'What leaves your device']
 ]
 
 const columns = [

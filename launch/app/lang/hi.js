@@ -2,7 +2,7 @@
 // Keys are the English interface strings; anything missing here is translated on demand (i18n.js).
 export default {
   '+ File': '+ फ़ाइल', '+ Folder': '+ फ़ोल्डर', '+ New chat': '+ नई चैट', '+ New notebook': '+ नई नोटबुक', '+ New project…': '+ नया प्रोजेक्ट…',
-  ', turn it on in Settings → Accessibility, then use a pairing code.': ', इसे सेटिंग्स → सुलभता में चालू करें, फिर पेयरिंग कोड का उपयोग करें।',
+  
   '6-digit code': '6 अंकों का कोड', 'A 3D spinning globe website': '3D घूमते ग्लोब वाली वेबसाइट', 'A landing page for my bakery': 'मेरी बेकरी के लिए लैंडिंग पेज',
   'A snake game': 'साँप वाला गेम', 'A to-do list app': 'टू-डू सूची ऐप', 'AI agent': 'AI एजेंट', 'AI edit': 'AI संपादन', 'API keys': 'API कुंजियाँ',
   'About OCADE': 'OCADE के बारे में', 'Accept all': 'सभी स्वीकार करें', 'Accept and continue': 'स्वीकार करें और आगे बढ़ें', 'Accessibility': 'सुलभता',
@@ -92,7 +92,7 @@ export default {
   'Open the ⋯ menu on any answer and choose Save to Library to keep it here.': 'किसी भी उत्तर पर ⋯ मेनू खोलें और यहाँ रखने के लिए "लाइब्रेरी में सहेजें" चुनें।', 'Open video': 'वीडियो खोलें',
   'Otherwise get it once. It settles in the tray, starts with your computer and connects itself to this account.': 'वरना इसे एक बार लें। यह ट्रे में रहता है, कंप्यूटर के साथ शुरू होता है और अपने आप इस खाते से जुड़ जाता है।',
   'PDF files': 'PDF फ़ाइलें', 'PDF files or pictures': 'PDF फ़ाइलें या तस्वीरें', 'PDF tools': 'PDF टूल', 'Pages': 'पेज', 'Pages and databases. Needs a Notion access token.': 'पेज और डेटाबेस। Notion एक्सेस टोकन चाहिए।',
-  'Pages, e.g. 1-3,5': 'पेज, जैसे 1-3,5', 'Pairing code': 'पेयरिंग कोड', 'Password': 'पासवर्ड', 'Paste text': 'टेक्स्ट चिपकाएँ',
+  'Pages, e.g. 1-3,5': 'पेज, जैसे 1-3,5', 'Password': 'पासवर्ड', 'Paste text': 'टेक्स्ट चिपकाएँ',
   'Payments, customers and invoices. Needs a restricted API key.': 'भुगतान, ग्राहक और इनवॉइस। प्रतिबंधित API कुंजी चाहिए।', 'Personalization': 'वैयक्तिकरण', 'Phone': 'फ़ोन',
   'Phone control through an accessibility service.': 'सुलभता सेवा के ज़रिए फ़ोन नियंत्रण।', 'Phones': 'फ़ोन', 'Pick an element to see its DOM path and ask the agent about it': 'किसी एलिमेंट को चुनें, उसका DOM पाथ देखें और एजेंट से उसके बारे में पूछें',
   'Pictures to PDF': 'तस्वीरों से PDF', 'Plan': 'योजना', 'Plan a week of meals on a budget': 'बजट में एक हफ़्ते के भोजन की योजना बनाएँ', 'Poster A4': 'पोस्टर A4', 'Preferences': 'पसंद',
@@ -128,7 +128,7 @@ export default {
   'Tidy the Downloads folder': 'Downloads फ़ोल्डर व्यवस्थित करें', 'Timeline clips': 'टाइमलाइन क्लिप', 'Turn one video into vertical shorts': 'एक वीडियो को वर्टिकल शॉर्ट्स में बदलें',
   'Type help, ls, run app.js, git status…': 'help, ls, run app.js, git status… लिखें', 'Type your name to sign': 'हस्ताक्षर के लिए अपना नाम लिखें', 'Undo': 'पूर्ववत करें',
   'Unfold line': 'लाइन खोलें', 'Upload': 'अपलोड करें', 'Usage': 'उपयोग', 'Usage this window. Offline chat is unlimited.': 'इस अवधि का उपयोग। ऑफ़लाइन चैट असीमित है।',
-  'Use a pairing code': 'पेयरिंग कोड का उपयोग करें', 'Use a password instead': 'इसके बजाय पासवर्ड का उपयोग करें', 'Use offline chat': 'ऑफ़लाइन चैट का उपयोग करें',
+  'Use a password instead': 'इसके बजाय पासवर्ड का उपयोग करें', 'Use offline chat': 'ऑफ़लाइन चैट का उपयोग करें',
   'Use your Google account, a one-time code by email, or your password.': 'अपना Google खाता, ईमेल से एक बार का कोड, या अपना पासवर्ड इस्तेमाल करें।',
   'Use your browser menu: Install app or Add to Home Screen.': 'अपने ब्राउज़र मेनू का उपयोग करें: ऐप इंस्टॉल करें या होम स्क्रीन पर जोड़ें।', 'Verify and sign in': 'सत्यापित करें और साइन इन करें',
   'Video': 'वीडियो', 'View': 'दृश्य', 'Voice conversation': 'आवाज़ से बातचीत', 'Voice input': 'आवाज़ से इनपुट', 'Waiting for the Companion': 'Companion का इंतज़ार',

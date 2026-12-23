@@ -5,7 +5,10 @@ import { files, prefs, setPref, PREF_DEFAULTS } from './store.js'
 import { BUILT_IN, addRecipe, fromLink, rate, ratings, removeRecipe, saved, score, shareLink } from './recipes.js'
 import { LANGUAGES, languageName } from './i18n.js'
 import { PLUGINS, readPlugin } from '../plugins.mjs'
-import { installRow } from './install.js'
+import { LIMITS, installRow, platform } from './install.js'
+import { revokeSection, sessionsSection } from './control-pages.js'
+import { pushState, setPush } from './notify.js'
+import { setSync, syncOn } from './sync.js'
 
 const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB')
 const date = t => new Date(t).toLocaleDateString([], { dateStyle: 'medium' })
@@ -330,6 +333,7 @@ const tagged = (kind, node) => {
   return node
 }
 function devicesPanel(root, page) {
+  const sessions = page && c.state.session ? sessionsSection(c) : ''
   const draw = () => {
     const devices = c.state.devices
     const blocked = new Set(c.state.store.settings().blocked)
@@ -362,11 +366,15 @@ function devicesPanel(root, page) {
       clearOffline,
       tagged('pc', section('Computers', pcs.length ? rows(...pcs.map(item)) : empty('No computer connected', 'Select Connect a device. One click, no code.'))),
       tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone connected', 'Sign in on the phone and select Connect a device there.'))),
+      page && c.state.session ? sessions : '',
+      page && c.state.session ? revokeSection(c) : '',
       section('How connecting works', h('ol', { className: 'steps' },
         h('li', { textContent: 'Select Connect a device. If OCADE Companion is installed, it connects at once.' }),
         h('li', { textContent: 'Otherwise get it once. It settles in the tray, starts with your computer and connects itself to this account.' }),
+        h('li', { textContent: 'Signing in is the connection. OCADE never shows or asks for a device code.' }),
         h('li', {}, 'Android: install ', h('a', { href: '/download/android', textContent: 'the app' }), ', open it and follow its steps. It signs in through your browser.'),
-        h('li', {}, 'iPhone: open ocade.in/app in Safari, sign in and choose Share, Add to Home Screen. You can chat and send tasks to your computer. Apple does not let a web app control other iPhone apps.'))))
+        h('li', {}, 'iPhone: open ocade.in/app in Safari, sign in and choose Share, Add to Home Screen. You can chat and send tasks to your computer. Apple does not let a web app control other iPhone apps.'),
+        h('li', {}, 'Advanced: a Mac with OCADE Companion can control an iPhone that has Developer Mode on and trusts that Mac. Connect it with a cable, then run ', h('code', { textContent: 'ocade-companion --iphone connect' }), '.'))))
   }
   document.addEventListener('ocade:devices', draw)
   const off = () => document.removeEventListener('ocade:devices', draw)
@@ -384,7 +392,9 @@ function appsPanel(root) {
       link('control', 'OCADE Companion for Windows', 'Lets OCADE Control work on this PC. Waits in the system tray.', '/download/windows', 'Download'),
       link('control', 'OCADE Companion for macOS', 'Lets OCADE Control work on this Mac.', '/download/macos', 'Download'),
       link('phone', 'OCADE for Android', 'Phone control through an accessibility service.', '/download/android', 'Download'),
-      installRow(c))),
+      installRow(c)), h('p', { className: 'muted fine', textContent: LIMITS }),
+        // iPhone has neither of these for web apps, so it does not hear about them.
+        platform() === 'ios' ? '' : h('p', { className: 'muted fine', textContent: 'Tip: press and hold the OCADE icon for New chat, New task and Stop.' + (platform() === 'android' ? ' In other apps, choose Share, then OCADE.' : '') })),
     pluginsSection(),
     section('Computer tool servers (OCADE Control)', h('p', { className: 'muted', textContent: 'The Companion starts these MCP servers on your computer when a task needs them, so OCADE can drive almost any app without screenshots. Nothing to set up.' }),
       rows(...LOCAL_MCP.map(([name, cmd, note]) => h('div', {}, icon('plug', 18), h('div', { className: 'grow' }, h('span', { textContent: name }), h('small', { textContent: note })), h('code', { textContent: cmd }))))),
@@ -689,7 +699,19 @@ function notifications(root) {
         return c.refresh()
       }
       setPref('notify', v)
-    }, !supported || state === 'denied')))
+    }, !supported || state === 'denied')), h('div'))
+  const push = root.lastChild
+  pushState().then(now => {
+    if (now === 'unsupported') return
+    const input = h('input', { type: 'checkbox', className: 'switch', id: 'n-push', checked: now === 'on', disabled: ['denied', 'install first'].includes(now), onchange: async () => {
+      try {
+        const on = (await setPush(c, input.checked)) === 'on'
+        c.say(on ? 'You will be told when a task is done, failed or needs you.' : 'Notifications while OCADE is closed are off.')
+      } catch (e) { input.checked = false; c.say(e.message) }
+    } })
+    push.replaceWith(rows(h('div', {}, h('label', { className: 'grow', htmlFor: 'n-push' }, h('span', { textContent: 'Also while OCADE is closed' }),
+      h('small', { textContent: now === 'install first' ? 'On iPhone and iPad this works only after Share, Add to Home Screen.' : now === 'denied' ? 'Blocked in your browser settings for ocade.in.' : 'Done, needs you and failed. Where your system shows buttons, you can Allow or Deny right there.' })), input)))
+  })
 }
 const SHORTCUTS = [['Search chats and commands', ['Ctrl', 'K']], ['New chat', ['Ctrl', 'Shift', 'O']], ['Show or hide the sidebar', ['Ctrl', 'Shift', 'S']], ['Attach files', ['Ctrl', 'U']],
   ['Send message', ['Enter']], ['New line', ['Shift', 'Enter']], ['Edit your last message', ['↑']], ['Stop generating', ['Esc']], ['Focus the message box', ['Shift', 'Esc']],
@@ -705,10 +727,14 @@ function privacy(root) {
       line('Offline chats, files and memory', 'Stay in this browser. Offline chat never sends anything over the internet.'),
       line('Online chats', 'Your messages, including memory and instructions when they are on, go to OCADE\'s online model (Google Gemini through Supabase) to get an answer. The history stays in this browser.'),
       line('OCADE Control', 'Tasks and their steps are stored in your OCADE account so your devices can run them.'))),
+    c.state.session ? section('Chats on every device', rows(toggle('pv-sync', 'Continue anywhere', 'Keeps online and Control chats, with small attachments, in your OCADE account, so you can go on from another device. Turning it off deletes those copies.', syncOn(), async v => {
+      try { await setSync(c, v); c.say(v ? 'Chats now follow you to every device where you turn this on.' : 'The copies in your account were deleted.') } catch (e) { c.say(e.message); c.refresh() }
+    }, !c.online()))) : '',
+    section('Problem reports', rows(toggle('pv-crash', 'Send crash and error reports', 'Off unless you turn it on. A report has the error text and version. It never has your chats, files, name or account.', prefs().crashReports, v => setPref('crashReports', v)))),
     section('Controls', rows(
       toggle('pv-mem', 'Send memory with online chats', 'Off keeps memory for offline chats only.', account_().memory().online, v => account_().setMemory({ online: v })),
       toggle('pv-ins', 'Send custom instructions', 'Applies to online and offline chats.', s.instructionsOn, v => account_().setSetting('instructionsOn', v)))),
-    h('p', {}, h('a', { href: '/privacy', target: '_blank', textContent: 'Read the privacy notice' })))
+    h('p', {}, h('a', { href: '/what-leaves', target: '_blank', textContent: 'What leaves your device' }), ' · ', h('a', { href: '/privacy', target: '_blank', textContent: 'Read the privacy notice' })))
 }
 function data(root) {
   const s = account_()
@@ -719,7 +745,16 @@ function data(root) {
   const archived = s.all().filter(x => x.archived && !x.deletedAt)
   const deleted = s.all().filter(x => x.deletedAt).sort((a, b) => b.deletedAt - a.deletedAt)
   root.append(
-    rows(line('Export your data', 'Download chats, projects, memory and settings as JSON.', exportAll)),
+    rows(line('Download my data', 'Everything in your OCADE account (devices, tasks, activity, memory, rules) and in this browser, as one JSON file.', button('Download my data', async () => {
+      let account = null
+      if (c.state.session) {
+        const { data: mine, error } = await c.sb.rpc('ocade_app_my_data')
+        if (error) return c.say('Your account data could not be read. Check your connection and try again.')
+        account = mine
+      }
+      c.download('ocade-my-data.json', new Blob([JSON.stringify({ exported: new Date().toISOString(), account, thisBrowser: { conversations: s.all(), projects: s.folders(), memory: s.memory(), settings: s.settings() } }, null, 2)], { type: 'application/json' }))
+    }, 'btn small primary')), line('Export chats', 'Chats, projects, memory and settings from this browser as JSON.', exportAll),
+      line('Delete account', 'Deletes your account and everything in it, on every device.', button('Delete account', c.deleteAccount, 'btn small danger', { disabled: !c.state.session || !c.online() }))),
     chatManager(s),
     sharedLinks(),
     section(`Archived chats (${archived.length})`, archived.length ? rows(...archived.map(x => h('div', {}, h('a', { className: 'grow', href: `#/${x.mode}/${x.id}` }, h('span', { textContent: x.title }), h('small', { textContent: c.MODES[x.mode] })),
@@ -794,8 +829,7 @@ function security(root) {
     }, 'btn small', { disabled: !signedIn || !c.online() })),
     line('Sign out on every device', 'Ends all your OCADE sessions, including other browsers.', button('Sign out everywhere', async () => {
       if (!(await c.ask({ title: 'Sign out everywhere?', text: 'You will need to sign in again on each device.', ok: 'Sign out everywhere', danger: true }))) return
-      await c.sb.auth.signOut({ scope: 'global' }).catch(() => {})
-      location.href = '/'
+      await c.signOutEverywhere()
     }, 'btn small danger', { disabled: !signedIn || !c.online() })),
     line('Paired devices', `${c.state.devices.length} device${c.state.devices.length === 1 ? '' : 's'} can run tasks for you.`, h('a', { className: 'btn small', href: '#/settings/devices', textContent: 'Review' })),
     c.state.staff ? line('Staff dashboard', 'Administration for staff and the owner.', h('a', { className: 'btn small', href: '/admin', textContent: 'Open' })) : ''))
@@ -941,8 +975,11 @@ function controlPermissions(root) {
   root.append(
     rows(
       toggle('cp-phone', 'Ask before sending a task to a phone', 'Phones are tapped and typed on directly.', s.confirmPhone, v => account_().setSetting('confirmPhone', v)),
-      line('Purchases and messages', 'OCADE never buys, pays, sends messages or deletes unless your task says so.'),
-      line('Stopping', 'Stop or Take over ends a task right away. Closing the Companion also stops it.')),
+      choose('cp-calls', 'Limit for each task', 'A task stops when it has used this many AI model calls. Saved skills use none.', String(prefs().maxCalls || ''), [['', 'No limit'], ['10', '10 calls'], ['25', '25 calls'], ['50', '50 calls'], ['100', '100 calls']], v => setPref('maxCalls', v ? Number(v) : 0)),
+      toggle('cp-race', 'Try two ways at once', 'For hard computer tasks: two methods work on separate copies, and the first checked result is kept. Uses about twice the model calls.', Boolean(prefs().race), v => setPref('race', v)),
+      line('Always asked first', 'Paying, deleting, sending, changing passwords and administrator rights. No setting turns this off.'),
+      line('Apps', 'Allow once, Always allow or Deny, for each app.', h('a', { className: 'btn small', href: '#/permissions', textContent: 'Review' })),
+      line('Stopping', 'Stop everything in the app, Ctrl+Alt+Q or Pause on the computer, or Stop in the OCADE bubble on the phone. Every agent stops in under a second.')),
     section('Devices OCADE Control may use', c.state.devices.length ? rows(...c.state.devices.map(d => toggle('cp-' + d.id, d.name, d.platform, !blocked.has(d.id), v => {
       const next = new Set(account_().settings().blocked)
       v ? next.delete(d.id) : next.add(d.id)

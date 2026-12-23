@@ -262,7 +262,8 @@ begin
   if coalesce((select (value ->> 'control')::boolean from public.ocade_app_settings where key = 'flags'), true) is false then
     raise exception 'control_disabled' using errcode = '42501';
   end if;
-  if jsonb_typeof(new.scope) = 'array' and jsonb_array_length(new.scope) = 1 and new.scope ->> 0 like 'do:%' then
+  if jsonb_typeof(new.scope) = 'array' and jsonb_array_length(new.scope) = 1 and new.scope ->> 0 like 'do:%'
+     and new.scope ->> 0 <> 'do:race' then
     -- No model runs for these, so they are bounded by count instead.
     if (select count(*) from public.ocade_app_tasks where user_id = new.user_id and created_at > now() - interval '1 hour') >= 600 then
       raise exception 'task_limit' using errcode = '42501';
@@ -275,6 +276,7 @@ begin
     end if;
     cost := greatest(1, least(20, coalesce((select (value ->> 'swarm_cost')::int from public.ocade_app_settings where key = 'limits'), 4)));
   end if;
+  if new.scope ->> 0 = 'do:race' then cost := 2; end if; -- two methods at once
   if not public.ocade_app_meter_spend(new.user_id, 'task', cost) then
     raise exception 'task_limit' using errcode = '42501';
   end if;

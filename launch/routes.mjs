@@ -34,6 +34,8 @@ const ENGINE = {
   'ocade-compat.wasm': 'https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.0.0/wasm/wllama.wasm'
 }
 const RELEASES = 'https://github.com/CARCC-OCADE/OCADE-AGI/releases/download/companion-latest/'
+// SHA-256 of the Android release key's certificate (public). Empty until the owner has made the key: apps/android/README.md.
+const ANDROID_KEYS = []
 const DOWNLOADS = {
   '/download/windows': RELEASES + 'OCADE-Companion-Windows.exe',
   '/download/macos': RELEASES + 'OCADE-Companion-macOS.zip',
@@ -268,6 +270,7 @@ function serveApp(request, env, path, url) {
     '/app.js': ['text/javascript; charset=utf-8', () => appJs],
     '/app-engine.js': ['text/javascript; charset=utf-8', () => engineJs],
     '/app-pdf.js': ['text/javascript; charset=utf-8', () => pdfJs],
+    '/app-usb.js': ['text/javascript; charset=utf-8', () => usbJs],
     '/app-code.js': ['text/javascript; charset=utf-8', () => codeJs],
     '/app-lib/three.js': ['text/javascript; charset=utf-8', () => libJs.three],
     '/app-lib/three-addons.js': ['text/javascript; charset=utf-8', () => libJs['three/addons']],
@@ -348,10 +351,13 @@ async function routeSite(request, env, url, ctx) {
   if (path === '/canvas')
     return new Response(request.method === 'HEAD' ? null : CANVAS_HTML, { headers: { 'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED } })
-  if (['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-code.js', '/app-lib/three.js', '/app-lib/three-addons.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
+  if (['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-usb.js', '/app-code.js', '/app-lib/three.js', '/app-lib/three-addons.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
   if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
   if (path === '/manifest.webmanifest')
     return new Response(webManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=300' } })
+  // Tells Android that the OCADE app and this site belong together, so the app shows ocade.in/app without an address bar.
+  if (path === '/.well-known/assetlinks.json')
+    return Response.json(ANDROID_KEYS.map(key => ({ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'in.ocade.bubble', sha256_cert_fingerprints: [key] } })), { headers: { 'cache-control': 'public, max-age=300' } })
   if (path === '/download/checksums.json') return checksums()
   // The service worker answers this inside the installed app; without it only the text of the share is lost.
   if (path === '/share-target') return Response.redirect(url.origin + '/app#/online', 303)
@@ -384,7 +390,7 @@ async function routeSite(request, env, url, ctx) {
     return
   }
   if (
-    ['/privacy', '/terms', '/cookies', '/acceptable-use', '/disclaimer', '/robots.txt', '/sitemap.xml', '/site.webmanifest'].includes(path) ||
+    ['/privacy', '/terms', '/cookies', '/acceptable-use', '/disclaimer', '/what-leaves', '/robots.txt', '/sitemap.xml', '/site.webmanifest'].includes(path) ||
     path === '/portal.css' ||
     path.startsWith('/investor-assets/') ||
     ['/favicon.ico', '/favicon.png', '/favicon.svg', '/apple-touch-icon.png'].includes(path)

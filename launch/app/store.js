@@ -81,6 +81,11 @@ export function accountStore(accountId) {
       save()
       return c
     },
+    /** A chat that arrived from another device replaces the older copy here. */
+    adopt(c) {
+      convos = [c, ...convos.filter(x => x.id !== c.id)]
+      save()
+    },
     touch: id => api.update(id, { updated: Date.now() }),
     save,
     remove: id => api.update(id, { deletedAt: Date.now() }),
@@ -162,6 +167,10 @@ export const files = {
       added: Date.now(), source, favorite: false, folder: '', blob: file }
     await tx('readwrite', s => s.put(record))
     return record
+  },
+  /** A file that came along with a synced chat, under the id its message names. */
+  async receive(account, { id, name, type, size }, blob) {
+    if (!(await files.get(id))) await tx('readwrite', s => s.put({ id, account, name, type, size, added: Date.now(), source: 'chat', favorite: false, folder: '', blob }))
   },
   list: account => tx('readonly', s => s.index('account').getAll(account)),
   get: id => tx('readonly', s => s.get(id)),

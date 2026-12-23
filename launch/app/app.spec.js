@@ -110,6 +110,20 @@ test('drafts survive a reload and text attachments are sent with the message', a
   await expect(page.locator('.page')).toContainText('notes.txt')
 })
 
+test('text typed just before another chat opens is kept for the chat it was typed in', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/online')
+  await page.evaluate(() => {
+    const box = document.querySelector('#prompt')
+    box.value = 'unfinished thought'
+    box.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    location.hash = '#/control' // before the pause that saves a draft
+  })
+  await expect(page.locator('#prompt')).toHaveValue('')
+  await page.evaluate(() => { location.hash = '#/online' })
+  await expect(page.locator('#prompt')).toHaveValue('unfinished thought')
+})
+
 test('OCADE Control sends a task, shows live progress and stops it', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/control')
@@ -209,7 +223,7 @@ test('after Connect a device hands off to the Companion, Escape closes it and li
   await page.locator('#page').getByRole('button', { name: 'Connect a device' }).click()
   await expect(page.locator('#connect-dialog')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open OCADE Companion' })).toHaveAttribute('href', /^ocade:/)
-  await page.locator('#connect-dialog').getByRole('button', { name: 'Use a pairing code' }).click()
+  await expect(page.locator('#connect-dialog')).not.toContainText(/code/i)
   await page.waitForTimeout(800)
   await page.keyboard.press('Escape')
   await expect(page.locator('#connect-dialog')).toBeHidden()
@@ -237,7 +251,7 @@ test('while agents work, a bar on every page shows how many and how far, and it 
   await page.keyboard.press('Enter')
   // On the chat that shows the task in full, the bar is only a pill, so it covers nothing.
   await expect(page.getByRole('button', { name: '4 agents working' })).toBeVisible()
-  const bar = page.getByRole('region', { name: 'Agents at work' })
+  const bar = page.getByRole('region', { name: 'OCADE is controlling your devices' })
   await expect(bar).toHaveCount(0)
   // The person goes on with something else: the bar follows them, with progress.
   await page.evaluate(() => { location.hash = '#/library' })

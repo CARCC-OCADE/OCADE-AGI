@@ -113,7 +113,7 @@ def do(token: str, task: dict, name: str) -> tuple[str, str]:
     if action is None:
         return "failed", "This Companion is too old for that. Update it and try again."
     try:
-        out = action(token, task, json.loads(task["goal"]))
+        out = action(token, task, {"goal": task["goal"]} if name == "race" else json.loads(task["goal"]))
     except stop.Stopped:
         raise
     except Exception as error:  # health: allow BLE001 -- the person sees why instead of a task that never ends

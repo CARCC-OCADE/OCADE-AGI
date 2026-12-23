@@ -41,3 +41,5 @@ code{font-size:.9em;background:#ffffff12;padding:1px 6px;border-radius:6px}
 @media (max-width:560px){header{padding-block:8px;gap:.75rem}header nav{gap:14px;font-size:15px}header nav a,.name{white-space:nowrap}.name{letter-spacing:.06em;font-size:13px;gap:8px}header nav a[href="/"]{display:none}}
 @media (pointer:coarse){.toc li a,.site-footer a{min-height:44px}.toc li a{display:inline-flex;align-items:center}}
 @media (max-width:640px){table{display:block;overflow-x:auto}main,td{overflow-wrap:break-word}}
+
+.draft { border-left: 3px solid #f2b84b; padding: 8px 14px; background: rgb(242 184 75 / .08); }
