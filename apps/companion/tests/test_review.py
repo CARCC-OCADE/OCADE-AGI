@@ -172,7 +172,7 @@ def test_a_terminal_command_is_not_repeated_after_a_restart():
     assert agent._direct("t", task)[0] == "done"
     status, why = agent._direct("t", task)  # the same task again: the first answer never left this computer
     assert status == "failed" and "not run a second time" in why
-    assert (tools.workspace() / "log.txt").read_text().split() == ["hi"]
+    assert (tools.workspace() / "log.txt").read_bytes().count(b"h") == 1  # PowerShell writes it as UTF-16
 
 
 def test_a_team_goes_on_with_its_unfinished_parts(monkeypatch):
