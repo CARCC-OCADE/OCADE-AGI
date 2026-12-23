@@ -13,7 +13,12 @@ vi.mock('@/ocade', async importOriginal => ({
   ...(await importOriginal<typeof OcadeApi>()),
   getGlobalModelOptions: async () => ({
     providers: [
-      { models: ['gpt-5.6-terra'], name: 'OpenAI OAuth (ChatGPT)', slug: 'openai' },
+      {
+        models: ['gpt-5.6-terra'],
+        name: 'OpenAI OAuth (ChatGPT)',
+        pricing: { 'gpt-5.6-terra': { free: false, input: '$1.60', output: '$8.00' } },
+        slug: 'openai'
+      },
       { models: ['deepseek/deepseek-v4-flash-0731'], name: 'xAI Grok', slug: 'xai-oauth' }
     ]
   })
@@ -98,9 +103,9 @@ describe('ConfirmingModelPanel model pick', () => {
 
     render(<Harness />)
 
-    // The Pro badge only renders once the catalog query has resolved — the
+    // The price only renders once the catalog query has resolved — the
     // relabel below reads the picked provider's name from that catalog.
-    await screen.findByText('Pro')
+    await screen.findByText(/\$1\.60/)
 
     // The user signed in with OpenAI OAuth; the picker offers a deepseek
     // model that only xAI Grok serves.

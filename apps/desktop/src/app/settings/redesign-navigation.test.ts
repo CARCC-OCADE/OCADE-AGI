@@ -67,7 +67,6 @@ it('highlights exactly the category containing the active child', () => {
 it('keeps primary settings compact and exposes every advanced route within the three-level rail', () => {
   const result = redesignSettingsNavigation([
     group('providers', [group('pview:accounts'), group('pview:keys')]),
-    group('billing', [group('billing:plans')]),
     group('config:appearance'),
     group('notifications'),
     group('keybinds'),
@@ -80,7 +79,6 @@ it('keeps primary settings compact and exposes every advanced route within the t
   ])
 
   expect(result.map(item => item.id)).toEqual([
-    'billing',
     'config:appearance',
     'notifications',
     'keybinds',

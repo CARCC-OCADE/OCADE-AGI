@@ -703,7 +703,7 @@ describe('the catalog renders per-model pricing', () => {
     expect(screen.getByText('free')).not.toBeNull()
   })
 
-  it('shows $/Mtok input/output and the sale tag when the provider ships pricing', async () => {
+  it('shows $/Mtok input/output and the cached-read price when the provider ships pricing', async () => {
     getGlobalModelOptions.mockResolvedValue({
       providers: [
         {
@@ -715,8 +715,7 @@ describe('the catalog renders per-model pricing', () => {
               input: '$1.60',
               output: '$8.00',
               cache: '$0.16',
-              free: false,
-              discount_percent: 20
+              free: false
             }
           }
         }
@@ -726,7 +725,7 @@ describe('the catalog renders per-model pricing', () => {
     renderMenu()
 
     await screen.findByText('$1.60/$8.00')
-    expect(screen.queryByText('−20%')).not.toBeNull()
+    expect(screen.queryByText('·$0.16')).not.toBeNull()
   })
 
   it('renders a free label for free-tier models', async () => {

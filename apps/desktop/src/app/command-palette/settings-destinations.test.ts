@@ -71,7 +71,7 @@ it('lists every config section and standalone destination once', () => {
 
   expect(new Set(ids).size).toBe(ids.length)
   expect(ids).toContain('set-config-appearance')
-  expect(ids).toContain('set-billing')
+  expect(ids).not.toContain('set-billing')
   expect(ids).toContain('set-sessions')
   expect(ids).toContain('set-gateway')
 })

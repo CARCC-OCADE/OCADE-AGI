@@ -260,7 +260,8 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
   const params = new URLSearchParams(search)
   const requestedSubpage = params.get('page')
   const subpage = resolveSettingsSubpage(activeView, params)
-  const needsSubpageRedirect = Boolean(subpage && subpage !== requestedSubpage)
+  // Only Settings' own route: navigating elsewhere re-renders this view once with the new location.
+  const needsSubpageRedirect = pathname === SETTINGS_ROUTE && Boolean(subpage && subpage !== requestedSubpage)
   const subpageSearch = new URLSearchParams(search)
 
   if (subpage) {
@@ -542,8 +543,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
       setActiveView,
       openProviderView,
       openKeysView,
-      openSettingsPage,
-      openSubView
+      openSettingsPage
     ]
   )
 
