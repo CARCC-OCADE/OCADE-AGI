@@ -51,6 +51,7 @@ function library(root) {
     const term = q.value.trim().toLowerCase()
     const items = c.state.store.all().filter(x => !x.deletedAt).flatMap(conv => conv.messages.filter(m => m.saved).map(m => ({ conv, m })))
       .filter(({ m, conv }) => !term || m.text.toLowerCase().includes(term) || conv.title.toLowerCase().includes(term)).sort((a, b) => b.m.at - a.m.at)
+    for (const { m } of items) c.state.personal.add(plain(m.text.slice(0, 1000)).slice(0, 160))
     list.replaceChildren(items.length ? rows(...items.map(({ conv, m }) =>
       h('div', {}, h('a', { className: 'grow', href: `#/${conv.mode}/${conv.id}` }, h('span', { textContent: plain(m.text.slice(0, 1000)).slice(0, 160) }), h('small', { textContent: `${conv.title} · ${c.MODES[conv.mode]} · ${date(m.at)}` })),
         c.iconButton('copy', 'Copy', e => c.copy(m.text, e.currentTarget)),
@@ -188,6 +189,7 @@ async function filesPage(root) {
       urls.push(url)
       return h('div', { className: 'thumb' }, h('img', { src: url, alt: '', loading: 'lazy' }))
     }
+    for (const f of shown) c.state.personal.add(f.name).add(f.folder)
     const meta = f => `${size(f.size)} · ${date(f.added)}${f.folder ? ' · ' + f.folder : ''}`
     list.replaceChildren(view.layout === 'grid'
       ? h('div', { className: 'cards' }, ...shown.map(f => h('div', { className: 'tile' + (view.selected.has(f.id) ? ' selected' : '') }, pick(f), more(f),
@@ -295,6 +297,7 @@ function memoryPanel(root, page) {
     accountMemory.replaceChildren(h('h2', { textContent: 'Account memory' }), h('div', { className: 'skeleton' }))
     const { data, error } = await c.sb.from('ocade_app_memory').select('id,text,created_at').order('created_at')
     const items = data || []
+    for (const item of items) c.state.personal.add(item.text)
     const input = h('input', { placeholder: 'Remember on every device, e.g. "I live in Pune"', maxLength: 300, ariaLabel: 'New account memory' })
     input.style.flex = '1'
     input.style.width = 'auto'
@@ -828,6 +831,7 @@ function sharedLinks() {
   c.sb.from('ocade_app_shares').select('id,title,created_at').order('created_at', { ascending: false }).then(({ data, error }) => {
     if (error) return void box.replaceChildren(h('h2', { textContent: 'Shared links' }), h('p', { className: 'banner', textContent: 'Your shared links could not be loaded. They still open. Check your connection and try again.' }), h('div', {}, button('Try again', () => c.refresh())))
     const links = data || []
+    for (const l of links) c.state.personal.add(l.title)
     box.replaceChildren(h('h2', { textContent: `Shared links (${links.length})` }), links.length ? rows(...links.map(l => h('div', {},
       h('a', { className: 'grow', href: '/s/' + l.id, target: '_blank', rel: 'noopener' }, h('span', { textContent: l.title }), h('small', { textContent: 'Shared ' + date(l.created_at) })),
       button('Delete link', async () => { 

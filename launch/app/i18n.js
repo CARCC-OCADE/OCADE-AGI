@@ -108,7 +108,8 @@ async function translateMany(strings, online) {
 let onlineCall = null
 async function pass(root = document.body) {
   const items = collect(root)
-  const missing = [...new Set(items.filter(it => lang !== 'en' && known(it[2]) == null).map(it => it[2]))]
+  const mine = lang === 'en' ? null : personal()
+  const missing = [...new Set(items.filter(it => lang !== 'en' && known(it[2]) == null && !mine(it[2])).map(it => it[2]))]
   items.forEach(apply) // what is already known shows at once
   observe() // text that appears while the rest is being translated counts too
   if (!missing.length) return
@@ -138,6 +139,16 @@ function observe() {
     }, 120)
   })
   observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ATTRS })
+}
+
+/** Names and notes the person wrote. A text with one of them in it never leaves the browser to be translated. */
+let own = () => []
+export const keepPrivate = names => { own = names }
+const personal = () => {
+  const names = own().filter(n => typeof n === 'string' && n.trim().length > 1).map(n => n.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  if (!names.length) return () => false
+  const any = new RegExp(`(?<![\\p{L}\\p{N}])(?:${names.join('|')})(?![\\p{L}\\p{N}])`, 'u')
+  return text => any.test(text)
 }
 
 /** Switches the interface language. `call` translates strings online: ({ lang, strings }) => Promise<{ strings }>. */

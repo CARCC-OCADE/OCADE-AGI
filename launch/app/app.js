@@ -10,7 +10,7 @@ import { renderPage, SECTIONS } from './pages.js'
 import { SWARM, progress, swarmLanes, swarmSteps } from './swarm.js'
 import { openCanvas } from './canvas.js'
 import { addRecipe } from './recipes.js'
-import { LANGUAGES, languageName, setLanguage, source } from './i18n.js'
+import { keepPrivate, LANGUAGES, languageName, setLanguage, source } from './i18n.js'
 import { mentionMenu } from './mention.js'
 import { docx, printPdf, slug } from './docs.js'
 import { codePage } from './madee.js'
@@ -53,7 +53,7 @@ export const iconButton = (name, label, onclick, extra = {}) =>
 const MODES = { online: 'Online chat', offline: 'Offline chat', control: 'OCADE Control' }
 const device = detectDevice()
 const state = { session: null, account: null, store: null, route: { view: 'online' }, conv: null, devices: [], tasks: new Map(),
-  busy: new Map(), attachments: [], installing: null, offlineReady: false, staff: false, usage: null,
+  busy: new Map(), attachments: [], personal: new Set(), installing: null, offlineReady: false, staff: false, usage: null,
   site: { flags: {}, models: { choices: [] }, limits: null, terms: null }, notices: [] }
 export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, copyLink, download, api: (...a) => api(...a), prefs, markdown, setupOffline, removeOffline,
   loadDevices, signOut, applyPrefs, applyLanguage, openConversation, newChat, useRecipe, cancelTask, MODES, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
@@ -1941,6 +1941,10 @@ $('#bell').onclick = e => {
   localStorage.setItem('ocade.notices.read', JSON.stringify([...new Set([...read, ...state.notices.map(n => n.id)])].slice(-200)))
   renderBell()
 }
+
+const phrase = text => /\S\s+\S/.test(text || '') // one word alone ("Settings") is no secret, and would stop the page's own words
+keepPrivate(() => !state.store ? [] : [state.account.email, state.store.settings().name, ...state.store.folders().map(f => f.name), ...state.devices.map(d => d.name), ...state.personal,
+  ...[...state.store.memory().items.map(m => m.text), ...state.store.all().map(c => c.title).filter(t => t !== 'New chat'), ...state.devices.flatMap(d => [...(d.apps || []), ...(d.state?.skills || []).map(s => s.name)])].filter(phrase)])
 
 // ---------- live updates (release.js): never while something unsaved is open ----------
 const MY_VERSION = new URL(document.querySelector('script[src*="/app.js"]')?.src || location.href).searchParams.get('v')
