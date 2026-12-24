@@ -1518,7 +1518,10 @@ async function attach(list) {
   if (state.mode === 'control') return say('OCADE Control tasks take text only.')
   if (!flagOn('attachments')) return say('Attachments are turned off right now.')
   for (let file of list) {
-    if (state.attachments.length >= LIMITS.count) return say(`Attach up to ${LIMITS.count} files at a time.`)
+    if (state.attachments.length >= LIMITS.count) {
+      say(`Attach up to ${LIMITS.count} files at a time.`)
+      break
+    }
     const seen = await inspect(file)
     if (seen.refused) {
       say(`${file.name} was not attached: ${seen.refused}.`)
