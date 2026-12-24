@@ -58,7 +58,6 @@ async function handle(request, env, ctx) {
       headers['Cache-Control'] = 'public, max-age=3600'
       return serve(sitemap, 'application/xml')
     }
-    if (path === '/site.webmanifest') return serve(assets['/investor-assets/site.webmanifest'] && atob(assets['/investor-assets/site.webmanifest'][1]), 'application/manifest+json')
     if (path === '/') {
       headers['Cache-Control'] = 'public, max-age=0, must-revalidate'
       headers['Content-Security-Policy'] =

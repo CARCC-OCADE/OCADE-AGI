@@ -355,7 +355,7 @@ async function routeSite(request, env, url, ctx) {
       'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED, 'Cross-Origin-Resource-Policy': 'cross-origin' } })
   if (['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-usb.js', '/app-code.js', '/app-lib/three.js', '/app-lib/three-addons.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
   if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
-  if (path === '/manifest.webmanifest')
+  if (path === '/manifest.webmanifest' || path === '/site.webmanifest') // the second is the old address, still in saved pages
     return new Response(webManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=300' } })
   // Tells Android that the OCADE app and this site belong together, so the app shows ocade.in/app without an address bar.
   if (path === '/.well-known/assetlinks.json')
@@ -392,7 +392,7 @@ async function routeSite(request, env, url, ctx) {
     return
   }
   if (
-    ['/privacy', '/terms', '/cookies', '/acceptable-use', '/disclaimer', '/what-leaves', '/robots.txt', '/sitemap.xml', '/site.webmanifest'].includes(path) ||
+    ['/privacy', '/terms', '/cookies', '/acceptable-use', '/disclaimer', '/what-leaves', '/robots.txt', '/sitemap.xml'].includes(path) ||
     path === '/portal.css' ||
     path.startsWith('/investor-assets/') ||
     ['/favicon.ico', '/favicon.png', '/favicon.svg', '/apple-touch-icon.png'].includes(path)
