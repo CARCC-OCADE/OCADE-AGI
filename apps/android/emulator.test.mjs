@@ -212,7 +212,8 @@ test('the app installs, and its first screen is the web app on a link for this p
   await accessibility(false)
   await sh(`am start -n ${APP}/.MainActivity`)
   await until(async () => s.psql("select count(*) from public.ocade_app_links where platform = 'android' and user_id is null") === '1', 'a link made by the phone')
-  await until(async () => { const front = await resumed(); return front && !front.includes('.MainActivity') }, 'the browser')
+  // Its first page, even Chrome's own welcome page, must be there before the next test opens a link, or it would come up in front of it.
+  await until(async () => /chrome|browser|webview/i.test(await resumed()), 'the browser')
   assert.equal(await stored(), '')
 })
 test('an expired link and a used one both say what to do next', { skip }, async () => {
@@ -397,7 +398,7 @@ test('speed: 20 times tap, then read the next screen', { skip }, async () => {
     since = 0
     script(openSettings, timed(openPage), timed(goBack), timed(openPage), timed(goBack), timed(openPage), timed(screen => up(screen) !== null && finish('Done.')))
     const t = await over(await send('Go in and out of a page'))
-    assert.equal(t.status, 'done', `${t.result}\n${shown}`)
+    assert.equal(t.status, 'done', `${t.result}\n${JSON.stringify(t.log.slice(-60).filter(e => !/wait|read_screen/.test(e.action)))}\n${shown}`)
   }
   took.sort((a, b) => a - b)
   assert.equal(took.length, 20)

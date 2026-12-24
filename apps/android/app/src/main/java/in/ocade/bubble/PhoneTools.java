@@ -126,7 +126,26 @@ final class PhoneTools {
         return new Object[] {true, output.length() > 6000 ? output.substring(0, 6000) : output};
     }
 
-    String readScreen() {
+    /** The screen once it has stopped changing. A tap on a page that is still coming or going is lost, or hits the page
+     * behind it; a page that never rests (a clock, a video) is read as it is after a good second. */
+    String readScreen() throws InterruptedException {
+        String now = describe(), before;
+        int looks = 0;
+        do {
+            before = now;
+            pause(100);
+            now = describe();
+        } while (!stopped && ++looks < 10 && !(now.equals(before) && focused()));
+        return now;
+    }
+
+    /** While one page replaces another, for a moment no window takes input. */
+    private boolean focused() {
+        for (AccessibilityWindowInfo window : service.getWindows()) if (window.isFocused()) return true;
+        return false;
+    }
+
+    private String describe() {
         elements.clear();
         StringBuilder out = new StringBuilder();
         List<AccessibilityNodeInfo> roots = new ArrayList<>();
@@ -172,11 +191,13 @@ final class PhoneTools {
                 if (n.isClickable() && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "tapped element " + args.getInt("index");
             Rect r = new Rect();
             node.getBoundsInScreen(r);
-            return gesture(r.centerX(), r.centerY(), r.centerX(), r.centerY(), 60) ? "tapped element " + args.getInt("index") : "tap was not delivered";
+            gesture("tap", r.centerX(), r.centerY(), r.centerX(), r.centerY(), 60);
+            return "tapped element " + args.getInt("index") + " at its place on the screen";
         }
         if (!args.has("x") || !args.has("y")) throw new IllegalArgumentException("give an element index, or x and y");
         float x = (float) args.getDouble("x"), y = (float) args.getDouble("y");
-        return gesture(x, y, x, y, 60) ? "tapped (" + (int) x + "," + (int) y + ")" : "tap was not delivered";
+        gesture("tap", x, y, x, y, 60);
+        return "tapped (" + (int) x + "," + (int) y + ")";
     }
 
     private AccessibilityNodeInfo element(int index) {
@@ -209,10 +230,12 @@ final class PhoneTools {
             case "right": p = new float[] {w * .15f, h / 2, w * .85f, h / 2}; break;
             default: throw new IllegalArgumentException("direction must be up, down, left or right");
         }
-        return gesture(p[0], p[1], p[2], p[3], 350) ? "swiped " + direction : "swipe was not delivered";
+        gesture("swipe", p[0], p[1], p[2], p[3], 350);
+        return "swiped " + direction;
     }
 
-    private boolean gesture(float x1, float y1, float x2, float y2, long ms) throws InterruptedException {
+    /** Fails when Android did not carry it out, so that the plan does not count on it. */
+    private void gesture(String what, float x1, float y1, float x2, float y2, long ms) throws InterruptedException {
         Path path = new Path();
         path.moveTo(x1, y1);
         path.lineTo(x2, y2);
@@ -225,7 +248,7 @@ final class PhoneTools {
         }, null);
         latch.await(5, TimeUnit.SECONDS);
         pause(250);
-        return done[0];
+        if (!done[0]) throw new IllegalStateException(what + " was not delivered");
     }
 
     private String press(String key) {

@@ -12,6 +12,8 @@ mkdir -p "$OUT"
 # The test skips itself when there is no phone. Here that must be a failure.
 timeout 300 "$ADB" wait-for-device
 timeout 600 bash -c 'until [ "$("$ADB" shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 1; done'
+# Newer versions say so before Android's own services answer.
+timeout 300 bash -c 'until "$ADB" shell service check settings | grep -q ": found" && "$ADB" shell settings get secure accessibility_enabled; do sleep 1; done'
 failed=0
 for suite in ${SUITES:-emulator more}; do
   node --test --test-reporter=spec "apps/android/$suite.test.mjs" 2>&1 | tee "$OUT/$suite.txt" || { failed=1; "$ADB" logcat -b crash,main -d -s OcadeService AndroidRuntime:E | tail -n 40; "$ADB" shell dumpsys accessibility | grep -E "(Bound|Enabled|Binding|Crashed) services" || true; }
