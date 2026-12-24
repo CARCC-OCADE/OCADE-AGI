@@ -54,14 +54,14 @@ how well a model plans.
 
 ## Suites
 
-All except Safari's engine on commit `6151cab7`, one run: `actions/runs/51506770491`.
+All on commit `6151cab7`, one run: `actions/runs/51506770491`.
 
 | Suite | Where | Result |
 |---|---|---|
 | Web app and landing page, Chrome | Linux | 393 passed, 165 skipped |
 | The same, Chrome | Windows | 393 passed, 165 skipped |
 | The same, Firefox | Linux | 341 passed, 217 skipped |
-| The same, Safari's engine | Mac | Desktop size 175 passed, phone size up to Studio 121 passed; last part waiting for a free Mac |
+| The same, Safari's engine | Mac | 344 passed, 213 skipped, 1 video export needed a second try (fixed after). On Linux: 345 passed |
 | Companion | Windows / Mac / Linux | 328 / 313 / 314 passed |
 | Android app, then the cable page against the same phone | Android 11, 14, 16 | 14 of 14 and 9 of 9 on each |
 | Server on a real Postgres | Linux | 25 of 25 |
