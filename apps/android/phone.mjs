@@ -31,6 +31,7 @@ export async function shot(name) {
   const { stdout } = await run(ADB, ['exec-out', 'screencap', '-p'], { encoding: 'buffer', maxBuffer: 1e8, timeout: 60000 })
   writeFileSync(`${OUT}/${name}.png`, stdout)
 }
+export const save = (name, text) => writeFileSync(`${OUT}/${name}`, text)
 /** A line in notes.txt, uploaded with the pictures. */
 export const note = (what, value) => { const line = `${what}: ${typeof value === 'string' ? value : JSON.stringify(value)}`; console.log('NOTE ' + line); appendFileSync(OUT + '/notes.txt', line + '\n') }
 

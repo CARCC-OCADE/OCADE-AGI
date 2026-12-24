@@ -568,6 +568,36 @@ test('installed from Chrome: the prompt, the icon on the home screen, and full s
   assert.doesNotMatch(ph.words(await ph.dump()), /127\.0\.0\.1:4178/, 'opened with an address bar')
 })
 
+// ---------- Android's own words ----------
+test("the labels of Android's own serious buttons in every language, read from the phone, for GuardSystemLabelsTest", async () => {
+  const { readdirSync } = await import('node:fs'), { spawn } = await import('node:child_process'), { createInterface } = await import('node:readline')
+  const tools = process.env.ANDROID_HOME + '/build-tools', aapt = `${tools}/${readdirSync(tools).sort((a, b) => parseFloat(a) - parseFloat(b)).at(-1)}/aapt2`
+  const ENGLISH = { Uninstall: 'admin', Install: 'admin', Allow: 'admin', 'Only this time': 'admin', 'While using the app': 'admin', 'Allow only while using the app': 'admin', 'Ask every time': '', Delete: 'delete', Remove: 'delete', Reset: 'delete', 'Clear storage': 'delete', 'Clear data': 'delete', 'Erase all data': 'admin', Send: 'send', Share: 'send', Call: 'send', Cancel: '', Settings: '', Open: '', OK: '' }
+  const packages = (await sh('pm list packages -f')).split('\n').map(l => /^package:(.*)=([\w.]+)$/.exec(l)).filter(Boolean)
+  const paths = ['/system/framework/framework-res.apk', ...packages.filter(m => /\.(settings|packageinstaller|permissioncontroller|messaging|contacts|dialer)$/.test(m[2])).map(m => m[1])]
+  const rows = {}
+  for (const path of new Set(paths)) {
+    const file = `${process.env.RUNNER_TEMP || '/tmp'}/labels.apk`
+    await adb('pull', path, file)
+    let name = '', values = {}
+    const keep = () => {
+      const english = (values[''] || values.en || '').trim()
+      if (english in ENGLISH) for (const [language, label] of Object.entries(values)) if (/^[a-z]{2,3}$/.test(language) && language !== 'en') (rows[`${ENGLISH[english]}\t${english}\t${language}\t${label}`] ||= []).push(path.split('/').at(-1) + ':' + name)
+      values = {}
+    }
+    const out = spawn(aapt, ['dump', 'resources', file], { stdio: ['ignore', 'pipe', 'ignore'] })
+    for await (const line of createInterface({ input: out.stdout })) {
+      const head = /^\s+resource \S+ (\S+)/.exec(line), value = /^\s+\(([^)]*)\) "(.*)"/.exec(line)
+      if (head) { keep(); name = head[1] } else if (value) values[value[1]] = value[2]
+    }
+    keep()
+  }
+  const list = Object.entries(rows).map(([row, where]) => `${row}\t${where[0]}`).sort()
+  ph.save(`labels-${sdk}.tsv`, list.join('\n') + '\n')
+  for (const language of ['hi', 'ta']) for (const english of ['Uninstall', 'Install', 'Allow', 'Only this time', 'Delete', 'Send', 'Reset']) note(`label ${language} ${english}`, list.filter(r => r.split('\t')[1] === english && r.split('\t')[2] === language).map(r => r.split('\t')[3]))
+  assert.ok(list.length > 100, `only ${list.length} labels found in ${paths.join(', ')}`)
+})
+
 // ---------- restarts, last because the phone loses its state ----------
 test('the phone restarts in the middle of a task: OCADE comes back by itself and goes on', async () => {
   await connected(); await home()

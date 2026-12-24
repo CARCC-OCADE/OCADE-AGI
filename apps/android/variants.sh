@@ -6,7 +6,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 API=http://127.0.0.1:54621/functions/v1/ocade-app/ WEB=http://127.0.0.1:4178/app
 mkdir -p variants
-copy=$(mktemp -d)
+root=$(mktemp -d)
+mkdir -p "$root/apps/companion" "$root/apps/android"
+cp -r ../companion/ocade_companion "$root/apps/companion/" # the build reads words.txt from there
+copy=$root/apps/android
 cp -r app build.gradle settings.gradle gradle.properties "$copy"
 main=$copy/app/src/main/java/in/ocade/bubble/MainActivity.java
 sed -i "s#https://ocade.in/app#$WEB#" "$main"
