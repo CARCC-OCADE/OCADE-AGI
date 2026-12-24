@@ -606,6 +606,7 @@ function messageNode(conv, m, index) {
   else if (m.role === 'assistant') body.append(markdown(m.text || '', (code, button) => copy(code, button), openCanvas))
   else body.textContent = m.text
   if (m.state === 'error') body.append(el('p', { textContent: m.error || 'OCADE could not answer.' }))
+  if (m.failed) body.append(el('p', { className: 'muted', textContent: 'No new answer: ' + m.failed }))
   if (m.state === 'stopped') body.append(el('p', { className: 'muted', textContent: 'Stopped.' }))
   if (m.sources?.length) body.append(el('ol', { className: 'sources', ariaLabel: 'Sources' }, ...m.sources.map(s =>
     el('li', {}, el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', textContent: s.title || new URL(s.url).hostname })))))
@@ -742,11 +743,19 @@ function editMessage(conv, m) {
   node.replaceChildren(box)
   area.focus()
 }
-function regenerate(conv, m) {
+/** The old answer is replaced only by a new one: when that fails or is stopped before a word, the old one comes back. */
+async function regenerate(conv, m) {
   conv.messages.splice(conv.messages.indexOf(m))
-  state.store.save()
   renderThread()
-  reply(conv)
+  const fresh = await reply(conv)
+  if (m.state === 'error' || !m.text || (fresh.state !== 'error' && fresh.text)) return
+  delete m.failed
+  if (fresh.state === 'error') m.failed = fresh.error
+  const at = conv.messages.indexOf(fresh)
+  if (at < 0) return
+  conv.messages[at] = m
+  state.store.save()
+  if (state.conv === conv) renderThread()
 }
 function continueReply(conv, m) {
   reply(conv, m)
@@ -990,6 +999,7 @@ async function reply(conv, cont) {
     else if (prefs().autoRead && m.text && m.state !== 'error' && 'speechSynthesis' in globalThis) speechSynthesis.speak(spoken(m.text))
     ended()
   }
+  return m
 }
 function stop() {
   state.busy.get(state.conv?.id)?.controller.abort()
