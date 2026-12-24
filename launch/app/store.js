@@ -188,7 +188,10 @@ export function accountStore(accountId) {
       confirmPhone: true, blocked: [], autoTitle: true, defaultMode: 'online', ...read(k('settings'), {}) }),
     setSetting: (key, value) => write(k('settings'), { ...api.settings(), [key]: value }),
     draft: key => localStorage.getItem(k('draft.' + key)) || '',
-    setDraft: (key, text) => (text ? localStorage.setItem(k('draft.' + key), text.slice(0, 20000)) : localStorage.removeItem(k('draft.' + key))),
+    /** Runs while the person types, so a full browser must not throw: the words are still in the box. */
+    setDraft: (key, text) => {
+      try { text ? localStorage.setItem(k('draft.' + key), text.slice(0, 20000)) : localStorage.removeItem(k('draft.' + key)) } catch { dispatchEvent(new CustomEvent('ocade:quota')) }
+    },
     /** Removes everything this account keeps in this browser. */
     wipe() {
       for (const key of Object.keys(localStorage)) if (key.startsWith(`ocade.v2.${accountId}.`)) localStorage.removeItem(key)

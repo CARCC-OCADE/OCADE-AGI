@@ -17,11 +17,14 @@ export const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed
  *                        and Stop aborts the signal.
  *   sending(), blocked() a message is on its way; nothing can be sent now
  *   refuse(kind)         why files, or files of this kind, cannot be added now
+ *   take(file)           true when the owner opens this file itself instead of having it attached
  *   enterSends(), changed()
  * }
  */
 export function mountComposer({ form, box, list, picker, mic, send, drop, zone }, { el, iconButton, say }, on) {
-  let items = []
+  let items = [] // the files of the place on screen
+  let shown // that place, as the draft names it
+  const elsewhere = new Map() // files attached in other places, until the person comes back or reloads
   let job = null // the message being worked on, when the box keeps count itself
   const busy = () => (on.busy ? on.busy() : Boolean(job))
 
@@ -73,7 +76,15 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
   function load() {
     flush()
     dictation.stop()
-    box.value = on.draft.get(on.draft.key())
+    const key = on.draft.key()
+    if (shown !== undefined && shown !== key) {
+      items.length ? elsewhere.set(shown, items) : elsewhere.delete(shown)
+      items = elsewhere.get(key) || []
+      elsewhere.delete(key)
+      render()
+    }
+    shown = key
+    box.value = on.draft.get(key)
     autosize()
   }
   /** The message has gone: empties the box and its draft, kept under `from`. `gone`: the files that went with it. */
@@ -83,6 +94,7 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
     unsaved = undefined
     on.draft.set(from, '')
     box.value = ''
+    shown = on.draft.key() // a new chat has its own name now, and keeps what was attached meanwhile
     remove(gone)
     autosize()
   }
@@ -94,6 +106,14 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
     unsaved = on.draft.key()
     timer = setTimeout(flush, 250)
   })
+  /** Moves the words and files on screen to another place, where the person goes next. */
+  function carry(to) {
+    if (!box.value.trim() && !items.length) return
+    on.draft.set(to, box.value)
+    if (items.length) elsewhere.set(to, items)
+    release()
+    sent()
+  }
   box.addEventListener('blur', flush)
   addEventListener('pagehide', flush)
 
@@ -103,15 +123,17 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
   async function attach(files) {
     const no = on.refuse?.()
     if (no) return say(no)
+    files = [...files].filter(f => !on.take?.(f))
+    if (!files.length) return
     const room = LIMITS.count - items.length
     if (files.length > room) say(`Attach up to ${LIMITS.count} files at a time.`)
-    const added = [...files].slice(0, Math.max(0, room)).map(file => ({ file, reading: true, url: '' }))
+    const added = files.slice(0, Math.max(0, room)).map(file => ({ file, reading: true, url: '' }))
     items.push(...added)
     render()
     for (const a of added) {
       const name = a.file.name
       const seen = await inspect(a.file).catch(() => ({ refused: 'it could not be read' }))
-      if (!items.includes(a)) continue // taken out meanwhile
+      if (a.gone) continue // taken out meanwhile
       const never = seen.refused ? `${name} was not attached: ${seen.refused}.` : on.refuse?.(seen.kind)
       if (never) {
         say(never)
@@ -126,8 +148,12 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
   }
   function remove(gone) {
     if (!gone.length) return
-    for (const a of gone) if (a.url) URL.revokeObjectURL(a.url)
-    items = items.filter(a => !gone.includes(a))
+    for (const a of gone) {
+      a.gone = true
+      if (a.url) URL.revokeObjectURL(a.url)
+    }
+    for (const [key, list] of elsewhere) elsewhere.set(key, list.filter(a => !a.gone))
+    items = items.filter(a => !a.gone)
     render()
   }
   function render() {
@@ -178,6 +204,10 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
     if (e.dataTransfer?.files.length) attach([...e.dataTransfer.files])
   })
 
+  // Files cannot be kept over a reload, so the browser asks before it throws them away.
+  const holding = () => Boolean(items.length || [...elsewhere.values()].some(l => l.length))
+  addEventListener('beforeunload', e => { if (holding()) e.preventDefault() })
+
   // ---------- send and stop ----------
   box.addEventListener('keydown', e => {
     if (e.key === 'Escape' && job) {
@@ -188,24 +218,27 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
     e.preventDefault()
     if (!send.disabled && !busy()) form.requestSubmit()
   })
-  form.addEventListener('submit', async e => {
+  form.addEventListener('submit', e => {
     e.preventDefault()
     if (busy()) return stop()
-    if (send.disabled) return
-    if (on.busy) return on.send(box.value.trim())
+    if (!send.disabled) start(box.value.trim())
+  })
+  async function start(text) {
+    if (on.busy) return on.send(text)
+    if (job) return
     job = new AbortController()
     update()
     try {
-      await on.send(box.value.trim(), job.signal)
+      await on.send(text, job.signal)
     } finally {
       job = null
       update()
     }
-  })
+  }
   // Send turns into Stop under the finger: the second half of a double press must not end what the first one began.
   send.addEventListener('click', e => { if (e.detail > 1 && busy()) e.preventDefault() })
   const stop = () => (on.stop ? on.stop() : job?.abort())
 
   const dictation = mountDictation({ mic, box, say, heard: () => { unsaved = on.draft.key(); autosize() }, saved: flush })
-  return { box, update, set, load, flush, sent, attach, remove, release, adopt, pickFiles, submit: () => form.requestSubmit(), fit: autosize, working: busy, stop, files: () => [...items], canListen: dictation.can }
+  return { box, update, set, load, carry, holding, flush, sent, attach, remove, release, adopt, pickFiles, start, submit: () => form.requestSubmit(), fit: autosize, working: busy, stop, files: () => [...items], canListen: dictation.can }
 }

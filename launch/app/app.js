@@ -1507,11 +1507,7 @@ function makeIt(text) {
 }
 /** Between online, offline and Control: what was typed but not sent comes along. */
 function switchMode(mode) {
-  const text = $('#prompt').value
-  if (text.trim()) {
-    chatBox.sent()
-    state.store.setDraft('new-' + mode, text)
-  }
+  chatBox.carry('new-' + mode)
   go('#/' + mode)
 }
 // Temporary chat (as Claude's incognito, ChatGPT's temporary and Grok's private chats): the next chat is not
@@ -1858,7 +1854,7 @@ $('#bell').onclick = e => {
 const MY_VERSION = new URL(document.querySelector('script[src*="/app.js"]')?.src || location.href).searchParams.get('v')
 watchCrashes(BASE, KEY, MY_VERSION || '')
 watchRelease({ version: MY_VERSION, el, beforeReload: () => chatBox.flush(),
-  busy: () => Boolean(state.busy.size || chatBox.files().length || $('#prompt').value.trim() || document.querySelector('dialog[open]') || !$('#form-panel').hidden || state.route.view in STUDIOS) })
+  busy: () => Boolean(state.busy.size || chatBox.holding() || $('#prompt').value.trim() || document.querySelector('dialog[open]') || !$('#form-panel').hidden || state.route.view in STUDIOS) })
 
 // ---------- prompt enhancer (the magic pen) ----------
 async function enhance() {

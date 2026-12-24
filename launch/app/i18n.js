@@ -46,7 +46,9 @@ function collect(root) {
     if (el.closest('[data-no-translate]')) continue
     const saved = original.get(el) || {}
     for (const a of ATTRS) {
-      const base = saved[a] ?? el.getAttribute(a)
+      // The app may have put new English there since: then that is what gets translated.
+      const now = el.getAttribute(a)
+      const base = saved[a] && now === saved.shown?.[a] ? saved[a] : now
       if (!base || !worth(base)) continue
       saved[a] = base
       items.push([el, a, base])
@@ -67,6 +69,8 @@ function apply([node, attr, base]) {
   const text = lang === 'en' ? base : known(base)
   if (text == null) return false
   if (attr) {
+    const kept = original.get(node)
+    kept.shown = { ...kept.shown, [attr]: text }
     if (node.getAttribute(attr) !== text) node.setAttribute(attr, text)
   } else {
     const raw = original.get(node)
@@ -124,6 +128,7 @@ async function pass(root = document.body) {
 function observe() {
   if (lang === 'en') return
   observer ??= new MutationObserver(records => {
+    for (const r of records) if (r.type === 'attributes' && r.target.getAttribute(r.attributeName) !== original.get(r.target)?.shown?.[r.attributeName]) pending.add(r.target.parentElement)
     for (const r of records) for (const n of r.addedNodes) if (n.nodeType === 1 || n.nodeType === 3) pending.add(n.nodeType === 1 ? n : n.parentElement)
     clearTimeout(timer)
     timer = setTimeout(() => {
@@ -132,7 +137,7 @@ function observe() {
       for (const r of roots) pass(r)
     }, 120)
   })
-  observer.observe(document.body, { childList: true, subtree: true })
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ATTRS })
 }
 
 /** Switches the interface language. `call` translates strings online: ({ lang, strings }) => Promise<{ strings }>. */
