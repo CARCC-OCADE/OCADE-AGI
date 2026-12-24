@@ -12,6 +12,8 @@ import { openCanvas } from './canvas.js'
 import { addRecipe } from './recipes.js'
 import { LANGUAGES, languageName, setLanguage } from './i18n.js'
 import { mentionMenu } from './mention.js'
+import { mountComposer, size } from './composer.js'
+import { MAKES, openPlus } from './plus.js'
 import { docx, printPdf, slug } from './docs.js'
 import { codePage } from './madee.js'
 import { studioPage } from './studio.js'
@@ -19,7 +21,7 @@ import { businessPage } from './business.js'
 import { studyPage } from './study.js'
 import { createPage } from './create.js'
 import { COMMANDS as SLASH, parse as parseCommand, slashMenu } from './slash.js'
-import { LIMITS, base64, inspect } from './intake.js'
+import { LIMITS, base64 } from './intake.js'
 import { onboard, startTour } from './onboard.js'
 import { ownerPage } from './owner.js'
 import { renderFormPanel, reopenFormPanel } from './formpanel.js'
@@ -53,7 +55,7 @@ export const iconButton = (name, label, onclick, extra = {}) =>
 const MODES = { online: 'Online chat', offline: 'Offline chat', control: 'OCADE Control' }
 const device = detectDevice()
 const state = { session: null, account: null, store: null, route: { view: 'online' }, conv: null, devices: [], tasks: new Map(),
-  busy: new Map(), attachments: [], installing: null, offlineReady: false, staff: false, usage: null,
+  busy: new Map(), installing: null, offlineReady: false, staff: false, usage: null,
   site: { flags: {}, models: { choices: [] }, limits: null, terms: null }, notices: [] }
 export const ctx = { state, sb, say, ask, openMenu, go, el, iconButton, refresh: () => route(), copy, copyLink, download, api: (...a) => api(...a), prefs, markdown, setupOffline, removeOffline,
   loadDevices, signOut, applyPrefs, applyLanguage, openConversation, newChat, useRecipe, cancelTask, MODES, deviceIsPhone: d => MOBILE_PLATFORMS.has(String(d.platform).toLowerCase()),
@@ -153,7 +155,7 @@ function openMenu(anchor, items) {
   menu.replaceChildren(
     ...items.filter(Boolean).map(item =>
       item === '-' ? el('hr') : item.label && !item.run && !item.href ? el('div', { className: 'label', textContent: item.label })
-        : el(item.href ? 'a' : 'button', { type: item.href ? undefined : 'button', role: 'menuitem', className: item.danger ? 'danger' : '', href: item.href || undefined,
+        : el(item.href ? 'a' : 'button', { type: item.href ? undefined : 'button', role: item.checked === undefined ? 'menuitem' : 'menuitemcheckbox', ariaChecked: item.checked === undefined ? undefined : String(item.checked), className: item.danger ? 'danger' : '', href: item.href || undefined,
           disabled: Boolean(item.disabled), title: item.hint || '', tabIndex: -1,
           onclick: () => { closeMenu(); item.run?.() } }, item.icon ? icon(item.icon, 16) : '',
           item.sub ? el('span', { className: 'menu-two' }, el('span', { textContent: item.text }), el('small', { textContent: item.sub })) : item.text))
@@ -166,7 +168,7 @@ function openMenu(anchor, items) {
   anchor.setAttribute('aria-expanded', 'true')
   menu.anchor = anchor
   menu.tabIndex = -1
-  ;(menu.querySelector('[role=menuitem]:not(:disabled)') || menu).focus()
+  ;(menu.querySelector('[role^=menuitem]:not(:disabled)') || menu).focus()
 }
 function closeMenu() {
   const menu = $('#menu')
@@ -176,7 +178,7 @@ function closeMenu() {
   menu.anchor?.focus({ preventScroll: true })
 }
 $('#menu').onkeydown = e => {
-  const items = [...$('#menu').querySelectorAll('[role=menuitem]:not(:disabled)')]
+  const items = [...$('#menu').querySelectorAll('[role^=menuitem]:not(:disabled)')]
   const at = items.indexOf(document.activeElement)
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault()
@@ -552,15 +554,12 @@ const GREETING = { online: 'What can I help with?', offline: 'Private and on thi
 function openConversation(conv) {
   const mode = state.mode
   const open = conv && conv === state.conv
-  flushDraft()
+  if (!open) state.make = null
   state.conv = conv
   $('#view-title').textContent = conv ? conv.title : MODES[mode]
-  for (const b of $$('#mode-switch [data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === mode))
-  $('#mode-switch').hidden = mode === 'control' || Boolean(conv?.messages.length)
-  $('#device').hidden = $('#perm').hidden = mode !== 'control'
+  $('#device').hidden = mode !== 'control'
   $('#prompt').dataset.mentions = mode === 'control' ? 'on' : 'off'
   if (mode !== 'control') mentions.reset()
-  $('#prompt').placeholder = mode === 'control' ? 'Describe a task for your device' : mode === 'offline' ? 'Message OCADE offline' : 'Message OCADE'
   $('#composer-note').textContent = mode === 'offline' ? 'Runs on this device. Nothing you type here is uploaded.'
     : mode === 'control' ? 'OCADE never buys anything and stops when you press Stop.' : 'OCADE can make mistakes. Check important information.'
   const actions = $('#top-actions')
@@ -573,10 +572,8 @@ function openConversation(conv) {
   if (mode === 'control') renderDeviceSelect()
   renderEmpty()
   renderThread(open)
-  restoreDraft()
-  renderAttachments()
+  chatBox.load()
   refreshOffline()
-  updateComposer()
 }
 /** What the Temporary button shows: the chat on screen, or how the next new chat will start. */
 const isTemporary = () => Boolean(state.conv ? state.conv.temporary : state.temporary)
@@ -587,7 +584,7 @@ function renderEmpty() {
   $('#empty').replaceChildren(...(show ? [el('h2', { textContent: temporary ? 'Temporary chat' : GREETING[mode] }),
     temporary ? el('p', { className: 'muted temp-note', textContent: 'This chat is not saved to your history and does not use or update memory. It is gone when you leave it.' }) : '',
     ...(mode === 'control' ? deviceHint() : []),
-    mode === 'control' && !state.devices.length ? '' : el('div', { className: 'suggest' }, ...SUGGEST[mode].map(text => el('button', { type: 'button', textContent: text, onclick: () => { $('#prompt').value = text; autosize(); $('#prompt').focus() } })))] : []))
+    mode === 'control' && !state.devices.length ? '' : el('div', { className: 'suggest' }, ...SUGGEST[mode].map(text => el('button', { type: 'button', textContent: text, onclick: () => { chatBox.set(text); $('#prompt').focus() } })))] : []))
 }
 /** What a new task needs to know about the devices: still loading, none yet, or the chosen one is off. */
 function deviceHint() {
@@ -677,7 +674,6 @@ function fileChip(f) {
   }
   return chip
 }
-export const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB')
 const when = t => {
   const d = new Date(t)
   return Date.now() - t < DAY && d.getDate() === new Date().getDate() ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
@@ -729,9 +725,7 @@ function toControl(conv, m) {
   const goal = (`Do this on my computer: ${lastAsk}\n\nWhat we worked out in chat:\n` + context).slice(0, 3900)
   go('#/control')
   setTimeout(() => {
-    $('#prompt').value = goal
-    autosize()
-    updateComposer()
+    chatBox.set(goal)
     $('#prompt').focus()
     say('Check the task, choose the device, then send.')
   }, 0)
@@ -863,7 +857,7 @@ function contextUsed(conv) {
 function renderContext() {
   const pct = contextUsed(state.conv)
   const node = $('#context')
-  node.hidden = !state.conv || state.mode === 'control'
+  node.hidden = !state.conv || state.mode === 'control' || pct < 70 // shown when shortening the chat would help
   node.textContent = pct < 1 ? '' : pct + '%'
   node.title = `Context used: about ${pct}% of the model's window. Type /compact to summarise.`
   node.style.setProperty('--p', pct)
@@ -920,7 +914,7 @@ async function send(text) {
   if (state.busy.has(state.conv?.id) || state.storing) return
   if (needsNet(mode) && !navigator.onLine) return say(mode === 'control' ? 'You are offline. OCADE Control needs the internet.' : 'You are offline. Switch to offline chat to keep going.')
   if (mode === 'offline' && !state.offlineReady) return say('Download the offline model first.')
-  const attached = [...state.attachments]
+  const attached = chatBox.files()
   if (mode === 'online' && attached.filter(a => a.kind === 'pdf' || a.kind === 'image').reduce((n, a) => n + a.file.size, 0) > LIMITS.binaryTotal)
     return say('PDFs and pictures in one message can total 12 MB. Send fewer at a time.')
   if (mode === 'control') return sendTask(text)
@@ -965,13 +959,14 @@ async function send(text) {
   conv.messages.push(message)
   if (conv.titleAuto && state.store.settings().autoTitle && conv.messages.filter(m => m.role === 'user').length === 1) conv.title = autoTitle(message.text)
   state.store.touch(conv.id)
-  for (const a of attached) URL.revokeObjectURL(a.url)
-  state.attachments = state.attachments.filter(a => !attached.includes(a))
   if (here) {
-    promptSent(from)
+    chatBox.sent(from, attached)
     pinned = true // the sent message is what the person wants to see
     openConversation(conv)
-  } else state.store.setDraft(from, '')
+  } else {
+    chatBox.remove(attached)
+    state.store.setDraft(from, '')
+  }
   renderHistory()
   if (mode === 'online') await addPlace(message)
   // Asking for the place can take a while; a message sent meanwhile, or Retry, may have brought the answer already.
@@ -1125,7 +1120,7 @@ async function startTask(goal, typed) {
 /** Shows the chat of a task that was just sent, unless the person went elsewhere meanwhile. What they typed since stays. */
 function taskSent(conv, from, typed, here) {
   const now = $('#prompt').value
-  if (here) promptSent(from)
+  if (here) chatBox.sent(from)
   else state.store.setDraft(from, '')
   state.store.setDraft(conv.id, here && now !== typed ? now : '')
   renderHistory()
@@ -1178,13 +1173,11 @@ async function takeShare() {
   const note = await (await inbox.match('/share-inbox/text'))?.json()
   if (!note) return
   if (note.text) {
-    $('#prompt').value = note.text
-    autosize()
-    saveDraft()
+    chatBox.set(note.text)
   }
   const list = await Promise.all(note.files.map(async (f, i) => new File([await (await inbox.match('/share-inbox/' + i)).blob()], f.name, { type: f.type })))
   await caches.delete('share-inbox')
-  if (list.length) await attach(list)
+  if (list.length) await chatBox.attach(list)
   $('#prompt').focus()
 }
 /** A pressed notification opens the chat the task belongs to, and its question when it has one. */
@@ -1449,67 +1442,84 @@ const mentions = mentionMenu($('#prompt'), $('#composer'), $('#scope-chips'), ()
 
 // ---------- composer ----------
 const draftKey = () => state.conv?.id || 'new-' + state.mode
-function restoreDraft() {
-  $('#prompt').value = state.store.draft(draftKey())
-  autosize()
-}
-/** Grows or shrinks the message box from its current height, so the change animates instead of jumping. */
-function autosize() {
-  const area = $('#prompt')
-  const from = area.offsetHeight
-  area.style.transition = 'none'
-  area.style.height = 'auto'
-  const to = Math.min(area.scrollHeight, innerHeight * 0.4)
-  area.style.height = from + 'px'
-  if (from !== to) {
-    void area.offsetHeight // commit the start height before animating
-    area.style.transition = ''
-    area.style.height = to + 'px'
-  } else area.style.transition = ''
-  updateComposer()
-}
-function updateComposer() {
+/** What the message box shows beside the text: only what is switched on; everything else waits behind "+". */
+function drawChatBar() {
   renderContext()
   const busy = state.busy.has(state.conv?.id)
-  const send = $('#send')
   const mode = state.mode
-  const empty = !$('#prompt').value.trim() && !state.attachments.length
   const netless = needsNet(mode) && !navigator.onLine
-  send.classList.toggle('stop', busy)
-  const sendingTask = mode === 'control' && state.sending
-  const face = busy ? 'stop' : sendingTask ? 'sending' : 'send'
-  if (send.dataset.icon !== face) {
-    send.dataset.icon = face
-    send.replaceChildren(face === 'sending' ? el('span', { className: 'spinner' }) : icon(face, 18))
-  }
-  send.ariaLabel = send.title = busy ? 'Stop generating (Esc)' : sendingTask ? 'Sending' : 'Send (Enter)'
-  send.disabled = !busy && (empty || sendingTask || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !state.devices.length))
-  $('#attach').hidden = mode === 'control'
+  $('#attachments').hidden = mode === 'control' // a task takes text only; the files wait for the next chat message
   $('#prompt').disabled = mode === 'offline' && !state.offlineReady
   const kind = mode === 'control' ? 'task' : 'chat'
-  $('#status').textContent = sending && mode === 'control' ? 'Sending…' : busy ? (mode === 'offline' ? 'Thinking on this device…' : 'Thinking…')
+  $('#status').textContent = state.sending && mode === 'control' ? 'Sending…' : state.enhancing ? 'Making it clearer…' : busy ? (mode === 'offline' ? 'Thinking on this device…' : 'Thinking…')
     : netless ? 'Offline: connect to send'
       : mode !== 'offline' && usedPct(kind) >= 80 ? `${usedPct(kind)}% used · resets ${resetAt()}` : ''
-  $('#enhance').hidden = !flagOn('enhance') || mode === 'offline' || !state.session
-  $('#attach').hidden ||= !flagOn('attachments')
-  $('#mic').hidden = !canListen || mode === 'offline'
-  $('#talk').hidden = !canListen || !('speechSynthesis' in globalThis) || mode === 'offline' || !flagOn('voice')
-  $('#mic').hidden ||= !flagOn('voice')
-  $('#model').hidden = mode !== 'online'
-  $('#team').hidden = mode !== 'control' || !flagOn('swarm') || Boolean(state.devicesRead && !state.devices.length)
-  const web = $('#web')
-  web.hidden = mode !== 'online' || !flagOn('web_search')
-  web.setAttribute('aria-pressed', String(prefs().webSearch === true))
-  const temp = $('#temporary')
-  temp.hidden = mode === 'control'
-  temp.setAttribute('aria-pressed', String(isTemporary()))
+  $('#prompt').placeholder = state.make ? MAKES[state.make].ask : mode === 'control' ? 'Describe a task for your device' : mode === 'offline' ? 'Message OCADE offline' : 'Message OCADE'
+  $('#make').hidden = !state.make
+  if (state.make) $('#make').replaceChildren(icon(MAKES[state.make].icon, 17), el('span', { textContent: MAKES[state.make].title }), icon('close', 14))
+  $('#mic').hidden = !chatBox.canListen || mode === 'offline' || !flagOn('voice')
+  $('#talk').hidden = !state.talk
+  $('#model').hidden = mode !== 'online' || modelName(prefs().model) === choices()[0].label
+  $('#perm').hidden = mode !== 'control' || (prefs().permission || 'auto') === 'auto'
+  $('#team').hidden = !canTeam() || $('#team').getAttribute('aria-pressed') !== 'true'
+  $('#web').hidden = mode !== 'online' || !flagOn('web_search') || prefs().webSearch !== true
+  $('#temporary').hidden = mode === 'control' || !isTemporary()
+}
+const updateComposer = () => chatBox.update()
+const canTeam = () => state.mode === 'control' && flagOn('swarm') && !(state.devicesRead && !state.devices.length)
+const canEnhance = () => flagOn('enhance') && state.mode !== 'offline' && Boolean(state.session)
+/** The settings of this chat, one press behind "+". What is switched on also shows in the message box, where one press ends it. */
+function chatOptions() {
+  const mode = state.mode
+  return [
+    { label: 'Options for this chat' },
+    canEnhance() && { text: 'Enhance prompt', icon: 'wand', run: enhance },
+    mode === 'online' && flagOn('web_search') && { text: 'Search the web', sub: 'Answers cite their sources', icon: 'search', checked: prefs().webSearch === true, run: () => $('#web').click() },
+    mode === 'online' && { text: 'Choose a model', sub: modelName(prefs().model), icon: 'spark', run: () => $('#model').onclick({ currentTarget: $('#plus') }) },
+    mode === 'control' && { text: 'How freely OCADE acts', sub: PERMISSIONS[prefs().permission || 'auto'][0], icon: 'shield', run: () => $('#perm').onclick({ currentTarget: $('#plus') }) },
+    canTeam() && { text: 'Swarm', sub: 'Up to ten agents on one goal. Uses 4 tasks of your window.', icon: 'apps', checked: $('#team').getAttribute('aria-pressed') === 'true', run: () => $('#team').click() },
+    mode !== 'control' && { text: 'Temporary chat', sub: 'Not saved, no memory', icon: 'ghost', checked: isTemporary(), run: () => $('#temporary').click() },
+    chatBox.canListen && 'speechSynthesis' in globalThis && mode !== 'offline' && flagOn('voice') && { text: 'Voice conversation', sub: 'Talk with OCADE hands-free', icon: 'speaker', run: () => $('#talk').click() },
+    mode === 'online' && flagOn('offline_chat') && { text: 'Offline chat', sub: 'Private and on this device', icon: 'offline', run: () => switchMode('offline') },
+    mode === 'offline' && { text: 'Online chat', icon: 'chat', run: () => switchMode('online') }
+  ]
+}
+$('#plus').onclick = () => openPlus(ctx, $('#plus'), {
+  files: state.mode !== 'control' && flagOn('attachments') && chatBox.pickFiles,
+  make: state.mode !== 'control' && makeNext,
+  task: state.mode !== 'control' && flagOn('control') && (() => switchMode('control')),
+  options: chatOptions()
+})
+/** The next message makes this instead of being answered. */
+function makeNext(kind) {
+  state.make = kind
+  updateComposer()
+  $('#prompt').focus()
+}
+$('#make').onclick = () => makeNext(null)
+function makeIt(text) {
+  const { title, open } = MAKES[state.make]
+  if (chatBox.files().length) return say(`${title} starts from your words. Take the files out, or answer in the chat.`)
+  if (!navigator.onLine) return say('You are offline. Your message is still here. Send it when you are back online.')
+  chatBox.sent()
+  state.make = null
+  go(open + '?q=' + encodeURIComponent(text))
+}
+/** Between online, offline and Control: what was typed but not sent comes along. */
+function switchMode(mode) {
+  const text = $('#prompt').value
+  if (text.trim()) {
+    chatBox.sent()
+    state.store.setDraft('new-' + mode, text)
+  }
+  go('#/' + mode)
 }
 // Temporary chat (as Claude's incognito, ChatGPT's temporary and Grok's private chats): the next chat is not
 // saved and leaves memory alone. Turning it on or off starts a fresh chat in the same mode.
 // Web search (as ChatGPT search, Claude's web search and Grok's DeepSearch): answers cite their sources.
 $('#web').onclick = e => {
   setPref('webSearch', prefs().webSearch !== true)
-  e.currentTarget.setAttribute('aria-pressed', String(prefs().webSearch))
+  updateComposer()
   say(prefs().webSearch ? 'Web search on: answers cite their sources.' : 'Web search off.')
 }
 $('#temporary').onclick = () => {
@@ -1519,64 +1529,38 @@ $('#temporary').onclick = () => {
   renderEmpty()
   $('#prompt').focus()
 }
-$('#team').onclick = e => e.currentTarget.setAttribute('aria-pressed', String(e.currentTarget.getAttribute('aria-pressed') !== 'true'))
-let draftTimer
-let draftFor // the chat the unsaved text belongs to, which may no longer be the one on screen
-$('#prompt').oninput = () => {
-  autosize()
-  // Saving on every key makes typing stutter on slow devices; save once the typing pauses.
-  clearTimeout(draftTimer)
-  draftFor = draftKey()
-  draftTimer = setTimeout(flushDraft, 250)
+$('#team').onclick = e => {
+  e.currentTarget.setAttribute('aria-pressed', String(e.currentTarget.getAttribute('aria-pressed') !== 'true'))
+  updateComposer()
 }
-// A reload, a closed tab or another chat opening must not lose the last keys typed.
-function flushDraft() {
-  clearTimeout(draftTimer)
-  if (!state.store || !draftFor) return
-  state.store.setDraft(draftFor, $('#prompt').value)
-  draftFor = undefined
-}
-/** Text the app itself put in the box (a share, an enhanced prompt) is a draft like any other. */
-function saveDraft() {
-  draftFor = draftKey()
-  flushDraft()
-}
-addEventListener('pagehide', flushDraft)
-$('#prompt').addEventListener('blur', flushDraft)
-$('#prompt').onkeydown = e => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && (prefs().enterSends || e.ctrlKey || e.metaKey)) {
-    e.preventDefault()
-    if (!$('#send').disabled && !state.busy.has(state.conv?.id)) $('#composer').requestSubmit()
-  } else if (e.key === 'ArrowUp' && !$('#prompt').value && state.conv && state.mode !== 'control') {
-    const lastUser = [...state.conv.messages].reverse().find(m => m.role === 'user')
-    if (lastUser) {
-      e.preventDefault()
-      editMessage(state.conv, lastUser)
-    }
+const chatBox = mountComposer({ form: $('#composer'), box: $('#prompt'), list: $('#attachments'), picker: $('#file'), mic: $('#mic'), send: $('#send'), drop: $('#drop'), zone: $('#chat-view') }, ctx, {
+  draft: { key: draftKey, get: key => state.store.draft(key), set: (key, text) => state.store?.setDraft(key, text) },
+  changed: drawChatBar,
+  enterSends: () => prefs().enterSends,
+  busy: () => state.busy.has(state.conv?.id),
+  stop,
+  sending: () => state.mode === 'control' && state.sending,
+  blocked: () => (needsNet(state.mode) && !navigator.onLine) || (state.mode === 'offline' && !state.offlineReady) || (state.mode === 'control' && !state.devices.length),
+  refuse: kind => (state.mode === 'control' ? 'OCADE Control tasks take text only.' : !flagOn('attachments') ? 'Attachments are turned off right now.'
+    : kind === 'pdf' && state.mode === 'offline' ? 'Offline chat reads text and pictures. PDFs work in online chat.' : ''),
+  send: text => {
+    const cmd = parseCommand(text)
+    return cmd ? runCommand(cmd) : state.make ? makeIt(text) : send(text)
   }
-}
-$('#composer').onsubmit = e => {
+})
+$('#prompt').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowUp' || $('#prompt').value || !state.conv || state.mode === 'control') return
+  const lastUser = [...state.conv.messages].reverse().find(m => m.role === 'user')
+  if (!lastUser) return
   e.preventDefault()
-  if (state.busy.has(state.conv?.id)) return stop()
-  const text = $('#prompt').value.trim()
-  const cmd = parseCommand(text)
-  if (cmd) return runCommand(cmd)
-  send(text)
-}
+  editMessage(state.conv, lastUser)
+})
 slashMenu($('#prompt'), $('#composer'))
-/** Empties the message box and its saved draft, which a new chat keeps under another name (`from`) than the chat it became. */
-function promptSent(from) {
-  clearTimeout(draftTimer)
-  draftFor = undefined
-  state.store.setDraft(from, '')
-  $('#prompt').value = ''
-  autosize()
-}
-const clearPrompt = () => promptSent(draftKey())
+const clearPrompt = () => chatBox.sent()
 const COMMAND_RUN = {
   plan: arg => send(`Before doing anything, make a clear numbered plan for this, with the steps, what each needs and the risks. Then wait for my go-ahead.\n\n${arg}`),
   goal: arg => (state.mode === 'control' ? sendTask(arg) : send(`My goal: ${arg}\nWork toward it step by step until it is done. Ask me only what you cannot find out yourself.`)),
-  control: arg => { clearPrompt(); go('#/control'); setTimeout(() => { $('#prompt').value = arg; autosize(); updateComposer(); $('#prompt').focus() }, 0) },
+  control: arg => { clearPrompt(); go('#/control'); setTimeout(() => { chatBox.set(arg); $('#prompt').focus() }, 0) },
   search: arg => { if (prefs().webSearch !== true) $('#web').click(); arg ? send(arg) : clearPrompt() },
   compact: () => { clearPrompt(); compact() },
   tone: arg => {
@@ -1606,76 +1590,8 @@ function runCommand({ name, arg }) {
   if (hint && !arg && ['plan', 'goal', 'tone'].includes(name)) return say(`Type /${name} followed by ${hint.split(' | ')[0]}.`)
   return COMMAND_RUN[name](arg)
 }
-for (const b of $$('#mode-switch [data-mode]')) b.onclick = () => go('#/' + b.dataset.mode)
-
-// Attachments: each file is checked by its own bytes (intake.js). Text, code and Office documents are read
-// into text up front; PDFs and pictures are sent to the model as data. Bytes go to Files when sent.
-async function attach(list) {
-  if (state.mode === 'control') return say('OCADE Control tasks take text only.')
-  if (!flagOn('attachments')) return say('Attachments are turned off right now.')
-  for (let file of list) {
-    if (state.attachments.length >= LIMITS.count) {
-      say(`Attach up to ${LIMITS.count} files at a time.`)
-      break
-    }
-    const seen = await inspect(file)
-    if (seen.refused) {
-      say(`${file.name} was not attached: ${seen.refused}.`)
-      continue
-    }
-    if (seen.cleaned) say(`${file.name}: ${seen.cleaned}. Attached safely.`)
-    if (seen.file) file = seen.file
-    if (seen.kind === 'pdf' && state.mode === 'offline') {
-      say('Offline chat reads text and pictures. PDFs work in online chat.')
-      continue
-    }
-    state.attachments.push({ file, kind: seen.kind, type: seen.mime || file.type || 'text/plain', text: seen.text ?? null,
-      url: seen.kind === 'image' ? URL.createObjectURL(file) : '' })
-  }
-  renderAttachments()
-}
-function renderAttachments() {
-  $('#attachments').replaceChildren(
-    ...state.attachments.map((a, i) =>
-      el('div', { className: 'attachment' }, a.url ? el('img', { src: a.url, alt: '' }) : icon('file', 16), el('span', { textContent: a.file.name, title: a.file.name }), el('small', { textContent: size(a.file.size) }),
-        iconButton('close', 'Remove ' + a.file.name, () => { URL.revokeObjectURL(a.url); state.attachments.splice(i, 1); renderAttachments() })))
-  )
-  updateComposer()
-}
-$('#attach').onclick = () => $('#file').click()
-$('#file').onchange = () => {
-  attach([...$('#file').files])
-  $('#file').value = ''
-}
-const LONG_PASTE = 4000
-$('#prompt').onpaste = e => {
-  const pasted = [...(e.clipboardData?.files || [])]
-  if (pasted.length) {
-    e.preventDefault()
-    return attach(pasted)
-  }
-  // A long paste becomes a text file beside the message, as in other chat apps, so the box stays usable.
-  const text = e.clipboardData?.getData('text/plain') || ''
-  if (text.length >= LONG_PASTE && state.mode !== 'control') {
-    e.preventDefault()
-    const n = state.attachments.filter(a => a.file.name.startsWith('Pasted text')).length
-    attach([new File([text], `Pasted text${n ? ' ' + (n + 1) : ''}.txt`, { type: 'text/plain' })])
-  }
-}
-let dragDepth = 0
-const chat = $('#chat-view')
-chat.ondragenter = e => { if (e.dataTransfer?.types.includes('Files') && state.mode !== 'control') { dragDepth++; $('#drop').hidden = false } }
-chat.ondragleave = () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true } }
-chat.ondragover = e => e.preventDefault()
-chat.ondrop = e => {
-  e.preventDefault()
-  dragDepth = 0
-  $('#drop').hidden = true
-  if (e.dataTransfer?.files.length) attach([...e.dataTransfer.files])
-}
-
-// Voice input and the hands-free voice conversation (voice.js).
-const { speakThenListen, canListen } = mountVoice({ state, $, say, send: text => send(text), autosize: () => autosize(), saved: () => state.store.setDraft(draftKey(), $('#prompt').value) })
+// The hands-free voice conversation (voice.js).
+const { speakThenListen } = mountVoice({ state, $, say, send: text => send(text), changed: updateComposer })
 
 // Keep the newest message in view unless the reader scrolled up.
 const scroller = $('#scroller')
@@ -1826,8 +1742,8 @@ addEventListener('keydown', e => {
   if (mod && !e.shiftKey && k === 'k') run(openPalette)
   else if (mod && e.shiftKey && k === 'o') run(() => newChat())
   else if (mod && e.shiftKey && k === 's') run(() => toggleSidebar())
-  else if (mod && !e.shiftKey && k === 'u' && !$('#chat-view').hidden) run(() => $('#file').click())
-  else if (mod && !e.shiftKey && k === 'e' && !$('#chat-view').hidden && !$('#enhance').hidden) run(() => $('#enhance').click())
+  else if (mod && !e.shiftKey && k === 'u' && !$('#chat-view').hidden) run(() => state.mode === 'control' ? say('OCADE Control tasks take text only.') : chatBox.pickFiles())
+  else if (mod && !e.shiftKey && k === 'e' && !$('#chat-view').hidden && canEnhance()) run(enhance)
   else if (mod && e.shiftKey && (k === ';' || e.code === 'Semicolon')) run(() => {
     const last = [...(state.conv?.messages || [])].reverse().find(m => m.role === 'assistant' && m.text)
     last ? copy(last.text) : say('No reply to copy yet.')
@@ -1884,7 +1800,7 @@ function renderMeter() {
 const flagOn = name => state.site.flags.maintenance !== true && state.site.flags[name] !== false
 ctx.flagOn = flagOn
 function applySite() {
-  for (const n of $$('[data-nav=offline], [data-mode=offline]')) n.hidden = !flagOn('offline_chat')
+  for (const n of $$('[data-nav=offline]')) n.hidden = !flagOn('offline_chat')
   for (const n of $$('[data-nav=control]')) n.hidden = !flagOn('control')
   for (const n of $$('[data-nav=apps]')) n.hidden = !flagOn('connectors')
   $('#maintenance').hidden = state.site.flags.maintenance !== true
@@ -1941,29 +1857,29 @@ $('#bell').onclick = e => {
 // ---------- live updates (release.js): never while something unsaved is open ----------
 const MY_VERSION = new URL(document.querySelector('script[src*="/app.js"]')?.src || location.href).searchParams.get('v')
 watchCrashes(BASE, KEY, MY_VERSION || '')
-watchRelease({ version: MY_VERSION, el, beforeReload: () => flushDraft(),
-  busy: () => Boolean(state.busy.size || state.attachments.length || $('#prompt').value.trim() || document.querySelector('dialog[open]') || !$('#form-panel').hidden || state.route.view in STUDIOS) })
+watchRelease({ version: MY_VERSION, el, beforeReload: () => chatBox.flush(),
+  busy: () => Boolean(state.busy.size || chatBox.files().length || $('#prompt').value.trim() || document.querySelector('dialog[open]') || !$('#form-panel').hidden || state.route.view in STUDIOS) })
 
 // ---------- prompt enhancer (the magic pen) ----------
-$('#enhance').onclick = async () => {
-  const box = $('#prompt')
-  const before = box.value.trim()
-  if (!before) return say('Type a rough idea first, then press the magic pen.')
-  const button = $('#enhance')
-  button.disabled = true
-  button.classList.add('working')
+async function enhance() {
+  const before = $('#prompt').value.trim()
+  const from = draftKey()
+  if (!before) return say('Type a rough idea first, then choose Enhance prompt.')
+  if (state.enhancing) return
+  state.enhancing = true
+  updateComposer()
   try {
     const { text } = await api('enhance', { text: before, mode: state.mode })
-    box.value = text
-    autosize()
-    saveDraft()
-    say('Prompt enhanced.', { label: 'Undo', run: () => { box.value = before; autosize(); saveDraft() } })
+    // Another chat was opened, or the text was changed or sent meanwhile: that stays as the person left it.
+    if (draftKey() !== from || $('#prompt').value.trim() !== before) return
+    chatBox.set(text)
+    say('Prompt enhanced.', { label: 'Undo', run: () => chatBox.set(before) })
   } catch (e) {
     say(e.status === 429 ? 'Too many enhancements this hour. Try again later.' : ERRORS[e.message]?.() || 'The prompt could not be enhanced right now.')
   } finally {
-    button.disabled = false
-    button.classList.remove('working')
-    box.focus()
+    state.enhancing = false
+    updateComposer()
+    $('#prompt').focus()
   }
 }
 

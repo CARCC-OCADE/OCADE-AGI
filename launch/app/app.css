@@ -224,8 +224,6 @@ input.switch { position: relative; width: 36px; height: 20px; flex: none; appear
 .composer:focus-within { border-color: var(--silver); }
 .composer textarea { border: 0; box-shadow: none; resize: none; background: transparent; padding: 6px 8px; max-height: 40vh; min-height: 24px; overflow-y: auto; }
 .composer-bar { display: flex; align-items: center; gap: 4px; container-type: inline-size; }
-/* The labels need about 700 px; in a narrower box the icons alone leave Send its place. */
-@container (max-width: 700px) { .composer-bar .temp-pick > span:not(#perm-name) { display: none; } }
 .status { margin-left: auto; font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .send { appearance: none; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--ink); color: var(--bg); display: grid; place-items: center; cursor: var(--hand, pointer); flex: none; transition: opacity var(--t), background var(--t); }
 .send.stop { background: var(--ink); }
@@ -369,7 +367,6 @@ p.code { margin: 0; }
   .dock { padding-inline: 8px; }
   .suggest { grid-template-columns: 1fr; }
   .seg button { padding: 3px 8px; }
-  #mic { display: none; }
   .msg.user .body { max-width: 92%; }
   .empty { margin-top: 8vh; }
   .note { display: none; }
@@ -550,7 +547,6 @@ input:focus, textarea:focus, .composer:focus-within { box-shadow: 0 0 0 3px colo
 .temp-pick[aria-pressed=true] { background: var(--active); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
 .temp-pick::after { display: none; }
 .temp-note { max-width: 46ch; margin: 4px auto 14px; text-align: center; }
-@media (max-width: 520px) { .temp-pick span { display: none; } }
 
 /* Canvas: an HTML or SVG answer as a live, editable page beside the chat. */
 .canvas { position: fixed; z-index: 40; top: 0; right: 0; bottom: 0; width: min(46vw, 720px); display: flex; flex-direction: column;
@@ -1452,7 +1448,9 @@ button.mstat:hover { background: #ffffff22; }
   /* iOS zooms the page when a field under 16px takes focus. */
   input:not([type=checkbox], [type=radio], [type=range], [type=color]), select, textarea { font-size: 16px !important; }
   /* Touch targets: at least 40px. Small round or text controls keep their look and get a larger hit area. */
-  .btn.small, .toolbar .btn, .model-pick, .device-select, .history-head input { min-height: 40px; }
+  .btn.small, .toolbar .btn, .history-head input { min-height: 40px; }
+  .model-pick, .device-select { min-height: 44px; }
+  .send { width: 44px; height: 44px; }
   .seg button { min-height: 36px; }
   .actions .icon-btn { width: 40px; height: 40px; }
   .convo .icon-btn, .attachment .icon-btn { width: 40px; height: 40px; }

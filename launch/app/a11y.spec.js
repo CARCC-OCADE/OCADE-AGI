@@ -78,9 +78,11 @@ for (const [size, viewport] of Object.entries({ phone: PHONE, laptop: LAPTOP }))
       await page.locator('#send').click()
       await expect(page.locator('.msg.assistant table')).toBeVisible()
       await check('chat with an answer')
-      await page.locator('#model').click()
+      await page.locator('#plus').click()
       await expect(page.locator('#menu')).toBeVisible()
-      await check('model menu')
+      await check('the + menu')
+      await page.getByRole('menuitem', { name: 'Options for this chat' }).click()
+      await check('options for this chat')
       await page.keyboard.press('Escape')
       if (size === 'phone') {
         await page.getByRole('button', { name: 'Open sidebar' }).click()
@@ -141,8 +143,7 @@ test.describe('keyboard only', () => {
       if (at) stops.push(at)
     }
     const names = stops.map(s => s.name)
-    for (const name of ['new-chat', 'online', 'control', 'library', 'devices', 'skills', 'settings', 'profile', 'bell', 'theme-toggle', 'prompt', 'model', 'web', 'temporary', 'mic', 'send']) expect(names).toContain(name)
-    expect(names.some(n => ['file', 'attach', 'Attach files'].includes(n)), 'attaching a file').toBe(true)
+    for (const name of ['new-chat', 'online', 'control', 'library', 'devices', 'skills', 'settings', 'profile', 'bell', 'theme-toggle', 'prompt', 'plus', 'mic', 'send']) expect(names).toContain(name)
     expect(stops.filter(s => !s.shown).map(s => s.name), 'focus not visible').toEqual([])
     expect(stops.filter(s => !s.inside).map(s => s.name), 'focus outside the screen').toEqual([])
   })
@@ -172,7 +173,7 @@ test.describe('keyboard only', () => {
   test('menus open with Enter, move with the arrows and give the focus back', async ({ page }) => {
     await mockBackend(page)
     await open(page, 'online')
-    for (const id of ['#profile', '#model']) {
+    for (const id of ['#profile', '#plus']) {
       const opener = page.locator(id)
       await opener.focus()
       await page.keyboard.press('Enter')

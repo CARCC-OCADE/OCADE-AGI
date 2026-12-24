@@ -1,7 +1,7 @@
 // The web app against a stubbed Supabase (app/mock.js): chat, history management, OCADE Control, settings, files.
 import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
-import { mockBackend, USER } from './mock.js'
+import { mockBackend, option, USER } from './mock.js'
 
 const open = async (page, hash = '') => {
   await page.goto('/app' + hash)
@@ -145,7 +145,7 @@ test('OCADE Control sends a task, shows live progress and stops it', async ({ pa
 test('a Swarm task shows one coloured lane per agent', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/control')
-  await page.getByRole('button', { name: 'Swarm' }).click()
+  await option(page, 'Swarm')
   await page.fill('#prompt', 'Research and write a report')
   await page.keyboard.press('Enter')
   const lanes = page.locator('#messages .task .swarm li')
@@ -158,7 +158,7 @@ test('a Swarm task shows one coloured lane per agent', async ({ page }) => {
 test('a Swarm task shows plain agent lanes, no stage box and no Take over', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/control')
-  await page.getByRole('button', { name: 'Swarm' }).click()
+  await option(page, 'Swarm')
   await page.fill('#prompt', 'Edit the launch video')
   await page.keyboard.press('Enter')
   await expect(page.locator('#messages .task .swarm li')).toHaveCount(4)
@@ -170,7 +170,7 @@ test('a Swarm task shows plain agent lanes, no stage box and no Take over', asyn
 test('a temporary chat is not saved and leaves memory alone', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  await page.getByRole('button', { name: 'Temporary chat' }).click()
+  await option(page, 'Temporary chat')
   await expect(page.locator('#empty h2')).toHaveText('Temporary chat')
   await expect(page.getByRole('button', { name: 'Temporary chat' })).toHaveAttribute('aria-pressed', 'true')
   await sendChat(page, 'Show me some formatting please')
@@ -181,7 +181,7 @@ test('a temporary chat is not saved and leaves memory alone', async ({ page }) =
   await expect(page.locator('#history .convo')).toHaveCount(0)
   // Turning it off brings back saved chats with memory.
   await page.goto('/app#/online')
-  await expect(page.getByRole('button', { name: 'Temporary chat' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { name: 'Temporary chat' })).toBeHidden()
   await sendChat(page, 'Show me some formatting please')
   await expect(page.locator('#history .convo')).toHaveCount(1)
   expect(backend.calls.chat.at(-1).memory).toBe(true)
@@ -210,7 +210,8 @@ test('an HTML answer opens in a sandboxed canvas that can be edited live', async
 test('web search answers cite their sources', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  await page.getByRole('button', { name: 'Search the web' }).click()
+  await option(page, 'Search the web')
+  await expect(page.getByRole('button', { name: 'Search the web' })).toHaveAttribute('aria-pressed', 'true')
   await page.fill('#prompt', 'What happened today?')
   await page.keyboard.press('Enter')
   const sources = page.getByRole('list', { name: 'Sources' })
@@ -247,7 +248,7 @@ test('on a phone, tapping the page you are on closes the menu', async ({ page },
 test('while agents work, a bar on every page shows how many and how far, and it minimises', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/control')
-  await page.getByRole('button', { name: 'Swarm' }).click()
+  await option(page, 'Swarm')
   await page.fill('#prompt', 'Fill the staff sheet: names, phones, salaries')
   await page.keyboard.press('Enter')
   // On the chat that shows the task in full, the bar is only a pill, so it covers nothing.
@@ -292,13 +293,12 @@ test('voice conversation listens, answers aloud and listens again, hands-free', 
   })
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  const talk = page.getByRole('button', { name: 'Voice conversation' })
-  await talk.click()
+  await option(page, 'Voice conversation')
   await expect(page.locator('#messages .msg.user')).toContainText('Show me some formatting please')
   await expect(page.locator('#messages .msg.assistant .body table')).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.__spoken.length)).toBe(1)
   await expect(page.locator('#notice')).toContainText('Voice conversation ended.')
-  await expect(talk).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { name: 'Voice conversation' })).toBeHidden()
   expect(backend.calls.chat).toHaveLength(1)
 })
 
@@ -370,7 +370,7 @@ test('a Companion\'s connect page is approved by the signed-in browser', async (
 test('the model picker chooses the model online chat uses, and remembers it', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  await page.locator('#model').click()
+  await option(page, 'Choose a model')
   await page.getByRole('menuitem', { name: /OCADE Pro/ }).click()
   await expect(page.locator('#model-name')).toHaveText('OCADE Pro')
   await sendChat(page, 'Hard question')
@@ -509,7 +509,7 @@ test('usage shows as a percentage of the window and the magic pen rewrites a rou
     await expect(page.locator('#meter .meter-row').first()).toContainText('25%') // 7 of 28
   }
   await page.fill('#prompt', 'email landlord heating broke fix pls')
-  await page.getByRole('button', { name: 'Enhance prompt' }).click()
+  await option(page, 'Enhance prompt')
   await expect(page.locator('#prompt')).toHaveValue(/clear, friendly email to my landlord/)
   expect(backend.calls.enhance[0]).toEqual({ text: 'email landlord heating broke fix pls', mode: 'online' })
   await page.getByRole('button', { name: 'Undo' }).click()
@@ -618,8 +618,12 @@ test('turned-off features disappear everywhere', async ({ page }) => {
   await mockBackend(page, { flags: { offline_chat: false, enhance: false } })
   await open(page, '#/offline')
   await expect(page).toHaveURL(/#\/online/)
-  await expect(page.locator('[data-mode=offline]')).toBeHidden()
-  await expect(page.locator('#enhance')).toBeHidden()
+  await expect(page.locator('[data-nav=offline]')).toBeHidden()
+  await page.locator('#plus').click()
+  await page.getByRole('menuitem', { name: 'Options for this chat' }).click()
+  await expect(page.locator('#menu')).toContainText('Search the web')
+  await expect(page.locator('#menu')).not.toContainText('Offline chat')
+  await expect(page.locator('#menu')).not.toContainText('Enhance prompt')
 })
 
 test('share link, own API key and the form-fill panel', async ({ page }) => {
@@ -765,7 +769,7 @@ test('slash commands: the list filters, Tab completes, /plan and /tone run, /com
   await sendChat(page, 'second question')
   await expect(page.locator('#messages .msg.assistant .body table')).toHaveCount(2)
   await expect(page.locator('#send')).not.toHaveClass(/stop/)
-  await expect(page.locator('#context')).toBeVisible()
+  await expect(page.locator('#context')).toBeHidden() // only a nearly full chat says so
   await page.fill('#prompt', '/compact')
   await page.keyboard.press('Enter')
   await expect(page.locator('#notice')).toContainText('Chat compacted')
@@ -852,7 +856,7 @@ test('the interface language changes the whole app, right to left for Arabic, an
 test('@ picks the apps a Control task may use, and the permission mode travels with it', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/control')
-  await page.locator('#perm').click()
+  await option(page, 'How freely OCADE acts')
   await page.getByRole('menuitem', { name: /Ask first/ }).click()
   await expect(page.locator('#perm')).toContainText('Ask first')
   await page.locator('#prompt').pressSequentially('Total the budget @exc')
@@ -975,7 +979,7 @@ test('voice barge-in: talking over OCADE stops its voice and starts the next tur
   })
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  await page.getByRole('button', { name: 'Voice conversation' }).click()
+  await option(page, 'Voice conversation')
   await expect.poll(() => backend.calls.chat.length).toBe(2)
   expect(backend.calls.chat[1].messages.at(-1).text).toBe('Wait, what about tables')
   expect(await page.evaluate(() => window.__cancelled)).toBeGreaterThan(0)

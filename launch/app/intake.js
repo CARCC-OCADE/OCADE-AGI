@@ -144,7 +144,7 @@ export async function inspect(file) {
   const sample = new Uint8Array(await file.slice(0, Math.min(file.size, LIMITS.text)).arrayBuffer())
   if (sample.includes(0)) return kept(file, 'a binary file')
   try {
-    const body = new TextDecoder('utf-8', { fatal: true }).decode(sample)
+    const body = new TextDecoder('utf-8', { fatal: true }).decode(sample, { stream: file.size > sample.length }) // the cut may fall inside a letter
     return { kind: 'text', text: body + (file.size > LIMITS.text ? '\n[truncated]' : '') }
   } catch {
     return kept(file, 'a binary file')

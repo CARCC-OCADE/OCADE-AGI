@@ -154,9 +154,9 @@ for (const [size, viewport] of Object.entries(SIZES)) test.describe(size, () => 
     const escape = async () => { await page.keyboard.press('Escape'); await expect(page.locator('#menu')).toBeHidden() }
     const presses = [
       ['theme', page.locator('#theme-toggle')],
-      ['web search', page.locator('#web')],
-      ['temporary chat', page.locator('#temporary')],
-      ['model menu', page.locator('#model'), { after: escape }],
+      ['the + of the message box', page.locator('#plus'), { after: escape }],
+      ['options for this chat', page.getByRole('menuitem', { name: 'Options for this chat' }), { before: () => page.locator('#plus').click(), after: escape }],
+      ['temporary chat', page.locator('#menu').getByText('Temporary chat', { exact: true }), { before: async () => { await page.locator('#plus').click(); await page.getByRole('menuitem', { name: 'Options for this chat' }).click() } }],
       ['notifications', page.locator('#bell'), { after: escape }],
       ['send', page.locator('#send'), {
         before: async () => { await page.goto('/app#/online'); await expect(page.locator('#messages .msg')).toHaveCount(0); await page.locator('#prompt').fill('Hello') },

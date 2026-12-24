@@ -1,6 +1,6 @@
 // Bugs found by using the site as a person does: each test is the steps that went wrong.
 import { test, expect } from '@playwright/test'
-import { mockBackend, USER } from './mock.js'
+import { mockBackend, option, USER } from './mock.js'
 
 const open = async (page, hash = '') => {
   await page.goto('/app' + hash)
@@ -154,14 +154,14 @@ test('the Temporary button tells the truth about the chat on screen, and search 
   await mockBackend(page)
   await open(page, '#/online')
   await sendChat(page, 'Saved one')
-  await page.locator('#temporary').click()
+  await option(page, 'Temporary chat')
   await expect(page.locator('#temporary')).toHaveAttribute('aria-pressed', 'true')
   await page.setInputFiles('#file', { name: 'secret.txt', mimeType: 'text/plain', buffer: Buffer.from('hidden') })
   await expect(page.locator('.attachment')).toHaveCount(1)
   await sendChat(page, 'Secret one')
   await page.goto('/app#/online/' + (await stored(page))[0].id)
   await expect(page.locator('#view-title')).toHaveText('Saved one')
-  await expect(page.locator('#temporary')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('#temporary')).toBeHidden()
   await page.keyboard.press('Control+k')
   await page.fill('#palette-input', 'one')
   await expect(page.locator('#palette-results')).toContainText('Saved one')

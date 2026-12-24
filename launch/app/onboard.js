@@ -46,13 +46,11 @@ function termsGate(ctx, version) {
 
 const STEPS = [
   ['#new-chat', 'Start fresh', 'A new chat any time. Shortcut: Ctrl+Shift+O.'],
-  ['#mode-switch', 'Online or offline', 'Online uses OCADE\'s cloud AI. Offline runs on this device: private, and unlimited.'],
   ['#prompt', 'Ask anything', 'Write the way you talk. Rough is fine: OCADE works out what you mean.'],
-  ['#enhance', 'The magic pen', 'Turns a rough idea into a clear, complete prompt before you send it.'],
-  ['#attach', 'Attach files', 'PDFs, pictures, Word, Excel, PowerPoint and code. Every file is checked for safety first.'],
+  ['#plus', 'Add, make or do', 'Add files and photos, make a picture or code, or give a device a task. Every file is checked for safety first.'],
   ['[data-nav=control]', 'OCADE Control', 'Give your computer a task. Agents plan it, work in parallel, each with its own cursor, and finish it.'],
   ['#meter', 'Your usage', 'How much of this window you have used, as a percentage. It refills every 6 h 28 min.'],
-  ['#talk', 'Talk to OCADE', 'A hands-free voice conversation, and spoken commands for your computer.'],
+  ['#mic', 'Talk to OCADE', 'Say it instead of typing it.'],
   ['#bell', 'Updates', 'News from the OCADE team and finished tasks land here.'],
   ['[data-nav=settings]', 'Make it yours', 'Your own API key, memory, connectors, voice and appearance live in Settings.']
 ]

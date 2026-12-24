@@ -16,30 +16,45 @@ export function spoken(text) {
 }
 if ('speechSynthesis' in globalThis) speechSynthesis.getVoices() // starts loading the list early
 
-export function mountVoice({ state, $, say, send, autosize, saved }) {
-  // Voice input: the browser's speech recognition (often a cloud service, so online only).
-  let listening = null
-  $('#mic').onclick = () => {
+// One microphone: dictation in any box and the hands-free conversation never listen at the same time.
+let listening = null
+
+/** Voice input for a message box: the browser's speech recognition (often a cloud service, so online only). */
+export function mountDictation({ mic, box, say, heard, saved }) {
+  let mine = null
+  mic.onclick = () => {
     if (listening) return listening.stop()
     if (!navigator.onLine) return say('Voice input needs the internet in this browser.')
-    const rec = (listening = new Recognition())
+    const rec = (mine = listening = new Recognition())
     rec.lang = navigator.language
     rec.interimResults = true
-    const start = $('#prompt').value
+    const start = box.value
     rec.onresult = e => {
-      $('#prompt').value = (start ? start + ' ' : '') + [...e.results].map(r => r[0].transcript).join('')
-      autosize()
+      if (mine !== rec) return
+      box.value = (start ? start + ' ' : '') + [...e.results].map(r => r[0].transcript).join('')
+      heard()
     }
-    rec.onerror = e => say(e.error === 'not-allowed' ? 'Allow microphone access to use voice input.' : 'Voice input stopped.')
+    rec.onerror = e => mine === rec && say(e.error === 'not-allowed' ? 'Allow microphone access to use voice input.' : 'Voice input stopped.')
     rec.onend = () => {
-      listening = null
-      $('#mic').setAttribute('aria-pressed', 'false')
+      if (listening === rec) listening = null
+      mic.setAttribute('aria-pressed', 'false')
+      if (mine !== rec) return
+      mine = null
       saved()
     }
-    $('#mic').setAttribute('aria-pressed', 'true')
+    mic.setAttribute('aria-pressed', 'true')
     rec.start()
   }
+  /** The text was sent or another chat opened: words still on their way belong to neither. */
+  const stop = () => {
+    const rec = mine
+    mine = null
+    rec?.abort()
+  }
+  return { can: Boolean(Recognition), stop }
+}
 
+export function mountVoice({ state, $, say, send, changed }) {
   // Voice conversation (as ChatGPT's voice mode and Grok's voice): OCADE listens, answers aloud, then listens
   // again, hands-free, until the person presses the button again or says nothing.
   function listenOnce(overSpeech = false) {
@@ -87,6 +102,7 @@ export function mountVoice({ state, $, say, send, autosize, saved }) {
     listening?.abort()
     speechSynthesis.cancel()
     $('#talk').setAttribute('aria-pressed', 'false')
+    changed()
     $('#status').textContent = ''
     if (message) say(message)
   }
@@ -95,7 +111,8 @@ export function mountVoice({ state, $, say, send, autosize, saved }) {
     if (!navigator.onLine) return say('Voice conversation needs the internet in this browser.')
     state.talk = true
     $('#talk').setAttribute('aria-pressed', 'true')
+    changed()
     listenOnce()
   }
-  return { speakThenListen, canListen: Boolean(Recognition) }
+  return { speakThenListen }
 }

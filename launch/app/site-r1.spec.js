@@ -1,7 +1,7 @@
 // Site tester, round 1. Every test here states what SHOULD happen, so each one fails until its bug is fixed.
 // The bugs are described in reports/site-r1.md under the same number. (runs: webkit)
 import { test, expect } from '@playwright/test'
-import { mockBackend } from './mock.js'
+import { mockBackend, option } from './mock.js'
 
 const FN = '**/functions/v1/ocade-app/'
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
@@ -221,7 +221,7 @@ test.describe('site r1', () => {
   })
   test('19 a temporary chat is not found in Search after leaving it', async ({ page }) => {
     await start(page, 'online')
-    await page.click('#temporary'); await send(page, 'Secret surprise party'); await answered(page)
+    await option(page, 'Temporary chat'); await send(page, 'Secret surprise party'); await answered(page)
     await page.evaluate(() => { location.hash = '#/files' }); await page.waitForTimeout(300)
     await page.keyboard.press('Control+k')
     await expect(page.locator('#palette-results')).toBeVisible()

@@ -6,6 +6,13 @@ const SESSION_KEY = 'sb-sazhgaisyhkdbrooycdv-auth-token'
 const PAGE_ANSWER = 'Here is your page:\n\n```html\n<!doctype html><title>Hi</title><h1 id=hello>Hello from the canvas</h1>' +
   '<script>try { localStorage.setItem("x", "1"); document.body.dataset.storage = "open" } catch (e) { document.body.dataset.storage = "blocked" }</script>\n```'
 
+/** Opens the settings behind the "+" of the message box and presses one, as a person does. */
+export async function option(page, name) {
+  await page.getByRole('button', { name: 'Add, make or do' }).click()
+  await page.getByRole('menuitem', { name: 'Options for this chat' }).click()
+  await page.locator('#menu [role^=menuitem]').filter({ hasText: name }).click()
+}
+
 export async function mockBackend(page, { signedOut = false, fresh = false, staff = false, flags = {}, notices = [], answer = 'Here is **bold**, a list:\n\n- one\n- two\n\n```js\nconsole.log(1)\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |' } = {}) {
   const tasks = []
   const now = new Date().toISOString()
