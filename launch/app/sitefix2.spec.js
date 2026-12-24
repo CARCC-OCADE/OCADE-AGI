@@ -209,3 +209,11 @@ test('28 Docs opens at a readable size', async ({ page }) => {
   expect(height).toBeGreaterThanOrEqual(12)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
+test('29 Docs counts the words of a document it opens', async ({ page }) => {
+  await open(page, '#/business')
+  await page.getByText('Blank document').click()
+  await page.locator('.doc-body').click()
+  await page.keyboard.type('One two three'); await saved(page)
+  await page.reload()
+  await expect(page.locator('.doc-status')).toContainText('3 words')
+})
