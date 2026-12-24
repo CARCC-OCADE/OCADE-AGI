@@ -47,6 +47,9 @@ Icons: 24 px grid, 1.75 line, round ends (`app/icons.js`). No emoji, no letters 
 | Tiles | `.cards` > `.tile` | Selected: accent outline. |
 | Menu | `ctx.openMenu(button, items)` | Arrows, Home, End, Escape; the focus returns. |
 | Dialog | `.dialog`, on phones `.sheet` | Title, one sentence, buttons at the end: Cancel, then the main one. |
+| Result | `resultCard`, `resultWait` in `app/made.js` | What OCADE made: large preview, title, Download, one menu. While it is made: what, how far, Stop; same size. |
+| Tabs | `.seg` with `role=tablist` | Parts of one place, at most four; each has its own address. |
+| Waiting | `load`, `openPart`, `busy` in `app/loading.js` | Shape at once, one line after a second, a way out after ten. |
 | Nothing here | `.empty-state` | What will be here and the one step that fills it. No box around it. |
 | Side bar | `.sidebar`, `.side-scroll`, `.side-foot` | Groups; folded it is a rail: the main places and one button per group. A drawer under 901 px. |
 | Installed window | `display-mode: window-controls-overlay` | The top bar moves the window and stays clear of the system's buttons. |

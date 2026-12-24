@@ -32,6 +32,16 @@ New features and bigger design improvements, on branch `ocade-lab`. Nothing here
 
 ## Ready to try
 
+### A shorter menu, eight places in Settings, and one card for what OCADE made (web app)
+
+The menu holds what people use: Chat, OCADE Control, Files, Projects, Saved jobs, Study, Code. Saved answers are a tab of
+Files. Settings has eight places with tabs instead of 24 lines; old links still lead there. Devices, Permissions and Saved
+jobs show one control per row, the rest is in the row's menu. The message box has its rarer tools in one labelled menu.
+
+1. Open Settings, then Account and plan. Open Connected devices and right-click a device.
+2. In a chat press the plus, or Ctrl+. on the keyboard.
+3. The card for a finished picture, video, document, sheet or deck is `launch/app/made.js`; the chat does not use it yet.
+
 ### One look for the whole app, and a shorter way to the first result (web app)
 
 One set of colours, spacing, type and parts. The menu folds in groups and shrinks to icons. The message box shows what each
@@ -56,6 +66,8 @@ where they are while a task runs. A finished task shows its result first and the
 |---|---|---|---|
 | Designer 1 | OCADE Control: every state has one main action; no double sending | Chrome, desktop size: control, connect, install, app and a11y specs, 211 passed, 7 skipped | Safari, Firefox and phones: NOT TESTED yet; pictures to come |
 | Designer 2, part 1 | Tokens, components, icon rail, message box and first-use journey merged with the bug fixes | Chrome, desktop and phone size: see the hand-over; pictures in `launch/lab-shots/designer/` | Safari: checked on GitHub with this push |
+| Designer 2, part 2 | Loading: first screen before scripts, one helper for the waits of the pages | Chrome, desktop and phone size | See HANDOFF.md |
+| Designer 2, part 3 | Menu, Settings, Devices, Permissions, Skills, Saved jobs, result card | Chrome, desktop and phone size; pictures `3-*.jpg` | The card is not in the chat yet |
 | Lead 1 | Pictures: Gemini's current model (`gemini-nano-banana-3`, $0.0336 for a 1K picture), changes by words, keys take turns. Usage only in percent, nothing to buy | Server file: 11 of 11 tests; usage page: phone and desktop size | Real pictures: NOT TESTED, no key here. The chat part is being built |
 
 ## Ideas not built
