@@ -39,6 +39,7 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
   }
   /** Grows or shrinks the message box from its current height, so the change animates instead of jumping. */
   function autosize() {
+    if (!box.offsetParent) return update() // not on the page yet: fit() measures it there
     const from = box.offsetHeight
     box.style.transition = 'none'
     box.style.height = 'auto'
@@ -136,6 +137,9 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
         iconButton('close', 'Remove ' + a.file.name, () => { remove([a]); box.focus() }))))
     update()
   }
+  /** Gives the files to another box, or takes them from one: they were read already. */
+  const release = () => { items = []; render() }
+  const adopt = files => { items.push(...files.slice(0, LIMITS.count - items.length)); render() }
   /** Opens the device's file chooser; `accept` narrows it, so a phone offers its camera for a photo. */
   function pickFiles(accept = '') {
     picker.accept = accept
@@ -163,10 +167,12 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
     if (!show) depth = 0
     drop.hidden = !show
   }
-  zone.addEventListener('dragenter', e => { if (e.dataTransfer?.types.includes('Files') && !on.refuse?.()) { depth++; over(true) } })
+  // Several boxes may share a page over time: only the one on screen takes the files.
+  zone.addEventListener('dragenter', e => { if (form.isConnected && e.dataTransfer?.types.includes('Files') && !on.refuse?.()) { depth++; over(true) } })
   zone.addEventListener('dragleave', () => { if (--depth <= 0) over(false) })
   zone.addEventListener('dragover', e => e.preventDefault())
   zone.addEventListener('drop', e => {
+    if (!form.isConnected || e.defaultPrevented) return // an editor on the page took it
     e.preventDefault()
     over(false)
     if (e.dataTransfer?.files.length) attach([...e.dataTransfer.files])
@@ -174,6 +180,10 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
 
   // ---------- send and stop ----------
   box.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && job) {
+      e.preventDefault()
+      return stop()
+    }
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !(on.enterSends() || e.ctrlKey || e.metaKey)) return
     e.preventDefault()
     if (!send.disabled && !busy()) form.requestSubmit()
@@ -197,5 +207,5 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
   const stop = () => (on.stop ? on.stop() : job?.abort())
 
   const dictation = mountDictation({ mic, box, say, heard: () => { unsaved = on.draft.key(); autosize() }, saved: flush })
-  return { box, update, set, load, flush, sent, attach, remove, pickFiles, stop, files: () => [...items], canListen: dictation.can }
+  return { box, update, set, load, flush, sent, attach, remove, release, adopt, pickFiles, submit: () => form.requestSubmit(), fit: autosize, working: busy, stop, files: () => [...items], canListen: dictation.can }
 }

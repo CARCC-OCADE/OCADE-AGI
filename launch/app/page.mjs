@@ -125,7 +125,7 @@ export const appHtml = (key, v) => `<!doctype html>
             <button id="perm" class="model-pick temp-pick" type="button" aria-haspopup="menu" title="How freely OCADE acts" data-icon="shield" hidden><span id="perm-name">Auto</span></button>
             <button id="team" class="model-pick team-pick" type="button" aria-pressed="false" title="Swarm: a Supervisor, Advisor and Monitor lead up to ten agents on one goal. Uses 4 tasks of your window." hidden>Swarm <span class="beta">Beta</span></button>
             <span id="status" class="status" role="status"></span>
-            <button id="mic" class="icon-btn" type="button" aria-label="Voice input" title="Voice input" data-icon="mic"></button>
+            <button id="mic" class="icon-btn mic" type="button" aria-label="Voice input" title="Voice input" data-icon="mic"></button>
             <button id="talk" class="icon-btn" type="button" aria-label="Voice conversation" aria-pressed="false" title="Talk with OCADE hands-free" data-icon="speaker" hidden></button>
             <button id="send" class="send" type="submit" aria-label="Send message" title="Send (Enter)" data-icon="send"></button>
           </div>

@@ -245,6 +245,8 @@ input.switch { position: relative; width: 36px; height: 20px; flex: none; appear
 
 @media (max-width: 700px) {
   .composer-bar { flex-wrap: wrap; row-gap: 4px; }
+  .composer-bar .mic { margin-left: auto; }
+  .composer-bar .mic:not([hidden]) ~ .send { margin-left: 0; }
   .composer-bar .send { margin-left: auto; }
   .composer-bar .status { order: 9; flex-basis: 100%; }
 }
@@ -1430,7 +1432,7 @@ button.mstat:hover { background: #ffffff22; }
 }
 @media (max-width: 560px) {
   /* Send stays under the right thumb when the composer's controls wrap. */
-  .composer-bar .send, .mcomposer-row .msend { margin-left: auto; }
+  .mcomposer-row .msend { margin-left: auto; }
   .composer-bar .device-select { flex: 1 1 110px; min-width: 0; }
   body[data-view=online] :is(.agents-bar, .agents-pill), body[data-view=control] :is(.agents-bar, .agents-pill), body[data-view=offline] :is(.agents-bar, .agents-pill) { bottom: 180px; }
 }
@@ -1570,3 +1572,9 @@ body[data-view=control] .toast { bottom: 150px; }
   .composer-bar .device-select { flex: 1 1 calc(100% - 52px); max-width: none; }
   .team-pick { padding-inline: 8px; }
 }
+/* The message box of a section stays at the bottom of its page, as in the chats. */
+.page:has(> .dock) { display: flex; flex-direction: column; padding-bottom: 0; }
+.page > .dock { position: sticky; bottom: 0; z-index: 4; margin-top: auto; padding-top: 10px; background: var(--bg); }
+.page:has(> .dock) > .office { flex: 1 0 420px; height: auto; min-height: 0; }
+.box-talk { max-width: var(--measure); max-height: 32vh; overflow-y: auto; margin: 0 auto 8px; padding: 12px 14px; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.box-talk p { margin: 0; }
