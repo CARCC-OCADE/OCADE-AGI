@@ -39,9 +39,14 @@ how well a model plans.
   be sent twice, and a server error is no longer called a wrong password. Whole suite, Chrome on Linux, phone and desktop size:
   421 passed, 161 skipped, 0 failed. `launch/app/site-r1.spec.js` was not in that run: it also holds the tests of the bugs that
   are still open.
-- OPEN: the Android tests on versions 8 to 16 are not green. Run `51532988367`: 6 of 12 passed; Android 8, 9, 10, 12, 13 and one
-  of the four Android 16 runs had failing tests, one Android 16 run had no such screen in the emulator. Whether the app, the
-  tests or the emulators are the cause is not settled.
+- A document or project open in two tabs keeps both versions, and a reload keeps the last words. A task limited to some apps
+  keeps that limit when it is tried again or the page is reloaded. "Sign out and remove data" removes documents, pictures,
+  notes, code and form details too. Codes and passwords are never remembered in more languages. Pages in the canvas have no
+  way to the network. Whole suite, Chrome on Linux, phone and desktop size: 443 passed, 169 skipped, 0 failed, then the
+  canvas change with its own tests.
+- Android 8 to 16: 14 of 16 emulators green (run `51672318592`), on `device-test/android2`, not merged yet. Android 8 to 16 are
+  all green; both Android 17 emulators failed by themselves, one for lack of disk space. Most old failures were mistakes in the
+  tests; one was the app pressing before a page had settled.
 
 ## Built and tested
 
