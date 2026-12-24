@@ -872,7 +872,9 @@ dialog button {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  :before,
+  :after {
     transition: none !important;
     animation: none !important;
   }
@@ -1377,8 +1379,9 @@ header nav a {
   transition: opacity 0.3s, scale 0.2s, border-color 0.3s;
 }
 /* The first screen has its own hint; the control joins it only while it is moving the page. */
-.tour.first:not(.playing) {
-  visibility: hidden;
+.tour.first:not(.playing, :focus-visible) {
+  opacity: 0;
+  pointer-events: none;
 }
 .tour:hover {
   border-color: #92fcd5;
@@ -1604,7 +1607,7 @@ body:has(dialog[open]) .tour {
   color: inherit;
 }
 .name .by span {
-  margin-right: 12px;
+  margin-right: 3px;
 }
 .go {
   opacity: 0;
@@ -1741,5 +1744,34 @@ body:has(dialog[open]) .tour {
     right: -18vw;
     width: 62vw;
     opacity: 0.3;
+  }
+}
+/* On a phone, installing comes first and carries the bright colour; without it, opening the preview does. */
+@media (max-width: 700px) {
+  .hero-link .pill {
+    flex: 1 1 auto;
+    padding-inline: clamp(14px, 5vw, 26px);
+  }
+  #install:not([hidden]) {
+    order: -1;
+    color: #141c19;
+    background: #f9f7fe;
+    border-color: #f9f7fe;
+    font-weight: 550;
+  }
+  .hero-link a:has(+ #install:not([hidden])) {
+    color: var(--ink);
+    background: #121a17e0;
+    border-color: #ffffff55;
+    font-weight: 400;
+    box-shadow: inset 0 1px #ffffff1f;
+  }
+  /* A quiet, dark area behind text, so particles pass around the words and not through them. */
+  .world :is(.intro, .guard, .notice, .timeline, .timeline + .note, #today .split > div:first-child, #research .split > div:first-child) {
+    background: #080e0cc7;
+    box-shadow: 0 0 22px 18px #080e0cc7;
+  }
+  .world .worlds li {
+    background: radial-gradient(38% 66% at 64% 50%, #080e0cd9 55%, transparent);
   }
 }

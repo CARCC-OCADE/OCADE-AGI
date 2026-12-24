@@ -265,9 +265,9 @@ export function start(sections) {
         })
         // Only the words dim: the dark pad behind each stays, so they read over the particles.
         const words = items.map(item => [...item.children])
-        gsap.set(words.flat(), { opacity: 0.62 })
+        gsap.set(words.flat(), { opacity: 0.78 })
         items.forEach((item, i) => {
-          turn.to(words[i], { opacity: 1, duration: 0.4 }, i - 0.2 * Math.min(i, 1)).to(words[i], { opacity: 0.62, duration: 0.4 }, i + 0.8)
+          turn.to(words[i], { opacity: 1, duration: 0.4 }, i - 0.2 * Math.min(i, 1)).to(words[i], { opacity: 0.78, duration: 0.4 }, i + 0.8)
           if (item.offsetWidth < section.clientWidth * 0.5) {
             turn.to(ring, { rotation: 72 * (i + 1), duration: 1, ease: 'sine.inOut' }, i)
             turn.to(items, { '--counter': -72 * (i + 1) + 'deg', duration: 1, ease: 'sine.inOut' }, i)
@@ -316,6 +316,7 @@ export function start(sections) {
               scrub: 0.4
             }
           })
+          work.from(q('.ask p'), { opacity: 0, scale: 0.9, duration: 0.3, ease: 'power2.out' })
           work.from(split(q('.ask p')[0], true), { opacity: 0, duration: 0.05, stagger: 0.03 })
           work.from(q('.file'), { opacity: 0, scale: 0.7, duration: 0.4, ease: 'back.out(2)' })
           work.from(q('.steps li'), { opacity: 0, x: -14, duration: 0.5, stagger: 0.55 })
@@ -326,7 +327,7 @@ export function start(sections) {
       case 'safety': {
         // One step after another lights up; the line of the timeline runs ahead of them.
         const steps = q('li')
-        gsap.set(steps, { opacity: 0.6 })
+        gsap.set(steps, { opacity: 0.75 })
         const walk = gsap.timeline({ scrollTrigger: { trigger: section, start: 'top 45%', end: 'bottom 95%', scrub: 0.5 } })
         const path = q('.path')[0]
         if (path) walk.fromTo(path, { scale: 0 }, { scale: 1, ease: 'none', duration: steps.length }, 0)

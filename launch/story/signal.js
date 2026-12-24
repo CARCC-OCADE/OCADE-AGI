@@ -297,7 +297,7 @@ void main(){
     mesh.rotation.set(turn.x, turn.y, 0)
     // The visitor arrives from afar and leaves through the letters, which fall back into dots on the way.
     const leaving = from === 'signal'
-    mesh.position.set(0, own1 ? 0 : gap, own1 ? (1 - own1) * (leaving ? 3.4 : -3) : -0.6)
+    mesh.position.set(0, own1 ? 0 : gap, own1 ? (1 - own1) * (leaving ? (mobile ? 0.7 : 3.4) : -3) : -0.6)
     own.lean.value = [turn.y * (mobile ? 8 : 16), -1.1 - turn.x * 8]
     if (time - drawn < 1 / 30) return
     // Built over time, not scroll, so stopping half way never leaves it unfinished.
