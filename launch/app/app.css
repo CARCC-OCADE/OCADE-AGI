@@ -1579,3 +1579,38 @@ body[data-view=control] .toast { bottom: 150px; }
 @media (pointer: coarse) { .suggest :is(button, a) { min-height: 48px; } }
 /* A job says in two lines what it does; the full text is in the task box after Run. */
 .recipe small:not(.badge) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* What OCADE made (made.js): one card for every kind, the same size while it is being made. */
+.made { width: min(100%, 520px); border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--line); overflow: hidden; container-type: inline-size; }
+.made-view { position: relative; display: grid; place-content: center; justify-items: center; gap: var(--s3); aspect-ratio: var(--ratio); max-height: min(60dvh, 520px); width: 100%; overflow: hidden; background: var(--sunken); color: var(--muted); font-size: var(--fs-md); text-align: center; }
+.made-view > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* The whole preview is the button; the hover tint lies on top of it. */
+.made-open { position: absolute; inset: 0; z-index: 1; width: 100%; border: 0; padding: 0; background: transparent; cursor: var(--hand, pointer); transition: background var(--t); }
+.made-open:hover { background: var(--hover); } .made-open:focus-visible { outline-offset: -4px; }
+.made-foot { display: flex; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3) var(--s2) var(--s3) var(--s4); min-height: 60px; }
+.made-foot > .icon { flex: none; color: var(--ink-2); } .made-foot > .btn:last-child { margin-inline-end: var(--s2); }
+.made-words { flex: 1; min-width: 0; display: grid; line-height: 1.4; }
+.made-words > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.made-words strong { font-weight: 600; font-size: var(--fs-md); } .made-words small { color: var(--muted); font-size: var(--fs-sm); }
+.made.failed .made-words small { white-space: normal; }
+/* Being made: the thing's own sign, breathing, and a line that fills when it is known how far it is. */
+.made.wait .made-view > .icon { animation: sk-pulse 1.6s ease-in-out infinite; }
+.made-bar { width: 160px; height: 4px; border-radius: var(--r-full); background: var(--line-2); overflow: hidden; }
+.made-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ink); width: 100%; transform: scaleX(.3); transform-origin: left; animation: made-run 1.4s ease-in-out infinite; }
+[dir=rtl] .made-bar i { transform-origin: right; }
+.made-bar.known i { animation: none; transition: transform var(--t-slow); }
+@keyframes made-run { from { transform: translateX(-35%) scaleX(.3); } to { transform: translateX(100%) scaleX(.3); } }
+/* Previews: paper stays white in dark mode, as the file itself will be. */
+.made-view > :is(.made-sheet, .made-page, .made-slide) { position: absolute; background: #fff; color: #1b1b1b; text-align: start; }
+.made-view .made-sheet { inset: 0; width: 100%; border-collapse: collapse; font-size: var(--fs-sm); table-layout: fixed; margin: 0; border: 0; border-radius: 0; }
+.made-sheet :is(th, td) { padding: 5px var(--s2); border: 1px solid rgb(0 0 0 / .1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; text-align: start; background: none; color: inherit; }
+.made-sheet th { font-weight: 600; background: #f1f3f5; } .made-sheet .num { text-align: end; font-variant-numeric: tabular-nums; }
+.made-page { inset: var(--s5) 14% auto; min-height: 100%; padding: 8% 9%; box-shadow: var(--shadow-s); font-size: var(--fs-xs); line-height: 1.6; }
+.made-page h1 { font-size: var(--fs-lg); margin: 0 0 .6em; }
+.made-slide { left: 50%; top: 50%; width: 960px; height: 540px; translate: -50% -50%; scale: var(--fit, .55); display: grid; align-content: center; padding: 72px; box-sizing: border-box; font-size: 30px; }
+.made-slide h1 { font-size: 60px; margin: 0; letter-spacing: -.02em; }
+/* A phone: the title gets the room, on two lines if it needs them. */
+@container (max-width: 400px) {
+  .made-slide { --fit: .37; } .made-foot > .icon { display: none; }
+  .made-words strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+}

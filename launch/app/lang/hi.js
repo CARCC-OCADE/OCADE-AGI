@@ -1164,5 +1164,8 @@ export default {
   "Save your own job": "अपना काम सहेजें",
   "Jobs OCADE Control can do again with one press.": "काम जो OCADE Control एक दबाव में फिर कर सकता है।",
   "Open the ⋯ menu on any answer and choose Save this answer to keep it here.": "किसी भी जवाब का ⋯ मेनू खोलें और यह जवाब सहेजें चुनें।",
-  "Plan and usage": "प्लान और उपयोग"
+  "Plan and usage": "प्लान और उपयोग",
+  "Starting": "शुरू हो रहा है",
+  "Stopping": "रोका जा रहा है",
+  "No preview. The file itself can be downloaded.": "झलक नहीं है। फ़ाइल डाउनलोड की जा सकती है।"
 }
