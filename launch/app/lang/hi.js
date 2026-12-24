@@ -1079,5 +1079,9 @@ export default {
   "No device connected": "कोई डिवाइस जुड़ा नहीं",
   "Something deleted outside the OCADE workspace may not come back. Check the app's own trash.": "OCADE के फ़ोल्डर के बाहर हटाई गई चीज़ शायद वापस न आए। उस ऐप का ट्रैश देखें।",
   "A changed password stays changed.": "बदला हुआ पासवर्ड बदला ही रहता है।",
-  "System settings changed by a command stay changed.": "कमांड से बदली सिस्टम सेटिंग बदली ही रहती हैं।"
+  "System settings changed by a command stay changed.": "कमांड से बदली सिस्टम सेटिंग बदली ही रहती हैं।",
+  "Waiting for your answer": "आपके जवाब का इंतज़ार है",
+  "Stopping": "रोका जा रहा है",
+  "Check before OCADE starts": "OCADE के शुरू करने से पहले जाँचें",
+  "Nothing has changed yet. Untick what you do not want.": "अभी कुछ नहीं बदला है। जो नहीं चाहिए, उससे निशान हटाएँ।"
 }

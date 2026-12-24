@@ -431,7 +431,7 @@ export function speedCard(ctx, t, undone) {
     c.say(text)
     undone(text)
   }) : ''
-  if (undo) undo.dataset.ui = ''
+  if (undo) undo.dataset.ui = 'Undo this task'
   return { undo, receipt: h('dl', { className: 'speed' }, ...cells.map(([k, v]) => h('div', {}, word('dt', k), h('dd', { textContent: v })))),
     note: u.cannot_undo?.length ? h('div', { className: 'muted task-note' }, ...u.cannot_undo.map(text => word('p', text))) : '' }
 }

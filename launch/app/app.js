@@ -560,6 +560,7 @@ function renderEmpty() {
     ...(mode === 'control' ? deviceHint() : []),
     mode === 'control' && !state.devices.length ? '' : el('div', { className: 'suggest' }, ...SUGGEST[mode].map(text => el('button', { type: 'button', textContent: text, onclick: () => { $('#prompt').value = text; autosize(); $('#prompt').focus() } })))] : []))
 }
+const notTranslated = node => { node.dataset.noTranslate = ''; return node }
 /** What a new task needs to know about the devices: still loading, none yet, or the chosen one is off. */
 function deviceHint() {
   if (state.devicesRead === undefined) return [el('p', { className: 'muted', role: 'status', textContent: 'Finding your devices…' })]
@@ -567,7 +568,7 @@ function deviceHint() {
   if (!state.devices.length) return [el('p', { className: 'muted', textContent: 'Connect your computer or phone once. Then type a task here and watch OCADE do it.' }),
     el('button', { type: 'button', className: 'btn primary', textContent: 'Connect a device', onclick: () => ctx.pair() })]
   const d = state.devices.find(x => x.id === $('#device').value)
-  return d && !ctx.deviceOnline(d) ? [el('p', { className: 'muted' }, el('strong', { textContent: d.name }), ' ', el('span', { textContent: 'is not connected. Open OCADE on it, or send the task now: it starts when the device is back.' }))] : []
+  return d && !ctx.deviceOnline(d) ? [el('p', { className: 'muted' }, notTranslated(el('strong', { textContent: d.name })), ' ', el('span', { textContent: 'is not connected. Open OCADE on it, or send the task now: it starts when the device is back.' }))] : []
 }
 
 const LONG = 2400
@@ -589,7 +590,7 @@ function rerender(conv, m) {
  * nothing fades in again, and the keyboard keeps its place. */
 function redrawTask(old, fresh) {
   const [was, now] = [old, fresh].map(n => n.querySelector('.task'))
-  const controls = n => n.querySelector('.task-controls')?.textContent
+  const controls = n => [...n.querySelectorAll('.task-controls button')].map(b => b.dataset.ui).join()
   const live = ['queued', 'running'].includes(now.dataset.status)
   if (live && was.dataset.status === now.dataset.status && controls(was) === controls(now)) {
     const [line, next] = [was, now].map(n => n.querySelector('.live-line'))
@@ -603,12 +604,12 @@ function redrawTask(old, fresh) {
     return
   }
   const focused = old.contains(document.activeElement)
-  const name = document.activeElement?.textContent
+  const name = document.activeElement?.dataset.ui
   fresh.style.animation = 'none'
   old.replaceWith(fresh)
   scrollToEnd() // the result is longer than the line it replaces
   if (!focused) return
-  const same = [...fresh.querySelectorAll('button, summary')].find(b => b.textContent === name && !b.disabled)
+  const same = [...fresh.querySelectorAll('button, summary')].find(b => name && b.dataset.ui === name && !b.disabled)
   if (!same) fresh.tabIndex = -1
   ;(same || fresh).focus({ preventScroll: true })
 }
@@ -1114,7 +1115,9 @@ function taskCard(conv, m) {
     const stopping = stoppingTasks.has(m.taskId)
     const line = stopping ? 'Stopping' : asks ? 'Waiting for your answer' : offline ? `Waiting for ${dev.name} to come online`
       : status === 'queued' ? `Reaching ${dev?.name || 'your device'}` : t?.log?.at(-1)?.note || t?.log?.at(-1)?.action || 'Starting'
-    box.append(liveLine(line), ...swarmLanes(t),
+    const progressLine = liveLine(line)
+    if (stopping || asks) progressLine.firstChild.dataset.ui = '' // OCADE's own words, not a step or a name
+    box.append(progressLine, ...swarmLanes(t),
       el('div', { className: 'task-controls' },
         asks ? uiButton(ASKS[t.form.kind] || 'Fill in details', () => reopenFormPanel(ctx, t), 'btn small primary') : '',
         uiButton('Stop', () => cancelTask(t), 'btn small danger', { disabled: stopping || !t }),
@@ -1147,7 +1150,7 @@ const stoppingTasks = new Set()
 // Messages are never translated; these fixed words inside a task are.
 const ui = (tag, textContent, props) => {
   const n = el(tag, { textContent, ...props })
-  n.dataset.ui = ''
+  n.dataset.ui = textContent // the English words, to know the button again in any language
   return n
 }
 const uiButton = (text, onclick, className, props) => ui('button', text, { type: 'button', className, onclick, ...props })
