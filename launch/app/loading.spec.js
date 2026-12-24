@@ -122,7 +122,7 @@ test.describe('the first screen', () => {
     await expect(page.locator('#boot .b-side')).toBeVisible({ visible: !phone })
     const before = await boxes(page, phone ? ['.b-top', '.b-box'] : ['.b-side', '.b-logo .mark', '.b-new', '.b-top', '.b-box'])
     await expect(page.locator('.b-say')).toHaveText('Opening OCADE…')
-    expect(await page.evaluate(() => performance.getEntriesByType('paint').length)).toBeGreaterThan(0)
+    await expect.poll(() => page.evaluate(() => performance.getEntriesByType('paint').length)).toBeGreaterThan(0) // painted, while both files are still held back
     go()
     await expect(page.locator('#boot')).toHaveClass(/done/)
     near(before, await boxes(page, phone ? ['.topbar', '.composer'] : ['.sidebar', '.side-head .mark', '#new-chat', '.topbar', '.composer']), 8)
