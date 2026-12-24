@@ -432,7 +432,7 @@ base.describe('phones', () => {
     await page.fill('#prompt', 'Remember the boat')
     await page.keyboard.press('Enter')
     await expect.poll(() => backend.chats[0]?.data.messages.length, { timeout: 15000 }).toBe(2)
-    const other = await (await browser.newContext({ baseURL: 'http://127.0.0.1:4173' })).newPage()
+    const other = await (await browser.newContext({ baseURL: `http://127.0.0.1:${process.env.PORT || 4173}` })).newPage()
     const second = await mockBackend(other)
     second.chats.push(...backend.chats)
     await other.addInitScript(id => localStorage.setItem('ocade.sync', id), USER.id)
