@@ -24,7 +24,25 @@ const tx = async (mode, fn) => {
 }
 export const projects = {
   all: () => tx('readonly', s => s.getAll()),
-  put: p => tx('readwrite', s => s.put({ ...p, updated: Date.now() })),
+  put: p => tx('readwrite', s => s.put(Object.assign(p, { by: undefined, updated: Date.now() }))),
+  /** Saves what the page `by` holds. If another tab saved the project after this one read it, theirs stays and `p` becomes
+   * a project of its own, a copy. Resolves to true then. */
+  async save(p, by) {
+    const { id } = p
+    let copied = false
+    await tx('readwrite', s => {
+      const read = s.get(id)
+      read.onsuccess = () => {
+        const now = read.result
+        if (p.id === id && now && now.by !== by && now.updated !== p.updated) {
+          Object.assign(p, { id: crypto.randomUUID(), name: p.name + ' (copy)' })
+          copied = true
+        }
+        s.put({ ...p, by, updated: Math.max(Date.now(), (now?.updated || 0) + 1) })
+      }
+    })
+    return copied
+  },
   remove: id => tx('readwrite', s => s.delete(id))
 }
 

@@ -86,9 +86,16 @@ export function mentionMenu(box, anchor, chips, apps, onchange) {
   box.addEventListener('blur', () => setTimeout(close, 100))
   return {
     scope: () => (picked.length && !picked.includes(WHOLE_PC) ? [...picked] : null),
+    /** The picks as they are shown, to keep with a draft, and back again. */
+    picked: () => [...picked],
+    set: names => {
+      picked = names
+      draw()
+    },
     reset: () => {
       picked = []
       draw()
+      onchange(picked)
     }
   }
 }

@@ -92,8 +92,7 @@ export function sheetEditor(root, ctx, file, persist) {
   const ribbon = el('div', { className: 'office-ribbon' })
 
   // ---------- persistence and undo ----------
-  let saveTimer
-  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => persist(file), 400) }
+  const save = () => persist.soon()
   const snapshot = () => JSON.stringify({ sheets: book.sheets, names: book.names, active: book.sheets.indexOf(sheet) })
   const restore = s => { const o = JSON.parse(s); book.sheets = o.sheets; book.names = o.names; sheet = book.sheets[Math.min(o.active, book.sheets.length - 1)]; refresh() }
   /** Every edit goes through here: one undo step, recalculation, save, redraw. */
@@ -1152,7 +1151,9 @@ export function sheetEditor(root, ctx, file, persist) {
   computeHidden(); prep(); drawTabs(); drawCharts(); draw()
   setTimeout(() => keys.focus({ preventScroll: true }), 0)
   return {
-    destroy: () => { clearTimeout(saveTimer); persist(file) },
+    destroy() {},
+    busy: () => Boolean(editing),
+    settle: () => commit(null),
     // For tests and the AI: the current values.
     api: { value: (a, s = sheet.name) => { const p = parseAddr(a); return calc.value(s, p.r, p.c) }, select: a => { const g = parseRange(a); sel = { r: g.r1, c: g.c1, r2: g.r2, c2: g.c2 }; draw() } }
   }

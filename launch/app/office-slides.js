@@ -220,8 +220,7 @@ export function slidesEditor(root, ctx, file, persist) {
   const slide = () => (masterMode ? deck.master : deck.slides[current])
   const objs = () => slide().objects.filter(o => selected.has(o.id))
 
-  let timer
-  const save = () => { clearTimeout(timer); timer = setTimeout(() => persist(file), 400) }
+  const save = () => persist.soon()
   const snap = () => JSON.stringify({ slides: deck.slides, theme: deck.theme, current })
   const change = (fn, label) => { undo.push(snap()); if (undo.length > 100) undo.shift(); redo.length = 0; const out = fn(); save(); draw(); return out }
   const restore = s => { const o = JSON.parse(s); deck.slides = o.slides; deck.theme = o.theme; current = Math.min(o.current, deck.slides.length - 1); selected.clear(); save(); draw() }
@@ -433,7 +432,7 @@ export function slidesEditor(root, ctx, file, persist) {
     const map = {
       z: doUndo, y: doRedo, a: () => { selected = new Set(slide().objects.map(o => o.id)); drawStage() }, d: duplicate, c: () => { clipboard = structuredClone(objs()) }, x: () => { clipboard = structuredClone(objs()); change(() => { slide().objects = slide().objects.filter(o => !selected.has(o.id)); selected.clear() }, 'Cut') },
       v: () => { if (clipboard?.length) change(() => { const copies = clipboard.map(o => ({ ...structuredClone(o), id: uid(), x: o.x + 20, y: o.y + 20 })); slide().objects.push(...copies); selected = new Set(copies.map(o => o.id)) }, 'Paste') },
-      m: () => addSlide('content'), s: () => { persist(file); say('Saved on this device.') }, g: () => {}
+      m: () => addSlide('content'), s: () => { persist(); say('Saved on this device.') }, g: () => {}
     }
     if (e.shiftKey && k.toLowerCase() === 'z') { e.preventDefault(); return doRedo() }
     if (map[k.toLowerCase()]) { e.preventDefault(); map[k.toLowerCase()]() }
@@ -738,5 +737,5 @@ export function slidesEditor(root, ctx, file, persist) {
   root.append(el('div', { className: 'sl' }, ribbon, el('div', { className: 'sl-main' }, thumbs, el('div', { className: 'sl-center' }, stageWrap, notes)), status))
   drawRibbon()
   draw()
-  return { destroy: () => { commitText(); clearTimeout(timer); removeEventListener('keydown', onKey); persist(file) }, present }
+  return { destroy: () => { commitText(); removeEventListener('keydown', onKey) }, busy: () => Boolean(editingText), settle: () => { if (editingText) { commitText(); drawStage() } }, present }
 }
