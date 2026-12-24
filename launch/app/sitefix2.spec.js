@@ -1,6 +1,9 @@
 // Site tester's findings, second part: the numbers are those of reports/site-r1.md. (runs: webkit, firefox)
 import { test, expect } from '@playwright/test'
+import { deflateRawSync } from 'node:zlib'
 import { mockBackend, USER } from './mock.js'
+import { inspect } from './intake.js'
+import { unzip } from './office-ooxml.js'
 import { accountStore } from './store.js'
 
 const open = async (page, hash) => { await mockBackend(page); await page.goto('/app' + hash); await expect(page.locator('#app')).toBeVisible() }
@@ -374,3 +377,24 @@ test.describe('round 3', () => {
   })
 })
 
+/** A ZIP with one part, which says that it unpacks to `says` bytes. */
+function zipOf(name, bytes, says) {
+  const packed = deflateRawSync(bytes), label = Buffer.from(name)
+  const local = Buffer.alloc(30), entry = Buffer.alloc(46), end = Buffer.alloc(22)
+  local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(8, 8); local.writeUInt16LE(label.length, 26)
+  entry.writeUInt32LE(0x02014b50, 0); entry.writeUInt16LE(8, 10); entry.writeUInt32LE(packed.length, 20); entry.writeUInt32LE(says, 24); entry.writeUInt16LE(label.length, 28)
+  const at = 30 + label.length + packed.length
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(46 + label.length, 12); end.writeUInt32LE(at, 16)
+  return Buffer.concat([local, label, packed, entry, label, end])
+}
+test.describe('files that lie or never end', () => {
+  test.skip(({ viewport, browserName }) => viewport.width < 800 || browserName !== 'chromium', 'no page is involved')
+  test('a file is unpacked only up to the limit, whatever size it claims', async () => {
+    const name = 'word/document.xml', huge = zipOf(name, Buffer.alloc(130 * 2 ** 20), 10)
+    const seen = await inspect(new File([huge], 'letter.docx')).catch(e => ({ refused: e.message }))
+    expect(seen.text).toContain('too large to unpack')
+    await expect(unzip(new Uint8Array(huge).buffer)).rejects.toThrow('too large')
+    const fine = zipOf(name, Buffer.from('<w:t>Hello</w:t>'), 0xffffffff) // and an honest small part is read, though its size is wrong
+    expect(new TextDecoder().decode((await unzip(new Uint8Array(fine).buffer)).get(name))).toContain('Hello')
+  })
+})
