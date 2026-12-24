@@ -830,7 +830,7 @@ function sharedLinks() {
   if (!c.state.session) return ''
   c.sb.from('ocade_app_shares').select('id,title,created_at').order('created_at', { ascending: false }).then(({ data, error }) => {
     if (error) return void box.replaceChildren(h('h2', { textContent: 'Shared links' }), h('p', { className: 'banner', textContent: 'Your shared links could not be loaded. They still open. Check your connection and try again.' }), h('div', {}, button('Try again', () => c.refresh())))
-    const links = data || []
+    const links = Array.isArray(data) ? data : []
     for (const l of links) c.state.personal.add(l.title)
     box.replaceChildren(h('h2', { textContent: `Shared links (${links.length})` }), links.length ? rows(...links.map(l => h('div', {},
       h('a', { className: 'grow', href: '/s/' + l.id, target: '_blank', rel: 'noopener' }, h('span', { textContent: l.title }), h('small', { textContent: 'Shared ' + date(l.created_at) })),
