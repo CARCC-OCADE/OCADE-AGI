@@ -283,7 +283,7 @@ input.switch:checked { background: var(--accent); }
 .send:hover { background: color-mix(in srgb, var(--send) 82%, var(--on-send)); }
 /* Not yet: an outline waiting to be filled, unlike anything that is off. */
 .send:disabled { background: none; box-shadow: inset 0 0 0 1.5px var(--line-2); color: var(--silver); cursor: not-allowed; }
-.device-select { width: auto; max-width: 200px; min-height: 30px; font-size: var(--fs-sm); border-radius: var(--r-full); }
+.device-select { width: auto; max-width: 280px; min-height: 30px; font-size: var(--fs-sm); border-radius: var(--r-full); }
 .model-pick { appearance: none; border: 0; background: transparent; color: var(--ink-2); font: 500 var(--fs-sm) var(--font); display: inline-flex; align-items: center; gap: 6px;
   min-height: 36px; padding: 0 10px; border-radius: var(--r); cursor: var(--hand, pointer); transition: background var(--t), color var(--t); }
 .model-pick::after { content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); opacity: .6; transition: transform var(--t); }
