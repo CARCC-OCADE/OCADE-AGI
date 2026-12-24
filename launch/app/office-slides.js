@@ -4,6 +4,7 @@
 import { writePptx, readPptx, SLIDE_W, slideHeight } from './office-ooxml.js'
 import { sanitize, setHtml, cssOf, printHtml } from './office-doc.js'
 import { moreSlides } from './office-slides-more.js'
+import { makeRibbon, makeGroup, commandIcon } from './office-ribbon.js'
 import { chartSvg, svgToPng, CHARTS } from './office-chart.js'
 
 export const THEMES = {
@@ -207,7 +208,9 @@ function shapePaint(svg, f) {
 }
 
 export function slidesEditor(root, ctx, file, persist) {
-  const { el, say, ask, openMenu } = ctx
+  const { el, say, ask } = ctx
+  let pressed = null // the command just used: its menu opens under it
+  const openMenu = (anchor, items) => ctx.openMenu(anchor === ribbon && pressed?.isConnected ? pressed : anchor, items)
   const deck = file.data
   deck.theme ||= 'light'
   if (!deck.slides.length) deck.slides.push(layoutSlide('title', themeOf(deck)))
@@ -669,10 +672,10 @@ export function slidesEditor(root, ctx, file, persist) {
   const imagePicker = el('input', { type: 'file', hidden: true, accept: 'image/png,image/jpeg,image/gif,image/webp', ariaLabel: 'Insert picture', onchange: () => { const f = imagePicker.files[0]; imagePicker.value = ''; if (f) addImage(f) } })
 
   // ---------- ribbon ----------
-  const btn = (label, run, opts = {}) => el('button', { type: 'button', className: 'rb', title: opts.title || label, ariaLabel: opts.title || label, textContent: opts.icon || label, onmousedown: e => { if (editingText) e.preventDefault() }, onclick: run })
-  const group = (name, ...items) => el('div', { className: 'rb-group', role: 'group', ariaLabel: name }, el('div', { className: 'rb-items' }, ...items), el('div', { className: 'rb-name', textContent: name }))
+  const btn = (label, run, opts = {}) => el('button', { type: 'button', className: 'rb', title: opts.title || label, ariaLabel: opts.title || label, onmousedown: e => { if (editingText) e.preventDefault() }, onclick: e => { pressed = e.currentTarget; run(e) } }, commandIcon(label) || opts.icon || label)
+  const group = makeGroup(el)
   const sel = (label, options, onchange) => el('select', { className: 'rb-select', ariaLabel: label, title: label, onchange: e => { const v = e.target.value; e.target.selectedIndex = 0; if (v) onchange(v) } }, el('option', { value: '', textContent: label }), ...Object.entries(options).map(([v, t]) => el('option', { value: v, textContent: t })))
-  const color = (label, run, initial) => { const i = el('input', { type: 'color', value: initial, ariaLabel: label }); i.onchange = () => run(i.value); return el('label', { className: 'rb color', title: label }, el('span', { textContent: label[0] }), i) }
+  const color = (label, run, initial) => { const i = el('input', { type: 'color', value: initial, ariaLabel: label }); i.onchange = () => run(i.value); return el('label', { className: 'rb color', title: label }, el('span', { className: 'rb-ink', style: `border-color:${initial}` }, label === 'Text colour' ? 'A' : commandIcon(label === 'Outline' ? 'Outline' : 'Fill', 16)), i) }
   const more = () => moreSlides({ el, btn, group, deck, slide, change, say, ask, openMenu, ribbon, theme, uid, render: renderSlide, present, drawRibbon: () => drawRibbon(),
     select: (...ids) => { selected = new Set(ids) }, current: () => current, goTo: i => { commitText(); current = Math.max(0, Math.min(deck.slides.length - 1, i)); selected.clear(); draw() },
     me: () => ctx.state?.user?.email?.split('@')[0] || 'You' })
@@ -685,12 +688,12 @@ export function slidesEditor(root, ctx, file, persist) {
     ],
     Home: () => [
       group('Undo', btn('Undo', doUndo, { icon: '↶', title: 'Undo (Ctrl+Z)' }), btn('Redo', doRedo, { icon: '↷', title: 'Redo (Ctrl+Y)' })),
-      group('Slides', sel('New slide', LAYOUTS, v => addSlide(v)), btn('Duplicate slide', () => dupSlide()), btn('Delete slide', () => delSlide()), sel('Layout', LAYOUTS, v => change(() => { const s = layoutSlide(v, theme()); const texts = slide().objects.filter(o => o.type === 'text'); s.objects.forEach((o, i) => { if (o.type === 'text' && texts[i]) o.html = texts[i].html }); slide().objects = s.objects; slide().layout = v }, 'Layout'))),
-      group('Font', sel('Size', Object.fromEntries([12, 14, 16, 18, 20, 24, 28, 32, 36, 44, 54, 66, 80].map(n => [n, n + ' px'])), v => setProp({ size: +v }, 'Size')), btn('Bold', () => setProp(o => ({ bold: !o.bold }), 'Bold'), { icon: 'B' }), btn('Italic', () => setProp(o => ({ italic: !o.italic }), 'Italic'), { icon: 'I' }), color('Text colour', v => setProp({ color: v }, 'Colour'), '#111111'),
-        sel('Font', Object.fromEntries(['Calibri', 'Arial', 'Georgia', 'Garamond', 'Segoe UI', 'Trebuchet MS', 'Helvetica', 'Courier New', 'Noto Sans Devanagari'].map(f => [f, f])), v => setProp({ font: v }, 'Font'))),
-      group('Paragraph', btn('Align left', () => setProp({ align: 'left' }), { icon: '⇤' }), btn('Center', () => setProp({ align: 'center' }), { icon: '↔' }), btn('Align right', () => setProp({ align: 'right' }), { icon: '⇥' }), btn('Top', () => setProp({ valign: 'top' }), { icon: '⤒' }), btn('Middle', () => setProp({ valign: 'middle' }), { icon: '⇕' }), btn('Bottom', () => setProp({ valign: 'bottom' }), { icon: '⤓' }),
-        btn('Bullets', () => execText('insertUnorderedList'), { icon: '•≡', title: 'Bullets (while typing)' }), btn('Numbering', () => execText('insertOrderedList'), { icon: '1≡', title: 'Numbering (while typing)' })),
-      group('Drawing', btn('Text box', addText), sel('Shape', SHAPES, v => addShape(v)), color('Fill', v => setProp({ fill: v }, 'Fill'), '#2563eb'), color('Outline', v => setProp({ stroke: v }, 'Outline'), '#111111'), btn('No outline', () => setProp({ stroke: null }, 'Outline')), sel('Opacity', { 1: '100%', 0.8: '80%', 0.6: '60%', 0.4: '40%', 0.2: '20%' }, v => setProp({ opacity: +v }, 'Opacity')))
+      group('Slides', sel('New slide', LAYOUTS, v => addSlide(v)), sel('Layout', LAYOUTS, v => change(() => { const s = layoutSlide(v, theme()); const texts = slide().objects.filter(o => o.type === 'text'); s.objects.forEach((o, i) => { if (o.type === 'text' && texts[i]) o.html = texts[i].html }); slide().objects = s.objects; slide().layout = v }, 'Layout'))),
+      group('Font', sel('Font', Object.fromEntries(['Calibri', 'Arial', 'Georgia', 'Garamond', 'Segoe UI', 'Trebuchet MS', 'Helvetica', 'Courier New', 'Noto Sans Devanagari'].map(f => [f, f])), v => setProp({ font: v }, 'Font')), sel('Size', Object.fromEntries([12, 14, 16, 18, 20, 24, 28, 32, 36, 44, 54, 66, 80].map(n => [n, n + ' px'])), v => setProp({ size: +v }, 'Size')), btn('Bold', () => setProp(o => ({ bold: !o.bold }), 'Bold')), btn('Italic', () => setProp(o => ({ italic: !o.italic }), 'Italic')), color('Text colour', v => setProp({ color: v }, 'Colour'), '#111111')),
+      group('Paragraph', btn('Align left', () => setProp({ align: 'left' })), btn('Center', () => setProp({ align: 'center' })), btn('Align right', () => setProp({ align: 'right' })), btn('Bullets', () => execText('insertUnorderedList'), { title: 'Bullets (while typing)' }), btn('Numbering', () => execText('insertOrderedList'), { title: 'Numbering (while typing)' })),
+      group('Drawing', btn('Text box', addText), sel('Shape', SHAPES, v => addShape(v)), color('Fill', v => setProp({ fill: v }, 'Fill'), '#2563eb'), color('Outline', v => setProp({ stroke: v }, 'Outline'), '#111111')),
+      group('This slide', 'rare', btn('Duplicate slide', () => dupSlide()), btn('Delete slide', () => delSlide())),
+      group('More text and shape', 'rare', btn('Top', () => setProp({ valign: 'top' })), btn('Middle', () => setProp({ valign: 'middle' })), btn('Bottom', () => setProp({ valign: 'bottom' })), btn('No outline', () => setProp({ stroke: null }, 'Outline')), sel('Opacity', { 1: '100%', 0.8: '80%', 0.6: '60%', 0.4: '40%', 0.2: '20%' }, v => setProp({ opacity: +v }, 'Opacity')))
     ],
     Insert: () => [
       group('Slides', sel('New slide', LAYOUTS, v => addSlide(v))),
@@ -734,7 +737,7 @@ export function slidesEditor(root, ctx, file, persist) {
         btn('Design idea', () => applyTheme(Object.keys(THEMES)[(Object.keys(THEMES).indexOf(deck.theme) + 1) % Object.keys(THEMES).length])))
     ]
   }
-  let tab = 'Home'
+
   const drawRibbon = () => ribbon.replaceChildren(el('div', { className: 'rb-tabs', role: 'tablist' }, ...Object.keys(RIBBON).map(t => el('button', { type: 'button', role: 'tab', ariaSelected: String(t === tab), textContent: t, onclick: () => { tab = t; drawRibbon() } }))), el('div', { className: 'rb-body' }, ...RIBBON[tab]()))
   const onKey = e => { if (!root.isConnected) return removeEventListener('keydown', onKey); if (e.key === 'F5') { e.preventDefault(); present(e.shiftKey ? current : 0) } }
   addEventListener('keydown', onKey)

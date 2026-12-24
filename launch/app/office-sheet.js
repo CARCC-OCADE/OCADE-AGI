@@ -8,6 +8,7 @@ import { codeOf, withDecimals } from './office-format.js'
 import { writeXlsx, readXlsx } from './office-ooxml.js'
 import { chartSvg, svgToPng, CHARTS } from './office-chart.js'
 import { moreSheet } from './office-sheet-more.js'
+import { makeRibbon, makeGroup, commandIcon } from './office-ribbon.js'
 
 const DW = 100
 const DH = 24
@@ -33,7 +34,9 @@ export const HINTS = {
 }
 
 export function sheetEditor(root, ctx, file, persist) {
-  const { el, say, ask, openMenu } = ctx
+  const { el, say, ask } = ctx
+  let pressed = null // the command just used: its menu opens under it
+  const openMenu = (anchor, items) => ctx.openMenu(anchor === ribbon && pressed?.isConnected ? pressed : anchor, items)
   const book = file.data
   const calc = new B.Calc(book)
   let sheet = book.sheets[book.active || 0] || book.sheets[0]
@@ -89,6 +92,7 @@ export function sheetEditor(root, ctx, file, persist) {
   const tabs = el('div', { className: 'sh-tabs', role: 'tablist', ariaLabel: 'Sheets' })
   const stats = el('div', { className: 'sh-stats', ariaLive: 'polite' })
   const charts = el('div', { className: 'sh-charts' })
+  view.append(charts)
   const side = el('aside', { className: 'sh-side', hidden: true })
   const ribbon = el('div', { className: 'office-ribbon' })
 
@@ -341,6 +345,11 @@ export function sheetEditor(root, ctx, file, persist) {
     if (!editing && document.activeElement !== fx) fx.value = raw(sel.r, sel.c)
     drawStats(g)
     if (editing) placeEditor()
+    placeCharts(fw, fh, sl, st)
+    bar.context(chartOn ? 'chart' : g.r2 >= B.MAX_ROWS - 1 ? 'col' : g.c2 >= B.MAX_COLS - 1 ? 'row' : g.r1 !== g.r2 || g.c1 !== g.c2 ? 'range' : 'cell')
+    // The pickers show the look of the active cell.
+    const look = cell(sel.r, sel.c)?.s || {}
+    fontPick.value = look.font || 'Calibri'; sizePick.value = look.size || 11; fmtPick.value = look.fmt || 'general'
   }
   const clampSel = g => ({ ...g, r2: Math.min(g.r2, B.MAX_ROWS - 1), c2: Math.min(g.c2, B.MAX_COLS - 1) })
   const drawStats = g => {
@@ -392,7 +401,8 @@ export function sheetEditor(root, ctx, file, persist) {
   let fillPreview = null
   let touchPan = null
   view.addEventListener('pointerdown', e => {
-    if (e.target.closest('button')) return
+    if (e.target.closest('button, .sh-chart')) return
+    if (chartOn) chartOn = null
     const h = hit(e)
     if (e.pointerType === 'touch' && !editing) { touchPan = { x: e.clientX, y: e.clientY, sl: scroll.scrollLeft, st: scroll.scrollTop, moved: false, h } }
     // Resizing a column or row from its header edge.
@@ -444,11 +454,12 @@ export function sheetEditor(root, ctx, file, persist) {
     if (painter) { const p = painter; painter = null; change(() => applyStyle(() => ({ ...p })), 'Format painter') }
   })
   view.addEventListener('dblclick', e => {
+    if (e.target.closest('.sh-chart')) return
     const h = hit(e)
     if (h.inCols && !h.inRows && Math.abs(h.X - colX(h.c + 1)) < 6) return autofit(h.c)
     if (!h.inCols && !h.inRows) startEdit(null)
   })
-  view.addEventListener('contextmenu', e => { e.preventDefault(); const h = hit(e); contextMenu(e, h) })
+  view.addEventListener('contextmenu', e => { if (e.target.closest('.sh-chart')) return; e.preventDefault(); const h = hit(e); contextMenu(e, h) })
   let scrollTimer
   const autoScroll = e => {
     const rect = view.getBoundingClientRect()
@@ -1050,22 +1061,72 @@ export function sheetEditor(root, ctx, file, persist) {
     const g = g0.r1 === g0.r2 && g0.c1 === g0.c2 ? B.region(sheet, sel.r, sel.c) : clampToUsed(g0)
     if (g.r1 === g.r2 && g.c1 === g.c2) return say('Select the data for the chart first (labels in the first column, numbers next to them).')
     change(() => sheet.charts.push({ id: crypto.randomUUID(), type, range: B.rangeOf(g), title: B.display(value(g.r1, g.c2)) || CHARTS[type] + ' chart' }), 'Chart')
-    charts.scrollIntoView?.({ block: 'nearest' })
+    const at = chartPlace(sheet.charts.at(-1))
+    reveal(at.r + Math.min(11, Math.floor((scroll.clientHeight - HH) / DH) - 2), at.c + (scroll.clientWidth < 700 ? 0 : 4))
+    pickChart(sheet.charts.at(-1).id)
+  }
+  // Charts float over the cells, where Excel puts them: drag to move, the corner to resize, a click for their settings.
+  let chartOn = null
+  const chartSize = ch => ({ w: ch.w || 480, h: ch.h || 280 })
+  const chartPlace = ch => { if (ch.at) return ch.at; const g = parseRange(ch.range) || { r1: 0, r2: 0, c1: 0, c2: 0 }; return scroll.clientWidth < 700 ? { r: g.r2 + 2, c: g.c1 } : { r: g.r1, c: g.c2 + 2 } }
+  const placeCharts = (fw, fh, sl, st) => {
+    charts.style.clipPath = `inset(${HH + fh}px 0 0 ${HW + fw}px)`
+    for (const box of charts.children) {
+      const ch = sheet.charts.find(x => x.id === box.dataset.id)
+      if (!ch) continue
+      const at = chartPlace(ch)
+      const { w, h } = chartSize(ch)
+      Object.assign(box.style, { left: HW + colX(at.c) + (at.dx || 0) * z - sl + 'px', top: HH + rowY(at.r) + (at.dy || 0) * z - st + 'px', width: w * z + 'px', height: h * z + 'px' })
+      box.classList.toggle('on', chartOn === ch.id)
+    }
+  }
+  const pickChart = id => { chartOn = id; draw() }
+  const chartDrag = (e, ch, resizeIt) => {
+    if (e.button || e.target.closest('figcaption, button')) return
+    e.preventDefault(); e.stopPropagation()
+    pickChart(ch.id)
+    const box = e.currentTarget.closest('.sh-chart')
+    const at = chartPlace(ch)
+    const { w, h } = chartSize(ch)
+    const x0 = colX(at.c) + (at.dx || 0) * z
+    const y0 = rowY(at.r) + (at.dy || 0) * z
+    let next = null
+    box.setPointerCapture(e.pointerId)
+    const move = m => {
+      const dx = m.clientX - e.clientX
+      const dy = m.clientY - e.clientY
+      if (!next && Math.hypot(dx, dy) < 4) return
+      if (resizeIt) { next = { w: Math.max(200, Math.round(w + dx / z)), h: Math.max(140, Math.round(h + dy / z)) }; box.style.width = next.w * z + 'px'; box.style.height = next.h * z + 'px' } else {
+        const x = Math.max(0, x0 + dx)
+        const y = Math.max(0, y0 + dy)
+        const [c, r] = [colAt(x), rowAt(y)]
+        next = { at: { r, c, dx: Math.round((x - colX(c)) / z), dy: Math.round((y - rowY(r)) / z) }, w, h }
+        box.style.translate = `${x - x0}px ${y - y0}px`
+      }
+    }
+    const up = () => { box.removeEventListener('pointermove', move); box.style.translate = ''; if (next) change(() => Object.assign(ch, next), resizeIt ? 'Resize chart' : 'Move chart') }
+    box.addEventListener('pointermove', move)
+    box.addEventListener('pointerup', up, { once: true })
   }
   function drawCharts() {
+    if (!sheet.charts.some(ch => ch.id === chartOn)) chartOn = null
     charts.replaceChildren(...sheet.charts.map(ch => {
       const g = parseRange(ch.range)
-      const svg = g ? chartSvg(B.chartData(calc, book.sheets.find(s => s.name === ch.sheet) || sheet, g), ch.type, ch.title) : ''
-      const box = el('figure', { className: 'sh-chart' })
+      const { w, h } = chartSize(ch)
+      const svg = g ? chartSvg(B.chartData(calc, book.sheets.find(s => s.name === ch.sheet) || sheet, g), ch.type, ch.title, w, h, ch.stack) : ''
+      const box = el('figure', { className: 'sh-chart', tabIndex: 0, ariaLabel: `${CHARTS[ch.type]} chart${ch.title ? ': ' + ch.title : ''}`, onpointerdown: e => chartDrag(e, ch, false), onfocus: () => { if (chartOn !== ch.id) pickChart(ch.id) },
+        onkeydown: e => { if (e.target === box && /^(Delete|Backspace)$/.test(e.key)) { e.preventDefault(); change(() => sheet.charts.splice(sheet.charts.indexOf(ch), 1), 'Delete chart'); keys.focus() } else if (e.key === 'Escape') { pickChart(null); keys.focus() } } })
+      box.dataset.id = ch.id
       const holder = el('div', { className: 'sh-chart-svg' })
       holder.innerHTML = svg // generated here, values escaped in chartSvg
-      box.append(holder, el('figcaption', { className: 'row' },
-        el('select', { ariaLabel: 'Chart type', onchange: e => change(() => (ch.type = e.target.value), 'Chart type') }, ...Object.entries(CHARTS).map(([k, v]) => el('option', { value: k, textContent: v, selected: k === ch.type }))),
-        el('input', { ariaLabel: 'Chart title', value: ch.title, onchange: e => change(() => (ch.title = e.target.value), 'Chart title') }),
-        el('input', { ariaLabel: 'Chart data range', value: ch.range, onchange: e => { if (parseRange(e.target.value)) change(() => (ch.range = e.target.value.toUpperCase()), 'Chart data') } }),
-        el('button', { type: 'button', className: 'btn small', textContent: 'PNG', onclick: async () => download(await (await fetch(await svgToPng(svg))).blob(), (ch.title || 'chart') + '.png') }),
-        el('button', { type: 'button', className: 'btn small', textContent: 'SVG', onclick: () => download(new Blob([svg], { type: 'image/svg+xml' }), (ch.title || 'chart') + '.svg') }),
-        el('button', { type: 'button', className: 'btn small danger', textContent: 'Delete chart', onclick: () => change(() => sheet.charts.splice(sheet.charts.indexOf(ch), 1), 'Delete chart') })))
+      box.append(holder, el('figcaption', {},
+        el('select', { ariaLabel: 'Chart type', onchange: e => change(() => { ch.type = e.target.value }, 'Chart type') }, ...Object.entries(CHARTS).map(([k, v]) => el('option', { value: k, textContent: v, selected: k === ch.type }))),
+        el('input', { ariaLabel: 'Chart title', placeholder: 'Title', value: ch.title, onchange: e => change(() => { ch.title = e.target.value }, 'Chart title') }),
+        el('input', { ariaLabel: 'Chart data range', value: ch.range, onchange: e => { if (parseRange(e.target.value)) change(() => { ch.range = e.target.value.toUpperCase() }, 'Chart data') } }),
+        el('button', { type: 'button', className: 'rb', textContent: 'PNG', title: 'Download as a picture', onclick: async () => download(await (await fetch(await svgToPng(svg))).blob(), (ch.title || 'chart') + '.png') }),
+        el('button', { type: 'button', className: 'rb', textContent: 'SVG', title: 'Download as a drawing', onclick: () => download(new Blob([svg], { type: 'image/svg+xml' }), (ch.title || 'chart') + '.svg') }),
+        el('button', { type: 'button', className: 'rb', ariaLabel: 'Delete chart', title: 'Delete chart', onclick: () => change(() => sheet.charts.splice(sheet.charts.indexOf(ch), 1), 'Delete chart') }, commandIcon('Delete chart'))),
+      el('span', { className: 'sh-chart-size', title: 'Drag to resize', onpointerdown: e => chartDrag(e, ch, true) }))
       return box
     }))
   }
@@ -1153,9 +1214,9 @@ export function sheetEditor(root, ctx, file, persist) {
   }
 
   // ---------- ribbon ----------
-  const btn = (label, run, opts = {}) => el('button', { type: 'button', className: 'rb' + (opts.wide ? ' wide' : ''), title: opts.title || label, ariaLabel: opts.aria || opts.title || label, textContent: opts.icon || label, onclick: () => { run(); if (!opts.keepFocus) keys.focus({ preventScroll: true }) } })
-  const group = (name, ...items) => el('div', { className: 'rb-group', role: 'group', ariaLabel: name }, el('div', { className: 'rb-items' }, ...items), el('div', { className: 'rb-name', textContent: name }))
-  const colorPick = (label, key2, initial) => { const i = el('input', { type: 'color', value: initial, ariaLabel: label, title: label }); i.oninput = () => style({ [key2]: i.value }, label); return el('label', { className: 'rb color', title: label }, el('span', { textContent: key2 === 'color' ? 'A' : '▧', style: `border-bottom:3px solid ${initial}` }), i) }
+  const btn = (label, run, opts = {}) => el('button', { type: 'button', className: 'rb' + (opts.wide ? ' wide' : ''), title: opts.title || label, ariaLabel: opts.aria || opts.title || label, onclick: e => { pressed = e.currentTarget; run(); if (!opts.keepFocus) keys.focus({ preventScroll: true }) } }, commandIcon(label) || opts.icon || label)
+  const group = makeGroup(el)
+  const colorPick = (label, key2, initial) => { const i = el('input', { type: 'color', value: initial, ariaLabel: label, title: label }); i.oninput = () => style({ [key2]: i.value }, label); return el('label', { className: 'rb color', title: label }, el('span', { className: 'rb-ink', style: `border-color:${initial}` }, key2 === 'color' ? 'A' : commandIcon('Fill colour', 16)), i) }
   const fontPick = el('select', { ariaLabel: 'Font', className: 'rb-select', onchange: e => style({ font: e.target.value }, 'Font') }, ...FONTS.map(f => el('option', { value: f, textContent: f })))
   const sizePick = el('select', { ariaLabel: 'Font size', className: 'rb-select small', onchange: e => style({ size: +e.target.value }, 'Size') }, ...SIZES.map(s => el('option', { value: s, textContent: s, selected: s === 11 })))
   const fmtPick = el('select', { ariaLabel: 'Number format', className: 'rb-select', onchange: e => style({ fmt: e.target.value === 'general' ? undefined : e.target.value }, 'Number format') }, ...Object.entries(B.FORMATS).map(([k, v]) => el('option', { value: k, textContent: v })))
@@ -1166,20 +1227,20 @@ export function sheetEditor(root, ctx, file, persist) {
     ctx: () => calc.ctx(sheet.name, sel.r, sel.c) })
   const RIBBON = {
     Home: () => [
-      group('Clipboard', btn('Undo', doUndo, { icon: '↶', title: 'Undo (Ctrl+Z)' }), btn('Redo', doRedo, { icon: '↷', title: 'Redo (Ctrl+Y)' }), btn('Cut', () => copy(null, true), { icon: '✂', title: 'Cut (Ctrl+X)' }), btn('Copy', () => copy(null), { icon: '⧉', title: 'Copy (Ctrl+C)' }),
-        btn('Paste', async () => { const t = clip?.text ?? await navigator.clipboard?.readText().catch(() => ''); if (t) paste(t) }, { icon: '📋', title: 'Paste (Ctrl+V)' }), btn('Format painter', () => { painter = { ...(cell(sel.r, sel.c)?.s || {}) }; say('Select the cells to paint the format on.') }, { icon: '🖌', title: 'Format painter' })),
-      group('Font', fontPick, sizePick, btn('Bold', () => toggle('b'), { icon: 'B', title: 'Bold (Ctrl+B)' }), btn('Italic', () => toggle('i'), { icon: 'I', title: 'Italic (Ctrl+I)' }), btn('Underline', () => toggle('u'), { icon: 'U', title: 'Underline (Ctrl+U)' }), btn('Strikethrough', () => toggle('st'), { icon: 'S̶', title: 'Strikethrough (Ctrl+5)' }),
-        colorPick('Text colour', 'color', '#c00000'), colorPick('Fill colour', 'fill', '#fff2cc'), btn('Borders', () => style({ border: !cell(sel.r, sel.c)?.s?.border || undefined }, 'Borders'), { icon: '▦', title: 'All borders' })),
-      group('Alignment', btn('Align left', () => style({ align: 'left' }), { icon: '⇤', title: 'Align left' }), btn('Center', () => style({ align: 'center' }), { icon: '↔', title: 'Center' }), btn('Align right', () => style({ align: 'right' }), { icon: '⇥', title: 'Align right' }),
-        btn('Top', () => style({ valign: 'top' }), { icon: '⤒', title: 'Top align' }), btn('Middle', () => style({ valign: 'middle' }), { icon: '⇕', title: 'Middle align' }), btn('Bottom', () => style({ valign: undefined }), { icon: '⤓', title: 'Bottom align' }),
-        btn('Wrap text', () => style({ wrap: !cell(sel.r, sel.c)?.s?.wrap || undefined }), { title: 'Wrap text' }), btn('Merge & center', merge, { title: 'Merge and center / unmerge' }), btn('Indent', () => style({ indent: Math.min(10, (cell(sel.r, sel.c)?.s?.indent || 0) + 1) }), { icon: '→▤', title: 'Increase indent' }), btn('Outdent', () => style({ indent: Math.max(0, (cell(sel.r, sel.c)?.s?.indent || 0) - 1) || undefined }), { icon: '←▤', title: 'Decrease indent' })),
-      group('Number', fmtPick, btn('Currency', () => style({ fmt: 'currency', cur: '$' }), { icon: '$', title: 'Currency' }), btn('Rupees', () => style({ fmt: 'currency', cur: '₹' }), { icon: '₹', title: 'Indian rupees' }), btn('Percent', () => style({ fmt: 'percent' }), { icon: '%', title: 'Percent style' }), btn('Comma', () => style({ fmt: 'number' }), { icon: ',', title: 'Comma style' }),
-        btn('More decimals', () => decimals(1), { icon: '.0→', title: 'Increase decimals' }), btn('Fewer decimals', () => decimals(-1), { icon: '←.0', title: 'Decrease decimals' }), btn('Format cells…', formatDialog, { title: 'Format cells (Ctrl+1)' })),
-      group('Styles', btn('Conditional formatting', condDialog, { title: 'Conditional formatting' }), btn('Heading style', () => style({ b: true, fill: '#dbe5f8', border: true }), { title: 'Header cell style' }), btn('Total style', () => style({ b: true, border: true, fill: '#f2f2f2' }), { title: 'Total cell style' })),
+      group('Undo and copy', btn('Undo', doUndo, { title: 'Undo (Ctrl+Z)' }), btn('Redo', doRedo, { title: 'Redo (Ctrl+Y)' }), btn('Format painter', () => { painter = { ...(cell(sel.r, sel.c)?.s || {}) }; say('Select the cells to paint the format on.') })),
+      group('Font', fontPick, sizePick, btn('Bold', () => toggle('b'), { title: 'Bold (Ctrl+B)' }), btn('Italic', () => toggle('i'), { title: 'Italic (Ctrl+I)' }), btn('Underline', () => toggle('u'), { title: 'Underline (Ctrl+U)' }),
+        colorPick('Text colour', 'color', '#c00000'), colorPick('Fill colour', 'fill', '#fff2cc'), btn('Borders', () => style({ border: !cell(sel.r, sel.c)?.s?.border || undefined }, 'Borders'), { title: 'All borders' })),
+      group('Alignment', btn('Align left', () => style({ align: 'left' })), btn('Center', () => style({ align: 'center' })), btn('Align right', () => style({ align: 'right' })), btn('Wrap text', () => style({ wrap: !cell(sel.r, sel.c)?.s?.wrap || undefined })), btn('Merge & center', merge, { title: 'Merge and center / unmerge' })),
+      group('Number', fmtPick, btn('Percent', () => style({ fmt: 'percent' }), { title: 'Percent style' }), btn('Fewer decimals', () => decimals(-1), { title: 'Decrease decimals' }), btn('More decimals', () => decimals(1), { title: 'Increase decimals' })),
+      group('Editing', btn('AutoSum', () => autoSum(), { title: 'AutoSum (Alt+=)' }), btn('Sort A to Z', () => sortBy(true)), btn('Sort Z to A', () => sortBy(false)), btn('Filter', toggleFilter, { title: 'Filter (Ctrl+Shift+L)' }), btn('Find', () => findDialog(), { title: 'Find (Ctrl+F)' })),
+      group('Styles', btn('Conditional formatting', condDialog), btn('Heading style', () => style({ b: true, fill: '#dbe5f8', border: true }), { title: 'Header cell style' }), btn('Total style', () => style({ b: true, border: true, fill: '#f2f2f2' }), { title: 'Total cell style' })),
       group('Cells', btn('Insert row', () => insertRows(), { title: 'Insert rows above' }), btn('Insert column', () => insertCols(), { title: 'Insert columns left' }), btn('Delete row', deleteRows, { title: 'Delete rows' }), btn('Delete column', deleteCols, { title: 'Delete columns' })),
-      group('Editing', btn('AutoSum', () => autoSum(), { icon: 'Σ', title: 'AutoSum (Alt+=)' }), btn('Fill down', () => fillDir('down'), { title: 'Fill down (Ctrl+D)' }), btn('Fill right', () => fillDir('right'), { title: 'Fill right (Ctrl+R)' }),
-        btn('Clear', () => openMenu(ribbon, [{ text: 'Clear all', run: () => clearRange('all') }, { text: 'Clear formats', run: () => clearRange('formats') }, { text: 'Clear contents', run: () => clearRange('contents') }, { text: 'Clear notes', run: () => clearRange('notes') }]), { title: 'Clear' }),
-        btn('Sort A to Z', () => sortBy(true), { icon: 'A↓Z', title: 'Sort A to Z' }), btn('Sort Z to A', () => sortBy(false), { icon: 'Z↓A', title: 'Sort Z to A' }), btn('Filter', toggleFilter, { title: 'Filter (Ctrl+Shift+L)' }), btn('Find', () => findDialog(), { icon: '🔍', title: 'Find (Ctrl+F)' }), btn('Replace', () => findDialog(true), { title: 'Replace (Ctrl+H)' }))
+      group('Clipboard', 'rare', btn('Cut', () => copy(null, true), { title: 'Cut (Ctrl+X)' }), btn('Copy', () => copy(null), { title: 'Copy (Ctrl+C)' }), btn('Paste', async () => { const t = clip?.text ?? await navigator.clipboard?.readText().catch(() => ''); if (t) paste(t) }, { title: 'Paste (Ctrl+V)' })),
+      group('More font and alignment', 'rare', btn('Strikethrough', () => toggle('st'), { title: 'Strikethrough (Ctrl+5)' }), btn('Top', () => style({ valign: 'top' }), { title: 'Top align' }), btn('Middle', () => style({ valign: 'middle' }), { title: 'Middle align' }), btn('Bottom', () => style({ valign: undefined }), { title: 'Bottom align' }),
+        btn('Indent', () => style({ indent: Math.min(10, (cell(sel.r, sel.c)?.s?.indent || 0) + 1) }), { title: 'Increase indent' }), btn('Outdent', () => style({ indent: Math.max(0, (cell(sel.r, sel.c)?.s?.indent || 0) - 1) || undefined }), { title: 'Decrease indent' })),
+      group('More number formats', 'rare', btn('Currency', () => style({ fmt: 'currency', cur: '$' })), btn('Rupees', () => style({ fmt: 'currency', cur: '₹' }), { title: 'Indian rupees' }), btn('Comma', () => style({ fmt: 'number' }), { title: 'Comma style' }), btn('Format cells…', formatDialog, { title: 'Format cells (Ctrl+1)' })),
+      group('Fill, clear, replace', 'rare', btn('Fill down', () => fillDir('down'), { title: 'Fill down (Ctrl+D)' }), btn('Fill right', () => fillDir('right'), { title: 'Fill right (Ctrl+R)' }),
+        btn('Clear', () => openMenu(ribbon, [{ text: 'Clear all', run: () => clearRange('all') }, { text: 'Clear formats', run: () => clearRange('formats') }, { text: 'Clear contents', run: () => clearRange('contents') }, { text: 'Clear notes', run: () => clearRange('notes') }])), btn('Replace', () => findDialog(true), { title: 'Replace (Ctrl+H)' }))
     ],
     Insert: () => [
       group('Charts', ...Object.entries(CHARTS).map(([k, v]) => btn(v, () => chartAdd(k), { title: `Insert ${v.toLowerCase()} chart` }))),
@@ -1221,8 +1282,17 @@ export function sheetEditor(root, ctx, file, persist) {
       group('Ask OCADE', btn('Write a formula', aiFormula, { wide: true }), btn('Explain formula', aiExplain, { wide: true }), btn('Analyse sheet', aiAnalyse, { wide: true }), btn('Ask about this sheet', aiAskSheet, { wide: true }))
     ]
   }
-  let ribbonTab = 'Home'
-  const drawRibbon = () => ribbon.replaceChildren(el('div', { className: 'rb-tabs', role: 'tablist' }, ...Object.keys(RIBBON).map(t => el('button', { type: 'button', role: 'tab', ariaSelected: String(t === ribbonTab), textContent: t, onclick: () => { ribbonTab = t; drawRibbon() } }))), el('div', { className: 'rb-body' }, ...RIBBON[ribbonTab]()))
+  /** What a phone shows: only what makes sense for the selection. */
+  const phoneTools = kind => {
+    const undoB = btn('Undo', doUndo, { title: 'Undo (Ctrl+Z)' })
+    if (kind === 'chart') return [undoB, btn('Delete chart', () => { const ch = sheet.charts.find(x => x.id === chartOn); if (ch) change(() => sheet.charts.splice(sheet.charts.indexOf(ch), 1), 'Delete chart') })]
+    if (kind === 'row') return [undoB, btn('Insert row', () => insertRows(), { title: 'Insert rows above' }), btn('Delete row', deleteRows, { title: 'Delete rows' }), btn('Hide', () => hide('row', true)), btn('Bold', () => toggle('b')), colorPick('Fill colour', 'fill', '#fff2cc')]
+    if (kind === 'col') return [undoB, btn('Insert column', () => insertCols(), { title: 'Insert columns left' }), btn('Delete column', deleteCols, { title: 'Delete columns' }), btn('Sort A to Z', () => sortBy(true)), btn('Hide', () => hide('col', true)), colorPick('Fill colour', 'fill', '#fff2cc')]
+    if (kind === 'range') return [undoB, btn('AutoSum', () => autoSum()), btn('Chart', () => openMenu(ribbon, Object.entries(CHARTS).map(([k, v]) => ({ text: v, run: () => chartAdd(k) })))), btn('Sort A to Z', () => sortBy(true)), btn('Merge & center', merge), btn('Bold', () => toggle('b')), colorPick('Fill colour', 'fill', '#fff2cc')]
+    return [undoB, btn('Bold', () => toggle('b')), colorPick('Text colour', 'color', '#c00000'), colorPick('Fill colour', 'fill', '#fff2cc'), btn('AutoSum', () => autoSum()), btn('Note', noteDialog), btn('Filter', toggleFilter)]
+  }
+  const bar = makeRibbon({ el, node: ribbon, tabs: RIBBON, phone: phoneTools })
+  const drawRibbon = bar.draw
   const zoom = v => { z = Math.round(Math.min(4, Math.max(0.25, v)) * 100) / 100; zoomLabel.textContent = Math.round(z * 100) + '%'; prep(); draw() }
   const zoomLabel = el('span', { textContent: '100%' })
   const printSheet = () => {
@@ -1233,14 +1303,14 @@ export function sheetEditor(root, ctx, file, persist) {
   }
 
   root.append(el('div', { className: 'sh' }, ribbon,
-    el('div', { className: 'sh-fxbar' }, nameBox, el('button', { type: 'button', className: 'rb', textContent: 'fx', title: 'Insert function', onclick: functionDialog }), el('div', { className: 'sh-fxwrap' }, fx, suggest, hint)),
+    el('div', { className: 'sh-fxbar' }, nameBox, el('button', { type: 'button', className: 'rb', title: 'Insert function', ariaLabel: 'Insert function', onclick: functionDialog }, commandIcon('Insert function')), el('div', { className: 'sh-fxwrap' }, fx, suggest, hint)),
     el('div', { className: 'sh-main' }, grid, side),
-    el('div', { className: 'sh-foot' }, tabs, el('span', { className: 'grow' }), stats, el('span', { className: 'sh-zoom' }, el('button', { type: 'button', className: 'rb', textContent: '−', ariaLabel: 'Zoom out', onclick: () => zoom(z - 0.1) }), zoomLabel, el('button', { type: 'button', className: 'rb', textContent: '+', ariaLabel: 'Zoom in', onclick: () => zoom(z + 0.1) }))),
-    charts))
-  drawRibbon()
+    el('div', { className: 'sh-foot' }, tabs, el('span', { className: 'grow' }), stats, el('span', { className: 'sh-zoom' }, el('button', { type: 'button', className: 'rb', textContent: '−', ariaLabel: 'Zoom out', onclick: () => zoom(z - 0.1) }), zoomLabel, el('button', { type: 'button', className: 'rb', textContent: '+', ariaLabel: 'Zoom in', onclick: () => zoom(z + 0.1) })))))
   computeHidden(); prep(); drawTabs(); drawCharts(); draw()
+  drawRibbon()
   setTimeout(() => keys.focus({ preventScroll: true }), 0)
   return {
+    download: exportXlsx,
     destroy: () => { clearTimeout(saveTimer); persist(file) },
     // For tests and the AI: the current values.
     api: { value: (a, s = sheet.name) => { const p = parseAddr(a); return calc.value(s, p.r, p.c) }, select: a => { const g = parseRange(a); sel = { r: g.r1, c: g.c1, r2: g.r2, c2: g.c2 }; draw() } }

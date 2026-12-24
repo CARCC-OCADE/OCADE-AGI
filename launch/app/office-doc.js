@@ -8,6 +8,7 @@ import { store } from './office-home.js'
 import { keycap, SAFARI } from './detect.js'
 import { Calc, display } from './office-book.js'
 import { moreDoc } from './office-doc-more.js'
+import { makeRibbon, makeGroup, commandIcon } from './office-ribbon.js'
 
 const SAFE_TAGS = new Set(['P', 'DIV', 'SPAN', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'SUP', 'SUB', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'CODE', 'A', 'IMG', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'HR', 'MARK', 'INS', 'DEL', 'FIGURE', 'FIGCAPTION', 'SECTION', 'NAV', 'FONT', 'SMALL', 'CAPTION'])
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'TEMPLATE', 'SVG', 'MATH', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'NOSCRIPT', 'BASE', 'FRAME', 'FRAMESET', 'AUDIO', 'VIDEO', 'SOURCE', 'TITLE', 'HEAD'])
@@ -135,7 +136,9 @@ export const MARGINS = { normal: [25.4, 25.4, 25.4, 25.4], narrow: [12.7, 12.7, 
 const STYLES = [['p', 'Normal'], ['h1', 'Heading 1'], ['h2', 'Heading 2'], ['h3', 'Heading 3'], ['h4', 'Heading 4'], ['blockquote', 'Quote'], ['pre', 'Code']]
 
 export function docEditor(root, ctx, file, persist) {
-  const { el, say, ask, openMenu } = ctx
+  const { el, say, ask } = ctx
+  let pressed = null // the command just used: its menu opens under it
+  const openMenu = (anchor, items) => ctx.openMenu(anchor === ribbon && pressed?.isConnected ? pressed : anchor, items)
   const data = file.data
   data.comments ||= []
   const author = String(ctx.state?.session?.user?.email || 'You').split('@')[0] || 'You'
@@ -699,10 +702,32 @@ export function docEditor(root, ctx, file, persist) {
   })
 
   // ---------- ribbon ----------
-  const btn = (label, run, opts = {}) => el('button', { type: 'button', className: 'rb' + (opts.on ? ' on' : ''), title: opts.title || label, ariaLabel: opts.aria || opts.title || label, ariaPressed: opts.on != null ? String(Boolean(opts.on)) : undefined, textContent: opts.icon || label, onmousedown: e => e.preventDefault(), onclick: run })
-  const group = (name, ...items) => el('div', { className: 'rb-group', role: 'group', ariaLabel: name }, el('div', { className: 'rb-items' }, ...items), el('div', { className: 'rb-name', textContent: name }))
+  const btn = (label, run, opts = {}) => el('button', { type: 'button', className: 'rb' + (opts.on ? ' on' : ''), title: opts.title || label, ariaLabel: opts.aria || opts.title || label, ariaPressed: opts.on != null ? String(Boolean(opts.on)) : undefined, onmousedown: e => e.preventDefault(), onclick: e => { pressed = e.currentTarget; run() } }, commandIcon(label) || opts.icon || label)
+  const group = makeGroup(el)
   const select = (label, options, onchange) => el('select', { className: 'rb-select', ariaLabel: label, title: label, onchange: e => { onchange(e.target.value); e.target.selectedIndex = 0 } }, el('option', { value: '', textContent: label }), ...options.map(([v, t]) => el('option', { value: v, textContent: t })))
-  const color = (label, cmd, initial) => { const i = el('input', { type: 'color', value: initial, ariaLabel: label }); i.onmousedown = remember; i.oninput = () => exec(cmd, i.value); return el('label', { className: 'rb color', title: label }, el('span', { textContent: cmd === 'foreColor' ? 'A' : '🖍', style: `border-bottom:3px solid ${initial}` }), i) }
+  const color = (label, cmd, initial) => { const i = el('input', { type: 'color', value: initial, ariaLabel: label }); i.onmousedown = remember; i.oninput = () => exec(cmd, i.value); return el('label', { className: 'rb color', title: label }, el('span', { className: 'rb-ink', style: `border-color:${initial}` }, cmd === 'foreColor' ? 'A' : commandIcon('Highlight', 16)), i) }
+  // Style, font and size show what is at the cursor, and change it.
+  const pick = (label, cls, options, run) => el('select', { className: 'rb-select ' + cls, ariaLabel: label, title: label, onmousedown: remember, onchange: e => run(e.target.value) }, ...options.map(([v, t]) => el('option', { value: v, textContent: t })))
+  const setBlock = tag => { exec('formatBlock', tag === 'doc-title' ? 'h1' : tag); for (const b of blocksInSelection()) b.classList.toggle('doc-title', tag === 'doc-title'); save(); drawOutline() }
+  const stylePick = pick('Paragraph style', 'wide', [['doc-title', 'Title'], ...STYLES], setBlock)
+  const fontPick = pick('Font', 'wide', FONTS.map(f => [f, f]), v => exec('fontName', v))
+  const sizePick = pick('Font size', 'small', SIZES.map(s => [s, s]), v => setFontSize(+v))
+  const showLook = () => {
+    const at = getSelection().anchorNode
+    const n = at?.nodeType === 1 ? at : at?.parentElement
+    if (!n || !sheet.contains(n)) return
+    const block = n.closest('h1,h2,h3,h4,blockquote,pre')
+    stylePick.value = block ? (block.classList.contains('doc-title') ? 'doc-title' : block.tagName.toLowerCase()) : 'p'
+    const css = getComputedStyle(n)
+    const family = css.fontFamily.split(',')[0].replace(/["']/g, '').trim()
+    if (family && ![...fontPick.options].some(o => o.value === family)) fontPick.append(el('option', { value: family, textContent: family }))
+    fontPick.value = family
+    const pt = Math.round(parseFloat(css.fontSize) * 0.75 * 2) / 2
+    if (![...sizePick.options].some(o => +o.value === pt)) sizePick.append(el('option', { value: pt, textContent: pt }))
+    sizePick.value = pt
+    bar.context(n.closest('td,th') ? 'table' : getSelection().isCollapsed ? 'text' : 'selection')
+  }
+  document.addEventListener('selectionchange', showLook)
   // ---------- columns ----------
   const columns = n => {
     const blocks = blocksInSelection()
@@ -793,16 +818,16 @@ export function docEditor(root, ctx, file, persist) {
       group('Share', btn('Copy as text', () => ctx.copy?.(page.innerText) ?? navigator.clipboard.writeText(page.innerText)))
     ],
     Home: () => [
-      group('Undo', btn('Undo', () => exec('undo'), { icon: '↶', title: 'Undo (Ctrl+Z)' }), btn('Redo', () => exec('redo'), { icon: '↷', title: 'Redo (Ctrl+Y)' })),
-      group('Font', select('Font', FONTS.map(f => [f, f]), v => v && exec('fontName', v)), select('Size', SIZES.map(s => [s, s + ' pt']), v => v && setFontSize(+v)),
-        btn('Bold', () => exec('bold'), { icon: 'B', title: 'Bold (Ctrl+B)' }), btn('Italic', () => exec('italic'), { icon: 'I', title: 'Italic (Ctrl+I)' }), btn('Underline', () => exec('underline'), { icon: 'U', title: 'Underline (Ctrl+U)' }), btn('Strikethrough', () => exec('strikeThrough'), { icon: 'S̶' }),
-        btn('Superscript', () => exec('superscript'), { icon: 'x²' }), btn('Subscript', () => exec('subscript'), { icon: 'x₂' }), color('Font colour', 'foreColor', '#c00000'), color('Highlight', 'hiliteColor', '#ffff00'), btn('Clear formatting', () => exec('removeFormat'), { icon: 'T̸' })),
-      group('Paragraph', btn('Bullets', () => exec('insertUnorderedList'), { icon: '•≡', title: 'Bulleted list' }), btn('Numbering', () => exec('insertOrderedList'), { icon: '1≡', title: 'Numbered list' }), btn('Checklist', checklist, { icon: '☑', title: 'Checklist' }),
-        btn('Decrease indent', () => exec('outdent'), { icon: '⇤' }), btn('Increase indent', () => exec('indent'), { icon: '⇥' }),
-        btn('Align left', () => exec('justifyLeft'), { icon: '≡⃪', title: 'Align left (Ctrl+L)' }), btn('Center', () => exec('justifyCenter'), { icon: '≣', title: 'Center (Ctrl+E)' }), btn('Align right', () => exec('justifyRight'), { icon: '⃫≡', title: 'Align right (Ctrl+R)' }), btn('Justify', () => exec('justifyFull'), { icon: '☰', title: 'Justify (Ctrl+J)' }),
+      group('Undo', btn('Undo', () => exec('undo'), { title: 'Undo (Ctrl+Z)' }), btn('Redo', () => exec('redo'), { title: 'Redo (Ctrl+Y)' })),
+      group('Style', stylePick, fontPick, sizePick),
+      group('Font', btn('Bold', () => exec('bold'), { title: 'Bold (Ctrl+B)' }), btn('Italic', () => exec('italic'), { title: 'Italic (Ctrl+I)' }), btn('Underline', () => exec('underline'), { title: 'Underline (Ctrl+U)' }),
+        color('Font colour', 'foreColor', '#c00000'), color('Highlight', 'hiliteColor', '#ffff00')),
+      group('Lists', btn('Bullets', () => exec('insertUnorderedList'), { title: 'Bulleted list' }), btn('Numbering', () => exec('insertOrderedList'), { title: 'Numbered list' }), btn('Checklist', checklist), btn('Decrease indent', () => exec('outdent')), btn('Increase indent', () => exec('indent'))),
+      group('Paragraph', btn('Align left', () => exec('justifyLeft'), { title: 'Align left (Ctrl+L)' }), btn('Center', () => exec('justifyCenter'), { title: 'Center (Ctrl+E)' }), btn('Align right', () => exec('justifyRight'), { title: 'Align right (Ctrl+R)' }), btn('Justify', () => exec('justifyFull'), { title: 'Justify (Ctrl+J)' }),
         select('Line spacing', [['1', '1.0'], ['1.15', '1.15'], ['1.5', '1.5'], ['2', '2.0'], ['2.5', '2.5'], ['3', '3.0']], v => v && lineSpacing(v))),
-      group('Styles', ...STYLES.map(([tag, name]) => btn(name, () => exec('formatBlock', tag), { title: `${name} style` })), btn('Title', () => { exec('formatBlock', 'h1'); for (const b of blocksInSelection()) b.className = 'doc-title'; save() })),
-      group('Editing', btn('Find', () => findDialog(), { icon: '🔍', title: 'Find (Ctrl+F)' }), btn('Replace', () => findDialog(true), { title: 'Replace (Ctrl+H)' }), btn('Select all', () => { const r = document.createRange(); r.selectNodeContents(page); const s = getSelection(); s.removeAllRanges(); s.addRange(r) }))
+      group('Editing', btn('Find', () => findDialog(), { title: 'Find (Ctrl+F)' })),
+      group('More font', 'rare', btn('Strikethrough', () => exec('strikeThrough')), btn('Superscript', () => exec('superscript')), btn('Subscript', () => exec('subscript')), btn('Clear formatting', () => exec('removeFormat'))),
+      group('More editing', 'rare', btn('Replace', () => findDialog(true), { title: 'Replace (Ctrl+H)' }), btn('Select all', () => { const r = document.createRange(); r.selectNodeContents(page); const s = getSelection(); s.removeAllRanges(); s.addRange(r) }))
     ],
     Insert: () => [
       group('Pages', btn('Page break', pageBreak, { title: 'Page break (Ctrl+Enter)' }), btn('Table of contents', toc), btn('Horizontal line', () => exec('insertHorizontalRule'))),
@@ -868,15 +893,24 @@ export function docEditor(root, ctx, file, persist) {
         btn('Action items', () => aiOnSelection('List the action items, owners and dates in this text as a checklist.', { insertBelow: true })))
     ]
   }
-  let tab = 'Home'
-  const drawRibbon = () => ribbon.replaceChildren(el('div', { className: 'rb-tabs', role: 'tablist' }, ...Object.keys(RIBBON).map(t => el('button', { type: 'button', role: 'tab', ariaSelected: String(t === tab), textContent: t, onclick: () => { tab = t; drawRibbon() } }))), el('div', { className: 'rb-body' }, ...RIBBON[tab]()))
+  /** What a phone shows: only what makes sense where the cursor is. */
+  const phoneTools = kind => {
+    const undoB = btn('Undo', () => exec('undo'), { title: 'Undo (Ctrl+Z)' })
+    if (kind === 'selection') return [btn('Bold', () => exec('bold')), btn('Italic', () => exec('italic')), btn('Underline', () => exec('underline')), color('Font colour', 'foreColor', '#c00000'), color('Highlight', 'hiliteColor', '#ffff00'), btn('Link', link), btn('New comment', addComment)]
+    if (kind === 'table') return [undoB, btn('Row below', () => tableOp('rowBelow')), btn('Column right', () => tableOp('colRight')), btn('Delete row', () => tableOp('delRow')), btn('Delete column', () => tableOp('delCol'))]
+    return [undoB, stylePick, btn('Bold', () => exec('bold')), btn('Bullets', () => exec('insertUnorderedList')), btn('Checklist', checklist), btn('Picture', () => { remember(); picker.click() }), picker]
+  }
+  const bar = makeRibbon({ el, node: ribbon, tabs: RIBBON, phone: phoneTools })
+  const drawRibbon = bar.draw
   const setZoom = v => { zoom = Math.min(3, Math.max(0.3, Math.round(v * 100) / 100)); sheet.style.zoom = zoom }
 
   root.append(el('div', { className: 'doc' }, ribbon, el('div', { className: 'doc-main' }, outline, el('div', { className: 'doc-scroll' }, canvas, imageBar), sidePanel), status))
   canvas.append(imageBar)
-  drawRibbon(); drawOutline(); drawStatus(); drawSide()
+  drawOutline(); drawStatus(); drawSide()
   requestAnimationFrame(() => { paginate(); const fit = (canvas.parentElement?.clientWidth - 24) / geo().W; if (fit < 1) setZoom(fit) })
-  if (!data.comments.length) sidePanel.hidden = true
+  drawRibbon()
+  if (!data.comments.length && !changes().length) sidePanel.hidden = true
+  outline.hidden = root.clientWidth < 1000 || !page.querySelector('h1,h2,h3,h4')
   page.focus()
-  return { destroy: () => { clearTimeout(timer); document.removeEventListener('selectionchange', remember); data.html = sanitize(page.innerHTML); data.header = sanitize(header.innerHTML); data.footer = sanitize(footer.innerHTML); persist(file) } }
+  return { download: exportDocx, destroy: () => { clearTimeout(timer); document.removeEventListener('selectionchange', showLook); document.removeEventListener('selectionchange', remember); data.html = sanitize(page.innerHTML); data.header = sanitize(header.innerHTML); data.footer = sanitize(footer.innerHTML); persist(file) } }
 }

@@ -1,7 +1,7 @@
 // Charts as SVG text: column, bar, line, area, pie, doughnut and scatter, from { labels, series }. Used by the
 // spreadsheet (live charts), and by documents and slides (inserted as pictures).
 export const CHARTS = { column: 'Column', bar: 'Bar', line: 'Line', area: 'Area', pie: 'Pie', doughnut: 'Doughnut', scatter: 'Scatter' }
-const PALETTE = ['#2563eb', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#14b8a6', '#ec4899', '#64748b']
+const PALETTE = ['#2c67c5', '#e08a1e', '#2f9e6e', '#cf4b4b', '#7a5fc7', '#1f9aa3', '#c4578f', '#64748b']
 const esc = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c])
 const short = n => (Math.abs(n) >= 1e9 ? +(n / 1e9).toFixed(1) + 'B' : Math.abs(n) >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : Math.abs(n) >= 1e4 ? +(n / 1e3).toFixed(1) + 'k' : String(+n.toFixed(2)))
 
@@ -15,7 +15,7 @@ function axis(lo, hi) {
   return { min: Math.floor(lo / step) * step, max: Math.ceil(hi / step) * step, step }
 }
 
-export function chartSvg({ labels, series }, type = 'column', title = '', W = 600, H = 340) {
+export function chartSvg({ labels, series }, type = 'column', title = '', W = 600, H = 340, stack = '') {
   const head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="system-ui, sans-serif" role="img" aria-label="${esc(title || CHARTS[type] + ' chart')}"><rect width="${W}" height="${H}" fill="#fff"/>`
   const top = title ? 36 : 14
   let body = title ? `<text x="${W / 2}" y="24" text-anchor="middle" font-size="16" font-weight="600" fill="#111">${esc(title)}</text>` : ''
@@ -45,8 +45,13 @@ export function chartSvg({ labels, series }, type = 'column', title = '', W = 60
     if (type === 'doughnut') body += `<circle cx="${cx}" cy="${cy}" r="${r * 0.55}" fill="#fff"/>`
     return head + body + '</svg>'
   }
-  const all = series.flatMap(s => s.values)
-  const ax = axis(Math.min(0, ...all), Math.max(0, ...all))
+  // Stacked: each series starts where the one before it ended; at 100% every item fills the whole height.
+  const sums = labels.map((_, i) => series.reduce((a, s) => a + Math.abs(s.values[i] || 0), 0) || 1)
+  const share = (v, i) => (stack === 'percentStacked' ? (v / sums[i]) * 100 : v)
+  const upto = (j, i) => { const v = series[j].values[i] || 0; let base = 0; for (let k = 0; k < j; k++) { const x = series[k].values[i] || 0; if ((x < 0) === (v < 0)) base += share(x, i) } return base }
+  const ends = stack ? series.flatMap((s, j) => s.values.map((v, i) => upto(j, i) + share(v, i))) : series.flatMap(s => s.values)
+  const [low, high] = ends.reduce(([a, b], v) => [Math.min(a, v), Math.max(b, v)], [0, 0])
+  const ax = stack === 'percentStacked' && low === 0 ? { min: 0, max: 100, step: 20 } : axis(low, high)
   const L = 56
   const B = H - 40
   const plotW = W - L - right
@@ -70,16 +75,17 @@ export function chartSvg({ labels, series }, type = 'column', title = '', W = 60
   if (type === 'column' || type === 'bar') {
     const k = series.length
     const gap = band * 0.2
-    const w = (band - gap) / k
+    const w = (band - gap) / (stack ? 1 : k)
     series.forEach((s, j) => s.values.forEach((v, i) => {
-      const at = (horizontal ? top : L) + band * i + gap / 2 + w * j
-      const p = scale(v)
-      body += horizontal ? `<rect x="${Math.min(zero, p)}" y="${at}" width="${Math.abs(p - zero)}" height="${w}" fill="${PALETTE[j % PALETTE.length]}"><title>${esc(labels[i])}: ${v}</title></rect>`
-        : `<rect x="${at}" y="${Math.min(zero, p)}" width="${w}" height="${Math.abs(p - zero)}" fill="${PALETTE[j % PALETTE.length]}"><title>${esc(labels[i])}: ${v}</title></rect>`
+      const at = (horizontal ? top : L) + band * i + gap / 2 + (stack ? 0 : w * j)
+      const from = stack ? scale(upto(j, i)) : zero
+      const p = stack ? scale(upto(j, i) + share(v, i)) : scale(v)
+      body += horizontal ? `<rect x="${Math.min(from, p)}" y="${at}" width="${Math.abs(p - from)}" height="${w}" fill="${PALETTE[j % PALETTE.length]}"><title>${esc(labels[i])}: ${v}</title></rect>`
+        : `<rect x="${at}" y="${Math.min(from, p)}" width="${w}" height="${Math.abs(p - from)}" fill="${PALETTE[j % PALETTE.length]}"><title>${esc(labels[i])}: ${v}</title></rect>`
     }))
   } else {
     series.forEach((s, j) => {
-      const pts = s.values.map((v, i) => [L + band * (i + 0.5), scale(v)])
+      const pts = s.values.map((v, i) => [L + band * (i + 0.5), scale(stack ? upto(j, i) + share(v, i) : v)])
       const color = PALETTE[j % PALETTE.length]
       if (type === 'area') body += `<path d="M${pts[0]?.[0] ?? L},${zero} ${pts.map(p => 'L' + p.join(',')).join(' ')} L${pts.at(-1)?.[0] ?? L},${zero} Z" fill="${color}" fill-opacity=".25"/>`
       if (type !== 'scatter') body += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="2.5"/>`
