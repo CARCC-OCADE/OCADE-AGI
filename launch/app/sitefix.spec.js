@@ -1,6 +1,6 @@
 // Bugs found by using the site as a person does: each test is the steps that went wrong.
 import { test, expect } from '@playwright/test'
-import { mockBackend, USER } from './mock.js'
+import { mockBackend, moreTools, USER } from './mock.js'
 
 const open = async (page, hash = '') => {
   await page.goto('/app' + hash)
@@ -154,6 +154,7 @@ test('the Temporary button tells the truth about the chat on screen, and search 
   await mockBackend(page)
   await open(page, '#/online')
   await sendChat(page, 'Saved one')
+  await moreTools(page)
   await page.locator('#temporary').click()
   await expect(page.locator('#temporary')).toHaveAttribute('aria-pressed', 'true')
   await page.setInputFiles('#file', { name: 'secret.txt', mimeType: 'text/plain', buffer: Buffer.from('hidden') })
@@ -180,7 +181,12 @@ test('two tabs: Study notes of one tab are not erased by the other', async ({ pa
   await mockBackend(second)
   await open(second, '#/study')
   const paste = async (tab, text) => {
-    await tab.getByRole('button', { name: 'Paste text' }).evaluate(b => b.click())
+    // With sources in the notebook the button moves into the menu of the actions.
+    if (await tab.getByRole('button', { name: 'Paste text' }).count()) await tab.getByRole('button', { name: 'Paste text' }).evaluate(b => b.click())
+    else {
+      await tab.getByRole('button', { name: 'More actions' }).evaluate(b => b.click())
+      await tab.getByRole('menuitem', { name: 'Paste text' }).evaluate(b => b.click())
+    }
     await tab.locator('#ask-input').evaluate((n, t) => { n.value = t }, text)
     await tab.locator('#ask-ok').evaluate(b => b.click())
     await expect(tab.locator('.study-sources')).toContainText(text)
