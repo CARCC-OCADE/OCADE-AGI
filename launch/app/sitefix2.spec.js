@@ -184,3 +184,18 @@ test('42 a file attached in one chat waits there, and is not in another', async 
   await expect(page.locator('.attachment')).toHaveCount(0)
   await expect(page.locator('#messages')).toContainText('private.txt')
 })
+test('27 a reload with an unsent file: the browser asks first, also when the file waits in another chat', async ({ page }) => {
+  let asked = 0
+  page.on('dialog', d => { asked++; d.accept() })
+  await open(page, '#/online')
+  await page.setInputFiles('#file', { name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
+  await expect(page.locator('.attachment')).toBeVisible()
+  await page.click('#prompt')
+  await page.evaluate(() => { location.hash = '#/offline' })
+  await expect(page.locator('.attachment')).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('#app')).toBeVisible()
+  expect(asked).toBe(1)
+  await page.click('#prompt'); await page.reload()
+  expect(asked).toBe(1) // nothing waits any more
+})

@@ -1561,6 +1561,8 @@ function renderAttachments() {
   )
   updateComposer()
 }
+// Files that wait are only in this tab, so the browser asks before it is left. (An iPhone never asks.)
+addEventListener('beforeunload', e => { if (state.attachments.length || [...attachedTo.values()].some(l => l.length)) e.preventDefault() })
 $('#attach').onclick = () => $('#file').click()
 $('#file').onchange = () => {
   attach([...$('#file').files])
