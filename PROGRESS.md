@@ -34,9 +34,12 @@ how well a model plans.
 - Pay, send, delete, install and password buttons are asked about in 21 more languages; in a language without words OCADE
   asks once in each task. The words need a native speaker's review.
 - Chats: two open tabs no longer erase each other's chats, and sent text no longer comes back.
-- OPEN: the Android tests on versions 8 to 16 are not green. Run `51532988367`: 6 of 12 passed; Android 8, 9, 10, 12, 13 and one
-  of the four Android 16 runs had failing tests, one Android 16 run had no such screen in the emulator. Whether the app, the
-  tests or the emulators are the cause is not settled.
+- Android: `emulator.test.mjs` is green on Android 8 to 16 (run `51672318592`, branch `device-test/android2`, 14 of 16 emulators).
+  Android 17 is red: one emulator had no space left, the other lost Android's own services. The app read pages that were still
+  coming and tapped them; it now waits until the screen rests, which makes tap and read again slower: median 0.7 to 1.4 s.
+  All causes: `reports/android-r1.md` on that branch.
+- Two tabs with the same document or code no longer erase each other; the last words before a reload are kept (tester 02, 26).
+- One-time codes and passwords are hidden in 21 more languages, on computer and phone. The words need a native speaker's review.
 
 ## Built and tested
 
