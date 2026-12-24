@@ -319,7 +319,8 @@ function memoryPanel(root, page) {
           : empty('Nothing saved to your account yet', 'Notes here follow you to every device.'),
       items.length ? h('div', {}, button('Delete all account memory', async () => {
         if (!(await c.ask({ title: 'Delete all account memory?', text: 'Removes these notes from your account on every device. It cannot be undone.', ok: 'Delete all', danger: true }))) return
-        await c.sb.from('ocade_app_memory').delete().eq('user_id', c.state.session.user.id)
+        const { error } = await c.sb.from('ocade_app_memory').delete().eq('user_id', c.state.session.user.id)
+        if (error) return c.say('Account memory could not be deleted. Check your connection and try again.')
         drawAccount()
       }, 'btn small danger')) : '')
   }
@@ -810,7 +811,12 @@ function sharedLinks() {
     const links = Array.isArray(data) ? data : []
     box.replaceChildren(h('h2', { textContent: `Shared links (${links.length})` }), links.length ? rows(...links.map(l => h('div', {},
       h('a', { className: 'grow', href: '/s/' + l.id, target: '_blank', rel: 'noopener' }, h('span', { textContent: l.title }), h('small', { textContent: 'Shared ' + date(l.created_at) })),
-      button('Delete link', async () => { await c.sb.from('ocade_app_shares').delete().eq('id', l.id); c.say('Link deleted. It no longer opens.'); c.refresh() }, 'btn small danger'))))
+      button('Delete link', async () => { 
+        const { error } = await c.sb.from('ocade_app_shares').delete().eq('id', l.id)
+        if (error) return c.say('The link could not be deleted and still opens. Check your connection and try again.')
+        c.say('Link deleted. It no longer opens.')
+        c.refresh()
+      }, 'btn small danger'))))
       : h('p', { className: 'muted', textContent: 'You have not shared any chats.' }))
   }, () => {})
   return box
@@ -917,8 +923,12 @@ async function keysPanel(root) {
     const list = (state.keys || (state.key ? [state.key] : [])).map(k => line(`${k.label ? k.label + ' · ' : ''}${k.provider} ····${k.last_four}`,
       `${k.model || 'default model'} · ${k.status || ''}` + (k.expires_at ? (Date.parse(k.expires_at) < Date.now() ? ' · expired, skipped' : ' · expires ' + new Date(k.expires_at).toLocaleDateString()) : ''),
       h('span', { className: 'row' },
-        h('input', { type: 'checkbox', className: 'switch', checked: k.enabled, ariaLabel: 'Use this key', onchange: async e => { await c.api('byok-update', { id: k.id, enabled: e.target.checked }); draw() } }),
-        button('Remove', async () => { await c.api('byok-remove', { id: k.id }); c.say('Key removed.'); draw() }, 'btn small danger'))))
+        h('input', { type: 'checkbox', className: 'switch', checked: k.enabled, ariaLabel: 'Use this key', onchange: async e => { await c.api('byok-update', { id: k.id, enabled: e.target.checked }).catch(() => c.say('The key could not be changed. Check your connection and try again.')); draw() } }),
+        button('Remove', async () => {
+          try { await c.api('byok-remove', { id: k.id }) } catch { return c.say('The key could not be removed and is still saved. Check your connection and try again.') }
+          c.say('Key removed.')
+          draw()
+        }, 'btn small danger'))))
     status.replaceChildren(
       ...(list.length ? list : [line('Your keys', state.enabled ? 'None. OCADE uses its own models.' : 'Own keys are turned off on OCADE right now.')]),
       list.length > 1 ? h('p', { className: 'muted', textContent: 'Several keys take turns; one that hits its limit rests and the next one answers.' }) : '',

@@ -1054,5 +1054,10 @@ export default {
   "OCADE goes on.": "OCADE आगे बढ़ रहा है।",
   "Tick all": "सब चुनें",
   "Untick all": "सब हटाएँ",
-  "Stop all": "सब रोकें"
+  "Stop all": "सब रोकें",
+  "The link could not be deleted and still opens. Check your connection and try again.": "लिंक हटाया नहीं जा सका और अब भी खुलता है। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "The key could not be removed and is still saved. Check your connection and try again.": "कुंजी हटाई नहीं जा सकी और अब भी सहेजी हुई है। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "The key could not be changed. Check your connection and try again.": "कुंजी बदली नहीं जा सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "Account memory could not be deleted. Check your connection and try again.": "खाते की मेमोरी हटाई नहीं जा सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "The new instructions could not be sent. Check your connection and try again.": "नए निर्देश भेजे नहीं जा सके। अपना कनेक्शन जाँचें और फिर कोशिश करें।"
 }
