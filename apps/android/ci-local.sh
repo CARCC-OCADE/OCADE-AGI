@@ -13,6 +13,8 @@ mkdir -p "$OUT"
 timeout 300 "$ADB" wait-for-device
 timeout 600 bash -c 'until [ "$("$ADB" shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 1; done'
 failed=0
-node --test apps/android/emulator.test.mjs || { failed=1; "$ADB" logcat -b crash,main -d -s OcadeService AndroidRuntime:E | tail -n 40; "$ADB" shell dumpsys accessibility | grep -E "(Bound|Enabled|Binding|Crashed) services" || true; }
+for suite in ${SUITES:-emulator more}; do
+  node --test --test-reporter=spec "apps/android/$suite.test.mjs" 2>&1 | tee "$OUT/$suite.txt" || { failed=1; "$ADB" logcat -b crash,main -d -s OcadeService AndroidRuntime:E | tail -n 40; "$ADB" shell dumpsys accessibility | grep -E "(Bound|Enabled|Binding|Crashed) services" || true; }
+done
 "$ADB" logcat -d > "$OUT/logcat.txt" || true
 exit $failed

@@ -122,27 +122,13 @@ jobs:
     # A commit message with [only:NAME] runs that part alone.
     if: ${{ !contains(github.event.head_commit.message, '[only:') || contains(github.event.head_commit.message, '[only:android]') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         # Android 8 (the oldest the app installs on) to the newest, and the smallest and largest screens.
-        include:
-          - { api: 26, profile: pixel }
-          - { api: 28, profile: pixel }
-          - { api: 29, profile: pixel }
-          - { api: 30, profile: pixel }
-          - { api: 31, profile: pixel }
-          - { api: 33, profile: pixel }
-          - { api: 34, profile: pixel }
-          - { api: 35, profile: pixel }
-          - { api: 36, profile: pixel }
-          - { api: '37.0', profile: pixel }
-          - { api: '37.2', profile: pixel }
-          - { api: 38.0-beta2, profile: pixel, target: google_apis_ps16k }
-          - { api: 36, profile: small_phone }
-          - { api: 36, profile: pixel_9_pro_xl }
-          - { api: 36, profile: pixel_tablet }
+        # [quick] in a commit message runs two of them.
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[quick]') && '[{"api":"30","profile":"pixel"},{"api":"36","profile":"pixel"}]' || '[{"api":"26","profile":"pixel"},{"api":"28","profile":"pixel"},{"api":"29","profile":"pixel"},{"api":"30","profile":"pixel"},{"api":"31","profile":"pixel"},{"api":"33","profile":"pixel"},{"api":"34","profile":"pixel"},{"api":"35","profile":"pixel"},{"api":"36","profile":"pixel"},{"api":"37.0","profile":"pixel"},{"api":"37.2","profile":"pixel"},{"api":"38.0-beta2","profile":"pixel","target":"google_apis_ps16k"},{"api":"36","profile":"small_phone"},{"api":"36","profile":"pixel_9_pro_xl"},{"api":"36","profile":"pixel_tablet"},{"api":"36","profile":"pixel","target":"google_apis_playstore"}]') }}
     env:
       PG_BIN: /usr/lib/postgresql/16/bin
       DENO: deno
@@ -171,8 +157,9 @@ jobs:
           python -m pip install ./apps/companion
           docker pull -q postgrest/postgrest:v12.2.3
           gradle -p apps/android testDebugUnitTest assembleDebug -Papi=http://127.0.0.1:54621/functions/v1/ocade-app/
+      - run: apps/android/variants.sh
       - working-directory: launch
-        run: npm ci && npx playwright install --with-deps chromium && npm run build
+        run: npm ci && npm run build
       - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -181,9 +168,13 @@ jobs:
           target: ${{ matrix.target || 'google_apis' }}
           disable-animations: true
           script: bash apps/android/ci-local.sh
+        env:
+          # [suite:more] or [suite:main] in a commit message runs that test file alone.
+          SUITES: ${{ contains(github.event.head_commit.message, '[suite:more]') && 'more' || contains(github.event.head_commit.message, '[suite:main]') && 'emulator' || 'emulator more' }}
+          FULL: ${{ matrix.api == '36' && matrix.target == null && '1' || '' }}
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: android-${{ matrix.api }}-${{ matrix.profile }}
+          name: android-${{ matrix.api }}-${{ matrix.profile }}-${{ matrix.target || 'google_apis' }}
           path: apps/android/out
           if-no-files-found: ignore

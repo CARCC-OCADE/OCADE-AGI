@@ -3,3 +3,6 @@ app/build/
 .gradle/
 local.properties
 out/
+variants/
+probe/build/
+probe/.gradle/

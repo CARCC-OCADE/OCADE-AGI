@@ -53,7 +53,7 @@ export async function start({ port = 54321, deno = process.env.DENO || 'deno', v
     '-e', 'PGRST_DB_ANON_ROLE=anon', '-e', `PGRST_JWT_SECRET=${SECRET}`, '-e', `PGRST_SERVER_PORT=${restPort}`, 'postgrest/postgrest:v12.2.3'], { stdio: 'ignore' }))
 
   const base = `http://127.0.0.1:${port}`
-  const state = { model: [], modelCalls: [], pushes: [], waking: 0 }
+  const state = { model: [], modelCalls: [], pushes: [], waking: 0, passwords: {}, refresh: {} }
   const anon = jwt({ role: 'anon' }), service = jwt({ role: 'service_role' })
   const session = token => {
     const claims = verify(token)
@@ -69,6 +69,14 @@ export async function start({ port = 54321, deno = process.env.DENO || 'deno', v
       const claims = verify(token)
       if (claims) psql(`delete from auth.sessions where user_id='${claims.sub}'` + (req.url.includes('global') ? '' : ` and id='${claims.session_id}'`))
       return [204, null]
+    }
+    if (path === '/auth/v1/token') { // the web app's own sign-in form, for the people in state.passwords
+      const { email, password, refresh_token: old } = JSON.parse(body || '{}')
+      const who = old ? state.refresh[old] : state.passwords[email] && state.passwords[email] === password && email
+      if (!who) return [400, { code: 'invalid_credentials', msg: 'Invalid login credentials' }]
+      const p = person(who, req.headers['user-agent'] || 'Test browser'), refresh = randomUUID()
+      state.refresh[refresh] = who
+      return [200, { access_token: p.token, refresh_token: refresh, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: p.id, email: who, aud: 'authenticated', role: 'authenticated' } }]
     }
     if (verify(token)?.role !== 'service_role') return [401, {}]
     if (path.startsWith('/auth/v1/admin/users/')) {
@@ -139,7 +147,7 @@ export async function start({ port = 54321, deno = process.env.DENO || 'deno', v
   const person = (email, agent = 'Test browser') => {
     const id = psql(`insert into auth.users (email) values ('${email}') on conflict (email) do update set email = excluded.email returning id`)
     const sid = randomUUID()
-    psql(`insert into auth.sessions (id, user_id, user_agent) values ('${sid}', '${id}', '${agent}')`)
+    psql(`insert into auth.sessions (id, user_id, user_agent) values ('${sid}', '${id}', '${agent.replaceAll("'", '')}')`)
     const token = jwt({ sub: id, email, role: 'authenticated', session_id: sid })
     const call = async (route, body = {}, headers = {}) => {
       const r = await fetch(`${base}/functions/v1/ocade-app/${route}`, { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })

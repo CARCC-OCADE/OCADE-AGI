@@ -1,0 +1,14 @@
+// A tiny app for the emulator tests only: OCADE is told to use it, and it writes to the log what really reached it.
+plugins { id 'com.android.application' version '8.13.2' }
+
+android {
+    namespace 'in.ocade.probe'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'in.ocade.probe'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1'
+    }
+}
