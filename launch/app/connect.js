@@ -56,8 +56,7 @@ export function connectFlow(ctx, { api, route }) {
       el('h3', { textContent: 'Android phone' }), el('ol', { className: 'steps' }, step('Open ocade.in and tap Install app.'), step('Open OCADE from your home screen and sign in once.')),
       el('h3', { textContent: 'iPhone or iPad' }), el('ol', { className: 'steps' }, step('Open ocade.in in Safari and tap Install app.'), step('Follow the pictures, then sign in once.')),
       el('p', { className: 'muted fine', textContent: 'On iPhone you can chat and send tasks to your computer. Apple does not let any web app control other iPhone apps.' }),
-      el('h3', { textContent: 'Computer' }), el('ol', { className: 'steps' }, step('Open ocade.in/app and sign in.'), step('Select Connect a device.')),
-      el('div', { className: 'row end' }, el('a', { className: 'btn small', href: '#/usb', textContent: 'Use an Android phone by USB', onclick: () => d.close() })))
+      el('h3', { textContent: 'Computer' }), el('ol', { className: 'steps' }, step('Open ocade.in/app and sign in.'), step('Select Connect a device.')))
     phase('other')
   }
 
