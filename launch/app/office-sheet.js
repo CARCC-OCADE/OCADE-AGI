@@ -3,7 +3,8 @@
 // reference, fill handle, clipboard that pastes to and from Excel, undo/redo, filters, sort, conditional
 // formatting, validation, charts, summaries, find/replace, and .xlsx/.csv in and out. The model is office-book.js.
 import * as B from './office-book.js'
-import { FUNCTIONS, parseAddr, parseRange, colName, colIndex, addr, isErr, fromDate } from './office-formula.js'
+import { FUNCTIONS, parseAddr, parseRange, colName, addr, isErr, fromDate, quoteSheet } from './office-formula.js'
+import { codeOf, withDecimals } from './office-format.js'
 import { writeXlsx, readXlsx } from './office-ooxml.js'
 import { chartSvg, svgToPng, CHARTS } from './office-chart.js'
 import { moreSheet } from './office-sheet-more.js'
@@ -94,34 +95,83 @@ export function sheetEditor(root, ctx, file, persist) {
   // ---------- persistence and undo ----------
   let saveTimer
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => persist(file), 400) }
-  const snapshot = () => JSON.stringify({ sheets: book.sheets, names: book.names, active: book.sheets.indexOf(sheet) })
-  const restore = s => { const o = JSON.parse(s); book.sheets = o.sheets; book.names = o.names; sheet = book.sheets[Math.min(o.active, book.sheets.length - 1)]; refresh() }
+  // An undo step keeps what changed: the old cells of the ones touched, and the sheets' other settings as text. A copy
+  // of a 50,000-row workbook for every keystroke would take longer than the keystroke may.
+  const settings = s => { const { cells, ...rest } = s; void cells; return JSON.stringify(rest) }
+  const capture = () => ({ sheets: [...book.sheets], settings: new Map(book.sheets.map(s => [s, settings(s)])), names: JSON.stringify(book.names || null), watch: JSON.stringify(book.watch || null), at: sheet, cells: new Map() })
+  /** Starts recording: until the returned function runs, every cell read or written through a sheet is noted first. */
+  const record = () => {
+    const step = capture()
+    const real = new Map()
+    for (const s of book.sheets) {
+      const target = s.cells
+      const old = new Map()
+      step.cells.set(s, { target, old })
+      const note = k => { if (!old.has(k)) old.set(k, Object.hasOwn(target, k) ? { ...target[k] } : undefined) }
+      real.set(s, s.cells = new Proxy(target, { get: (o, k) => { if (typeof k === 'string' && k in o) note(k); return o[k] }, set: (o, k, v) => { note(k); o[k] = v; return true }, deleteProperty: (o, k) => { note(k); delete o[k]; return true }, has: (o, k) => k in o }))
+    }
+    return () => {
+      for (const [s, proxy] of real) {
+        const x = step.cells.get(s)
+        if (s.cells === proxy) s.cells = x.target; else x.replaced = true
+        for (const [k, v] of x.old) if (JSON.stringify(v) === JSON.stringify(x.target[k])) x.old.delete(k)
+      }
+      return step
+    }
+  }
+  /** Puts a step back and returns the step that undoes that. */
+  const restore = step => {
+    const back = capture()
+    const sameShape = step.names === back.names && step.sheets.length === book.sheets.length && step.sheets.every((s, i) => s === book.sheets[i] && step.settings.get(s) === back.settings.get(s) && !step.cells.get(s)?.replaced)
+    for (const [s, x] of step.cells) {
+      const old = new Map()
+      const target = x.replaced ? x.target : s.cells
+      for (const [k, v] of x.old) { old.set(k, target[k]); if (v === undefined) delete target[k]; else target[k] = v }
+      back.cells.set(s, { target: x.replaced ? s.cells : target, old: x.replaced ? new Map() : old, replaced: x.replaced })
+      // A whole map that was swapped goes back whole; the cells changed inside it before the swap were restored above.
+      s.cells = target
+    }
+    book.sheets = step.sheets
+    for (const [s, text] of step.settings) { for (const k of Object.keys(s)) if (k !== 'cells') delete s[k]; Object.assign(s, JSON.parse(text)) }
+    book.names = JSON.parse(step.names) || undefined
+    book.watch = JSON.parse(step.watch) || undefined
+    sheet = book.sheets.includes(step.at) ? step.at : book.sheets[0]
+    book.active = book.sheets.indexOf(sheet)
+    refresh(sameShape ? back : null)
+    return back
+  }
   /** Every edit goes through here: one undo step, recalculation, save, redraw. */
   // A protected sheet refuses edits (Review → Protect sheet), as Excel does; only unprotecting passes.
   const ALLOWED_LOCKED = new Set(['Protect', 'Unprotect'])
+  let recording = null
   const change = (fn, label) => {
     if (sheet.protected && !ALLOWED_LOCKED.has(label)) { say('This sheet is protected. Review → Unprotect sheet to change it.'); return undefined }
     if (book.locked && /sheet$/i.test(label || '') && !/^(Protect|Unprotect)$/.test(label)) { say('The workbook structure is protected. Review → Unlock workbook structure first.'); return undefined }
-    const before = snapshot()
-    const out = fn()
-    undo.push({ s: before, label })
+    if (recording) return fn() // an edit inside an edit belongs to the same step
+    const done = recording = record()
+    let out
+    let step
+    try { out = fn() } finally { recording = null; step = done(); step.label = label }
+    undo.push(step)
     if (undo.length > 100) undo.shift()
     redo.length = 0
-    refresh()
+    const same = step.names === JSON.stringify(book.names || null) && step.sheets.length === book.sheets.length && step.sheets.every((s, i) => s === book.sheets[i] && !step.cells.get(s).replaced && step.settings.get(s) === settings(s))
+    refresh(same ? step : null)
     return out
   }
-  const refresh = () => { calc.invalidate(); computeHidden(); prep(); save(); draw(); drawTabs(); drawCharts() }
-  const doUndo = () => { const u = undo.pop(); if (!u) return; redo.push({ s: snapshot(), label: u.label }); restore(u.s) }
-  const doRedo = () => { const u = redo.pop(); if (!u) return; undo.push({ s: snapshot(), label: u.label }); restore(u.s) }
+  /** Recalculates and redraws; with a `step` that only changed cells, only what depends on them. */
+  const refresh = step => {
+    if (step) { for (const [s, x] of step.cells) { const keys = [...x.old.keys()].filter(k => x.old.get(k)?.v !== s.cells[k]?.v); if (keys.length) calc.touch(s.name, keys) } } else { calc.invalidate(); computeHidden(); prep(); drawTabs() }
+    save(); draw(); drawCharts()
+  }
+  const doUndo = () => { const u = undo.pop(); if (u) redo.push(Object.assign(restore(u), { label: u.label })) }
+  const doRedo = () => { const u = redo.pop(); if (u) undo.push(Object.assign(restore(u), { label: u.label })) }
 
   // ---------- filter ----------
   const computeHidden = () => {
     hiddenRows = new Set()
     for (const [r, h] of Object.entries(sheet.rows)) if (h === 0) hiddenRows.add(+r)
-    const f = sheet.filter
-    if (!f) return
-    const used = calc.bounds(sheet.name).rows
-    for (let r = f.r + 1; r < used; r++) for (const [c, hide] of Object.entries(f.hide || {})) if (hide.includes(B.display(value(r, +c), cell(r, +c)?.s))) { hiddenRows.add(r); break }
+    for (const r of B.filteredRows(sheet, calc)) hiddenRows.add(r)
   }
 
   // ---------- drawing ----------
@@ -176,21 +226,22 @@ export function sheetEditor(root, ctx, file, persist) {
           const data = sheet.cells[k]
           const v = value(r, c)
           const cond = sheet.cond.length ? B.condStyle(sheet.cond, r, c, v, calc, sheet) : null
-          const s = { ...data?.s, ...cond }
-          const hasValidList = sheet.valid.length && sheet.valid.some(x => { const vg = parseRange(x.range); return vg && r >= vg.r1 && r <= vg.r2 && c >= vg.c1 && c <= vg.c2 })
-          if (v == null && !data?.s && !cond && !data?.n && !hasValidList) return
-          let text = showFormulas && typeof data?.v === 'string' && data.v[0] === '=' ? data.v : B.display(v, s)
+          const s = { ...(sheet.tables ? B.tableStyle(sheet, r, c) : null), ...(data?.l ? { color: '#0563c1', u: true } : null), ...data?.s, ...cond }
+          const hasValidList = r === sel.r && c === sel.c && sheet.valid.some(x => { if (!x.list && !x.from) return false; const vg = parseRange(x.range); return vg && r >= vg.r1 && r <= vg.r2 && c >= vg.c1 && c <= vg.c2 })
+          if (v == null && !data?.s && !cond && !data?.n && !data?.cm?.length && !hasValidList && !sheet.tables) return
+          const face = B.shown(v, s)
+          let text = showFormulas && typeof data?.v === 'string' && data.v[0] === '=' ? data.v : face.text
           const isNum = typeof v === 'number' && !showFormulas
           const align = s.align || (isNum ? 'right' : typeof v === 'boolean' || isErr(v) ? 'center' : 'left')
           // Text runs over empty neighbours to the right, as in Excel.
           let width = w
           if (!isNum && align === 'left' && !s.wrap && text) for (let cc = c + 1; cc <= Math.min(C[1], c + 20) && value(r, cc) == null && !covered.has(B.key(r, cc)); cc++) width += colW(cc)
-          const n = el('div', { className: 'sh-cell' + (isErr(v) ? ' err' : '') + (data?.n ? ' noted' : '') + (s.wrap ? ' wrap' : ''), title: data?.n || '' })
+          const n = el('div', { className: 'sh-cell' + (isErr(v) ? ' err' : '') + (data?.n || data?.cm?.length ? ' noted' : '') + (s.wrap ? ' wrap' : ''), title: [data?.n, ...(data?.cm || []).map(m => `${m.who}: ${m.text}`)].filter(Boolean).join('\n') || (data?.l ? data.l + '\nCtrl+click to open' : '') })
           const st2 = n.style
           st2.left = colX(c) - ox + 'px'; st2.top = rowY(r) - oy + 'px'; st2.width = width + 'px'; st2.height = h + 'px'
           if (s.fill) st2.background = s.fill
-          if (s.bar != null) st2.background = `linear-gradient(90deg, #93c5fd ${Math.round(s.bar * 100)}%, transparent 0)`
-          if (s.color) st2.color = s.color
+          if (s.bar != null) st2.background = `linear-gradient(90deg, ${s.barColor ? s.barColor + '80' : '#93c5fd'} ${Math.round(s.bar * 100)}%, transparent 0)`
+          if (s.color || face.color) st2.color = face.color || s.color
           if (s.b) st2.fontWeight = '700'
           if (s.i) st2.fontStyle = 'italic'
           const deco = [s.u && 'underline', s.st && 'line-through'].filter(Boolean).join(' ')
@@ -199,9 +250,13 @@ export function sheetEditor(root, ctx, file, persist) {
           st2.fontSize = (s.size || 11) * z * 1.25 + 'px'
           st2.justifyContent = { left: 'flex-start', center: 'center', right: 'flex-end' }[align]
           st2.alignItems = { top: 'flex-start', middle: 'center' }[s.valign] || 'flex-end'
-          if (s.border) n.classList.add('bordered')
+          if (s.border === true) n.classList.add('bordered')
+          else if (s.border) for (const [side, prop] of [['l', 'borderLeft'], ['r', 'borderRight'], ['t', 'borderTop'], ['b', 'borderBottom']]) if (s.border[side]) { const [kind, color] = s.border[side]; st2[prop] = `${/thick|double/.test(kind) ? 3 : /^medium/.test(kind) ? 2 : 1}px ${kind === 'double' ? 'double' : /dash/i.test(kind) ? 'dashed' : /dot|hair/i.test(kind) ? 'dotted' : 'solid'} ${color}` }
+          if (s.rot && text) { const turned = el('span', { textContent: text }); turned.style.rotate = -s.rot + 'deg'; n.append(turned); text = '' }
           if (s.indent) st2.paddingInlineStart = 4 + s.indent * 10 + 'px'
           if (width > w && !s.fill) n.classList.add('over')
+          // A number that does not fit shows ####, never cut-off digits that read as another number.
+          if (isNum && text.length * (s.size || 11) * z * 0.62 > width - 6) { measure.font = `${s.b ? 700 : 400} ${(s.size || 11) * z * 1.25}px ${s.font || 'Calibri, Carlito, system-ui, sans-serif'}`; if (measure.measureText(text).width > width - 7) { n.title ||= text; text = !s.fmt && s.dec == null && !Number.isInteger(v) && width > 40 ? String(+v.toPrecision(Math.max(1, Math.floor((width - 8) / measure.measureText('0').width) - 1))) : '#'.repeat(Math.max(1, Math.floor((width - 6) / measure.measureText('#').width))) } }
           n.append(text)
           if (hasValidList && r === sel.r && c === sel.c) n.append(el('button', { type: 'button', className: 'sh-drop', ariaLabel: 'Choose from list', textContent: '▾', onpointerdown: e => { e.stopPropagation(); e.preventDefault(); listMenu(e.currentTarget, r, c) } }))
           kids.push(n)
@@ -222,6 +277,12 @@ export function sheetEditor(root, ctx, file, persist) {
           const n = el('div', { className: 'sh-spark', title: `Sparkline of ${sp.range}`, style: `left:${colX(p.c) - ox}px;top:${rowY(p.r) - oy}px;width:${colW(p.c)}px;height:${rowH(p.r)}px` })
           n.innerHTML = sparkSvg(sp, Math.round(colW(p.c)), Math.round(rowH(p.r)))
           kids.push(n)
+        }
+        // Pictures sit on the grid where the file put them.
+        for (const pic of sheet.pics || []) {
+          const x = colX(pic.at.c) + (pic.at.dx || 0) * z; const y = rowY(pic.at.r) + (pic.at.dy || 0) * z
+          if (x - ox > vw || y - oy > vh || x - ox + pic.w * z < 0 || y - oy + pic.h * z < 0) continue
+          kids.push(el('img', { className: 'sh-pic', src: book.media?.[pic.img] || '', alt: pic.alt || 'Picture', draggable: false, style: `left:${x - ox}px;top:${y - oy}px;width:${pic.w * z}px;height:${pic.h * z}px` }))
         }
         // Merged cells whose top-left corner is scrolled away are still drawn.
         for (const m of merges) if ((m.r1 < R[0] || m.c1 < C[0]) && m.r2 >= R[0] && m.c2 >= C[0] && m.r1 <= R[1] && m.c1 <= C[1]) drawCell(m.r1, m.c1, colX(m.c2 + 1) - colX(m.c1), rowY(m.r2 + 1) - rowY(m.r1))
@@ -288,7 +349,7 @@ export function sheetEditor(root, ctx, file, persist) {
     const cg = clampToUsed(g)
     if ((cg.r2 - cg.r1 + 1) * (cg.c2 - cg.c1 + 1) <= 200_000) for (let r = cg.r1; r <= cg.r2; r++) for (let c = cg.c1; c <= cg.c2; c++) { const v = value(r, c); if (v != null && v !== '') { count++; if (typeof v === 'number') nums.push(v) } }
     const sum = nums.reduce((a, b) => a + b, 0)
-    stats.textContent = count > 1 || nums.length ? [nums.length ? `Average: ${+(sum / nums.length).toFixed(6)}` : '', `Count: ${count}`, nums.length ? `Sum: ${+sum.toFixed(6)}` : '', nums.length > 1 ? `Min: ${Math.min(...nums)}  Max: ${Math.max(...nums)}` : ''].filter(Boolean).join('   ') : ''
+    stats.textContent = count > 1 || nums.length ? [nums.length ? `Average: ${+(sum / nums.length).toFixed(6)}` : '', `Count: ${count}`, nums.length ? `Sum: ${+sum.toFixed(6)}` : '', nums.length > 1 ? `Min: ${nums.reduce((a, b) => Math.min(a, b))}  Max: ${nums.reduce((a, b) => Math.max(a, b))}` : ''].filter(Boolean).join('   ') : ''
     live.textContent = `${addr(sel.r, sel.c)} ${B.display(value(sel.r, sel.c), cell(sel.r, sel.c)?.s)}`
   }
   const clampToUsed = g => { const u = used(); return { r1: g.r1, c1: g.c1, r2: g.r2 >= B.MAX_ROWS - 1 ? Math.max(g.r1, u.rows - 1) : g.r2, c2: g.c2 >= B.MAX_COLS - 1 ? Math.max(g.c1, u.cols - 1) : g.c2 } }
@@ -319,6 +380,14 @@ export function sheetEditor(root, ctx, file, persist) {
     const Y = y - HH < fh ? y - HH : y - HH + scroll.scrollTop
     return { x, y, r: rowAt(Math.max(0, Y)), c: colAt(Math.max(0, X)), X, Y, inCols: y < HH, inRows: x < HW }
   }
+  const openLink = l => {
+    if (/^(https?:|mailto:)/i.test(l)) return window.open(l, '_blank', 'noopener,noreferrer')
+    const m = /^#(?:'((?:[^']|'')+)'|([^!]+))!(.+)$/.exec(l)
+    const target = m && book.sheets.find(s => s.name === (m[1]?.replace(/''/g, "'") ?? m[2]))
+    const g = parseRange((m ? m[3] : l.slice(1)).replace(/\$/g, ''))
+    if (target) switchSheet(target)
+    if (g) { sel = { r: g.r1, c: g.c1, r2: g.r2, c2: g.c2 }; reveal(g.r1, g.c1); draw() }
+  }
   let drag = null
   let fillPreview = null
   let touchPan = null
@@ -339,6 +408,7 @@ export function sheetEditor(root, ctx, file, persist) {
     }
     if (h.inCols && h.inRows) return
     if (e.button === 2) { const g = range(); if (h.inCols ? h.c >= g.c1 && h.c <= g.c2 : h.inRows ? h.r >= g.r1 && h.r <= g.r2 : h.r >= g.r1 && h.r <= g.r2 && h.c >= g.c1 && h.c <= g.c2) return }
+    if ((e.ctrlKey || e.metaKey) && !editing && !h.inCols && !h.inRows && cell(h.r, h.c)?.l) { e.preventDefault(); return openLink(cell(h.r, h.c).l) }
     // Pointing at cells while typing a formula inserts their reference.
     if (editing && pointable()) { e.preventDefault(); pointStart(h); return }
     if (editing) commit()
@@ -391,9 +461,9 @@ export function sheetEditor(root, ctx, file, persist) {
     e.preventDefault()
     const start = axis === 'col' ? e.clientX : e.clientY
     const base = (axis === 'col' ? sheet.cols[i] ?? DW : sheet.rows[i] ?? DH)
-    const before = snapshot()
+    const done = record()
     const move = m => { const d = ((axis === 'col' ? m.clientX : m.clientY) - start) / z; const v = Math.max(axis === 'col' ? 12 : 8, Math.round(base + d)); const targets = sizeTargets(axis, i); for (const t of targets) (axis === 'col' ? sheet.cols : sheet.rows)[t] = v; prep(); draw() }
-    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); undo.push({ s: before, label: 'Resize' }); redo.length = 0; save() }
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); undo.push(Object.assign(done(), { label: 'Resize' })); redo.length = 0; save() }
     addEventListener('pointermove', move)
     addEventListener('pointerup', up)
   }
@@ -462,22 +532,31 @@ export function sheetEditor(root, ctx, file, persist) {
     if (!editing) return
     let text = editing.input.value
     const valid = sheet.valid.find(x => { const g = parseRange(x.range); return g && sel.r >= g.r1 && sel.r <= g.r2 && sel.c >= g.c1 && sel.c <= g.c2 })
-    if (valid && text !== '' && !valid.list.some(v => v.toLowerCase() === text.toLowerCase())) { say(`Choose one of: ${valid.list.join(', ')}`); return false }
+    const why = valid && text !== editing.original && B.refuses(valid, text, calc, sheet, sel.r, sel.c)
+    if (why) { say(why); return false }
     // Unbalanced brackets are closed for you, as Excel does.
     if (text[0] === '=') { const open = (text.match(/\(/g) || []).length - (text.match(/\)/g) || []).length; if (open > 0 && open < 20) text += ')'.repeat(open) }
     const original = editing.original
     stopEdit()
-    if (text !== original) change(() => setRaw(sel.r, sel.c, text), 'Edit')
+    if (text !== original) change(() => { setRaw(sel.r, sel.c, text); growTo(sel.r, sel.c) }, 'Edit')
     if (move) { moveBy(move[0], move[1]); }
     return true
+  }
+  /** Typing right under a table or a filtered list makes the new row part of it, unless it is a formula (a total). */
+  const growTo = (r, c) => {
+    if (raw(r, c) === '' || String(raw(r, c))[0] === '=') return
+    for (const t of sheet.tables || []) { const g = parseRange(t.range); if (!t.totals && r === g.r2 + 1 && c >= g.c1 && c <= g.c2) t.range = B.rangeOf({ ...g, r2: r }) }
+    const f = sheet.filter
+    if (f?.r2 != null && r === f.r2 + 1 && c >= f.c1 && c <= f.c2 && !/total/i.test(raw(r, c))) f.r2 = r
   }
   function stopEdit() { editing = null; editor.remove(); suggest.hidden = true; hint.hidden = true; keys.focus({ preventScroll: true }); draw() }
   const setRaw = (r, c, text) => {
     const k = B.key(r, c)
     const cur = sheet.cells[k]
+    if (cur?.s?.fmt === 'text' && text !== '' && text[0] !== '=' && text[0] !== "'" && B.literal(text) !== text) { sheet.cells[k] = { ...cur, v: "'" + text }; return }
     // A date typed as text becomes a date value with a date format.
     const serial = typeof text === 'string' && text[0] !== '=' && /^\d{4}-\d{1,2}-\d{1,2}$|^\d{1,2}\/\d{1,2}\/\d{4}$|^\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}$/.test(text.trim()) ? B.toSerial(text) : null
-    if (serial != null) { sheet.cells[k] = { ...cur, v: String(serial), s: { ...cur?.s, fmt: cur?.s?.fmt && /date/.test(cur.s.fmt) ? cur.s.fmt : 'date' } }; return }
+    if (serial != null) { sheet.cells[k] = { ...cur, v: String(serial), s: { ...cur?.s, ...(cur?.s?.fmt && (/date/.test(cur.s.fmt) || cur.s.fmt === 'custom') ? {} : { fmt: 'date' }) } }; return }
     if (/^-?\d+(\.\d+)?%$/.test(String(text).trim()) && !cur?.s?.fmt) { sheet.cells[k] = { ...cur, v: String(Number(text.trim().slice(0, -1)) / 100), s: { ...cur?.s, fmt: 'percent', dec: (text.split('.')[1] || '').replace('%', '').length } }; return }
     if (/^[$₹€£]\s?-?[\d,]+(\.\d+)?$/.test(String(text).trim()) && !cur?.s?.fmt) { const t = text.trim(); sheet.cells[k] = { ...cur, v: t.replace(/[$₹€£,\s]/g, ''), s: { ...cur?.s, fmt: 'currency', cur: t[0] } }; return }
     if (text === '' && !cur?.s && !cur?.n) delete sheet.cells[k]
@@ -670,7 +749,7 @@ export function sheetEditor(root, ctx, file, persist) {
     const rows = B.parseTable(text.replace(/\r\n/g, '\n').replace(/\n$/, '') + '\n') // keeps quoted tabs and newlines
     if (!rows.length) return
     change(() => rows.forEach((row, i) => row.forEach((v, j) => setRaw(at.r + i, at.c + j, v))), 'Paste')
-    sel = { r: at.r, c: at.c, r2: at.r + rows.length - 1, c2: at.c + Math.max(...rows.map(r => r.length)) - 1 }
+    sel = { r: at.r, c: at.c, r2: at.r + rows.length - 1, c2: at.c + rows.reduce((m, r) => Math.max(m, r.length), 0) - 1 }
     draw()
   }
   keys.addEventListener('copy', e => copy(e))
@@ -689,7 +768,13 @@ export function sheetEditor(root, ctx, file, persist) {
     selCells((r, c, k) => { const cur = sheet.cells[k] || { v: '' }; const s = fn(cur.s || {}); sheet.cells[k] = { ...cur, s: Object.fromEntries(Object.entries({ ...cur.s, ...s }).filter(([, v]) => v !== undefined && v !== false && v !== '')) } }, cg)
   }
   let repeatLast = null
-  const style = (patch, label = 'Format') => { repeatLast = () => change(() => applyStyle(() => patch), label); repeatLast() }
+  const style = (patch0, label = 'Format') => { const patch = 'fmt' in patch0 && patch0.fmt !== 'custom' ? { code: undefined, sys: undefined, ...patch0 } : patch0; repeatLast = () => change(() => applyStyle(() => patch), label); repeatLast() }
+  const decimals = by => {
+    const s = cell(sel.r, sel.c)?.s || {}
+    if (s.fmt === 'custom') return style({ fmt: 'custom', code: withDecimals(s.code, by) }, 'Decimals')
+    const now = s.dec ?? (s.fmt === 'percent' ? 0 : s.fmt ? 2 : (/\.(\d+)$/.exec(B.display(value(sel.r, sel.c))) || ['', ''])[1].length)
+    style({ dec: Math.max(0, Math.min(10, now + by)) }, 'Decimals')
+  }
   const toggle = flag => { const on = !cell(sel.r, sel.c)?.s?.[flag]; style({ [flag]: on || undefined }, 'Format') }
   const clearRange = what => change(() => selCells((r, c, k) => {
     const cur = sheet.cells[k]
@@ -747,26 +832,27 @@ export function sheetEditor(root, ctx, file, persist) {
   }
   const sortBy = (asc, col = sel.c) => {
     const g0 = range()
-    const g = g0.r1 === g0.r2 ? B.region(sheet, sel.r, sel.c) : clampToUsed(g0)
+    const f = sheet.filter
+    const g = f?.r2 != null && sel.r >= f.r && sel.r <= f.r2 && col >= f.c1 && col <= f.c2 ? { r1: f.r, r2: f.r2, c1: f.c1, c2: f.c2 } : g0.r1 === g0.r2 ? B.region(sheet, sel.r, sel.c) : clampToUsed(g0)
     const header = sheet.filter ? sheet.filter.r === g.r1 : typeof value(g.r1, col) === 'string' && g.r2 > g.r1 && [...Array(g.c2 - g.c1 + 1)].some((_, i) => typeof value(g.r1 + 1, g.c1 + i) === 'number' || typeof value(g.r1, g.c1 + i) === 'string' && cell(g.r1, g.c1 + i)?.s?.b)
     change(() => B.sortRange(sheet, g, col, asc, header, calc), 'Sort')
   }
   const toggleFilter = () => change(() => {
     if (sheet.filter) { sheet.filter = null; return }
     const g = range().r1 === range().r2 ? B.region(sheet, sel.r, sel.c) : clampToUsed(range())
-    sheet.filter = { r: g.r1, c1: g.c1, c2: g.c2, hide: {} }
+    sheet.filter = { r: g.r1, r2: g.r2, c1: g.c1, c2: g.c2, hide: {} }
   }, 'Filter')
 
   // ---------- menus and dialogs ----------
   function listMenu(anchor, r, c) {
     const v = sheet.valid.find(x => { const g = parseRange(x.range); return g && r >= g.r1 && r <= g.r2 && c >= g.c1 && c <= g.c2 })
-    openMenu(anchor, v.list.map(item => ({ text: item, run: () => change(() => setRaw(r, c, item), 'Choose') })))
+    openMenu(anchor, B.listOf(v, calc, sheet, r, c).slice(0, 200).map(item => ({ text: item, run: () => change(() => setRaw(r, c, item), 'Choose') })))
   }
   function filterMenu(anchor, c) {
     const f = sheet.filter
     const valuesSet = new Set()
-    const u = used()
-    for (let r = f.r + 1; r < u.rows; r++) valuesSet.add(B.display(value(r, c), cell(r, c)?.s))
+    const last = f.r2 ?? used().rows - 1
+    for (let r = f.r + 1; r <= last; r++) valuesSet.add(B.display(value(r, c), cell(r, c)?.s))
     const all = [...valuesSet].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
     const hidden = new Set(f.hide?.[c] || [])
     const search = el('input', { type: 'search', placeholder: 'Search', ariaLabel: 'Search values' })
@@ -777,7 +863,7 @@ export function sheetEditor(root, ctx, file, persist) {
     drawList()
     const d = el('dialog', { className: 'office-dialog' },
       el('h3', { textContent: `Filter ${colName(c)}` }),
-      el('div', { className: 'row' }, el('button', { type: 'button', className: 'btn small', textContent: 'Sort A to Z', onclick: () => { d.close(); sel.c = c; sortBy(true, c) } }), el('button', { type: 'button', className: 'btn small', textContent: 'Sort Z to A', onclick: () => { d.close(); sortBy(false, c) } })),
+      el('div', { className: 'row' }, el('button', { type: 'button', className: 'btn small', textContent: 'Sort A to Z', onclick: () => { d.close(); sel = { r: f.r, c, r2: f.r, c2: c }; sortBy(true, c) } }), el('button', { type: 'button', className: 'btn small', textContent: 'Sort Z to A', onclick: () => { d.close(); sel = { r: f.r, c, r2: f.r, c2: c }; sortBy(false, c) } })),
       search, el('div', { className: 'row' }, el('button', { type: 'button', className: 'link-btn', textContent: 'Select all', onclick: () => boxes.forEach(b => (b.cb.checked = true)) }), el('button', { type: 'button', className: 'link-btn', textContent: 'Clear', onclick: () => boxes.forEach(b => (b.cb.checked = false)) })),
       list,
       el('div', { className: 'row end' }, el('button', { type: 'button', className: 'btn', textContent: 'Cancel', onclick: () => d.close() }),
@@ -824,23 +910,26 @@ export function sheetEditor(root, ctx, file, persist) {
   function formatDialog() {
     const s = cell(sel.r, sel.c)?.s || {}
     const fmt = el('select', { ariaLabel: 'Number format' }, ...Object.entries(B.FORMATS).map(([k, v]) => el('option', { value: k, textContent: v, selected: (s.fmt || 'general') === k })))
+    const code = el('input', { ariaLabel: 'Format code', value: codeOf(s), spellcheck: false })
     const dec = el('input', { type: 'number', min: 0, max: 10, value: s.dec ?? 2, ariaLabel: 'Decimal places' })
     const cur = el('select', { ariaLabel: 'Currency symbol' }, ...['$', '₹', '€', '£', '¥'].map(x => el('option', { value: x, textContent: x, selected: (s.cur || '$') === x })))
     const preview = el('p', { className: 'muted' })
-    const upd = () => (preview.textContent = 'Sample: ' + B.display(typeof value(sel.r, sel.c) === 'number' ? value(sel.r, sel.c) : 1234.5678, { fmt: fmt.value, dec: +dec.value, cur: cur.value }))
-    fmt.onchange = dec.oninput = cur.onchange = upd
+    const upd = () => (preview.textContent = 'Sample: ' + B.display(typeof value(sel.r, sel.c) === 'number' ? value(sel.r, sel.c) : 1234.5678, pick()))
+    const pick = () => (fmt.value === 'custom' ? { fmt: 'custom', code: code.value } : { fmt: fmt.value === 'general' ? undefined : fmt.value, ...(['number', 'currency', 'accounting', 'percent', 'scientific'].includes(fmt.value) ? { dec: +dec.value } : { dec: undefined }), cur: ['currency', 'accounting'].includes(fmt.value) ? cur.value : undefined })
+    fmt.onchange = dec.oninput = cur.onchange = () => { if (fmt.value !== 'custom') code.value = codeOf(pick()); upd() }
+    code.oninput = () => { fmt.value = 'custom'; upd() }
     upd()
-    dialog('Format cells', [field('Category', fmt), field('Decimal places', dec), field('Currency', cur), preview], 'Apply', () => style({ fmt: fmt.value === 'general' ? undefined : fmt.value, dec: +dec.value, cur: cur.value }))
+    dialog('Format cells', [field('Category', fmt), field('Decimal places', dec), field('Currency', cur), field('Format code', code), preview], 'Apply', () => style(pick()))
   }
   function condDialog() {
-    const op = el('select', { ariaLabel: 'Rule' }, ...[['>', 'Greater than'], ['<', 'Less than'], ['>=', 'At least'], ['<=', 'At most'], ['between', 'Between'], ['=', 'Equal to'], ['<>', 'Not equal to'], ['contains', 'Text contains'], ['blank', 'Is blank'], ['error', 'Is an error'], ['duplicate', 'Duplicate values'], ['scale', 'Colour scale (red to green)'], ['bar', 'Data bars']].map(([v, t]) => el('option', { value: v, textContent: t })))
+    const op = el('select', { ariaLabel: 'Rule' }, ...[['>', 'Greater than'], ['<', 'Less than'], ['>=', 'At least'], ['<=', 'At most'], ['between', 'Between'], ['=', 'Equal to'], ['<>', 'Not equal to'], ['contains', 'Text contains'], ['blank', 'Is blank'], ['error', 'Is an error'], ['duplicate', 'Duplicate values'], ['top', 'In the top (number of items)'], ['average', 'Above average'], ['formula', 'True for this formula (=$B2>5)'], ['scale', 'Colour scale (red to green)'], ['bar', 'Data bars']].map(([v, t]) => el('option', { value: v, textContent: t })))
     const a = el('input', { ariaLabel: 'Value' })
     const b = el('input', { ariaLabel: 'Second value', placeholder: 'and' })
     const fill = el('input', { type: 'color', value: '#fde2e2', ariaLabel: 'Fill colour' })
     const color = el('input', { type: 'color', value: '#9b1c1c', ariaLabel: 'Text colour' })
-    const existing = el('ul', { className: 'office-list' }, ...sheet.cond.map((rule, i) => el('li', {}, `${rule.range}: ${rule.op} ${rule.a ?? ''} ${rule.b ?? ''}`, el('button', { type: 'button', className: 'link-btn', textContent: 'Delete', onclick: e => { change(() => sheet.cond.splice(i, 1), 'Rule'); e.target.closest('li').remove() } }))))
+    const existing = el('ul', { className: 'office-list' }, ...sheet.cond.map((rule, i) => el('li', {}, `${rule.range}: ${{ raw: 'icons', formula: 'when' }[rule.op] || rule.op} ${rule.a ?? ''} ${rule.b ?? ''}`, el('button', { type: 'button', className: 'link-btn', textContent: 'Delete', onclick: e => { change(() => sheet.cond.splice(i, 1), 'Rule'); e.target.closest('li').remove() } }))))
     dialog('Conditional formatting for ' + B.rangeOf(clampToUsed(range())), [field('Format cells that are', op), field('Value', a), field('And', b), field('Fill', fill), field('Text', color), el('h4', { textContent: 'Rules on this sheet' }), existing], 'Add rule',
-      () => change(() => sheet.cond.push({ range: B.rangeOf(clampToUsed(range())), op: op.value, a: a.value, b: b.value, fill: fill.value, color: color.value }), 'Conditional format'))
+      () => change(() => sheet.cond.push({ range: B.rangeOf(clampToUsed(range())), op: op.value, a: op.value === 'formula' && a.value[0] !== '=' ? '=' + a.value : a.value, b: b.value, fill: fill.value, color: color.value }), 'Conditional format'))
   }
   function validDialog() {
     const list = el('input', { ariaLabel: 'Allowed values', placeholder: 'Yes, No, Maybe' })
@@ -851,7 +940,7 @@ export function sheetEditor(root, ctx, file, persist) {
   }
   function nameDialog() {
     const n = el('input', { ariaLabel: 'Name', placeholder: 'TaxRate' })
-    const ref = el('input', { ariaLabel: 'Refers to', value: `${/^[A-Za-z_][\w.]*$/.test(sheet.name) ? sheet.name : `'${sheet.name}'`}!${B.rangeOf(clampToUsed(range())).replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}` })
+    const ref = el('input', { ariaLabel: 'Refers to', value: `${quoteSheet(sheet.name)}!${B.rangeOf(clampToUsed(range())).replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}` })
     const list = el('ul', { className: 'office-list' }, ...Object.entries(book.names || {}).map(([k, v]) => el('li', {}, `${k} = ${v}`, el('button', { type: 'button', className: 'link-btn', textContent: 'Delete', onclick: e => { change(() => delete book.names[k], 'Name'); e.target.closest('li').remove() } }))))
     dialog('Name manager', [field('Name', n), field('Refers to', ref), list], 'Add name', () => {
       if (!/^[A-Za-z_][\w.]*$/.test(n.value) || parseAddr(n.value)) { say('Names start with a letter and cannot look like a cell (A1).'); return false }
@@ -966,7 +1055,7 @@ export function sheetEditor(root, ctx, file, persist) {
   function drawCharts() {
     charts.replaceChildren(...sheet.charts.map(ch => {
       const g = parseRange(ch.range)
-      const svg = g ? chartSvg(B.chartData(calc, sheet, g), ch.type, ch.title) : ''
+      const svg = g ? chartSvg(B.chartData(calc, book.sheets.find(s => s.name === ch.sheet) || sheet, g), ch.type, ch.title) : ''
       const box = el('figure', { className: 'sh-chart' })
       const holder = el('div', { className: 'sh-chart-svg' })
       holder.innerHTML = svg // generated here, values escaped in chartSvg
@@ -1028,7 +1117,7 @@ export function sheetEditor(root, ctx, file, persist) {
     importer.value = ''
     if (!f) return
     try {
-      if (/\.xlsx$/i.test(f.name)) { const other = await readXlsx(await f.arrayBuffer(), f.name); change(() => { for (const s of other.sheets) { s.name = B.uniqueName(book, s.name); book.sheets.push(s) } }, 'Import'); switchSheet(book.sheets.at(-1)) } else {
+      if (/\.xlsx$/i.test(f.name)) { const other = await readXlsx(await f.arrayBuffer(), f.name); change(() => { book.media = { ...other.media, ...book.media }; for (const s of other.sheets) { const name = B.uniqueName(book, s.name); if (name !== s.name) B.renameSheet(other, s, name); for (const t of s.tables || []) while (book.sheets.some(q => q.tables?.some(x => x.name === t.name))) t.name += '_2' } for (const s of other.sheets) book.sheets.push(s); for (const [n, v] of Object.entries(other.names || {})) (book.names ||= {})[n] ??= v }, 'Import'); switchSheet(book.sheets.at(-1)) } else {
         const rows = B.parseTable(await f.text())
         const s = B.newSheet(B.uniqueName(book, f.name.replace(/\.\w+$/, '').slice(0, 28) || 'Data'))
         rows.forEach((row, r) => row.forEach((v, c) => { if (v !== '') s.cells[B.key(r, c)] = { v } }))
@@ -1039,7 +1128,7 @@ export function sheetEditor(root, ctx, file, persist) {
   } })
 
   // ---------- sheet tabs ----------
-  const switchSheet = s => { if (editing) commit(null); sheet = s; book.active = book.sheets.indexOf(s); sel = { r: 0, c: 0, r2: 0, c2: 0 }; scroll.scrollTo(0, 0); computeHidden(); prep(); draw(); drawTabs(); drawCharts(); save() }
+  const switchSheet = s => { if (editing) commit(null); sheet = s; book.active = book.sheets.indexOf(s); sel = { r: 0, c: 0, r2: 0, c2: 0 }; scroll.scrollTo(0, 0); calc.hides?.clear(); computeHidden(); prep(); draw(); drawTabs(); drawCharts(); save() }
   function drawTabs() {
     tabs.replaceChildren(
       el('button', { type: 'button', className: 'sh-tab-add', ariaLabel: 'Add sheet', title: 'New sheet (Shift+F11)', textContent: '+', onclick: () => { const s = change(() => { const n = B.newSheet(B.uniqueName(book, 'Sheet' + (book.sheets.length + 1))); book.sheets.push(n); return n }, 'Add sheet'); switchSheet(s) } }),
@@ -1074,7 +1163,7 @@ export function sheetEditor(root, ctx, file, persist) {
   const more = () => moreSheet({ el, btn, group, B, book, sheet: () => sheet, raw, value, valueIn: (sn, r, c) => calc.value(sn, r, c), setRaw, change, say, ask, dialog, field, openMenu, ribbon,
     sel: () => sel, range, clampToUsed, used, recalc: () => calc.invalidate(), switchTo: s => { switchSheet(s); drawRibbon() }, select: (r, c) => { sel = { r, c, r2: r, c2: c }; reveal(r, c); draw() },
     setTrace: (cells, kind) => { trace = { cells, kind }; draw() }, drawRibbon: () => drawRibbon(), me: () => ctx.state?.user?.email?.split('@')[0] || 'You',
-    ctx: () => ({ sheet: sheet.name, here: { r: sel.r, c: sel.c }, sheets: calc.names(), names: calc.defined(), get: (sn, r, c) => calc.get(sn, r, c), range: (sn, g) => calc.range(sn, g), bounds: sn => calc.bounds(sn) }) })
+    ctx: () => calc.ctx(sheet.name, sel.r, sel.c) })
   const RIBBON = {
     Home: () => [
       group('Clipboard', btn('Undo', doUndo, { icon: '↶', title: 'Undo (Ctrl+Z)' }), btn('Redo', doRedo, { icon: '↷', title: 'Redo (Ctrl+Y)' }), btn('Cut', () => copy(null, true), { icon: '✂', title: 'Cut (Ctrl+X)' }), btn('Copy', () => copy(null), { icon: '⧉', title: 'Copy (Ctrl+C)' }),
@@ -1085,7 +1174,7 @@ export function sheetEditor(root, ctx, file, persist) {
         btn('Top', () => style({ valign: 'top' }), { icon: '⤒', title: 'Top align' }), btn('Middle', () => style({ valign: 'middle' }), { icon: '⇕', title: 'Middle align' }), btn('Bottom', () => style({ valign: undefined }), { icon: '⤓', title: 'Bottom align' }),
         btn('Wrap text', () => style({ wrap: !cell(sel.r, sel.c)?.s?.wrap || undefined }), { title: 'Wrap text' }), btn('Merge & center', merge, { title: 'Merge and center / unmerge' }), btn('Indent', () => style({ indent: Math.min(10, (cell(sel.r, sel.c)?.s?.indent || 0) + 1) }), { icon: '→▤', title: 'Increase indent' }), btn('Outdent', () => style({ indent: Math.max(0, (cell(sel.r, sel.c)?.s?.indent || 0) - 1) || undefined }), { icon: '←▤', title: 'Decrease indent' })),
       group('Number', fmtPick, btn('Currency', () => style({ fmt: 'currency', cur: '$' }), { icon: '$', title: 'Currency' }), btn('Rupees', () => style({ fmt: 'currency', cur: '₹' }), { icon: '₹', title: 'Indian rupees' }), btn('Percent', () => style({ fmt: 'percent' }), { icon: '%', title: 'Percent style' }), btn('Comma', () => style({ fmt: 'number' }), { icon: ',', title: 'Comma style' }),
-        btn('More decimals', () => style({ dec: Math.min(10, (cell(sel.r, sel.c)?.s?.dec ?? (Number.isInteger(value(sel.r, sel.c)) ? 0 : 2)) + 1) }), { icon: '.0→', title: 'Increase decimals' }), btn('Fewer decimals', () => style({ dec: Math.max(0, (cell(sel.r, sel.c)?.s?.dec ?? 2) - 1) }), { icon: '←.0', title: 'Decrease decimals' }), btn('Format cells…', formatDialog, { title: 'Format cells (Ctrl+1)' })),
+        btn('More decimals', () => decimals(1), { icon: '.0→', title: 'Increase decimals' }), btn('Fewer decimals', () => decimals(-1), { icon: '←.0', title: 'Decrease decimals' }), btn('Format cells…', formatDialog, { title: 'Format cells (Ctrl+1)' })),
       group('Styles', btn('Conditional formatting', condDialog, { title: 'Conditional formatting' }), btn('Heading style', () => style({ b: true, fill: '#dbe5f8', border: true }), { title: 'Header cell style' }), btn('Total style', () => style({ b: true, border: true, fill: '#f2f2f2' }), { title: 'Total cell style' })),
       group('Cells', btn('Insert row', () => insertRows(), { title: 'Insert rows above' }), btn('Insert column', () => insertCols(), { title: 'Insert columns left' }), btn('Delete row', deleteRows, { title: 'Delete rows' }), btn('Delete column', deleteCols, { title: 'Delete columns' })),
       group('Editing', btn('AutoSum', () => autoSum(), { icon: 'Σ', title: 'AutoSum (Alt+=)' }), btn('Fill down', () => fillDir('down'), { title: 'Fill down (Ctrl+D)' }), btn('Fill right', () => fillDir('right'), { title: 'Fill right (Ctrl+R)' }),
@@ -1094,10 +1183,10 @@ export function sheetEditor(root, ctx, file, persist) {
     ],
     Insert: () => [
       group('Charts', ...Object.entries(CHARTS).map(([k, v]) => btn(v, () => chartAdd(k), { title: `Insert ${v.toLowerCase()} chart` }))),
-      group('Tables', btn('Summary table', pivotDialog, { title: 'Summary (pivot) table' }), btn('Format as table', () => { const g = range().r1 === range().r2 ? B.region(sheet, sel.r, sel.c) : clampToUsed(range()); change(() => { selCells((r, c, k) => { const cur = sheet.cells[k] || { v: '' }; sheet.cells[k] = { ...cur, s: { ...cur.s, border: true, ...(r === g.r1 ? { b: true, fill: '#1f4e79', color: '#ffffff' } : (r - g.r1) % 2 ? {} : { fill: '#eaf1fb' }) } } }, g); sheet.filter = { r: g.r1, c1: g.c1, c2: g.c2, hide: {} } }, 'Format as table') }, { title: 'Format as table with banded rows and filter' })),
+      group('Tables', btn('Summary table', pivotDialog, { title: 'Summary (pivot) table' }), btn('Format as table', () => { const g = range().r1 === range().r2 ? B.region(sheet, sel.r, sel.c) : clampToUsed(range()); change(() => { let n = 1; while (book.sheets.some(s => s.tables?.some(x => x.name === 'Table' + n))) n++; for (let c = g.c1; c <= g.c2; c++) if (raw(g.r1, c) === '') setRaw(g.r1, c, 'Column' + (c - g.c1 + 1)); (sheet.tables ||= []).push({ name: 'Table' + n, range: B.rangeOf(g), style: 'TableStyleMedium2' }); sheet.filter = { r: g.r1, r2: g.r2, c1: g.c1, c2: g.c2, hide: {}, table: 'Table' + n } }, 'Format as table') }, { title: 'Format as table with banded rows and filter' })),
       group('Sparklines', btn('Line', () => sparklineDialog('line'), { title: 'Line sparkline' }), btn('Column', () => sparklineDialog('column'), { title: 'Column sparkline' }), btn('Win/loss', () => sparklineDialog('winLoss'), { title: 'Win/loss sparkline' }), btn('Clear sparklines', () => change(() => { const g = clampToUsed(range()); sheet.sparks = (sheet.sparks || []).filter(sp => { const p = parseAddr(sp.cell); return !(p.r >= g.r1 && p.r <= g.r2 && p.c >= g.c1 && p.c <= g.c2) }) }, 'Sparkline'), { title: 'Clear sparklines in the selection' })),
       group('Cells', btn('Note', noteDialog, { title: 'Insert note' }), btn('Date', () => insertNow(false), { title: 'Today\'s date (Ctrl+;)' }), btn('Time', () => insertNow(true), { title: 'Current time (Ctrl+Shift+;)' }), btn('Checkbox list', () => { change(() => { const r0 = B.rangeOf(clampToUsed(range())); sheet.valid.push({ range: r0, list: ['☐', '☑'] }); selCells((r, c) => { if (raw(r, c) === '') setRaw(r, c, '☐') }) }, 'Checkboxes') }, { title: 'Tick boxes from a list' }),
-        btn('Link', async () => { const u = await ask({ title: 'Link', input: 'Web address', value: 'https://', ok: 'Insert' }); if (u && /^https?:\/\//.test(u)) change(() => setRaw(sel.r, sel.c, `=HYPERLINK("${u.replace(/"/g, '')}")`), 'Link') }, { title: 'Insert link' }))
+        btn('Link', async () => { const u = await ask({ title: 'Link', input: 'Web address', value: 'https://', ok: 'Insert' }); if (u && /^(https?:\/\/|mailto:)/.test(u)) change(() => { if (raw(sel.r, sel.c) === '') setRaw(sel.r, sel.c, u); sheet.cells[B.key(sel.r, sel.c)].l = u }, 'Link') }, { title: 'Insert link' }))
     ],
     'Page Layout': () => more()['Page Layout'],
     Formulas: () => [

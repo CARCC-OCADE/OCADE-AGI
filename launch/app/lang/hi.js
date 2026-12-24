@@ -1066,5 +1066,8 @@ export default {
   "Online chat and pictures": "ऑनलाइन चैट और तस्वीरें",
   "Online chat and pictures: a full allowance every 6 h 28 min": "ऑनलाइन चैट और तस्वीरें: हर 6 घंटे 28 मिनट में पूरी सीमा",
   "OCADE Control: a full allowance every 6 h 28 min": "OCADE Control: हर 6 घंटे 28 मिनट में पूरी सीमा",
-  "Your own API key: online chat is not counted": "आपकी अपनी API कुंजी: ऑनलाइन चैट गिनी नहीं जाती"
+  "Your own API key: online chat is not counted": "आपकी अपनी API कुंजी: ऑनलाइन चैट गिनी नहीं जाती",
+  // Office
+  'Format code': 'फ़ॉर्मैट कोड', 'Custom': 'कस्टम', 'In the top (number of items)': 'सबसे ऊपर वाले (कितने)', 'Above average': 'औसत से ज़्यादा', 'True for this formula (=$B2>5)': 'जब यह सूत्र सही हो (=$B2>5)',
+  'Plus': 'प्लस', 'Pentagon': 'पंचभुज', 'Octagon': 'अष्टभुज', 'Trapezoid': 'समलंब', 'Parallelogram': 'समांतर चतुर्भुज', 'Left arrow': 'बायाँ तीर', 'Up arrow': 'ऊपर तीर', 'Down arrow': 'नीचे तीर', 'Callout': 'कॉलआउट'
 }
