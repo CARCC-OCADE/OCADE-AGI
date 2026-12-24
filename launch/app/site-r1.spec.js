@@ -1,5 +1,5 @@
 // Site tester, round 1. Every test here states what SHOULD happen, so each one fails until its bug is fixed.
-// The bugs are described in reports/site-r1.md under the same number. (runs: firefox)
+// The bugs are described in reports/site-r1.md under the same number. (runs: webkit)
 import { test, expect } from '@playwright/test'
 import { mockBackend } from './mock.js'
 
