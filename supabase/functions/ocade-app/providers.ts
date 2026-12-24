@@ -240,14 +240,19 @@ export function rest(key: Key, now = Date.now(), refused = false) {
 }
 export const restingNow = (key: Key, now = Date.now()) => (resting.get(keyId(key))?.until ?? 0) > now;
 
-export async function pass(keys: Key[], request: Row, wanted: string, chain: string[]): Promise<Row | string> {
-  let last = "no provider key configured";
-  if (!keys.length) return last;
-  const start = turn++ % keys.length;
-  const ready = keys.filter((k) => !restingNow(k));
+/** The keys to try, each time starting with the next one, so the work and its cost are shared between them. */
+function rotated(keys: Key[], resting: (k: Key) => boolean): Key[] {
+  if (!keys.length) return [];
+  const ready = keys.filter((k) => !resting(k));
   // When every key is resting, try them all anyway rather than fail outright.
   const pool = ready.length ? ready : keys;
-  const order = [...pool.slice(start % pool.length), ...pool.slice(0, start % pool.length)];
+  const start = turn++ % keys.length % pool.length;
+  return [...pool.slice(start), ...pool.slice(0, start)];
+}
+
+export async function pass(keys: Key[], request: Row, wanted: string, chain: string[]): Promise<Row | string> {
+  let last = "no provider key configured";
+  const order = rotated(keys, restingNow);
   // The person's own key is always tried first and alone: their requests never spend site keys.
   for (const key of order) {
     for (const model of modelsFor(key, wanted, chain)) {
@@ -304,8 +309,9 @@ export async function test(provider: Provider, secret: string, base?: string): P
 }
 
 // ---------- pictures ----------
-// Gemini's image models (and OpenAI's image model on OpenAI keys) make the photo-realistic layers of Image Studio.
-export const IMAGE_MODELS = ["gemini-2.5-flash-image", "gemini-3-pro-image-preview"];
+// Gemini's image models (and OpenAI's image model on OpenAI keys) make pictures and change them by words. Both cost
+// $0.0336 for a picture of 1K, and Google's free plan makes none: aistudio.google.com/docs/pricing, 24 December 2026.
+export const IMAGE_MODELS = ["gemini-nano-banana-3", "gemini-3.1-flash-lite-image"];
 const ASPECTS = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"];
 /** The supported aspect ratio closest to width × height. */
 const ratioOf = (a: string) => { const [w, h] = a.split(":").map(Number); return w / h; };
@@ -315,12 +321,13 @@ export function aspect(width: number, height: number): string {
   return ASPECTS.reduce((best, a) => (off(a) < off(best) ? a : best));
 }
 
-/** One picture from the first key that makes one: { mime, data } (base64), or why none could. */
-export async function image(keys: Key[], prompt: string, ratio: string): Promise<{ mime: string; data: string } | string> {
+/** Pictures have a limit of their own, none at all on a free key: a key that has used it up rests for pictures, not for chats. */
+const forPictures = (key: Key): Key => ({ ...key, id: "pictures:" + keyId(key) });
+/** One picture from the first key that makes one: { mime, data } (base64), or why none could. With `from`, a changed copy of it. */
+export async function image(keys: Key[], prompt: string, ratio: string, from?: { mime: string; data: string }): Promise<{ mime: string; data: string } | string> {
   let last = "no key that can make pictures";
-  const usable = keys.filter((k) => k.provider === "gemini" || k.provider === "openai");
-  const ready = usable.filter((k) => !restingNow(k));
-  for (const key of ready.length ? ready : usable) {
+  const usable = keys.filter((k) => k.provider === "gemini" || (k.provider === "openai" && !from));
+  for (const key of rotated(usable, (k) => restingNow(k) || restingNow(forPictures(k)))) {
     const models = key.provider === "gemini" ? IMAGE_MODELS : ["gpt-image-1"];
     for (const model of models) {
       let response: Response;
@@ -328,7 +335,8 @@ export async function image(keys: Key[], prompt: string, ratio: string): Promise
         response = key.provider === "gemini"
           ? await fetch(`${key.base}/models/${encodeURIComponent(model)}:generateContent`, {
             method: "POST", signal: AbortSignal.timeout(120_000), headers: { "Content-Type": "application/json", "x-goog-api-key": key.secret },
-            body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: ratio } } }) })
+            body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }, ...(from ? [{ inline_data: { mime_type: from.mime, data: from.data } }] : [])] }],
+              generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: ratio, imageSize: "1K" } } }) })
           : await fetch(`${key.base}/images/generations`, {
             method: "POST", signal: AbortSignal.timeout(120_000), headers: { "Content-Type": "application/json", Authorization: "Bearer " + key.secret },
             body: JSON.stringify({ model, prompt, n: 1, size: ratio === "1:1" ? "1024x1024" : ratioOf(ratio) > 1 ? "1536x1024" : "1024x1536" }) });
@@ -341,7 +349,7 @@ export async function image(keys: Key[], prompt: string, ratio: string): Promise
         last = `provider ${response.status}`;
         console.log("ocade-app.image", key.provider, model, response.status);
         if (response.status === 404 || response.status === 400) continue;
-        if (response.status === 429) rest(key);
+        if (response.status === 429) rest(forPictures(key));
         if (response.status === 401 || response.status === 403) rest(key, Date.now(), true);
         break;
       }
@@ -352,7 +360,7 @@ export async function image(keys: Key[], prompt: string, ratio: string): Promise
       } else {
         for (const p of out?.candidates?.[0]?.content?.parts ?? []) {
           const d = p.inlineData ?? p.inline_data;
-          if (d?.data) return { mime: d.mimeType ?? d.mime_type ?? "image/png", data: d.data };
+          if (d?.data && !p.thought) return { mime: d.mimeType ?? d.mime_type ?? "image/png", data: d.data };
         }
       }
       last = "no picture in the reply";

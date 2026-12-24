@@ -506,20 +506,29 @@ async function translate(request: Request, origin: string, body: Record<string, 
   return reply(200, { strings: out.map((x, i) => (typeof x === "string" && x.length < 600 ? x : strings[i])) }, origin);
 }
 
-/** Image Studio's photo layers: one picture from an image model, as a data URL. Metered like a chat message. */
+/** One picture from an image model as a data URL, or with `picture` (a file as in a chat) a copy changed by words, and whose
+ * key made it. Metered like a chat message. */
 async function picture(request: Request, origin: string, body: Record<string, unknown>) {
   const userId = await userFrom(request);
   if (!userId) return reply(401, { error: "sign_in_required" }, origin);
   if (!(await flag("online_chat"))) return reply(503, { error: "feature_off" }, origin);
   const prompt = String(body.prompt ?? "").trim().slice(0, 2000);
   if (!prompt) return reply(400, { error: "bad_request" }, origin);
+  let from: { mime: string; data: string } | undefined;
+  if (body.picture) {
+    const read = fileParts([body.picture]);
+    if (typeof read === "string") return reply(400, { error: read }, origin);
+    const file = read.parts.map((p) => p.inline_data as { mime_type: string; data: string } | undefined).find((d) => d?.mime_type.startsWith("image/"));
+    if (!file) return reply(400, { error: "bad_request" }, origin);
+    from = { mime: file.mime_type, data: file.data };
+  }
   if (!(await db.rpc("ocade_app_rate", { p_bucket: "image:" + userId, p_limit: 20 })).data) return reply(429, { error: "rate_limited" }, origin);
   const own = await userKey(userId);
   const refusal = own ? await admit(userId, origin) : await meter(userId, "chat", origin);
   if (refusal) return refusal;
-  const result = await image(own?.length ? own : await siteKeys(), prompt, aspect(Number(body.width) || 1, Number(body.height) || 1));
+  const result = await image(own?.length ? own : await siteKeys(), prompt, aspect(Number(body.width) || 1, Number(body.height) || 1), from);
   if (typeof result === "string") return reply(503, { error: "unavailable", detail: result }, origin);
-  return reply(200, { image: `data:${result.mime};base64,${result.data}` }, origin);
+  return reply(200, { image: `data:${result.mime};base64,${result.data}`, key: own?.length ? "own" : "ocade" }, origin);
 }
 
 /** Saves a snapshot of a chat that anyone with the link can read; the owner can delete it any time. */
@@ -1229,7 +1238,7 @@ Deno.serve(async (request) => {
   let body: Row;
   try {
     const text = await request.text();
-    if (text.length > (route === "chat" ? 17_000_000 : 1_000_000)) return reply(413, { error: "too_large" }, origin);
+    if (text.length > (route === "chat" || route === "image" ? 17_000_000 : 1_000_000)) return reply(413, { error: "too_large" }, origin);
     body = text ? JSON.parse(text) : {};
   } catch {
     return reply(400, { error: "bad_json" }, origin);
