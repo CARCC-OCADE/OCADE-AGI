@@ -1533,7 +1533,7 @@ body:has(dialog[open]) .tour {
 .home {
   position: relative;
   inset: auto;
-  width: min(38vw, 34svh);
+  width: min(38vw, 30svh);
   margin: 0 auto 1vh;
 }
 .end .site-footer {
