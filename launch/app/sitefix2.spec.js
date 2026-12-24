@@ -217,3 +217,13 @@ test('29 Docs counts the words of a document it opens', async ({ page }) => {
   await page.reload()
   await expect(page.locator('.doc-status')).toContainText('3 words')
 })
+test('31 Copy pressed twice gets its own icon back', async ({ page }) => {
+  await page.addInitScript(() => { navigator.clipboard.writeText = async () => {} })
+  await open(page, '#/online')
+  await send(page, 'Hi'); await answered(page)
+  const copy = page.locator('.msg.assistant').getByRole('button', { name: 'Copy', exact: true }).last()
+  const icon = await copy.innerHTML()
+  await copy.evaluate(async b => { b.click(); await new Promise(r => setTimeout(r, 200)); b.click() })
+  await expect.poll(() => copy.innerHTML()).not.toBe(icon)
+  await expect.poll(() => copy.innerHTML()).toBe(icon)
+})

@@ -198,9 +198,11 @@ async function copy(text, button) {
   try {
     await navigator.clipboard.writeText(text)
     if (button) {
+      if (button.dataset.copied) return // its tick is still there, and its own icon comes back
       const old = button.firstChild
+      button.dataset.copied = 'yes'
       button.replaceChildren(icon('check', 17))
-      setTimeout(() => button.replaceChildren(old), 1200)
+      setTimeout(() => { button.replaceChildren(old); delete button.dataset.copied }, 1200)
     } else say('Copied')
   } catch {
     say('Copying is blocked in this browser. Select the text and copy it instead.')
