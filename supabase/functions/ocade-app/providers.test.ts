@@ -1,6 +1,6 @@
 // deno test --no-config --allow-env providers.test.ts
 import { assertEquals } from "jsr:@std/assert@1";
-import { aspect, call, detect, image, pass, seal, unseal, type Key } from "./providers.ts";
+import { aspect, call, detect, image, pass, restingNow, seal, unseal, type Key } from "./providers.ts";
 import { parts } from "./files.ts";
 
 const request = {
@@ -106,8 +106,8 @@ Deno.test("pictures: the nearest aspect ratio, Gemini's inline image, a 404 mode
   globalThis.fetch = ((url: string, init: RequestInit) => {
     seen.push(String(url));
     const body = JSON.parse(String(init.body));
-    if (String(url).includes("gemini-2.5-flash-image")) return Promise.resolve(new Response("{}", { status: 404 }));
-    assertEquals(body.generationConfig, { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "16:9" } });
+    if (String(url).includes("gemini-nano-banana-3")) return Promise.resolve(new Response("{}", { status: 404 }));
+    assertEquals(body.generationConfig, { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "16:9", imageSize: "1K" } });
     return Promise.resolve(new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "here" }, { inlineData: { mimeType: "image/png", data: "AAA" } }] } }] })));
   }) as typeof fetch;
   const gem: Key = { provider: "gemini", secret: "AIza-pic", base: "https://g", source: "site" };
@@ -119,4 +119,19 @@ Deno.test("pictures: the nearest aspect ratio, Gemini's inline image, a 404 mode
   const an: Key = { provider: "anthropic", secret: "sk-ant-pic", base: "https://a", source: "site" };
   assertEquals(await image([an, oa], "a car", "1:1"), { mime: "image/png", data: "BBB" });
   assertEquals(await image([an], "a car", "1:1"), "no key that can make pictures");
+});
+
+Deno.test("pictures: a change by words sends the picture along, and a free key's 429 does not rest it for chats", async () => {
+  const gem: Key = { provider: "gemini", secret: "AIza-edit", base: "https://g", source: "site" };
+  let sent: { contents: { parts: unknown[] }[] } | undefined;
+  globalThis.fetch = ((_url: string, init: RequestInit) => {
+    sent = JSON.parse(String(init.body));
+    return Promise.resolve(new Response(JSON.stringify({ candidates: [{ content: { parts: [
+      { thought: true, inlineData: { mimeType: "image/png", data: "DRAFT" } }, { inlineData: { mimeType: "image/png", data: "NEW" } }] } }] })));
+  }) as typeof fetch;
+  assertEquals(await image([gem], "make the sky red", "1:1", { mime: "image/png", data: "OLD" }), { mime: "image/png", data: "NEW" });
+  assertEquals(sent?.contents[0].parts, [{ text: "make the sky red" }, { inline_data: { mime_type: "image/png", data: "OLD" } }]);
+  globalThis.fetch = (() => Promise.resolve(new Response("{}", { status: 429 }))) as typeof fetch;
+  assertEquals(await image([gem], "a car", "1:1"), "provider 429");
+  assertEquals(restingNow(gem), false);
 });
