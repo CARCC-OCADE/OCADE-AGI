@@ -93,6 +93,7 @@ test('a first file: choose it, and the question is ready to send', async ({ page
   await page.evaluate(() => { location.hash = '#/online' })
   const again = page.waitForEvent('filechooser')
   await page.locator('#attach').click()
+  await page.getByRole('menuitem', { name: 'Attach files' }).click()
   await (await again).setFiles({ name: 'other.txt', mimeType: 'text/plain', buffer: Buffer.from('x') })
   await expect(page.locator('#attachments')).toContainText('other.txt')
   await expect(page.locator('#prompt')).toHaveValue('')
@@ -215,10 +216,12 @@ test('the connection drops while typing: nothing is lost and nothing leads nowhe
   await context.setOffline(false)
   await expect(page.locator('#net-gate')).toBeHidden()
   // Switching to offline chat takes the text along; back again too.
-  await page.getByRole('radio', { name: 'Offline' }).click()
+  await page.locator('#attach').click()
+  await page.getByRole('menuitem', { name: 'Switch to offline chat' }).click()
   await expect(page).toHaveURL(/#\/offline$/)
   await expect(page.locator('#prompt')).toHaveValue('A long question I am still writing')
-  await page.getByRole('radio', { name: 'Online' }).click()
+  await page.locator('#attach').click()
+  await page.getByRole('menuitem', { name: 'Switch to online chat' }).click()
   await expect(page.locator('#prompt')).toHaveValue('A long question I am still writing')
 })
 

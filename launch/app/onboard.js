@@ -32,8 +32,7 @@ function termsGate(ctx, version) {
 
 const STEPS = [
   ['#prompt', 'Ask anything', 'Write the way you talk. Rough is fine: OCADE works out what you mean.'],
-  ['#attach', 'Attach files', 'PDFs, pictures, Word, Excel, PowerPoint and code. Every file is checked for safety first.'],
-  ['#mode-switch', 'Online or offline', 'Online uses OCADE\'s cloud AI. Offline runs on this device: private, and unlimited.'],
+  ['#attach', 'Add files and tools', 'PDFs, pictures, Word, Excel, PowerPoint and code. Every file is checked for safety first.'],
   ['[data-nav=control]', 'OCADE Control', 'Give your computer a task. Agents plan it, work in parallel, each with its own cursor, and finish it.'],
   ['.open-side', 'Everything else', 'Your chats, files, studios and connected devices are in this menu.'],
   ['[data-action=search]', 'Find anything', 'Search your chats, settings and every tool from one place.']

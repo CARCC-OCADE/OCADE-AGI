@@ -12,7 +12,7 @@ export const appHtml = (key, v) => `<!doctype html>
 <a class="skip" href="#prompt">Skip to message</a>
 <main id="login" class="auth" hidden>
   <div class="auth-card">
-    <a class="logo" href="/"><span class="mark" aria-hidden="true">O</span>OCADE</a>
+    <a class="logo" data-no-translate href="/"><span class="mark" aria-hidden="true">O</span>OCADE</a>
     <h1>Sign in to OCADE</h1>
     <p class="muted auth-lead">New here? The same buttons create your free account.</p>
     <p id="login-offline" class="banner" hidden>You're offline. Connect to sign in. Once offline chat is set up, it works without internet.</p>
@@ -29,17 +29,18 @@ export const appHtml = (key, v) => `<!doctype html>
       <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" required>
       <button class="btn primary wide">Verify and sign in</button>
       <button id="code-back" class="link-btn" type="button">Send again or change the address</button></form>
-    <button class="btn wide" type="button" data-install hidden>Install app</button>
+    <button class="link-btn" type="button" data-install hidden>Install app</button>
     <p class="fine"><a href="/terms">Terms</a><span aria-hidden="true">·</span><a href="/privacy">Privacy</a><span aria-hidden="true">·</span><a href="/docs/">Documentation</a></p>
   </div>
 </main>
 <div id="app" class="shell" hidden>
   <aside id="sidebar" class="sidebar" aria-label="Sidebar">
     <div class="side-head">
-      <a class="logo" href="/" title="OCADE home"><span class="mark" aria-hidden="true">O</span><span>OCADE</span></a>
+      <a class="logo" data-no-translate href="/" title="OCADE home"><span class="mark" aria-hidden="true">O</span><span>OCADE</span></a>
       <button class="icon-btn" data-action="toggle-sidebar" aria-label="Close sidebar" title="Close sidebar (Ctrl+Shift+S)" data-icon="sidebar"></button>
     </div>
     <button id="new-chat" class="side-new" type="button" data-icon="plus"><span>New chat</span><kbd>Ctrl Shift O</kbd></button>
+    <div class="side-scroll">
     <nav class="side-nav" aria-label="Main">
       <a href="#/online" data-nav="online" data-icon="chat">Online chat</a>
       <a href="#/offline" data-nav="offline" data-icon="offline">Offline chat<span id="offline-badge" class="pill">Not set up</span></a>
@@ -56,7 +57,7 @@ export const appHtml = (key, v) => `<!doctype html>
       <a href="#/business" data-nav="business" data-in="studios" data-icon="chart">Business <span class="beta">Beta</span></a>
       <a href="#/study" data-nav="study" data-in="studios" data-icon="library">Study <span class="beta">Beta</span></a>
       <a href="#/create" data-nav="create" data-in="studios" data-icon="play">Content <span class="beta">Beta</span></a>
-      <h2 class="side-group"><button type="button" data-group="connections" aria-expanded="true"><span>Connections</span><small aria-hidden="true">Devices, skills, permissions</small></button></h2>
+      <h2 class="side-group"><button type="button" data-group="connections" aria-expanded="true"><span>Connections</span><small aria-hidden="true">Devices, skills, apps</small></button></h2>
       <a href="#/devices" data-nav="devices" data-in="connections" data-icon="devices">Connected devices</a>
       <a href="#/skills" data-nav="skills" data-in="connections" data-icon="spark">Skills</a>
       <a href="#/activity" data-nav="activity" data-in="connections" data-icon="history">Activity</a>
@@ -67,12 +68,13 @@ export const appHtml = (key, v) => `<!doctype html>
       <a href="#/admin/roles" data-nav="staff" data-icon="shield" data-staff hidden>Staff</a>
     </nav>
     <section class="history" aria-labelledby="history-title">
-      <div class="history-head"><h2 id="history-title">Chats</h2>
+      <div class="history-head"><h2 id="history-title" data-ui>Chats</h2>
         <label class="sr" for="history-filter">Filter chats</label>
         <input id="history-filter" type="search" placeholder="Filter" autocomplete="off"></div>
       <div id="history" class="history-list"></div>
     </section>
     <p class="side-more"><a href="/">Home page</a><a href="/#invest">Invest</a></p>
+    </div>
     <div class="side-foot">
       <a id="meter" class="meter-card" href="#/settings/usage" hidden></a>
       <button id="install-app" class="side-link" type="button" data-icon="download" data-install hidden>Install app</button>
@@ -88,7 +90,6 @@ export const appHtml = (key, v) => `<!doctype html>
       <h1 id="view-title" class="view-title">OCADE</h1>
       <div id="top-actions" class="top-actions"></div>
       <button id="bell" class="icon-btn bell" type="button" aria-label="Notifications" title="Notifications" aria-haspopup="menu" data-icon="bell"><span id="bell-count" class="count" hidden></span></button>
-      <button id="theme-toggle" class="icon-btn theme-btn" type="button" aria-label="Dark mode" title="Switch between light and dark"></button>
     </header>
     <div id="maintenance" class="strip warn" role="status" hidden>OCADE is being updated. Online features are paused for a few minutes; offline chat keeps working.</div>
     <div id="update-strip" class="strip update" role="status" hidden></div>
@@ -114,23 +115,19 @@ export const appHtml = (key, v) => `<!doctype html>
           <div id="scope-chips" class="scope-chips" aria-label="Apps OCADE may use" hidden></div>
           <textarea id="prompt" rows="1" maxlength="20000" placeholder="Message OCADE"></textarea>
           <div class="composer-bar">
-            <button type="button" class="icon-btn" id="attach" title="Attach files (Ctrl+U)" data-icon="attach"><span class="sr">Attach files</span></button>
+            <button type="button" class="icon-btn" id="attach" title="Add files and tools" aria-label="Add files and tools" aria-haspopup="menu" data-icon="plus"></button>
             <input id="file" type="file" multiple hidden>
-            <div class="seg" id="mode-switch" role="radiogroup" aria-label="Chat mode">
-              <button type="button" role="radio" data-mode="online">Online</button>
-              <button type="button" role="radio" data-mode="offline">Offline</button>
-            </div>
-            <button id="model" class="model-pick" type="button" aria-haspopup="menu" title="Choose a model"><span id="model-name">OCADE</span></button>
-            <button id="web" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Search the web" title="Search the web and cite sources" data-icon="search"><span>Search</span></button>
-            <span id="context" class="context-ring" role="img" aria-label="Context used" hidden></span>
-            <button id="temporary" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Temporary chat" title="Temporary chat: not saved, no memory" data-icon="ghost"><span>Temporary</span></button>
+            <button id="model" class="model-pick" type="button" aria-haspopup="menu" title="Choose a model"><span id="model-name" data-no-translate>OCADE</span></button>
+            <button id="web" class="model-pick temp-pick tool-on" type="button" aria-pressed="false" aria-label="Search the web" title="Web search is on. Press to turn it off" data-icon="search"><span>Search</span></button>
+            <button id="temporary" class="model-pick temp-pick tool-on" type="button" aria-pressed="false" aria-label="Temporary chat" title="Temporary chat: not saved, no memory. Press to turn it off" data-icon="ghost"><span>Temporary</span></button>
+            <button id="talk" class="model-pick temp-pick tool-on" type="button" aria-label="Voice conversation" aria-pressed="false" title="Press to end the voice conversation" data-icon="speaker"><span>Voice</span></button>
             <label class="sr" for="device">Device</label><select id="device" class="device-select" hidden></select>
             <button id="perm" class="model-pick temp-pick" type="button" aria-haspopup="menu" title="How freely OCADE acts" data-icon="shield" hidden><span id="perm-name">Auto</span></button>
             <button id="team" class="model-pick team-pick" type="button" aria-pressed="false" title="Swarm: a Supervisor, Advisor and Monitor lead up to ten agents on one goal. Uses 4 tasks of your window." hidden>Swarm <span class="beta">Beta</span></button>
             <span id="status" class="status" role="status"></span>
+            <span id="context" class="context-ring" role="img" aria-label="Context used" hidden></span>
             <button id="enhance" class="icon-btn" type="button" aria-label="Enhance prompt" title="Enhance prompt: rewrite it clearly (Ctrl+E)" data-icon="wand" hidden></button>
             <button id="mic" class="icon-btn" type="button" aria-label="Voice input" title="Voice input" data-icon="mic"></button>
-            <button id="talk" class="icon-btn" type="button" aria-label="Voice conversation" aria-pressed="false" title="Talk with OCADE hands-free" data-icon="speaker"></button>
             <button id="send" class="send" type="submit" aria-label="Send message" title="Send (Enter)" data-icon="send"></button>
           </div>
         </form>

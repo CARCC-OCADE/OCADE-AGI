@@ -40,7 +40,7 @@ const P = {
   sidebar: 'M4 4h16v16H4zM9 4v16',
   menu: 'M4 7h16M4 12h16M4 17h16',
   close: 'M6 6l12 12M18 6 6 18',
-  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  more: 'M4.5 12a.5.5 0 1 0 1 0 .5.5 0 1 0-1 0M11.5 12a.5.5 0 1 0 1 0 .5.5 0 1 0-1 0M18.5 12a.5.5 0 1 0 1 0 .5.5 0 1 0-1 0',
   pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7',
   archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',

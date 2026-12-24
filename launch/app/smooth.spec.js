@@ -153,9 +153,13 @@ for (const [size, viewport] of Object.entries(SIZES)) test.describe(size, () => 
     const button = name => page.getByRole('button', { name })
     const escape = async () => { await page.keyboard.press('Escape'); await expect(page.locator('#menu')).toBeHidden() }
     const presses = [
-      ['theme', page.locator('#theme-toggle')],
-      ['web search', page.locator('#web')],
-      ['temporary chat', page.locator('#temporary')],
+      ['theme', page.getByRole('menuitem', { name: /^(Dark|Light) mode$/ }), { before: async () => {
+        if (size === 'phone' && !(await page.locator('#app.drawer').count())) { await button('Open sidebar').click(); await still(page) }
+        await page.locator('#profile').click()
+      } }],
+      ['web search', page.getByRole('menuitemcheckbox', { name: 'Search the web' }), { before: () => page.locator('#attach').click() }],
+      ['temporary chat', page.getByRole('menuitemcheckbox', { name: 'Temporary chat' }), { before: () => page.locator('#attach').click() }],
+      ['tools', page.locator('#attach'), { after: escape }],
       ['model menu', page.locator('#model'), { after: escape }],
       ['notifications', page.locator('#bell'), { after: escape }],
       ['send', page.locator('#send'), {

@@ -85,16 +85,13 @@ function applyPrefs() {
   root.toggleAttribute('data-contrast', p.contrast)
   root.toggleAttribute('data-underline', p.underlineLinks)
   $('#app').classList.toggle('collapsed', !p.sidebar)
-  const dark = p.theme === 'dark' || (p.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
-  const toggle = $('#theme-toggle')
-  toggle.replaceChildren(icon(dark ? 'sun' : 'moon', 18))
-  toggle.ariaLabel = dark ? 'Light mode' : 'Dark mode'
 }
 applyPrefs()
 if (prefs().uiLang && prefs().uiLang !== 'en') queueMicrotask(() => applyLanguage())
-$('#theme-toggle').onclick = () => {
-  const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches)
-  setPref('theme', dark ? 'light' : 'dark')
+const isDark = () => prefs().theme === 'dark' || (prefs().theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+const themeName = () => (isDark() ? 'Light mode' : 'Dark mode')
+function toggleTheme() {
+  setPref('theme', isDark() ? 'light' : 'dark')
   applyPrefs()
 }
 // The opening animation plays once per device, in the installed app only, and never with reduced motion.
@@ -149,12 +146,12 @@ function ask({ title, text = '', ok = 'Continue', input, value = '', danger = fa
 function openMenu(anchor, items) {
   const menu = $('#menu')
   menu.replaceChildren(
-    ...items.filter(Boolean).map(item =>
+    ...items.filter(Boolean).filter((x, i, all) => x !== '-' || (i && i < all.length - 1 && all[i - 1] !== '-')).map(item =>
       item === '-' ? el('hr') : item.label && !item.run && !item.href ? el('div', { className: 'label', textContent: item.label })
-        : el(item.href ? 'a' : 'button', { type: item.href ? undefined : 'button', role: 'menuitem', className: item.danger ? 'danger' : '', href: item.href || undefined,
+        : el(item.href ? 'a' : 'button', { type: item.href ? undefined : 'button', role: 'on' in item ? 'menuitemcheckbox' : 'menuitem', ariaChecked: 'on' in item ? String(item.on) : undefined, className: item.danger ? 'danger' : '', href: item.href || undefined,
           disabled: Boolean(item.disabled), title: item.hint || '', tabIndex: -1,
           onclick: () => { closeMenu(); item.run?.() } }, item.icon ? icon(item.icon, 16) : '',
-          item.sub ? el('span', { className: 'menu-two' }, el('span', { textContent: item.text }), el('small', { textContent: item.sub })) : item.text))
+          item.sub ? el('span', { className: 'menu-two' }, el('span', { textContent: item.text }), el('small', { textContent: item.sub })) : el('span', { textContent: item.text }), item.keys ? el('kbd', { textContent: item.keys }) : '', item.on ? icon('check', 16) : ''))
   )
   menu.hidden = false
   const box = anchor.getBoundingClientRect()
@@ -164,7 +161,7 @@ function openMenu(anchor, items) {
   anchor.setAttribute('aria-expanded', 'true')
   menu.anchor = anchor
   menu.tabIndex = -1
-  ;(menu.querySelector('[role=menuitem]:not(:disabled)') || menu).focus()
+  ;(menu.querySelector('[role^=menuitem]:not(:disabled)') || menu).focus()
 }
 function closeMenu() {
   const menu = $('#menu')
@@ -174,7 +171,7 @@ function closeMenu() {
   menu.anchor?.focus({ preventScroll: true })
 }
 $('#menu').onkeydown = e => {
-  const items = [...$('#menu').querySelectorAll('[role=menuitem]:not(:disabled)')]
+  const items = [...$('#menu').querySelectorAll('[role^=menuitem]:not(:disabled)')]
   const at = items.indexOf(document.activeElement)
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault()
@@ -185,6 +182,21 @@ $('#menu').onkeydown = e => {
   }
 }
 addEventListener('pointerdown', e => !$('#menu').contains(e.target) && !$('#menu').anchor?.contains(e.target) && closeMenu())
+
+// A right click, a long press or the menu key on a row opens the same menu as its ⋯ button, at the pointer. Links, pictures and
+// selected text inside a message keep the browser's own menu, and so does a long press on a message: it selects text.
+addEventListener('contextmenu', e => {
+  const row = e.target.closest?.('.convo, .tile, .rows > *, .msg')
+  const button = row?.querySelector('[aria-haspopup=menu]')
+  if (!button || e.target.closest('input, textarea') || (row.matches('.msg') && (e.pointerType === 'touch' || String(getSelection()) || e.target.closest('a, img')))) return
+  e.preventDefault()
+  button.click()
+  const menu = $('#menu')
+  if (menu.hidden || !e.clientX) return
+  const { width, height } = menu.getBoundingClientRect()
+  menu.style.left = Math.max(8, Math.min(e.clientX, innerWidth - width - 8)) + 'px'
+  menu.style.top = Math.max(8, Math.min(e.clientY, innerHeight - height - 8)) + 'px'
+})
 
 /** Safari copies only straight after a tap. A link that had to be fetched first is then offered with its own button. */
 async function copyLink(url, action) {
@@ -283,6 +295,14 @@ $('#use-password').onclick = () => {
   $('#use-password').textContent = on ? 'Email me a code instead' : 'Use a password instead'
   ;(on ? $('#password') : $('#email')).focus()
 }
+/** Marks the field to correct, with its text selected, until the person types. */
+function wrong(field) {
+  const box = $(field)
+  box.setAttribute('aria-invalid', 'true')
+  box.oninput = () => box.removeAttribute('aria-invalid')
+  box.focus()
+  box.select()
+}
 $('#email-form').onsubmit = async e => {
   e.preventDefault()
   const email = $('#email').value.trim()
@@ -290,9 +310,9 @@ $('#email-form').onsubmit = async e => {
     $('#send-code').disabled = true
     const { error } = await sb.auth.signInWithPassword({ email, password: $('#password').value })
     $('#send-code').disabled = false
-    $('#password').value = ''
-    if (error) say(error.status === 429 ? 'Too many tries. Wait a minute and try again.' : 'That email and password did not match. Use an email code if you have not set a password.')
-    return
+    if (!error) return void ($('#password').value = '')
+    say(error.status === 429 ? 'Too many tries. Wait a minute and try again.' : 'That email and password did not match. Use an email code if you have not set a password.')
+    return wrong('#password')
   }
   $('#send-code').disabled = true
   $('#send-code').textContent = 'Sending…'
@@ -321,7 +341,9 @@ $('#code-form').onsubmit = async e => {
   e.preventDefault()
   const token = $('#code').value.replace(/\D/g, '')
   const { error } = await sb.auth.verifyOtp({ email: $('#email').value.trim(), token, type: 'email' })
-  if (error) say('That code did not match or has expired. Request a new one.')
+  if (!error) return
+  say('That code did not match or has expired. Request a new one.')
+  wrong('#code')
 }
 
 // Full-page workspaces beside the chats, each its own module.
@@ -343,6 +365,12 @@ function go(hash) {
 }
 addEventListener('hashchange', () => route())
 
+/** The heading of the screen. Our own words are translated, the names people gave are not. */
+const TITLES = Object.fromEntries($$('[data-nav]').map(a => [a.dataset.nav, [...a.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join('').trim()]))
+function title(text, ours) {
+  $('#view-title').toggleAttribute('data-ui', ours)
+  $('#view-title').textContent = text
+}
 function route() {
   if (!state.account) return
   const r = (state.route = parse())
@@ -365,15 +393,12 @@ function route() {
     openConversation(conv)
   } else {
     state.conv = null
-    $('#view-title').textContent = r.view === 'project' ? state.store.folders().find(f => f.id === r.id)?.name || 'Project'
-      : r.view === 'settings' ? 'Settings' : $(`[data-nav=${r.view}]`)?.textContent.trim() || 'OCADE'
+    title(r.view === 'project' ? state.store.folders().find(f => f.id === r.id)?.name || 'Project' : TITLES[r.view] || 'OCADE', r.view !== 'project')
     $('#top-actions').replaceChildren()
     if (r.view === 'admin') {
-      $('#view-title').textContent = 'Owner dashboard'
       $('#page').replaceChildren()
       ownerPage($('#page'), ctx, r.id)
     } else if (STUDIOS[r.view]) {
-      $('#view-title').textContent = [...($(`[data-nav=${r.view}]`)?.childNodes || [])].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() || 'OCADE'
       $('#page').replaceChildren()
       STUDIOS[r.view]($('#page'), ctx, r.query)
     } else if (CONTROL_PAGES[r.view]) {
@@ -438,12 +463,10 @@ $('#profile').onclick = e =>
   openMenu(e.currentTarget, [
     { label: state.account.email },
     { text: 'Profile', icon: 'user', run: () => go('#/settings/profile') },
-    { text: 'Settings', icon: 'settings', run: () => go('#/settings') },
+    { text: themeName(), icon: isDark() ? 'sun' : 'moon', run: toggleTheme },
     { text: 'Keyboard shortcuts', icon: 'apps', run: () => go('#/settings/shortcuts') },
     { text: 'Help and support', icon: 'link', run: () => go('#/settings/help') },
     state.staff && { text: 'Owner dashboard', icon: 'chart', run: () => go('#/admin') },
-    { text: 'OCADE home page', icon: 'link', href: '/' },
-    { text: 'Invest in OCADE', icon: 'chart', href: '/#invest' },
     { text: 'Take the tour', icon: 'spark', run: () => startTour(ctx) },
     '-',
     state.session ? { text: 'Sign out', icon: 'logout', run: signOut } : { text: 'Sign in', icon: 'user', run: () => { state.account = null; showLogin() } }
@@ -469,7 +492,9 @@ function renderHistory() {
   const mode = state.route.view in MODES ? state.route.view : state.mode || 'online'
   $('#history-title').textContent = MODES[mode] === 'OCADE Control' ? 'Tasks' : 'Chats'
   const q = $('#history-filter').value.trim().toLowerCase()
-  const list = state.store.list(mode).filter(c => !q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.text?.toLowerCase().includes(q)))
+  const all = state.store.list(mode)
+  $('#history-filter').hidden = !q && all.length < 8 // a short list needs no filter; Search finds every chat
+  const list = all.filter(c => !q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.text?.toLowerCase().includes(q)))
   const now = Date.now()
   const groups = [['Pinned', c => c.pinned], ['Today', c => now - c.updated < DAY], ['Previous 7 days', c => now - c.updated < 7 * DAY],
     ['Previous 30 days', c => now - c.updated < 30 * DAY], ['Older', () => true]]
@@ -478,9 +503,9 @@ function renderHistory() {
   for (const [label, test] of groups) {
     const items = list.filter(c => !seen.has(c.id) && test(c))
     items.forEach(c => seen.add(c.id))
-    if (items.length) out.push(el('div', { className: 'group-label', textContent: label }), ...items.map(historyRow))
+    if (items.length) out.push(ui('div', label, { className: 'group-label' }), ...items.map(historyRow))
   }
-  $('#history').replaceChildren(...(out.length ? out : [el('p', { className: 'history-empty', textContent: q ? 'No matching chats.' : mode === 'control' ? 'Tasks you send appear here.' : 'Your chats appear here.' })]))
+  $('#history').replaceChildren(...(out.length ? out : [ui('p', q ? 'No matching chats.' : mode === 'control' ? 'Tasks you send appear here.' : 'Your chats appear here.', { className: 'history-empty' })]))
 }
 function historyRow(c) {
   const running = state.busy.has(c.id) || (c.mode === 'control' && c.messages.some(m => m.taskId && ['queued', 'running'].includes(state.tasks.get(m.taskId)?.status)))
@@ -592,9 +617,7 @@ function openConversation(conv) {
   const mode = state.mode
   flushDraft()
   state.conv = conv
-  $('#view-title').textContent = conv ? conv.title : MODES[mode]
-  for (const b of $$('#mode-switch [data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === mode))
-  $('#mode-switch').hidden = mode === 'control' || Boolean(conv?.messages.length)
+  title(conv ? conv.title : MODES[mode], !conv)
   $('#device').hidden = $('#perm').hidden = mode !== 'control'
   $('#prompt').dataset.mentions = mode === 'control' ? 'on' : 'off'
   if (mode !== 'control') mentions.reset()
@@ -603,11 +626,7 @@ function openConversation(conv) {
     : mode === 'control' ? 'OCADE never buys anything and stops when you press Stop.' : 'OCADE can make mistakes. Check important information.'
   const actions = $('#top-actions')
   actions.replaceChildren()
-  if (conv) {
-    actions.append(iconButton('more', 'Chat options', e => openMenu(e.currentTarget, conversationMenu(conv)), { ariaHasPopup: 'menu' }))
-    if (conv.mode !== 'offline') actions.prepend(conv.mode === 'online' && flagOn('share')
-      ? iconButton('share', 'Share link', () => shareConversation(conv)) : iconButton('download', 'Export', () => exportConversation(conv)))
-  }
+  if (conv) actions.append(iconButton('more', 'Chat options', e => openMenu(e.currentTarget, conversationMenu(conv)), { ariaHasPopup: 'menu' }))
   if (mode === 'control') renderDeviceSelect()
   renderEmpty()
   renderThread()
@@ -625,8 +644,8 @@ function renderEmpty() {
   $('#empty').replaceChildren(...(show ? [el('h2', { textContent: temporary ? 'Temporary chat' : GREETING[mode] }),
     temporary ? el('p', { className: 'muted temp-note', textContent: 'This chat is not saved to your history and does not use or update memory. It is gone when you leave it.' }) : '',
     ...(mode === 'control' ? deviceHint() : []),
-    mode === 'control' && !state.devices.length ? '' : el('div', { className: 'suggest' }, ...(last ? [el('a', { className: 'resume', href: `#/${mode}/${last.id}`, title: last.title }, icon('history', 16), el('span', {}, el('small', { textContent: 'Continue' }), el('strong', { textContent: last.title })))] : []),
-      ...SUGGEST[mode].slice(0, last ? 3 : 4).map(suggestion))] : []))
+    mode === 'control' && !state.devices.length ? '' : el('div', { className: 'suggest' }, ...(last ? [el('a', { className: 'resume', href: `#/${mode}/${last.id}`, title: last.title }, icon('history', 16), el('span', {}, el('small', { textContent: 'Continue' }), el('strong', { className: 'file-name', textContent: last.title })))] : []),
+      ...SUGGEST[mode].slice(0, last ? 2 : 4).map(suggestion))] : []))
 }
 /** What a new task needs to know about the devices: still loading, none yet, or the chosen one is off. */
 function deviceHint() {
@@ -691,13 +710,13 @@ function messageNode(conv, m, index) {
   else if (m.role === 'assistant' && !m.text && busy) body.append(liveLine(m.activity || (conv.mode === 'offline' ? 'Thinking on this device' : 'Thinking')))
   else if (m.role === 'assistant') body.append(markdown(m.text || '', (code, button) => copy(code, button), openCanvas))
   else body.textContent = m.text
-  if (m.state === 'error') body.append(el('p', { textContent: m.error || 'OCADE could not answer.' }), index === conv.messages.length - 1 && !busy ? el('div', { className: 'row' },
-    m.limit ? '' : el('button', { type: 'button', className: 'btn small', textContent: 'Try again', onclick: () => regenerate(conv, m) }),
-    conv.mode === 'online' && flagOn('offline_chat') && (m.limit || state.offlineReady) ? el('button', { type: 'button', className: 'btn small', textContent: 'Ask in offline chat', onclick: () => {
+  if (m.state === 'error') body.append(ui('p', m.error || 'OCADE could not answer.'), index === conv.messages.length - 1 && !busy ? el('div', { className: 'row' },
+    m.limit ? '' : uiButton('Try again', () => regenerate(conv, m), 'btn small'),
+    conv.mode === 'online' && flagOn('offline_chat') && (m.limit || state.offlineReady) ? uiButton('Ask in offline chat', () => {
       state.store.setDraft('new-offline', conv.messages[index - 1]?.text || '')
       go('#/offline')
-    } }) : '') : '')
-  if (m.state === 'stopped') body.append(el('p', { className: 'muted', textContent: 'Stopped.' }))
+    }, 'btn small') : '') : '')
+  if (m.state === 'stopped') body.append(ui('p', 'Stopped.', { className: 'muted' }))
   if (m.sources?.length) body.append(el('ol', { className: 'sources', ariaLabel: 'Sources' }, ...m.sources.map(s =>
     el('li', {}, el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', textContent: s.title || new URL(s.url).hostname })))))
   node.append(body)
@@ -735,14 +754,19 @@ function messageActions(conv, m, index) {
   } else if (m.taskId) {
     add('copy', 'Copy result', e => copy(m.text || taskSummary(state.tasks.get(m.taskId)), e.currentTarget))
   } else {
-    add('copy', 'Copy', e => copy(m.text, e.currentTarget))
-    if ('speechSynthesis' in window && m.text) add('speaker', 'Read aloud', e => readAloud(m.text, e.currentTarget))
-    add('up', m.rating === 1 ? 'Remove good rating' : 'Good response', () => rate(conv, m, 1), { ariaPressed: String(m.rating === 1) })
-    add('down', m.rating === -1 ? 'Remove bad rating' : 'Bad response', () => rate(conv, m, -1), { ariaPressed: String(m.rating === -1) })
-    if (last) add('refresh', m.state === 'error' ? 'Retry' + why : 'Regenerate' + why, () => regenerate(conv, m), { disabled: netless })
+    if (m.text) add('copy', 'Copy', e => copy(m.text, e.currentTarget))
+    if (m.rating) add(m.rating > 0 ? 'up' : 'down', m.rating > 0 ? 'Remove good rating' : 'Remove bad rating', () => rate(conv, m, m.rating), { ariaPressed: 'true' })
+    if (last && m.state !== 'error') add('refresh', 'Regenerate' + why, () => regenerate(conv, m), { disabled: netless })
   }
-  bar.append(el('time', { dateTime: new Date(m.at).toISOString(), textContent: when(m.at), title: new Date(m.at).toLocaleString() }))
+  const answer = m.role === 'assistant' && !m.taskId && m.text && m.state !== 'error'
   add('more', 'More actions', e => openMenu(e.currentTarget, [
+    { label: when(m.at) },
+    m.role === 'user' && { text: 'Copy', icon: 'copy', run: () => copy(m.text) },
+    m.role === 'user' && conv.mode !== 'control' && { text: 'Edit', icon: 'edit', run: () => editMessage(conv, m) },
+    answer && m.rating !== 1 && { text: 'Good response', icon: 'up', run: () => rate(conv, m, 1) },
+    answer && m.rating !== -1 && { text: 'Bad response', icon: 'down', run: () => rate(conv, m, -1) },
+    answer && 'speechSynthesis' in window && { text: speechSynthesis.speaking ? 'Stop reading' : 'Read aloud', icon: 'speaker', run: () => readAloud(m.text) },
+    answer && '-',
     m.role === 'assistant' && !m.taskId && last && m.text && { text: 'Continue generating', icon: 'play', disabled: netless, hint: netless ? 'Needs internet' : '', run: () => continueReply(conv, m) },
     m.role === 'assistant' && !m.taskId && { text: m.saved ? 'Remove from Library' : 'Save to Library', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved to Library' : 'Removed from Library'); rerender(conv, m) } },
     { text: 'Copy selected text', icon: 'copy', hint: 'Select part of the message first', run: () => { const t = String(getSelection()); t ? copy(t) : say('Select some text in the message first.') } },
@@ -780,15 +804,13 @@ function rate(conv, m, value) {
   if (m.rating) say('Thanks for the feedback.')
   rerender(conv, m)
 }
-function readAloud(text, button) {
+function readAloud(text) {
   if (speechSynthesis.speaking) {
     speechSynthesis.cancel()
     return
   }
   const u = spoken(text)
   u.lang = document.documentElement.lang
-  button.setAttribute('aria-pressed', 'true')
-  u.onend = u.onerror = () => button.setAttribute('aria-pressed', 'false')
   speechSynthesis.speak(u)
 }
 function deleteMessage(conv, m) {
@@ -1476,14 +1498,12 @@ function updateComposer() {
   }
   send.ariaLabel = send.title = busy ? 'Stop generating (Esc)' : state.sending ? 'Sending' : 'Send (Enter)'
   send.disabled = !busy && (empty || state.sending || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !state.devicesRead))
-  $('#attach').hidden = mode === 'control'
   $('#prompt').disabled = mode === 'offline' && !state.offlineReady
   const kind = mode === 'control' ? 'task' : 'chat'
   $('#status').textContent = busy ? (mode === 'offline' ? 'Thinking on this device…' : 'Thinking…')
     : netless ? 'Offline: connect to send'
       : mode !== 'offline' && usedPct(kind) >= 80 ? `${usedPct(kind)}% used · resets ${resetAt()}` : ''
   $('#enhance').hidden = !flagOn('enhance') || mode === 'offline' || !state.session
-  $('#attach').hidden ||= !flagOn('attachments')
   $('#mic').hidden = !canListen || mode === 'offline'
   $('#talk').hidden = !canListen || !('speechSynthesis' in globalThis) || mode === 'offline' || !flagOn('voice')
   $('#mic').hidden ||= !flagOn('voice')
@@ -1605,7 +1625,6 @@ function switchMode(mode) {
   }
   go('#/' + mode)
 }
-for (const b of $$('#mode-switch [data-mode]')) b.onclick = () => switchMode(b.dataset.mode)
 
 // Attachments: each file is checked by its own bytes (intake.js). Text, code and Office documents are read
 // into text up front; PDFs and pictures are sent to the model as data. Bytes go to Files when sent.
@@ -1638,9 +1657,26 @@ function renderAttachments() {
   )
   updateComposer()
 }
-$('#attach').onclick = () => {
+function chooseFile() {
   aboutFile = false
   $('#file').click()
+}
+/** Everything that goes with a message, in one menu. A tool that is on also shows in the box, to turn it off there. */
+$('#attach').onclick = e => {
+  const mode = state.mode
+  const has = id => !$(id).hidden
+  const tool = id => ({ on: $(id).getAttribute('aria-pressed') === 'true', run: () => $(id).click() })
+  openMenu(e.currentTarget, [
+    mode !== 'control' && flagOn('attachments') && { text: 'Attach files', icon: 'attach', keys: 'Ctrl U', run: chooseFile },
+    has('#web') && { text: 'Search the web', icon: 'search', ...tool('#web') },
+    has('#enhance') && { text: 'Improve my text', icon: 'wand', keys: 'Ctrl E', run: () => $('#enhance').click() },
+    has('#talk') && { text: 'Voice conversation', icon: 'speaker', ...tool('#talk') },
+    has('#temporary') && { text: 'Temporary chat', icon: 'ghost', ...tool('#temporary') },
+    mode === 'online' && flagOn('offline_chat') && '-',
+    mode === 'online' && flagOn('offline_chat') && { text: 'Switch to offline chat', sub: 'Private: runs on this device', icon: 'offline', run: () => switchMode('offline') },
+    mode === 'offline' && '-',
+    mode === 'offline' && { text: 'Switch to online chat', icon: 'chat', run: () => switchMode('online') }
+  ])
 }
 $('#file').onchange = async () => {
   const ask = aboutFile && !$('#prompt').value.trim() && ABOUT_FILE[state.mode]
@@ -1784,7 +1820,7 @@ const COMMANDS = () => [
   ['Business: audit a spreadsheet', () => go('#/business'), 'chart'], ['Business: merge, split or sign PDFs', () => go('#/business'), 'file'],
   ['Study: notebook, flashcards and quizzes', () => go('#/study'), 'library'], ['Content: edit a video', () => go('#/create'), 'play'],
   ['Compact this chat', () => compact(), 'refresh'], ['Change tone of voice', () => go('#/settings/personalization'), 'speaker'],
-  ['Change language', () => go('#/settings/language'), 'settings'], ['Glass theme', () => go('#/settings/appearance'), 'settings'],
+  ['Change language', () => go('#/settings/language'), 'settings'], [themeName(), toggleTheme, isDark() ? 'sun' : 'moon'], ['Glass theme', () => go('#/settings/appearance'), 'settings'],
   ['Read every answer aloud', () => go('#/settings/accessibility'), 'speaker'], ['Your API keys', () => go('#/settings/keys'), 'key'],
   ['Toggle sidebar', () => toggleSidebar(), 'sidebar'],
   ...SECTIONS.map(s => ['Settings: ' + s.title, () => go('#/settings/' + s.id), 'settings'])
@@ -1843,7 +1879,7 @@ addEventListener('keydown', e => {
   if (mod && !e.shiftKey && k === 'k') run(openPalette)
   else if (mod && e.shiftKey && k === 'o') run(() => newChat())
   else if (mod && e.shiftKey && k === 's') run(() => toggleSidebar())
-  else if (mod && !e.shiftKey && k === 'u' && !$('#chat-view').hidden) run(() => $('#file').click())
+  else if (mod && !e.shiftKey && k === 'u' && !$('#chat-view').hidden && state.mode !== 'control') run(chooseFile)
   else if (mod && !e.shiftKey && k === 'e' && !$('#chat-view').hidden && !$('#enhance').hidden) run(() => $('#enhance').click())
   else if (mod && e.shiftKey && (k === ';' || e.code === 'Semicolon')) run(() => {
     const last = [...(state.conv?.messages || [])].reverse().find(m => m.role === 'assistant' && m.text)
@@ -1888,7 +1924,7 @@ function renderMeter() {
   if (!state.usage) return
   const pro = state.usage.plan === 'pro'
   box.title = 'Usage this window. Offline chat is unlimited.'
-  box.replaceChildren(el('div', { className: 'meter-head' }, el('strong', { textContent: pro ? 'Pro plan' : 'Free plan' }), el('small', { textContent: 'Resets ' + resetAt() })),
+  box.replaceChildren(el('div', { className: 'meter-head' }, el('strong', { textContent: pro ? 'Pro plan' : 'Free plan' }), el('small', {}, 'Resets ', el('span', { className: 'file-name', textContent: resetAt() }))),
     ...[['chat', 'Chat', flagOn('online_chat')], ['task', 'Control', flagOn('control')]].filter(r => r[2]).map(([kind, label]) => {
       const pct = usedPct(kind)
       const bar = el('div', { className: 'meter-bar' + (pct >= 90 ? ' hot' : pct >= 70 ? ' warm' : ''), role: 'progressbar', ariaLabel: (kind === 'chat' ? 'Online chat' : 'OCADE Control') + ' used', ariaValueMin: 0, ariaValueMax: 100, ariaValueNow: pct }, el('i'))

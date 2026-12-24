@@ -124,7 +124,16 @@ async function pass(root = document.body) {
 function observe() {
   if (lang === 'en') return
   observer ??= new MutationObserver(records => {
-    for (const r of records) for (const n of r.addedNodes) if (n.nodeType === 1 || n.nodeType === 3) pending.add(n.nodeType === 1 ? n : n.parentElement)
+    for (const r of records) {
+      for (const n of r.addedNodes) if (n.nodeType === 1 || n.nodeType === 3) pending.add(n.nodeType === 1 ? n : n.parentElement)
+      // A label the app changed (not this file) is new English text.
+      const saved = r.type === 'attributes' && original.get(r.target)
+      const now = saved && r.target.getAttribute(r.attributeName)
+      if (saved && now !== known(saved[r.attributeName] || '')) {
+        saved[r.attributeName] = now
+        pending.add(r.target.parentElement)
+      }
+    }
     clearTimeout(timer)
     timer = setTimeout(() => {
       const roots = [...pending].filter(n => n?.isConnected)
@@ -132,7 +141,7 @@ function observe() {
       for (const r of roots) pass(r)
     }, 120)
   })
-  observer.observe(document.body, { childList: true, subtree: true })
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ATTRS })
 }
 
 /** Switches the interface language. `call` translates strings online: ({ lang, strings }) => Promise<{ strings }>. */

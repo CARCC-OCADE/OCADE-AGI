@@ -118,6 +118,8 @@ test.describe('keyboard only', () => {
     await open(page, 'online')
     await page.locator('#prompt').fill('Hello') // Send is off while there is nothing to send
     await expect(page.locator('#send')).toBeEnabled()
+    for (const group of await page.locator('[data-group]').all()) if (await group.getAttribute('aria-expanded') === 'false') await group.press('Enter') // folded groups open by keyboard
+    await page.evaluate(() => document.activeElement.blur())
     await page.evaluate(() => {
       document.activeElement.blur()
       const look = n => { const s = getComputedStyle(n); return [s.outlineStyle === 'none' || s.outlineWidth === '0px' ? '' : s.outlineWidth + s.outlineColor, s.boxShadow, s.borderColor].join(';') }
@@ -141,8 +143,18 @@ test.describe('keyboard only', () => {
       if (at) stops.push(at)
     }
     const names = stops.map(s => s.name)
-    for (const name of ['new-chat', 'online', 'control', 'library', 'devices', 'skills', 'settings', 'profile', 'bell', 'theme-toggle', 'prompt', 'model', 'web', 'temporary', 'mic', 'send']) expect(names).toContain(name)
-    expect(names.some(n => ['file', 'attach', 'Attach files'].includes(n)), 'attaching a file').toBe(true)
+    for (const name of ['new-chat', 'online', 'control', 'library', 'devices', 'skills', 'settings', 'profile', 'bell', 'prompt', 'attach', 'model', 'mic', 'send']) expect(names).toContain(name)
+    // The tools of a message are in one menu, by keyboard too.
+    await page.locator('#attach').focus()
+    await page.keyboard.press('Enter')
+    const tools = []
+    for (let i = 0; i < 8; i++) {
+      tools.push(await page.evaluate(() => document.activeElement.textContent))
+      await page.keyboard.press('ArrowDown')
+    }
+    for (const tool of ['Attach files', 'Search the web', 'Improve my text', 'Voice conversation', 'Temporary chat', 'Switch to offline chat']) expect(tools.some(t => t.startsWith(tool)), tool).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#attach')).toBeFocused()
     expect(stops.filter(s => !s.shown).map(s => s.name), 'focus not visible').toEqual([])
     expect(stops.filter(s => !s.inside).map(s => s.name), 'focus outside the screen').toEqual([])
   })

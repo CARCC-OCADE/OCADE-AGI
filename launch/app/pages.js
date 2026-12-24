@@ -46,18 +46,24 @@ const PAGES = {
 function library(root) {
   const q = h('input', { type: 'search', placeholder: 'Search saved answers', ariaLabel: 'Search saved answers' })
   const list = h('div')
+  const tools = h('div', { className: 'toolbar' }, q)
+  const keep = (m, saved) => { m.saved = saved; c.state.store.save(); draw() }
   const draw = () => {
     const term = q.value.trim().toLowerCase()
-    const items = c.state.store.all().filter(x => !x.deletedAt).flatMap(conv => conv.messages.filter(m => m.saved).map(m => ({ conv, m })))
-      .filter(({ m, conv }) => !term || m.text.toLowerCase().includes(term) || conv.title.toLowerCase().includes(term)).sort((a, b) => b.m.at - a.m.at)
+    const all = c.state.store.all().filter(x => !x.deletedAt).flatMap(conv => conv.messages.filter(m => m.saved).map(m => ({ conv, m })))
+    tools.hidden = !all.length
+    const items = all.filter(({ m, conv }) => !term || m.text.toLowerCase().includes(term) || conv.title.toLowerCase().includes(term)).sort((a, b) => b.m.at - a.m.at)
     list.replaceChildren(items.length ? rows(...items.map(({ conv, m }) =>
-      h('div', {}, h('a', { className: 'grow', href: `#/${conv.mode}/${conv.id}` }, h('span', { textContent: m.text.replace(/\s+/g, ' ').slice(0, 160) }), h('small', { textContent: `${conv.title} · ${c.MODES[conv.mode]} · ${date(m.at)}` })),
+      h('div', {}, h('a', { className: 'grow', href: `#/${conv.mode}/${conv.id}` }, h('span', { className: 'saved-text file-name', textContent: m.text.replace(/[#*_`>|]/g, '').replace(/\s+/g, ' ').slice(0, 240) }), h('small', { className: 'file-name', textContent: `${conv.title} · ${c.MODES[conv.mode]} · ${date(m.at)}` })),
         c.iconButton('copy', 'Copy', e => c.copy(m.text, e.currentTarget)),
-        c.iconButton('close', 'Remove from Library', () => { m.saved = false; c.state.store.save(); draw() }))))
+        c.iconButton('more', 'Options for this answer', e => c.openMenu(e.currentTarget, [
+          { text: 'Open the chat', icon: 'chat', href: `#/${conv.mode}/${conv.id}` },
+          { text: 'Remove from Library', icon: 'close', run: () => { keep(m, false); c.say('Removed from Library', { label: 'Undo', run: () => keep(m, true) }) } }
+        ]), { ariaHasPopup: 'menu' }))))
       : empty(term ? 'No saved answers match' : 'Nothing saved yet', term ? 'Try other words.' : 'Open the ⋯ menu on any answer and choose Save to Library to keep it here.', term ? '' : h('a', { className: 'btn small', href: '#/online', textContent: 'Start a chat' })))
   }
   q.oninput = draw
-  root.append(head('Answers you saved from any chat.'), h('div', { className: 'toolbar' }, q), list)
+  root.append(head('Answers you saved from any chat.'), tools, list)
   draw()
 }
 
@@ -70,7 +76,8 @@ function recipesPage(root, shared) {
   const list = h('div')
   const stars = (r, given) => h('span', { className: 'stars', role: 'group', ariaLabel: `Rate ${r.title}` }, ...[1, 2, 3, 4, 5].map(n =>
     h('button', { type: 'button', className: 'star', textContent: n <= given ? '★' : '☆', ariaLabel: `${n} of 5`, ariaPressed: String(n === given),
-      onclick: () => { rate(account, r.id, n); draw() } })))
+      onclick: () => { rate(account, r.id, n); rating = ''; draw() } })))
+  let rating = '' // the recipe being rated; a rated one keeps its stars
   const draw = () => {
     const given = ratings(account)
     const mine = saved(account)
@@ -81,12 +88,16 @@ function recipesPage(root, shared) {
     list.replaceChildren(items.length ? rows(...items.map((r, i) => h('div', { className: 'recipe' },
       h('div', { className: 'grow' }, h('span', { textContent: r.title }),
         term && i === 0 ? h('small', { className: 'badge', textContent: 'Best match' }) : '',
-        h('small', { textContent: r.goal }), h('small', { className: 'muted', textContent: r.category })),
-      stars(r, given[r.id] || 0),
-      button('Run', () => c.useRecipe(r.goal), 'btn small primary', { ariaLabel: `Run ${r.title}` }),
-      c.iconButton('copy', `Copy share link for ${r.title}`, e => c.copy(shareLink(r), e.currentTarget)),
-      r.category === 'Mine' ? c.iconButton('close', `Remove ${r.title}`, () => { removeRecipe(account, r.id); draw() }) : '')))
-      : empty('No recipe matches', 'Save this job as your own recipe below, or try other words.'))
+        h('small', { className: 'goal', textContent: r.goal }), h('small', { className: 'muted', textContent: r.category })),
+      given[r.id] || rating === r.id ? stars(r, given[r.id] || 0) : '',
+      button('Run', () => c.useRecipe(r.goal), 'btn small', { ariaLabel: `Run ${r.title}` }),
+      c.iconButton('more', `Options for ${r.title}`, e => c.openMenu(e.currentTarget, [
+        { text: 'Rate this recipe', icon: 'star', run: () => { rating = r.id; draw(); list.querySelector('.stars [aria-label="1 of 5"]')?.scrollIntoView({ block: 'nearest' }) } },
+        { text: 'Copy share link', icon: 'share', run: () => c.copy(shareLink(r)) },
+        r.category === 'Mine' && '-',
+        r.category === 'Mine' && { text: 'Delete recipe', icon: 'trash', danger: true, run: () => { removeRecipe(account, r.id); draw(); c.say('Recipe deleted', { label: 'Undo', run: () => { addRecipe(account, r); draw() } }) } }
+      ]), { ariaHasPopup: 'menu' }))))
+      : empty('No recipe matches', 'Try other words, or save this job as your own recipe.', button('Save this job as a recipe', () => write(q.value.trim()))))
   }
   q.oninput = pick.onchange = draw
   const name = h('input', { id: 'recipe-name', name: 'recipe-name', placeholder: 'Weekly sales summary' })
@@ -95,48 +106,52 @@ function recipesPage(root, shared) {
     e.preventDefault()
     try {
       addRecipe(account, { title: name.value, goal: goal.value })
-      name.value = goal.value = ''
+      name.value = goal.value = q.value = ''
       pick.value = 'All'
+      own.hidden = true
       draw()
       c.say('Recipe saved')
     } catch (error) { c.say(error.message) }
   } }, h('label', { htmlFor: 'recipe-name', textContent: 'Name' }), name, h('label', { htmlFor: 'recipe-goal', textContent: 'Task' }), goal,
-  h('div', {}, button('Save recipe', null, 'btn small', { type: 'submit' })))
+  h('div', {}, button('Save recipe', null, 'btn small', { type: 'submit' }), ' ', button('Cancel', () => { own.hidden = true })))
+  const own = h('div', { hidden: true }, section('Your own recipe', save))
+  const write = (text = '') => { own.hidden = false; goal.value = text; name.focus() }
   const incoming = shared && fromLink(shared)
   const banner = incoming ? h('div', { className: 'banner shared-recipe', role: 'status' }, h('span', { textContent: `Shared with you: ${incoming.title}` }),
     button('Add to my recipes', () => { addRecipe(account, incoming); c.go('#/recipes') }, 'btn small primary'),
     button('Dismiss', () => c.go('#/recipes'))) : ''
-  root.append(head('Ready-made Swarm tasks. Describe a job to find the best match, run it, or save and share your own.'), banner,
-    h('div', { className: 'toolbar' }, q, pick), list, section('Save your own recipe', save))
+  root.append(head('Ready-made tasks for your computer. Run opens the task in OCADE Control, where you can change it before you send it.', button('New recipe', () => write(), 'btn small primary')), banner, own,
+    h('div', { className: 'toolbar' }, q, pick), list)
   draw()
 }
 
 // ---------- Files: everything attached or uploaded, kept in this browser ----------
-const KIND = { image: t => t.startsWith('image/'), document: t => !t.startsWith('image/') }
+const KIND = { all: () => true, image: f => f.type.startsWith('image/'), document: f => !f.type.startsWith('image/'), favorites: f => f.favorite }
 async function filesPage(root) {
   const account = c.state.account.id
-  const view = { q: '', kind: 'all', sort: 'new', layout: localStorage.getItem('ocade.filesLayout') || 'grid', favorites: false, folder: '', selected: new Set() }
+  const view = { q: '', kind: 'all', sort: 'new', layout: localStorage.getItem('ocade.filesLayout') || 'grid', folder: '', selected: new Set() }
   const search = h('input', { type: 'search', placeholder: 'Search files', ariaLabel: 'Search files', oninput: () => { view.q = search.value.trim().toLowerCase(); draw() } })
-  const kind = h('select', { ariaLabel: 'File type', onchange: () => { view.kind = kind.value; draw() } }, ...[['all', 'All types'], ['image', 'Images'], ['document', 'Documents']].map(([v, t]) => h('option', { value: v, textContent: t })))
-  const folder = h('select', { ariaLabel: 'Folder', onchange: () => { view.folder = folder.value; draw() } })
-  const sort = h('select', { ariaLabel: 'Sort by', onchange: () => { view.sort = sort.value; draw() } }, ...[['new', 'Newest'], ['old', 'Oldest'], ['name', 'Name'], ['size', 'Largest']].map(([v, t]) => h('option', { value: v, textContent: t })))
-  const fav = c.iconButton('star', 'Show favorites only', () => { view.favorites = !view.favorites; fav.setAttribute('aria-pressed', String(view.favorites)); draw() }, { ariaPressed: 'false' })
-  const layout = c.iconButton(view.layout === 'grid' ? 'list' : 'grid', 'Switch view', () => {
-    view.layout = view.layout === 'grid' ? 'list' : 'grid'
-    localStorage.setItem('ocade.filesLayout', view.layout)
-    layout.replaceChildren(icon(view.layout === 'grid' ? 'list' : 'grid', 17))
-    draw()
-  })
-  const upload = h('label', { className: 'btn small primary' }, icon('plus', 15), 'Upload', h('input', { type: 'file', multiple: true, hidden: true, onchange: async e => {
+  // What is shown, in which order and how: one menu, and its button says what is chosen.
+  const KINDS = { all: 'All files', image: 'Images', document: 'Documents', favorites: 'Favorites' }
+  const SORTS = { new: 'Newest first', old: 'Oldest first', name: 'By name', size: 'Largest first' }
+  const set = patch => () => { Object.assign(view, patch); localStorage.setItem('ocade.filesLayout', view.layout); draw() }
+  const show = h('button', { type: 'button', className: 'btn small show-menu', ariaHasPopup: 'menu', onclick: e => c.openMenu(e.currentTarget, [
+    ...Object.entries(KINDS).map(([kind, text]) => ({ text, on: view.kind === kind, run: set({ kind }) })), '-',
+    ...(folders.length ? [{ text: 'All folders', icon: 'folder', on: !view.folder, run: set({ folder: '' }) }, ...folders.map(folder => ({ text: folder, icon: 'folder', on: view.folder === folder, run: set({ folder }) })), '-'] : []),
+    ...Object.entries(SORTS).map(([sort, text]) => ({ text, on: view.sort === sort, run: set({ sort }) })), '-',
+    view.layout === 'grid' ? { text: 'Show as a list', icon: 'list', run: set({ layout: 'list' }) } : { text: 'Show as pictures', icon: 'grid', run: set({ layout: 'grid' }) }
+  ]) })
+  const upload = h('label', { className: 'btn small primary' }, icon('plus', 15), 'Upload', h('input', { type: 'file', multiple: true, className: 'sr', onchange: async e => {
     for (const f of e.target.files) await files.add(account, f, 'upload')
-    c.say(e.target.files.length + ' file(s) added')
+    c.say(e.target.files.length === 1 ? 'File added' : e.target.files.length + ' files added')
     load()
   } }))
   const bar = h('div')
   const list = h('div', {}, h('div', { className: 'skeleton' }), h('div', { className: 'skeleton' }))
-  root.append(head('Files you attached or uploaded. They stay in this browser and are never uploaded unless you send them in online chat.', upload),
-    h('div', { className: 'toolbar' }, search, kind, folder, sort, fav, layout), bar, list)
+  const tools = h('div', { className: 'toolbar', hidden: true }, search, show)
+  root.append(head('Files you attached or uploaded. They stay on this device unless you send them in online chat.', upload), tools, bar, list)
   let all = []
+  let folders = []
   const urls = []
   async function load() {
     try {
@@ -145,33 +160,33 @@ async function filesPage(root) {
       list.replaceChildren(empty('Files could not be opened', 'This browser blocked local storage. Private windows often do this.', button('Try again', load)))
       return
     }
-    const folders = [...new Set(all.map(f => f.folder).filter(Boolean))].sort()
-    folder.replaceChildren(h('option', { value: '', textContent: 'All folders' }), ...folders.map(f => h('option', { value: f, textContent: f, selected: f === view.folder })))
+    folders = [...new Set(all.map(f => f.folder).filter(Boolean))].sort()
+    if (!folders.includes(view.folder)) view.folder = ''
     draw()
   }
   function draw() {
     urls.splice(0).forEach(URL.revokeObjectURL)
-    let shown = all.filter(f => (view.kind === 'all' || KIND[view.kind](f.type)) && (!view.favorites || f.favorite) && (!view.folder || f.folder === view.folder) && (!view.q || f.name.toLowerCase().includes(view.q)))
+    tools.hidden = !all.length
+    show.replaceChildren(...[view.folder || KINDS[view.kind], SORTS[view.sort]].map(t => h('span', { textContent: t })))
+    let shown = all.filter(f => KIND[view.kind](f) && (!view.folder || f.folder === view.folder) && (!view.q || f.name.toLowerCase().includes(view.q)))
     shown = shown.sort({ new: (a, b) => b.added - a.added, old: (a, b) => a.added - b.added, name: (a, b) => a.name.localeCompare(b.name), size: (a, b) => b.size - a.size }[view.sort])
     for (const id of view.selected) if (!all.some(f => f.id === id)) view.selected.delete(id)
     bar.replaceChildren(view.selected.size ? h('div', { className: 'selection-bar' }, h('span', { textContent: `${view.selected.size} selected` }),
-      button(shown.every(f => view.selected.has(f.id)) ? 'Select none' : 'Select all', () => {
-        if (shown.every(f => view.selected.has(f.id))) view.selected.clear()
-        else for (const f of shown) view.selected.add(f.id)
-        draw()
-      }),
       button('Download', () => all.filter(f => view.selected.has(f.id)).forEach(f => c.download(f.name, f.blob))),
-      button('Move to folder', async () => {
-        const name = await c.ask({ title: 'Move to folder', input: 'Folder name', ok: 'Move' })
-        if (!name) return
-        for (const id of view.selected) await files.update(id, { folder: name.slice(0, 60) })
-        view.selected.clear()
-        load()
-      }),
       button('Delete', () => remove([...view.selected]), 'btn small danger'),
+      c.iconButton('more', 'More for the selected files', e => c.openMenu(e.currentTarget, [
+        { text: 'Select all', icon: 'check', disabled: shown.every(f => view.selected.has(f.id)), run: () => { for (const f of shown) view.selected.add(f.id); draw() } },
+        { text: 'Move to folder', icon: 'folder', run: async () => {
+          const name = await c.ask({ title: 'Move to folder', input: 'Folder name', ok: 'Move' })
+          if (!name) return
+          for (const id of view.selected) await files.update(id, { folder: name.slice(0, 60) })
+          view.selected.clear()
+          load()
+        } }
+      ]), { ariaHasPopup: 'menu' }),
       c.iconButton('close', 'Clear selection', () => { view.selected.clear(); draw() })) : '')
-    if (!all.length) return list.replaceChildren(empty('No files yet', 'Attach files in a chat, drop them on the composer, or upload them here.'))
-    if (!shown.length) return list.replaceChildren(empty('No files match', 'Change the search or filters.', button('Clear filters', () => { Object.assign(view, { q: '', kind: 'all', favorites: false, folder: '' }); search.value = ''; kind.value = 'all'; folder.value = ''; fav.setAttribute('aria-pressed', 'false'); draw() })))
+    if (!all.length) return list.replaceChildren(empty('No files yet', 'Files you attach in a chat appear here. You can also upload them.'))
+    if (!shown.length) return list.replaceChildren(empty('No files match', 'Try other words, or show all files.', button('Show all files', () => { Object.assign(view, { q: '', kind: 'all', folder: '' }); search.value = ''; draw() })))
     const pick = f => h('input', { type: 'checkbox', className: 'pick', checked: view.selected.has(f.id), ariaLabel: 'Select ' + f.name, onchange: e => { e.target.checked ? view.selected.add(f.id) : view.selected.delete(f.id); draw() } })
     const more = f => c.iconButton('more', 'Options for ' + f.name, e => c.openMenu(e.currentTarget, [
       { text: 'Preview', icon: 'image', run: () => preview(f) },
@@ -191,9 +206,9 @@ async function filesPage(root) {
     list.replaceChildren(view.layout === 'grid'
       ? h('div', { className: 'cards' }, ...shown.map(f => h('div', { className: 'tile' + (view.selected.has(f.id) ? ' selected' : '') }, pick(f), more(f),
         h('button', { type: 'button', className: 'link-btn', ariaLabel: 'Preview ' + f.name, onclick: () => preview(f) }, thumb(f)),
-        h('div', { className: 'tile-meta' }, h('strong', { textContent: f.name, title: f.name }), h('small', {}, f.favorite ? h('span', { className: 'fav' }, icon('star', 12)) : '', ' ', meta(f), ' · ', icon('disk', 12), ' On this device')))))
+        h('div', { className: 'tile-meta' }, h('strong', { textContent: f.name, title: f.name }), h('small', {}, f.favorite ? h('span', { className: 'fav' }, icon('star', 12)) : '', ' ', meta(f))))))
       : rows(...shown.map(f => h('div', { className: view.selected.has(f.id) ? 'selected' : '' }, pick(f), icon(f.type.startsWith('image/') ? 'image' : 'file', 18),
-        h('button', { type: 'button', className: 'grow link-btn', onclick: () => preview(f) }, h('span', { textContent: f.name }), h('small', { textContent: meta(f) + ' · On this device' })),
+        h('button', { type: 'button', className: 'grow link-btn', onclick: () => preview(f) }, h('span', { textContent: f.name }), h('small', { textContent: meta(f) })),
         f.favorite ? h('span', { className: 'fav', title: 'Favorite' }, icon('star', 15)) : '', more(f)))))
   }
   async function remove(ids) {
@@ -233,18 +248,19 @@ function projects(root) {
     const name = await c.ask({ title: 'New project', text: 'Projects keep related chats together.', input: 'Project name', ok: 'Create' })
     if (name) c.go('#/project/' + s.addFolder(name).id)
   }, 'btn small primary')
-  root.append(head('Group related chats from online, offline and OCADE Control.', add))
-  if (!folders.length) return root.append(empty('No projects yet', 'Create a project, then use Move to project on any chat.'))
+  root.append(head('Keep related chats together. A chat joins from its ⋯ menu: Move to project.', add))
+  if (!folders.length) return root.append(empty('No projects yet', 'A project keeps the chats about one thing together, for example a trip or a course.'))
   const live = s.all().filter(x => !x.deletedAt)
   root.append(rows(...folders.map(f => {
     const n = live.filter(x => x.folder === f.id).length
     return h('div', { className: 'clickable' }, icon('folder', 18), h('a', { className: 'grow', href: '#/project/' + f.id }, h('span', { textContent: f.name }), h('small', { textContent: `${n} chat${n === 1 ? '' : 's'}` })),
-      c.iconButton('more', 'Options for ' + f.name, e => c.openMenu(e.currentTarget, [
-        { text: 'Rename', icon: 'edit', run: async () => { const name = await c.ask({ title: 'Rename project', input: 'Name', value: f.name, ok: 'Save' }); if (name) { s.renameFolder(f.id, name); c.refresh() } } },
-        { text: 'Delete project', icon: 'trash', danger: true, run: async () => { if (await c.ask({ title: `Delete ${f.name}?`, text: 'Its chats are kept and move out of the project.', ok: 'Delete', danger: true })) { s.removeFolder(f.id); c.refresh() } } }
-      ]), { ariaHasPopup: 'menu' }))
+      c.iconButton('more', 'Options for ' + f.name, e => c.openMenu(e.currentTarget, projectMenu(f)), { ariaHasPopup: 'menu' }))
   })))
 }
+const projectMenu = f => [
+  { text: 'Rename', icon: 'edit', run: async () => { const name = await c.ask({ title: 'Rename project', input: 'Name', value: f.name, ok: 'Save' }); if (name) { c.state.store.renameFolder(f.id, name); c.refresh() } } },
+  { text: 'Delete project', icon: 'trash', danger: true, run: async () => { if (await c.ask({ title: `Delete ${f.name}?`, text: 'Its chats are kept and move out of the project.', ok: 'Delete', danger: true })) { c.state.store.removeFolder(f.id); c.go('#/projects') } } }
+]
 function project(root, id) {
   const s = c.state.store
   const f = s.folders().find(x => x.id === id)
@@ -254,11 +270,15 @@ function project(root, id) {
     const conv = s.create(mode, { folder: id })
     c.go(`#/${mode}/${conv.id}`)
   }
-  root.append(head('', h('a', { className: 'btn small', href: '#/projects' }, icon('back', 15), 'Projects'), button('New online chat', () => start('online'), 'btn small primary'), button('New offline chat', () => start('offline'))))
+  root.append(h('div', { className: 'row between' }, h('a', { className: 'btn small', href: '#/projects' }, icon('back', 15), 'Projects'),
+    h('div', { className: 'row' }, button('New chat', () => start('online'), 'btn small primary'), c.iconButton('more', 'Options for ' + f.name, e => c.openMenu(e.currentTarget, [
+      c.flagOn('offline_chat') && { text: 'New offline chat', icon: 'offline', run: () => start('offline') }, '-', ...projectMenu(f)]), { ariaHasPopup: 'menu' }))))
   root.append(convs.length ? rows(...convs.map(x => h('div', {}, icon(x.mode === 'control' ? 'control' : x.mode === 'offline' ? 'offline' : 'chat', 18),
     h('a', { className: 'grow', href: `#/${x.mode}/${x.id}` }, h('span', { textContent: x.title }), h('small', { textContent: `${c.MODES[x.mode]} · ${date(x.updated)}${x.archived ? ' · Archived' : ''}` })),
-    c.iconButton('close', 'Remove from project', () => { s.update(x.id, { folder: null }); c.refresh() }))))
-    : empty('No chats in this project', 'Start one here, or use Move to project on an existing chat.'))
+    c.iconButton('more', 'Options for ' + x.title, e => c.openMenu(e.currentTarget, [
+      { text: 'Remove from project', icon: 'close', run: () => { s.update(x.id, { folder: null }); c.refresh(); c.say('Removed from the project', { label: 'Undo', run: () => { s.update(x.id, { folder: id }); c.refresh() } }) } }
+    ]), { ariaHasPopup: 'menu' }))))
+    : empty('No chats in this project', 'Start one here, or choose Move to project in the ⋯ menu of any chat.'))
 }
 
 // ---------- Memory ----------
