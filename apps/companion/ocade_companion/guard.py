@@ -10,11 +10,11 @@ from __future__ import annotations
 import functools
 import re
 import shlex
-import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import secrets
+from .words import LANGUAGES, WORDS, plain
 
 PAY = re.compile(r"\b(pay|payment|buy|purchase|order now|place (your )?order|checkout|check out|subscribe|donate|transfer|send money|confirm and pay|add funds|withdraw|bid|tip)\b", re.IGNORECASE)
 DELETE = re.compile(r"\b(delete|remove|erase|discard|don'?t save|empty (recycle bin|trash|bin)|format|wipe|clear all|uninstall|unsubscribe|deactivate|close account|move to (trash|bin)|overwrite|replace all|reset)\b", re.IGNORECASE)
@@ -116,31 +116,13 @@ def command_kind(text: str) -> str:
     return next((kind for kind, pattern in _CMD if pattern.search(text)), "")
 
 
-def _plain(text: str) -> str:
-    """One spelling for words that are written in several: no joiners or dots under letters, one sign for nasal vowels."""
-    return re.sub("[\u200c\u200d\u093c\u09bc\u0a3c\u0abc]", "", unicodedata.normalize("NFD", text)).replace("\u0901", "\u0902").lower()
-
-
-def _word_list() -> tuple[dict[str, re.Pattern], frozenset[str]]:
-    words: dict[str, list[str]] = {}
-    languages = {"en"}
-    for line in (Path(__file__).parent / "words.txt").read_text(encoding="utf-8").splitlines():
-        if line and not line.startswith("#"):
-            kind, language, found = line.split(" ", 2)
-            languages.add(language)
-            start = "" if language in ("zh", "ja", "ko") else r"(?:^|[^\w\u0300-\u036f\u0900-\u0dff])"
-            words.setdefault(kind, []).extend(start + re.escape(_plain(w.removesuffix("."))) + (r"(?!\w)" if w.endswith(".") else "") for w in found.split("|"))
-    return {kind: re.compile("|".join(all_words)) for kind, all_words in words.items()}, frozenset(languages)
-
-
-WORDS, LANGUAGES = _word_list()
 # Latin, Cyrillic, Arabic, the nine Indian scripts above, Chinese, Japanese and Korean: scripts with a line in words.txt.
 _KNOWN_SCRIPT = re.compile("[\x00-\u036f\u0400-\u052f\u0600-\u06ff\u0750-\u077f\u0900-\u0aff\u0b80-\u0d7f\u1100-\u11ff\u1e00-\u2fff\u3000-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\ufb50-\ufdff\ufe00-\uffef]")
 
 
 def label_kind(label: str) -> str:
-    plain = _plain(label or "")
-    return next((kind for kind, pattern in LABELS if pattern.search(label or "") or WORDS[kind].search(plain)), "")
+    spelled = plain(label or "")
+    return next((kind for kind, pattern in LABELS if pattern.search(label or "") or WORDS[kind].search(spelled)), "")
 
 
 @functools.cache

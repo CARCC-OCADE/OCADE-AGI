@@ -213,6 +213,38 @@ def test_secrets_never_reach_reports_receipts_or_the_model(monkeypatch, tmp_path
     assert "482913" not in everything and "4111" not in everything and "998877" not in everything
 
 
+# One message with a code and one password line in each language of words.txt. A native speaker has not checked them.
+CODES = [
+    "आपका ओटीपी 482913 है", "482913 तुमचा सत्यापन कोड आहे", "আপনার যাচাইকরণ কোড ৪৮২৯১৩", "உங்கள் சரிபார்ப்புக் குறியீடு: 482913", "మీ ధృవీకరణ కోడ్ 482913",
+    "તમારો ચકાસણી કોડ 482913 છે", "ನಿಮ್ಮ ಪರಿಶೀಲನಾ ಕೋಡ್ 482913", "നിങ്ങളുടെ സ്ഥിരീകരണ കോഡ് 482913", "ਤੁਹਾਡਾ ਤਸਦੀਕ ਕੋਡ 482913 ਹੈ", "آپ کا تصدیقی کوڈ 482913 ہے",
+    "Tu código de verificación es 482913", "482 913 est votre code de vérification", "Ihr Bestätigungscode lautet 482913", "Seu código de verificação: 482913", "Il tuo codice di verifica è 482913",
+    "482913 adalah kode verifikasi Anda", "Код подтверждения: 482913. Никому не сообщайте", "رمز التحقق الخاص بك هو ٤٨٢٩١٣", "【银行】您的验证码是482913，请勿泄露", "認証コードは482913です", "[은행] 인증번호 482913를 입력하세요"]
+PASSWORDS = [
+    "पासवर्ड: hunter2xyz", "संकेतशब्द: hunter2xyz", "পাসওয়ার্ড: hunter2xyz", "கடவுச்சொல்: hunter2xyz", "పాస్‌వర్డ్: hunter2xyz", "પાસવર્ડ: hunter2xyz", "ಪಾಸ್‌ವರ್ಡ್: hunter2xyz", "പാസ്‌വേഡ്: hunter2xyz", "ਪਾਸਵਰਡ: hunter2xyz",
+    "پاس ورڈ: hunter2xyz", "La contraseña es hunter2xyz", "Mot de passe : hunter2xyz", "Passwort: hunter2xyz", "Senha: hunter2xyz", "Codice PIN: hunter2xyz", "Kata sandi: hunter2xyz", "Пароль: hunter2xyz", "كلمة المرور: hunter2xyz",
+    "密码：hunter2xyz", "パスワードはhunter2xyz", "비밀번호: hunter2xyz"]
+
+
+@pytest.mark.parametrize("text", CODES + PASSWORDS)
+def test_codes_and_passwords_are_hidden_in_every_language(text):
+    masked = secrets.mask(text)
+    kind = "[hidden one-time code]" if text in CODES else "[hidden password]"
+    assert masked.count(kind) == 1 and "hunter2" not in masked and not any(c.isdecimal() for c in masked)
+    assert secrets.mask(masked) == masked and secrets.holds_secret(text)
+    assert masked[0] == text[0] or text[0] == "4"  # nothing but the secret is changed
+
+
+@pytest.mark.parametrize("label", ["Contraseña", "MOT DE PASSE", "Mot de passe à usage unique", "Code d’accès", "Kennwort", "Senha", "Código de segurança", "Codice di verifica", "Kata sandi baru", "Пароль", "Код из СМС: код подтверждения",
+                                   "كلمة المرور", "输入验证码", "確認コード", "暗証番号", "인증번호 입력", "비밀번호", "कूटशब्द या पासवर्ड", "कार्ड नंबर", "কার্ড নম্বর", "Número de tarjeta", "Kreditkarte", "پاس ورڈ", "யுபிஐ பின்"])
+def test_password_and_code_fields_are_known_in_other_languages(label):
+    assert secrets.is_secret_field(label)
+
+
+@pytest.mark.parametrize("text", ["Código postal: 482913", "La contraseña es obligatoria", "Passwort ist falsch", "Ihre Rechnung 2026-4711", "पिन कोड: 110001", "Bestellnummer 482913", "Senhor 4829", "Заказ 482913 готов", "订单号 482913", "電話 0312345678", "주문번호 482913"])
+def test_ordinary_text_in_other_languages_stays(text):
+    assert secrets.mask(text) == text and not secrets.is_secret_field("Código postal")
+
+
 def test_forms_never_ask_for_passwords(monkeypatch):
     monkeypatch.setattr(agent, "call", lambda *a, **k: pytest.fail("the form was sent"))
     out = agent.ask_person("t", "task", {"title": "Sign in", "fields": [{"name": "pw", "label": "Password", "type": "text"}, {"name": "otp", "label": "OTP", "type": "text"}]}, log=lambda *_: None)
