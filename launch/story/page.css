@@ -1312,7 +1312,46 @@ header nav a {
 }
 /* Quiet secondary links: one bright button per screen. */
 .hero-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
   margin-top: 4px;
+}
+.hero-link [hidden],
+#install-dialog [hidden] {
+  display: none;
+}
+#install-dialog form {
+  display: grid;
+  gap: 18px;
+}
+#install-dialog h2 {
+  font-size: 1.5em;
+}
+#install-dialog ol {
+  display: grid;
+  list-style: decimal;
+  gap: 14px;
+  padding-left: 1.3em;
+  font-size: 16px;
+}
+#install-dialog svg {
+  display: block;
+  max-width: 100%;
+  margin-top: 8px;
+}
+#install-dialog p {
+  font-size: 15px;
+}
+#install-dialog .row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+#install-dialog button {
+  margin-top: 0;
 }
 .hero-link a,
 .text-link {
@@ -1486,5 +1525,22 @@ body:has(dialog[open]) .tour {
 @media (max-width: 800px) {
   .cue {
     display: none;
+  }
+}
+/* On a phone, installing is the first thing to do here, so it stands above the waitlist and carries the bright colour. */
+@media (max-width: 700px) {
+  .intro {
+    display: flex;
+    flex-direction: column;
+  }
+  .intro .waitlist {
+    order: 1;
+  }
+  .hero-link {
+    margin-top: 14px;
+  }
+  #install {
+    color: #141c19;
+    background: #f9f7fe;
   }
 }
