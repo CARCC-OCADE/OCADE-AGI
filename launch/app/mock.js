@@ -269,5 +269,8 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
   })
   return { tasks, devices, calls, memory, connectors, rules, sessions, chats, actions: ACTIONS }
 }
-/** The rarer tools of the message box wait behind its plus. */
-export const moreTools = async page => { if (await page.locator('#tools[aria-expanded=false]').isVisible()) await page.locator('#tools').click() }
+/** The rarer tools of the message box are in the menu of its plus. */
+export async function useTool(page, name) {
+  await page.locator('#tools').click()
+  await page.getByRole('menuitem', { name }).click()
+}

@@ -1,6 +1,6 @@
 // Bugs found by using the site as a person does: each test is the steps that went wrong.
 import { test, expect } from '@playwright/test'
-import { mockBackend, moreTools, USER } from './mock.js'
+import { mockBackend, useTool, USER } from './mock.js'
 
 const open = async (page, hash = '') => {
   await page.goto('/app' + hash)
@@ -154,8 +154,7 @@ test('the Temporary button tells the truth about the chat on screen, and search 
   await mockBackend(page)
   await open(page, '#/online')
   await sendChat(page, 'Saved one')
-  await moreTools(page)
-  await page.locator('#temporary').click()
+  await useTool(page, 'Temporary chat')
   await expect(page.locator('#temporary')).toHaveAttribute('aria-pressed', 'true')
   await page.setInputFiles('#file', { name: 'secret.txt', mimeType: 'text/plain', buffer: Buffer.from('hidden') })
   await expect(page.locator('.attachment')).toHaveCount(1)

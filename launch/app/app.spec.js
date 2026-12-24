@@ -1,7 +1,7 @@
 // The web app against a stubbed Supabase (app/mock.js): chat, history management, OCADE Control, settings, files.
 import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
-import { mockBackend, USER, moreTools } from './mock.js'
+import { mockBackend, USER, useTool } from './mock.js'
 
 const open = async (page, hash = '') => {
   await page.goto('/app' + hash)
@@ -24,8 +24,11 @@ test('online chat renders answers and keeps per-message controls', async ({ page
   // Rating toggles, regenerate replaces the answer, delete has an undo.
   const answer = page.locator('#messages .msg.assistant').last()
   await answer.hover()
-  await answer.getByRole('button', { name: 'Good response' }).click()
-  await expect(answer.getByRole('button', { name: 'Remove good rating' })).toHaveAttribute('aria-pressed', 'true')
+  await answer.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Good response' }).click()
+  await answer.getByRole('button', { name: 'More actions' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Remove good rating' })).toBeVisible()
+  await page.keyboard.press('Escape')
   await answer.getByRole('button', { name: 'Regenerate' }).click()
   await expect.poll(() => backend.calls.chat.length).toBe(2)
   await expect(page.locator('#messages .msg')).toHaveCount(2)
@@ -145,8 +148,7 @@ test('OCADE Control sends a task, shows live progress and stops it', async ({ pa
 test('a Swarm task shows one coloured lane per agent', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/control')
-  await moreTools(page)
-  await page.getByRole('button', { name: 'Swarm' }).click()
+  await useTool(page, 'Swarm')
   await page.fill('#prompt', 'Research and write a report')
   await page.keyboard.press('Enter')
   const lanes = page.locator('#messages .task .swarm li')
@@ -159,8 +161,7 @@ test('a Swarm task shows one coloured lane per agent', async ({ page }) => {
 test('a Swarm task shows plain agent lanes, no stage box and no Take over', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/control')
-  await moreTools(page)
-  await page.getByRole('button', { name: 'Swarm' }).click()
+  await useTool(page, 'Swarm')
   await page.fill('#prompt', 'Edit the launch video')
   await page.keyboard.press('Enter')
   await expect(page.locator('#messages .task .swarm li')).toHaveCount(4)
@@ -172,8 +173,7 @@ test('a Swarm task shows plain agent lanes, no stage box and no Take over', asyn
 test('a temporary chat is not saved and leaves memory alone', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  await moreTools(page)
-  await page.getByRole('button', { name: 'Temporary chat' }).click()
+  await useTool(page, 'Temporary chat')
   await expect(page.locator('#empty h2')).toHaveText('Temporary chat')
   await expect(page.getByRole('button', { name: 'Temporary chat' })).toHaveAttribute('aria-pressed', 'true')
   await sendChat(page, 'Show me some formatting please')
@@ -184,8 +184,8 @@ test('a temporary chat is not saved and leaves memory alone', async ({ page }) =
   await expect(page.locator('#history .convo')).toHaveCount(0)
   // Turning it off brings back saved chats with memory.
   await page.goto('/app#/online')
-  await moreTools(page)
-  await expect(page.getByRole('button', { name: 'Temporary chat' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('#temporary')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('#temporary')).toBeHidden()
   await sendChat(page, 'Show me some formatting please')
   await expect(page.locator('#history .convo')).toHaveCount(1)
   expect(backend.calls.chat.at(-1).memory).toBe(true)
@@ -214,8 +214,7 @@ test('an HTML answer opens in a sandboxed canvas that can be edited live', async
 test('web search answers cite their sources', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  await moreTools(page)
-  await page.getByRole('button', { name: 'Search the web' }).click()
+  await useTool(page, 'Search the web')
   await page.fill('#prompt', 'What happened today?')
   await page.keyboard.press('Enter')
   const sources = page.getByRole('list', { name: 'Sources' })
@@ -252,8 +251,7 @@ test('on a phone, tapping the page you are on closes the menu', async ({ page },
 test('while agents work, a bar on every page shows how many and how far, and it minimises', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/control')
-  await moreTools(page)
-  await page.getByRole('button', { name: 'Swarm' }).click()
+  await useTool(page, 'Swarm')
   await page.fill('#prompt', 'Fill the staff sheet: names, phones, salaries')
   await page.keyboard.press('Enter')
   // On the chat that shows the task in full, the bar is only a pill, so it covers nothing.
@@ -277,7 +275,9 @@ test('while agents work, a bar on every page shows how many and how far, and it 
   await expect(page).toHaveURL(/#\/control\//)
   backend.tasks[0].status = 'done'
   await expect(bar).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Save as recipe' })).toBeVisible()
+  await expect(page.locator('#messages .task-state')).toHaveText('Done')
+  await page.locator('#messages .msg').last().getByRole('button', { name: 'More actions' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Save as recipe' })).toBeVisible()
 })
 
 test('voice conversation listens, answers aloud and listens again, hands-free', async ({ page }) => {
@@ -298,9 +298,8 @@ test('voice conversation listens, answers aloud and listens again, hands-free', 
   })
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  await moreTools(page)
-  const talk = page.getByRole('button', { name: 'Voice conversation' })
-  await talk.click()
+  const talk = page.locator('#talk')
+  await useTool(page, 'Voice conversation')
   await expect(page.locator('#messages .msg.user')).toContainText('Show me some formatting please')
   await expect(page.locator('#messages .msg.assistant .body table')).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.__spoken.length)).toBe(1)
@@ -516,8 +515,7 @@ test('usage shows as a percentage of the window and the magic pen rewrites a rou
     await expect(page.locator('#meter .meter-row').first()).toContainText('25%') // 7 of 28
   }
   await page.fill('#prompt', 'email landlord heating broke fix pls')
-  await moreTools(page)
-  await page.getByRole('button', { name: 'Enhance prompt' }).click()
+  await useTool(page, 'Enhance prompt')
   await expect(page.locator('#prompt')).toHaveValue(/clear, friendly email to my landlord/)
   expect(backend.calls.enhance[0]).toEqual({ text: 'email landlord heating broke fix pls', mode: 'online' })
   await page.getByRole('button', { name: 'Undo' }).click()
@@ -778,8 +776,9 @@ test('slash commands: the list filters, Tab completes, /plan and /tone run, /com
   await sendChat(page, 'second question')
   await expect(page.locator('#messages .msg.assistant .body table')).toHaveCount(2)
   await expect(page.locator('#send')).not.toHaveClass(/stop/)
-  await moreTools(page)
-  await expect(page.locator('#context')).toBeVisible()
+  await page.locator('#tools').click()
+  await expect(page.getByRole('menuitem', { name: 'Shorten this chat' })).toBeVisible()
+  await page.keyboard.press('Escape')
   await page.fill('#prompt', '/compact')
   await page.keyboard.press('Enter')
   await expect(page.locator('#notice')).toContainText('Chat compacted')
@@ -988,8 +987,7 @@ test('voice barge-in: talking over OCADE stops its voice and starts the next tur
   })
   const backend = await mockBackend(page)
   await open(page, '#/online')
-  await moreTools(page)
-  await page.getByRole('button', { name: 'Voice conversation' }).click()
+  await useTool(page, 'Voice conversation')
   await expect.poll(() => backend.calls.chat.length).toBe(2)
   expect(backend.calls.chat[1].messages.at(-1).text).toBe('Wait, what about tables')
   expect(await page.evaluate(() => window.__cancelled)).toBeGreaterThan(0)

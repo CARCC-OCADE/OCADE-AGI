@@ -732,7 +732,7 @@ function notifications(root) {
 }
 const SHORTCUTS = [['Search chats and commands', ['Ctrl', 'K']], ['New chat', ['Ctrl', 'Shift', 'O']], ['Show or hide the sidebar', ['Ctrl', 'Shift', 'S']], ['Attach files', ['Ctrl', 'U']],
   ['Send message', ['Enter']], ['New line', ['Shift', 'Enter']], ['Edit your last message', ['↑']], ['Stop generating', ['Esc']], ['Focus the message box', ['Shift', 'Esc']],
-  ['Copy the last reply', ['Ctrl', 'Shift', ';']], ['Delete this chat', ['Ctrl', 'Shift', 'Backspace']], ['Show shortcuts', ['?']], ['Commands (/plan, /goal, /compact…)', ['/']], ['Mention an app or the whole PC', ['@']], ['Improve the prompt', ['Ctrl', 'E']]]
+  ['Copy the last reply', ['Ctrl', 'Shift', ';']], ['Delete this chat', ['Ctrl', 'Shift', 'Backspace']], ['Show shortcuts', ['?']], ['Commands (/plan, /goal, /compact…)', ['/']], ['Mention an app or the whole PC', ['@']], ['Improve the prompt', ['Ctrl', 'E']], ['More tools for the message', ['Ctrl', '.']]]
 function shortcuts(root) {
   root.append(h('div', { className: 'shortcuts' }, ...SHORTCUTS.flatMap(([label, keys]) => [h('span', { textContent: label }), h('span', {}, ...keys.map(k => h('kbd', { textContent: k })))])),
     h('p', { className: 'muted', textContent: 'On a Mac, use ⌘ instead of Ctrl.' }))

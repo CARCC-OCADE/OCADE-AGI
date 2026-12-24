@@ -444,6 +444,33 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
         expect(ink).not.toBe(paper)
       }
     })
+    test('Control shows few buttons; the rest is in one menu, on right-click and in the palette', async ({ page }) => {
+      const backend = await mockBackend(page)
+      await open(page, '#/control')
+      await expect(page.locator('#device')).toContainText('Studio PC')
+      expect(await page.locator('.composer-bar :is(button, select):visible').count()).toBeLessThanOrEqual(4) // tools, device, microphone, Send
+      await page.keyboard.press('ControlOrMeta+.')
+      const item = name => page.getByRole('menuitem', { name })
+      for (const name of ['How freely OCADE acts', 'Swarm', 'Enhance prompt']) await expect(item(name)).toBeVisible()
+      await expect(item('How freely OCADE acts')).toBeFocused()
+      await page.keyboard.press('Enter')
+      await item('Ask first').click()
+      await expect(page.locator('#perm')).toBeVisible() // what differs from the usual stays in sight
+      await page.fill('#prompt', 'Write the report')
+      await page.locator('#send').click()
+      const card = page.locator('#messages .task')
+      await expect(card.getByRole('button')).toHaveText(['Stop', 'Change instructions'])
+      Object.assign(backend.tasks[0], { status: 'done', result: 'Report saved.', usage: { calls: 3, steps: 7, seconds: 4.2, undo: 1 } })
+      await expect(card.getByRole('button')).toHaveText(['Undo this task'])
+      await card.getByText('Report saved.').click({ button: 'right' })
+      await expect(item('Undo this task')).toBeVisible()
+      await item('Save as recipe').click()
+      await expect(toast(page)).toContainText('Saved to your recipes')
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.getByPlaceholder('Search chats, settings and commands').fill('undo this')
+      await page.keyboard.press('Enter')
+      await expect(page.locator('#ask-dialog')).toBeVisible()
+    })
     test('activity log and time machine, with undo of one step', async ({ page }) => {
       const backend = await mockBackend(page)
       await open(page, '#/activity')

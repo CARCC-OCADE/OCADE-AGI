@@ -1107,5 +1107,15 @@ export default {
   "Your devices could not be loaded": "आपके डिवाइस लोड नहीं हो सके",
   "They are still connected to your account. Check your connection and try again.": "वे अब भी आपके खाते से जुड़े हैं। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
   "OCADE could not be reached. Check your connection and try again in a moment.": "OCADE तक पहुँचा नहीं जा सका। अपना कनेक्शन जाँचें और थोड़ी देर में फिर कोशिश करें।",
-  "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।"
+  "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।",
+  "On. Select to turn it off.": "चालू है। बंद करने के लिए चुनें।",
+  "Answers cite their sources": "जवाब अपने स्रोत बताते हैं",
+  "Not saved, no memory": "सहेजी नहीं जाती, मेमोरी नहीं",
+  "Up to ten agents on one goal. Uses 4 tasks.": "एक लक्ष्य पर दस एजेंट तक। 4 काम गिने जाते हैं।",
+  "Rewrites your words clearly": "आपके शब्दों को साफ़ लिखता है",
+  "Shorten this chat": "यह चैट छोटी करें",
+  "OCADE goes on from a summary": "OCADE सारांश से आगे बढ़ता है",
+  "Stop reading": "पढ़ना रोकें",
+  "Stop task": "काम रोकें",
+  "More tools for the message": "संदेश के और साधन"
 }

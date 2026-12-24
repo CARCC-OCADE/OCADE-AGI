@@ -39,12 +39,15 @@ export function actions(ctx, list) {
   return bar
 }
 
-/** The menu of one thing in a list: right click, long press, the menu key or Shift+F10. `list` is called each time. */
-export function contextMenu(ctx, node, list) {
+/** The menu of one thing: right click, long press, the menu key or Shift+F10. `list` is called each time. Selected text and
+    what matches `except` keep the browser's own menu. */
+export function contextMenu(ctx, node, list, except) {
   let timer
   node.classList.add('has-menu')
+  const own = e => (except && e.target.closest(except)) || (except && String(getSelection()))
   const open = at => ctx.openMenu(node.matches('a, button') ? node : node.querySelector('a, button') || node, list(), at)
   node.addEventListener('contextmenu', e => {
+    if (own(e)) return
     e.preventDefault()
     open(e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : null) // no place: it came from the keyboard
   })
@@ -53,6 +56,7 @@ export function contextMenu(ctx, node, list) {
   node.addEventListener('touchstart', e => {
     const { clientX: x, clientY: y } = e.touches[0]
     stop()
+    if (own(e)) return
     timer = setTimeout(() => {
       addEventListener('click', c => { c.preventDefault(); c.stopPropagation() }, { capture: true, once: true, signal: AbortSignal.timeout(800) }) // the tap that ends the press opens nothing
       open({ x, y })

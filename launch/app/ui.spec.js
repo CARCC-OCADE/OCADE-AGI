@@ -1,6 +1,6 @@
 // The shared parts of every section (ui.js): few buttons, everything reachable by mouse, touch and keyboard.
 import { test, expect } from '@playwright/test'
-import { mockBackend, moreTools, USER } from './mock.js'
+import { mockBackend, USER, useTool } from './mock.js'
 
 const chat = page => page.addInitScript(id => {
   const now = Date.now()
@@ -80,9 +80,17 @@ test('the plus of the message box shows the rarer tools, and what is on stays in
   await page.goto('/app#/online')
   await expect(page.locator('#web')).toBeHidden()
   await expect(page.locator('#composer').getByRole('button').filter({ visible: true })).toHaveCount((await page.locator('#mic').isVisible()) ? 5 : 4) // attach, model, plus, (voice), send
-  await moreTools(page)
-  await page.locator('#web').click()
-  await page.locator('#tools').click()
+  await useTool(page, 'Search the web')
   await expect(page.locator('#web')).toBeVisible()
   await expect(page.locator('#temporary')).toBeHidden()
+  // The same list by keyboard, and in the command palette.
+  await page.locator('#prompt').press('ControlOrMeta+.')
+  await expect(page.getByRole('menuitem', { name: 'Search the web' })).toBeFocused()
+  await expect(page.getByRole('menuitem', { name: 'Search the web' })).toContainText('On.')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#web')).toBeHidden()
+  await page.keyboard.press('ControlOrMeta+K')
+  await page.locator('#palette-input').fill('temporary')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#temporary')).toBeVisible()
 })

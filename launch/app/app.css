@@ -721,9 +721,9 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 @media (max-width: 640px) { .owner-row { flex-wrap: wrap; } .owner-row code { max-width: 100%; } }
 .chat-pick { max-height: 360px; overflow-y: auto; }
 .chat-pick label { display: flex; align-items: center; gap: 10px; cursor: var(--hand, pointer); }
-/* The message box shows what each message needs; the plus shows the rest. What is switched on stays in sight. */
+/* The message box shows what each message needs; the menu of its plus has the rest. What is switched on, or at work, stays in sight. */
 #tools .icon { transition: transform var(--t); } #tools[aria-expanded=true] .icon { transform: rotate(45deg); }
-.composer:not(.tools) :is(#web, #temporary, #team, #talk):not([aria-pressed=true]), .composer:not(.tools) :is(#context, #enhance) { display: none; }
+.composer-bar :is(#web, #temporary, #team, #talk):not([aria-pressed=true]), #context:not(.hot), #enhance:not(.working), #perm.usual { display: none; }
 
 /* Agent cursor: the same arrow the browser agents draw, so the site and the agent read as one. */
 @media (pointer: fine) {

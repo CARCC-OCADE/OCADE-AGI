@@ -470,7 +470,7 @@ $('#sidebar').addEventListener('click', e => {
   if (e.target.closest('a[href^="#/"]') && $('#app').classList.contains('drawer')) toggleSidebar(false)
 })
 $('#sidebar').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#app').classList.contains('drawer')) toggleSidebar(false) })
-$('#tools').onclick = e => e.currentTarget.setAttribute('aria-expanded', String($('#composer').classList.toggle('tools')))
+$('#tools').onclick = e => openMenu(e.currentTarget, toolItems())
 // Folded to icons, each group is one button that opens its list beside it.
 for (const title of $$('.side-group')) {
   const name = title.querySelector('span')?.textContent || title.textContent
@@ -727,6 +727,7 @@ function redrawTask(old, fresh) {
     before.forEach((b, i) => { b.disabled = after[i].disabled })
     return
   }
+  if (old.contains($('#menu').anchor)) closeMenu() // its list was for the task as it was
   const focused = old.contains(document.activeElement)
   const name = document.activeElement?.textContent
   fresh.style.animation = 'none'
@@ -764,6 +765,7 @@ function messageNode(conv, m, index) {
     node.append(el('button', { type: 'button', className: 'link-btn more-btn', textContent: 'Show more', onclick: () => { m.expanded = true; rerender(conv, m) } }))
   } else if ((m.text || '').length > LONG) node.append(el('button', { type: 'button', className: 'link-btn more-btn', textContent: 'Show less', onclick: () => { m.expanded = false; rerender(conv, m) } }))
   if (!busy) node.append(messageActions(conv, m, index))
+  if (m.taskId) contextMenu(ctx, node, () => node.querySelector('.actions').items(), 'a, details[open], .actions')
   return node
 }
 function fileChip(f) {
@@ -793,19 +795,18 @@ function messageActions(conv, m, index) {
     // The browser was closed before the answer came: the question is still here, so it can be asked again.
     if (last && conv.mode !== 'control' && !state.busy.has(conv.id)) add('refresh', 'Retry' + why, () => { if (!state.busy.has(conv.id)) reply(conv) }, { disabled: netless })
   } else if (m.taskId) {
-    add('copy', 'Copy result', e => copy(m.text || taskSummary(state.tasks.get(m.taskId)), e.currentTarget))
+    if (!liveTask(m)) add('copy', 'Copy result', e => copy(m.text || taskSummary(state.tasks.get(m.taskId)), e.currentTarget))
   } else {
     add('copy', 'Copy', e => copy(m.text, e.currentTarget))
-    if ('speechSynthesis' in window && m.text) add('speaker', 'Read aloud', e => readAloud(m.text, e.currentTarget))
-    add('up', m.rating === 1 ? 'Remove good rating' : 'Good response', () => rate(conv, m, 1), { ariaPressed: String(m.rating === 1) })
-    add('down', m.rating === -1 ? 'Remove bad rating' : 'Bad response', () => rate(conv, m, -1), { ariaPressed: String(m.rating === -1) })
-    if (last) add('refresh', m.state === 'error' ? 'Retry' + why : 'Regenerate' + why, () => regenerate(conv, m), { disabled: netless })
+    if (last && (m.state !== 'error' || m.limit)) add('refresh', m.state === 'error' ? 'Retry' + why : 'Regenerate' + why, () => regenerate(conv, m), { disabled: netless })
   }
   bar.append(el('time', { dateTime: new Date(m.at).toISOString(), textContent: when(m.at), title: new Date(m.at).toLocaleString() }))
-  add('more', 'More actions', e => openMenu(e.currentTarget, [
-    m.role === 'assistant' && !m.taskId && last && m.text && { text: 'Continue generating', icon: 'play', disabled: netless, hint: netless ? 'Needs internet' : '', run: () => continueReply(conv, m) },
-    m.role === 'assistant' && !m.taskId && !conv.temporary && { text: m.saved ? 'Remove from Library' : 'Save to Library', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved to Library' : 'Removed from Library'); rerender(conv, m) } },
-    { text: 'Copy selected text', icon: 'copy', hint: 'Select part of the message first', run: () => { const t = String(getSelection()); t ? copy(t) : say('Select some text in the message first.') } },
+  const answer = m.role === 'assistant' && !m.taskId
+  const items = () => [
+    ...(m.taskId ? [...taskItems(conv, m), '-'] : []),
+    answer && m.text && 'speechSynthesis' in window && { text: speechSynthesis.speaking ? 'Stop reading' : 'Read aloud', icon: 'speaker', run: () => readAloud(m.text, bar.lastChild) },
+    answer && last && m.text && { text: 'Continue generating', icon: 'play', disabled: netless, hint: netless ? 'Needs internet' : '', run: () => continueReply(conv, m) },
+    answer && !conv.temporary && { text: m.saved ? 'Remove from Library' : 'Save to Library', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved to Library' : 'Removed from Library'); rerender(conv, m) } },
     { text: 'Branch from here', icon: 'branch', run: () => { const b = state.store.branch(conv.id, m.id); say('Branch created'); go(`#/${b.mode}/${b.id}`) } },
     conv.mode !== 'control' && flagOn('control') && { text: 'Do this on my computer', icon: 'control', hint: 'Turn this chat into an OCADE Control task', run: () => toControl(conv, m) },
     m.role === 'assistant' && m.text && '-',
@@ -813,10 +814,34 @@ function messageActions(conv, m, index) {
     m.role === 'assistant' && m.text && { text: 'Download as Word', icon: 'download', run: () => download(slug(conv.title) + '.docx', docx(m.text, conv.title)) },
     m.role === 'assistant' && m.text && { text: 'Save as PDF', icon: 'download', hint: 'Opens the print dialog: choose Save as PDF', run: () => printPdf(markdown(m.text), conv.title, document.documentElement.dir || 'ltr') },
     m.files?.length && { text: 'Download attachments', icon: 'download', run: () => m.files.forEach(f => files.get(f.id).then(r => r && download(r.name, r.blob))) },
+    answer && '-',
+    answer && { text: m.rating === 1 ? 'Remove good rating' : 'Good response', icon: 'up', run: () => rate(conv, m, 1) },
+    answer && { text: m.rating === -1 ? 'Remove bad rating' : 'Bad response', icon: 'down', run: () => rate(conv, m, -1) },
     '-',
     { text: 'Delete message', icon: 'trash', danger: true, run: () => deleteMessage(conv, m) }
-  ]), { ariaHasPopup: 'menu' })
+  ]
+  add('more', 'More actions', e => openMenu(e.currentTarget, items()), { ariaHasPopup: 'menu' })
+  bar.items = items
   return bar
+}
+const liveTask = m => ['queued', 'running'].includes(state.tasks.get(m.taskId)?.status)
+const taskReceipt = (conv, m) => speedCard(ctx, state.tasks.get(m.taskId), text => { m.undone = text; state.store.save(); rerender(conv, m) })
+/** What can be done with a task: the same list in its menu, on right-click or long press, and in the command palette. */
+function taskItems(conv, m) {
+  const t = state.tasks.get(m.taskId)
+  if (liveTask(m)) return [{ text: 'Change instructions', icon: 'edit', run: () => steerTask(t) }, { text: 'Stop task', icon: 'stop', danger: true, run: () => cancelTask(t) }]
+  const { undo } = taskReceipt(conv, m)
+  return [
+    ['failed', 'cancelled'].includes(t?.status) && { text: 'Try again', icon: 'refresh', disabled: !navigator.onLine, run: () => retryTask(conv, m) },
+    undo && !m.undone && { text: 'Undo this task', icon: 'history', run: () => undo.click() },
+    t?.goal && { text: 'Save as recipe', icon: 'spark', run: () => saveRecipe(t.goal) }
+  ].filter(Boolean)
+}
+/** The palette's own lines for a chat on screen: the tools of the next message, then the newest task's actions. */
+function screenCommands() {
+  if (!(state.route?.view in MODES)) return []
+  const m = state.conv?.messages.findLast(x => x.taskId)
+  return [...toolItems(), ...(m ? taskItems(state.conv, m) : [])].map(i => [i.text, i.run, i.icon])
 }
 /** Branches a chat into OCADE Control: the task carries what was agreed in the chat, so the agent picks up
  * from there. The person reads and can edit it before sending. */
@@ -1331,7 +1356,7 @@ function taskCard(conv, m) {
       el('div', { className: 'task-controls' },
         asks ? uiButton(ASKS[t.form.kind] || 'Fill in details', () => reopenFormPanel(ctx, state.tasks.get(t.id)), 'btn small primary') : '',
         uiButton('Stop', () => cancelTask(t), 'btn small danger', { disabled: stopping || !t }),
-        t ? uiButton('Change instructions', () => steerTask(t), 'btn small', { title: 'Change what OCADE is doing without stopping it', disabled: stopping }) : ''))
+        t && !asks ? uiButton('Change instructions', () => steerTask(t), 'btn small', { title: 'Change what OCADE is doing without stopping it', disabled: stopping }) : ''))
     return box
   }
   // The newest task shows its receipt and buttons; older ones keep them one press away, so a long history stays readable.
@@ -1340,11 +1365,10 @@ function taskCard(conv, m) {
   const result = m.undone || t?.result || m.text // after Undo: what was put back
   box.append(el('p', { className: 'task-state ' + tone }, icon(glyph, 16), ui('strong', label)))
   if (result && result !== STATUS[status][0]) box.append(el('div', { className: 'body' }, markdown(result, (code, b) => copy(code, b))))
-  const { receipt, undo, note } = speedCard(ctx, t, text => { m.undone = text; state.store.save(); rerender(conv, m) })
+  const { receipt, undo, note } = taskReceipt(conv, m)
   const actions = [
     newest && ['failed', 'cancelled'].includes(status) ? uiButton('Try again', () => retryTask(conv, m), 'btn small primary', { disabled: !navigator.onLine }) : '',
-    undo,
-    status === 'done' && t?.goal ? uiButton('Save as recipe', () => saveRecipe(t.goal), 'btn small') : ''].filter(Boolean)
+    undo].filter(Boolean) // the rest is in the task's menu
   const row = actions.length ? [el('div', { className: 'task-controls' }, ...actions)] : []
   const facts = [receipt, ...row, note]
   const steps = t?.log?.length ? el('div', { className: 'activity-lines' }, ...t.log.slice(-60).map(s => el('p', { className: s.ok === false ? 'fail' : '', textContent: s.note || s.action }))) : ''
@@ -1565,9 +1589,14 @@ showModel()
 
 // How freely OCADE acts on the device, as in other agents' permission modes. Saved per browser.
 const PERMISSIONS = { ask: ['Ask first', 'Confirms every step that changes something'], auto: ['Auto', 'Asks only before irreversible steps'], full: ['Full access', 'Acts without asking inside the allowed apps'] }
-const showPermission = () => ($('#perm-name').textContent = PERMISSIONS[prefs().permission || 'auto'][0])
-$('#perm').onclick = e => openMenu(e.currentTarget, Object.entries(PERMISSIONS).map(([id, [text, hint]]) =>
-  ({ text, sub: hint, icon: (prefs().permission || 'auto') === id ? 'check' : 'shield', run: () => { setPref('permission', id); showPermission(); $('#prompt').focus() } })))
+function showPermission() {
+  const id = prefs().permission || 'auto'
+  $('#perm-name').textContent = PERMISSIONS[id][0]
+  $('#perm').classList.toggle('usual', id === 'auto')
+}
+const permissionItems = () => Object.entries(PERMISSIONS).map(([id, [text, hint]]) =>
+  ({ text, sub: hint, icon: (prefs().permission || 'auto') === id ? 'check' : 'shield', run: () => { setPref('permission', id); showPermission(); $('#prompt').focus() } }))
+$('#perm').onclick = e => openMenu(e.currentTarget, permissionItems())
 showPermission()
 const mentions = mentionMenu($('#prompt'), $('#composer'), $('#scope-chips'), () => state.devices.find(d => d.id === $('#device').value)?.apps || [], () => {})
 
@@ -1627,6 +1656,20 @@ function updateComposer() {
   const temp = $('#temporary')
   temp.hidden = mode === 'control'
   temp.setAttribute('aria-pressed', String(isTemporary()))
+}
+/** Everything about the next message that is not its words, its files or Send. The same list is in the command palette. */
+function toolItems() {
+  const on = id => $(id).getAttribute('aria-pressed') === 'true'
+  const press = (id, text, sub, icon, keys) => !$(id).hidden && { text, sub: on(id) ? 'On. Select to turn it off.' : sub, icon: on(id) ? 'check' : icon, keys, run: () => $(id).click() }
+  return [
+    press('#web', 'Search the web', 'Answers cite their sources', 'search'),
+    press('#temporary', 'Temporary chat', 'Not saved, no memory', 'ghost'),
+    !$('#perm').hidden && { text: 'How freely OCADE acts', sub: PERMISSIONS[prefs().permission || 'auto'][0], icon: 'shield', run: () => openMenu($('#tools'), permissionItems()) },
+    press('#team', 'Swarm', 'Up to ten agents on one goal. Uses 4 tasks.', 'devices'),
+    press('#enhance', 'Enhance prompt', 'Rewrites your words clearly', 'wand', 'Ctrl+E'),
+    press('#talk', 'Voice conversation', 'Talk with OCADE hands-free', 'speaker'),
+    state.mode === 'online' && state.conv?.messages.length > 3 && { text: 'Shorten this chat', sub: 'OCADE goes on from a summary', icon: 'collapse', run: () => compact() }
+  ].filter(Boolean)
 }
 // Temporary chat (as Claude's incognito, ChatGPT's temporary and Grok's private chats): the next chat is not
 // saved and leaves memory alone. Turning it on or off starts a fresh chat in the same mode.
@@ -1915,6 +1958,7 @@ function openPalette() {
   $('#palette').showModal()
 }
 const COMMANDS = () => [
+  ...screenCommands(),
   ['New online chat', () => newChat('online'), 'chat'], ['New offline chat', () => newChat('offline'), 'offline'], ['New OCADE Control task', () => newChat('control'), 'control'],
   ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/settings/memory'), 'memory'],
   ['Connected devices', () => go('#/devices'), 'devices'], ['Permissions', () => go('#/permissions'), 'shield'], ['Activity log', () => go('#/activity'), 'history'], ['Time machine: undo a change', () => go('#/activity/time'), 'history'],
@@ -1983,6 +2027,7 @@ addEventListener('keydown', e => {
   else if (mod && e.shiftKey && k === 'o') run(() => newChat())
   else if (mod && e.shiftKey && k === 's') run(() => toggleSidebar())
   else if (mod && !e.shiftKey && k === 'u' && !$('#chat-view').hidden) run(() => $('#file').click())
+  else if (mod && !e.shiftKey && k === '.' && !$('#chat-view').hidden) run(() => $('#tools').click())
   else if (mod && !e.shiftKey && k === 'e' && !$('#chat-view').hidden && !$('#enhance').hidden) run(() => $('#enhance').click())
   else if (mod && e.shiftKey && (k === ';' || e.code === 'Semicolon')) run(() => {
     const last = [...(state.conv?.messages || [])].reverse().find(m => m.role === 'assistant' && m.text)

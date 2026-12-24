@@ -126,7 +126,7 @@ export const appHtml = (key, v, boot) => `<!doctype html>
               <button type="button" role="radio" data-mode="offline">Offline</button>
             </div>
             <button id="model" class="model-pick" type="button" aria-haspopup="menu" title="Choose a model"><span id="model-name">OCADE</span></button>
-            <button id="tools" class="icon-btn" type="button" aria-label="More tools" aria-expanded="false" aria-controls="composer" title="More tools" data-icon="plus"></button>
+            <button id="tools" class="icon-btn" type="button" aria-label="More tools" aria-haspopup="menu" aria-expanded="false" title="More tools (Ctrl+.)" data-icon="plus"></button>
             <button id="web" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Search the web" title="Search the web and cite sources" data-icon="search"><span>Search</span></button>
             <span id="context" class="context-ring" role="img" aria-label="Context used" hidden></span>
             <button id="temporary" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Temporary chat" title="Temporary chat: not saved, no memory" data-icon="ghost"><span>Temporary</span></button>
