@@ -236,6 +236,24 @@ test('keyboard only: mark, stay on the same button, open and close the proof', a
   await expect(card(page, 'Lock the door').locator('.didi-open')).toBeFocused()
 })
 
+test('Back closes an open sheet, and the photo button keeps the focus while it saves', async ({ page }) => {
+  await page.goto('/app#/library')
+  await start(page)
+  await card(page, 'Lock the door').locator('.didi-open').click()
+  await expect(page.locator('.didi-dialog')).toBeVisible()
+  await page.goBack()
+  await expect(page.locator('.didi-dialog')).toHaveCount(0)
+  await expect(page).toHaveURL(/#\/library$/)
+  await page.goto('/app#/did-i')
+  const button = page.getByRole('button', { name: 'Done with photo Lock the door' })
+  await button.focus()
+  const chooser = page.waitForEvent('filechooser')
+  await page.keyboard.press('Enter')
+  await (await chooser).setFiles(photo)
+  await expect(card(page, 'Lock the door')).toContainText('Yes')
+  await expect(button).toBeFocused()
+})
+
 test('fits from 375 to 1440 px; every button is at least 44 px high and reacts within 100 ms', async ({ page }) => {
   await start(page)
   for (const width of [375, 768, 1024, 1440]) {

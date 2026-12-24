@@ -145,7 +145,9 @@ export function didIPage(root, ctx) {
     const d = el('dialog', { className: 'dialog sheet didi-dialog' }, title, ...kids)
     title.id = 'did-i-title'
     d.setAttribute('aria-labelledby', 'did-i-title')
-    d.onclose = () => { d.remove(); draw() }
+    const leave = () => d.close() // the phone's Back button must not leave it open over another page
+    addEventListener('hashchange', leave)
+    d.onclose = () => { removeEventListener('hashchange', leave); d.remove(); draw() }
     document.body.append(d)
     d.showModal()
     return d
@@ -211,7 +213,7 @@ export function didIPage(root, ctx) {
     if (last?.photo && count) photoUrl(last.photo).then(src => src && face.replaceChildren(el('img', { src, alt: '' })))
     const detail = !last ? '' : count && item.times > 1 ? `${count}/${item.times} · ${when(last.at)}` : when(last.at)
     const act = (key, text, run, cls = '') => {
-      const b = el('button', { type: 'button', className: 'btn ' + cls, id: `did-i-${key}${i}`, disabled: busy, onclick: run }, el('span', { textContent: text }))
+      const b = el('button', { type: 'button', className: 'btn ' + cls, id: `did-i-${key}${i}`, ariaDisabled: String(busy), onclick: () => busy || run() }, el('span', { textContent: text })) // still focusable while the photo is saved
       b.dataset.key = key + item.id
       return labelled(b, b.id, name)
     }

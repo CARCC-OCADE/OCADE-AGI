@@ -1562,6 +1562,7 @@ button.side-link { width: 100%; text-align: start; }
 .didi-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .didi-count { margin-left: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .didi .btn, .didi-dialog .btn, .didi-dialog select, .didi-pick input { min-height: 44px; }
+.didi-acts [aria-disabled=true] { opacity: .45; cursor: not-allowed; }
 .didi-dialog .link-btn { min-height: 44px; min-width: 44px; }
 .didi-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .didi-chip { white-space: normal; text-align: start; }
