@@ -12,6 +12,7 @@ import { openCanvas } from './canvas.js'
 import { addRecipe } from './recipes.js'
 import { LANGUAGES, languageName, setLanguage } from './i18n.js'
 import { mentionMenu } from './mention.js'
+import { mountComposer, size } from './composer.js'
 import { docx, printPdf, slug } from './docs.js'
 import { codePage } from './madee.js'
 import { studioPage } from './studio.js'
@@ -643,7 +644,6 @@ function fileChip(f) {
   }
   return chip
 }
-export const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB')
 const when = t => {
   const d = new Date(t)
   return Date.now() - t < DAY && d.getDate() === new Date().getDate() ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
@@ -1345,36 +1345,13 @@ function restoreDraft() {
   $('#prompt').value = state.store.draft(draftKey())
   autosize()
 }
-/** Grows or shrinks the message box from its current height, so the change animates instead of jumping. */
-function autosize() {
-  const area = $('#prompt')
-  const from = area.offsetHeight
-  area.style.transition = 'none'
-  area.style.height = 'auto'
-  const to = Math.min(area.scrollHeight, innerHeight * 0.4)
-  area.style.height = from + 'px'
-  if (from !== to) {
-    void area.offsetHeight // commit the start height before animating
-    area.style.transition = ''
-    area.style.height = to + 'px'
-  } else area.style.transition = ''
-  updateComposer()
-}
+const autosize = () => chatBox.autosize()
 function updateComposer() {
   renderContext()
   const busy = state.busy.has(state.conv?.id)
-  const send = $('#send')
   const mode = state.mode
-  const empty = !$('#prompt').value.trim() && !state.attachments.length
   const netless = needsNet(mode) && !navigator.onLine
-  send.classList.toggle('stop', busy)
-  const face = busy ? 'stop' : state.sending ? 'sending' : 'send'
-  if (send.dataset.icon !== face) {
-    send.dataset.icon = face
-    send.replaceChildren(face === 'sending' ? el('span', { className: 'spinner' }) : icon(face, 18))
-  }
-  send.ariaLabel = send.title = busy ? 'Stop generating (Esc)' : state.sending ? 'Sending' : 'Send (Enter)'
-  send.disabled = !busy && (empty || state.sending || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !state.devices.length))
+  chatBox.face(busy ? 'stop' : state.sending ? 'sending' : 'send', netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !state.devices.length))
   $('#attach').hidden = mode === 'control'
   $('#prompt').disabled = mode === 'offline' && !state.offlineReady
   const kind = mode === 'control' ? 'task' : 'chat'
@@ -1413,8 +1390,7 @@ $('#temporary').onclick = () => {
 $('#team').onclick = e => e.currentTarget.setAttribute('aria-pressed', String(e.currentTarget.getAttribute('aria-pressed') !== 'true'))
 let draftTimer
 let draftFor // the chat the unsaved text belongs to, which may no longer be the one on screen
-$('#prompt').oninput = () => {
-  autosize()
+function typed() {
   // Saving on every key makes typing stutter on slow devices; save once the typing pauses.
   clearTimeout(draftTimer)
   draftFor = draftKey()
@@ -1435,10 +1411,7 @@ function saveDraft() {
 addEventListener('pagehide', flushDraft)
 $('#prompt').addEventListener('blur', flushDraft)
 $('#prompt').onkeydown = e => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && (prefs().enterSends || e.ctrlKey || e.metaKey)) {
-    e.preventDefault()
-    if (!$('#send').disabled && !state.busy.has(state.conv?.id)) $('#composer').requestSubmit()
-  } else if (e.key === 'ArrowUp' && !$('#prompt').value && state.conv && state.mode !== 'control') {
+  if (e.key === 'ArrowUp' && !$('#prompt').value && state.conv && state.mode !== 'control') {
     const lastUser = [...state.conv.messages].reverse().find(m => m.role === 'user')
     if (lastUser) {
       e.preventDefault()
@@ -1446,14 +1419,21 @@ $('#prompt').onkeydown = e => {
     }
   }
 }
-$('#composer').onsubmit = e => {
-  e.preventDefault()
-  if (state.busy.has(state.conv?.id)) return stop()
-  const text = $('#prompt').value.trim()
-  const cmd = parseCommand(text)
-  if (cmd) return runCommand(cmd)
-  send(text)
-}
+const chatBox = mountComposer({ form: $('#composer'), box: $('#prompt'), list: $('#attachments'), file: $('#file'), attach: $('#attach'), mic: $('#mic'), send: $('#send'), drop: $('#drop'), zone: $('#chat-view') }, ctx, {
+  typed,
+  changed: updateComposer,
+  enterSends: () => prefs().enterSends,
+  busy: () => state.busy.has(state.conv?.id),
+  stop: () => stop(),
+  saved: () => state.store.setDraft(draftKey(), $('#prompt').value),
+  refuse: kind => (state.mode === 'control' ? 'OCADE Control tasks take text only.' : !flagOn('attachments') ? 'Attachments are turned off right now.'
+    : kind === 'pdf' && state.mode === 'offline' ? 'Offline chat reads text and pictures. PDFs work in online chat.' : ''),
+  send: text => {
+    const cmd = parseCommand(text)
+    return cmd ? runCommand(cmd) : send(text)
+  }
+})
+const canListen = chatBox.dictation.can
 slashMenu($('#prompt'), $('#composer'))
 /** Empties the message box and its saved draft, which a new chat keeps under another name (`from`) than the chat it became. */
 function promptSent(from) {
@@ -1499,71 +1479,8 @@ function runCommand({ name, arg }) {
 }
 for (const b of $$('#mode-switch [data-mode]')) b.onclick = () => go('#/' + b.dataset.mode)
 
-// Attachments: each file is checked by its own bytes (intake.js). Text, code and Office documents are read
-// into text up front; PDFs and pictures are sent to the model as data. Bytes go to Files when sent.
-async function attach(list) {
-  if (state.mode === 'control') return say('OCADE Control tasks take text only.')
-  if (!flagOn('attachments')) return say('Attachments are turned off right now.')
-  for (let file of list) {
-    if (state.attachments.length >= LIMITS.count) return say(`Attach up to ${LIMITS.count} files at a time.`)
-    const seen = await inspect(file)
-    if (seen.refused) {
-      say(`${file.name} was not attached: ${seen.refused}.`)
-      continue
-    }
-    if (seen.cleaned) say(`${file.name}: ${seen.cleaned}. Attached safely.`)
-    if (seen.file) file = seen.file
-    if (seen.kind === 'pdf' && state.mode === 'offline') {
-      say('Offline chat reads text and pictures. PDFs work in online chat.')
-      continue
-    }
-    state.attachments.push({ file, kind: seen.kind, type: seen.mime || file.type || 'text/plain', text: seen.text ?? null,
-      url: seen.kind === 'image' ? URL.createObjectURL(file) : '' })
-  }
-  renderAttachments()
-}
-function renderAttachments() {
-  $('#attachments').replaceChildren(
-    ...state.attachments.map((a, i) =>
-      el('div', { className: 'attachment' }, a.url ? el('img', { src: a.url, alt: '' }) : icon('file', 16), el('span', { textContent: a.file.name, title: a.file.name }), el('small', { textContent: size(a.file.size) }),
-        iconButton('close', 'Remove ' + a.file.name, () => { URL.revokeObjectURL(a.url); state.attachments.splice(i, 1); renderAttachments() })))
-  )
-  updateComposer()
-}
-$('#attach').onclick = () => $('#file').click()
-$('#file').onchange = () => {
-  attach([...$('#file').files])
-  $('#file').value = ''
-}
-const LONG_PASTE = 4000
-$('#prompt').onpaste = e => {
-  const pasted = [...(e.clipboardData?.files || [])]
-  if (pasted.length) {
-    e.preventDefault()
-    return attach(pasted)
-  }
-  // A long paste becomes a text file beside the message, as in other chat apps, so the box stays usable.
-  const text = e.clipboardData?.getData('text/plain') || ''
-  if (text.length >= LONG_PASTE && state.mode !== 'control') {
-    e.preventDefault()
-    const n = state.attachments.filter(a => a.file.name.startsWith('Pasted text')).length
-    attach([new File([text], `Pasted text${n ? ' ' + (n + 1) : ''}.txt`, { type: 'text/plain' })])
-  }
-}
-let dragDepth = 0
-const chat = $('#chat-view')
-chat.ondragenter = e => { if (e.dataTransfer?.types.includes('Files') && state.mode !== 'control') { dragDepth++; $('#drop').hidden = false } }
-chat.ondragleave = () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true } }
-chat.ondragover = e => e.preventDefault()
-chat.ondrop = e => {
-  e.preventDefault()
-  dragDepth = 0
-  $('#drop').hidden = true
-  if (e.dataTransfer?.files.length) attach([...e.dataTransfer.files])
-}
-
-// Voice input and the hands-free voice conversation (voice.js).
-const { speakThenListen, canListen } = mountVoice({ state, $, say, send: text => send(text), autosize: () => autosize(), saved: () => state.store.setDraft(draftKey(), $('#prompt').value) })
+// The hands-free voice conversation (voice.js).
+const { speakThenListen } = mountVoice({ state, $, say, send: text => send(text) })
 
 // Keep the newest message in view unless the reader scrolled up.
 const scroller = $('#scroller')

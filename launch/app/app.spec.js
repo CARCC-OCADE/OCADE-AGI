@@ -1004,8 +1004,6 @@ test('every studio is one Ctrl+K away and reachable from the sidebar', async ({ 
     await expect(page.locator('#view-title')).toHaveText(name)
   }
 })
-  }
-})
 
 test('short messages can be read in both themes, and a long menu never lets the page slide under its frame', async ({ page }) => {
   await mockBackend(page)
