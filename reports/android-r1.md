@@ -51,3 +51,8 @@ Run 51532988367 (commit `a87bee9b`), 24 December 2026: 6 of 12 passed. Each fail
 
 The cause for Android 13 is taken from the same failure on the tablet, whose log shows the tap without any answer from
 Settings; the log of the Android 13 run itself does not say it.
+
+Run 51672318592 (commit `a8261816`), `emulator.test.mjs` only: **green on Android 8, 9, 10, 11, 12, 13, 14, 15 and 16** (Android 16
+on a small phone, a large phone, a tablet and with the Play Store as well) and on the preview of Android 18. Red on Android 17
+(both emulators): the first had no room left for the app, the second lost Android's own services. The next run gives the
+emulators a larger disk and runs `more.test.mjs` too.

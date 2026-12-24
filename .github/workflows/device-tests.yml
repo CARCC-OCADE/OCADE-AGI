@@ -160,6 +160,7 @@ jobs:
           profile: ${{ matrix.profile }}
           arch: x86_64
           target: ${{ matrix.target || 'google_apis' }}
+          disk-size: 8G # Android 17 fills the usual one by itself: "not enough space"
           disable-animations: true
           script: bash apps/android/ci-local.sh
         env:
