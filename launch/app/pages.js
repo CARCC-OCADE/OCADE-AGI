@@ -9,6 +9,7 @@ import { LIMITS, install, isInstalled, platform } from './install.js'
 import { devicesFailed, revokeSection, sessionsSection } from './control-pages.js'
 import { pushState, setPush } from './notify.js'
 import { setSync, syncOn } from './sync.js'
+import { answer, busy, load } from './loading.js'
 
 const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB')
 const date = t => new Date(t).toLocaleDateString([], { dateStyle: 'medium' })
@@ -54,7 +55,7 @@ function library(root) {
       h('div', {}, h('a', { className: 'grow', href: `#/${conv.mode}/${conv.id}` }, h('span', { textContent: m.text.replace(/\s+/g, ' ').slice(0, 160) }), h('small', { textContent: `${conv.title} · ${c.MODES[conv.mode]} · ${date(m.at)}` })),
         c.iconButton('copy', 'Copy', e => c.copy(m.text, e.currentTarget)),
         c.iconButton('close', 'Remove from Library', () => { m.saved = false; c.state.store.save(); draw() }))))
-      : empty(term ? 'No saved answers match' : 'Nothing saved yet', term ? 'Try other words.' : 'Open the ⋯ menu on any answer and choose Save to Library to keep it here.'))
+      : empty(term ? 'No saved answers match' : 'Nothing saved yet', term ? 'Try other words.' : 'Open the ⋯ menu on any answer and choose Save to Library to keep it here.', term ? '' : h('a', { className: 'btn small', href: '#/online', textContent: 'Start a chat' })))
   }
   q.oninput = draw
   root.append(head('Answers you saved from any chat.'), h('div', { className: 'toolbar' }, q), list)
@@ -130,27 +131,23 @@ async function filesPage(root) {
   const upload = h('label', { className: 'btn small primary' }, icon('plus', 15), 'Upload', h('input', { type: 'file', multiple: true, hidden: true, onchange: async e => {
     for (const f of e.target.files) await files.add(account, f, 'upload')
     c.say(e.target.files.length + ' file(s) added')
-    load()
+    reload()
   } }))
   const bar = h('div')
-  const list = h('div', {}, h('div', { className: 'skeleton' }), h('div', { className: 'skeleton' }))
+  const list = h('div')
   root.append(head('Files you attached or uploaded. They stay in this browser and are never uploaded unless you send them in online chat.', upload),
     h('div', { className: 'toolbar' }, search, kind, folder, sort, fav, layout), bar, list)
   let all = []
   const urls = []
-  async function load() {
-    try {
-      all = await files.list(account)
-    } catch {
-      list.replaceChildren(empty('Files could not be opened', 'This browser blocked local storage. Private windows often do this.', button('Try again', load)))
-      return
-    }
+  const reload = async () => { all = await files.list(account); arrived() }
+  function arrived() {
     const folders = [...new Set(all.map(f => f.folder).filter(Boolean))].sort()
     folder.replaceChildren(h('option', { value: '', textContent: 'All folders' }), ...folders.map(f => h('option', { value: f, textContent: f, selected: f === view.folder })))
     draw()
   }
   function draw() {
     urls.splice(0).forEach(URL.revokeObjectURL)
+    if (list.ariaBusy) return // the files are still on their way
     let shown = all.filter(f => (view.kind === 'all' || KIND[view.kind](f.type)) && (!view.favorites || f.favorite) && (!view.folder || f.folder === view.folder) && (!view.q || f.name.toLowerCase().includes(view.q)))
     shown = shown.sort({ new: (a, b) => b.added - a.added, old: (a, b) => a.added - b.added, name: (a, b) => a.name.localeCompare(b.name), size: (a, b) => b.size - a.size }[view.sort])
     for (const id of view.selected) if (!all.some(f => f.id === id)) view.selected.delete(id)
@@ -166,7 +163,7 @@ async function filesPage(root) {
         if (!name) return
         for (const id of view.selected) await files.update(id, { folder: name.slice(0, 60) })
         view.selected.clear()
-        load()
+        reload()
       }),
       button('Delete', () => remove([...view.selected]), 'btn small danger'),
       c.iconButton('close', 'Clear selection', () => { view.selected.clear(); draw() })) : '')
@@ -176,9 +173,9 @@ async function filesPage(root) {
     const more = f => c.iconButton('more', 'Options for ' + f.name, e => c.openMenu(e.currentTarget, [
       { text: 'Preview', icon: 'image', run: () => preview(f) },
       { text: 'Download', icon: 'download', run: () => c.download(f.name, f.blob) },
-      { text: f.favorite ? 'Remove from favorites' : 'Add to favorites', icon: 'star', run: async () => { await files.update(f.id, { favorite: !f.favorite }); load() } },
-      { text: 'Rename', icon: 'edit', run: async () => { const name = await c.ask({ title: 'Rename file', input: 'Name', value: f.name, ok: 'Save' }); if (name) { await files.update(f.id, { name: name.slice(0, 200) }); load() } } },
-      { text: 'Move to folder', icon: 'folder', run: async () => { const name = await c.ask({ title: 'Move to folder', input: 'Folder name', value: f.folder, ok: 'Move' }); if (name != null) { await files.update(f.id, { folder: name.slice(0, 60) }); load() } } },
+      { text: f.favorite ? 'Remove from favorites' : 'Add to favorites', icon: 'star', run: async () => { await files.update(f.id, { favorite: !f.favorite }); reload() } },
+      { text: 'Rename', icon: 'edit', run: async () => { const name = await c.ask({ title: 'Rename file', input: 'Name', value: f.name, ok: 'Save' }); if (name) { await files.update(f.id, { name: name.slice(0, 200) }); reload() } } },
+      { text: 'Move to folder', icon: 'folder', run: async () => { const name = await c.ask({ title: 'Move to folder', input: 'Folder name', value: f.folder, ok: 'Move' }); if (name != null) { await files.update(f.id, { folder: name.slice(0, 60) }); reload() } } },
       '-', { text: 'Delete', icon: 'trash', danger: true, run: () => remove([f.id]) }
     ]), { ariaHasPopup: 'menu' })
     const thumb = f => {
@@ -201,7 +198,7 @@ async function filesPage(root) {
     for (const id of ids) await files.remove(id)
     view.selected.clear()
     c.say(ids.length > 1 ? 'Files deleted' : 'File deleted')
-    load()
+    reload()
   }
   async function preview(f) {
     if (f.type === 'application/x-ocade-board+json') return c.go('#/board/' + f.id)
@@ -223,7 +220,9 @@ async function filesPage(root) {
     document.body.append(d)
     d.showModal()
   }
-  load()
+  load(list, { key: 'files', keep: false, what: 'Opening your files…', kind: view.layout === 'grid' ? 'tiles' : 'rows', n: 4, size: found => found.length, get: () => files.list(account),
+    draw: found => { all = found; queueMicrotask(arrived); return [] },
+    error: (e, again) => empty('Files could not be opened', 'This browser blocked local storage. Private windows often do this.', button('Try again', again)) })
 }
 
 // ---------- Projects: folders that group chats from any mode ----------
@@ -292,14 +291,18 @@ function memoryPanel(root, page) {
   const accountMemory = h('div', { className: 'section' })
   const drawAccount = async () => {
     if (!c.state.session) return accountMemory.replaceChildren()
-    accountMemory.replaceChildren(h('h2', { textContent: 'Account memory' }), h('div', { className: 'skeleton' }))
-    const { data, error } = await c.sb.from('ocade_app_memory').select('id,text,created_at').order('created_at')
-    const items = data || []
+    const title = h('h2', { textContent: 'Account memory' })
+    const box = h('div', { className: 'section' })
+    accountMemory.replaceChildren(title, box)
+    return load(box, { key: 'memory', what: 'Reading your account memory…', size: items => items.length, get: () => answer(c.sb.from('ocade_app_memory').select('id,text,created_at').order('created_at')),
+      draw: (items, again) => { title.textContent = `Account memory (${items.length})`; return accountNotes(items, again) } })
+  }
+  const accountNotes = (items, drawAccount) => {
     const input = h('input', { placeholder: 'Remember on every device, e.g. "I live in Pune"', maxLength: 300, ariaLabel: 'New account memory' })
     input.style.flex = '1'
     input.style.width = 'auto'
     const m = s.memory()
-    accountMemory.replaceChildren(h('h2', { textContent: `Account memory (${items.length})` }),
+    return [
       rows(toggle('mem-account', 'Use account memory', 'Online chats on every device use these notes.', m.account !== false, v => s.setMemory({ account: v }), !m.enabled)),
       h('form', { className: 'row', onsubmit: async e => {
         e.preventDefault()
@@ -309,8 +312,7 @@ function memoryPanel(root, page) {
         if (error) return c.say('Could not save that memory. Check your connection.')
         drawAccount()
       } }, input, h('button', { className: 'btn small primary', textContent: 'Remember' })),
-      error ? h('p', { className: 'banner', textContent: 'Account memory could not be loaded.' })
-        : items.length ? rows(...items.map(item => h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: item.text }), h('small', { textContent: date(new Date(item.created_at).getTime()) })),
+      items.length ? rows(...items.map(item => h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: item.text }), h('small', { textContent: date(new Date(item.created_at).getTime()) })),
           c.iconButton('trash', 'Delete account memory', async () => {
             const { error } = await c.sb.from('ocade_app_memory').delete().eq('id', item.id)
             if (error) return c.say('Could not delete that memory.')
@@ -323,13 +325,20 @@ function memoryPanel(root, page) {
         const { error } = await c.sb.from('ocade_app_memory').delete().eq('user_id', c.state.session.user.id)
         if (error) return c.say('Account memory could not be deleted. Check your connection and try again.')
         drawAccount()
-      }, 'btn small danger')) : '')
+      }, 'btn small danger')) : '']
   }
   draw()
   drawAccount()
 }
 
 // ---------- Connected devices ----------
+/** "No device" only when that is known; until then the shape of one. */
+const deviceList = (list, none, found = () => []) => {
+  if (list || c.state.devicesRead || !c.state.session || !c.online()) return list || none
+  const box = h('div')
+  load(box, { what: 'Looking for your devices…', get: c.knowDevices, draw: found })
+  return box
+}
 const tagged = (kind, node) => {
   node.dataset.devices = kind
   return node
@@ -367,8 +376,8 @@ function devicesPanel(root, page) {
       !c.online() ? h('p', { className: 'banner', textContent: 'You are offline. Device status updates when you reconnect.' }) : '',
       clearOffline,
       c.state.devicesFailed && !devices.length ? devicesFailed(c) : '',
-      c.state.devicesFailed && !devices.length ? '' : tagged('pc', section('Computers', pcs.length ? rows(...pcs.map(item)) : empty('No computer connected', 'Select Connect a device. One click, no code.'))),
-      c.state.devicesFailed && !devices.length ? '' : tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone connected', 'Open ocade.in on the phone, tap Install app and sign in.'))),
+      c.state.devicesFailed && !devices.length ? '' : tagged('pc', section('Computers', deviceList(pcs.length && rows(...pcs.map(item)), empty('No computer connected', 'Select Connect a device. One click, no code.')))),
+      c.state.devicesFailed && !devices.length ? '' : tagged('phone', section('Phones', deviceList(phones.length && rows(...phones.map(item)), empty('No phone connected', 'Open ocade.in on the phone, tap Install app and sign in.')))),
       // Only inside the installed app: a phone installs OCADE first, and this stays optional.
       page && platform() === 'android' && isInstalled() ? section('This phone', h('p', { className: 'muted', textContent: 'OCADE works without this. If you want it to open apps and press buttons for you, add the control part. You always see Pause and Stop.' }),
         button('Let OCADE control this phone', c.controlPhone, 'btn', { disabled: !c.online() })) : '',
@@ -382,8 +391,12 @@ function devicesPanel(root, page) {
         h('li', { textContent: 'An Android phone can also be controlled by OCADE: in the installed app, open Connected devices and tap Let OCADE control this phone. Apple does not let a web app control other iPhone apps.' }),
         h('li', {}, 'Advanced: a Mac with OCADE Companion can control an iPhone that has Developer Mode on and trusts that Mac. Connect it with a cable, then run ', h('code', { textContent: 'ocade-companion --iphone connect' }), '.'))))
   }
-  document.addEventListener('ocade:devices', draw)
-  const off = () => document.removeEventListener('ocade:devices', draw)
+  // Read again every few seconds; drawn again only when something changed, so a focused button stays.
+  const now = () => JSON.stringify([c.state.devicesRead, c.state.devices.map(d => [d, c.deviceOnline(d)])])
+  let drawn = now()
+  const update = () => { if (drawn !== (drawn = now())) draw() }
+  document.addEventListener('ocade:devices', update)
+  const off = () => document.removeEventListener('ocade:devices', update)
   addEventListener('hashchange', off, { once: true })
   draw()
 }
@@ -448,13 +461,12 @@ function pluginsSection() {
     const q = new URLSearchParams(back[1])
     history.replaceState(null, '', '#/apps')
     if (!q.get('code')) return c.say('Sign-in was cancelled. Nothing was connected.')
-    box.replaceChildren(title(), h('p', { className: 'muted', role: 'status', textContent: 'Finishing sign-in…' }), h('div', { className: 'skeleton' }))
-    try {
-      const r = await c.api('plugin-finish', { code: q.get('code'), state: q.get('state'), iss: q.get('iss') || undefined })
-      c.say(`${r.name} connected. Online chat can use it now.`)
-    } catch (e) {
-      c.say(pluginError(e))
-    }
+    // The code works once, so this has no second try: an error says to select Connect again.
+    const wait = h('div')
+    box.replaceChildren(title(), wait)
+    await load(wait, { what: 'Finishing sign-in…', limit: 0, draw: () => [],
+      get: () => c.api('plugin-finish', { code: q.get('code'), state: q.get('state'), iss: q.get('iss') || undefined })
+        .then(r => c.say(`${r.name} connected. Online chat can use it now.`), e => c.say(pluginError(e))) })
   }
 
   const form = (preset, why) => {
@@ -467,17 +479,13 @@ function pluginsSection() {
     const f = h('form', { className: 'rows connector-form', onsubmit: async e => {
       e.preventDefault()
       const p = { name: name.value.trim(), url: url.value.trim(), instructions: notes.value.trim(), auth: preset?.auth === 'oauth' && !why ? 'oauth' : 'none' }
-      save.disabled = true
-      save.replaceChildren(h('span', { className: 'spinner' }), 'Connecting')
-      try {
+      try { await busy(save, async () => {
         if (token.value.trim()) {
           await c.api('connector-add', { name: p.name, url: p.url, instructions: p.instructions, token: token.value.trim() })
           c.say(`${p.name} connected. Online chat can use it now.`)
         } else if (await connectPlugin(p)) return
         draw()
-      } catch (err) {
-        save.disabled = false
-        save.textContent = 'Connect'
+      }) } catch (err) {
         c.say(err.message === 'needs_token' ? 'This server has no sign-in page OCADE can use. Paste an access key instead.' : pluginError(err))
         if (err.message === 'needs_token') token.focus()
       }
@@ -492,14 +500,10 @@ function pluginsSection() {
     ;(why ? token : preset ? save : name).focus()
   }
   const connect = async (p, b) => {
-    b.disabled = true
-    b.replaceChildren(h('span', { className: 'spinner' }), 'Connecting')
     try {
-      if (await connectPlugin(p)) return
+      if (await busy(b, () => connectPlugin(p))) return
       draw()
     } catch (e) {
-      b.disabled = false
-      b.textContent = 'Connect'
       if (e.message === 'needs_token') return form(p, p.app ? `${p.name} sign-in is not set up for OCADE yet. Connect with an access key for now.` : `${p.name} did not offer a sign-in page. Connect with an access key instead.`)
       c.say(pluginError(e))
     }
@@ -541,12 +545,10 @@ function pluginsSection() {
         draw()
       }, 'btn small danger', { ariaLabel: 'Remove ' + x.name }))
   }
-  const draw = async () => {
+  const draw = () => {
     if (!c.state.session) return box.replaceChildren()
-    box.replaceChildren(title(), h('div', { className: 'skeleton tall' }))
-    const { data, error } = await c.sb.from('ocade_app_connectors').select('id,name,url,enabled,status,approval,instructions,created_at').order('created_at')
-    const list = data || []
-    const added = new Set(list.map(x => x.url))
+    const added = new Set()
+    const mine = h('div') // the person's own plugins; the list of all plugins needs no waiting
     const directory = h('div', { className: 'plugin-list' })
     const fill = () => {
       const q = find.trim().toLowerCase()
@@ -559,13 +561,21 @@ function pluginsSection() {
     const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => file.files[0] && open(file.files[0]) })
     box.replaceChildren(title(),
       h('p', { className: 'muted', textContent: 'Connect the services you use. You sign in on their own page; OCADE never sees your password. In online chat it uses them when they help, shows which one it used, and asks before it changes anything.' }),
-      error ? h('p', { className: 'banner', textContent: 'Your plugins could not be loaded.' }) : list.length ? rows(...list.map(connectedRow)) : '',
+      mine,
       h('input', { type: 'search', id: 'plugin-find', value: find, placeholder: 'Search plugins', ariaLabel: 'Search plugins', oninput: e => { find = e.target.value; fill() } }),
       directory,
       h('h3', { textContent: 'Your own' }),
       rows(h('div', {}, icon('plus', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Add your own plugin' }), h('small', { textContent: 'Any public MCP server, with sign-in, a key or neither.' })), button('Add', () => form(null), 'btn small', { ariaLabel: 'Add your own plugin' })),
         h('div', {}, icon('file', 18), h('div', { className: 'grow' }, h('span', { textContent: 'Import plugin' }), h('small', {}, 'Open an ocade-plugin.json file. ', h('a', { href: '/docs/user-guide/features/app-plugins/', target: '_blank', rel: 'noopener', textContent: 'How to build a plugin' }))), file, button('Import', () => file.click(), 'btn small', { ariaLabel: 'Import plugin' }))))
     fill()
+    return load(mine, { key: 'plugins', what: 'Reading your plugins…', kind: 'maybe', n: 0, size: list => list.length,
+      get: () => answer(c.sb.from('ocade_app_connectors').select('id,name,url,enabled,status,approval,instructions,created_at').order('created_at')),
+      draw: list => {
+        added.clear()
+        for (const x of list) added.add(x.url)
+        fill()
+        return list.length ? rows(...list.map(connectedRow)) : []
+      } })
   }
   if (back && c.state.session) finish().then(draw)
   else draw()
@@ -778,9 +788,9 @@ function data(root) {
         s.save()
         c.refresh()
       }, 'btn small danger')),
-      line('Remove all data from this browser', 'Chats, files, memory and settings for this account. Your OCADE account and devices are not affected.', button('Remove', async () => {
+      line('Remove all data from this browser', 'Chats, files, memory and settings for this account, and every document, picture, note and code project. Your OCADE account and devices are not affected.', button('Remove', async () => {
         if (!(await c.ask({ title: 'Remove everything from this browser?', text: 'This cannot be undone. Export first if you want a copy.', ok: 'Remove everything', danger: true }))) return
-        await s.wipe()
+        await c.clearBrowser()
         location.reload()
       }, 'btn small danger')))))
 }
@@ -812,20 +822,22 @@ function chatManager(s) {
 }
 /** Links made with Share link: open or delete them. */
 function sharedLinks() {
-  const box = h('section', { className: 'section' }, h('h2', { textContent: 'Shared links' }), h('p', { className: 'muted', textContent: 'Loading…' }))
+  const box = h('section', { className: 'section' }, h('h2', { textContent: 'Shared links' }))
   if (!c.state.session) return ''
-  c.sb.from('ocade_app_shares').select('id,title,created_at').order('created_at', { ascending: false }).then(({ data }) => {
-    const links = Array.isArray(data) ? data : []
-    box.replaceChildren(h('h2', { textContent: `Shared links (${links.length})` }), links.length ? rows(...links.map(l => h('div', {},
+  const list = h('div')
+  box.append(list)
+  load(list, { key: 'shares', what: 'Reading your shared links…', kind: 'links', n: 0, size: links => links.length, draw: (links, again) => {
+    box.firstChild.textContent = `Shared links (${links.length})`
+    return links.length ? rows(...links.map(l => h('div', {},
       h('a', { className: 'grow', href: '/s/' + l.id, target: '_blank', rel: 'noopener' }, h('span', { textContent: l.title }), h('small', { textContent: 'Shared ' + date(l.created_at) })),
-      button('Delete link', async () => { 
+      button('Delete link', async () => {
         const { error } = await c.sb.from('ocade_app_shares').delete().eq('id', l.id)
         if (error) return c.say('The link could not be deleted and still opens. Check your connection and try again.')
         c.say('Link deleted. It no longer opens.')
-        c.refresh()
+        again()
       }, 'btn small danger'))))
-      : h('p', { className: 'muted', textContent: 'You have not shared any chats.' }))
-  }, () => {})
+      : h('p', { className: 'muted', textContent: 'You have not shared any chats.' })
+  }, get: () => answer(c.sb.from('ocade_app_shares').select('id,title,created_at').order('created_at', { ascending: false })).then(links => (Array.isArray(links) ? links : [])) })
   return box
 }
 function security(root) {
@@ -867,24 +879,29 @@ function profile(root) {
   root.append(h('div', { className: 'row' }, h('span', { className: 'avatar', textContent: (s.name || c.state.account.email)[0].toUpperCase() }), h('div', {}, h('strong', { textContent: s.name || 'No display name' }), h('p', { className: 'muted', textContent: c.state.account.email }))))
   personalization(root)
 }
-async function usage(root) {
-  const box = h('p', { className: 'muted', textContent: 'Loading usage…' })
+function usage(root) {
+  const box = h('div')
   root.append(box)
-  await c.refreshUsage()
-  const u = c.state.usage
+  if (!c.state.session || !c.online()) return box.append(rows(line('Usage', 'Connect to the internet to see your usage. Offline chat has no limit.')))
+  return load(box, { key: 'usage', what: 'Reading your usage…', n: 5, draw: usageRows, get: async () => {
+    await c.refreshUsage()
+    if (!c.state.usage) throw new Error('no answer')
+    return c.state.usage
+  } })
+}
+function usageRows(u) {
   const convs = c.state.store.all().filter(x => !x.deletedAt)
-  if (!u) return box.replaceWith(rows(line('Usage', 'Connect to the internet to see your usage. Offline chat has no limit.')))
   const bar = (label, kind) => {
     const pct = c.usedPct(kind)
     const meter = h('div', { className: 'meter' + (pct >= 90 ? ' hot' : ''), role: 'progressbar', ariaValueMin: 0, ariaValueMax: 100, ariaValueNow: pct, ariaLabel: label + ' used' }, h('div'))
     meter.firstChild.style.width = pct + '%'
     return h('div', { className: 'stack' }, h('div', { className: 'row' }, h('span', { className: 'grow', textContent: label }), h('strong', { textContent: pct + '% used' })), meter)
   }
-  box.replaceWith(rows(
+  return rows(
     line('Plan', u.plan === 'pro' ? 'Pro' : 'Free'),
     bar('Online chat and pictures', 'chat'), bar('OCADE Control tasks', 'task'),
     h('small', { className: 'muted', textContent: `This window refills at ${c.resetAt()} (every 6 h 28 min). Offline chat is unlimited. With your own API key (Settings → API keys), online chat is not counted.` }),
-    line('Chats in this browser', `${convs.filter(x => x.mode === 'online').length} online · ${convs.filter(x => x.mode === 'offline').length} offline · ${convs.filter(x => x.mode === 'control').length} Control`)))
+    line('Chats in this browser', `${convs.filter(x => x.mode === 'online').length} online · ${convs.filter(x => x.mode === 'offline').length} offline · ${convs.filter(x => x.mode === 'control').length} Control`))
 }
 /** Everyone is on the free plan until payment exists, so there is nothing here to buy. */
 function subscription(root) {
@@ -896,11 +913,10 @@ function subscription(root) {
 const BYOK_PROVIDERS = [['auto', 'Detect from the key'], ['gemini', 'Google Gemini'], ['openai', 'OpenAI'], ['anthropic', 'Anthropic Claude'], ['xai', 'xAI Grok'],
   ['openrouter', 'OpenRouter'], ['groq', 'Groq'], ['deepseek', 'DeepSeek'], ['mistral', 'Mistral'], ['custom', 'Any OpenAI-compatible API']]
 async function keysPanel(root) {
-  const status = h('div', { className: 'rows' }, line('Your key', 'Loading…'))
-  root.append(head('Use your own AI provider key for online chat and OCADE Control. It is tested, encrypted on the server and never shown again. Chats on your own key do not count against your plan.'), status)
-  const draw = async () => {
-    let state
-    try { state = await c.api('byok-status', {}) } catch { return status.replaceChildren(line('Your key', 'Connect to the internet to manage keys.')) }
+  const box = h('div')
+  root.append(head('Use your own AI provider key for online chat and OCADE Control. It is tested, encrypted on the server and never shown again. Chats on your own key do not count against your plan.'), box)
+  if (!c.state.session || !c.online()) return box.append(rows(line('Your key', 'Connect to the internet to manage keys.')))
+  const panel = (state, draw) => {
     const provider = h('select', { id: 'byok-provider' }, ...BYOK_PROVIDERS.map(([v, t]) => h('option', { value: v, textContent: t })))
     const key = h('input', { id: 'byok-key', type: 'password', autocomplete: 'off', placeholder: 'Paste your API key', maxLength: 400 })
     const base = h('input', { id: 'byok-base', type: 'url', placeholder: 'https://api.example.com/v1', hidden: true })
@@ -933,16 +949,16 @@ async function keysPanel(root) {
           c.say('Key removed.')
           draw()
         }, 'btn small danger'))))
-    status.replaceChildren(
+    return rows(
       ...(list.length ? list : [line('Your keys', state.enabled ? 'None. OCADE uses its own models.' : 'Own keys are turned off on OCADE right now.')]),
       list.length > 1 ? h('p', { className: 'muted', textContent: 'Several keys take turns; one that hits its limit rests and the next one answers.' }) : '',
       state.enabled ? h('div', { className: 'stack byok' }, h('label', { htmlFor: 'byok-provider', textContent: 'Provider' }), provider, h('label', { htmlFor: 'byok-key', textContent: 'API key' }), key, base,
         h('label', { htmlFor: 'byok-model', textContent: 'Model' }), model,
         h('label', { htmlFor: 'byok-label', textContent: 'Label' }), label,
         h('label', { htmlFor: 'byok-expires', textContent: 'Expires on (optional)' }), expires,
-        h('div', { className: 'row' }, button('Test connection', () => run('byok-test', 'Testing…')), button('Save key', () => run('byok-save', 'Testing and saving…'), 'btn small primary')), result) : '')
+        h('div', { className: 'row' }, button('Test connection', e => busy(e.currentTarget, () => run('byok-test', 'Testing…'))), button('Save key', e => busy(e.currentTarget, () => run('byok-save', 'Testing and saving…')), 'btn small primary')), result) : '')
   }
-  draw()
+  return load(box, { key: 'keys', what: 'Reading your keys…', kind: 'form', get: () => c.api('byok-status', {}), draw: panel })
 }
 async function offlineSection(root) {
   const draw = async () => {
@@ -995,11 +1011,11 @@ function controlPermissions(root) {
       line('Always asked first', 'Paying, deleting, sending, changing passwords and administrator rights. No setting turns this off.'),
       line('Apps', 'Allow once, Always allow or Deny, for each app.', h('a', { className: 'btn small', href: '#/permissions', textContent: 'Review' })),
       line('Stopping', 'Stop everything in the app, Ctrl+Alt+Q or Pause on the computer, or Stop in the OCADE bubble on the phone. Every agent stops in under a second.')),
-    section('Devices OCADE Control may use', c.state.devices.length ? rows(...c.state.devices.map(d => toggle('cp-' + d.id, d.name, d.platform, !blocked.has(d.id), v => {
+    section('Devices OCADE Control may use', deviceList(c.state.devices.length && rows(...c.state.devices.map(d => toggle('cp-' + d.id, d.name, d.platform, !blocked.has(d.id), v => {
       const next = new Set(account_().settings().blocked)
       v ? next.delete(d.id) : next.add(d.id)
       account_().setSetting('blocked', [...next])
-    }))) : empty('No devices connected', 'Connect a computer or phone to control it.', button('Connect a device', c.pair, 'btn small primary'))))
+    }))), empty('No devices connected', 'Connect a computer or phone to control it.', button('Connect a device', c.pair, 'btn small primary')), () => { c.refresh(); return [] })))
 }
 function help(root) {
   root.append(rows(
@@ -1009,10 +1025,13 @@ function help(root) {
     line('Security issues', 'Report privately, never in a public issue.', h('a', { className: 'btn small', href: 'mailto:security@carcc.com', textContent: 'Email' }))))
 }
 async function about(root) {
-  const version = await fetch('/investor-assets/release.txt').then(r => (r.ok ? r.text() : '')).catch(() => '')
+  const version = line('Version', '\u00a0')
+  version.querySelector('small').className = 'sk-text'
   root.append(rows(
     line('OCADE', 'A personal AI agent by CARCC: online and offline chat, and control of your computers and phones.'),
-    line('Version', version ? version.slice(0, 12) : 'Unknown'),
+    version,
     line('Privacy notice', '', h('a', { className: 'btn small', href: '/privacy', target: '_blank', textContent: 'Read' })),
     line('Open-source licences', 'The offline engine is llama.cpp through wllama (MIT).')))
+  const text = await fetch('/investor-assets/release.txt').then(r => (r.ok ? r.text() : '')).catch(() => '')
+  version.replaceWith(line('Version', text ? text.slice(0, 12) : 'Unknown'))
 }

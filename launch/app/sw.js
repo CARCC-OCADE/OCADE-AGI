@@ -1,7 +1,7 @@
 // ocade.in service worker: keeps the web app openable with no internet (airplane mode).
 // The app shell is cached per site release; the inference engine per engine version; the model
 // itself lives in OPFS and is never touched here, so site updates never download it again.
-/* global VERSION */
+/* global VERSION, PARTS */
 const SHELL = 'ocade-shell-' + VERSION
 const ENGINE = 'ocade-engine-4.0.0'
 const SHELL_FILES = ['/app', '/app.js', '/app-engine.js', '/app-board.js', '/app.css', '/offline/dl.js', '/favicon.svg', '/manifest.webmanifest']
@@ -11,7 +11,7 @@ self.addEventListener('install', event => {
   event.waitUntil(
     caches
       .open(SHELL)
-      .then(cache => cache.addAll(SHELL_FILES.map(url => new Request(url, { cache: 'reload' }))))
+      .then(cache => cache.addAll([...SHELL_FILES.map(url => new Request(url, { cache: 'reload' })), ...PARTS]))
       .then(() => self.skipWaiting())
   )
 })
@@ -70,6 +70,8 @@ self.addEventListener('fetch', event => {
     )
     return
   }
+  // A part's name has its hash, so the copy on the device is always the right one.
+  if (PARTS.includes(url.pathname)) return event.respondWith(caches.match(url.pathname).then(hit => hit || fetch(request)))
   if (SHELL_FILES.includes(url.pathname)) {
     // Network first so the page and its script always come from the same release; the cache when offline.
     event.respondWith(

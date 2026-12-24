@@ -1,7 +1,7 @@
 // How the app feels: 60 pictures a second while something moves, nothing jumps while a page loads, and a press shows
 // at once. Prints what it measured.
 import { test, expect } from '@playwright/test'
-import { mockBackend, USER } from './mock.js'
+import { mockBackend, moreTools, USER } from './mock.js'
 
 const VIEWS = ['online', 'offline', 'control', 'library', 'recipes', 'files', 'projects', 'devices', 'permissions', 'activity', 'skills', 'apps', 'code', 'studio', 'business', 'study', 'create', 'board', 'settings/general', 'settings/appearance', 'settings/usage']
 const CHAT = ['online', 'offline', 'control']
@@ -150,6 +150,7 @@ for (const [size, viewport] of Object.entries(SIZES)) test.describe(size, () => 
     })
     await page.goto('/app#/online')
     await shown(page, 'online')
+    await moreTools(page)
     const button = name => page.getByRole('button', { name })
     const escape = async () => { await page.keyboard.press('Escape'); await expect(page.locator('#menu')).toBeHidden() }
     const presses = [

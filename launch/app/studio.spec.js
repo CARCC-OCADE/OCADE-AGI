@@ -2,6 +2,7 @@
 // Pixels are read from the composited canvas, so every check is about what the person would see.
 import { test, expect } from '@playwright/test'
 import { mockBackend } from './mock.js'
+import { fileURLToPath } from 'node:url'
 
 const RED_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGM4IafxHxkzkC4AAFaoINHFgNW/AAAAAElFTkSuQmCC', 'base64')
 
@@ -1075,4 +1076,223 @@ test('Generative Fill puts the generated picture only inside the selection; Gene
   expect(await studio(page, S => [S.doc.width, S.doc.height])).toEqual([80, 60])
   expect(await pixel(page, 2, 2)).toEqual(red)
   expect(await pixel(page, 50, 45)).toEqual([255, 255, 255, 255])
+})
+
+// ---------- work that must not get lost ----------
+const open = async (page, file) => {
+  const chooser = page.waitForEvent('filechooser')
+  await menu(page, 'File', 'Open image…')
+  await (await chooser).setFiles(file)
+}
+/** Alpha of the active layer's own pixels. */
+const alphaAt = (page, spots) => studio(page, (S, spots) => spots.map(([x, y]) => S.doc.layers[S.doc.active].canvas.getContext('2d').getImageData(x, y, 1, 1).data[3]), spots)
+
+test('nothing is lost past the edge: moving a layer out and back, and moving what was cut by the old edge', async ({ page }) => {
+  await openStudio(page)
+  await page.getByRole('button', { name: 'New layer' }).click()
+  await fillRect(page, '#ff0000', [100, 100, 100, 100], 1)
+  await studio(page, S => { S.snap = false }) // a phone's zoom makes 8 screen pixels wide
+  await tool(page, 'Move')
+  await drag(page, [150, 150], [350, 150]) // now 300..400: half of the square's right side has room, none is cut
+  await drag(page, [350, 150], [395, 150]) // 345..445: 45 pixels are past the edge
+  expect(await pixel(page, 350, 150)).toEqual([255, 0, 0, 255])
+  await drag(page, [380, 150], [135, 150])
+  expect(await pixel(page, 102, 150)).toEqual([255, 0, 0, 255])
+  expect(await pixel(page, 197, 150)).toEqual([255, 0, 0, 255])
+  expect(await pixel(page, 205, 150)).toEqual([255, 255, 255, 255])
+  // It also survives saving: out, save, reopen, back.
+  await drag(page, [150, 150], [385, 150])
+  await expect(page.getByText('Saved on this device')).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.studio-canvas')).toBeVisible()
+  await expect.poll(() => studio(page, S => S.doc.layers.length).catch(() => 0)).toBe(2)
+  await studio(page, S => { S.snap = false })
+  await tool(page, 'Move')
+  await drag(page, [380, 150], [145, 150])
+  expect(await pixel(page, 197, 150)).toEqual([255, 0, 0, 255])
+})
+
+test('a feathered selection fades fills, deletes, copies and masks instead of cutting them hard', async ({ page }) => {
+  await openStudio(page)
+  await page.getByRole('button', { name: 'New layer' }).click()
+  await tool(page, 'Rectangular Marquee')
+  await studio(page, S => { S.opts('marquee').feather = 20 })
+  await drag(page, [100, 50], [300, 250])
+  await studio(page, S => { S.opts('marquee').feather = 0 })
+  const soft = async () => {
+    const [out, edge, inside] = await alphaAt(page, [[60, 150], [100, 150], [200, 150]])
+    expect(out).toBeLessThan(12)
+    expect(edge).toBeGreaterThan(80); expect(edge).toBeLessThan(180)
+    expect(inside).toBeGreaterThan(250)
+  }
+  await page.locator('.studio-stage').focus()
+  await page.keyboard.press('Alt+Backspace')
+  await soft()
+  await menu(page, 'Layer', 'Layer via Copy')
+  expect((await alphaAt(page, [[100, 150]]))[0]).toBeLessThan(100) // half of a half
+  await page.keyboard.press('ControlOrMeta+z')
+  await page.keyboard.press('ControlOrMeta+z')
+  // Delete out of a full layer leaves the opposite.
+  await studio(page, S => { const g = S.doc.layers[1].canvas.getContext('2d'); g.fillRect(0, 0, 400, 300); S.doc.layers[1].v++ })
+  await page.keyboard.press('Delete')
+  const [out, edge, inside] = await alphaAt(page, [[60, 150], [100, 150], [200, 150]])
+  expect(out).toBeGreaterThan(243); expect(edge).toBeGreaterThan(80); expect(edge).toBeLessThan(180); expect(inside).toBeLessThan(5)
+  await menu(page, 'Layer', 'Add mask from selection')
+  const m = await studio(page, S => [60, 100, 200].map(x => S.doc.layers[1].mask.getContext('2d').getImageData(x, 150, 1, 1).data[3]))
+  expect(m[0]).toBeLessThan(12); expect(m[1]).toBeGreaterThan(80); expect(m[1]).toBeLessThan(180); expect(m[2]).toBeGreaterThan(250)
+})
+
+test('type stays type after a cancelled filter, a crop, a new canvas size, a move and an even scale', async ({ page }) => {
+  await openStudio(page)
+  await studio(page, S => { S.fg = '#ff0000'; S.snap = false })
+  await tool(page, 'Type')
+  await click(page, 100, 150)
+  await expect(page.locator('.studio-type')).toBeFocused()
+  await page.keyboard.type('Hi')
+  await page.keyboard.press('Escape')
+  const dlg = page.locator('.studio-dialog')
+  await menu(page, 'Filter', 'Gaussian Blur…')
+  await dlg.getByRole('button', { name: 'Cancel' }).click()
+  const type = () => studio(page, S => { const l = S.doc.layers.find(l => l.text); return l && [Math.round(l.text.x), Math.round(l.text.y), Math.round(l.text.size)] })
+  expect(await type()).toEqual([100, 150, 72])
+  await menu(page, 'Image', 'Canvas Size…')
+  await dlg.getByLabel('Width').fill('500')
+  await dlg.getByRole('button', { name: 'OK' }).click()
+  await expect.poll(type).toEqual([150, 150, 72])
+  await menu(page, 'Image', 'Image Size…')
+  await dlg.getByLabel('Height').fill('600') // the other side follows while typing
+  await expect(dlg.getByLabel('Width')).toHaveValue('1000')
+  await dlg.getByRole('button', { name: 'OK' }).click()
+  await expect.poll(type).toEqual([300, 300, 144])
+  await tool(page, 'Move')
+  await drag(page, [500, 500], [520, 510])
+  await expect.poll(type).toEqual([320, 310, 144])
+  // A filter that is applied turns it into pixels, and undo brings the type back.
+  await menu(page, 'Adjust', 'Invert')
+  expect(await type()).toBeFalsy()
+  await page.locator('.studio-stage').focus()
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await type()).toEqual([320, 310, 144])
+})
+
+test('free transform: Apply and Cancel buttons, only the selected part, and choosing another tool keeps the change', async ({ page }) => {
+  await openStudio(page)
+  await page.getByRole('button', { name: 'New layer' }).click()
+  await fillRect(page, '#00aa00', [50, 50, 100, 100], 1)
+  await menu(page, 'Edit', 'Free Transform (handles)')
+  const bar = page.getByRole('toolbar', { name: 'Tool options' })
+  await expect(bar).not.toContainText('object')
+  await drag(page, [100, 100], [200, 100])
+  await bar.getByRole('button', { name: 'Cancel' }).click()
+  expect(await pixel(page, 60, 100)).toEqual([0, 0xaa, 0, 255])
+  await drag(page, [100, 100], [200, 100])
+  await bar.getByRole('button', { name: 'Apply' }).click()
+  expect(await pixel(page, 60, 100)).toEqual([255, 255, 255, 255])
+  expect(await pixel(page, 240, 100)).toEqual([0, 0xaa, 0, 255])
+  // Only the selected left half moves down.
+  await tool(page, 'Rectangular Marquee')
+  await drag(page, [140, 40], [200, 160])
+  await menu(page, 'Edit', 'Free Transform (handles)')
+  await drag(page, [175, 100], [175, 220])
+  await tool(page, 'Brush')
+  await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Free Transform')
+  expect(await pixel(page, 175, 100)).toEqual([255, 255, 255, 255])
+  expect(await pixel(page, 175, 220)).toEqual([0, 0xaa, 0, 255])
+  expect(await pixel(page, 225, 100)).toEqual([0, 0xaa, 0, 255])
+})
+
+test('merging keeps what is seen: clipped layers, adjustment layers and hidden groups', async ({ page }) => {
+  await openStudio(page, 'pro', [40, 30])
+  await studio(page, S => {
+    const base = S.doc.layers[0]
+    const make = (id, name, color, rect, more = {}) => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(...rect); return { ...base, id, name, canvas: c, v: 1, group: null, clip: false, ...more } }
+    S.doc.layers = [make(1, 'Paper', '#ffffff', [0, 0, 40, 30]), make(2, 'Square', '#ff0000', [10, 10, 10, 10]), make(3, 'Tint', '#0000ff', [0, 0, 40, 30], { clip: true }),
+      make(4, 'Inside', '#00ff00', [0, 0, 5, 5], { group: 5 }), make(5, 'Folder', '#000000', [0, 0, 0, 0], { kind: 'group', visible: false })]
+    S.doc.active = 2
+    S.commit('Layers')
+  })
+  expect(await pixel(page, 12, 12)).toEqual([0, 0, 255, 255])
+  await page.getByRole('button', { name: 'Merge down' }).click()
+  expect(await pixel(page, 12, 12)).toEqual([0, 0, 255, 255])
+  expect(await pixel(page, 2, 2)).toEqual([255, 255, 255, 255])
+  // An adjustment layer merges into the layer below, and half-transparent pixels keep their transparency.
+  await studio(page, S => { const l = S.doc.layers[1]; const g = l.canvas.getContext('2d'); g.clearRect(0, 0, 40, 30); g.fillStyle = 'rgba(0,0,255,.5)'; g.fillRect(10, 10, 10, 10); l.v++
+    S.doc.layers.splice(2, 0, { ...l, id: 9, name: 'Invert', kind: 'adjust', adjust: { name: 'invert', params: {} }, mask: null, clip: false }); S.doc.active = 2; S.doc.layers[0].visible = false; S.commit('Invert') })
+  expect(close(await pixel(page, 12, 12), [255, 255, 0, 128], 3)).toBe(true)
+  expect((await pixel(page, 12, 12))[3]).toBeLessThan(131)
+  await page.getByRole('button', { name: 'Merge down', exact: true }).click()
+  expect((await alphaAt(page, [[12, 12]]))[0]).toBeLessThan(131)
+  await menu(page, 'Layer', 'Merge visible')
+  expect(await studio(page, S => S.doc.layers.map(l => l.name).sort())).toEqual(['Folder', 'Inside', 'Merged', 'Paper'])
+})
+
+test('a .psd from another program keeps groups, hidden layers, masks and names; exported masks and groups come back', async ({ page }) => {
+  await openStudio(page)
+  await open(page, fileURLToPath(new URL('./fixtures/layered.psd', import.meta.url)))
+  const tree = () => studio(page, S => S.doc.layers.map(l => [l.name, l.kind || 'pixels', l.visible, Math.round(l.opacity * 10), S.doc.layers.find(x => x.id === l.group)?.name || '']))
+  const expected = [['Background', 'pixels', true, 10, ''], ['Masked blue', 'pixels', true, 10, ''], ['Secret green', 'pixels', true, 10, 'Hidden group'],
+    ['Hidden group', 'group', false, 10, ''], ['रंग लाल', 'pixels', true, 10, 'Half group'], ['Half group', 'group', true, 5, '']]
+  await expect.poll(tree).toEqual(expected)
+  const looks = async () => {
+    expect(await pixel(page, 20, 20)).toEqual([255, 255, 255, 255]) // the hidden group stays hidden
+    expect(await pixel(page, 150, 150)).toEqual([0, 0, 255, 255])
+    expect(await pixel(page, 250, 150)).toEqual([255, 255, 255, 255]) // masked away
+    expect(close(await pixel(page, 380, 280), [255, 128, 128], 3)).toBe(true) // group at half opacity
+  }
+  await looks()
+  const saved = page.waitForEvent('download')
+  await menu(page, 'File', 'Export layered PSD')
+  const bytes = Buffer.concat(await (await (await saved).createReadStream()).toArray())
+  await menu(page, 'Layer', 'Flatten image')
+  await open(page, { name: 'again.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: bytes })
+  await expect.poll(tree).toEqual(expected)
+  await looks()
+})
+
+test('wrong files get a clear answer, and wide pictures keep their proportions', async ({ page }) => {
+  await openStudio(page)
+  const say = page.getByRole('status')
+  await open(page, { name: 'cut.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: Buffer.from('8BPS\0\u0001' + '\0'.repeat(30)) })
+  await expect(say.filter({ hasText: 'cut.psd is damaged or cut off' })).toBeVisible()
+  await open(page, { name: 'data.json', mimeType: 'application/json', buffer: Buffer.from('hello') })
+  await expect(say.filter({ hasText: 'data.json is not an OCADE image project' })).toBeVisible()
+  await open(page, { name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('hello') })
+  await expect(say.filter({ hasText: 'bad.png could not be read as a picture' })).toBeVisible()
+  expect(await studio(page, S => [S.doc.width, S.doc.height])).toEqual([400, 300])
+  const wide = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 10000; c.height = 50; c.getContext('2d').fillRect(0, 0, 10000, 50); return c.toDataURL().split(',')[1] }), 'base64')
+  await open(page, { name: 'wide.png', mimeType: 'image/png', buffer: wide })
+  await expect.poll(() => studio(page, S => [S.doc.width, S.doc.height])).toEqual([8000, 40])
+})
+
+test('a reload right after a stroke keeps it, an interrupted stroke is a step, and the picture before is under Recent pictures', async ({ page, browserName }) => {
+  await openStudio(page)
+  await expect(page.getByText('Saved on this device')).toBeVisible()
+  await setFg(page, '#ff0000')
+  await tool(page, 'Brush')
+  await drag(page, [100, 100], [200, 100])
+  if (browserName !== 'chromium') await expect(page.getByText('Saved on this device')).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.studio-canvas')).toBeVisible()
+  await expect.poll(() => pixel(page, 150, 100)).toEqual([255, 0, 0, 255])
+  // The system takes the pointer away in the middle of a stroke.
+  await tool(page, 'Brush')
+  await page.locator('.studio-overlay').evaluate(o => {
+    const r = o.getBoundingClientRect()
+    o.setPointerCapture = () => {}
+    const at = (type, x) => o.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'mouse', bubbles: true, clientX: r.x + x * r.width, clientY: r.y + r.height * 0.8 }))
+    at('pointerdown', 0.1); at('pointermove', 0.3); at('pointercancel', 0.3); at('pointermove', 0.9)
+  })
+  await expect(page.getByRole('list', { name: 'History' }).getByRole('button').last()).toHaveText('Brush')
+  expect(await pixel(page, 80, 240)).toEqual([0, 0, 0, 255])
+  expect(await pixel(page, 340, 240)).toEqual([255, 255, 255, 255])
+  await open(page, { name: 'tiny.png', mimeType: 'image/png', buffer: RED_PNG })
+  await expect.poll(() => studio(page, S => S.doc.width)).toBe(4)
+  await page.reload()
+  await expect.poll(() => studio(page, S => S.doc.width).catch(() => 0)).toBe(4)
+  await menu(page, 'File', 'Recent pictures…')
+  const dlg = page.locator('.studio-dialog')
+  await expect(dlg.getByRole('radio')).toHaveCount(1)
+  await dlg.getByRole('button', { name: 'Open picture' }).click()
+  await expect.poll(() => studio(page, S => S.doc.width)).toBe(400)
+  expect(await pixel(page, 150, 100)).toEqual([255, 0, 0, 255])
 })

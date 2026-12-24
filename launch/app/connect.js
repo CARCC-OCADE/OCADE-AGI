@@ -24,7 +24,7 @@ async function checksum(file) {
   return found || ''
 }
 
-export function connectFlow(ctx, { api, route }) {
+export function connectFlow(ctx, { api, route, deviceJoined }) {
   const { state, say, ask, el, loadDevices } = ctx
   const $ = s => document.querySelector(s)
   const d = $('#connect-dialog')
@@ -33,30 +33,38 @@ export function connectFlow(ctx, { api, route }) {
 
   function drawInstall(os) {
     const get = DOWNLOADS[os]
-    const sha = el('code', { className: 'sha', textContent: 'Loading…' })
-    if (get.file) checksum(get.file).then(v => { sha.textContent = v || 'Not published yet. Wait for it before you open the file.' })
+    const sha = el('code', { className: 'sha', textContent: '\u00a0' })
+    if (get.file) sha.classList.add('sk-text')
+    if (get.file) checksum(get.file).then(v => { sha.classList.remove('sk-text'); sha.textContent = v || 'Not published yet. Wait for it before you open the file.' })
     $('#connect-get').replaceChildren(
       el('h2', { textContent: os === 'android' ? 'Let OCADE control this phone' : `OCADE Companion for ${get.name}` }),
       el('p', { className: 'muted', textContent: os === 'android' ? 'Download OCADE Control and open it. It signs in by itself and guides you through one Android setting.'
         : 'Download it once and open it. It sits in the tray and connects to this account by itself.' }),
       WARNINGS[os] ? el('p', { className: 'banner', textContent: WARNINGS[os] }) : '',
       get.file ? el('div', { className: 'stack' }, el('small', { textContent: 'SHA-256 of ' + get.file }), sha) : el('pre', { className: 'command' }, el('code', { textContent: LINUX })),
-      el('div', { className: 'row end' }, get.href
+      el('div', { className: 'row end' }, el('button', { type: 'button', className: 'link-btn', textContent: os === 'android' ? 'I already have it' : 'Already on this computer', onclick: () => phase('opening') }), get.href
         ? el('button', { type: 'button', className: 'btn primary', textContent: os === 'android' ? 'Download OCADE Control' : 'Download Companion', onclick: () => { location.href = get.href; phase('waiting') } })
         : el('button', { type: 'button', className: 'btn primary', textContent: 'Copy command', onclick: () => { ctx.copy(LINUX); phase('waiting') } })))
     phase('install')
   }
   const account = () => state.account?.email || 'this account'
+  /** Typing an address on another device is where people give up: share it through what they already use. */
+  async function sendLink() {
+    const url = location.origin + '/app'
+    if (!navigator.share) return ctx.copyLink(url)
+    await navigator.share({ title: 'OCADE', url }).catch(() => {})
+  }
   /** Another device: it signs in to the same account there, and appears here by itself. */
   function drawOther() {
     const step = textContent => el('li', { textContent })
     $('#connect-other').replaceChildren(
       el('h2', { textContent: 'Connect another device' }),
       el('p', { className: 'muted', textContent: `Sign in to ${account()} on that device. Signing in is the connection.` }),
+      el('h3', { textContent: 'Computer' }), el('ol', { className: 'steps' }, step('On the computer, open ocade.in/app and sign in to the same account.'), step('Select OCADE Control, then Connect a device.')),
+      here === 'ios' || here === 'android' ? el('div', { className: 'row' }, el('button', { type: 'button', className: 'btn primary', textContent: 'Send the link to my computer', onclick: sendLink })) : '',
       el('h3', { textContent: 'Android phone' }), el('ol', { className: 'steps' }, step('Open ocade.in and tap Install app.'), step('Open OCADE from your home screen and sign in once.')),
       el('h3', { textContent: 'iPhone or iPad' }), el('ol', { className: 'steps' }, step('Open ocade.in in Safari and tap Install app.'), step('Follow the pictures, then sign in once.')),
-      el('p', { className: 'muted fine', textContent: 'On iPhone you can chat and send tasks to your computer. Apple does not let any web app control other iPhone apps.' }),
-      el('h3', { textContent: 'Computer' }), el('ol', { className: 'steps' }, step('Open ocade.in/app and sign in.'), step('Select Connect a device.')))
+      el('p', { className: 'muted fine', textContent: 'On iPhone you can chat and send tasks to your computer. Apple does not let any web app control other iPhone apps.' }))
     phase('other')
   }
 
@@ -68,7 +76,11 @@ export function connectFlow(ctx, { api, route }) {
     d.showModal()
     announce(await watcher(new Set(state.devices.map(x => x.id))))
   }
-  const announce = dev => { if (dev) say(`${dev.name} is connected and ready for tasks.`) }
+  const announce = dev => {
+    if (!dev) return
+    say(`${dev.name} is connected and ready for tasks.`)
+    deviceJoined(dev)
+  }
   /** This computer through the Companion, or this Android phone through OCADE Control. */
   async function pairThis() {
     if (!navigator.onLine) return say('Connect to the internet to add a device.')
@@ -79,7 +91,11 @@ export function connectFlow(ctx, { api, route }) {
     $('#connect-this').textContent = here === 'android' ? 'Let OCADE control this phone' : 'Connect this computer'
     $('#connect-this-text').textContent = here === 'android' ? 'If OCADE Control is on this phone, open it. It joins your account by itself.' : 'If OCADE Companion is on this computer, open it. It joins your account by itself.'
     link.textContent = here === 'android' ? 'Open OCADE Control' : 'Open OCADE Companion'
-    phase(here === 'ios' ? 'iphone' : 'opening')
+    // The first computer (or phone) has nothing to open yet, so the download comes first.
+    const first = !state.devices.some(x => ctx.deviceIsPhone(x) === (here === 'android'))
+    if (here === 'ios') phase('iphone')
+    else if (first) drawInstall(here)
+    else phase('opening')
     d.showModal()
     const wait = watcher(known)
     if (here !== 'ios') {
@@ -127,7 +143,7 @@ export function connectFlow(ctx, { api, route }) {
     route()
   }
   $('[data-action=need-companion]').onclick = () => drawInstall(here)
-  $('[data-action=other-device]').onclick = drawOther
+  $('[data-action=other-device]').onclick = $('[data-action=connect-computer]').onclick = drawOther
   $('#open-companion').onclick = e => {
     if (e.currentTarget.getAttribute('aria-disabled') === 'true') return e.preventDefault()
     phase('waiting')

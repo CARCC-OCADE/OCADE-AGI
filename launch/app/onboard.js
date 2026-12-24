@@ -1,23 +1,13 @@
-// First sign-in: accept the terms (again whenever their version changes), opt in to notifications, then a short
-// tour that points at where things are. Acceptance is stored on the server (ocade_app_accept_terms), so it follows
-// the account to every device; the tour is shown once per account.
-import { setPref } from './store.js'
-
-/** Resolves true when it showed anything, so the caller does not stack another prompt on top. */
+// First sign-in: accept the terms (again whenever their version changes), then straight to the first question. Acceptance is
+// stored on the server (ocade_app_accept_terms), so it follows the account to every device. The tour never starts by
+// itself (DESIGN.md, law 20): it points at where things are when someone opens it from the profile menu.
 export async function onboard(ctx) {
-  const { sb, state } = ctx
-  const version = state.site.terms?.version
-  const { data: account } = await sb.from('ocade_app_accounts').select('terms_version,tour_done').maybeSingle().then(r => r, () => ({}))
-  let shown = false
-  if (version && account?.terms_version !== version) {
-    await termsGate(ctx, version)
-    shown = true
-  }
-  if (!account?.tour_done && !localStorage.getItem('ocade.toured.' + state.account.id)) {
-    startTour(ctx)
-    shown = true
-  }
-  return shown
+  const version = ctx.state.site.terms?.version
+  const { data: account } = await ctx.sb.from('ocade_app_accounts').select('terms_version').maybeSingle().then(r => r, () => ({}))
+  if (!version || account?.terms_version === version) return
+  await termsGate(ctx, version)
+  // On a phone the keyboard would cover the suggestions.
+  if (matchMedia('(pointer: fine)').matches && ctx.state.route.view === 'online') document.getElementById('prompt').focus()
 }
 
 function termsGate(ctx, version) {
@@ -35,26 +25,18 @@ function termsGate(ctx, version) {
       if (!agree.checked) return d.showModal()
       delete d.dataset.locked
       await ctx.sb.rpc('ocade_app_accept_terms', { p_version: version }).then(() => {}, () => {})
-      if (document.getElementById('terms-notify').checked && 'Notification' in globalThis) {
-        setPref('notify', true)
-        if (Notification.permission === 'default') Notification.requestPermission().catch(() => {})
-      }
       resolve()
     }
   })
 }
 
 const STEPS = [
-  ['#new-chat', 'Start fresh', 'A new chat any time. Shortcut: Ctrl+Shift+O.'],
-  ['#mode-switch', 'Online or offline', 'Online uses OCADE\'s cloud AI. Offline runs on this device: private, and unlimited.'],
   ['#prompt', 'Ask anything', 'Write the way you talk. Rough is fine: OCADE works out what you mean.'],
-  ['#enhance', 'The magic pen', 'Turns a rough idea into a clear, complete prompt before you send it.'],
   ['#attach', 'Attach files', 'PDFs, pictures, Word, Excel, PowerPoint and code. Every file is checked for safety first.'],
+  ['#mode-switch', 'Online or offline', 'Online uses OCADE\'s cloud AI. Offline runs on this device: private, and unlimited.'],
   ['[data-nav=control]', 'OCADE Control', 'Give your computer a task. Agents plan it, work in parallel, each with its own cursor, and finish it.'],
-  ['#meter', 'Your usage', 'How much of this window you have used, as a percentage. It refills every 6 h 28 min.'],
-  ['#talk', 'Talk to OCADE', 'A hands-free voice conversation, and spoken commands for your computer.'],
-  ['#bell', 'Updates', 'News from the OCADE team and finished tasks land here.'],
-  ['[data-nav=settings]', 'Make it yours', 'Your own API key, memory, connectors, voice and appearance live in Settings.']
+  ['.open-side', 'Everything else', 'Your chats, files, studios and connected devices are in this menu.'],
+  ['[data-action=search]', 'Find anything', 'Search your chats, settings and every tool from one place.']
 ]
 
 /** A step-by-step spotlight over the real controls; Back, Next, Skip, and arrow keys. */
@@ -62,7 +44,8 @@ export function startTour(ctx) {
   const host = document.getElementById('tour')
   const steps = STEPS.filter(([sel]) => {
     const node = document.querySelector(sel)
-    return node && !node.hidden && node.offsetParent !== null
+    const r = node?.checkVisibility() && node.getBoundingClientRect()
+    return r && r.width && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight // not in a closed drawer
   })
   if (!steps.length) return
   let at = 0
@@ -71,7 +54,6 @@ export function startTour(ctx) {
     host.replaceChildren()
     removeEventListener('keydown', keys)
     removeEventListener('resize', draw)
-    localStorage.setItem('ocade.toured.' + ctx.state.account.id, '1')
     ctx.sb.rpc('ocade_app_tour_done').then(() => {}, () => {})
   }
   const keys = e => {

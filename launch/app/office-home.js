@@ -7,27 +7,72 @@ import { readXlsx, readDocx, readPptx } from './office-ooxml.js'
 import { sanitize } from './office-doc.js'
 
 const DB = 'ocade-office'
-const open = () => new Promise((resolve, reject) => {
+// One connection for the page: a save made while the page closes has no time to open another.
+let connection
+const open = () => (connection ??= new Promise((resolve, reject) => {
   const req = indexedDB.open(DB, 1)
   req.onupgradeneeded = () => req.result.createObjectStore('files', { keyPath: 'id' })
-  req.onsuccess = () => resolve(req.result)
-  req.onerror = () => reject(req.error)
-})
+  req.onsuccess = () => {
+    req.result.onclose = req.result.onversionchange = () => { req.result.close(); connection = undefined }
+    resolve(req.result)
+  }
+  req.onerror = () => { connection = undefined; reject(req.error) }
+}))
 const tx = async (mode, fn) => {
   const db = await open()
   return new Promise((resolve, reject) => {
     const t = db.transaction('files', mode)
     const out = fn(t.objectStore('files'))
-    t.oncomplete = () => { db.close(); resolve(out instanceof IDBRequest ? out.result : out) }
+    t.oncomplete = () => resolve(out instanceof IDBRequest ? out.result : out)
     t.onerror = t.onabort = () => reject(t.error) // a full storage ends the transaction without an error event
   })
 }
 export const store = {
   all: () => tx('readonly', s => s.getAll()),
   get: id => tx('readonly', s => s.get(id)),
-  put: f => tx('readwrite', s => s.put({ ...f, updated: Date.now() })),
+  put: f => tx('readwrite', s => s.put({ ...f, by: undefined, updated: Date.now() })).then(() => tell(f.id)),
+  /** Changes a few fields of the file as it is stored now, which another tab may have saved since this one read it. */
+  patch: async (id, change) => { const f = await store.get(id); if (f) await store.put({ ...f, ...change }) },
+  /** Saves what the editor `by` holds. If someone else saved the file after this editor read it, theirs stays and `file`
+   * becomes a file of its own, a copy. Resolves to true then. */
+  async save(file, by) {
+    const { id } = file
+    let copied = false
+    await tx('readwrite', s => {
+      const read = s.get(id)
+      read.onsuccess = () => {
+        const now = read.result
+        if (file.id === id && now && now.by !== by && now.updated !== file.updated) {
+          Object.assign(file, { id: crypto.randomUUID(), name: file.name + ' (copy)' })
+          copied = true
+        }
+        s.put({ ...file, by, updated: Math.max(Date.now(), (now?.updated || 0) + 1) })
+      }
+    })
+    tell(file.id)
+    return copied
+  },
   remove: id => tx('readwrite', s => s.delete(id))
 }
+// A page that closes cannot wait for the database. What it had not saved yet waits here for the next visit.
+const RESCUE = 'ocade.office.rescue.'
+export const rescue = {
+  keep: (file, by) => localStorage.setItem(RESCUE + by, JSON.stringify({ file, by })),
+  drop: by => localStorage.removeItem(RESCUE + by),
+  /** Saves what closed pages left. Resolves to true when one of them had to become a copy. */
+  async restore() {
+    let copied = false
+    for (const key of Object.keys(localStorage).filter(k => k.startsWith(RESCUE))) {
+      const { file, by } = JSON.parse(localStorage.getItem(key))
+      copied = await store.save(file, by) || copied
+      localStorage.removeItem(key)
+    }
+    return copied
+  }
+}
+// Open editors in other tabs hear which file was saved.
+const tabs = new BroadcastChannel('ocade.office')
+const tell = id => tabs.postMessage(id)
 export const KINDS = { sheet: 'Workbook', doc: 'Document', deck: 'Presentation' }
 const ICON = { sheet: '▦', doc: '¶', deck: '▭' }
 
@@ -135,7 +180,7 @@ export async function importFile(f, ctx) {
     b.sheets[0].name = name.slice(0, 31).replace(/[\\/?*[\]:]/g, ' ') || 'Sheet1'
     return make('sheet', name, b)
   }
-  if (/\.docx$/i.test(f.name)) { const d = await readDocx(await f.arrayBuffer()); return make('doc', name, { html: sanitize(d.html), header: sanitize(d.header), footer: sanitize(d.footer), comments: [] }) }
+  if (/\.docx$/i.test(f.name)) { const d = await readDocx(await f.arrayBuffer()); return make('doc', name, { html: sanitize(d.html), header: sanitize(d.header), footer: sanitize(d.footer), comments: d.comments, ...(d.page ? { page: d.page } : {}) }) }
   if (/\.(md|markdown)$/i.test(f.name)) { const box = document.createElement('div'); box.append(ctx.markdown(await f.text())); return make('doc', name, { html: sanitize(box.innerHTML), comments: [] }) }
   if (/\.(txt|html?)$/i.test(f.name)) { const t = await f.text(); return make('doc', name, { html: sanitize(/\.html?$/i.test(f.name) ? t : t.split(/\n{2,}/).map(p => `<p>${p.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]).replace(/\n/g, '<br>')}</p>`).join('')), comments: [] }) }
   if (/\.pptx$/i.test(f.name)) { const d = await readPptx(await f.arrayBuffer(), name); return make('deck', name, d) }
@@ -159,7 +204,7 @@ export async function homeView(ctx, openFile) {
     const files = (await store.all()).sort((a, b) => b.updated - a.updated).filter(f => (!filter.value || f.kind === filter.value) && f.name.toLowerCase().includes(search.value.toLowerCase()))
     list.replaceChildren(...(files.length ? files.map(f => el('div', { className: 'office-file' },
       el('button', { type: 'button', className: 'office-open', onclick: () => openFile(f) }, el('span', { className: 'office-icon k-' + f.kind, textContent: ICON[f.kind] }), el('span', { className: 'office-fname', textContent: f.name }), el('span', { className: 'muted', textContent: `${KINDS[f.kind]} · ${new Date(f.updated).toLocaleString()}` })),
-      el('button', { type: 'button', className: 'link-btn', textContent: 'Rename', ariaLabel: 'Rename ' + f.name, onclick: async () => { const n = await ask({ title: 'Rename', input: 'Name', value: f.name, ok: 'Rename' }); if (n) { f.name = n.slice(0, 120); await store.put(f); draw() } } }),
+      el('button', { type: 'button', className: 'link-btn', textContent: 'Rename', ariaLabel: 'Rename ' + f.name, onclick: async () => { const n = await ask({ title: 'Rename', input: 'Name', value: f.name, ok: 'Rename' }); if (n) { await store.patch(f.id, { name: n.slice(0, 120) }); draw() } } }),
       el('button', { type: 'button', className: 'link-btn', textContent: 'Duplicate', ariaLabel: 'Duplicate ' + f.name, onclick: async () => { await store.put({ ...structuredClone(f), id: crypto.randomUUID(), name: f.name + ' (copy)' }); draw() } }),
       el('button', { type: 'button', className: 'link-btn danger', textContent: 'Delete', ariaLabel: 'Delete ' + f.name, onclick: async () => { if (await ask({ title: `Delete ${f.name}?`, text: 'It is removed from this device.', ok: 'Delete', danger: true })) { await store.remove(f.id); draw() } } })))
       : [el('p', { className: 'muted', textContent: search.value ? 'No files match.' : 'Your files appear here. They are saved on this device as you work.' })]))

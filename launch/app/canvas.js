@@ -24,7 +24,7 @@ function show(frame, html) {
 export function openCanvas(code, lang = 'html') {
   panel?.remove()
   const frame = node('iframe', { title: 'Canvas preview', className: 'canvas-frame' })
-  frame.setAttribute('sandbox', 'allow-scripts allow-modals')
+  frame.setAttribute('sandbox', 'allow-scripts')
   const editor = node('textarea', { className: 'canvas-code', value: code, spellcheck: false, ariaLabel: 'Canvas code' })
   editor.hidden = true
   let timer
