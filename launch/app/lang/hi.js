@@ -1062,5 +1062,8 @@ export default {
   "Your devices could not be loaded": "आपके डिवाइस लोड नहीं हो सके",
   "They are still connected to your account. Check your connection and try again.": "वे अब भी आपके खाते से जुड़े हैं। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
   "OCADE could not be reached. Check your connection and try again in a moment.": "OCADE तक पहुँचा नहीं जा सका। अपना कनेक्शन जाँचें और थोड़ी देर में फिर कोशिश करें।",
-  "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।"
+  "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।",
+  // Office
+  'Format code': 'फ़ॉर्मैट कोड', 'Custom': 'कस्टम', 'In the top (number of items)': 'सबसे ऊपर वाले (कितने)', 'Above average': 'औसत से ज़्यादा', 'True for this formula (=$B2>5)': 'जब यह सूत्र सही हो (=$B2>5)',
+  'Plus': 'प्लस', 'Pentagon': 'पंचभुज', 'Octagon': 'अष्टभुज', 'Trapezoid': 'समलंब', 'Parallelogram': 'समांतर चतुर्भुज', 'Left arrow': 'बायाँ तीर', 'Up arrow': 'ऊपर तीर', 'Down arrow': 'नीचे तीर', 'Callout': 'कॉलआउट',
 }

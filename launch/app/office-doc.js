@@ -11,8 +11,8 @@ import { moreDoc } from './office-doc-more.js'
 
 const SAFE_TAGS = new Set(['P', 'DIV', 'SPAN', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'SUP', 'SUB', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'CODE', 'A', 'IMG', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'HR', 'MARK', 'INS', 'DEL', 'FIGURE', 'FIGCAPTION', 'SECTION', 'NAV', 'FONT', 'SMALL', 'CAPTION'])
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'TEMPLATE', 'SVG', 'MATH', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'NOSCRIPT', 'BASE', 'FRAME', 'FRAMESET', 'AUDIO', 'VIDEO', 'SOURCE', 'TITLE', 'HEAD'])
-const SAFE_CSS = ['text-shadow', 'letter-spacing', 'color', 'background-color', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-decoration', 'text-align', 'line-height', 'margin-left', 'padding-left', 'width', 'height', 'vertical-align', 'text-indent']
-const CLASSES = new Set(['page-break', 'cmt', 'checklist', 'footnote-ref', 'footnotes', 'toc', 'resolved', 'field', 'merge', 'cite', 'bibliography', 'columns-2', 'columns-3', 'dropcap', 'textbox', 'wordart', 'equation', 'caption', 'tof', 'xref', 'index-entry', 'doc-index', 'section-start', 'float-left', 'float-right'])
+const SAFE_CSS = ['text-shadow', 'letter-spacing', 'color', 'background-color', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-decoration', 'text-align', 'line-height', 'margin-left', 'padding-left', 'width', 'height', 'vertical-align', 'text-indent', 'margin-bottom']
+const CLASSES = new Set(['page-break', 'cmt', 'checklist', 'footnote-ref', 'footnotes', 'toc', 'resolved', 'field', 'merge', 'cite', 'bibliography', 'columns-2', 'columns-3', 'dropcap', 'textbox', 'wordart', 'equation', 'caption', 'tof', 'xref', 'index-entry', 'doc-index', 'section-start', 'doc-title', 'doc-subtitle', 'float-left', 'float-right'])
 
 /** "color: red; font-size:12pt" -> { color: 'red', 'font-size': '12pt' } (read from the attribute text, so it works
  * in inert documents and under the page's content security policy). */
@@ -646,7 +646,7 @@ export function docEditor(root, ctx, file, persist) {
     if (!f) return
     try {
       let html
-      if (/\.docx$/i.test(f.name)) { const d = await readDocx(await f.arrayBuffer()); html = d.html; setHtml(header, d.header); setHtml(footer, d.footer) } else if (/\.(md|markdown)$/i.test(f.name)) html = mdToHtml(await f.text())
+      if (/\.docx$/i.test(f.name)) { const d = await readDocx(await f.arrayBuffer()); html = d.html; setHtml(header, d.header); setHtml(footer, d.footer); data.comments = d.comments; if (d.page) data.page = { ...data.page, ...d.page } } else if (/\.(md|markdown)$/i.test(f.name)) html = mdToHtml(await f.text())
       else if (/\.html?$/i.test(f.name)) html = await f.text()
       else html = (await f.text()).split(/\n{2,}/).map(p => `<p>${p.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]).replace(/\n/g, '<br>')}</p>`).join('')
       setHtml(page, html || '<p><br></p>')
@@ -801,7 +801,7 @@ export function docEditor(root, ctx, file, persist) {
         btn('Decrease indent', () => exec('outdent'), { icon: '⇤' }), btn('Increase indent', () => exec('indent'), { icon: '⇥' }),
         btn('Align left', () => exec('justifyLeft'), { icon: '≡⃪', title: 'Align left (Ctrl+L)' }), btn('Center', () => exec('justifyCenter'), { icon: '≣', title: 'Center (Ctrl+E)' }), btn('Align right', () => exec('justifyRight'), { icon: '⃫≡', title: 'Align right (Ctrl+R)' }), btn('Justify', () => exec('justifyFull'), { icon: '☰', title: 'Justify (Ctrl+J)' }),
         select('Line spacing', [['1', '1.0'], ['1.15', '1.15'], ['1.5', '1.5'], ['2', '2.0'], ['2.5', '2.5'], ['3', '3.0']], v => v && lineSpacing(v))),
-      group('Styles', ...STYLES.map(([tag, name]) => btn(name, () => exec('formatBlock', tag), { title: `${name} style` })), btn('Title', () => { exec('formatBlock', 'h1'); for (const b of blocksInSelection()) { b.style.fontSize = '28pt'; b.style.textAlign = 'center' } save() })),
+      group('Styles', ...STYLES.map(([tag, name]) => btn(name, () => exec('formatBlock', tag), { title: `${name} style` })), btn('Title', () => { exec('formatBlock', 'h1'); for (const b of blocksInSelection()) b.className = 'doc-title'; save() })),
       group('Editing', btn('Find', () => findDialog(), { icon: '🔍', title: 'Find (Ctrl+F)' }), btn('Replace', () => findDialog(true), { title: 'Replace (Ctrl+H)' }), btn('Select all', () => { const r = document.createRange(); r.selectNodeContents(page); const s = getSelection(); s.removeAllRanges(); s.addRange(r) }))
     ],
     Insert: () => [
