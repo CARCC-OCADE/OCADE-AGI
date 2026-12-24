@@ -199,3 +199,13 @@ test('27 a reload with an unsent file: the browser asks first, also when the fil
   await page.click('#prompt'); await page.reload()
   expect(asked).toBe(1) // nothing waits any more
 })
+test('28 Docs opens at a readable size', async ({ page }) => {
+  await page.setViewportSize({ width: page.viewportSize().width > 800 ? 1280 : 390, height: 800 })
+  await open(page, '#/business')
+  await page.getByText('Blank document').click()
+  await page.locator('.doc-body').click()
+  await page.keyboard.type('Hello world')
+  const height = await page.locator('.doc-body p').first().evaluate(p => { const r = document.createRange(); r.selectNodeContents(p); return r.getBoundingClientRect().height })
+  expect(height).toBeGreaterThanOrEqual(12)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})

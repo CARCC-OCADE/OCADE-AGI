@@ -872,7 +872,7 @@ export function docEditor(root, ctx, file, persist) {
   root.append(el('div', { className: 'doc' }, ribbon, el('div', { className: 'doc-main' }, outline, el('div', { className: 'doc-scroll' }, canvas, imageBar), sidePanel), status))
   canvas.append(imageBar)
   drawRibbon(); drawOutline(); drawStatus(); drawSide()
-  requestAnimationFrame(() => { paginate(); const fit = (canvas.parentElement?.clientWidth - 24) / geo().W; if (fit < 1) setZoom(fit) })
+  requestAnimationFrame(() => { paginate(); const fit = (canvas.parentElement?.clientWidth - 24) / geo().W; if (fit < 1) setZoom(Math.max(0.7, fit)) }) // below 70% nobody can read it: then the page scrolls
   if (!data.comments.length) sidePanel.hidden = true
   page.focus()
   return { destroy: () => document.removeEventListener('selectionchange', remember) }
