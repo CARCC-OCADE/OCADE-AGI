@@ -717,11 +717,13 @@ function editMessage(conv, m) {
     later ? el('p', { className: 'muted', textContent: 'Sending replaces the replies below. Use Branch from here to keep them.' }) : '',
     el('div', { className: 'row end' },
       el('button', { type: 'button', className: 'btn small', textContent: 'Cancel', onclick: () => rerender(conv, m) }),
-      el('button', { type: 'button', className: 'btn small primary', textContent: 'Send', onclick: async () => {
+      el('button', { type: 'button', className: 'btn small primary', textContent: 'Send', onclick: async e => {
+        const button = e.currentTarget
         const text = area.value.trim()
         if (!text) return
         if (needsNet(conv.mode) && !navigator.onLine) return say('You are offline. Connect to send, or use offline chat.')
         // The answer to the old wording ends first: two at once would write into the same chat.
+        button.disabled = true // a second press while the old answer ends must not ask twice
         const running = state.busy.get(conv.id)
         running?.controller.abort()
         await running?.done
@@ -904,8 +906,8 @@ async function send(text) {
   } else state.store.setDraft(from, '')
   renderHistory()
   if (mode === 'online') await addPlace(message)
-  // Asking for the place can take a while; a message sent meanwhile is answered together with this one.
-  if (!state.busy.has(conv.id)) reply(conv)
+  // Asking for the place can take a while; a message sent meanwhile, or Retry, may have brought the answer already.
+  if (!state.busy.has(conv.id) && conv.messages.at(-1)?.role === 'user') reply(conv)
 }
 
 /** Writes the next assistant message, or extends `cont` when continuing a cut-off answer. */
