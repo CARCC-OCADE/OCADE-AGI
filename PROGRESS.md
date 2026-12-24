@@ -48,6 +48,10 @@ how well a model plans.
   Android 17 is red: one emulator had no space left, the other lost Android's own services. The app read pages that were still
   coming and tapped them; it now waits until the screen rests, which makes tap and read again slower: median 0.7 to 1.4 s.
   All causes: `reports/android-r1.md` on that branch.
+- Continue anywhere joins the messages of two devices. Still open: when two devices upload the same chat within about a second,
+  the later upload wins. Closing that needs a check on the server: write only if the stored version is the one last read.
+- Connecting a device always asks first, on ocade.in and on the device. Setup on the phone and the Companion's other texts are
+  still English; the question itself has Hindi.
 - One-time codes and passwords are hidden in 21 more languages, on computer and phone. The words need a native speaker's review.
 
 ## Built and tested
