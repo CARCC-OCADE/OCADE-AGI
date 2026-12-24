@@ -5,7 +5,7 @@ import { files, prefs, setPref, PREF_DEFAULTS } from './store.js'
 import { BUILT_IN, addRecipe, fromLink, rate, ratings, removeRecipe, saved, score, shareLink } from './recipes.js'
 import { LANGUAGES, languageName } from './i18n.js'
 import { PLUGINS, readPlugin } from '../plugins.mjs'
-import { LIMITS, installRow, platform } from './install.js'
+import { LIMITS, install, isInstalled, platform } from './install.js'
 import { revokeSection, sessionsSection } from './control-pages.js'
 import { pushState, setPush } from './notify.js'
 import { setSync, syncOn } from './sync.js'
@@ -366,15 +366,18 @@ function devicesPanel(root, page) {
       !c.online() ? h('p', { className: 'banner', textContent: 'You are offline. Device status updates when you reconnect.' }) : '',
       clearOffline,
       tagged('pc', section('Computers', pcs.length ? rows(...pcs.map(item)) : empty('No computer connected', 'Select Connect a device. One click, no code.'))),
-      tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone connected', 'Sign in on the phone and select Connect a device there.'))),
+      tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone connected', 'Open ocade.in on the phone, tap Install app and sign in.'))),
+      // Only inside the installed app: a phone installs OCADE first, and this stays optional.
+      page && platform() === 'android' && isInstalled() ? section('This phone', h('p', { className: 'muted', textContent: 'OCADE works without this. If you want it to open apps and press buttons for you, add the control part. You always see Pause and Stop.' }),
+        button('Let OCADE control this phone', c.controlPhone, 'btn', { disabled: !c.online() })) : '',
       page && c.state.session ? sessions : '',
       page && c.state.session ? revokeSection(c) : '',
       section('How connecting works', h('ol', { className: 'steps' },
         h('li', { textContent: 'Select Connect a device. If OCADE Companion is installed, it connects at once.' }),
         h('li', { textContent: 'Otherwise get it once. It settles in the tray, starts with your computer and connects itself to this account.' }),
         h('li', { textContent: 'Signing in is the connection. OCADE never shows or asks for a device code.' }),
-        h('li', {}, 'Android: install ', h('a', { href: '/download/android', textContent: 'the app' }), ', open it and follow its steps. It signs in through your browser.'),
-        h('li', {}, 'iPhone: open ocade.in/app in Safari, sign in and choose Share, Add to Home Screen. You can chat and send tasks to your computer. Apple does not let a web app control other iPhone apps.'),
+        h('li', { textContent: 'Phone: open ocade.in, tap Install app, open OCADE from the home screen and sign in once.' }),
+        h('li', { textContent: 'An Android phone can also be controlled by OCADE: in the installed app, open Connected devices and tap Let OCADE control this phone. Apple does not let a web app control other iPhone apps.' }),
         h('li', {}, 'Advanced: a Mac with OCADE Companion can control an iPhone that has Developer Mode on and trusts that Mac. Connect it with a cable, then run ', h('code', { textContent: 'ocade-companion --iphone connect' }), '.'))))
   }
   document.addEventListener('ocade:devices', draw)
@@ -392,8 +395,10 @@ function appsPanel(root) {
     section('Apps', rows(
       link('control', 'OCADE Companion for Windows', 'Lets OCADE Control work on this PC. Waits in the system tray.', '/download/windows', 'Download'),
       link('control', 'OCADE Companion for macOS', 'Lets OCADE Control work on this Mac.', '/download/macos', 'Download'),
-      link('phone', 'OCADE for Android', 'Phone control through an accessibility service.', '/download/android', 'Download'),
-      installRow(c)), h('p', { className: 'muted fine', textContent: LIMITS }),
+      h('div', {}, icon('download', 18), h('div', { className: 'grow' }, h('span', { textContent: 'OCADE on this device' }),
+        h('small', { textContent: isInstalled() ? 'Installed. It updates by itself.' : 'Opens in its own window, works offline and updates by itself.' })),
+      isInstalled() ? '' : button('Install app', install, 'btn small primary')),
+      h('div', {}, icon('phone', 18), h('div', { className: 'grow' }, h('span', { textContent: 'OCADE on your phone' }), h('small', { textContent: 'Open ocade.in on the phone and tap Install app.' })))), h('p', { className: 'muted fine', textContent: LIMITS }),
         // iPhone has neither of these for web apps, so it does not hear about them.
         platform() === 'ios' ? '' : h('p', { className: 'muted fine', textContent: 'Tip: press and hold the OCADE icon for New chat, New task and Stop.' + (platform() === 'android' ? ' In other apps, choose Share, then OCADE.' : '') })),
     pluginsSection(),
