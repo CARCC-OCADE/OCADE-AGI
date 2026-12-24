@@ -1054,5 +1054,15 @@ export default {
   "OCADE goes on.": "OCADE आगे बढ़ रहा है।",
   "Tick all": "सब चुनें",
   "Untick all": "सब हटाएँ",
-  "Stop all": "सब रोकें"
+  "Stop all": "सब रोकें",
+  // Image Studio
+  "Saving…": "सहेजा जा रहा है…",
+  "Recent pictures…": "हाल के चित्र…",
+  "Recent pictures": "हाल के चित्र",
+  "Kept on this device": "इस डिवाइस पर रखे गए",
+  "Open picture": "चित्र खोलें",
+  "No earlier pictures yet. When you open another picture, this one is kept here.": "अभी कोई पुराना चित्र नहीं है। जब आप दूसरा चित्र खोलेंगे, तो यह चित्र यहाँ रखा जाएगा।",
+  "Merge down needs two visible picture layers, one above the other in the same group.": "नीचे मिलाने के लिए एक ही समूह में ऊपर-नीचे दो दिखती हुई चित्र परतें चाहिए।",
+  "This browser cannot read HEIC photos. Save it as JPG on your phone first, or open it in Safari.": "यह ब्राउज़र HEIC फ़ोटो नहीं पढ़ सकता। पहले फ़ोन पर इसे JPG में सहेजें, या Safari में खोलें।",
+  "Nothing is selected on this layer: pick the layer that has it.": "इस परत पर कुछ भी चुना हुआ नहीं है: वह परत चुनें जिसमें वह है।",
 }

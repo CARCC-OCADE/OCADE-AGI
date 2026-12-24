@@ -1515,7 +1515,7 @@ export async function studioPage(root, ctx, query = '') {
     History: el('section', { className: 'studio-panel' }, el('h3', { textContent: 'History' }), historyList)
   }
   const shell = el('div', { className: 'studio' },
-    el('div', { className: 'studio-top' }, modeSwitch, menubar, el('span', { className: 'studio-facts' }, saved2, info)),
+    el('div', { className: 'studio-top' }, modeSwitch, menubar, info),
     optionsBar,
     el('div', { className: 'studio-body' }, toolbar, viewWrap, el('aside', { className: 'studio-side' }, panels.Colours, panels.Layers, panels.Channels, panels.History)),
     quick,
@@ -1525,7 +1525,7 @@ export async function studioPage(root, ctx, query = '') {
       el('button', { type: 'button', className: 'btn', textContent: 'Photo layer', title: 'Generate a photo-realistic picture as a new layer', onclick: () => ai('photo') }),
       el('button', { type: 'button', className: 'btn', textContent: 'Upload photo', onclick: async () => { const [f] = await choose('image/*,.ocadeimg,.json'); if (f) openFile(f) } }),
       el('button', { type: 'button', className: 'btn', textContent: 'Undo', onclick: edits.undo }),
-      el('button', { type: 'button', className: 'btn', textContent: 'Download', onclick: () => exportAs('image/png') }), stopButton), status),
+      el('button', { type: 'button', className: 'btn', textContent: 'Download', onclick: () => exportAs('image/png') }), stopButton), el('div', { className: 'studio-foot' }, status, saved2)),
     dialog, files)
   function setMode(m) {
     mode = m

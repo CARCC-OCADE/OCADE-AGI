@@ -1091,6 +1091,7 @@ test('nothing is lost past the edge: moving a layer out and back, and moving wha
   await openStudio(page)
   await page.getByRole('button', { name: 'New layer' }).click()
   await fillRect(page, '#ff0000', [100, 100, 100, 100], 1)
+  await studio(page, S => { S.snap = false }) // a phone's zoom makes 8 screen pixels wide
   await tool(page, 'Move')
   await drag(page, [150, 150], [350, 150]) // now 300..400: half of the square's right side has room, none is cut
   await drag(page, [350, 150], [395, 150]) // 345..445: 45 pixels are past the edge
@@ -1105,6 +1106,7 @@ test('nothing is lost past the edge: moving a layer out and back, and moving wha
   await page.reload()
   await expect(page.locator('.studio-canvas')).toBeVisible()
   await expect.poll(() => studio(page, S => S.doc.layers.length).catch(() => 0)).toBe(2)
+  await studio(page, S => { S.snap = false })
   await tool(page, 'Move')
   await drag(page, [380, 150], [145, 150])
   expect(await pixel(page, 197, 150)).toEqual([255, 0, 0, 255])
@@ -1142,7 +1144,7 @@ test('a feathered selection fades fills, deletes, copies and masks instead of cu
 
 test('type stays type after a cancelled filter, a crop, a new canvas size, a move and an even scale', async ({ page }) => {
   await openStudio(page)
-  await studio(page, S => { S.fg = '#ff0000' })
+  await studio(page, S => { S.fg = '#ff0000'; S.snap = false })
   await tool(page, 'Type')
   await click(page, 100, 150)
   await expect(page.locator('.studio-type')).toBeFocused()
@@ -1218,7 +1220,7 @@ test('merging keeps what is seen: clipped layers, adjustment layers and hidden g
     S.doc.layers.splice(2, 0, { ...l, id: 9, name: 'Invert', kind: 'adjust', adjust: { name: 'invert', params: {} }, mask: null, clip: false }); S.doc.active = 2; S.doc.layers[0].visible = false; S.commit('Invert') })
   expect(close(await pixel(page, 12, 12), [255, 255, 0, 128], 3)).toBe(true)
   expect((await pixel(page, 12, 12))[3]).toBeLessThan(131)
-  await page.getByRole('button', { name: 'Merge down' }).click()
+  await page.getByRole('button', { name: 'Merge down', exact: true }).click()
   expect((await alphaAt(page, [[12, 12]]))[0]).toBeLessThan(131)
   await menu(page, 'Layer', 'Merge visible')
   expect(await studio(page, S => S.doc.layers.map(l => l.name).sort())).toEqual(['Folder', 'Inside', 'Merged', 'Paper'])
