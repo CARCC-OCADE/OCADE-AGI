@@ -78,7 +78,7 @@ export async function studyPage(root, ctx) {
     save(); drawSources()
   } })
   const paste = async () => {
-    const text = await ask({ title: 'Paste notes or text', input: 'Text', ok: 'Add source' })
+    const text = await ask({ title: 'Paste notes or text', input: 'Text', ok: 'Add source', long: true })
     if (text) { book().sources.push({ name: text.slice(0, 40) + (text.length > 40 ? '…' : ''), text: text.slice(0, MAX_TEXT) }); save(); drawSources() }
   }
 

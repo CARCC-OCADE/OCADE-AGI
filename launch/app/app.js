@@ -123,22 +123,25 @@ function say(text, action) {
 addEventListener('ocade:quota', () => say('This browser is out of storage space. Delete old chats or files in Settings → Data controls.'))
 
 /** Confirm or prompt in a dialog. Resolves true / the entered text, or null when cancelled. */
-function ask({ title, text = '', ok = 'Continue', input, value = '', danger = false, type = 'text' }) {
+/** `long` asks for a text of any length, with its line breaks, instead of one line. */
+function ask({ title, text = '', ok = 'Continue', input, value = '', danger = false, type = 'text', long = false }) {
   const d = $('#ask-dialog')
   $('#ask-title').textContent = title
   $('#ask-text').textContent = text
   $('#ask-text').hidden = !text
   $('#ask-ok').textContent = ok
   $('#ask-ok').className = 'btn ' + (danger ? 'danger solid' : 'primary')
+  if (long !== ($('#ask-input').tagName === 'TEXTAREA')) $('#ask-input').replaceWith(long ? el('textarea', { id: 'ask-input', rows: 8 }) : el('input', { id: 'ask-input' }))
+  $('#ask-input').maxLength = long ? 400000 : 300
   $('#ask-input').hidden = $('#ask-label').hidden = !input
   $('#ask-label').textContent = input || ''
   $('#ask-input').value = value
-  $('#ask-input').type = type
+  if (!long) $('#ask-input').type = type
   $('#ask-input').required = Boolean(input)
   d.showModal()
   if (input) $('#ask-input').select()
   // Enter confirms. Implicit form submission would pick the first button, which is Cancel.
-  $('#ask-input').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && $('#ask-input').value.trim()) { e.preventDefault(); d.close('ok') } }
+  $('#ask-input').onkeydown = e => { if (e.key === 'Enter' && !long && !e.isComposing && $('#ask-input').value.trim()) { e.preventDefault(); d.close('ok') } }
   return new Promise(resolve => {
     d.onclose = () => resolve(d.returnValue === 'ok' ? (input ? $('#ask-input').value.trim() || null : true) : null)
     d.returnValue = ''
