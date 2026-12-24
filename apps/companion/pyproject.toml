@@ -2,18 +2,18 @@
 name = "ocade-companion"
 version = "0.2.0"
 description = "OCADE Companion: the tray app that lets ocade.in carry out tasks on this computer."
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
   "openpyxl>=3.1,<4",
   "pyautogui>=0.9.54,<1",
   "pystray>=0.19,<1",
-  "pillow>=10,<13",
+  "pillow>=13,<14",
   "pyperclip>=1.9,<2",
   "uiautomation>=2.0.20,<3; sys_platform == 'win32'",
   "pywin32>=306,<312; sys_platform == 'win32'",
   "websocket-client>=1.8,<2",
   "cryptography>=44,<48",
-  "pypdf>=5,<7",
+  "pypdf>=7.2,<8",
   "pynput>=1.7.7,<2; sys_platform != 'win32'",
 ]
 

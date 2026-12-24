@@ -238,6 +238,20 @@ def test_controls_without_patterns_get_window_messages(monkeypatch):
     screen.target()
 
 
+def test_ordinary_windows_buttons_are_pressed_without_the_app_coming_forward(monkeypatch):
+    """Their own message, never UI Automation's Invoke or Toggle; a tick that did not change is not called done."""
+    from ocade_companion import screen
+
+    box = _Control("Ready")
+    box.ClassName, box.NativeWindowHandle, box.ToggleState = "WindowsForms10.BUTTON.app.0", 7, 0
+    box.GetTogglePattern = lambda: box
+    monkeypatch.setattr(screen, "_send", lambda control, message, text="": setattr(box, "ToggleState", 1) or True)
+    assert screen._press(box, "toggle", "", "CheckBox 'Ready'") == "toggle CheckBox 'Ready'" and box.done == []
+    monkeypatch.setattr(screen, "_send", lambda *_: True)
+    with pytest.raises(RuntimeError, match="did not change"):
+        screen._press(box, "toggle", "", "CheckBox 'Ready'")
+
+
 def test_every_swarm_role_has_its_own_colour():
     assert team.MAX_PARTS == 10
     assert len(set(team.COLOURS.values())) == len(team.COLOURS) == 13

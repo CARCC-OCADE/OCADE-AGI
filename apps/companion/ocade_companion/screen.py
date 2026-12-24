@@ -12,7 +12,7 @@ import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-from . import uia
+from . import stop, uia
 from .popups import Popup, choose, note
 
 SYSTEM = platform.system()
@@ -294,6 +294,24 @@ def _write(control, pattern, value: str) -> bool:
     return tell(EM_SETSEL, 0, ctypes.c_void_p(-1)) and tell(EM_REPLACESEL, 1, ctypes.c_wchar_p(lines))
 
 
+def _push(control, action: str, label: str) -> bool:
+    """Presses an ordinary Windows button or tick box by its own message. UI Automation's way brings the app to the front
+    for a moment there. False: not such a control."""
+    if action not in ("click", "toggle") or "BUTTON" not in str(getattr(control, "ClassName", "")).upper() or not getattr(control, "NativeWindowHandle", 0):
+        return False
+    ticks = _pattern(control, "GetTogglePattern") if action == "toggle" else None
+    before = ticks.ToggleState if ticks else None
+    if not _send(control, BM_CLICK):
+        return False
+    for _ in range(50 if ticks else 0):
+        if ticks.ToggleState != before:
+            return True
+        stop.sleep(0.01)
+    if ticks:
+        raise RuntimeError(f"{label} did not change; read_screen to see its state")
+    return True
+
+
 def _pattern(control, getter: str):
     """None also where the package gives this kind of control no such method (a button has no value to set)."""
     get = getattr(control, getter, None)
@@ -313,6 +331,8 @@ def _press(control, action: str, value: str, label: str) -> str:
         elif not _send(control, WM_SETTEXT, value):
             raise LookupError(f"{label} takes no text; use click with its index and type_text instead")
         return f"set {label} to {value[:40]!r}"
+    if _push(control, action, label):
+        return f"{action} {label}"
     getter, method = PATTERNS[action]
     pattern = _pattern(control, getter)
     if pattern is not None:
