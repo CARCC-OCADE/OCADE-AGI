@@ -296,6 +296,7 @@ input.switch { position: relative; width: 36px; height: 20px; flex: none; appear
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 .steps { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; color: var(--ink-2); }
+.install-steps { gap: 14px; } .install-steps svg { display: block; max-width: 100%; margin-top: 8px; }
 .skeleton { height: 52px; background: linear-gradient(90deg, var(--sunken), var(--hover), var(--sunken)); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; border-radius: var(--r); }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
