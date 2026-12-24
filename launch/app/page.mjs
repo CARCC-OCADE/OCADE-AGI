@@ -57,7 +57,7 @@ export const appHtml = (key, v) => `<!doctype html>
       <a href="#/business" data-nav="business" data-in="studios" data-icon="chart">Business <span class="beta">Beta</span></a>
       <a href="#/study" data-nav="study" data-in="studios" data-icon="library">Study <span class="beta">Beta</span></a>
       <a href="#/create" data-nav="create" data-in="studios" data-icon="play">Content <span class="beta">Beta</span></a>
-      <h2 class="side-group"><button type="button" data-group="connections" aria-expanded="true"><span>Connections</span><small aria-hidden="true">Devices, skills, permissions</small></button></h2>
+      <h2 class="side-group"><button type="button" data-group="connections" aria-expanded="true"><span>Connections</span><small aria-hidden="true">Devices, skills, apps</small></button></h2>
       <a href="#/devices" data-nav="devices" data-in="connections" data-icon="devices">Connected devices</a>
       <a href="#/skills" data-nav="skills" data-in="connections" data-icon="spark">Skills</a>
       <a href="#/activity" data-nav="activity" data-in="connections" data-icon="history">Activity</a>
@@ -68,12 +68,9 @@ export const appHtml = (key, v) => `<!doctype html>
       <a href="#/admin/roles" data-nav="staff" data-icon="shield" data-staff hidden>Staff</a>
     </nav>
     <section class="history" aria-labelledby="history-title">
-      <div class="history-head"><h2 id="history-title">Chats</h2>
-        <label class="sr" for="history-filter">Filter chats</label>
-        <input id="history-filter" type="search" placeholder="Filter" autocomplete="off"></div>
+      <div class="history-head"><h2 id="history-title">Chats</h2></div>
       <div id="history" class="history-list"></div>
     </section>
-    <p class="side-more"><a href="/">Home page</a><a href="/#invest">Invest</a></p>
     </div>
     <div class="side-foot">
       <a id="meter" class="meter-card" href="#/settings/usage" hidden></a>

@@ -88,12 +88,13 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       expect(await ask('What is a cafe?')).not.toContain('18.52')
       expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('18.52')
     })
-    test('home page and Invest stay in the menu after sign-in', async ({ page }) => {
+    test('home page and Invest stay in the profile menu after sign-in', async ({ page }) => {
       await mockBackend(page)
       await open(page)
       await menu(page)
-      await expect(page.locator('#sidebar').getByRole('link', { name: 'Home page' })).toHaveAttribute('href', '/')
-      await page.locator('#sidebar').getByRole('link', { name: 'Invest' }).click()
+      await page.locator('#profile').click()
+      await expect(page.getByRole('menuitem', { name: 'OCADE home page' })).toHaveAttribute('href', '/')
+      await page.getByRole('menuitem', { name: 'Invest in OCADE' }).click()
       await expect(page).toHaveURL(/\/#invest$/)
       await expect(page.locator('#invest')).toBeVisible()
     })

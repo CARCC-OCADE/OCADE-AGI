@@ -145,6 +145,7 @@ test('OCADE Control sends a task, shows live progress and stops it', async ({ pa
 test('a Swarm task shows one coloured lane per agent', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/control')
+  await moreTools(page)
   await page.getByRole('button', { name: 'Swarm' }).click()
   await page.fill('#prompt', 'Research and write a report')
   await page.keyboard.press('Enter')
@@ -158,6 +159,7 @@ test('a Swarm task shows one coloured lane per agent', async ({ page }) => {
 test('a Swarm task shows plain agent lanes, no stage box and no Take over', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/control')
+  await moreTools(page)
   await page.getByRole('button', { name: 'Swarm' }).click()
   await page.fill('#prompt', 'Edit the launch video')
   await page.keyboard.press('Enter')
@@ -182,6 +184,7 @@ test('a temporary chat is not saved and leaves memory alone', async ({ page }) =
   await expect(page.locator('#history .convo')).toHaveCount(0)
   // Turning it off brings back saved chats with memory.
   await page.goto('/app#/online')
+  await moreTools(page)
   await expect(page.getByRole('button', { name: 'Temporary chat' })).toHaveAttribute('aria-pressed', 'false')
   await sendChat(page, 'Show me some formatting please')
   await expect(page.locator('#history .convo')).toHaveCount(1)
@@ -249,6 +252,7 @@ test('on a phone, tapping the page you are on closes the menu', async ({ page },
 test('while agents work, a bar on every page shows how many and how far, and it minimises', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page, '#/control')
+  await moreTools(page)
   await page.getByRole('button', { name: 'Swarm' }).click()
   await page.fill('#prompt', 'Fill the staff sheet: names, phones, salaries')
   await page.keyboard.press('Enter')
@@ -774,6 +778,7 @@ test('slash commands: the list filters, Tab completes, /plan and /tone run, /com
   await sendChat(page, 'second question')
   await expect(page.locator('#messages .msg.assistant .body table')).toHaveCount(2)
   await expect(page.locator('#send')).not.toHaveClass(/stop/)
+  await moreTools(page)
   await expect(page.locator('#context')).toBeVisible()
   await page.fill('#prompt', '/compact')
   await page.keyboard.press('Enter')

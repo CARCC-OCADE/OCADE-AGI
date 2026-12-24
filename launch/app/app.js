@@ -479,7 +479,6 @@ for (const title of $$('.side-group')) {
 }
 $('[data-action=search]').onclick = () => openPalette()
 $('#new-chat').onclick = () => newChat()
-$('#history-filter').oninput = () => renderHistory()
 $('#profile').onclick = e =>
   openMenu(e.currentTarget, [
     { label: state.account.email },
@@ -516,8 +515,7 @@ const DAY = 864e5
 function renderHistory() {
   const mode = state.route.view in MODES ? state.route.view : state.mode || 'online'
   $('#history-title').textContent = MODES[mode] === 'OCADE Control' ? 'Tasks' : 'Chats'
-  const q = $('#history-filter').value.trim().toLowerCase()
-  const list = state.store.list(mode).filter(c => !q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.text?.toLowerCase().includes(q)))
+  const list = state.store.list(mode)
   const now = Date.now()
   const groups = [['Pinned', c => c.pinned], ['Today', c => now - c.updated < DAY], ['Previous 7 days', c => now - c.updated < 7 * DAY],
     ['Previous 30 days', c => now - c.updated < 30 * DAY], ['Older', () => true]]
@@ -528,7 +526,7 @@ function renderHistory() {
     items.forEach(c => seen.add(c.id))
     if (items.length) out.push(el('div', { className: 'group-label', textContent: label }), ...items.map(historyRow))
   }
-  $('#history').replaceChildren(...(out.length ? out : [el('p', { className: 'history-empty', textContent: q ? 'No matching chats.' : mode === 'control' ? 'Tasks you send appear here.' : 'Your chats appear here.' })]))
+  $('#history').replaceChildren(...(out.length ? out : [el('p', { className: 'history-empty', textContent: mode === 'control' ? 'Tasks you send appear here.' : 'Your chats appear here.' })]))
 }
 function historyRow(c) {
   const running = state.busy.has(c.id) || (c.mode === 'control' && c.messages.some(m => m.taskId && ['queued', 'running'].includes(state.tasks.get(m.taskId)?.status)))
@@ -676,8 +674,8 @@ function renderEmpty() {
   $('#empty').replaceChildren(...(show ? [el('h2', { textContent: temporary ? 'Temporary chat' : GREETING[mode] }),
     temporary ? el('p', { className: 'muted temp-note', textContent: 'This chat is not saved to your history and does not use or update memory. It is gone when you leave it.' }) : '',
     ...(mode === 'control' ? deviceHint() : []),
-    mode === 'control' && !state.devices.length && !state.devicesRead ? '' : el('div', { className: 'suggest' }, ...(last ? [el('a', { className: 'resume', href: `#/${mode}/${last.id}`, title: last.title }, icon('history', 16), el('span', {}, el('small', { textContent: 'Continue' }), el('strong', { textContent: last.title })))] : []),
-      ...SUGGEST[mode].slice(0, last || (mode === 'control' && !state.devices.length) ? 3 : 4).map(suggestion))] : []))
+    mode === 'control' && !state.devices.length && !state.devicesRead ? '' : el('div', { className: 'suggest' + (mode === 'control' && !state.devices.length ? ' quiet' : '') }, ...(last ? [el('a', { className: 'resume', href: `#/${mode}/${last.id}`, title: last.title }, icon('history', 16), el('span', {}, el('small', { textContent: 'Continue' }), el('strong', { textContent: last.title })))] : []),
+      ...SUGGEST[mode].slice(0, last ? 2 : mode === 'control' && !state.devices.length ? 3 : 4).map(suggestion))] : []))
 }
 /** What a new task needs to know about the devices: still loading, none yet, or the chosen one is off. */
 function deviceHint() {
@@ -1604,7 +1602,7 @@ function updateComposer() {
   $('#attach').hidden = mode === 'control'
   $('#prompt').disabled = mode === 'offline' && !state.offlineReady
   const kind = mode === 'control' ? 'task' : 'chat'
-  $('#status').textContent = sending && mode === 'control' ? 'Sending…' : busy ? (mode === 'offline' ? 'Thinking on this device…' : 'Thinking…')
+  $('#status').textContent = sendingTask ? 'Sending…' : busy ? (mode === 'offline' ? 'Thinking on this device…' : 'Thinking…')
     : netless ? 'Offline: connect to send'
       : mode !== 'offline' && usedPct(kind) >= 80 ? `${usedPct(kind)}% used · resets ${resetAt()}` : ''
   $('#enhance').hidden = !flagOn('enhance') || mode === 'offline' || !state.session

@@ -75,11 +75,11 @@ test('the folded side bar keeps its icons and names them', async ({ page }, info
   await expect(page.locator('#view-title')).toHaveText('Files')
 })
 
-test('on a phone the plus shows the rarer tools, and what is on stays in sight', async ({ page }, info) => {
-  test.skip(!info.project.name.endsWith('mobile'), 'a computer shows them all')
+test('the plus of the message box shows the rarer tools, and what is on stays in sight', async ({ page }) => {
   await mockBackend(page)
   await page.goto('/app#/online')
   await expect(page.locator('#web')).toBeHidden()
+  await expect(page.locator('#composer').getByRole('button').filter({ visible: true })).toHaveCount((await page.locator('#mic').isVisible()) ? 5 : 4) // attach, model, plus, (voice), send
   await moreTools(page)
   await page.locator('#web').click()
   await page.locator('#tools').click()

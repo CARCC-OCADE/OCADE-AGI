@@ -1040,7 +1040,7 @@ export default {
   "Send again or change the address": "फिर से भेजें या पता बदलें",
   "Library, files, projects": "लाइब्रेरी, फ़ाइलें, प्रोजेक्ट",
   "Code, images, office, video": "कोड, चित्र, ऑफ़िस, वीडियो",
-  "Devices, skills, permissions": "डिवाइस, स्किल, अनुमतियाँ",
+  "Devices, skills, apps": "डिवाइस, स्किल, ऐप",
   "You're offline. What you type is kept; send it when you are back online.": "आप ऑफ़लाइन हैं। आपका लिखा हुआ सुरक्षित रहता है; ऑनलाइन आने पर भेजें।",
   "Download the offline model once (about 250 MB, best on Wi-Fi). It runs on this device: chats and images never leave it, and there is no daily limit. Every OCADE account in this browser can use it.": "ऑफ़लाइन मॉडल एक बार डाउनलोड करें (लगभग 250 MB, Wi-Fi पर बेहतर)। यह इसी डिवाइस पर चलता है: चैट और चित्र इससे बाहर नहीं जाते, और कोई दैनिक सीमा नहीं है। इस ब्राउज़र का हर OCADE खाता इसका उपयोग कर सकता है।",
   "Connect my computer": "मेरा कंप्यूटर जोड़ें",
