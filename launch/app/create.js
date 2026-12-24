@@ -162,8 +162,12 @@ export function createPage(root, ctx) {
     }, 500)
     for (const c of clips) {
       if (stuck) break
-      video.currentTime = c.start
-      await new Promise(r => (video.onseeked = r))
+      // Safari reports no seek when the video already stands there.
+      if (Math.abs(video.currentTime - c.start) > 0.01) {
+        const there = new Promise(r => (video.onseeked = r))
+        video.currentTime = c.start
+        await there
+      }
       await video.play().catch(() => { stuck = true })
       await new Promise(resolve => {
         const frame = () => {

@@ -61,7 +61,7 @@ All except Safari's engine on commit `6151cab7`, one run: `actions/runs/51506770
 | Web app and landing page, Chrome | Linux | 393 passed, 165 skipped |
 | The same, Chrome | Windows | 393 passed, 165 skipped |
 | The same, Firefox | Linux | 341 passed, 217 skipped |
-| The same, Safari's engine | Mac | Waiting for a free Mac at GitHub. On Linux: 342 passed; the 3 that failed are changed since, not yet run again |
+| The same, Safari's engine | Mac | Desktop size 175 passed, phone size up to Studio 121 passed; last part waiting for a free Mac |
 | Companion | Windows / Mac / Linux | 328 / 313 / 314 passed |
 | Android app, then the cable page against the same phone | Android 11, 14, 16 | 14 of 14 and 9 of 9 on each |
 | Server on a real Postgres | Linux | 25 of 25 |
