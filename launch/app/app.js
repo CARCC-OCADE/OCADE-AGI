@@ -837,6 +837,7 @@ async function send(text) {
   if (mode === 'online' && attached.filter(a => a.kind === 'pdf' || a.kind === 'image').reduce((n, a) => n + a.file.size, 0) > LIMITS.binaryTotal)
     return say('PDFs and pictures in one message can total 12 MB. Send fewer at a time.')
   if (mode === 'control') return sendTask(text)
+  const from = draftKey()
   let conv = state.conv
   if (!conv) {
     conv = state.store.create(mode, state.temporary ? { temporary: true } : {})
@@ -854,11 +855,7 @@ async function send(text) {
   if (conv.titleAuto && state.store.settings().autoTitle && conv.messages.filter(m => m.role === 'user').length === 1) conv.title = autoTitle(message.text)
   state.store.touch(conv.id)
   state.attachments = []
-  $('#prompt').value = ''
-  clearTimeout(draftTimer)
-  draftFor = undefined
-  state.store.setDraft(draftKey(), '')
-  autosize()
+  promptSent(from)
   renderAttachments()
   openConversation(conv)
   renderHistory()
@@ -961,6 +958,7 @@ async function sendTask(goal) {
   if (!target) return say('Connect a computer or phone first, then choose it here.')
   if (ctx.deviceIsPhone(target) && state.store.settings().confirmPhone &&
     !(await ask({ title: 'Send this task to ' + target.name + '?', text: 'OCADE will tap and type on the phone until the task is done or you stop it.', ok: 'Send task' }))) return
+  const from = draftKey()
   let conv = state.conv
   if (!conv) {
     conv = state.store.create('control', { deviceId })
@@ -980,11 +978,7 @@ async function sendTask(goal) {
   conv.messages.push({ id: crypto.randomUUID(), role: 'user', text: goal, at: Date.now() }, { id: crypto.randomUUID(), role: 'assistant', text: '', taskId: data.id, deviceId, at: Date.now() })
   if (conv.titleAuto) conv.title = autoTitle(goal)
   state.store.touch(conv.id)
-  $('#prompt').value = ''
-  clearTimeout(draftTimer)
-  draftFor = undefined
-  state.store.setDraft(draftKey(), '')
-  autosize()
+  promptSent(from)
   openConversation(conv)
   renderHistory()
   scrollToEnd()
@@ -999,6 +993,7 @@ async function sendToAll(goal) {
     return say(ERRORS[e.message]?.() || 'The task could not be split between your devices. Try again, or choose one device.')
   }
   refreshUsage()
+  const from = draftKey()
   const conv = state.conv || state.store.create('control', { deviceId: ALL })
   state.conv = conv
   history.replaceState(null, '', `#/control/${conv.id}`)
@@ -1009,8 +1004,7 @@ async function sendToAll(goal) {
   }
   if (conv.titleAuto) conv.title = autoTitle(goal)
   state.store.touch(conv.id)
-  clearPrompt()
-  state.store.setDraft(draftKey(), '')
+  promptSent(from)
   openConversation(conv)
   renderHistory()
   scrollToEnd()
@@ -1367,16 +1361,20 @@ $('#composer').onsubmit = e => {
   send(text)
 }
 slashMenu($('#prompt'), $('#composer'))
-const clearPrompt = () => {
+/** Empties the message box and its saved draft, which a new chat keeps under another name (`from`) than the chat it became. */
+function promptSent(from) {
+  clearTimeout(draftTimer)
+  draftFor = undefined
+  state.store.setDraft(from, '')
   $('#prompt').value = ''
   autosize()
-  updateComposer()
 }
+const clearPrompt = () => promptSent(draftKey())
 const COMMAND_RUN = {
   plan: arg => send(`Before doing anything, make a clear numbered plan for this, with the steps, what each needs and the risks. Then wait for my go-ahead.\n\n${arg}`),
   goal: arg => (state.mode === 'control' ? sendTask(arg) : send(`My goal: ${arg}\nWork toward it step by step until it is done. Ask me only what you cannot find out yourself.`)),
-  control: arg => { go('#/control'); setTimeout(() => { $('#prompt').value = arg; autosize(); updateComposer(); $('#prompt').focus() }, 0) },
-  search: arg => { if (prefs().webSearch !== true) $('#web').click(); if (arg) send(arg) },
+  control: arg => { clearPrompt(); go('#/control'); setTimeout(() => { $('#prompt').value = arg; autosize(); updateComposer(); $('#prompt').focus() }, 0) },
+  search: arg => { if (prefs().webSearch !== true) $('#web').click(); arg ? send(arg) : clearPrompt() },
   compact: () => { clearPrompt(); compact() },
   tone: arg => {
     const v = arg.toLowerCase()
@@ -1821,6 +1819,20 @@ document.addEventListener('ocade:synced', () => {
   renderHistory()
   const conv = state.conv && state.store.get(state.conv.id)
   if (conv && conv !== state.conv && !state.busy.has(conv.id)) openConversation(conv)
+})
+
+// Another tab of this account saved its chats: show them here too, unless a message is being edited on this screen.
+addEventListener('storage', e => {
+  if (!state.store || (e.key && e.key !== `ocade.v2.${state.account.id}.convos`)) return
+  const changed = state.store.pull()
+  const conv = state.conv
+  if (!changed.size) return
+  if (conv && !conv.temporary && !state.store.get(conv.id)) return go('#/' + conv.mode)
+  renderHistory()
+  if (conv && changed.has(conv.id) && !$('#messages .edit-box')) {
+    $('#view-title').textContent = conv.title
+    renderThread()
+  }
 })
 
 // ---------- shell ----------
