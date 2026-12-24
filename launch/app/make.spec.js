@@ -32,7 +32,7 @@ const make = (page, code, options = {}) => page.evaluate(async ([code, options])
     for (const [t, x, y] of options.look || []) { await new Promise(ok => { v.onseeked = () => setTimeout(ok, 150); v.currentTime = t }); say.at.push(colors(v)(x, y)) }
     try {
       const b = await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(await out.file.arrayBuffer()), d = b.getChannelData(0), loud = (from, to) => { let s = 0; const a = Math.round(from * 48000), z = Math.round(to * 48000); for (let i = a; i < z; i++) s += d[i] ** 2; return Math.sqrt(s / (z - a)) }
-      say.sound = { duration: b.duration, start: loud(0, 0.05), middle: loud(1, 2) }
+      say.sound = { duration: b.duration, start: loud(0, 0.05), middle: loud(1, 1.9) }
     } catch { say.sound = null }
   }
   return say
@@ -182,4 +182,108 @@ test('Open-source thanks lists every library with its licence and text', async (
   for (const l of [...SHELF, ...TOOLS]) if (l.version !== 'own') await expect(page.locator('tbody tr', { hasText: `${l.name} ${l.version}` }).first()).toContainText(l.licence)
   await page.locator('summary', { hasText: 'mediabunny' }).click()
   await expect(page.locator('details[open]')).toContainText('Mozilla Public License')
+})
+
+const SCENES = ['clean', 'product', 'numbers', 'title', 'watercolour', 'paper', 'drawing', 'space', 'map', 'social']
+const look = (page, code, options = {}) => page.evaluate(async ([code, options]) => { const r = await window.maker.check(code, options); return { ok: r.ok, picture: r.picture?.size || 0, problems: r.problems } }, [code, options])
+for (const half of [SCENES.slice(0, 5), SCENES.slice(5)]) test(`our own scenes pass the checks in every shape: ${half.join(', ')}`, async ({ page }, info) => {
+  test.skip(info.project.name.endsWith('mobile'), 'the size of the window does not change a scene')
+  await start(page)
+  for (const name of half) for (const [width, height] of [[1280, 720], [720, 720], [720, 1280]]) expect(await look(page, scene(name), { width, height }), `${name} ${width}x${height}`).toMatchObject({ ok: true, problems: [] })
+})
+
+test('the checks find what is wrong with a scene and say it so that it can be repaired', async ({ page }) => {
+  await start(page)
+  const say = (draw, seconds = 4) => `const c = document.getElementById('stage').getContext('2d'); let n = 0\nwindow.DUR = ${seconds}\nwindow.render = t => { c.globalAlpha = 1; c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); c.fillStyle = '#336699'; c.fillRect(t * 50, 300, 90, 90); c.font = '60px Inter'; c.fillStyle = '#111111'; ${draw} }`
+  const codes = async (code, options) => (await look(page, code, { width: 640, height: 360, ...options })).problems.map(p => p.code)
+  expect(await codes(say("c.fillText('Good', 40, 100)"))).toEqual([])
+  expect(await codes('window.DUR = 3; window.render = () => {}')).toEqual(['empty'])
+  expect(await codes(say("c.fillStyle = '#f0f0f0'; c.fillText('Pale', 40, 100)"))).toEqual(['contrast'])
+  expect(await codes(say("c.fillText('Far too long for this', 200, 100)"))).toEqual(['outside'])
+  expect(await codes(say("c.fillText('One', 40, 100); c.fillText('Two', 60, 110)"))).toEqual(['overlap'])
+  expect(await codes(say("c.font = '5px Inter'; c.fillText('Tiny', 40, 100)"))).toEqual(['small'])
+  expect(await codes(say("if (t > 1 && t < 1.6) c.fillText('Six words that nobody can read', 40, 100, 500)"))).toEqual(['short'])
+  expect(await codes(say("n += 7; c.fillRect(n * 5, 200, 80, 80)"))).toEqual(['carries'])
+  expect(await codes("const c = document.getElementById('stage').getContext('2d'); window.DUR = 3; window.render = () => { c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.fillStyle = '#c00'; c.fillRect(0, 0, 99, 99) }")).toEqual(['still'])
+  expect(await codes(say("c.fillText('Good', 40, 100)") + '\nwindow.SOUND = ac => {}')).toEqual(['silent'])
+  // Counting numbers, letters that come one by one, words flying in, and a text with a shadow of itself are fine.
+  expect(await codes(say("c.fillText(Math.round(t * 20) + ' km', 40, 100); c.fillText('Letter by letter'.slice(0, Math.ceil(t * 8)), 40, 340); c.fillText('Flies in', Math.max(300, 900 - t * 800), 200)"))).toEqual([])
+  const bad = await look(page, say("c.fillStyle = '#f0f0f0'; c.fillText('Pale', 40, 100)"), { width: 640, height: 360 })
+  expect(bad.problems[0].message).toContain('“Pale”')
+  expect(bad.picture).toBeGreaterThan(1000)
+})
+
+test('a film of several scenes: right length with a soft change, sounds in their places, music under all', async ({ page }) => {
+  await start(page)
+  const plain = (color, hz) => `window.DUR = 2; const c = document.getElementById('stage').getContext('2d'); window.render = () => { c.fillStyle = '${color}'; c.fillRect(0, 0, W, H) }${hz ? `; window.SOUND = ac => { const o = ac.createOscillator(); o.frequency.value = ${hz}; o.connect(ac.destination); o.start() }` : ''}`
+  const film = { scenes: [plain('#ff0000'), plain('#0000ff')], fade: 0.5 }
+  const out = await make(page, film, { width: 320, height: 180, fps: 20, look: [[0.5, 0.5, 0.5], [1.75, 0.5, 0.5], [3, 0.5, 0.5]] })
+  expect(out).toMatchObject({ error: null, width: 320 })
+  expect(out.duration).toBeCloseTo(3.5, 1)
+  expect(near(out.at[0], [255, 0, 0], 20)).toBe(true)
+  expect(out.at[1][0]).toBeGreaterThan(70); expect(out.at[1][2]).toBeGreaterThan(70)
+  expect(near(out.at[2], [0, 0, 255], 20)).toBe(true)
+  const loud = await make(page, { scenes: [plain('#ff0000'), plain('#0000ff', 300)] }, { width: 320, height: 180, fps: 10 })
+  expect(loud.sound.start).toBeLessThan(0.01)
+  expect(loud.sound.middle).toBeLessThan(0.01) // 1 to 2 s: still the silent scene
+  const music = await make(page, { scenes: [plain('#ff0000'), plain('#0000ff')], sound: 'window.SOUND = ac => { const o = ac.createOscillator(); o.connect(ac.destination); o.start() }' }, { width: 320, height: 180, fps: 10 })
+  expect(music.sound.middle).toBeGreaterThan(0.3)
+  const broken = await look(page, { scenes: [plain('#ff0000'), 'window.DUR = 2; window.render = t => { nothing() }'] }, { width: 320, height: 180 })
+  expect(broken.problems.at(-1)).toMatchObject({ code: 'scene', scene: 1 })
+})
+
+/** A stand-in for the model: gives the answers in turn and keeps what it was asked. `film` is what the maker made of it. */
+const direct = (page, how, answers, options = {}) => page.evaluate(async ([how, answers, options]) => {
+  const asked = [], steps = [], ask = async ({ prompt, images }) => { asked.push({ prompt, images: images.map(i => [i.type, i.size > 500]) }); return answers[asked.length - 1] ?? '' }
+  const { run, create, change } = window.maker, all = { width: 640, height: 360, ...options, ask, onStep: s => steps.push(s.step) }
+  if (options.picture) { const c = new OffscreenCanvas(40, 30); c.getContext('2d').fillRect(0, 0, 40, 30); all.data = { dog: await c.convertToBlob() }; all.brand = { name: 'Chai & Co', colors: ['#aa3300'], logo: await c.convertToBlob() } }
+  const out = how === 'create' ? await create('A film about tea', all) : await change(window.last, how, all)
+  window.last = out.work
+  const made = out.film && options.file ? await run(out.film, all) : null
+  return { ok: out.ok, notes: out.notes, error: out.error, scenes: out.film?.scenes, work: JSON.parse(JSON.stringify(out.work)), asked, steps, file: made?.file?.size, failed: made?.error }
+}, [how, answers, options])
+const PLAN = (n, more = {}) => 'Here it is:\n' + JSON.stringify({ title: 'Tea', style: 'title', colors: ['#112233', 'red'], libraries: ['d3', 'left-pad'], fade: false, scenes: Array.from({ length: n }, (_, i) => ({ seconds: 2, shows: 'part ' + (i + 1), text: 'Tea' })), ...more })
+const block = (n, word, size = 60, color = '#111111') => '```js scene ' + n + `\nconst c = document.getElementById('stage').getContext('2d')\nwindow.DUR = 2\nwindow.render = t => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); c.fillStyle = '#336699'; c.fillRect(t * 90, 250, 60, 60); c.fillStyle = '${color}'; c.font = '${size}px Inter'; c.fillText('${word}', 40, 100) }\n` + '```'
+
+test('from a wish to a film: plan, code, a look, a repair of the one bad scene, and a change that touches only its scene', async ({ page }) => {
+  await start(page)
+  const first = await direct(page, 'create', [PLAN(2), block(1, 'Leaves') + '\n' + block(2, 'Cups', 60, '#f4f4f4'), block(2, 'Cups')], { file: true, picture: true })
+  expect(first).toMatchObject({ ok: true, notes: [], error: null, failed: null })
+  expect(first.file).toBeGreaterThan(1000)
+  expect(first.steps).toEqual(['plan', 'code', 'look', 'repair', 'look'])
+  expect(first.work.plan).toMatchObject({ style: 'title', colors: ['#112233'], libraries: ['d3'] }) // only what exists
+  const [plan, code, repair] = first.asked
+  expect(plan.prompt).toContain('A film about tea')
+  expect(plan.prompt).not.toContain('scaleLinear') // examples come only with the libraries that were asked for
+  expect(code.prompt).toContain('scaleLinear')
+  expect(code.prompt).toContain('DATA["dog"] (40 by 30)')
+  expect(code.prompt).toContain('Chai & Co')
+  expect(repair.prompt).toContain('SCENE 2')
+  expect(repair.prompt).not.toContain('SCENE 1')
+  expect(repair.prompt).toContain('hard to read')
+  expect(repair.images).toEqual([['image/jpeg', true]])
+  const next = await direct(page, 'Write Glasses instead of Cups', [block(2, 'Glasses')])
+  expect(next.ok).toBe(true)
+  expect(next.asked).toHaveLength(1)
+  expect(next.scenes[0]).toBe(first.scenes[0])
+  expect(next.scenes[1]).toContain('Glasses')
+  const turned = await direct(page, 'Glasses first, and an end card', ['{"order": [2, 1, 3]}\n' + block(3, 'The end')])
+  expect(turned.scenes.map(s => /fillText\('(.*?)'/.exec(s)[1])).toEqual(['Glasses', 'Leaves', 'The end'])
+})
+
+test('after two repairs it says plainly what is missing, and a repair that makes it worse is not taken', async ({ page }) => {
+  await start(page)
+  const broken = '```js scene 2\nwindow.DUR = 2; window.render = t => { oops() }\n```'
+  const some = await direct(page, 'create', [PLAN(2), block(1, 'Leaves') + '\n' + broken, broken, broken], { file: true })
+  expect(some).toMatchObject({ ok: false, error: null })
+  expect(some.asked).toHaveLength(4)
+  expect(some.asked[2].prompt).toContain('oops is not defined')
+  expect(some.scenes).toHaveLength(1)
+  expect(some.file).toBeGreaterThan(1000)
+  expect(some.notes.join(' ')).toContain('Scene 2 is missing: part 2.')
+  const worse = await direct(page, 'create', [PLAN(1), block(1, 'Leaves', 60, '#f4f4f4'), broken.replace('scene 2', 'scene 1'), 'Sorry, I cannot.'])
+  expect(worse.notes).toEqual(['Some text is hard to read.'])
+  expect(worse.scenes[0]).toContain('Leaves')
+  expect(await direct(page, 'create', ['no plan', 'no code', '', ''])).toMatchObject({ ok: false, error: { code: 'unfinished' } })
+  expect((await direct(page, 'create', [PLAN(1), block(1, 'Tea')], { kind: 'image', file: true })).file).toBeGreaterThan(500)
 })

@@ -1,6 +1,11 @@
 // The maker: turns the code of a scene into a finished picture or video, in this browser, offline and free.
 //
 //   run(code, { kind, width, height, fps, t, format, data, onProgress, signal }) => { file, poster, note, error }
+//   check(code, { kind, width, height, t, data, signal }) => { ok, problems, picture, error }      looks at real frames
+//   create(wish, { ask, … }) and change(work, wish, { ask, … })                                    plan, code, check, repair
+//
+// `code` is one scene, or { scenes: [code, …], fade, sound }: several scenes one after the other, each in a frame of its
+// own, joined by cuts or by `fade` seconds of overlap; `sound` is code with only window.SOUND, for music under all of them.
 //
 // A scene is JavaScript (or a page) that draws into the canvas or svg with the id "stage", W by H large:
 //   window.DUR = 6                 seconds; not needed for a picture
@@ -11,93 +16,14 @@
 // The code comes from a model that may have read hostile files. It runs in the /canvas frame (stage.js): no origin, no
 // storage, no network. Nothing it sends is trusted: only pictures and sound samples of the right size pass.
 // `run` never throws. `error` is { code, message, line }; the message is for the person or the model, whoever called.
-import { guard, parts } from './guard.js'
-import { SHELF, catalogue, fileOf, howTo } from './shelf.js'
+import { film } from './film.js'
+import { MakeError, stopped } from './frame.js'
+export { check } from './check.js'
+export { change, create } from './direct.js'
+export { catalogue, howTo } from './shelf.js'
+export { MakeError }
 
-/* global STAGE_JS, SHELF_HASHES */
 const VIDEO = 1920 * 1920, PICTURE = 4096 * 4096, LONGEST = 180, RATE = 48000
-export class MakeError extends Error { constructor(code, message, line = 0) { super(message); Object.assign(this, { code, line }) } }
-const stopped = () => new MakeError('stopped', 'Stopped.')
-
-// This file is asked for as /app-make.js?v=RELEASE; what it fetches carries the same release, so it stays in the browser.
-const VERSION = new URL(import.meta.url).search
-const cache = new Map()
-/** A library's code, exactly as it was built: anything else is not run. */
-const library = name => { if (!cache.has(name)) cache.set(name, fetch(fileOf(name) + VERSION).then(async r => {
-  const bytes = r.ok && await r.arrayBuffer(), sum = bytes && [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('')
-  if (sum !== SHELF_HASHES[name]) throw Error(name)
-  return new TextDecoder().decode(bytes)
-}).catch(() => { cache.delete(name); throw new MakeError('offline', 'A part that this needs could not be loaded. Check your connection and try again.') })); return cache.get(name) }
-let fontFiles
-const fonts = () => (fontFiles ||= Promise.all([['Inter', 'inter', '100 900', 'normal'], ['Instrument Serif', 'display', '400', 'normal'], ['Instrument Serif', 'display-italic', '400', 'italic'], ['Caveat', 'hand', '500', 'normal']]
-  .map(async ([family, file, weight, style]) => { const r = await fetch(`/investor-assets/${file}.woff2`); if (!r.ok) throw Error(file); return { family, weight, style, bytes: await r.arrayBuffer() } }))
-  .catch(() => { fontFiles = null; throw new MakeError('offline', 'The fonts could not be loaded. Check your connection and try again.') }))
-const base64 = bytes => { let s = ''; const b = new Uint8Array(bytes); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s) }
-const fontCss = list => list.map(f => `@font-face{font-family:"${f.family}";font-weight:${f.weight};font-style:${f.style};src:url(data:font/woff2;base64,${base64(f.bytes)})}`).join('')
-
-/** Opens the closed frame with a scene in it. ask(job, body, ms) gives its answer or throws a MakeError. */
-export async function open(code, { width, height, data = {}, signal }) {
-  const { markup, scripts } = parts(code)
-  if (!scripts.length) throw new MakeError('empty', 'There is no code to run.')
-  const guarded = scripts.map(guard), bad = guarded.find(g => g.broken)
-  if (bad) throw new MakeError('syntax', `Line ${bad.broken} is not valid JavaScript.`, bad.broken)
-  const asked = [...new Set(guarded.flatMap(g => g.imports))], unknown = asked.find(n => !SHELF.some(l => l.name === n))
-  if (unknown) throw new MakeError('library', `There is no library called “${unknown.slice(0, 60)}” here.`)
-  const names = [...new Set(asked.flatMap(n => [...(SHELF.find(l => l.name === n).needs || []), n]))]
-  const [files, ...libs] = await Promise.all([fonts(), ...names.map(library)])
-  if (signal?.aborted) throw stopped()
-
-  const frame = Object.assign(document.createElement('iframe'), { title: 'Drawing', tabIndex: -1, ariaHidden: 'true', className: 'make-frame' })
-  frame.setAttribute('sandbox', 'allow-scripts')
-  frame.style.cssText = `position:fixed;left:-20000px;top:0;border:0;width:${width}px;height:${height}px;pointer-events:none`
-  const waiting = new Map()
-  let ended = null, next = 0
-  const close = why => {
-    if (ended) return
-    ended = why || stopped()
-    frame.remove() // this ends the code, whatever it is doing
-    removeEventListener('message', heard)
-    signal?.removeEventListener('abort', abort)
-    for (const w of waiting.values()) w.no(ended)
-    waiting.clear()
-  }
-  const abort = () => close(stopped())
-  const wait = (id, ms) => new Promise((ok, no) => {
-    const timer = setTimeout(() => close(new MakeError('slow', 'The scene took too long and was stopped.')), ms)
-    waiting.set(id, { ok: v => { clearTimeout(timer); ok(v) }, no: e => { clearTimeout(timer); no(e) } })
-  })
-  function heard(e) {
-    if (e.source !== frame.contentWindow || !waiting.has(e.data?.make)) return
-    const w = waiting.get(e.data.make)
-    waiting.delete(e.data.make)
-    const { error } = e.data
-    error ? w.no(new MakeError('scene', String(error.message).slice(0, 500), Number(error.line) || 0)) : w.ok(e.data)
-  }
-  addEventListener('message', heard)
-  signal?.addEventListener('abort', abort)
-  const ask = (job, body = {}, ms = 15000, give = []) => {
-    if (ended) return Promise.reject(ended)
-    const id = 'j' + next++, answer = wait(id, ms)
-    frame.contentWindow.postMessage({ job, id, ...body }, '*', give)
-    return answer
-  }
-  const up = wait('up', 20000)
-  frame.onload = () => { frame.onload = null; frame.contentWindow?.postMessage({ html: `<!doctype html><meta charset="utf-8"><body><script>${STAGE_JS.replaceAll('</script', '<\\/script')}</` + 'script>', libs: Object.fromEntries(names.map((n, i) => [n, libs[i]])), imports: Object.fromEntries(names.map(n => [n, n])) }, '*') }
-  frame.src = '/canvas' + VERSION
-  document.body.append(frame)
-  try {
-    await up
-    const info = await ask('load', { width, height, markup, scripts: guarded.map(g => g.code), fonts: files, data }, 30000)
-    const css = info.svg ? fontCss(files) : ''
-    return { close, ask, duration: Number(info.duration) || 0, sound: info.sound === true, svg: info.svg === true,
-      /** The finished frame at `t`, as an ImageBitmap of the right size. */
-      async frame(t) {
-        const { bitmap } = await ask('frame', { t, fontCss: css })
-        if (!(bitmap instanceof ImageBitmap) || bitmap.width !== width || bitmap.height !== height) throw new MakeError('scene', 'The scene did not give a picture.')
-        return bitmap
-      } }
-  } catch (e) { close(e); throw e }
-}
 
 /** A bitmap as a file. */
 export async function save(bitmap, type = 'image/png', quality) {
@@ -120,8 +46,7 @@ export function cleanSvg(source) {
 async function picture(scene, { t, kind, name }) {
   if (kind === 'svg') {
     if (!scene.svg) throw new MakeError('pixels', 'This picture is made of pixels, so it can be saved as PNG but not as SVG.')
-    const { text: source } = await scene.ask('svg', { t })
-    const file = new File([cleanSvg(String(source))], name + '.svg', { type: 'image/svg+xml' })
+    const file = new File([cleanSvg(await scene.drawing(t))], name + '.svg', { type: 'image/svg+xml' })
     return { file, poster: file }
   }
   const file = new File([await save(await scene.frame(t))], name + '.png', { type: 'image/png' })
@@ -151,10 +76,8 @@ async function video(scene, { width, height, fps, format, name, onProgress, sign
     await output.start()
     if (tones) {
       onProgress?.({ step: 'sound', done: 0, total })
-      const { channels } = await scene.ask('sound', { duration: scene.duration, rate: RATE }, 60000), length = Math.ceil(scene.duration * RATE)
-      if (!Array.isArray(channels) || channels.length !== 2 || channels.some(c => !(c instanceof Float32Array) || c.length !== length)) throw new MakeError('scene', 'The scene did not give a sound of the right length.')
-      const buffer = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: RATE })
-      channels.forEach((c, i) => buffer.copyToChannel(c.map(v => (v >= -1 && v <= 1 ? v : v > 1 ? 1 : v < -1 ? -1 : 0)), i))
+      const channels = await scene.tones(RATE), buffer = new AudioBuffer({ numberOfChannels: 2, length: channels[0].length, sampleRate: RATE })
+      channels.forEach((c, i) => buffer.copyToChannel(c, i))
       await tones.add(buffer)
       tones.close()
     }
@@ -183,15 +106,14 @@ async function video(scene, { width, height, fps, format, name, onProgress, sign
   }
 }
 
-export { catalogue, howTo }
-export async function run(code, { kind = 'video', width = 1280, height = 720, fps = 30, t = 0, format = 'mp4', data, name = 'ocade', onProgress, signal } = {}) {
+export async function run(code, { kind = 'video', width = 1280, height = 720, fps = 30, t = 0, format = 'mp4', data, fonts, name = 'ocade', onProgress, signal } = {}) {
   let scene
   try {
     ;[width, height] = [width, height].map(v => Math.max(16, Math.round(v / 2) * 2)) // video codecs need even sides
     if (width * height > (kind === 'video' ? VIDEO : PICTURE)) throw new MakeError('large', 'This size is too large for a browser.')
     if (signal?.aborted) throw stopped()
     onProgress?.({ step: 'start', done: 0, total: 0 })
-    scene = await open(String(code), { width, height, data, signal })
+    scene = await film(code, { width, height, data, fonts, signal })
     return { note: '', error: null, ...await (kind === 'video' ? video(scene, { width, height, fps, format, name, onProgress, signal }) : picture(scene, { t, kind, name })) }
   } catch (e) {
     const error = signal?.aborted ? stopped() : e instanceof MakeError ? e : new MakeError('failed', e?.name === 'QuotaExceededError' || /memory/i.test(e?.message) ? 'This device does not have enough memory for this. Try a smaller size.' : 'The file could not be made. ' + (e?.message || ''))

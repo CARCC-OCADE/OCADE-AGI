@@ -47,13 +47,39 @@ const load = async ({ width, height, markup, scripts, fonts, data }) => {
   const ready = part('READY')
   await (typeof ready === 'function' ? ready() : ready)
   if (fault) throw fault
-  if (typeof part('render') !== 'function') throw { message: 'The scene has no window.render(t).', line: 0 }
+  if (typeof part('render') !== 'function' && typeof part('SOUND') !== 'function') throw { message: 'The scene has no window.render(t).', line: 0 }
   return { duration: Number(part('DUR')) || 0, sound: typeof part('SOUND') === 'function', svg: stage() instanceof SVGElement }
+}
+// Everything written on a canvas is noted down with its place, size and colour, so that it can be checked.
+let texts = []
+for (const kind of [CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D]) for (const k of kind ? ['fillText', 'strokeText'] : []) {
+  const own = kind.prototype[k]
+  kind.prototype[k] = function (text, x, y, max) {
+    if (texts.length < 400 && String(text).trim()) {
+      const m = this.measureText(text), at = this.getTransform(), size = parseFloat(/([\d.]+)px/.exec(this.font)?.[1]) || 10, f = max && m.width > max ? max / m.width : 1
+      const pts = [[-m.actualBoundingBoxLeft * f, -m.actualBoundingBoxAscent], [m.actualBoundingBoxRight * f, -m.actualBoundingBoxAscent], [m.actualBoundingBoxRight * f, m.actualBoundingBoxDescent], [-m.actualBoundingBoxLeft * f, m.actualBoundingBoxDescent]].map(([a, b]) => at.transformPoint({ x: x + a, y: y + b }))
+      const xs = pts.map(p => p.x), ys = pts.map(p => p.y), color = k === 'fillText' ? this.fillStyle : this.strokeStyle
+      texts.push({ text: String(text), x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), size: size * Math.hypot(at.a, at.b), alpha: this.globalAlpha, color: typeof color === 'string' ? color : '' })
+    }
+    return max === undefined ? own.call(this, text, x, y) : own.call(this, text, x, y, max)
+  }
+}
+const written = () => {
+  const s = stage()
+  if (!(s instanceof SVGElement)) return texts
+  return [...s.querySelectorAll('text')].slice(0, 400).filter(n => n.textContent.trim()).map(n => {
+    const b = n.getBoundingClientRect(), c = getComputedStyle(n), m = n.getScreenCTM()
+    let alpha = 1
+    for (let e = n; e && e !== document.body; e = e.parentElement) alpha *= +getComputedStyle(e).opacity
+    return { text: n.textContent, x: b.x, y: b.y, w: b.width, h: b.height, size: parseFloat(c.fontSize) * Math.hypot(m.a, m.b), alpha: alpha * c.fillOpacity, color: c.fill }
+  })
 }
 const draw = async t => {
   now = t
+  texts = []
   seed = 1 + Math.round(t * 1000)
   allow(8000)
+  if (typeof part('render') !== 'function') throw { message: 'The scene has no window.render(t).', line: 0 }
   await part('render')(t)
   if (fault) throw fault
 }
@@ -89,6 +115,7 @@ const sound = async ({ duration, rate }) => {
 const JOBS = {
   load: async m => [await load(m)],
   frame: async m => { await draw(m.t); const bitmap = await picture(m.fontCss); return [{ bitmap }, [bitmap]] },
+  look: async m => { await draw(m.t); const list = written(); if (!m.picture) return [{ texts: list }]; const bitmap = await picture(m.fontCss); return [{ texts: list, bitmap }, [bitmap]] },
   svg: async m => { await draw(m.t); return [{ text: svgText('') }] },
   sound
 }
