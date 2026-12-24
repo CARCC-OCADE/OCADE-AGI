@@ -207,7 +207,7 @@ test('an expired link and a used one both say what to do next', { skip }, async 
   for (const claim of [late, used]) {
     await sh(`am force-stop ${APP}`)
     await openLink(claim)
-    await until(async () => /That link has expired or was already used\. In OCADE, tap Connect a device again\./.test(words(await dump())), 'the message about the link')
+    await until(async () => /That link has expired or was already used\. In OCADE, open Connected devices and tap Let OCADE control this phone again\./.test(words(await dump())), 'the message about the link')
     assert.equal(await stored(), '')
   }
 })
@@ -222,7 +222,7 @@ test('the setup screen ticks what is done, and says that OCADE is not an accessi
   const off = await setupScreen()
   assert.match(off, /^Set up phone control$/m)
   assert.match(off, /^Sign in, done$/m)
-  assert.match(off, /^Turn on OCADE in Accessibility, not done yet$/m)
+  assert.match(off, /^Turn on OCADE Control in Accessibility, not done yet$/m)
   assert.match(off, /It is not an accessibility tool\./)
   assert.match(off, /^Open Accessibility$/m)
   assert.match(off, /^Notifications \(optional\), (done|not done yet)$/m)
@@ -231,7 +231,7 @@ test('the setup screen ticks what is done, and says that OCADE is not an accessi
   await accessibility(true)
   const on = await setupScreen()
   assert.match(on, /^This phone is ready$/m)
-  assert.match(on, /^Turn on OCADE in Accessibility, done$/m)
+  assert.match(on, /^Turn on OCADE Control in Accessibility, done$/m)
   assert.doesNotMatch(on, /not an accessibility tool|^Open Accessibility$/m)
   await until(async () => s.psql(`select state->'permissions'->>'accessibility' from public.ocade_app_devices where id = '${phone.id}'`) === 'allowed', 'the permission on the website', 90000)
 })

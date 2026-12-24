@@ -88,15 +88,6 @@ add('favicon.ico', 'image/x-icon', Buffer.concat([ico, favicon32]))
 add('apple-touch-icon.png', 'image/png', await png(touchIcon, 180))
 add('icon-192.png', 'image/png', await png(touchIcon, 192))
 add('icon-512.png', 'image/png', await png(touchIcon, 512))
-add('site.webmanifest', 'application/manifest+json', JSON.stringify({
-  name: 'OCADE', short_name: 'OCADE', start_url: '/app', scope: '/', display: 'standalone',
-  background_color: '#070b0a', theme_color: '#070b0a',
-  icons: [
-    { src: '/investor-assets/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-    { src: '/investor-assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
-    { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }
-  ]
-}))
 add('release.txt', 'text/plain', release)
 add('inter.woff2', 'font/woff2', Buffer.from(font, 'base64'))
 // Headings: Instrument Serif (21 KB a style, preloaded). Handwritten notes: Caveat, fetched only when shown.
