@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test'
 import { mockBackend, USER } from './mock.js'
 
-const VIEWS = ['online', 'offline', 'control', 'library', 'recipes', 'files', 'projects', 'devices', 'permissions', 'activity', 'skills', 'usb', 'apps', 'code', 'studio', 'business', 'study', 'create', 'settings/general', 'settings/appearance', 'settings/usage']
+const VIEWS = ['online', 'offline', 'control', 'did-i', 'library', 'recipes', 'files', 'projects', 'devices', 'permissions', 'activity', 'skills', 'usb', 'apps', 'code', 'studio', 'business', 'study', 'create', 'settings/general', 'settings/appearance', 'settings/usage']
 const CHAT = ['online', 'offline', 'control']
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } }
 

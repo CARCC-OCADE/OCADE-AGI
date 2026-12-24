@@ -43,6 +43,7 @@ export const appHtml = (key, v) => `<!doctype html>
       <a href="#/control" data-nav="control" data-icon="control">OCADE Control</a>
       <button type="button" data-action="search" data-icon="search">Search<kbd>Ctrl K</kbd></button>
       <h2 class="side-group">Workspace</h2>
+      <a href="#/did-i" data-nav="did-i" data-icon="check">Did I?</a>
       <a href="#/library" data-nav="library" data-icon="library">Library</a>
       <a href="#/recipes" data-nav="recipes" data-icon="spark">Recipes</a>
       <a href="#/files" data-nav="files" data-icon="files">Files</a>

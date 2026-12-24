@@ -127,6 +127,9 @@ export function accountStore(accountId) {
     settings: () => ({ name: '', instructionsOn: true, about: '', style: '', tone: 'default', personality: 'default', replyLanguage: 'auto', keepOnline: true,
       confirmPhone: true, blocked: [], autoTitle: true, defaultMode: 'online', ...read(k('settings'), {}) }),
     setSetting: (key, value) => write(k('settings'), { ...api.settings(), [key]: value }),
+    // Did I?: what was marked as done and when (did-i.js).
+    didI: () => read(k('did-i'), []),
+    setDidI: items => write(k('did-i'), items),
     draft: key => localStorage.getItem(k('draft.' + key)) || '',
     setDraft: (key, text) => (text ? localStorage.setItem(k('draft.' + key), text.slice(0, 20000)) : localStorage.removeItem(k('draft.' + key))),
     /** Removes everything this account keeps in this browser. */
@@ -179,6 +182,8 @@ const whole = r => {
   const { bytes, ...rest } = r
   return { ...rest, blob: new File([bytes], r.name, { type: r.type }) }
 }
+const PROOF = 'did-i'
+const everything = account => tx('readonly', s => s.index('account').getAll(account))
 export const files = {
   async add(account, file, source = 'upload') {
     const record = { id: uid(), account, name: file.name || 'file', type: file.type || 'application/octet-stream', size: file.size,
@@ -190,7 +195,7 @@ export const files = {
   async receive(account, { id, name, type, size }, blob) {
     if (!(await files.get(id))) await keep({ id, account, name, type, size, added: Date.now(), source: 'chat', favorite: false, folder: '', blob })
   },
-  list: async account => (await tx('readonly', s => s.index('account').getAll(account))).map(whole),
+  list: async account => (await everything(account)).filter(f => f.source !== PROOF).map(whole),
   get: async id => whole(await tx('readonly', s => s.get(id))),
   async update(id, patch) {
     const record = await files.get(id)
@@ -198,6 +203,15 @@ export const files = {
   },
   remove: id => tx('readwrite', s => s.delete(id)),
   async clear(account) {
-    for (const f of await files.list(account)) await files.remove(f.id)
+    for (const f of await everything(account)) await files.remove(f.id)
+  }
+}
+/** Photos of Did I? live beside the files but are not listed with them, and go after some days. */
+export const proofs = {
+  add: (account, file) => files.add(account, file, PROOF),
+  get: files.get,
+  remove: files.remove,
+  async expire(account, before) {
+    for (const f of await everything(account)) if (f.source === PROOF && f.added < before) await files.remove(f.id)
   }
 }

@@ -62,6 +62,7 @@ const webManifest = JSON.stringify({
   shortcuts: [
     { name: 'New chat', url: '/app#/online', icons: shortcutIcon },
     { name: 'New task', url: '/app#/control', icons: shortcutIcon },
+    { name: 'Did I?', description: 'Door, gas, medicine: see what you did today', url: '/app#/did-i', icons: shortcutIcon },
     { name: 'Stop', description: 'Stop every task now', url: '/app#/stop', icons: shortcutIcon }
   ],
   share_target: { action: '/share-target', method: 'POST', enctype: 'multipart/form-data',
