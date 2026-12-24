@@ -1,6 +1,6 @@
 // Tester, round 3 on the LAB version. Every test states what SHOULD happen, so each one fails until its bug is fixed.
 // The bugs are described in reports/lab-r3.md under the same number.
-import { test, expect } from '@playwright/test'
+import { test, expect } from '@playwright/test' (Chromium, Firefox and WebKit)
 import { mockBackend } from './mock.js'
 
 const FN = '**/functions/v1/ocade-app/'
