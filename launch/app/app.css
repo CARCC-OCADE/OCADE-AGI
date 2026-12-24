@@ -505,6 +505,9 @@ select { appearance: none; padding-right: 32px; cursor: var(--hand, pointer);
 .side-group span { color: var(--ink-2); flex: none; }
 .side-group small { font-weight: 400; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-group button[aria-expanded=true] small, .side-nav > .folded { display: none; }
+/* The list scrolls in its own area: nothing in it can end up half under the plan and profile. */
+.side-scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; margin-inline: -8px; padding-inline: 8px; }
+@media (max-height: 500px) and (max-width: 900px), (max-height: 500px) and (pointer: coarse) { .side-scroll { flex: none; overflow: visible; } }
 .sidebar .history { min-height: min(270px, 40vh); } /* room for a few chats; the site links scroll below them */
 .side-foot { grid-template-columns: repeat(2, auto); }
 .side-foot > :is(#meter, #profile, [data-install][hidden] + *) { grid-column: 1 / -1; }
