@@ -19,6 +19,7 @@ Started 23 December 2026. "Real" below means a real Windows, Mac, Linux or Andro
 | Tap and read again on Android | none set | median 0.3 to 0.8 s, slowest 1.0 s, 20 runs on each Android |
 | Connect to first finished task | under 2 minutes | 5.0 s without download and AI time |
 | App animations | 60 frames a second, no jumps | median 16.7 ms a frame on phone and desktop sizes; slowest 50 ms once, when switching pages |
+| Whiteboard with 2,000 things: moving the board, zooming, drawing, moving one or all | 60 frames a second | median 16.7 ms a frame in all six tests; the board's own work 0.3 to 5.8 ms a frame, slowest 15.4 ms (Chrome on a test computer, not a real phone) |
 | Claude and Grok on the same tasks | side by side | Not compared: neither can be run here |
 
 The screenshot loop is an ordinary look, think, act loop with perfect eyes; it also got all its tasks right. No AI model

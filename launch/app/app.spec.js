@@ -996,7 +996,7 @@ test('accessibility: every answer can be read aloud at a chosen speed', async ({
 test('every studio is one Ctrl+K away and reachable from the sidebar', async ({ page }) => {
   await mockBackend(page)
   await open(page, '#/online')
-  for (const [name, hash] of [['MADEE', '#/code'], ['Image Studio', '#/studio'], ['Business', '#/business'], ['Study', '#/study'], ['Content', '#/create']]) {
+  for (const [name, hash] of [['MADEE', '#/code'], ['Image Studio', '#/studio'], ['Business', '#/business'], ['Study', '#/study'], ['Content', '#/create'], ['Whiteboard', '#/board']]) {
     await page.keyboard.press('ControlOrMeta+K')
     await page.locator('#palette-input').fill(name)
     await page.keyboard.press('Enter')

@@ -204,6 +204,7 @@ async function filesPage(root) {
     load()
   }
   async function preview(f) {
+    if (f.type === 'application/x-ocade-board+json') return c.go('#/board/' + f.id)
     const d = h('dialog', { className: 'dialog' })
     d.style.width = 'min(720px, calc(100vw - 32px))'
     const body = h('div', { className: 'preview' })

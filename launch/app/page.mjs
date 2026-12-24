@@ -54,6 +54,7 @@ export const appHtml = (key, v) => `<!doctype html>
       <a href="#/business" data-nav="business" data-icon="chart">Business <span class="beta">Beta</span></a>
       <a href="#/study" data-nav="study" data-icon="library">Study <span class="beta">Beta</span></a>
       <a href="#/create" data-nav="create" data-icon="play">Content <span class="beta">Beta</span></a>
+      <a href="#/board" data-nav="board" data-icon="board">Whiteboard <span class="beta">Beta</span></a>
       <h2 class="side-group">Connections</h2>
       <a href="#/devices" data-nav="devices" data-icon="devices">Connected devices</a>
       <a href="#/skills" data-nav="skills" data-icon="spark">Skills</a>

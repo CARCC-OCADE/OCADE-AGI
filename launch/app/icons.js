@@ -15,6 +15,8 @@ const P = {
   terminal: 'M4 5h16v14H4zM7 9l3 3-3 3M12 15h5',
   history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',
   plus: 'M12 5v14M5 12h14',
+  eraser: 'M9 19 4 14 14 4l6 6-9 9zM9 9l6 6M8 19h12',
+  board: 'M3 4h18v13H3zM8 21l4-4 4 4M7 13c2-5 4-5 5-2s3 1 5-3',
   wand: 'M4 20 15 9M13 7l4 4M17 3v3M15.5 4.5h3M20 8v2M19 9h2M8 3v2M7 4h2',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
   shield: 'M12 3 4 6v6c0 4.4 3.4 8 8 9 4.6-1 8-4.6 8-9V6z',

@@ -6,7 +6,7 @@ import { mockBackend } from './mock.js'
 const AXE = readFileSync('node_modules/axe-core/axe.min.js', 'utf8')
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const PAGES = ['online', 'offline', 'control', 'library', 'recipes', 'files', 'projects', 'memory', 'devices', 'permissions', 'activity', 'activity/time', 'skills', 'skills/automations', 'skills/files', 'apps',
-  'code', 'studio', 'business', 'study', 'create', 'settings']
+  'code', 'studio', 'business', 'study', 'create', 'board', 'settings']
 const CHAT = ['online', 'offline', 'control']
 const PHONE = { width: 390, height: 844 }
 const LAPTOP = { width: 1280, height: 800 }

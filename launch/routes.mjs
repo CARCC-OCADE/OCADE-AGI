@@ -271,6 +271,7 @@ function serveApp(request, env, path, url) {
     '/app-engine.js': ['text/javascript; charset=utf-8', () => engineJs],
     '/app-pdf.js': ['text/javascript; charset=utf-8', () => pdfJs],
     '/app-code.js': ['text/javascript; charset=utf-8', () => codeJs],
+    '/app-board.js': ['text/javascript; charset=utf-8', () => boardJs],
     '/app-lib/three.js': ['text/javascript; charset=utf-8', () => libJs.three],
     '/app-lib/three-addons.js': ['text/javascript; charset=utf-8', () => libJs['three/addons']],
     '/app.css': ['text/css; charset=utf-8', () => appCss],
@@ -352,7 +353,7 @@ async function routeSite(request, env, url, ctx) {
     // and frame-ancestors still lets only this site show it.
     return new Response(request.method === 'HEAD' ? null : CANVAS_HTML, { headers: { 'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED, 'Cross-Origin-Resource-Policy': 'cross-origin' } })
-  if (['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-code.js', '/app-lib/three.js', '/app-lib/three-addons.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
+  if (['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-code.js', '/app-board.js', '/app-lib/three.js', '/app-lib/three-addons.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
   if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
   if (path === '/manifest.webmanifest' || path === '/site.webmanifest') // the second is the old address, still in saved pages
     return new Response(webManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=300' } })

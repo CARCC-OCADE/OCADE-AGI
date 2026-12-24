@@ -129,7 +129,7 @@ input.switch { position: relative; width: 36px; height: 20px; flex: none; appear
 .side-new:hover, .side-nav > :not(.side-group):hover, .side-link:hover { background: var(--hover); }
 .side-nav > [aria-current=page], .side-link[aria-current=page] { background: var(--active); color: var(--ink); }
 .side-nav .icon, .side-link .icon, .side-new .icon { color: var(--muted); }
-.history { flex: 1; display: flex; flex-direction: column; min-height: 0; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.history { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .history-head { display: flex; align-items: center; gap: 8px; padding: 0 4px 6px 10px; }
 .history-head h2 { font-size: .75rem; color: var(--muted); font-weight: 500; flex: none; }
 .history-head input { min-height: 28px; font-size: .82rem; padding: 0 8px; background: transparent; border-color: transparent; }

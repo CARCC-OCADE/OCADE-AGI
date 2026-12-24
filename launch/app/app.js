@@ -18,6 +18,7 @@ import { studioPage } from './studio.js'
 import { businessPage } from './business.js'
 import { studyPage } from './study.js'
 import { createPage } from './create.js'
+import { boardPage } from './board-open.js'
 import { COMMANDS as SLASH, parse as parseCommand, slashMenu } from './slash.js'
 import { LIMITS, base64, inspect } from './intake.js'
 import { onboard, startTour } from './onboard.js'
@@ -335,7 +336,7 @@ $('#code-form').onsubmit = async e => {
 const CONTROL_PAGES = { permissions: permissionsPage, activity: activityPage, skills: skillsPage }
 // Links that do something once instead of showing a page: app shortcuts, shares and notifications.
 const ONCE = { stop: () => stopEverything(), shared: () => takeShare(), task: id => openTask(id), connect: id => ctx.approveConnect(id) }
-const STUDIOS = { code: codePage, studio: studioPage, business: businessPage, study: studyPage, create: createPage }
+const STUDIOS = { code: codePage, studio: studioPage, business: businessPage, study: studyPage, create: createPage, board: boardPage }
 
 // ---------- routing: #/online/<id>, #/offline, #/control/<id>, #/settings/<section>, #/files … ----------
 function parse() {
@@ -1775,7 +1776,7 @@ const COMMANDS = () => [
   ['Skills', () => go('#/skills'), 'spark'], ['When this, do that', () => go('#/skills/automations'), 'refresh'], ['Ask my PC', () => go('#/skills/files'), 'search'], ['Stop everything', stopEverything, 'stop'], ['Connect a device', () => ctx.pair(), 'devices'], ['OCADE home page', () => (location.href = '/'), 'link'], ['Invest in OCADE', () => (location.href = '/#invest'), 'chart'], ['Apps and websites', () => go('#/apps'), 'apps'],
   ['MADEE: code an app', () => go('#/code'), 'code'], ['Image Studio: design an image', () => go('#/studio'), 'image'],
   ['Business: audit a spreadsheet', () => go('#/business'), 'chart'], ['Business: merge, split or sign PDFs', () => go('#/business'), 'file'],
-  ['Study: notebook, flashcards and quizzes', () => go('#/study'), 'library'], ['Content: edit a video', () => go('#/create'), 'play'],
+  ['Study: notebook, flashcards and quizzes', () => go('#/study'), 'library'], ['Content: edit a video', () => go('#/create'), 'play'], ['Whiteboard: draw and plan', () => go('#/board'), 'board'],
   ['Compact this chat', () => compact(), 'refresh'], ['Change tone of voice', () => go('#/settings/personalization'), 'speaker'],
   ['Change language', () => go('#/settings/language'), 'settings'], ['Glass theme', () => go('#/settings/appearance'), 'settings'],
   ['Read every answer aloud', () => go('#/settings/accessibility'), 'speaker'], ['Your API keys', () => go('#/settings/keys'), 'key'],
@@ -1987,7 +1988,7 @@ async function deleteAccount() {
   location.href = '/?deleted=1'
 }
 ctx.deleteAccount = deleteAccount
-ctx.api = (route, body) => api(route, body)
+ctx.api = (route, body, signal) => api(route, body, signal)
 ctx.renderBell = () => renderBell()
 
 async function signOut() {
