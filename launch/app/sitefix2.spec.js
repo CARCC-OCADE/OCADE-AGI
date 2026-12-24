@@ -350,4 +350,27 @@ test.describe('round 3', () => {
     expect(store.get('c').title).toBe('New')
     expect(store.get('c').updated).toBeGreaterThan(9)
   })
+  const release = page => page.context().route(u => u.pathname === '/app', async r => {
+    if (r.request().isNavigationRequest()) return r.fallback()
+    return r.fulfill({ contentType: 'text/html', body: '<script src="/app.js?v=newer-release"></script>' })
+  })
+  const hide = page => page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
+  const stays = async page => { // the new release has been seen, and offers its button instead of reloading
+    await expect(page.locator('#update-strip')).toBeVisible()
+  }
+  test('r3-19 a new release does not reload over a message being edited', async ({ page }) => {
+    await open(page, '#/online'); await send(page, 'First wording'); await answered(page)
+    await page.locator('.msg.user').hover(); await page.locator('.msg.user').getByRole('button', { name: 'Edit' }).click()
+    await page.locator('.edit-box textarea').fill('A much better wording')
+    await release(page); await hide(page); await stays(page)
+    await expect(page.locator('.edit-box textarea')).toHaveValue('A much better wording')
+  })
+  test('r3-20 a new release does not reload over a half-filled page', async ({ page }) => {
+    await open(page, '#/settings/memory')
+    const box = page.locator('#page form input[type=text], #page form input:not([type])').first()
+    await box.fill('My daughter starts school in June')
+    await release(page); await hide(page); await stays(page)
+    await expect(box).toHaveValue(/daughter starts school/)
+  })
 })
+

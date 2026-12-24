@@ -1872,7 +1872,7 @@ $('#bell').onclick = e => {
 const MY_VERSION = new URL(document.querySelector('script[src*="/app.js"]')?.src || location.href).searchParams.get('v')
 watchCrashes(BASE, KEY, MY_VERSION || '')
 watchRelease({ version: MY_VERSION, el, beforeReload: () => flushDraft(),
-  busy: () => Boolean(state.busy.size || state.attachments.length || $('#prompt').value.trim() || document.querySelector('dialog[open]') || !$('#form-panel').hidden || state.route.view in STUDIOS) })
+  busy: () => Boolean(state.busy.size || state.attachments.length || $('#prompt').value.trim() || typed || document.querySelector('dialog[open], #messages .edit-box') || !$('#form-panel').hidden || state.route.view in STUDIOS) })
 
 // ---------- prompt enhancer (the magic pen) ----------
 $('#enhance').onclick = async () => {
