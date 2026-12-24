@@ -1,7 +1,7 @@
 // The workbook: sheets of cells, the calculation (memoised, dependency-driven, circular references caught), number
 // formats, and the structural edits Excel does (insert/delete rows and columns with formula references kept right,
 // sort, autofill series, find/replace, remove duplicates, pivot summaries). No DOM here.
-import { parse, evaluate, rewrite, shift, isErr, ERR, Err, addr, parseRange, parseAddr, toSerial, toDate, colName, isBlank } from './office-formula.js'
+import { clock, inTime, LIMITS, TooSlow, parse, evaluate, rewrite, shift, isErr, ERR, Err, addr, parseRange, parseAddr, toSerial, toDate, colName, isBlank } from './office-formula.js'
 
 export const MAX_ROWS = 100_000
 export const MAX_COLS = 16_384
@@ -30,8 +30,8 @@ export function literal(raw) {
 
 /** Calculation for a whole workbook. values() is cached until invalidate(). */
 export class Calc {
-  constructor(book) { this.book = book; this.asts = new Map(); this.invalidate() }
-  invalidate() { this.memo = new Map(); this.spills = new Map(); this.visiting = new Set(); this._defined = null; this._names = null; this.dirty = true }
+  constructor(book) { this.book = book; this.asts = new Map(); this.slow = new Set(); this.time = LIMITS.all; this.invalidate() }
+  invalidate() { this.memo = new Map(); this.spills = new Map(); this.visiting = new Set(); this._defined = null; this._names = null; this._bounds = new Map(); this.dirty = true }
   sheet(name) { return this.book.sheets.find(s => s.name === name) }
   ast(src) {
     let a = this.asts.get(src)
@@ -43,10 +43,12 @@ export class Calc {
     return a
   }
   bounds(name) {
+    if (this._bounds.has(name)) return this._bounds.get(name)
     const s = this.sheet(name)
     let rows = 0
     let cols = 0
     for (const k in s?.cells || {}) { const { r, c } = unkey(k); if (r >= rows) rows = r + 1; if (c >= cols) cols = c + 1 }
+    this._bounds.set(name, { rows, cols })
     return { rows, cols }
   }
   /** The value of a cell; formulas are evaluated once per recalculation. */
@@ -59,16 +61,30 @@ export class Calc {
     if (raw == null || raw === '') return this.spills.get(k) ?? null
     if (typeof raw !== 'string' || raw[0] !== '=' || raw.length < 2) { const v = literal(raw); this.memo.set(k, v); return v }
     if (this.visiting.has(k)) return ERR['#CIRCULAR!']
+    if (this.slow.has(k + raw)) return ERR['#NUM!'] // it was too slow before, and has not been changed
     this.visiting.add(k)
     let v
+    // Each formula has its own time; what the cells it reads need is not counted.
+    const outer = clock.until
+    const began = performance.now()
+    clock.until = began + LIMITS.formula
     try {
       v = evaluate(this.ast(raw.slice(1)), { sheet: name, here: { r, c }, sheets: this.names(), names: this.defined(), get: (sn, rr, cc) => this.get(sn, rr, cc), range: (sn, g) => this.range(sn, g), bounds: sn => this.bounds(sn) })
-    } finally { this.visiting.delete(k) }
+    } catch (e) {
+      if (!(e instanceof TooSlow)) throw e
+      if (performance.now() > clock.until) this.slow.add(k + raw)
+      this.late = true
+      v = ERR['#NUM!']
+    } finally {
+      this.visiting.delete(k)
+      clock.until = outer + performance.now() - began
+    }
     if (Array.isArray(v)) {
       // Dynamic arrays spill into the empty cells below and to the right, as in Excel 365.
       const rows = v
       const blocked = rows.some((row, i) => row.some((_, j) => (i || j) && !isBlank(s.cells[key(r + i, c + j)]?.v)))
       if (blocked) v = ERR['#SPILL!']
+      else if (this.spills.size + rows.length * rows[0].length > LIMITS.cells * 2) v = ERR['#NUM!']
       else { rows.forEach((row, i) => row.forEach((x, j) => { if (i || j) this.spills.set(name + '!' + (r + i) + ',' + (c + j), x ?? null) })); v = rows[0]?.[0] ?? null }
     }
     if (v === undefined) v = null
@@ -85,7 +101,7 @@ export class Calc {
     c2 = Math.min(c2, Math.max(b.cols - 1, c1))
     if ((r2 - r1 + 1) * (c2 - c1 + 1) > 2_000_000) throw ERR['#NUM!']
     const out = []
-    for (let r = r1; r <= r2; r++) { const row = []; for (let c = c1; c <= c2; c++) row.push(this.get(name, r, c)); out.push(row) }
+    for (let r = r1; r <= r2; r++) { inTime(); const row = []; for (let c = c1; c <= c2; c++) row.push(this.get(name, r, c)); out.push(row) }
     return out
   }
   names() { return (this._names ??= new Set(this.book.sheets.map(s => s.name))) }
@@ -108,7 +124,9 @@ export class Calc {
   }
   /** Recalculates everything (twice when arrays spill, so cells that read spilled values see them). */
   recalc() {
+    clock.all = performance.now() + this.time
     this._names = null
+    this._bounds = new Map()
     this._defined = null
     this.memo = new Map(); this.spills = new Map(); this.circular = false
     for (const s of this.book.sheets) for (const k in s.cells) { const { r, c } = unkey(k); this.get(s.name, r, c) }
@@ -117,6 +135,8 @@ export class Calc {
       this.memo = new Map(); this.spills = spills
       for (const s of this.book.sheets) for (const k in s.cells) { const { r, c } = unkey(k); this.get(s.name, r, c) }
     }
+    if (performance.now() > clock.all) this.time = 1000 // the next change must not wait that long again
+    clock.all = Infinity
     this.dirty = false
   }
   value(name, r, c) { if (this.dirty) this.recalc(); const k = name + '!' + r + ',' + c; return this.memo.has(k) ? this.memo.get(k) : this.spills.get(k) ?? null }
@@ -530,6 +550,30 @@ export function chartData(calc, sheet, g) {
     series.forEach((s, i) => { const x = v(r, g.c1 + (labelCol ? 1 : 0) + i); s.values.push(typeof x === 'number' ? x : 0) })
   }
   return { labels, series }
+}
+
+/** A sheet as CSV, up to its last cell with something in it; null when that is too much. Text that another program would run
+ * as a formula (it starts with = + - @) gets an apostrophe in front; numbers stay as they are. */
+export function toCsv(calc, sheet, hidden = new Set()) {
+  let rows = 0, cols = 0
+  const count = k => { const { r, c } = unkey(k); rows = Math.max(rows, r + 1); cols = Math.max(cols, c + 1) }
+  for (const k in sheet.cells) if (!isBlank(sheet.cells[k].v)) count(k)
+  calc.value(sheet.name, 0, 0) // calculated by now, with what formulas put into the cells beside them
+  for (const [k, v] of calc.spills) if (!isBlank(v) && k.startsWith(sheet.name + '!')) count(k.slice(sheet.name.length + 1))
+  if (rows * cols > 5_000_000) return null
+  const lines = []
+  for (let r = 0; r < rows; r++) {
+    if (hidden.has(r)) continue
+    const line = []
+    for (let c = 0; c < cols; c++) {
+      const v = calc.value(sheet.name, r, c)
+      const shown = display(v, sheet.cells[key(r, c)]?.s)
+      const t = typeof v === 'string' && /^\s*[=+\-@]/.test(shown) ? "'" + shown : shown
+      line.push(/[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t)
+    }
+    lines.push(line.join(','))
+  }
+  return lines.join('\r\n')
 }
 
 /** CSV or TSV text to rows of cells (RFC 4180 quotes). */

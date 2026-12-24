@@ -12,9 +12,10 @@ const read = (key, fallback) => {
   }
 }
 /** Writes, and on a full quota says so instead of losing the write silently. */
-const write = (key, value) => {
+const write = (key, value) => writeText(key, JSON.stringify(value))
+const writeText = (key, text) => {
   try {
-    localStorage.setItem(key, JSON.stringify(value))
+    localStorage.setItem(key, text)
     return true
   } catch {
     dispatchEvent(new CustomEvent('ocade:quota'))
@@ -142,7 +143,25 @@ export function accountStore(accountId) {
     },
     /** A chat that arrived from another device replaces the older copy here. */
     adopt(c) {
-      convos = [c, ...convos.filter(x => x.id !== c.id)]
+      const old = api.get(c.id)
+      if (!old) convos.unshift(c)
+      else { // the same object: the chat on screen holds on to it
+        for (const key of Object.keys(old)) delete old[key]
+        Object.assign(old, c)
+      }
+      save()
+    },
+    /** A chat that was written in here and on another device: the messages of both stay. `before` are the ids both sides
+     * had: what one side removed since then stays removed. The chat stays the same object, for an answer being written. */
+    join(theirs, before = []) {
+      const c = api.get(theirs.id)
+      const had = new Set(before), here = new Set(c.messages.map(m => m.id)), there = new Set(theirs.messages.map(m => m.id))
+      const { messages, updated, ...rest } = theirs
+      if (updated > c.updated) Object.assign(c, rest)
+      const added = messages.filter(m => !here.has(m.id) && !had.has(m.id))
+      c.messages = [...c.messages.filter(m => there.has(m.id) || !had.has(m.id)), ...added]
+      if (added.length) c.messages.sort((a, b) => a.at - b.at)
+      c.updated = Math.max(Date.now(), updated + 1, c.updated + 1) // a new version, for every device
       save()
     },
     /** Another tab saved its chats. */
@@ -188,7 +207,7 @@ export function accountStore(accountId) {
       confirmPhone: true, blocked: [], autoTitle: true, defaultMode: 'online', ...read(k('settings'), {}) }),
     setSetting: (key, value) => write(k('settings'), { ...api.settings(), [key]: value }),
     draft: key => localStorage.getItem(k('draft.' + key)) || '',
-    setDraft: (key, text) => (text ? localStorage.setItem(k('draft.' + key), text.slice(0, 20000)) : localStorage.removeItem(k('draft.' + key))),
+    setDraft: (key, text) => (text ? writeText(k('draft.' + key), text.slice(0, 20000)) : localStorage.removeItem(k('draft.' + key))),
     /** Removes everything this account keeps in this browser. */
     wipe() {
       for (const key of Object.keys(localStorage)) if (key.startsWith(`ocade.v2.${accountId}.`)) localStorage.removeItem(key)
@@ -199,12 +218,37 @@ export function accountStore(accountId) {
   return api
 }
 
+/** The letter in a person's round picture. It may be an emoji, which is more than one unit of a string. */
+export const initial = name => [...String(name || '').trim()][0]?.toUpperCase() || '?'
+
 /** First words of the first message, so lists stay scannable without a model call. */
 export function autoTitle(text) {
   const clean = String(text).replace(/```[\s\S]*?```/g, ' ').replace(/[#*_`>[\]()]/g, '').replace(/\s+/g, ' ').trim()
   if (!clean) return 'New chat'
   const words = clean.split(' ').slice(0, 7).join(' ')
   return (words.length > 48 ? words.slice(0, 47) + '…' : words).replace(/^./, c => c.toUpperCase())
+}
+
+// ---------- what belongs to the person but to no account: documents, pictures, code, study notes, form details, recipes ----------
+// Kept after a sign-out: how this browser is set up. Everything else named ocade.* goes, so a new store is private by default.
+const SETUP = /^ocade\.(v2\.|i18n\.|offline\.|toured\.|(accounts|view|intro|filesLayout)$)/
+/** Removes that work from this browser, whoever made it. */
+export async function wipeWork() {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('ocade.') && !SETUP.test(key)) localStorage.removeItem(key)
+  await Promise.all(['ocade-office', 'ocade-studio', 'ocade-madee', 'ocade-board'].map(name => new Promise((resolve, reject) => {
+    const open = indexedDB.open(name)
+    open.onupgradeneeded = () => open.transaction.abort() // there was none: leave none behind
+    open.onerror = e => { e.preventDefault(); resolve() }
+    open.onsuccess = () => {
+      const db = open.result
+      const stores = [...db.objectStoreNames]
+      if (!stores.length) { db.close(); return resolve() }
+      const t = db.transaction(stores, 'readwrite')
+      for (const s of stores) t.objectStore(s).clear()
+      t.oncomplete = () => { db.close(); resolve() }
+      t.onerror = t.onabort = () => { db.close(); reject(t.error) }
+    }
+  })))
 }
 
 // ---------- files: bytes in IndexedDB, keyed per account ----------

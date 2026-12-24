@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connect_title">यह फ़ोन जोड़ें?</string>
+    <string name="connect_text">इसके बाद जिस OCADE खाते ने यह लिंक बनाया है, वह %1$s को नियंत्रित कर सकेगा। तभी आगे बढ़ें जब यह आपने अभी खुद किया हो।</string>
+    <string name="connect_yes">मेरा फ़ोन जोड़ें</string>
+    <string name="connect_no">न जोड़ें</string>
+</resources>

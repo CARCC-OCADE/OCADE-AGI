@@ -20,7 +20,7 @@ export const isRtl = code => RTL.has(code)
 const english = code => LANGUAGES.find(([c]) => c === code)?.[1].replace(/^.*\((.*)\)$/, '$1') || code
 
 // Each node keeps its English text, so switching back (or to a third language) starts from the original.
-const original = new WeakMap()
+let original = new WeakMap()
 const ATTRS = ['placeholder', 'title', 'aria-label']
 let lang = 'en'
 let cache = {}
@@ -28,7 +28,7 @@ let observer
 let pending = new Set()
 let timer
 
-const skip = node => node.parentElement?.closest('[data-no-translate], script, style, textarea, code, pre, kbd, .msg, .history, #view-title, .owner-user summary, .file-name')
+const skip = node => node.parentElement?.closest('[data-no-translate], script, style, textarea, code, pre, kbd, .msg, .history, .owner-user summary, .file-name')
 const worth = text => /\p{L}{2}/u.test(text) && text.trim().length < 300 && !/\S@\S|https?:\/\//.test(text)
 
 function collect(root) {
@@ -123,6 +123,12 @@ async function pass(root = document.body) {
 function observe() {
   if (lang === 'en') return
   observer ??= new MutationObserver(records => {
+    for (const { target, attributeName: a } of records) {
+      const saved = a && original.get(target)
+      if (!a || (saved?.[a] && target.getAttribute(a) === known(saved[a]))) continue // our own translation
+      if (saved) delete saved[a] // the app wrote new English text here
+      pending.add(target.parentElement)
+    }
     for (const r of records) for (const n of r.addedNodes) if (n.nodeType === 1 || n.nodeType === 3) pending.add(n.nodeType === 1 ? n : n.parentElement)
     clearTimeout(timer)
     timer = setTimeout(() => {
@@ -131,12 +137,13 @@ function observe() {
       for (const r of roots) pass(r)
     }, 120)
   })
-  observer.observe(document.body, { childList: true, subtree: true })
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ATTRS })
 }
 
 /** Switches the interface language. `call` translates strings online: ({ lang, strings }) => Promise<{ strings }>. */
 export async function setLanguage(code, call) {
   onlineCall = call || onlineCall
+  if (lang === 'en') original = new WeakMap() // nothing was translated: what the page says now is the English text
   lang = LANGUAGES.some(([c]) => c === code) ? code : 'en'
   document.documentElement.lang = lang
   document.documentElement.dir = isRtl(lang) ? 'rtl' : 'ltr'
@@ -146,4 +153,6 @@ export async function setLanguage(code, call) {
   await pass()
 }
 
+/** The English text of a node, whatever language it shows. */
+export const source = node => original.get(node) ?? node.nodeValue
 export const languageName = english

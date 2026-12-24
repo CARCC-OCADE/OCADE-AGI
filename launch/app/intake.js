@@ -29,6 +29,27 @@ export function sniff(b) {
 const entity = s => s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-f]+);/gi, (_, e) =>
   ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" })[e.toLowerCase()] ?? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)))
 
+/** Unpacks one part of a ZIP and stops at `limit` bytes: the size written in the file may be a lie. */
+export async function inflate(data, limit) {
+  const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
+  const chunks = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > limit) {
+      reader.cancel().catch(() => {})
+      throw new Error('too large when unpacked')
+    }
+    chunks.push(value)
+  }
+  const out = new Uint8Array(size)
+  let at = 0
+  for (const chunk of chunks) { out.set(chunk, at); at += chunk.byteLength }
+  return out
+}
+
 /** Reads a ZIP's directory and inflates only the entries asked for, with a cap on what unpacks. */
 async function unzip(buffer, want) {
   const view = new DataView(buffer)
@@ -44,7 +65,6 @@ async function unzip(buffer, want) {
     if (view.getUint32(at, true) !== 0x02014b50) break
     const method = view.getUint16(at + 10, true)
     const packed = view.getUint32(at + 20, true)
-    const size = view.getUint32(at + 24, true)
     const nameLen = view.getUint16(at + 28, true)
     const extra = view.getUint16(at + 30, true)
     const note = view.getUint16(at + 32, true)
@@ -53,12 +73,13 @@ async function unzip(buffer, want) {
     names.push(name)
     at += 46 + nameLen + extra + note
     if (!want(name)) continue
-    total += size
-    if (total > LIMITS.unzipped || size > 20 * MB) throw new Error('too large when unpacked')
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
     const data = new Uint8Array(buffer, start, packed)
-    if (method === 0) out.set(name, new TextDecoder().decode(data))
-    else if (method === 8) out.set(name, await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text())
+    if (method !== 0 && method !== 8) continue
+    const bytes = method ? await inflate(data, Math.min(20 * MB, LIMITS.unzipped - total)) : data
+    total += bytes.byteLength
+    if (total > LIMITS.unzipped) throw new Error('too large when unpacked')
+    out.set(name, new TextDecoder().decode(bytes))
   }
   return { names, out }
 }

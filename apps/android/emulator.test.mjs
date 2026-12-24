@@ -170,6 +170,14 @@ async function cleanSettings() {
 /** Opens one of Android's own pages and waits until it is in front. */
 const openAndroid = intent => until(async () => { await sh('am start ' + intent); return /settings/i.test(await resumed()) }, 'the page of Settings')
 const openLink = claim => sh(`am start -a android.intent.action.VIEW -d 'ocade://connect?c=${claim}'`)
+/** Presses one of the buttons of the question whether this phone may be connected. */
+async function answerLink(label) {
+  const nodes = await until(async () => { const all = await dump(); return all.some(n => n.text.toLowerCase() === label) && all }, 'the question before connecting')
+  const said = words(nodes)
+  const [x1, y1, x2, y2] = nodes.find(n => n.text.toLowerCase() === label).bounds.match(/\d+/g).map(Number)
+  await sh(`input tap ${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`)
+  return said
+}
 
 before(async () => {
   if (skip) return
@@ -222,7 +230,7 @@ test('an expired link and a used one both say what to do next', { skip }, async 
   const { body: { claim: late } } = await p.call('link-offer')
   s.psql("update public.ocade_app_links set expires_at = now() - interval '1 minute' where user_id is not null")
   const { body: { claim: used } } = await p.call('link-offer')
-  const redeemed = (await s.device('link-redeem', { claim: used, name: 'Office PC', platform: 'Windows' })).body
+  const redeemed = (await s.device('link-redeem', { claim: used, name: 'Office PC', platform: 'Windows', confirm: true })).body
   pc = { id: redeemed.device_id }
   for (const claim of [late, used]) {
     await sh(`am force-stop ${APP}`)
@@ -231,11 +239,18 @@ test('an expired link and a used one both say what to do next', { skip }, async 
     assert.equal(await stored(), '')
   }
 })
-test('a link from the signed-in browser connects the phone, with no code', { skip }, async () => {
+test('a link from the signed-in browser connects the phone after one press, with no code', { skip }, async () => {
   const { body: { claim } } = await p.call('link-offer')
+  const model = `${await sh('getprop ro.product.manufacturer')} ${await sh('getprop ro.product.model')}`
   await openLink(claim)
+  assert.ok((await answerLink('do not connect')).includes(`can then control ${model}`))
+  await until(async () => /This phone was not connected\./.test(words(await dump())), 'the word that nothing was connected')
+  assert.equal((await p.rest('ocade_app_devices?revoked_at=is.null&platform=eq.android&select=id')).body.length, 0)
+  assert.equal(await stored(), '')
+  await openLink(claim) // a No does not use the link up
+  await answerLink('connect my phone')
   phone = await until(async () => (await p.rest('ocade_app_devices?revoked_at=is.null&platform=eq.android&select=id,name')).body[0], 'the phone in the account')
-  assert.equal(phone.name, `${await sh('getprop ro.product.manufacturer')} ${await sh('getprop ro.product.model')}`)
+  assert.equal(phone.name, model)
   await until(stored, 'the token on the phone')
 })
 test('the setup screen ticks what is done, and says that OCADE is not an accessibility tool', { skip }, async () => {

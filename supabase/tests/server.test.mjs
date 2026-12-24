@@ -22,7 +22,7 @@ const someone = agent => s.person(`person${++n}@example.com`, agent)
 /** Connects a device the way the apps do: the browser offers, the app redeems. No code anywhere. */
 async function connect(p, platform = 'Windows', name = 'Studio PC', ip) {
   const { body: { claim } } = await p.call('link-offer')
-  const { body } = await s.device('link-redeem', { claim, name, platform }, '', ip)
+  const { body } = await s.device('link-redeem', { claim, name, platform, confirm: true }, '', ip)
   return { token: body.token, id: body.device_id, call: (route, b) => s.device(route, b, body.token) }
 }
 const send = async (p, d, goal, extra = {}) => (await p.rest('ocade_app_tasks?select=id,status', { method: 'POST', prefer: 'return=representation', body: { goal, device_id: d.id, user_id: p.id, ...extra } }))
@@ -38,14 +38,14 @@ test('a device connects through the signed-in browser with no code, both ways ro
   const { body: start } = await s.device('link-start', { name: 'Pixel', platform: 'android' })
   assert.equal((await s.device('poll', {}, start.token)).status, 401)
   assert.equal((await s.device('link-status', {}, start.token)).body.paired, false)
-  assert.equal((await p.call('link-approve', { claim: start.claim })).body.device.name, 'Pixel')
+  assert.equal((await p.call('link-approve', { claim: start.claim, confirm: true })).body.device.name, 'Pixel')
   assert.equal((await s.device('link-status', {}, start.token)).body.paired, true)
   assert.deepEqual((await devices(p)).map(d => d.name).sort(), ['Pixel', 'Studio PC'])
 })
 test('a link works once, and never after it expired', async () => {
   const p = someone()
   const { body: { claim } } = await p.call('link-offer')
-  assert.equal((await s.device('link-redeem', { claim, name: 'A', platform: 'Windows' })).status, 200)
+  assert.equal((await s.device('link-redeem', { claim, name: 'A', platform: 'Windows', confirm: true })).status, 200)
   assert.equal((await s.device('link-redeem', { claim, name: 'B', platform: 'Windows' })).status, 404)
   const { body: start } = await s.device('link-start', { name: 'Old', platform: 'Linux' })
   s.psql("update public.ocade_app_links set expires_at = now() - interval '1 minute'")
@@ -58,7 +58,7 @@ test('a link works once, and never after it expired', async () => {
 })
 test("a stranger's connect link needs a clear yes and names the device", async () => {
   const victim = someone()
-  const { body: start } = await s.device('link-start', { name: "Mallory's PC", platform: 'Windows' }, '', '203.0.113.9')
+  const { body: start } = await s.device('link-start', { name: "Mallory's PC", platform: 'Windows' }) // even behind the same address
   const asked = await victim.call('link-approve', { claim: start.claim })
   assert.deepEqual([asked.status, asked.body.error, asked.body.name], [409, 'confirm', "Mallory's PC"])
   assert.equal((await devices(victim)).length, 0)
@@ -67,7 +67,7 @@ test("a stranger's connect link needs a clear yes and names the device", async (
 test("a web page cannot hand a device to a stranger's account without a yes on the device", async () => {
   const mallory = someone()
   const { body: { claim } } = await mallory.call('link-offer')
-  const take = extra => s.device('link-redeem', { claim, name: "Asha's PC", platform: 'Windows', ...extra }, '', '203.0.113.9')
+  const take = extra => s.device('link-redeem', { claim, name: "Asha's PC", platform: 'Windows', ...extra }) // even behind the same address
   const asked = await take()
   assert.deepEqual([asked.status, asked.body.error, (await devices(mallory)).length], [409, 'confirm', 0])
   assert.equal((await take({ confirm: true })).status, 200)

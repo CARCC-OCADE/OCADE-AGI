@@ -295,16 +295,13 @@ export function docEditor(root, ctx, file, persist) {
   let selectedImg = null
 
   // ---------- save ----------
-  let timer
   const save = () => {
-    clearTimeout(timer)
-    timer = setTimeout(() => {
+    persist.soon(() => {
       data.html = sanitize(page.innerHTML)
       data.header = sanitize(header.innerHTML)
       data.footer = sanitize(footer.innerHTML)
       data.track = suggesting
-      persist(file)
-    }, 500)
+    })
     drawOutline(); drawStatus(); drawSide()
   }
   // Firefox and Safari leave text typed after "select all" outside any paragraph; every block command needs one.
@@ -686,7 +683,7 @@ export function docEditor(root, ctx, file, persist) {
     if (!mod) return
     const k = keycap(e).toLowerCase()
     const map = {
-      k: link, f: () => findDialog(), h: () => findDialog(true), s: () => { save(); persist(file); say('Saved on this device.') }, b: () => exec('bold'), i: () => exec('italic'), u: () => exec('underline'), e: () => exec('justifyCenter'), l: () => exec('justifyLeft'), r: () => exec('justifyRight'), j: () => exec('justifyFull'),
+      k: link, f: () => findDialog(), h: () => findDialog(true), s: () => { save(); persist(); say('Saved on this device.') }, b: () => exec('bold'), i: () => exec('italic'), u: () => exec('underline'), e: () => exec('justifyCenter'), l: () => exec('justifyLeft'), r: () => exec('justifyRight'), j: () => exec('justifyFull'),
       enter: pageBreak, ']': () => exec('indent'), '[': () => exec('outdent'), '=': () => exec(e.shiftKey ? 'superscript' : 'subscript'), p: () => exportPdf()
     }
     if (e.altKey && /^[1-4]$/.test(k)) { e.preventDefault(); return exec('formatBlock', 'h' + k) }
@@ -875,8 +872,8 @@ export function docEditor(root, ctx, file, persist) {
   root.append(el('div', { className: 'doc' }, ribbon, el('div', { className: 'doc-main' }, outline, el('div', { className: 'doc-scroll' }, canvas, imageBar), sidePanel), status))
   canvas.append(imageBar)
   drawRibbon(); drawOutline(); drawStatus(); drawSide()
-  requestAnimationFrame(() => { paginate(); const fit = (canvas.parentElement?.clientWidth - 24) / geo().W; if (fit < 1) setZoom(fit) })
+  requestAnimationFrame(() => { paginate(); drawStatus(); const fit = (canvas.parentElement?.clientWidth - 24) / geo().W; if (fit < 1) setZoom(Math.max(0.7, fit)) }) // below 70% nobody can read it: then the page scrolls
   if (!data.comments.length) sidePanel.hidden = true
   page.focus()
-  return { destroy: () => { clearTimeout(timer); document.removeEventListener('selectionchange', remember); data.html = sanitize(page.innerHTML); data.header = sanitize(header.innerHTML); data.footer = sanitize(footer.innerHTML); persist(file) } }
+  return { destroy: () => document.removeEventListener('selectionchange', remember) }
 }

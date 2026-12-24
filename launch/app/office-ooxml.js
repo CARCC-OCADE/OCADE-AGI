@@ -1,6 +1,7 @@
 // Office Open XML on the device: .xlsx, .docx and .pptx written from OCADE's own models and read back, with no
 // library. Files are ZIPs (docs.js zip()); reading inflates with the browser's DecompressionStream.
 import { zip } from './docs.js'
+import { inflate } from './intake.js'
 import { key, unkey, newSheet, literal, display } from './office-book.js'
 import { addr, parseAddr, parseRange, colName, isErr, shift } from './office-formula.js'
 import { cssOf } from './office-doc.js'
@@ -13,6 +14,7 @@ const PKG = 'http://schemas.openxmlformats.org/package/2006/relationships'
 const rels = list => XML + `<Relationships xmlns="${PKG}">` + list.map(([id, type, target, mode]) => `<Relationship Id="${id}" Type="${type.startsWith('http') ? type : REL + '/' + type}" Target="${esc(target)}"${mode ? ` TargetMode="${mode}"` : ''}/>`).join('') + '</Relationships>'
 
 /** Reads every entry of a ZIP: Map(name -> Uint8Array). Caps what unpacks. */
+const UNPACKED = 120 * 2 ** 20
 export async function unzip(buffer, want = () => true) {
   const view = new DataView(buffer)
   let end = -1
@@ -26,7 +28,6 @@ export async function unzip(buffer, want = () => true) {
     if (view.getUint32(at, true) !== 0x02014b50) break
     const method = view.getUint16(at + 10, true)
     const packed = view.getUint32(at + 20, true)
-    const size = view.getUint32(at + 24, true)
     const nameLen = view.getUint16(at + 28, true)
     const extra = view.getUint16(at + 30, true)
     const note = view.getUint16(at + 32, true)
@@ -34,12 +35,13 @@ export async function unzip(buffer, want = () => true) {
     const name = new TextDecoder().decode(new Uint8Array(buffer, at + 46, nameLen))
     at += 46 + nameLen + extra + note
     if (!want(name) || name.endsWith('/')) continue
-    total += size
-    if (total > 120 * 2 ** 20) throw new Error('too large when unpacked')
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
     const data = new Uint8Array(buffer, start, packed)
-    if (method === 0) out.set(name, data.slice())
-    else if (method === 8) out.set(name, new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()))
+    if (method !== 0 && method !== 8) continue
+    const bytes = method ? await inflate(data, UNPACKED - total) : data.slice()
+    total += bytes.byteLength
+    if (total > UNPACKED) throw new Error('too large when unpacked')
+    out.set(name, bytes)
   }
   return out
 }

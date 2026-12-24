@@ -1,7 +1,8 @@
 // The pages beside the chat: Library, Recipes, Files, Projects, Memory, Connected devices, Apps and websites, Settings.
 // Each renders into #page from the shared app context (`ctx`), so state and actions have one owner: app.js.
 import { icon } from './icons.js'
-import { files, prefs, setPref, PREF_DEFAULTS } from './store.js'
+import { plain } from './markdown.js'
+import { files, initial, prefs, setPref, PREF_DEFAULTS } from './store.js'
 import { BUILT_IN, addRecipe, fromLink, rate, ratings, removeRecipe, saved, score, shareLink } from './recipes.js'
 import { LANGUAGES, languageName } from './i18n.js'
 import { PLUGINS, readPlugin } from '../plugins.mjs'
@@ -51,7 +52,7 @@ function library(root) {
     const items = c.state.store.all().filter(x => !x.deletedAt).flatMap(conv => conv.messages.filter(m => m.saved).map(m => ({ conv, m })))
       .filter(({ m, conv }) => !term || m.text.toLowerCase().includes(term) || conv.title.toLowerCase().includes(term)).sort((a, b) => b.m.at - a.m.at)
     list.replaceChildren(items.length ? rows(...items.map(({ conv, m }) =>
-      h('div', {}, h('a', { className: 'grow', href: `#/${conv.mode}/${conv.id}` }, h('span', { textContent: m.text.replace(/\s+/g, ' ').slice(0, 160) }), h('small', { textContent: `${conv.title} · ${c.MODES[conv.mode]} · ${date(m.at)}` })),
+      h('div', {}, h('a', { className: 'grow', href: `#/${conv.mode}/${conv.id}` }, h('span', { textContent: plain(m.text.slice(0, 1000)).slice(0, 160) }), h('small', { textContent: `${conv.title} · ${c.MODES[conv.mode]} · ${date(m.at)}` })),
         c.iconButton('copy', 'Copy', e => c.copy(m.text, e.currentTarget)),
         c.iconButton('close', 'Remove from Library', () => { m.saved = false; c.state.store.save(); draw() }))))
       : empty(term ? 'No saved answers match' : 'Nothing saved yet', term ? 'Try other words.' : 'Open the ⋯ menu on any answer and choose Save to Library to keep it here.'))
@@ -338,7 +339,7 @@ function devicesPanel(root, page) {
   const draw = () => {
     const devices = c.state.devices
     const blocked = new Set(c.state.store.settings().blocked)
-    const item = d => h('div', {}, icon(c.deviceIsPhone(d) ? 'phone' : 'control', 18),
+    const item = d => h('div', { id: 'device-' + d.id }, icon(c.deviceIsPhone(d) ? 'phone' : 'control', 18),
       h('div', { className: 'grow' }, h('span', { textContent: d.name }), h('small', {}, h('span', { className: 'dot' + (c.deviceOnline(d) ? ' on' : '') }), ` ${c.deviceOnline(d) ? 'Connected' : 'Not connected'} · ${d.platform}${d.last_seen ? ' · last seen ' + new Date(d.last_seen).toLocaleString() : ''}${blocked.has(d.id) ? ' · Control off' : ''}`)),
       button('Remove', async () => {
         if (!(await c.ask({ title: `Remove ${d.name}?`, text: 'It stops receiving tasks. Select Connect a device to add it again.', ok: 'Remove', danger: true }))) return
@@ -381,10 +382,21 @@ function devicesPanel(root, page) {
         h('li', { textContent: 'An Android phone can also be controlled by OCADE: in the installed app, open Connected devices and tap Let OCADE control this phone. Apple does not let a web app control other iPhone apps.' }),
         h('li', {}, 'Advanced: a Mac with OCADE Companion can control an iPhone that has Developer Mode on and trusts that Mac. Connect it with a cable, then run ', h('code', { textContent: 'ocade-companion --iphone connect' }), '.'))))
   }
-  document.addEventListener('ocade:devices', draw)
-  const off = () => document.removeEventListener('ocade:devices', draw)
-  addEventListener('hashchange', off, { once: true })
-  draw()
+  // The list arrives every few seconds. It is drawn again only when the page would say something else, and the control
+  // the keyboard is on keeps the focus.
+  const says = () => JSON.stringify([c.online(), c.state.devicesFailed, c.state.store.settings().blocked, c.state.devices.map(d => [d.id, d.name, d.platform, c.deviceOnline(d), d.last_seen && new Date(d.last_seen).toLocaleString()])])
+  let said
+  const refresh = () => {
+    if (said === says()) return
+    said = says()
+    const name = n => [n.closest('[id^=device-]')?.id, n.ariaLabel, n.textContent].join()
+    const on = root.contains(document.activeElement) && name(document.activeElement)
+    draw()
+    if (on) [...root.querySelectorAll('button, a, input')].find(n => name(n) === on)?.focus()
+  }
+  document.addEventListener('ocade:devices', refresh)
+  addEventListener('hashchange', () => document.removeEventListener('ocade:devices', refresh), { once: true })
+  refresh()
 }
 
 // ---------- Apps and websites ----------
@@ -777,9 +789,9 @@ function data(root) {
         s.save()
         c.refresh()
       }, 'btn small danger')),
-      line('Remove all data from this browser', 'Chats, files, memory and settings for this account. Your OCADE account and devices are not affected.', button('Remove', async () => {
+      line('Remove all data from this browser', 'Chats, files, memory and settings for this account, and every document, picture, note and code project. Your OCADE account and devices are not affected.', button('Remove', async () => {
         if (!(await c.ask({ title: 'Remove everything from this browser?', text: 'This cannot be undone. Export first if you want a copy.', ok: 'Remove everything', danger: true }))) return
-        await s.wipe()
+        await c.clearBrowser()
         location.reload()
       }, 'btn small danger')))))
 }
@@ -853,7 +865,7 @@ function account(root) {
       line('Sign out', 'You can keep or remove this account\'s data in this browser.', button('Sign out', c.signOut, 'btn small', { disabled: !c.state.session })),
       line('Delete account', 'Permanently deletes your account, devices, tasks, memory and connectors everywhere, and this browser\'s data.', button('Delete account', c.deleteAccount, 'btn small danger', { disabled: !c.state.session || !c.online() }))),
     section('Accounts in this browser', h('p', { className: 'muted', textContent: 'Each account keeps its own chats, files and memory. Offline, you can open any of them here.' }),
-      rows(...known.map(a => h('div', {}, h('span', { className: 'avatar', textContent: a.email[0].toUpperCase() }), h('div', { className: 'grow' }, h('span', { textContent: a.email }), h('small', { textContent: a.id === c.state.account.id ? 'In use' : 'Saved' })),
+      rows(...known.map(a => h('div', {}, h('span', { className: 'avatar', textContent: initial(a.email) }), h('div', { className: 'grow' }, h('span', { textContent: a.email }), h('small', { textContent: a.id === c.state.account.id ? 'In use' : 'Saved' })),
         a.id !== c.state.account.id && !c.state.session ? button('Use offline', () => c.useAccount(a)) : '',
         a.id !== c.state.account.id ? button('Forget', async () => {
           if (!(await c.ask({ title: `Forget ${a.email}?`, text: 'Removes its chats, files and memory from this browser.', ok: 'Forget', danger: true }))) return
@@ -863,7 +875,7 @@ function account(root) {
 }
 function profile(root) {
   const s = account_().settings()
-  root.append(h('div', { className: 'row' }, h('span', { className: 'avatar', textContent: (s.name || c.state.account.email)[0].toUpperCase() }), h('div', {}, h('strong', { textContent: s.name || 'No display name' }), h('p', { className: 'muted', textContent: c.state.account.email }))))
+  root.append(h('div', { className: 'row' }, h('span', { className: 'avatar', textContent: initial(s.name || c.state.account.email) }), h('div', {}, h('strong', { textContent: s.name || 'No display name' }), h('p', { className: 'muted', textContent: c.state.account.email }))))
   personalization(root)
 }
 async function usage(root) {

@@ -4,4 +4,8 @@
     <string name="setup_name">OCADE Control setup</string>
     <string name="service_description">Lets OCADE do the tasks you send from ocade.in on this phone: it reads the screen as text and presses buttons for you. While a task runs, a bubble with Pause and Stop is on screen. Between tasks OCADE reads nothing. OCADE is not an accessibility tool.</string>
     <string name="asset_statements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://ocade.in\" } }]</string>
+    <string name="connect_title">Connect this phone?</string>
+    <string name="connect_text">The OCADE account that made this link can then control %1$s. Continue only if you did this yourself just now.</string>
+    <string name="connect_yes">Connect my phone</string>
+    <string name="connect_no">Do not connect</string>
 </resources>

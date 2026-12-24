@@ -92,8 +92,7 @@ export function sheetEditor(root, ctx, file, persist) {
   const ribbon = el('div', { className: 'office-ribbon' })
 
   // ---------- persistence and undo ----------
-  let saveTimer
-  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => persist(file), 400) }
+  const save = () => persist.soon()
   const snapshot = () => JSON.stringify({ sheets: book.sheets, names: book.names, active: book.sheets.indexOf(sheet) })
   const restore = s => { const o = JSON.parse(s); book.sheets = o.sheets; book.names = o.names; sheet = book.sheets[Math.min(o.active, book.sheets.length - 1)]; refresh() }
   /** Every edit goes through here: one undo step, recalculation, save, redraw. */
@@ -127,7 +126,8 @@ export function sheetEditor(root, ctx, file, persist) {
   // ---------- drawing ----------
   let frame = 0
   let lastName = ''
-  const draw = () => { if (!frame) frame = requestAnimationFrame(paint) }
+  let told = false
+  const draw = () => { if (!frame) frame = requestAnimationFrame(() => { paint(); if (calc.late && !told) { told = true; say('Some formulas take too long to calculate. They show #NUM!.') } }) }
   const used = () => calc.bounds(sheet.name)
   function paint() {
     frame = 0
@@ -1022,7 +1022,11 @@ export function sheetEditor(root, ctx, file, persist) {
 
   // ---------- import / export ----------
   const exportXlsx = () => download(writeXlsx(book, calc), (file.name || 'Book') + '.xlsx')
-  const exportCsv = () => { const u = used(); download(new Blob(['\ufeff' + tsv({ r1: 0, c1: 0, r2: Math.max(0, u.rows - 1), c2: Math.max(0, u.cols - 1) }).split('\n').map(line => line.split('\t').map(v => (/[",\n]/.test(v) ? '"' + v.replace(/^"|"$/g, '').replace(/"/g, '""') + '"' : v)).join(',')).join('\r\n')], { type: 'text/csv' }), `${file.name || 'Book'} - ${sheet.name}.csv`) }
+  const exportCsv = () => {
+    const text = B.toCsv(calc, sheet, hiddenRows)
+    if (text == null) return say('This sheet is too large for a CSV file. Download it as .xlsx.')
+    download(new Blob(['\ufeff' + text], { type: 'text/csv' }), `${file.name || 'Book'} - ${sheet.name}.csv`)
+  }
   const importer = el('input', { type: 'file', hidden: true, accept: '.xlsx,.csv,.tsv,.txt', ariaLabel: 'Import into this workbook', onchange: async () => {
     const f = importer.files[0]
     importer.value = ''
@@ -1152,7 +1156,9 @@ export function sheetEditor(root, ctx, file, persist) {
   computeHidden(); prep(); drawTabs(); drawCharts(); draw()
   setTimeout(() => keys.focus({ preventScroll: true }), 0)
   return {
-    destroy: () => { clearTimeout(saveTimer); persist(file) },
+    destroy() {},
+    busy: () => Boolean(editing),
+    settle: () => commit(null),
     // For tests and the AI: the current values.
     api: { value: (a, s = sheet.name) => { const p = parseAddr(a); return calc.value(s, p.r, p.c) }, select: a => { const g = parseRange(a); sel = { r: g.r1, c: g.c1, r2: g.r2, c2: g.c2 }; draw() } }
   }

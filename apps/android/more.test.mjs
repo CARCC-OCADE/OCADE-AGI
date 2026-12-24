@@ -56,6 +56,7 @@ async function connected() {
     s.psql(`delete from public.ocade_app_devices where user_id = '${p.id}'`)
     const { body: { claim } } = await p.call('link-offer')
     await sh(`am start -a android.intent.action.VIEW -d 'ocade://connect?c=${claim}'`)
+    await ph.press(/^connect my phone$/i)
     device = await until(async () => (await devices())[0], 'the phone in the account')
     await until(ph.token, 'the token on the phone')
     await ph.accessibility(true)
