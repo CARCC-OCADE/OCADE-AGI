@@ -62,6 +62,13 @@ export function createPage(root, ctx) {
     file = open.files[0]
     if (!file) return
     URL.revokeObjectURL(video.src)
+    video.onerror = () => {
+      file = null
+      clips = []
+      selected = -1
+      draw()
+      say('This video cannot be opened here. Try an MP4 or WebM file.')
+    }
     video.src = URL.createObjectURL(file)
     video.onloadedmetadata = async () => {
       // Recorded WebM often reports an endless duration until the end is sought once.

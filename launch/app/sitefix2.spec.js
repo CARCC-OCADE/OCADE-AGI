@@ -251,3 +251,9 @@ test('33 a name that starts with an emoji shows it whole in the round picture', 
   await page.evaluate(() => { location.hash = '#/settings/profile' })
   await expect(page.locator('#page .avatar').first()).toHaveText('😀')
 })
+test('35 Content: a video that cannot be opened says so', async ({ page }) => {
+  await open(page, '#/create')
+  await page.locator('input[aria-label="Open a video"]').setInputFiles({ name: 'broken.mp4', mimeType: 'video/mp4', buffer: Buffer.from('not a video') })
+  await expect(page.locator('#notice')).toContainText('cannot be opened here')
+  await expect(page.locator('.cc [role=status]')).toContainText('Open a video to start')
+})

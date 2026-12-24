@@ -1041,5 +1041,6 @@ export default {
   "This project was also changed in another tab. Both versions are kept: yours is now a copy.": "यह प्रोजेक्ट दूसरे टैब में भी बदला गया। दोनों संस्करण रखे गए हैं: आपका संस्करण अब एक प्रति है।",
   "Too many messages in a short time. Wait a minute and try again.": "थोड़े समय में बहुत सारे संदेश। एक मिनट रुकें और फिर कोशिश करें।",
   "You have reached the limit for today. Try again tomorrow, or use offline chat.": "आज की सीमा पूरी हो गई है। कल फिर कोशिश करें या ऑफ़लाइन चैट का उपयोग करें।",
+  "This video cannot be opened here. Try an MP4 or WebM file.": "यह वीडियो यहाँ नहीं खुल सकता। MP4 या WebM फ़ाइल आज़माएँ।",
   "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।"
 }
