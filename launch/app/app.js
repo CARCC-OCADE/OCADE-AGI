@@ -445,6 +445,8 @@ function useRecipe(goal) {
   go('#/control')
 }
 function newChat(mode = state.route.view in MODES ? state.route.view : state.store?.settings().defaultMode || 'online') {
+  // From another page the message box appears only once the address has changed.
+  if ($('#chat-view').hidden) addEventListener('hashchange', () => $('#prompt').focus(), { once: true })
   go('#/' + mode)
   $('#prompt').focus()
 }
