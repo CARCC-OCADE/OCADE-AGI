@@ -5,6 +5,8 @@ import { mockBackend } from './mock.js'
 
 const API = 'https://sazhgaisyhkdbrooycdv.supabase.co/**'
 const WAIT = 700
+// The app's own copy of its files would answer before the slow line these tests are about.
+test.use({ serviceWorkers: 'block' })
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 /** Answers to `path` wait `slow.ms`, or fail while `slow.down`. */
 async function slowly(page, path) {
@@ -19,6 +21,8 @@ async function slowly(page, path) {
 }
 async function open(page, hash = '#/online', options) {
   const backend = await mockBackend(page, options)
+  // As someone who opens these pages from the menu has it: its groups are open, so only the page itself can move.
+  await page.addInitScript(() => { if (!localStorage.getItem('ocade.prefs')) localStorage.setItem('ocade.prefs', JSON.stringify({ menuGroups: { workspace: true, studios: true, connections: true } })) })
   await page.goto('/app' + hash)
   await expect(page.locator('#app')).toBeVisible()
   await expect(page.locator('#boot')).toHaveClass(/done/)
