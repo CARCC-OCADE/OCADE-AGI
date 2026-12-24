@@ -1,7 +1,7 @@
 // The workbook: sheets of cells, the calculation (memoised, dependency-driven, circular references caught), number
 // formats, and the structural edits Excel does (insert/delete rows and columns with formula references kept right,
 // sort, autofill series, find/replace, remove duplicates, pivot summaries). No DOM here.
-import { parse, evaluate, rewrite, shift, isErr, ERR, Err, addr, parseRange, parseAddr, toSerial, toDate, colName, isBlank } from './office-formula.js'
+import { parse, evaluate, rewrite, shift, isErr, ERR, Err, addr, parseRange, parseAddr, toSerial, colName, isBlank } from './office-formula.js'
 import { format, general, codeOf } from './office-format.js'
 
 export const MAX_ROWS = 1_048_576
@@ -24,6 +24,7 @@ export function literal(raw) {
     return /%$/.test(t) ? n / 100 : n
   }
   if (/^[-+]?(\d+(\.\d*)?|\.\d+)e[-+]?\d+$/i.test(t) && Number.isFinite(Number(t))) return Number(t)
+  if (t[0] === '#' && ERR[t]) return ERR[t]
   if (/^true$/i.test(t)) return true
   if (/^false$/i.test(t)) return false
   return raw
@@ -37,18 +38,34 @@ const VOLATILE = /\b(TODAY|NOW|RAND|RANDBETWEEN|RANDARRAY|INDIRECT|OFFSET|CELL|S
 const ONE_VALUE = new Set('SUM AVERAGE COUNT COUNTA COUNTBLANK MIN MAX PRODUCT SUMPRODUCT SUMSQ AND OR XOR MEDIAN MODE STDEV STDEV.S STDEV.P STDEVP VAR VAR.S VAR.P VARP CONCAT TEXTJOIN SUBTOTAL AGGREGATE ROWS COLUMNS NPV IRR XNPV XIRR CORREL SLOPE INTERCEPT GEOMEAN PERCENTILE QUARTILE'.split(' '))
 // The arguments of lookups that are read as tables: only the others can make the answer an array.
 const TABLES = { VLOOKUP: [1], HLOOKUP: [1], MATCH: [1], XMATCH: [1], SUMIF: [0, 2], COUNTIF: [0], AVERAGEIF: [0, 2], RANK: [1], LARGE: [0], SMALL: [0] }
-const maySpill = n => {
+// Without one of these in its text a formula has no array to spill, so it need not be read to know.
+const MAKES_ARRAY = /[:[{#]|\b(SEQUENCE|RANDARRAY|MUNIT|MAKEARRAY|TEXTSPLIT|EXPAND|OFFSET|INDIRECT|LET|LAMBDA|MAP|REGEXEXTRACT)\(/i
+const maySpill = (n, named = true) => {
+  const go = x => maySpill(x, named)
   switch (n.t) {
+    case 'name': return named
     case 'num': case 'str': case 'bool': case 'err': case 'blank': return false
     case 'ref': return n.kind !== 'cell'
-    case 'neg': case 'pct': return maySpill(n.a)
-    case 'bin': return maySpill(n.a) || maySpill(n.b)
+    case 'neg': case 'pct': return go(n.a)
+    case 'bin': return go(n.a) || go(n.b)
     case 'fn': if (ONE_VALUE.has(n.name)) return false
-      if (/IFS$/.test(n.name) && n.name !== 'IFS') return n.args.some((a, i) => i % 2 === (n.name === 'COUNTIFS' ? 1 : 0) && i > 0 && maySpill(a))
-      if (TABLES[n.name]) return n.args.some((a, i) => !TABLES[n.name].includes(i) && maySpill(a))
-      return !n.args.length ? false : n.args.some(maySpill) || /^(SEQUENCE|RANDARRAY|MUNIT|MAKEARRAY|TEXTSPLIT|EXPAND|OFFSET|INDIRECT|LAMBDA|LET|MAP|REGEXEXTRACT|ANCHORARRAY)$/.test(n.name)
+      if (/IFS$/.test(n.name) && n.name !== 'IFS') return n.args.some((a, i) => i % 2 === (n.name === 'COUNTIFS' ? 1 : 0) && i > 0 && go(a))
+      if (TABLES[n.name]) return n.args.some((a, i) => !TABLES[n.name].includes(i) && go(a))
+      return !n.args.length ? false : n.args.some(go) || /^(SEQUENCE|RANDARRAY|MUNIT|MAKEARRAY|TEXTSPLIT|EXPAND|OFFSET|INDIRECT|LAMBDA|LET|MAP|REGEXEXTRACT|ANCHORARRAY)$/.test(n.name)
     default: return true
   }
+}
+
+const PER_CELL_ARGS = /^(IF|IFS|IFERROR|IFNA|SWITCH|ROUND|ROUNDUP|ROUNDDOWN|INT|ABS|MOD|POWER|SQRT|EXP|LN|NOT|ISBLANK|ISNUMBER|ISTEXT|ISERROR|ISNA|LEFT|RIGHT|MID|LEN|UPPER|LOWER|TRIM|SUBSTITUTE|FIND|SEARCH|EXACT|VALUE|TEXT|DATE|YEAR|MONTH|DAY|HOUR|WEEKDAY|N)$/
+const DYNAMIC = /^(FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|RANDARRAY|TRANSPOSE|VSTACK|HSTACK|TAKE|DROP|CHOOSECOLS|CHOOSEROWS|TOCOL|TOROW|WRAPROWS|WRAPCOLS|EXPAND|TEXTSPLIT|MMULT|MINVERSE|MUNIT|FREQUENCY|TREND|GROWTH|LINEST|MAP|SCAN|BYROW|BYCOL|MAKEARRAY|REDUCE|LET)$/
+/** Whether a formula works through a range cell by cell, which files must mark or Excel reads only one cell of it. */
+export function needsArray(n, native = false) {
+  if (!n || typeof n !== 'object') return false
+  if (n.t === 'ref') return false
+  if (n.t === 'bin' || n.t === 'neg' || n.t === 'pct') return (!native && maySpill(n, false)) || needsArray(n.a, native) || needsArray(n.b, native)
+  if (n.t !== 'fn') return false
+  if (DYNAMIC.test(n.name) || (PER_CELL_ARGS.test(n.name) && n.args.some(a => maySpill(a, false)))) return true
+  return n.args.some(a => needsArray(a, native || n.name === 'SUMPRODUCT'))
 }
 
 /**
@@ -61,7 +78,7 @@ export class Calc {
   invalidate() {
     this._sheets = new Map(this.book.sheets.map(x => [x.name, x]))
     this.memo = new Map(); this.spills = new Map(); this.arrays = new Map(); this.visiting = new Set(); this.ranges = new Map(); this.rangeCells = 0; this.sizes = new Map(); this.hides = new Map()
-    this._defined = null; this._names = null; this.graph = null; this.dirty = true; this.depth = 0
+    this._defined = null; this._names = null; this.graph = null; this.dirty = true; this.depth = 0; this.version = (this.version || 0) + 1
   }
   ast(src) {
     let a = this.asts.get(src)
@@ -200,7 +217,10 @@ export class Calc {
     for (const s of this.book.sheets) for (const k in s.cells) { const v = s.cells[k].v; if (isFormula(v) && this.spillsAt(v)) { const { r, c } = unkey(k); this.arrayCells.set(s.name + '!' + k, [s.name, r, c]) } }
     this.settle([...this.arrayCells.values()])
   }
-  spillsAt(v) { const a = this.ast(v.slice(1)); return (a.spill ??= maySpill(a)) }
+  spillsAt(v) {
+    if (!this.book.names && !MAKES_ARRAY.test(v)) return false
+    const a = this.ast(v.slice(1)); return (a.spill ??= maySpill(a))
+  }
   /** Evaluates array formulas, a second time when some spilled, so that those reading spilled cells see them. */
   settle(list) {
     for (const p of list) this.run(() => this.get(...p))
@@ -234,7 +254,7 @@ export class Calc {
     const g = this.graph
     const id = name + '!' + k
     const old = g.from.get(id)
-    if (old) { for (const x of old.cells) g.cells.get(x)?.delete(id); for (const a of old.areas) g.areas.get(a.sheet)?.delete(a); g.from.delete(id); g.volatile.delete(id) }
+    if (old) { for (const x of old.cells) g.cells.get(x)?.delete(id); for (const a of old.areas) a.ids.delete(id); g.from.delete(id); g.volatile.delete(id) }
     if (!on) return
     const v = this.sheet(name)?.cells[k]?.v
     if (!isFormula(v)) return
@@ -242,20 +262,34 @@ export class Calc {
     const reads = this.reads(this.ast(v.slice(1)), name, r, c)
     g.from.set(id, reads)
     for (const x of reads.cells) { let set = g.cells.get(x); if (!set) g.cells.set(x, set = new Set()); set.add(id) }
-    for (const a of reads.areas) { a.id = id; let set = g.areas.get(a.sheet); if (!set) g.areas.set(a.sheet, set = new Set()); set.add(a) }
+    // Formulas that read the same area share one entry; entries are found through the columns they cover.
+    reads.areas = reads.areas.map(a => {
+      const at = `${a.sheet}!${a.r1},${a.c1},${a.r2},${a.c2}`
+      let one = g.rects.get(at)
+      if (!one) {
+        g.rects.set(at, one = { ...a, ids: new Set() })
+        const cols = a.c2 - a.c1 < 64 ? Array.from({ length: a.c2 - a.c1 + 1 }, (_, i) => a.c1 + i) : ['*']
+        for (const c of cols) { const list = g.areas.get(a.sheet + '!' + c); if (list) list.push(one); else g.areas.set(a.sheet + '!' + c, [one]) }
+      }
+      one.ids.add(id)
+      return one
+    })
     if (VOLATILE.test(v)) g.volatile.add(id)
   }
   links() {
     if (this.graph) return this.graph
-    this.graph = { from: new Map(), cells: new Map(), areas: new Map(), volatile: new Set() }
+    this.graph = { from: new Map(), cells: new Map(), areas: new Map(), rects: new Map(), volatile: new Set() }
     for (const s of this.book.sheets) for (const k in s.cells) if (isFormula(s.cells[k].v)) this.link(s.name, k, true)
     return this.graph
   }
-  /** Every formula that depends on these cells ("Sheet!r,c"), directly or through others. */
+  /** Every formula that depends on these cells ("Sheet!r,c"), directly or through others; null when following them would
+   * take longer than starting over. */
   dependents(ids) {
     const g = this.links()
     const seen = new Set()
     const queue = [...ids]
+    const fired = new Set()
+    let work = 0
     for (let i = 0; i < queue.length; i++) {
       const id = queue[i]
       const cut = id.lastIndexOf('!')
@@ -264,7 +298,12 @@ export class Calc {
       const c = +id.slice(comma + 1)
       const add = x => { if (!seen.has(x)) { seen.add(x); queue.push(x) } }
       g.cells.get(id)?.forEach(add)
-      g.areas.get(id.slice(0, cut))?.forEach(a => { if (r >= a.r1 && r <= a.r2 && c >= a.c1 && c <= a.c2) add(a.id) })
+      const sheet = id.slice(0, cut)
+      for (const list of [g.areas.get(sheet + '!' + c), g.areas.get(sheet + '!*')]) if (list) {
+        work += list.length
+        for (const a of list) if (!fired.has(a) && r >= a.r1 && r <= a.r2 && c >= a.c1 && c <= a.c2) { fired.add(a); a.ids.forEach(add) }
+      }
+      if (work > 3_000_000 || seen.size > 40_000) return null
       // What a formula spilled is read as cells too.
       const arr = this.arrays.get(id)
       if (arr) for (let y = 0; y < arr.length; y++) for (let x = 0; x < arr[0].length; x++) if (x || y) { const sid = id.slice(0, cut + 1) + key(r + y, c + x); if (!seen.has(sid)) { seen.add(sid); queue.push(sid) } }
@@ -287,7 +326,16 @@ export class Calc {
       if (isFormula(v?.v) && this.spillsAt(v.v)) { this.arrayCells.set(id, [name, r, c]); fresh.push([name, r, c]) } else this.arrayCells.delete(id)
     }
     const start = [...keys.map(k => name + '!' + k), ...this.graph.volatile]
-    const stale = new Set([...start, ...this.dependents(start)])
+    const more = this.dependents(start)
+    if (!more) {
+      // Most of the workbook depends on this edit: forget every value, keep what is known about its shape.
+      const { graph, arrayCells, sizes } = this
+      this.invalidate()
+      Object.assign(this, { graph, arrayCells, sizes, dirty: false, circular: false })
+      this.settle([...arrayCells.values()])
+      return
+    }
+    const stale = new Set([...start, ...more])
     const touched = new Map()
     for (const id of stale) { const cut = id.lastIndexOf('!'); const n = id.slice(0, cut); const k = id.slice(cut + 1); this.memo.get(n)?.delete(k); if (this.arrayCells.has(id) && !keys.includes(k)) fresh.push(this.arrayCells.get(id)); let l = touched.get(n); if (!l) touched.set(n, l = []); l.push(k) }
     for (const [id, x] of this.ranges) {
@@ -295,6 +343,7 @@ export class Calc {
       if (l && (l.length > 500 || l.some(k => { const i = k.indexOf(','); const r = +k.slice(0, i); const c = +k.slice(i + 1); return r >= x.r1 && r <= x.r2 && c >= x.c1 && c <= x.c2 }))) { this.ranges.delete(id); this.rangeCells -= (x.r2 - x.r1 + 1) * (x.c2 - x.c1 + 1) }
     }
     this._defined = null
+    this.version++
     this.circular = false
     if (fresh.length) this.settle(fresh)
     return stale
@@ -451,6 +500,7 @@ export const rangeOf = g => (g.r1 === g.r2 && g.c1 === g.c2 ? addr(g.r1, g.c1) :
 export function renameSheet(book, sheet, name) {
   const old = sheet.name
   forEachFormula(book, (f, owner) => rewrite(f, p => (p.sheet === old ? { ...p, sheet: name } : p.sheet == null && owner.name === old ? p : p)))
+  for (const s of book.sheets) for (const ch of s.charts) if (ch.sheet === old) ch.sheet = name
   sheet.name = name
 }
 
@@ -474,7 +524,7 @@ export function sortRange(sheet, g, col, asc = true, header = false, calc) {
   rows.forEach((row, i) => row.cells.forEach((cell, j) => {
     const k = key(top + i, g.c1 + j)
     if (!cell) delete sheet.cells[k]
-    else sheet.cells[k] = { ...cell, v: isFormula(cell.v) ? shift(cell.v, top + i - row.r, 0, true) : cell.v }
+    else sheet.cells[k] = { ...cell, v: isFormula(cell.v) ? shift(cell.v, top + i - row.r, 0) : cell.v }
   }))
 }
 
@@ -691,6 +741,27 @@ export function region(sheet, r, c) {
   return g
 }
 
+/** What a rule needs to know about its whole range (lowest, highest, counts, ranks), worked out once per calculation. */
+const ruleFacts = new WeakMap()
+function factsOf(rule, g, calc, sheet) {
+  let f = ruleFacts.get(rule)
+  if (f?.version === calc.version && f.range === rule.range) return f
+  const nums = []
+  const counts = new Map()
+  const last = Math.min(g.r2, calc.bounds(sheet.name).rows - 1)
+  for (let r = g.r1; r <= last; r++) for (let c = g.c1; c <= g.c2; c++) { const x = calc.value(sheet.name, r, c); if (typeof x === 'number') nums.push(x); if (!isBlank(x) && !isErr(x)) { const k = typeof x === 'string' ? x.toLowerCase() : x; counts.set(k, (counts.get(k) || 0) + 1) } }
+  nums.sort((a, b) => a - b)
+  f = { version: calc.version, range: rule.range, nums, counts, lo: nums[0], hi: nums.at(-1), mean: nums.reduce((a, b) => a + b, 0) / nums.length }
+  ruleFacts.set(rule, f)
+  return f
+}
+const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')
+/** A formula of a rule or a limit, read from one cell of the range it was written for. */
+export function ruleValue(calc, sheet, formula, r, c, from) {
+  const f = shift(formula, r - from.r1, c - from.c1)
+  return calc.run(() => { const v = evaluate(calc.ast(f.slice(1)), calc.ctx(sheet.name, r, c)); return Array.isArray(v) ? v[0]?.[0] ?? null : v })
+}
+
 /** Conditional formatting: the extra style a rule gives a value, or null. */
 export function condStyle(rules, r, c, v, calc, sheet) {
   let out = null
@@ -698,34 +769,80 @@ export function condStyle(rules, r, c, v, calc, sheet) {
     const g = parseRange(rule.range)
     if (!g || r < g.r1 || r > g.r2 || c < g.c1 || c > g.c2) continue
     const n = typeof v === 'number' ? v : null
-    const a = literal(rule.a)
-    const b = literal(rule.b)
+    const read = x => (isFormula(x) ? ruleValue(calc, sheet, x, r, c, g) : literal(x))
+    const same = (x, y) => x === y || (x != null && y != null && String(x).toLowerCase() === String(y).toLowerCase())
     let hit = false
     switch (rule.op) {
-      case '>': hit = n != null && n > a; break
-      case '<': hit = n != null && n < a; break
-      case '>=': hit = n != null && n >= a; break
-      case '<=': hit = n != null && n <= a; break
-      case '=': hit = v === a || String(v).toLowerCase() === String(a).toLowerCase(); break
-      case '<>': hit = !(v === a || String(v).toLowerCase() === String(a).toLowerCase()); break
-      case 'between': hit = n != null && n >= Math.min(a, b) && n <= Math.max(a, b); break
+      case '>': hit = n != null && n > read(rule.a); break
+      case '<': hit = n != null && n < read(rule.a); break
+      case '>=': hit = n != null && n >= read(rule.a); break
+      case '<=': hit = n != null && n <= read(rule.a); break
+      case '=': hit = same(v, read(rule.a)); break
+      case '<>': hit = !same(v, read(rule.a)); break
+      case 'between': { const a = read(rule.a); const b = read(rule.b); hit = n != null && n >= Math.min(a, b) && n <= Math.max(a, b); break }
       case 'contains': hit = String(v ?? '').toLowerCase().includes(String(rule.a).toLowerCase()); break
       case 'blank': hit = isBlank(v); break
       case 'error': hit = isErr(v); break
-      case 'duplicate': { let k = 0; for (let rr = g.r1; rr <= g.r2; rr++) for (let cc = g.c1; cc <= g.c2; cc++) if (calc.value(sheet.name, rr, cc) === v && !isBlank(v)) k++; hit = k > 1; break }
+      case 'formula': { const x = ruleValue(calc, sheet, rule.a, r, c, g); hit = !isErr(x) && typeof x !== 'string' && Boolean(x); break }
+      case 'duplicate': hit = !isBlank(v) && !isErr(v) && factsOf(rule, g, calc, sheet).counts.get(typeof v === 'string' ? v.toLowerCase() : v) > 1; break
+      case 'top': { const { nums } = factsOf(rule, g, calc, sheet); const k = Math.max(1, rule.percent ? Math.floor(nums.length * rule.a / 100) : +rule.a); hit = n != null && (rule.bottom ? n <= nums[Math.min(k, nums.length) - 1] : n >= nums[Math.max(0, nums.length - k)]); break }
+      case 'average': { const { mean } = factsOf(rule, g, calc, sheet); hit = n != null && (rule.bottom ? n < mean : n > mean); break }
       case 'scale': case 'bar': {
         if (n == null) break
-        let lo = Infinity
-        let hi = -Infinity
-        for (let rr = g.r1; rr <= g.r2; rr++) for (let cc = g.c1; cc <= g.c2; cc++) { const x = calc.value(sheet.name, rr, cc); if (typeof x === 'number') { lo = Math.min(lo, x); hi = Math.max(hi, x) } }
-        const t = hi > lo ? (n - lo) / (hi - lo) : 1
-        out = { ...out, ...(rule.op === 'scale' ? { fill: `hsl(${Math.round(t * 120)} 70% 82%)` } : { bar: t }) }
+        const { nums, lo, hi } = factsOf(rule, g, calc, sheet)
+        if (rule.op === 'bar') { out = { ...out, bar: hi > Math.min(0, lo) ? Math.max(0, (n - Math.min(0, lo)) / (hi - Math.min(0, lo))) : 1, barColor: rule.fill }; continue }
+        const stops = (rule.stops || [{ type: 'min', color: '#f8696b' }, { type: 'max', color: '#63be7b' }]).map(s => ({ color: s.color, at: s.type === 'min' ? lo : s.type === 'max' ? hi : s.type === 'percent' ? lo + (hi - lo) * s.val / 100 : s.type === 'percentile' ? nums[Math.round((nums.length - 1) * s.val / 100)] : Number(s.val) || 0 }))
+        const i = stops.findIndex(s => n <= s.at)
+        const fill = i === 0 ? stops[0].color : i < 0 ? stops.at(-1).color : mix(stops[i - 1].color, stops[i].color, stops[i].at > stops[i - 1].at ? (n - stops[i - 1].at) / (stops[i].at - stops[i - 1].at) : 1)
+        out = { ...out, fill }
         continue
       }
     }
-    if (hit) out = { ...out, ...(rule.fill ? { fill: rule.fill } : {}), ...(rule.color ? { color: rule.color } : {}), ...(rule.bold ? { b: true } : {}) }
+    // The first rule that sets a property wins, as in Excel.
+    if (hit) out = { ...(rule.fill ? { fill: rule.fill } : {}), ...(rule.color ? { color: rule.color } : {}), ...(rule.bold ? { b: true } : {}), ...(rule.italic ? { i: true } : {}), ...out }
   }
   return out
+}
+
+/** The values a list rule offers: written out, or read from cells. */
+export function listOf(rule, calc, sheet, r = 0, c = 0) {
+  if (rule.list) return rule.list
+  if (!rule.from) return null
+  const v = calc.run(() => evaluate(calc.ast(shift(rule.from, r - parseRange(rule.range).r1, c - parseRange(rule.range).c1).slice(1)), calc.ctx(sheet.name, r, c)))
+  return isErr(v) ? [] : (Array.isArray(v) ? v.flat() : [v]).filter(x => !isBlank(x)).map(x => display(x))
+}
+/** Why an entry breaks a rule, in plain words, or null when it is fine. */
+export function refuses(rule, text, calc, sheet, r, c) {
+  if (text === '') return null
+  const list = listOf(rule, calc, sheet, r, c)
+  if (list) return list.some(x => x.toLowerCase() === text.trim().toLowerCase()) ? null : rule.err || `Choose one of: ${list.slice(0, 12).join(', ')}${list.length > 12 ? '…' : ''}`
+  if (isFormula(text)) return null
+  const g = parseRange(rule.range)
+  const read = x => (isFormula(x) ? ruleValue(calc, sheet, x, r, c, g) : literal(x ?? ''))
+  if (rule.kind === 'custom') return null // depends on the cell after the entry; Excel files keep the rule
+  const v = rule.kind === 'textLength' ? text.length : literal(text)
+  const x = typeof v === 'number' ? v : toSerial(text)
+  const [a, b] = [read(rule.a), read(rule.b)]
+  const kinds = { whole: 'a whole number', decimal: 'a number', date: 'a date', time: 'a time', textLength: 'text with a length' }
+  const words = { between: `between ${a} and ${b}`, notBetween: `outside ${a} to ${b}`, equal: `equal to ${a}`, notEqual: `other than ${a}`, greaterThan: `more than ${a}`, lessThan: `less than ${a}`, greaterThanOrEqual: `of ${a} or more`, lessThanOrEqual: `of ${a} or less` }
+  const ok = x != null && (rule.kind !== 'whole' || Number.isInteger(x)) && { between: x >= a && x <= b, notBetween: x < a || x > b, equal: x === a, notEqual: x !== a, greaterThan: x > a, lessThan: x < a, greaterThanOrEqual: x >= a, lessThanOrEqual: x <= a }[rule.op]
+  return ok ? null : rule.err || `This cell takes ${kinds[rule.kind] || 'a value'} ${words[rule.op]}.`
+}
+
+const ACCENTS = ['#404040', '#4472c4', '#ed7d31', '#808080', '#bf9000', '#5b9bd5', '#70ad47']
+/** How a table paints one of its cells (header, stripes, totals), under the cell's own style. */
+export function tableStyle(sheet, r, c) {
+  for (const t of sheet.tables || []) {
+    const g = (t.g?.range === t.range ? t.g : (Object.defineProperty(t, 'g', { value: { ...parseRange(t.range), range: t.range }, configurable: true, enumerable: false }), t.g))
+    if (r < g.r1 || r > g.r2 || c < g.c1 || c > g.c2) continue
+    const m = /(Light|Medium|Dark)(\d+)/.exec(t.style || '')
+    if (!m) return null
+    const color = ACCENTS[(+m[2] - 1) % 7]
+    if (r === g.r1 && t.header !== false) return m[1] === 'Light' ? { b: true, border: { b: ['thin', color] } } : { b: true, fill: color, color: '#ffffff' }
+    if (r === g.r2 && t.totals) return { b: true, border: { t: ['double', color] } }
+    return t.bands !== false && (r - g.r1) % 2 ? { fill: mix(color, '#ffffff', 0.85) } : null
+  }
+  return null
 }
 
 /** Values of a range for charts: { labels, series: [{ name, values }] } (first column labels, first row names). */

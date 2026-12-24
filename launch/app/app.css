@@ -1193,6 +1193,7 @@ button.mstat:hover { background: #ffffff22; }
 .sh-cell { position: absolute; display: flex; padding: 0 4px; box-sizing: border-box; overflow: hidden; white-space: pre; font-family: Calibri, Carlito, system-ui, sans-serif; line-height: 1.2; padding-bottom: 2px; }
 .sh-cell.wrap { white-space: pre-wrap; word-break: break-word; } .sh-cell.over { overflow: visible; z-index: 1; }
 .sh-cell.bordered { box-shadow: inset 0 0 0 1px #111; } .sh-cell.err { color: #b91c1c; }
+.sh-pic { position: absolute; z-index: 1; pointer-events: none; }
 .sh-cell.noted::after { content: ''; position: absolute; top: 0; right: 0; border: 4px solid transparent; border-top-color: #dc2626; border-right-color: #dc2626; }
 .sh-spark { position: absolute; pointer-events: none; z-index: 1; } .sh-spark svg { display: block; }
 .sh-drop { position: absolute; right: 1px; bottom: 1px; width: 16px; height: 16px; font-size: 10px; border: 1px solid #9ca3af; background: #fff; padding: 0; line-height: 1; cursor: var(--hand, pointer); }
@@ -1258,6 +1259,7 @@ button.mstat:hover { background: #ffffff22; }
 .doc-body { position: relative; z-index: 1; outline: none; overflow-wrap: anywhere; box-sizing: content-box; }
 .doc-body img { max-height: calc(var(--doc-h, 100000px) - 2em); object-fit: contain; vertical-align: bottom; }
 .doc-body .pg-gap { user-select: none; } .doc-body tr.pg-gap > td { border: 0; padding: 0; }
+.doc-body h1.doc-title { font-size: 28pt; font-weight: 400; margin: 0 0 .3em; } .doc-body .doc-subtitle { font-size: 14pt; color: #595959; }
 .doc-body h1 { font-size: 20pt; color: #1f3864; margin: .6em 0 .3em; } .doc-body h2 { font-size: 16pt; color: #1f3864; margin: .6em 0 .3em; } .doc-body h3 { font-size: 13pt; color: #1f3864; } .doc-body h4 { font-size: 12pt; }
 .doc-body p { margin: 0 0 .6em; } .doc-body blockquote { margin: 0 0 .6em 1.5em; color: #555; font-style: italic; border-inline-start: 3px solid #cbd5e1; padding-inline-start: 10px; }
 .doc-body pre { background: #f3f4f6; padding: 8px; border-radius: 4px; white-space: pre-wrap; font: 10pt Consolas, monospace; }
