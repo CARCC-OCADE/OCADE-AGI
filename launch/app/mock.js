@@ -13,6 +13,21 @@ export async function option(page, name) {
   await page.locator('#menu [role^=menuitem]').filter({ hasText: name }).click()
 }
 
+/** A model that takes the action the words ask for, as a real one would; tests give their own plan where it matters. */
+function plan(work) {
+  const wish = work.slice(work.lastIndexOf('\nWish: ') + 7)
+  if (/make a page/i.test(wish)) return PAGE_ANSWER // an answer in words, not a plan
+  const can = name => work.includes(`{"name":"${name}"`)
+  const steps = /\?$/.test(wish) ? []
+    : can('make_deck') ? [{ name: 'make_deck', args: { name: 'Shop plan', slides: [{ layout: 'title', title: 'Shop plan', subtitle: 'For the family' }, { layout: 'content', title: 'Next steps', bullets: ['Order rice', 'Paint the door'], notes: 'Say thanks.' }] } }]
+      : can('make_sheet') ? [{ name: 'make_sheet', args: { name: 'Shop budget', sheets: [work.includes('\nf1: spreadsheet') ? { name: 'Budget', data: 'f1', set: { C1: 'Double' }, fill: [{ range: 'C2:C', formula: '=B2*2' }] } : { name: 'Budget', rows: [['Item', 'Cost'], ['Rice', '40'], ['Oil', '60'], ['Total', '=SUM(B2:B3)']] }] } }]
+        : can('make_doc') ? [{ name: 'make_doc', args: { name: 'Shop letter', text: '# Dear neighbours\n\nThe shop opens on Monday.\n\nSee you there.' } }]
+          : can('make_tool') ? [{ name: 'make_tool', args: { name: 'Tip calculator', html: '<!doctype html><title>Tips</title><h1 id="hello">Tips</h1>' } }]
+            : can('change_picture') ? [{ name: 'change_picture', args: { file: work.includes('\nf1: picture') ? 'f1' : 'open', prompt: wish } }]
+              : can('make_picture') ? [{ name: 'make_picture', args: { prompt: wish } }] : []
+  return JSON.stringify({ do: steps, say: steps.length ? 'It is ready.' : 'The shop opens on Monday.' })
+}
+
 export async function mockBackend(page, { signedOut = false, fresh = false, staff = false, flags = {}, notices = [], answer = 'Here is **bold**, a list:\n\n- one\n- two\n\n```js\nconsole.log(1)\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |' } = {}) {
   const tasks = []
   const now = new Date().toISOString()
@@ -68,8 +83,9 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
     if (p.endsWith('/auth/v1/user')) return json(USER)
     if (p.endsWith('/functions/v1/ocade-app/image')) {
       calls.image = (calls.image || 0) + 1
+      ;(calls.pictures ||= []).push(route.request().postDataJSON())
       if (calls.imageDown) return json({ error: 'unavailable' }, 503)
-      return json({ image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGM4IafxHxkzkC4AAFaoINHFgNW/AAAAAElFTkSuQmCC' })
+      return json({ key: calls.byok ? 'own' : 'ocade', image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGM4IafxHxkzkC4AAFaoINHFgNW/AAAAAElFTkSuQmCC' })
     }
     if (p.endsWith('/functions/v1/ocade-app/translate')) {
       const body = route.request().postDataJSON()
@@ -86,6 +102,8 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
         if (!body.resume) return json({ text: '', activity: [], resume: 'sealed', approve: [{ server: 'Linear', title: 'Create issue', args: '{\n "title": "Login fails"\n}' }] })
         return json({ text: body.allow ? 'Filed as OCA-12.' : 'I did not file it.', activity: ['Linear: Create issue'] })
       }
+      const work = body.messages.find(m => m.text?.startsWith('You work inside OCADE.'))?.text
+      if (work) return json({ text: calls.plan ? await calls.plan(work, body) : plan(work) })
       if (ask.startsWith('You are a digital artist working')) return json({ text: '```json\n' + JSON.stringify({ width: 600, height: 400, steps: [
         { tool: 'gradient', type: 'linear', x1: 0, y1: 0, x2: 0, y2: 400, from: '#0f172a', to: '#312e81' },
         { tool: 'layer', name: 'Sun' },

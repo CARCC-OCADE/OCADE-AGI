@@ -3,15 +3,15 @@ import { describe } from './actions.js'
 import { files } from './store.js'
 import { store as office } from './office-home.js'
 import { officeThing } from './actions-office.js'
-import { pictureThing } from './actions-studio.js'
+import { pictureThing } from './actions-picture.js'
 
 const kind = f => (f.type.startsWith('image/') ? 'picture' : f.type.startsWith('video/') ? 'video' : f.type === 'application/pdf' ? 'pdf' : /^text\/|json|csv/.test(f.type) ? 'text' : 'file')
 /** A file in the person's files as a thing of its real kind. */
-export const fileThing = f => (kind(f) === 'picture' ? pictureThing(f) : { kind: kind(f), name: f.name, ref: { in: 'files', id: f.id }, open: '#/files', openLabel: 'Show in Files' })
+export const fileThing = f => (kind(f) === 'picture' ? pictureThing(f) : { kind: kind(f), name: f.name, ref: { in: 'files', id: f.id } })
 
 describe('files', 'Files', [{
   name: 'find_files',
-  title: 'Look through your files',
+  title: 'Looking through your files',
   about: 'Finds files on this device by words in their names: attachments, pictures, and the documents, spreadsheets and slides in Office. Gives their ids, to use in other actions. Leave the words out to see the newest.',
   words: 'search open my old last yesterday document list which',
   input: { words: { type: 'string', description: 'Words from the name', maxLength: 200 } },

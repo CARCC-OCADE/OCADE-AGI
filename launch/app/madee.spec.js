@@ -43,6 +43,13 @@ const menu = async (page, top, item) => {
   await page.getByRole('menuitem', { name: new RegExp('^' + item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).click()
 }
 
+/** Chooses how the agent works, behind the "+" of its message box. */
+const agentMode = async (page, name) => {
+  await page.locator('.madee-ask').getByRole('button', { name: 'Add, make or do' }).click()
+  await page.getByRole('menuitem', { name: 'Agent options' }).click()
+  await page.getByRole('menuitemcheckbox', { name: new RegExp('^' + name) }).click()
+}
+
 test('MADEE is an IDE: menus, explorer, real editor with tabs and split, preview updates as you type', async ({ page }) => {
   await setup(page)
   for (const m of ['File', 'Edit', 'Selection', 'View', 'Go', 'Run', 'Terminal', 'AI', 'Help']) await expect(page.locator('.mbar').getByRole('button', { name: m, exact: true })).toBeVisible()
@@ -158,9 +165,9 @@ test('MADEE terminal on the paired computer: PowerShell commands run through the
 test('MADEE agents propose diffs to accept or reject; team mode plans and reviews; checkpoints restore', async ({ page }) => {
   const { calls } = await setup(page)
   const ask = page.getByLabel('Ask the coding agent')
-  await page.getByLabel('Agent mode').selectOption('team')
+  await agentMode(page, 'Team')
   await ask.fill('Add a counter')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await page.locator('.madee-ask .send').click()
   await expect(page.locator('.mpending')).toContainText('New counter.js')
   expect(calls[1]).toContain('--- index.html') // the coder sees the project
   expect(calls[1]).toContain('From AGENTS.md') // and its rule files
@@ -173,8 +180,8 @@ test('MADEE agents propose diffs to accept or reject; team mode plans and review
   await expect(page.getByRole('navigation', { name: 'Files' })).toContainText('counter.js')
   // The agent saved a memory; the next request carries it.
   await ask.fill('/explain')
-  await page.getByLabel('Agent mode').selectOption('ask')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await agentMode(page, 'Ask')
+  await page.locator('.madee-ask .send').click()
   await expect(page.locator('.madee-log')).toContainText('shows a page with a heading')
   expect(calls.at(-1)).toContain('Counters live in counter.js')
   // Restoring the first checkpoint removes the accepted file.
@@ -261,7 +268,7 @@ test('MADEE builds a multi-file 3D website: three.js runs offline in the sandbox
   await setup(page)
   test.skip(!(await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')))), 'this browser has no WebGL on this computer')
   await page.getByLabel('Ask the coding agent').fill('Build a 3D product website with orbit controls')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await page.locator('.madee-ask .send').click()
   await expect(page.locator('.mpending')).toContainText('4 change(s) to review')
   await page.getByRole('button', { name: 'Accept all' }).click()
   await page.getByRole('tab', { name: 'Console' }).click()
@@ -295,12 +302,12 @@ test('MADEE templates and Simple mode for people who do not code', async ({ page
 test('MADEE settings, format document, REPL, device sizes, background agents running in parallel', async ({ page }) => {
   await setup(page)
   // Two background agents at once: both show as working, then done.
-  await page.getByRole('checkbox', { name: 'Run in background' }).check()
+  await agentMode(page, 'Run in background')
   const ask = page.getByLabel('Ask the coding agent')
   await ask.fill('Add a counter')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await page.locator('.madee-ask .send').click()
   await ask.fill('Add another counter')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await page.locator('.madee-ask .send').click()
   await expect(page.locator('.madee-tasks li.done')).toHaveCount(2)
   // JSON formats with Shift+Alt+F.
   await term(page, 'echo {"a":1,"b":[1,2]} > data.json && open data.json')
@@ -336,10 +343,10 @@ test('MADEE gap features: plan then build, agent shell commands, lint loop, @web
   await expect(page.locator('.madee .cm-editor').first()).toBeVisible()
   await expect(page.locator('.mctx')).toContainText('k tokens')
   const ask = page.getByLabel('Ask the coding agent')
-  await page.getByLabel('Agent mode').selectOption('planner')
+  await agentMode(page, 'Plan')
   await ask.fill('Add a util @w')
   await page.getByRole('option', { name: '@web' }).click()
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await page.locator('.madee-ask .send').click()
   await expect(page.locator('.madee-log details')).toContainText('Create util.js')
   expect(bodies[0].search).toBe(true)
   await page.getByRole('button', { name: 'Build this plan' }).click()
@@ -369,11 +376,11 @@ test('MADEE images in agent chat, rename symbol across files (F2), logpoints (Sh
   void calls
   const bodies = []
   page.on('request', r => { if (r.url().endsWith('/ocade-app/chat')) bodies.push(JSON.parse(r.postData())) })
-  await page.locator('.madee-ask input[type=file]').setInputFiles({ name: 'mock.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64') })
-  await expect(page.locator('.mchips')).toContainText('mock.png')
-  await page.getByLabel('Agent mode').selectOption('ask')
+  await page.locator('.madee-ask .composer input[type=file]').setInputFiles({ name: 'mock.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64') })
+  await expect(page.locator('.madee-ask .attachment[aria-busy=false]')).toContainText('mock.png')
+  await agentMode(page, 'Ask')
   await page.getByLabel('Ask the coding agent').fill('Match this design')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await page.locator('.madee-ask .send').click()
   await expect.poll(() => bodies.at(-1)?.messages[0].files?.[0]?.type).toBe('image/png')
   // F2 renames whole words in every file.
   await term(page, 'echo "const total = 1; console.log(total, subtotal)" > a.js && echo "total += 2" > b.js && open a.js')
@@ -551,7 +558,7 @@ test('MADEE: go to definition and references, local history, compare, tasks, tes
   await expect(page.locator('.mconsole')).toContainText('1 passed, 0 failed')
   // Slash commands answer locally; a custom command becomes the request.
   const ask = page.getByLabel('Ask the coding agent')
-  const send = async t => { await ask.fill(t); await page.getByRole('button', { name: 'Send', exact: true }).click() }
+  const send = async t => { await ask.fill(t); await page.locator('.madee-ask .send').click() }
   await send('/help')
   await expect(page.locator('.madee-log')).toContainText('/compact')
   await expect(page.locator('.madee-log')).toContainText('/darkmode')
@@ -559,7 +566,7 @@ test('MADEE: go to definition and references, local history, compare, tasks, tes
   await expect(page.locator('.madee-log')).toContainText('Remembered.')
   await send('/cost')
   await expect(page.locator('.madee-log')).toContainText('This chat:')
-  await page.getByLabel('Agent mode').selectOption('ask')
+  await agentMode(page, 'Ask')
   await send('/darkmode quickly')
   await expect.poll(() => calls.at(-1) || '').toContain('Make the page dark: quickly')
   // @codebase attaches the files the question is about; @git attaches history.

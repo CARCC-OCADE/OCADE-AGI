@@ -9,8 +9,11 @@ export const COMMANDS = [
   ['compact', '', 'Summarise this chat to free up context'],
   ['tone', 'friendly | professional | strict | romantic | debate | default', 'Change how OCADE talks'],
   ['lang', 'language', 'Change the app and reply language'],
-  ['image', 'what to draw', 'Open Image Studio'],
-  ['code', 'what to build', 'Open MADEE, the coding workspace'],
+  ['image', 'what it shows', 'Make a picture'],
+  ['doc', 'what it says', 'Write a document'],
+  ['sheet', 'what it holds', 'Make a spreadsheet'],
+  ['slides', 'what they are about', 'Make slides'],
+  ['code', 'what to build', 'Make a small app or page'],
   ['temp', '', 'Start or end a temporary chat'],
   ['new', '', 'Start a new chat'],
   ['help', '', 'Show keyboard shortcuts']

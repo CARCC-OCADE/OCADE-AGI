@@ -13,7 +13,9 @@ import { addRecipe } from './recipes.js'
 import { LANGUAGES, languageName, setLanguage } from './i18n.js'
 import { mentionMenu } from './mention.js'
 import { mountComposer, size } from './composer.js'
-import { MAKES, openPlus } from './plus.js'
+import { openPlus } from './plus.js'
+import { MAKES, make, takeBack, wanted } from './chat-make.js'
+import { resultCard } from './result.js'
 import { docx, printPdf, slug } from './docs.js'
 import { codePage } from './madee.js'
 import { studioPage } from './studio.js'
@@ -225,6 +227,28 @@ async function api(route, body, signal) {
   if (!r.ok) throw Object.assign(new Error(data.error || 'error'), { status: r.status, data })
   return data
 }
+/** An AI request that can be stopped. No answer in this time means none will come; the wait for a person's Allow does not count. */
+ctx.call = async (route, body, signal) => {
+  const controller = new AbortController()
+  const stop = () => controller.abort()
+  if (signal?.aborted) stop()
+  signal?.addEventListener('abort', stop)
+  let late = false
+  const limit = setTimeout(() => { late = true; stop() }, 170_000)
+  try {
+    return await api(route, body, controller.signal)
+  } catch (e) {
+    throw late ? new Error('late') : e
+  } finally {
+    clearTimeout(limit)
+    signal?.removeEventListener('abort', stop)
+  }
+}
+/** What went wrong with an online answer, in words that say what to do. */
+ctx.problem = error => ERRORS[error.message]?.() || (error.status === 429 ? ERRORS.chat_limit()
+  : error.status === 403 ? 'Online chat is turned off for this account. Contact support if this is unexpected.'
+    : error.status === 503 ? 'Online chat is paused for maintenance. Try again soon, or use offline chat.'
+      : !navigator.onLine || error instanceof TypeError ? 'Connection lost. Retry when you are back online.' : 'OCADE could not answer just now. Retry in a moment.')
 // Interface language: translated on this device when the browser can, else online once and cached.
 const translateOnline = body => (state.session && navigator.onLine ? api('translate', body) : Promise.reject(new Error('offline')))
 function applyLanguage() {
@@ -653,6 +677,8 @@ function messageNode(conv, m, index) {
   else if (m.role === 'assistant') body.append(markdown(m.text || '', (code, button) => copy(code, button), openCanvas))
   else body.textContent = m.text
   if (m.state === 'error') body.append(el('p', { textContent: m.error || 'OCADE could not answer.' }))
+  if (m.made?.length) body.append(...m.made.map(t => resultCard(ctx, t, { undo: m.did && !busy ? () => undoMade(conv, m) : null })))
+  for (const note of m.notes || []) body.append(el('p', { className: 'muted', textContent: note }))
   if (m.failed) body.append(el('p', { className: 'muted', textContent: 'No new answer: ' + m.failed }))
   if (m.state === 'stopped') body.append(el('p', { className: 'muted', textContent: 'Stopped.' }))
   if (m.sources?.length) body.append(el('ol', { className: 'sources', ariaLabel: 'Sources' }, ...m.sources.map(s =>
@@ -729,6 +755,14 @@ function toControl(conv, m) {
     $('#prompt').focus()
     say('Check the task, choose the device, then send.')
   }, 0)
+}
+async function undoMade(conv, m) {
+  try {
+    await takeBack(m)
+    say('Taken back.')
+  } catch (e) { say(e.message) }
+  state.store.save()
+  if (state.conv === conv) renderThread(true)
 }
 function rate(conv, m, value) {
   m.rating = m.rating === value ? 0 : value
@@ -942,6 +976,8 @@ async function send(text) {
     }
   }
   const message = { id: crypto.randomUUID(), role: 'user', text: text || (attached.length ? 'Describe the attached file.' : ''), at: Date.now() }
+  if (mode === 'online' && state.make) message.make = state.make
+  state.make = null
   if (attached.length) {
     message.files = stored.map((r, i) => ({ id: r.id, name: r.name, type: attached[i].type, size: r.size, kind: attached[i].kind }))
     // One message carries 60,000 characters of files. Short files go whole; long ones share what is left.
@@ -979,7 +1015,6 @@ async function reply(conv, cont) {
   if (!cont) conv.messages.push(m)
   delete m.state
   const controller = new AbortController()
-  let late = false
   let ended
   state.busy.set(conv.id, { messageId: m.id, controller, done: new Promise(resolve => { ended = resolve }) })
   if (!cont && conv.messages.length > 1) rerender(conv, conv.messages.at(-2)) // no longer unanswered: its Retry goes
@@ -988,11 +1023,13 @@ async function reply(conv, cont) {
   renderHistory()
   scrollToEnd()
   const before = m.text
+  const want = conv.mode === 'online' && !cont ? wanted(conv) : null
+  if (want) for (const key of ['made', 'did', 'notes']) delete m[key]
   const history = liveMessages(conv).filter(x => x !== m || cont).filter(x => x.state !== 'error' && (x.text || x.context))
   const prefix = preface(conv.mode) + (conv.summary ? `Summary of our earlier conversation:\n${conv.summary}\n\n` : '')
   const turns = history.map((x, i) => ({ role: x.role, text: (i === 0 ? prefix : '') + withFiles(x) }))
   // The newest message's PDFs and pictures travel with it; earlier ones were already read.
-  const lastFiles = !cont && conv.mode === 'online' && [...history].reverse().find(x => x.role === 'user')
+  const lastFiles = !want && !cont && conv.mode === 'online' && [...history].reverse().find(x => x.role === 'user')
   if (lastFiles?.files?.some(f => f.kind === 'pdf' || f.kind === 'image')) {
     const turn = turns[history.indexOf(lastFiles)]
     turn.files = (await Promise.all(lastFiles.files.filter(f => f.kind === 'pdf' || f.kind === 'image').map(async f => {
@@ -1002,15 +1039,15 @@ async function reply(conv, cont) {
   }
   if (cont) turns.push({ role: 'user', text: 'Continue exactly where your last answer stopped. Do not repeat anything.' })
   try {
-    if (conv.mode === 'online') {
+    if (want) {
+      await make(ctx, conv, m, want, controller.signal, text => { m.activity = text.replace(/…$/, ''); rerender(conv, m) })
+      delete m.activity
+      refreshUsage()
+    } else if (conv.mode === 'online') {
       const search = prefs().webSearch === true
       if (search) m.activity = 'Searching the web'
       const ask = { messages: turns.slice(-30), model: prefs().model, search, memory: !conv.temporary && state.store.memory().enabled && state.store.memory().account !== false }
-      // No answer in this time means none will come; the wait for a person's Allow does not count.
-      const answered = async body => {
-        const limit = setTimeout(() => { late = true; controller.abort() }, 170_000)
-        try { return await api('chat', body, controller.signal) } finally { clearTimeout(limit) }
-      }
+      const answered = body => ctx.call('chat', body, controller.signal)
       let answer = await answered(ask)
       // A plugin wants to change something: the chat waits here until the person decides.
       while (answer.approve) {
@@ -1039,16 +1076,16 @@ async function reply(conv, cont) {
     }
     m.at = Date.now()
   } catch (error) {
-    if (error.name === 'AbortError' && !late) {
+    if (error.name === 'AbortError') {
       m.state = 'stopped'
       m.text ||= ''
     } else {
       m.state = 'error'
-      m.error = late ? 'No answer came. Retry in a moment.' : ERRORS[error.message]?.() || (error.status === 429 ? `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`
-        : error.status === 403 ? 'Online chat is turned off for this account. Contact support if this is unexpected.'
-          : error.status === 503 ? 'Online chat is paused for maintenance. Try again soon, or use offline chat.'
-            : !navigator.onLine || error instanceof TypeError ? 'Connection lost. Retry when you are back online.'
-              : conv.mode === 'offline' ? 'The offline model stopped: ' + error.message : 'OCADE could not answer just now. Retry in a moment.')
+      m.error = conv.mode === 'offline' ? 'The offline model stopped: ' + error.message : error.final || error.plain ? error.message : ctx.problem(error)
+      if (error.made?.length) { // what was finished before it failed stays, and can be taken back
+        m.made = error.made.map(({ kind, name, ref }) => ({ kind, name, ref }))
+        m.did = error.did.map(d => ({ name: d.action.name, undo: d.undo }))
+      }
     }
   } finally {
     state.busy.delete(conv.id)
@@ -1466,6 +1503,19 @@ function drawChatBar() {
   $('#temporary').hidden = mode === 'control' || !isTemporary()
 }
 const updateComposer = () => chatBox.update()
+/** A wish from another section: a new chat makes it at once, with the files that came along. */
+ctx.makeInChat = (kind, text, list) => {
+  const start = () => {
+    newChat('online')
+    setTimeout(() => {
+      state.make = kind
+      chatBox.adopt(list)
+      chatBox.set(text)
+      chatBox.submit()
+    }, 0)
+  }
+  start()
+}
 const canTeam = () => state.mode === 'control' && flagOn('swarm') && !(state.devicesRead && !state.devices.length)
 const canEnhance = () => flagOn('enhance') && state.mode !== 'offline' && Boolean(state.session)
 /** The settings of this chat, one press behind "+". What is switched on also shows in the message box, where one press ends it. */
@@ -1486,7 +1536,8 @@ function chatOptions() {
 }
 $('#plus').onclick = () => openPlus(ctx, $('#plus'), {
   files: state.mode !== 'control' && flagOn('attachments') && chatBox.pickFiles,
-  make: state.mode !== 'control' && makeNext,
+  makes: MAKES,
+  make: state.mode === 'online' && makeNext,
   task: state.mode !== 'control' && flagOn('control') && (() => switchMode('control')),
   options: chatOptions()
 })
@@ -1497,14 +1548,6 @@ function makeNext(kind) {
   $('#prompt').focus()
 }
 $('#make').onclick = () => makeNext(null)
-function makeIt(text) {
-  const { title, open } = MAKES[state.make]
-  if (chatBox.files().length) return say(`${title} starts from your words. Take the files out, or answer in the chat.`)
-  if (!navigator.onLine) return say('You are offline. Your message is still here. Send it when you are back online.')
-  chatBox.sent()
-  state.make = null
-  go(open + '?q=' + encodeURIComponent(text))
-}
 /** Between online, offline and Control: what was typed but not sent comes along. */
 function switchMode(mode) {
   chatBox.carry('new-' + mode)
@@ -1541,7 +1584,7 @@ const chatBox = mountComposer({ form: $('#composer'), box: $('#prompt'), list: $
     : kind === 'pdf' && state.mode === 'offline' ? 'Offline chat reads text and pictures. PDFs work in online chat.' : ''),
   send: text => {
     const cmd = parseCommand(text)
-    return cmd ? runCommand(cmd) : state.make ? makeIt(text) : send(text)
+    return cmd ? runCommand(cmd) : send(text)
   }
 })
 $('#prompt').addEventListener('keydown', e => {
@@ -1553,6 +1596,15 @@ $('#prompt').addEventListener('keydown', e => {
 })
 slashMenu($('#prompt'), $('#composer'))
 const clearPrompt = () => chatBox.sent()
+/** /image, /doc …: the same as choosing it in "+". Without words the choice waits in the box. */
+function command(kind, arg) {
+  if (state.mode === 'control') return say('That works in Online chat.')
+  if (state.mode === 'offline') return say('That needs Online chat.')
+  state.make = kind
+  if (arg) return send(arg)
+  clearPrompt()
+  $('#prompt').focus()
+}
 const COMMAND_RUN = {
   plan: arg => send(`Before doing anything, make a clear numbered plan for this, with the steps, what each needs and the risks. Then wait for my go-ahead.\n\n${arg}`),
   goal: arg => (state.mode === 'control' ? sendTask(arg) : send(`My goal: ${arg}\nWork toward it step by step until it is done. Ask me only what you cannot find out yourself.`)),
@@ -1575,8 +1627,11 @@ const COMMAND_RUN = {
     applyLanguage()
     say(`Language: ${languageName(hit[0])}.`)
   },
-  image: arg => { clearPrompt(); go('#/studio' + (arg ? '?q=' + encodeURIComponent(arg) : '')) },
-  code: arg => { clearPrompt(); go('#/code' + (arg ? '?q=' + encodeURIComponent(arg) : '')) },
+  image: arg => command('picture', arg),
+  doc: arg => command('doc', arg),
+  sheet: arg => command('sheet', arg),
+  slides: arg => command('deck', arg),
+  code: arg => command('tool', arg),
   temp: () => { clearPrompt(); $('#temporary').click() },
   new: () => { clearPrompt(); newChat() },
   help: () => { clearPrompt(); go('#/settings/shortcuts') }
@@ -1759,6 +1814,7 @@ const resetAt = () => (state.usage ? new Date(state.usage.window_end).toLocaleTi
 ctx.usedPct = usedPct
 ctx.resetAt = resetAt
 const ERRORS = {
+  late: () => 'No answer came. Retry in a moment.',
   chat_limit: () => `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`,
   feature_off: () => 'This feature is turned off right now.',
   file_type: () => 'One of the attachments is not a PDF or picture OCADE accepts.',
@@ -1795,6 +1851,9 @@ function renderMeter() {
 // ---------- site settings: feature flags, models and limits, applied live (Realtime) without a reload ----------
 const flagOn = name => state.site.flags.maintenance !== true && state.site.flags[name] !== false
 ctx.flagOn = flagOn
+ctx.openCanvas = openCanvas
+// A preview changed in the large view is drawn again in the chat.
+document.addEventListener('ocade:made', e => { for (const m of state.conv?.messages || []) if (m.made?.some(t => t.ref.id === e.detail)) rerender(state.conv, m) })
 function applySite() {
   for (const n of $$('[data-nav=offline]')) n.hidden = !flagOn('offline_chat')
   for (const n of $$('[data-nav=control]')) n.hidden = !flagOn('control')

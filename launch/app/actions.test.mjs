@@ -58,5 +58,5 @@ test('the few actions that fit a wish come first', () => {
   assert.equal(first('a budget table for March'), 'make_sheet')
   assert.equal(first('find my old files'), 'find_files')
   assert.deepEqual(pick('what is the capital of France?'), [])
-  assert.equal(action('make_picture').section, 'studio')
+  assert.equal(action('make_picture').section, 'picture')
 })

@@ -1,26 +1,20 @@
 // The "+" of the message box: Add files, Make something, Do something on a device, and one row for the box's own options.
 import { saved } from './recipes.js'
 
-/** What the next message can make instead of an answer. `open` is the section that makes it from the words. */
-export const MAKES = {
-  picture: { title: 'Picture', icon: 'image', ask: 'Describe the picture', open: '#/studio' },
-  code: { title: 'Code', icon: 'code', ask: 'Describe the app or page', open: '#/code' }
-}
-
-/** Opens the menu. A part that is left out is not offered: files(accept), make(kind), task(), options: rows of the last menu. */
-export function openPlus(ctx, anchor, { files, make, task, options = [] }) {
+/** Opens the menu. A part that is left out is not offered: files(accept), make(kind) for one of `makes`, task(), options: rows of the last menu, called `title`. */
+export function openPlus(ctx, anchor, { files, makes = {}, make, task, options = [], title = 'Options for this chat' }) {
   const more = options.filter(Boolean)
   ctx.openMenu(anchor, [
     files && { label: 'Add' },
     files && { text: 'Files', sub: 'Word, Excel, PDF and more', icon: 'attach', run: () => files() },
     files && { text: 'Photo', icon: 'image', run: () => files('image/*') },
     make && { label: 'Make' },
-    ...(make ? Object.entries(MAKES).map(([kind, m]) => ({ text: m.title, icon: m.icon, run: () => make(kind) })) : []),
+    ...(make ? Object.entries(makes).map(([kind, m]) => ({ text: m.title, icon: m.icon, run: () => make(kind) })) : []),
     { label: 'Do' },
     task && { text: 'Task on a device', sub: 'OCADE Control does it for you', icon: 'control', run: task },
     { text: 'Repeat a saved job', icon: 'refresh', run: () => savedJobs(ctx, anchor) },
-    more.length > 1 && '-',
-    more.length > 1 && { text: 'Options for this chat', icon: 'settings', run: () => ctx.openMenu(anchor, more) }
+    more.length > 0 && '-',
+    more.length > 0 && { text: title, icon: 'settings', run: () => ctx.openMenu(anchor, more) }
   ])
 }
 

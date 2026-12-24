@@ -1,0 +1,109 @@
+// Making things from the chat: a wish with "+", a command (/image, /doc …) or plain words becomes a finished picture,
+// document, spreadsheet, set of slides or small program in the answer. The next sentence changes that same thing.
+import { action, pick } from './actions.js'
+import './actions-tool.js'
+import { boxThing, officeThing, readOffice } from './actions-office.js'
+import { fileThing } from './actions-files.js'
+import { shrink } from './actions-picture.js'
+import { base64, inspect } from './intake.js'
+import { store as office } from './office-home.js'
+import { files } from './store.js'
+import { final, work } from './work.js'
+
+/** What the person can choose in "+": the action that makes it, its name and the hint in the message box. */
+export const MAKES = {
+  picture: { title: 'Picture', icon: 'image', ask: 'Describe the picture', action: 'make_picture' },
+  doc: { title: 'Document', icon: 'file', ask: 'What should the document say?', action: 'make_doc' },
+  sheet: { title: 'Spreadsheet', icon: 'grid', ask: 'What should the spreadsheet hold?', action: 'make_sheet' },
+  deck: { title: 'Slides', icon: 'play', ask: 'What are the slides about?', action: 'make_deck' },
+  tool: { title: 'Code', icon: 'code', ask: 'Describe the app or page', action: 'make_tool' }
+}
+const CHANGE = { picture: 'change_picture', doc: 'change_doc', sheet: 'change_sheet', deck: 'change_deck' }
+const VERB = /(?<!\p{L})(make|create|build|draw|design|generate|paint|sketch|write|prepare|draft|turn|convert|compose|code)(?!\p{L})|बना\p{M}*|लिख\p{M}*|तैयार/giu
+
+const lastUser = conv => conv.messages.findLast(m => m.role === 'user')
+/** The finished things of the chat, newest first. */
+const madeIn = (conv, before) => conv.messages.slice(0, conv.messages.indexOf(before)).reverse().flatMap(m => m.made || [])
+
+/** What this chat's newest message asks for: { offer: names, must }, or null for an ordinary answer. Costs nothing: no model is asked. */
+export function wanted(conv) {
+  const m = lastUser(conv)
+  if (!m) return null
+  const pictures = m.files?.some(f => f.kind === 'image')
+  if (m.make) return { offer: [MAKES[m.make].action, ...(m.make === 'picture' && pictures ? ['change_picture'] : [])], must: true }
+  const wish = m.text || ''
+  const [open] = madeIn(conv, m)
+  const offer = open && CHANGE[open.kind] ? [CHANGE[open.kind]] : []
+  if (new RegExp(VERB).test(wish)) offer.push(...pick(wish.replace(VERB, ' '), { most: 4 }).filter(a => a.effect === 'makes').map(a => a.name))
+  if (pictures && /(?<!\p{L})(change|edit|remove|replace|add|crop|bright|dark|colou?r|background)/iu.test(wish)) offer.push('change_picture')
+  return offer.length ? { offer: [...new Set(offer)], must: false } : null
+}
+
+/** Everything the actions can use: f1… came with this message, `open` was made last, e1… are earlier things. */
+async function thingsFor(conv, m, job) {
+  const things = new Map()
+  const given = []
+  for (const [i, f] of (m.files || []).entries()) {
+    const record = await files.get(f.id)
+    if (!record) throw final(`${f.name} is not on this device any more. Add it again.`)
+    const file = new File([record.blob], f.name, { type: f.type })
+    if (f.kind === 'stored') throw final(`${f.name} cannot be read here: it is damaged, or a kind of file OCADE keeps closed. Add it in another form.`)
+    given.push({ file, kind: f.kind })
+    things.set('f' + (i + 1), await boxThing({ file, kind: f.kind, text: f.kind === 'text' ? (await inspect(file)).text : '' }, job)
+      .catch(e => { throw final(`${f.name} could not be opened: ${e.message}. Save it again and add the new copy.`) }))
+  }
+  const seen = new Set()
+  let n = 0
+  for (const t of madeIn(conv, m)) {
+    if (seen.has(t.ref.id) || n > 4) continue
+    seen.add(t.ref.id)
+    const now = t.ref.in === 'office' ? await office.get(t.ref.id) : await files.get(t.ref.id)
+    if (!now) continue
+    things.set(n ? 'e' + n : 'open', t.ref.in === 'office' ? { ...officeThing(now), stamp: now.updated } : t.kind === 'tool' ? { ...t, text: await now.blob.text() } : fileThing(now))
+    n++
+  }
+  await readOffice(things, job)
+  return { things, given }
+}
+
+/** Fulfils the newest message of `conv` and writes the outcome into the answer `m`. */
+export async function make(ctx, conv, m, want, signal, step) {
+  const user = lastUser(conv)
+  const wish = user.text || 'Make what fits the attached file best.'
+  const job = { api: ctx.call, markdown: ctx.markdown, account: ctx.state.account.id, temporary: Boolean(conv.temporary), model: ctx.prefs().model, signal, wish, step,
+    allow: a => ctx.ask({ title: a.title + '?', text: a.forever || '', ok: 'Continue' }) }
+  step('Reading…')
+  const { things, given } = await thingsFor(conv, user, job)
+  // A picture that was asked for by name needs no plan: its words are the wish.
+  const direct = want.must && want.offer.length === 1 && want.offer[0] === 'make_picture'
+  const done = direct ? await alone(action('make_picture'), { prompt: wish.slice(0, 2000) }, { ...job, things })
+    : await work({ wish, offer: want.offer.map(action), things, must: want.must,
+      files: await Promise.all(given.filter(g => g.kind === 'pdf' || g.kind === 'image').map(async g => {
+        const blob = g.kind === 'image' ? await shrink(g.file) : g.file
+        return { name: g.file.name, type: blob.type || 'application/pdf', data: await base64(blob) }
+      })),
+      history: conv.messages.slice(0, conv.messages.indexOf(user)).filter(x => x.text).map(x => ({ role: x.role, text: x.text })),
+      about: things.has('open') ? '`open` is what you made last in this chat. The person means it unless they say otherwise: change it instead of making it again.' : '' }, job)
+  m.text = done.say || (done.made.length ? 'Here it is.' : 'Done.')
+  if (done.made.length) m.made = [...new Map(done.made.map(t => [t.ref.id, { kind: t.kind, name: t.name, ref: t.ref, ...(t.note ? { note: t.note } : {}) }])).values()]
+  if (done.did.length) m.did = done.did.map(d => ({ name: d.action.name, undo: d.undo }))
+  if (done.notes?.length) m.notes = done.notes
+}
+async function alone(a, input, job) {
+  job.step(a.title + '…')
+  const result = await a.run(input, job)
+  const good = await a.check(result, job)
+  if (good === true) return { say: '', made: [result.thing], did: [{ action: a, undo: result.undo }] }
+  await a.undo(result.undo, job)
+  throw final(good)
+}
+
+/** Takes back what an answer did, newest first. It works after a reload too. */
+export async function takeBack(m) {
+  for (const d of [...(m.did || [])].reverse()) await action(d.name)?.undo?.(d.undo)
+  // What was only changed is still there, as it was before.
+  const left = []
+  for (const t of m.made || []) if (t.ref.in === 'office' ? await office.get(t.ref.id) : await files.get(t.ref.id)) left.push(t)
+  m.made = left
+  delete m.did
+}

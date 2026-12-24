@@ -135,7 +135,7 @@ export function checkCall(call, offered, things) {
   return { action: a, input }
 }
 
-const wordsOf = text => new Set(String(text).toLowerCase().normalize('NFKD').match(/[\p{L}\p{M}\p{N}]{2,}/gu) || [])
+const wordsOf = text => new Set((String(text).toLowerCase().normalize('NFKD').match(/[\p{L}\p{M}\p{N}]{2,}/gu) || []).filter(w => w !== 'the' && w !== 'your'))
 const stem = w => w.replace(/(ing|es|s|ed)$/, '')
 /** The few actions that fit a wish, best first: by its words, by the files that came with it, by the section it was asked in. */
 export function pick(wish, { from = actions(), kinds = [], section = '', most = 12 } = {}) {

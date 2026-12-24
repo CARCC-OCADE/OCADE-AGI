@@ -18,7 +18,7 @@ test('only +, the text, voice and Send are in sight; + holds Add, Make and Do', 
   expect(seen).toEqual(['plus', 'mic', 'send'])
   await plus(page).click()
   await expect(page.locator('#menu .label')).toHaveText(['Add', 'Make', 'Do'])
-  for (const name of [/^Files/, 'Photo', 'Picture', /^Code$/, /^Task on a device/, 'Repeat a saved job']) await expect(page.getByRole('menuitem', { name })).toBeVisible()
+  for (const name of [/^Files/, 'Photo', 'Picture', 'Document', 'Spreadsheet', 'Slides', /^Code$/, /^Task on a device/, 'Repeat a saved job']) await expect(page.getByRole('menuitem', { name })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(plus(page)).toBeFocused()
 })
@@ -41,7 +41,7 @@ test('the box keeps Send inside itself and targets of 44 px on touch, at every w
   }
 })
 
-test('Make a picture: the words go to Image Studio, and the choice can be taken back', async ({ page }) => {
+test('Make: the choice shows in the box and can be taken back, before anything is sent', async ({ page }) => {
   const backend = await mockBackend(page)
   await open(page)
   await pick(page, 'Picture')
@@ -49,19 +49,11 @@ test('Make a picture: the words go to Image Studio, and the choice can be taken 
   await expect(page.locator('#prompt')).toHaveAttribute('placeholder', 'Describe the picture')
   await page.locator('#make').click()
   await expect(page.locator('#make')).toBeHidden()
-  await pick(page, 'Picture')
-  // A file cannot go along: nothing is lost and nothing is sent.
-  await page.locator('#file').setInputFiles(text('notes.txt'))
-  await page.locator('#prompt').fill('A golden sunset')
+  await expect(page.locator('#prompt')).toHaveAttribute('placeholder', 'Message OCADE')
+  await page.locator('#prompt').fill('Hello')
   await page.locator('#send').click()
-  await expect(page.locator('#notice')).toContainText('starts from your words')
-  await page.getByRole('button', { name: 'Remove notes.txt' }).click()
-  await page.locator('#send').click()
-  await expect(page).toHaveURL(/#\/studio/)
-  await expect.poll(() => backend.calls.chat.length).toBeGreaterThan(0)
-  expect(backend.calls.chat[0].messages.at(-1).text).toContain('A golden sunset')
-  await page.goto('/app#/online')
-  await expect(page.locator('#prompt')).toHaveValue('')
+  await expect(page.locator('.msg.assistant table')).toBeVisible()
+  expect(backend.calls.pictures).toBeUndefined()
 })
 
 test('Do: a task takes the typed words to OCADE Control, a saved job is typed in there, nothing starts by itself', async ({ page }) => {

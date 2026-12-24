@@ -1578,3 +1578,41 @@ body[data-view=control] .toast { bottom: 150px; }
 .page:has(> .dock) > .office { flex: 1 0 420px; height: auto; min-height: 0; }
 .box-talk { max-width: var(--measure); max-height: 32vh; overflow-y: auto; margin: 0 auto 8px; padding: 12px 14px; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
 .box-talk p { margin: 0; }
+/* A finished thing in an answer: its preview, one main button and one menu. */
+.made { margin: 8px 0 0; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--surface); }
+.made figcaption { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; }
+.made-name { flex: 1; min-width: 0; display: grid; }
+.made-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.made-name small, .made > p { color: var(--muted); font-size: .8rem; }
+.made > p { margin: 0; padding: 0 14px 10px; }
+.made-view { min-height: 120px; display: grid; background: var(--bg); border-bottom: 1px solid var(--line); }
+.made-view > .spinner, .made-view > p { place-self: center; margin: 24px; text-align: center; }
+.made-view img { max-width: 100%; max-height: 60vh; justify-self: center; display: block; }
+.made-frame { width: 100%; height: 420px; border: 0; background: #fff; }
+.made-sheet { min-width: 0; display: grid; }
+.made-sheet > p { margin: 0; padding: 8px 14px; font-size: .8rem; }
+.made-scroll { overflow: auto; max-height: 380px; }
+.made-scroll table { border-collapse: separate; border-spacing: 0; font-size: .86rem; margin: 0; width: auto; min-width: 100%; }
+.made-scroll :is(th, td) { border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6px 10px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; text-align: start; }
+.made-scroll th { background: var(--surface); color: var(--muted); font-weight: 500; text-align: center; }
+.made-scroll thead th { position: sticky; top: 0; z-index: 1; }
+.made-scroll td { cursor: text; }
+.made-scroll td.n { text-align: end; font-variant-numeric: tabular-nums; }
+.made-scroll td:focus { outline: 2px solid var(--ink); outline-offset: -2px; }
+.made-scroll td input { width: 100%; min-width: 90px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font: inherit; }
+.made-tabs { display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; }
+.made-tabs button { appearance: none; border: 0; border-radius: var(--r); background: transparent; color: var(--ink-2); font: 500 .82rem var(--font); min-height: 32px; padding: 0 12px; white-space: nowrap; cursor: var(--hand, pointer); }
+.made-tabs button[aria-selected=true] { background: var(--active); color: var(--ink); }
+.made-page { padding: 24px clamp(16px, 6%, 56px); max-height: 460px; overflow: auto; background: #fff; color: #111; line-height: 1.55; outline: none; overflow-wrap: anywhere; }
+.made-page:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
+.made-page :is(h1, h2, h3) { color: inherit; }
+.made-page table { border-collapse: collapse; } .made-page :is(td, th) { border: 1px solid #ccc; padding: 4px 8px; }
+.made-stage { aspect-ratio: 960 / 540; overflow: hidden; position: relative; }
+.made-deck > .row { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px; }
+.made-large { width: min(1100px, calc(100vw - 24px)); max-width: none; }
+.made-large .made-view { border: 0; } .made-large :is(.made-scroll, .made-page) { max-height: calc(100dvh - 180px); } .made-large .made-frame { height: calc(100dvh - 180px); }
+@media (pointer: coarse) { .made-tabs button { min-height: 44px; } .made-scroll :is(th, td) { padding-block: 12px; } .made .btn.small { min-height: 44px; } }
+/* The agent's message box takes MADEE's own colours. */
+.madee .dock { padding: 0; } .madee .dock .note { display: none; }
+.madee .composer { --surface: var(--m-input); --line: var(--m-line); --line-2: var(--m-line); --ink: var(--m-ink); --bg: var(--m-bg); }
+.box-on { display: inline-flex; flex-wrap: wrap; gap: 4px; min-width: 0; } .box-on:empty { display: none; }

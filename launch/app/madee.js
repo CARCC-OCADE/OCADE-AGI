@@ -12,6 +12,8 @@ import * as core from './madee-core.js'
 import { client as github } from './madee-github.js'
 import * as ext from './madee-ext.js'
 import { icon } from './icons.js'
+import { base64 } from './intake.js'
+import { sectionBox } from './section.js'
 import { keycap } from './detect.js'
 
 const SETTINGS_KEY = 'ocade.madee.settings'
@@ -736,11 +738,37 @@ export async function codePage(root, ctx, query = '') {
     const pendingBox = el('div', { className: 'mpending' })
     const runsList = el('ul', { className: 'madee-tasks', ariaLabel: 'Background tasks' })
     const chips = el('div', { className: 'mchips' })
-    const prompt = el('textarea', { className: 'madee-prompt', rows: 4, placeholder: 'Ask, plan or build. @ to add files, / for commands. Ctrl+Enter to send.', ariaLabel: 'Ask the coding agent' })
-    const mode = el('select', { ariaLabel: 'Agent mode' }, ...[['coder', 'Agent'], ['team', 'Team'], ['planner', 'Plan'], ['ask', 'Ask']].map(([v, t]) => el('option', { value: v, textContent: t })))
+    const MODES = { coder: ['Agent', 'Edits files; you review every change'], team: ['Team', 'Plans, codes and reviews'], planner: ['Plan', 'Only writes the plan'], ask: ['Ask', 'Answers and changes nothing'] }
+    const how = { mode: 'coder', model: '', background: false }
     const models = ctx.state.site?.models?.choices || []
-    const modelPick = el('select', { ariaLabel: 'Model' }, el('option', { value: '', textContent: 'Default model' }), ...models.map(m => el('option', { value: m.id, textContent: m.label })))
-    const background = el('input', { type: 'checkbox', ariaLabel: 'Run in background' })
+    const box = sectionBox(ctx, 'madee', null, {
+      label: 'Ask the coding agent',
+      placeholder: 'Ask, plan or build. @ for context, / for commands',
+      makes: { tool: true },
+      menu: 'Agent options',
+      early: true,
+      local: text => text.trim().startsWith('/'),
+      keys,
+      on: () => [
+        how.mode !== 'coder' && { text: MODES[how.mode][0], icon: 'spark', end: () => { how.mode = 'coder' } },
+        how.model && { text: models.find(x => x.id === how.model)?.label || how.model, icon: 'spark', end: () => { how.model = '' } },
+        how.background && { text: 'In the background', icon: 'refresh', end: () => { how.background = false } }
+      ].filter(Boolean),
+      options: () => [
+        { label: 'How the agent works' },
+        ...Object.entries(MODES).map(([k, [text, sub]]) => ({ text, sub, icon: 'spark', checked: how.mode === k, run: () => set({ mode: k }) })),
+        '-',
+        { text: 'Run in background', sub: 'Several can run at once', icon: 'refresh', checked: how.background, run: () => set({ background: !how.background }) },
+        models.length > 0 && { text: 'Choose a model', icon: 'settings', run: () => ctx.openMenu(box.dock.querySelector('.icon-btn'), [{ id: '', label: 'Default model' }, ...models].map(x => ({ text: x.label, icon: 'spark', checked: how.model === x.id, run: () => set({ model: x.id }) }))) },
+        { text: 'Add context', sub: 'Files, selection, problems, terminal, web', icon: 'at', run: () => { box.composer.set(prompt.value + (prompt.value && !/\s$/.test(prompt.value) ? ' ' : '') + '@'); prompt.focus(); prompt.oninput() } }
+      ],
+      run: async ({ text, files }, job) => {
+        for (const a of files) a.text != null ? attach(`File ${a.file.name}:\n${a.text}`, a.file.name) : attach('', a.file.name, { name: a.file.name, type: a.type, data: await base64(a.file) })
+        return work(text || 'Match this design.', job)
+      }
+    })
+    const set = change => { Object.assign(how, change); box.draw(); prompt.focus() }
+    const prompt = box.composer.box
     const mentionMenu = el('ul', { className: 'mmention', role: 'listbox', hidden: true })
     const threadPick = el('select', { ariaLabel: 'Chat', onchange: e => { if (e.target.value === '+') project.chats.unshift({ id: crypto.randomUUID(), title: 'New chat', messages: [] }); else { const i = project.chats.findIndex(c => c.id === e.target.value); project.chats.unshift(...project.chats.splice(i, 1)) } save(); drawLog() } })
     const drawThreads = () => threadPick.replaceChildren(...(project.chats || []).slice(0, 30).map(c => el('option', { value: c.id, textContent: c.title.slice(0, 40) })), el('option', { value: '+', textContent: '+ New chat' }))
@@ -749,7 +777,7 @@ export async function codePage(root, ctx, query = '') {
       const node = m.role === 'me' ? el('div', { className: 'me' }, el('p', { textContent: m.text }), m.checkpoint != null ? el('button', { type: 'button', className: 'link-btn', textContent: 'Restore checkpoint', title: 'Put the files back as they were before this request', onclick: async () => { if (m.files && await ask({ title: 'Restore checkpoint?', text: 'The files go back to how they were before this request. You can undo with the terminal command undo.', ok: 'Restore' })) { checkpoint('Before restore'); project.files = structuredClone(m.files); changed() } } }) : '')
         : m.role === 'fail' ? el('p', { className: 'fail', textContent: m.text })
           : m.role === 'plan' ? el('details', { open: true }, el('summary', { textContent: 'Plan' }), el('div', {}, ctx.markdown(m.text)),
-            el('button', { type: 'button', className: 'btn small primary', textContent: 'Build this plan', onclick: () => { attach('Plan to follow:\n' + m.text, 'Plan'); mode.value = 'coder'; prompt.value = 'Build the plan.'; send() } }))
+            el('button', { type: 'button', className: 'btn small primary', textContent: 'Build this plan', onclick: () => { attach('Plan to follow:\n' + m.text, 'Plan'); set({ mode: 'coder' }); prompt.value = 'Build the plan.'; send() } }))
             : m.role === 'note' ? el('p', { className: 'muted' }, m.text, ...(m.fix ? [' ', el('button', { type: 'button', className: 'btn small', textContent: 'Fix them', onclick: () => { prompt.value = '/fix'; send() } })] : []))
               : el('div', { className: 'agent' }, ctx.markdown(m.text), ...(m.shell?.length ? [el('div', { className: 'row' }, el('code', { textContent: m.shell.join(' · ') }),
                 el('button', { type: 'button', className: 'btn small', textContent: 'Run commands', onclick: e => { e.currentTarget.disabled = true; runShell(m.shell) } }))] : []))
@@ -759,14 +787,6 @@ export async function codePage(root, ctx, query = '') {
     const drawLog = () => { drawThreads(); log.replaceChildren(); for (const m of thread().messages) drawMessage(m) }
     const drawChips = () => chips.replaceChildren(...attachments.map((a, i) => el('span', { className: 'chip' }, a.label, el('button', { type: 'button', ariaLabel: 'Remove ' + a.label, textContent: '×', onclick: () => { attachments.splice(i, 1); drawChips() } }))))
     const attach = (text, label, file) => { attachments.push({ text, label, file }); drawChips() }
-    // Screenshots and mock-ups go to the model as images, like dropping a design into Cursor.
-    const attachImage = async f => {
-      if (!/^image\//.test(f.type) || f.size > 8_000_000) return say('Attach a picture under 8 MB.')
-      const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(f) })
-      attach('', '🖼 ' + (f.name || 'pasted image'), { name: f.name || 'image.png', type: f.type, data })
-    }
-    const imagePick = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: () => { for (const f of imagePick.files) attachImage(f); imagePick.value = '' } })
-    prompt.addEventListener('paste', e => { for (const item of e.clipboardData?.files || []) if (item.type.startsWith('image/')) { e.preventDefault(); attachImage(item) } })
     const mention = path => attach(`File ${path}:\n${project.files[path]}`, '@' + path)
     const drawRuns = () => runsList.replaceChildren(...runs.slice(-12).reverse().map(r => el('li', { className: r.status === 'done' ? 'done' : r.status }, `${r.title} · ${r.status}`, r.status === 'working' ? el('button', { type: 'button', className: 'link-btn', textContent: ' Stop', onclick: () => r.abort.abort() }) : '')))
     const drawPending = () => {
@@ -786,18 +806,22 @@ export async function codePage(root, ctx, query = '') {
       return ai(`${AGENTS[role]}\n\n${context(r.extra)}\n\n${plan ? 'Plan to follow:\n' + plan + '\n\n' : ''}Request: ${request}`, r.abort.signal, r.search, r.files)
     }
     const remember = answer => { for (const m of answer.matchAll(/```memory\n([\s\S]*?)```/g)) { (project.memories ||= []).push(m[1].trim().slice(0, 300)); save() } }
-    const send = async () => {
-      let request = prompt.value.trim()
-      if (!request) return
+    /** Sends what stands in the box, as when a button of the workspace asks something. */
+    const send = () => {
+      if (box.composer.working()) return say('The agent is still working. Stop it, or let it run in the background.')
+      box.composer.set(prompt.value)
+      box.composer.submit()
+    }
+    const DONE = { quiet: true }
+    const work = async (request, job) => {
       const slash = request.split(/\s/)[0]
       const handled = await more.slash(slash, request.slice(slash.length).trim())
-      if (handled === true) { prompt.value = ''; return }
+      if (handled === true) return DONE
       if (handled?.request) request = handled.request
-      if (slash === '/clear') { project.chats.unshift({ id: crypto.randomUUID(), title: 'New chat', messages: [] }); prompt.value = ''; save(); return drawLog() }
-      if (slash === '/commit') { prompt.value = ''; view.sideView = 'scm'; view.sideOpen = true; drawSide(); drawGroups(); return }
-      let role = mode.value
+      if (slash === '/clear') { project.chats.unshift({ id: crypto.randomUUID(), title: 'New chat', messages: [] }); save(); drawLog(); return DONE }
+      if (slash === '/commit') { view.sideView = 'scm'; view.sideOpen = true; drawSide(); drawGroups(); return DONE }
+      let role = how.mode
       if (slash === '/plan') { role = 'planner'; request = request.slice(5).trim() || 'Plan the next steps.' } else if (SLASH[slash]) request = SLASH[slash] + ' ' + request.slice(slash.length).trim()
-      prompt.value = ''
       if (thread().title === 'New chat') thread().title = request.slice(0, 40)
       const files = structuredClone(project.files)
       checkpoint(request.slice(0, 60))
@@ -805,7 +829,9 @@ export async function codePage(root, ctx, query = '') {
       const r = { title: request.slice(0, 40), status: 'working', abort: new AbortController(), extra: attachments.map(a => a.text).filter(Boolean).join('\n\n'), search: attachments.some(a => a.label === '@web'), files: attachments.map(a => a.file).filter(Boolean) }
       attachments = []; drawChips()
       runs.push(r); drawRuns()
-      const job = (async () => {
+      if (!how.background) job.signal.addEventListener('abort', () => r.abort.abort())
+      job.step('Working…')
+      const doing = (async () => {
         try {
           if (role === 'ask' || role === 'planner') { const t = await ask1(r, role, request); say1(role === 'planner' ? 'plan' : 'agent', t) } else {
             const plan = role === 'team' ? await ask1(r, 'planner', request) : ''
@@ -832,11 +858,14 @@ export async function codePage(root, ctx, query = '') {
         }
         drawRuns()
       })()
-      if (!background.checked) await job
+      if (how.background) return DONE
+      await doing
+      return { quiet: true, bad: r.status === 'failed' }
     }
-    prompt.onkeydown = e => {
+    function keys(e) {
       if (!mentionMenu.hidden && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
         e.preventDefault()
+        e.stopImmediatePropagation()
         const items = [...mentionMenu.children]
         let i = items.findIndex(x => x.ariaSelected === 'true')
         if (e.key === 'Escape') { mentionMenu.hidden = true; return }
@@ -845,7 +874,6 @@ export async function codePage(root, ctx, query = '') {
         items.forEach((x, j) => (x.ariaSelected = String(j === i)))
         return
       }
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || !e.shiftKey && opts.mode === 'simple')) { e.preventDefault(); send() }
     }
     prompt.oninput = () => {
       const m = /(^|\s)([@/])([\w./-]*)$/.exec(prompt.value.slice(0, prompt.selectionStart))
@@ -867,7 +895,6 @@ export async function codePage(root, ctx, query = '') {
     const drawSize = () => { size.textContent = `≈${(context().length / 4000).toFixed(1)}k tokens` }
     const sizeTimer = setInterval(() => (shell.isConnected ? drawSize() : clearInterval(sizeTimer)), 3000)
     drawSize()
-    mode.className = modelPick.className = 'mpill'
     const empty = el('div', { className: 'mchat-empty' }, el('strong', { textContent: 'Build with agents' }),
       el('p', { textContent: 'Describe a change. The agent edits files and you review every diff. Use @ for context and / for commands.' }),
       ...[['Explain this project', '/explain'], ['Find and fix bugs', '/fix'], ['Write AGENTS.md', '/init']].map(([t, c]) => el('button', { type: 'button', className: 'mchip-btn', textContent: t, onclick: () => { prompt.value = c; send() } })))
@@ -877,15 +904,11 @@ export async function codePage(root, ctx, query = '') {
         ib('plus', 'New chat', () => { prompt.value = '/clear'; send() }),
         ib('close', 'Close AI panel (Ctrl+Alt+B)', () => { view.chatOpen = false; drawGroups() })),
       empty, log, runsList, pendingBox,
-      el('div', { className: 'madee-ask' }, mentionMenu, el('div', { className: 'mcomposer' }, chips, prompt,
-        el('div', { className: 'mcomposer-row' }, mode, modelPick, el('label', { className: 'mbg', title: 'Keep working while the agent runs; several can run at once' }, background, ' Background'), el('span', { className: 'grow' }),
-          imagePick, ib('image', 'Attach a screenshot or design (or paste one)', () => imagePick.click(), { ariaLabel: 'Attach image' }),
-          ib('at', 'Add context: files, selection, problems, terminal, web', () => { prompt.value += (prompt.value && !/\s$/.test(prompt.value) ? ' ' : '') + '@'; prompt.focus(); prompt.oninput() }, { ariaLabel: 'Add context' }),
-          el('button', { type: 'button', className: 'msend', ariaLabel: 'Send', title: 'Send (Ctrl+Enter)', onclick: send }, icon('send', 16))))))
+      el('div', { className: 'madee-ask' }, mentionMenu, chips, box.dock))
     empty.hidden = log.childElementCount > 0
     drawLog(); drawPending()
     const note = (text, extra) => say1('note', text, extra)
-    return { prompt, attach, mention, drawPending, send, note, model: () => modelPick.value, setMode: v => { mode.value = v }, setModel: v => { modelPick.value = v }, thread, drawLog, runs }
+    return { prompt, attach, mention, drawPending, send, note, model: () => how.model, fit: () => box.composer.fit(), setMode: v => set({ mode: v }), setModel: v => set({ model: v }), thread, drawLog, runs }
   }
 
   // Inline edit (Ctrl+K): rewrite the selection in place, shown as a diff first.

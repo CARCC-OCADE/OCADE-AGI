@@ -22,11 +22,18 @@ const tx = async (mode, fn) => {
     t.onerror = () => reject(t.error)
   })
 }
+const held = new Map() // files of temporary chats: never written to the device
+let last = 0
 export const store = {
   all: () => tx('readonly', s => s.getAll()),
-  get: id => tx('readonly', s => s.get(id)),
-  put: f => tx('readwrite', s => s.put({ ...f, updated: Date.now() })),
-  remove: id => tx('readwrite', s => s.delete(id))
+  get: async id => (held.has(id) ? structuredClone(held.get(id)) : tx('readonly', s => s.get(id))),
+  put: async f => {
+    // Every save has its own stamp, also two within one millisecond: a change is recognised by it.
+    const saved = { ...f, updated: (last = Math.max(Date.now(), last + 1)) }
+    if (f.temporary) held.set(f.id, structuredClone(saved))
+    else await tx('readwrite', s => s.put(saved))
+  },
+  remove: async id => { if (!held.delete(id)) await tx('readwrite', s => s.delete(id)) }
 }
 export const KINDS = { sheet: 'Workbook', doc: 'Document', deck: 'Presentation' }
 const ICON = { sheet: '▦', doc: '¶', deck: '▭' }
