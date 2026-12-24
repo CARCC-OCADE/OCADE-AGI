@@ -216,12 +216,13 @@ const db = () =>
     open.onsuccess = () => resolve(open.result)
     open.onerror = () => reject(open.error)
   }))
+/** Done when the change is really stored: a full storage is only noticed when the transaction ends, after the request succeeded. */
 const tx = async (mode, fn) => {
-  const store = (await db()).transaction('files', mode).objectStore('files')
+  const t = (await db()).transaction('files', mode)
   return new Promise((resolve, reject) => {
-    const req = fn(store)
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
+    const req = fn(t.objectStore('files'))
+    t.oncomplete = () => resolve(req.result)
+    t.onerror = t.onabort = () => reject(t.error || req.error)
   })
 }
 /** Safari's private windows refuse to store a file as it is, but take its bytes. */

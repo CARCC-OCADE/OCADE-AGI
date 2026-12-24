@@ -391,6 +391,7 @@ test('Hindi: items are spoken in Hindi, and what people wrote is not sent to a t
   const backend = await mockBackend(page)
   await page.goto('/app#/board')
   await page.locator('.b-first .btn.primary').click()
+  await expect(page.locator('.b-canvas')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi')
   await page.evaluate(list => document.querySelector('.board').board.commit('Test', list), [note('Secret plan', 50, 100)])
   await key(page, 'Enter')
@@ -621,4 +622,131 @@ test('60 fps with 2,000 things: moving the board, zooming, drawing, moving one a
   }
   for (const r of results) console.log(`BOARD 2,000 things, ${r.what}: median ${r.median.toFixed(1)} ms a frame, 95% ${r.p95.toFixed(1)}, slowest ${r.slowest.toFixed(1)}; own work ${r.work.toFixed(1)} ms, slowest ${r.slowWork.toFixed(1)}`)
   for (const r of results) expect.soft(r.median, r.what).toBeLessThanOrEqual(17.5)
+})
+
+// ---------- what a reader of the code found ----------
+test('undo, Delete or a tool key during a drag end the drag; the pointer keeps working', async ({ page }, info) => {
+  desktopOnly(info)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await openBoard(page, [note('a', 100, 100), note('b', 300, 100)])
+  for (const press of ['ControlOrMeta+z', 'ControlOrMeta+Shift+z', 'p', 'v', 'Delete', 'ControlOrMeta+z']) {
+    await page.mouse.move(...await spot(page, 330, 130))
+    await page.mouse.down()
+    await page.mouse.move(...await spot(page, 380, 200), { steps: 4 })
+    await key(page, press)
+    await page.mouse.move(...await spot(page, 420, 240), { steps: 4 })
+    await page.mouse.up()
+    if (!(await things(page)).length) await key(page, 'ControlOrMeta+Shift+z')
+  }
+  await key(page, 'v')
+  expect(errors).toEqual([])
+  expect(await thing(page, 'b')).toMatchObject({ x: 300, y: 100 })
+  await drag(page, [130, 130], [130, 330])
+  expect((await thing(page, 'a')).y).toBeGreaterThan(250) // the board still listens
+  // Alt drags a copy; Undo in the middle of it leaves no copy behind.
+  await page.keyboard.down('Alt')
+  await page.mouse.move(...await spot(page, 330, 130))
+  await page.mouse.down()
+  await page.mouse.move(...await spot(page, 420, 260), { steps: 4 })
+  await page.keyboard.up('Alt')
+  await key(page, 'Escape')
+  await page.mouse.up()
+  expect(await things(page)).toHaveLength(2)
+})
+
+/** A second tab with the same board. */
+async function secondTab(page, context) {
+  await saved(page)
+  const other = await context.newPage()
+  await mockBackend(other)
+  await other.goto(page.url())
+  await expect.poll(async () => (await things(other)).length).toBe((await things(page)).length)
+  return other
+}
+const change = (page, id, patch) => page.evaluate(([id, patch]) => { const { S, commit } = document.querySelector('.board').board; commit('Test', S.objects.some(o => o.id === id) ? S.objects.map(o => (o.id === id ? { ...o, ...patch } : o)) : [...S.objects, patch]) }, [id, patch])
+
+test('two tabs change one board at the same time: both changes stay, and undo takes back only its own', async ({ page, context }, info) => {
+  desktopOnly(info)
+  await openBoard(page, [note('a', 50, 100), note('b', 300, 100)])
+  const other = await secondTab(page, context)
+  // Here a drag is under way while the other tab adds a note and moves the first one.
+  await page.mouse.move(...await spot(page, 330, 130))
+  await page.mouse.down()
+  await page.mouse.move(...await spot(page, 330, 230), { steps: 4 })
+  await change(other, 'c', note('c', 500, 100))
+  await change(other, 'a', { t: 'a, from there' })
+  await saved(other)
+  await page.waitForTimeout(400)
+  await page.mouse.move(...await spot(page, 330, 330), { steps: 4 })
+  await page.mouse.up()
+  for (const p of [page, other]) await expect.poll(async () => (await things(p)).map(o => [o.t, o.y > 250]).sort()).toEqual([['a, from there', false], ['b', true], ['c', false]])
+  await key(page, 'ControlOrMeta+z')
+  for (const p of [page, other]) await expect.poll(async () => (await things(p)).map(o => [o.t, o.y > 250]).sort()).toEqual([['a, from there', false], ['b', false], ['c', false]])
+  await page.reload()
+  await expect.poll(async () => (await things(page)).map(o => o.t).sort()).toEqual(['a, from there', 'b', 'c'])
+})
+
+test('a board deleted in another tab says so instead of "saved", and one press keeps it', async ({ page, context }) => {
+  await openBoard(page, [note('a', 50, 100)])
+  await saved(page)
+  const other = await context.newPage()
+  await mockBackend(other)
+  await other.goto('/app#/board')
+  await other.getByRole('button', { name: /^Options for/ }).click()
+  await other.getByRole('menuitem', { name: 'Delete' }).click()
+  await other.locator('#ask-dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(other.locator('.b-first')).toBeVisible()
+  await expect(page.locator('.b-saved')).toContainText('Deleted in another tab')
+  await change(page, 'b', note('b', 200, 100))
+  await page.waitForTimeout(500)
+  await expect(page.locator('.b-saved')).toContainText('Deleted in another tab')
+  await page.getByRole('button', { name: 'Keep this board' }).click()
+  await saved(page)
+  await page.reload()
+  await expect.poll(async () => (await things(page)).map(o => o.t)).toEqual(['a', 'b'])
+})
+
+test('pictures do not fill the small storage that chats and settings share', async ({ page }) => {
+  const image = (id, n) => ({ id, type: 'image', name: id, src: 'data:image/png;base64,' + 'A'.repeat(n), x: 50, y: 100, w: 90, h: 90 })
+  await openBoard(page)
+  const used = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.includes('.board.unsaved')).reduce((n, [, v]) => n + v.length, 0))
+  const hide = () => page.evaluate(() => dispatchEvent(new Event('pagehide')))
+  await change(page, 'big', image('big', 3e6))
+  await hide()
+  expect(await used()).toBeLessThan(1.1e6)
+  await saved(page)
+  expect(await used()).toBe(0)
+  await change(page, 'n', note('n', 200, 100))
+  await hide()
+  expect(await used()).toBeLessThan(5000) // the stored picture is not copied again
+  await page.reload()
+  await expect.poll(async () => (await things(page)).map(o => [o.id, o.src?.length > 3e6])).toEqual([['big', true], ['n', false]])
+  // What an old, deleted board left behind goes away.
+  await page.evaluate(() => { const k = document.querySelector('.board').board.on.ctx.state.account.id; localStorage.setItem(`ocade.v2.${k}.board.unsaved.gone`, '{}') })
+  await page.goto('/app#/board')
+  await expect(page.locator('ul.b-cards')).toBeVisible()
+  expect(await used()).toBe(0)
+})
+
+test('a long pasted text is kept whole, in several notes, and the board says so', async ({ page }) => {
+  await openBoard(page)
+  const text = Array.from({ length: 1500 }, (_, i) => 'word' + i).join(' ')
+  await page.evaluate(t => { const d = new DataTransfer(); d.setData('text/plain', t); document.querySelector('.b-canvas').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })) }, text)
+  expect((await things(page)).map(o => o.t).join(' ')).toBe(text)
+  await expect(page.locator('#notice')).toContainText('split into several notes')
+})
+
+test('a full browser storage: the board says it is not saved, and Try again saves it once there is room', async ({ page }) => {
+  await openBoard(page)
+  await saved(page)
+  // The browser ends the transaction the way it does when the disk is full.
+  await page.evaluate(() => { const put = IDBObjectStore.prototype.put; window.room = () => { IDBObjectStore.prototype.put = put }; IDBObjectStore.prototype.put = function (...a) { const r = put.apply(this, a); r.addEventListener('success', () => this.transaction.abort()); return r } })
+  await change(page, 'a', note('a', 50, 100))
+  await expect(page.locator('.b-saved')).toHaveText('Not saved')
+  await page.evaluate(() => window.room())
+  await page.locator('#notice').getByRole('button', { name: 'Try again' }).click()
+  await saved(page)
+  await page.reload()
+  await expect.poll(async () => (await things(page)).map(o => o.t)).toEqual(['a'])
 })

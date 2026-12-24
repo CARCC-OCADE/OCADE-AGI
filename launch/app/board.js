@@ -6,7 +6,7 @@ import { files } from './store.js'
 import { slug } from './docs.js'
 import { COLORS, LINKS, PAPER, SHAPES, THEMES, bounds, centre, corners, describe, hits, inOrder, look, meets, penThing, route, shapePath, sizeText, snap, strokePath, toLocal, turn, uid, union } from './board-core.js'
 import { createView, paint, pictureLoaded, toCanvas } from './board-view.js'
-import { blank, clearUnsaved, createBoard, keepUnsaved, listBoards, openBoard, removeBoard, renameBoard, saveBoard, toPdf, toSvg } from './board-io.js'
+import { blank, clearUnsaved, createBoard, keepUnsaved, listBoards, merge, onTabs, openBoard, removeBoard, renameBoard, syncBoard, tellTabs, toPdf, toSvg } from './board-io.js'
 import { cleaned, joined, onBoard } from './board-tidy.js'
 import { boardActions } from './board-actions.js'
 import { READY } from './board-ready.js'
@@ -41,6 +41,16 @@ const KEYS = [['Tools', 'V H P E N S L T F I'], ['Add at the middle of the scree
   ['Move the selected items, or the board', '← ↑ → ↓'], ['Move in larger steps', 'Shift ←'], ['Make larger or smaller', 'Alt →'], ['Turn', '< >'], ['Add a connected copy beside it', 'Ctrl →'], ['Connect the selected items', 'C'], ['Turn a drawing into a clean shape', 'K'],
   ['Group and ungroup', 'Ctrl G · Ctrl Shift G'], ['Duplicate', 'Ctrl D'], ['To the front or back', '] ['], ['Undo and redo', 'Ctrl Z · Ctrl Shift Z'], ['Zoom', '+ −'], ['Show everything', '1'], ['Full size', '0'], ['Search the items', 'Ctrl F'], ['Move the board while held', 'Space']]
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+/** Cuts a text into parts of at most `max` characters, at the end of a line or word where there is one. */
+function pieces(text, max) {
+  const out = []
+  while (text.length > max) {
+    const near = text.slice(0, max), at = [near.lastIndexOf('\n'), near.lastIndexOf(' ')].find(i => i > max / 2) ?? max - (/[\uD800-\uDBFF]$/.test(near) ? 1 : 0)
+    out.push(text.slice(0, at))
+    text = text.slice(at).replace(/^\s/, '')
+  }
+  return [...out, text]
+}
 const calm = () => { const m = document.documentElement.dataset.motion; return m === 'reduce' || (m !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches) }
 const themeNow = () => document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
 
@@ -66,6 +76,7 @@ export async function boardPage(root, ctx, office) {
       ctx.el('p', { textContent: 'Boards stay in the browser where they were made. It may also have been deleted.' }), ctx.el('a', { className: 'btn primary', href: '#/board', textContent: 'See your boards' }))))
   }
   active = editor(root, ctx, office, account, opened.record, opened.data)
+  if (opened.missing) ctx.say('The page closed before a new picture was saved. Add it again.')
 }
 addEventListener('hashchange', () => queueMicrotask(() => { if (active && !active.node.isConnected) active.close() }))
 
@@ -144,6 +155,7 @@ function editor(root, ctx, office, account, record, data) {
   S.liveMap = lookup
   /** Every change goes through here: one undo step, a save and a redraw. `merge` adds it to the step before. */
   function commit(label, list, { sel, merge } = {}) {
+    abort() // a button or key pressed during a drag: the drag ends first
     drop()
     if (list !== S.objects) {
       if (!merge) { past.push({ list: S.objects, label }); if (past.length > 300) past.shift() }
@@ -158,6 +170,7 @@ function editor(root, ctx, office, account, record, data) {
   /** Sections lie under everything else, so what is put on them stays visible. */
   const added = list => [...list.filter(o => o.type === 'section'), ...S.objects, ...list.filter(o => o.type !== 'section')]
   function step(from, to, word) {
+    abort()
     finish()
     const s = from.pop()
     if (!s) return tell(words('Nothing to ' + word.toLowerCase()))
@@ -181,11 +194,13 @@ function editor(root, ctx, office, account, record, data) {
   function drop() { S.live = S.move = null; S.hidden = none; guides = []; marquee = null }
 
   // ---------- saving ----------
-  let timer, dirty = false, busy = 0, chain = Promise.resolve()
-  const channel = 'BroadcastChannel' in globalThis ? new BroadcastChannel('ocade-board') : null
+  // `base` is the board as this tab last read or wrote it, `rev` the name of that version. What another tab stored since then
+  // is joined with what was done here, so neither overwrites the other.
+  let timer, dirty = false, busy = 0, chain = Promise.resolve(), base = S.objects, rev = record.rev, coming, behind = false, gone = false
   const now = () => ({ v: 1, objects: S.objects, cam: S.cam })
   const state = el('small', { className: 'b-saved muted', textContent: 'Saved on this device' })
   function save(atOnce) {
+    if (gone) return
     dirty = true
     state.textContent = 'Saving…'
     clearTimeout(timer)
@@ -193,34 +208,57 @@ function editor(root, ctx, office, account, record, data) {
   }
   function flush() {
     clearTimeout(timer)
-    if (!dirty) return chain
-    dirty = false
+    if (gone || !(dirty || behind)) return chain
+    const next = dirty ? (coming = uid()) : ''
+    dirty = behind = false
     busy++
-    const what = now()
-    return (chain = chain.then(() => saveBoard(id, what)).then(() => {
+    return (chain = chain.then(async () => {
+      const mine = S.objects, got = gone ? null : await syncBoard(id, { base, rev, mine, next, cam: S.cam })
       busy--
+      if (!got) return lost()
+      if (got.list !== mine && (gesture || editing)) { base = mine; rev = null; behind = true } // joined once the hand is free
+      else {
+        base = got.list; rev = got.rev
+        if (got.list !== mine) {
+          const join = list => merge(mine, list, got.list)
+          for (const s of [...past, ...future]) s.list = join(s.list) // undo takes back only what was done here
+          setObjects(join(S.objects))
+          S.sel = new Set([...S.sel].filter(i => S.map.has(i)))
+          refresh()
+        }
+      }
+      if (next) tellTabs(id)
       if (dirty || busy) return
-      clearUnsaved(account)
+      clearUnsaved(account, id)
       state.textContent = 'Saved on this device'
-      channel?.postMessage(id)
-    }, e => {
+    }).catch(e => {
       busy--
       dirty = true
       state.textContent = 'Not saved'
       say(e?.name === 'QuotaExceededError' ? 'This browser is out of space, so the board is not saved. Delete old files, then try again.' : 'The board could not be saved.', { label: 'Try again', run: flush })
     }))
   }
-  const leaving = () => { finish(); if (dirty || busy) keepUnsaved(account, id, now()); flush() }
-  const hiding = () => document.visibilityState === 'hidden' && leaving()
-  if (channel) channel.onmessage = async e => {
-    if (e.data !== id || dirty || busy || gesture || editing) return
-    const other = await openBoard(id, account).catch(() => null)
-    if (!other || dirty || busy || JSON.stringify(other.data.objects) === JSON.stringify(S.objects)) return
-    past.push({ list: S.objects, label: 'Changes from another tab' })
-    setObjects(other.data.objects)
-    S.sel = new Set([...S.sel].filter(i => S.map.has(i)))
-    refresh()
+  /** The board was deleted elsewhere: it stays on screen, and one press keeps it. */
+  function lost() {
+    if (gone) return
+    gone = true
+    dirty = false
+    clearTimeout(timer)
+    clearUnsaved(account, id)
+    state.replaceChildren('Deleted in another tab. ', el('button', { type: 'button', className: 'link-btn', textContent: 'Keep this board', onclick: async () => {
+      finish()
+      try { ctx.go('#/board/' + (await createBoard(account, name, now())).id) } catch { say('The board could not be saved. This browser may be out of space, or blocks storage in private windows.') }
+    } }))
   }
+  const checkOthers = () => { behind = true; settle() }
+  const settle = () => { if (behind && !gesture && !editing) flush() }
+  const leaving = () => {
+    finish()
+    flush()
+    if (busy && !gone) keepUnsaved(account, id, now(), { rev, next: coming, stored: new Set(base.filter(o => o.src).map(o => o.id)) })
+  }
+  const seenOrHidden = () => (document.visibilityState === 'hidden' ? leaving() : checkOthers())
+  const deaf = onTabs(other => { if (other === id) checkOthers() })
 
   // ---------- page parts ----------
   const canvas = el('canvas', { className: 'b-canvas', tabIndex: 0, role: 'application' })
@@ -242,7 +280,7 @@ function editor(root, ctx, office, account, record, data) {
     const list = S.sel.size ? S.objects.filter(o => movers(S.sel).has(o.id) || (o.type === 'link' && S.sel.has(o.a.id) && S.sel.has(o.b.id))) : S.objects
     turnDialog(ctx, office, { name, objects: list, map: new Map(list.map(o => [o.id, o])), back: '#/board/' + id })
   } })
-  const actions = el('div', { className: 'b-actions b-float' }, turnB, moreB)
+  const corner = el('div', { className: 'b-actions b-float' }, turnB, moreB)
   const toolB = Object.fromEntries(TOOLS.map(([t, label, key, wide]) => [t, button(t, `${label} (${key})`, () => (t === 'image' ? pick.click() : setTool(t)), { className: 'icon-btn' + (wide ? ' b-wide' : '') })]))
   const plusB = button('plus', 'More tools', () => ctx.openMenu(plusB, [{ text: 'Picture', icon: 'image', run: () => pick.click() }, { text: 'Section', icon: 'grid', run: () => setTool('section') }, { text: 'Eraser', icon: 'eraser', run: () => setTool('eraser') },
     { text: 'Move the board', icon: 'hand', run: () => setTool('hand') }, '-', { text: 'Paste', icon: 'copy', disabled: !clip, run: () => paste() }]), { ariaHasPopup: 'menu' })
@@ -251,7 +289,7 @@ function editor(root, ctx, office, account, record, data) {
   const hint = el('p', { className: 'b-hint muted', textContent: 'Pick a tool below, or double-click to write.' })
   const pick = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, ariaLabel: 'Add pictures', onchange: () => { pictures([...pick.files]); pick.value = '' } })
   const node = el('div', { className: 'board' }, canvas, field, hint,
-    el('div', { className: 'b-title b-float' }, el('a', { className: 'icon-btn', href: '#/board', title: 'All boards', ariaLabel: 'All boards' }, icon('back', 20)), el('div', { className: 'b-names' }, nameB, state)), actions,
+    el('div', { className: 'b-title b-float' }, el('a', { className: 'icon-btn', href: '#/board', title: 'All boards', ariaLabel: 'All boards' }, icon('back', 20)), el('div', { className: 'b-names' }, nameB, state)), corner,
     el('div', { className: 'b-dock' }, props, bar),
     el('div', { className: 'b-history b-float' }, undoB, redoB),
     el('div', { className: 'b-view b-float' }, button('minus', 'Zoom out (-)', () => zoomBy(1 / 1.25), { className: 'icon-btn b-wide' }), zoomB, button('plus', 'Zoom in (+)', () => zoomBy(1.25), { className: 'icon-btn b-wide' }), button('maximize', 'Show everything (1)', () => fit())),
@@ -630,7 +668,6 @@ function editor(root, ctx, office, account, record, data) {
         clearTimeout(held)
         if (points.length > 1) points.push({ ...raw, p: points.at(-1).p })
         const o = penThing(points, { c: st.c, sw: st.sw, ...(st.hl ? { hl: true } : {}) })
-        gesture = null
         commit('Draw', st.hl ? [...S.objects.filter(x => x.type === 'section'), o, ...S.objects.filter(x => x.type !== 'section')] : added([o]))
         // Two steps: undo once gives the drawing back.
         if (neat) { commit('Make it clean', S.objects.map(x => (x.id === o.id ? neat : x))); tell(words('{0}, made clean', describe(neat, S.map))) }
@@ -731,7 +768,7 @@ function editor(root, ctx, office, account, record, data) {
     if (!S.sel.has(o.id) && !e.shiftKey) { S.sel = new Set(withGroup(o)); refresh() }
     return moving(p, e, q => tap(q, e))
   }
-  function abort() { if (!gesture) return; const g = gesture; gesture = null; g.cancel?.(); drop(); over = null; view.request() }
+  function abort() { if (!gesture) return; const g = gesture; gesture = null; g.cancel?.(); drop(); over = null; view.request(); settle() }
   canvas.onpointerdown = e => {
     if (e.button === 2) return
     halt()
@@ -755,11 +792,11 @@ function editor(root, ctx, office, account, record, data) {
   }
   const up = e => {
     if (!fingers.delete(e.pointerId) || !gesture) return
-    if (gesture.pinch) { if (!fingers.size) gesture = null; return }
+    if (gesture.pinch) { if (!fingers.size) { gesture = null; settle() } return }
     const g = gesture
     if (e.type === 'pointercancel') return abort()
+    gesture = null
     g.up(at(e), e)
-    if (gesture === g) gesture = null
     if (S.live && !editing) drop()
     view.request()
     refresh()
@@ -894,11 +931,11 @@ function editor(root, ctx, office, account, record, data) {
   }
   /** Copied connectors remember where their ends are, for when the thing they hold is not copied. */
   const loose = list => list.map(o => { if (o.type !== 'link') return o; const r = route(o, S.map); return { ...o, a: { ...o.a, x: r.from.x, y: r.from.y }, b: { ...o.b, x: r.to.x, y: r.to.y } } })
-  const words = list => inOrder(list.filter(o => o.t), S.map).map(o => o.t).join('\n')
+  const wording = list => inOrder(list.filter(o => o.t), S.map).map(o => o.t).join('\n')
   function copy() {
     if (!S.sel.size) return false
     const list = loose(S.objects.filter(o => movers(S.sel).has(o.id)))
-    clip = { list, text: words(list) || 'OCADE board', times: 0 }
+    clip = { list, text: wording(list) || 'OCADE board', times: 0 }
     tell(counted(list.length, '1 item copied', '{0} items copied'))
     return true
   }
@@ -1108,6 +1145,7 @@ function editor(root, ctx, office, account, record, data) {
     return [...keep, out.at(-1), more]
   }
   function refresh() {
+    settle()
     const held = props.contains(document.activeElement) ? document.activeElement.dataset.k : null
     const list = options()
     if (popped && props.contains(popped.anchor)) pop(null)
@@ -1164,7 +1202,7 @@ function editor(root, ctx, office, account, record, data) {
     const t = e.target
     if (!node.isConnected || document.querySelector('dialog[open]') || !document.getElementById('menu').hidden || (t !== document.body && !node.contains(t)) || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), onBoard = t === canvas || t === document.body
-    const run = fn => { e.preventDefault(); e.stopPropagation(); fn() }
+    const run = fn => { e.preventDefault(); e.stopPropagation(); if (e.key !== ' ') abort(); fn() }
     if (mod && !e.altKey) {
       const m = { z: e.shiftKey ? redo : undo, y: redo, a: all, d: duplicate, g: e.shiftKey ? ungroup : group, f: contents, 0: () => zoomTo(1), '=': () => zoomBy(1.25), '+': () => zoomBy(1.25), '-': () => zoomBy(0.8) }[k]
       if (m) return run(m)
@@ -1208,12 +1246,16 @@ function editor(root, ctx, office, account, record, data) {
     if (pics.length) return pictures(pics)
     if (clip && (!text || text.replace(/\r/g, '') === clip.text)) return paste()
     if (!text.trim()) return
-    const m = middleOf(), o = { ...thing('note', m.x, m.y), t: text.trim().slice(0, 4000) }
-    commit('Paste', added([o]), { sel: [o.id] })
+    // A long text becomes several notes side by side: nothing is cut without a word.
+    const m = middleOf(), parts = pieces(text.trim(), 4000), notes = parts.slice(0, 50).map((t, i) => ({ ...thing('note', m.x + (i % 5) * 190, m.y + Math.floor(i / 5) * 190), t }))
+    commit('Paste', added(notes), { sel: notes.map(o => o.id) })
+    if (parts.length > 1) fit(notes)
+    if (parts.length > 50) say('This text is too long for one board. The first 50 notes were added, the rest was left out.')
+    else if (parts.length > 1) say('The long text was split into several notes.')
   }
   // Held down with a finger, a button shows its name instead of being pressed.
-  let tip = null, tipTimer
-  const untip = () => { clearTimeout(tipTimer); tip?.remove(); tip = null }
+  let tip = null, tipTimer, tipEnd
+  const untip = () => { clearTimeout(tipTimer); clearTimeout(tipEnd); tip?.remove(); tip = null }
   node.addEventListener('pointerdown', e => {
     untip()
     const b = e.target.closest('button[title], a[title]')
@@ -1227,13 +1269,13 @@ function editor(root, ctx, office, account, record, data) {
       addEventListener('click', c => { c.preventDefault(); c.stopPropagation() }, { capture: true, once: true, signal: AbortSignal.timeout(4000) })
     }, 450)
   })
-  for (const t of ['pointerup', 'pointercancel']) node.addEventListener(t, () => { clearTimeout(tipTimer); setTimeout(untip, 700) })
+  for (const t of ['pointerup', 'pointercancel']) node.addEventListener(t, () => { clearTimeout(tipTimer); tipEnd = setTimeout(untip, 700) })
   bar.oncontextmenu = props.oncontextmenu = e => e.preventDefault()
   const away = e => { if (popped && !popped.node.contains(e.target) && !popped.anchor.contains(e.target)) pop(null) }
   const paintTheme = () => { S.theme = themeNow(); refresh() }
   const watch = new MutationObserver(paintTheme), night = matchMedia('(prefers-color-scheme: dark)')
   watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-  const on = [[window, 'keydown', keydown, true], [window, 'keyup', keyup], [document, 'copy', oncopy], [document, 'cut', oncopy], [document, 'paste', onpaste], [document, 'pointerdown', away, true], [window, 'pagehide', leaving], [document, 'visibilitychange', hiding], [night, 'change', paintTheme], [wide, 'change', refresh]]
+  const on = [[window, 'keydown', keydown, true], [window, 'keyup', keyup], [document, 'copy', oncopy], [document, 'cut', oncopy], [document, 'paste', onpaste], [document, 'pointerdown', away, true], [window, 'pagehide', leaving], [document, 'visibilitychange', seenOrHidden], [night, 'change', paintTheme], [wide, 'change', refresh]]
   for (const [t, ...a] of on) t.addEventListener(...a)
 
   if (data.cam) setCam(data.cam)
@@ -1247,7 +1289,7 @@ function editor(root, ctx, office, account, record, data) {
     for (const [t, ...a] of on) t.removeEventListener(...a)
     globalThis.visualViewport?.removeEventListener('resize', keyboard)
     watch.disconnect(); view.destroy(); halt()
-    chain.then(() => channel?.close())
+    deaf()
     node.remove()
     if (active === api) active = null
   } }

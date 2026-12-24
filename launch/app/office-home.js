@@ -18,8 +18,8 @@ const tx = async (mode, fn) => {
   return new Promise((resolve, reject) => {
     const t = db.transaction('files', mode)
     const out = fn(t.objectStore('files'))
-    t.oncomplete = () => { db.close(); resolve(out?.result ?? out) }
-    t.onerror = () => reject(t.error)
+    t.oncomplete = () => { db.close(); resolve(out instanceof IDBRequest ? out.result : out) }
+    t.onerror = t.onabort = () => reject(t.error) // a full storage ends the transaction without an error event
   })
 }
 export const store = {
