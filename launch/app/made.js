@@ -1,6 +1,6 @@
 // What OCADE made, shown in the chat: a picture, a video, a document, a sheet, slides. One card for all of them, with a
 // large preview, the title, Download, and one menu with the rest. While it is being made the same card, at the same
-// size, says what is happening and how far it is, with Stop. This file draws; it saves nothing and calls no model.
+// size, says what is happening and how far it is, with Stop. This file draws the shell; what goes into it, and saving, is result.js.
 import { icon } from './icons.js'
 import { busy } from './loading.js'
 import { contextMenu } from './ui.js'
@@ -19,24 +19,44 @@ function frame({ el }, { kind, title, ratio }, state) {
 }
 const words = ({ el }, title, note) => el('div', { className: 'made-words' }, el('strong', { textContent: title, title }), note)
 
-/** A finished thing. `preview` is a node, or the address of a picture or video. */
+// What a person can type in, and links, keep the browser's own menu.
+const OWN_MENU = 'video, a, input, textarea, select, [contenteditable=true]'
+
+/**
+ * A finished thing. `preview` is the address of a picture or video, or a node that may be worked in (cells, text, pages).
+ * Without it the card shows that it is loading until `card.show(preview)`; `card.gone(text)` when there is no file at all.
+ * `open` is what a press on a picture does; a node is never covered, so give its card an "Open large" row in `actions`.
+ */
 export function resultCard(ctx, { kind, title, note = '', preview, ratio, open, download, actions = [] }) {
   const { el } = ctx
   const { card, view, foot } = frame(ctx, { kind, title, ratio }, '')
-  const broken = () => view.replaceChildren(icon(GLYPH[kind] || 'file', 32), el('p', { textContent: 'No preview. The file itself can be downloaded.' }))
-  const show = typeof preview !== 'string' ? preview
-    : kind === 'video' ? el('video', { src: preview, controls: true, playsInline: true, preload: 'metadata', ariaLabel: title, onerror: broken })
-      : el('img', { src: preview, alt: title, onerror: broken })
-  if (!show) broken()
-  // A video has its own controls; pressing anything else opens it.
-  else if (open && kind !== 'video') view.append(el('button', { type: 'button', className: 'made-open', ariaLabel: 'Open ' + title, onclick: open }), show)
-  else view.append(show)
-  if (show && kind !== 'picture' && kind !== 'video') show.inert = true // a picture of the thing: its text is not a second copy to walk through
-  const rows = () => [open && { text: 'Open', icon: 'maximize', run: open }, ...actions].filter(Boolean)
+  const alone = text => { view.classList.remove('live'); view.replaceChildren(icon(GLYPH[kind] || 'file', 32), el('p', { textContent: text })) }
+  const broken = () => alone('No preview. The file itself can be downloaded.')
+  const rows = () => (foot.classList.contains('empty') ? [] : [open && { text: 'Open', icon: 'maximize', run: open }, ...actions].filter(Boolean))
+  card.show = p => {
+    card.ariaBusy = null
+    view.classList.toggle('live', Boolean(p) && typeof p !== 'string')
+    if (!p) return broken()
+    if (typeof p !== 'string') return view.replaceChildren(p)
+    const show = kind === 'video' ? el('video', { src: p, controls: true, playsInline: true, preload: 'metadata', ariaLabel: title, onerror: broken })
+      : el('img', { src: p, alt: title, onerror: broken })
+    // A video has its own controls; pressing a picture opens it.
+    view.replaceChildren(...(open && kind !== 'video' ? [el('button', { type: 'button', className: 'made-open', ariaLabel: 'Open ' + title, onclick: open })] : []), show)
+  }
+  card.gone = text => {
+    card.ariaBusy = null
+    foot.classList.add('empty')
+    for (const b of foot.querySelectorAll('button')) b.hidden = true
+    alone(text)
+  }
   const save = el('button', { type: 'button', className: 'btn primary', textContent: 'Download', onclick: () => busy(save, download).catch(e => ctx.say(e.message)) })
   foot.append(icon(GLYPH[kind] || 'file', 18), words(ctx, title, el('small', { textContent: note })), save,
     rows().length ? ctx.iconButton('more', 'More for ' + title, e => ctx.openMenu(e.currentTarget, rows()), { ariaHasPopup: 'menu' }) : '')
-  return rows().length ? contextMenu(ctx, card, rows, 'video, a') : card
+  if (preview === undefined) {
+    card.ariaBusy = 'true'
+    view.append(el('span', { className: 'spinner', role: 'status', ariaLabel: 'Loading' }))
+  } else card.show(preview)
+  return rows().length ? contextMenu(ctx, card, rows, OWN_MENU) : card
 }
 
 /** The same card while the thing is being made: `step(text, done)`, `fail(text, again)`, and Stop. */
@@ -71,15 +91,3 @@ export function resultWait(ctx, { kind, title, ratio, stop }) {
   }
   return card
 }
-
-/** The top left corner of a sheet: rows of texts, the first one is the heading. */
-export function sheetPreview({ el }, rows) {
-  const wide = Math.min(6, Math.max(1, ...rows.map(r => r.length)))
-  const cells = (tag, r) => Array.from({ length: wide }, (_, i) => el(tag, { textContent: String(r[i] ?? ''), className: /^[^\p{L}]*\d[^\p{L}]*$/u.test(String(r[i] ?? '')) ? 'num' : '' }))
-  const [head = [], ...body] = rows.slice(0, 13)
-  return el('table', { className: 'made-sheet' }, el('thead', {}, el('tr', {}, ...cells('th', head))), el('tbody', {}, ...body.map(r => el('tr', {}, ...cells('td', r)))))
-}
-/** The top of the first page. `node` holds the text as it is shown elsewhere in OCADE. */
-export const pagePreview = ({ el }, node) => el('div', { className: 'made-page' }, node)
-/** The first slide, `node` drawn at 960 by 540; the card scales it. */
-export const slidePreview = ({ el }, node) => el('div', { className: 'made-slide' }, node)

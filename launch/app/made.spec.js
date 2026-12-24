@@ -90,9 +90,32 @@ test('a failure says so with another try; a preview that does not load leaves th
   await expect.poll(() => page.evaluate(() => log.at(-1))).toBe('say The file is gone.')
 })
 
-test('text of a result is data: nothing in a title or a cell becomes part of the page', async ({ page }) => {
+test('a preview that can be worked in is never covered, and typing keeps the browser\'s own menu', async ({ page }) => {
   await open(page)
-  await page.evaluate(() => put(made.resultCard(ctx, { kind: 'sheet', title: '<img src=x onerror="log.push(1)">', note: '<b>x</b>', preview: made.sheetPreview(ctx, [['<i>Name</i>', 'Amount'], ['<script>log.push(2)</script>', '12.50']]), download: async () => {} })))
+  await page.evaluate(() => {
+    const cell = ctx.el('td', { textContent: '900', tabIndex: 0, onclick: () => log.push('cell') })
+    const text = ctx.el('div', { className: 'made-page', contentEditable: 'true', ariaLabel: 'Text', textContent: 'Dear Sir' })
+    text.role = 'textbox'
+    globalThis.node = made.resultCard(ctx, { kind: 'sheet', title: 'Budget', download: async () => {}, actions: [{ text: 'Open large', run: () => log.push('large') }] })
+    put(node, made.resultCard(ctx, { kind: 'doc', title: 'Letter', preview: text, download: async () => {}, actions: [{ text: 'Open large', run: () => {} }] }))
+    globalThis.sheet = ctx.el('div', { className: 'made-sheet' }, ctx.el('div', { className: 'made-scroll' }, ctx.el('table', {}, ctx.el('tbody', {}, ctx.el('tr', {}, cell)))))
+  })
+  await expect(card(page).first()).toHaveAttribute('aria-busy', 'true')
+  await expect(card(page).first().getByRole('status', { name: 'Loading' })).toBeVisible()
+  await page.evaluate(() => node.show(sheet))
+  await expect(card(page).first()).not.toHaveAttribute('aria-busy', 'true')
+  await page.getByRole('cell', { name: '900' }).click()
+  expect(await page.evaluate(() => log)).toEqual(['cell'])
+  await page.getByRole('textbox', { name: 'Text' }).click({ button: 'right' })
+  await expect(page.locator('#menu')).toBeHidden()
+  await page.evaluate(() => node.gone('This file is on the device where it was made, or it was deleted.'))
+  await expect(card(page).first()).toContainText('it was deleted')
+  await expect(card(page).first().getByRole('button')).toHaveCount(0) // nothing to press where there is no file
+})
+
+test('text of a result is data: nothing in a title or a note becomes part of the page', async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => put(made.resultCard(ctx, { kind: 'sheet', title: '<img src=x onerror="log.push(1)">', note: '<b>x</b>', preview: null, download: async () => {} })))
   await expect(card(page)).toContainText('<img src=x')
   await expect(card(page).locator('img, i:not(.made-bar i), script, b')).toHaveCount(0)
   expect(await page.evaluate(() => log)).toEqual([])
@@ -105,13 +128,18 @@ for (const width of [375, 768, 1280, 1920]) for (const colorScheme of ['light', 
   await open(page)
   await page.evaluate(src => {
     const base = { download: async () => {}, open: () => {}, actions: [{ text: 'Change it', run: () => {} }] }
-    const text = ctx.el('div', {}, ctx.el('h1', { textContent: 'Notice to the landlord' }), ctx.el('p', { textContent: 'Dear Sir or Madam, the heating in the flat has not worked since Monday. '.repeat(9) }))
-    const slide = ctx.el('div', {}, ctx.el('h1', { textContent: 'Plan for 2027' }), ctx.el('p', { textContent: 'Three goals, one page each' }))
+    const { el } = ctx
+    const text = el('div', { className: 'made-page' }, el('h1', { textContent: 'Notice to the landlord' }), el('p', { textContent: 'Dear Sir or Madam, the heating in the flat has not worked since Monday. '.repeat(9) }))
+    const rows = [['Month', 'Rent', 'Food', 'Travel', 'Saved'], ...['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August'].map((m, i) => [m, 900, 310 + i * 7, 80 + i, 210 - i * 5])]
+    const sheet = el('div', { className: 'made-sheet' }, el('div', { className: 'made-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}), ...[...'ABCDE'].map(c => el('th', { textContent: c })))),
+      el('tbody', {}, ...rows.map((r, i) => el('tr', {}, el('th', { textContent: i + 1 }), ...r.map(v => el('td', { textContent: v, className: typeof v === 'number' ? 'n' : '' }))))))),
+    el('div', { className: 'made-tabs', role: 'tablist' }, ...['2027', 'Notes'].map((t, i) => { const b = el('button', { type: 'button', textContent: t, ariaSelected: String(!i) }); b.role = 'tab'; return b })))
+    const slide = el('div', { className: 'made-deck' }, el('div', { className: 'made-stage' }, el('h1', { textContent: 'Plan for 2027', style: 'color:#111;padding:12% 8%' })), el('div', { className: 'row' }, el('span', { className: 'muted', textContent: '1 of 8' })))
     const wait = made.resultWait(ctx, { kind: 'deck', title: 'Plan for 2027', stop: () => {} })
     put(made.resultCard(ctx, { ...base, kind: 'picture', title: 'Mountains at noon, with a title that is much longer than the card is wide on any phone', note: 'Picture, 640 by 480', preview: src, ratio: 4 / 3 }),
-      made.resultCard(ctx, { ...base, kind: 'sheet', title: 'Budget 2027', note: 'Spreadsheet, 3 sheets', preview: made.sheetPreview(ctx, [['Month', 'Rent', 'Food', 'Travel', 'Saved'], ...['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August'].map((m, i) => [m, 900, 310 + i * 7, 80 + i, 210 - i * 5])]) }),
-      made.resultCard(ctx, { ...base, kind: 'doc', title: 'Notice to the landlord', note: 'Document, 1 page', preview: made.pagePreview(ctx, text) }),
-      made.resultCard(ctx, { ...base, kind: 'deck', title: 'Plan for 2027', note: 'Slides, 8', preview: made.slidePreview(ctx, slide) }), wait)
+      made.resultCard(ctx, { ...base, kind: 'sheet', title: 'Budget 2027', note: 'Spreadsheet, 3 sheets', preview: sheet }),
+      made.resultCard(ctx, { ...base, kind: 'doc', title: 'Notice to the landlord', note: 'Document, 1 page', preview: text }),
+      made.resultCard(ctx, { ...base, kind: 'deck', title: 'Plan for 2027', note: 'Slides, 8', preview: slide }), wait)
     wait.step('Writing slide 3 of 8', 0.35)
   }, PICTURE)
   await expect(card(page)).toHaveCount(5)
