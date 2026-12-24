@@ -30,7 +30,7 @@ const answered = page => expect(page.locator('.msg.assistant .actions').last()).
 const blip = async (page, context) => { await context.setOffline(true); await page.waitForTimeout(500); await context.setOffline(false); await page.waitForTimeout(700) }
 const newDoc = async page => {
   await page.getByText('Blank document').click()
-  const text = page.locator('[contenteditable=true]').first()
+  const text = page.locator('.doc-body') // the first field of the page is the header, whose words are not counted
   await expect(text).toBeVisible()
   await page.waitForTimeout(500)
   await text.click()
@@ -73,6 +73,7 @@ test.describe('site r1', () => {
     const mock = await start(page, 'control')
     await page.selectOption('#device', 'all')
     await send(page, 'Send my address')
+    await page.click('#ask-ok') // the phone is asked about first
     await expect(page.locator('.task')).toHaveCount(2)
     Object.assign(mock.tasks[0], { status: 'done', result: 'The address is 5 Hill Road' })
     Object.assign(mock.tasks[1], { status: 'failed', result: 'Could not write' })
