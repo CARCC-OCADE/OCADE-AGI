@@ -9,13 +9,29 @@ const APP_CSP =
 // The canvas frame (app/canvas.js): loaded sandboxed without allow-same-origin, it renders the page the app
 // posts to it. Its own policy allows inline code but no network, so a page cannot send anything anywhere.
 // MADEE sends libraries (three.js) as text with an import map, since this frame cannot fetch anything.
-const CANVAS_HTML = `<!doctype html><meta charset="utf-8"><script>addEventListener('message', e => {
+// The policy has no word for peer connections, which could carry data out, so they are taken away before the page is
+// written. A frame inside the page would have fresh ones: it is removed before it can load.
+const CANVAS_HTML = `<!doctype html><meta charset="utf-8"><script>(() => {
+  const { apply } = Reflect, { defineProperty } = Object, { observe } = MutationObserver.prototype, { remove, querySelectorAll, attachShadow } = Element.prototype
+  const { querySelectorAll: inRoot } = DocumentFragment.prototype, each = Array.prototype.forEach
+  const fix = (o, k, value) => { if (o && k in o) defineProperty(o, k, { value, writable: false, configurable: false }) }
+  for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'mozRTCPeerConnection', 'RTCIceGatherer', 'WebTransport']) fix(window, k)
+  const FRAMES = 'iframe, frame, object, embed, fencedframe'
+  const clean = root => apply(each, apply(root === document ? Document.prototype.querySelectorAll : inRoot, root, [FRAMES]), [f => apply(remove, f, [])])
+  const watch = root => { apply(observe, new Watcher(() => clean(root)), [root, { childList: true, subtree: true }]) }
+  const Watcher = MutationObserver
+  watch(document)
+  fix(Element.prototype, 'attachShadow', function (init) { const root = apply(attachShadow, this, [init]); watch(root); return root })
+  for (const o of [Element.prototype, ShadowRoot.prototype]) fix(o, 'setHTMLUnsafe')
+  fix(Document, 'parseHTMLUnsafe')
+})()
+addEventListener('message', e => {
   if (e.source !== parent || typeof e.data?.html !== 'string') return
   const libs = e.data.libs || {}, url = {}, imports = {}
   for (const k in libs) url[k] = URL.createObjectURL(new Blob([libs[k]], { type: 'text/javascript' }))
   for (const [spec, k] of Object.entries(e.data.imports || {})) if (url[k]) imports[spec] = url[k]
   const map = Object.keys(imports).length ? '<script type="importmap">' + JSON.stringify({ imports }) + '<' + '/script>' : ''
-  document.open(); document.write(map + e.data.html); document.close()
+  document.open(); document.write(map + e.data.html.replace(/shadowroot/gi, 'data-shadowroot')); document.close()
 }, { once: true })</script>`
 const CANVAS_CSP = "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-modals"
 // The docs link /docs/llms.txt (the llms.txt convention): a short map of the site for coding agents.
