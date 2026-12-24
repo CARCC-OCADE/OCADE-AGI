@@ -557,7 +557,7 @@ test('attachments are checked by their bytes: PDFs go to the model, Word is read
   expect(last.text).toContain('setup.pdf: a program or script. OCADE kept the file but did not open or run it.')
 })
 
-test('a first sign-in accepts the terms, then gets a short tour', async ({ page }) => {
+test('a first sign-in accepts the terms and can ask at once; the tour opens from the profile menu', async ({ page }) => {
   const backend = await mockBackend(page, { fresh: true })
   await page.goto('/app#/online')
   const terms = page.locator('#terms-dialog')
@@ -569,6 +569,11 @@ test('a first sign-in accepts the terms, then gets a short tour', async ({ page 
   await page.getByRole('button', { name: 'Accept and continue' }).click()
   await expect.poll(() => backend.calls.terms).toBe(1)
   const card = page.locator('.tour-card')
+  await expect(page.locator('#prompt')).toBeEnabled()
+  await expect(card).toHaveCount(0)
+  if (!wide({ viewport: page.viewportSize() })) await page.getByRole('button', { name: 'Open sidebar' }).click()
+  await page.locator('#profile').click()
+  await page.getByRole('menuitem', { name: 'Take the tour' }).click()
   await expect(card).toBeVisible()
   await expect(card).toContainText('1 of')
   await card.getByRole('button', { name: 'Next' }).click()
@@ -774,6 +779,7 @@ test('slash commands: the list filters, Tab completes, /plan and /tone run, /com
   await page.keyboard.press('Enter')
   await expect(page.locator('#notice')).toContainText('Chat compacted')
   await sendChat(page, 'third question')
+  await expect.poll(() => backend.calls.chat.at(-1).messages.at(-1).text).toContain('third question') // asked, not only shown
   const sent = backend.calls.chat.at(-1).messages
   expect(sent[0].text).toContain('Summary of our earlier conversation')
   expect(sent).toHaveLength(1)
@@ -907,8 +913,6 @@ test('Study: sources answer with citations, flashcards turn over, notes are kept
   const backend = await mockBackend(page)
   await open(page, '#/study')
   await page.locator('#page .composer input[type=file]').setInputFiles({ name: 'plants.txt', mimeType: 'text/plain', buffer: Buffer.from('Photosynthesis happens in chloroplasts and makes glucose and oxygen.') })
-  await expect(page.locator('#page .attachment[aria-busy=false]')).toHaveCount(1)
-  await page.locator('#page .composer .send').click() // files alone are only added: no AI
   await expect(page.getByRole('list', { name: 'Sources' })).toContainText('S1 · plants.txt')
   expect(backend.calls.chat).toHaveLength(0)
   await page.getByLabel('Ask your sources').fill('Where does photosynthesis happen?')
@@ -917,9 +921,7 @@ test('Study: sources answer with citations, flashcards turn over, notes are kept
   expect(backend.calls.chat[0].messages[0].text).toContain('[S1] plants.txt')
   await page.getByRole('button', { name: 'Save to notes' }).click()
   await expect(page.getByRole('list', { name: 'Notes' })).toContainText('Chloroplasts')
-  await page.locator('#page').getByRole('button', { name: 'Add, make or do' }).click()
-  await page.getByRole('menuitem', { name: 'Study tools' }).click()
-  await page.getByRole('menuitem', { name: /^Flashcards/ }).click()
+  await page.getByRole('button', { name: 'Flashcards' }).click()
   const card = page.getByRole('button', { name: 'Flashcard: press to turn' })
   await expect(card).toHaveText('What do plants make in photosynthesis?')
   await card.click()
@@ -1011,4 +1013,14 @@ test('every studio is one Ctrl+K away and reachable from the sidebar', async ({ 
     await expect(page).toHaveURL(new RegExp(hash.replace('/', '\\/') + '$'))
     await expect(page.locator('#view-title')).toHaveText(name)
   }
+})
+test('usage is a percentage of the free plan, and there is nothing to buy', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/app#/settings/usage')
+  await expect(page.getByRole('progressbar', { name: 'Online chat and pictures used' })).toHaveAttribute('aria-valuenow', '25') // 7 of 28
+  await expect(page.locator('#page')).not.toContainText('28 messages')
+  await page.goto('/app#/settings/subscription')
+  await expect(page.locator('#page .plan-card')).toHaveCount(1)
+  await expect(page.locator('#page')).toContainText('Your plan')
+  await expect(page.locator('#page')).not.toContainText(/Upgrade|\bPro\b|Contact us|\$/)
 })

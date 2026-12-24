@@ -2,7 +2,7 @@
 // through the group (M: rectangle and ellipse marquee, B: brush and pencil, G: gradient and paint bucket, ...).
 // Each tool has options (shown in the options bar) and pointer handlers that get document coordinates.
 import { similar, MASK } from './studio-pixels.js'
-import { selectShape, combine, flat, ctx2d, asImage, bake, edit, transformAll } from './studio-doc.js'
+import { selectShape, combine, flat, ctx2d, asImage, bake, edit, transformAll, transformLayer, whole, inkBox, canvas, cloneCanvas, selectionAlpha } from './studio-doc.js'
 import * as ops from './studio-ops.js'
 import { pathShape } from './studio-warp.js'
 
@@ -137,31 +137,43 @@ function local(t, [px, py]) {
   return [qx - t.kx * qy, qy, qx]
 }
 const transformTool = {
+  /** Starts on the active layer with its mask, or only on what is selected. The pixels are redrawn from the originals each time. */
   begin(S) {
     const l = ops.paintable(S)
     if (!l) return null
-    const c = l.canvas
-    const a = ctx2d(c).getImageData(0, 0, c.width, c.height).data
-    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1
-    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (a[(y * c.width + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
-    if (x1 < 0) { S.status('This layer is empty: nothing to transform.'); return null }
-    const preview = document.createElement('canvas')
-    preview.width = c.width
-    preview.height = c.height
-    this.t = { l, orig: c, preview, box: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, tx: 0, ty: 0, sx: 1, sy: 1, rot: 0, kx: 0 }
+    const sel = S.doc.selection
+    const src = sel ? { canvas: { c: ops.copySelection(S), x: 0, y: 0 } } : { canvas: whole(l), ...(l.mask ? { mask: whole(l, 'mask') } : {}) }
+    const box = inkBox(src.canvas.c)
+    if (!box) { S.status(sel ? 'Nothing is selected on this layer: pick the layer that has it.' : 'This layer is empty: nothing to transform.'); return null }
+    let rest = null
+    if (sel) {
+      rest = cloneCanvas(l.canvas)
+      const g = rest.getContext('2d')
+      g.globalCompositeOperation = 'destination-out'
+      g.drawImage(selectionAlpha(sel), 0, 0)
+    }
+    box.x += src.canvas.x
+    box.y += src.canvas.y
+    this.t = { l, src, rest, sel, canvas: l.canvas, mask: l.mask, views: {}, box, tx: 0, ty: 0, sx: 1, sy: 1, rot: 0, kx: 0 }
+    S.doc.selection = null
     S.status('Drag the handles: corners scale, edges stretch, Ctrl+edge skews, outside rotates, inside moves. Enter applies, Escape cancels.')
+    S.render()
     return this.t
   },
   draw(S) {
     const t = this.t
-    const g = t.preview.getContext('2d')
-    g.setTransform(1, 0, 0, 1, 0, 0)
-    g.clearRect(0, 0, t.preview.width, t.preview.height)
-    g.setTransform(matrix(t))
-    g.imageSmoothingQuality = 'high'
-    g.drawImage(t.orig, 0, 0)
-    g.setTransform(1, 0, 0, 1, 0, 0)
-    t.l.canvas = t.preview
+    for (const key of Object.keys(t.src)) {
+      const c = (t.views[key] ??= canvas(S.doc.width, S.doc.height))
+      const g = c.getContext('2d')
+      g.setTransform(1, 0, 0, 1, 0, 0)
+      g.clearRect(0, 0, c.width, c.height)
+      if (t.rest) g.drawImage(t.rest, 0, 0)
+      g.setTransform(matrix(t))
+      g.imageSmoothingQuality = 'high'
+      g.drawImage(t.src[key].c, t.src[key].x, t.src[key].y)
+      t.l[key] = c
+    }
+    t.changed = true
     t.l.v++
     S.render()
   },
@@ -200,15 +212,37 @@ const transformTool = {
   },
   up() { this.drag = null },
   apply(S) {
-    if (!this.t) return
-    this.t = null
+    const t = this.t
+    if (!t) return
+    this.cancel(S)
+    if (!t.changed) return
+    const m = matrix(t)
+    if (t.sel) {
+      const g = edit(t.l)
+      g.globalCompositeOperation = 'copy'
+      g.drawImage(t.rest, 0, 0)
+      g.globalCompositeOperation = 'source-over'
+      g.imageSmoothingQuality = 'high'
+      g.setTransform(m)
+      g.drawImage(t.src.canvas.c, 0, 0)
+      const picked = canvas(S.doc.width, S.doc.height)
+      const pg = picked.getContext('2d')
+      pg.setTransform(m)
+      pg.drawImage(selectionAlpha(t.sel), 0, 0)
+      const a = asImage(picked).data
+      combine(S.doc, Uint8Array.from({ length: S.doc.width * S.doc.height }, (_, p) => a[p * 4 + 3]))
+    } else transformLayer(t.l, m, S.doc.width, S.doc.height, { from: t.src })
     S.commit('Free Transform')
   },
   cancel(S) {
-    if (!this.t) return
-    this.t.l.canvas = this.t.orig
-    this.t.l.v++
+    const t = this.t
+    if (!t) return
+    t.l.canvas = t.canvas
+    t.l.mask = t.mask
+    t.l.v++
+    S.doc.selection = t.sel
     this.t = null
+    this.drag = null
     S.render()
   },
   onKey(S, e) {
@@ -255,14 +289,23 @@ export const TOOLS = [
         this.float = ops.copySelection(S)
         ops.clear(S, l)
         this.sel = S.doc.selection
-      }
+      } else if (l.far) this.src = { was: [l.canvas, l.mask], pieces: Object.fromEntries(['canvas', 'mask'].filter(k => l[k]).map(k => [k, whole(l, k)])) }
     },
     move(S, p) {
       if (!this.l) return
       const dx = Math.round(p[0] - this.a[0])
       const dy = Math.round(p[1] - this.a[1])
       if (this.float) this.off = [dx, dy]
-      else { this.l.dx = dx; this.l.dy = dy }
+      else if (this.src) {
+        // Something waits past the edge: show it as it comes in.
+        for (const [k, s] of Object.entries(this.src.pieces)) {
+          const c = canvas(S.doc.width, S.doc.height)
+          c.getContext('2d').drawImage(s.c, s.x + dx, s.y + dy)
+          this.l[k] = c
+        }
+        this.src.to = [dx, dy]
+        this.l.v++
+      } else { this.l.dx = dx; this.l.dy = dy }
       S.render()
     },
     up(S) {
@@ -280,7 +323,11 @@ export const TOOLS = [
         }
         combine(S.doc, shifted)
         this.float = this.off = this.sel = null
-      } else bake(this.l)
+      } else {
+        if (this.src) { [this.l.canvas, this.l.mask] = this.src.was; [this.l.dx, this.l.dy] = this.src.to || [0, 0]; this.src = null }
+        if (!this.l.dx && !this.l.dy) { this.l = null; return S.render() }
+        bake(this.l)
+      }
       this.l = null
       S.commit('Move')
     },
@@ -354,7 +401,7 @@ export const TOOLS = [
       const y = Math.max(0, Math.round(r.y))
       const w = Math.min(S.doc.width - x, Math.round(r.w))
       const h = Math.min(S.doc.height - y, Math.round(r.h))
-      transformAll(S.doc, w, h, (src, c, g) => g.drawImage(src, -x, -y))
+      transformAll(S.doc, w, h, new DOMMatrix([1, 0, 0, 1, -x, -y]), { crop: true })
       S.commit('Crop')
       S.fit()
     },

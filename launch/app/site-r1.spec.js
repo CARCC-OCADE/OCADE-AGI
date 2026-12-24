@@ -192,7 +192,7 @@ test.describe('site r1', () => {
     await page.goto('/app')
     await page.fill('#email', 'person@example.com'); await page.click('#send-code')
     await page.fill('#code', '123456')
-    const button = page.locator('#code-form button')
+    const button = page.locator('#code-form .primary')
     await button.click(); await page.waitForTimeout(150)
     expect(await button.isDisabled() || (await button.innerText()) !== 'Verify and sign in').toBe(true)
   })
@@ -402,7 +402,9 @@ test.describe('site r1', () => {
     await page.setViewportSize({ width: 375, height: 700 })
     await mockBackend(page, { fresh: true })
     await page.goto('/app'); await page.check('#terms-agree'); await page.click('#terms-accept')
-    await expect(page.locator('#tour')).toBeVisible()
+    // The tour no longer starts by itself: it is opened from the profile menu.
+    await page.click('.open-side'); await page.click('#profile'); await page.getByRole('menuitem', { name: 'Take the tour' }).click()
+    await expect(page.locator('#tour .tour-card')).toBeVisible()
     await expect(page.locator('#tour')).not.toContainText('Ctrl', { timeout: 1500 })
   })
   test('44 Library shows saved answers without Markdown signs', async ({ page }) => {

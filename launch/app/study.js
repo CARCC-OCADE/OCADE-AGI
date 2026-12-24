@@ -1,8 +1,9 @@
 // Study (Beta): a notebook for students. Add sources (files, pasted notes, PDFs), then ask questions answered
 // only from them with [S1]-style citations, research the web, keep notes, and make a study guide, flashcards or
 // a quiz. Notebooks live in this browser; sources are sent to the model only with a question.
-import { base64 } from './intake.js'
+import { base64, inspect } from './intake.js'
 import { sectionBox } from './section.js'
+import { actions } from './ui.js'
 import { setPref } from './store.js'
 import { share } from './work.js'
 
@@ -39,18 +40,22 @@ export async function studyPage(root, ctx) {
   const answer = el('div', { className: 'study-answer', ariaLive: 'polite' })
   const notes = el('ul', { className: 'study-notes', ariaLabel: 'Notes' })
   const deck = el('div', { className: 'study-deck' })
+  const deckTitle = el('h3', { textContent: 'Flashcards' })
+  const notesTitle = el('h3', { textContent: 'Notes' })
+  const bar = el('div')
   const picker = el('select', { ariaLabel: 'Notebook' })
 
-  const drawSources = () => sourceList.replaceChildren(...book().sources.map((s, i) => el('li', {},
+  const drawSources = () => { drawTools(); sourceList.replaceChildren(...book().sources.map((s, i) => el('li', {},
     el('label', {}, el('input', { type: 'checkbox', checked: s.on !== false, onchange: e => { s.on = e.target.checked; save() } }), el('span', { textContent: `S${i + 1} · ${s.name}` })),
     el('button', { type: 'button', className: 'link-btn', textContent: 'Remove', onclick: () => { book().sources.splice(i, 1); save(); drawSources() } }))),
-  ...(book().sources.length ? [] : [el('li', { className: 'muted', textContent: 'No sources yet. Add files with + in the message box, or paste a text here.' })]))
-  const drawNotes = () => notes.replaceChildren(...book().notes.map((n, i) => el('li', {}, el('div', {}, markdown(n)),
-    el('button', { type: 'button', className: 'link-btn', textContent: 'Delete', onclick: () => { book().notes.splice(i, 1); save(); drawNotes() } }))))
+  ...(book().sources.length ? [] : [el('li', { className: 'muted', textContent: 'No sources yet. Add files with + in the message box, or paste a text.' })])) }
+  const drawNotes = () => { notesTitle.hidden = notes.hidden = !book().notes.length; notes.replaceChildren(...book().notes.map((n, i) => el('li', {}, el('div', {}, markdown(n)),
+    el('button', { type: 'button', className: 'link-btn', textContent: 'Delete', onclick: () => { book().notes.splice(i, 1); save(); drawNotes() } })))) }
   let flip = 0
   const drawDeck = () => {
     const list = book().cards
-    if (!list.length) return deck.replaceChildren(el('p', { className: 'muted', textContent: 'Make flashcards from your sources to practise.' }))
+    deckTitle.hidden = deck.hidden = !list.length
+    if (!list.length) return
     flip = Math.min(flip, list.length - 1)
     const card = list[flip]
     const face = el('button', { type: 'button', className: 'study-card', textContent: card.q, ariaLabel: 'Flashcard: press to turn', onclick: () => { face.textContent = face.textContent === card.q ? card.a : card.q; face.classList.toggle('back') } })
@@ -69,16 +74,13 @@ export async function studyPage(root, ctx) {
     save(); drawAll()
   }
 
-  /** Files from the message box become sources of the notebook. Says what could not be used. */
-  const addSources = async files => {
-    const odd = []
-    for (const a of files) {
-      if (a.kind === 'text') book().sources.push({ name: a.file.name, text: a.text.slice(0, MAX_TEXT) })
-      else if (a.kind === 'pdf' && a.file.size < 8_000_000) book().sources.push({ name: a.file.name, pdf: await base64(a.file) })
-      else odd.push(a.file.name)
-    }
+  /** A file given to the message box becomes a source of the notebook right away; nothing is sent. */
+  const addSource = async file => {
+    const seen = await inspect(file).catch(() => ({}))
+    if (seen.kind === 'text') book().sources.push({ name: file.name, text: seen.text.slice(0, MAX_TEXT) })
+    else if (seen.kind === 'pdf' && file.size < 8_000_000) book().sources.push({ name: file.name, pdf: await base64(seen.file || file) })
+    else return say(`${file.name} cannot be used as a source here. Sources can be text, Office files and PDFs up to 8 MB.`)
     save(); drawSources()
-    return odd.length ? `Not used as a source: ${odd.join(', ')}. Sources can be text, Office files and PDFs up to 8 MB.` : ''
   }
   const paste = async () => {
     const text = await ask({ title: 'Paste notes or text', input: 'Text', ok: 'Add source', long: true })
@@ -107,19 +109,10 @@ export async function studyPage(root, ctx) {
     label: 'Ask your sources',
     placeholder: 'Ask about your sources, or add files with +',
     on: () => (searching() ? [{ text: 'Search the web', icon: 'search', end: () => setPref('webSearch', false) }] : []),
-    menu: 'Study tools',
-    options: () => [
-      { label: 'From your sources' },
-      { text: 'Study guide', sub: 'Key ideas, definitions, examples', icon: 'library', run: () => box.ask('Write a study guide: key ideas, definitions, examples and a summary, with citations.') },
-      { text: 'Quiz me', sub: 'Five questions, with the answers', icon: 'edit', run: () => box.ask('Write a 5-question multiple-choice quiz from the sources, with the answers and why at the end.') },
-      { text: 'Flashcards', sub: 'Twelve cards to practise with', icon: 'copy', run: () => box.ask(CARDS) },
-      '-',
-      ctx.flagOn('web_search') && { text: 'Search the web', sub: 'Answers cite their sources', icon: 'search', checked: searching(), run: () => { setPref('webSearch', !searching()); box.draw() } }
-    ],
-    async run({ text, files, own }, job) {
-      const odd = await addSources(files)
-      // Files alone are only added: that needs no AI.
-      if (!text) return { say: odd ? '' : 'Added. Now ask about it, or choose a study tool in +.', bad: Boolean(odd), notes: [odd].filter(Boolean) }
+    menu: 'Options for Study',
+    options: () => [ctx.flagOn('web_search') && { text: 'Search the web', sub: 'Answers cite their sources', icon: 'search', checked: searching(), run: () => { setPref('webSearch', !searching()); box.draw() } }],
+    take: file => { addSource(file); return true },
+    async run({ text, own }, job) {
       const search = searching()
       const out = await ground(!own ? text : search ? 'Research this and explain it for a student, citing sources: ' + text : 'Question: ' + text, job, search)
       const made = text === CARDS ? cards(out) : []
@@ -129,17 +122,29 @@ export async function studyPage(root, ctx) {
         save(); drawDeck()
         say(`${made.length} flashcards ready.`)
       }
-      return { quiet: !odd, say: odd }
+      return { quiet: true }
     }
   })
+
+  // What needs a source is offered once there is one.
+  const drawTools = () => {
+    const some = book().sources.length > 0
+    bar.replaceChildren(actions(ctx, [
+      some && { text: 'Quiz me', run: () => box.ask('Write a 5-question multiple-choice quiz from the sources, with the answers and why at the end.') },
+      some && { text: 'Flashcards', run: () => box.ask(CARDS) },
+      some && { text: 'Summarise', icon: 'list', run: () => box.ask('Summarise the sources in 8 bullet points with citations.') },
+      some && { text: 'Study guide', icon: 'file', run: () => box.ask('Write a study guide: key ideas, definitions, examples and a summary, with citations.') },
+      { text: 'Paste text', icon: 'plus', run: paste },
+      ctx.flagOn('web_search') && { text: 'Research the web', icon: 'search', run: () => { setPref('webSearch', true); box.draw(); box.composer.box.focus() } }
+    ]))
+  }
 
   root.append(el('div', { className: 'study' },
     el('aside', { className: 'study-left' },
       el('div', { className: 'row' }, picker),
-      el('h3', { textContent: 'Sources' }), sourceList,
-      el('button', { type: 'button', className: 'btn small', textContent: 'Paste text', onclick: paste })),
-    el('section', { className: 'study-mid' }, answer),
-    el('aside', { className: 'study-right' }, el('h3', { textContent: 'Flashcards' }), deck, el('h3', { textContent: 'Notes' }), notes)))
+      el('h3', { textContent: 'Sources' }), sourceList),
+    el('section', { className: 'study-mid' }, bar, answer),
+    el('aside', { className: 'study-right' }, deckTitle, deck, notesTitle, notes)))
   box.place(root)
   drawAll()
 }

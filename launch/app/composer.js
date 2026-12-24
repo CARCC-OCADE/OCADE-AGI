@@ -166,14 +166,20 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
   /** Gives the files to another box, or takes them from one: they were read already. */
   const release = () => { items = []; render() }
   const adopt = files => { items.push(...files.slice(0, LIMITS.count - items.length)); render() }
-  /** Opens the device's file chooser; `accept` narrows it, so a phone offers its camera for a photo. */
-  function pickFiles(accept = '') {
+  /** Opens the device's file chooser; `accept` narrows it, so a phone offers its camera for a photo. `then` runs once they are in. */
+  let after
+  function pickFiles(accept = '', then) {
+    after = then
     picker.accept = accept
     picker.click()
   }
-  picker.onchange = () => {
-    attach([...picker.files])
+  picker.onchange = async () => {
+    const chosen = [...picker.files]
+    const then = after
+    after = undefined
     picker.value = ''
+    await attach(chosen)
+    then?.()
   }
   box.addEventListener('paste', e => {
     const pasted = [...(e.clipboardData?.files || [])]

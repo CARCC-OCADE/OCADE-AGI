@@ -5,11 +5,11 @@ GitHub. Base for new work: `ocade-lab` (features, design) or `wip-nous-removal` 
 
 | Branch | State | Next |
 |---|---|---|
-| `wip-nous-removal` = `claude/zen-wozniak-lkv3h0` | STABLE. New landing page, phone install flow, cable removed, 21 more languages guarded. Web tests in Chrome green | Android tests on 8 to 16 are not green: see PROGRESS.md |
-| `ocade-lab` | LAB. Stable plus the clearer OCADE Control. 211 passed in Chrome, desktop size (checked by the lead) | Merge the items below, one at a time |
-| `device-test/designer-reviewed` `b3155612` | READY. Control screen with the reviewer's corrections; 277 passed | Merge first into LAB |
+| `wip-nous-removal` = `claude/zen-wozniak-lkv3h0` | STABLE. The 25 site fixes and two double-answer fixes are in. Chrome, phone and desktop size: 421 passed, 0 failed | Bugs 02 and 26, Android tests on 8 to 16 |
+| `ocade-lab` | LAB. Stable plus the clearer OCADE Control, the new picture model and percent-only usage. Chrome: 464 passed; the one failure was a test that did not wait, corrected, and the Control tests then passed 143 of 143 | Merge the items below, one at a time |
+| `device-test/designer-reviewed` `b3155612` | MERGED into LAB on 24 December | Nothing |
 | `device-test/designer` `1c6be491` | Newer than the reviewed one: one main action per task, pictures. Not run on GitHub | Bring over what the reviewed branch lacks; device picker is cut at 768 px; then Devices, Permissions, Activity, Skills |
-| `device-test/sitefix` `8f9fd15f` | READY for STABLE. 25 fixes, 274 passed, 0 failed. Its `site-r1.spec.js` still fails for the open bugs listed below | Merge into STABLE together with `sitefix-reviewed` `c0ea9755` (two double-answer fixes) |
+| `device-test/sitefix`, `device-test/sitefix-reviewed` | MERGED into STABLE on 24 December | Nothing |
 | `device-test/site` `1f99c590` | Report of 44 bugs with failing tests: `reports/site-r1.md`. How to test LAB: `reports/lab-r2.md` | Test LAB; round 2 has no results yet |
 | `device-test/ui-system` `d008f22c` | Tokens, components, icon rail, message box, DESIGN.md. No pictures yet, last full test run not green because of a fixed port | Look at it, test, merge into LAB before other design work |
 | `device-test/ux` `68446265` | Fewer steps to a first result, `journey.spec.js`, contains ui-system. `reports/useless-options.md`: the owner approved ALL of it. Not started | Do the list, then "one composer, one +" |
@@ -26,6 +26,22 @@ GitHub. Base for new work: `ocade-lab` (features, design) or `wip-nous-removal` 
 | `device-test/builder-reviewed`, `device-test/whiteboard-reviewed`, `device-test/fixer` | Not needed any more | Nothing |
 
 `device-test/video` and `device-test/study` were never filled: both are still to be done.
+
+## Working now
+
+| Member | Branch | Task |
+|---|---|---|
+| Designer | `device-test/designer2` | ui-system, ux and loading into one, then every screen |
+| Feature Maker | `device-test/composer` | One composer, one "+", then the AI behind it |
+| Tester | `device-test/tester2` | LAB round 2, reports only |
+| All-rounder | `device-test/fixes`, `device-test/android2` | Bugs that lose work, Android 8 to 16 |
+| Power Maker | `device-test/power-office`, `-studio`, `-board` | Office, Image Studio, Whiteboard |
+
+## Decided by the owner
+
+- OCADE's own keys pay for pictures and take turns; each key is from its own account. A person's own key is used instead when there is one.
+- Everyone is on the free plan: 28 online uses (messages and pictures) in a window of 6 hours 28 minutes, shown only in percent. Payment
+  does not exist yet, so nothing is offered for sale.
 
 ## Bugs still open
 
