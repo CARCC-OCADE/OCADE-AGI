@@ -800,8 +800,8 @@ test('41 Docs: Ctrl+K opens the link box only', async ({ page }) => {
 - **Severity 3** (annoying). **Page:** Offline chat. **Size:** all.
 - **Steps:** Select Download offline model while the server answers 503.
 - **What happened:** "0%" for more than 70 seconds and 144 requests, with no message.
-- **What should happen:** Pause between tries, and say after a few that the download cannot start now.
-- **Likely place:** launch/app/dl-worker.js:47 (each part is tried 6 times, at once and without a pause)
+- **What should happen:** After a few failed tries, say that the download cannot continue now and offer to try again.
+- **Likely place:** launch/app/dl-worker.js:47 (up to 6 rounds of 5 tries for each part before it gives up)
 
 ```js
 test('45 a failing offline download says so within a minute', async ({ page, context }) => {
@@ -930,12 +930,12 @@ test('44 Library shows saved answers without Markdown signs', async ({ page }) =
 - Denied microphone, notifications, camera, location and clipboard: each gives a clear message.
 - Damaged Office files, wrong file types, a 26 MB attachment, a table of 60,000 rows (opens in 2.3 s, a key then takes about 1 s).
 - Back and Forward between chats, theme after a reload, a draft and a typed task through a loss of internet, first sign-in.
-- Buttons: every visible button on 25 pages was pressed; the ones that did nothing are in the list above.
+- Buttons: every visible button on 25 pages was pressed; the ones that did nothing are in the list above. Another 736 buttons in Docs, Sheets, Slides, MADEE and Image Studio were pressed once each on an empty or sample file: no script error, no dead button. Their results were not checked one by one.
 
 ## Not tested
 
 - Real servers, real sign-in (Google, email code), real devices, the desktop app, and offline chat with the real model.
 - Real iPhone, iPad and Android phones. Only screen sizes were imitated.
 - "Android phone by USB" and the install dialog, as asked.
-- The owner dashboard, the video export, and the buttons of MADEE, Image Studio and the Office ribbons one by one: the existing tests cover those, and time went to losing work instead.
+- The owner dashboard and the video export: the existing tests cover those.
 - `/docs/` pages: they are not part of the local build.
