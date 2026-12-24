@@ -4,7 +4,7 @@ For the fixer. 24 December 2026, tested on `wip-nous-removal` at `a5d96cf4` with
 
 Every bug below has a test in `launch/app/site-r1.spec.js` on this branch that says what should happen, and so fails until the bug is fixed. Each failed at least twice in Chromium. Unless a bug says otherwise, it is not tied to one size.
 
-Browsers: Chromium, local build. Firefox and WebKit: run started, results follow.
+Browsers: Chromium locally; Firefox and WebKit on GitHub's computers (runs `51541784170` and `51541797367`) with the 44 tests that existed then. Firefox: all fail as in Chromium except 28, where the line is just tall enough. WebKit: all fail except 12 and 12b, where Send fits. Tests 39 to 45 ran in Chromium only.
 
 Run one: `cd launch && npm run build && CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test app/site-r1.spec.js --project=chromium-desktop -g "03 "`
 
