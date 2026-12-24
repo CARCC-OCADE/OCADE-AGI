@@ -1037,5 +1037,7 @@ export default {
   "Your devices could not be loaded": "आपके डिवाइस लोड नहीं हो सके",
   "They are still connected to your account. Check your connection and try again.": "वे अब भी आपके खाते से जुड़े हैं। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
   "OCADE could not be reached. Check your connection and try again in a moment.": "OCADE तक पहुँचा नहीं जा सका। अपना कनेक्शन जाँचें और थोड़ी देर में फिर कोशिश करें।",
+  "This file was also changed in another tab. Both versions are kept: yours is now a copy.": "यह फ़ाइल दूसरे टैब में भी बदली गई। दोनों संस्करण रखे गए हैं: आपका संस्करण अब एक प्रति है।",
+  "This project was also changed in another tab. Both versions are kept: yours is now a copy.": "यह प्रोजेक्ट दूसरे टैब में भी बदला गया। दोनों संस्करण रखे गए हैं: आपका संस्करण अब एक प्रति है।",
   "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।"
 }

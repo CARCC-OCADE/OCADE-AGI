@@ -208,16 +208,54 @@ export async function businessPage(root, ctx, query = '') {
 
 /** One Office file open in its editor, with a bar to go back, rename it and see that it is saved. */
 function openEditor(root, ctx, file) {
-  const { el } = ctx
+  const { el, say } = ctx
   const saved = el('span', { className: 'muted office-saved', ariaLive: 'polite', textContent: 'Saved on this device' })
-  const persist = async f => {
-    saved.textContent = 'Saving…'
-    try { await store.put(f); saved.textContent = 'Saved on this device' } catch (e) { saved.textContent = 'Not saved: ' + e.message }
+  const by = crypto.randomUUID() // this editor, among all tabs that have the file open
+  let timer, collect
+  /** Saves now what has changed since the last save. The editors call `persist.soon` for each change; `sync` brings what is
+   * on screen into the file first. */
+  const persist = async () => {
+    if (!timer) return
+    clearTimeout(timer)
+    timer = undefined
+    collect?.()
+    try {
+      if (await store.save(file, by)) {
+        name.value = file.name
+        history.replaceState(null, '', '#/business?open=' + file.id)
+        say('This file was also changed in another tab. Both versions are kept: yours is now a copy.')
+      }
+      if (!timer) saved.textContent = 'Saved on this device'
+    } catch (e) { saved.textContent = 'Not saved: ' + e.message }
   }
-  const name = el('input', { className: 'office-name', value: file.name, ariaLabel: 'File name', onchange: () => { file.name = name.value.trim().slice(0, 120) || file.name; persist(file) } })
+  persist.soon = sync => {
+    clearTimeout(timer)
+    collect = sync || collect
+    saved.textContent = 'Saving…'
+    timer = setTimeout(persist, 400)
+  }
+  const name = el('input', { className: 'office-name', value: file.name, ariaLabel: 'File name', onchange: () => { file.name = name.value.trim().slice(0, 120) || file.name; persist.soon(); persist() } })
   const host = el('div', { className: 'office-host' })
   root.append(el('div', { className: 'office' },
     el('div', { className: 'office-bar' }, el('button', { type: 'button', className: 'btn small', textContent: '← Office', onclick: () => ctx.go('#/business') }), el('span', { className: 'office-kind k-' + file.kind, textContent: KINDS[file.kind] }), name, saved),
     host))
-  active = EDITORS[file.kind](host, ctx, file, persist)
+  let editor
+  const mount = () => { editor = EDITORS[file.kind](host, ctx, file, persist) }
+  mount()
+  // Another tab saved this file: show that version, unless something here is not saved yet. Then the next save keeps both.
+  const tabs = new BroadcastChannel('ocade.office')
+  tabs.onmessage = async e => {
+    if (!host.isConnected) return tabs.close()
+    const waiting = () => timer || editor.busy?.()
+    if (e.data !== file.id || waiting()) return
+    const theirs = await store.get(file.id)
+    if (!theirs || theirs.id !== file.id || waiting()) return
+    editor.destroy()
+    collect = undefined
+    host.replaceChildren()
+    file = theirs
+    name.value = file.name
+    mount()
+  }
+  active = { destroy() { editor.destroy(); persist(); tabs.close() } }
 }

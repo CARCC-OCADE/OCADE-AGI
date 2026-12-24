@@ -25,9 +25,33 @@ const tx = async (mode, fn) => {
 export const store = {
   all: () => tx('readonly', s => s.getAll()),
   get: id => tx('readonly', s => s.get(id)),
-  put: f => tx('readwrite', s => s.put({ ...f, updated: Date.now() })),
+  put: f => tx('readwrite', s => s.put({ ...f, by: undefined, updated: Date.now() })).then(() => tell(f.id)),
+  /** Changes a few fields of the file as it is stored now, which another tab may have saved since this one read it. */
+  patch: async (id, change) => { const f = await store.get(id); if (f) await store.put({ ...f, ...change }) },
+  /** Saves what the editor `by` holds. If someone else saved the file after this editor read it, theirs stays and `file`
+   * becomes a file of its own, a copy. Resolves to true then. */
+  async save(file, by) {
+    const { id } = file
+    let copied = false
+    await tx('readwrite', s => {
+      const read = s.get(id)
+      read.onsuccess = () => {
+        const now = read.result
+        if (file.id === id && now && now.by !== by && now.updated !== file.updated) {
+          Object.assign(file, { id: crypto.randomUUID(), name: file.name + ' (copy)' })
+          copied = true
+        }
+        s.put({ ...file, by, updated: Math.max(Date.now(), (now?.updated || 0) + 1) })
+      }
+    })
+    tell(file.id)
+    return copied
+  },
   remove: id => tx('readwrite', s => s.delete(id))
 }
+// Open editors in other tabs hear which file was saved.
+const tabs = new BroadcastChannel('ocade.office')
+const tell = id => tabs.postMessage(id)
 export const KINDS = { sheet: 'Workbook', doc: 'Document', deck: 'Presentation' }
 const ICON = { sheet: '▦', doc: '¶', deck: '▭' }
 
@@ -159,7 +183,7 @@ export async function homeView(ctx, openFile) {
     const files = (await store.all()).sort((a, b) => b.updated - a.updated).filter(f => (!filter.value || f.kind === filter.value) && f.name.toLowerCase().includes(search.value.toLowerCase()))
     list.replaceChildren(...(files.length ? files.map(f => el('div', { className: 'office-file' },
       el('button', { type: 'button', className: 'office-open', onclick: () => openFile(f) }, el('span', { className: 'office-icon k-' + f.kind, textContent: ICON[f.kind] }), el('span', { className: 'office-fname', textContent: f.name }), el('span', { className: 'muted', textContent: `${KINDS[f.kind]} · ${new Date(f.updated).toLocaleString()}` })),
-      el('button', { type: 'button', className: 'link-btn', textContent: 'Rename', ariaLabel: 'Rename ' + f.name, onclick: async () => { const n = await ask({ title: 'Rename', input: 'Name', value: f.name, ok: 'Rename' }); if (n) { f.name = n.slice(0, 120); await store.put(f); draw() } } }),
+      el('button', { type: 'button', className: 'link-btn', textContent: 'Rename', ariaLabel: 'Rename ' + f.name, onclick: async () => { const n = await ask({ title: 'Rename', input: 'Name', value: f.name, ok: 'Rename' }); if (n) { await store.patch(f.id, { name: n.slice(0, 120) }); draw() } } }),
       el('button', { type: 'button', className: 'link-btn', textContent: 'Duplicate', ariaLabel: 'Duplicate ' + f.name, onclick: async () => { await store.put({ ...structuredClone(f), id: crypto.randomUUID(), name: f.name + ' (copy)' }); draw() } }),
       el('button', { type: 'button', className: 'link-btn danger', textContent: 'Delete', ariaLabel: 'Delete ' + f.name, onclick: async () => { if (await ask({ title: `Delete ${f.name}?`, text: 'It is removed from this device.', ok: 'Delete', danger: true })) { await store.remove(f.id); draw() } } })))
       : [el('p', { className: 'muted', textContent: search.value ? 'No files match.' : 'Your files appear here. They are saved on this device as you work.' })]))
