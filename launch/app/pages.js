@@ -1,6 +1,7 @@
 // The pages beside the chat: Library, Recipes, Files, Projects, Memory, Connected devices, Apps and websites, Settings.
 // Each renders into #page from the shared app context (`ctx`), so state and actions have one owner: app.js.
 import { icon } from './icons.js'
+import { plain } from './markdown.js'
 import { files, initial, prefs, setPref, PREF_DEFAULTS } from './store.js'
 import { BUILT_IN, addRecipe, fromLink, rate, ratings, removeRecipe, saved, score, shareLink } from './recipes.js'
 import { LANGUAGES, languageName } from './i18n.js'
@@ -51,7 +52,7 @@ function library(root) {
     const items = c.state.store.all().filter(x => !x.deletedAt).flatMap(conv => conv.messages.filter(m => m.saved).map(m => ({ conv, m })))
       .filter(({ m, conv }) => !term || m.text.toLowerCase().includes(term) || conv.title.toLowerCase().includes(term)).sort((a, b) => b.m.at - a.m.at)
     list.replaceChildren(items.length ? rows(...items.map(({ conv, m }) =>
-      h('div', {}, h('a', { className: 'grow', href: `#/${conv.mode}/${conv.id}` }, h('span', { textContent: m.text.replace(/\s+/g, ' ').slice(0, 160) }), h('small', { textContent: `${conv.title} · ${c.MODES[conv.mode]} · ${date(m.at)}` })),
+      h('div', {}, h('a', { className: 'grow', href: `#/${conv.mode}/${conv.id}` }, h('span', { textContent: plain(m.text.slice(0, 1000)).slice(0, 160) }), h('small', { textContent: `${conv.title} · ${c.MODES[conv.mode]} · ${date(m.at)}` })),
         c.iconButton('copy', 'Copy', e => c.copy(m.text, e.currentTarget)),
         c.iconButton('close', 'Remove from Library', () => { m.saved = false; c.state.store.save(); draw() }))))
       : empty(term ? 'No saved answers match' : 'Nothing saved yet', term ? 'Try other words.' : 'Open the ⋯ menu on any answer and choose Save to Library to keep it here.'))

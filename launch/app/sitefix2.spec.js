@@ -285,3 +285,13 @@ test('43 the first tour is short on a phone and teaches no keyboard shortcuts th
   else expect(said.length).toBeGreaterThan(5)
   expect(/Ctrl/.test(said.join())).toBe(!phone)
 })
+test('44 Library shows saved answers without Markdown signs', async ({ page }) => {
+  await open(page, '#/online')
+  await send(page, 'Hi'); await answered(page)
+  await page.locator('.msg.assistant').getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Save to Library' }).click()
+  await page.evaluate(() => { location.hash = '#/library' })
+  const row = page.locator('#page .rows a span').first()
+  await expect(row).toContainText('bold')
+  expect(await row.innerText()).not.toMatch(/\*\*|```|\|/)
+})
