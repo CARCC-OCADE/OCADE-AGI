@@ -180,7 +180,12 @@ test('two tabs: Study notes of one tab are not erased by the other', async ({ pa
   await mockBackend(second)
   await open(second, '#/study')
   const paste = async (tab, text) => {
-    await tab.getByRole('button', { name: 'Paste text' }).evaluate(b => b.click())
+    // With sources in the notebook the button moves into the menu of the actions.
+    if (await tab.getByRole('button', { name: 'Paste text' }).count()) await tab.getByRole('button', { name: 'Paste text' }).evaluate(b => b.click())
+    else {
+      await tab.getByRole('button', { name: 'More actions' }).evaluate(b => b.click())
+      await tab.getByRole('menuitem', { name: 'Paste text' }).evaluate(b => b.click())
+    }
     await tab.locator('#ask-input').evaluate((n, t) => { n.value = t }, text)
     await tab.locator('#ask-ok').evaluate(b => b.click())
     await expect(tab.locator('.study-sources')).toContainText(text)

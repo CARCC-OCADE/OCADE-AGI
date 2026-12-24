@@ -498,7 +498,7 @@ p.code { margin: 0; }
 .sk-business { gap: 18px; }
 .sk-field { display: grid; gap: 6px; }
 .sk-input, .sk-bar { height: var(--row); border-radius: var(--r); background: var(--skeleton); }
-.sk-input.tall, .sk-bar.tall { height: 64px; }
+.sk-input.tall, .sk-bar.tall { height: 64px; } .sk-short { width: 120px; } .sk-prompt { height: 94px; border-radius: var(--r-xl); background: var(--skeleton); }
 .sk-video { height: 166px; border-radius: var(--r-lg); background: var(--skeleton); }
 .sk-studio { gap: 8px; }
 .sk-cols { display: grid; grid-template-columns: 72px minmax(0, 1fr) 270px; gap: 8px; height: min(72dvh, 820px); }

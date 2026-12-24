@@ -34,7 +34,7 @@ const SHAPES = {
   code: () => make('div', 'sk-code', block(''), block(''), block(''), block('')),
   studio: () => make('div', 'sk-studio', block('sk-bar'), block('sk-bar tall'), make('div', 'sk-cols', block(''), block(''), block(''))),
   business: () => make('div', 'sk-business', text('span', 24), text('h2', 12), ...times(3, i => make('div', '', text('h3', 14), make('div', 'office-templates', ...times([4, 5, 3][i], () => block('office-template')))))),
-  study: () => make('div', 'study', make('div', 'sk-stack', block('sk-input'), text('span', 70)), make('div', 'sk-stack', block('sk-input'), block('sk-input tall')), make('div', 'sk-stack', text('span', 40), text('span', 80))),
+  study: () => make('div', 'study', make('div', 'sk-stack', block('sk-input'), text('span', 70)), make('div', 'sk-stack', make('div', 'row', block('sk-input sk-short'), block('sk-input sk-short')), block('sk-prompt'))),
   create: () => make('div', 'sk-stack', block('sk-input'), block('sk-video'), block('sk-input'), block('sk-input tall')),
   page: () => make('div', 'owner', make('div', 'sk-stack', text('h2', 24), text('p', 36)), block('sk-bar'))
 }
