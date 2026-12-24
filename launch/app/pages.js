@@ -6,7 +6,7 @@ import { BUILT_IN, addRecipe, fromLink, rate, ratings, removeRecipe, saved, scor
 import { LANGUAGES, languageName } from './i18n.js'
 import { PLUGINS, readPlugin } from '../plugins.mjs'
 import { LIMITS, installRow, platform } from './install.js'
-import { revokeSection, sessionsSection } from './control-pages.js'
+import { devicesFailed, revokeSection, sessionsSection } from './control-pages.js'
 import { pushState, setPush } from './notify.js'
 import { setSync, syncOn } from './sync.js'
 
@@ -365,8 +365,9 @@ function devicesPanel(root, page) {
       page ? head('Computers and phones that OCADE Control can use.', button('Connect a device', c.pair, 'btn small primary', { disabled: !c.online() })) : h('div', {}, button('Connect a device', c.pair, 'btn small primary', { disabled: !c.online() })),
       !c.online() ? h('p', { className: 'banner', textContent: 'You are offline. Device status updates when you reconnect.' }) : '',
       clearOffline,
-      tagged('pc', section('Computers', pcs.length ? rows(...pcs.map(item)) : empty('No computer connected', 'Select Connect a device. One click, no code.'))),
-      tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone connected', 'Sign in on the phone and select Connect a device there.'))),
+      c.state.devicesFailed && !devices.length ? devicesFailed(c) : '',
+      c.state.devicesFailed && !devices.length ? '' : tagged('pc', section('Computers', pcs.length ? rows(...pcs.map(item)) : empty('No computer connected', 'Select Connect a device. One click, no code.'))),
+      c.state.devicesFailed && !devices.length ? '' : tagged('phone', section('Phones', phones.length ? rows(...phones.map(item)) : empty('No phone connected', 'Sign in on the phone and select Connect a device there.'))),
       page && c.state.session ? sessions : '',
       page && c.state.session ? revokeSection(c) : '',
       section('How connecting works', h('ol', { className: 'steps' },

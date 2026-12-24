@@ -1059,5 +1059,7 @@ export default {
   "The key could not be removed and is still saved. Check your connection and try again.": "कुंजी हटाई नहीं जा सकी और अब भी सहेजी हुई है। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
   "The key could not be changed. Check your connection and try again.": "कुंजी बदली नहीं जा सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
   "Account memory could not be deleted. Check your connection and try again.": "खाते की मेमोरी हटाई नहीं जा सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
-  "The new instructions could not be sent. Check your connection and try again.": "नए निर्देश भेजे नहीं जा सके। अपना कनेक्शन जाँचें और फिर कोशिश करें।"
+  "The new instructions could not be sent. Check your connection and try again.": "नए निर्देश भेजे नहीं जा सके। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "Your devices could not be loaded": "आपके डिवाइस लोड नहीं हो सके",
+  "They are still connected to your account. Check your connection and try again.": "वे अब भी आपके खाते से जुड़े हैं। अपना कनेक्शन जाँचें और फिर कोशिश करें।"
 }

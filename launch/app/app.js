@@ -1252,7 +1252,12 @@ let devicesRead
 ctx.devicesKnown = new Promise(resolve => { devicesRead = resolve })
 async function loadDevices() {
   const { data, error } = await sb.from('ocade_app_devices').select('id,name,platform,last_seen,created_at,apps,state').is('revoked_at', null).order('created_at')
-  if (error) return
+  state.devicesFailed = Boolean(error)
+  if (error) {
+    devicesRead() // pages that wait for the list say that it could not be loaded
+    if (!state.devices.length && ['devices', 'settings'].includes(state.route.view)) document.dispatchEvent(new CustomEvent('ocade:devices'))
+    return
+  }
   state.devices = data || []
   devicesRead()
   if (state.route.view === 'control') {
