@@ -341,7 +341,8 @@ const STUDIOS = { code: codePage, studio: studioPage, business: businessPage, st
 // ---------- routing: #/online/<id>, #/offline, #/control/<id>, #/settings/<section>, #/files … ----------
 function parse() {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?')
-  const [view = 'online', id = ''] = path.split('/').map(decodeURIComponent)
+  // A link cut in the middle of a %-code cannot be decoded: it is then an address that leads nowhere, not a crash.
+  const [view = 'online', id = ''] = path.split('/').map(part => { try { return decodeURIComponent(part) } catch { return part } })
   return { view: view || 'online', id, query }
 }
 function go(hash) {
