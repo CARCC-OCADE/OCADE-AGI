@@ -784,6 +784,7 @@ test('slash commands: the list filters, Tab completes, /plan and /tone run, /com
   await page.keyboard.press('Enter')
   await expect(page.locator('#notice')).toContainText('Chat compacted')
   await sendChat(page, 'third question')
+  await expect.poll(() => backend.calls.chat.at(-1).messages.at(-1).text).toContain('third question') // asked, not only shown
   const sent = backend.calls.chat.at(-1).messages
   expect(sent[0].text).toContain('Summary of our earlier conversation')
   expect(sent).toHaveLength(1)

@@ -400,7 +400,7 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       // Read in the same moment as the press: the next look at the server would hide an earlier question again.
       expect(await card.getByRole('button', { name: 'Answer' }).evaluate(b => { b.click(); return document.querySelector('#form-panel').textContent })).toContain('Open Outlook?')
       await panel.getByRole('button', { name: 'Allow once' }).click()
-      expect(backend.calls.answers.at(-1).p_answers._form).toBe('q2')
+      await expect.poll(() => backend.calls.answers.at(-1)?.p_answers._form).toBe('q2')
     })
     test('an undo that put nothing back is not called Undone and can be tried again', async ({ page }) => {
       const backend = await mockBackend(page)
