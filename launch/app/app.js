@@ -998,7 +998,19 @@ function stop() {
 // ---------- OCADE Control ----------
 const STATUS = { queued: ['Waiting for device', 'run'], running: ['Working', 'run'], done: ['Done', 'ok'], failed: ['Failed', 'bad'], cancelled: ['Stopped', ''] }
 const taskSummary = t => (t ? t.result || STATUS[t.status]?.[0] || '' : '')
+let sending = false // a task on its way to the server; until it is there, nothing sends it a second time
 async function sendTask(goal) {
+  if (sending) return
+  sending = true
+  updateComposer()
+  try {
+    await startTask(goal)
+  } finally {
+    sending = false
+    updateComposer()
+  }
+}
+async function startTask(goal) {
   const deviceId = $('#device').value
   const target = state.devices.find(d => d.id === deviceId)
   if (!goal) return say('Describe what the device should do.')
@@ -1330,11 +1342,11 @@ function updateComposer() {
     send.replaceChildren(icon(send.dataset.icon, 18))
   }
   send.ariaLabel = send.title = busy ? 'Stop generating (Esc)' : 'Send (Enter)'
-  send.disabled = !busy && (empty || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !state.devices.length))
+  send.disabled = !busy && (empty || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && (sending || !state.devices.length)))
   $('#attach').hidden = mode === 'control'
   $('#prompt').disabled = mode === 'offline' && !state.offlineReady
   const kind = mode === 'control' ? 'task' : 'chat'
-  $('#status').textContent = busy ? (mode === 'offline' ? 'Thinking on this device…' : 'Thinking…')
+  $('#status').textContent = sending && mode === 'control' ? 'Sending…' : busy ? (mode === 'offline' ? 'Thinking on this device…' : 'Thinking…')
     : netless ? 'Offline: connect to send'
       : mode !== 'offline' && usedPct(kind) >= 80 ? `${usedPct(kind)}% used · resets ${resetAt()}` : ''
   $('#enhance').hidden = !flagOn('enhance') || mode === 'offline' || !state.session
