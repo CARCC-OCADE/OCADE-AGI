@@ -281,7 +281,8 @@ export const files = {
   get: async id => held.get(id) || whole(await tx('readonly', s => s.get(id))),
   async update(id, patch) {
     const record = await files.get(id)
-    if (record) await keep({ ...record, ...patch })
+    if (held.has(id)) held.set(id, { ...record, ...patch }) // a file of a temporary chat never reaches the disk
+    else if (record) await keep({ ...record, ...patch })
   },
   remove: id => tx('readwrite', s => s.delete(id)),
   async clear(account) {

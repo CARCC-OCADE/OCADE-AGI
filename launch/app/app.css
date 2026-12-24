@@ -1552,6 +1552,7 @@ body[data-view=control] .toast { bottom: 150px; }
 .box-talk { max-width: var(--measure); max-height: 32vh; overflow-y: auto; margin: 0 auto 8px; padding: 12px 14px; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
 .box-talk p { margin: 0; }
 /* A finished thing in the large view. */
+.made-code { margin: 0; max-height: calc(100dvh - 180px); overflow: auto; font-size: .82rem; }
 .made-large { width: min(1100px, calc(100vw - 24px)); max-width: none; }
 .made-large .made-view { border: 0; max-height: none; }
 .made-large img { max-width: 100%; max-height: calc(100dvh - 180px); }

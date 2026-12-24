@@ -79,8 +79,8 @@ export const rescue = {
   }
 }
 // Open editors in other tabs hear which file was saved.
-const tabs = new BroadcastChannel('ocade.office')
-const tell = id => tabs.postMessage(id)
+let tabs // opened with the first save, so that reading this file starts nothing
+const tell = id => (tabs ??= new BroadcastChannel('ocade.office')).postMessage(id)
 export const KINDS = { sheet: 'Workbook', doc: 'Document', deck: 'Presentation' }
 const ICON = { sheet: '▦', doc: '¶', deck: '▭' }
 

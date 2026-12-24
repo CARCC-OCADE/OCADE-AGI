@@ -1795,6 +1795,7 @@ const COMMAND_RUN = {
     say(`Language: ${languageName(hit[0])}.`)
   },
   image: arg => command('picture', arg),
+  video: arg => command('video', arg),
   doc: arg => command('doc', arg),
   sheet: arg => command('sheet', arg),
   slides: arg => command('deck', arg),
@@ -2031,6 +2032,7 @@ function renderMeter() {
 const flagOn = name => state.site.flags.maintenance !== true && state.site.flags[name] !== false
 ctx.flagOn = flagOn
 ctx.openCanvas = openCanvas
+ctx.maker = () => import(new URL('/app-make.js?v=' + (MY_VERSION || ''), location.origin).href) // fetched the first time something is drawn or filmed
 // A preview changed in the large view is drawn again in the chat.
 document.addEventListener('ocade:made', e => { for (const m of state.conv?.messages || []) if (m.made?.some(t => t.ref.id === e.detail)) rerender(state.conv, m) })
 function applySite() {

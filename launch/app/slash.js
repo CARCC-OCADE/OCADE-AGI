@@ -10,6 +10,7 @@ export const COMMANDS = [
   ['tone', 'friendly | professional | strict | romantic | debate | default', 'Change how OCADE talks'],
   ['lang', 'language', 'Change the app and reply language'],
   ['image', 'what it shows', 'Make a picture'],
+  ['video', 'what it shows', 'Make a short video'],
   ['doc', 'what it says', 'Write a document'],
   ['sheet', 'what it holds', 'Make a spreadsheet'],
   ['slides', 'what they are about', 'Make slides'],

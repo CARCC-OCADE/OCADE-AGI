@@ -6,6 +6,7 @@ import { sanitize, toMarkdown } from './office-doc.js'
 import { importFile, make, store } from './office-home.js'
 import { LAYOUTS, THEMES, layoutSlide } from './office-slides.js'
 import { chartPicture, compute, dataBook, strangeNumbers } from './figures.js'
+import { asPng } from './actions-picture.js'
 import { files } from './store.js'
 import { final } from './work.js'
 
@@ -79,12 +80,20 @@ export async function readOffice(things, job) {
   for (const [id, t] of things) {
     if (t.kind === 'sheet') {
       const { data } = await officeFile(t, job)
+      t.values = () => valuesOf(data)
       const most = Math.max(20, Math.floor(400 / data.sheets.length))
       t.text = data.sheets.map(s => sheetText(s, id === 'open' ? `Sheet ${JSON.stringify(s.name)}` : `Sheet ${JSON.stringify(s.name)}, for formulas ${books.from.find(b => b.id === id && b.name === s.name).data}`, most)).join('\n\n') + (t.note ? '\nOCADE checked it: ' + t.note : '')
     } else if (t.ref.in !== 'office') continue
     else if (t.kind === 'doc') t.text = blocks((await officeFile(t, job)).data.html).map((n, i) => `[${i + 1}] ${words(n.outerHTML || n.nodeValue)}`).join('\n')
     else if (t.kind === 'deck') t.text = (await officeFile(t, job)).data.slides.map((s, i) => `Slide ${i + 1} (${s.layout})\n` + s.objects.map((o, j) => (o.html ? `  [${j + 1}] ${words(o.html).replace(/\n+/g, ' / ')}` : `  [${j + 1}] ${o.type}`)).join('\n') + (s.notes ? `\n  notes: ${s.notes}` : '')).join('\n')
   }
+}
+/** The first sheet that holds something, as rows of worked-out values. */
+function valuesOf(book) {
+  const sheet = book.sheets.find(s => Object.keys(s.cells).length) || book.sheets[0]
+  const calc = new Calc(book)
+  const { rows, cols } = used(sheet)
+  return Array.from({ length: Math.min(rows, 20_000) }, (_, r) => Array.from({ length: cols }, (_, c) => { const v = calc.value(sheet.name, r, c); return isErr(v) ? null : v }))
 }
 async function tables(things, job) {
   const books = []
@@ -105,7 +114,8 @@ async function pictureOf(id, job) {
   if (t?.kind !== 'picture') throw new Error(`${id} is not a picture. Use the id of a picture, such as f1.`)
   const blob = t.ref.in === 'box' ? t.ref.file : (await files.get(t.ref.id))?.blob
   if (!blob) throw new Error(`The picture ${t.name} is not on this device any more.`)
-  return { alt: t.name, src: await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(new Error(`${t.name} could not be read.`)); r.readAsDataURL(blob) }) }
+  const flat = await asPng(blob) // Word and PowerPoint take no SVG
+  return { alt: t.name, src: await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(new Error(`${t.name} could not be read.`)); r.readAsDataURL(flat) }) }
 }
 
 // ---------- spreadsheets ----------

@@ -1,5 +1,6 @@
 // A finished thing in an answer: a preview, one main button (Download) and one menu for the rest. In a document or a
 // spreadsheet a click on a text or a cell corrects it by hand, without AI and without internet.
+import { asPng } from './actions-picture.js'
 import { icon } from './icons.js'
 import { resultCard } from './made.js'
 import { Calc, colName, display, key, unkey } from './office-book.js'
@@ -12,7 +13,7 @@ import { slug } from './docs.js'
 
 const ROWS = 200
 const COLS = 26
-const NAMES = { picture: 'Picture', sheet: 'Spreadsheet', doc: 'Document', deck: 'Slides', tool: 'Small program' }
+const NAMES = { picture: 'Picture', video: 'Video', sheet: 'Spreadsheet', doc: 'Document', deck: 'Slides', tool: 'Small program' }
 const EXT = { sheet: '.xlsx', doc: '.docx', deck: '.pptx', tool: '.html' }
 const load = t => (t.ref.in === 'office' ? office.get(t.ref.id) : files.get(t.ref.id))
 
@@ -39,6 +40,8 @@ export function madeCard(ctx, t, { undo } = {}) {
     actions: [
       t.kind !== 'picture' && { text: 'Open large', icon: 'maximize', run: () => large(ctx, t) },
       ['doc', 'deck'].includes(t.kind) && { text: 'Save as PDF', icon: 'download', run: () => pdf(t, say) },
+      t.drawn && { text: 'Save as PNG', icon: 'download', run: async () => { const f = await load(t); if (f) ctx.download(f.name.replace(/\.svg$/, '.png'), await asPng(f.blob)) } },
+      (t.drawn || t.kind === 'video') && { text: 'Show code', icon: 'code', run: () => showCode(ctx, t) },
       t.kind === 'tool' && { text: 'Show code', icon: 'code', run: async () => { const f = await load(t); if (f) ctx.openCanvas(await f.blob.text()) } },
       undo && { text: 'Undo', icon: 'back', run: undo }
     ]
@@ -66,6 +69,7 @@ const address = f => {
 }
 const DRAW = {
   picture: (ctx, f) => address(f),
+  video: (ctx, f) => address(f),
   tool: ({ el }, f) => {
     const frame = el('iframe', { title: f.name.replace(/\.html$/, ''), className: 'made-frame' })
     frame.setAttribute('sandbox', 'allow-scripts allow-modals') // no origin of its own, no network (canvas.js)
@@ -179,6 +183,17 @@ function large(ctx, t) {
     const p = f && preview(ctx, t, f, true)
     view.replaceChildren(typeof p === 'string' ? el('img', { src: p, alt: t.name }) : p || '')
   })
+}
+async function showCode(ctx, t) {
+  const f = await load(t)
+  if (!f?.scene) return ctx.say('This file is not on this device.')
+  const { el } = ctx
+  const d = el('dialog', { className: 'dialog made-large', ariaLabel: 'Code of ' + t.name }, el('div', { className: 'row' }, el('h2', { textContent: 'Code' }), el('span', { className: 'grow' }),
+    el('button', { type: 'button', className: 'btn', textContent: 'Copy', onclick: () => ctx.copy(f.scene.code) }), el('button', { type: 'button', className: 'btn', textContent: 'Close', onclick: () => d.close() })),
+  el('pre', { className: 'made-code', tabIndex: 0 }, el('code', { textContent: f.scene.code })))
+  d.onclose = () => d.remove()
+  document.body.append(d)
+  d.showModal()
 }
 async function pdf(t, say) {
   const f = await load(t)

@@ -3,6 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EFFECTS, KINDS, action, actions, asksFirst, checkCall, declaration, describe, pick, sections } from './actions.js'
 import './actions-files.js'
+import './actions-draw.js'
+import './actions-tool.js'
 
 const things = new Map([['f1', { kind: 'picture', name: 'cat.png' }], ['r1', { kind: 'sheet', name: 'Budget' }]])
 const offered = new Set(actions().map(a => a.name))
@@ -54,7 +56,9 @@ test('what asks first is decided by the description alone', () => {
 
 test('the few actions that fit a wish come first', () => {
   const first = (wish, more) => pick(wish, more)[0]?.name
-  assert.equal(first('make a poster for my shop'), 'make_picture')
+  assert.equal(first('make a photo of my shop'), 'make_picture')
+  assert.equal(first('make a poster for my shop'), 'draw_picture')
+  assert.equal(first('a short video about tea'), 'make_video')
   assert.equal(first('a budget table for March'), 'make_sheet')
   assert.equal(first('find my old files'), 'find_files')
   assert.deepEqual(pick('what is the capital of France?'), [])
