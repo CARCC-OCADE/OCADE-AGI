@@ -100,12 +100,15 @@ test('medicine: a second time on one day is asked first, a door is not', async (
 })
 
 test('twice a day: one time is not finished, two are', async ({ page }) => {
+  await page.clock.setFixedTime(new Date().setHours(12, 0, 0, 0)) // two hours earlier is still the same day
   await start(page)
   await card(page, 'Take my medicine').locator('.didi-open').click()
   await page.getByLabel('Times a day').selectOption('2')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await press(page, 'Take my medicine', 'Done')
   await expect(card(page, 'Take my medicine')).toContainText('Not finished today 1/2')
+  await earlier(page, 2 * 36e5)
+  await page.reload()
   await press(page, 'Take my medicine', 'Done')
   await expect(card(page, 'Take my medicine')).toContainText('Yes 2/2')
 })
@@ -145,7 +148,30 @@ test('a file that is no picture marks nothing and offers a way on', async ({ pag
   await expect(card(page, 'Lock the door')).toContainText('Yes')
 })
 
-test('photos older than 7 days are deleted when the page opens', async ({ page }) => {
+test('medicine twice a day: a double tap does not count as both doses', async ({ page }) => {
+  await start(page)
+  await card(page, 'Take my medicine').locator('.didi-open').click()
+  await page.getByLabel('Times a day').selectOption('2')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await card(page, 'Take my medicine').getByRole('button', { name: 'Done Take my medicine', exact: true }).dblclick()
+  await expect(page.locator('#ask-dialog')).toContainText('Already done today')
+  await page.locator('#ask-dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(card(page, 'Take my medicine')).toContainText('Not finished today 1/2')
+})
+
+test('a double tap on a thing with a photo opens it once', async ({ page }) => {
+  await start(page)
+  const chooser = page.waitForEvent('filechooser')
+  await press(page, 'Lock the door', 'Done with photo')
+  await (await chooser).setFiles(photo)
+  await card(page, 'Lock the door').locator('.didi-face img').waitFor()
+  await card(page, 'Lock the door').locator('.didi-open').evaluate(b => { b.click(); b.click() })
+  await expect(page.locator('.didi-dialog')).toBeVisible()
+  await page.locator('.didi-dialog').getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.locator('.didi-dialog')).toHaveCount(0)
+})
+
+for (const where of ['did-i', 'online']) test(`photos older than 7 days are deleted, also when only #/${where} is opened`, async ({ page }) => {
   await start(page)
   const chooser = page.waitForEvent('filechooser')
   await press(page, 'Lock the door', 'Done with photo')
@@ -158,6 +184,7 @@ test('photos older than 7 days are deleted when the page opens', async ({ page }
       s.getAll().onsuccess = e => { const f = e.target.result[0]; f.added -= 8 * 864e5; s.put(f).onsuccess = () => { open.result.close(); done() } }
     }
   }))
+  await page.goto('/app#/' + where)
   await page.reload()
   await expect.poll(() => kept(page)).toBe(0)
 })
@@ -246,8 +273,8 @@ test('Back closes an open sheet, and the photo button keeps the focus while it s
   await expect(page).toHaveURL(/#\/library$/)
   await page.goto('/app#/did-i')
   const button = page.getByRole('button', { name: 'Done with photo Lock the door' })
+  const chooser = page.waitForEvent('filechooser') // before the focus: a key press does not wait until the browser listens
   await button.focus()
-  const chooser = page.waitForEvent('filechooser')
   await page.keyboard.press('Enter')
   await (await chooser).setFiles(photo)
   await expect(card(page, 'Lock the door')).toContainText('Yes')

@@ -16,7 +16,7 @@ import { docx, printPdf, slug } from './docs.js'
 import { codePage } from './madee.js'
 import { studioPage } from './studio.js'
 import { businessPage } from './business.js'
-import { didIPage } from './did-i.js'
+import { didIPage, expirePhotos } from './did-i.js'
 import { studyPage } from './study.js'
 import { createPage } from './create.js'
 import { COMMANDS as SLASH, parse as parseCommand, slashMenu } from './slash.js'
@@ -1843,6 +1843,7 @@ const next = RETURN_TO[new URLSearchParams(location.search).get('next')]
 function useAccount(a) {
   state.account = a
   state.store = accountStore(a.id)
+  if (state.store.didI().length) expirePhotos(a.id)
   $('#who').textContent = state.store.settings().name || a.email
   $('#avatar').textContent = (state.store.settings().name || a.email || '?').trim()[0].toUpperCase()
 }

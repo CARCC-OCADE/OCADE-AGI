@@ -6,6 +6,7 @@ import { icon } from './icons.js'
 const DAY = 864e5
 const PHOTO_DAYS = 7
 const MARK_DAYS = 30
+const TOO_SOON = 36e5
 const MAX_ITEMS = 30
 const PHOTO_SIDE = 1280
 // `careful` asks before a second mark on the same day: a medicine taken twice does harm, a door locked twice does not.
@@ -24,6 +25,8 @@ function when(at) {
   const minutes = Math.max(0, Math.floor((Date.now() - at) / 6e4))
   return `${clock(at)} · ${minutes < 1 ? relative(0, 'second') : minutes < 60 ? relative(minutes, 'minute') : relative(Math.floor(minutes / 60), 'hour')}`
 }
+/** Photos that have been kept long enough go, whether or not the page is opened again. */
+export const expirePhotos = account => proofs.expire(account, Date.now() - PHOTO_DAYS * DAY).catch(() => {})
 const today = item => item.marks.filter(m => daysAgo(m.at) === 0).length
 const done = item => today(item) >= item.times
 
@@ -85,7 +88,8 @@ export function didIPage(root, ctx) {
   }
 
   // ---------- marking ----------
-  const mayMark = async item => !item.careful || !done(item) || Boolean(await ask({ title: 'Already done today',
+  // Also soon after the last mark: a double tap must not count as both doses of a medicine taken twice a day.
+  const mayMark = async item => !item.careful || !(done(item) || (today(item) && Date.now() - item.marks[0].at < TOO_SOON)) || Boolean(await ask({ title: 'Already done today',
     text: 'You marked this as done today. Mark it again only if you really did it again.', ok: 'I did it again' }))
   const mark = (id, at, photo) => {
     if (!withItem(id, item => { item.marks = [{ at, ...(photo ? { photo } : {}) }, ...item.marks].filter(m => at - m.at < MARK_DAYS * DAY) })) return forget(photo)
@@ -166,6 +170,7 @@ export function didIPage(root, ctx) {
     const last = item.marks[0]
     const photo = last?.photo ? await proofs.get(last.photo).catch(() => null) : null
     const url = photo && await photoUrl(last.photo)
+    if (document.querySelector('.didi-dialog')) return // a second tap while the photo was being read
     const title = nameOf(item, 'h2')
     const text = () => `${title.textContent}: ${stamp(last.at)}`
     const withFile = Boolean(photo && navigator.canShare?.({ files: [photo.blob] }))
@@ -250,7 +255,7 @@ export function didIPage(root, ctx) {
   }
   root.append(camera, view)
   draw()
-  proofs.expire(account, Date.now() - PHOTO_DAYS * DAY).catch(() => {})
+  expirePhotos(account)
 
   // "3 hours ago" and "today" move on while the page is open or comes back; another tab may have changed the list.
   const again = () => {
