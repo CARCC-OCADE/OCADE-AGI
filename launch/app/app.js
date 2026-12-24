@@ -565,10 +565,12 @@ function openConversation(conv) {
   updateComposer()
   if (mode === 'control') renderDeviceSelect()
 }
+/** What the Temporary button shows: the chat on screen, or how the next new chat will start. */
+const isTemporary = () => Boolean(state.conv ? state.conv.temporary : state.temporary)
 function renderEmpty() {
   const mode = state.mode
   const show = !state.conv?.messages.length && !(mode === 'offline' && !state.offlineReady)
-  const temporary = mode !== 'control' && (state.temporary || state.conv?.temporary)
+  const temporary = mode !== 'control' && isTemporary()
   $('#empty').replaceChildren(...(show ? [el('h2', { textContent: temporary ? 'Temporary chat' : GREETING[mode] }),
     temporary ? el('p', { className: 'muted temp-note', textContent: 'This chat is not saved to your history and does not use or update memory. It is gone when you leave it.' }) : '',
     mode === 'control' && !state.devices.length ? el('p', { className: 'muted' }, 'Pair a computer or phone first. ', el('a', { href: '#/devices', textContent: 'Connect a device' })) : '',
@@ -651,7 +653,7 @@ function messageActions(conv, m, index) {
   bar.append(el('time', { dateTime: new Date(m.at).toISOString(), textContent: when(m.at), title: new Date(m.at).toLocaleString() }))
   add('more', 'More actions', e => openMenu(e.currentTarget, [
     m.role === 'assistant' && !m.taskId && last && m.text && { text: 'Continue generating', icon: 'play', disabled: netless, hint: netless ? 'Needs internet' : '', run: () => continueReply(conv, m) },
-    m.role === 'assistant' && !m.taskId && { text: m.saved ? 'Remove from Library' : 'Save to Library', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved to Library' : 'Removed from Library'); rerender(conv, m) } },
+    m.role === 'assistant' && !m.taskId && !conv.temporary && { text: m.saved ? 'Remove from Library' : 'Save to Library', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved to Library' : 'Removed from Library'); rerender(conv, m) } },
     { text: 'Copy selected text', icon: 'copy', hint: 'Select part of the message first', run: () => { const t = String(getSelection()); t ? copy(t) : say('Select some text in the message first.') } },
     { text: 'Branch from here', icon: 'branch', run: () => { const b = state.store.branch(conv.id, m.id); say('Branch created'); go(`#/${b.mode}/${b.id}`) } },
     conv.mode !== 'control' && flagOn('control') && { text: 'Do this on my computer', icon: 'control', hint: 'Turn this chat into an OCADE Control task', run: () => toControl(conv, m) },
@@ -860,13 +862,13 @@ async function send(text) {
     return say('PDFs and pictures in one message can total 12 MB. Send fewer at a time.')
   if (mode === 'control') return sendTask(text)
   const from = draftKey()
-  const temporary = state.temporary
+  const temporary = isTemporary()
   let conv = state.conv
   let stored = []
   if (attached.length) {
     state.storing = true // storing takes a moment: a second Enter must not send the message again
     try {
-      stored = await Promise.all(attached.map(a => files.add(state.account.id, a.file, 'chat')))
+      stored = await Promise.all(attached.map(a => files.add(state.account.id, a.file, temporary ? 'temporary' : 'chat')))
     } catch {
       return say('This browser has no room for the attached files. Your message is still here. Delete old files on the Files page and send again.')
     } finally {
@@ -1344,7 +1346,7 @@ function updateComposer() {
   web.setAttribute('aria-pressed', String(prefs().webSearch === true))
   const temp = $('#temporary')
   temp.hidden = mode === 'control'
-  temp.setAttribute('aria-pressed', String(Boolean(state.temporary || state.conv?.temporary)))
+  temp.setAttribute('aria-pressed', String(isTemporary()))
 }
 // Temporary chat (as Claude's incognito, ChatGPT's temporary and Grok's private chats): the next chat is not
 // saved and leaves memory alone. Turning it on or off starts a fresh chat in the same mode.
@@ -1355,7 +1357,7 @@ $('#web').onclick = e => {
   say(prefs().webSearch ? 'Web search on: answers cite their sources.' : 'Web search off.')
 }
 $('#temporary').onclick = () => {
-  state.temporary = !(state.temporary || state.conv?.temporary)
+  state.temporary = !isTemporary()
   say(state.temporary ? 'Temporary chat on: this chat will not be saved.' : 'Temporary chat off.')
   go('#/' + state.mode)
   renderEmpty()
@@ -1629,7 +1631,7 @@ function paletteResults() {
     o.onclick = () => { $('#palette').close(); run() }
     return o
   }
-  const convs = state.store.all().filter(c => !c.deletedAt && (!q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.text?.toLowerCase().includes(q))))
+  const convs = state.store.all().filter(c => !c.deletedAt && !c.temporary && (!q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.text?.toLowerCase().includes(q))))
     .sort((a, b) => b.updated - a.updated).slice(0, q ? 30 : 8)
   const commands = COMMANDS().filter(([label]) => !q || label.toLowerCase().includes(q)).slice(0, q ? 12 : 6)
   const out = []

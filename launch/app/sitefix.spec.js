@@ -149,3 +149,40 @@ test('deleting a message or pinning the chat keeps the reading position', async 
   await page.waitForTimeout(300)
   expect(await page.locator('#scroller').evaluate(s => s.scrollTop)).toBeLessThan(500)
 })
+
+test('the Temporary button tells the truth about the chat on screen, and search never lists a temporary chat', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/online')
+  await sendChat(page, 'Saved one')
+  await page.locator('#temporary').click()
+  await expect(page.locator('#temporary')).toHaveAttribute('aria-pressed', 'true')
+  await page.setInputFiles('#file', { name: 'secret.txt', mimeType: 'text/plain', buffer: Buffer.from('hidden') })
+  await expect(page.locator('.attachment')).toHaveCount(1)
+  await sendChat(page, 'Secret one')
+  await page.goto('/app#/online/' + (await stored(page))[0].id)
+  await expect(page.locator('#view-title')).toHaveText('Saved one')
+  await expect(page.locator('#temporary')).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press('Control+k')
+  await page.fill('#palette-input', 'one')
+  await expect(page.locator('#palette-results')).toContainText('Saved one')
+  await expect(page.locator('#palette-results')).not.toContainText('Secret one')
+  await page.keyboard.press('Escape')
+  // Its file is not kept either.
+  await page.goto('/app#/files')
+  await expect(page.getByText('No files yet')).toBeVisible()
+})
+
+test('a browser that was closed in the middle of an answer leaves a way to get it', async ({ page }) => {
+  await mockBackend(page)
+  await page.addInitScript(id => {
+    const key = `ocade.v2.${id}.convos`
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify([{ id: 'cut', mode: 'online', title: 'Cut off', created: 1, updated: Date.now(), messages: [{ id: 'q', role: 'user', text: 'Question before the reload', at: Date.now() }] }]))
+  }, USER.id)
+  await open(page, '#/online/cut')
+  await expect(page.locator('#messages')).toContainText('Question before the reload')
+  await page.locator('#messages .msg').last().hover()
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(answers(page)).toHaveCount(1)
+  await expect(page.locator('#messages .msg.user').getByRole('button', { name: 'Retry' })).toHaveCount(0)
+  await expect(page.locator('#messages .msg')).toHaveCount(2)
+})
