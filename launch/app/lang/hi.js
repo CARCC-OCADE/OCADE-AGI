@@ -1069,5 +1069,15 @@ export default {
   "Your own API key: online chat is not counted": "आपकी अपनी API कुंजी: ऑनलाइन चैट गिनी नहीं जाती",
   // Office
   'Format code': 'फ़ॉर्मैट कोड', 'Custom': 'कस्टम', 'In the top (number of items)': 'सबसे ऊपर वाले (कितने)', 'Above average': 'औसत से ज़्यादा', 'True for this formula (=$B2>5)': 'जब यह सूत्र सही हो (=$B2>5)',
-  'Plus': 'प्लस', 'Pentagon': 'पंचभुज', 'Octagon': 'अष्टभुज', 'Trapezoid': 'समलंब', 'Parallelogram': 'समांतर चतुर्भुज', 'Left arrow': 'बायाँ तीर', 'Up arrow': 'ऊपर तीर', 'Down arrow': 'नीचे तीर', 'Callout': 'कॉलआउट'
+  'Plus': 'प्लस', 'Pentagon': 'पंचभुज', 'Octagon': 'अष्टभुज', 'Trapezoid': 'समलंब', 'Parallelogram': 'समांतर चतुर्भुज', 'Left arrow': 'बायाँ तीर', 'Up arrow': 'ऊपर तीर', 'Down arrow': 'नीचे तीर', 'Callout': 'कॉलआउट',
+  // Image Studio
+  "Saving…": "सहेजा जा रहा है…",
+  "Recent pictures…": "हाल के चित्र…",
+  "Recent pictures": "हाल के चित्र",
+  "Kept on this device": "इस डिवाइस पर रखे गए",
+  "Open picture": "चित्र खोलें",
+  "No earlier pictures yet. When you open another picture, this one is kept here.": "अभी कोई पुराना चित्र नहीं है। जब आप दूसरा चित्र खोलेंगे, तो यह चित्र यहाँ रखा जाएगा।",
+  "Merge down needs two visible picture layers, one above the other in the same group.": "नीचे मिलाने के लिए एक ही समूह में ऊपर-नीचे दो दिखती हुई चित्र परतें चाहिए।",
+  "This browser cannot read HEIC photos. Save it as JPG on your phone first, or open it in Safari.": "यह ब्राउज़र HEIC फ़ोटो नहीं पढ़ सकता। पहले फ़ोन पर इसे JPG में सहेजें, या Safari में खोलें।",
+  "Nothing is selected on this layer: pick the layer that has it.": "इस परत पर कुछ भी चुना हुआ नहीं है: वह परत चुनें जिसमें वह है।"
 }
