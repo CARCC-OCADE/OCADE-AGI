@@ -461,6 +461,7 @@ test('fits 375 to 1920 px; WCAG 2.2 AA in light and dark', async ({ page }, info
   test.skip(info.project.name !== 'chromium-desktop', 'sets its own sizes')
   await openBoard(page, [note('a', 50, 100), note('b', 250, 100)])
   await page.evaluate(readFileSync('node_modules/axe-core/axe.min.js', 'utf8'))
+  const audit = () => page.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] })).violations.flatMap(v => v.nodes.map(n => v.id + ' ' + n.target)))
   for (const [width, colorScheme] of [[375, 'light'], [768, 'dark'], [1280, 'light'], [1920, 'dark']]) {
     await page.setViewportSize({ width, height: 800 })
     await page.emulateMedia({ colorScheme })
@@ -470,9 +471,24 @@ test('fits 375 to 1920 px; WCAG 2.2 AA in light and dark', async ({ page }, info
     await expect(page.locator('.b-props')).toBeVisible()
     const out = await page.evaluate(() => [...document.querySelectorAll('.board .b-float:not([hidden])')].filter(n => n.checkVisibility()).map(n => [n.className, n.getBoundingClientRect()]).filter(([, r]) => r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight).map(([c]) => c))
     expect(out, width + ' px').toEqual([])
-    const found = await page.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] })).violations.flatMap(v => v.nodes.map(n => v.id + ' ' + n.target)))
+    const found = await audit()
     expect(found, width + ' px').toEqual([])
   }
+  // The draft window and the list of boards too, in both themes.
+  const still = () => page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect.getComputedTiming().endTime !== Infinity).map(a => a.finished.catch(() => {}))))
+  for (const colorScheme of ['dark', 'light']) {
+    await page.emulateMedia({ colorScheme })
+    for (const kind of [/^Document/, /^Slides/, /^Task list/]) {
+      await turn(page, kind)
+      await still()
+      expect(await audit(), `${kind} ${colorScheme}`).toEqual([])
+      await page.getByRole('button', { name: 'Cancel' }).click()
+    }
+  }
+  await page.getByRole('link', { name: 'All boards' }).click()
+  await expect(page.locator('.b-ready button')).toHaveCount(4)
+  await still()
+  expect(await audit()).toEqual([])
 })
 
 test('60 fps with 2,000 things: moving the board, zooming, drawing, moving one and moving all', async ({ page }, info) => {

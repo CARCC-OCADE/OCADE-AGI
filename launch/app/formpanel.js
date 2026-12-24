@@ -102,7 +102,11 @@ function decision(ctx, panel, task) {
     panel.hidden = true
     say({ deny: 'OCADE will not do that.', always: `OCADE may use ${app} from now on.`, allow: kind === 'approve' ? 'Allowed this time.' : 'OCADE goes on.' }[decided])
   }
-  const all = value => { for (const t of ticks) t.checked = value }
+  const go = el('button', { type: 'button', className: 'btn primary', textContent: yes, onclick: () => answer('allow') })
+  // Running nothing is what "Cancel all" is for.
+  const count = () => { go.disabled = ticks.length > 0 && !ticks.some(t => t.checked) }
+  const all = value => { for (const t of ticks) t.checked = value; count() }
+  for (const t of ticks) t.onchange = count
   panel.replaceChildren(
     el('header', { className: 'ff-head' }, el('div', {}, el('h2', { id: 'form-title', textContent: title }), el('p', { className: 'muted', textContent: text || '' })),
       el('button', { type: 'button', className: 'icon-btn', ariaLabel: 'Hide panel', title: 'Hide (the task keeps waiting)', onclick: () => { panel.hidden = true } }, icon('close', 17))),
@@ -111,7 +115,8 @@ function decision(ctx, panel, task) {
       ...ticks.map((t, i) => el('label', { className: 'check ff-change' }, t, el('span', { textContent: fields[i].label }))),
       el('div', { className: 'row end' }, el('button', { type: 'button', className: 'btn', textContent: no, onclick: () => answer('deny') }),
         kind === 'approve' && app ? el('button', { type: 'button', className: 'btn', textContent: 'Always allow', onclick: () => answer('always') }) : '',
-        el('button', { type: 'button', className: 'btn primary', textContent: yes, onclick: () => answer('allow') }))))
+        go)))
+  count()
   panel.hidden = false
   draggable(panel)
   // Deny has the focus: an Enter meant for something else must never allow an action.
