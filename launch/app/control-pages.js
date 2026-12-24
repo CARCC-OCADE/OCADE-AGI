@@ -362,7 +362,7 @@ function askMyPc(box, device) {
   const q = h('input', { id: 'pc-question', type: 'search', placeholder: 'Where is the invoice from March?', ariaLabel: 'Ask about your files' })
   const out = h('div', { role: 'status' })
   const ask = async () => {
-    if (!q.value.trim()) return q.focus()
+    if (!q.value.trim()) { q.focus(); return c.say('Type a question first.') }
     out.replaceChildren(skeleton(3))
     try {
       const text = await run(c, device.id, 'ask', { question: q.value.trim() }, { wait: 5 * 60_000 })

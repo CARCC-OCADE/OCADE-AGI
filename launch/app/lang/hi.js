@@ -1042,5 +1042,10 @@ export default {
   "Too many messages in a short time. Wait a minute and try again.": "थोड़े समय में बहुत सारे संदेश। एक मिनट रुकें और फिर कोशिश करें।",
   "You have reached the limit for today. Try again tomorrow, or use offline chat.": "आज की सीमा पूरी हो गई है। कल फिर कोशिश करें या ऑफ़लाइन चैट का उपयोग करें।",
   "This video cannot be opened here. Try an MP4 or WebM file.": "यह वीडियो यहाँ नहीं खुल सकता। MP4 या WebM फ़ाइल आज़माएँ।",
+  "Open a video first.": "पहले एक वीडियो खोलें।",
+  "Choose a clip first.": "पहले एक क्लिप चुनें।",
+  "Move the playhead before the end of the clip.": "प्लेहेड को क्लिप के अंत से पहले ले जाएँ।",
+  "Move the playhead after the start of the clip.": "प्लेहेड को क्लिप की शुरुआत के बाद ले जाएँ।",
+  "Type a question first.": "पहले एक प्रश्न लिखें।",
   "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।"
 }

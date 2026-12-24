@@ -97,6 +97,7 @@ export function createPage(root, ctx) {
 
   const split = () => {
     const t = video.currentTime
+    if (!clips.length) return say('Open a video first.')
     const i = clips.findIndex(c => t > c.start + 0.2 && t < c.end - 0.2)
     if (i < 0) return say('Move the playhead inside a clip to split it.')
     const c = clips[i]
@@ -104,10 +105,12 @@ export function createPage(root, ctx) {
     selected = i + 1
     draw()
   }
-  const remove = () => { if (selected < 0) return; clips.splice(selected, 1); selected = Math.min(selected, clips.length - 1); draw() }
-  const move = d => { const j = selected + d; if (selected < 0 || j < 0 || j >= clips.length) return; [clips[selected], clips[j]] = [clips[j], clips[selected]]; selected = j; draw() }
-  const setIn = () => { const c = clips[selected]; if (c && video.currentTime < c.end) { c.start = video.currentTime; draw() } }
-  const setOut = () => { const c = clips[selected]; if (c && video.currentTime > c.start) { c.end = video.currentTime; draw() } }
+  /** The clip a button works on, or a word about what to do first. */
+  const chosen = () => clips[selected] || void say(clips.length ? 'Choose a clip first.' : 'Open a video first.')
+  const remove = () => { if (!chosen()) return; clips.splice(selected, 1); selected = Math.min(selected, clips.length - 1); draw() }
+  const move = d => { const j = selected + d; if (!chosen() || j < 0 || j >= clips.length) return; [clips[selected], clips[j]] = [clips[j], clips[selected]]; selected = j; draw() }
+  const setIn = () => { const c = chosen(); if (!c) return; if (video.currentTime >= c.end) return say('Move the playhead before the end of the clip.'); c.start = video.currentTime; draw() }
+  const setOut = () => { const c = chosen(); if (!c) return; if (video.currentTime <= c.start) return say('Move the playhead after the start of the clip.'); c.end = video.currentTime; draw() }
 
   const aiEdit = async () => {
     if (!file) return say('Open a video first.')

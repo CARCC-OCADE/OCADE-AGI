@@ -257,3 +257,14 @@ test('35 Content: a video that cannot be opened says so', async ({ page }) => {
   await expect(page.locator('#notice')).toContainText('cannot be opened here')
   await expect(page.locator('.cc [role=status]')).toContainText('Open a video to start')
 })
+test('37 buttons that need something first say what', async ({ page }) => {
+  await open(page, '#/create')
+  for (const name of ['Set start', 'Set end', 'Move left', 'Move right', 'Delete clip', 'Split at playhead']) {
+    await page.locator('#notice').evaluate(n => n.replaceChildren())
+    await page.getByRole('button', { name }).click()
+    await expect(page.locator('#notice')).toHaveText('Open a video first.')
+  }
+  await page.evaluate(() => { location.hash = '#/study' })
+  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(page.locator('#notice')).toHaveText('Type a question first.')
+})
