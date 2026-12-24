@@ -32,11 +32,19 @@ New features and bigger design improvements, on branch `ocade-lab`. Nothing here
 
 ## Ready to try
 
-Nothing yet.
+### A clearer OCADE Control (web app, phone and computer)
+
+One clear next step in every state. Send and Stop react at once, a second press never sends a task twice, and buttons stay
+where they are while a task runs. A finished task shows its result first and the details one press away.
+
+1. Open ocade.in/app, OCADE Control. Without a device there is one button: Connect a device.
+2. Send a task and watch it. Press Stop, or Change instructions.
+3. When it is done, open "What OCADE did".
 
 ## Rounds
 
 | Round | What changed | Proof | Open |
 |---|---|---|---|
+| Designer 1 | OCADE Control: every state has one main action; no double sending | Chrome, desktop size: control, connect, install, app and a11y specs, 211 passed, 7 skipped | Safari, Firefox and phones: NOT TESTED yet; pictures to come |
 
 ## Ideas not built

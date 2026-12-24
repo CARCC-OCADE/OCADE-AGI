@@ -118,7 +118,7 @@ test('a first task on a Windows computer: the task is kept while the computer is
   await person.menu()
   await person.tap(page.locator('#sidebar').getByRole('link', { name: 'OCADE Control' }))
   await expect(page.locator('#empty').getByRole('button', { name: 'Connect a device' })).toBeVisible()
-  await person.tap(page.getByRole('button', { name: 'Take a screenshot of my screen' }))
+  await page.fill('#prompt', 'Take a screenshot of my screen')
   await person.tap(page.getByRole('button', { name: 'Send (Enter)' }))
   // A computer that never had the Companion is offered the download, not a link that nothing answers.
   const dialog = page.locator('#connect-dialog')
@@ -132,7 +132,7 @@ test('a first task on a Windows computer: the task is kept while the computer is
   await person.tap(page.getByRole('button', { name: 'Send (Enter)' }))
   await expect(page.locator('.task[data-status=running]')).toBeVisible()
   expect(backend.calls.sent).toMatchObject({ goal: 'Take a screenshot of my screen', device_id: 'pc-9' })
-  person.done('first task on a new computer', phone(page) ? 6 : 5)
+  person.done('first task on a new computer', phone(page) ? 5 : 4)
 })
 
 test('coming back after a week: the last chat is one tap away and the menu shows the others', async ({ page, person }) => {

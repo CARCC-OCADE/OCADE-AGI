@@ -126,9 +126,9 @@ export const appHtml = (key, v) => `<!doctype html>
             <button id="web" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Search the web" title="Search the web and cite sources" data-icon="search"><span>Search</span></button>
             <span id="context" class="context-ring" role="img" aria-label="Context used" hidden></span>
             <button id="temporary" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Temporary chat" title="Temporary chat: not saved, no memory" data-icon="ghost"><span>Temporary</span></button>
-            <button id="team" class="model-pick team-pick" type="button" aria-pressed="false" title="Swarm: a Supervisor, Advisor and Monitor lead up to ten agents on one goal. Uses 4 tasks of your window." hidden>Swarm <span class="beta">Beta</span></button>
-            <button id="perm" class="model-pick temp-pick" type="button" aria-haspopup="menu" title="How freely OCADE acts" data-icon="shield" hidden><span id="perm-name">Auto</span></button>
             <label class="sr" for="device">Device</label><select id="device" class="device-select" hidden></select>
+            <button id="perm" class="model-pick temp-pick" type="button" aria-haspopup="menu" title="How freely OCADE acts" data-icon="shield" hidden><span id="perm-name">Auto</span></button>
+            <button id="team" class="model-pick team-pick" type="button" aria-pressed="false" title="Swarm: a Supervisor, Advisor and Monitor lead up to ten agents on one goal. Uses 4 tasks of your window." hidden>Swarm <span class="beta">Beta</span></button>
             <span id="status" class="status" role="status"></span>
             <button id="enhance" class="icon-btn" type="button" aria-label="Enhance prompt" title="Enhance prompt: rewrite it clearly (Ctrl+E)" data-icon="wand" hidden></button>
             <button id="mic" class="icon-btn" type="button" aria-label="Voice input" title="Voice input" data-icon="mic"></button>

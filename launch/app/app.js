@@ -29,7 +29,6 @@ import { watchRelease } from './release.js'
 import { activityPage, permissionsPage, skillsPage, speedCard } from './control-pages.js'
 import { isAction } from './device-actions.js'
 import { startSync, syncOn } from './sync.js'
-import { usbPage } from './usb.js'
 import { watchCrashes } from './crash.js'
 import { mountVoice, spoken } from './voice.js'
 import { addPlace, placeOf } from './nearby.js'
@@ -326,7 +325,7 @@ $('#code-form').onsubmit = async e => {
 
 // Full-page workspaces beside the chats, each its own module.
 // Full-page views around OCADE Control: (page, ctx, id).
-const CONTROL_PAGES = { permissions: permissionsPage, activity: activityPage, skills: skillsPage, usb: usbPage }
+const CONTROL_PAGES = { permissions: permissionsPage, activity: activityPage, skills: skillsPage }
 // Links that do something once instead of showing a page: app shortcuts, shares and notifications.
 const ONCE = { stop: () => stopEverything(), shared: () => takeShare(), task: id => openTask(id), connect: id => ctx.approveConnect(id) }
 const STUDIOS = { code: codePage, studio: studioPage, business: businessPage, study: studyPage, create: createPage }
@@ -608,13 +607,13 @@ function openConversation(conv) {
     if (conv.mode !== 'offline') actions.prepend(conv.mode === 'online' && flagOn('share')
       ? iconButton('share', 'Share link', () => shareConversation(conv)) : iconButton('download', 'Export', () => exportConversation(conv)))
   }
+  if (mode === 'control') renderDeviceSelect()
   renderEmpty()
   renderThread()
   restoreDraft()
   renderAttachments()
   refreshOffline()
   updateComposer()
-  if (mode === 'control') renderDeviceSelect()
 }
 function renderEmpty() {
   const mode = state.mode
@@ -624,10 +623,18 @@ function renderEmpty() {
   const last = !temporary && show ? state.store.list(mode).filter(c => c.messages.length).sort((a, b) => b.updated - a.updated)[0] : null
   $('#empty').replaceChildren(...(show ? [el('h2', { textContent: temporary ? 'Temporary chat' : GREETING[mode] }),
     temporary ? el('p', { className: 'muted temp-note', textContent: 'This chat is not saved to your history and does not use or update memory. It is gone when you leave it.' }) : '',
-    el('div', { className: 'suggest' }, ...(last ? [el('a', { className: 'resume', href: `#/${mode}/${last.id}`, title: last.title }, icon('history', 16), el('span', {}, el('small', { textContent: 'Continue' }), el('strong', { textContent: last.title })))] : []),
-      ...SUGGEST[mode].slice(0, last ? 3 : 4).map(suggestion)),
-    mode === 'control' && devicesLoaded && !state.devices.length ? el('div', { className: 'first-device' }, el('p', { className: 'muted', textContent: 'OCADE needs one connected device to work on.' }),
-      el('button', { type: 'button', className: 'btn primary', textContent: 'Connect a device', onclick: () => ctx.pair() })) : ''] : []))
+    ...(mode === 'control' ? deviceHint() : []),
+    mode === 'control' && !state.devices.length ? '' : el('div', { className: 'suggest' }, ...(last ? [el('a', { className: 'resume', href: `#/${mode}/${last.id}`, title: last.title }, icon('history', 16), el('span', {}, el('small', { textContent: 'Continue' }), el('strong', { textContent: last.title })))] : []),
+      ...SUGGEST[mode].slice(0, last ? 3 : 4).map(suggestion))] : []))
+}
+/** What a new task needs to know about the devices: still loading, none yet, or the chosen one is off. */
+function deviceHint() {
+  if (state.devicesRead === undefined) return [el('p', { className: 'muted', role: 'status', textContent: 'Finding your devices…' })]
+  if (state.devicesRead === false) return [el('p', { className: 'muted', role: 'status', textContent: 'Your devices did not load. Check your connection. OCADE tries again by itself.' })]
+  if (!state.devices.length) return [el('p', { className: 'muted', textContent: 'Connect your computer or phone once. Then type a task here and watch OCADE do it.' }),
+    el('button', { type: 'button', className: 'btn primary', textContent: 'Connect a device', onclick: () => ctx.pair() })]
+  const d = state.devices.find(x => x.id === $('#device').value)
+  return d && !ctx.deviceOnline(d) ? [el('p', { className: 'muted' }, el('strong', { textContent: d.name }), ' ', el('span', { textContent: 'is not connected. Open OCADE on it, or send the task now: it starts when the device is back.' }))] : []
 }
 
 const LONG = 2400
@@ -641,8 +648,36 @@ function rerender(conv, m) {
   if (state.conv?.id !== conv.id) return renderHistory()
   const old = $(`#messages [data-id="${m.id}"]`)
   const i = conv.messages.indexOf(m)
-  if (old && i >= 0) old.replaceWith(messageNode(conv, m, i))
-  else renderThread()
+  if (!old || i < 0) return renderThread()
+  if (m.taskId) return redrawTask(old, messageNode(conv, m, i))
+  old.replaceWith(messageNode(conv, m, i))
+}
+/** A task changes about every second. While it runs only its text changes, so a button being pressed stays where it is,
+ * nothing fades in again, and the keyboard keeps its place. */
+function redrawTask(old, fresh) {
+  const [was, now] = [old, fresh].map(n => n.querySelector('.task'))
+  const controls = n => n.querySelector('.task-controls')?.textContent
+  const live = ['queued', 'running'].includes(now.dataset.status)
+  if (live && was.dataset.status === now.dataset.status && controls(was) === controls(now)) {
+    const [line, next] = [was, now].map(n => n.querySelector('.live-line'))
+    if (line.textContent !== next.textContent) line.replaceChildren(...next.childNodes)
+    const lanes = was.querySelector('.swarm')
+    const newLanes = now.querySelector('.swarm')
+    if (lanes && newLanes) lanes.replaceWith(newLanes)
+    else if (newLanes) line.after(newLanes)
+    const [before, after] = [was, now].map(n => n.querySelectorAll('.task-controls button'))
+    before.forEach((b, i) => { b.disabled = after[i].disabled })
+    return
+  }
+  const focused = old.contains(document.activeElement)
+  const name = document.activeElement?.textContent
+  fresh.style.animation = 'none'
+  old.replaceWith(fresh)
+  scrollToEnd() // the result is longer than the line it replaces
+  if (!focused) return
+  const same = [...fresh.querySelectorAll('button, summary')].find(b => b.textContent === name && !b.disabled)
+  if (!same) fresh.tabIndex = -1
+  ;(same || fresh).focus({ preventScroll: true })
 }
 function messageNode(conv, m, index) {
   const node = el('article', { className: 'msg ' + m.role + (m.state === 'error' ? ' error' : ''), ariaLabel: m.role === 'user' ? 'You said' : 'OCADE said' })
@@ -912,6 +947,7 @@ async function send(text) {
   if (mode === 'online' && attached.filter(a => a.kind === 'pdf' || a.kind === 'image').reduce((n, a) => n + a.file.size, 0) > LIMITS.binaryTotal)
     return say('PDFs and pictures in one message can total 12 MB. Send fewer at a time.')
   if (mode === 'control') return sendTask(text)
+  const from = draftKey()
   let conv = state.conv
   if (!conv) {
     conv = state.store.create(mode, state.temporary ? { temporary: true } : {})
@@ -929,11 +965,7 @@ async function send(text) {
   if (conv.titleAuto && state.store.settings().autoTitle && conv.messages.filter(m => m.role === 'user').length === 1) conv.title = autoTitle(message.text)
   state.store.touch(conv.id)
   state.attachments = []
-  $('#prompt').value = ''
-  clearTimeout(draftTimer)
-  draftFor = undefined
-  for (const key of [draftKey(), 'new-' + mode]) state.store.setDraft(key, '') // it was typed before the chat existed
-  autosize()
+  promptSent(from)
   renderAttachments()
   openConversation(conv)
   renderHistory()
@@ -1029,7 +1061,13 @@ function stop() {
 // ---------- OCADE Control ----------
 const STATUS = { queued: ['Waiting for device', 'run'], running: ['Working', 'run'], done: ['Done', 'ok'], failed: ['Failed', 'bad'], cancelled: ['Stopped', ''] }
 const taskSummary = t => (t ? t.result || STATUS[t.status]?.[0] || '' : '')
+/** The Send button turns into a spinner at once, and a second press cannot send the task twice. */
+function sending(on) {
+  state.sending = on
+  updateComposer()
+}
 async function sendTask(goal) {
+  if (state.sending) return
   const deviceId = $('#device').value
   const target = state.devices.find(d => d.id === deviceId)
   if (!goal) return say('Describe what the device should do.')
@@ -1040,6 +1078,7 @@ async function sendTask(goal) {
   }
   if (ctx.deviceIsPhone(target) && state.store.settings().confirmPhone &&
     !(await ask({ title: 'Send this task to ' + target.name + '?', text: 'OCADE will tap and type on the phone until the task is done or you stop it.', ok: 'Send task' }))) return
+  const from = draftKey()
   let conv = state.conv
   if (!conv) {
     conv = state.store.create('control', { deviceId })
@@ -1050,7 +1089,9 @@ async function sendTask(goal) {
   const scope = mentions.scope()
   if (scope && prefs().race && !ctx.deviceIsPhone(target)) say('Two ways at once needs the whole computer, so it is off for this task.')
   const race = prefs().race && !scope && !team && !ctx.deviceIsPhone(target)
+  sending(true)
   const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, ...(prefs().permission && prefs().permission !== 'auto' ? { permission: prefs().permission } : {}), ...(scope ? { scope } : {}), ...(race ? { scope: ['do:race'] } : {}), ...(team ? { team } : {}), ...(prefs().maxCalls ? { max_calls: prefs().maxCalls } : {}), ...(prefs().background ? { background: true } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id,usage,scope').single()
+  sending(false)
   if (error) return say(/task_limit/.test(error.message) ? `You've used 100% of OCADE Control for this window. It resets at ${resetAt()}.`
     : /control_disabled/.test(error.message) ? 'OCADE Control is turned off right now.' : 'The task could not be sent. Check your connection and try again.')
   refreshUsage()
@@ -1059,11 +1100,7 @@ async function sendTask(goal) {
   conv.messages.push({ id: crypto.randomUUID(), role: 'user', text: goal, at: Date.now() }, { id: crypto.randomUUID(), role: 'assistant', text: '', taskId: data.id, deviceId, at: Date.now() })
   if (conv.titleAuto) conv.title = autoTitle(goal)
   state.store.touch(conv.id)
-  $('#prompt').value = ''
-  clearTimeout(draftTimer)
-  draftFor = undefined
-  for (const key of [draftKey(), 'new-control']) state.store.setDraft(key, '') // it was typed before the chat existed
-  autosize()
+  promptSent(from)
   openConversation(conv)
   renderHistory()
   scrollToEnd()
@@ -1081,12 +1118,16 @@ function offerNotify() {
 async function sendToAll(goal) {
   const blocked = new Set(state.store.settings().blocked)
   let r
+  sending(true)
   try {
     r = await api('group', { goal, devices: state.devices.filter(d => !blocked.has(d.id)).map(d => d.id).slice(0, 6), permission: prefs().permission, max_calls: prefs().maxCalls, background: prefs().background === true })
   } catch (e) {
     return say(ERRORS[e.message]?.() || 'The task could not be split between your devices. Try again, or choose one device.')
+  } finally {
+    sending(false)
   }
   refreshUsage()
+  const from = draftKey()
   const conv = state.conv || state.store.create('control', { deviceId: ALL })
   state.conv = conv
   history.replaceState(null, '', `#/control/${conv.id}`)
@@ -1097,8 +1138,7 @@ async function sendToAll(goal) {
   }
   if (conv.titleAuto) conv.title = autoTitle(goal)
   state.store.touch(conv.id)
-  clearPrompt()
-  for (const key of [draftKey(), 'new-control']) state.store.setDraft(key, '')
+  promptSent(from)
   openConversation(conv)
   renderHistory()
   scrollToEnd()
@@ -1145,33 +1185,51 @@ function taskCard(conv, m) {
   const live = ['queued', 'running'].includes(status)
   const box = el('div', { className: 'task' })
   box.dataset.status = status
-  if (m.part) box.append(el('p', { className: 'task-part' }, el('strong', { textContent: dev?.name || 'Device' }), ' ', m.part))
+  // Which device, when there is more than one to look at.
+  if (m.part || (dev && state.devices.length > 1)) box.append(el('p', { className: 'task-part' }, el('strong', { textContent: dev?.name || 'Device' }), ...(m.part ? [' ', m.part] : [])))
   if (live) {
     const offline = status === 'queued' && dev && !ctx.deviceOnline(dev)
-    const line = offline ? `Waiting for ${dev.name} to come online`
+    const asks = t?.form && !t.answers
+    const stopping = stoppingTasks.has(m.taskId)
+    const line = stopping ? 'Stopping' : asks ? 'Waiting for your answer' : offline ? `Waiting for ${dev.name} to come online`
       : status === 'queued' ? `Reaching ${dev?.name || 'your device'}` : t?.log?.at(-1)?.note || t?.log?.at(-1)?.action || 'Starting'
     box.append(liveLine(line), ...swarmLanes(t),
       el('div', { className: 'task-controls' },
-        t?.form && !t.answers ? el('button', { type: 'button', className: 'btn small primary', onclick: () => reopenFormPanel(ctx, t) }, 'Fill in details') : '',
-        t ? el('button', { type: 'button', className: 'link-btn', title: 'Change what OCADE is doing without stopping it', onclick: () => steerTask(t) }, 'Change instructions') : '',
-        el('button', { type: 'button', className: 'link-btn', onclick: () => cancelTask(t) }, 'Stop')))
+        asks ? uiButton(ASKS[t.form.kind] || 'Fill in details', () => reopenFormPanel(ctx, t), 'btn small primary') : '',
+        uiButton('Stop', () => cancelTask(t), 'btn small danger', { disabled: stopping || !t }),
+        t ? uiButton('Change instructions', () => steerTask(t), 'btn small', { title: 'Change what OCADE is doing without stopping it', disabled: stopping }) : ''))
     return box
   }
-  const result = t?.result || m.text
-  if (t?.log?.length) {
-    const took = Math.max(1, Math.round((new Date(t.updated_at || t.created_at) - new Date(t.created_at)) / 1000))
-    box.append(el('details', { className: 'activity' },
-      el('summary', { textContent: `${status === 'done' ? 'Worked' : 'Tried'} for ${took < 90 ? took + 's' : Math.round(took / 60) + 'm'}` }),
-      el('div', { className: 'activity-lines' }, ...t.log.slice(-60).map(s => el('p', { className: s.ok === false ? 'fail' : '', textContent: s.note || s.action })))))
-  }
-  if (result) box.append(el('div', { className: 'body' }, markdown(result, (code, b) => copy(code, b))))
-  if (['failed', 'cancelled'].includes(status) && conv.messages.at(-1) === m)
-    box.append(el('div', { className: 'task-controls' }, el('button', { type: 'button', className: 'link-btn', onclick: () => retryTask(conv, m), disabled: !navigator.onLine }, 'Try again')))
-  if (t) box.append(...speedCard(ctx, t))
-  if (status === 'done' && t?.goal)
-    box.append(el('div', { className: 'task-controls' }, el('button', { type: 'button', className: 'link-btn', onclick: () => saveRecipe(t.goal) }, 'Save as recipe')))
+  // The newest task shows its receipt and buttons; older ones keep them one press away, so a long history stays readable.
+  const newest = !conv.messages.slice(conv.messages.indexOf(m)).some(x => x.role === 'user')
+  const [glyph, label, tone] = m.undone ? ['history', 'Undone', ''] : ENDED[status]
+  const result = m.undone || t?.result || m.text // after Undo: what was put back
+  box.append(el('p', { className: 'task-state ' + tone }, icon(glyph, 16), ui('strong', label)))
+  if (result && result !== STATUS[status][0]) box.append(el('div', { className: 'body' }, markdown(result, (code, b) => copy(code, b))))
+  const { receipt, undo, note } = speedCard(ctx, t, text => { m.undone = text; state.store.save(); rerender(conv, m) })
+  const actions = [
+    newest && ['failed', 'cancelled'].includes(status) ? uiButton('Try again', () => retryTask(conv, m), 'btn small primary', { disabled: !navigator.onLine }) : '',
+    undo,
+    status === 'done' && t?.goal ? uiButton('Save as recipe', () => saveRecipe(t.goal), 'btn small') : ''].filter(Boolean)
+  const row = actions.length ? [el('div', { className: 'task-controls' }, ...actions)] : []
+  const facts = [receipt, ...row, note]
+  const steps = t?.log?.length ? el('div', { className: 'activity-lines' }, ...t.log.slice(-60).map(s => el('p', { className: s.ok === false ? 'fail' : '', textContent: s.note || s.action }))) : ''
+  // A task that did not finish offers the way on first; its numbers are not what the person needs.
+  const [open, closed] = m.undone ? [[], [steps]] : !newest ? [[], [steps, ...facts]] : status === 'done' ? [facts, [steps]] : [[...row, note], [steps, receipt]]
+  box.append(...open.filter(Boolean))
+  if (closed.some(Boolean)) box.append(el('details', { className: 'activity' }, ui('summary', 'What OCADE did'), ...closed))
   return box
 }
+const ENDED = { done: ['check', 'Done', 'ok'], failed: ['alert', 'Could not finish', 'bad'], cancelled: ['stop', 'Stopped', ''] }
+const ASKS = { approve: 'Answer', preview: 'Check steps', hand_over: 'See what to do' }
+const stoppingTasks = new Set()
+// Messages are never translated; these fixed words inside a task are.
+const ui = (tag, textContent, props) => {
+  const n = el(tag, { textContent, ...props })
+  n.dataset.ui = ''
+  return n
+}
+const uiButton = (text, onclick, className, props) => ui('button', text, { type: 'button', className, onclick, ...props })
 /** Steer a running task (as in OpenAI's Skydive): the agent reads the new instructions at its next step. */
 async function steerTask(t) {
   const text = await ask({ title: 'Change instructions', text: 'OCADE keeps working and follows this from its next step.', input: 'What should change?', ok: 'Send' })
@@ -1194,6 +1252,7 @@ function renderAgentsBar() {
   barDrawn = drawn
   if (!state.account || !running.length) return host.replaceChildren()
   const agents = running.reduce((n, t) => n + progress(t).agents, 0)
+  if (shown && agents === 1) return host.replaceChildren() // the task itself already says it
   const title = `${agents} ${agents === 1 ? 'agent' : 'agents'} working`
   if (small) {
     const pill = el('button', { type: 'button', className: 'agents-pill', ariaExpanded: 'false', title: 'Show the agents bar',
@@ -1243,13 +1302,23 @@ export function liveLine(text) {
 }
 async function cancelTask(t) {
   if (!t) return
+  const redraw = () => {
+    const m = state.conv?.messages.find(x => x.taskId === t.id)
+    if (m) rerender(state.conv, m)
+  }
+  stoppingTasks.add(t.id)
+  redraw()
   const { error } = await sb.rpc('ocade_app_cancel_task', { p_task: t.id })
+  if (error) {
+    stoppingTasks.delete(t.id)
+    redraw()
+  }
   if (error) return say('Could not stop the task. Check your connection.')
   say('Task stopped.')
   loadTasks()
 }
 function retryTask(conv, m) {
-  const goal = conv.messages[conv.messages.indexOf(m) - 1]?.text
+  const goal = state.tasks.get(m.taskId)?.goal || conv.messages[conv.messages.indexOf(m) - 1]?.text
   if (!goal) return
   $('#device').value = m.deviceId
   sendTask(goal)
@@ -1259,28 +1328,42 @@ function renderDeviceSelect() {
   const select = $('#device')
   const blocked = new Set(state.store.settings().blocked)
   const usable = state.devices.filter(d => !blocked.has(d.id))
-  const keep = select.value || state.conv?.deviceId || localStorage.getItem('ocade.lastDevice')
-  select.replaceChildren(...(usable.length ? usable.map(d => el('option', { value: d.id, textContent: `${d.name} · ${ctx.deviceOnline(d) ? 'connected' : 'not connected'}` })) : [el('option', { value: '', textContent: 'No device connected' })]),
+  const none = state.devicesRead && !state.devices.length
+  select.hidden = $('#perm').hidden = none
+  // Without an earlier choice, a device that is on comes first.
+  const keep = select.value || state.conv?.deviceId || localStorage.getItem('ocade.lastDevice') || usable.find(ctx.deviceOnline)?.id
+  // Redrawn only when something changed: an open list must not close every few seconds.
+  const drawn = JSON.stringify([state.devicesRead, usable.map(d => [d.id, d.name, ctx.deviceOnline(d)])])
+  if (select.dataset.drawn !== drawn) select.replaceChildren(...(usable.length ? usable.map(d => el('option', { value: d.id, textContent: `${d.name} · ${ctx.deviceOnline(d) ? 'connected' : 'not connected'}` })) : [el('option', { value: '', textContent: state.devicesRead ? 'No device connected' : 'Finding your devices…' })]),
     usable.length > 1 ? el('option', { value: ALL, textContent: 'All my devices together' }) : '')
+  select.dataset.drawn = drawn
   if (usable.some(d => d.id === keep) || (keep === ALL && usable.length > 1)) select.value = keep
 }
-$('#device').onchange = () => localStorage.setItem('ocade.lastDevice', $('#device').value)
+$('#device').onchange = () => {
+  localStorage.setItem('ocade.lastDevice', $('#device').value)
+  renderEmpty()
+}
 
 // Pages opened straight from a link wait for the first device list instead of claiming that there is none.
-let devicesLoaded = false
 let devicesRead
 ctx.devicesKnown = new Promise(resolve => { devicesRead = resolve })
 async function loadDevices() {
   const { data, error } = await sb.from('ocade_app_devices').select('id,name,platform,last_seen,created_at,apps,state').is('revoked_at', null).order('created_at')
-  if (error) return
-  state.devices = data || []
-  devicesLoaded = true
-  devicesRead()
-  if (state.route.view === 'control') {
+  const shows = () => JSON.stringify([state.devicesRead, state.devices.map(d => [d.id, d.name, ctx.deviceOnline(d)])])
+  const before = state.devicesShown
+  if (error) state.devicesRead ||= false
+  else {
+    state.devices = data || []
+    state.devicesRead = true
+    devicesRead()
+  }
+  state.devicesShown = shows()
+  if (state.route.view === 'control' && before !== state.devicesShown) {
     renderDeviceSelect()
     updateComposer() // a task typed before the devices arrived can now be sent
     if (!state.conv) renderEmpty()
   }
+  if (error) return
   if (['devices', 'settings', 'skills'].includes(state.route.view)) document.dispatchEvent(new CustomEvent('ocade:devices'))
 }
 async function loadTasks() {
@@ -1289,7 +1372,7 @@ async function loadTasks() {
   renderFormPanel(ctx, data || [])
   for (const t of (data || []).filter(x => !isAction(x) || state.tasks.has(x.id))) {
     const old = state.tasks.get(t.id)
-    if (old && old.status === t.status && old.log.length === t.log.length && old.result === t.result && old.form?.id === t.form?.id) continue
+    if (old && old.status === t.status && old.log.length === t.log.length && old.result === t.result && old.form?.id === t.form?.id && Boolean(old.answers) === Boolean(t.answers)) continue
     state.tasks.set(t.id, t)
     changed = true
     if (old && ['queued', 'running'].includes(old.status) && !['queued', 'running'].includes(t.status)) taskFinished(t)
@@ -1379,12 +1462,13 @@ function updateComposer() {
   const empty = !$('#prompt').value.trim() && !state.attachments.length
   const netless = needsNet(mode) && !navigator.onLine
   send.classList.toggle('stop', busy)
-  if (send.dataset.icon !== (busy ? 'stop' : 'send')) {
-    send.dataset.icon = busy ? 'stop' : 'send'
-    send.replaceChildren(icon(send.dataset.icon, 18))
+  const face = busy ? 'stop' : state.sending ? 'sending' : 'send'
+  if (send.dataset.icon !== face) {
+    send.dataset.icon = face
+    send.replaceChildren(face === 'sending' ? el('span', { className: 'spinner' }) : icon(face, 18))
   }
-  send.ariaLabel = send.title = busy ? 'Stop generating (Esc)' : 'Send (Enter)'
-  send.disabled = !busy && (empty || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !devicesLoaded))
+  send.ariaLabel = send.title = busy ? 'Stop generating (Esc)' : state.sending ? 'Sending' : 'Send (Enter)'
+  send.disabled = !busy && (empty || state.sending || netless || (mode === 'offline' && !state.offlineReady) || (mode === 'control' && !state.devicesRead))
   $('#attach').hidden = mode === 'control'
   $('#prompt').disabled = mode === 'offline' && !state.offlineReady
   const kind = mode === 'control' ? 'task' : 'chat'
@@ -1397,7 +1481,7 @@ function updateComposer() {
   $('#talk').hidden = !canListen || !('speechSynthesis' in globalThis) || mode === 'offline' || !flagOn('voice')
   $('#mic').hidden ||= !flagOn('voice')
   $('#model').hidden = mode !== 'online'
-  $('#team').hidden = mode !== 'control' || !flagOn('swarm')
+  $('#team').hidden = mode !== 'control' || !flagOn('swarm') || Boolean(state.devicesRead && !state.devices.length)
   const web = $('#web')
   web.hidden = mode !== 'online' || !flagOn('web_search')
   web.setAttribute('aria-pressed', String(prefs().webSearch === true))
@@ -1465,16 +1549,20 @@ $('#composer').onsubmit = e => {
   send(text)
 }
 slashMenu($('#prompt'), $('#composer'))
-const clearPrompt = () => {
+/** Empties the message box and its saved draft, which a new chat keeps under another name (`from`) than the chat it became. */
+function promptSent(from) {
+  clearTimeout(draftTimer)
+  draftFor = undefined
+  state.store.setDraft(from, '')
   $('#prompt').value = ''
   autosize()
-  updateComposer()
 }
+const clearPrompt = () => promptSent(draftKey())
 const COMMAND_RUN = {
   plan: arg => send(`Before doing anything, make a clear numbered plan for this, with the steps, what each needs and the risks. Then wait for my go-ahead.\n\n${arg}`),
   goal: arg => (state.mode === 'control' ? sendTask(arg) : send(`My goal: ${arg}\nWork toward it step by step until it is done. Ask me only what you cannot find out yourself.`)),
-  control: arg => { go('#/control'); setTimeout(() => { $('#prompt').value = arg; autosize(); updateComposer(); $('#prompt').focus() }, 0) },
-  search: arg => { if (prefs().webSearch !== true) $('#web').click(); if (arg) send(arg) },
+  control: arg => { clearPrompt(); go('#/control'); setTimeout(() => { $('#prompt').value = arg; autosize(); updateComposer(); $('#prompt').focus() }, 0) },
+  search: arg => { if (prefs().webSearch !== true) $('#web').click(); arg ? send(arg) : clearPrompt() },
   compact: () => { clearPrompt(); compact() },
   tone: arg => {
     const v = arg.toLowerCase()
@@ -1688,7 +1776,7 @@ const COMMANDS = () => [
   ['New online chat', () => newChat('online'), 'chat'], ['New offline chat', () => newChat('offline'), 'offline'], ['New OCADE Control task', () => newChat('control'), 'control'],
   ['Library', () => go('#/library'), 'library'], ['Recipes', () => go('#/recipes'), 'spark'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/settings/memory'), 'memory'],
   ['Connected devices', () => go('#/devices'), 'devices'], ['Permissions', () => go('#/permissions'), 'shield'], ['Activity log', () => go('#/activity'), 'history'], ['Time machine: undo a change', () => go('#/activity/time'), 'history'],
-  ['Skills', () => go('#/skills'), 'spark'], ['When this, do that', () => go('#/skills/automations'), 'refresh'], ['Ask my PC', () => go('#/skills/files'), 'search'], ['Stop everything', stopEverything, 'stop'], ['Android phone by USB', () => go('#/usb'), 'phone'], ['Connect a device', () => ctx.pair(), 'devices'], ['OCADE home page', () => (location.href = '/'), 'link'], ['Invest in OCADE', () => (location.href = '/#invest'), 'chart'], ['Apps and websites', () => go('#/apps'), 'apps'],
+  ['Skills', () => go('#/skills'), 'spark'], ['When this, do that', () => go('#/skills/automations'), 'refresh'], ['Ask my PC', () => go('#/skills/files'), 'search'], ['Stop everything', stopEverything, 'stop'], ['Connect a device', () => ctx.pair(), 'devices'], ['OCADE home page', () => (location.href = '/'), 'link'], ['Invest in OCADE', () => (location.href = '/#invest'), 'chart'], ['Apps and websites', () => go('#/apps'), 'apps'],
   ['MADEE: code an app', () => go('#/code'), 'code'], ['Image Studio: design an image', () => go('#/studio'), 'image'],
   ['Business: audit a spreadsheet', () => go('#/business'), 'chart'], ['Business: merge, split or sign PDFs', () => go('#/business'), 'file'],
   ['Study: notebook, flashcards and quizzes', () => go('#/study'), 'library'], ['Content: edit a video', () => go('#/create'), 'play'],
@@ -1951,6 +2039,20 @@ document.addEventListener('ocade:synced', () => {
   renderHistory()
   const conv = state.conv && state.store.get(state.conv.id)
   if (conv && conv !== state.conv && !state.busy.has(conv.id)) openConversation(conv)
+})
+
+// Another tab of this account saved its chats: show them here too, unless a message is being edited on this screen.
+addEventListener('storage', e => {
+  if (!state.store || (e.key && e.key !== `ocade.v2.${state.account.id}.convos`)) return
+  const changed = state.store.pull()
+  const conv = state.conv
+  if (!changed.size) return
+  if (conv && !conv.temporary && !state.store.get(conv.id)) return go('#/' + conv.mode)
+  renderHistory()
+  if (conv && changed.has(conv.id) && !$('#messages .edit-box')) {
+    $('#view-title').textContent = conv.title
+    renderThread()
+  }
 })
 
 // ---------- shell ----------

@@ -16,7 +16,7 @@ function harden(response) {
   const hardened = new Response(response.body, response)
   hardened.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
   // What the Permissions page offers, for this site only; everything else is off, also for anything embedded.
-  hardened.headers.set('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), usb=(self), clipboard-write=(self), payment=(), serial=(), hid=(), bluetooth=(), midi=(), browsing-topics=()')
+  hardened.headers.set('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), clipboard-write=(self), usb=(), payment=(), serial=(), hid=(), bluetooth=(), midi=(), browsing-topics=()')
   hardened.headers.set('X-Content-Type-Options', 'nosniff')
   if (!hardened.headers.has('Referrer-Policy')) hardened.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
   if (!(hardened.headers.get('Content-Security-Policy') || '').includes('frame-ancestors')) hardened.headers.set('X-Frame-Options', 'DENY')

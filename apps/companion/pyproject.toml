@@ -26,3 +26,4 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["ocade_companion"]
+package-data = { ocade_companion = ["words.txt"] }
