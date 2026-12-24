@@ -19,7 +19,7 @@ const page = (path, title, summary, intro, sections) => [
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · OCADE by CARCC</title><meta name="description" content="${summary}"><link rel="canonical" href="https://ocade.in${path}">
 <meta name="theme-color" content="#060807"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
 <link rel="preload" as="font" href="/investor-assets/inter.woff2" type="font/woff2" crossorigin>
 <style>${css}</style></head>
 <body><a class="skip" href="#main">Skip to content</a>

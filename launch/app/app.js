@@ -105,7 +105,7 @@ if (intro) {
   $('#boot').classList.add('intro')
 }
 const ready = () => setTimeout(() => $('#boot').classList.add('done'), intro ? Math.max(0, INTRO_MS - performance.now()) : 0)
-mountInstallButton(ctx, $('#install-app'))
+for (const node of document.querySelectorAll('[data-install]')) mountInstallButton(node, say)
 
 // Safari sends the Enter that only accepts a Hindi, Japanese or Chinese suggestion as a plain Enter (key code 229).
 addEventListener('keydown', e => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.stopImmediatePropagation() }, true)
@@ -1316,8 +1316,8 @@ function taskFinished(t) {
   // Phones (iPhone and Android) allow notifications only through the service worker.
   navigator.serviceWorker?.ready.then(r => r.showNotification('OCADE Control: ' + STATUS[t.status][0], { body: t.goal.slice(0, 120), icon: '/investor-assets/icon-192.png', tag: t.id, data: { task: t.id } })).catch(() => {})
 }
-const { pair, approve } = connectFlow(ctx, { api, route })
-Object.assign(ctx, { pair, approveConnect: approve })
+const { pair, pairThis, approve } = connectFlow(ctx, { api, route })
+Object.assign(ctx, { pair, controlPhone: pairThis, approveConnect: approve })
 // After the ocade:// hand-off Chrome can drop the dialog's built-in Escape (its close request needs a fresh user
 // activation), so Escape always closes an open dialog here, the way people expect.
 addEventListener('keydown', e => {
