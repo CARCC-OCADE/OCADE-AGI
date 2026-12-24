@@ -52,9 +52,7 @@ const BROWSER = [
   { id: 'location', glyph: 'link', title: 'Location', why: 'Only when you ask about places near you. It is never stored.', has: () => 'geolocation' in navigator, state: () => query('geolocation'),
     ask: () => new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject)) },
   { id: 'files', glyph: 'files', title: 'Files', why: 'OCADE sees only the files you attach. It cannot browse this device.', has: () => true, state: () => 'each time' },
-  { id: 'clipboard', glyph: 'copy', title: 'Clipboard', why: 'Copies an answer when you select Copy. It does not read your clipboard.', has: () => Boolean(navigator.clipboard), state: () => 'each time' },
-  { id: 'usb', glyph: 'plug', title: 'USB', why: 'Connects an Android phone by cable. You choose the phone each time.', has: () => 'usb' in navigator, state: async () => ((await navigator.usb.getDevices()).length ? 'granted' : 'prompt'),
-    ask: () => c.go('#/usb'), deny: async () => { for (const d of await navigator.usb.getDevices()) await d.forget() } }
+  { id: 'clipboard', glyph: 'copy', title: 'Clipboard', why: 'Copies an answer when you select Copy. It does not read your clipboard.', has: () => Boolean(navigator.clipboard), state: () => 'each time' }
 ]
 const STATE = { granted: ['Allowed', 'ok'], allowed: ['Allowed', 'ok'], denied: ['Denied', 'bad'], prompt: ['Not asked yet', ''], 'each time': ['You choose each time', ''], 'not needed': ['Not needed', ''], unsupported: ['Not available here', ''] }
 const pill = state => h('span', { className: 'pill ' + (STATE[state]?.[1] || ''), textContent: STATE[state]?.[0] || state })
@@ -86,7 +84,6 @@ const DEVICE = {
   accessibility: ['control', 'Accessibility', 'Presses buttons and fills fields by their name, without your mouse.'],
   files: ['files', 'Files', 'Works in your OCADE folder. Other folders are read only when you ask.'],
   notifications: ['bell', 'Notifications', 'Shows that OCADE is working on this device, with Stop.'],
-  usb: ['plug', 'USB', 'Used only while you control a phone by cable.'],
   startup: ['refresh', 'Start with this device', 'Keeps OCADE ready for tasks after a restart.'],
   restricted: ['shield', 'Restricted settings', 'Android asks for this when an app does not come from the Play Store.'],
   battery: ['offline', 'Run in the background', 'Lets the phone answer tasks while its screen is off.']
@@ -135,8 +132,7 @@ export async function permissionsPage(root, ctx) {
   await c.devicesKnown
   if (!root.isConnected) return
   root.append(...c.state.devices.map(d => section(d.name, deviceRows(d))),
-    section('Apps OCADE may control', h('p', { className: 'muted', textContent: 'For each app: Allow once, Always allow or Deny. OCADE always asks before paying, deleting, sending, changing a password or using administrator rights, whatever you choose here.' }), apps),
-    section('Not used', h('p', { className: 'muted', textContent: 'Wireless debugging: OCADE does not use it. Phones connect by signing in, or by USB cable.' })))
+    section('Apps OCADE may control', h('p', { className: 'muted', textContent: 'For each app: Allow once, Always allow or Deny. OCADE always asks before paying, deleting, sending, changing a password or using administrator rights, whatever you choose here.' }), apps))
   appRules(apps)
 }
 
@@ -415,17 +411,27 @@ export function revokeSection(ctx) {
 
 // ---------- the finished task's card ----------
 const took = s => (s < 60 ? `${s < 10 ? s.toFixed(1) : Math.round(s)} s` : `${Math.round(s / 60)} min`)
-export function speedCard(ctx, t) {
+/** The receipt, the Undo button and what cannot be undone, each on its own so the task can place them. */
+export function speedCard(ctx, t, undone) {
   c = ctx
-  const u = t.usage
-  if (!u?.seconds) return []
-  const cells = [['Time', took(u.seconds)], ['Steps', String(u.steps)], ['Model calls', String(u.calls || 0)], ...(u.cost_usd ? [['Model cost', '$' + u.cost_usd.toFixed(4)]] : u.input ? [['Tokens', (u.input + u.output).toLocaleString()]] : []),
-    ...(u.saved_estimate >= 5 ? [['Time saved (estimate)', took(u.saved_estimate)]] : [])]
+  const u = t?.usage
+  if (!u?.seconds) return { receipt: '', undo: '', note: '' }
+  const word = (tag, textContent) => {
+    const n = h(tag, { textContent })
+    n.dataset.ui = ''
+    return n
+  }
+  // Time saved counts only for a job that was finished.
+  const cells = [['Time', took(u.seconds)], ...(t.status === 'done' && u.saved_estimate >= 5 ? [['Time saved (estimate)', took(u.saved_estimate)]] : []), ['Steps', String(u.steps)], ['Model calls', String(u.calls || 0)],
+    ...(u.cost_usd ? [['Model cost', '$' + u.cost_usd.toFixed(4)]] : u.input ? [['Tokens', (u.input + u.output).toLocaleString()]] : [])]
   const undo = u.undo ? working('Undo this task', async () => {
     if (!(await c.ask({ title: 'Undo this task?', text: `Puts back the files from ${u.undo} ${u.undo === 1 ? 'change' : 'changes'}. ${(u.cannot_undo || []).join(' ')}`.trim(), ok: 'Undo task' }))) return
-    c.say(await run(c, t.device_id, 'undo', { task: t.id }))
+    const text = await run(c, t.device_id, 'undo', { task: t.id })
+    c.say(text)
+    undone(text)
   }) : ''
-  return [h('dl', { className: 'speed' }, ...cells.map(([k, v]) => h('div', {}, h('dt', { textContent: k }), h('dd', { textContent: v })))),
-    u.cannot_undo?.length ? h('p', { className: 'muted fine', textContent: u.cannot_undo.join(' ') }) : '', undo ? h('div', { className: 'task-controls' }, undo) : '']
+  if (undo) undo.dataset.ui = ''
+  return { undo, receipt: h('dl', { className: 'speed' }, ...cells.map(([k, v]) => h('div', {}, word('dt', k), h('dd', { textContent: v })))),
+    note: u.cannot_undo?.length ? h('div', { className: 'muted task-note' }, ...u.cannot_undo.map(text => word('p', text))) : '' }
 }
 export { pushState }
