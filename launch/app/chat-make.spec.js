@@ -166,6 +166,8 @@ test('no picture can be made, the limit is reached, a step keeps failing: a plai
   await ask(page, 'Add a row')
   await expect(page.locator('.msg.assistant.error')).toContainText(/100% .* resets at/)
   await expect(page.locator('.msg.assistant.error')).not.toContainText(/\b28\b|upgrade|plan/i)
+  await page.getByRole('button', { name: 'Use my own API key' }).click()
+  await expect(page).toHaveURL(/#\/settings\/keys/)
 })
 
 test('one quiet line while it works, Stop at any time, and another page and back finds it finished', async ({ page }) => {
@@ -274,4 +276,35 @@ test('the card fits every width in both themes, on touch with targets of 44 px, 
   await page.keyboard.press('Enter')
   await expect(made(page).getByRole('cell', { name: '110' })).toBeVisible()
   await expect(made(page).getByRole('cell', { name: '50' })).toBeFocused()
+})
+
+test('OCADE looks through the files that are there and goes on with one; a fact is remembered on request and taken back', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page)
+  await ask(page, '/sheet a budget')
+  await expect(made(page)).toBeVisible()
+  await page.goto('/app#/online')
+  const answers = [plan([{ name: 'find_files', args: { words: 'budget' } }], ''), text => { expect(text).toContain('r1: spreadsheet "Shop budget"'); expect(text).toContain('=SUM(B2:B3)'); return plan([{ name: 'make_doc', args: { name: 'About it', text: 'It costs {{=Data1!B4}} in all.' } }], 'From your budget.') }]
+  backend.calls.plan = (text, body) => { const a = answers.shift(); return typeof a === 'function' ? a(body.messages.at(-1).text) : a }
+  await ask(page, 'Write a report from my budget spreadsheet')
+  await expect(made(page)).toContainText('It costs 100 in all.')
+  await expect(page.locator('.msg.assistant .made')).toHaveCount(1)
+  expect(backend.calls.chat.every(c => c.connectors === false)).toBe(true) // a file cannot reach the connected services
+  await page.goto('/app#/online')
+  backend.calls.plan = () => plan([{ name: 'remember_this', args: { text: 'I run a shop.' } }], 'I will remember that.')
+  await ask(page, 'Remember that I run a shop')
+  await expect(page.locator('.msg.assistant')).toContainText('I will remember that.')
+  const memory = () => page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith('.memory')))).items.map(i => i.text))
+  expect(await memory()).toEqual(['I run a shop.'])
+  await page.locator('.msg.assistant').getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(memory).toEqual([])
+})
+
+test('the line under the box says when an own key is used', async ({ page }) => {
+  const backend = await mockBackend(page)
+  backend.calls.byok = { id: 'k', provider: 'openai', enabled: true }
+  await open(page)
+  await expect(page.locator('#composer-note')).toContainText('Uses your own API key')
+  await ask(page, '/doc a letter')
+  await expect(page.locator('.msg.assistant')).toContainText('Made with your own API key.')
 })

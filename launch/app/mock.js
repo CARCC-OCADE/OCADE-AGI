@@ -103,7 +103,7 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
         return json({ text: body.allow ? 'Filed as OCA-12.' : 'I did not file it.', activity: ['Linear: Create issue'] })
       }
       const work = body.messages.find(m => m.text?.startsWith('You work inside OCADE.'))?.text
-      if (work) return json({ text: calls.plan ? await calls.plan(work, body) : plan(work) })
+      if (work) return json({ key: calls.byok ? 'own' : 'ocade', text: calls.plan ? await calls.plan(work, body) : plan(work) })
       if (ask.startsWith('You are a digital artist working')) return json({ text: '```json\n' + JSON.stringify({ width: 600, height: 400, steps: [
         { tool: 'gradient', type: 'linear', x1: 0, y1: 0, x2: 0, y2: 400, from: '#0f172a', to: '#312e81' },
         { tool: 'layer', name: 'Sun' },

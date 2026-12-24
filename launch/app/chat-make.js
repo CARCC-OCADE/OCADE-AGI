@@ -1,6 +1,7 @@
 // Making things from the chat: a wish with "+", a command (/image, /doc …) or plain words becomes a finished picture,
 // document, spreadsheet, set of slides or small program in the answer. The next sentence changes that same thing.
-import { action, pick } from './actions.js'
+import { action, actions, pick } from './actions.js'
+import './actions-app.js'
 import './actions-draw.js'
 import './actions-tool.js'
 import { boxThing, officeThing, readOffice } from './actions-office.js'
@@ -42,7 +43,9 @@ export function wanted(conv) {
   if (m.make) return { offer: [MAKES[m.make].action], must: true }
   const [open] = madeIn(conv, m)
   const offer = open ? changes(open) : []
-  if (new RegExp(VERB).test(wish)) offer.push(...pick(wish.replace(VERB, ' '), { most: 4 }).filter(a => a.effect === 'makes').map(a => a.name))
+  if (new RegExp(VERB).test(wish)) offer.push(...pick(wish.replace(VERB, ' '), { from: actions().filter(a => a.name.startsWith('make_') || a.name === 'draw_picture'), most: 4 }).map(a => a.name))
+  if (/(?<!\p{L})(find|look|search|open|show|use|from|with)(?!\p{L}).*(?<!\p{L})my(?!\p{L}).*(?<!\p{L})(files?|documents?|spreadsheets?|sheets?|slides|pictures?|photos?|videos?|reports?|letters?|budgets?|invoices?)(?!\p{L})/iu.test(wish)) offer.push('find_files')
+  if (/(?<!\p{L})remember(?!\p{L})(?!.*\?)|याद रख/iu.test(wish)) offer.push('remember_this')
   if (pictures && /(?<!\p{L})(change|edit|remove|replace|add|crop|bright|dark|colou?r|background)/iu.test(wish)) offer.push('change_picture')
   return offer.length ? { offer: [...new Set(offer)], must: false } : null
 }
@@ -79,14 +82,14 @@ async function thingsFor(conv, m, job) {
 export async function make(ctx, conv, m, want, signal, step) {
   const user = lastUser(conv)
   const wish = user.text || 'Make what fits the attached file best.'
-  const job = { api: ctx.call, markdown: ctx.markdown, maker: ctx.maker, account: ctx.state.account.id, temporary: Boolean(conv.temporary), model: ctx.prefs().model, signal, wish, step,
+  const job = { api: ctx.call, markdown: ctx.markdown, maker: ctx.maker, account: ctx.state.account.id, temporary: Boolean(conv.temporary), model: ctx.prefs().model, signal, wish, step, memory: memoryOf(ctx),
     allow: a => ctx.ask({ title: a.title + '?', text: a.forever || '', ok: 'Continue' }) }
   step('Reading…', undefined, user.make)
   const { things, given } = await thingsFor(conv, user, job)
   // A picture that was asked for by name needs no plan: its words are the wish.
   const direct = want.must && want.offer.length === 1 && want.offer[0] === 'make_picture'
   const done = direct ? await alone(action('make_picture'), { prompt: wish.slice(0, 2000) }, { ...job, things })
-    : await work({ wish, offer: want.offer.map(action), things, must: want.must,
+    : await work({ wish, offer: want.offer.map(action), things, must: want.must, read: list => { delete job.data; return readOffice(list, job) },
       files: await Promise.all(given.filter(g => g.kind === 'pdf' || g.kind === 'image').map(async g => {
         const blob = g.kind === 'image' ? await shrink(g.file) : g.file
         return { name: g.file.name, type: blob.type || 'application/pdf', data: await base64(blob) }
@@ -96,7 +99,8 @@ export async function make(ctx, conv, m, want, signal, step) {
   m.text = done.say || (done.made.length ? 'Here it is.' : 'Done.')
   if (done.made.length) m.made = [...new Map(done.made.map(t => [t.ref.id, { kind: t.kind, name: t.name, ref: t.ref, ...(t.note ? { note: t.note } : {}), ...(t.drawn ? { drawn: true } : {}) }])).values()]
   if (done.did.length) m.did = done.did.map(d => ({ name: d.action.name, undo: d.undo }))
-  if (done.notes?.length) m.notes = done.notes
+  const notes = [...(done.notes || []), job.key === 'own' && 'Made with your own API key.'].filter(Boolean)
+  if (notes.length) m.notes = notes
 }
 async function alone(a, input, job) {
   job.step(a.title + '…', undefined, a.gives)
@@ -107,9 +111,10 @@ async function alone(a, input, job) {
   throw final(good)
 }
 
+const memoryOf = ctx => ({ get: () => ctx.state.store.memory(), set: patch => ctx.state.store.setMemory(patch) })
 /** Takes back what an answer did, newest first. It works after a reload too. */
-export async function takeBack(m) {
-  for (const d of [...(m.did || [])].reverse()) await action(d.name)?.undo?.(d.undo)
+export async function takeBack(ctx, m) {
+  for (const d of [...(m.did || [])].reverse()) await action(d.name)?.undo?.(d.undo, { memory: memoryOf(ctx) })
   // What was only changed is still there, as it was before.
   const left = []
   for (const t of m.made || []) if (t.ref.in === 'office' ? await office.get(t.ref.id) : await files.get(t.ref.id)) left.push(t)

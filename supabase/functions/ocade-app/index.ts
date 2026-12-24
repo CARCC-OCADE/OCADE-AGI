@@ -451,7 +451,7 @@ async function chat(request: Request, origin: string, body: Record<string, unkno
       // deno-lint-ignore no-explicit-any
       const chunks = ((result as any).candidates?.[0]?.groundingMetadata?.groundingChunks ?? []) as Row[];
       const sources = [...new Map(chunks.filter((c) => c.web?.uri).map((c) => [c.web.uri, { url: String(c.web.uri), title: String(c.web.title ?? c.web.uri).slice(0, 120) }])).values()].slice(0, 10);
-      return reply(200, { text, activity, sources }, origin);
+      return reply(200, { text, activity, sources, key: own ? "own" : "ocade" }, origin);
     }
     if (await admit(userId, origin)) return reply(200, { text: "I reached today's limit while using your connectors.", activity }, origin);
     contents.push(content);

@@ -975,7 +975,7 @@ async function keysPanel(root) {
         h('label', { htmlFor: 'byok-expires', textContent: 'Expires on (optional)' }), expires,
         h('div', { className: 'row' }, button('Test connection', e => busy(e.currentTarget, () => run('byok-test', 'Testing…'))), button('Save key', e => busy(e.currentTarget, () => run('byok-save', 'Testing and saving…')), 'btn small primary')), result) : '')
   }
-  return load(box, { key: 'keys', what: 'Reading your keys…', kind: 'form', get: () => c.api('byok-status', {}), draw: panel })
+  return load(box, { key: 'keys', what: 'Reading your keys…', kind: 'form', get: () => { c.readKey(); return c.api('byok-status', {}) }, draw: panel })
 }
 async function offlineSection(root) {
   const draw = async () => {

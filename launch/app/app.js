@@ -657,8 +657,7 @@ function openConversation(conv) {
   $('#device').hidden = mode !== 'control'
   $('#prompt').dataset.mentions = mode === 'control' ? 'on' : 'off'
   if (mode !== 'control') mentions.reset()
-  $('#composer-note').textContent = mode === 'offline' ? 'Runs on this device. Nothing you type here is uploaded.'
-    : mode === 'control' ? 'OCADE never buys anything and stops when you press Stop.' : 'OCADE can make mistakes. Check important information.'
+  drawNote()
   const actions = $('#top-actions')
   actions.replaceChildren()
   if (conv) {
@@ -672,6 +671,13 @@ function openConversation(conv) {
   if (mode === 'control') mentions.set(JSON.parse(state.store.draft('apps.' + draftKey()) || '[]'))
   chatBox.load()
   refreshOffline()
+}
+/** The line under the message box: where the words go, and whose key pays. */
+function drawNote() {
+  const mode = state.mode
+  $('#composer-note').textContent = mode === 'offline' ? 'Runs on this device. Nothing you type here is uploaded.'
+    : mode === 'control' ? 'OCADE never buys anything and stops when you press Stop.'
+      : state.ownKey ? 'Uses your own API key, so nothing is counted. OCADE can make mistakes.' : 'OCADE can make mistakes. Check important information.'
 }
 /** What the Temporary button shows: the chat on screen, or how the next new chat will start. */
 const isTemporary = () => Boolean(state.conv ? state.conv.temporary : state.temporary)
@@ -761,8 +767,11 @@ function messageNode(conv, m, index) {
     conv.mode === 'online' && flagOn('offline_chat') && (m.limit || state.offlineReady) ? el('button', { type: 'button', className: 'btn small', textContent: 'Ask in offline chat', onclick: () => {
       state.store.setDraft('new-offline', conv.messages[index - 1]?.text || '')
       go('#/offline')
-    } }) : '') : '')
+    } }) : '',
+    m.limit ? el('button', { type: 'button', className: 'btn small', textContent: 'Use my own API key', onclick: () => go('#/settings/keys') }) : '') : '')
   if (m.made?.length) body.append(...m.made.map(t => madeCard(ctx, t, { undo: m.did && !busy ? () => undoMade(conv, m) : null })))
+  // An answer that only did something small, such as remembering, has no card: its Undo stands here.
+  if (m.did?.length && !m.made?.length && !busy) body.append(el('button', { type: 'button', className: 'btn small', textContent: 'Undo', onclick: () => undoMade(conv, m) }))
   for (const note of m.notes || []) body.append(el('p', { className: 'muted', textContent: note }))
   if (m.failed) body.append(el('p', { className: 'muted', textContent: 'No new answer: ' + m.failed }))
   if (m.state === 'stopped') body.append(el('p', { className: 'muted', textContent: 'Stopped.' }))
@@ -867,7 +876,7 @@ function toControl(conv, m) {
 }
 async function undoMade(conv, m) {
   try {
-    await takeBack(m)
+    await takeBack(ctx, m)
     say('Taken back.')
   } catch (e) { say(e.message) }
   state.store.save()
@@ -1992,7 +2001,7 @@ ctx.usedPct = usedPct
 ctx.resetAt = resetAt
 const ERRORS = {
   late: () => 'No answer came. Retry in a moment.',
-  chat_limit: () => `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`,
+  chat_limit: () => `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit, and your own API key is not counted.`,
   feature_off: () => 'This feature is turned off right now.',
   file_type: () => 'One of the attachments is not a PDF or picture OCADE accepts.',
   file_active_content: () => 'A PDF was refused because it contains scripts or embedded files.',
@@ -2043,6 +2052,12 @@ function applySite() {
   updateComposer()
   const v = state.route?.view
   if ((v === 'offline' && !flagOn('offline_chat')) || (v === 'control' && !flagOn('control'))) go('#/online')
+}
+/** Whether a key of the person's own answers and makes pictures. The key itself never leaves the server. */
+ctx.readKey = async () => {
+  const { keys } = await api('byok-status', {}).catch(() => ({}))
+  state.ownKey = Boolean(keys?.some(k => k.enabled))
+  drawNote()
 }
 async function loadSite() {
   const { data } = await sb.from('ocade_app_settings').select('key,value').then(r => r, () => ({}))
@@ -2240,6 +2255,7 @@ async function enter(s) {
   if (prefs().uiLang && prefs().uiLang !== 'en') applyLanguage()
   watchSite()
   refreshUsage()
+  ctx.readKey()
   loadNotices()
   await onboard(ctx) // first sign-in, or new terms
   // Poll quickly while a task runs, so its status line keeps up; slowly otherwise.

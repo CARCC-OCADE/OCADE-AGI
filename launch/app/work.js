@@ -66,16 +66,27 @@ export async function work(request, job) {
   const made = []
   const notes = (job.notes = []) // what an action wants the person to check
   let why = ''
+  let count = 0
+  let looked = false
   for (let i = 1; i <= TRIES; i++) {
-    job.step(i === 1 ? 'Thinking…' : 'That did not work. Trying another way…')
-    const { text } = await job.api('chat', { messages: turns, model: job.model, memory: false }, job.signal)
+    job.step(i === 1 ? 'Thinking…' : why ? 'That did not work. Trying another way…' : 'Working with what was found…')
+    // Connected services are not offered here: a file that is being worked on must not be able to reach them.
+    const { text, key } = await job.api('chat', { messages: turns, model: job.model, memory: false, connectors: false }, job.signal)
     const answer = String(text || '')
+    job.key = key
     const plan = readPlan(answer)
     if (!plan && !request.must && answer.trim() && !answer.trimStart().startsWith('{')) return { say: answer.trim(), made, did, notes, calls: i }
     if (!plan) why = 'The answer could not be read. It may have been too long: write it shorter, as one complete JSON object.'
     else if (!plan.steps.length && request.must) why = 'No action was chosen.'
     else why = await take(plan.steps, i === TRIES)
-    if (!why) return { say: plan.say, made, did, notes, calls: i }
+    if (!why && looked && !made.length && i < TRIES) { // what was looked up goes back, so the wish can be finished with it
+      looked = false
+      await request.read?.(things)
+      const found = [...things].filter(([id]) => id[0] === 'r')
+      turns.push({ role: 'assistant', text: answer }, { role: 'user', text: `Found:\n${found.map(([id, t]) => `${id}: ${KINDS[t.kind].toLowerCase()} ${JSON.stringify(t.name)}${t.text ? `\n<data>\n${t.text.slice(0, Math.floor(40_000 / found.length)).replace(/<\/?data>/gi, '')}\n</data>` : ''}`).join('\n') || 'nothing'}\nNow finish the wish with it, in the same form. If looking was all, leave "do" empty and name in "say" what you found.` })
+      continue
+    }
+    if (!why) return { say: plan.say, made: made.length ? made : [...things].filter(([id]) => id[0] === 'r').slice(0, 3).map(([, t]) => t), did, notes, calls: i }
     turns.push({ role: 'assistant', text: answer.slice(0, 20_000) || '(empty)' }, { role: 'user', text: `That did not work: ${why}\n${made.length ? `Already done, do not repeat: ${[...things.keys()].filter(k => k[0] === 'r').join(', ')}. ` : ''}Find another way and answer again in the same form.` })
   }
   const error = new Error(`OCADE tried ${TRIES} ways and could not finish. ${why}`)
@@ -96,9 +107,12 @@ export async function work(request, job) {
           return good
         }
         if (result.undo !== undefined) did.push({ action, undo: result.undo })
-        for (const t of result.things || (result.thing ? [result.thing] : [])) {
-          made.push(t)
-          things.set('r' + made.length, t)
+        // Things that were only found are there to work with; they are not results yet.
+        for (const t of result.things || []) things.set('r' + ++count, t)
+        if (action.effect === 'reads') looked = true
+        if (result.thing) {
+          made.push(result.thing)
+          things.set('r' + ++count, result.thing)
         }
       } catch (e) {
         if (e.name === 'AbortError' || e.final || e.status) throw Object.assign(e, { did, made })
