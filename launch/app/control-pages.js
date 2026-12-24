@@ -1,10 +1,12 @@
 // The pages around OCADE Control: Permissions, Activity (with the time machine), and Skills (saved skills, teaching,
 // automations, Ask my PC). They read and change the person's own data through row-level security, or ask one of
 // their computers to act (device-actions.js).
+import { actions } from './ui.js'
 import { icon } from './icons.js'
 import { computers, run } from './device-actions.js'
 import { isInstalled, platform } from './install.js'
 import { pushState, setPush } from './notify.js'
+import { answer, busy, load } from './loading.js'
 
 let c
 const h = (...a) => c.el(...a)
@@ -13,17 +15,8 @@ const rows = (...kids) => h('div', { className: 'rows' }, ...kids)
 const section = (title, ...kids) => h('section', { className: 'section' }, h('h2', { textContent: title }), ...kids)
 const line = (title, detail, ...end) => h('div', {}, h('div', { className: 'grow' }, h('span', { textContent: title }), detail ? h('small', { textContent: detail }) : ''), ...end)
 const empty = (title, text, action) => h('div', { className: 'empty-state' }, h('strong', { textContent: title }), h('p', { textContent: text }), action || '')
-const skeleton = (n = 3) => h('div', { className: 'skeletons', ariaHidden: 'true' }, ...Array.from({ length: n }, () => h('div', { className: 'skeleton' })))
-const failed = again => empty('This did not load', 'Check your connection, then try again.', button('Try again', again, 'btn small primary'))
 /** Runs a button's work with the button busy, and says what went wrong in the person's words. */
-const working = (label, work, cls, extra) => {
-  const b = button(label, async () => {
-    b.disabled = true
-    b.replaceChildren(h('span', { className: 'spinner' }), label)
-    try { await work() } catch (e) { c.say(e.message) } finally { b.disabled = false; b.textContent = label }
-  }, cls, extra)
-  return b
-}
+const working = (label, work, cls, extra) => button(label, e => busy(e.currentTarget, work).catch(error => c.say(error.message)), cls, extra)
 /** Offline or signed out: one sentence instead of a page of errors. */
 const needsNet = root => {
   if (c.state.session && navigator.onLine) return false
@@ -31,8 +24,6 @@ const needsNet = root => {
   return true
 }
 const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
-/** Leaves with the page, so a late answer never redraws another one. */
-const alive = root => () => root.isConnected
 
 // ---------- Permissions ----------
 const settingsSteps = { ios: 'Settings app, Apps, Safari (or OCADE on the Home Screen)', android: 'Browser menu, Settings, Site settings, ocade.in', mac: 'Browser settings, Websites (or the icon beside the address)',
@@ -98,38 +89,34 @@ function deviceRows(d) {
   }))
 }
 const RULES = { always: 'Always allow', deny: 'Deny' }
-async function appRules(box) {
-  const draw = async () => {
-    const { data, error } = await c.sb.from('ocade_app_rules').select('app,rule').order('app')
-    if (!box.isConnected) return
-    if (error) return box.replaceChildren(failed(draw))
+function appRules(box) {
+  const draw = (data, again) => {
     const save = async (app, rule) => {
       const { error: bad } = await c.sb.from('ocade_app_rules').upsert({ app, rule })
       if (bad) return c.say('That was not saved. Check your connection and try again.')
-      draw()
+      return again()
     }
     const name = h('input', { id: 'rule-app', maxLength: 80, placeholder: 'For example: outlook, or bank.example', required: true })
     const rule = h('select', { id: 'rule-rule', ariaLabel: 'Rule' }, ...Object.entries(RULES).map(([value, textContent]) => h('option', { value, textContent })))
-    box.replaceChildren(
+    return [
       data.length ? rows(...data.map(r => {
         const pick = h('select', { ariaLabel: 'Rule for ' + r.app, onchange: () => save(r.app, pick.value) }, ...Object.entries(RULES).map(([value, textContent]) => h('option', { value, textContent, selected: value === r.rule })))
-        return line(r.app, '', pick, button('Ask me again', async () => { await c.sb.from('ocade_app_rules').delete().eq('app', r.app); draw() }, 'btn small', { ariaLabel: `Ask me again about ${r.app}` }))
+        return line(r.app, '', pick, button('Ask me again', async () => { await c.sb.from('ocade_app_rules').delete().eq('app', r.app); await again() }, 'btn small', { ariaLabel: `Ask me again about ${r.app}` }))
       })) : empty('No app rules yet', 'OCADE asks the first time a task needs an app. Your “Always allow” answers appear here.'),
-      h('form', { className: 'toolbar', onsubmit: e => { e.preventDefault(); save(name.value.trim().toLowerCase(), rule.value) } }, h('label', { htmlFor: 'rule-app', textContent: 'App or site' }), name, rule, h('button', { className: 'btn small', textContent: 'Add rule' })))
+      h('form', { className: 'toolbar', onsubmit: e => { e.preventDefault(); save(name.value.trim().toLowerCase(), rule.value) } }, h('label', { htmlFor: 'rule-app', textContent: 'App or site' }), name, rule, h('button', { className: 'btn small', textContent: 'Add rule' }))]
   }
-  await draw()
+  return load(box, { key: 'rules', what: 'Reading your app rules…', size: data => data.length, get: () => answer(c.sb.from('ocade_app_rules').select('app,rule').order('app')), draw })
 }
 export async function permissionsPage(root, ctx) {
   c = ctx
   const here = h('div', { className: 'rows', id: 'permissions-here' })
   const redraw = async () => here.replaceChildren(...await Promise.all(BROWSER.map(p => browserRow(p, redraw))))
-  const apps = h('div', {}, skeleton(2))
+  const apps = h('div', { className: 'section' })
   root.append(h('div', { className: 'page-head' }, h('p', { className: 'muted', textContent: 'What OCADE may use, and why. It asks only when a feature needs it. Saying no to one never stops the others.' })),
     section(isInstalled() ? 'This app' : 'This browser', here))
   await redraw()
   if (!c.state.session || !navigator.onLine) return
-  await c.devicesKnown
-  if (!root.isConnected) return
+  if (!(await devicesHere(root))) return
   root.append(...c.state.devices.map(d => section(d.name, deviceRows(d))),
     section('Apps OCADE may control', h('p', { className: 'muted', textContent: 'For each app: Allow once, Always allow or Deny. OCADE always asks before paying, deleting, sending, changing a password or using administrator rights, whatever you choose here.' }), apps))
   appRules(apps)
@@ -149,18 +136,14 @@ export async function activityPage(root, ctx, id) {
   root.append(h('div', { className: 'page-head' }, h('p', { className: 'muted', textContent: 'Everything OCADE did for you, on every device.' }), tabs))
   if (needsNet(root)) return
   if (id === 'time') return timeMachine(root)
-  const box = h('div', {}, skeleton(5))
+  const box = h('div')
   root.append(box)
-  const draw = async () => {
-    const { data, error } = await c.sb.from('ocade_app_activity').select('id,device,kind,detail,created_at').order('id', { ascending: false }).limit(200)
-    if (!box.isConnected) return
-    if (error) return box.replaceChildren(failed(draw))
-    box.replaceChildren(data.length ? rows(...data.map(a => {
+  return load(box, { key: 'activity', what: 'Reading your activity…', n: 5, size: data => data.length,
+    get: () => answer(c.sb.from('ocade_app_activity').select('id,device,kind,detail,created_at').order('id', { ascending: false }).limit(200)),
+    draw: data => (data.length ? rows(...data.map(a => {
       const [glyph, title] = KINDS[a.kind] || ['history', a.kind.replaceAll('_', ' ')]
       return h('div', {}, icon(glyph, 18), h('div', { className: 'grow' }, h('span', { textContent: title }), h('small', { textContent: [a.device, readable(a.kind, a.detail), when(a.created_at)].filter(Boolean).join(' · ') })))
-    })) : empty('Nothing yet', 'Connect a device and send it a task. Each step of its life shows up here.', h('a', { className: 'btn small primary', href: '#/control', textContent: 'Send a task' })))
-  }
-  await draw()
+    })) : empty('Nothing yet', 'Connect a device and send it a task. Each step of its life shows up here.', h('a', { className: 'btn small primary', href: '#/control', textContent: 'Send a task' }))) })
 }
 function picker(onpick) {
   const list = computers(c)
@@ -172,10 +155,12 @@ function picker(onpick) {
 }
 /** False when the page was left while the device list was loading. */
 async function devicesHere(root) {
-  const wait = skeleton(4)
-  root.append(wait)
-  await c.devicesKnown
-  wait.remove()
+  if (!c.state.devicesRead) {
+    const wait = h('div')
+    root.append(wait)
+    await new Promise(found => load(wait, { what: 'Looking for your devices…', n: 4, get: c.knowDevices, draw: () => { found(); return [] } }))
+    wait.remove()
+  }
   return root.isConnected
 }
 /** Not the same as having none: the person must not connect again what is only out of reach. */
@@ -210,28 +195,23 @@ async function timeMachine(root) {
   const box = h('div')
   const at = picker(() => draw())
   root.append(h('div', { className: 'toolbar' }, h('label', { htmlFor: 'computer', textContent: 'Computer' }), at.select), box)
-  const here = alive(root)
-  const draw = async () => {
-    box.replaceChildren(skeleton(4))
-    let steps
-    try { steps = JSON.parse(await run(c, at.now().id, 'timeline')) } catch (e) {
-      if (here()) box.replaceChildren(empty('The history is on the computer', e.message, button('Try again', draw, 'btn small primary')))
-      return
-    }
-    if (!here()) return
+  const draw = () => load(box, { key: 'time:' + at.now().id, what: `Asking ${at.now().name} for its history…`, kind: 'split', size: steps => steps.length,
+    get: async () => JSON.parse(await run(c, at.now().id, 'timeline')), draw: history,
+    error: (e, again) => empty('The history is on the computer', e.message, button('Try again', again, 'btn small primary')) })
+  const history = (steps, again) => {
     const undo = (values, text) => working(text, async () => {
       if (!(await c.ask({ title: text + '?', text: 'Files go back to how they were before. Files you changed since are left alone.', ok: text }))) return
       c.say(await run(c, at.now().id, 'undo', values))
-      draw()
+      await again()
     })
-    box.replaceChildren(steps.length ? split(steps, s => [`${s.files.length ? s.files.join(', ') : s.action.replaceAll('_', ' ')}`, `${s.undone ? 'Undone · ' : ''}${when(s.at * 1000)}`], s => [
+    return steps.length ? split(steps, s => [`${s.files.length ? s.files.join(', ') : s.action.replaceAll('_', ' ')}`, `${s.undone ? 'Undone · ' : ''}${when(s.at * 1000)}`], s => [
       h('h2', { textContent: s.files.length ? s.files.join(', ') : 'Step ' + s.step }),
       h('p', { className: 'muted', textContent: `${s.agent || 'OCADE'} · step ${s.step} · ${s.action.replaceAll('_', ' ')} · ${when(s.at * 1000)}` }),
       h('div', { className: 'before-after' }, h('div', {}, h('h3', { textContent: 'Before' }), h('p', { textContent: s.before || (s.files.length ? 'A copy of the old file is kept on the computer.' : 'Not recorded') })),
         h('div', {}, h('h3', { textContent: 'After' }), h('p', { textContent: s.after || (s.files.length ? 'Changed: ' + s.files.join(', ') : 'Not recorded') }))),
       s.forever ? h('p', { className: 'banner', textContent: s.forever }) : '',
       s.undone ? h('p', { className: 'muted', textContent: 'This step was undone.' }) : s.files.length ? h('div', { className: 'row' }, undo({ task: s.task, step: s.step }, 'Undo this step'), undo({ task: s.task }, 'Undo the whole task')) : ''])
-      : empty('No changes yet', 'When a task changes a file, you can see it here and undo it.'))
+      : empty('No changes yet', 'When a task changes a file, you can see it here and undo it.')
   }
   draw()
 }
@@ -263,18 +243,20 @@ export async function skillsPage(root, ctx, id) {
 }
 function skillList(box, device) {
   const skills = device?.state?.skills || []
-  const run_ = (s, fields) => working('Run skill', async () => {
-    const values = Object.fromEntries(fields.map(([name, input]) => [name, input.value.trim()]).filter(([, v]) => v))
-    c.say(await run(c, device.id, 'skill', { id: s.id, values }, { wait: 15 * 60_000 }))
-  }, 'btn small primary')
   box.append(teachBox(device), skills.length ? split(skills, s => [s.name, `${s.steps} ${s.steps === 1 ? 'step' : 'steps'}${s.params.length ? ` · ${s.params.length} to fill in` : ''}`], s => {
     const fields = s.params.map(p => [p.name, h('input', { id: 'sk-' + p.name, value: p.default || '', maxLength: 200 }), p.label || p.name])
     return [h('h2', { textContent: s.name }), ...fields.map(([name, input, label]) => h('div', { className: 'stack' }, h('label', { htmlFor: 'sk-' + name, textContent: label }), input)),
-      h('div', { className: 'row' }, run_(s, fields), working('Share by link', () => shareSkill(device, s)),
-        working('Delete skill', async () => {
+      actions(c, [
+        { text: 'Run skill', main: true, run: async () => {
+          const values = Object.fromEntries(fields.map(([name, input]) => [name, input.value.trim()]).filter(([, v]) => v))
+          c.say(await run(c, device.id, 'skill', { id: s.id, values }, { wait: 15 * 60_000 }))
+        } },
+        { text: 'Share by link', run: () => shareSkill(device, s) },
+        { text: 'Delete skill', icon: 'trash', danger: true, run: async () => {
           if (!(await c.ask({ title: `Delete “${s.name}”?`, text: 'OCADE will use the AI model again for this job.', ok: 'Delete skill', danger: true }))) return
           c.say(await run(c, device.id, 'forget', { id: s.id }))
-        }, 'btn small danger')),
+        } }
+      ]),
       h('p', { className: 'muted fine', textContent: 'If an app changed, OCADE looks for the button by its name and corrects the skill. If that fails, the AI model finishes the job from that step.' })]
   }) : empty('No saved skills yet', 'Finish a task once and OCADE saves how it was done. Or teach it yourself above.', h('a', { className: 'btn small primary', href: '#/control', textContent: 'Send a task' })))
 }
@@ -309,22 +291,20 @@ async function shareSkill(device, s) {
 /** Opened from a link: what the skill may do in plain words, then the computer's own scan before it is added. */
 async function sharedSkill(root, id) {
   if (needsNet(root)) return
-  const box = h('div', {}, skeleton(3))
+  const box = h('div', { className: 'section' })
   root.append(box)
-  let got
-  try { got = await c.api('skill-get', { id }) } catch (e) {
-    return box.replaceChildren(e.status === 404 ? empty('This skill is gone', 'Its owner deleted the link, or the link is incomplete.', h('a', { className: 'btn small', href: '#/skills', textContent: 'Your skills' })) : failed(() => c.refresh()))
-  }
-  await c.devicesKnown
-  if (!root.isConnected) return
+  return load(box, { key: 'shared:' + id, what: 'Opening the shared skill…', n: 3, draw: got => (got ? skillOffer(got) : empty('This skill is gone', 'Its owner deleted the link, or the link is incomplete.', h('a', { className: 'btn small', href: '#/skills', textContent: 'Your skills' }))),
+    get: () => Promise.all([c.api('skill-get', { id }).catch(e => { if (e.status === 404) return null; throw e }), c.knowDevices()]).then(([got]) => got) })
+}
+function skillOffer(got) {
   const s = got.skill
   const does = [...new Set(s.steps.map(x => ({ run_command: 'Run commands on your computer', mcp: 'Start a program on your computer', browser: 'Open web pages in a hidden browser', invoke: 'Press buttons and fill fields in apps', launch_app: 'Open apps',
     write_file: 'Create or change files in your OCADE folder', create_spreadsheet: 'Create spreadsheets in your OCADE folder', office: 'Edit Excel or Word files in your OCADE folder' })[x.name] || 'Use ' + String(x.name).replaceAll('_', ' ')))]
   const at = computers(c).length ? picker(() => {}) : null
-  box.replaceChildren(h('h2', { textContent: s.name }), h('p', { className: 'muted', textContent: `Shared ${when(got.created_at)}. ${s.steps.length} steps. Someone else made this skill. Add it only if you trust them.` }),
+  return [h('h2', { textContent: s.name }), h('p', { className: 'muted', textContent: `Shared ${when(got.created_at)}. ${s.steps.length} steps. Someone else made this skill. Add it only if you trust them.` }),
     section('What it can do', h('ul', { className: 'steps' }, ...does.map(textContent => h('li', { textContent })))),
     at ? h('div', { className: 'toolbar' }, h('label', { htmlFor: 'computer', textContent: 'Add to' }), at.select, working('Scan and add', async () => { c.say(await run(c, at.now().id, 'import', { skill: s })); c.go('#/skills') }, 'btn small primary')) : noComputer(),
-    h('p', { className: 'muted fine', textContent: 'Your computer scans the skill first. It refuses one whose commands delete or send data, or that reads passwords or reaches outside your OCADE folder. Sending, paying and deleting still ask you each time.' }))
+    h('p', { className: 'muted fine', textContent: 'Your computer scans the skill first. It refuses one whose commands delete or send data, or that reads passwords or reaches outside your OCADE folder. Sending, paying and deleting still ask you each time.' })]
 }
 function automations(box, device) {
   const list = device?.state?.automations || []
@@ -360,16 +340,17 @@ function askMyPc(box, device) {
   const index = device?.state?.index
   const folders = h('input', { id: 'pc-folders', value: (index?.folders || []).join('; '), placeholder: '~/Documents; ~/Downloads' })
   const q = h('input', { id: 'pc-question', type: 'search', placeholder: 'Where is the invoice from March?', ariaLabel: 'Ask about your files' })
-  const out = h('div', { role: 'status' })
+  const out = h('div', { ariaLive: 'polite' })
   const ask = async () => {
-    if (!q.value.trim()) return q.focus()
-    out.replaceChildren(skeleton(3))
-    try {
-      const text = await run(c, device.id, 'ask', { question: q.value.trim() }, { wait: 5 * 60_000 })
+    const question = q.value.trim()
+    if (!question) return q.focus()
+    // The computer may read many files first, so this wait has no ten-second end: the line says who is at work.
+    return load(out, { what: `Searching on ${device.name}…`, n: 3, limit: 0, get: () => run(c, device.id, 'ask', { question }, { wait: 5 * 60_000 }),
+      error: (e, again) => empty('No answer', e.message, button('Try again', again, 'btn small primary')), draw: text => {
       const found = [...text.matchAll(/^\d+\. (.+) \(changed ([\d-]+)\)(?:\n {3}(.+))?$/gm)]
-      out.replaceChildren(found.length ? rows(...found.map(([, path, day, extract]) => h('div', {}, icon('file', 18), h('div', { className: 'grow' }, h('span', { textContent: path.split(/[\\/]/).pop() }), h('small', { textContent: [day, extract].filter(Boolean).join(' · ') }), h('small', { textContent: path })),
-        working('Show on computer', async () => c.say(await run(c, device.id, 'reveal', { path })))))) : empty('Nothing found', text))
-    } catch (e) { out.replaceChildren(empty('No answer', e.message, button('Try again', ask, 'btn small primary'))) }
+      return found.length ? rows(...found.map(([, path, day, extract]) => h('div', {}, icon('file', 18), h('div', { className: 'grow' }, h('span', { textContent: path.split(/[\\/]/).pop() }), h('small', { textContent: [day, extract].filter(Boolean).join(' · ') }), h('small', { textContent: path })),
+        working('Show on computer', async () => c.say(await run(c, device.id, 'reveal', { path })))))) : empty('Nothing found', text)
+    } })
   }
   box.append(index?.folders.length ? h('form', { className: 'toolbar', onsubmit: e => { e.preventDefault(); ask() } }, q, h('button', { className: 'btn small primary', textContent: 'Search files' })) : '', out,
     section('Private index', h('p', { className: 'muted', textContent: 'The index is a file on that computer. It is never uploaded. Only the few results you ask for are sent to you here. Passwords and card numbers are left out.' }),
@@ -386,18 +367,15 @@ const agentName = a => {
 }
 export function sessionsSection(ctx) {
   c = ctx
-  const box = h('div', {}, skeleton(2))
-  const draw = async () => {
-    const { data, error } = await c.sb.rpc('ocade_app_my_sessions')
-    if (error || !Array.isArray(data)) return box.replaceChildren(failed(draw))
-    box.replaceChildren(rows(...data.map(s => line(agentName(s.agent || ''), `${s.current ? 'This browser' : 'Last used ' + when(s.last_seen)} · signed in ${when(s.created_at)}`,
+  const box = h('div')
+  const draw = (data, again) => rows(...data.map(s => line(agentName(s.agent || ''), `${s.current ? 'This browser' : 'Last used ' + when(s.last_seen)} · signed in ${when(s.created_at)}`,
       s.current ? h('span', { className: 'pill ok', textContent: 'In use' }) : working('Sign out', async () => {
         const { data: gone } = await c.sb.rpc('ocade_app_end_session', { p_session: s.id })
         c.say(gone ? 'Signed out on that device.' : 'It was already signed out.')
-        draw()
-      }, 'btn small danger', { ariaLabel: 'Sign out ' + agentName(s.agent || '') })))))
-  }
-  if (c.state.session && navigator.onLine) draw()
+        await again()
+      }, 'btn small danger', { ariaLabel: 'Sign out ' + agentName(s.agent || '') }))))
+  if (c.state.session && navigator.onLine) load(box, { key: 'sessions', what: 'Reading where you are signed in…', size: data => data.length, draw,
+    get: () => answer(c.sb.rpc('ocade_app_my_sessions')).then(data => { if (!Array.isArray(data)) throw new Error('no list'); return data }) })
   else box.replaceChildren(h('p', { className: 'muted', textContent: 'Connect to the internet to see where you are signed in.' }))
   return section('Signed in to your account', h('p', { className: 'muted', textContent: 'Phones and browsers that can chat and send tasks as you. Lost one? Sign it out here.' }), box)
 }
@@ -409,7 +387,7 @@ export function revokeSection(ctx) {
       const { error } = await c.sb.rpc('ocade_app_revoke_all')
       if (error) return c.say('Nothing was changed. Check your connection and try again.')
       await c.signOutEverywhere()
-    }, 'btn small danger', { disabled: !c.state.session || !navigator.onLine }))))
+    }, 'btn small danger grave', { disabled: !c.state.session || !navigator.onLine }))))
 }
 
 // ---------- the finished task's card ----------

@@ -32,6 +32,15 @@ New features and bigger design improvements, on branch `ocade-lab`. Nothing here
 
 ## Ready to try
 
+### One look for the whole app, and a shorter way to the first result (web app)
+
+One set of colours, spacing, type and parts. The menu folds in groups and shrinks to icons. The message box shows what each
+message needs; its plus has the rest. A new person gets a first answer with one press after the terms.
+
+1. Open ocade.in/app and press a suggestion. Come back later: the last chat is one press away.
+2. Fold the side bar with its button, then open a group from its icon.
+3. OCADE Control without a device: one button, and three quiet ideas that fill the message box.
+
 ### A clearer OCADE Control (web app, phone and computer)
 
 One clear next step in every state. Send and Stop react at once, a second press never sends a task twice, and buttons stay
@@ -46,5 +55,7 @@ where they are while a task runs. A finished task shows its result first and the
 | Round | What changed | Proof | Open |
 |---|---|---|---|
 | Designer 1 | OCADE Control: every state has one main action; no double sending | Chrome, desktop size: control, connect, install, app and a11y specs, 211 passed, 7 skipped | Safari, Firefox and phones: NOT TESTED yet; pictures to come |
+| Lead 1 | Pictures: Gemini's current model (`gemini-nano-banana-3`, $0.0336 for a 1K picture), changes by words, keys take turns. Usage only in percent, nothing to buy | Server file: 11 of 11 tests; usage page: phone and desktop size | Real pictures: NOT TESTED, no key here. The chat part is being built |
+| Designer 2, part 1 | Tokens, components, icon rail, message box and first-use journey merged with the bug fixes | Chrome, desktop and phone size: see the hand-over; pictures in `launch/lab-shots/designer/` | Safari: checked on GitHub with this push |
 
 ## Ideas not built

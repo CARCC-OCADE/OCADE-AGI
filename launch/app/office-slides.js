@@ -1,7 +1,7 @@
 // OCADE Slides: a PowerPoint/Google Slides-class deck editor. Slides of text boxes, shapes, pictures and charts on
 // a 16:9 canvas; layouts and themes; drag, resize and rotate with snapping guides; arrange and align; speaker notes;
 // transitions; a full-screen slide show with presenter view; .pptx in and out, and PDF. AI drafts whole decks.
-import { writePptx, readPptx, SLIDE_W, SLIDE_H } from './office-ooxml.js'
+import { writePptx, readPptx, SLIDE_W, slideHeight } from './office-ooxml.js'
 import { sanitize, setHtml, cssOf, printHtml } from './office-doc.js'
 import { moreSlides } from './office-slides-more.js'
 import { chartSvg, svgToPng, CHARTS } from './office-chart.js'
@@ -17,11 +17,12 @@ export const THEMES = {
   coral: { name: 'Coral', bg: '#fff1f2', title: '#881337', text: '#9f1239', accent: '#fb7185', font: 'Trebuchet MS' },
   sky: { name: 'Sky glass', bg: '#eef6ff', title: '#1e3a8a', text: '#334155', accent: '#60a5fa', font: 'Segoe UI' }
 }
-export const SHAPES = { rect: 'Rectangle', round: 'Rounded rectangle', ellipse: 'Oval', triangle: 'Triangle', diamond: 'Diamond', arrow: 'Arrow', chevron: 'Chevron', hexagon: 'Hexagon', star: 'Star', heart: 'Heart', line: 'Line' }
+export const SHAPES = { rect: 'Rectangle', round: 'Rounded rectangle', ellipse: 'Oval', triangle: 'Triangle', diamond: 'Diamond', arrow: 'Arrow', chevron: 'Chevron', hexagon: 'Hexagon', star: 'Star', heart: 'Heart', cloud: 'Cloud', plus: 'Plus', pentagon: 'Pentagon', octagon: 'Octagon', trapezoid: 'Trapezoid', parallelogram: 'Parallelogram', left: 'Left arrow', up: 'Up arrow', down: 'Down arrow', callout: 'Callout', line: 'Line' }
 const PATHS = {
   rect: 'M0,0H100V100H0Z', round: 'M12,0H88Q100,0 100,12V88Q100,100 88,100H12Q0,100 0,88V12Q0,0 12,0Z', ellipse: 'M50,0A50,50 0 1,1 49.9,0Z', triangle: 'M50,0L100,100H0Z', diamond: 'M50,0L100,50L50,100L0,50Z',
   arrow: 'M0,30H65V0L100,50L65,100V70H0Z', chevron: 'M0,0H75L100,50L75,100H0L25,50Z', hexagon: 'M25,0H75L100,50L75,100H25L0,50Z',
-  star: 'M50,0L61,35H98L68,57L79,92L50,70L21,92L32,57L2,35H39Z', heart: 'M50,95C20,70 0,50 0,28C0,10 15,0 28,0C40,0 47,8 50,16C53,8 60,0 72,0C85,0 100,10 100,28C100,50 80,70 50,95Z', line: 'M0,50H100'
+  star: 'M50,0L61,35H98L68,57L79,92L50,70L21,92L32,57L2,35H39Z', heart: 'M50,95C20,70 0,50 0,28C0,10 15,0 28,0C40,0 47,8 50,16C53,8 60,0 72,0C85,0 100,10 100,28C100,50 80,70 50,95Z', line: 'M0,50H100',
+  plus: 'M38,0H62V38H100V62H62V100H38V62H0V38H38Z', pentagon: 'M50,0L100,38L81,100H19L0,38Z', octagon: 'M29,0H71L100,29V71L71,100H29L0,71V29Z', trapezoid: 'M25,0H75L100,100H0Z', parallelogram: 'M25,0H100L75,100H0Z', left: 'M100,30H35V0L0,50L35,100V70H100Z', up: 'M30,100V35H0L50,0L100,35H70V100Z', down: 'M30,0V65H0L50,100L100,65H70V0Z', callout: 'M0,0H100V75H42L20,100L22,75H0Z', cloud: 'M25,85C5,85 0,60 15,52C5,30 30,15 42,25C52,5 82,10 80,32C100,35 102,65 85,70C82,88 60,92 52,82C45,92 32,92 25,85Z'
 }
 export const TRANSITIONS = { none: 'None', fade: 'Fade', push: 'Push', wipe: 'Wipe', zoom: 'Zoom', cover: 'Cover' }
 const uid = () => crypto.randomUUID().slice(0, 12)
@@ -93,7 +94,7 @@ export function renderSlide(slide, deck, scale = 1, { edit = false, step = null 
   const t = themeOf(deck)
   const box = document.createElement('div')
   box.className = 'sl-slide'
-  Object.assign(box.style, { width: SLIDE_W + 'px', height: SLIDE_H + 'px', background: fillCss(slide.bg || deck.bg) || t.bg, transform: scale !== 1 ? `scale(${scale})` : '', transformOrigin: '0 0', fontFamily: t.font })
+  Object.assign(box.style, { width: SLIDE_W + 'px', height: slideHeight(deck) + 'px', background: fillCss(slide.bg || deck.bg) || t.bg, transform: scale !== 1 ? `scale(${scale})` : '', transformOrigin: '0 0', fontFamily: t.font })
   if (slide !== deck.master) for (const o of deck.master?.objects || []) { const n = renderObject(o, false); n.classList.add('sl-master-obj'); delete n.dataset.id; box.append(n) }
   const { groups, auto } = animGroups(slide)
   const played = step == null ? null : Math.min(groups.length, step + (auto ? 1 : 0))
@@ -149,6 +150,7 @@ function renderObject(o, edit) {
     img.src = /^data:image\/|^https:/.test(o.src || '') ? o.src : ''
     img.alt = o.alt || ''
     img.draggable = false
+    if (o.crop) { const { l = 0, t = 0, r = 0, b = 0 } = o.crop; const [w, h] = [1 - l - r, 1 - t - b]; n.style.overflow = 'hidden'; Object.assign(img.style, { position: 'absolute', objectFit: 'fill', maxWidth: 'none', width: 100 / w + '%', height: 100 / h + '%', left: -100 * l / w + '%', top: -100 * t / h + '%' }) }
     n.append(img)
     return n
   }
@@ -167,6 +169,7 @@ function renderObject(o, edit) {
     svg.append(p)
     n.append(svg)
   }
+  if (o.type === 'text' && o.stroke) n.style.border = `${o.strokeWidth || 1}px solid ${o.stroke}`
   if (o.type === 'text' || o.html) {
     const t = document.createElement('div')
     t.className = 'sl-text'
@@ -217,6 +220,7 @@ export function slidesEditor(root, ctx, file, persist) {
   const undo = []
   const redo = []
   const theme = () => themeOf(deck)
+  const SLIDE_H = slideHeight(deck)
   const slide = () => (masterMode ? deck.master : deck.slides[current])
   const objs = () => slide().objects.filter(o => selected.has(o.id))
 
@@ -248,7 +252,7 @@ export function slidesEditor(root, ctx, file, persist) {
       const li = el('li', { className: 'sl-thumb' + (i === current ? ' on' : '') + (s.hidden ? ' hidden-slide' : ''), draggable: true, tabIndex: 0, ariaLabel: `Slide ${i + 1}`, ariaCurrent: i === current ? 'true' : undefined,
         onclick: () => { commitText(); current = i; selected.clear(); draw() }, onkeydown: e => { if (e.key === 'Delete') delSlide(i); if (e.key === 'ArrowDown' && i < deck.slides.length - 1) { current = i + 1; draw(); thumbs.children[current]?.focus() } if (e.key === 'ArrowUp' && i) { current = i - 1; draw(); thumbs.children[current]?.focus() } },
         oncontextmenu: e => { e.preventDefault(); openMenu(e.currentTarget, [{ text: 'New slide after', run: () => addSlide('content', i + 1) }, { text: 'Duplicate', run: () => dupSlide(i) }, { text: s.hidden ? 'Show slide' : 'Hide slide', run: () => change(() => (s.hidden = !s.hidden)) }, { text: 'Delete', danger: true, run: () => delSlide(i) }]) } },
-      el('span', { className: 'sl-num', textContent: i + 1 }), el('div', { className: 'sl-mini' }, renderSlide(s, deck, 160 / SLIDE_W)))
+      el('span', { className: 'sl-num', textContent: i + 1 }), el('div', { className: 'sl-mini', style: `height:${160 * SLIDE_H / SLIDE_W}px` }, renderSlide(s, deck, 160 / SLIDE_W)))
       li.ondragstart = e => e.dataTransfer.setData('text/slide', String(i))
       li.ondragover = e => e.preventDefault()
       li.ondrop = e => { e.preventDefault(); const from = +e.dataTransfer.getData('text/slide'); if (Number.isNaN(from) || from === i) return; change(() => { const [s2] = deck.slides.splice(from, 1); deck.slides.splice(i, 0, s2); current = i }, 'Move slide') }
@@ -510,7 +514,7 @@ export function slidesEditor(root, ctx, file, persist) {
     const series = rows[0].slice(1).map((_, j) => ({ name: 'Series ' + (j + 1), values: rows.map(r => Number(r[j + 1]) || 0) }))
     openMenu(ribbon, Object.entries(CHARTS).map(([k, v]) => ({ text: v, run: async () => {
       const src = await svgToPng(chartSvg({ labels: rows.map(r => r[0]), series }, k, ''), 2)
-      change(() => { const o = { id: uid(), type: 'image', src, x: 180, y: 120, w: 600, h: 340, alt: v + ' chart' }; slide().objects.push(o); selected = new Set([o.id]) }, 'Chart')
+      change(() => { const o = { id: uid(), type: 'image', src, x: 180, y: 120, w: 600, h: 340, alt: v + ' chart', chart: { type: k, title: '', labels: rows.map(r => r[0]), series } }; slide().objects.push(o); selected = new Set([o.id]) }, 'Chart')
     } })))
   }
   const tableDialog = async () => {

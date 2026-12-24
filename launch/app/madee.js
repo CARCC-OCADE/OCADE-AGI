@@ -46,7 +46,7 @@ addEventListener('mousemove',e=>{if(!on)return;const r=e.target.getBoundingClien
 addEventListener('click',e=>{if(!on)return;e.preventDefault();e.stopPropagation();parent.postMessage({madee:'picked',path:path(e.target),html:e.target.outerHTML.slice(0,1200),text:(e.target.innerText||'').slice(0,200)},'*')},true)})()</script>`
 
 let editorModule
-const loadEditor = () => (editorModule ??= import(new URL('/app-code.js' + new URL(import.meta.url).search, location.origin).href))
+const loadEditor = () => (editorModule ??= import(new URL('/app-code.js' + new URL(import.meta.url).search, location.origin).href).catch(e => { editorModule = null; throw e }))
 const libCache = {}
 const loadLib = name => (libCache[name] ??= fetch(core.LIBS[name]).then(r => r.text()))
 

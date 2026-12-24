@@ -88,12 +88,13 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       expect(await ask('What is a cafe?')).not.toContain('18.52')
       expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('18.52')
     })
-    test('home page and Invest stay in the menu after sign-in', async ({ page }) => {
+    test('home page and Invest stay in the profile menu after sign-in', async ({ page }) => {
       await mockBackend(page)
       await open(page)
       await menu(page)
-      await expect(page.locator('#sidebar').getByRole('link', { name: 'Home page' })).toHaveAttribute('href', '/')
-      await page.locator('#sidebar').getByRole('link', { name: 'Invest' }).click()
+      await page.locator('#profile').click()
+      await expect(page.getByRole('menuitem', { name: 'OCADE home page' })).toHaveAttribute('href', '/')
+      await page.getByRole('menuitem', { name: 'Invest in OCADE' }).click()
       await expect(page).toHaveURL(/\/#invest$/)
       await expect(page.locator('#invest')).toBeVisible()
     })
@@ -229,14 +230,23 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await expect(toast(page)).toContainText('Put back 1 file')
       expect(backend.calls.actions).toEqual([['undo', { task: 'task-1' }, 'pc-1']])
     })
-    test('Control with no device offers one thing: connect one', async ({ page }) => {
+    test('Control with no device has one main thing: connect one; ideas below it only fill the message box', async ({ page }) => {
       const backend = await mockBackend(page)
       backend.devices.splice(0)
       await open(page, '#/control')
       const empty = page.locator('#empty')
-      await expect(empty.getByRole('button')).toHaveText(['Connect a device'])
+      await expect(empty.locator('.primary')).toHaveText(['Connect a device'])
+      const ideas = empty.locator('.suggest button')
+      await expect(ideas).toHaveCount(3)
+      await expect(empty.getByRole('button')).toHaveCount(4) // the one main button and the ideas, nothing else
+      await expect(empty.getByRole('button').first()).toHaveText('Connect a device')
       await expect(page.locator('#device')).toBeHidden()
       await fits(page, touch)
+      const idea = (await ideas.last().textContent()).trim()
+      await ideas.last().click()
+      await expect(page.locator('#prompt')).toHaveValue(idea)
+      await expect(page.locator('#connect-dialog')).toBeHidden()
+      expect(backend.calls.sent).toBeUndefined()
       await empty.getByRole('button', { name: 'Connect a device' }).click()
       await expect(page.locator('#connect-dialog')).toBeVisible()
     })
@@ -364,6 +374,7 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await page.locator('#device').selectOption({ label: 'All my devices together' })
       await page.fill('#prompt', 'Prepare the meeting')
       await page.locator('#send').click()
+      await page.click('#ask-ok') // the phone is one of them
       await expect(page.locator('#send .spinner')).toBeVisible()
       await page.evaluate(() => { location.hash = '#/online' })
       await expect(page.locator('#prompt')).toHaveAttribute('placeholder', 'Message OCADE')
@@ -393,7 +404,7 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       // Read in the same moment as the press: the next look at the server would hide an earlier question again.
       expect(await card.getByRole('button', { name: 'Answer' }).evaluate(b => { b.click(); return document.querySelector('#form-panel').textContent })).toContain('Open Outlook?')
       await panel.getByRole('button', { name: 'Allow once' }).click()
-      expect(backend.calls.answers.at(-1).p_answers._form).toBe('q2')
+      await expect.poll(() => backend.calls.answers.at(-1)?.p_answers._form).toBe('q2') // the press travels to the server first
     })
     test('an undo that put nothing back is not called Undone and can be tried again', async ({ page }) => {
       const backend = await mockBackend(page)
@@ -460,7 +471,12 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await fits(page, touch)
       await page.getByRole('button', { name: 'Run skill' }).click()
       await expect(toast(page)).toContainText('Ran with {"week":"51"}')
-      await page.getByRole('button', { name: 'Share by link' }).click()
+      const share = page.getByRole('button', { name: 'Share by link' })
+      if (await share.isVisible()) await share.click()
+      else { // on a phone it is in the menu beside the main button
+        await page.getByRole('button', { name: 'More actions' }).click()
+        await page.getByRole('menuitem', { name: 'Share by link' }).click()
+      }
       await expect(page.locator('#ask-dialog')).toContainText('Create or change files in your OCADE folder')
       await page.getByRole('button', { name: 'Create link' }).click()
       await expect(toast(page)).toContainText('/app#/skills/abcdefghijklmnop12345678')
