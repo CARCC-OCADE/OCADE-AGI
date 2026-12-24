@@ -251,7 +251,7 @@ test('visits are counted without cookies, IP addresses or bots', async t => {
 test('every page turns off what OCADE never uses and keeps the rest to this site', async () => {
   for (const path of ['/', '/what-leaves', '/canvas']) {
     const policy = (await get(path)).headers.get('permissions-policy')
-    assert.match(policy, /microphone=\(self\).*geolocation=\(self\).*usb=\(self\)/)
-    assert.match(policy, /payment=\(\).*serial=\(\)/)
+    assert.match(policy, /microphone=\(self\).*geolocation=\(self\)/)
+    assert.match(policy, /usb=\(\).*payment=\(\).*serial=\(\)/)
   }
 })
