@@ -3,12 +3,13 @@
 import { action, actions, pick } from './actions.js'
 import './actions-app.js'
 import './actions-draw.js'
+import './actions-pdf.js'
 import './actions-tool.js'
-import { boxThing, officeThing, readOffice } from './actions-office.js'
+import { boxThing, officeKind, officeThing, readOffice } from './actions-office.js'
 import { fileThing } from './actions-files.js'
 import { shrink } from './actions-picture.js'
 import { base64, inspect } from './intake.js'
-import { store as office } from './office-home.js'
+import { load } from './saved.js'
 import { files } from './store.js'
 import { final, work } from './work.js'
 
@@ -22,15 +23,15 @@ export const MAKES = {
   tool: { title: 'Code', icon: 'code', ask: 'Describe the app or page', action: 'make_tool' }
 }
 const CHANGE = { video: 'change_video', doc: 'change_doc', sheet: 'change_sheet', deck: 'change_deck' }
-const VERB = /(?<!\p{L})(make|create|build|draw|design|generate|paint|sketch|write|prepare|draft|turn|convert|compose|code|animate)(?!\p{L})|बना\p{M}*|लिख\p{M}*|तैयार/giu
+const VERB = /(?<!\p{L})(make|create|build|draw|design|generate|paint|sketch|write|prepare|draft|turn|convert|compose|code|animate|merge|join|combine|split|extract|rotate)(?!\p{L})|बना\p{M}*|लिख\p{M}*|तैयार/giu
 
 // Drawn from code these come out exact, sharp and with the right words in them; a picture model only paints something like them.
 const DRAWN = /(?<!\p{L})(charts?|graphs?|diagrams?|flow ?charts?|timelines?|infographics?|posters?|banners?|flyers?|invitations?|logos?|icons?|badges?|certificates?|cards?|patterns?)(?!\p{L})|चार्ट|पोस्टर|लोगो|आरेख/iu
 const changes = t => (t.kind === 'picture' ? [t.drawn ? 'change_drawing' : 'change_picture'] : CHANGE[t.kind] ? [CHANGE[t.kind]] : [])
 
 const lastUser = conv => conv.messages.findLast(m => m.role === 'user')
-/** The finished things of the chat, newest first. */
-const madeIn = (conv, before) => conv.messages.slice(0, conv.messages.indexOf(before)).reverse().flatMap(m => m.made || [])
+/** The things of the chat, newest first; what the person brought along with this message comes before all. */
+const madeIn = (conv, before) => [...(before.with || []), ...conv.messages.slice(0, conv.messages.indexOf(before)).reverse().flatMap(m => [...(m.made || []), ...(m.with || [])])]
 
 /** What this chat's newest message asks for: { offer: names, must }, or null for an ordinary answer. Costs nothing: no model is asked. */
 export function wanted(conv) {
@@ -43,9 +44,11 @@ export function wanted(conv) {
   if (m.make) return { offer: [MAKES[m.make].action], must: true }
   const [open] = madeIn(conv, m)
   const offer = open ? changes(open) : []
-  if (new RegExp(VERB).test(wish)) offer.push(...pick(wish.replace(VERB, ' '), { from: actions().filter(a => a.name.startsWith('make_') || a.name === 'draw_picture'), most: 4 }).map(a => a.name))
+  if (new RegExp(VERB).test(wish)) offer.push(...pick(wish.replace(VERB, ' '), { from: actions().filter(a => (a.name.startsWith('make_') && (a.name !== 'make_pdf' || m.files?.some(f => ['pdf', 'image'].includes(f.kind)))) || a.name === 'draw_picture'), most: 4 }).map(a => a.name))
   if (/(?<!\p{L})(find|look|search|open|show|use|from|with)(?!\p{L}).*(?<!\p{L})my(?!\p{L}).*(?<!\p{L})(files?|documents?|spreadsheets?|sheets?|slides|pictures?|photos?|videos?|reports?|letters?|budgets?|invoices?)(?!\p{L})/iu.test(wish)) offer.push('find_files')
   if (/(?<!\p{L})remember(?!\p{L})(?!.*\?)|याद रख/iu.test(wish)) offer.push('remember_this')
+  // An attached Word, Excel or PowerPoint file is changed as a copy; only what is asked for changes.
+  if (/(?<!\p{L})(change|edit|update|add|remove|delete|replace|translate|shorten|correct|fix|rewrite|sort|rename|fill|insert)(?!\p{L})|बदल|जोड़|हटा|सुधार/iu.test(wish)) for (const f of m.files || []) if (officeKind(f.name)) offer.push(CHANGE[officeKind(f.name)])
   if (pictures && /(?<!\p{L})(change|edit|remove|replace|add|crop|bright|dark|colou?r|background)/iu.test(wish)) offer.push('change_picture')
   return offer.length ? { offer: [...new Set(offer)], must: false } : null
 }
@@ -68,10 +71,10 @@ async function thingsFor(conv, m, job) {
   for (const t of madeIn(conv, m)) {
     if (seen.has(t.ref.id) || n > 4) continue
     seen.add(t.ref.id)
-    const now = t.ref.in === 'office' ? await office.get(t.ref.id) : await files.get(t.ref.id)
+    const now = await load(t)
     if (!now) continue
     things.set(n ? 'e' + n : 'open', t.ref.in === 'office' ? { ...officeThing(now), stamp: now.updated } : t.kind === 'tool' ? { ...t, text: await now.blob.text() }
-      : now.scene ? { ...fileThing(now), code: true, text: 'Its code:\n' + now.scene.code } : fileThing(now))
+      : t.ref.in === 'studio' ? t : now.scene ? { ...fileThing(now), code: true, text: 'Its code:\n' + now.scene.code } : fileThing(now))
     n++
   }
   await readOffice(things, job)
@@ -82,7 +85,7 @@ async function thingsFor(conv, m, job) {
 export async function make(ctx, conv, m, want, signal, step) {
   const user = lastUser(conv)
   const wish = user.text || 'Make what fits the attached file best.'
-  const job = { api: ctx.call, markdown: ctx.markdown, maker: ctx.maker, account: ctx.state.account.id, temporary: Boolean(conv.temporary), model: ctx.prefs().model, signal, wish, step, memory: memoryOf(ctx),
+  const job = { api: ctx.call, markdown: ctx.markdown, maker: ctx.maker, pdf: ctx.pdf, account: ctx.state.account.id, temporary: Boolean(conv.temporary), model: ctx.prefs().model, signal, wish, step, memory: memoryOf(ctx),
     allow: a => ctx.ask({ title: a.title + '?', text: a.forever || '', ok: 'Continue' }) }
   step('Reading…', undefined, user.make)
   const { things, given } = await thingsFor(conv, user, job)
@@ -117,7 +120,7 @@ export async function takeBack(ctx, m) {
   for (const d of [...(m.did || [])].reverse()) await action(d.name)?.undo?.(d.undo, { memory: memoryOf(ctx) })
   // What was only changed is still there, as it was before.
   const left = []
-  for (const t of m.made || []) if (t.ref.in === 'office' ? await office.get(t.ref.id) : await files.get(t.ref.id)) left.push(t)
+  for (const t of m.made || []) if (await load(t)) left.push(t)
   m.made = left
   delete m.did
 }

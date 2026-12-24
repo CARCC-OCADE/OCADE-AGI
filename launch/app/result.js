@@ -1,50 +1,37 @@
 // A finished thing in an answer: a preview, one main button (Download) and one menu for the rest. In a document or a
 // spreadsheet a click on a text or a cell corrects it by hand, without AI and without internet.
-import { asPng } from './actions-picture.js'
 import { icon } from './icons.js'
 import { resultCard } from './made.js'
 import { Calc, colName, display, key, unkey } from './office-book.js'
 import { live, printHtml, sanitize, setHtml } from './office-doc.js'
-import { store as office } from './office-home.js'
-import { SLIDE_W, writeDocx, writePptx, writeXlsx } from './office-ooxml.js'
+import { store as office } from './office-store.js'
+import { SLIDE_W } from './office-ooxml.js'
 import { renderSlide } from './office-slides.js'
-import { files } from './store.js'
-import { slug } from './docs.js'
+import { fileOf, layersOf, load, pngOf } from './saved.js'
 
 const ROWS = 200
 const COLS = 26
-const NAMES = { picture: 'Picture', video: 'Video', sheet: 'Spreadsheet', doc: 'Document', deck: 'Slides', tool: 'Small program' }
-const EXT = { sheet: '.xlsx', doc: '.docx', deck: '.pptx', tool: '.html' }
-const load = t => (t.ref.in === 'office' ? office.get(t.ref.id) : files.get(t.ref.id))
-
-/** The real file behind a thing: Excel, Word, PowerPoint, a picture or a page. */
-export async function fileOf(t) {
-  const f = await load(t)
-  if (!f) return null
-  if (t.kind === 'sheet') return new File([writeXlsx(f.data, new Calc(f.data))], slug(f.name) + EXT.sheet)
-  if (t.kind === 'doc') return new File([await writeDocx({ ...f.data, html: sanitize(f.data.html), title: f.name })], slug(f.name) + EXT.doc)
-  if (t.kind === 'deck') return new File([writePptx(f.data)], slug(f.name) + EXT.deck)
-  return new File([f.blob], f.name, { type: f.type })
+const NAMES = { picture: 'Picture', video: 'Video', sheet: 'Spreadsheet', doc: 'Document', deck: 'Slides', tool: 'Small program', pdf: 'PDF' }
+async function save(ctx, t) {
+  const f = await fileOf(t).catch(() => { throw new Error('The file could not be written. Try again.') })
+  f ? ctx.download(f.name, f) : ctx.say('This file is not on this device.')
 }
+/** The rarer things one can do with it. */
+const rowsFor = (ctx, t) => [
+    ['doc', 'deck'].includes(t.kind) && { text: 'Save as PDF', icon: 'download', run: () => pdf(t, ctx.say) },
+    t.drawn && { text: 'Save as PNG', icon: 'download', run: async () => { const f = await pngOf(t); ctx.download(f.name, f) } },
+    t.ref.in === 'studio' && /\.png$/.test(t.name) && { text: 'Download with its layers (PSD)', icon: 'download', run: async () => { const f = await layersOf(t); ctx.download(t.name.replace(/\.png$/, '.psd'), f) } },
+    (t.drawn || t.kind === 'video') && { text: 'Show code', icon: 'code', run: () => showCode(ctx, t) },
+    t.kind === 'tool' && { text: 'Show code', icon: 'code', run: async () => { const f = await load(t); if (f) ctx.openCanvas(await f.blob.text()) } }
+]
 
 /** The card for one thing. `undo()` takes back what the answer did, when it can. */
 export function madeCard(ctx, t, { undo } = {}) {
-  const { say } = ctx
   const card = resultCard(ctx, {
     kind: t.kind, title: t.name.replace(/\.(png|jpe?g|webp|svg|mp4|webm)$/, ''), note: [NAMES[t.kind] || 'File', t.note].filter(Boolean).join('. '),
     open: t.kind === 'picture' ? () => large(ctx, t) : undefined,
-    async download() {
-      const f = await fileOf(t).catch(() => { throw new Error('The file could not be written. Try again.') })
-      f ? ctx.download(f.name, f) : say('This file is not on this device.')
-    },
-    actions: [
-      t.kind !== 'picture' && { text: 'Open large', icon: 'maximize', run: () => large(ctx, t) },
-      ['doc', 'deck'].includes(t.kind) && { text: 'Save as PDF', icon: 'download', run: () => pdf(t, say) },
-      t.drawn && { text: 'Save as PNG', icon: 'download', run: async () => { const f = await load(t); if (f) ctx.download(f.name.replace(/\.svg$/, '.png'), await asPng(f.blob)) } },
-      (t.drawn || t.kind === 'video') && { text: 'Show code', icon: 'code', run: () => showCode(ctx, t) },
-      t.kind === 'tool' && { text: 'Show code', icon: 'code', run: async () => { const f = await load(t); if (f) ctx.openCanvas(await f.blob.text()) } },
-      undo && { text: 'Undo', icon: 'back', run: undo }
-    ]
+    download: () => save(ctx, t),
+    actions: [!['picture', 'pdf'].includes(t.kind) && { text: 'Open large', icon: 'maximize', run: () => large(ctx, t) }, ...rowsFor(ctx, t), undo && { text: 'Undo', icon: 'back', run: undo }]
   })
   load(t).catch(() => null).then(f => (f ? card.show(preview(ctx, t, f)) : card.gone('This file is on the device where it was made, or it was deleted.')))
   return card
@@ -102,7 +89,7 @@ function sheetView(ctx, f) {
       })))))
     const less = rows > ROWS || cols > COLS
     box.replaceChildren(el('div', { className: 'made-scroll' }, table), ...(less ? [el('p', { className: 'muted', textContent: `The preview shows the first ${ROWS} rows and ${COLS} columns. The download has all ${rows.toLocaleString()} rows.` })] : []),
-      ...(f.data.sheets.length > 1 ? [el('div', { className: 'made-tabs', role: 'tablist' }, ...f.data.sheets.map((s, i) => el('button', { type: 'button', role: 'tab', ariaSelected: String(i === at), textContent: s.name, onclick: () => { at = i; drawSheet() } })))] : []))
+      ...(f.data.sheets.filter(s => !s.hidden).length > 1 ? [el('div', { className: 'made-tabs', role: 'tablist' }, ...f.data.sheets.map((s, i) => !s.hidden && el('button', { type: 'button', role: 'tab', ariaSelected: String(i === at), textContent: s.name, onclick: () => { at = i; drawSheet() } })))] : []))
   }
   function edit(td, r, c) {
     if (td.querySelector('input')) return
@@ -171,11 +158,15 @@ function deckView({ el }, f, big) {
   return el('div', { className: 'made-deck' }, stage, el('div', { className: 'row' }, back, count, next))
 }
 
-function large(ctx, t) {
+/** The large view, for the chat and the Files page. From here a new chat can change the thing by words. */
+export function large(ctx, t) {
   const { el } = ctx
   const view = el('div', { className: 'made-view live' })
   const d = el('dialog', { className: 'dialog made-large', ariaLabel: t.name }, el('div', { className: 'row' }, el('h2', { textContent: t.name }), el('span', { className: 'grow' }),
-    el('button', { type: 'button', className: 'btn', textContent: 'Close', onclick: () => d.close() })), view)
+    el('button', { type: 'button', className: 'btn', textContent: 'Change by words', onclick: () => { d.close(); ctx.startWith(t) } }),
+    el('button', { type: 'button', className: 'btn primary', textContent: 'Download', onclick: () => save(ctx, t).catch(e => ctx.say(e.message)) }),
+    ctx.iconButton('more', 'More for ' + t.name, e => ctx.openMenu(e.currentTarget, rowsFor(ctx, t)), { ariaHasPopup: 'menu' }),
+    ctx.iconButton('close', 'Close', () => d.close())), view)
   d.onclose = () => { d.remove(); document.dispatchEvent(new CustomEvent('ocade:made', { detail: t.ref.id })) }
   document.body.append(d)
   d.showModal()

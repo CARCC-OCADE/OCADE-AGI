@@ -1,7 +1,7 @@
 // Pictures and videos made from code: charts, diagrams, posters, logos, short films. The model writes a scene, the maker
 // (make/make.js) runs it in a closed frame and gives back a real SVG, PNG or MP4. Exact, sharp and free to change.
 import { describe } from './actions.js'
-import { SHAPES, pictureThing } from './actions-picture.js'
+import { SHAPES, blobOf, pictureThing } from './actions-picture.js'
 import { files } from './store.js'
 import { final } from './work.js'
 
@@ -24,7 +24,7 @@ async function dataFor(job) {
   return data
 }
 async function address(t) {
-  const blob = t.ref.in === 'box' ? t.ref.file : (await files.get(t.ref.id))?.blob
+  const blob = await blobOf(t)
   return blob && new Promise(resolve => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => resolve(''); r.readAsDataURL(blob) })
 }
 const SIZE = { picture: SHAPES, video: { square: [1080, 1080], portrait: [1080, 1350], poster: [1080, 1620], story: [1080, 1920], landscape: [1620, 1080], wide: [1920, 1080] } }

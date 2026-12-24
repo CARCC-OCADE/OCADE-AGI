@@ -16,7 +16,7 @@ import { mentionMenu } from './mention.js'
 import { mountComposer, size } from './composer.js'
 import { openPlus } from './plus.js'
 import { MAKES, make, takeBack, wanted } from './chat-make.js'
-import { madeCard } from './result.js'
+import { large, madeCard } from './result.js'
 import { resultWait } from './made.js'
 import { docx, printPdf, slug } from './docs.js'
 import { COMMANDS as SLASH, parse as parseCommand, slashMenu } from './slash.js'
@@ -393,13 +393,27 @@ $('#code-form').onsubmit = async e => {
 // Full-page views around OCADE Control: (page, ctx, id).
 const CONTROL_PAGES = { permissions: permissionsPage, activity: activityPage, skills: skillsPage }
 // Links that do something once instead of showing a page: app shortcuts, shares and notifications.
-const ONCE = { stop: () => stopEverything(), shared: () => takeShare(), task: id => openTask(id), connect: id => ctx.approveConnect(id) }
+const ONCE = { stop: () => stopEverything(), shared: () => takeShare(), task: id => openTask(id), connect: id => ctx.approveConnect(id),
+  // Addresses of the former studios: a new chat with the matching choice in its box, and an old file opens in Files.
+  studio: (_, query) => fromStudio('picture', query), create: (_, query) => fromStudio('video', query), business: (_, query) => fromStudio('doc', query) }
+function fromStudio(kind, query) {
+  const q = new URLSearchParams(query)
+  history.replaceState(null, '', q.get('open') ? '#/files?open=' + encodeURIComponent(q.get('open')) : '#/online')
+  route()
+  if (q.get('open')) return
+  if (q.get('q')) chatBox.set(q.get('q'))
+  makeNext(kind)
+}
+/** A new chat that goes on with something the person has: what they write next changes it. */
+ctx.startWith = t => {
+  newChat('online')
+  setTimeout(() => chatBox.adopt([{ thing: { kind: t.kind, name: t.name, ref: t.ref, ...(t.drawn ? { drawn: true } : {}) }, file: { name: t.name, size: 0 }, kind: 'thing', url: '' }]), 0)
+}
 // Each studio is a file of its own, fetched when its link is first pointed at or opened: [its function, its name].
 const part = get => { let once; return () => (once ??= get().catch(e => { once = null; throw e })) }
 const STUDIOS = {
-  code: [part(() => import('./madee.js').then(m => m.codePage)), 'Code'], studio: [part(() => import('./studio.js').then(m => m.studioPage)), 'Image Studio'],
-  business: [part(() => import('./business.js').then(m => m.businessPage)), 'Business'], study: [part(() => import('./study.js').then(m => m.studyPage)), 'Study'],
-  create: [part(() => import('./create.js').then(m => m.createPage)), 'Content'], admin: [part(() => import('./owner.js').then(m => m.ownerPage)), 'the dashboard']
+  code: [part(() => import('./madee.js').then(m => m.codePage)), 'Code'], study: [part(() => import('./study.js').then(m => m.studyPage)), 'Study'],
+  admin: [part(() => import('./owner.js').then(m => m.ownerPage)), 'the dashboard']
 }
 for (const event of ['pointerover', 'focusin', 'touchstart'])
   $('#sidebar').addEventListener(event, e => STUDIOS[e.target.closest?.('[data-nav]')?.dataset.nav]?.[0]().catch(() => {}), { passive: true })
@@ -427,7 +441,7 @@ function route() {
   if (!state.account) return
   const r = (state.route = parse())
   const chat = r.view in MODES
-  if (Object.hasOwn(ONCE, r.view)) return void ONCE[r.view](r.id)
+  if (Object.hasOwn(ONCE, r.view)) return void ONCE[r.view](r.id, r.query)
   if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', ...Object.keys(CONTROL_PAGES), ...Object.keys(STUDIOS)].includes(r.view)) return go('#/online')
   if ((r.view === 'offline' && !flagOn('offline_chat')) || (r.view === 'control' && !flagOn('control'))) return go('#/online')
   document.body.dataset.view = r.view
@@ -755,7 +769,7 @@ const waits = new Map() // the card of an answer that is making something now, b
 function messageNode(conv, m, index) {
   const node = el('article', { className: 'msg ' + m.role + (m.state === 'error' ? ' error' : ''), ariaLabel: m.role === 'user' ? 'You said' : 'OCADE said' })
   node.dataset.id = m.id
-  if (m.files?.length) node.append(el('div', { className: 'files-row' }, ...m.files.map(fileChip)))
+  if (m.files?.length || m.with?.length) node.append(el('div', { className: 'files-row' }, ...(m.with || []).map(t => el('button', { type: 'button', className: 'file-chip', title: 'Open ' + t.name, onclick: () => large(ctx, t) }, icon(t.kind === 'picture' ? 'image' : 'file', 15), el('span', { textContent: t.name }))), ...(m.files || []).map(fileChip)))
   const body = el('div', { className: 'body' })
   const busy = state.busy.get(conv.id)?.messageId === m.id
   if (m.taskId) body.append(taskCard(conv, m))
@@ -1068,7 +1082,9 @@ async function send(text) {
   if (state.busy.has(state.conv?.id) || state.storing) return
   if (needsNet(mode) && !navigator.onLine) return say(mode === 'control' ? 'You are offline. OCADE Control needs the internet.' : 'You are offline. Switch to offline chat to keep going.')
   if (mode === 'offline' && !state.offlineReady) return say('Download the offline model first.')
-  const attached = chatBox.files()
+  const brought = chatBox.files()
+  const along = brought.filter(a => a.thing).map(a => a.thing) // things that are saved already
+  const attached = brought.filter(a => !a.thing)
   if (mode === 'online' && attached.filter(a => a.kind === 'pdf' || a.kind === 'image').reduce((n, a) => n + a.file.size, 0) > LIMITS.binaryTotal)
     return say('PDFs and pictures in one message can total 12 MB. Send fewer at a time.')
   if (mode === 'control') return sendTask(text)
@@ -1095,8 +1111,9 @@ async function send(text) {
       history.replaceState(null, '', `#/${mode}/${conv.id}`)
     }
   }
-  const message = { id: crypto.randomUUID(), role: 'user', text: text || (attached.length ? 'Describe the attached file.' : ''), at: Date.now() }
+  const message = { id: crypto.randomUUID(), role: 'user', text: text || (brought.length ? 'Describe the attached file.' : ''), at: Date.now() }
   if (mode === 'online' && state.make) message.make = state.make
+  if (along.length) message.with = along
   state.make = null
   if (attached.length) {
     message.files = stored.map((r, i) => ({ id: r.id, name: r.name, type: attached[i].type, size: r.size, kind: attached[i].kind }))
@@ -1116,11 +1133,11 @@ async function send(text) {
   if (conv.titleAuto && state.store.settings().autoTitle && conv.messages.filter(m => m.role === 'user').length === 1) conv.title = autoTitle(message.text)
   state.store.touch(conv.id)
   if (here) {
-    chatBox.sent(from, attached)
+    chatBox.sent(from, brought)
     pinned = true // the sent message is what the person wants to see
     openConversation(conv)
   } else {
-    chatBox.remove(attached)
+    chatBox.remove(brought)
     state.store.setDraft(from, '')
   }
   renderHistory()
@@ -1917,9 +1934,9 @@ const COMMANDS = () => [
   ['Saved answers', () => go('#/library'), 'library'], ['Saved jobs', () => go('#/recipes'), 'refresh'], ['Files', () => go('#/files'), 'files'], ['Projects', () => go('#/projects'), 'folder'], ['Memory', () => go('#/settings/memory'), 'memory'],
   ['Connected devices', () => go('#/devices'), 'devices'], ['Permissions', () => go('#/permissions'), 'shield'], ['Activity log', () => go('#/activity'), 'history'], ['Time machine: undo a change', () => go('#/activity/time'), 'history'],
   ['Skills', () => go('#/skills'), 'spark'], ['When this, do that', () => go('#/skills/automations'), 'refresh'], ['Ask my PC', () => go('#/skills/files'), 'search'], ['Stop everything', stopEverything, 'stop'], ['Connect a device', () => ctx.pair(), 'devices'], ['OCADE home page', () => (location.href = '/'), 'link'], ['Invest in OCADE', () => (location.href = '/#invest'), 'chart'], ['Apps and websites', () => go('#/apps'), 'apps'],
-  ['Code: build an app', () => go('#/code'), 'code'], ['Image Studio: design an image', () => go('#/studio'), 'image'],
-  ['Business: audit a spreadsheet', () => go('#/business'), 'chart'], ['Business: merge, split or sign PDFs', () => go('#/business'), 'file'],
-  ['Study: notebook, flashcards and quizzes', () => go('#/study'), 'library'], ['Content: edit a video', () => go('#/create'), 'play'],
+  ['Make a picture', () => fromStudio('picture', ''), 'image'], ['Make a video', () => fromStudio('video', ''), 'play'], ['Write a document', () => fromStudio('doc', ''), 'file'],
+  ['Make a spreadsheet', () => fromStudio('sheet', ''), 'grid'], ['Make slides', () => fromStudio('deck', ''), 'monitor'],
+  ['Code: build an app', () => go('#/code'), 'code'], ['Study: notebook, flashcards and quizzes', () => go('#/study'), 'library'],
   ['Compact this chat', () => compact(), 'refresh'], ['Change tone of voice', () => go('#/settings/personalization'), 'speaker'],
   ['Change language', () => go('#/settings/language'), 'settings'], ['Glass theme', () => go('#/settings/appearance'), 'settings'],
   ['Read every answer aloud', () => go('#/settings/accessibility'), 'speaker'], ['Your API keys', () => go('#/settings/keys'), 'key'],
@@ -1928,9 +1945,9 @@ const COMMANDS = () => [
 ]
 // What people call things when they do not know our names for them.
 const ALSO = {
-  'Code: build an app': 'program website developer madee', 'Image Studio: design an image': 'photo picture edit photoshop draw poster logo',
-  'Business: audit a spreadsheet': 'office excel word powerpoint document slides sheet presentation invoice letter resume cv', 'Business: merge, split or sign PDFs': 'pdf signature combine',
-  'Study: notebook, flashcards and quizzes': 'exam homework learn notes school', 'Content: edit a video': 'film clip subtitles reel captions',
+  'Code: build an app': 'program website developer madee', 'Make a picture': 'image studio photo edit photoshop draw poster logo', 'Make a video': 'film clip reel content animation',
+  'Write a document': 'office word business letter resume cv report', 'Make a spreadsheet': 'office excel business budget invoice table', 'Make slides': 'office powerpoint presentation deck',
+  'Study: notebook, flashcards and quizzes': 'exam homework learn notes school',
   'Connect a device': 'pair computer laptop phone link add', 'Activity log': 'history', 'Change language': 'hindi translate', 'New offline chat': 'private no internet', 'Stop everything': 'cancel panic',
   'Saved jobs': 'recipe template', 'Saved answers': 'library', Memory: 'remember', 'Your API keys': 'token', 'Glass theme': 'dark light colour'
 }
@@ -2044,6 +2061,7 @@ function renderMeter() {
 const flagOn = name => state.site.flags.maintenance !== true && state.site.flags[name] !== false
 ctx.flagOn = flagOn
 ctx.openCanvas = openCanvas
+ctx.pdf = () => import(new URL('/app-pdf.js?v=' + (MY_VERSION || ''), location.origin).href)
 ctx.maker = () => import(new URL('/app-make.js?v=' + (MY_VERSION || ''), location.origin).href) // fetched the first time something is drawn or filmed
 // A preview changed in the large view is drawn again in the chat.
 document.addEventListener('ocade:made', e => { for (const m of state.conv?.messages || []) if (m.made?.some(t => t.ref.id === e.detail)) rerender(state.conv, m) })

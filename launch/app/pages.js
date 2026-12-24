@@ -11,6 +11,8 @@ import { pushState, setPush } from './notify.js'
 import { setSync, syncOn } from './sync.js'
 import { answer, busy, load } from './loading.js'
 import { contextMenu } from './ui.js'
+import * as store from './saved.js'
+import { large } from './result.js'
 
 const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB')
 const date = t => new Date(t).toLocaleDateString([], { dateStyle: 'medium' })
@@ -39,7 +41,7 @@ export function renderPage(container, route, ctx) {
   container.scrollTop = 0
   if (route.view === 'files' || route.view === 'library') inner.append(h('div', { className: 'seg', role: 'tablist', ariaLabel: 'Files' }, ...[['files', 'Files'], ['library', 'Saved answers']].map(([view, text]) =>
     h('a', { role: 'tab', href: '#/' + view, textContent: text, ariaSelected: String(route.view === view) }))))
-  PAGES[route.view](inner, route.id)
+  PAGES[route.view](inner, route.id, route.query)
 }
 
 const PAGES = {
@@ -112,12 +114,12 @@ function recipesPage(root, shared) {
 }
 
 // ---------- Files: everything attached or uploaded, kept in this browser ----------
-const KIND = { image: t => t.startsWith('image/'), document: t => !t.startsWith('image/') }
-async function filesPage(root) {
+const KIND = { image: t => t.startsWith('image/'), video: t => t.startsWith('video/'), document: t => !/^(image|video)\//.test(t) }
+async function filesPage(root, _id, query = '') {
   const account = c.state.account.id
   const view = { q: '', kind: 'all', sort: 'new', layout: localStorage.getItem('ocade.filesLayout') || 'grid', favorites: false, folder: '', selected: new Set() }
   const search = h('input', { type: 'search', placeholder: 'Search files', ariaLabel: 'Search files', oninput: () => { view.q = search.value.trim().toLowerCase(); draw() } })
-  const kind = h('select', { ariaLabel: 'File type', onchange: () => { view.kind = kind.value; draw() } }, ...[['all', 'All types'], ['image', 'Images'], ['document', 'Documents']].map(([v, t]) => h('option', { value: v, textContent: t })))
+  const kind = h('select', { ariaLabel: 'File type', onchange: () => { view.kind = kind.value; draw() } }, ...[['all', 'All types'], ['image', 'Images'], ['document', 'Documents'], ['video', 'Videos']].map(([v, t]) => h('option', { value: v, textContent: t })))
   const folder = h('select', { ariaLabel: 'Folder', onchange: () => { view.folder = folder.value; draw() } })
   const sort = h('select', { ariaLabel: 'Sort by', onchange: () => { view.sort = sort.value; draw() } }, ...[['new', 'Newest'], ['old', 'Oldest'], ['name', 'Name'], ['size', 'Largest']].map(([v, t]) => h('option', { value: v, textContent: t })))
   const fav = c.iconButton('star', 'Show favorites only', () => { view.favorites = !view.favorites; fav.setAttribute('aria-pressed', String(view.favorites)); draw() }, { ariaPressed: 'false' })
@@ -134,11 +136,13 @@ async function filesPage(root) {
   } }))
   const bar = h('div')
   const list = h('div')
-  root.append(head('Files you attached or uploaded. They stay in this browser and are never uploaded unless you send them in online chat.', upload),
+  root.append(head('What you attached, uploaded or had made: documents, spreadsheets, slides, pictures and videos. They stay in this browser and are never uploaded unless you send them in online chat.', upload),
     h('div', { className: 'toolbar' }, search, kind, folder, sort, fav, layout), bar, list)
   let all = []
   const urls = []
-  const reload = async () => { all = await files.list(account); arrived() }
+  const reload = async () => { all = await store.everything(account); arrived() }
+  /** The bytes, written only now for a document, a spreadsheet or slides. */
+  const save = async f => { const x = f.blob || await store.fileOf(f.thing); c.download(f.blob ? f.name : x.name, x) }
   function arrived() {
     const folders = [...new Set(all.map(f => f.folder).filter(Boolean))].sort()
     folder.replaceChildren(h('option', { value: '', textContent: 'All folders' }), ...folders.map(f => h('option', { value: f, textContent: f, selected: f === view.folder })))
@@ -148,7 +152,7 @@ async function filesPage(root) {
     urls.splice(0).forEach(URL.revokeObjectURL)
     if (list.ariaBusy) return // the files are still on their way
     let shown = all.filter(f => (view.kind === 'all' || KIND[view.kind](f.type)) && (!view.favorites || f.favorite) && (!view.folder || f.folder === view.folder) && (!view.q || f.name.toLowerCase().includes(view.q)))
-    shown = shown.sort({ new: (a, b) => b.added - a.added, old: (a, b) => a.added - b.added, name: (a, b) => a.name.localeCompare(b.name), size: (a, b) => b.size - a.size }[view.sort])
+    shown = shown.sort({ new: (a, b) => b.added - a.added, old: (a, b) => a.added - b.added, name: (a, b) => a.name.localeCompare(b.name), size: (a, b) => (b.size || 0) - (a.size || 0) }[view.sort])
     for (const id of view.selected) if (!all.some(f => f.id === id)) view.selected.delete(id)
     bar.replaceChildren(view.selected.size ? h('div', { className: 'selection-bar' }, h('span', { textContent: `${view.selected.size} selected` }),
       button(shown.every(f => view.selected.has(f.id)) ? 'Select none' : 'Select all', () => {
@@ -156,11 +160,11 @@ async function filesPage(root) {
         else for (const f of shown) view.selected.add(f.id)
         draw()
       }),
-      button('Download', () => all.filter(f => view.selected.has(f.id)).forEach(f => c.download(f.name, f.blob))),
+      button('Download', () => all.filter(f => view.selected.has(f.id)).forEach(save)),
       button('Move to folder', async () => {
         const name = await c.ask({ title: 'Move to folder', input: 'Folder name', ok: 'Move' })
         if (!name) return
-        for (const id of view.selected) await files.update(id, { folder: name.slice(0, 60) })
+        for (const f of all.filter(x => view.selected.has(x.id))) await store.mark(f, { folder: name.slice(0, 60) })
         view.selected.clear()
         reload()
       }),
@@ -171,19 +175,24 @@ async function filesPage(root) {
     const pick = f => h('input', { type: 'checkbox', className: 'pick', checked: view.selected.has(f.id), ariaLabel: 'Select ' + f.name, onchange: e => { e.target.checked ? view.selected.add(f.id) : view.selected.delete(f.id); draw() } })
     const more = f => c.iconButton('more', 'Options for ' + f.name, e => c.openMenu(e.currentTarget, [
       { text: 'Preview', icon: 'image', run: () => preview(f) },
-      { text: 'Download', icon: 'download', run: () => c.download(f.name, f.blob) },
-      { text: f.favorite ? 'Remove from favorites' : 'Add to favorites', icon: 'star', run: async () => { await files.update(f.id, { favorite: !f.favorite }); reload() } },
-      { text: 'Rename', icon: 'edit', run: async () => { const name = await c.ask({ title: 'Rename file', input: 'Name', value: f.name, ok: 'Save' }); if (name) { await files.update(f.id, { name: name.slice(0, 200) }); reload() } } },
-      { text: 'Move to folder', icon: 'folder', run: async () => { const name = await c.ask({ title: 'Move to folder', input: 'Folder name', value: f.folder, ok: 'Move' }); if (name != null) { await files.update(f.id, { folder: name.slice(0, 60) }); reload() } } },
+      { text: 'Download', icon: 'download', run: () => save(f) },
+      { text: f.favorite ? 'Remove from favorites' : 'Add to favorites', icon: 'star', run: async () => { await store.mark(f, { favorite: !f.favorite }); reload() } },
+      { text: 'Rename', icon: 'edit', run: async () => { const name = await c.ask({ title: 'Rename file', input: 'Name', value: f.name, ok: 'Save' }); if (name) { await store.mark(f, { name: name.slice(0, 200) }); reload() } } },
+      { text: 'Move to folder', icon: 'folder', run: async () => { const name = await c.ask({ title: 'Move to folder', input: 'Folder name', value: f.folder, ok: 'Move' }); if (name != null) { await store.mark(f, { folder: name.slice(0, 60) }); reload() } } },
       '-', { text: 'Delete', icon: 'trash', danger: true, run: () => remove([f.id]) }
     ]), { ariaHasPopup: 'menu' })
     const thumb = f => {
-      if (!f.type.startsWith('image/')) return h('div', { className: 'thumb' }, icon('file', 28))
+      if (!f.type.startsWith('image/')) return h('div', { className: 'thumb' }, icon({ sheet: 'grid', deck: 'monitor', video: 'play', tool: 'code' }[f.thing?.kind] || 'file', 28))
+      if (!f.blob) { // a picture of the former studio: put together when it comes into sight
+        const box = h('div', { className: 'thumb' }, icon('image', 28))
+        store.fileOf(f.thing).then(x => { const url = URL.createObjectURL(x); urls.push(url); box.replaceChildren(h('img', { src: url, alt: '' })) }).catch(() => {})
+        return box
+      }
       const url = URL.createObjectURL(f.blob)
       urls.push(url)
       return h('div', { className: 'thumb' }, h('img', { src: url, alt: '', loading: 'lazy' }))
     }
-    const meta = f => `${size(f.size)} · ${date(f.added)}${f.folder ? ' · ' + f.folder : ''}`
+    const meta = f => `${f.size ? size(f.size) + ' · ' : ''}${f.added ? date(f.added) : 'Saved earlier'}${f.folder ? ' · ' + f.folder : ''}`
     list.replaceChildren(view.layout === 'grid'
       ? h('div', { className: 'cards' }, ...shown.map(f => h('div', { className: 'tile' + (view.selected.has(f.id) ? ' selected' : '') }, pick(f), more(f),
         h('button', { type: 'button', className: 'link-btn', ariaLabel: 'Preview ' + f.name, onclick: () => preview(f) }, thumb(f)),
@@ -194,12 +203,13 @@ async function filesPage(root) {
   }
   async function remove(ids) {
     if (!(await c.ask({ title: ids.length > 1 ? `Delete ${ids.length} files?` : 'Delete this file?', text: 'Files are removed from this browser. Chats that used them keep their text.', ok: 'Delete', danger: true }))) return
-    for (const id of ids) await files.remove(id)
+    for (const f of all.filter(x => ids.includes(x.id))) await store.drop(f)
     view.selected.clear()
     c.say(ids.length > 1 ? 'Files deleted' : 'File deleted')
     reload()
   }
   async function preview(f) {
+    if (f.thing && f.source !== 'chat' && f.source !== 'upload') return large(c, f.thing)
     const d = h('dialog', { className: 'dialog' })
     d.style.width = 'min(720px, calc(100vw - 32px))'
     const body = h('div', { className: 'preview' })
@@ -218,8 +228,16 @@ async function filesPage(root) {
     document.body.append(d)
     d.showModal()
   }
-  load(list, { key: 'files', keep: false, what: 'Opening your files…', kind: view.layout === 'grid' ? 'tiles' : 'rows', n: 4, size: found => found.length, get: () => files.list(account),
-    draw: found => { all = found; queueMicrotask(arrived); return [] },
+  load(list, { key: 'files', keep: false, what: 'Opening your files…', kind: view.layout === 'grid' ? 'tiles' : 'rows', n: 4, size: found => found.length, get: () => store.everything(account),
+    draw: found => {
+      all = found
+      queueMicrotask(arrived)
+      const wanted = new URLSearchParams(query).get('open')
+      const hit = wanted && found.find(f => f.id === wanted)
+      if (hit) queueMicrotask(() => preview(hit))
+      else if (wanted) c.say('That file is not on this device any more.')
+      return []
+    },
     error: (e, again) => empty('Files could not be opened', 'This browser blocked local storage. Private windows often do this.', button('Try again', again)) })
 }
 

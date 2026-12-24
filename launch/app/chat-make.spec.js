@@ -308,3 +308,17 @@ test('the line under the box says when an own key is used', async ({ page }) => 
   await ask(page, '/doc a letter')
   await expect(page.locator('.msg.assistant')).toContainText('Made with your own API key.')
 })
+
+test('PDFs are joined and pages taken out on this device', async ({ page }) => {
+  const { PDFDocument } = await import('pdf-lib')
+  const pdf = async n => { const d = await PDFDocument.create(); for (let i = 0; i < n; i++) d.addPage([300, 300]); return Buffer.from(await d.save()) }
+  const backend = await mockBackend(page)
+  await open(page)
+  await attach(page, { name: 'a.pdf', mimeType: 'application/pdf', buffer: await pdf(2) }, { name: 'b.pdf', mimeType: 'application/pdf', buffer: await pdf(3) })
+  backend.calls.plan = () => plan([{ name: 'make_pdf', args: { task: 'join', files: ['f1', 'f2'], name: 'Both' } }], 'One file now.')
+  await ask(page, 'Merge these PDFs')
+  await expect(made(page)).toContainText('PDF. 5 pages')
+  const file = await save(page)
+  expect(file.suggestedFilename()).toBe('Both.pdf')
+  expect((await PDFDocument.load(await bytes(file))).getPageCount()).toBe(5)
+})

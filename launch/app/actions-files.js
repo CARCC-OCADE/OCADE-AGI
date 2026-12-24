@@ -1,7 +1,7 @@
 // What OCADE can do with the person's files on this device, for the shared list (actions.js).
 import { describe } from './actions.js'
 import { files } from './store.js'
-import { store as office } from './office-home.js'
+import { store as office } from './office-store.js'
 import { officeThing } from './actions-office.js'
 import { pictureThing } from './actions-picture.js'
 

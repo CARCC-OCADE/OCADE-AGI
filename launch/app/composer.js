@@ -165,8 +165,8 @@ export function mountComposer({ form, box, list, picker, mic, send, drop, zone }
   }
   function render() {
     list.replaceChildren(...items.map(a =>
-      el('div', { className: 'attachment', ariaBusy: String(Boolean(a.reading)) }, a.reading ? el('span', { className: 'spinner' }) : a.url ? el('img', { src: a.url, alt: '' }) : icon('file', 16),
-        el('span', { textContent: a.file.name, title: a.file.name }), el('small', { textContent: size(a.file.size) }),
+      el('div', { className: 'attachment', ariaBusy: String(Boolean(a.reading)) }, a.reading ? el('span', { className: 'spinner' }) : a.url ? el('img', { src: a.url, alt: '' }) : icon(a.thing?.kind === 'picture' ? 'image' : 'file', 16),
+        el('span', { textContent: a.file.name, title: a.file.name }), a.file.size ? el('small', { textContent: size(a.file.size) }) : '',
         iconButton('close', 'Remove ' + a.file.name, () => { remove([a]); box.focus() }))))
     update()
   }

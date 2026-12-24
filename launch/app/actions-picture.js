@@ -10,6 +10,12 @@ export const SHAPES = { square: [1080, 1080], portrait: [1080, 1350], poster: [1
 const MOST = 2048
 const fileName = (prompt, type) => (prompt.replace(/[^\p{L}\p{M}\p{N} ]+/gu, '').trim().split(/\s+/).slice(0, 6).join(' ') || 'Picture') + '.' + ({ 'image/jpeg': 'jpg', 'image/webp': 'webp' }[type] || 'png')
 
+/** The bytes behind a picture, wherever it is: attached, among the files, or saved by the former Image Studio. */
+export async function blobOf(t) {
+  if (t.ref.in === 'box') return t.ref.file
+  if (t.ref.in === 'studio') return (await (await import('./old-pictures.js')).oldPicture(t.ref.id))?.blob
+  return (await files.get(t.ref.id))?.blob
+}
 /** Its size when the bytes really are a picture this browser can show, else null. */
 async function sizeOf(blob) {
   try { const b = await createImageBitmap(blob); const size = [b.width, b.height]; b.close(); return size } catch { return null }
@@ -38,7 +44,7 @@ export async function shrink(blob) {
   return new Promise((resolve, reject) => c.toBlob(x => (x ? resolve(x) : reject(final('That picture is too large for this browser.'))), blob.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', 0.92))
 }
 /** A data URL as a file. The page's rules forbid fetch() on data URLs. */
-function blobOf(url) {
+function decoded(url) {
   const [head, body] = url.split(',')
   return new Blob([Uint8Array.from(atob(body), c => c.charCodeAt(0))], { type: /:(.*?)[;,]/.exec(head)?.[1] || 'image/png' })
 }
@@ -46,7 +52,7 @@ const NONE = 'Realistic pictures cannot be made right now. Try again later, or a
 async function paint(body, job, name) {
   const { image, key } = await job.api('image', body, job.signal).catch(e => { throw e.status === 503 ? final(NONE) : e })
   if (!image) throw final(NONE)
-  const blob = blobOf(image)
+  const blob = decoded(image)
   const f = await files.add(job.account, new File([blob], fileName(name, blob.type), { type: blob.type }), job.temporary ? 'temporary' : 'made')
   return { text: `Made “${f.name}”.`, thing: pictureThing(f, key === 'own' ? 'Made with your own API key.' : ''), undo: { id: f.id } }
 }
@@ -81,7 +87,7 @@ describe('picture', 'Pictures', [{
   ready: () => navigator.onLine || 'Changing a picture needs the internet.',
   async run({ file, prompt }, job) {
     const t = job.things.get(file)
-    const blob = t.ref.in === 'box' ? t.ref.file : (await files.get(t.ref.id))?.blob
+    const blob = await blobOf(t)
     if (!blob) throw final(`The picture ${t.name} is not on this device any more.`)
     const small = await shrink(blob)
     const [width, height] = await sizeOf(small)

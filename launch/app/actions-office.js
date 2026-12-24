@@ -3,11 +3,10 @@ import { describe } from './actions.js'
 import { Calc, FORMATS, addr, colName, display, isErr, key, newBook, newSheet, parseRange, shift, uniqueName, unkey } from './office-book.js'
 import { CHARTS } from './office-chart.js'
 import { sanitize, toMarkdown } from './office-doc.js'
-import { importFile, make, store } from './office-home.js'
+import { importFile, make, store } from './office-store.js'
 import { LAYOUTS, THEMES, layoutSlide } from './office-slides.js'
 import { chartPicture, compute, dataBook, strangeNumbers } from './figures.js'
-import { asPng } from './actions-picture.js'
-import { files } from './store.js'
+import { asPng, blobOf } from './actions-picture.js'
 import { final } from './work.js'
 
 const text = (description, more = {}) => ({ type: 'string', description, ...more })
@@ -26,26 +25,33 @@ export async function takeBack({ id, stamp }) {
   await store.remove(id)
 }
 /** Takes back the last change: the file keeps the version before it beside the present one. */
-async function putBack({ id, stamp }) {
+async function putBack({ id, stamp, made }) {
+  if (made) return takeBack({ id, stamp })
   const f = await store.get(id)
   if (!f) throw new Error('That file is not on this device any more.')
   if (f.updated !== stamp || !f.previous) throw new Error(`“${f.name}” was changed since, so this change stays.`)
   await store.put({ ...f, data: f.previous, previous: null })
 }
 /** Reads the file, lets `change` work on it and saves it. Another tab may have saved it meanwhile: then nothing happens. */
-async function changeFile(thing, change) {
-  const f = await store.get(thing.ref.id)
+async function changeFile(thing, change, job) {
+  const own = thing.ref.in === 'box' // the attached file itself stays as it is; its copy is changed and kept
+  const f = own ? { ...await officeFile(thing, job), account: job.account, ...(job.temporary ? { temporary: true } : {}) } : await store.get(thing.ref.id)
   if (!f) throw final('That file is not on this device any more.')
   if (thing.stamp && f.updated !== thing.stamp) throw final('The file was changed while OCADE was working, so nothing was done. Send your message again.')
-  f.previous = structuredClone(f.data)
+  if (!own) f.previous = structuredClone(f.data)
   await change(f)
   await store.put(f)
   thing.stamp = (await store.get(f.id)).updated // the next step of the same wish works on what this one saved
-  return { id: f.id, stamp: thing.stamp }
+  if (own) thing.ref = { in: 'office', id: f.id }
+  return { id: f.id, stamp: thing.stamp, ...(own ? { made: true } : {}) }
 }
 
 // ---------- what an attached or earlier file holds ----------
 const TABLE = /\.(xlsx|csv|tsv)$/i
+const PAGES = /\.(docx|md|markdown)$/i
+const SLIDES = /\.pptx$/i
+/** The kind of Office file a name stands for, or nothing. */
+export const officeKind = name => (TABLE.test(name) ? 'sheet' : PAGES.test(name) ? 'doc' : SLIDES.test(name) ? 'deck' : undefined)
 /** The Office file behind a thing: from the store, or read from what the person attached. */
 async function officeFile(thing, job) {
   if (thing.ref.in === 'office') return store.get(thing.ref.id)
@@ -54,8 +60,10 @@ async function officeFile(thing, job) {
 /** A file from the message box as a thing of its real kind, with the text the model reads. */
 export async function boxThing(a, job) {
   const thing = { kind: { image: 'picture', pdf: 'pdf', text: 'text' }[a.kind] || 'file', name: a.file.name, ref: { in: 'box', file: a.file }, text: a.text || '' }
-  if (!TABLE.test(a.file.name) || a.kind !== 'text') return thing
+  const kind = officeKind(a.file.name)
+  if (!kind || a.kind !== 'text') return thing
   const { data } = await officeFile(thing, job)
+  if (kind !== 'sheet') return { ...thing, kind, text: '' }
   if (!data.sheets.some(s => Object.keys(s.cells).length)) return thing
   return { ...thing, kind: 'sheet', text: '', data }
 }
@@ -83,8 +91,7 @@ export async function readOffice(things, job) {
       t.values = () => valuesOf(data)
       const most = Math.max(20, Math.floor(400 / data.sheets.length))
       t.text = data.sheets.map(s => sheetText(s, id === 'open' ? `Sheet ${JSON.stringify(s.name)}` : `Sheet ${JSON.stringify(s.name)}, for formulas ${books.from.find(b => b.id === id && b.name === s.name).data}`, most)).join('\n\n') + (t.note ? '\nOCADE checked it: ' + t.note : '')
-    } else if (t.ref.in !== 'office') continue
-    else if (t.kind === 'doc') t.text = blocks((await officeFile(t, job)).data.html).map((n, i) => `[${i + 1}] ${words(n.outerHTML || n.nodeValue)}`).join('\n')
+    } else if (t.kind === 'doc') t.text = blocks((await officeFile(t, job)).data.html).map((n, i) => `[${i + 1}] ${words(n.outerHTML || n.nodeValue)}`).join('\n')
     else if (t.kind === 'deck') t.text = (await officeFile(t, job)).data.slides.map((s, i) => `Slide ${i + 1} (${s.layout})\n` + s.objects.map((o, j) => (o.html ? `  [${j + 1}] ${words(o.html).replace(/\n+/g, ' / ')}` : `  [${j + 1}] ${o.type}`)).join('\n') + (s.notes ? `\n  notes: ${s.notes}` : '')).join('\n')
   }
 }
@@ -112,7 +119,7 @@ function honest(text, job) {
 async function pictureOf(id, job) {
   const t = job.things.get(String(id))
   if (t?.kind !== 'picture') throw new Error(`${id} is not a picture. Use the id of a picture, such as f1.`)
-  const blob = t.ref.in === 'box' ? t.ref.file : (await files.get(t.ref.id))?.blob
+  const blob = await blobOf(t)
   if (!blob) throw new Error(`The picture ${t.name} is not on this device any more.`)
   const flat = await asPng(blob) // Word and PowerPoint take no SVG
   return { alt: t.name, src: await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(new Error(`${t.name} could not be read.`)); r.readAsDataURL(flat) }) }
@@ -239,7 +246,7 @@ describe('office', 'Office', [{
       }
       calculates(book, touched)
       honest(JSON.stringify(edits.map(e => [e.append, e.set])), job)
-    })
+    }, job)
     return { text: `Changed “${thing.name}”.`, thing, undo }
   },
   check: async ({ thing }) => ((await store.get(thing.ref.id)) ? true : 'The spreadsheet was not saved.'),
@@ -288,7 +295,7 @@ describe('office', 'Office', [{
         else list[e.paragraph - 1] = html
       }
       f.data.html = top.join('') + list.map((html, i) => html + after[i].join('')).join('') || '<p><br></p>'
-    })
+    }, job)
     return { text: `Changed “${thing.name}”.`, thing, undo }
   },
   check: async ({ thing }) => ((await store.get(thing.ref.id)) ? true : 'The document was not saved.'),
@@ -348,7 +355,7 @@ describe('office', 'Office', [{
       }
       deck.slides = list.flat().filter(Boolean)
       if (!deck.slides.length) throw new Error('At least one slide must stay.')
-    })
+    }, job)
     return { text: `Changed “${thing.name}”.`, thing, undo }
   },
   check: async ({ thing }) => ((await store.get(thing.ref.id)) ? true : 'The slides were not saved.'),
