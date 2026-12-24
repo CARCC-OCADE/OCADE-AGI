@@ -5,19 +5,19 @@ GitHub. Base for new work: `ocade-lab` (features, design) or `wip-nous-removal` 
 
 | Branch | State | Next |
 |---|---|---|
-| `wip-nous-removal` = `claude/zen-wozniak-lkv3h0` | STABLE. The 25 site fixes and two double-answer fixes are in. Chrome, phone and desktop size: 421 passed, 0 failed | Bugs 02 and 26, Android tests on 8 to 16 |
-| `ocade-lab` | LAB. Stable plus the clearer OCADE Control, the new picture model and percent-only usage. Chrome: 464 passed; the one failure was a test that did not wait, corrected, and the Control tests then passed 143 of 143 | Merge the items below, one at a time |
+| `wip-nous-removal` = `claude/zen-wozniak-lkv3h0` | STABLE. Site fixes, two tabs, reload, app limits, private data, closed canvas. Chrome, phone and desktop size: 443 passed, 0 failed | `device-test/fixes` when its whole suite is green, then `device-test/android2` |
+| `ocade-lab` | LAB. STABLE plus the new design system, first-use journey, loading shapes, OCADE Control, Office and Image Studio repairs, new picture model. Chrome: 534 passed, 0 failed, and Image Studio on its own | The one message box, the whiteboard, the maker |
 | `device-test/designer-reviewed` `b3155612` | MERGED into LAB on 24 December | Nothing |
 | `device-test/designer` `1c6be491` | Newer than the reviewed one: one main action per task, pictures. Not run on GitHub | Bring over what the reviewed branch lacks; device picker is cut at 768 px; then Devices, Permissions, Activity, Skills |
 | `device-test/sitefix`, `device-test/sitefix-reviewed` | MERGED into STABLE on 24 December | Nothing |
 | `device-test/site` `1f99c590` | Report of 44 bugs with failing tests: `reports/site-r1.md`. How to test LAB: `reports/lab-r2.md` | Test LAB; round 2 has no results yet |
-| `device-test/ui-system` `d008f22c` | Tokens, components, icon rail, message box, DESIGN.md. No pictures yet, last full test run not green because of a fixed port | Look at it, test, merge into LAB before other design work |
-| `device-test/ux` `68446265` | Fewer steps to a first result, `journey.spec.js`, contains ui-system. `reports/useless-options.md`: the owner approved ALL of it. Not started | Do the list, then "one composer, one +" |
-| `device-test/loading` `339f490c` | Skeletons, first screen drawn before any script, one helper. Last commit unfinished | Finish, test on phone size, merge into LAB |
+| `device-test/ui-system`, `device-test/ux`, `device-test/loading` | MERGED into LAB through `device-test/designer2` and `designer3` | The clutter list is in progress |
+| `device-test/designer3` `a68a14c9` | MERGED into LAB | Next: Settings in eight places, menu without studios, the result card |
+| `device-test/composer` `bc4d3273` | One message box, one "+"; pictures, documents, sheets and slides from the chat | Being merged with LAB by its member |
 | `device-test/ai-brain` `b54b2da0` | Shape of the shared action list (`launch/app/actions.js`) with three actions, `reports/ai-map.md` | Everything behind the chat box |
-| `device-test/builder` `887e1e8d` | BROKEN, do not merge. Draft of the shared composer (`composer.js`, `voice.js`), chats half moved over. "Did I?" is removed. Last working commit: `bd6d2f3a` | Finish `app.js`: `renderAttachments`, `state.attachments`, `attach` become the box's own |
-| `device-test/whiteboard` `59531efd` | BROKEN at the tip: `words` in `board.js` hides an import. Last good: `51614b32`, green in Safari's engine, two a11y failures in Chrome | Fix, then the reviewer's findings below, then merge |
-| `device-test/studio` `3193299c` | READY: no lost work, correct results, green in Chrome | Merge into LAB |
+| `device-test/make` `c55da920` | First piece: a scene written as code becomes an MP4 with sound or a PNG, in the closed canvas | Shelf of open-source libraries, checks, editing own videos |
+| `device-test/power-board` `cfcbdfa4` | READY: repaired whiteboard, five lost-work bugs fixed. 47 passed | Being merged with LAB by its member |
+| `device-test/power-studio`, `device-test/power-office` | MERGED into LAB | Both screens go once the chat makes the same things |
 | `device-test/studio` `41c246e0` | New layout; two drag tests fail on GitHub, perhaps the automatic refit | Fix, then clutter order, speed (brush 104 ms, blur 11 s at 24 megapixels, 4 undo steps), sizes and layouts |
 | `device-test/office` `d19e1f6e` | READY after one check: files and formulas; one PowerPoint test fails in Safari's engine, phone size | Merge into LAB after that |
 | `device-test/office` `f4a91db8` | UNFINISHED look: CSS missing, never built | First bug 02, then a warning before macros, slicers, pivot caches and chart colours are lost, 28, 29, then the look |
@@ -42,6 +42,12 @@ GitHub. Base for new work: `ocade-lab` (features, design) or `wip-nous-removal` 
 - OCADE's own keys pay for pictures and take turns; each key is from its own account. A person's own key is used instead when there is one.
 - Everyone is on the free plan: 28 online uses (messages and pictures) in a window of 6 hours 28 minutes, shown only in percent. Payment
   does not exist yet, so nothing is offered for sale.
+
+- Image Studio, Business and Content are removed in LAB and replaced by code: the person asks in the one chat box, the model
+  writes code or data, OCADE runs it in the closed canvas and shows only the finished picture, video, document, sheet or slides.
+  MADEE stays. Work people saved before must stay reachable in Files. `/image`, `/video`, `/doc`, `/sheet` and `/slides` start it.
+- Open-source libraries may be used when their licence allows commercial use. Not used: Remotion (paid for companies), the
+  guides and styles of Lemo Opuscar (non-commercial), GSAP inside the maker (its terms forbid tools of this kind).
 
 ## Bugs still open
 

@@ -805,9 +805,9 @@ function data(root) {
         s.save()
         c.refresh()
       }, 'btn small danger')),
-      line('Remove all data from this browser', 'Chats, files, memory and settings for this account. Your OCADE account and devices are not affected.', button('Remove', async () => {
+      line('Remove all data from this browser', 'Chats, files, memory and settings for this account, and every document, picture, note and code project. Your OCADE account and devices are not affected.', button('Remove', async () => {
         if (!(await c.ask({ title: 'Remove everything from this browser?', text: 'This cannot be undone. Export first if you want a copy.', ok: 'Remove everything', danger: true }))) return
-        await s.wipe()
+        await c.clearBrowser()
         location.reload()
       }, 'btn small danger')))))
 }

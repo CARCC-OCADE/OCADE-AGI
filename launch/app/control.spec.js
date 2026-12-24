@@ -213,6 +213,9 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await page.locator('#device').selectOption('all')
       await page.fill('#prompt', 'Put the address from my phone in a file')
       await page.locator('#send').click()
+      await expect(page.locator('#ask-dialog')).toContainText('Send this task to Pixel too?')
+      expect(backend.calls.group).toBeUndefined()
+      await page.click('#ask-ok')
       await expect(page.locator('.task-part')).toHaveText(['Studio PC Read the address on the phone', 'Pixel Write it in a file'])
       expect(backend.calls.group).toMatchObject({ goal: 'Put the address from my phone in a file', devices: ['pc-1', 'ph-1'] })
     })
@@ -377,6 +380,7 @@ for (const [size, [width, height, touch]] of Object.entries(SIZES)) {
       await page.locator('#device').selectOption({ label: 'All my devices together' })
       await page.fill('#prompt', 'Prepare the meeting')
       await page.locator('#send').click()
+      await page.click('#ask-ok') // the phone is one of them
       await expect(page.locator('#send .spinner')).toBeVisible()
       await page.evaluate(() => { location.hash = '#/online' })
       await expect(page.locator('#prompt')).toHaveAttribute('placeholder', 'Message OCADE')

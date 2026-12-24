@@ -64,22 +64,28 @@ export async function codePage(root, ctx, query = '') {
     await core.projects.put(first)
     all = [first]
   }
-  let project = upgrade(all.sort((a, b) => b.updated - a.updated)[0])
-  const RESCUE = 'ocade.madee.rescue'
+  const RESCUE = 'ocade.madee.rescue', KEPT = 'This project was also changed in another tab. Both versions are kept: yours is now a copy.'
+  const by = crypto.randomUUID() // this page, among all tabs that have the project open
   const rescued = JSON.parse(localStorage.getItem(RESCUE) || 'null')
   if (rescued) {
     const p = all.find(x => x.id === rescued.id)
-    if (p && rescued.at > p.updated) await core.projects.put(Object.assign(p, { files: rescued.files }))
+    if (p && await core.projects.save(Object.assign(p, { files: rescued.files, updated: rescued.updated }), rescued.by)) say(KEPT)
     localStorage.removeItem(RESCUE)
+    all = await core.projects.all()
   }
+  let project = upgrade(all.sort((a, b) => b.updated - a.updated)[0])
   // Other tabs hear about each save, so a project open twice stays one project.
   const tabs = new BroadcastChannel('ocade.madee')
   let saveTimer
   const save = async () => {
     clearTimeout(saveTimer)
     saveTimer = undefined
-    await core.projects.put(project)
+    const copied = await core.projects.save(project, by)
     tabs.postMessage(project.id)
+    if (!copied) return
+    all = await core.projects.all()
+    drawProjects()
+    say(KEPT)
   }
   tabs.onmessage = async e => {
     if (!shell.isConnected) return tabs.close()
@@ -92,7 +98,7 @@ export async function codePage(root, ctx, query = '') {
   // What was typed since the last autosave survives a reload, a closed tab or another page of the app.
   const leave = e => {
     if (saveTimer) {
-      if (e.type === 'pagehide') try { localStorage.setItem(RESCUE, JSON.stringify({ id: project.id, files: project.files, at: Date.now() })) } catch { /* too large: the save below is the only chance */ }
+      if (e.type === 'pagehide') try { localStorage.setItem(RESCUE, JSON.stringify({ id: project.id, files: project.files, updated: project.updated, by })) } catch { /* too large: the save below is the only chance */ }
       save()
     }
     if (shell.isConnected) return
@@ -1301,7 +1307,10 @@ export async function codePage(root, ctx, query = '') {
 
   const projectPick = el('select', { ariaLabel: 'Project', onchange: async e => {
     if (e.target.value === '+') return newProjectDialog().then(drawProjects)
-    switchTo(all.find(p => p.id === e.target.value) || project)
+    const { value } = e.target
+    if (saveTimer) await save()
+    all = await core.projects.all() // as saved now, here or in another tab
+    switchTo(all.find(p => p.id === value) || project)
   } })
   const drawProjects = () => projectPick.replaceChildren(...all.map(p => el('option', { value: p.id, textContent: p.name, selected: p.id === project.id })), el('option', { value: '+', textContent: '+ New project…' }))
 

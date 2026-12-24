@@ -1169,5 +1169,10 @@ export default {
   "Stopping": "रोका जा रहा है",
   "No preview. The file itself can be downloaded.": "झलक नहीं है। फ़ाइल डाउनलोड की जा सकती है।",
   "Manage": "प्रबंधन",
-  "Devices, skills, activity, permissions and apps": "डिवाइस, स्किल, गतिविधि, अनुमतियाँ और ऐप"
+  "Devices, skills, activity, permissions and apps": "डिवाइस, स्किल, गतिविधि, अनुमतियाँ और ऐप",
+  "On a shared computer, remove your chats, memory and files, and every document, picture, note and code project in this browser. Kept data stays available to offline chat here.": "साझा कंप्यूटर पर इस ब्राउज़र से अपनी चैट, मेमोरी, फ़ाइलें और हर दस्तावेज़, तस्वीर, नोट और कोड प्रोजेक्ट हटाएँ। रखा गया डेटा यहाँ ऑफ़लाइन चैट के लिए उपलब्ध रहता है।",
+  "Chats, files, memory and settings for this account, and every document, picture, note and code project. Your OCADE account and devices are not affected.": "इस खाते की चैट, फ़ाइलें, मेमोरी और सेटिंग, और हर दस्तावेज़, तस्वीर, नोट और कोड प्रोजेक्ट। आपके OCADE खाते और डिवाइस पर असर नहीं पड़ता।",
+  "A task that may use only some apps works on one device. Choose the device, or remove the apps.": "जो काम केवल कुछ ऐप इस्तेमाल कर सकता है, वह एक ही डिवाइस पर चलता है। डिवाइस चुनें या ऐप हटाएँ।",
+  "This file was also changed in another tab. Both versions are kept: yours is now a copy.": "यह फ़ाइल दूसरे टैब में भी बदली गई। दोनों संस्करण रखे गए हैं: आपका संस्करण अब एक प्रति है।",
+  "This project was also changed in another tab. Both versions are kept: yours is now a copy.": "यह प्रोजेक्ट दूसरे टैब में भी बदला गया। दोनों संस्करण रखे गए हैं: आपका संस्करण अब एक प्रति है।"
 }
