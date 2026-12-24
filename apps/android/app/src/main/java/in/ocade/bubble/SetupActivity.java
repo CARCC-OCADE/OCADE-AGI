@@ -66,9 +66,9 @@ public final class SetupActivity extends Activity {
                     runOnUiThread(() -> confirm(claim));
                     return;
                 }
-                result = e.status == 404 ? "That link has expired or was already used. In OCADE, tap Connect a device again." : "No internet. Check the connection, then tap Connect a device again.";
+                result = e.status == 404 ? "That link has expired or was already used. In OCADE, open Connected devices and tap Let OCADE control this phone again." : "No internet. Check the connection, then tap Let OCADE control this phone again.";
             } catch (Exception e) {
-                result = "Connecting did not finish. Tap Connect a device again.";
+                result = "Connecting did not finish. Tap Let OCADE control this phone again.";
             }
             String shown = result;
             runOnUiThread(() -> { message = shown; if (!isDestroyed()) draw(); });
@@ -101,9 +101,9 @@ public final class SetupActivity extends Activity {
             page.addView(card(R.drawable.step_shield, "Advanced Protection is on", "Android's Advanced Protection can stop apps from outside the Play Store from using Accessibility. This keeps your phone safer, and OCADE will not try to get around it. You can still chat here and send tasks to your computer.", null, null, false));
         page.addView(card(R.drawable.step_account, "Sign in", signedIn ? "This phone is connected to your account." : "Sign in to OCADE. That connects the phone. There is no code.", signedIn ? null : "Sign in", v -> openApp(), signedIn));
         if (Build.VERSION.SDK_INT >= 33 && (held || on))
-            page.addView(card(R.drawable.step_restricted, "Allow restricted settings", "Android asks for this because OCADE did not come from the Play Store. On the App info page, tap the three dots at the top right, then Allow restricted settings. If you do not see it, turn on OCADE in Accessibility once, close the message, and come back. If Android never shows a message, skip this step.",
+            page.addView(card(R.drawable.step_restricted, "Allow restricted settings", "Android asks for this because OCADE did not come from the Play Store. On the App info page, tap the three dots at the top right, then Allow restricted settings. If you do not see it, turn on OCADE Control in Accessibility once, close the message, and come back. If Android never shows a message, skip this step.",
                 on ? null : "Open App info", v -> settings("restricted"), !held));
-        page.addView(card(R.drawable.step_accessibility, "Turn on OCADE in Accessibility", "Tap Installed apps or Downloaded apps, then OCADE, and switch it on. It lets OCADE read the screen as text and press buttons for your tasks. It is not an accessibility tool. You can switch it off at any time.",
+        page.addView(card(R.drawable.step_accessibility, "Turn on OCADE Control in Accessibility", "Tap Installed apps or Downloaded apps, then OCADE Control, and switch it on. It lets OCADE read the screen as text and press buttons for your tasks. It is not an accessibility tool. You can switch it off at any time.",
             on ? null : "Open Accessibility", v -> settings("accessibility"), on));
         boolean notify = Setup.notifications(this);
         page.addView(card(R.drawable.step_bell, "Notifications (optional)", "Tells you when a task is done or needs your answer.", notify ? null : "Allow notifications", v -> {
@@ -113,7 +113,7 @@ public final class SetupActivity extends Activity {
             } else settings("notifications");
         }, notify));
         boolean background = Setup.background(this);
-        page.addView(card(R.drawable.step_battery, "Answer with the screen off (optional)", "Find OCADE in the list and choose Don't optimise. Without it Android may delay tasks.", background ? null : "Open battery settings", v -> settings("battery"), background));
+        page.addView(card(R.drawable.step_battery, "Answer with the screen off (optional)", "Find OCADE Control in the list and choose Don't optimise. Without it Android may delay tasks.", background ? null : "Open battery settings", v -> settings("battery"), background));
         Button open = button("Open OCADE", GREEN, 0xFF06100C);
         open.setOnClickListener(v -> openApp());
         page.addView(open);

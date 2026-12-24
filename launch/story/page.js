@@ -1,3 +1,5 @@
+import { mountInstallButton } from '../app/install.js'
+
 const $ = selector => document.querySelector(selector)
 const modal = $('dialog')
 let scroller
@@ -33,6 +35,7 @@ const say = (text, error = false) => {
   status.textContent = text
   status.classList.toggle('error', error)
 }
+mountInstallButton($('#install'), say)
 form.onsubmit = async event => {
   event.preventDefault()
   const button = form.querySelector('button')

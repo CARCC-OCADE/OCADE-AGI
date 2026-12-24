@@ -39,7 +39,7 @@ test.beforeAll(async ({}, info) => {
 test.afterAll(() => { server?.close(); if (folder) rmSync(folder, { recursive: true, force: true }) })
 
 /** Chrome with its own profile; installs the app through the browser and opens the app's window. */
-async function installed(use = {}) {
+async function installed(use = {}, from = '/app') {
   live = 'A'
   const profile = mkdtempSync(join(folder, 'profile-'))
   const context = await chromium.launchPersistentContext(profile, { ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }), headless: true, args: ['--headless=new'], permissions: ['notifications'], ...use })
@@ -49,7 +49,7 @@ async function installed(use = {}) {
   await expect(tab.locator('#app')).toBeVisible()
   await tab.evaluate(() => navigator.serviceWorker.ready)
   const cdp = await context.browser().newBrowserCDPSession()
-  await cdp.send('PWA.install', { manifestId: ORIGIN + '/app', installUrlOrBundleUrl: ORIGIN + '/app' })
+  await cdp.send('PWA.install', { manifestId: ORIGIN + '/app', installUrlOrBundleUrl: ORIGIN + from })
   // DevTools installs open in a tab by default; people's installs open in the app's own window.
   await cdp.send('PWA.changeAppUserSettings', { manifestId: ORIGIN + '/app', displayMode: 'standalone' })
   const opened = context.waitForEvent('page')
@@ -73,6 +73,12 @@ test('Chrome accepts the app as installable, with the OCADE icon and full-screen
   expect(await app.evaluate(() => matchMedia('(display-mode: standalone)').matches)).toBe(true)
   await expect(app.locator('#install-app')).toBeHidden() // nothing left to install
   expect((await cdp.send('PWA.getOsAppState', { manifestId: ORIGIN + '/app' })).fileHandlers).toBeDefined()
+  await context.close()
+})
+test('installed from the landing page, it is the same app and opens on the chat', async () => {
+  const { context, app } = await installed({}, '/')
+  await expect(app).toHaveURL(/\/app/)
+  expect(JSON.parse((await (await context.newCDPSession(app)).send('Page.getAppManifest')).data).shortcuts).toHaveLength(3)
   await context.close()
 })
 test('the opening animation plays once, and never with reduced motion', async () => {
