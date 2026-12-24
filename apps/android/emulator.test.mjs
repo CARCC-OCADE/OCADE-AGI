@@ -101,7 +101,8 @@ const resumed = async () => /(?:topR|mR)esumedActivity[=:].*? (\S+\/\S+)/.exec(a
 async function bubble() {
   const window = (await sh('dumpsys window windows')).split(/\n\s*Window #\d+ /).find(w => w.includes(APP) && /ty=(ACCESSIBILITY_OVERLAY|2032)\b/.test(w))
   const frame = window && /(?:\bframe|mFrame)=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(window)
-  return frame ? frame.slice(1).map(Number) : null
+  const box = frame?.slice(1).map(Number)
+  return box && box[2] > box[0] && box[3] > box[1] ? box : null // 0x0 until Android has drawn it
 }
 /** The bubble is one column: O (58 dp), Pause (50) and Stop (50), each with a margin of 4. */
 const MIDDLE = { pause: 95 / 182, stop: 153 / 182 }
