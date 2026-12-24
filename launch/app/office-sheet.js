@@ -93,8 +93,7 @@ export function sheetEditor(root, ctx, file, persist) {
   const ribbon = el('div', { className: 'office-ribbon' })
 
   // ---------- persistence and undo ----------
-  let saveTimer
-  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => persist(file), 400) }
+  const save = () => persist.soon()
   // An undo step keeps what changed: the old cells of the ones touched, and the sheets' other settings as text. A copy
   // of a 50,000-row workbook for every keystroke would take longer than the keystroke may.
   const settings = s => { const { cells, ...rest } = s; void cells; return JSON.stringify(rest) }
@@ -696,7 +695,7 @@ export function sheetEditor(root, ctx, file, persist) {
     if (mod) {
       const key2 = k.toLowerCase()
       const M = { z: doUndo, y: doRedo, b: () => toggle('b'), i: () => toggle('i'), u: () => toggle('u'), 5: () => toggle('st'), a: () => { const g = B.region(sheet, sel.r, sel.c); sel = g.r1 === g.r2 && g.c1 === g.c2 || (range().r1 === g.r1 && range().r2 === g.r2 && range().c1 === g.c1 && range().c2 === g.c2) ? { r: 0, c: 0, r2: B.MAX_ROWS - 1, c2: B.MAX_COLS - 1 } : { r: g.r1, c: g.c1, r2: g.r2, c2: g.c2 }; draw() },
-        d: () => fillDir('down'), r: () => fillDir('right'), f: () => findDialog(), h: () => findDialog(true), ';': () => insertNow(false), ':': () => insertNow(true), '`': () => { showFormulas = !showFormulas; draw() }, s: () => { persist(file); say('Saved on this device.') },
+        d: () => fillDir('down'), r: () => fillDir('right'), f: () => findDialog(), h: () => findDialog(true), ';': () => insertNow(false), ':': () => insertNow(true), '`': () => { showFormulas = !showFormulas; draw() }, s: () => { persist(); say('Saved on this device.') },
         home: () => actions.Home(), end: () => actions.End(), enter: () => fillSelection(), ' ': () => { sel = { ...sel, r: 0, r2: B.MAX_ROWS - 1 }; draw() }, '1': () => formatDialog() }
       if (e.shiftKey && k === ' ') { e.preventDefault(); sel = { ...sel, c: 0, c2: B.MAX_COLS - 1 }; return draw() }
       if (e.shiftKey && (k === '+' || k === '=')) { e.preventDefault(); return insertCells() }
@@ -1241,7 +1240,9 @@ export function sheetEditor(root, ctx, file, persist) {
   computeHidden(); prep(); drawTabs(); drawCharts(); draw()
   setTimeout(() => keys.focus({ preventScroll: true }), 0)
   return {
-    destroy: () => { clearTimeout(saveTimer); persist(file) },
+    destroy() {},
+    busy: () => Boolean(editing),
+    settle: () => commit(null),
     // For tests and the AI: the current values.
     api: { value: (a, s = sheet.name) => { const p = parseAddr(a); return calc.value(s, p.r, p.c) }, select: a => { const g = parseRange(a); sel = { r: g.r1, c: g.c1, r2: g.r2, c2: g.c2 }; draw() } }
   }

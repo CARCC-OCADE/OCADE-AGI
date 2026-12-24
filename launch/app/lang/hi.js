@@ -1079,5 +1079,10 @@ export default {
   "No earlier pictures yet. When you open another picture, this one is kept here.": "अभी कोई पुराना चित्र नहीं है। जब आप दूसरा चित्र खोलेंगे, तो यह चित्र यहाँ रखा जाएगा।",
   "Merge down needs two visible picture layers, one above the other in the same group.": "नीचे मिलाने के लिए एक ही समूह में ऊपर-नीचे दो दिखती हुई चित्र परतें चाहिए।",
   "This browser cannot read HEIC photos. Save it as JPG on your phone first, or open it in Safari.": "यह ब्राउज़र HEIC फ़ोटो नहीं पढ़ सकता। पहले फ़ोन पर इसे JPG में सहेजें, या Safari में खोलें।",
-  "Nothing is selected on this layer: pick the layer that has it.": "इस परत पर कुछ भी चुना हुआ नहीं है: वह परत चुनें जिसमें वह है।"
+  "Nothing is selected on this layer: pick the layer that has it.": "इस परत पर कुछ भी चुना हुआ नहीं है: वह परत चुनें जिसमें वह है।",
+  "On a shared computer, remove your chats, memory and files, and every document, picture, note and code project in this browser. Kept data stays available to offline chat here.": "साझा कंप्यूटर पर इस ब्राउज़र से अपनी चैट, मेमोरी, फ़ाइलें और हर दस्तावेज़, तस्वीर, नोट और कोड प्रोजेक्ट हटाएँ। रखा गया डेटा यहाँ ऑफ़लाइन चैट के लिए उपलब्ध रहता है।",
+  "Chats, files, memory and settings for this account, and every document, picture, note and code project. Your OCADE account and devices are not affected.": "इस खाते की चैट, फ़ाइलें, मेमोरी और सेटिंग, और हर दस्तावेज़, तस्वीर, नोट और कोड प्रोजेक्ट। आपके OCADE खाते और डिवाइस पर असर नहीं पड़ता।",
+  "A task that may use only some apps works on one device. Choose the device, or remove the apps.": "जो काम केवल कुछ ऐप इस्तेमाल कर सकता है, वह एक ही डिवाइस पर चलता है। डिवाइस चुनें या ऐप हटाएँ।",
+  "This file was also changed in another tab. Both versions are kept: yours is now a copy.": "यह फ़ाइल दूसरे टैब में भी बदली गई। दोनों संस्करण रखे गए हैं: आपका संस्करण अब एक प्रति है।",
+  "This project was also changed in another tab. Both versions are kept: yours is now a copy.": "यह प्रोजेक्ट दूसरे टैब में भी बदला गया। दोनों संस्करण रखे गए हैं: आपका संस्करण अब एक प्रति है।"
 }

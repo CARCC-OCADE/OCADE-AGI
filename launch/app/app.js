@@ -5,7 +5,7 @@ import { detectDevice, MOBILE_PLATFORMS } from './detect.js'
 import * as offline from './offline.js'
 import { icon } from './icons.js'
 import { render as markdown } from './markdown.js'
-import { accountStore, autoTitle, files, prefs, setPref } from './store.js'
+import { accountStore, autoTitle, files, prefs, setPref, wipeWork } from './store.js'
 import { renderPage, SECTIONS } from './pages.js'
 import { SWARM, progress, swarmLanes, swarmSteps } from './swarm.js'
 import { openCanvas } from './canvas.js'
@@ -260,6 +260,17 @@ export function forget(id) {
   localStorage.setItem('ocade.accounts', JSON.stringify(knownAccounts().filter(a => a.id !== id)))
   return accountStore(id).wipe()
 }
+/** Everything of the person on screen. An open document or project is left first: it saves itself on the way out. */
+async function clearBrowser() {
+  if (!(state.route.view in MODES)) {
+    const left = new Promise(resolve => addEventListener('hashchange', resolve, { once: true }))
+    location.hash = '#/online'
+    await left
+  }
+  await forget(state.account.id)
+  await wipeWork()
+}
+ctx.clearBrowser = clearBrowser
 ctx.knownAccounts = knownAccounts
 ctx.forget = forget
 
@@ -1080,21 +1091,29 @@ function sending(on) {
   state.sending = on
   updateComposer()
 }
-async function sendTask(goal, typed = $('#prompt').value) {
+/** `again`: the app limit of the task that is repeated; without it, the apps picked in the message box. */
+async function sendTask(goal, typed = $('#prompt').value, again) {
   if (state.sending) return
   sending(true)
   try {
-    await startTask(goal, typed)
+    await startTask(goal, typed, again)
   } finally {
     sending(false)
   }
 }
-async function startTask(goal, typed) {
+async function startTask(goal, typed, again) {
   const deviceId = $('#device').value
   const target = state.devices.find(d => d.id === deviceId)
   if (!goal) return say('Describe what the device should do.')
   if (goal.length > 4000) return say(`A task can have up to 4,000 characters. This one has ${goal.length.toLocaleString()}. Shorten it and send again.`)
-  if (deviceId === ALL) return sendToAll(goal, typed)
+  if (deviceId === ALL) {
+    if (mentions.scope()) return say('A task that may use only some apps works on one device. Choose the device, or remove the apps.')
+    const blocked = new Set(state.store.settings().blocked)
+    const phone = state.devices.find(d => ctx.deviceIsPhone(d) && !blocked.has(d.id))
+    if (phone && state.store.settings().confirmPhone &&
+      !(await ask({ title: 'Send this task to ' + phone.name + ' too?', text: 'OCADE will tap and type on the phone until the task is done or you stop it.', ok: 'Send task' }))) return
+    return sendToAll(goal, typed)
+  }
   if (!target) return say('Connect a computer or phone first, then choose it here.')
   if (ctx.deviceIsPhone(target) && state.store.settings().confirmPhone &&
     !(await ask({ title: 'Send this task to ' + target.name + '?', text: 'OCADE will tap and type on the phone until the task is done or you stop it.', ok: 'Send task' }))) return
@@ -1106,7 +1125,7 @@ async function startTask(goal, typed) {
     history.replaceState(null, '', `#/control/${conv.id}`)
   }
   const team = $('#team').getAttribute('aria-pressed') === 'true' && !ctx.deviceIsPhone(target)
-  const scope = mentions.scope()
+  const scope = again === undefined ? mentions.scope() : again
   if (scope && prefs().race && !ctx.deviceIsPhone(target)) say('Two ways at once needs the whole computer, so it is off for this task.')
   const race = prefs().race && !scope && !team && !ctx.deviceIsPhone(target)
   const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, ...(prefs().permission && prefs().permission !== 'auto' ? { permission: prefs().permission } : {}), ...(scope ? { scope } : {}), ...(race ? { scope: ['do:race'] } : {}), ...(team ? { team } : {}), ...(prefs().maxCalls ? { max_calls: prefs().maxCalls } : {}), ...(prefs().background ? { background: true } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id,usage,scope').single()
@@ -1115,7 +1134,10 @@ async function startTask(goal, typed) {
   refreshUsage()
   const here = state.route.view === 'control' && state.conv?.id === conv.id
   conv = state.store.get(conv.id) || conv
-  if (here) mentions.reset()
+  if (again === undefined) {
+    if (here) mentions.reset()
+    state.store.setDraft('apps.' + from, '')
+  }
   state.tasks.set(data.id, data)
   conv.messages.push({ id: crypto.randomUUID(), role: 'user', text: goal, at: Date.now() }, { id: crypto.randomUUID(), role: 'assistant', text: '', taskId: data.id, deviceId, at: Date.now() })
   if (conv.titleAuto) conv.title = autoTitle(goal)
@@ -1340,7 +1362,9 @@ function retryTask(conv, m) {
   const goal = m.part || state.tasks.get(m.taskId)?.goal || conv.messages[conv.messages.indexOf(m) - 1]?.text // a part of a shared task repeats itself
   if (!goal) return
   $('#device').value = m.deviceId
-  sendTask(goal, '') // the message box may hold the start of another task
+  // The same limit as before: a task that might use one app only must not get the whole computer the second time.
+  const apps = (state.tasks.get(m.taskId)?.scope || []).filter(x => !x.startsWith('do:'))
+  sendTask(goal, '', apps.length ? apps : null) // the message box may hold the start of another task
 }
 const ALL = 'all'
 function renderDeviceSelect() {
@@ -1389,7 +1413,8 @@ async function loadDevices() {
   if (['devices', 'settings', 'skills'].includes(state.route.view)) document.dispatchEvent(new CustomEvent('ocade:devices'))
 }
 async function loadTasks() {
-  const { data } = await sb.from('ocade_app_tasks').select('id,goal,status,log,result,created_at,updated_at,device_id,form,answers,scope,usage').order('created_at', { ascending: false }).limit(80)
+  const { data, error } = await sb.from('ocade_app_tasks').select('id,goal,status,log,result,created_at,updated_at,device_id,form,answers,scope,usage').order('created_at', { ascending: false }).limit(80)
+  if (error) return // not the same as having no tasks: an open question keeps what is typed into it
   let changed = false
   renderFormPanel(ctx, data || [])
   for (const t of (data || []).filter(x => !isAction(x) || state.tasks.has(x.id))) {
@@ -1445,12 +1470,15 @@ const showPermission = () => ($('#perm-name').textContent = PERMISSIONS[prefs().
 $('#perm').onclick = e => openMenu(e.currentTarget, Object.entries(PERMISSIONS).map(([id, [text, hint]]) =>
   ({ text, sub: hint, icon: (prefs().permission || 'auto') === id ? 'check' : 'shield', run: () => { setPref('permission', id); showPermission(); $('#prompt').focus() } })))
 showPermission()
-const mentions = mentionMenu($('#prompt'), $('#composer'), $('#scope-chips'), () => state.devices.find(d => d.id === $('#device').value)?.apps || [], () => {})
+const mentions = mentionMenu($('#prompt'), $('#composer'), $('#scope-chips'), () => state.devices.find(d => d.id === $('#device').value)?.apps || [], () => keepScope())
 
 // ---------- composer ----------
 const draftKey = () => state.conv?.id || 'new-' + state.mode
+/** The apps picked for a task belong to its draft: text that comes back without them would be free to use the whole computer. */
+const keepScope = () => { if (state.mode === 'control' && state.store) state.store.setDraft('apps.' + draftKey(), mentions.picked().length ? JSON.stringify(mentions.picked()) : '') }
 function restoreDraft() {
   $('#prompt').value = state.store.draft(draftKey())
+  if (state.mode === 'control') mentions.set(JSON.parse(state.store.draft('apps.' + draftKey()) || '[]'))
   autosize()
 }
 /** Grows or shrinks the message box from its current height, so the change animates instead of jumping. */
@@ -1980,7 +2008,7 @@ async function deleteAccount() {
     return say(e.message === 'owner_account' ? 'The owner account cannot be deleted here.' : 'The account could not be deleted. Check your connection and try again.')
   }
   const id = state.account.id
-  await forget(id)
+  await clearBrowser()
   for (const key of Object.keys(localStorage)) if (key.includes(id)) localStorage.removeItem(key)
   leaving = true
   await sb.auth.signOut({ scope: 'local' }).catch(() => {})
@@ -1993,16 +2021,15 @@ ctx.renderBell = () => renderBell()
 async function signOut() {
   const keep = await new Promise(resolve => {
     const d = $('#ask-dialog')
-    ask({ title: 'Sign out of OCADE?', text: 'On a shared computer, remove your chats, memory and files from this browser. Kept data stays available to offline chat here.', ok: 'Sign out and remove data', danger: true }).then(v => resolve(v ? false : d.returnValue === 'keep' ? true : null))
+    ask({ title: 'Sign out of OCADE?', text: 'On a shared computer, remove your chats, memory and files, and every document, picture, note and code project in this browser. Kept data stays available to offline chat here.', ok: 'Sign out and remove data', danger: true }).then(v => resolve(v ? false : d.returnValue === 'keep' ? true : null))
     const keepBtn = el('button', { className: 'btn', value: 'keep', textContent: 'Sign out, keep data' })
     $('#ask-ok').before(keepBtn)
     d.addEventListener('close', () => keepBtn.remove(), { once: true })
   })
   if (keep === null) return
-  const id = state.account.id
   document.cookie = 'ocade_staff=; path=/admin; max-age=0; secure'
   for (const n of $$('[data-staff]')) n.hidden = true
-  if (!keep) await forget(id)
+  if (!keep) await clearBrowser()
   leaving = true
   await sb.auth.signOut().catch(() => {})
   location.href = '/'
