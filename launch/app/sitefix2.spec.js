@@ -427,6 +427,16 @@ test.describe('round 3', () => {
     await page.waitForResponse(r => r.url().includes('ocade_app_devices'))
     await expect(page.locator('#device')).toHaveValue('pc-9')
   })
+  test('r3-09 new instructions are sent whole, and too long ones are not cut', async ({ page }) => {
+    await open(page, '#/control'); await send(page, 'Tidy my desk')
+    const steer = page.waitForRequest('**/rpc/ocade_app_steer')
+    await page.getByRole('button', { name: 'Change instructions' }).click()
+    await page.fill('#ask-input', 'word '.repeat(500).trim()); await page.click('#ask-ok')
+    await expect(page.locator('#notice')).toContainText('up to 2,000 characters')
+    await expect(page.locator('#ask-input')).toHaveValue('word '.repeat(500).trim())
+    await page.fill('#ask-input', 'word '.repeat(200).trim()); await page.click('#ask-ok')
+    expect((await steer).postDataJSON().p_text).toBe('word '.repeat(200).trim())
+  })
   const release = page => page.context().route(u => u.pathname === '/app', async r => {
     if (r.request().isNavigationRequest()) return r.fallback()
     return r.fulfill({ contentType: 'text/html', body: '<script src="/app.js?v=newer-release"></script>' })

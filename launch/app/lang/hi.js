@@ -1043,6 +1043,7 @@ export default {
   "This sheet is too large for a CSV file. Download it as .xlsx.": "यह शीट CSV फ़ाइल के लिए बहुत बड़ी है। इसे .xlsx के रूप में डाउनलोड करें।",
   "Continue anywhere was turned off on another device, so it is off here too. Your chats stay in this browser.": "“कहीं से भी जारी रखें” दूसरे डिवाइस पर बंद किया गया, इसलिए यह यहाँ भी बंद है। आपकी चैट इस ब्राउज़र में बनी रहती हैं।",
   "The chosen device does not have every app you picked. Check the apps before you send.": "चुने गए डिवाइस में आपके चुने सभी ऐप नहीं हैं। भेजने से पहले ऐप जाँचें।",
+  "New instructions can have up to 2,000 characters. Shorten them and send again.": "नए निर्देश 2,000 अक्षरों तक के हो सकते हैं। इन्हें छोटा करें और फिर भेजें।",
   "No answer came. Retry in a moment.": "कोई जवाब नहीं आया। थोड़ी देर में फिर कोशिश करें।",
   "On a shared computer, remove your chats, memory and files, and every document, picture, note and code project in this browser. Kept data stays available to offline chat here.": "साझा कंप्यूटर पर इस ब्राउज़र से अपनी चैट, मेमोरी, फ़ाइलें और हर दस्तावेज़, तस्वीर, नोट और कोड प्रोजेक्ट हटाएँ। रखा गया डेटा यहाँ ऑफ़लाइन चैट के लिए उपलब्ध रहता है।",
   "Chats, files, memory and settings for this account, and every document, picture, note and code project. Your OCADE account and devices are not affected.": "इस खाते की चैट, फ़ाइलें, मेमोरी और सेटिंग, और हर दस्तावेज़, तस्वीर, नोट और कोड प्रोजेक्ट। आपके OCADE खाते और डिवाइस पर असर नहीं पड़ता।",

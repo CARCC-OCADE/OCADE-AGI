@@ -1214,7 +1214,11 @@ function taskCard(conv, m) {
 }
 /** Steer a running task (as in OpenAI's Skydive): the agent reads the new instructions at its next step. */
 async function steerTask(t) {
-  const text = await ask({ title: 'Change instructions', text: 'OCADE keeps working and follows this from its next step.', input: 'What should change?', ok: 'Send' })
+  let text = ''
+  do {
+    if (text) say('New instructions can have up to 2,000 characters. Shorten them and send again.')
+    text = await ask({ title: 'Change instructions', value: text || '', text: 'OCADE keeps working and follows this from its next step.', input: 'What should change?', ok: 'Send', long: true })
+  } while (text?.length > 2000)
   if (!text) return
   const { data, error } = await sb.rpc('ocade_app_steer', { p_task: t.id, p_text: text })
   say(error ? 'The new instructions could not be sent. Check your connection and try again.' : !data ? 'The task has already finished.' : 'Sent. OCADE is adjusting.')
