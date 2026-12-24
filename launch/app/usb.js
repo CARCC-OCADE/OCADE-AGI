@@ -1,5 +1,6 @@
 // An Android phone by USB cable: live screen, touch and typing, and the same screen as a readable list. Always shows
 // that the phone is being controlled, with Pause and Stop.
+import { busy, shape } from './loading.js'
 
 const VERSION = new URL(document.querySelector('script[src*="/app.js"]')?.src || location.href).searchParams.get('v') || ''
 const load = () => import(/* @vite-ignore */ '/app-usb.js?v=' + VERSION)
@@ -17,9 +18,7 @@ export function usbPage(root, ctx) {
   const box = el('div')
   root.append(box)
   const start = () => {
-    const go = button('Choose phone', async () => {
-      go.disabled = true
-      go.replaceChildren(el('span', { className: 'spinner' }), 'Connecting')
+    const go = button('Choose phone', () => busy(go, async () => {
       try {
         const adb = await load()
         const device = globalThis.__ocadePhone || (await adb.choose())
@@ -32,7 +31,7 @@ export function usbPage(root, ctx) {
         start()
         say(/busy|claim|in use|used by/i.test(e.message + e.name) ? 'Another program is using this phone. Close Android Studio or any ADB tool, then try again.' : 'The phone did not connect. Unlock it, check the cable and that USB debugging is on, then try again.')
       }
-    }, 'btn primary')
+    }), 'btn primary')
     box.replaceChildren(el('ol', { className: 'steps' }, ...['On the phone open Settings, About phone, and tap Build number seven times. This turns on Developer options.', 'In Settings, System, Developer options, turn on USB debugging.', 'Plug the phone into this computer and unlock it.', 'Select Choose phone below, pick the phone, then select Allow on the phone.'].map(textContent => el('li', { textContent }))),
       el('p', { className: 'banner', textContent: 'USB debugging gives this computer full control of the phone. Turn it off again when you are done.' }), el('div', { className: 'row' }, go))
   }
@@ -49,7 +48,7 @@ export function usbPage(root, ctx) {
       return queue
     }
     const read = async () => {
-      list.replaceChildren(el('div', { className: 'skeleton' }), el('div', { className: 'skeleton' }))
+      if (!list.childElementCount) list.replaceChildren(shape('rows', 4))
       try {
         const found = await phone.read()
         list.replaceChildren(...found.map(e => el('div', { role: 'listitem' }, el('button', { type: 'button', className: 'split-item', disabled: !e.pressable, onclick: () => act(async () => { await phone.tap(e.x, e.y); setTimeout(read, 700) }) },

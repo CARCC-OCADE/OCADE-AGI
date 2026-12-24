@@ -33,8 +33,9 @@ export function connectFlow(ctx, { api, route }) {
 
   function drawInstall(os) {
     const get = DOWNLOADS[os]
-    const sha = el('code', { className: 'sha', textContent: 'Loading…' })
-    if (get.file) checksum(get.file).then(v => { sha.textContent = v || 'Not published yet. Wait for it before you open the file.' })
+    const sha = el('code', { className: 'sha', textContent: '\u00a0' })
+    if (get.file) sha.classList.add('sk-text')
+    if (get.file) checksum(get.file).then(v => { sha.classList.remove('sk-text'); sha.textContent = v || 'Not published yet. Wait for it before you open the file.' })
     $('#connect-get').replaceChildren(
       el('h2', { textContent: os === 'android' ? 'Let OCADE control this phone' : `OCADE Companion for ${get.name}` }),
       el('p', { className: 'muted', textContent: os === 'android' ? 'Download OCADE Control and open it. It signs in by itself and guides you through one Android setting.'
