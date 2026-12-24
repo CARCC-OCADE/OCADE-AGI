@@ -595,7 +595,7 @@ function openConversation(conv) {
   renderAttachments()
   refreshOffline()
   updateComposer()
-  if (mode === 'control') renderDeviceSelect()
+  if (mode === 'control') renderDeviceSelect(open ? undefined : conv?.deviceId)
 }
 /** What the Temporary button shows: the chat on screen, or how the next new chat will start. */
 const isTemporary = () => Boolean(state.conv ? state.conv.temporary : state.temporary)
@@ -1297,16 +1297,29 @@ function retryTask(conv, m) {
   sendTask(goal, apps.length ? apps : null)
 }
 const ALL = 'all'
-function renderDeviceSelect() {
+/** `own`: the device of the chat that was just opened; otherwise the choice on screen stays. */
+function renderDeviceSelect(own) {
   const select = $('#device')
   const blocked = new Set(state.store.settings().blocked)
   const usable = state.devices.filter(d => !blocked.has(d.id))
-  const keep = select.value || state.conv?.deviceId || localStorage.getItem('ocade.lastDevice')
+  const keep = [own, select.value].find(id => id && (id === ALL || usable.some(d => d.id === id))) || state.conv?.deviceId || localStorage.getItem('ocade.lastDevice')
   select.replaceChildren(...(usable.length ? usable.map(d => el('option', { value: d.id, textContent: `${d.name} · ${ctx.deviceOnline(d) ? 'connected' : 'not connected'}` })) : [el('option', { value: '', textContent: 'No device connected' })]),
     usable.length > 1 ? el('option', { value: ALL, textContent: 'All my devices together' }) : '')
   if (usable.some(d => d.id === keep) || (keep === ALL && usable.length > 1)) select.value = keep
+  fitScope()
 }
-$('#device').onchange = () => localStorage.setItem('ocade.lastDevice', $('#device').value)
+/** A task may be limited to apps of one device. Another device keeps those it has too, and the person is told of the rest. */
+function fitScope() {
+  const device = state.devices.find(d => d.id === $('#device').value)
+  const apps = mentions.scope()
+  if (state.mode !== 'control' || !device || !apps) return
+  const there = apps.filter(a => device.apps?.includes(a))
+  if (there.length === apps.length) return
+  mentions.set(there)
+  keepScope()
+  say('The chosen device does not have every app you picked. Check the apps before you send.')
+}
+$('#device').onchange = () => { localStorage.setItem('ocade.lastDevice', $('#device').value); fitScope() }
 
 // Pages opened straight from a link wait for the first device list instead of claiming that there is none.
 let devicesRead

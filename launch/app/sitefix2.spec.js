@@ -396,6 +396,37 @@ test.describe('round 3', () => {
     await expect(other.locator('#history')).toContainText('Holiday plan', { timeout: 15000 })
     await other.context().close()
   })
+  const office = { id: 'pc-9', name: 'Office PC', platform: 'windows', apps: ['Notepad'], state: {} }
+  const withOffice = async page => {
+    const mock = await mockBackend(page)
+    mock.devices.push({ ...office, last_seen: new Date().toISOString(), created_at: new Date().toISOString() })
+    await page.goto('/app#/control')
+    await expect(page.locator('#device')).toContainText('Office PC')
+    return mock
+  }
+  test('r3-07 choosing a device without the picked app drops the app and says so', async ({ page }) => {
+    await withOffice(page); await page.selectOption('#device', 'pc-1')
+    await page.locator('#prompt').pressSequentially('@Ble')
+    await page.locator('#mention-menu li', { hasText: 'Blender' }).click()
+    await expect(page.locator('#scope-chips')).toContainText('Blender')
+    await page.selectOption('#device', 'pc-9')
+    await expect(page.locator('#scope-chips')).not.toContainText('Blender')
+    await expect(page.locator('#notice')).toContainText('does not have every app')
+  })
+  test('r3-08 a follow-up in an old task goes to the device of that task', async ({ page }) => {
+    const mock = await withOffice(page)
+    await page.selectOption('#device', 'pc-1'); await send(page, 'Task for the studio')
+    await expect(page.locator('.task')).toBeVisible()
+    Object.assign(mock.tasks[0], { status: 'done', result: 'Ready' })
+    const first = new URL(page.url()).hash
+    await page.click('#new-chat'); await page.selectOption('#device', 'pc-9'); await send(page, 'Task for the office')
+    await expect.poll(() => mock.tasks.length).toBe(2)
+    await page.evaluate(h => { location.hash = h }, first)
+    await expect(page.locator('#device')).toHaveValue('pc-1')
+    await page.selectOption('#device', 'pc-9') // the person may still choose another one
+    await page.waitForResponse(r => r.url().includes('ocade_app_devices'))
+    await expect(page.locator('#device')).toHaveValue('pc-9')
+  })
   const release = page => page.context().route(u => u.pathname === '/app', async r => {
     if (r.request().isNavigationRequest()) return r.fallback()
     return r.fulfill({ contentType: 'text/html', body: '<script src="/app.js?v=newer-release"></script>' })
