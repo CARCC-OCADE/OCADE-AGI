@@ -700,6 +700,10 @@ function editMessage(conv, m) {
         const text = area.value.trim()
         if (!text) return
         if (needsNet(conv.mode) && !navigator.onLine) return say('You are offline. Connect to send, or use offline chat.')
+        // The answer to the old wording ends first: two at once would write into the same chat.
+        const running = state.busy.get(conv.id)
+        running?.controller.abort()
+        await running?.done
         m.text = text
         m.at = Date.now()
         conv.messages.splice(conv.messages.indexOf(m) + 1)
@@ -870,7 +874,8 @@ async function reply(conv, cont) {
   if (!cont) conv.messages.push(m)
   delete m.state
   const controller = new AbortController()
-  state.busy.set(conv.id, { messageId: m.id, controller })
+  let ended
+  state.busy.set(conv.id, { messageId: m.id, controller, done: new Promise(resolve => { ended = resolve }) })
   rerender(conv, m)
   updateComposer()
   renderHistory()
@@ -960,6 +965,7 @@ async function sendTask(goal) {
   if (ctx.deviceIsPhone(target) && state.store.settings().confirmPhone &&
     !(await ask({ title: 'Send this task to ' + target.name + '?', text: 'OCADE will tap and type on the phone until the task is done or you stop it.', ok: 'Send task' }))) return
   const from = draftKey()
+    ended()
   let conv = state.conv
   if (!conv) {
     conv = state.store.create('control', { deviceId })

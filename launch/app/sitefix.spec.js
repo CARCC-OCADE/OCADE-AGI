@@ -64,3 +64,38 @@ test('a command that ran does not come back in the message box', async ({ page }
   await expect(page.locator('#prompt')).toBeVisible()
   await expect(page.locator('#prompt')).toHaveValue('')
 })
+
+test('editing the question while OCADE answers stops the old answer first', async ({ page }) => {
+  await mockBackend(page)
+  await page.route('**/ocade-app/chat', async route => {
+    await new Promise(r => setTimeout(r, route.request().postData()?.includes('First wording') ? 1500 : 3000))
+    await route.fallback().catch(() => {}) // the page may have stopped waiting for it
+  })
+  await open(page, '#/online')
+  await page.fill('#prompt', 'First wording')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#messages .live-line')).toBeVisible()
+  await page.locator('#messages .msg.user').hover()
+  await page.locator('#messages .msg.user').getByRole('button', { name: 'Edit' }).click()
+  await page.getByRole('textbox', { name: 'Edit message' }).fill('Better wording')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#messages .msg.user')).toContainText('Better wording')
+  // The old answer would have arrived by now; the new one is still being written and can still be stopped.
+  await page.waitForTimeout(2000)
+  await expect(page.locator('#send')).toHaveAttribute('aria-label', /Stop/)
+  await expect(answers(page)).toHaveCount(1)
+  await expect(page.locator('#messages .msg')).toHaveCount(2)
+})
+
+test('pressing Enter twice with a file attached sends the message once', async ({ page }) => {
+  const backend = await mockBackend(page)
+  await open(page, '#/online')
+  await page.setInputFiles('#file', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello notes') })
+  await expect(page.locator('.attachment')).toHaveCount(1)
+  await page.fill('#prompt', 'Read this')
+  await page.evaluate(() => { const f = document.querySelector('#composer'); f.requestSubmit(); f.requestSubmit() })
+  await expect(answers(page)).toHaveCount(1)
+  await page.waitForTimeout(500)
+  await expect(page.locator('#messages .msg.user')).toHaveCount(1)
+  expect(backend.calls.chat).toHaveLength(1)
+})
