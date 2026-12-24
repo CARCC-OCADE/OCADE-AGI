@@ -1117,5 +1117,15 @@ export default {
   "OCADE goes on from a summary": "OCADE सारांश से आगे बढ़ता है",
   "Stop reading": "पढ़ना रोकें",
   "Stop task": "काम रोकें",
-  "More tools for the message": "संदेश के और साधन"
+  "More tools for the message": "संदेश के और साधन",
+  "Teach a new skill": "नया स्किल सिखाएँ",
+  "On a website": "किसी वेबसाइट पर",
+  "This computer is not connected. Open OCADE on it to record.": "यह कंप्यूटर जुड़ा नहीं है। रिकॉर्ड करने के लिए उस पर OCADE खोलें।",
+  "About you": "आपके बारे में",
+  "Privacy and data": "गोपनीयता और डेटा",
+  "Account and plan": "खाता और प्लान",
+  "Finish a task once and OCADE saves how it was done. Or teach it yourself below.": "एक बार काम पूरा करें और OCADE तरीका सहेज लेता है। या नीचे खुद सिखाएँ।",
+  "Not connected": "जुड़ा नहीं",
+  "Connected": "जुड़ा है",
+  "Control off": "कंट्रोल बंद"
 }

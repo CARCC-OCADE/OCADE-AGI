@@ -466,7 +466,7 @@ test('chat stops and asks before a plugin changes something', async ({ page }) =
 
 test('top bar frosts once a view scrolls', async ({ page }) => {
   await mockBackend(page)
-  await open(page, '#/settings')
+  await open(page, '#/apps')
   const bar = page.locator('.topbar')
   await expect(bar).not.toHaveClass(/scrolled/)
   await page.locator('.page').evaluate(view => view.scrollBy(0, 200))

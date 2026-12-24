@@ -171,7 +171,8 @@ test('signed in to the wrong account: the device joins that account only, and ca
   await expect(b.page.locator('#page')).toContainText('No computer connected')
   // Removed on the website: the program on the computer notices and ends.
   await a.page.goto('/app#/devices')
-  await a.page.locator('[data-devices=pc]').getByRole('button', { name: 'Remove' }).click()
+  await a.page.locator('[data-devices=pc]').getByRole('button', { name: /^Options for/ }).click()
+  await a.page.getByRole('menuitem', { name: 'Remove' }).click()
   await a.page.locator('#ask-dialog').getByRole('button', { name: 'Remove' }).click()
   await serve.says('this device was removed on ocade.in')
   expect(await serve.ended).toBe(1)

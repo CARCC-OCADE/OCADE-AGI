@@ -10,6 +10,7 @@ import { devicesFailed, revokeSection, sessionsSection } from './control-pages.j
 import { pushState, setPush } from './notify.js'
 import { setSync, syncOn } from './sync.js'
 import { answer, busy, load } from './loading.js'
+import { contextMenu } from './ui.js'
 
 const size = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB')
 const date = t => new Date(t).toLocaleDateString([], { dateStyle: 'medium' })
@@ -342,20 +343,31 @@ const tagged = (kind, node) => {
   node.dataset.devices = kind
   return node
 }
+const PLATFORM = { windows: 'Windows', macos: 'Mac', darwin: 'Mac', linux: 'Linux', android: 'Android', ios: 'iPhone' }
+const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 function devicesPanel(root, page) {
   const sessions = page && c.state.session ? sessionsSection(c) : ''
   const draw = () => {
     const devices = c.state.devices
     const blocked = new Set(c.state.store.settings().blocked)
-    const item = d => h('div', {}, icon(c.deviceIsPhone(d) ? 'phone' : 'control', 18),
-      h('div', { className: 'grow' }, h('span', { textContent: d.name }), h('small', {}, h('span', { className: 'dot' + (c.deviceOnline(d) ? ' on' : '') }), ` ${c.deviceOnline(d) ? 'Connected' : 'Not connected'} · ${d.platform}${d.last_seen ? ' · last seen ' + new Date(d.last_seen).toLocaleString() : ''}${blocked.has(d.id) ? ' · Control off' : ''}`)),
-      button('Remove', async () => {
-        if (!(await c.ask({ title: `Remove ${d.name}?`, text: 'It stops receiving tasks. Select Connect a device to add it again.', ok: 'Remove', danger: true }))) return
-        const { error } = await c.sb.from('ocade_app_devices').delete().eq('id', d.id)
-        if (error) return c.say('Could not remove the device. Check your connection.')
-        await c.loadDevices()
-        draw()
-      }, 'btn small danger'))
+    const remove = async d => {
+      if (!(await c.ask({ title: `Remove ${d.name}?`, text: 'It stops receiving tasks. Select Connect a device to add it again.', ok: 'Remove', danger: true }))) return
+      const { error } = await c.sb.from('ocade_app_devices').delete().eq('id', d.id)
+      if (error) return c.say('Could not remove the device. Check your connection.')
+      await c.loadDevices()
+      draw()
+    }
+    const menu = d => [
+      !blocked.has(d.id) && { text: 'Send a task', icon: 'control', run: () => { localStorage.setItem('ocade.lastDevice', d.id); c.go('#/control') } },
+      { text: 'Remove', icon: 'trash', danger: true, run: () => remove(d) }]
+    const item = d => {
+      const on = c.deviceOnline(d)
+      // Only what helps now: a device that is on needs no time, one that is off says when it was last there.
+      const facts = [PLATFORM[d.platform?.toLowerCase()] || d.platform, !on && d.last_seen && when(d.last_seen), blocked.has(d.id) && 'Control off'].filter(Boolean)
+      return contextMenu(c, h('div', {}, icon(c.deviceIsPhone(d) ? 'phone' : 'control', 18),
+        h('div', { className: 'grow' }, h('span', { textContent: d.name }), h('small', {}, h('span', { className: 'dot' + (on ? ' on' : '') }), ' ', h('span', { textContent: on ? 'Connected' : 'Not connected' }), ' · ' + facts.join(' · '))),
+        c.iconButton('more', 'Options for ' + d.name, e => c.openMenu(e.currentTarget, menu(d)), { ariaHasPopup: 'menu' })), () => menu(d))
+    }
     const pcs = devices.filter(d => !c.deviceIsPhone(d))
     const phones = devices.filter(d => c.deviceIsPhone(d))
     // Many old, disconnected entries pile up after reinstalls; one click clears them all.
@@ -370,6 +382,7 @@ function devicesPanel(root, page) {
       await c.loadDevices()
       draw()
     }, 'btn small danger') : ''
+    const held = root.contains(document.activeElement) && document.activeElement.ariaLabel
     root.replaceChildren(
       page ? head('Computers and phones that OCADE Control can use.', button('Connect a device', c.pair, 'btn small primary', { disabled: !c.online() })) : h('div', {}, button('Connect a device', c.pair, 'btn small primary', { disabled: !c.online() })),
       !c.online() ? h('p', { className: 'banner', textContent: 'You are offline. Device status updates when you reconnect.' }) : '',
@@ -382,13 +395,15 @@ function devicesPanel(root, page) {
         button('Let OCADE control this phone', c.controlPhone, 'btn', { disabled: !c.online() })) : '',
       page && c.state.session ? sessions : '',
       page && c.state.session ? revokeSection(c) : '',
-      section('How connecting works', h('ol', { className: 'steps' },
+      h('details', { className: 'activity' }, h('summary', { textContent: 'How connecting works' }), h('ol', { className: 'steps' },
         h('li', { textContent: 'Select Connect a device. If OCADE Companion is installed, it connects at once.' }),
         h('li', { textContent: 'Otherwise get it once. It settles in the tray, starts with your computer and connects itself to this account.' }),
         h('li', { textContent: 'Signing in is the connection. OCADE never shows or asks for a device code.' }),
         h('li', { textContent: 'Phone: open ocade.in, tap Install app, open OCADE from the home screen and sign in once.' }),
         h('li', { textContent: 'An Android phone can also be controlled by OCADE: in the installed app, open Connected devices and tap Let OCADE control this phone. Apple does not let a web app control other iPhone apps.' }),
         h('li', {}, 'Advanced: a Mac with OCADE Companion can control an iPhone that has Developer Mode on and trusts that Mac. Connect it with a cable, then run ', h('code', { textContent: 'ocade-companion --iphone connect' }), '.'))))
+    // The list is read again every few seconds: the keyboard keeps its place.
+    if (held) [...root.querySelectorAll('button')].find(b => b.ariaLabel === held)?.focus({ preventScroll: true })
   }
   // Read again every few seconds; drawn again only when something changed, so a focused button stays.
   const now = () => JSON.stringify([c.state.devicesRead, c.state.devices.map(d => [d, c.deviceOnline(d)])])
@@ -582,53 +597,56 @@ function pluginsSection() {
 }
 
 // ---------- Settings ----------
+// Eight places instead of a long list. Each part keeps its own address; the parts of one place are its tabs.
 export const SECTIONS = [
-  { id: 'general', group: 'Preferences', title: 'General', draw: general },
-  { id: 'appearance', group: 'Preferences', title: 'Appearance', draw: appearance },
-  { id: 'personalization', group: 'Preferences', title: 'Personalization', draw: personalization },
-  { id: 'instructions', group: 'Preferences', title: 'Custom instructions', draw: instructions },
-  { id: 'accessibility', group: 'Preferences', title: 'Accessibility', draw: accessibility },
-  { id: 'language', group: 'Preferences', title: 'Language', draw: language },
-  { id: 'notifications', group: 'Preferences', title: 'Notifications', draw: notifications },
-  { id: 'shortcuts', group: 'Preferences', title: 'Keyboard shortcuts', draw: shortcuts },
-  { id: 'memory', group: 'Data and privacy', title: 'Memory', draw: el => memoryPanel(el, false) },
-  { id: 'privacy', group: 'Data and privacy', title: 'Privacy', draw: privacy },
-  { id: 'data', group: 'Data and privacy', title: 'Data controls', draw: data },
-  { id: 'security', group: 'Data and privacy', title: 'Security', draw: security },
-  { id: 'account', group: 'Account', title: 'Account', draw: account },
-  { id: 'profile', group: 'Account', title: 'Profile', draw: profile },
-  { id: 'usage', group: 'Account', title: 'Usage', draw: usage },
-  { id: 'subscription', group: 'Account', title: 'Subscription', draw: subscription },
-  { id: 'keys', group: 'Account', title: 'API keys', draw: keysPanel },
-  { id: 'offline', group: 'Offline', title: 'Offline intelligence', draw: offlineSection },
-  { id: 'storage', group: 'Offline', title: 'Model storage', draw: storage },
-  { id: 'devices', group: 'Devices', title: 'Connected devices', draw: el => devicesPanel(el, false) },
-  { id: 'apps', group: 'Devices', title: 'Apps and connectors', draw: appsPanel },
-  { id: 'control', group: 'Devices', title: 'OCADE Control permissions', draw: controlPermissions },
-  { id: 'help', group: 'Support', title: 'Help and support', draw: help },
-  { id: 'about', group: 'Support', title: 'About OCADE', draw: about }
+  { id: 'general', group: 'General', title: 'General', draw: general },
+  { id: 'language', group: 'General', title: 'Language', draw: language },
+  { id: 'notifications', group: 'General', title: 'Notifications', draw: notifications },
+  { id: 'shortcuts', group: 'General', title: 'Keyboard shortcuts', draw: shortcuts },
+  { id: 'appearance', group: 'Appearance', title: 'Appearance', draw: appearance },
+  { id: 'accessibility', group: 'Appearance', title: 'Accessibility', draw: accessibility },
+  { id: 'profile', group: 'About you', title: 'Profile', draw: profile },
+  { id: 'personalization', group: 'About you', title: 'Personalization', draw: personalization },
+  { id: 'instructions', group: 'About you', title: 'Custom instructions', draw: instructions },
+  { id: 'memory', group: 'About you', title: 'Memory', draw: el => memoryPanel(el, false) },
+  { id: 'privacy', group: 'Privacy and data', title: 'Privacy', draw: privacy },
+  { id: 'data', group: 'Privacy and data', title: 'Data controls', draw: data },
+  { id: 'security', group: 'Privacy and data', title: 'Security', draw: security },
+  { id: 'account', group: 'Account and plan', title: 'Account', draw: account },
+  { id: 'usage', group: 'Account and plan', title: 'Usage', draw: usage },
+  { id: 'subscription', group: 'Account and plan', title: 'Subscription', draw: subscription },
+  { id: 'keys', group: 'Account and plan', title: 'API keys', draw: keysPanel },
+  { id: 'offline', group: 'Offline chat', title: 'Offline intelligence', draw: offlineSection },
+  { id: 'storage', group: 'Offline chat', title: 'Model storage', draw: storage },
+  { id: 'control', group: 'OCADE Control', title: 'OCADE Control permissions', draw: controlPermissions },
+  { id: 'help', group: 'Help', title: 'Help and support', draw: help },
+  { id: 'about', group: 'Help', title: 'About OCADE', draw: about }
 ]
+const GLYPH = { General: 'settings', Appearance: 'sun', 'About you': 'user', 'Privacy and data': 'shield', 'Account and plan': 'key', 'Offline chat': 'offline', 'OCADE Control': 'control', Help: 'chat' }
 function settings(root, id) {
+  if (['devices', 'apps'].includes(id)) return c.go('#/' + id) // pages of their own, in the menu
   const current = SECTIONS.find(s => s.id === id)
   const wide = !matchMedia('(max-width: 900px)').matches
   const shown = current || (wide ? SECTIONS[0] : null)
   const nav = h('nav', { className: 'settings-nav', ariaLabel: 'Settings sections' })
-  let group
-  for (const s of SECTIONS) {
-    if (s.group !== group) nav.append(h('h2', { textContent: (group = s.group) }))
-    const a = h('a', { href: '#/settings/' + s.id, textContent: s.title })
-    if (s === shown) a.setAttribute('aria-current', 'page')
+  for (const group of new Set(SECTIONS.map(s => s.group))) {
+    const a = h('a', { href: '#/settings/' + SECTIONS.find(s => s.group === group).id }, icon(GLYPH[group], 17), h('span', { textContent: group }))
+    if (group === shown?.group) a.setAttribute('aria-current', 'page')
     nav.append(a)
   }
   const body = h('div', { className: 'settings-body' })
   if (shown) {
+    const parts = SECTIONS.filter(s => s.group === shown.group)
     if (!wide) body.append(h('a', { className: 'btn small', href: '#/settings' }, icon('back', 15), 'All settings'))
-    body.append(h('h2', { textContent: shown.title }))
+    body.append(h('h2', { textContent: shown.group }))
+    if (parts.length > 1) body.append(h('div', { className: 'seg', role: 'tablist', ariaLabel: shown.group }, ...parts.map(s =>
+      h('a', { role: 'tab', href: '#/settings/' + s.id, textContent: s.title, ariaSelected: String(s === shown) }))))
     const inner = h('div', { className: 'settings-body' })
     body.append(inner)
     shown.draw(inner)
   }
   root.append(h('div', { className: 'settings' + (current ? ' detail' : '') }, nav, body))
+  body.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
 }
 const pref = (key, value) => {
   setPref(key, value)

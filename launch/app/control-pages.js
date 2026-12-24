@@ -59,14 +59,15 @@ async function browserRow(p, redraw) {
   const allow = async () => {
     setDenied(p.id, false)
     // The browser itself said no earlier: only its own settings can change that.
-    if (real === 'denied') return c.say(`Your browser blocks this for ocade.in. To allow it: ${settingsSteps[platform()]}.`)
+    if (real === 'denied') { redraw(); return c.say(`Your browser blocks this for ocade.in. To allow it: ${settingsSteps[platform()]}.`) }
     try { await p.ask?.() } catch { c.say(`Not allowed. You can change it later: ${settingsSteps[platform()]}.`) }
     redraw()
   }
   const deny = async () => { setDenied(p.id, true); await p.deny?.(); c.say(`${p.title} is off in OCADE. Everything else keeps working.`); redraw() }
-  return h('div', { className: 'permission' }, icon(p.glyph, 18), h('div', { className: 'grow' }, h('span', { textContent: p.title }), h('small', { textContent: p.why }),
-    real === 'denied' ? h('small', { textContent: 'To change it: ' + settingsSteps[platform()] + '.' }) : ''), pill(state),
-  has ? h('div', { className: 'row pair' }, state !== 'granted' ? button('Allow', allow, 'btn small', { ariaLabel: 'Allow ' + p.title }) : '', state !== 'denied' ? button('Deny', deny, 'btn small', { ariaLabel: 'Deny ' + p.title }) : '') : '')
+  // One switch says what is so and changes it. The browser itself asks when it goes on for the first time.
+  const pick = h('input', { type: 'checkbox', className: 'switch', id: 'perm-' + p.id, ariaLabel: p.title, checked: state === 'granted' || state === 'each time', onchange: () => (pick.checked ? allow() : deny()) })
+  return h('div', { className: 'permission' }, icon(p.glyph, 18), h('label', { className: 'grow', htmlFor: 'perm-' + p.id }, h('span', { textContent: p.title }), h('small', { textContent: p.why }),
+    real === 'denied' ? h('small', { textContent: 'To change it: ' + settingsSteps[platform()] + '.' }) : ''), pill(state), has ? pick : '')
 }
 // Permissions that live on a device OCADE controls. Its own settings page is one press away.
 const DEVICE = {
@@ -110,7 +111,12 @@ function appRules(box) {
 export async function permissionsPage(root, ctx) {
   c = ctx
   const here = h('div', { className: 'rows', id: 'permissions-here' })
-  const redraw = async () => here.replaceChildren(...await Promise.all(BROWSER.map(p => browserRow(p, redraw))))
+  const redraw = async () => {
+    const all = await Promise.all(BROWSER.map(p => browserRow(p, redraw)))
+    const held = here.contains(document.activeElement) && document.activeElement.id
+    here.replaceChildren(...all)
+    if (held) document.getElementById(held)?.focus({ preventScroll: true })
+  }
   const apps = h('div', { className: 'section' })
   root.append(h('div', { className: 'page-head' }, h('p', { className: 'muted', textContent: 'What OCADE may use, and why. It asks only when a feature needs it. Saying no to one never stops the others.' })),
     section(isInstalled() ? 'This app' : 'This browser', here))
@@ -243,7 +249,7 @@ export async function skillsPage(root, ctx, id) {
 }
 function skillList(box, device) {
   const skills = device?.state?.skills || []
-  box.append(teachBox(device), skills.length ? split(skills, s => [s.name, `${s.steps} ${s.steps === 1 ? 'step' : 'steps'}${s.params.length ? ` · ${s.params.length} to fill in` : ''}`], s => {
+  box.append(skills.length ? split(skills, s => [s.name, `${s.steps} ${s.steps === 1 ? 'step' : 'steps'}${s.params.length ? ` · ${s.params.length} to fill in` : ''}`], s => {
     const fields = s.params.map(p => [p.name, h('input', { id: 'sk-' + p.name, value: p.default || '', maxLength: 200 }), p.label || p.name])
     return [h('h2', { textContent: s.name }), ...fields.map(([name, input, label]) => h('div', { className: 'stack' }, h('label', { htmlFor: 'sk-' + name, textContent: label }), input)),
       actions(c, [
@@ -258,14 +264,16 @@ function skillList(box, device) {
         } }
       ]),
       h('p', { className: 'muted fine', textContent: 'If an app changed, OCADE looks for the button by its name and corrects the skill. If that fails, the AI model finishes the job from that step.' })]
-  }) : empty('No saved skills yet', 'Finish a task once and OCADE saves how it was done. Or teach it yourself above.', h('a', { className: 'btn small primary', href: '#/control', textContent: 'Send a task' })))
+  }) : empty('No saved skills yet', 'Finish a task once and OCADE saves how it was done. Or teach it yourself below.', h('a', { className: 'btn small primary', href: '#/control', textContent: 'Send a task' })), teachBox(device))
 }
 function teachBox(device) {
   const box = h('section', { className: 'section teach' })
   const online = c.deviceOnline(device)
-  const url = h('input', { id: 'teach-url', type: 'url', placeholder: 'https:// (leave empty for a Windows app)' })
-  const idle = () => box.replaceChildren(h('h2', { textContent: 'Teach once' }), h('p', { className: 'muted', textContent: 'Do a job yourself one time. OCADE notes the buttons and fields you use, not video or pictures, and never passwords.' }),
-    h('div', { className: 'toolbar' }, h('label', { htmlFor: 'teach-url', textContent: 'Web page' }), url, working('Start recording', async () => { c.say(await run(c, device.id, 'teach', { url: url.value.trim() })); recording() }, 'btn small', { disabled: !online })))
+  const url = h('input', { id: 'teach-url', type: 'url', placeholder: 'https://' })
+  const idle = () => box.replaceChildren(h('h2', { textContent: 'Teach a new skill' }), h('p', { className: 'muted', textContent: 'Do a job yourself one time. OCADE notes the buttons and fields you use, not video or pictures, and never passwords.' }),
+    online ? '' : h('p', { className: 'muted', textContent: 'This computer is not connected. Open OCADE on it to record.' }),
+    h('div', {}, working('Start recording', async () => { c.say(await run(c, device.id, 'teach', { url: url.value.trim() })); recording() }, 'btn small', { disabled: !online })),
+    h('details', { className: 'activity' }, h('summary', { textContent: 'On a website' }), h('div', { className: 'stack' }, h('label', { htmlFor: 'teach-url', textContent: 'Web page' }), url)))
   const recording = () => {
     const name = h('input', { id: 'teach-name', placeholder: 'Weekly report', maxLength: 80 })
     box.replaceChildren(h('h2', { textContent: 'Recording on ' + device.name }), h('p', { className: 'banner', role: 'status', textContent: 'Do the job on that computer now. Then name it and select Save skill.' }),

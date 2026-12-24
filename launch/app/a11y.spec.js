@@ -34,7 +34,16 @@ async function open(page, view) {
 /** Every page, then every settings section the app itself lists. */
 async function everyView(page) {
   await open(page, 'settings')
-  const sections = await page.locator('.settings-nav a').evaluateAll(all => all.map(a => a.getAttribute('href').slice(2)))
+  const links = list => list.evaluateAll(all => all.map(a => a.getAttribute('href').slice(2)))
+  const places = await links(page.locator('.settings-nav a'))
+  expect(places).toHaveLength(8)
+  const sections = []
+  for (const place of places) {
+    await page.goto('/app#/' + place)
+    await expect(page.locator('.settings-nav [aria-current=page]')).toHaveAttribute('href', '#/' + place)
+    const tabs = await links(page.locator('.settings-body [role=tab]'))
+    sections.push(...(tabs.length ? tabs : [place]))
+  }
   expect(sections.length).toBeGreaterThan(20)
   return [...PAGES, ...sections]
 }
