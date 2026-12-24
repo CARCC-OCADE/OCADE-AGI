@@ -1004,3 +1004,13 @@ test('every studio is one Ctrl+K away and reachable from the sidebar', async ({ 
     await expect(page.locator('#view-title')).toHaveText(name)
   }
 })
+test('usage is a percentage of the free plan, and there is nothing to buy', async ({ page }) => {
+  await mockBackend(page)
+  await page.goto('/app#/settings/usage')
+  await expect(page.getByRole('progressbar', { name: 'Online chat and pictures used' })).toHaveAttribute('aria-valuenow', '25') // 7 of 28
+  await expect(page.locator('#page')).not.toContainText('28 messages')
+  await page.goto('/app#/settings/subscription')
+  await expect(page.locator('#page .plan-card')).toHaveCount(1)
+  await expect(page.locator('#page')).toContainText('Your plan')
+  await expect(page.locator('#page')).not.toContainText(/Upgrade|\bPro\b|Contact us|\$/)
+})

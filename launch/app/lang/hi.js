@@ -1220,5 +1220,9 @@ export default {
   "Keep this board": "यह बोर्ड रखें",
   "The long text was split into several notes.": "लंबा लेख कई नोट में बाँटा गया।",
   "This text is too long for one board. The first 50 notes were added, the rest was left out.": "यह लेख एक बोर्ड के लिए बहुत लंबा है। पहले 50 नोट जोड़े गए, बाकी छोड़ दिया गया।",
-  "The page closed before a new picture was saved. Add it again.": "नया चित्र सहेजे जाने से पहले पेज बंद हो गया। उसे फिर जोड़ें।"
+  "The page closed before a new picture was saved. Add it again.": "नया चित्र सहेजे जाने से पहले पेज बंद हो गया। उसे फिर जोड़ें।",
+  "Online chat and pictures": "ऑनलाइन चैट और तस्वीरें",
+  "Online chat and pictures: a full allowance every 6 h 28 min": "ऑनलाइन चैट और तस्वीरें: हर 6 घंटे 28 मिनट में पूरी सीमा",
+  "OCADE Control: a full allowance every 6 h 28 min": "OCADE Control: हर 6 घंटे 28 मिनट में पूरी सीमा",
+  "Your own API key: online chat is not counted": "आपकी अपनी API कुंजी: ऑनलाइन चैट गिनी नहीं जाती"
 }
