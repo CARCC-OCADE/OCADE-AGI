@@ -15,6 +15,8 @@ const client = await build({
   format: 'esm',
   platform: 'browser'
 })
+// The app: app.js holds the chat; every studio is a part of its own, fetched when it is first wanted. A part's name has
+// its hash, so it can be cached for a year. Parts find the release through the script tag, not their own address.
 const appBundle = await build({
   entryPoints: ['app/app.js'],
   bundle: true,
@@ -22,8 +24,18 @@ const appBundle = await build({
   write: false,
   format: 'esm',
   platform: 'browser',
-  target: 'es2022'
+  target: 'es2022',
+  splitting: true,
+  metafile: true,
+  outdir: 'out',
+  chunkNames: 'app-lib/[name]-[hash]',
+  define: { 'import.meta.url': 'document.scripts.appjs.src' }
 })
+const appJsText = appBundle.outputFiles.find(f => /[\\/]out[\\/]app\.js$/.test(f.path)).text
+const appParts = Object.fromEntries(appBundle.outputFiles.filter(f => f.text !== appJsText).map(f => ['/app-lib/' + f.path.split(/[\\/]/).pop(), f.text]))
+const parts = appBundle.metafile.outputs
+const firstParts = parts['out/app.js'].imports.filter(i => i.kind === 'import-statement').map(i => i.path.replace(/^out/, ''))
+const hindiFile = Object.keys(parts).find(k => parts[k].entryPoint === 'app/lang/hi.js').replace(/^out/, '')
 const engineBundle = await build({ entryPoints: ['app/engine.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
 // PDF tools (pdf-lib) load only when the Business studio opens.
 const pdfBundle = await build({ entryPoints: ['app/pdf-tools.js'], bundle: true, minify: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })
@@ -45,6 +57,7 @@ function notices(metafile) {
   }
   return [...out].map(([text, names]) => [[...names].sort().join(', '), text])
 }
+<<<<<<< HEAD
 // One file per library on the shelf. MADEE uses the two of three.js as well.
 const libs = {}, thanks = {}
 await Promise.all(SHELF.map(async row => {
@@ -71,10 +84,23 @@ legalPages[thanksPath] = thanksHtml
 const appCssText = (await transform(readFileSync('app/app.css', 'utf8'), { loader: 'css', minify: true })).code
 // Versioned app URLs (/app.js?v=…) can be cached for a year: a new release changes the version.
 const appVersion = createHash('sha256').update(appBundle.outputFiles[0].text).update(appCssText).update(engineBundle.outputFiles[0].text).update(pdfBundle.outputFiles[0].text).update(codeBundle.outputFiles[0].text).update(makeJs).digest('hex').slice(0, 12)
+=======
+const appCssSource = readFileSync('app/app.css', 'utf8')
+const appCssText = (await transform(appCssSource, { loader: 'css', minify: true })).code
+// The first paint: the colours and sizes at the top of app.css, the frame's own styles and the script that goes with it.
+const appBoot = {
+  css: (await transform(appCssSource.slice(0, appCssSource.indexOf('\n* {')) + readFileSync('app/boot.css', 'utf8'), { loader: 'css', minify: true })).code.trim(),
+  js: (await transform(readFileSync('app/boot.js', 'utf8').replace('HINDI_FILE', hindiFile), { minify: true, target: 'es2022' })).code.trim(),
+  parts: firstParts
+}
+appBoot.hash = 'sha256-' + createHash('sha256').update(appBoot.js).digest('base64')
+// Versioned app URLs (/app.js?v=…) can be cached for a year: a new release changes the version.
+const appVersion = createHash('sha256').update(appJsText).update(JSON.stringify(appBoot)).update(Object.keys(appParts).join()).update(appCssText).update(engineBundle.outputFiles[0].text).update(pdfBundle.outputFiles[0].text).update(codeBundle.outputFiles[0].text).digest('hex').slice(0, 12)
+>>>>>>> origin/ocade-lab
 const dlWorker = await build({ entryPoints: ['app/dl-worker.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022' })
 const release = process.env.RELEASE_SHA || 'development'
 const swJs =
-  `const VERSION=${JSON.stringify(release)};\n` +
+  `const VERSION=${JSON.stringify(release)};const PARTS=${JSON.stringify(Object.keys(appParts))};\n` +
   (await build({ entryPoints: ['app/sw.js'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022' })).outputFiles[0].text
 const offlineManifest = readFileSync('app/offline-manifest.json', 'utf8')
 const font = readFileSync('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', 'base64')
@@ -198,7 +224,11 @@ writeFileSync(
     ',client=' +
     JSON.stringify(client.outputFiles[0].text) +
     ',appJs=' +
-    JSON.stringify(appBundle.outputFiles[0].text) +
+    JSON.stringify(appJsText) +
+    ',appParts=' +
+    JSON.stringify(appParts) +
+    ',appBoot=' +
+    JSON.stringify(appBoot) +
     ',appCss=' +
     JSON.stringify(appCssText) +
     ',engineJs=' +

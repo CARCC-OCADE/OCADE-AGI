@@ -4,14 +4,15 @@
 // accountant leaves it, and only as text.
 import { inspect, base64 } from './intake.js'
 import { docx, zip } from './docs.js'
-import { homeView, store, KINDS } from './office-home.js'
+import { homeView, store, rescue, KINDS } from './office-home.js'
 import { sheetEditor } from './office-sheet.js'
 import { docEditor } from './office-doc.js'
 import { slidesEditor } from './office-slides.js'
 
 const EDITORS = { sheet: sheetEditor, doc: docEditor, deck: slidesEditor }
 let active = null // the open editor, flushed before the page changes
-addEventListener('pagehide', () => active?.destroy())
+for (const type of ['beforeunload', 'pagehide']) addEventListener(type, e => active?.leave(e))
+const KEPT = 'This file was also changed in another tab. Both versions are kept: yours is now a copy.'
 
 export { parseTable } from './office-book.js'
 import { parseTable } from './office-book.js'
@@ -73,6 +74,7 @@ export async function businessPage(root, ctx, query = '') {
   const { el, say, api, markdown } = ctx
   active?.destroy()
   active = null
+  if (await rescue.restore()) say(KEPT)
   const openId = new URLSearchParams(query).get('open')
   if (openId) {
     const f = await store.get(openId)
@@ -208,16 +210,67 @@ export async function businessPage(root, ctx, query = '') {
 
 /** One Office file open in its editor, with a bar to go back, rename it and see that it is saved. */
 function openEditor(root, ctx, file) {
-  const { el } = ctx
+  const { el, say } = ctx
   const saved = el('span', { className: 'muted office-saved', ariaLive: 'polite', textContent: 'Saved on this device' })
-  const persist = async f => {
-    saved.textContent = 'Saving…'
-    try { await store.put(f); saved.textContent = 'Saved on this device' } catch (e) { saved.textContent = 'Not saved: ' + e.message }
+  const by = crypto.randomUUID() // this editor, among all tabs that have the file open
+  let timer, collect
+  let writing = 0
+  /** Saves now what has changed since the last save. The editors call `persist.soon` for each change; `sync` brings what is
+   * on screen into the file first. */
+  const persist = async () => {
+    if (!timer) return
+    clearTimeout(timer)
+    timer = undefined
+    collect?.()
+    writing++
+    try {
+      if (await store.save(file, by)) {
+        name.value = file.name
+        history.replaceState(null, '', '#/business?open=' + file.id)
+        say(KEPT)
+      }
+      if (!timer) saved.textContent = 'Saved on this device'
+    } catch (e) { saved.textContent = 'Not saved: ' + e.message }
+    if (!--writing && !timer) rescue.drop(by)
   }
-  const name = el('input', { className: 'office-name', value: file.name, ariaLabel: 'File name', onchange: () => { file.name = name.value.trim().slice(0, 120) || file.name; persist(file) } })
+  persist.soon = sync => {
+    clearTimeout(timer)
+    collect = sync || collect
+    saved.textContent = 'Saving…'
+    timer = setTimeout(persist, 400)
+  }
+  const name = el('input', { className: 'office-name', value: file.name, ariaLabel: 'File name', onchange: () => { file.name = name.value.trim().slice(0, 120) || file.name; persist.soon(); persist() } })
   const host = el('div', { className: 'office-host' })
   root.append(el('div', { className: 'office' },
     el('div', { className: 'office-bar' }, el('button', { type: 'button', className: 'btn small', textContent: '← Office', onclick: () => ctx.go('#/business') }), el('span', { className: 'office-kind k-' + file.kind, textContent: KINDS[file.kind] }), name, saved),
     host))
-  active = EDITORS[file.kind](host, ctx, file, persist)
+  let editor
+  const mount = () => { editor = EDITORS[file.kind](host, ctx, file, persist) }
+  mount()
+  // Another tab saved this file: show that version, unless something here is not saved yet. Then the next save keeps both.
+  const tabs = new BroadcastChannel('ocade.office')
+  tabs.onmessage = async e => {
+    if (!host.isConnected) return tabs.close()
+    const waiting = () => timer || editor.busy?.()
+    if (e.data !== file.id || waiting()) return
+    const theirs = await store.get(file.id)
+    if (!theirs || theirs.by === by || theirs.id !== file.id || waiting()) return // `by`: the news of a save reaches the page that saved, too
+    editor.destroy()
+    collect = undefined
+    host.replaceChildren()
+    file = theirs
+    name.value = file.name
+    mount()
+  }
+  active = {
+    destroy() { editor.settle?.(); editor.destroy(); persist(); tabs.close() },
+    /** The page is closing. A file too large to be kept aside makes the browser ask first, while the save goes on. */
+    leave(e) {
+      editor.settle?.()
+      if (!timer && !writing) return
+      collect?.()
+      try { rescue.keep(file, by) } catch { if (e.type === 'beforeunload') e.preventDefault() }
+      persist()
+    }
+  }
 }

@@ -1,11 +1,11 @@
 // Image Studio operations: what the menus, the tools and the AI all do to the document. None of them commits to
 // the history; the caller does, once per user-visible step. `S` is the studio state (studio.js): { doc, fg, bg }.
 import { ADJUST, FILTER, within, rgb, inpaint, similar, MASK, onlyChannel, rgbToHsl, hslToRgb } from './studio-pixels.js'
-import { layer, edit, pixels, putPixels, drawText, asImage } from './studio-doc.js'
+import { layer, edit, pixels, putPixels, drawText, asImage, canvas, selectionAlpha, transformLayer } from './studio-doc.js'
 
 export const active = S => S.doc.layers[S.doc.active]
 
-/** The layer to paint on, or null with a reason the studio shows (locked, hidden). Text layers become pixels. */
+/** The layer to paint on, or null with a reason the studio shows (locked, hidden). Type becomes pixels once it is changed (`edit`). */
 export function paintable(S) {
   const l = active(S)
   if (!l) return null
@@ -15,7 +15,6 @@ export function paintable(S) {
   }
   if (l.locked) { S.status?.(`${l.name} is locked. Unlock it in the Layers panel.`); return null }
   if (!l.visible) { S.status?.(`${l.name} is hidden. Show it to paint on it.`); return null }
-  if (l.text) l.text = null // rasterized: its pixels stay as they are
   return l
 }
 
@@ -48,23 +47,41 @@ export function paint(g, fill, box) {
 }
 
 const clipped = (S, g) => { if (S.doc.selection) g.clip(S.doc.selection.path) }
+/** Draws inside the selection. Soft (feathered or smooth) edges let only part of the drawing through. */
+function inSelection(S, g, draw, { alpha = 1, blend = 'source-over' } = {}) {
+  const sel = S.doc.selection
+  g.save()
+  g.globalAlpha = alpha
+  g.globalCompositeOperation = blend
+  if (!sel?.soft) {
+    clipped(S, g)
+    draw(g)
+  } else {
+    const t = canvas(S.doc.width, S.doc.height)
+    const tg = t.getContext('2d')
+    tg.save(); draw(tg); tg.restore()
+    tg.globalCompositeOperation = 'destination-in'
+    tg.drawImage(selectionAlpha(sel), 0, 0)
+    g.drawImage(t, 0, 0)
+  }
+  g.restore()
+}
 
 /** Fills the selection (or the whole layer) with a colour or gradient. */
 export function fill(S, color, l = paintable(S)) {
   if (!l) return false
   const g = edit(l)
-  g.save()
-  clipped(S, g)
-  g.fillStyle = paint(g, color, { x: 0, y: 0, w: S.doc.width, h: S.doc.height })
-  g.fillRect(0, 0, S.doc.width, S.doc.height)
-  g.restore()
+  inSelection(S, g, t => {
+    t.fillStyle = paint(t, color, { x: 0, y: 0, w: S.doc.width, h: S.doc.height })
+    t.fillRect(0, 0, S.doc.width, S.doc.height)
+  })
   return true
 }
 export function clear(S, l = paintable(S)) {
   if (!l) return false
   const g = edit(l)
   if (!S.doc.selection) g.clearRect(0, 0, S.doc.width, S.doc.height)
-  else { g.save(); g.globalCompositeOperation = 'destination-out'; g.fill(S.doc.selection.path); g.restore() }
+  else { g.save(); g.globalCompositeOperation = 'destination-out'; S.doc.selection.soft ? g.drawImage(selectionAlpha(S.doc.selection), 0, 0) : g.fill(S.doc.selection.path); g.restore() }
   return true
 }
 
@@ -72,32 +89,22 @@ export function clear(S, l = paintable(S)) {
 export function gradient(S, { x1, y1, x2, y2, from = S.fg, to = S.bg, type = 'linear', opacity = 1, transparent = false, blend = 'source-over' }, l = paintable(S)) {
   if (!l) return false
   const g = edit(l)
-  g.save()
-  clipped(S, g)
   const grad = type === 'radial' ? g.createRadialGradient(x1, y1, 0, x1, y1, Math.max(1, Math.hypot(x2 - x1, y2 - y1))) : g.createLinearGradient(x1, y1, x2, y2)
   grad.addColorStop(0, from)
   const [r, gg, b] = rgb(to)
   grad.addColorStop(1, transparent ? `rgba(${rgb(from).join(',')},0)` : `rgb(${r},${gg},${b})`)
-  g.globalAlpha = opacity
-  g.globalCompositeOperation = blend
-  g.fillStyle = grad
-  g.fillRect(0, 0, S.doc.width, S.doc.height)
-  g.restore()
+  inSelection(S, g, t => { t.fillStyle = grad; t.fillRect(0, 0, S.doc.width, S.doc.height) }, { alpha: opacity, blend })
   return true
 }
 
 /** A shape drawn onto the layer: { type: rect|ellipse|line|polygon|star, x, y, w, h, fill, stroke, strokeWidth, radius, rotate, opacity } */
 export function shape(S, sh, l = paintable(S)) {
   if (!l) return false
-  const g = edit(l)
-  g.save()
-  clipped(S, g)
-  g.globalAlpha = sh.opacity ?? 1
   const box = sh.type === 'polygon' && sh.points?.length
     ? (() => { const xs = sh.points.map(p => p[0]); const ys = sh.points.map(p => p[1]); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } })()
     : sh.type === 'line' ? { x: Math.min(sh.x, sh.x2), y: Math.min(sh.y, sh.y2), w: Math.abs(sh.x2 - sh.x) || 1, h: Math.abs(sh.y2 - sh.y) || 1 }
       : { x: +sh.x || 0, y: +sh.y || 0, w: +sh.w || 0, h: +sh.h || 0 }
-  if (sh.rotate) {
+  const turn = g => {
     g.translate(box.x + box.w / 2, box.y + box.h / 2)
     g.rotate((sh.rotate * Math.PI) / 180)
     g.translate(-(box.x + box.w / 2), -(box.y + box.h / 2))
@@ -117,14 +124,16 @@ export function shape(S, sh, l = paintable(S)) {
     }
     p.closePath()
   } else p.roundRect(box.x, box.y, box.w, box.h, Math.max(0, +sh.radius || 0))
-  if (sh.type !== 'line' && sh.fill !== 'none') { g.fillStyle = paint(g, sh.fill ?? S.fg, box); g.fill(p) }
-  if (sh.type === 'line' || (sh.stroke && sh.stroke !== 'none')) {
-    g.strokeStyle = sh.stroke && sh.stroke !== 'none' ? sh.stroke : sh.fill || S.fg
-    g.lineWidth = Math.max(1, +sh.strokeWidth || +sh.width || 4)
-    g.lineCap = g.lineJoin = 'round'
-    g.stroke(p)
-  }
-  g.restore()
+  inSelection(S, edit(l), g => {
+    if (sh.rotate) turn(g)
+    if (sh.type !== 'line' && sh.fill !== 'none') { g.fillStyle = paint(g, sh.fill ?? S.fg, box); g.fill(p) }
+    if (sh.type === 'line' || (sh.stroke && sh.stroke !== 'none')) {
+      g.strokeStyle = sh.stroke && sh.stroke !== 'none' ? sh.stroke : sh.fill || S.fg
+      g.lineWidth = Math.max(1, +sh.strokeWidth || +sh.width || 4)
+      g.lineCap = g.lineJoin = 'round'
+      g.stroke(p)
+    }
+  }, { alpha: sh.opacity ?? 1 })
   return true
 }
 
@@ -388,13 +397,17 @@ export function colourRange(src, colour, tolerance = 40) {
 /** Puts a picture on a new layer, scaled to fit inside the image and centred. */
 export function place(S, img, name = 'Placed image', { cover = false } = {}) {
   const l = addLayer(S, { name })
-  const g = edit(l)
   const iw = img.naturalWidth || img.width
   const ih = img.naturalHeight || img.height
   const k = (cover ? Math.max : Math.min)(S.doc.width / iw, S.doc.height / ih, cover ? 0 : 1)
   const w = iw * k
   const h = ih * k
-  g.drawImage(img, (S.doc.width - w) / 2, (S.doc.height - h) / 2, w, h)
+  const [x, y] = [(S.doc.width - w) / 2, (S.doc.height - h) / 2]
+  if (cover && (x < 0 || y < 0)) { // what reaches past the edge is kept: the picture can still be moved into place
+    const c = canvas(iw, ih)
+    c.getContext('2d').drawImage(img, 0, 0)
+    transformLayer(l, new DOMMatrix([k, 0, 0, k, x, y]), S.doc.width, S.doc.height, { from: { canvas: { c, x: 0, y: 0 } } })
+  } else edit(l).drawImage(img, x, y, w, h)
   return l
 }
 
@@ -405,8 +418,8 @@ export function copySelection(S) {
   c.width = S.doc.width
   c.height = S.doc.height
   const g = c.getContext('2d')
-  if (S.doc.selection) g.clip(S.doc.selection.path)
   g.drawImage(l.canvas, l.dx || 0, l.dy || 0)
+  if (S.doc.selection) { g.globalCompositeOperation = 'destination-in'; g.drawImage(selectionAlpha(S.doc.selection), 0, 0) }
   return c
 }
 

@@ -207,6 +207,28 @@ export function autoTitle(text) {
   return (words.length > 48 ? words.slice(0, 47) + '…' : words).replace(/^./, c => c.toUpperCase())
 }
 
+// ---------- what belongs to the person but to no account: documents, pictures, code, study notes, form details, recipes ----------
+// Kept after a sign-out: how this browser is set up. Everything else named ocade.* goes, so a new store is private by default.
+const SETUP = /^ocade\.(v2\.|i18n\.|offline\.|toured\.|(accounts|view|intro|filesLayout)$)/
+/** Removes that work from this browser, whoever made it. */
+export async function wipeWork() {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('ocade.') && !SETUP.test(key)) localStorage.removeItem(key)
+  await Promise.all(['ocade-office', 'ocade-studio', 'ocade-madee', 'ocade-board'].map(name => new Promise((resolve, reject) => {
+    const open = indexedDB.open(name)
+    open.onupgradeneeded = () => open.transaction.abort() // there was none: leave none behind
+    open.onerror = e => { e.preventDefault(); resolve() }
+    open.onsuccess = () => {
+      const db = open.result
+      const stores = [...db.objectStoreNames]
+      if (!stores.length) { db.close(); return resolve() }
+      const t = db.transaction(stores, 'readwrite')
+      for (const s of stores) t.objectStore(s).clear()
+      t.oncomplete = () => { db.close(); resolve() }
+      t.onerror = t.onabort = () => { db.close(); reject(t.error) }
+    }
+  })))
+}
+
 // ---------- files: bytes in IndexedDB, keyed per account ----------
 let dbPromise
 const db = () =>
