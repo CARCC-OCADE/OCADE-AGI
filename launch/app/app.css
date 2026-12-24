@@ -500,6 +500,37 @@ select { appearance: none; padding-right: 32px; cursor: var(--hand, pointer);
 .live-line span { background-image: linear-gradient(100deg, var(--muted) 0 40%, var(--ink) 50%, var(--muted) 60% 100%); }
 .side-nav > .side-group { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); padding: 14px 10px 4px; margin: 0; }
 @media (pointer: coarse) { .side-new, .side-nav > :not(.side-group), .side-link { min-height: 44px; } }
+/* A group's heading folds it; folded, it says what is inside. */
+.side-nav > .side-group:has(button) { padding: 6px 0 0; }
+.side-group button { appearance: none; border: 0; background: none; color: inherit; font: inherit; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 10px; border-radius: var(--r); text-align: start; cursor: var(--hand, pointer); }
+.side-group button:hover { background: var(--hover); color: var(--ink); }
+.side-group button::after { content: ''; flex: none; width: 6px; height: 6px; margin: 0 4px 0 auto; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--t); }
+.side-group button[aria-expanded=true]::after { transform: translateY(-2px) rotate(45deg); }
+.side-group span { color: var(--ink-2); flex: none; }
+.side-group small { font-weight: 400; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-group button[aria-expanded=true] small, .side-nav > .folded { display: none; }
+.sidebar .history { min-height: min(270px, 40vh); } /* room for a few chats; the site links scroll below them */
+.side-foot { grid-template-columns: repeat(2, auto); }
+.side-foot > :is(#meter, #profile, [data-install][hidden] + *) { grid-column: 1 / -1; }
+.side-foot .side-link { min-width: 0; }
+.side-more { display: flex; gap: 4px; margin: 0; padding: 4px 4px 0; }
+.side-more a { font-size: .75rem; color: var(--muted); padding: 4px 6px; text-decoration: none; border-radius: var(--r-sm); }
+.side-more a:hover { color: var(--ink); background: var(--hover); }
+@media (pointer: coarse) { .side-nav > .side-group:has(button) { padding-top: 0; } .side-group button { min-height: 44px; } .side-more a { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; } }
+/* First steps: the empty chat, and sign-in one question at a time. */
+.suggest button, .suggest a { display: flex; align-items: center; gap: 10px; }
+.suggest button[hidden] { display: none; }
+.suggest .icon { flex: none; color: var(--muted); }
+.suggest a { grid-column: 1 / -1; text-align: start; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 8px 12px; color: var(--ink); text-decoration: none; min-width: 0; }
+.suggest a:hover { border-color: var(--ink-2); }
+.suggest a span { display: grid; min-width: 0; }
+.suggest a small { color: var(--muted); font-size: .75rem; }
+.suggest a strong { font-weight: 500; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.first-device { display: grid; gap: 10px; justify-items: center; }
+.first-device p { margin: 0; }
+.auth-card[data-step=code] > :is(.auth-lead, #google, .or, #email-form, [data-install]) { display: none; }
+#code-to { overflow-wrap: anywhere; }
+@media (pointer: coarse) { .suggest button, .suggest a { min-height: 48px; } }
 input.switch:checked::after { background: var(--bg); }
 
 /* Text cursor: black in light, blue in dark (white if chosen), with a faint 5% glow while typing. */

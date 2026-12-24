@@ -54,7 +54,7 @@ function library(root) {
       h('div', {}, h('a', { className: 'grow', href: `#/${conv.mode}/${conv.id}` }, h('span', { textContent: m.text.replace(/\s+/g, ' ').slice(0, 160) }), h('small', { textContent: `${conv.title} · ${c.MODES[conv.mode]} · ${date(m.at)}` })),
         c.iconButton('copy', 'Copy', e => c.copy(m.text, e.currentTarget)),
         c.iconButton('close', 'Remove from Library', () => { m.saved = false; c.state.store.save(); draw() }))))
-      : empty(term ? 'No saved answers match' : 'Nothing saved yet', term ? 'Try other words.' : 'Open the ⋯ menu on any answer and choose Save to Library to keep it here.'))
+      : empty(term ? 'No saved answers match' : 'Nothing saved yet', term ? 'Try other words.' : 'Open the ⋯ menu on any answer and choose Save to Library to keep it here.', term ? '' : h('a', { className: 'btn small', href: '#/online', textContent: 'Start a chat' })))
   }
   q.oninput = draw
   root.append(head('Answers you saved from any chat.'), h('div', { className: 'toolbar' }, q), list)

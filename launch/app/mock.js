@@ -128,7 +128,7 @@ export async function mockBackend(page, { signedOut = false, fresh = false, staf
       if (body.signIn) {
         calls.connect = body
         // The service's own sign-in page, reduced to its redirect back.
-        return json({ authorize: 'http://127.0.0.1:4173/plugins/callback?code=good-code&state=st-1' })
+        return json({ authorize: new URL(page.url()).origin + '/plugins/callback?code=good-code&state=st-1' })
       }
       connectors.push({ id: 'cn-' + (connectors.length + 1), name: body.name, url: body.url, enabled: true, status: 'ready', approval: 'ask', created_at: now })
       return json({ ok: true, tools: 5 })

@@ -557,7 +557,7 @@ test('attachments are checked by their bytes: PDFs go to the model, Word is read
   expect(last.text).toContain('setup.pdf: a program or script. OCADE kept the file but did not open or run it.')
 })
 
-test('a first sign-in accepts the terms, then gets a short tour', async ({ page }) => {
+test('a first sign-in accepts the terms and can ask at once; the tour opens from the profile menu', async ({ page }) => {
   const backend = await mockBackend(page, { fresh: true })
   await page.goto('/app#/online')
   const terms = page.locator('#terms-dialog')
@@ -569,6 +569,11 @@ test('a first sign-in accepts the terms, then gets a short tour', async ({ page 
   await page.getByRole('button', { name: 'Accept and continue' }).click()
   await expect.poll(() => backend.calls.terms).toBe(1)
   const card = page.locator('.tour-card')
+  await expect(page.locator('#prompt')).toBeEnabled()
+  await expect(card).toHaveCount(0)
+  if (!wide({ viewport: page.viewportSize() })) await page.getByRole('button', { name: 'Open sidebar' }).click()
+  await page.locator('#profile').click()
+  await page.getByRole('menuitem', { name: 'Take the tour' }).click()
   await expect(card).toBeVisible()
   await expect(card).toContainText('1 of')
   await card.getByRole('button', { name: 'Next' }).click()
