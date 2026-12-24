@@ -392,3 +392,25 @@ test('60 fps with 2,000 things: moving the board, zooming, drawing, moving one a
   for (const r of results) console.log(`BOARD 2,000 things, ${r.what}: median ${r.median.toFixed(1)} ms a frame, 95% ${r.p95.toFixed(1)}, slowest ${r.slowest.toFixed(1)}; own work ${r.work.toFixed(1)} ms, slowest ${r.slowWork.toFixed(1)}`)
   for (const r of results) expect.soft(r.median, r.what).toBeLessThanOrEqual(17.5)
 })
+
+test('a key or an arriving picture during a drag does not freeze the board', async ({ page }, info) => {
+  desktopOnly(info)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await openBoard(page, [note('a', 100, 150), note('b', 400, 150)])
+  await page.evaluate(id => { const { S, commit } = document.querySelector('.board').board; commit('Move', S.objects.map(o => (o.id === id ? { ...o, y: 160 } : o))) }, 'b')
+  for (const press of ['ControlOrMeta+z', 'Delete', 'n']) await drag(page, [150, 200], [250, 300], { keys: [press] }).catch(e => errors.push(e.message))
+  expect(errors).toEqual([])
+  // Another change lands while the mouse is down, as a picture does that took a while to read.
+  await page.mouse.move(...await spot(page, 450, 210))
+  await page.mouse.down()
+  await page.mouse.move(...await spot(page, 460, 260), { steps: 4 })
+  await page.evaluate(() => { const { S, commit } = document.querySelector('.board').board; commit('Add picture', [...S.objects, { id: 'late', type: 'note', c: 'amber', s: 18, t: '', x: 700, y: 400, w: 90, h: 90 }]) })
+  await page.mouse.move(...await spot(page, 500, 300), { steps: 4 })
+  await page.mouse.up()
+  expect(errors).toEqual([])
+  expect((await things(page)).map(o => o.id)).toEqual(['a', 'b', 'late'])
+  await key(page, 'Escape')
+  await drag(page, [745, 445], [745, 545])
+  expect(Math.round((await thing(page, 'late')).y)).toBeGreaterThan(450)
+})
