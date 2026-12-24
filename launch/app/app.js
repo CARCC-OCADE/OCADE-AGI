@@ -1674,9 +1674,9 @@ $('#palette').onclick = e => e.target === $('#palette') && $('#palette').close()
 
 // ---------- keyboard shortcuts ----------
 addEventListener('keydown', e => {
-  if (!state.account || $('#app').hidden) return
+  if (!state.account || $('#app').hidden || e.defaultPrevented) return // an editor on the page already used this key
   const mod = e.ctrlKey || e.metaKey
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable
   const k = e.key.toLowerCase()
   const run = fn => { e.preventDefault(); fn() }
   if (mod && !e.shiftKey && k === 'k') run(openPalette)
