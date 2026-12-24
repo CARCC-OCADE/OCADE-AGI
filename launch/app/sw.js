@@ -5,13 +5,14 @@
 const SHELL = 'ocade-shell-' + VERSION
 const ENGINE = 'ocade-engine-4.0.0'
 const SHELL_FILES = ['/app', '/app.js', '/app-engine.js', '/app.css', '/offline/dl.js', '/favicon.svg', '/manifest.webmanifest']
+// Larger parts, kept once the person has opened the page that needs them, and then in every new release too.
+const LATER_FILES = ['/app-code.js', '/app-pdf.js']
 
 self.addEventListener('install', event => {
   // The new release is fully cached before it may take over, so a deployment never breaks offline use.
   event.waitUntil(
-    caches
-      .open(SHELL)
-      .then(cache => cache.addAll(SHELL_FILES.map(url => new Request(url, { cache: 'reload' }))))
+    Promise.all([caches.open(SHELL), ...LATER_FILES.map(url => caches.match(url).then(hit => hit && url))])
+      .then(([cache, ...used]) => cache.addAll([...SHELL_FILES, ...used.filter(Boolean)].map(url => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   )
 })
@@ -25,6 +26,8 @@ self.addEventListener('activate', event => {
   )
 })
 
+/** Takes a copy made at once: by the time the cache is open, the page has read the answer itself. */
+const keep = (path, copy) => caches.open(SHELL).then(c => c.put(path, copy)).catch(() => {})
 const withTimeout = (promise, ms) =>
   Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))])
 
@@ -51,7 +54,7 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       withTimeout(fetch(request), 4000)
         .then(response => {
-          if (url.pathname === '/app' && response.ok) caches.open(SHELL).then(c => c.put('/app', response.clone()))
+          if (url.pathname === '/app' && response.ok) keep('/app', response.clone())
           return response
         })
         .catch(async () => (await caches.match('/app', { ignoreSearch: true })) || Response.error())
@@ -70,12 +73,12 @@ self.addEventListener('fetch', event => {
     )
     return
   }
-  if (SHELL_FILES.includes(url.pathname)) {
+  if (SHELL_FILES.includes(url.pathname) || LATER_FILES.includes(url.pathname)) {
     // Network first so the page and its script always come from the same release; the cache when offline.
     event.respondWith(
       withTimeout(fetch(request), 4000)
         .then(response => {
-          if (response.ok) caches.open(SHELL).then(c => c.put(url.pathname, response.clone()))
+          if (response.ok) keep(url.pathname, response.clone())
           return response
         })
         .catch(async () => (await caches.match(url.pathname)) || Response.error())

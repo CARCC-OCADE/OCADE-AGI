@@ -35,6 +35,9 @@ export const prefs = () => {
 }
 export const setPref = (key, value) => write('ocade.prefs', { ...prefs(), [key]: value, ...(key === 'accent' ? { accentChosen: true } : {}) })
 
+/** The version of a chat. A new name, a pin, the archive and the bin are changes too, but do not move it up the list. */
+export const version = c => Math.max(c.updated, c.changed || 0)
+
 /** One chat changed in two tabs: a field changed only there is taken; messages added on both sides are all kept. The
  * objects stay the same ones, because an answer being written holds on to them. */
 function merge(mine, theirs, was) {
@@ -138,6 +141,7 @@ export function accountStore(accountId) {
       if (!c) return
       Object.assign(c, patch)
       if (!('updated' in patch) && !['pinned', 'archived', 'folder', 'deletedAt', 'title'].some(p => p in patch)) c.updated = Date.now()
+      if (!('folder' in patch)) c.changed = Date.now() // projects are this browser's own
       save()
       return c
     },
@@ -157,11 +161,11 @@ export function accountStore(accountId) {
       const c = api.get(theirs.id)
       const had = new Set(before), here = new Set(c.messages.map(m => m.id)), there = new Set(theirs.messages.map(m => m.id))
       const { messages, updated, ...rest } = theirs
-      if (updated > c.updated) Object.assign(c, rest)
+      if (version(theirs) > version(c)) Object.assign(c, rest)
       const added = messages.filter(m => !here.has(m.id) && !had.has(m.id))
       c.messages = [...c.messages.filter(m => there.has(m.id) || !had.has(m.id)), ...added]
       if (added.length) c.messages.sort((a, b) => a.at - b.at)
-      c.updated = Math.max(Date.now(), updated + 1, c.updated + 1) // a new version, for every device
+      c.updated = Math.max(Date.now(), version(theirs) + 1, version(c) + 1) // a new version, for every device
       save()
     },
     /** Another tab saved its chats. */

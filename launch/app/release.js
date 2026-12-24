@@ -5,7 +5,7 @@ export function watchRelease({ version, busy, beforeReload, el }) {
   let ready = ''
   let checking = false
   const strip = document.getElementById('update-strip')
-  const apply = () => { beforeReload(); location.reload() }
+  const apply = async () => { if (await beforeReload()) location.reload() }
   const quiet = () => document.hidden && !busy()
   async function check() {
     if (!version || checking || !navigator.onLine) return
