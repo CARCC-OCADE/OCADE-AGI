@@ -273,6 +273,7 @@ function serveApp(request, env, path, url) {
     '/app-engine.js': ['text/javascript; charset=utf-8', () => engineJs],
     '/app-pdf.js': ['text/javascript; charset=utf-8', () => pdfJs],
     '/app-code.js': ['text/javascript; charset=utf-8', () => codeJs],
+    '/app-make.js': ['text/javascript; charset=utf-8', () => makeJs],
     '/app-lib/three.js': ['text/javascript; charset=utf-8', () => libJs.three],
     '/app-lib/three-addons.js': ['text/javascript; charset=utf-8', () => libJs['three/addons']],
     '/app.css': ['text/css; charset=utf-8', () => appCss],
@@ -355,8 +356,9 @@ async function routeSite(request, env, url, ctx) {
     // cross-origin: the frame has no origin of its own, so Firefox refuses it under same-origin. It is an empty page
     // and frame-ancestors still lets only this site show it.
     return new Response(request.method === 'HEAD' ? null : CANVAS_HTML, { headers: { 'content-type': 'text/html; charset=utf-8',
-      'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED, 'Cross-Origin-Resource-Policy': 'cross-origin' } })
-  if (Object.hasOwn(appParts, path) || ['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-code.js', '/app-lib/three.js', '/app-lib/three-addons.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
+      // The maker asks for it by release, so that it still opens without internet: no service worker serves such a frame.
+      'cache-control': url.searchParams.get('v') === appVersion ? 'public, max-age=31536000, immutable' : 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CANVAS_CSP, ...ISOLATED, 'Cross-Origin-Resource-Policy': 'cross-origin' } })
+  if (Object.hasOwn(appParts, path) || ['/app', '/app.js', '/app-engine.js', '/app-pdf.js', '/app-code.js', '/app-make.js', '/app-lib/three.js', '/app-lib/three-addons.js', '/app.css', '/ocade-skin.css'].includes(path)) return serveApp(request, env, path, url)
   if (path.startsWith('/offline/')) return serveOffline(request, env, url, ctx)
   if (path === '/manifest.webmanifest' || path === '/site.webmanifest') // the second is the old address, still in saved pages
     return new Response(webManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=300' } })
