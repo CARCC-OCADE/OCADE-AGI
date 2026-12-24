@@ -226,12 +226,24 @@ const translateOnline = body => (state.session && navigator.onLine ? api('transl
 function applyLanguage() {
   return setLanguage(prefs().uiLang || 'en', translateOnline)
 }
-function applyNetwork() {
+function showNetwork() {
   const on = navigator.onLine
   document.body.classList.toggle('is-offline', !on)
   $('#net').textContent = !on ? 'Offline' : state.session ? 'Online' : 'Offline account'
   route()
 }
+/** The connection came or went: what is on screen stays, with everything typed into it. Only what depends on it changes. */
+function applyNetwork() {
+  showNetwork()
+  if (!state.account) return
+  if (state.route.view in MODES) {
+    for (const m of state.conv?.messages || []) if (!$(`#messages [data-id="${m.id}"] .edit-box`)) rerender(state.conv, m)
+    refreshOffline()
+    updateComposer()
+  } else if (!(state.route.view in STUDIOS) && !typed) route()
+}
+let typed = false // something was entered on the page on screen
+$('#page').addEventListener('input', () => { typed = true })
 addEventListener('online', applyNetwork)
 addEventListener('offline', applyNetwork)
 
@@ -339,7 +351,8 @@ function route() {
   for (const a of $$('[data-nav]')) a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
   $('#chat-view').hidden = !chat
   $('#page').hidden = chat
-  $('#net-gate').hidden = navigator.onLine || !['online', 'control'].includes(r.view)
+  showNetwork()
+  typed = false
   if ($('#app').classList.contains('drawer')) toggleSidebar(false)
   if (chat) {
     state.mode = r.view

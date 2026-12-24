@@ -99,3 +99,53 @@ test('pressing Enter twice with a file attached sends the message once', async (
   await expect(page.locator('#messages .msg.user')).toHaveCount(1)
   expect(backend.calls.chat).toHaveLength(1)
 })
+
+test('losing the internet keeps a message that is being edited', async ({ page, context }) => {
+  await mockBackend(page)
+  await open(page, '#/online')
+  await sendChat(page, 'Original')
+  await page.locator('#messages .msg.user').hover()
+  await page.locator('#messages .msg.user').getByRole('button', { name: 'Edit' }).click()
+  await page.getByRole('textbox', { name: 'Edit message' }).fill('A long careful rewrite')
+  await context.setOffline(true)
+  await expect(page.locator('body')).toHaveClass(/is-offline/)
+  await expect(page.getByRole('textbox', { name: 'Edit message' })).toHaveValue('A long careful rewrite')
+  await context.setOffline(false)
+  await expect(page.locator('body')).not.toHaveClass(/is-offline/)
+  await expect(page.getByRole('textbox', { name: 'Edit message' })).toHaveValue('A long careful rewrite')
+  // The same on a page with a form.
+  await page.goto('/app#/recipes')
+  await page.getByLabel('Task', { exact: true }).fill('Half-written recipe')
+  await context.setOffline(true)
+  await expect(page.locator('body')).toHaveClass(/is-offline/)
+  await expect(page.getByLabel('Task', { exact: true })).toHaveValue('Half-written recipe')
+})
+
+const longChat = page => page.addInitScript(id => {
+  const key = `ocade.v2.${id}.convos`
+  if (localStorage.getItem(key)) return
+  const at = Date.now()
+  const messages = Array.from({ length: 30 }, (_, i) => ({ id: 'm' + i, role: i % 2 ? 'assistant' : 'user', text: `Message ${i}\n\nwith some more lines\n\nto read`, at }))
+  localStorage.setItem(key, JSON.stringify([{ id: 'long', mode: 'online', title: 'Long chat', created: at, updated: at, messages }]))
+}, USER.id)
+
+test('deleting a message or pinning the chat keeps the reading position', async ({ page }) => {
+  await mockBackend(page)
+  await longChat(page)
+  await open(page, '#/online/long')
+  await expect(page.locator('#messages .msg')).toHaveCount(30)
+  await page.waitForTimeout(300)
+  await page.locator('#scroller').evaluate(s => { s.scrollTop = 200 })
+  await page.waitForTimeout(100)
+  await page.locator('#top-actions').getByRole('button', { name: 'Chat options' }).click()
+  await page.getByRole('menuitem', { name: 'Pin' }).click()
+  await page.waitForTimeout(300)
+  expect(await page.locator('#scroller').evaluate(s => s.scrollTop)).toBeLessThan(400)
+  const message = page.locator('#messages .msg').nth(2)
+  await message.hover()
+  await message.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Delete message' }).click()
+  await expect(page.locator('#messages .msg')).toHaveCount(29)
+  await page.waitForTimeout(300)
+  expect(await page.locator('#scroller').evaluate(s => s.scrollTop)).toBeLessThan(500)
+})
