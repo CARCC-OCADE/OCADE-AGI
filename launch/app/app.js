@@ -290,6 +290,9 @@ $('#use-password').onclick = () => {
   $('#use-password').textContent = on ? 'Email me a code instead' : 'Use a password instead'
   ;(on ? $('#password') : $('#email')).focus()
 }
+/** Only a refusal by the server is the person's mistake; anything else is ours or the connection's. */
+const signInProblem = (error, refused) => error.status === 429 ? 'Too many tries. Wait a minute and try again.'
+  : !error.status || error.status >= 500 ? 'OCADE could not be reached. Check your connection and try again in a moment.' : refused
 $('#email-form').onsubmit = async e => {
   e.preventDefault()
   const email = $('#email').value.trim()
@@ -298,7 +301,7 @@ $('#email-form').onsubmit = async e => {
     const { error } = await sb.auth.signInWithPassword({ email, password: $('#password').value })
     $('#send-code').disabled = false
     $('#password').value = ''
-    if (error) say(error.status === 429 ? 'Too many tries. Wait a minute and try again.' : 'That email and password did not match. Use an email code if you have not set a password.')
+    if (error) say(signInProblem(error, 'That email and password did not match. Use an email code if you have not set a password.'))
     return
   }
   $('#send-code').disabled = true
@@ -309,7 +312,7 @@ $('#email-form').onsubmit = async e => {
   const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
   $('#send-code').disabled = false
   $('#send-code').textContent = 'Email me a code'
-  if (error) return say(error.status === 429 ? 'Too many codes requested. Wait a minute and try again.' : 'We could not send a code. Check the address and try again.')
+  if (error) return say(error.status === 429 ? 'Too many codes requested. Wait a minute and try again.' : signInProblem(error, 'We could not send a code. Check the address and try again.'))
   // A sign-in link is only honoured in the browser that asked for it (see start()).
   localStorage.setItem('ocade.pendingOtp', String(Date.now()))
   $('#code-form').hidden = false
@@ -319,8 +322,13 @@ $('#email-form').onsubmit = async e => {
 $('#code-form').onsubmit = async e => {
   e.preventDefault()
   const token = $('#code').value.replace(/\D/g, '')
+  const button = $('#code-form button')
+  button.disabled = true
+  button.textContent = 'Checking…'
   const { error } = await sb.auth.verifyOtp({ email: $('#email').value.trim(), token, type: 'email' })
-  if (error) say('That code did not match or has expired. Request a new one.')
+  button.disabled = false
+  button.textContent = 'Verify and sign in'
+  if (error) say(signInProblem(error, 'That code did not match or has expired. Request a new one.'))
 }
 
 // Full-page workspaces beside the chats, each its own module.
