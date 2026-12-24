@@ -19,7 +19,7 @@ const page = (path, title, summary, intro, sections) => [
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · OCADE by CARCC</title><meta name="description" content="${summary}"><link rel="canonical" href="https://ocade.in${path}">
 <meta name="theme-color" content="#060807"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
 <link rel="preload" as="font" href="/investor-assets/inter.woff2" type="font/woff2" crossorigin>
 <style>${css}</style></head>
 <body><a class="skip" href="#main">Skip to content</a>
@@ -134,7 +134,7 @@ const leaves = page(
   'A plain list of what OCADE sends from your phone or computer, when, and to whom.',
   `<p>Short answer: what you send online leaves your device, what OCADE needs to plan a control task leaves your device, and nothing else does unless you turn it on.</p>`,
   [
-    ['stays', 'Stays on your device', `<ul><li>Offline chats, and everything the offline model reads.</li><li>Your chat history, drafts and files in this browser, unless you turn on Continue anywhere.</li><li>Undo backups and the full receipt of each task.</li><li>The Ask my PC search index. Only the few results you ask for are sent, so you can see them on your phone.</li><li>The steps you teach OCADE, until you share a skill by link.</li><li>The live picture when you control a phone by USB.</li><li>Passwords, one-time codes and card numbers. OCADE hides them before anything is sent.</li></ul>`],
+    ['stays', 'Stays on your device', `<ul><li>Offline chats, and everything the offline model reads.</li><li>Your chat history, drafts and files in this browser, unless you turn on Continue anywhere.</li><li>Undo backups and the full receipt of each task.</li><li>The Ask my PC search index. Only the few results you ask for are sent, so you can see them on your phone.</li><li>The steps you teach OCADE, until you share a skill by link.</li><li>Passwords, one-time codes and card numbers. OCADE hides them before anything is sent.</li></ul>`],
     ['leaves', 'Leaves your device', `<table><thead><tr><th scope="col">What</th><th scope="col">When</th><th scope="col">Goes to</th></tr></thead><tbody>
 <tr><td>Messages and files in online chat</td><td>When you send them</td><td>OCADE's server (Supabase) and the AI model (Google Gemini, or your own provider)</td></tr>
 <tr><td>Your control task and the text of the window or page it works on</td><td>While the task runs</td><td>OCADE's server and the AI model</td></tr>

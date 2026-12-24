@@ -38,7 +38,7 @@ function companion(name, ...args) {
 }
 /** A person's browser on ocade.in, with this machine's server behind it. */
 async function browserOf(browser, person, options = {}) {
-  const context = await browser.newContext({ baseURL: 'http://127.0.0.1:4173', ...options })
+  const context = await browser.newContext({ baseURL: `http://127.0.0.1:${process.env.PORT || 4173}`, ...options })
   const page = await context.newPage()
   s.psql(`insert into public.ocade_app_accounts (user_id, terms_version, terms_at, tour_done) values ('${person.id}', '2026-12-17', now(), true) on conflict do nothing`)
   await page.route(LIVE + '/**', async route => {

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OCADE</string>
-    <string name="setup_name">OCADE setup</string>
+    <string name="app_name">OCADE Control</string>
+    <string name="setup_name">OCADE Control setup</string>
     <string name="service_description">Lets OCADE do the tasks you send from ocade.in on this phone: it reads the screen as text and presses buttons for you. While a task runs, a bubble with Pause and Stop is on screen. Between tasks OCADE reads nothing. OCADE is not an accessibility tool.</string>
     <string name="asset_statements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://ocade.in\" } }]</string>
 </resources>

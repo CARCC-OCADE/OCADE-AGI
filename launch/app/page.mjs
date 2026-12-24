@@ -27,6 +27,7 @@ export const appHtml = (key, v) => `<!doctype html>
     <form id="code-form" hidden><label for="code">6-digit code</label>
       <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" required>
       <button class="btn primary wide">Verify and sign in</button></form>
+    <button class="btn wide" type="button" data-install hidden>Install app</button>
     <p class="fine"><a href="/terms">Terms</a><span aria-hidden="true">·</span><a href="/privacy">Privacy</a><span aria-hidden="true">·</span><a href="/docs/">Documentation</a></p>
   </div>
 </main>
@@ -74,7 +75,7 @@ export const appHtml = (key, v) => `<!doctype html>
     </section>
     <div class="side-foot">
       <a id="meter" class="meter-card" href="#/settings/usage" hidden></a>
-      <button id="install-app" class="side-link" type="button" data-icon="download" hidden>Install app</button>
+      <button id="install-app" class="side-link" type="button" data-icon="download" data-install hidden>Install app</button>
       <a href="#/settings" data-nav="settings" class="side-link" data-icon="settings">Settings</a>
       <button id="profile" class="profile" type="button" aria-haspopup="menu"><span id="avatar" class="avatar" aria-hidden="true"></span>
         <span class="who"><span id="who"></span><span id="net" class="net">Online</span></span></button>
@@ -123,9 +124,9 @@ export const appHtml = (key, v) => `<!doctype html>
             <button id="web" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Search the web" title="Search the web and cite sources" data-icon="search"><span>Search</span></button>
             <span id="context" class="context-ring" role="img" aria-label="Context used" hidden></span>
             <button id="temporary" class="model-pick temp-pick" type="button" aria-pressed="false" aria-label="Temporary chat" title="Temporary chat: not saved, no memory" data-icon="ghost"><span>Temporary</span></button>
-            <button id="team" class="model-pick team-pick" type="button" aria-pressed="false" title="Swarm: a Supervisor, Advisor and Monitor lead up to ten agents on one goal. Uses 4 tasks of your window." hidden>Swarm <span class="beta">Beta</span></button>
-            <button id="perm" class="model-pick temp-pick" type="button" aria-haspopup="menu" title="How freely OCADE acts" data-icon="shield" hidden><span id="perm-name">Auto</span></button>
             <label class="sr" for="device">Device</label><select id="device" class="device-select" hidden></select>
+            <button id="perm" class="model-pick temp-pick" type="button" aria-haspopup="menu" title="How freely OCADE acts" data-icon="shield" hidden><span id="perm-name">Auto</span></button>
+            <button id="team" class="model-pick team-pick" type="button" aria-pressed="false" title="Swarm: a Supervisor, Advisor and Monitor lead up to ten agents on one goal. Uses 4 tasks of your window." hidden>Swarm <span class="beta">Beta</span></button>
             <span id="status" class="status" role="status"></span>
             <button id="enhance" class="icon-btn" type="button" aria-label="Enhance prompt" title="Enhance prompt: rewrite it clearly (Ctrl+E)" data-icon="wand" hidden></button>
             <button id="mic" class="icon-btn" type="button" aria-label="Voice input" title="Voice input" data-icon="mic"></button>
