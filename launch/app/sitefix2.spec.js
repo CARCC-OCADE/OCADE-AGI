@@ -457,6 +457,13 @@ test.describe('round 3', () => {
     await expect(page.locator('#page')).toContainText('shared links could not be loaded', { timeout: 15000 })
     await expect(page.locator('#page')).not.toContainText('You have not shared any chats')
   })
+  test('r3-18 text shared from another app is added to the draft', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium shares to web apps')
+    await open(page, '#/online')
+    await page.fill('#prompt', 'A long message I was writing')
+    await page.evaluate(async () => { const c = await caches.open('share-inbox'); await c.put('/share-inbox/text', new Response(JSON.stringify({ text: 'https://example.com/news', files: [] }))); location.hash = '#/shared' })
+    await expect(page.locator('#prompt')).toHaveValue('A long message I was writing\n\nhttps://example.com/news')
+  })
   const release = page => page.context().route(u => u.pathname === '/app', async r => {
     if (r.request().isNavigationRequest()) return r.fallback()
     return r.fulfill({ contentType: 'text/html', body: '<script src="/app.js?v=newer-release"></script>' })

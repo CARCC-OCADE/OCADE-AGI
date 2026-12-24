@@ -1160,7 +1160,7 @@ async function takeShare() {
   const note = await (await inbox.match('/share-inbox/text'))?.json()
   if (!note) return
   if (note.text) {
-    $('#prompt').value = note.text
+    $('#prompt').value = [$('#prompt').value.trimEnd(), note.text].filter(Boolean).join('\n\n').slice(0, $('#prompt').maxLength)
     autosize()
     saveDraft()
   }
