@@ -437,6 +437,13 @@ test.describe('round 3', () => {
     await page.fill('#ask-input', 'word '.repeat(200).trim()); await page.click('#ask-ok')
     expect((await steer).postDataJSON().p_text).toBe('word '.repeat(200).trim())
   })
+  test('r3-12 a code typed with a space is accepted', async ({ page }) => {
+    await mockBackend(page, { signedOut: true })
+    await page.goto('/app'); await page.fill('#email', 'person@example.com'); await page.click('#send-code')
+    const sent = page.waitForRequest(r => r.url().includes('/auth/v1/verify') && r.method() === 'POST')
+    await page.fill('#code', '123 456'); await page.getByRole('button', { name: 'Verify and sign in' }).click()
+    expect((await sent).postDataJSON().token).toBe('123456')
+  })
   const release = page => page.context().route(u => u.pathname === '/app', async r => {
     if (r.request().isNavigationRequest()) return r.fallback()
     return r.fulfill({ contentType: 'text/html', body: '<script src="/app.js?v=newer-release"></script>' })
