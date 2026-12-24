@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test'
 import { mockBackend } from './mock.js'
 
-const VIEWS = ['online', 'offline', 'control', 'library', 'files', 'projects', 'recipes', 'memory', 'devices', 'apps', 'code', 'studio', 'business', 'study', 'create', 'settings',
+const VIEWS = ['online', 'offline', 'control', 'library', 'files', 'projects', 'recipes', 'memory', 'devices', 'apps', 'code', 'studio', 'business', 'study', 'create', 'board', 'settings',
   ...['general', 'appearance', 'personalization', 'instructions', 'accessibility', 'language', 'notifications', 'shortcuts', 'memory', 'privacy', 'data', 'security', 'account',
     'profile', 'usage', 'subscription', 'keys', 'offline', 'storage', 'devices', 'apps', 'control', 'help', 'about'].map(s => 'settings/' + s)]
 

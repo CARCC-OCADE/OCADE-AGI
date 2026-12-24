@@ -15,7 +15,6 @@ body[data-view=board] .page:has(.board) { padding: 0; overflow: hidden; }
 .b-tools { max-width: calc(100% - 16px); }
 .b-tools .icon-btn { width: 44px; height: 44px; }
 .b-tools .icon-btn[aria-pressed=true] { background: var(--ink); color: var(--bg); }
-.b-thin { display: none; }
 .b-props { max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; }
 .b-props.over { position: absolute; left: 0; bottom: auto; top: 0; will-change: transform; }
 .b-dock:has(.b-props.over) { position: static; display: contents; }
@@ -45,7 +44,7 @@ body[data-view=board] .page:has(.board) { padding: 0; overflow: hidden; }
 .b-thumb { width: 100%; height: 140px; object-fit: contain; background: var(--surface); margin-bottom: 8px; }
 @media (pointer: coarse) { .b-row, .b-name { min-height: 44px; } .b-names { line-height: 1; } .b-name { padding-bottom: 0; } .b-saved { margin-top: -8px; } }
 @media (max-width: 900px) {
-  .b-wide { display: none; } .b-thin { display: inline-grid; }
+  .b-wide { display: none; }
   .b-history, .b-view { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .b-history { left: 8px; } .b-view { right: 8px; }
   .board:has(.b-props:not([hidden])) :is(.b-history, .b-view) { bottom: calc(138px + env(safe-area-inset-bottom)); }

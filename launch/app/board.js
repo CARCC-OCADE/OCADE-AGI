@@ -22,8 +22,9 @@ const glyph = (name, size = 20) => {
   svg.firstChild.setAttribute('d', G[name])
   return svg
 }
-const TOOLS = [['select', 'Select', 'V'], ['hand', 'Move the board', 'H', 'wide'], ['pen', 'Pen', 'P'], ['eraser', 'Eraser', 'E', 'wide'], ['note', 'Sticky note', 'N'], ['shape', 'Shape', 'S'],
-  ['link', 'Connector', 'L'], ['text', 'Text', 'T'], ['section', 'Section', 'F', 'wide'], ['image', 'Picture', 'I', 'wide']]
+// Seven tools stand in the bar; `more` ones are behind the plus button, `wide` ones too on a phone.
+const TOOLS = [['select', 'Select', 'V'], ['pen', 'Pen', 'P'], ['note', 'Sticky note', 'N'], ['shape', 'Shape', 'S'], ['link', 'Connector', 'L'], ['text', 'Text', 'T'], ['image', 'Picture', 'I', 'wide'],
+  ['section', 'Section', 'F', 'more'], ['eraser', 'Eraser', 'E', 'more'], ['hand', 'Move the board', 'H', 'more']]
 const FILLS = { none: 'No fill', soft: 'Light fill', solid: 'Full colour' }
 const WIDTHS = { 2: 'Thin', 4: 'Medium', 8: 'Thick', 16: 'Extra thick' }
 const SIZES = { 14: 'Small', 18: 'Medium', 28: 'Large', 48: 'Extra large', 80: 'Huge' }
@@ -219,9 +220,9 @@ function editor(root, ctx, account, record, data) {
   const moreB = button('more', 'Board menu', () => boardMenu(moreB), { ariaHasPopup: 'menu' })
   const actions = el('div', { className: 'b-actions b-float' }, moreB)
   const toolB = Object.fromEntries(TOOLS.map(([t, label, key, wide]) => [t, button(t, `${label} (${key})`, () => (t === 'image' ? pick.click() : setTool(t)), { className: 'icon-btn' + (wide ? ' b-wide' : '') })]))
-  const plusB = button('plus', 'More tools', () => ctx.openMenu(plusB, [{ text: 'Picture', icon: 'image', run: () => pick.click() }, { text: 'Section', icon: 'grid', run: () => setTool('section') }, { text: 'Eraser', icon: 'close', run: () => setTool('eraser') },
-    { text: 'Paste', icon: 'copy', disabled: !clip, run: () => paste() }]), { className: 'icon-btn b-thin', ariaHasPopup: 'menu' })
-  const bar = el('div', { className: 'b-tools b-float', role: 'toolbar', ariaLabel: 'Tools' }, ...TOOLS.map(([t]) => toolB[t]), plusB)
+  const plusB = button('plus', 'More tools', () => ctx.openMenu(plusB, [{ text: 'Picture', icon: 'image', run: () => pick.click() }, { text: 'Section', icon: 'grid', run: () => setTool('section') }, { text: 'Eraser', icon: 'eraser', run: () => setTool('eraser') },
+    { text: 'Move the board', icon: 'hand', run: () => setTool('hand') }, '-', { text: 'Paste', icon: 'copy', disabled: !clip, run: () => paste() }]), { ariaHasPopup: 'menu' })
+  const bar = el('div', { className: 'b-tools b-float', role: 'toolbar', ariaLabel: 'Tools' }, ...TOOLS.filter(x => x[3] !== 'more').map(([t]) => toolB[t]), plusB)
   const props = el('div', { className: 'b-props b-float', role: 'toolbar', ariaLabel: 'Options', hidden: true })
   const hint = el('p', { className: 'b-hint muted', textContent: 'Pick a tool below, or double-click to write.' })
   const pick = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, ariaLabel: 'Add pictures', onchange: () => { pictures([...pick.files]); pick.value = '' } })
@@ -231,6 +232,8 @@ function editor(root, ctx, account, record, data) {
     el('div', { className: 'b-history b-float' }, undoB, redoB),
     el('div', { className: 'b-view b-float' }, button('minus', 'Zoom out (-)', () => zoomBy(1 / 1.25), { className: 'icon-btn b-wide' }), zoomB, button('plus', 'Zoom in (+)', () => zoomBy(1.25), { className: 'icon-btn b-wide' }), button('maximize', 'Show everything (1)', () => fit())),
     pick, live, el('p', { className: 'sr', id: 'b-help', textContent: 'Press a letter to choose a tool and Enter to add. Press Enter to select an item, Tab for the next, arrow keys to move it, Escape to leave it. Press ? for all keys.' }))
+  // What people write must never reach the translator.
+  for (const n of [canvas, live, nameB]) n.dataset.noTranslate = ''
   root.append(node)
 
   function label() { canvas.ariaLabel = `Board ${name}, ${S.objects.length} item${S.objects.length === 1 ? '' : 's'}` }
@@ -268,11 +271,11 @@ function editor(root, ctx, account, record, data) {
   const zoomAt = (sx, sy, z) => { z = clamp(z, 0.05, 8); const p = world({ sx, sy }); setCam({ x: p.x - sx / z, y: p.y - sy / z, z }) }
   const zoomTo = z => { const { w, h } = size(), m = middleOf(); z = clamp(z, 0.05, 8); flyTo({ x: m.x - w / 2 / z, y: m.y - h / 2 / z, z }) }
   const zoomBy = f => zoomTo(S.cam.z * f)
-  function fit(list = S.objects, max = 1.5) {
+  function fit(list = S.objects, max = 1.5, atOnce = false) {
     const b = union(list.map(o => bounds(o, S.map)))
     if (!b) return zoomTo(1)
-    const { w, h } = size(), top = 64, low = 84, z = clamp(Math.min((w - 48) / (b.x2 - b.x || 1), (h - top - low) / (b.y2 - b.y || 1)), 0.05, max)
-    flyTo({ x: (b.x + b.x2) / 2 - w / 2 / z, y: (b.y + b.y2) / 2 - (top + (h - top - low) / 2) / z, z })
+    const { w, h } = size(), top = 64, low = w < 900 ? 200 : 84, z = clamp(Math.min((w - 48) / (b.x2 - b.x || 1), (h - top - low) / (b.y2 - b.y || 1)), 0.05, max)
+    ;(atOnce ? setCam : flyTo)({ x: (b.x + b.x2) / 2 - w / 2 / z, y: (b.y + b.y2) / 2 - (top + (h - top - low) / 2) / z, z })
   }
   /** Moves the board just enough to show a thing. */
   function reveal(o) {
@@ -353,7 +356,7 @@ function editor(root, ctx, account, record, data) {
       c.closePath(); c.stroke()
       if (!gesture?.drags && tool === 'select') for (const h of handles(f)) {
         if (h.kind === 'dot') circle(h.x, h.y, 4, accent)
-        else if (h.kind === 'turn') { circle(h.x, h.y, 7, paper); c.beginPath(); c.arc(h.x, h.y, 3, 0.6, 5.4); c.stroke() }
+        else if (h.kind === 'turn') { c.beginPath(); c.arc(h.x, h.y, 5.5, -0.4, 4.3); c.moveTo(h.x - 5.5, h.y - 8.5); c.lineTo(h.x - 2, h.y - 5.2); c.lineTo(h.x - 6, h.y - 2.6); c.stroke() }
         else circle(h.x, h.y, 5, paper)
       }
     } else if (S.sel.size === 1 && !editing) {
@@ -491,7 +494,7 @@ function editor(root, ctx, account, record, data) {
     return out
   }
   const sizing = (p, h) => {
-    const f = frame(), o = f.one, ids = movers(o ? S.sel : S.sel), a = world(p), corner = turn((h.hx * f.w) / 2, (h.hy * f.h) / 2, f.r)
+    const f = frame(), o = f.one, ids = movers(S.sel), a = world(p), corner = turn((h.hx * f.w) / 2, (h.hy * f.h) / 2, f.r)
     const off = { x: f.x + corner.x - a.x, y: f.y + corner.y - a.y }, only = o ? new Set([o.id]) : ids
     let others = null, live
     return { drags: true, move(q, e) {
@@ -558,14 +561,19 @@ function editor(root, ctx, account, record, data) {
     const a = world(p), points = [{ x: a.x, y: a.y, p: mouse ? 0.5 : e.pressure || 0.3 }]
     let speed = 0, raw = { ...points[0] }, t = e.timeStamp
     const add = (q, ev) => {
-      const w = world(q), prev = points.at(-1)
+      const w = world(q), was = raw
       if (Math.hypot(w.x - raw.x, w.y - raw.y) * S.cam.z < 1.2) return
       const dt = Math.max(1, ev.timeStamp - t); t = ev.timeStamp
       speed += ((Math.hypot(w.x - raw.x, w.y - raw.y) * S.cam.z) / dt - speed) * 0.2
       raw = w
       // A pen gives its real pressure. For a mouse or finger a quick line gets a little thinner, as ink does.
       const want = mouse ? clamp(0.62 - speed * 0.12, 0.3, 0.6) : ev.pressure
-      points.push({ x: prev.x + (w.x - prev.x) * 0.55, y: prev.y + (w.y - prev.y) * 0.55, p: st.hl ? 0.5 : prev.p + (want - prev.p) * 0.35 })
+      // A fast hand gives few points far apart: small steps between them keep its corners while the line is smoothed.
+      const n = Math.max(1, Math.ceil((Math.hypot(w.x - was.x, w.y - was.y) * S.cam.z) / 5))
+      for (let i = 1, prev = points.at(-1); i <= n; i++, prev = points.at(-1)) {
+        const x = was.x + ((w.x - was.x) * i) / n, y = was.y + ((w.y - was.y) * i) / n
+        points.push({ x: prev.x + (x - prev.x) * 0.55, y: prev.y + (y - prev.y) * 0.55, p: st.hl ? 0.5 : prev.p + (want - prev.p) * 0.2 })
+      }
     }
     return { drags: true, points,
       move(q, ev) { for (const k of ev.getCoalescedEvents?.() || []) add(at(k), k); add(q, ev); view.request() },
@@ -720,7 +728,7 @@ function editor(root, ctx, account, record, data) {
     const p = at(e), h = handleAt(p)
     let cursor = space ? 'grab' : CURSOR[tool] || 'crosshair'
     if (h) {
-      const f = frame(), axis = h.hx != null && ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((Math.round((Math.atan2(h.hy * (h.hx ? 1 : 1), h.hx) * 180 / Math.PI + (f?.r || 0)) / 45) % 4) + 4) % 4]
+      const f = frame(), axis = h.hx != null && ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((Math.round((Math.atan2(h.hy, h.hx) * 180 / Math.PI + (f?.r || 0)) / 45) % 4) + 4) % 4]
       cursor = h.kind === 'size' ? axis : h.kind === 'turn' ? 'grab' : 'crosshair'
     } else if (tool === 'select' && top(world(p), 4 / S.cam.z)) cursor = 'move'
     if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor
@@ -962,6 +970,7 @@ function editor(root, ctx, account, record, data) {
         : [el('p', { className: 'muted', textContent: rows.length ? 'Nothing matches. Try other words.' : 'The board is empty.' })]))
     }
     search.oninput = draw
+    list.dataset.noTranslate = ''
     const d = dialog('Items on this board', search, list)
     search.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); list.querySelector('button')?.click() } }
     draw()
@@ -1011,7 +1020,7 @@ function editor(root, ctx, account, record, data) {
       change({ c: 'Colour', f: 'Fill', sw: 'Line width', s: 'Text size', k: 'Shape', ends: 'Arrows' }[key], S.sel, o => { if (!(key === 'k' || key === 'ends' ? o.type === (key === 'ends' || LINKS[v] ? 'link' : 'shape') : HAS[key].includes(o.type))) return o; const n = { ...o, [key]: v }; return key === 's' && o.type === 'text' ? sizeText(n) : n })
     }
     const out = []
-    const choice = (key, label, g, names, draw, value, icon2) => out.push(button(g, label, e => pop(e.currentTarget, label, Object.entries(names).map(([v, t]) => [v, t, String(value) === v, x => set(key, key === 'sw' || key === 's' ? +x : x)]), draw)))
+    const choice = (key, label, g, names, draw, value) => out.push(button(g, label, e => pop(e.currentTarget, label, Object.entries(names).map(([v, t]) => [v, t, String(value) === v, x => set(key, key === 'sw' || key === 's' ? +x : x)]), draw)))
     const last = (k, icon2) => { out.at(-1).dataset.k = k; out.at(-1).setAttribute('aria-expanded', 'false'); if (icon2) out.at(-1).replaceChildren(icon2) }
     const kinds = list.length ? list.filter(o => o.type === 'shape') : type === 'shape' ? [styles.shape] : []
     if (kinds.length) { choice('k', 'Shape', 'shape', SHAPES, k => drawn(shapePath(k, 24, 24)), kinds[0].k); last('k', drawn(shapePath(kinds[0].k, 24, 24))) }
@@ -1025,7 +1034,7 @@ function editor(root, ctx, account, record, data) {
     if (of('f').length) { choice('f', 'Fill', 'fill', FILLS, k => drawn('M2 2h20v20H2z', { fill: k === 'none' ? 'none' : 'currentColor', 'fill-opacity': k === 'soft' ? 0.2 : 1 }), of('f')[0].f); last('f') }
     if (of('sw').length) { choice('sw', 'Line width', 'width', WIDTHS, k => drawn('M3 12h18', { 'stroke-width': { 2: 1.5, 4: 3, 8: 6, 16: 11 }[k] }), of('sw')[0].sw); last('sw') }
     if (list.length && of('s').length) { choice('s', 'Text size', 'size', SIZES, k => { const s = el('span', { textContent: 'A', ariaHidden: 'true' }); s.style.fontSize = { 14: 12, 18: 15, 28: 19, 48: 24, 80: 30 }[k] + 'px'; return s }, of('s')[0].s); last('s') }
-    if (type === 'pen') out.push(button('marker', 'Highlighter', () => { const p = styles.pen; p.hl = !p.hl; p.sw = p.hl ? 16 : 4; if (p.hl && p.c === 'ink') p.c = 'amber'; refresh() }, { ariaPressed: String(styles.pen.hl) }), button('eraser', 'Eraser (E)', () => setTool('eraser'), { className: 'icon-btn b-thin' }))
+    if (type === 'pen') out.push(button('marker', 'Highlighter', () => { const p = styles.pen; p.hl = !p.hl; p.sw = p.hl ? 16 : 4; if (p.hl && p.c === 'ink') p.c = 'amber'; refresh() }, { ariaPressed: String(styles.pen.hl) }), button('eraser', 'Eraser (E)', () => setTool('eraser')))
     if (type === 'eraser') out.push(button('pen', 'Back to the pen (P)', () => setTool('pen')))
     if (list.length === 1 && WRITES.includes(list[0].type)) out.push(button('edit', 'Write (Enter)', () => write(list[0])))
     if (list.length > 1) out.push(button('align', 'Line up', e => alignMenu(e.currentTarget), { ariaHasPopup: 'menu' }), list.every(o => o.g && o.g === list[0].g) ? button('group', 'Ungroup (Ctrl+Shift+G)', ungroup, { ariaPressed: 'true' }) : button('group', 'Group (Ctrl+G)', group))
@@ -1041,9 +1050,11 @@ function editor(root, ctx, account, record, data) {
     props.hidden = !list.length || Boolean(editing) || Boolean(gesture?.drags)
     if (held) (props.querySelector(`[data-k="${CSS.escape(held)}"]`) || canvas).focus({ preventScroll: true })
     undoB.disabled = !past.length; redoB.disabled = !future.length
-    undoB.title = past.length ? `Undo: ${past.at(-1).label} (Ctrl+Z)` : 'Undo (Ctrl+Z)'
     hint.hidden = S.objects.length > 0 || Boolean(editing)
     for (const [t] of TOOLS) toolB[t].ariaPressed = String(t === tool)
+    const hidden = TOOLS.find(x => x[0] === tool)[3] === 'more'
+    plusB.replaceChildren(glyph(hidden ? tool : 'plus'))
+    plusB.ariaPressed = String(hidden)
     label()
     floatProps()
     view.request()
@@ -1135,7 +1146,8 @@ function editor(root, ctx, account, record, data) {
   const on = [[window, 'keydown', keydown, true], [window, 'keyup', keyup], [document, 'copy', oncopy], [document, 'cut', oncopy], [document, 'paste', onpaste], [document, 'pointerdown', away, true], [window, 'pagehide', leaving], [document, 'visibilitychange', hiding], [night, 'change', paintTheme], [wide, 'change', refresh]]
   for (const [t, ...a] of on) t.addEventListener(...a)
 
-  if (data.cam) setCam(data.cam); else { view.resize(); const m = calm; if (S.objects.length) { fit(); halt(); const b = union(S.objects.map(o => bounds(o, S.map))), { w, h } = size(), z = clamp(Math.min((w - 48) / (b.x2 - b.x || 1), (h - 148) / (b.y2 - b.y || 1)), 0.05, 1); setCam({ x: (b.x + b.x2) / 2 - w / 2 / z, y: (b.y + b.y2) / 2 - (64 + (h - 148) / 2) / z, z }) } else setCam(S.cam) }
+  if (data.cam) setCam(data.cam)
+  else { view.resize(); setCam(S.cam); if (S.objects.length) fit(S.objects, 1, true) }
   setTool('select')
   canvas.focus({ preventScroll: true })
   const api = { id, account, node, close() {

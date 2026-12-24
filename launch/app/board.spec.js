@@ -1,0 +1,394 @@
+// The whiteboard (app/board*.js) as a person uses it: mouse on a desktop, fingers on a phone, keyboard alone, no internet.
+import { test, expect } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { mockBackend } from './mock.js'
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGM4IafxHxkzkC4AAFaoINHFgNW/AAAAAElFTkSuQmCC', 'base64')
+const phone = info => info.project.use.viewport.width < 900
+const desktopOnly = info => test.skip(phone(info), 'mouse and keyboard')
+
+async function openBoard(page, objects) {
+  const backend = await mockBackend(page)
+  await page.goto('/app#/board')
+  await page.getByRole('button', { name: 'New board' }).click()
+  await expect(page.locator('.b-canvas')).toBeVisible()
+  await page.evaluate(() => { const b = document.querySelector('.board').board; b.setCam({ x: 0, y: 0, z: 1 }) })
+  if (objects) await page.evaluate(list => document.querySelector('.board').board.commit('Test', list), objects)
+  return backend
+}
+const things = page => page.evaluate(() => document.querySelector('.board')?.board.S.objects ?? [{ t: 'no board open' }])
+const thing = async (page, id) => (await things(page)).find(o => o.id === id)
+const picked = page => page.evaluate(() => [...document.querySelector('.board').board.S.sel])
+const cam = page => page.evaluate(() => document.querySelector('.board').board.S.cam)
+const saved = page => expect(page.locator('.b-saved')).toHaveText('Saved on this device')
+const note = (id, x, y, extra) => ({ id, type: 'note', c: 'amber', s: 18, t: id, x, y, w: 100, h: 100, ...extra })
+/** A point of the canvas on the page. With the camera at 0, 0 and full size this is also the board point. */
+async function spot(page, x, y) { const b = await page.locator('.b-canvas').boundingBox(); return [b.x + x, b.y + y] }
+async function drag(page, from, to, { steps = 10, keys = [] } = {}) {
+  await page.mouse.move(...await spot(page, ...from))
+  await page.mouse.down()
+  for (const k of keys) await page.keyboard.down(k)
+  await page.mouse.move(...await spot(page, ...to), { steps })
+  await page.mouse.up()
+  for (const k of keys) await page.keyboard.up(k)
+}
+const click = async (page, x, y, opt) => page.mouse.click(...await spot(page, x, y), opt)
+/** Fingers: each is a list of canvas points; all move together, one point per frame. */
+const touch = (page, fingers, hold = 0) => page.evaluate(async ([fingers, hold]) => {
+  const c = document.querySelector('.b-canvas'), r = c.getBoundingClientRect()
+  const fire = (type, i, [x, y]) => c.dispatchEvent(new PointerEvent(type, { pointerId: 50 + i, pointerType: 'touch', isPrimary: !i, bubbles: true, cancelable: true, clientX: r.x + x, clientY: r.y + y, pressure: 0.5, button: type === 'pointermove' ? -1 : 0 }))
+  const frame = () => new Promise(f => requestAnimationFrame(f))
+  fingers.forEach((f, i) => fire('pointerdown', i, f[0]))
+  if (hold) await new Promise(f => setTimeout(f, hold))
+  for (let k = 1; k < fingers[0].length; k++) { await frame(); fingers.forEach((f, i) => fire('pointermove', i, f[k])) }
+  await new Promise(f => setTimeout(f, 80))
+  fingers.forEach((f, i) => fire('pointerup', i, f.at(-1)))
+  await frame()
+}, [fingers, hold])
+const line = (a, b, n = 8) => Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n])
+const key = (page, name) => page.keyboard.press(name)
+
+test('the board code is fetched only when a board opens, and works from the sidebar and search', async ({ page }, info) => {
+  await mockBackend(page)
+  const got = []
+  page.on('request', r => r.serviceWorker() || (r.url().includes('/app-board.js') && got.push(r.url())))
+  await page.goto('/app#/online')
+  await expect(page.locator('#chat-view')).toBeVisible()
+  expect(got).toEqual([])
+  await key(page, 'ControlOrMeta+k')
+  await page.locator('#palette-input').fill('Whiteboard')
+  await key(page, 'Enter')
+  await expect(page.locator('#view-title')).toHaveText('Whiteboard')
+  await expect(page.getByText('No boards yet')).toBeVisible()
+  expect(got).toHaveLength(1)
+  if (!phone(info)) await expect(page.locator('#sidebar [data-nav=board]')).toHaveAttribute('aria-current', 'page')
+})
+
+test('write, draw and reload: nothing is lost, even without waiting for a save', async ({ page }) => {
+  await openBoard(page)
+  await key(page, 'n')
+  await key(page, 'Enter')
+  await page.keyboard.type('Buy milk')
+  await key(page, 'Escape')
+  await expect.poll(async () => (await things(page)).map(o => o.t)).toEqual(['Buy milk'])
+  await saved(page)
+  await key(page, 'ControlOrMeta+z')
+  expect(await things(page)).toEqual([])
+  await key(page, 'ControlOrMeta+Shift+z')
+  await page.locator('.b-tools').getByRole('button', { name: 'Pen', exact: true }).click()
+  await drag(page, [60, 100], [200, 180])
+  await page.reload() // at once: the save has not finished
+  await expect(page.locator('.b-canvas')).toBeVisible()
+  await expect.poll(async () => (await things(page)).map(o => o.type)).toEqual(['note', 'pen'])
+  // Text that is still being typed is kept too.
+  await key(page, 'n')
+  await key(page, 'Enter')
+  await page.keyboard.type('Half a sent')
+  await page.reload()
+  await expect.poll(async () => (await things(page)).map(o => o.t || '')).toEqual(['Buy milk', '', 'Half a sent'])
+})
+
+test('many boards: rename, copy, open and delete', async ({ page }) => {
+  await openBoard(page, [note('a', 50, 50)])
+  await page.locator('.b-name').click()
+  await page.locator('#ask-input').fill('Garden')
+  await page.locator('#ask-ok').click()
+  await expect(page.locator('.b-name')).toHaveText('Garden')
+  await saved(page)
+  await page.getByRole('link', { name: 'All boards' }).click()
+  const cards = page.locator('.b-card')
+  await expect(cards).toHaveCount(1)
+  await expect.poll(() => page.locator('.b-thumb').evaluate(c => c.width)).toBeGreaterThan(1)
+  await page.getByRole('button', { name: 'Options for Garden' }).click()
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await expect(cards).toHaveCount(2)
+  await page.getByRole('button', { name: 'New board' }).click()
+  await expect(page.locator('.b-canvas')).toBeVisible()
+  expect(await things(page)).toEqual([])
+  await page.getByRole('link', { name: 'All boards' }).click()
+  await expect(cards).toHaveCount(3)
+  await page.getByRole('button', { name: 'Options for Garden (copy)' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.locator('#ask-ok').click()
+  await expect(cards).toHaveCount(2)
+  await cards.filter({ hasText: 'Garden' }).locator('a').click()
+  await expect.poll(async () => (await things(page)).map(o => o.t)).toEqual(['a'])
+  await page.goto('/app#/board/not-a-board')
+  await expect(page.getByText('This board is not on this device')).toBeVisible()
+})
+
+test('mouse: draw shapes, connect them, and the connector follows', async ({ page }, info) => {
+  desktopOnly(info)
+  await openBoard(page)
+  await key(page, 's')
+  await drag(page, [100, 120], [240, 220])
+  await key(page, 's')
+  await drag(page, [500, 320], [640, 420])
+  let [a, b] = await things(page)
+  expect([a.w, a.h, b.x, b.y].map(Math.round)).toEqual([140, 100, 500, 320])
+  await key(page, 'l')
+  await drag(page, [170, 170], [570, 370])
+  const link = (await things(page)).find(o => o.type === 'link')
+  expect([link.a.id, link.b.id]).toEqual([a.id, b.id])
+  await key(page, 'Escape')
+  // Seen on the canvas: something dark halfway, and gone once the shape is moved away.
+  const dark = () => page.evaluate(() => { const c = document.querySelector('.b-canvas'), k = c.width / c.clientWidth, d = c.getContext('2d').getImageData(250 * k, 225 * k, 200 * k, 90 * k).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 90) n++; return n })
+  await expect.poll(dark).toBeGreaterThan(50)
+  await drag(page, [570, 370], [570, 168])
+  b = await thing(page, b.id)
+  expect(Math.round(b.y)).toBe(120) // it lined up with the first shape
+  await expect.poll(dark).toBe(0)
+  // Deleting a shape takes its connector along; undo brings both back.
+  await key(page, 'Delete')
+  expect((await things(page)).map(o => o.id)).toEqual([a.id])
+  await key(page, 'ControlOrMeta+z')
+  expect(await things(page)).toHaveLength(3)
+})
+
+test('mouse: resize, turn, select several, group, line up, copy', async ({ page }, info) => {
+  desktopOnly(info)
+  await openBoard(page, [note('a', 100, 150), note('b', 300, 190), note('c', 560, 230)])
+  await click(page, 150, 200)
+  await drag(page, [206, 256], [256, 306])
+  let a = await thing(page, 'a')
+  expect([a.x, a.y, a.w, a.h].map(Math.round)).toEqual([100, 150, 150, 150])
+  const knob = [100 + 150 + 6 + 18, 150 - 6 - 18] // outside the top right corner
+  await drag(page, knob, [274, 324], { keys: ['Shift'] })
+  a = await thing(page, 'a')
+  expect(a.r).toBe(90)
+  await key(page, 'ControlOrMeta+z')
+  await key(page, 'ControlOrMeta+z')
+  await key(page, 'Escape')
+  // A box drawn over empty space selects what it touches.
+  await drag(page, [60, 100], [420, 320])
+  expect(await picked(page)).toEqual(['a', 'b'])
+  await click(page, 610, 280, { modifiers: undefined })
+  await page.keyboard.down('Shift'); await click(page, 150, 200); await click(page, 350, 240); await page.keyboard.up('Shift')
+  expect((await picked(page)).sort()).toEqual(['a', 'b', 'c'])
+  await page.locator('.b-props').getByRole('button', { name: 'Line up' }).click()
+  await page.getByRole('menuitem', { name: 'Align top' }).click()
+  expect((await things(page)).map(o => o.y)).toEqual([150, 150, 150])
+  await page.locator('.b-props').getByRole('button', { name: 'Line up' }).click()
+  await page.getByRole('menuitem', { name: 'Space out sideways' }).click()
+  expect((await things(page)).map(o => o.x)).toEqual([100, 330, 560])
+  await page.locator('.b-props').getByRole('button', { name: 'Group' }).click()
+  await key(page, 'Escape')
+  await drag(page, [150, 200], [150, 400])
+  expect((await things(page)).map(o => Math.round(o.y))).toEqual([350, 350, 350])
+  await key(page, 'ControlOrMeta+c')
+  await key(page, 'ControlOrMeta+v')
+  const all = await things(page)
+  expect(all).toHaveLength(6)
+  expect(new Set(all.map(o => o.g)).size).toBe(2)
+  await key(page, 'ControlOrMeta+x')
+  expect(await things(page)).toHaveLength(3)
+})
+
+test('mouse: a dot beside a note adds the next one, already connected', async ({ page }, info) => {
+  desktopOnly(info)
+  await openBoard(page, [note('a', 200, 200)])
+  await click(page, 250, 250)
+  await click(page, 326, 250)
+  await page.keyboard.type('Next step')
+  await key(page, 'Tab')
+  await page.keyboard.type('And then')
+  await key(page, 'Escape')
+  const all = await things(page)
+  expect(all.filter(o => o.type === 'note').map(o => o.t)).toEqual(['a', 'Next step', 'And then'])
+  expect(all.filter(o => o.type === 'link')).toHaveLength(2)
+})
+
+test('zoom stays under the pointer, the wheel moves the board, everything can be shown', async ({ page }, info) => {
+  desktopOnly(info)
+  await openBoard(page, [note('a', 2000, 1500), note('b', -900, -700)])
+  await page.mouse.move(...await spot(page, 400, 300))
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -50)
+  await page.keyboard.up('Control')
+  await expect.poll(async () => (await cam(page)).z).toBeGreaterThan(1.3)
+  const c = await cam(page)
+  expect(Math.abs(c.x + 400 / c.z - 400)).toBeLessThan(1.5)
+  expect(Math.abs(c.y + 300 / c.z - 300)).toBeLessThan(1.5)
+  await page.mouse.wheel(0, 100)
+  await expect.poll(async () => (await cam(page)).y).toBeGreaterThan(c.y + 20)
+  await page.getByRole('button', { name: 'Show everything' }).click()
+  await expect.poll(() => page.evaluate(() => { const { S } = document.querySelector('.board').board, c = document.querySelector('.b-canvas'); return S.objects.every(o => o.x > S.cam.x && o.y > S.cam.y && o.x + o.w < S.cam.x + c.clientWidth / S.cam.z && o.y + o.h < S.cam.y + c.clientHeight / S.cam.z) })).toBe(true)
+})
+
+test('eraser, sections, colours and text size', async ({ page }) => {
+  await openBoard(page, [note('a', 40, 160), note('b', 200, 160), { id: 's', type: 'section', c: 'grey', s: 18, t: 'Today', x: 20, y: 100, w: 150, h: 200 }])
+  await key(page, 'e')
+  await drag(page, [250, 280], [250, 200])
+  expect((await things(page)).map(o => o.id)).toEqual(['a', 's'])
+  await key(page, 'Escape')
+  // Moving a section moves what lies in it.
+  await click(page, 90, 115)
+  await key(page, 'Shift+ArrowRight')
+  expect((await thing(page, 'a')).x).toBe(64)
+  await click(page, 114, 210)
+  await page.locator('.b-props').getByRole('button', { name: 'Colour' }).click()
+  await page.getByRole('button', { name: 'Blue' }).click()
+  await page.locator('.b-props').getByRole('button', { name: 'Text size' }).click()
+  await page.getByRole('button', { name: 'Large', exact: true }).click()
+  expect(await thing(page, 'a')).toMatchObject({ c: 'blue', s: 28 })
+})
+
+test('pictures from this device, and PNG, SVG and PDF to it', async ({ page }) => {
+  await openBoard(page, [note('a', 50, 100, { t: 'Milk & <eggs>' }), note('b', 250, 100), { id: 'l', type: 'link', k: 'curve', c: 'ink', sw: 2, ends: 'end', a: { id: 'a', x: 0, y: 0 }, b: { id: 'b', x: 0, y: 0 } }])
+  await page.locator('.board input[type=file]').setInputFiles({ name: 'dot.png', mimeType: 'image/png', buffer: PNG })
+  await expect.poll(async () => (await things(page)).at(-1).type).toBe('image')
+  await key(page, 'Escape')
+  const get = async name => {
+    await page.getByRole('button', { name: 'Board menu' }).click()
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name }).click()])
+    return [file.suggestedFilename(), readFileSync(await file.path())]
+  }
+  const [pngName, png] = await get('Picture (PNG)')
+  expect(pngName).toBe('Board-1.png')
+  expect(png.subarray(1, 4).toString()).toBe('PNG')
+  const right = Math.max(...(await things(page)).filter(o => o.w).map(o => o.x + o.w)), left = Math.min(...(await things(page)).filter(o => o.w).map(o => o.x))
+  expect(Math.abs(png.readUInt32BE(16) - (right - left + 64) * 2)).toBeLessThanOrEqual(1) // the board with a margin, twice as sharp
+  const svg = (await get('Drawing (SVG)'))[1].toString()
+  expect(await page.evaluate(t => { const d = new DOMParser().parseFromString(t, 'image/svg+xml'); return [d.querySelectorAll('parsererror').length, d.querySelectorAll('g').length, d.querySelectorAll('image').length, d.querySelector('text').textContent] }, svg)).toEqual([0, 4, 1, 'Milk &'])
+  const pdf = (await get('Document (PDF)'))[1].toString('latin1')
+  expect(pdf.startsWith('%PDF-1.4')).toBe(true)
+  const start = +/startxref\n(\d+)/.exec(pdf)[1]
+  expect(pdf.slice(start, start + 4)).toBe('xref')
+  expect(pdf.slice(+pdf.slice(start).split('\n')[3].slice(0, 10)).startsWith('1 0 obj')).toBe(true)
+  await saved(page)
+  await page.reload()
+  await expect.poll(async () => (await things(page)).filter(o => o.src).length).toBe(1)
+})
+
+test('keyboard alone: add, walk, move, resize, turn, connect, find; each step is spoken', async ({ page }) => {
+  await openBoard(page)
+  const spoken = page.locator('.board [aria-live]')
+  for (const word of ['One', 'Two']) { await key(page, 'n'); await key(page, 'Enter'); await page.keyboard.type(word); await key(page, 'Escape'); await key(page, 'Shift+ArrowLeft'); for (let i = 0; i < 8; i++) await key(page, 'Shift+ArrowLeft') }
+  await key(page, 'Escape')
+  await key(page, 'Enter')
+  await expect(spoken).toContainText('Sticky note: ')
+  const [first] = await picked(page)
+  await key(page, 'Tab')
+  expect(await picked(page)).not.toEqual([first])
+  const [id] = await picked(page), was = await thing(page, id)
+  await key(page, 'ArrowDown')
+  await key(page, 'Alt+ArrowRight')
+  await key(page, '>')
+  expect(await thing(page, id)).toMatchObject({ y: was.y + 4, w: was.w + 10, r: 15 })
+  await key(page, 'ControlOrMeta+a')
+  await key(page, 'c')
+  expect((await things(page)).filter(o => o.type === 'link')).toHaveLength(1)
+  await expect(page.locator('.b-canvas')).toHaveAccessibleName('Board Board 1, 3 items')
+  await key(page, 'ControlOrMeta+f')
+  await page.getByRole('searchbox', { name: 'Search the items' }).fill('connector')
+  await page.getByRole('button', { name: /^Connector from (One|Two) to (One|Two)$/ }).click()
+  await expect(page.locator('.b-canvas')).toBeFocused()
+  // Tab is not a trap: with nothing selected it leaves the board.
+  await key(page, 'Escape')
+  await key(page, 'Tab')
+  await expect(page.locator('.b-canvas')).not.toBeFocused()
+  await key(page, '?')
+  await expect(page.getByRole('dialog', { name: 'Keys for the board' })).toBeVisible()
+})
+
+test('one hand on a 375 px phone: draw, tap, move, pinch, hold', async ({ page }, info) => {
+  test.skip(!phone(info), 'touch')
+  await page.setViewportSize({ width: 375, height: 740 })
+  await openBoard(page, [note('a', 40, 120), note('b', 220, 120)])
+  // A finger on something that is not selected moves the board, so nothing is moved by accident.
+  await touch(page, [line([90, 170], [90, 220])])
+  expect((await thing(page, 'a')).y).toBe(120)
+  await page.evaluate(() => document.querySelector('.board').board.setCam({ x: 0, y: 0, z: 1 }))
+  await touch(page, [[[90, 170]]])
+  expect(await picked(page)).toEqual(['a'])
+  await touch(page, [line([90, 170], [100, 300])])
+  expect(Math.round((await thing(page, 'a')).y)).toBe(250)
+  await touch(page, [[[270, 170]]], 520) // held: joins the selection
+  expect((await picked(page)).sort()).toEqual(['a', 'b'])
+  // Every button is in the lower half and large enough for a thumb.
+  for (const b of await page.locator('.b-dock button:visible, .b-history button, .b-view button:visible').all()) {
+    const r = await b.boundingBox()
+    expect(r.y).toBeGreaterThan(370)
+    expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(40)
+  }
+  await touch(page, [line([150, 300], [100, 300]), line([220, 300], [270, 300])])
+  const c = await cam(page)
+  expect(c.z).toBeGreaterThan(2)
+  expect(Math.abs(c.x + 185 / c.z - 185)).toBeLessThan(2)
+  await page.evaluate(() => document.querySelector('.board').board.setCam({ x: 0, y: 0, z: 1 }))
+  await page.locator('.b-tools').getByRole('button', { name: 'Pen', exact: true }).tap()
+  await touch(page, [line([60, 420], [200, 440])])
+  expect((await things(page)).at(-1).type).toBe('pen')
+  // A second finger while drawing zooms and leaves no stray line.
+  await touch(page, [line([60, 420], [40, 420]), line([200, 420], [220, 420])])
+  expect(await things(page)).toHaveLength(3)
+  await page.getByRole('button', { name: 'Undo' }).tap()
+  expect(await things(page)).toHaveLength(2)
+})
+
+test('no internet: boards open, change, save and export', async ({ page, context }) => {
+  await openBoard(page, [note('a', 50, 100)])
+  await context.setOffline(true)
+  await expect(page.locator('body')).toHaveClass(/is-offline/)
+  await key(page, 'n')
+  await key(page, 'Enter')
+  await page.keyboard.type('On the train')
+  await key(page, 'Escape')
+  await saved(page)
+  await page.getByRole('link', { name: 'All boards' }).click()
+  await page.locator('.b-card a').click()
+  await expect.poll(async () => (await things(page)).map(o => o.t)).toEqual(['a', 'On the train'])
+  await page.getByRole('button', { name: 'Board menu' }).click()
+  await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Document (PDF)' }).click()])
+})
+
+test('fits 375 to 1920 px; WCAG 2.2 AA in light and dark', async ({ page }, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'sets its own sizes')
+  await openBoard(page, [note('a', 50, 100), note('b', 250, 100)])
+  await page.evaluate(readFileSync('node_modules/axe-core/axe.min.js', 'utf8'))
+  for (const [width, colorScheme] of [[375, 'light'], [768, 'dark'], [1280, 'light'], [1920, 'dark']]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.emulateMedia({ colorScheme })
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect.getComputedTiming().endTime !== Infinity).map(a => a.finished.catch(() => {})))) // the colours fade over
+    await page.locator('.b-canvas').focus()
+    await key(page, 'ControlOrMeta+a')
+    await expect(page.locator('.b-props')).toBeVisible()
+    const out = await page.evaluate(() => [...document.querySelectorAll('.board .b-float:not([hidden])')].filter(n => n.checkVisibility()).map(n => [n.className, n.getBoundingClientRect()]).filter(([, r]) => r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight).map(([c]) => c))
+    expect(out, width + ' px').toEqual([])
+    const found = await page.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] })).violations.flatMap(v => v.nodes.map(n => v.id + ' ' + n.target)))
+    expect(found, width + ' px').toEqual([])
+  }
+})
+
+test('60 fps with 2,000 things: moving the board, zooming, drawing, moving one and moving all', async ({ page }, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'timed in Chrome')
+  const kinds = [(id, x, y) => note(id, x, y, { t: 'Idea ' + id }), (id, x, y) => ({ id, type: 'shape', k: 'ellipse', c: 'blue', f: 'soft', sw: 2, s: 18, t: 'Step', x, y, w: 120, h: 90 }),
+    (id, x, y) => ({ id, type: 'pen', c: 'red', sw: 4, x, y, w: 100, h: 60, pw: 100, ph: 60, pts: Array.from({ length: 40 }, (_, i) => [i * 2.5, 30 + 30 * Math.sin(i / 4), 0.5]).flat() }),
+    (id, x, y, i) => ({ id, type: 'link', k: 'curve', c: 'ink', sw: 2, ends: 'end', a: { id: 't' + (i - 3), x, y }, b: { id: 't' + (i - 2), x, y } })]
+  await openBoard(page, Array.from({ length: 2000 }, (_, i) => kinds[i % 4]('t' + i, (i % 50) * 160, Math.floor(i / 50) * 150, i)))
+  const run = (what, act) => page.evaluate(async ([what, src]) => {
+    const { S, setCam, view } = document.querySelector('.board').board, canvas = document.querySelector('.b-canvas'), r = canvas.getBoundingClientRect()
+    const fire = (type, x, y) => canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', bubbles: true, clientX: r.x + x, clientY: r.y + y, button: type === 'pointermove' ? -1 : 0 }))
+    const act = new Function('S', 'setCam', 'fire', 'return ' + src)(S, setCam, fire), gaps = [], work = []
+    act(-1)
+    let last = await new Promise(f => requestAnimationFrame(f))
+    for (let i = 0; i < 90; i++) { act(i); const t = await new Promise(f => requestAnimationFrame(f)); gaps.push(t - last); last = t; work.push(view.stats.last) }
+    act(90)
+    const sort = a => [...a].sort((x, y) => x - y)
+    return { what, median: sort(gaps)[45], p95: sort(gaps)[85], slowest: sort(gaps)[89], work: sort(work)[45], slowWork: sort(work)[89] }
+  }, [what, act.toString()])
+  const fit = () => page.evaluate(() => document.querySelector('.board').board.setCam({ x: -100, y: -100, z: 0.13 }))
+  const results = []
+  for (const [what, act, start] of [
+    ['moving the board, 100%', "i => setCam({ x: 900 + i * 14, y: 600 + i * 9, z: 1 })"],
+    ['moving the board, all in view', "i => setCam({ x: -100 + i * 20, y: -100 + i * 12, z: 0.13 })"],
+    ['zooming', "i => { const z = 0.13 * 1.03 ** Math.max(0, i); setCam({ x: 3000 - 500 / z, y: 2500 - 400 / z, z }) }"],
+    ['drawing', "i => i < 0 ? fire('pointerdown', 200, 300) : i === 90 ? fire('pointerup', 600, 300) : fire('pointermove', 200 + i * 5, 300 + 60 * Math.sin(i / 6))", 'p'],
+    ['moving one thing', "i => i < 0 ? fire('pointerdown', 20, 20) : i === 90 ? fire('pointerup', 300, 300) : fire('pointermove', 20 + i * 4, 20 + i * 3)", 'v'],
+    ['moving all 2,000', "i => i < 0 ? fire('pointerdown', 20, 20) : i === 90 ? fire('pointerup', 300, 300) : fire('pointermove', 20 + i * 4, 20 + i * 3)", 'ControlOrMeta+a']]) {
+    if (start) { await key(page, 'v'); await fit(); await key(page, start) }
+    results.push(await run(what, act))
+  }
+  for (const r of results) console.log(`BOARD 2,000 things, ${r.what}: median ${r.median.toFixed(1)} ms a frame, 95% ${r.p95.toFixed(1)}, slowest ${r.slowest.toFixed(1)}; own work ${r.work.toFixed(1)} ms, slowest ${r.slowWork.toFixed(1)}`)
+  for (const r of results) expect.soft(r.median, r.what).toBeLessThanOrEqual(17.5)
+})
