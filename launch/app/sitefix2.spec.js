@@ -480,9 +480,21 @@ test.describe('round 3', () => {
     await page.evaluate(() => { location.hash = '#/files' })
     await expect(page.getByText('No files yet')).toBeVisible() // the kept copy is gone again
   })
+  test('r3-22 MADEE opens without internet once it has been used', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'needs a service worker')
+    await open(page, '#/code'); await expect(page.locator('.cm-content').first()).toBeVisible()
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
+    await page.reload(); await expect(page.locator('.cm-content').first()).toBeVisible()
+    await expect.poll(() => page.evaluate(async () => Boolean(await caches.match('/app-code.js')))).toBe(true)
+    await context.setOffline(true); await page.reload()
+    await expect(page.locator('#app')).toBeVisible()
+    await page.evaluate(() => { location.hash = '#/code' })
+    await expect(page.locator('.cm-content').first()).toBeVisible()
+  })
   const release = page => page.context().route(u => u.pathname === '/app', async r => {
-    if (r.request().isNavigationRequest()) return r.fallback()
-    return r.fulfill({ contentType: 'text/html', body: '<script src="/app.js?v=newer-release"></script>' })
+    const now = await r.fetch()
+    await r.fulfill({ response: now, body: (await now.text()).replace(/app\.js\?v=[\w-]+/, 'app.js?v=newer') })
   })
   const hide = page => page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
   const stays = async page => { // the new release has been seen, and offers its button instead of reloading
