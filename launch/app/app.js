@@ -122,22 +122,25 @@ function say(text, action) {
 addEventListener('ocade:quota', () => say('This browser is out of storage space. Delete old chats or files in Settings → Data controls.'))
 
 /** Confirm or prompt in a dialog. Resolves true / the entered text, or null when cancelled. */
-function ask({ title, text = '', ok = 'Continue', input, value = '', danger = false, type = 'text' }) {
+/** `long` asks for a text of any length, with its line breaks, instead of one line. */
+function ask({ title, text = '', ok = 'Continue', input, value = '', danger = false, type = 'text', long = false }) {
   const d = $('#ask-dialog')
   $('#ask-title').textContent = title
   $('#ask-text').textContent = text
   $('#ask-text').hidden = !text
   $('#ask-ok').textContent = ok
   $('#ask-ok').className = 'btn ' + (danger ? 'danger solid' : 'primary')
+  if (long !== ($('#ask-input').tagName === 'TEXTAREA')) $('#ask-input').replaceWith(long ? el('textarea', { id: 'ask-input', rows: 8 }) : el('input', { id: 'ask-input' }))
+  $('#ask-input').maxLength = long ? 400000 : 300
   $('#ask-input').hidden = $('#ask-label').hidden = !input
   $('#ask-label').textContent = input || ''
   $('#ask-input').value = value
-  $('#ask-input').type = type
+  if (!long) $('#ask-input').type = type
   $('#ask-input').required = Boolean(input)
   d.showModal()
   if (input) $('#ask-input').select()
   // Enter confirms. Implicit form submission would pick the first button, which is Cancel.
-  $('#ask-input').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && $('#ask-input').value.trim()) { e.preventDefault(); d.close('ok') } }
+  $('#ask-input').onkeydown = e => { if (e.key === 'Enter' && !long && !e.isComposing && $('#ask-input').value.trim()) { e.preventDefault(); d.close('ok') } }
   return new Promise(resolve => {
     d.onclose = () => resolve(d.returnValue === 'ok' ? (input ? $('#ask-input').value.trim() || null : true) : null)
     d.returnValue = ''
@@ -225,12 +228,24 @@ const translateOnline = body => (state.session && navigator.onLine ? api('transl
 function applyLanguage() {
   return setLanguage(prefs().uiLang || 'en', translateOnline)
 }
-function applyNetwork() {
+function showNetwork() {
   const on = navigator.onLine
   document.body.classList.toggle('is-offline', !on)
   $('#net').textContent = !on ? 'Offline' : state.session ? 'Online' : 'Offline account'
-  route()
+  $('#net-gate').hidden = on || !['online', 'control'].includes(state.route.view)
 }
+/** The connection came or went: what is on screen stays, with everything typed into it. Only what depends on it changes. */
+function applyNetwork() {
+  showNetwork()
+  if (!state.account) return
+  if (state.route.view in MODES) {
+    for (const m of state.conv?.messages || []) if (!$(`#messages [data-id="${m.id}"] .edit-box`)) rerender(state.conv, m)
+    refreshOffline()
+    updateComposer()
+  } else if (!(state.route.view in STUDIOS) && !typed) route()
+}
+let typed = false // something was entered on the page on screen
+$('#page').addEventListener('input', () => { typed = true })
 addEventListener('online', applyNetwork)
 addEventListener('offline', applyNetwork)
 
@@ -274,6 +289,9 @@ $('#use-password').onclick = () => {
   $('#use-password').textContent = on ? 'Email me a code instead' : 'Use a password instead'
   ;(on ? $('#password') : $('#email')).focus()
 }
+/** Only a refusal by the server is the person's mistake; anything else is ours or the connection's. */
+const signInProblem = (error, refused) => error.status === 429 ? 'Too many tries. Wait a minute and try again.'
+  : !error.status || error.status >= 500 ? 'OCADE could not be reached. Check your connection and try again in a moment.' : refused
 $('#email-form').onsubmit = async e => {
   e.preventDefault()
   const email = $('#email').value.trim()
@@ -282,7 +300,7 @@ $('#email-form').onsubmit = async e => {
     const { error } = await sb.auth.signInWithPassword({ email, password: $('#password').value })
     $('#send-code').disabled = false
     $('#password').value = ''
-    if (error) say(error.status === 429 ? 'Too many tries. Wait a minute and try again.' : 'That email and password did not match. Use an email code if you have not set a password.')
+    if (error) say(signInProblem(error, 'That email and password did not match. Use an email code if you have not set a password.'))
     return
   }
   $('#send-code').disabled = true
@@ -293,7 +311,7 @@ $('#email-form').onsubmit = async e => {
   const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
   $('#send-code').disabled = false
   $('#send-code').textContent = 'Email me a code'
-  if (error) return say(error.status === 429 ? 'Too many codes requested. Wait a minute and try again.' : 'We could not send a code. Check the address and try again.')
+  if (error) return say(error.status === 429 ? 'Too many codes requested. Wait a minute and try again.' : signInProblem(error, 'We could not send a code. Check the address and try again.'))
   // A sign-in link is only honoured in the browser that asked for it (see start()).
   localStorage.setItem('ocade.pendingOtp', String(Date.now()))
   $('#code-form').hidden = false
@@ -303,8 +321,13 @@ $('#email-form').onsubmit = async e => {
 $('#code-form').onsubmit = async e => {
   e.preventDefault()
   const token = $('#code').value.replace(/\D/g, '')
+  const button = $('#code-form button')
+  button.disabled = true
+  button.textContent = 'Checking…'
   const { error } = await sb.auth.verifyOtp({ email: $('#email').value.trim(), token, type: 'email' })
-  if (error) say('That code did not match or has expired. Request a new one.')
+  button.disabled = false
+  button.textContent = 'Verify and sign in'
+  if (error) say(signInProblem(error, 'That code did not match or has expired. Request a new one.'))
 }
 
 // Full-page workspaces beside the chats, each its own module.
@@ -317,7 +340,8 @@ const STUDIOS = { code: codePage, studio: studioPage, business: businessPage, st
 // ---------- routing: #/online/<id>, #/offline, #/control/<id>, #/settings/<section>, #/files … ----------
 function parse() {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?')
-  const [view = 'online', id = ''] = path.split('/').map(decodeURIComponent)
+  // A link cut in the middle of a %-code cannot be decoded: it is then an address that leads nowhere, not a crash.
+  const [view = 'online', id = ''] = path.split('/').map(part => { try { return decodeURIComponent(part) } catch { return part } })
   return { view: view || 'online', id, query }
 }
 function go(hash) {
@@ -338,7 +362,8 @@ function route() {
   for (const a of $$('[data-nav]')) a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
   $('#chat-view').hidden = !chat
   $('#page').hidden = chat
-  $('#net-gate').hidden = navigator.onLine || !['online', 'control'].includes(r.view)
+  showNetwork()
+  typed = false
   if ($('#app').classList.contains('drawer')) toggleSidebar(false)
   if (chat) {
     state.mode = r.view
@@ -420,6 +445,8 @@ function useRecipe(goal) {
   go('#/control')
 }
 function newChat(mode = state.route.view in MODES ? state.route.view : state.store?.settings().defaultMode || 'online') {
+  // From another page the message box appears only once the address has changed.
+  if ($('#chat-view').hidden) addEventListener('hashchange', () => $('#prompt').focus(), { once: true })
   go('#/' + mode)
   $('#prompt').focus()
 }
@@ -524,6 +551,7 @@ const SUGGEST = {
 const GREETING = { online: 'What can I help with?', offline: 'Private and on this device', control: 'What should your device do?' }
 function openConversation(conv) {
   const mode = state.mode
+  const open = conv && conv === state.conv
   flushDraft()
   state.conv = conv
   $('#view-title').textContent = conv ? conv.title : MODES[mode]
@@ -544,16 +572,18 @@ function openConversation(conv) {
   }
   if (mode === 'control') renderDeviceSelect()
   renderEmpty()
-  renderThread()
+  renderThread(open)
   restoreDraft()
   renderAttachments()
   refreshOffline()
   updateComposer()
 }
+/** What the Temporary button shows: the chat on screen, or how the next new chat will start. */
+const isTemporary = () => Boolean(state.conv ? state.conv.temporary : state.temporary)
 function renderEmpty() {
   const mode = state.mode
   const show = !state.conv?.messages.length && !(mode === 'offline' && !state.offlineReady)
-  const temporary = mode !== 'control' && (state.temporary || state.conv?.temporary)
+  const temporary = mode !== 'control' && isTemporary()
   $('#empty').replaceChildren(...(show ? [el('h2', { textContent: temporary ? 'Temporary chat' : GREETING[mode] }),
     temporary ? el('p', { className: 'muted temp-note', textContent: 'This chat is not saved to your history and does not use or update memory. It is gone when you leave it.' }) : '',
     ...(mode === 'control' ? deviceHint() : []),
@@ -570,11 +600,14 @@ function deviceHint() {
 }
 
 const LONG = 2400
-function renderThread() {
+/** `stay`: something changed in the chat being read, so the reader's place is kept instead of jumping to the end. */
+function renderThread(stay = false) {
   const conv = state.conv
   const thread = $('#messages')
+  const at = scroller.scrollTop
   thread.replaceChildren(...(conv?.messages || []).map((m, i) => messageNode(conv, m, i)))
-  scrollToEnd(false)
+  if (stay && !pinned) scroller.scrollTop = at
+  else scrollToEnd(false)
 }
 function rerender(conv, m) {
   if (state.conv?.id !== conv.id) return renderHistory()
@@ -623,6 +656,7 @@ function messageNode(conv, m, index) {
   else if (m.role === 'assistant') body.append(markdown(m.text || '', (code, button) => copy(code, button), openCanvas))
   else body.textContent = m.text
   if (m.state === 'error') body.append(el('p', { textContent: m.error || 'OCADE could not answer.' }))
+  if (m.failed) body.append(el('p', { className: 'muted', textContent: 'No new answer: ' + m.failed }))
   if (m.state === 'stopped') body.append(el('p', { className: 'muted', textContent: 'Stopped.' }))
   if (m.sources?.length) body.append(el('ol', { className: 'sources', ariaLabel: 'Sources' }, ...m.sources.map(s =>
     el('li', {}, el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', textContent: s.title || new URL(s.url).hostname })))))
@@ -658,6 +692,8 @@ function messageActions(conv, m, index) {
   if (m.role === 'user') {
     add('copy', 'Copy', e => copy(m.text, e.currentTarget))
     if (conv.mode !== 'control') add('edit', 'Edit', () => editMessage(conv, m))
+    // The browser was closed before the answer came: the question is still here, so it can be asked again.
+    if (last && conv.mode !== 'control' && !state.busy.has(conv.id)) add('refresh', 'Retry' + why, () => { if (!state.busy.has(conv.id)) reply(conv) }, { disabled: netless })
   } else if (m.taskId) {
     add('copy', 'Copy result', e => copy(m.text || taskSummary(state.tasks.get(m.taskId)), e.currentTarget))
   } else {
@@ -670,7 +706,7 @@ function messageActions(conv, m, index) {
   bar.append(el('time', { dateTime: new Date(m.at).toISOString(), textContent: when(m.at), title: new Date(m.at).toLocaleString() }))
   add('more', 'More actions', e => openMenu(e.currentTarget, [
     m.role === 'assistant' && !m.taskId && last && m.text && { text: 'Continue generating', icon: 'play', disabled: netless, hint: netless ? 'Needs internet' : '', run: () => continueReply(conv, m) },
-    m.role === 'assistant' && !m.taskId && { text: m.saved ? 'Remove from Library' : 'Save to Library', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved to Library' : 'Removed from Library'); rerender(conv, m) } },
+    m.role === 'assistant' && !m.taskId && !conv.temporary && { text: m.saved ? 'Remove from Library' : 'Save to Library', icon: 'library', run: () => { m.saved = !m.saved; state.store.save(); say(m.saved ? 'Saved to Library' : 'Removed from Library'); rerender(conv, m) } },
     { text: 'Copy selected text', icon: 'copy', hint: 'Select part of the message first', run: () => { const t = String(getSelection()); t ? copy(t) : say('Select some text in the message first.') } },
     { text: 'Branch from here', icon: 'branch', run: () => { const b = state.store.branch(conv.id, m.id); say('Branch created'); go(`#/${b.mode}/${b.id}`) } },
     conv.mode !== 'control' && flagOn('control') && { text: 'Do this on my computer', icon: 'control', hint: 'Turn this chat into an OCADE Control task', run: () => toControl(conv, m) },
@@ -721,8 +757,8 @@ function deleteMessage(conv, m) {
   const at = conv.messages.indexOf(m)
   conv.messages.splice(at, 1)
   state.store.save()
-  renderThread()
-  say('Message deleted', { label: 'Undo', run: () => { conv.messages.splice(at, 0, m); state.store.save(); renderThread() } })
+  renderThread(true)
+  say('Message deleted', { label: 'Undo', run: () => { conv.messages.splice(at, 0, m); state.store.save(); renderThread(true) } })
 }
 function editMessage(conv, m) {
   const node = $(`#messages [data-id="${m.id}"]`)
@@ -732,10 +768,16 @@ function editMessage(conv, m) {
     later ? el('p', { className: 'muted', textContent: 'Sending replaces the replies below. Use Branch from here to keep them.' }) : '',
     el('div', { className: 'row end' },
       el('button', { type: 'button', className: 'btn small', textContent: 'Cancel', onclick: () => rerender(conv, m) }),
-      el('button', { type: 'button', className: 'btn small primary', textContent: 'Send', onclick: () => {
+      el('button', { type: 'button', className: 'btn small primary', textContent: 'Send', onclick: async e => {
+        const button = e.currentTarget
         const text = area.value.trim()
         if (!text) return
         if (needsNet(conv.mode) && !navigator.onLine) return say('You are offline. Connect to send, or use offline chat.')
+        // The answer to the old wording ends first: two at once would write into the same chat.
+        button.disabled = true // a second press while the old answer ends must not ask twice
+        const running = state.busy.get(conv.id)
+        running?.controller.abort()
+        await running?.done
         m.text = text
         m.at = Date.now()
         conv.messages.splice(conv.messages.indexOf(m) + 1)
@@ -753,11 +795,19 @@ function editMessage(conv, m) {
   node.replaceChildren(box)
   area.focus()
 }
-function regenerate(conv, m) {
+/** The old answer is replaced only by a new one: when that fails or is stopped before a word, the old one comes back. */
+async function regenerate(conv, m) {
   conv.messages.splice(conv.messages.indexOf(m))
-  state.store.save()
   renderThread()
-  reply(conv)
+  const fresh = await reply(conv)
+  if (m.state === 'error' || !m.text || (fresh.state !== 'error' && fresh.text)) return
+  delete m.failed
+  if (fresh.state === 'error') m.failed = fresh.error
+  const at = conv.messages.indexOf(fresh)
+  if (at < 0) return
+  conv.messages[at] = m
+  state.store.save()
+  if (state.conv === conv) renderThread()
 }
 function continueReply(conv, m) {
   reply(conv, m)
@@ -867,37 +917,65 @@ function approvalCard({ actions, done }) {
 
 async function send(text) {
   const mode = state.mode
-  if (state.busy.has(state.conv?.id)) return
+  if (state.busy.has(state.conv?.id) || state.storing) return
   if (needsNet(mode) && !navigator.onLine) return say(mode === 'control' ? 'You are offline. OCADE Control needs the internet.' : 'You are offline. Switch to offline chat to keep going.')
   if (mode === 'offline' && !state.offlineReady) return say('Download the offline model first.')
-  const attached = state.attachments
+  const attached = [...state.attachments]
   if (mode === 'online' && attached.filter(a => a.kind === 'pdf' || a.kind === 'image').reduce((n, a) => n + a.file.size, 0) > LIMITS.binaryTotal)
     return say('PDFs and pictures in one message can total 12 MB. Send fewer at a time.')
   if (mode === 'control') return sendTask(text)
   const from = draftKey()
+  const temporary = isTemporary()
   let conv = state.conv
+  let stored = []
+  if (attached.length) {
+    state.storing = true // storing takes a moment: a second Enter must not send the message again
+    try {
+      stored = await Promise.all(attached.map(a => files.add(state.account.id, a.file, temporary ? 'temporary' : 'chat')))
+    } catch {
+      return say('This browser has no room for the attached files. Your message is still here. Delete old files on the Files page and send again.')
+    } finally {
+      state.storing = false
+    }
+  }
+  // Another chat may have been opened meanwhile; the message still goes to the chat it was written in.
+  const here = state.conv === conv && state.route.view === mode
   if (!conv) {
-    conv = state.store.create(mode, state.temporary ? { temporary: true } : {})
-    state.conv = conv
-    history.replaceState(null, '', `#/${mode}/${conv.id}`)
+    conv = state.store.create(mode, temporary ? { temporary: true } : {})
+    if (here) {
+      state.conv = conv
+      history.replaceState(null, '', `#/${mode}/${conv.id}`)
+    }
   }
   const message = { id: crypto.randomUUID(), role: 'user', text: text || (attached.length ? 'Describe the attached file.' : ''), at: Date.now() }
   if (attached.length) {
-    const stored = await Promise.all(attached.map(a => files.add(state.account.id, a.file, 'chat')))
     message.files = stored.map((r, i) => ({ id: r.id, name: r.name, type: attached[i].type, size: r.size, kind: attached[i].kind }))
-    const texts = attached.filter(a => a.text != null).map(a => `[Attached file: ${a.file.name}]\n\`\`\`\n${a.text}\n\`\`\``)
-    if (texts.length) message.context = texts.join('\n\n').slice(0, 60000)
+    // One message carries 60,000 characters of files. Short files go whole; long ones share what is left.
+    const texts = attached.filter(a => a.text != null)
+    let left = 60_000
+    const room = new Map([...texts].sort((a, b) => a.text.length - b.text.length).map((a, i) => {
+      const part = Math.min(a.text.length, Math.floor(left / (texts.length - i)))
+      left -= part
+      return [a, part]
+    }))
+    const cut = texts.filter(a => room.get(a) < a.text.length)
+    if (texts.length) message.context = texts.map(a => `[Attached file: ${a.file.name}${cut.includes(a) ? ', only its beginning' : ''}]\n\`\`\`\n${a.text.slice(0, room.get(a))}\n\`\`\``).join('\n\n')
+    if (cut.length) say(`Too long for one message: only the beginning of ${cut.map(a => a.file.name).join(', ')} was sent.`)
   }
   conv.messages.push(message)
   if (conv.titleAuto && state.store.settings().autoTitle && conv.messages.filter(m => m.role === 'user').length === 1) conv.title = autoTitle(message.text)
   state.store.touch(conv.id)
-  state.attachments = []
-  promptSent(from)
-  renderAttachments()
-  openConversation(conv)
+  for (const a of attached) URL.revokeObjectURL(a.url)
+  state.attachments = state.attachments.filter(a => !attached.includes(a))
+  if (here) {
+    promptSent(from)
+    pinned = true // the sent message is what the person wants to see
+    openConversation(conv)
+  } else state.store.setDraft(from, '')
   renderHistory()
   if (mode === 'online') await addPlace(message)
-  reply(conv)
+  // Asking for the place can take a while; a message sent meanwhile, or Retry, may have brought the answer already.
+  if (!state.busy.has(conv.id) && conv.messages.at(-1)?.role === 'user') reply(conv)
 }
 
 /** Writes the next assistant message, or extends `cont` when continuing a cut-off answer. */
@@ -906,7 +984,10 @@ async function reply(conv, cont) {
   if (!cont) conv.messages.push(m)
   delete m.state
   const controller = new AbortController()
-  state.busy.set(conv.id, { messageId: m.id, controller })
+  let late = false
+  let ended
+  state.busy.set(conv.id, { messageId: m.id, controller, done: new Promise(resolve => { ended = resolve }) })
+  if (!cont && conv.messages.length > 1) rerender(conv, conv.messages.at(-2)) // no longer unanswered: its Retry goes
   rerender(conv, m)
   updateComposer()
   renderHistory()
@@ -930,11 +1011,16 @@ async function reply(conv, cont) {
       const search = prefs().webSearch === true
       if (search) m.activity = 'Searching the web'
       const ask = { messages: turns.slice(-30), model: prefs().model, search, memory: !conv.temporary && state.store.memory().enabled && state.store.memory().account !== false }
-      let answer = await api('chat', ask, controller.signal)
+      // No answer in this time means none will come; the wait for a person's Allow does not count.
+      const answered = async body => {
+        const limit = setTimeout(() => { late = true; controller.abort() }, 170_000)
+        try { return await api('chat', body, controller.signal) } finally { clearTimeout(limit) }
+      }
+      let answer = await answered(ask)
       // A plugin wants to change something: the chat waits here until the person decides.
       while (answer.approve) {
         const allow = await approval(conv, m, answer.approve, controller.signal)
-        answer = await api('chat', { ...ask, resume: answer.resume, allow }, controller.signal)
+        answer = await answered({ ...ask, resume: answer.resume, allow })
       }
       const { text, activity, sources } = answer
       if (activity?.length) m.activity = activity.join(' · ')
@@ -958,12 +1044,12 @@ async function reply(conv, cont) {
     }
     m.at = Date.now()
   } catch (error) {
-    if (error.name === 'AbortError') {
+    if (error.name === 'AbortError' && !late) {
       m.state = 'stopped'
       m.text ||= ''
     } else {
       m.state = 'error'
-      m.error = ERRORS[error.message]?.() || (error.status === 429 ? `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`
+      m.error = late ? 'No answer came. Retry in a moment.' : ERRORS[error.message]?.() || (error.status === 429 ? `You've used 100% of online chat for this window. It resets at ${resetAt()}. Offline chat has no limit.`
         : error.status === 403 ? 'Online chat is turned off for this account. Contact support if this is unexpected.'
           : error.status === 503 ? 'Online chat is paused for maintenance. Try again soon, or use offline chat.'
             : !navigator.onLine || error instanceof TypeError ? 'Connection lost. Retry when you are back online.'
@@ -978,7 +1064,9 @@ async function reply(conv, cont) {
     scrollToEnd()
     if (state.talk && m.text && m.state !== 'error') speakThenListen(m.text)
     else if (prefs().autoRead && m.text && m.state !== 'error' && 'speechSynthesis' in globalThis) speechSynthesis.speak(spoken(m.text))
+    ended()
   }
+  return m
 }
 function stop() {
   state.busy.get(state.conv?.id)?.controller.abort()
@@ -987,16 +1075,25 @@ function stop() {
 // ---------- OCADE Control ----------
 const STATUS = { queued: ['Waiting for device', 'run'], running: ['Working', 'run'], done: ['Done', 'ok'], failed: ['Failed', 'bad'], cancelled: ['Stopped', ''] }
 const taskSummary = t => (t ? t.result || STATUS[t.status]?.[0] || '' : '')
-/** The Send button turns into a spinner at once, and a second press cannot send the task twice. */
+/** The Send button turns into a spinner at once, and until the server has the task nothing sends it a second time. */
 function sending(on) {
   state.sending = on
   updateComposer()
 }
 async function sendTask(goal) {
   if (state.sending) return
+  sending(true)
+  try {
+    await startTask(goal)
+  } finally {
+    sending(false)
+  }
+}
+async function startTask(goal) {
   const deviceId = $('#device').value
   const target = state.devices.find(d => d.id === deviceId)
   if (!goal) return say('Describe what the device should do.')
+  if (goal.length > 4000) return say(`A task can have up to 4,000 characters. This one has ${goal.length.toLocaleString()}. Shorten it and send again.`)
   if (deviceId === ALL) return sendToAll(goal)
   if (!target) return say('Connect a computer or phone first, then choose it here.')
   if (ctx.deviceIsPhone(target) && state.store.settings().confirmPhone &&
@@ -1012,9 +1109,7 @@ async function sendTask(goal) {
   const scope = mentions.scope()
   if (scope && prefs().race && !ctx.deviceIsPhone(target)) say('Two ways at once needs the whole computer, so it is off for this task.')
   const race = prefs().race && !scope && !team && !ctx.deviceIsPhone(target)
-  sending(true)
   const { data, error } = await sb.from('ocade_app_tasks').insert({ goal, device_id: deviceId, user_id: state.session.user.id, ...(prefs().permission && prefs().permission !== 'auto' ? { permission: prefs().permission } : {}), ...(scope ? { scope } : {}), ...(race ? { scope: ['do:race'] } : {}), ...(team ? { team } : {}), ...(prefs().maxCalls ? { max_calls: prefs().maxCalls } : {}), ...(prefs().background ? { background: true } : {}) }).select('id,goal,status,log,result,created_at,updated_at,device_id,usage,scope').single()
-  sending(false)
   if (error) return say(/task_limit/.test(error.message) ? `You've used 100% of OCADE Control for this window. It resets at ${resetAt()}.`
     : /control_disabled/.test(error.message) ? 'OCADE Control is turned off right now.' : 'The task could not be sent. Check your connection and try again.')
   refreshUsage()
@@ -1024,6 +1119,7 @@ async function sendTask(goal) {
   if (conv.titleAuto) conv.title = autoTitle(goal)
   state.store.touch(conv.id)
   promptSent(from)
+  pinned = true
   openConversation(conv)
   renderHistory()
   scrollToEnd()
@@ -1032,13 +1128,10 @@ async function sendTask(goal) {
 async function sendToAll(goal) {
   const blocked = new Set(state.store.settings().blocked)
   let r
-  sending(true)
   try {
     r = await api('group', { goal, devices: state.devices.filter(d => !blocked.has(d.id)).map(d => d.id).slice(0, 6), permission: prefs().permission, max_calls: prefs().maxCalls, background: prefs().background === true })
   } catch (e) {
     return say(ERRORS[e.message]?.() || 'The task could not be split between your devices. Try again, or choose one device.')
-  } finally {
-    sending(false)
   }
   refreshUsage()
   const from = draftKey()
@@ -1053,6 +1146,7 @@ async function sendToAll(goal) {
   if (conv.titleAuto) conv.title = autoTitle(goal)
   state.store.touch(conv.id)
   promptSent(from)
+  pinned = true
   openConversation(conv)
   renderHistory()
   scrollToEnd()
@@ -1149,7 +1243,7 @@ async function steerTask(t) {
   const text = await ask({ title: 'Change instructions', text: 'OCADE keeps working and follows this from its next step.', input: 'What should change?', ok: 'Send' })
   if (!text) return
   const { data, error } = await sb.rpc('ocade_app_steer', { p_task: t.id, p_text: text })
-  say(error || !data ? 'The task has already finished.' : 'Sent. OCADE is adjusting.')
+  say(error ? 'The new instructions could not be sent. Check your connection and try again.' : !data ? 'The task has already finished.' : 'Sent. OCADE is adjusting.')
 }
 /** The agents bar: while any task runs, a small panel on every page says how many agents are working and how
  * far each task has come, so the person can do something else meanwhile. Minimised, it is one pill. */
@@ -1232,7 +1326,7 @@ async function cancelTask(t) {
   loadTasks()
 }
 function retryTask(conv, m) {
-  const goal = state.tasks.get(m.taskId)?.goal || conv.messages[conv.messages.indexOf(m) - 1]?.text
+  const goal = m.part || state.tasks.get(m.taskId)?.goal || conv.messages[conv.messages.indexOf(m) - 1]?.text // a part of a shared task repeats itself
   if (!goal) return
   $('#device').value = m.deviceId
   sendTask(goal)
@@ -1265,12 +1359,15 @@ async function loadDevices() {
   const { data, error } = await sb.from('ocade_app_devices').select('id,name,platform,last_seen,created_at,apps,state').is('revoked_at', null).order('created_at')
   const shows = () => JSON.stringify([state.devicesRead, state.devices.map(d => [d.id, d.name, ctx.deviceOnline(d)])])
   const before = state.devicesShown
-  if (error) state.devicesRead ||= false
-  else {
+  state.devicesFailed = Boolean(error)
+  if (error) {
+    state.devicesRead ||= false
+    if (!state.devices.length && ['devices', 'settings'].includes(state.route.view)) document.dispatchEvent(new CustomEvent('ocade:devices'))
+  } else {
     state.devices = data || []
     state.devicesRead = true
-    devicesRead()
   }
+  devicesRead() // pages that wait for the list say so when it could not be loaded
   state.devicesShown = shows()
   if (state.route.view === 'control' && before !== state.devicesShown) {
     renderDeviceSelect()
@@ -1378,7 +1475,7 @@ function updateComposer() {
   $('#attach').hidden = mode === 'control'
   $('#prompt').disabled = mode === 'offline' && !state.offlineReady
   const kind = mode === 'control' ? 'task' : 'chat'
-  $('#status').textContent = busy ? (mode === 'offline' ? 'Thinking on this device…' : 'Thinking…')
+  $('#status').textContent = sending && mode === 'control' ? 'Sending…' : busy ? (mode === 'offline' ? 'Thinking on this device…' : 'Thinking…')
     : netless ? 'Offline: connect to send'
       : mode !== 'offline' && usedPct(kind) >= 80 ? `${usedPct(kind)}% used · resets ${resetAt()}` : ''
   $('#enhance').hidden = !flagOn('enhance') || mode === 'offline' || !state.session
@@ -1393,7 +1490,7 @@ function updateComposer() {
   web.setAttribute('aria-pressed', String(prefs().webSearch === true))
   const temp = $('#temporary')
   temp.hidden = mode === 'control'
-  temp.setAttribute('aria-pressed', String(Boolean(state.temporary || state.conv?.temporary)))
+  temp.setAttribute('aria-pressed', String(isTemporary()))
 }
 // Temporary chat (as Claude's incognito, ChatGPT's temporary and Grok's private chats): the next chat is not
 // saved and leaves memory alone. Turning it on or off starts a fresh chat in the same mode.
@@ -1404,7 +1501,7 @@ $('#web').onclick = e => {
   say(prefs().webSearch ? 'Web search on: answers cite their sources.' : 'Web search off.')
 }
 $('#temporary').onclick = () => {
-  state.temporary = !(state.temporary || state.conv?.temporary)
+  state.temporary = !isTemporary()
   say(state.temporary ? 'Temporary chat on: this chat will not be saved.' : 'Temporary chat off.')
   go('#/' + state.mode)
   renderEmpty()
@@ -1505,7 +1602,10 @@ async function attach(list) {
   if (state.mode === 'control') return say('OCADE Control tasks take text only.')
   if (!flagOn('attachments')) return say('Attachments are turned off right now.')
   for (let file of list) {
-    if (state.attachments.length >= LIMITS.count) return say(`Attach up to ${LIMITS.count} files at a time.`)
+    if (state.attachments.length >= LIMITS.count) {
+      say(`Attach up to ${LIMITS.count} files at a time.`)
+      break
+    }
     const seen = await inspect(file)
     if (seen.refused) {
       say(`${file.name} was not attached: ${seen.refused}.`)
@@ -1678,7 +1778,7 @@ function paletteResults() {
     o.onclick = () => { $('#palette').close(); run() }
     return o
   }
-  const convs = state.store.all().filter(c => !c.deletedAt && (!q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.text?.toLowerCase().includes(q))))
+  const convs = state.store.all().filter(c => !c.deletedAt && !c.temporary && (!q || c.title.toLowerCase().includes(q) || c.messages.some(m => m.text?.toLowerCase().includes(q))))
     .sort((a, b) => b.updated - a.updated).slice(0, q ? 30 : 8)
   const commands = COMMANDS().filter(([label]) => !q || label.toLowerCase().includes(q)).slice(0, q ? 12 : 6)
   const out = []
@@ -1706,9 +1806,9 @@ $('#palette').onclick = e => e.target === $('#palette') && $('#palette').close()
 
 // ---------- keyboard shortcuts ----------
 addEventListener('keydown', e => {
-  if (!state.account || $('#app').hidden) return
+  if (!state.account || $('#app').hidden || e.defaultPrevented) return // an editor on the page already used this key
   const mod = e.ctrlKey || e.metaKey
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable
   const k = e.key.toLowerCase()
   const run = fn => { e.preventDefault(); fn() }
   if (mod && !e.shiftKey && k === 'k') run(openPalette)
@@ -1925,7 +2025,7 @@ addEventListener('storage', e => {
   renderHistory()
   if (conv && changed.has(conv.id) && !$('#messages .edit-box')) {
     $('#view-title').textContent = conv.title
-    renderThread()
+    renderThread(true)
   }
 })
 
@@ -1949,7 +2049,7 @@ function openShell() {
   $('#app').hidden = false
   $('#meter').hidden = !state.session || !navigator.onLine
   if (!location.hash) history.replaceState(null, '', '#/' + (state.store.settings().defaultMode || 'online'))
-  applyNetwork()
+  route()
 }
 /** Only staff and the owner get the dashboard link and the cookie the server checks before /admin exists for them. */
 async function staffGate(s) {

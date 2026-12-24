@@ -166,7 +166,7 @@ export function accountStore(accountId) {
       const src = api.get(id)
       const at = src.messages.findIndex(m => m.id === messageId)
       const messages = structuredClone(src.messages.slice(0, at + 1)).map(m => ({ ...m, id: uid(), taskId: undefined }))
-      return api.create(src.mode, { title: src.title + ' (branch)', titleAuto: false, folder: src.folder, messages, branchOf: id })
+      return api.create(src.mode, { title: src.title + ' (branch)', titleAuto: false, folder: src.folder, messages, branchOf: id, ...(src.temporary ? { temporary: true } : {}) })
     },
     // Projects group conversations from any mode.
     folders: () => read(k('folders'), []),
@@ -239,11 +239,13 @@ const whole = r => {
   const { bytes, ...rest } = r
   return { ...rest, blob: new File([bytes], r.name, { type: r.type }) }
 }
+const held = new Map() // files of temporary chats: in this tab's memory only
 export const files = {
   async add(account, file, source = 'upload') {
     const record = { id: uid(), account, name: file.name || 'file', type: file.type || 'application/octet-stream', size: file.size,
       added: Date.now(), source, favorite: false, folder: '', blob: file }
-    await keep(record)
+    if (source === 'temporary') held.set(record.id, record)
+    else await keep(record)
     return record
   },
   /** A file that came along with a synced chat, under the id its message names. */
@@ -251,7 +253,7 @@ export const files = {
     if (!(await files.get(id))) await keep({ id, account, name, type, size, added: Date.now(), source: 'chat', favorite: false, folder: '', blob })
   },
   list: async account => (await tx('readonly', s => s.index('account').getAll(account))).map(whole),
-  get: async id => whole(await tx('readonly', s => s.get(id))),
+  get: async id => held.get(id) || whole(await tx('readonly', s => s.get(id))),
   async update(id, patch) {
     const record = await files.get(id)
     if (record) await keep({ ...record, ...patch })

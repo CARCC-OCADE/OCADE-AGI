@@ -178,7 +178,13 @@ async function devicesHere(root) {
   wait.remove()
   return root.isConnected
 }
-const noComputer = () => empty('No computer connected', 'Connect a computer once. Then OCADE can work on it and repeat jobs for you.', button('Connect a device', () => c.pair(), 'btn small primary'))
+/** Not the same as having none: the person must not connect again what is only out of reach. */
+export const devicesFailed = ctx => {
+  c = ctx
+  return empty('Your devices could not be loaded', 'They are still connected to your account. Check your connection and try again.',
+    button('Try again', async () => { await c.loadDevices(); c.refresh() }, 'btn small primary'))
+}
+const noComputer = () => c.state.devicesFailed ? devicesFailed(c) : empty('No computer connected', 'Connect a computer once. Then OCADE can work on it and repeat jobs for you.', button('Connect a device', () => c.pair(), 'btn small primary'))
 /** List and detail side by side on wide screens, one after the other on a phone. */
 function split(items, describe, detail) {
   const pane = h('section', { className: 'split-detail', tabIndex: -1, ariaLive: 'polite' })
