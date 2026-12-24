@@ -1824,6 +1824,20 @@ document.addEventListener('ocade:synced', () => {
   if (conv && conv !== state.conv && !state.busy.has(conv.id)) openConversation(conv)
 })
 
+// Another tab of this account saved its chats: show them here too, unless a message is being edited on this screen.
+addEventListener('storage', e => {
+  if (!state.store || (e.key && e.key !== `ocade.v2.${state.account.id}.convos`)) return
+  const changed = state.store.pull()
+  const conv = state.conv
+  if (!changed.size) return
+  if (conv && !conv.temporary && !state.store.get(conv.id)) return go('#/' + conv.mode)
+  renderHistory()
+  if (conv && changed.has(conv.id) && !$('#messages .edit-box')) {
+    $('#view-title').textContent = conv.title
+    renderThread()
+  }
+})
+
 // ---------- shell ----------
 let timer
 const RETURN_TO = { '/admin': '/admin' }
