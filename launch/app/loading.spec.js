@@ -46,7 +46,7 @@ const PLACES = [
   ['activity', '#/activity', '/ocade_app_activity', '.rows'],
   ['app rules in Permissions', '#/permissions', '/ocade_app_rules', '#rule-app'],
   ['a shared skill', '#/skills/abcdefghijklmnop12345678', '/skill-get', '.steps'],
-  ['time machine', '#/activity/time', '/ocade_app_tasks', '.split-detail h2'],
+  ['time machine', '#/activity/time', '/ocade_app_tasks', '.split-item span'],
   ['signed-in browsers in Devices', '#/devices', '/ocade_app_my_sessions', '[aria-label="Sign out Safari on iPhone"]'],
   ['account memory', '#/settings/memory', '/ocade_app_memory', '#mem-account'],
   ['shared links', '#/settings/data', '/ocade_app_shares', '.section'],
@@ -198,10 +198,11 @@ test('the pressed button is busy at its own size', async ({ page }) => {
   const slow = await slowly(page, '/plugin-connect')
   slow.ms = 1500
   const button = page.getByRole('button', { name: /^Connect OCADE Toolkit/ })
-  const size = await button.boundingBox()
+  const box = () => button.evaluate(b => [b.offsetWidth, b.offsetHeight])
+  const size = await box()
   await button.click()
   await expect(button).toHaveAttribute('aria-busy', 'true')
   await expect(button).toBeDisabled()
-  expect(await button.boundingBox()).toEqual(size)
+  expect(await box()).toEqual(size)
   await expect(page.locator('#notice')).toContainText('OCADE Toolkit is ready')
 })

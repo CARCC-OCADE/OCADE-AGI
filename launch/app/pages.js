@@ -388,8 +388,12 @@ function devicesPanel(root, page) {
         h('li', { textContent: 'An Android phone can also be controlled by OCADE: in the installed app, open Connected devices and tap Let OCADE control this phone. Apple does not let a web app control other iPhone apps.' }),
         h('li', {}, 'Advanced: a Mac with OCADE Companion can control an iPhone that has Developer Mode on and trusts that Mac. Connect it with a cable, then run ', h('code', { textContent: 'ocade-companion --iphone connect' }), '.'))))
   }
-  document.addEventListener('ocade:devices', draw)
-  const off = () => document.removeEventListener('ocade:devices', draw)
+  // Read again every few seconds; drawn again only when something changed, so a focused button stays.
+  const now = () => JSON.stringify([c.state.devicesRead, c.state.devices.map(d => [d, c.deviceOnline(d)])])
+  let drawn = now()
+  const update = () => { if (drawn !== (drawn = now())) draw() }
+  document.addEventListener('ocade:devices', update)
+  const off = () => document.removeEventListener('ocade:devices', update)
   addEventListener('hashchange', off, { once: true })
   draw()
 }

@@ -158,7 +158,7 @@ export async function ownerPage(root, ctx, tab) {
       q.oninput = plan.onchange = sort.onchange = show
       put(el('div', { className: 'owner-filters' }, q, plan, sort,
         el('button', { type: 'button', className: 'btn small', textContent: 'Export CSV', onclick: csv })), list)
-      put()
+      show()
     },
 
     async roles() {

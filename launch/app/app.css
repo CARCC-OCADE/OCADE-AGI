@@ -482,7 +482,10 @@ select { appearance: none; padding-right: 32px; cursor: var(--hand, pointer);
 
 /* Loading (loading.js): shapes made of the real classes, so they have the real sizes; one calm pulse for all of them.
    The first screen's own shapes are in boot.css, inside the page. */
+/* A place that waits is never wider than its page. */
+.sk-box { min-width: 0; }
 .sk-wait, .sk-host { position: relative; }
+.sk-wait.known :is(.skeleton, .skeleton > .rows) { height: 100%; } .sk-wait.known .rows { display: grid; }
 .skeleton { pointer-events: none; animation: sk-in 100ms 60ms backwards, sk-pulse 1.6s 160ms ease-in-out infinite; }
 @keyframes sk-in { from { opacity: 0; } }
 @keyframes sk-pulse { 50% { opacity: .5; } }

@@ -46,7 +46,8 @@ export function shape(kind, n) {
 }
 const SIZES = 'ocade.sizes'
 const sizes = () => { try { return JSON.parse(localStorage.getItem(SIZES)) || {} } catch { return {} } }
-const remember = (key, n) => { try { localStorage.setItem(SIZES, JSON.stringify({ ...sizes(), [key]: n })) } catch { /* full or blocked: the next shape has its usual size */ } }
+/** How many entries a place had, and how tall it was at this window width: its next shape is exactly that. */
+const remember = (key, seen) => { try { localStorage.setItem(SIZES, JSON.stringify({ ...sizes(), [key]: seen })) } catch { /* full or blocked: the next shape has its usual size */ } }
 
 const last = new Map() // what each place showed, until the page is closed
 /** Forgets what was shown: another person signs in, or everything was removed. */
@@ -66,10 +67,12 @@ function trouble(slow, again) {
   return node
 }
 /** Shows the shape in `box`, and what is happening after a second. Returns what ends the wait. */
-function wait(box, kind, n, what, limit, late) {
+function wait(box, kind, n, what, limit, late, tall) {
   const say = make('p', 'sk-say')
   say.role = 'status'
-  box.replaceChildren(make('div', 'sk-wait', shape(kind, n), say))
+  const place = make('div', 'sk-wait' + (tall ? ' known' : ''), shape(kind, n), say)
+  if (tall) place.style.height = tall + 'px'
+  box.replaceChildren(place)
   box.ariaBusy = 'true'
   const timers = [setTimeout(() => { if (box.offsetHeight) say.textContent = what }, 1000), limit && setTimeout(late, limit)]
   return () => { timers.forEach(clearTimeout); box.ariaBusy = null }
@@ -80,6 +83,7 @@ function wait(box, kind, n, what, limit, late) {
  * the shape.
  */
 export function load(box, { key, what, kind = 'rows', n = 1, size, get, draw, limit = 10_000, error, keep = true }) {
+  box.classList.add('sk-box')
   let turn = 0
   let shown // the text of what is on the page now
   let changed = false // the person changed something here: draw even over the field they used
@@ -91,7 +95,7 @@ export function load(box, { key, what, kind = 'rows', n = 1, size, get, draw, li
     shown = next
     changed = false
     box.replaceChildren(...[draw(data, again)].flat())
-    if (key && size) remember(key, size(data))
+    if (key) requestAnimationFrame(() => { if (box.offsetHeight) remember(key, { n: size?.(data), h: box.offsetHeight, w: innerWidth }) })
   }
   const read = async retry => {
     const mine = ++turn
@@ -102,7 +106,10 @@ export function load(box, { key, what, kind = 'rows', n = 1, size, get, draw, li
       box.replaceChildren(node)
       if (retry) node.querySelector('button')?.focus()
     }
-    if (shown === undefined) end = wait(box, kind, Math.min(sizes()[key] ?? n, 8), what, limit, () => mine === turn && stop(true))
+    if (shown === undefined) {
+      const seen = sizes()[key] || {}
+      end = wait(box, kind, Math.min(seen.n ?? n, 8), what, limit, () => mine === turn && stop(true), seen.w === innerWidth && (seen.n ?? n) <= 8 ? seen.h : 0)
+    }
     if (retry) { box.tabIndex = -1; box.focus({ preventScroll: true }) }
     try {
       const data = await get()
