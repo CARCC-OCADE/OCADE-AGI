@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { COMPANY, HELLO_EMAIL } from '../config.mjs'
+import { COMPANY, HELLO_EMAIL, LANDING_ONLY } from '../config.mjs'
 
 // The OCADE mark (traced from the brand logo), drawn in the current text colour.
 export const mark = (size = 28) =>
@@ -17,7 +17,7 @@ export const legalLinks = [
 ]
 
 const columns = [
-  ['Product', [['/app', 'OCADE Preview'], ['/docs/', 'Documentation']]],
+  ...(LANDING_ONLY ? [] : [['Product', [['/app', 'OCADE Preview'], ['/docs/', 'Documentation']]]]),
   ['Company', [['/#research', 'Research'], ['/#roadmap', 'Roadmap'], ['/#team', 'Team'], ['/#invest', 'Invest']]],
   ['Legal', legalLinks]
 ]

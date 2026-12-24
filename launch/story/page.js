@@ -35,7 +35,7 @@ const say = (text, error = false) => {
   status.textContent = text
   status.classList.toggle('error', error)
 }
-mountInstallButton($('#install'), say)
+if ($('#install')) mountInstallButton($('#install'), say)
 form.onsubmit = async event => {
   event.preventDefault()
   const button = form.querySelector('button')

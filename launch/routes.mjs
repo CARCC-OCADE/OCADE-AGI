@@ -329,12 +329,29 @@ ${turns}<footer>Made with OCADE. <a href="/app">Start your own chat</a></footer>
     'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex',
     'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } })
 }
+// While only the landing page is open (config.mjs), these addresses answer; everything else leads to it.
+const OPEN = new Set(['/', '/api/waitlist', '/privacy', '/terms', '/cookies', '/acceptable-use', '/disclaimer', '/what-leaves', '/robots.txt', '/sitemap.xml',
+  '/favicon.ico', '/favicon.png', '/favicon.svg', '/apple-touch-icon.png', '/.well-known/security.txt'])
+// A browser that has used the app keeps a copy of it. Its next look for an update takes that copy away and shows the landing
+// page. What the person made, and the downloaded offline model, stay in the browser.
+const CLOSED_SW = `addEventListener('install', () => skipWaiting())
+addEventListener('activate', e => e.waitUntil((async () => {
+  for (const key of await caches.keys()) if (key.startsWith('ocade-shell-')) await caches.delete(key)
+  await registration.unregister()
+  for (const page of await clients.matchAll({ type: 'window' })) await page.navigate('/').catch(() => {})
+})()))`
+function closed(request, path) {
+  if (path === '/sw.js') return new Response(CLOSED_SW, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'service-worker-allowed': '/' } })
+  if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 404 })
+  return new Response(null, { status: 302, headers: { location: '/', 'cache-control': 'no-store' } })
+}
 async function routeSite(request, env, url, ctx) {
   const path = url.pathname
   if (url.hostname === 'www.ocade.in') {
     url.hostname = 'ocade.in'
     return Response.redirect(url.href, 308)
   }
+  if (LANDING_ONLY && !OPEN.has(path) && !path.startsWith('/investor-assets/')) return closed(request, path)
   if (/^\/(investor-leads|api\/investor-interest)(\/|$)/i.test(path))
     return new Response(null, { status: 404 })
   if (path === '/mcp') return toolkit(request)

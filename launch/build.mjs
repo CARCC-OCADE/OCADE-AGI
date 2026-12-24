@@ -3,6 +3,7 @@ import sharp from 'sharp'
 import { html, sectionIds } from './story/page.mjs'
 import { legalPages } from './story/legal-pages.mjs'
 import { appHtml } from './app/page.mjs'
+import { LANDING_ONLY } from './config.mjs'
 import { build, transform } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -142,6 +143,7 @@ writeFileSync(
   'dist/worker.mjs',
   readFileSync('desktop-data.mjs', 'utf8').replaceAll('export const ', 'const ') +
     '\n' +
+    `const LANDING_ONLY=${LANDING_ONLY};\n` +
     'const securityText=' +
     JSON.stringify(readFileSync('security.txt', 'utf8')) +
     ';\n' +

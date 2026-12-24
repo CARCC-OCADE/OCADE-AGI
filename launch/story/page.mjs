@@ -1,4 +1,4 @@
-import { INVEST_EMAIL, INVEST_MAILTO } from '../config.mjs'
+import { INVEST_EMAIL, INVEST_MAILTO, LANDING_ONLY } from '../config.mjs'
 import { mark, siteFooter } from './footer.mjs'
 const challenges = [
   ['Job displacement and insufficient new employment.', 'Create employment through new industries.'],
@@ -74,7 +74,7 @@ const scenes = [
       <p class="label">AGI research <span>·</span> Early preview</p>
       <h1>We are not creating an invention. <em data-text="We are creating an inventor.">We are creating an inventor.</em></h1>
       <p class="sub">Ask a question, hand over a file or set a task: OCADE is a personal agent that works on it with you. An early research preview.</p>
-      <p class="hero-link"><a class="pill bright" href="/app">Try OCADE Preview</a><button class="pill" id="install" type="button">Install app</button></p>
+      ${LANDING_ONLY ? '' : '<p class="hero-link"><a class="pill bright" href="/app">Try OCADE Preview</a><button class="pill" id="install" type="button">Install app</button></p>'}
       <form class="waitlist" id="waitlist" novalidate>
         <label for="waitlist-email">Join the waitlist for research updates and early access.</label>
         <div class="row"><input id="waitlist-email" type="email" name="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
@@ -154,7 +154,7 @@ const scenes = [
     'invest',
     'Invest',
     `<div class="glass letter"><h2>Invest in OCADE</h2>
-    <p>If you would like to support this research as an investor, write to us.</p>
+    <p>To invest, to pitch an idea or to ask us something, write to us.</p>
     <div class="actions"><a class="pill bright" id="email" href="${INVEST_MAILTO.replaceAll('&', '&amp;')}">Email us</a></div>
     <p class="alt"><span id="address">${INVEST_EMAIL}</span><button class="link" id="copy" type="button">Copy email</button></p>
     <output role="status" aria-live="polite"></output></div>`
@@ -162,7 +162,7 @@ const scenes = [
   [
     'continue',
     'OCADE',
-    `<div class="end"><div class="orb home" aria-hidden="true"></div><h2>Build what comes next.</h2><p>Built in India. Built for humanity. Built for the world.</p><a href="/app" class="pill bright">Try OCADE Preview</a>${siteFooter()}</div>`
+    `<div class="end"><div class="orb home" aria-hidden="true"></div><h2>Build what comes next.</h2><p>Built in India. Built for humanity. Built for the world.</p>${LANDING_ONLY ? '' : '<a href="/app" class="pill bright">Try OCADE Preview</a>'}${siteFooter()}</div>`
   ]
 ]
 const title = 'OCADE by CARCC – Research towards AGI'
@@ -176,7 +176,7 @@ export const html = `<!doctype html><html lang="en"><head>
 <meta property="og:image:alt" content="A hand holding a glowing green planet, with the words: We are creating an inventor."><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#060807">
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">${LANDING_ONLY ? '' : '<link rel="manifest" href="/manifest.webmanifest">'}
 HERO_PRELOAD
 <link rel="preload" as="font" href="/investor-assets/display.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="font" href="/investor-assets/inter.woff2" type="font/woff2" crossorigin>
@@ -184,8 +184,8 @@ CRITICAL_CSS<noscript><style>#install{display:none}.room{background-image:url(/i
 <script type="module" src="/investor-assets/page.js"></script></head>
 <body><a class="skip" href="#main">Skip to content</a><div class="sky" aria-hidden="true"></div>
 <header><a href="#origin" class="name">${mark(26)}OCADE <span class="by"><span>/</span> CARCC</span></a>
-<nav aria-label="Sections"><a href="#research">Research</a><a href="#roadmap">Roadmap</a><a href="#today">Product</a><a href="#team">Team</a><a href="/docs/">Docs</a></nav>
-<div class="actions-top"><a class="pill bright go" href="/app">Try OCADE</a><a class="pill" href="#invest">Invest</a></div></header>
+<nav aria-label="Sections"><a href="#research">Research</a><a href="#roadmap">Roadmap</a><a href="#today">Product</a><a href="#team">Team</a>${LANDING_ONLY ? '' : '<a href="/docs/">Docs</a>'}</nav>
+<div class="actions-top">${LANDING_ONLY ? '' : '<a class="pill bright go" href="/app">Try OCADE</a>'}<a class="pill" href="#invest">Invest</a></div></header>
 <main id="main">${scenes.map(([id, title, content], i) => `<section id="${id}" aria-label="${title}" tabindex="-1"><div class="frame"><div class="inner">${i > 1 && i !== scenes.length - 1 ? `<p class="label chapter">${num(i - 2)} / ${title}</p>` : ''}${content}</div></div></section>`).join('')}</main>
 <div class="cue" aria-hidden="true">Scroll down to continue<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="m3 6 6 6 6-6" stroke="currentColor" stroke-width="1.7"/></svg></div>
 <dialog class="glass" aria-labelledby="status"><p id="status">OCADE is being updated. We'll be live soon.</p><button class="pill">Close</button></dialog>

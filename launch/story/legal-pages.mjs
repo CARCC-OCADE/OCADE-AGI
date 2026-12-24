@@ -5,7 +5,7 @@
 // before launch, in particular the DPDP Act 2023 sections, the governing-law clause, liability caps and the
 // securities statement. Update LEGAL_UPDATED in config.mjs whenever a page changes.
 import { readFileSync } from 'node:fs'
-import { LEGAL_EMAIL, PRIVACY_EMAIL, COMPANY, COMPANY_ADDRESS, LEGAL_UPDATED } from '../config.mjs'
+import { LEGAL_EMAIL, PRIVACY_EMAIL, COMPANY, COMPANY_ADDRESS, LEGAL_UPDATED, LANDING_ONLY } from '../config.mjs'
 import { mark, siteFooter } from './footer.mjs'
 
 const link = to => `<a href="mailto:${to}">${to}</a>`
@@ -19,11 +19,11 @@ const page = (path, title, summary, intro, sections) => [
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · OCADE by CARCC</title><meta name="description" content="${summary}"><link rel="canonical" href="https://ocade.in${path}">
 <meta name="theme-color" content="#060807"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">${LANDING_ONLY ? '' : '<link rel="manifest" href="/manifest.webmanifest">'}
 <link rel="preload" as="font" href="/investor-assets/inter.woff2" type="font/woff2" crossorigin>
 <style>${css}</style></head>
 <body><a class="skip" href="#main">Skip to content</a>
-<header><a href="/" class="name">${mark(24)}OCADE <span>/</span> CARCC</a><nav aria-label="Site"><a href="/">Home</a><a href="/app">Try OCADE Preview</a></nav></header>
+<header><a href="/" class="name">${mark(24)}OCADE <span>/</span> CARCC</a><nav aria-label="Site"><a href="/">Home</a>${LANDING_ONLY ? '' : '<a href="/app">Try OCADE Preview</a>'}</nav></header>
 <main id="main"><article><p class="label">Legal</p><h1>${title}</h1><p class="updated">Last updated ${LEGAL_UPDATED}</p><p class="draft"><strong>Draft.</strong> This page is waiting for review by a lawyer. It may change.</p>${intro}
 <nav class="toc" aria-label="Contents"><h2>Contents</h2><ol>${sections.map(([id, heading]) => `<li><a href="#${id}">${heading}</a></li>`).join('')}</ol></nav>
 ${sections.map(([id, heading, body]) => `<section id="${id}"><h2>${heading}</h2>${body}</section>`).join('\n')}
