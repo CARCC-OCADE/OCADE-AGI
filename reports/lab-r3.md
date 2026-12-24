@@ -2,7 +2,7 @@
 
 24 December 2026. OCADE Control, sign-in, sync, sharing and updates on `lead-lab` at `6fb38db8`; Office files on `d19e1f6e`. Stand-in server (`launch/app/mock.js`), Chromium, 1280 x 800 unless a line says otherwise.
 
-22 bugs with a failing test: severity 1: 10, severity 2: 5, severity 3: 7, severity 4: 0. Each failed at least twice. The tests are in `launch/app/lab-r3.spec.js` under the same number. Security findings go to the Lead directly and are not in this file.
+23 bugs with a failing test: severity 1: 10, severity 2: 5, severity 3: 8, severity 4: 0. Each failed at least twice. The tests are in `launch/app/lab-r3.spec.js` under the same number. Security findings go to the Lead directly and are not in this file.
 
 Severity: 1 loses work or is unsafe, 2 blocks a task, 3 annoying, 4 cosmetic. "Place" was read in the code; the fix was not tried.
 
@@ -32,6 +32,7 @@ Run one: `cd launch && npm run build && PORT=4301 CHROMIUM_PATH=/opt/pw-browsers
 | 15 | 3 | Sync | A new name does not reach the other device |
 | 21 | 3 | Updates | “Your draft is kept” loses the attached files |
 | 22 | 3 | Updates | MADEE does not open without internet |
+| 23 | 3 | Hindi | The name of a device is sent to be translated |
 
 ## 01. The message box says “Sending…” all the time
 
@@ -209,9 +210,19 @@ Run one: `cd launch && npm run build && PORT=4301 CHROMIUM_PATH=/opt/pw-browsers
 - **What should happen:** It opens, or says that it needs the internet.
 - **Place:** sw.js:7 does not keep `/app-code.js`
 
+## 23. The name of a device is sent to be translated
+
+- **Severity 3**, Connected devices, 1280 px; also seen at 375 px.
+- **Steps:** Choose Hindi, open Connected devices.
+- **What happened:** "Studio PC", a name the person gave, goes to the translation service and its translation is shown.
+- **What should happen:** Names stay as they are and stay in the browser.
+- **Place:** the list in `launch/app/pages.js`; messages are already left out, names are not. On Permissions, names of apps are translated as well.
+
+![Control at rest says Sending](lab-r3/control-sending-1280.jpg)
+
 ## Office files, seen on `d19e1f6e`, no test in the spec
 
-Each was run twice unless a line says once.
+Each was run twice unless a line says once. Files that can freeze the app are described to the Lead only.
 
 - **Severity 2.** A workbook or presentation whose main part is broken opens as an empty file without a word (`nosheet.xlsx`, `broken.pptx`). Broken Word files, cut files and empty files are refused with a clear text, which is right.
 - **Severity 2.** Download as CSV: a cell with a line break becomes two rows, a tab becomes two columns, and quotes are doubled twice (`office-sheet.js:1114`).
@@ -237,10 +248,26 @@ Buttons in sight without the side bar and top bar, light theme (goal: one main, 
 
 Suggestions and choices in the message box count as buttons. At 375 px, 10 buttons in chat and 7 in Control are under 44 px in one direction, for example Send at 40 x 40 and the suggestions at 42 high.
 
+## Measured
+
+Chromium, 1440 x 900, stand-in server on the same computer.
+
+| What | Goal | Measured |
+|---|---|---|
+| Press to first change, 10 controls, 5 times each | under 100 ms | 4 to 26 ms |
+| Frames while a task runs, 240 frames, once | 60 a second | median 16.7 ms, worst 20 ms |
+| App ready to type, once | none set | 0.3 s |
+| First answer, stand-in waits 0.3 s, once | none set | 0.7 s |
+
+- Keyboard only: a task was sent and stopped, with a visible focus on each step on the way. Other pages NOT TESTED.
+- Hindi at 375 px: Control, devices, privacy, permissions and chat do not scroll sideways. Quality of the words NOT TESTED.
+- Answers 3 s late: Control says "Finding your devices…". Enter pressed before the devices are known sends nothing, while bug 01 shows "Sending…".
+- Notifications denied: Settings says that they are blocked.
+- The canvas frame could not read the app or fetch anything: two tests named "held" keep it so.
+
 ## NOT TESTED
 
 - Real answers: there is no Gemini key. Real devices, real sign-in mails, Google sign-in, the real server and database.
-- Safari's engine and Firefox: not run yet.
-- Time from press to reaction, frames in animations, time to a first result: not measured yet.
-- Slow internet, denied permissions, keyboard only and Hindi for this round.
+- Safari's engine and Firefox: runs `51672871265` and `51672942586` on GitHub had not started when this was written.
+- Microphone, camera and location denied: no result.
 - Image Studio and Content: left out on the Lead's word, because they will be removed. A few tries were made on Studio before that and are not reported.
