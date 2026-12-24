@@ -1671,7 +1671,8 @@ async function setupOffline() {
     say(error.name === 'AbortError' ? 'Download paused. Start it again to continue where it stopped.'
       : blocked ? 'This window cannot store files on the device (private windows cannot). Open ocade.in in a normal window.'
         : !navigator.onLine ? 'Download paused: no internet. It continues where it stopped when you try again.'
-          : 'Download stopped: ' + error.message + ' Try again to continue where it stopped.')
+          : error.message === 'server' ? 'The download server does not answer. What has arrived is kept.'
+            : 'Download stopped: ' + error.message + ' Try again to continue where it stopped.', error.message === 'server' ? { label: 'Try again', run: setupOffline } : undefined)
   } finally {
     state.installing = null
     $('#offline-progress').hidden = true

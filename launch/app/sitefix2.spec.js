@@ -295,3 +295,12 @@ test('44 Library shows saved answers without Markdown signs', async ({ page }) =
   await expect(row).toContainText('bold')
   expect(await row.innerText()).not.toMatch(/\*\*|```|\|/)
 })
+test('45 a failing offline download says so and offers to try again', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test answer for the download worker')
+  await open(page, '#/offline')
+  await context.route('**/model*/**', r => r.fulfill({ status: 503, body: 'down' }))
+  await page.locator('#offline-install').click()
+  await expect(page.locator('#notice')).toContainText('does not answer', { timeout: 40000 })
+  await expect(page.locator('#notice').getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect(page.locator('#offline-install')).toBeVisible()
+})

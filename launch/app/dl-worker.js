@@ -44,6 +44,7 @@ async function downloadFile(dir, file, base, token, progress) {
     const pending = file.chunks.map((_, i) => i).filter(i => !done[i])
     progress(file.chunks.length - pending.length, 0)
     const tries = new Map()
+    let failed = 0 // since the last range that arrived
     const retry = i => {
       tries.set(i, (tries.get(i) || 0) + 1)
       if (tries.get(i) > 5) throw new Error('range ' + i + ' keeps failing')
@@ -59,6 +60,8 @@ async function downloadFile(dir, file, base, token, progress) {
           bytes = await fetchRange(`${base}/${encodeURIComponent(file.name)}`, token, start, end)
         } catch (error) {
           if (error.fatal) throw error
+          // Every range that was on its way failed, each after several tries: the server is down, not one range broken.
+          if (++failed >= Math.min(PARALLEL, file.chunks.length)) throw Object.assign(error, { message: 'server' })
           retry(i) // retried later, after the other ranges
           continue
         }
@@ -66,6 +69,7 @@ async function downloadFile(dir, file, base, token, progress) {
           retry(i) // corrupted range: fetch it again
           continue
         }
+        failed = 0
         handle.write(new Uint8Array(bytes), { at: start })
         handle.flush()
         done[i] = 1
