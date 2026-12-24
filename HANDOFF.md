@@ -27,15 +27,21 @@ GitHub. Base for new work: `ocade-lab` (features, design) or `wip-nous-removal` 
 
 `device-test/video` and `device-test/study` were never filled: both are still to be done.
 
-## Working now
+## Paused by the owner on 24 December 2026, 22:35 UTC
 
-| Member | Branch | Task |
+All work is stopped. The website shows only the landing page: branch `device-test/landing-only` (`d36ec3bd`), built with
+`LANDING_ONLY=1`. Nobody gets into the app until the owner says so. To open it again, build STABLE without `LANDING_ONLY`.
+
+| Branch | State when stopped | First step when work goes on |
 |---|---|---|
-| Designer | `device-test/designer2` | ui-system, ux and loading into one, then every screen |
-| Feature Maker | `device-test/composer` | One composer, one "+", then the AI behind it |
-| Tester | `device-test/tester2` | LAB round 2, reports only |
-| All-rounder | `device-test/fixes`, `device-test/android2` | Bugs that lose work, Android 8 to 16 |
-| Power Maker | `device-test/power-office`, `-studio`, `-board` | Office, Image Studio, Whiteboard |
+| `device-test/fixes` `cb50eeee` | Bugs of all three test rounds; no full run on this tip | Run the whole suite, merge into STABLE |
+| `device-test/designer3` `c6f206a9` | Menu, Settings in eight places, Saved jobs, `reports/old-and-new-places.md`; two tests red | `app.spec.js` 635 and 859 |
+| `device-test/composer` `28b81f65` | One message box, making things from the chat; five new failures | `control.spec.js` 457, `pwa.spec.js` 95 |
+| `device-test/composer` `eae901ab` | UNFINISHED: the three studios removed | Adapt the tests that open them |
+| `device-test/make` `64a02f65` | Pictures and videos from code work, 36 passed | Libraries out of the worker file, `share` and the guide for the composer |
+| `device-test/power-board` `a1a2a83a` | BROKEN after merging the new design; last good `cfcbdfa4` | Why the page of boards does not appear |
+| `device-test/android2` `efd5a7ca` | UNFINISHED, compiled only; `af7a6fe1` is the last one meant for a run | Run it on GitHub |
+| `device-test/tester2` `49000220` | Reports: `lab-r3.md`, `landing-r1.md`, `compare.md` (unfinished) | The comparison |
 
 ## Decided by the owner
 
