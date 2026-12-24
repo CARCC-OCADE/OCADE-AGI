@@ -32,52 +32,19 @@ New features and bigger design improvements, on branch `ocade-lab`. Nothing here
 
 ## Ready to try
 
-### Did I? (web app, phone and computer)
+### A clearer OCADE Control (web app, phone and computer)
 
-"Did I lock the door? Did I turn off the gas? Did I take my medicine?" Tap once when you do it. Later, one look tells
-you: a green Yes with the time, or Not yet today. If you want to be sure, take a photo: the date and time are written on
-it, and you can send it to your family. A medicine asks you before you mark it twice on one day. Every morning the list
-starts fresh. It works without internet, without AI and without a server, and nothing leaves the device unless you press
-Send proof.
+One clear next step in every state. Send and Stop react at once, a second press never sends a task twice, and buttons stay
+where they are while a task runs. A finished task shows its result first and the details one press away.
 
-1. Open ocade.in/app and tap **Did I?** in the menu on the left. Three things are chosen already. Tap **Add to my list**.
-2. Lock your door and tap **Done**, or **Done with photo** and take a picture.
-3. Leave the house, open **Did I?** again and look. Tap the name to see the photo and the last times.
-
-Where the photos are: inside the browser's (or installed app's) own storage on that device, in its database for ocade.in,
-next to the app's files. They are never uploaded, not even when "Continue anywhere" is on, and are not in your phone's gallery.
-They are deleted after 7 days, when you remove the thing from the list, or when you clear the browser's data. The place a
-camera hides in a photo is removed.
-
-Good to know: OCADE remembers what you tap, it cannot see the door itself. The list stays on one device, so a phone and a
-computer have separate lists. There is no alarm: it answers, it does not remind.
-Pictures: `launch/lab-shots/builder-r1/`.
-
-### Is this a trick? (web app, phone and computer)
-
-Somebody sends you a strange message: your account will be blocked, you won a prize, "Mum, this is my new number". Paste it
-and OCADE says in one sentence whether it looks like fraud, shows up to three signs it saw, and gives one safe thing to do.
-The check runs on your device, without internet and without AI, in English and Hindi. It never opens a link; it only shows
-where the link really goes. OCADE never says "safe": without a sign it says that it sees no known sign, and that it can be wrong.
-
-1. Open ocade.in/app and tap **Is this a trick?** in the menu. Paste the message and tap **Check it**.
-2. For a picture of a message, tap **Add picture**. The device can read a QR code in some browsers, but not the words, so
-   OCADE offers **Ask the AI**. It first says that the message leaves the device, and sends nothing until you agree.
-3. On an Android phone with the app installed: in WhatsApp or SMS, share the message to OCADE and tap **Check for a trick**.
-
-Good to know: the AI can make OCADE more careful, never less, and its own words are never shown, so a message cannot speak
-through it. The AI check uses one chat message and needs you to be signed in; the rest works offline. The words OCADE knows are English,
-Hindi and Hindi in English letters. Pictures: `launch/lab-shots/builder-r2/`.
+1. Open ocade.in/app, OCADE Control. Without a device there is one button: Connect a device.
+2. Send a task and watch it. Press Stop, or Change instructions.
+3. When it is done, open "What OCADE did".
 
 ## Rounds
 
 | Round | What changed | Proof | Open |
 |---|---|---|---|
-| Builder 1 | New page Did I?. Short messages at the bottom of the app were white on white (black on black in dark); now readable | `launch/app/did-i.spec.js` | A real phone camera and share sheet are NOT TESTED ON REAL DEVICE |
-| Builder 2 | New page Is this a trick?. The whole app could slide up under its frame when the menu was longer than the window; fixed | `launch/app/trick.spec.js`, 18 attacks | The real Gemini answer and real Android sharing are NOT TESTED: the tests use a stand-in server |
+| Designer 1 | OCADE Control: every state has one main action; no double sending | Chrome, desktop size: control, connect, install, app and a11y specs, 211 passed, 7 skipped | Safari, Firefox and phones: NOT TESTED yet; pictures to come |
 
 ## Ideas not built
-
-- **Bill catcher.** The computer notices bills in Downloads, shows what is due this week, opens the payment page and stops before paying.
-- **One big button for parents.** You teach a task on your computer; your parents get one large button on theirs that does it, and you see the proof that it worked.
-- **Where did I put it?** Take a photo when you put away a passport or a spare key; later say its name and see the photo of the place.

@@ -1,5 +1,10 @@
 package in.ocade.bubble;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
@@ -18,10 +23,32 @@ final class Guard {
     private static final Object[][] KINDS = {
         {"password", Pattern.compile("\\b(change|reset|update|set|new|forgot|save) (your |my )?(password|passcode|pin|passkey)\\b|\\bpassword (reset|change)\\b", I)},
         {"admin", Pattern.compile("\\b(allow|while using the app|only this time|grant|activate|turn on|uninstall|install|install anyway|erase all data|factory reset|developer options|authorize)\\b", I)},
-        {"pay", Pattern.compile("\\b(pay|payment|buy|purchase|order now|place (your )?order|checkout|subscribe|donate|transfer|send money|add funds|withdraw|bid|proceed to pay|recharge)\\b|भुगतान|खरीदें", I)},
-        {"delete", Pattern.compile("\\b(delete|remove|erase|discard|clear all|clear data|clear storage|unsubscribe|deactivate|move to (trash|bin)|block|reset)\\b|हटाएं|मिटाएं", I)},
-        {"send", Pattern.compile("\\b(send|reply|post|publish|tweet|share|submit|forward|invite|comment|upload|call|dial)\\b|भेजें", I)},
+        {"pay", Pattern.compile("\\b(pay|payment|buy|purchase|order now|place (your )?order|checkout|subscribe|donate|transfer|send money|add funds|withdraw|bid|proceed to pay|recharge)\\b", I)},
+        {"delete", Pattern.compile("\\b(delete|remove|erase|discard|clear all|clear data|clear storage|unsubscribe|deactivate|move to (trash|bin)|block|reset)\\b", I)},
+        {"send", Pattern.compile("\\b(send|reply|post|publish|tweet|share|submit|forward|invite|comment|upload|call|dial)\\b", I)},
     };
+    /** The same words in the other languages: words.txt, shared with the Companion. Without it the app does not start. */
+    private static final Map<String, Pattern> WORDS = new HashMap<>();
+    private static final Set<String> LANGUAGES = new HashSet<>(java.util.Collections.singleton("en"));
+    static {
+        Map<String, StringBuilder> all = new HashMap<>();
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(Guard.class.getResourceAsStream("/words.txt"), StandardCharsets.UTF_8))) {
+            for (String line; (line = in.readLine()) != null; ) {
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                String[] part = line.split(" ", 3);
+                LANGUAGES.add(part[1]);
+                String start = part[1].matches("zh|ja|ko") ? "" : "(?:^|[^\\p{L}\\p{M}\\p{N}_])";
+                StringBuilder words = all.computeIfAbsent(part[0], k -> new StringBuilder());
+                for (String word : part[2].split("\\|")) {
+                    boolean whole = word.endsWith(".");
+                    words.append(words.length() > 0 ? "|" : "").append(start).append(Pattern.quote(plain(whole ? word.substring(0, word.length() - 1) : word))).append(whole ? "(?!\\p{L})" : "");
+                }
+            }
+        } catch (IOException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+        for (Map.Entry<String, StringBuilder> kind : all.entrySet()) WORDS.put(kind.getKey(), Pattern.compile(kind.getValue().toString()));
+    }
     private static final Pattern COMPOSE = Pattern.compile("message|reply|comment|compose|chat|type here|write a|post", I);
     private static final Map<String, String> WHAT = new HashMap<>();
     static {
@@ -31,6 +58,7 @@ final class Guard {
         WHAT.put("password", "change a password");
         WHAT.put("admin", "give a permission or change a system setting");
         WHAT.put("blind", "press a place on the screen that it cannot name");
+        WHAT.put("language", "press buttons in a language whose words for paying, sending and deleting it does not know");
     }
 
     /** What the phone itself says about the element a step touches. */
@@ -71,15 +99,37 @@ final class Guard {
         full = "full".equals(permission);
     }
 
+    /** One spelling for words that are written in several: no joiners or dots under letters, one sign for nasal vowels. */
+    private static String plain(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("[\u200c\u200d\u093c\u09bc\u0a3c\u0abc]", "").replace('\u0901', '\u0902').toLowerCase(Locale.ROOT);
+    }
+
     static String kindOf(String label) {
-        for (Object[] kind : KINDS) if (((Pattern) kind[1]).matcher(label).find()) return (String) kind[0];
+        String plain = plain(label);
+        for (Object[] kind : KINDS) if (((Pattern) kind[1]).matcher(label).find() || WORDS.get((String) kind[0]).matcher(plain).find()) return (String) kind[0];
         return "";
+    }
+
+    /** True for a button whose words OCADE has no list for, so it cannot tell a serious one from an ordinary one. */
+    static boolean unreadable(String label, String language) {
+        if (label.codePoints().noneMatch(Character::isLetter)) return false;
+        return !LANGUAGES.contains(language.equals("in") ? "id" : language) || label.codePoints().filter(Character::isLetter).anyMatch(c -> {
+            switch (Character.UnicodeScript.of(c)) {
+                case COMMON: case INHERITED: case LATIN: case CYRILLIC: case ARABIC: case HAN: case HIRAGANA: case KATAKANA: case HANGUL:
+                case DEVANAGARI: case BENGALI: case TAMIL: case TELUGU: case GUJARATI: case KANNADA: case MALAYALAM: case GURMUKHI:
+                    return false;
+                default:
+                    return true;
+            }
+        });
     }
 
     static String kind(String name, JSONObject args, Facts facts) {
         switch (name) {
             case "tap":
-                return !facts.label.isEmpty() ? kindOf(facts.label) : args.has("index") ? "" : "blind";
+                if (facts.label.isEmpty()) return args.has("index") ? "" : "blind";
+                String known = kindOf(facts.label);
+                return known.isEmpty() && unreadable(facts.label, Locale.getDefault().getLanguage()) ? "language" : known;
             case "press":
                 return "enter".equals(args.optString("key")) && COMPOSE.matcher(facts.focused).find() ? "send" : "";
             case "type_text":
@@ -109,7 +159,7 @@ final class Guard {
         if (question.kind.equals("app")) {
             (yes ? allowed : denied).add(question.app);
             if (decision.equals("always")) rules.put(question.app, "always");
-        } else if (yes && question.kind.equals("blind")) allowed.add("!blind");
+        } else if (yes && (question.kind.equals("blind") || question.kind.equals("language"))) allowed.add("!" + question.kind);
         return yes;
     }
 }

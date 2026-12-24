@@ -68,7 +68,7 @@ test('Chrome accepts the app as installable, with the OCADE icon and full-screen
   expect((await page.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([])
   const manifest = JSON.parse((await page.send('Page.getAppManifest')).data)
   expect(manifest.icons.some(i => i.sizes === '512x512' && i.purpose.includes('maskable'))).toBe(true)
-  expect(manifest.shortcuts.map(s => s.name)).toEqual(['New chat', 'New task', 'Did I?', 'Stop'])
+  expect(manifest.shortcuts.map(s => s.name)).toEqual(['New chat', 'New task', 'Stop'])
   expect(manifest.protocol_handlers.every(p => p.protocol.startsWith('web+'))).toBe(true)
   expect(await app.evaluate(() => matchMedia('(display-mode: standalone)').matches)).toBe(true)
   await expect(app.locator('#install-app')).toBeHidden() // nothing left to install

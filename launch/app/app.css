@@ -390,8 +390,11 @@ p.code { margin: 0; }
 @keyframes sweep { from { background-position: 125% 0; } to { background-position: -125% 0; } }
 @keyframes line-in { from { opacity: 0; transform: translateY(4px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
 .task { display: grid; gap: 8px; }
-.task-controls { display: flex; gap: 16px; }
-.task-controls .link-btn { font-size: .8rem; }
+.task-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
+.task-state { display: flex; align-items: center; gap: 6px; font-size: .9rem; }
+.task-state.ok { color: var(--ok); } .task-state.bad { color: var(--bad); }
+.task-note { font-size: .82rem; max-width: 60ch; }
+.activity > :not(summary) { margin-top: 8px; }
 .activity summary { cursor: var(--hand, pointer); color: var(--muted); font-size: .85rem; list-style: none; display: inline-flex; align-items: center; gap: 6px; }
 .activity summary::after { content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--t); }
 .activity[open] summary::after { transform: rotate(45deg); }
@@ -418,7 +421,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--ink); }
 .tile.selected, .rows > .selected { outline-color: var(--ink); }
 .palette-results mark { background: var(--active); }
 .sidebar { border-right: 1px solid var(--line); }
-.toast { border: 1px solid var(--line); border-radius: 999px; padding: 10px 18px; background: var(--raised); color: var(--ink); width: max-content; box-shadow: var(--shadow); }
+.toast { border: 1px solid var(--line); border-radius: 999px; padding: 10px 18px; background: var(--raised); color: var(--ink); box-shadow: var(--shadow); }
 
 /* Buttons: the only blue on the page */
 .btn { border-radius: 999px; padding: 0 18px; font-weight: 500; transition: background var(--t), border-color var(--t), transform 90ms var(--ease); }
@@ -644,8 +647,7 @@ body[data-view=offline] .agents-bar, body[data-view=offline] .agents-pill { bott
 /* ---------- form-fill side panel (glass) ---------- */
 .form-panel { position: fixed; right: 20px; bottom: 20px; width: min(400px, calc(100vw - 24px)); max-height: min(660px, calc(100dvh - 40px)); z-index: 70; overflow-y: auto;
   padding: 18px; border-radius: 22px; color: var(--ink);
-  background: color-mix(in srgb, var(--raised) 72%, transparent); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4);
-  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); box-shadow: 0 24px 60px rgb(0 0 0 / .22); animation: slide-in 260ms var(--ease, ease); }
+  background: var(--raised); border: 1px solid var(--line); box-shadow: var(--shadow); animation: slide-in 260ms var(--ease, ease); }
 @keyframes slide-in { from { opacity: 0; transform: translateY(16px) scale(.97); } }
 .ff-head { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; cursor: grab; touch-action: none; }
 .form-panel.popped { position: static; width: auto; max-height: none; border-radius: 0; box-shadow: none; animation: none; min-height: 100vh; }
@@ -1525,19 +1527,15 @@ button.side-link { width: 100%; text-align: start; }
 .before-after h3 { font-size: .78rem; color: var(--muted); margin: 0 0 4px; }
 .before-after p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; font-size: .88rem; }
 .days { display: flex; flex-wrap: wrap; gap: 6px 14px; }
-.speed { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 8px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r); width: fit-content; max-width: 100%; }
+.speed { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r); width: fit-content; max-width: 100%; }
 .speed dt { font-size: .74rem; color: var(--muted); }
 .speed dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-.task-part { margin: 0 0 6px; font-size: .9rem; color: var(--ink-2); }
+.task-part { margin: 0; font-size: .9rem; color: var(--ink-2); }
 .stop-all { width: 100%; }
-.ff-change { align-items: flex-start; overflow-wrap: anywhere; }
-.control-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--line)); border-radius: var(--r-lg); background: var(--sunken); position: sticky; top: 0; z-index: 3; }
-.control-bar strong { flex: 1; min-width: 0; }
-.phone-stage { display: grid; grid-template-columns: minmax(200px, 340px) 1fr; gap: 20px; align-items: start; }
-.phone-screen { width: 100%; height: auto; aspect-ratio: 9 / 19; background: #000; border-radius: 18px; border: 1px solid var(--line-2); touch-action: none; display: block; }
-.phone-screen:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.phone-keys { justify-content: center; margin-top: 10px; }
-.phone-elements { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden auto; max-height: 60vh; }
+.ff-change { align-items: flex-start; overflow-wrap: anywhere; margin: 0; }
+.ff-form:has(.ff-change) { gap: 6px; }
+/* The answer stays in reach however long the list of steps is. */
+.form-panel .row.end { position: sticky; bottom: 0; background: var(--raised); padding-top: 8px; }
 @media (max-width: 720px) {
   .split { grid-template-columns: 1fr; border: 0; border-radius: 0; min-height: 0; }
   .split-list { border: 1px solid var(--line); border-radius: var(--r-lg); max-height: none; }
@@ -1545,8 +1543,7 @@ button.side-link { width: 100%; text-align: start; }
   .split.open .split-list { display: none; }
   .split.open .split-detail { display: grid; }
   .split-back { display: inline-flex; }
-  .before-after, .phone-stage { grid-template-columns: 1fr; }
-  .phone-stage > :first-child { max-width: 300px; margin: 0 auto; width: 100%; }
+  .before-after { grid-template-columns: 1fr; }
   .permission { flex-wrap: wrap; }
   .permission .grow { flex-basis: calc(100% - 40px); }
   .page-head .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -1556,72 +1553,16 @@ button.side-link { width: 100%; text-align: start; }
 }
 @media (pointer: coarse) { .btn.small, .rows .btn.small, .seg a, .rows select, .toolbar select, .toolbar input { min-height: 44px; } .check input[type=checkbox] { width: 22px; height: 22px; } .ff-change, .days .check { min-height: 44px; align-items: center; } }
 
-/* ---------- Did I? ---------- */
-.didi, .didi-first, .didi-pick, .didi-body, .didi-settings { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
-.didi h2 { font-size: 1.35rem; }
-.didi-first { max-width: 560px; margin: 4vh auto 0; width: 100%; }
-.didi-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.didi-count { margin-left: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.didi .btn, .didi-dialog .btn, .didi-dialog select, .didi-pick input { min-height: 44px; }
-.didi-acts [aria-disabled=true] { opacity: .45; cursor: not-allowed; }
-.didi-dialog .link-btn { min-height: 44px; min-width: 44px; }
-.didi-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.didi-chip { white-space: normal; text-align: start; }
-.didi-chip .icon { opacity: .25; }
-.didi-chip[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
-.didi-chip[aria-pressed=true] .icon { opacity: 1; }
-.didi-field { display: grid; gap: 6px; }
-.didi-pick > .btn.primary { justify-self: start; }
-.didi-pick .fail { color: var(--bad); }
-.didi-list, .didi-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
-.didi-card { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); transition: border-color var(--t); }
-.didi-card.yes { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
-.didi-open { appearance: none; border: 0; background: none; color: inherit; font: inherit; text-align: start; padding: 0; display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 52px; cursor: var(--hand, pointer); }
-.didi-face { flex: none; width: 52px; height: 52px; border-radius: var(--r-lg); display: grid; place-items: center; overflow: hidden; background: var(--surface); color: var(--muted); }
-.yes .didi-face { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
-.didi-face img { width: 100%; height: 100%; object-fit: cover; }
-.didi-text { display: grid; gap: 2px; min-width: 0; }
-.didi-name { font-weight: 600; overflow-wrap: anywhere; }
-.didi-answer { color: var(--muted); font-size: .9rem; }
-.didi-answer strong { font-weight: 600; }
-.yes .didi-answer strong { color: var(--ok); }
-.didi-acts { display: flex; gap: 8px; flex: none; }
-.didi-note { font-size: .82rem; }
-.didi-photo { display: block; width: 100%; max-height: 46vh; object-fit: contain; border-radius: var(--r-lg); background: var(--surface); }
-.didi-dialog > h2 { margin-bottom: 14px; overflow-wrap: anywhere; }
-.didi-dialog .didi-body { margin-bottom: 18px; }
-.didi-history { gap: 6px; }
-.didi-history li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.didi-history .icon { color: var(--ok); }
-.didi-times { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.didi-times select { width: auto; min-width: 88px; }
-.didi-settings { border-top: 1px solid var(--line); padding-top: 14px; }
-@media (max-width: 720px) {
-  .didi-card { flex-direction: column; align-items: stretch; }
-  .didi-acts .btn { flex: 1; padding: 0 10px; white-space: normal; }
+/* ---------- OCADE Control ---------- */
+.composer textarea:focus { box-shadow: none; } /* the card around it already shows the focus */
+/* While the question is open, its own button is the one main button. */
+body:has(#form-panel:not([hidden])) .task-controls .btn.primary { background: var(--surface); border-color: var(--line-2); color: var(--ink); }
+/* A question or a message never covers the task box and its Send button. */
+@media (min-width: 561px) { body[data-view=control] .form-panel:not(.popped) { bottom: 150px; max-height: min(660px, calc(100dvh - 220px)); } }
+body[data-view=control] .toast { bottom: 150px; }
+@media (max-width: 560px) { body[data-view=control] .toast { bottom: 180px; } }
+@media (max-width: 520px) {
+  /* Phones: where the task runs has its own line; how it is written and sent sits under it. */
+  .composer-bar .device-select { flex: 1 1 calc(100% - 52px); max-width: none; }
+  .team-pick { padding-inline: 8px; }
 }
-
-/* ---------- Is this a trick? ---------- */
-.trick, .trick-form, .trick-result { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
-.trick { width: 100%; max-width: 640px; margin: 0 auto; }
-.trick .btn { min-height: 44px; }
-.trick [aria-disabled=true] { opacity: .6; cursor: progress; }
-.trick-field { display: grid; gap: 8px; }
-.trick-field label { font-weight: 600; }
-.trick-field textarea { width: 100%; resize: vertical; padding: 12px; }
-.trick-form .fail { color: var(--bad); }
-.trick-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.trick-note { font-size: .82rem; }
-.trick-status:empty { display: none; }
-.trick-picture { display: flex; align-items: center; gap: 12px; }
-.trick-picture img { width: 88px; height: 88px; object-fit: cover; border-radius: var(--r-lg); border: 1px solid var(--line); }
-.trick-result { padding: 16px; border: 1px solid var(--line); border-radius: var(--r-lg); --tone: var(--ink-2); }
-.trick-result.is-trick { --tone: var(--bad); }
-.trick-result.is-careful { --tone: var(--warn); }
-.trick-verdict { display: flex; align-items: center; gap: 12px; }
-.trick-verdict h2 { font-size: 1.35rem; outline: none; }
-.trick-face { flex: none; width: 52px; height: 52px; border-radius: var(--r-lg); display: grid; place-items: center; color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, transparent); }
-.trick-signs { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; }
-.trick-signs code { margin-inline-start: 8px; overflow-wrap: anywhere; }
-.trick-step { border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 4px; }
-@media (max-width: 720px) { .trick-acts .btn { flex: 1; } }

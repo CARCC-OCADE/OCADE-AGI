@@ -13,7 +13,6 @@ const P = {
   minimize: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   at: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm0 0v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1',
   terminal: 'M4 5h16v14H4zM7 9l3 3-3 3M12 15h5',
-  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2',
   history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',
   plus: 'M12 5v14M5 12h14',
   wand: 'M4 20 15 9M13 7l4 4M17 3v3M15.5 4.5h3M20 8v2M19 9h2M8 3v2M7 4h2',

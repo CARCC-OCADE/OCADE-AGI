@@ -1004,3 +1004,18 @@ test('every studio is one Ctrl+K away and reachable from the sidebar', async ({ 
     await expect(page.locator('#view-title')).toHaveText(name)
   }
 })
+  }
+})
+
+test('short messages can be read in both themes, and a long menu never lets the page slide under its frame', async ({ page }) => {
+  await mockBackend(page)
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme })
+    await open(page, '#/online')
+    await page.getByRole('button', { name: 'Temporary chat' }).click()
+    const [text, back] = await page.locator('#notice').evaluate(n => [getComputedStyle(n).color, getComputedStyle(n).backgroundColor])
+    expect(text, colorScheme).not.toBe(back)
+  }
+  await page.setViewportSize({ width: 1280, height: 500 })
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+})

@@ -744,7 +744,7 @@ function privacy(root) {
 function data(root) {
   const s = account_()
   const exportAll = button('Export', async () => {
-    const all = { exported: new Date().toISOString(), account: c.state.account.email, conversations: s.all().filter(x => !x.deletedAt), projects: s.folders(), memory: s.memory(), settings: s.settings(), didI: s.didI() }
+    const all = { exported: new Date().toISOString(), account: c.state.account.email, conversations: s.all().filter(x => !x.deletedAt), projects: s.folders(), memory: s.memory(), settings: s.settings() }
     c.download('ocade-export.json', new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' }))
   })
   const archived = s.all().filter(x => x.archived && !x.deletedAt)
@@ -757,7 +757,7 @@ function data(root) {
         if (error) return c.say('Your account data could not be read. Check your connection and try again.')
         account = mine
       }
-      c.download('ocade-my-data.json', new Blob([JSON.stringify({ exported: new Date().toISOString(), account, thisBrowser: { conversations: s.all(), projects: s.folders(), memory: s.memory(), settings: s.settings(), didI: s.didI() } }, null, 2)], { type: 'application/json' }))
+      c.download('ocade-my-data.json', new Blob([JSON.stringify({ exported: new Date().toISOString(), account, thisBrowser: { conversations: s.all(), projects: s.folders(), memory: s.memory(), settings: s.settings() } }, null, 2)], { type: 'application/json' }))
     }, 'btn small primary')), line('Export chats', 'Chats, projects, memory and settings from this browser as JSON.', exportAll),
       line('Delete account', 'Deletes your account and everything in it, on every device.', button('Delete account', c.deleteAccount, 'btn small danger', { disabled: !c.state.session || !c.online() }))),
     chatManager(s),

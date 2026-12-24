@@ -41,8 +41,8 @@ pay) is never pressed: it is described in the action's result so the planner ans
 
 Tray menu: Pause, Ask before each task, Start with this computer, Quit after each task, Disconnect this computer, Quit.
 
-Phones: `ocade-companion --android [SERIAL]` drives an Android phone over adb (USB debugging, nothing
-installed on the phone); `--iphone` drives an iPhone through WebDriverAgent. Each connects as its own device: run `ocade-companion --android connect` once.
+iPhone: `ocade-companion --iphone` drives an iPhone through WebDriverAgent. It connects as its own device: run
+`ocade-companion --iphone connect` once.
 Files the Companion creates stay in `~/OCADE Workspace`.
 
 Other commands: `ocade-companion connect` (opens ocade.in, where the signed-in browser approves this computer; there is no code), `ocade-companion once` (run one queued task and exit).
