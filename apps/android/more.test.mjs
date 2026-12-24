@@ -100,6 +100,11 @@ async function signIn(chrome) {
   await shot('first-2-sign-in-typed')
   await chrome.evaluate(() => document.querySelector('#send-code').click())
 }
+/** The web app asks before this phone joins the account. */
+async function allow(chrome) {
+  await chrome.visible('#ask-dialog[open] #ask-ok', 30000)
+  await chrome.evaluate(() => document.querySelector('#ask-ok').click())
+}
 test('first start: the app opens the web app, signing in there connects the phone, and the setup steps come by themselves', async () => {
   const me = s.person(EMAIL)
   await ph.clear('com.android.chrome'); await ph.clear(APP)
@@ -111,6 +116,7 @@ test('first start: the app opens the web app, signing in there connects the phon
   assert.match(chrome.url, /#\/connect\/[\w-]+/)
   await signIn(chrome)
   await chrome.visible('#app', 30000)
+  await allow(chrome)
   await until(ph.token, 'the token on the phone', 30000)
   assert.equal((await me.rest('ocade_app_devices?select=platform')).body.length, 1)
   const shownBy = await until(async () => (await ph.resumed()).includes('.SetupActivity'), 'the setup steps by themselves', 15000).catch(() => false)
@@ -146,11 +152,15 @@ test('first start: when Android ends the app while the person signs in, the next
   await sh(`run-as ${APP} kill -9 $(pidof ${APP})`)
   await signIn(chrome)
   await chrome.visible('#app', 30000)
+  await allow(chrome)
   await sleep(4000)
   chrome.close()
   if (!(await ph.token())) {
     await home()
     await sh(`am start -n ${APP}/.MainActivity`)
+    const again = await ph.page()
+    await allow(again)
+    again.close()
     await until(ph.token, 'the token on the phone after the second start', 40000)
   }
   const names = (await me.rest('ocade_app_devices?revoked_at=is.null&select=name')).body.map(d => d.name)
