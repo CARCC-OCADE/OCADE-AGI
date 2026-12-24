@@ -35,7 +35,7 @@ export const appHtml = (key, v, boot) => `<!doctype html>
       <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" required>
       <button class="btn primary wide">Verify and sign in</button>
       <button id="code-back" class="link-btn" type="button">Send again or change the address</button></form>
-    <button class="btn wide" type="button" data-install hidden>Install app</button>
+    <button class="link-btn" type="button" data-install hidden>Install app</button>
     <p class="fine"><a href="/terms">Terms</a><span aria-hidden="true">·</span><a href="/privacy">Privacy</a><span aria-hidden="true">·</span><a href="/docs/">Documentation</a></p>
   </div>
 </main>
@@ -56,12 +56,6 @@ export const appHtml = (key, v, boot) => `<!doctype html>
       <a href="#/recipes" data-nav="recipes" data-icon="refresh">Saved jobs</a>
       <a href="#/study" data-nav="study" data-icon="library">Study</a>
       <a href="#/code" data-nav="code" data-icon="code">Code</a>
-      <h2 class="side-group"><button type="button" data-group="connections" aria-expanded="true"><span>Connections</span><small aria-hidden="true">Devices, skills, apps</small></button></h2>
-      <a href="#/devices" data-nav="devices" data-in="connections" data-icon="devices">Connected devices</a>
-      <a href="#/skills" data-nav="skills" data-in="connections" data-icon="spark">Skills</a>
-      <a href="#/activity" data-nav="activity" data-in="connections" data-icon="history">Activity</a>
-      <a href="#/permissions" data-nav="permissions" data-in="connections" data-icon="shield">Permissions</a>
-      <a href="#/apps" data-nav="apps" data-in="connections" data-icon="plug">Apps and connectors</a>
       <h2 class="side-group" data-staff hidden>Admin</h2>
       <a href="#/admin" data-nav="admin" data-icon="chart" data-staff hidden>Owner dashboard</a>
       <a href="#/admin/roles" data-nav="staff" data-icon="shield" data-staff hidden>Staff</a>
@@ -84,6 +78,7 @@ export const appHtml = (key, v, boot) => `<!doctype html>
     <header class="topbar">
       <button class="icon-btn open-side" data-action="toggle-sidebar" aria-label="Open sidebar" title="Open sidebar (Ctrl+Shift+S)" data-icon="menu"></button>
       <h1 id="view-title" class="view-title">OCADE</h1>
+      <button id="manage" class="model-pick" type="button" aria-haspopup="menu" title="Devices, skills, activity, permissions and apps" hidden>Manage</button>
       <div id="top-actions" class="top-actions"></div>
       <button id="bell" class="icon-btn bell" type="button" aria-label="Notifications" title="Notifications" aria-haspopup="menu" data-icon="bell"><span id="bell-count" class="count" hidden></span></button>
       <button id="theme-toggle" class="icon-btn theme-btn" type="button" aria-label="Dark mode" title="Switch between light and dark"></button>

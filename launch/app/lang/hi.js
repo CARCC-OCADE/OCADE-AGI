@@ -1167,5 +1167,7 @@ export default {
   "Plan and usage": "प्लान और उपयोग",
   "Starting": "शुरू हो रहा है",
   "Stopping": "रोका जा रहा है",
-  "No preview. The file itself can be downloaded.": "झलक नहीं है। फ़ाइल डाउनलोड की जा सकती है।"
+  "No preview. The file itself can be downloaded.": "झलक नहीं है। फ़ाइल डाउनलोड की जा सकती है।",
+  "Manage": "प्रबंधन",
+  "Devices, skills, activity, permissions and apps": "डिवाइस, स्किल, गतिविधि, अनुमतियाँ और ऐप"
 }

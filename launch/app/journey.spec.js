@@ -150,31 +150,26 @@ test('coming back after a week: the last chat is one tap away and the menu shows
   await expect(page.locator('#view-title')).toHaveText('Science homework')
 })
 
-test('the menu folds in groups, says what is inside, and remembers the choice', async ({ page }) => {
+test('the menu holds the places people use; what belongs to OCADE Control is one press away in its top bar', async ({ page, person }) => {
   await mockBackend(page)
   await past(page, ['One chat'])
   await open(page)
   const side = page.locator('#sidebar')
   const show = async () => { if (phone(page)) await page.getByRole('button', { name: 'Open sidebar' }).click() }
   await show()
-  // The places people use are always in sight, in this order, and nothing else.
   await expect(side.getByRole('navigation').getByRole('link').filter({ visible: true })).toHaveText(['Chat', 'OCADE Control', 'Files', 'Projects', 'Saved jobs', 'Study', 'Code'])
-  const connections = side.getByRole('button', { name: 'Connections' })
-  await expect(connections).toHaveAttribute('aria-expanded', 'false')
-  await expect(connections).toContainText('Devices, skills, apps')
-  await expect(side.getByRole('link', { name: 'Skills' })).toBeHidden()
-  await connections.press('Enter')
-  await expect(side.getByRole('link', { name: 'Skills' })).toBeVisible()
-  await page.reload()
-  await expect(page.locator('#app')).toBeVisible()
-  await show()
-  await expect(side.getByRole('link', { name: 'Skills' })).toBeVisible()
-  await side.getByRole('button', { name: 'Connections' }).press('Enter')
-  // The page on screen is always marked in the menu, even in a folded group.
-  await page.goto('/app#/permissions')
-  await show()
-  await expect(side.getByRole('link', { name: 'Permissions' })).toHaveAttribute('aria-current', 'page')
-  await expect(side.getByRole('link', { name: 'Permissions' })).toBeVisible()
+  await expect(page.locator('#manage')).toBeHidden() // in a chat it has nothing to do
+  await side.getByRole('link', { name: 'OCADE Control' }).click()
+  await person.tap(page.getByRole('button', { name: 'Manage' }))
+  await expect(page.getByRole('menuitem')).toHaveText(['Connected devices', 'Skills', 'Activity', 'Permissions', 'Apps and connectors'])
+  await person.tap(page.getByRole('menuitem', { name: 'Permissions' }))
+  await expect(page.locator('#view-title')).toHaveText('Permissions')
+  // The menu shows where this page belongs, and the same button leads to its neighbours, by keyboard too.
+  await expect(page.locator('[data-nav=control]')).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('button', { name: 'Manage' }).press('Enter')
+  await page.getByRole('menuitem', { name: 'Activity' }).press('Enter')
+  await expect(page).toHaveURL(/#\/activity$/)
+  person.done('from OCADE Control to its permissions', 2)
 })
 
 test('an answer that fails: the question stays, and Try again is beside the message', async ({ page, person }) => {

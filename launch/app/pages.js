@@ -611,7 +611,8 @@ export const SECTIONS = [
   { id: 'data', group: 'Privacy and data', title: 'Data controls', draw: data },
   { id: 'security', group: 'Privacy and data', title: 'Security', draw: security },
   { id: 'account', group: 'Account and plan', title: 'Account', draw: account },
-  { id: 'usage', group: 'Account and plan', title: 'Plan and usage', draw: usage },
+  { id: 'usage', group: 'Account and plan', title: 'Usage', draw: usage },
+  { id: 'subscription', group: 'Account and plan', title: 'Subscription', draw: subscription },
   { id: 'keys', group: 'Account and plan', title: 'API keys', draw: keysPanel },
   { id: 'offline', group: 'Offline chat', title: 'Offline intelligence', draw: offlineSection },
   { id: 'storage', group: 'Offline chat', title: 'Model storage', draw: storage },
@@ -620,8 +621,8 @@ export const SECTIONS = [
   { id: 'about', group: 'Help', title: 'About OCADE', draw: about }
 ]
 const GLYPH = { General: 'settings', Appearance: 'sun', 'About you': 'user', 'Privacy and data': 'shield', 'Account and plan': 'key', 'Offline chat': 'offline', 'OCADE Control': 'control', Help: 'chat' }
-// Old addresses: two are pages of the menu, one is part of Plan and usage.
-const MOVED = { devices: '#/devices', apps: '#/apps', subscription: '#/settings/usage' }
+// Old addresses of two pages that OCADE Control's Manage menu opens.
+const MOVED = { devices: '#/devices', apps: '#/apps' }
 function settings(root, id) {
   if (MOVED[id]) return c.go(MOVED[id])
   const current = SECTIONS.find(s => s.id === id)
@@ -923,6 +924,11 @@ function usageRows(u) {
 // ---------- Bring your own key ----------
 const BYOK_PROVIDERS = [['auto', 'Detect from the key'], ['gemini', 'Google Gemini'], ['openai', 'OpenAI'], ['anthropic', 'Anthropic Claude'], ['xai', 'xAI Grok'],
   ['openrouter', 'OpenRouter'], ['groq', 'Groq'], ['deepseek', 'DeepSeek'], ['mistral', 'Mistral'], ['custom', 'Any OpenAI-compatible API']]
+function subscription(root) {
+  root.append(h('div', { className: 'plans' }, h('div', { className: 'plan-card current' }, h('strong', { textContent: c.state.usage?.plan === 'pro' ? 'Pro' : 'Free' }),
+    h('ul', {}, ...['Online chat and pictures: a full allowance every 6 h 28 min', 'OCADE Control: a full allowance every 6 h 28 min', 'Offline chat: unlimited', 'Your own API key: online chat is not counted'].map(p => h('li', { textContent: p }))),
+    h('span', { className: 'pill ok', textContent: 'Your plan' }))))
+}
 async function keysPanel(root) {
   const box = h('div')
   root.append(head('Use your own AI provider key for online chat and OCADE Control. It is tested, encrypted on the server and never shown again. Chats on your own key do not count against your plan.'), box)

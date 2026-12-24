@@ -391,14 +391,14 @@ function route() {
   if (!chat && !['library', 'recipes', 'files', 'projects', 'memory', 'devices', 'apps', 'settings', 'project', ...Object.keys(CONTROL_PAGES), ...Object.keys(STUDIOS)].includes(r.view)) return go('#/online')
   if ((r.view === 'offline' && !flagOn('offline_chat')) || (r.view === 'control' && !flagOn('control'))) return go('#/online')
   document.body.dataset.view = r.view
-  const nav = r.view === 'offline' ? 'online' : r.view === 'library' ? 'files' : r.view === 'project' ? 'projects' : r.view === 'admin' && r.id === 'roles' ? 'staff' : r.view
+  const nav = r.view === 'offline' ? 'online' : r.view === 'library' ? 'files' : MANAGE[r.view] ? 'control' : r.view === 'project' ? 'projects' : r.view === 'admin' && r.id === 'roles' ? 'staff' : r.view
   for (const a of $$('[data-nav]')) a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
   $('#chat-view').hidden = !chat
   $('#page').hidden = chat
   showNetwork()
   typed = false
   if ($('#app').classList.contains('drawer')) toggleSidebar(false)
-  drawGroups()
+  $('#manage').hidden = nav !== 'control'
   if (chat) {
     state.mode = r.view
     const conv = r.id ? state.store.get(r.id) : null
@@ -407,7 +407,7 @@ function route() {
   } else {
     state.conv = null
     $('#view-title').textContent = r.view === 'project' ? state.store.folders().find(f => f.id === r.id)?.name || 'Project'
-      : r.view === 'settings' ? 'Settings' : TITLES[r.view] || $(`[data-nav=${r.view}]`)?.textContent.trim() || 'OCADE'
+      : r.view === 'settings' ? 'Settings' : TITLES[r.view] || MANAGE[r.view]?.[0] || $(`[data-nav=${r.view}]`)?.textContent.trim() || 'OCADE'
     $('#top-actions').replaceChildren()
     if (r.view === 'admin') {
       $('#view-title').textContent = 'Owner dashboard'
@@ -429,24 +429,7 @@ function route() {
 const glide = () => (prefs().reduceMotion === 'reduce' || (prefs().reduceMotion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth')
 
 // ---------- sidebar ----------
-// The places people use stay in sight; what is set up once is in a group that is folded until someone opens it.
 const NARROW = '(max-width: 900px)'
-function groupOpen(name) {
-  return prefs().menuGroups?.[name] === true
-}
-function drawGroup(name, open) {
-  $(`[data-group=${name}]`).setAttribute('aria-expanded', String(open))
-  for (const a of $$(`[data-in=${name}]`)) a.classList.toggle('folded', !open)
-}
-/** The group of the page on screen is always open, so the menu shows where you are. */
-function drawGroups() {
-  for (const b of $$('[data-group]')) drawGroup(b.dataset.group, groupOpen(b.dataset.group) || Boolean($(`[data-in=${b.dataset.group}][aria-current]`)))
-}
-for (const b of $$('[data-group]')) b.onclick = () => {
-  const open = b.getAttribute('aria-expanded') !== 'true'
-  setPref('menuGroups', { ...prefs().menuGroups, [b.dataset.group]: open })
-  drawGroup(b.dataset.group, open)
-}
 function toggleSidebar(force) {
   const shell = $('#app')
   if (matchMedia(NARROW).matches) {
@@ -467,17 +450,10 @@ $('#sidebar').addEventListener('click', e => {
 })
 $('#sidebar').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#app').classList.contains('drawer')) toggleSidebar(false) })
 $('#tools').onclick = e => openMenu(e.currentTarget, toolItems())
-// Folded to icons, each group is one button that opens its list beside it.
-for (const title of $$('.side-group')) {
-  const name = title.querySelector('span')?.textContent || title.textContent
-  const links = []
-  for (let n = title.nextElementSibling; n && !n.matches('.side-group'); n = n.nextElementSibling) links.push(n)
-  const { icon: glyph } = links.find(n => n.dataset.icon).dataset
-  title.append(iconButton({ library: 'folder', code: 'apps', devices: 'plug', chart: 'shield' }[glyph] || glyph, name, e => {
-    const box = e.currentTarget.getBoundingClientRect()
-    openMenu(e.currentTarget, [{ label: name }, ...links.map(a => ({ text: a.firstElementChild.nextSibling.textContent.trim(), icon: a.dataset.icon, href: a.getAttribute('href') }))], { x: box.right + 8, y: box.top - 4 })
-  }, { ariaHasPopup: 'menu', className: 'icon-btn side-fly' }))
-}
+/** What belongs to OCADE Control and is set up or looked up now and then: one menu in its top bar, on each of its pages. */
+const MANAGE = { devices: ['Connected devices', 'devices'], skills: ['Skills', 'spark'], activity: ['Activity', 'history'], permissions: ['Permissions', 'shield'], apps: ['Apps and connectors', 'plug'] }
+$('#manage').onclick = e => openMenu(e.currentTarget, Object.entries(MANAGE).filter(([view]) => view !== 'apps' || flagOn('connectors'))
+  .map(([view, [text, icon]]) => ({ text, icon, href: '#/' + view })))
 $('[data-action=search]').onclick = () => openPalette()
 $('#new-chat').onclick = () => newChat()
 $('#profile').onclick = e =>
@@ -2085,7 +2061,6 @@ ctx.flagOn = flagOn
 function applySite() {
   for (const n of $$('[data-mode=offline]')) n.hidden = !flagOn('offline_chat')
   for (const n of $$('[data-nav=control]')) n.hidden = !flagOn('control')
-  for (const n of $$('[data-nav=apps]')) n.hidden = !flagOn('connectors')
   $('#maintenance').hidden = state.site.flags.maintenance !== true
   showModel()
   renderMeter()
