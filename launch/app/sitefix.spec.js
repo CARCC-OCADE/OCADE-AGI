@@ -38,3 +38,29 @@ test('two tabs: a chat in one tab does not erase a chat from the other', async (
   await sendChat(second, 'One more')
   expect((await stored(page)).map(c => c.id)).toEqual([b.id])
 })
+
+test('a message that was sent does not come back in the next new chat', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/online')
+  await page.fill('#prompt', 'Already sent')
+  await page.waitForTimeout(400) // the draft is saved once typing pauses
+  await page.keyboard.press('Enter')
+  await expect(answers(page)).toHaveCount(1)
+  await page.goto('/app#/online')
+  await expect(page.locator('#view-title')).toHaveText('Online chat')
+  await expect(page.locator('#prompt')).toHaveValue('')
+})
+
+test('a command that ran does not come back in the message box', async ({ page }) => {
+  await mockBackend(page)
+  await open(page, '#/online')
+  await page.fill('#prompt', '/tone friendly')
+  await page.waitForTimeout(400)
+  await page.locator('#composer').evaluate(f => f.requestSubmit())
+  await expect(page.locator('#notice')).toContainText('Tone: friendly')
+  await page.goto('/app#/files')
+  await expect(page.locator('#page')).toBeVisible()
+  await page.goto('/app#/online')
+  await expect(page.locator('#prompt')).toBeVisible()
+  await expect(page.locator('#prompt')).toHaveValue('')
+})
